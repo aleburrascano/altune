@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"errors"
@@ -27,15 +27,15 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func MapError(err error) error {
-	var invalidFavorite *domain.InvalidFavoriteError
+	var invalidFavorite *core.InvalidFavoriteError
 	if errors.As(err, &invalidFavorite) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryInvalidFavorite, invalidFavorite.Error()), cause: err}
 	}
-	var favoritesFull *domain.FavoritesFullError
+	var favoritesFull *core.FavoritesFullError
 	if errors.As(err, &favoritesFull) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryFavoritesFull, favoritesFull.Error()), cause: err}
 	}
-	var invalidEvent *domain.InvalidEventError
+	var invalidEvent *core.InvalidEventError
 	if errors.As(err, &invalidEvent) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryInvalidEvent, invalidEvent.Error()), cause: err}
 	}

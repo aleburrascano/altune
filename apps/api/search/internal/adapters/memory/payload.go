@@ -1,13 +1,13 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"encoding/json"
 	"fmt"
 )
 
-func Payload(fields map[string]any) domain.EventPayload {
-	out := make(domain.EventPayload, len(fields))
+func Payload(fields map[string]any) core.EventPayload {
+	out := make(core.EventPayload, len(fields))
 	for key, value := range fields {
 		raw, err := json.Marshal(value)
 		if err != nil {
@@ -18,7 +18,7 @@ func Payload(fields map[string]any) domain.EventPayload {
 	return out
 }
 
-func DecodedPayload(payload domain.EventPayload) map[string]any {
+func DecodedPayload(payload core.EventPayload) map[string]any {
 	out := make(map[string]any, len(payload))
 	for key, raw := range payload {
 		var value any

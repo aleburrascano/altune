@@ -1,7 +1,7 @@
 package learning
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"math"
 	"slices"
@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	dim              = len(domain.PairFeatures{})
+	dim              = len(core.PairFeatures{})
 	params           = dim + 1
 	maxIterations    = 100
 	maxBacktracks    = 30
@@ -21,7 +21,7 @@ const (
 var errSingular = errors.New("matchertrain: the normal equations are singular")
 
 type sample struct {
-	x     domain.PairFeatures
+	x     core.PairFeatures
 	y     float64
 	group string
 }
@@ -54,7 +54,7 @@ func standardization(rows []sample) (mean, scale [dim]float64) {
 	return mean, scale
 }
 
-func (f fitted) probability(x domain.PairFeatures) float64 {
+func (f fitted) probability(x core.PairFeatures) float64 {
 	logit := f.bias
 	for i, v := range x {
 		logit += f.weights[i] * (v - f.mean[i]) / f.scale[i]
@@ -109,7 +109,7 @@ func maxAbsDiff(a, b []float64) float64 {
 	return worst
 }
 
-func logit(f fitted, theta []float64, x domain.PairFeatures) float64 {
+func logit(f fitted, theta []float64, x core.PairFeatures) float64 {
 	z := theta[dim]
 	for i, v := range x {
 		z += theta[i] * (v - f.mean[i]) / f.scale[i]

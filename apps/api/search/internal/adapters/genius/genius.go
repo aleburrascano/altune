@@ -3,7 +3,7 @@ package genius
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"fmt"
 	"net/http"
@@ -33,12 +33,12 @@ func NewGeniusArtworkLookup(client *http.Client, accessToken string) *GeniusArtw
 	return &GeniusArtworkLookup{client: client, accessToken: accessToken}
 }
 
-func (r *GeniusArtworkLookup) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
+func (r *GeniusArtworkLookup) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
 	return r.ResolveWithHints(ctx, kind, title, subtitle, nil)
 }
 
-func (r *GeniusArtworkLookup) ResolveWithHints(ctx context.Context, kind domain.ResultKind, title, subtitle string, trackHints []string) (string, error) {
-	if kind == domain.ResultKindArtist {
+func (r *GeniusArtworkLookup) ResolveWithHints(ctx context.Context, kind core.ResultKind, title, subtitle string, trackHints []string) (string, error) {
+	if kind == core.ResultKindArtist {
 		return r.resolveArtistImage(ctx, title, trackHints)
 	}
 	if subtitle != "" {
@@ -118,4 +118,4 @@ func findArtistImageInHits(hits []geniusHit, artistName string) string {
 	return ""
 }
 
-func (*GeniusArtworkLookup) ArtworkSource() domain.Provider { return domain.ProviderGenius }
+func (*GeniusArtworkLookup) ArtworkSource() core.Provider { return core.ProviderGenius }

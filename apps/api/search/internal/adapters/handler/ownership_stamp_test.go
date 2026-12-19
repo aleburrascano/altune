@@ -3,9 +3,9 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/search/searchtest"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
@@ -27,14 +27,14 @@ import (
 
 type goldenOwnershipReader struct {
 	owned  map[string]ports.OwnedTrack
-	counts domain.OwnedCounts
+	counts core.OwnedCounts
 }
 
 func (r goldenOwnershipReader) OwnedByTitleArtist(context.Context, ids.UserId) (map[string]ports.OwnedTrack, error) {
 	return r.owned, nil
 }
 
-func (r goldenOwnershipReader) OwnedCounts(context.Context, ids.UserId) (domain.OwnedCounts, error) {
+func (r goldenOwnershipReader) OwnedCounts(context.Context, ids.UserId) (core.OwnedCounts, error) {
 	return r.counts, nil
 }
 
@@ -67,47 +67,47 @@ func goldenOwned() goldenOwnershipReader {
 	}}
 }
 
-func goldenTrack(title, id string, extras domain.Extras) domain.SearchResult {
+func goldenTrack(title, id string, extras core.Extras) core.SearchResult {
 	return memory.NewResult(
-		domain.ResultKindTrack,
+		core.ResultKindTrack,
 		title,
 		memory.WithSubtitle("Artist"),
-		memory.WithConfidence(domain.ConfidenceHigh),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}}),
+		memory.WithConfidence(core.ConfidenceHigh),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: core.ProviderExternalID(id)}}),
 		memory.WithExtras(extras),
 	)
 }
 
-func goldenPlaced(title, id string, track int) domain.SearchResult {
-	r := goldenTrack(title, id, domain.Extras{})
-	r.TrackPosition = domain.TrackPosition{Track: track}
+func goldenPlaced(title, id string, track int) core.SearchResult {
+	r := goldenTrack(title, id, core.Extras{})
+	r.TrackPosition = core.TrackPosition{Track: track}
 	return r
 }
 
-func goldenAlbum(title, id string) domain.SearchResult {
+func goldenAlbum(title, id string) core.SearchResult {
 	return memory.NewResult(
-		domain.ResultKindAlbum,
+		core.ResultKindAlbum,
 		title,
 		memory.WithSubtitle("Artist"),
-		memory.WithConfidence(domain.ConfidenceHigh),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}}),
+		memory.WithConfidence(core.ConfidenceHigh),
+		memory.WithSources([]core.ProviderLink{{Provider: core.ProviderDeezer, ExternalID: core.ProviderExternalID(id)}}),
 	)
 }
 
-func goldenTracks() []domain.SearchResult {
-	return []domain.SearchResult{
-		goldenTrack("Owned Song", "1", domain.Extras{}),
-		goldenTrack("Stranger Song", "2", domain.Extras{}),
+func goldenTracks() []core.SearchResult {
+	return []core.SearchResult{
+		goldenTrack("Owned Song", "1", core.Extras{}),
+		goldenTrack("Stranger Song", "2", core.Extras{}),
 		goldenPlaced("Placed Song", "3", 7),
 		goldenAlbum("Owned Song", "4"),
 	}
 }
 
-func goldenAlbumPageTracks() []domain.SearchResult {
+func goldenAlbumPageTracks() []core.SearchResult {
 	tracks := goldenTracks()
-	tracks[0] = goldenTrack("Owned Song", "1", domain.Extras{})
+	tracks[0] = goldenTrack("Owned Song", "1", core.Extras{})
 	tracks[0].ISRC = "USRC17607839"
-	tracks[0].TrackPosition = domain.TrackPosition{Track: 1}
+	tracks[0].TrackPosition = core.TrackPosition{Track: 1}
 	return tracks
 }
 
@@ -151,17 +151,17 @@ const (
 
 func TestOwnership_SearchServesTheOwnedCountOfAnAlbumAndOmitsItWhenNothingMatches(t *testing.T) {
 	reader := goldenOwned()
-	reader.counts = domain.NewOwnedCounts([]domain.OwnedEntry{
+	reader.counts = core.NewOwnedCounts([]core.OwnedEntry{
 		{Album: "Owned Song", Artist: "Artist"},
 		{Album: "Owned Song", Artist: "Artist"},
 	})
 	bg := memory.NewTracker(t)
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: []domain.SearchResult{
+	provider := &fakeSearchProvider{name: core.ProviderDeezer, results: []core.SearchResult{
 		goldenAlbum("Owned Song", "4"),
 		goldenAlbum("Stranger Song", "5"),
 	}}
 	svcs := searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Search: searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now)),
+		Search: searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, shell.NewCircuitBreaker(clock.Now)),
 	})
 	h := wireGoldenOwnership(t, bg, handler.MustNewDiscoveryHandler(svcs, clock.Now), reader, &recordingTrackNumberFiller{done: make(chan struct{})})
 	router := chi.NewRouter()
@@ -192,9 +192,9 @@ func TestOwnership_SearchServesTheOwnedCountOfAnAlbumAndOmitsItWhenNothingMatche
 
 func TestOwnershipGolden_Search(t *testing.T) {
 	bg := memory.NewTracker(t)
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: goldenTracks()}
+	provider := &fakeSearchProvider{name: core.ProviderDeezer, results: goldenTracks()}
 	router := goldenRouter(t, searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Search: searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now)),
+		Search: searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, shell.NewCircuitBreaker(clock.Now)),
 	}), &recordingTrackNumberFiller{done: make(chan struct{})})
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/search?q=song&save_history=false", nil)
@@ -203,8 +203,8 @@ func TestOwnershipGolden_Search(t *testing.T) {
 }
 
 func TestOwnershipGolden_AlbumTracksStampsAndFills(t *testing.T) {
-	albumSvc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{
-		domain.ProviderDeezer: &memory.AlbumContentProvider{Results: goldenAlbumPageTracks()},
+	albumSvc := searchtest.NewAlbumTracks(t, map[core.Provider]ports.AlbumContentProvider{
+		core.ProviderDeezer: &memory.AlbumContentProvider{Results: goldenAlbumPageTracks()},
 	})
 	filler := &recordingTrackNumberFiller{done: make(chan struct{}), want: 1}
 	router, bg := goldenRouterTracked(t, searchtest.CompleteServices(t, handler.DiscoveryServices{Album: albumSvc}), filler)
@@ -227,9 +227,9 @@ func TestOwnershipGolden_AlbumTracksStampsAndFills(t *testing.T) {
 	}
 }
 
-func goldenArtistSvc(t testing.TB) *service.GetArtistContentService {
-	return searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
-		domain.ProviderDeezer: &memory.ArtistContentProvider{TopTracks: goldenTracks(), Albums: goldenTracks()},
+func goldenArtistSvc(t testing.TB) *shell.GetArtistContentService {
+	return searchtest.NewArtistContent(t, map[core.Provider]ports.ArtistContentProvider{
+		core.ProviderDeezer: &memory.ArtistContentProvider{TopTracks: goldenTracks(), Albums: goldenTracks()},
 	})
 }
 

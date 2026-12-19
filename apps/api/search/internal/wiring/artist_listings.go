@@ -1,9 +1,9 @@
 package wiring
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"context"
 	"fmt"
 )
@@ -11,14 +11,14 @@ import (
 var _ ports.ReleaseLister = artistListings{}
 
 type artistListings struct {
-	artist *service.GetArtistContentService
+	artist *shell.GetArtistContentService
 }
 
-func (a artistListings) ReleaseListings(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]domain.ReleaseListing, bool, error) {
+func (a artistListings) ReleaseListings(ctx context.Context, provider core.Provider, externalID string, known map[core.Provider]string) ([]core.ReleaseListing, bool, error) {
 	listings, partial, err := a.artist.AlbumListingsOrError(ctx, provider, externalID, known)
-	out := make([]domain.ReleaseListing, len(listings))
+	out := make([]core.ReleaseListing, len(listings))
 	for i, l := range listings {
-		out[i] = domain.ReleaseListing{Provider: l.Provider, Releases: l.Releases}
+		out[i] = core.ReleaseListing{Provider: l.Provider, Releases: l.Releases}
 	}
 	if err != nil {
 		return out, partial, fmt.Errorf("list the releases of %s: %w", provider, err)

@@ -1,15 +1,15 @@
 package fansheets
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"slices"
 	"strings"
 	"unicode"
 )
 
-func songsFromRows(artistName string, rows []trackerRow) []domain.UnreleasedSong {
-	songs := make([]domain.UnreleasedSong, 0, len(rows))
+func songsFromRows(artistName string, rows []trackerRow) []core.UnreleasedSong {
+	songs := make([]core.UnreleasedSong, 0, len(rows))
 	byKey := map[string]int{}
 	var released []trackerRow
 	for _, row := range rows {
@@ -23,9 +23,9 @@ func songsFromRows(artistName string, rows []trackerRow) []domain.UnreleasedSong
 		if !seen {
 			at = len(songs)
 			byKey[key] = at
-			songs = append(songs, domain.UnreleasedSong{Title: base, TrackerKey: key})
+			songs = append(songs, core.UnreleasedSong{Title: base, TrackerKey: key})
 		}
-		songs[at].Versions = append(songs[at].Versions, domain.UnreleasedVersion{
+		songs[at].Versions = append(songs[at].Versions, core.UnreleasedVersion{
 			Title: row.title, Label: label, Quality: row.quality,
 			AudioLinks: row.links, OpenURL: row.openURL, OpenHost: row.openHost,
 		})
@@ -39,14 +39,14 @@ func songsFromRows(artistName string, rows []trackerRow) []domain.UnreleasedSong
 	return songs
 }
 
-func addReleasedRow(songs []domain.UnreleasedSong, byKey map[string]int, artistName string, row trackerRow) []domain.UnreleasedSong {
+func addReleasedRow(songs []core.UnreleasedSong, byKey map[string]int, artistName string, row trackerRow) []core.UnreleasedSong {
 	base, _ := music.BaseTitle(row.title)
 	key := trackerKey(artistName, base)
 	hasMedia := len(row.links) > 0
 	at, dup := byKey[key]
 	if !dup {
 		byKey[key] = len(songs)
-		return append(songs, domain.UnreleasedSong{
+		return append(songs, core.UnreleasedSong{
 			Title: base, Quality: row.quality, TrackerKey: key, HasMedia: &hasMedia, AudioLinks: row.links,
 			OffStreaming: true, OpenURL: row.openURL, OpenHost: row.openHost,
 		})
@@ -61,7 +61,7 @@ func addReleasedRow(songs []domain.UnreleasedSong, byKey map[string]int, artistN
 	return songs
 }
 
-func appendNewLinks(have, more []domain.AudioLink) []domain.AudioLink {
+func appendNewLinks(have, more []core.AudioLink) []core.AudioLink {
 	for _, link := range more {
 		if !slices.Contains(have, link) {
 			have = append(have, link)

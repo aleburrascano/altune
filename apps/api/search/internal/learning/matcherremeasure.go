@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"fmt"
 	"io"
@@ -26,7 +26,7 @@ func Remeasure(in MatcherInputs, opt MatcherOptions) (Remeasured, error) {
 	}
 	whole := folding{of: map[string]int{}, k: 1}
 	replays := newReplayData(in.Records, in.Pages, whole, opt, recordingsOf(in))
-	replay := replays.run(func(int) domain.Matcher { return opt.Live.Matcher }).replay()
+	replay := replays.run(func(int) core.Matcher { return opt.Live.Matcher }).replay()
 
 	doc := live
 	doc.HeldOut.ReplaySource = matchermodel.InSample

@@ -77,11 +77,11 @@ root=$(tree good "$good")
 expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root"
 expect 0 "a second generation finds every file current" "were already current" "$root"
 expect 0 "--check passes on fresh files" "match spec/" --check "$root"
-for accepted in "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root/apps/api/search/internal/domain/event_types.generated.go"; do
+for accepted in "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root/apps/api/search/internal/core/event_types.generated.go"; do
   if grep -q 'not_yet_sent' "$accepted"; then fail "an event nobody sends was accepted by $accepted"; fi
   grep -q 'user_action' "$accepted" || fail "a legacy event was not accepted by $accepted"
 done
-printf '%s\n' "package domain" >"$root/apps/api/search/internal/domain/event_types.generated.go"
+printf '%s\n' "package core" >"$root/apps/api/search/internal/core/event_types.generated.go"
 expect 1 "--check fails on a file that was edited" "event_types.generated.go differs from a fresh generation" --check "$root"
 if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go"; then fail "a discovery event leaked into the operational file"; fi
 

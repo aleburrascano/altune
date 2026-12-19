@@ -24,7 +24,7 @@
 ./search/internal/adapters/cache 7
 ./shared/apispec 7
 ./download/internal/service/jobs 7
-./search/internal/service 6
+./search/internal/shell 6
 ./shared/redis 6
 ./download/internal/service/pipeline 6
 ./app/internal/adapters/downloadfromlibrary 5

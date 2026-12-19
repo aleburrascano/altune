@@ -25,7 +25,7 @@ const usage =
 
 const MONITORING_GO = 'apps/api/platform/monitoring/internal/core/event_types.generated.go';
 const OPEN_EVENTS_GO = 'apps/api/platform/monitoring/internal/core/open_events.generated.go';
-const SEARCH_GO = 'apps/api/search/internal/domain/event_types.generated.go';
+const SEARCH_GO = 'apps/api/search/internal/core/event_types.generated.go';
 const CODES_GO = 'apps/api/shared/apierror/codes.generated.go';
 const KIND_STATUS_GO = 'apps/api/shared/httpserver/kind_status.generated.go';
 const AUTH_KINDS_GO = 'apps/api/auth/internal/core/kinds.generated.go';
@@ -112,7 +112,7 @@ function searchGo(catalog) {
   const sent = catalog.events.filter(isClientSent);
   const names = sent.map((event) => event.name).sort();
   const aliases = sent.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
-  const lines = ['package domain', '', 'var clientEventNames = map[string]bool{'];
+  const lines = ['package core', '', 'var clientEventNames = map[string]bool{'];
   for (const name of names) lines.push(`${goString(name)}: true,`);
   lines.push('}', '', 'var legacyEventNames = map[string]string{');
   for (const [alias, name] of aliases) lines.push(`${goString(alias)}: ${goString(name)},`);

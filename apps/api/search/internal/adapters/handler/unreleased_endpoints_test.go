@@ -3,9 +3,9 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
 	"altune/api/shared/music"
@@ -23,7 +23,7 @@ import (
 )
 
 func unreleasedRouter(t *testing.T, genius *memory.GeniusSongCatalog, catalog []string) chi.Router {
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{Titles: catalog}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{Titles: catalog}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{})))
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -65,7 +65,7 @@ func TestHandleArtistUnreleased_WithoutAnArtistNameIsAnEmptyList(t *testing.T) {
 func TestHandleArtistUnreleased_ReturnsUnreleasedSongsWithTheAppShape(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{
 		ArtistID: 7, ArtistFound: true,
-		Songs: []domain.UnreleasedSong{
+		Songs: []core.UnreleasedSong{
 			{GeniusID: 1, Title: "Magnolia", GeniusURL: "https://genius.com/m"},
 			{GeniusID: 2, Title: "Cancun", GeniusURL: "https://genius.com/c", CoverURL: "https://img/c.jpg", ReleaseDate: "2022-07-24"},
 			{GeniusID: 3, Title: "Naruto", GeniusURL: "https://genius.com/n"},
@@ -93,7 +93,7 @@ func TestHandleArtistUnreleased_ReturnsUnreleasedSongsWithTheAppShape(t *testing
 func TestHandleArtistUnreleased_ItemsLeaveTheArtistKeyOut(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{
 		ArtistID: 7, ArtistFound: true,
-		Songs: []domain.UnreleasedSong{{GeniusID: 2, Title: "Cancun", GeniusURL: "https://genius.com/c"}},
+		Songs: []core.UnreleasedSong{{GeniusID: 2, Title: "Cancun", GeniusURL: "https://genius.com/c"}},
 	}
 	router := unreleasedRouter(t, genius, nil)
 
@@ -118,7 +118,7 @@ func TestHandleArtistUnreleased_ItemsLeaveTheArtistKeyOut(t *testing.T) {
 
 func TestHandleUnreleasedSearch_EveryItemCarriesItsArtistKey(t *testing.T) {
 	store := &memory.UnreleasedStore{Hits: []ports.UnreleasedHit{
-		{Artist: ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "42"}, ArtistName: "Playboi Carti", Song: domain.UnreleasedSong{GeniusID: 1, Title: "Cancun"}},
+		{Artist: ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "42"}, ArtistName: "Playboi Carti", Song: core.UnreleasedSong{GeniusID: 1, Title: "Cancun"}},
 	}}
 
 	rec := discServe(t, unreleasedSearchRouter(t, store), http.MethodGet, "/discovery/unreleased/search?q=cancun", nil)
@@ -140,8 +140,8 @@ func TestHandleArtistUnreleased_UpstreamFailureIsAnError(t *testing.T) {
 }
 
 func TestHandleArtistUnreleased_SlowJobAnswersPendingWithNoItems(t *testing.T) {
-	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []domain.UnreleasedSong{{GeniusID: 1, Title: "Leak"}}, Gate: make(chan struct{})}
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, Wait: 10 * time.Millisecond}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
+	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []core.UnreleasedSong{{GeniusID: 1, Title: "Leak"}}, Gate: make(chan struct{})}
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, Wait: 10 * time.Millisecond}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{})))
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -159,7 +159,7 @@ func TestHandleArtistUnreleased_NoJobOutlivesItsTest(t *testing.T) {
 	ring := captureLogs(t)
 	t.Run("leaves a gated job running", func(t *testing.T) {
 		genius := &memory.GeniusSongCatalog{ArtistFound: true, Gate: make(chan struct{})}
-		svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, Wait: 10 * time.Millisecond}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
+		svc := searchtest.MustUnreleased(shell.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, Wait: 10 * time.Millisecond}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{})))
 		h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now)
 		r := chi.NewRouter()
 		r.Use(discAsTestUser)
@@ -175,7 +175,7 @@ func TestHandleArtistUnreleased_NoJobOutlivesItsTest(t *testing.T) {
 func TestHandleArtistUnreleased_ReturnsOpenURLAndOpenHost(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{
 		ArtistID: 7, ArtistFound: true,
-		Songs: []domain.UnreleasedSong{{GeniusID: 1, Title: "Cancun", OpenURL: "https://mega.nz/file/abc", OpenHost: "mega.nz"}},
+		Songs: []core.UnreleasedSong{{GeniusID: 1, Title: "Cancun", OpenURL: "https://mega.nz/file/abc", OpenHost: "mega.nz"}},
 	}
 	rec := discServe(t, unreleasedRouter(t, genius, nil), http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Artist", nil)
 
@@ -188,12 +188,12 @@ func TestHandleArtistUnreleased_ReturnsOpenURLAndOpenHost(t *testing.T) {
 func TestHandleArtistUnreleased_ReturnsAudioLinksAsAlwaysAnArray(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{
 		ArtistID: 7, ArtistFound: true,
-		Songs: []domain.UnreleasedSong{
+		Songs: []core.UnreleasedSong{
 			{GeniusID: 1, Title: "Cancun", GeniusURL: "https://genius.com/c"},
 			{GeniusID: 2, Title: "Naruto", GeniusURL: "https://genius.com/n"},
 		},
-		DetailByID: map[int]domain.GeniusSongDetail{
-			1: {HasMedia: true, AudioLinks: []domain.AudioLink{{Provider: "soundcloud", URL: "https://soundcloud.com/a/b"}}},
+		DetailByID: map[int]core.GeniusSongDetail{
+			1: {HasMedia: true, AudioLinks: []core.AudioLink{{Provider: "soundcloud", URL: "https://soundcloud.com/a/b"}}},
 		},
 	}
 	router := unreleasedRouter(t, genius, nil)
@@ -214,13 +214,13 @@ func TestHandleArtistUnreleased_ReturnsAudioLinksAsAlwaysAnArray(t *testing.T) {
 func ownedUnreleasedRouter(t *testing.T, reader goldenOwnershipReader) chi.Router {
 	genius := &memory.GeniusSongCatalog{
 		ArtistID: 7, ArtistFound: true,
-		Songs: []domain.UnreleasedSong{
+		Songs: []core.UnreleasedSong{
 			{GeniusID: 1, Title: "Dream", GeniusURL: "https://genius.com/d"},
 			{GeniusID: 2, Title: "Loot", GeniusURL: "https://genius.com/l"},
 		},
 	}
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	h := wireGoldenOwnership(t, memory.NewTracker(t), handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now), reader, service.AbsentTrackNumberFiller{})
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{})))
+	h := wireGoldenOwnership(t, memory.NewTracker(t), handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now), reader, shell.AbsentTrackNumberFiller{})
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -256,11 +256,11 @@ func TestHandleArtistUnreleased_LeavesSongsUnstampedForAUserWhoOwnsNone(t *testi
 }
 
 func TestHandleArtistUnreleased_TrackerOnlyItemHasNullGeniusFieldsOnTheWire(t *testing.T) {
-	trackers := &memory.TrackerSongs{Songs: []domain.UnreleasedSong{{
+	trackers := &memory.TrackerSongs{Songs: []core.UnreleasedSong{{
 		Title: "Dream [V2]", Quality: "High Quality", TrackerKey: "ken-carson:dream-v2", HasMedia: new(true), OffStreaming: true,
-		AudioLinks: []domain.AudioLink{{Provider: "pixeldrain", ExternalID: "ozSpSjn7", URL: "https://pixeldrain.com/u/ozSpSjn7"}},
+		AudioLinks: []core.AudioLink{{Provider: "pixeldrain", ExternalID: "ozSpSjn7", URL: "https://pixeldrain.com/u/ozSpSjn7"}},
 	}}}
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{}, searchtest.UnreleasedTrackers(trackers))))
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(shell.NoGenius{}, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{}, searchtest.UnreleasedTrackers(trackers))))
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -276,7 +276,7 @@ func TestHandleArtistUnreleased_TrackerOnlyItemHasNullGeniusFieldsOnTheWire(t *t
 }
 
 func TestHandleArtistUnreleased_QualityRankIsTheServersRankAndZeroWhenUnknown(t *testing.T) {
-	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []domain.UnreleasedSong{
+	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []core.UnreleasedSong{
 		{GeniusID: 1, Title: "Ranked", Quality: "Lossless"},
 		{GeniusID: 2, Title: "Unranked"},
 	}}
@@ -297,7 +297,7 @@ func TestHandleArtistUnreleased_QualityRankIsTheServersRankAndZeroWhenUnknown(t 
 }
 
 func TestHandleArtistUnreleased_GeniusItemKeepsItsIDAndURLAndNullTrackerFields(t *testing.T) {
-	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []domain.UnreleasedSong{{GeniusID: 9, Title: "Leak", GeniusURL: "https://genius.com/l"}}}
+	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []core.UnreleasedSong{{GeniusID: 9, Title: "Leak", GeniusURL: "https://genius.com/l"}}}
 	rec := discServe(t, unreleasedRouter(t, genius, nil), http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Artist", nil)
 
 	discAssertStatus(t, rec, http.StatusOK)
@@ -319,7 +319,7 @@ func TestUnreleasedItemDTO_CarriesEveryDomainField(t *testing.T) {
 		"HasMedia": "has_media", "Quality": "quality", "TrackerKey": "tracker_key", "AudioLinks": "audio_links",
 		"OffStreaming": "off_streaming", "OpenURL": "open_url", "OpenHost": "open_host", "Versions": "versions",
 	}
-	song := reflect.TypeFor[domain.UnreleasedSong]()
+	song := reflect.TypeFor[core.UnreleasedSong]()
 	for i := range song.NumField() {
 		name := wireNames[song.Field(i).Name]
 		if !wire[name] {
@@ -329,13 +329,13 @@ func TestUnreleasedItemDTO_CarriesEveryDomainField(t *testing.T) {
 }
 
 func TestHandleArtistUnreleased_StoreBuiltArtistAnswersFromTheStoreWithNoGeniusCalls(t *testing.T) {
-	key := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "27"}
+	key := ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "27"}
 	store := &memory.UnreleasedStore{Artists: map[ports.UnreleasedArtistKey]memory.StoredArtist{key: {
-		Complete: true, Built: true, BuildVersion: service.CurrentBuildVersion,
-		Songs: []domain.UnreleasedSong{{GeniusID: 1, Title: "A"}, {GeniusID: 2, Title: "B"}, {GeniusID: 3, Title: "C"}},
+		Complete: true, Built: true, BuildVersion: shell.CurrentBuildVersion,
+		Songs: []core.UnreleasedSong{{GeniusID: 1, Title: "A"}, {GeniusID: 2, Title: "B"}, {GeniusID: 3, Title: "C"}},
 	}}}
-	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []domain.UnreleasedSong{{GeniusID: 9, Title: "Other"}}}
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{}, searchtest.UnreleasedStored(store))))
+	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: []core.UnreleasedSong{{GeniusID: 9, Title: "Other"}}}
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{}, searchtest.UnreleasedStored(store))))
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -354,24 +354,24 @@ func TestHandleArtistUnreleased_StoreBuiltArtistAnswersFromTheStoreWithNoGeniusC
 }
 
 func TestHandleArtistUnreleased_OwnedVersionIsStampedByItsFullTitleNotTheBaseTitle(t *testing.T) {
-	link := []domain.AudioLink{{Provider: domain.AudioProviderYouTube, ExternalID: "v3", URL: "https://youtu.be/v3"}}
+	link := []core.AudioLink{{Provider: core.AudioProviderYouTube, ExternalID: "v3", URL: "https://youtu.be/v3"}}
 	genius := &memory.GeniusSongCatalog{
 		ArtistFound: true,
-		Songs: []domain.UnreleasedSong{
-			{GeniusID: 1, Title: "Sports Car", Versions: []domain.UnreleasedVersion{
+		Songs: []core.UnreleasedSong{
+			{GeniusID: 1, Title: "Sports Car", Versions: []core.UnreleasedVersion{
 				{Title: "Sports Car [V1]", Label: "V1"},
 				{Title: "Sports Car [V3]", Label: "V3", AudioLinks: link},
 			}},
-			{GeniusID: 2, Title: "Other", Versions: []domain.UnreleasedVersion{{Title: "Other [V1]"}}},
+			{GeniusID: 2, Title: "Other", Versions: []core.UnreleasedVersion{{Title: "Other [V1]"}}},
 		},
-		DetailByID: map[int]domain.GeniusSongDetail{1: {AudioLinks: link}},
+		DetailByID: map[int]core.GeniusSongDetail{1: {AudioLinks: link}},
 	}
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{})))
 	owned := goldenOwnershipReader{owned: map[string]ports.OwnedTrack{
 		music.TrackIdentityKey("Sports Car [V3]", "Carti"): {TrackID: "saved-v3", AcquisitionStatus: "ready"},
 		music.TrackIdentityKey("Other", "Carti"):           {TrackID: "streaming-other", AcquisitionStatus: "ready"},
 	}}
-	h := wireGoldenOwnership(t, memory.NewTracker(t), handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now), owned, service.AbsentTrackNumberFiller{})
+	h := wireGoldenOwnership(t, memory.NewTracker(t), handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now), owned, shell.AbsentTrackNumberFiller{})
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -399,18 +399,18 @@ func TestHandleArtistUnreleased_OwnedVersionIsStampedByItsFullTitleNotTheBaseTit
 }
 
 func TestHandleArtistUnreleased_BestVersionTitleIsTheServersPickedVersion(t *testing.T) {
-	link := []domain.AudioLink{{Provider: domain.AudioProviderYouTube, ExternalID: "v3", URL: "https://youtu.be/v3"}}
-	versions := []domain.UnreleasedVersion{
+	link := []core.AudioLink{{Provider: core.AudioProviderYouTube, ExternalID: "v3", URL: "https://youtu.be/v3"}}
+	versions := []core.UnreleasedVersion{
 		{Title: "Sports Car [V1]", Label: "V1", AudioLinks: link},
 		{Title: "Sports Car [V3]", Label: "V3", AudioLinks: link},
 	}
 	genius := &memory.GeniusSongCatalog{
 		ArtistFound: true,
-		Songs: []domain.UnreleasedSong{
+		Songs: []core.UnreleasedSong{
 			{GeniusID: 1, Title: "Sports Car", Versions: versions},
 			{GeniusID: 2, Title: "Other"},
 		},
-		DetailByID: map[int]domain.GeniusSongDetail{1: {AudioLinks: link}},
+		DetailByID: map[int]core.GeniusSongDetail{1: {AudioLinks: link}},
 	}
 	router := unreleasedRouter(t, genius, nil)
 
@@ -421,7 +421,7 @@ func TestHandleArtistUnreleased_BestVersionTitleIsTheServersPickedVersion(t *tes
 	if len(items) != 2 {
 		t.Fatalf("items = %+v, want 2", items)
 	}
-	best := domain.UnreleasedSong{Versions: versions}.BestVersion().Title
+	best := core.UnreleasedSong{Versions: versions}.BestVersion().Title
 	if items[0].BestVersionTitle != best {
 		t.Errorf("grouped best_version_title = %q, want %q", items[0].BestVersionTitle, best)
 	}
@@ -437,7 +437,7 @@ func TestHandleArtistUnreleased_BestVersionTitleIsTheServersPickedVersion(t *tes
 }
 
 func unreleasedSearchRouter(t *testing.T, store *memory.UnreleasedStore) chi.Router {
-	svc := searchtest.MustUnreleased(service.NewUnreleasedService(&memory.GeniusSongCatalog{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{}, searchtest.UnreleasedStored(store))))
+	svc := searchtest.MustUnreleased(shell.NewUnreleasedService(&memory.GeniusSongCatalog{}, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{}, searchtest.UnreleasedStored(store))))
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -477,10 +477,10 @@ func TestHandleUnreleasedSearch_WithNoUnreleasedSourceIsAnEmptyList(t *testing.T
 }
 
 func TestHandleUnreleasedSearch_ReturnsHitsInStoreOrderWithTheirArtist(t *testing.T) {
-	carti := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "42"}
+	carti := ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "42"}
 	store := &memory.UnreleasedStore{Hits: []ports.UnreleasedHit{
-		{Artist: carti, ArtistName: "Playboi Carti", Song: domain.UnreleasedSong{GeniusID: 1, Title: "Cancún?", Quality: "lossless"}},
-		{Artist: ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "7"}, ArtistName: "Don Toliver", Song: domain.UnreleasedSong{GeniusID: 2, Title: "Cancun Remix"}},
+		{Artist: carti, ArtistName: "Playboi Carti", Song: core.UnreleasedSong{GeniusID: 1, Title: "Cancún?", Quality: "lossless"}},
+		{Artist: ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "7"}, ArtistName: "Don Toliver", Song: core.UnreleasedSong{GeniusID: 2, Title: "Cancun Remix"}},
 	}}
 
 	rec := discServe(t, unreleasedSearchRouter(t, store), http.MethodGet, "/discovery/unreleased/search?q=cancun", nil)
@@ -505,7 +505,7 @@ func TestHandleUnreleasedSearch_ReturnsHitsInStoreOrderWithTheirArtist(t *testin
 }
 
 func TestHandleUnreleasedSearch_AOneCharacterQueryIsAnEmptyListAndSkipsTheStore(t *testing.T) {
-	store := &memory.UnreleasedStore{Hits: []ports.UnreleasedHit{{ArtistName: "A", Song: domain.UnreleasedSong{Title: "x"}}}}
+	store := &memory.UnreleasedStore{Hits: []ports.UnreleasedHit{{ArtistName: "A", Song: core.UnreleasedSong{Title: "x"}}}}
 
 	rec := discServe(t, unreleasedSearchRouter(t, store), http.MethodGet, "/discovery/unreleased/search?q=x", nil)
 
@@ -533,21 +533,21 @@ func TestArtistUnreleased_KnownIDsKeepValidEntriesAndSkipTheRest(t *testing.T) {
 	tooMany := strings.Repeat("deezer:1,", maxKnownIDs) + "spotify:late"
 	cases := []struct {
 		ids  string
-		want map[domain.Provider]string
+		want map[core.Provider]string
 	}{
 		{ids: "", want: nil},
-		{ids: "spotify:sp1, applemusic:123", want: map[domain.Provider]string{domain.ProviderSpotify: "sp1", domain.ProviderAppleMusic: "123"}},
-		{ids: "spotify:..,spotify,notaprovider:x,applemusic:a/b,deezer:9", want: map[domain.Provider]string{domain.ProviderDeezer: "9"}},
-		{ids: tooMany, want: map[domain.Provider]string{domain.ProviderDeezer: "1"}},
+		{ids: "spotify:sp1, applemusic:123", want: map[core.Provider]string{core.ProviderSpotify: "sp1", core.ProviderAppleMusic: "123"}},
+		{ids: "spotify:..,spotify,notaprovider:x,applemusic:a/b,deezer:9", want: map[core.Provider]string{core.ProviderDeezer: "9"}},
+		{ids: tooMany, want: map[core.Provider]string{core.ProviderDeezer: "1"}},
 	}
-	key := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "27"}
+	key := ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "27"}
 	for _, tc := range cases {
 		store := &recordingUnreleasedStore{UnreleasedStore: &memory.UnreleasedStore{
 			Artists: map[ports.UnreleasedArtistKey]memory.StoredArtist{
-				key: {Built: true, BuildVersion: service.CurrentBuildVersion},
+				key: {Built: true, BuildVersion: shell.CurrentBuildVersion},
 			},
 		}}
-		svc := searchtest.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{}, searchtest.UnreleasedStored(store))))
+		svc := searchtest.MustUnreleased(shell.NewUnreleasedService(shell.NoGenius{}, &memory.ArtistCatalogTitles{}, shell.UnreleasedConfig{}, searchtest.UnreleasedWiring(t, shell.NoUnreleasedCache{}, searchtest.UnreleasedStored(store))))
 		r := chi.NewRouter()
 		r.Use(discAsTestUser)
 		r.Mount("/discovery", handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now).Routes())
@@ -564,7 +564,7 @@ func TestArtistUnreleased_KnownIDsKeepValidEntriesAndSkipTheRest(t *testing.T) {
 func filterRouterCatalog() *memory.GeniusSongCatalog {
 	return &memory.GeniusSongCatalog{
 		ArtistID: 7, ArtistFound: true,
-		Songs: []domain.UnreleasedSong{
+		Songs: []core.UnreleasedSong{
 			{GeniusID: 1, Title: "Magnolia", GeniusURL: "https://genius.com/m"},
 			{GeniusID: 2, Title: "Café del Mar", GeniusURL: "https://genius.com/c"},
 			{GeniusID: 3, Title: "Naruto Run", GeniusURL: "https://genius.com/n"},

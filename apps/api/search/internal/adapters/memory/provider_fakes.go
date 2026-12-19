@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"context"
 	"fmt"
@@ -9,15 +9,15 @@ import (
 )
 
 type FakeProvider struct {
-	Provider domain.Provider
-	Results  []domain.SearchResult
+	Provider core.Provider
+	Results  []core.SearchResult
 	Err      error
 	Delay    time.Duration
 }
 
-func (p *FakeProvider) Name() domain.Provider { return p.Provider }
+func (p *FakeProvider) Name() core.Provider { return p.Provider }
 
-func (p *FakeProvider) Search(ctx context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (p *FakeProvider) Search(ctx context.Context, _ string, _ map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	if p.Delay <= 0 {
 		return p.Results, p.Err
 	}
@@ -27,60 +27,60 @@ func (p *FakeProvider) Search(ctx context.Context, _ string, _ map[domain.Result
 	return p.Results, p.Err
 }
 
-func (p *FakeProvider) SupportedKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{
-		domain.ResultKindTrack:  true,
-		domain.ResultKindAlbum:  true,
-		domain.ResultKindArtist: true,
+func (p *FakeProvider) SupportedKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{
+		core.ResultKindTrack:  true,
+		core.ResultKindAlbum:  true,
+		core.ResultKindArtist: true,
 	}
 }
 
 type QueryFakeProvider struct {
-	Provider       domain.Provider
-	ResultsByQuery map[string][]domain.SearchResult
+	Provider       core.Provider
+	ResultsByQuery map[string][]core.SearchResult
 }
 
-func (p *QueryFakeProvider) Name() domain.Provider { return p.Provider }
+func (p *QueryFakeProvider) Name() core.Provider { return p.Provider }
 
-func (p *QueryFakeProvider) Search(_ context.Context, query string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (p *QueryFakeProvider) Search(_ context.Context, query string, _ map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	return p.ResultsByQuery[query], nil
 }
 
-func (p *QueryFakeProvider) SupportedKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{
-		domain.ResultKindTrack:  true,
-		domain.ResultKindAlbum:  true,
-		domain.ResultKindArtist: true,
+func (p *QueryFakeProvider) SupportedKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{
+		core.ResultKindTrack:  true,
+		core.ResultKindAlbum:  true,
+		core.ResultKindArtist: true,
 	}
 }
 
 type CountingProvider struct {
-	Provider domain.Provider
-	Results  []domain.SearchResult
+	Provider core.Provider
+	Results  []core.SearchResult
 	Err      error
 	Calls    int
 }
 
-func (p *CountingProvider) Name() domain.Provider { return p.Provider }
+func (p *CountingProvider) Name() core.Provider { return p.Provider }
 
-func (p *CountingProvider) Search(_ context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (p *CountingProvider) Search(_ context.Context, _ string, _ map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	p.Calls++
 	return p.Results, p.Err
 }
 
-func (p *CountingProvider) SupportedKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{
-		domain.ResultKindTrack:  true,
-		domain.ResultKindAlbum:  true,
-		domain.ResultKindArtist: true,
+func (p *CountingProvider) SupportedKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{
+		core.ResultKindTrack:  true,
+		core.ResultKindAlbum:  true,
+		core.ResultKindArtist: true,
 	}
 }
 
 type FakeRelatedProvider struct {
-	Results []domain.SearchResult
+	Results []core.SearchResult
 	Err     error
 }
 
-func (f *FakeRelatedProvider) GetRelatedTracks(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
+func (f *FakeRelatedProvider) GetRelatedTracks(_ context.Context, _ core.Provider, _ string) ([]core.SearchResult, error) {
 	return f.Results, f.Err
 }

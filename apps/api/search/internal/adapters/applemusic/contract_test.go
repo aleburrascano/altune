@@ -3,7 +3,7 @@ package applemusic_test
 import (
 	"altune/api/search/internal/adapters/applemusic"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -26,10 +26,10 @@ func TestProviderContracts(t *testing.T) {
 		{
 			Name:   "applemusic song",
 			Golden: "contract_applemusic_song.json",
-			Search: func(t *testing.T, srv *httptest.Server) ([]domain.SearchResult, error) {
+			Search: func(t *testing.T, srv *httptest.Server) ([]core.SearchResult, error) {
 				return newTestAppleMusicAdapter(t, proxyTo(t, srv)).Search(t.Context(), "blinding lights", contracttest.TrackKinds())
 			},
-			Required: func(t *testing.T, r domain.SearchResult) {
+			Required: func(t *testing.T, r core.SearchResult) {
 				if r.ISRC == "" {
 					t.Error("ISRC empty — merge's identifier tier consumes it")
 				}
@@ -41,10 +41,10 @@ func TestProviderContracts(t *testing.T) {
 		{
 			Name:   "applemusic album",
 			Golden: "contract_applemusic_album.json",
-			Search: func(t *testing.T, srv *httptest.Server) ([]domain.SearchResult, error) {
+			Search: func(t *testing.T, srv *httptest.Server) ([]core.SearchResult, error) {
 				return newTestAppleMusicAdapter(t, proxyTo(t, srv)).Search(t.Context(), "after hours", contracttest.AlbumKinds())
 			},
-			Required: func(t *testing.T, r domain.SearchResult) {
+			Required: func(t *testing.T, r core.SearchResult) {
 				if r.UPC == "" {
 					t.Error("UPC empty — merge's album identifier tier consumes it")
 				}
@@ -78,10 +78,10 @@ func TestAdapterSearchTimeouts(t *testing.T) {
 }
 
 func TestAdapterSupportedKinds_allThree(t *testing.T) {
-	for name, kinds := range map[string]map[domain.ResultKind]bool{
+	for name, kinds := range map[string]map[core.ResultKind]bool{
 		"applemusic": (&applemusic.AppleMusicAdapter{}).SupportedKinds(),
 	} {
-		if !kinds[domain.ResultKindTrack] || !kinds[domain.ResultKindAlbum] || !kinds[domain.ResultKindArtist] {
+		if !kinds[core.ResultKindTrack] || !kinds[core.ResultKindAlbum] || !kinds[core.ResultKindArtist] {
 			t.Errorf("%s SupportedKinds = %v, want track+album+artist", name, kinds)
 		}
 	}
@@ -89,7 +89,7 @@ func TestAdapterSupportedKinds_allThree(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.Provider
+		got  core.Provider
 		want string
 	}{
 		{(&applemusic.AppleMusicAdapter{}).ArtworkSource(), "applemusic"},

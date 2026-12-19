@@ -3,7 +3,7 @@ package learning_test
 import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"bytes"
 	"encoding/json"
@@ -13,7 +13,7 @@ import (
 
 func tapLine(t *testing.T, query string, tapped search.SearchResult) string {
 	t.Helper()
-	line, err := json.Marshal(capture.Tap{QueryNorm: query, Title: tapped.Title, Subtitle: tapped.Subtitle, Signature: domain.ResultSignature(tapped)})
+	line, err := json.Marshal(capture.Tap{QueryNorm: query, Title: tapped.Title, Subtitle: tapped.Subtitle, Signature: core.ResultSignature(tapped)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +23,7 @@ func tapLine(t *testing.T, query string, tapped search.SearchResult) string {
 func TestScoreRecords_CountsWhereEachRankingPutsTheTappedResult(t *testing.T) {
 	halo, single := track("Halo", "Beyoncé"), track("Single Ladies", "Beyoncé")
 	record, err := json.Marshal(search.ReplayRecord{
-		Tap:       capture.Tap{QueryNorm: "halo", Title: halo.Title, Subtitle: halo.Subtitle, Signature: domain.ResultSignature(halo)},
+		Tap:       capture.Tap{QueryNorm: "halo", Title: halo.Title, Subtitle: halo.Subtitle, Signature: core.ResultSignature(halo)},
 		Providers: [][]search.SearchResult{{single, halo}},
 	})
 	if err != nil {

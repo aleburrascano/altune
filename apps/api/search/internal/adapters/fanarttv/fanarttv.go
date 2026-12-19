@@ -3,7 +3,7 @@ package fanarttv
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"cmp"
 	"context"
 	"fmt"
@@ -33,22 +33,22 @@ func NewFanartTvArtworkLookup(client *http.Client, apiKey string) *FanartTvArtwo
 	return &FanartTvArtworkLookup{client: client, apiKey: apiKey}
 }
 
-func (r *FanartTvArtworkLookup) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
+func (r *FanartTvArtworkLookup) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
 	if mbid == "" {
 		return "", nil
 	}
 
 	path := "music/" + url.PathEscape(mbid)
-	if kind == domain.ResultKindAlbum {
+	if kind == core.ResultKindAlbum {
 		path = "music/albums/" + url.PathEscape(mbid)
 	}
 	u := fmt.Sprintf("https://webservice.fanart.tv/v3/%s?api_key=%s", path, r.apiKey)
 	var payload fanartDoc
 	if err := outbound.GetJSON(ctx, r.client, u, &payload); err != nil {
-		return providers.ArtworkFailure(domain.ProviderFanart, err)
+		return providers.ArtworkFailure(core.ProviderFanart, err)
 	}
 
-	if kind == domain.ResultKindArtist {
+	if kind == core.ResultKindArtist {
 		return cmp.Or(bestFanartImage(payload.ArtistThumb), bestFanartImage(payload.ArtistBackground)), nil
 	}
 
@@ -82,4 +82,4 @@ func fanartImageScore(img fanartImage) int64 {
 	return score
 }
 
-func (*FanartTvArtworkLookup) ArtworkSource() domain.Provider { return domain.ProviderFanart }
+func (*FanartTvArtworkLookup) ArtworkSource() core.Provider { return core.ProviderFanart }

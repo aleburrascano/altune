@@ -2,7 +2,7 @@ package votesmodel_test
 
 import (
 	"altune/api/search/internal/adapters/votesmodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"strings"
 	"testing"
@@ -10,7 +10,7 @@ import (
 
 func document() votesmodel.Document {
 	return votesmodel.Document{
-		Weights:          make([]float64, domain.VoteFeatureCount()),
+		Weights:          make([]float64, core.VoteFeatureCount()),
 		TrainingDataHash: "abc",
 		HeldOut:          votesmodel.HeldOut{Folds: 5, AtOne: 7},
 	}
@@ -74,7 +74,7 @@ func TestParse_ARenamedFeatureIsAFeatureMismatch(t *testing.T) {
 
 	_, _, err = votesmodel.Parse([]byte(strings.Replace(string(raw), "relevance", "relevancy", 1)))
 
-	if !errors.Is(err, domain.ErrVotesFeatures) {
+	if !errors.Is(err, core.ErrVotesFeatures) {
 		t.Fatalf("err = %v, want ErrVotesFeatures", err)
 	}
 }

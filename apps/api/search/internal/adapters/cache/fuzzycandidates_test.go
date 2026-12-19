@@ -2,7 +2,7 @@ package cache_test
 
 import (
 	"altune/api/search/internal/adapters/cache"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"context"
 	"fmt"
@@ -123,7 +123,7 @@ func TestVocabularyStore_Redis_OversizedFuzzyQueryIsOneRoundTripAndStillMatches(
 	ctx := t.Context()
 
 	term := "qaboundsmegaman"
-	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: "QABoundsMegaman", TermNorm: term, Kind: "track", Popularity: 1}); err != nil {
+	if err := store.Add(ctx, core.SpellingHintsEntry{Term: "QABoundsMegaman", TermNorm: term, Kind: "track", Popularity: 1}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	counter.pipelines = 0
@@ -287,7 +287,7 @@ func firstThreeRunes(term string) string {
 
 func seedSharedTrigramVocabulary(t *testing.T, store *cache.RedisVocabularyStore, target string) {
 	t.Helper()
-	entries := make([]domain.SpellingHintsEntry, 0, sharedTrigramVocabularySize+1)
+	entries := make([]core.SpellingHintsEntry, 0, sharedTrigramVocabularySize+1)
 	entries = append(entries, vocabTrack(target))
 	for i := range sharedTrigramVocabularySize {
 		entries = append(entries, vocabTrack(fmt.Sprintf("the%05d", i)))
@@ -299,11 +299,11 @@ func seedSharedTrigramVocabulary(t *testing.T, store *cache.RedisVocabularyStore
 	}
 }
 
-func vocabTrack(norm string) domain.SpellingHintsEntry {
-	return domain.SpellingHintsEntry{
+func vocabTrack(norm string) core.SpellingHintsEntry {
+	return core.SpellingHintsEntry{
 		Term:       norm,
 		TermNorm:   norm,
-		Kind:       domain.VocabKindTrack,
+		Kind:       core.VocabKindTrack,
 		Popularity: 1,
 	}
 }

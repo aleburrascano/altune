@@ -1,7 +1,7 @@
 package fansheets
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"strings"
 )
 
@@ -53,8 +53,8 @@ func streamingAnswer(text string) string {
 	return ""
 }
 
-func releasedLink(raw string) (domain.AudioLink, bool) {
-	if link, ok := domain.YouTubeLink(raw); ok {
+func releasedLink(raw string) (core.AudioLink, bool) {
+	if link, ok := core.YouTubeLink(raw); ok {
 		return link, true
 	}
 	return audioLink(raw)

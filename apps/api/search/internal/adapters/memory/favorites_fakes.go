@@ -1,37 +1,37 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/ids"
 	"context"
 )
 
 type FakeFavoritesRepo struct {
-	Favorites []domain.Favorite
+	Favorites []core.Favorite
 	Err       error
-	Added     []domain.Favorite
+	Added     []core.Favorite
 	Removed   []string
 	ListCalls int
 }
 
-func (f *FakeFavoritesRepo) Add(_ context.Context, _ ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
+func (f *FakeFavoritesRepo) Add(_ context.Context, _ ids.UserId, fav core.Favorite) (core.Favorite, error) {
 	f.Added = append(f.Added, fav)
 	return fav, f.Err
 }
 
-func (f *FakeFavoritesRepo) Remove(_ context.Context, _ ids.UserId, kind domain.ResultKind, key string) error {
+func (f *FakeFavoritesRepo) Remove(_ context.Context, _ ids.UserId, kind core.ResultKind, key string) error {
 	f.Removed = append(f.Removed, kind.String()+"|"+key)
 	return f.Err
 }
 
-func (f *FakeFavoritesRepo) ListForUser(_ context.Context, _ ids.UserId) ([]domain.Favorite, error) {
+func (f *FakeFavoritesRepo) ListForUser(_ context.Context, _ ids.UserId) ([]core.Favorite, error) {
 	f.ListCalls++
 	return f.Favorites, f.Err
 }
 
-func Subtitles(results []domain.SearchResult) []string {
+func Subtitles(results []core.SearchResult) []string {
 	out := make([]string, len(results))
 	for i, r := range results {
 		out[i] = r.Subtitle
@@ -39,18 +39,18 @@ func Subtitles(results []domain.SearchResult) []string {
 	return out
 }
 
-func FavoriteOf(kind domain.ResultKind, title, subtitle string) domain.Favorite {
-	return domain.Favorite{
+func FavoriteOf(kind core.ResultKind, title, subtitle string) core.Favorite {
+	return core.Favorite{
 		Kind:     kind,
-		Key:      domain.FavoriteKey(kind, title, subtitle),
+		Key:      core.FavoriteKey(kind, title, subtitle),
 		Title:    title,
 		Subtitle: subtitle,
 	}
 }
 
-func NewFavorites(t TB, repo ports.FavoritesRepository) *service.FavoritesService {
+func NewFavorites(t TB, repo ports.FavoritesRepository) *shell.FavoritesService {
 	t.Helper()
-	svc, err := service.NewFavoritesService(repo)
+	svc, err := shell.NewFavoritesService(repo)
 	if err != nil {
 		t.Fatalf("favorites.NewFavoritesService: %v", err)
 	}

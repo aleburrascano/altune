@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -45,10 +45,10 @@ func countFavorites(t *testing.T, pool *pgxpool.Pool, userId ids.UserId) int {
 	return n
 }
 
-func albumFavorite(title string) domain.Favorite {
-	return domain.Favorite{
-		Kind:  domain.ResultKindAlbum,
-		Key:   domain.FavoriteKey(domain.ResultKindAlbum, title, ""),
+func albumFavorite(title string) core.Favorite {
+	return core.Favorite{
+		Kind:  core.ResultKindAlbum,
+		Key:   core.FavoriteKey(core.ResultKindAlbum, title, ""),
 		Title: title,
 	}
 }
@@ -60,7 +60,7 @@ func TestPostgresFavoritesRepo_AddRefusesANewRowAtThePerUserCap(t *testing.T) {
 
 	_, err := repo.Add(t.Context(), userId, albumFavorite("one too many"))
 
-	if !errors.Is(err, domain.ErrFavoritesFull) {
+	if !errors.Is(err, core.ErrFavoritesFull) {
 		t.Fatalf("Add at the cap = %v, want ErrFavoritesFull", err)
 	}
 	if got := countFavorites(t, pool, userId); got != ports.MaxFavoritesPerUser {

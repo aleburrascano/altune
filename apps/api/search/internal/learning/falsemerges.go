@@ -1,7 +1,7 @@
 package learning
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"fmt"
 	"io"
@@ -14,7 +14,7 @@ type FalseMerges struct {
 	Examples []Duplicate
 }
 
-func (f *FalseMerges) observe(queryNorm string, served []domain.SearchResult, input [][]domain.SearchResult, recordings domain.RecordingIndex) {
+func (f *FalseMerges) observe(queryNorm string, served []core.SearchResult, input [][]core.SearchResult, recordings core.RecordingIndex) {
 	if len(recordings) == 0 {
 		return
 	}
@@ -29,7 +29,7 @@ func (f *FalseMerges) observe(queryNorm string, served []domain.SearchResult, in
 	f.Checked++
 	merged := 0
 	for _, r := range served {
-		if r.Kind != domain.ResultKindTrack {
+		if r.Kind != core.ResultKindTrack {
 			continue
 		}
 		first, second, found := differentRecordings(r, isrcOf, recordings)
@@ -56,7 +56,7 @@ func writeFalseMerges(w io.Writer, label string, f FalseMerges) {
 	writeExamples(w, f.Examples)
 }
 
-func differentRecordings(r domain.SearchResult, isrcOf map[string]string, recordings domain.RecordingIndex) (first, second string, found bool) {
+func differentRecordings(r core.SearchResult, isrcOf map[string]string, recordings core.RecordingIndex) (first, second string, found bool) {
 	var isrcs []string
 	for _, key := range sourceKeys(r) {
 		if isrc := isrcOf[key]; isrc != "" {

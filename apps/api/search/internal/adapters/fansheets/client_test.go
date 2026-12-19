@@ -3,7 +3,7 @@ package fansheets_test
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/fansheets"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"context"
@@ -120,7 +120,7 @@ func (s *sheetsServer) httpClient() *http.Client {
 }
 
 func (s *sheetsServer) client(t *testing.T, cache *fakeIndexCache) interface {
-	ArtistSongs(context.Context, string) ([]domain.UnreleasedSong, error)
+	ArtistSongs(context.Context, string) ([]core.UnreleasedSong, error)
 	Artists(context.Context) ([]string, error)
 } {
 	t.Helper()
@@ -142,7 +142,7 @@ func newTrackersClient(t *testing.T, httpClient *http.Client, index ports.Tracke
 func TestNewClient_RefusesAMissingIndexCache(t *testing.T) {
 	client, err := fansheets.NewClient((&http.Client{}), testKey, "hub", nil)
 
-	if client != nil || !errors.Is(err, domain.ErrTrackerSheetCollaboratorRequired) {
+	if client != nil || !errors.Is(err, core.ErrTrackerSheetCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping fansheets.ErrCollaboratorRequired", client, err)
 	}
 }
@@ -313,7 +313,7 @@ func TestClient_KeepsTheUnreleasedSongsWhenTheReleasedTabFails(t *testing.T) {
 	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
 	srv.released, srv.releasedCode = []byte(`{}`), http.StatusInternalServerError
 	songs, err := srv.client(t, nil).ArtistSongs(t.Context(), "Ken Carson")
-	if !errors.Is(err, domain.ErrTrackerPartial) || len(songs) != 4 {
+	if !errors.Is(err, core.ErrTrackerPartial) || len(songs) != 4 {
 		t.Errorf("ArtistSongs = %d songs, err %v; want the 4 unreleased songs and a partial error", len(songs), err)
 	}
 }

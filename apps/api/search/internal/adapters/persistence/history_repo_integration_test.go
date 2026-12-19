@@ -3,8 +3,8 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -22,7 +22,7 @@ import (
 
 func seedHistoryEntry(t *testing.T, repo *persistence.PostgresSearchHistoryRepository, userId ids.UserId, query string, at time.Time) {
 	t.Helper()
-	entry := &domain.SearchHistoryEntry{
+	entry := &core.SearchHistoryEntry{
 		ID:         ids.NewEntityId(),
 		UserId:     userId,
 		Query:      query,
@@ -128,9 +128,9 @@ func seedSearchTextOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, queryN
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	searchID := ids.Real().String()
 	performSearch(t, store, owner, queryNorm, searchID)
-	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-		UserId: owner, Type: domain.InteractionTypeResultClicked, SearchId: domain.SearchID(searchID),
-		Payload: memory.Payload(map[string]any{domain.PayloadKeyResultSignature: "sig " + queryNorm}),
+	appendOrFatal(t.Context(), t, store, core.InteractionEvent{
+		UserId: owner, Type: core.InteractionTypeResultClicked, SearchId: core.SearchID(searchID),
+		Payload: memory.Payload(map[string]any{core.PayloadKeyResultSignature: "sig " + queryNorm}),
 	})
 	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, queryNorm, clock.Now().UTC())
 	return searchID
@@ -196,10 +196,10 @@ func TestClearSearchHistory_ALateEventCannotRestoreTheErasedText(t *testing.T) {
 	searchID := seedSearchTextOf(t, pool, owner, queryNorm)
 	clearSearchHistoryOf(t, pool, owner)
 
-	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
-		UserId: owner, Type: domain.InteractionTypePlay, SearchId: domain.SearchID(searchID),
+	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), core.InteractionEvent{
+		UserId: owner, Type: core.InteractionTypePlay, SearchId: core.SearchID(searchID),
 		QueryNorm: queryNorm,
-		Payload:   memory.Payload(map[string]any{domain.PayloadKeyResultSignature: "sig " + suffix}),
+		Payload:   memory.Payload(map[string]any{core.PayloadKeyResultSignature: "sig " + suffix}),
 	})
 
 	if got := storedSearchTextsOf(t, pool, owner); len(got) != 0 {
@@ -229,9 +229,9 @@ func TestClearSearchHistory_ALateSearchPerformedEventKeepsNoSearchText(t *testin
 	began := clock.Now().UTC().Add(-time.Second)
 
 	clearSearchHistoryOf(t, pool, owner)
-	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
-		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: began,
-		QueryNorm: "late event " + ids.Real().String()[:8], SearchId: domain.SearchID(ids.Real().String()),
+	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), core.InteractionEvent{
+		UserId: owner, Type: core.InteractionTypeSearchPerformed, OccurredAt: began,
+		QueryNorm: "late event " + ids.Real().String()[:8], SearchId: core.SearchID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
@@ -245,19 +245,19 @@ func TestClearSearchHistory_ASearchBeginningAfterTheEraseStillRecords(t *testing
 	pool := dbtest.Pool(t)
 	owner := newClearHistoryTestUser(t, pool)
 	clearSearchHistoryOf(t, pool, owner)
-	query, err := domain.NewSearchQuery("after erase", domain.AllKinds(), 10)
+	query, err := core.NewSearchQuery("after erase", core.AllKinds(), 10)
 	if err != nil {
 		t.Fatalf("NewSearchQuery: %v", err)
 	}
 
-	recorder, err := service.NewRecordSearchHistoryService(persistence.NewPostgresSearchHistoryRepository(pool), clock.Now, ids.Real)
+	recorder, err := shell.NewRecordSearchHistoryService(persistence.NewPostgresSearchHistoryRepository(pool), clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewRecordSearchHistoryService: %v", err)
 	}
 	recorder.Record(t.Context(), owner, query, "after erase", clock.Now().UTC())
-	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
-		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: clock.Now().UTC(),
-		QueryNorm: "after erase", SearchId: domain.SearchID(ids.Real().String()),
+	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), core.InteractionEvent{
+		UserId: owner, Type: core.InteractionTypeSearchPerformed, OccurredAt: clock.Now().UTC(),
+		QueryNorm: "after erase", SearchId: core.SearchID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
@@ -320,14 +320,14 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 
 	written := make(chan error, 2)
 	go func() {
-		written <- persistence.NewPostgresSearchHistoryRepository(pool).Insert(ctx, &domain.SearchHistoryEntry{
+		written <- persistence.NewPostgresSearchHistoryRepository(pool).Insert(ctx, &core.SearchHistoryEntry{
 			ID: ids.NewEntityId(), UserId: owner, Query: "racing " + suffix, QueryNorm: "racing " + suffix, ExecutedAt: began,
 		})
 	}()
 	go func() {
-		written <- persistence.NewPostgresEventStore(pool, clock.Now).Append(ctx, domain.InteractionEvent{
-			UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: began,
-			QueryNorm: "racing " + suffix, SearchId: domain.SearchID(ids.Real().String()),
+		written <- persistence.NewPostgresEventStore(pool, clock.Now).Append(ctx, core.InteractionEvent{
+			UserId: owner, Type: core.InteractionTypeSearchPerformed, OccurredAt: began,
+			QueryNorm: "racing " + suffix, SearchId: core.SearchID(ids.Real().String()),
 			Payload: memory.Payload(map[string]any{"zero_result": false}),
 		})
 	}()
@@ -444,7 +444,7 @@ func TestPostgresSearchHistoryRepo_Insert_ConcurrentResendsOfOneQueryLeaveOneRow
 	wg := timingtest.NewGroup(t)
 	for range concurrentResends {
 		wg.Go(t.Context(), func() {
-			errs <- repo.Insert(t.Context(), &domain.SearchHistoryEntry{
+			errs <- repo.Insert(t.Context(), &core.SearchHistoryEntry{
 				ID: ids.NewEntityId(), UserId: owner, Query: "race radiohead", QueryNorm: "race radiohead", ExecutedAt: at,
 			})
 		})

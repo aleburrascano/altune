@@ -3,7 +3,7 @@ package learning
 import (
 	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/votesmodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"fmt"
@@ -28,7 +28,7 @@ func (r modelSteps) liveModels(ctx context.Context) (MatcherLive, VotesLive, err
 }
 
 func (r modelSteps) liveMatcher(ctx context.Context) (MatcherLive, error) {
-	served, err := ServedModel(ctx, r.d.Registry, r.d.Accept, domain.ModelKindSameItem)
+	served, err := ServedModel(ctx, r.d.Registry, r.d.Accept, core.ModelKindSameItem)
 	if err != nil {
 		return MatcherLive{}, err
 	}
@@ -45,7 +45,7 @@ func (r modelSteps) liveMatcher(ctx context.Context) (MatcherLive, error) {
 }
 
 func (r modelSteps) liveVotes(ctx context.Context, matcher MatcherLive) (VotesLive, error) {
-	served, err := ServedModel(ctx, r.d.Registry, r.d.Accept, domain.ModelKindVotes)
+	served, err := ServedModel(ctx, r.d.Registry, r.d.Accept, core.ModelKindVotes)
 	if err != nil {
 		return VotesLive{}, err
 	}
@@ -61,7 +61,7 @@ func (r modelSteps) liveVotes(ctx context.Context, matcher MatcherLive) (VotesLi
 	return VotesLive{Document: doc, Votes: votes, Matcher: matcher.Matcher, Served: served}, nil
 }
 
-func servedMatcherOf(encoded []byte, fallback domain.Matcher) domain.Matcher {
+func servedMatcherOf(encoded []byte, fallback core.Matcher) core.Matcher {
 	_, matcher, err := matchermodel.Parse(encoded)
 	if err != nil {
 		return fallback
@@ -74,11 +74,11 @@ func withGate(s step, g Gate) step {
 	return s
 }
 
-func idle(kind domain.ModelKind, p plan) step {
+func idle(kind core.ModelKind, p plan) step {
 	return step{kind: kind, verdict: p.String()}
 }
 
-func failed(kind domain.ModelKind, err error) step {
+func failed(kind core.ModelKind, err error) step {
 	if errors.Is(err, ErrNoNewTaps) || errors.Is(err, ErrNoSeenTaps) {
 		return step{kind: kind, verdict: "waiting: " + err.Error()}
 	}
@@ -96,27 +96,27 @@ func (r modelSteps) matcherStep(p plan, live MatcherLive, votes VotesLive, input
 		opt.Votes = votes.Votes
 		out, err := RefitMatcher(input.records, input.pages, live, input.recordings, opt, input.hash)
 		if err != nil {
-			return failed(domain.ModelKindSameItem, err)
+			return failed(core.ModelKindSameItem, err)
 		}
 		if !out.Gate.Adopt {
-			return step{kind: domain.ModelKindSameItem, verdict: out.Gate.Reason, gate: out.Gate}
+			return step{kind: core.ModelKindSameItem, verdict: out.Gate.Reason, gate: out.Gate}
 		}
 		return withGate(encodeMatcher(out.Document, input.hash, out.Gate.Reason, out.Gate.Reason), out.Gate)
 	case planUnchanged, planNoNewTaps, planPinned:
-		return idle(domain.ModelKindSameItem, p)
+		return idle(core.ModelKindSameItem, p)
 	}
-	return idle(domain.ModelKindSameItem, p)
+	return idle(core.ModelKindSameItem, p)
 }
 
 func encodeMatcher(doc matchermodel.Document, hash, reason, verdict string) step {
 	encoded, err := matchermodel.Encode(doc)
 	if err != nil {
-		return failed(domain.ModelKindSameItem, err)
+		return failed(core.ModelKindSameItem, err)
 	}
 	if _, _, err := matchermodel.Parse(encoded); err != nil {
-		return failed(domain.ModelKindSameItem, err)
+		return failed(core.ModelKindSameItem, err)
 	}
-	return step{kind: domain.ModelKindSameItem, encoded: encoded, hash: hash, reason: reason, verdict: verdict}
+	return step{kind: core.ModelKindSameItem, encoded: encoded, hash: hash, reason: reason, verdict: verdict}
 }
 
 func (r modelSteps) votesStep(p plan, live VotesLive, input refitData) step {
@@ -128,25 +128,25 @@ func (r modelSteps) votesStep(p plan, live VotesLive, input refitData) step {
 	case planRefit:
 		out, err := RefitVotes(input.records, input.refusals, live, input.recordings, r.d.Votes, input.hash)
 		if err != nil {
-			return failed(domain.ModelKindVotes, err)
+			return failed(core.ModelKindVotes, err)
 		}
 		if !out.Gate.Adopt {
-			return step{kind: domain.ModelKindVotes, verdict: out.Gate.Reason, gate: out.Gate}
+			return step{kind: core.ModelKindVotes, verdict: out.Gate.Reason, gate: out.Gate}
 		}
 		return withGate(encodeVotes(out.Document, input.hash, out.Gate.Reason, out.Gate.Reason), out.Gate)
 	case planUnchanged, planNoNewTaps, planPinned:
-		return idle(domain.ModelKindVotes, p)
+		return idle(core.ModelKindVotes, p)
 	}
-	return idle(domain.ModelKindVotes, p)
+	return idle(core.ModelKindVotes, p)
 }
 
 func encodeVotes(doc votesmodel.Document, hash, reason, verdict string) step {
 	encoded, err := votesmodel.Encode(doc)
 	if err != nil {
-		return failed(domain.ModelKindVotes, err)
+		return failed(core.ModelKindVotes, err)
 	}
 	if _, _, err := votesmodel.Parse(encoded); err != nil {
-		return failed(domain.ModelKindVotes, err)
+		return failed(core.ModelKindVotes, err)
 	}
-	return step{kind: domain.ModelKindVotes, encoded: encoded, hash: hash, reason: reason, verdict: verdict}
+	return step{kind: core.ModelKindVotes, encoded: encoded, hash: hash, reason: reason, verdict: verdict}
 }

@@ -1,0 +1,193 @@
+package shell
+
+import (
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/ports"
+	"altune/api/shared/logging"
+	"altune/api/shared/music"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+)
+
+const artworkMergeBudget = 20 * time.Second
+
+type mbidOrigin bool
+
+const (
+	mbidFromCaller          mbidOrigin = false
+	mbidFromTitleResolution mbidOrigin = true
+)
+
+type DetailsService struct {
+	enricher  ports.DetailsProvider
+	artwork   ports.TaggingArtworkLookup
+	cache     ports.EnrichmentCache
+	mbidIndex ports.MBIDIndex
+}
+
+type NoArtwork struct{}
+
+func (NoArtwork) ResolveTagged(context.Context, core.ResultKind, string, string, string) (string, core.Provider, error) {
+	return "", "", nil
+}
+
+func (NoArtwork) ResolveWithIdentityTagged(context.Context, core.ResultKind, string, string, ports.ArtworkIdentity) (string, core.Provider, error) {
+	return "", "", nil
+}
+
+type NoEnrichmentCache struct{}
+
+func (NoEnrichmentCache) Get(context.Context, core.ResultKind, string) (core.MusicBrainzEnrichment, bool, error) {
+	return core.EmptyEnrichment(), false, nil
+}
+
+func (NoEnrichmentCache) Set(context.Context, core.ResultKind, string, core.MusicBrainzEnrichment) error {
+	return nil
+}
+
+func (NoEnrichmentCache) GetNegative(context.Context, core.ResultKind, string) (bool, error) {
+	return false, nil
+}
+
+func (NoEnrichmentCache) SetNegative(context.Context, core.ResultKind, string) error {
+	return nil
+}
+
+type NoDetailsMBIDIndex struct{}
+
+func (NoDetailsMBIDIndex) LookupMBID(context.Context, core.ResultKind, string) (string, bool) {
+	return "", false
+}
+
+func (NoDetailsMBIDIndex) RememberMBID(context.Context, core.ResultKind, string, string) error {
+	return nil
+}
+
+func NewEnrichmentService(
+	enricher ports.DetailsProvider,
+	artwork ports.TaggingArtworkLookup,
+	cache ports.EnrichmentCache,
+	mbidIndex ports.MBIDIndex,
+) (*DetailsService, error) {
+	for name, missing := range map[string]bool{
+		"enricher":  enricher == nil,
+		"artwork":   artwork == nil,
+		"cache":     cache == nil,
+		"mbidIndex": mbidIndex == nil,
+	} {
+		if missing {
+			return nil, fmt.Errorf("%w: %s is nil", core.ErrDetailsCollaboratorRequired, name)
+		}
+	}
+	return &DetailsService{enricher: enricher, artwork: artwork, cache: cache, mbidIndex: mbidIndex}, nil
+}
+
+func (s *DetailsService) Execute(
+	ctx context.Context,
+	kind core.ResultKind,
+	title, subtitle, mbidParam string,
+) (core.MusicBrainzEnrichment, error) {
+	if mbidParam != "" {
+		return s.lookup(ctx, kind, title, subtitle, mbidParam, mbidFromCaller)
+	}
+
+	nameKey := music.MatchKey(title, subtitle)
+	return CachedLookup(ctx, mbResolutionMemo{cache: s.cache, kind: kind}, nameKey, core.EmptyEnrichment(),
+		func(ctx context.Context) (core.MusicBrainzEnrichment, bool, error) {
+			mbid, err := s.enricher.ResolveMBID(ctx, kind, title, subtitle)
+			if err != nil {
+				return core.EmptyEnrichment(), false, fmt.Errorf("resolve the musicbrainz id of %s %q: %w", kind, title, err)
+			}
+			if mbid == "" {
+				return core.EmptyEnrichment(), false, nil
+			}
+			_ = s.mbidIndex.RememberMBID(ctx, kind, nameKey, mbid)
+			e, err := s.lookup(ctx, kind, title, subtitle, mbid, mbidFromTitleResolution)
+			if err != nil {
+				return e, false, err
+			}
+			return e, true, nil
+		})
+}
+
+func (s *DetailsService) lookup(
+	ctx context.Context,
+	kind core.ResultKind,
+	title, subtitle, mbid string,
+	origin mbidOrigin,
+) (core.MusicBrainzEnrichment, error) {
+	if cached, found, _ := s.cache.Get(ctx, kind, mbid); found {
+		return cached, nil
+	}
+
+	e, err := s.enricher.Lookup(ctx, kind, mbid)
+	if err != nil {
+		return core.EmptyEnrichment(), degraded(fmt.Errorf("look up musicbrainz %s %s: %w", kind, mbid, err))
+	}
+
+	artworkErr := s.mergeArtwork(ctx, &e, kind, title, subtitle, mbid, origin)
+	if ports.IsUnverifiedArtworkMiss(e.ArtworkURL, artworkErr) {
+		slog.WarnContext(ctx, "enrichment.not_cached_degraded",
+			"kind", kind.String(), "mbid", mbid, logging.KeyError, artworkErr)
+		return e, nil
+	}
+
+	if err := s.cache.Set(ctx, kind, mbid, e); err != nil {
+		slog.WarnContext(ctx, "enrichment.cache_set_failed", "kind", kind.String(), "mbid", mbid, logging.KeyError, err)
+	}
+	return e, nil
+}
+
+func (s *DetailsService) mergeArtwork(
+	ctx context.Context,
+	e *core.MusicBrainzEnrichment,
+	kind core.ResultKind,
+	title, subtitle, mbid string,
+	origin mbidOrigin,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, artworkMergeBudget)
+	defer cancel()
+
+	id := ports.ArtworkIdentity{MBID: mbid, ExternalIDs: e.ExternalIDs}
+	idURL, _, idErr := s.artwork.ResolveWithIdentityTagged(ctx, kind, title, subtitle, id)
+	if idURL != "" {
+		e.ArtworkURL = idURL
+		return nil
+	}
+	if origin == mbidFromCaller {
+		return idErr
+	}
+	nameURL, _, nameErr := s.artwork.ResolveTagged(ctx, kind, title, subtitle, mbid)
+	if nameURL != "" {
+		e.ArtworkURL = nameURL
+		return nil
+	}
+	if nameErr == nil {
+		return nil
+	}
+	return errors.Join(idErr, nameErr)
+}
+
+type mbResolutionMemo struct {
+	cache ports.EnrichmentCache
+	kind  core.ResultKind
+}
+
+func (mbResolutionMemo) Get(context.Context, string) (core.MusicBrainzEnrichment, bool, error) {
+	return core.EmptyEnrichment(), false, nil
+}
+
+func (mbResolutionMemo) Set(context.Context, string, core.MusicBrainzEnrichment) error {
+	return nil
+}
+
+func (m mbResolutionMemo) GetNegative(ctx context.Context, nameKey string) (bool, error) {
+	return m.cache.GetNegative(ctx, m.kind, nameKey)
+}
+
+func (m mbResolutionMemo) SetNegative(ctx context.Context, nameKey string) error {
+	return m.cache.SetNegative(ctx, m.kind, nameKey)
+}

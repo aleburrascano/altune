@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -22,11 +22,11 @@ const historyResendWindow = time.Minute
 
 type HistoryRepo struct {
 	mu      sync.Mutex
-	entries []domain.SearchHistoryEntry
+	entries []core.SearchHistoryEntry
 	cleared map[ids.UserId]time.Time
 }
 
-func (r *HistoryRepo) Insert(_ context.Context, entry *domain.SearchHistoryEntry) error {
+func (r *HistoryRepo) Insert(_ context.Context, entry *core.SearchHistoryEntry) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if clearedAt, ok := r.cleared[entry.UserId]; ok && clearedAt.After(entry.ExecutedAt) {
@@ -48,17 +48,17 @@ func (r *HistoryRepo) TrimToN(_ context.Context, userId ids.UserId, n int) error
 	for _, e := range mine[:min(n, len(mine))] {
 		keep[e.ID] = true
 	}
-	r.entries = slices.DeleteFunc(r.entries, func(e domain.SearchHistoryEntry) bool {
+	r.entries = slices.DeleteFunc(r.entries, func(e core.SearchHistoryEntry) bool {
 		return e.UserId == userId && !keep[e.ID]
 	})
 	return nil
 }
 
-func (r *HistoryRepo) ListDistinctRecent(_ context.Context, userId ids.UserId, limit int) ([]*domain.SearchHistoryEntry, error) {
+func (r *HistoryRepo) ListDistinctRecent(_ context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	seen := map[string]bool{}
-	var out []*domain.SearchHistoryEntry
+	var out []*core.SearchHistoryEntry
 	for _, e := range r.newestFirstLocked(userId) {
 		if seen[e.QueryNorm] {
 			continue
@@ -79,26 +79,26 @@ func (r *HistoryRepo) EraseSearchTextForUser(_ context.Context, userId ids.UserI
 		r.cleared = map[ids.UserId]time.Time{}
 	}
 	r.cleared[userId] = clock.Now()
-	r.entries = slices.DeleteFunc(r.entries, func(e domain.SearchHistoryEntry) bool { return e.UserId == userId })
+	r.entries = slices.DeleteFunc(r.entries, func(e core.SearchHistoryEntry) bool { return e.UserId == userId })
 	return nil
 }
 
-func (r *HistoryRepo) latestLocked(userId ids.UserId) (domain.SearchHistoryEntry, bool) {
+func (r *HistoryRepo) latestLocked(userId ids.UserId) (core.SearchHistoryEntry, bool) {
 	mine := r.newestFirstLocked(userId)
 	if len(mine) == 0 {
-		return domain.SearchHistoryEntry{}, false
+		return core.SearchHistoryEntry{}, false
 	}
 	return mine[0], true
 }
 
-func (r *HistoryRepo) newestFirstLocked(userId ids.UserId) []domain.SearchHistoryEntry {
-	var mine []domain.SearchHistoryEntry
+func (r *HistoryRepo) newestFirstLocked(userId ids.UserId) []core.SearchHistoryEntry {
+	var mine []core.SearchHistoryEntry
 	for _, e := range r.entries {
 		if e.UserId == userId {
 			mine = append(mine, e)
 		}
 	}
-	slices.SortFunc(mine, func(a, b domain.SearchHistoryEntry) int {
+	slices.SortFunc(mine, func(a, b core.SearchHistoryEntry) int {
 		if c := b.ExecutedAt.Compare(a.ExecutedAt); c != 0 {
 			return c
 		}

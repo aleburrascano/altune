@@ -2,7 +2,7 @@ package wiring_test
 
 import (
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/wiring"
 	"os"
 	"slices"
@@ -46,8 +46,8 @@ func TestCommittedModel_ListsExactlyTheFeaturesTheCodeComputesAndCarriesNoText(t
 	if err != nil {
 		t.Fatalf("the committed model does not parse: %v", err)
 	}
-	if !slices.Equal(doc.Features, domain.PairFeatureNames()) {
-		t.Errorf("model features %v, code features %v", doc.Features, domain.PairFeatureNames())
+	if !slices.Equal(doc.Features, core.PairFeatureNames()) {
+		t.Errorf("model features %v, code features %v", doc.Features, core.PairFeatureNames())
 	}
 	if len(doc.TrainingDataHash) != 64 {
 		t.Errorf("training data hash %q is not a sha256 hex", doc.TrainingDataHash)

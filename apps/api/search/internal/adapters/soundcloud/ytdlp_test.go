@@ -2,7 +2,7 @@ package soundcloud_test
 
 import (
 	"altune/api/search/internal/adapters/soundcloud"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -14,8 +14,8 @@ import (
 
 func TestSoundCloudAdapter_Name(t *testing.T) {
 	adapter := soundcloud.NewSoundCloudAdapter()
-	if got := adapter.Name(); got != domain.ProviderSoundCloud {
-		t.Errorf("Name() = %v, want %v", got, domain.ProviderSoundCloud)
+	if got := adapter.Name(); got != core.ProviderSoundCloud {
+		t.Errorf("Name() = %v, want %v", got, core.ProviderSoundCloud)
 	}
 }
 
@@ -23,13 +23,13 @@ func TestSoundCloudAdapter_SupportedKinds(t *testing.T) {
 	adapter := soundcloud.NewSoundCloudAdapter()
 	kinds := adapter.SupportedKinds()
 
-	if !kinds[domain.ResultKindTrack] {
+	if !kinds[core.ResultKindTrack] {
 		t.Error("expected track to be supported")
 	}
-	if kinds[domain.ResultKindAlbum] {
+	if kinds[core.ResultKindAlbum] {
 		t.Error("expected album to NOT be supported")
 	}
-	if kinds[domain.ResultKindArtist] {
+	if kinds[core.ResultKindArtist] {
 		t.Error("expected artist to NOT be supported")
 	}
 }
@@ -43,8 +43,8 @@ func TestSoundCloudAdapter_SearchTimeout(t *testing.T) {
 
 func TestSoundCloudAdapter_Search_UnsupportedKinds(t *testing.T) {
 	adapter := soundcloud.NewSoundCloudAdapter()
-	results, err := adapter.Search(t.Context(), "test query", map[domain.ResultKind]bool{
-		domain.ResultKindAlbum: true,
+	results, err := adapter.Search(t.Context(), "test query", map[core.ResultKind]bool{
+		core.ResultKindAlbum: true,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -63,8 +63,8 @@ func TestSoundCloudAdapter_Search_ContextCancelled(t *testing.T) {
 	cancel()
 
 	adapter := soundcloud.NewSoundCloudAdapter()
-	_, err := adapter.Search(ctx, "test", map[domain.ResultKind]bool{
-		domain.ResultKindTrack: true,
+	_, err := adapter.Search(ctx, "test", map[core.ResultKind]bool{
+		core.ResultKindTrack: true,
 	})
 	if err == nil {
 		t.Fatal("expected error for cancelled context")
@@ -87,7 +87,7 @@ func awaitShedCalls(t *testing.T, errs <-chan error, want int) {
 	for shed < want {
 		select {
 		case err := <-errs:
-			if !errors.Is(err, domain.ErrYtdlpBusy) {
+			if !errors.Is(err, core.ErrYtdlpBusy) {
 				t.Fatalf("unexpected early result: %v", err)
 			}
 			shed++
@@ -106,7 +106,7 @@ func TestSoundCloudAdapter_Search_CapsConcurrentYtdlp(t *testing.T) {
 		running.Add(-1)
 		return nil, "", nil
 	})
-	kinds := map[domain.ResultKind]bool{domain.ResultKindTrack: true}
+	kinds := map[core.ResultKind]bool{core.ResultKindTrack: true}
 
 	const calls = 10
 	const slots = 3
@@ -140,7 +140,7 @@ func TestSoundCloudAdapter_Search_YtdlpEntryFillsTheTypedDuration(t *testing.T) 
 		return [][]byte{[]byte(`{"title":"Song","uploader":"Artist","duration":226.5,"webpage_url":"https://soundcloud.com/a/s","id":"1","playback_count":9}`)}, "", nil
 	})
 
-	results, err := adapter.Search(t.Context(), "q", map[domain.ResultKind]bool{domain.ResultKindTrack: true})
+	results, err := adapter.Search(t.Context(), "q", map[core.ResultKind]bool{core.ResultKindTrack: true})
 	if err != nil || len(results) != 1 {
 		t.Fatalf("Search = %d results, err %v, want one", len(results), err)
 	}

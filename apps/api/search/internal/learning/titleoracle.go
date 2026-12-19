@@ -1,7 +1,7 @@
 package learning
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"regexp"
 	"strconv"
@@ -10,7 +10,7 @@ import (
 
 var creditSplit = regexp.MustCompile(`(?i)\s*(?:,|&|;|/|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\swith\s|\sx\s)\s*`)
 
-func OracleKey(r domain.SearchResult) string {
+func OracleKey(r core.SearchResult) string {
 	title := music.NormalizeWords(r.Title)
 	if title == "" {
 		return ""

@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"fmt"
@@ -42,7 +42,7 @@ func NewVocabularyStore(
 	metaphone MetaphoneFunc,
 ) (*RedisVocabularyStore, error) {
 	if normalize == nil || metaphone == nil {
-		return nil, domain.ErrVocabularyStoreCollaboratorRequired
+		return nil, core.ErrVocabularyStoreCollaboratorRequired
 	}
 	base, err := newRedisJSON(client, signal)
 	if err != nil {
@@ -55,7 +55,7 @@ func NewVocabularyStore(
 	}, nil
 }
 
-func (s *RedisVocabularyStore) buildNorm(e domain.SpellingHintsEntry) string {
+func (s *RedisVocabularyStore) buildNorm(e core.SpellingHintsEntry) string {
 	if e.TermNorm != "" {
 		return e.TermNorm
 	}
@@ -88,7 +88,7 @@ func (s *RedisVocabularyStore) FindClosest(
 	ctx context.Context,
 	query string,
 	limit int,
-) ([]domain.SpellingHintsEntry, error) {
+) ([]core.SpellingHintsEntry, error) {
 	if s.disabled() {
 		return nil, nil
 	}
@@ -99,7 +99,7 @@ func (s *RedisVocabularyStore) fuzzySearch(
 	ctx context.Context,
 	query string,
 	limit int,
-) ([]domain.SpellingHintsEntry, error) {
+) ([]core.SpellingHintsEntry, error) {
 	norm := s.normalizeTerm(query)
 	q := NewQuery(norm)
 	if len(q.Trigrams()) == 0 {
@@ -220,7 +220,7 @@ func (s *RedisVocabularyStore) topMatchingEntries(
 	q Query,
 	limit int,
 	phoneticSet map[string]bool,
-) ([]domain.SpellingHintsEntry, error) {
+) ([]core.SpellingHintsEntry, error) {
 	survivors := survivingNorms(candidates, q, phoneticSet)
 	return topFuzzyCandidates(s.loadEntries(ctx, survivors), limit), nil
 }
@@ -243,21 +243,21 @@ func (s *RedisVocabularyStore) loadEntries(
 	return decodeFuzzyCandidates(survivors, raw)
 }
 
-func (s *RedisVocabularyStore) Add(ctx context.Context, entry domain.SpellingHintsEntry) error {
+func (s *RedisVocabularyStore) Add(ctx context.Context, entry core.SpellingHintsEntry) error {
 	if s.disabled() {
 		return nil
 	}
 	return s.indexEntry(ctx, entry)
 }
 
-func (s *RedisVocabularyStore) BulkAdd(ctx context.Context, entries []domain.SpellingHintsEntry) error {
+func (s *RedisVocabularyStore) BulkAdd(ctx context.Context, entries []core.SpellingHintsEntry) error {
 	if s.disabled() || len(entries) == 0 {
 		return nil
 	}
 	pipe := s.client.Pipeline()
 	for _, e := range entries {
 		norm := s.buildNorm(e)
-		if !domain.IsIndexableVocabularyTerm(e.Term, norm) {
+		if !core.IsIndexableVocabularyTerm(e.Term, norm) {
 			continue
 		}
 		if err := overwriteEntryInPipeline(pipe, ctx, norm, e, s.metaphone); err != nil {
@@ -276,10 +276,10 @@ func (s *RedisVocabularyStore) BulkAdd(ctx context.Context, entries []domain.Spe
 
 func (s *RedisVocabularyStore) indexEntry(
 	ctx context.Context,
-	entry domain.SpellingHintsEntry,
+	entry core.SpellingHintsEntry,
 ) error {
 	norm := s.buildNorm(entry)
-	if !domain.IsIndexableVocabularyTerm(entry.Term, norm) {
+	if !core.IsIndexableVocabularyTerm(entry.Term, norm) {
 		return nil
 	}
 	pipe := s.client.Pipeline()
@@ -356,7 +356,7 @@ func (s *RedisVocabularyStore) SuggestByPrefix(
 	ctx context.Context,
 	prefix string,
 	limit int,
-) ([]domain.SpellingHintsEntry, error) {
+) ([]core.SpellingHintsEntry, error) {
 	if s.disabled() {
 		return nil, nil
 	}
@@ -367,7 +367,7 @@ func (s *RedisVocabularyStore) prefixSearch(
 	ctx context.Context,
 	prefix string,
 	limit int,
-) ([]domain.SpellingHintsEntry, error) {
+) ([]core.SpellingHintsEntry, error) {
 	norm := s.normalizeTerm(prefix)
 	members, err := s.lexRangeMembers(ctx, norm)
 	if err != nil {
@@ -419,17 +419,17 @@ func (s *RedisVocabularyStore) membersToSortedEntries(
 	ctx context.Context,
 	members []string,
 	limit int,
-) []domain.SpellingHintsEntry {
-	entries := make([]domain.SpellingHintsEntry, 0, len(members))
+) []core.SpellingHintsEntry {
+	entries := make([]core.SpellingHintsEntry, 0, len(members))
 	for _, m := range members {
 		norm, term, kind := decodeMember(m)
 		if norm == "" {
 			continue
 		}
-		entries = append(entries, domain.SpellingHintsEntry{
+		entries = append(entries, core.SpellingHintsEntry{
 			Term:     term,
 			TermNorm: norm,
-			Kind:     domain.SpellingHintsKind(kind),
+			Kind:     core.SpellingHintsKind(kind),
 		})
 	}
 	s.attachScores(ctx, entries)
@@ -442,7 +442,7 @@ func (s *RedisVocabularyStore) membersToSortedEntries(
 	return entries
 }
 
-func (s *RedisVocabularyStore) attachScores(ctx context.Context, entries []domain.SpellingHintsEntry) {
+func (s *RedisVocabularyStore) attachScores(ctx context.Context, entries []core.SpellingHintsEntry) {
 	if len(entries) == 0 {
 		return
 	}

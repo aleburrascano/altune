@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 )
 
@@ -35,7 +35,7 @@ func (q Query) Trigrams() []string { return q.trigrams }
 
 func (q Query) Score(candidate string, sharedTrigrams int) (float64, bool) {
 	dist := music.LevenshteinDistance(q.norm, candidate)
-	if dist > domain.MaxEditDistance(q.norm) {
+	if dist > core.MaxEditDistance(q.norm) {
 		return 0, false
 	}
 	return q.combine(candidate, sharedTrigrams, dist, 0), true
@@ -46,7 +46,7 @@ func (q Query) ScorePhonetic(candidate string, sharedTrigrams int) float64 {
 }
 
 func (q Query) combine(candidate string, sharedTrigrams, dist int, phonetic float64) float64 {
-	return domain.SpellingHintsMatchScore(
+	return core.SpellingHintsMatchScore(
 		jaccardCoefficient(sharedTrigrams, len(q.trigrams), len(Trigrams(candidate))),
 		editSimilarity(q.norm, candidate, dist),
 		phonetic,

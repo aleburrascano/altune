@@ -3,9 +3,9 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
 	"net/http"
@@ -23,20 +23,20 @@ const radioheadMBID = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
 func paramValidationRouter(t *testing.T) chi.Router {
 	t.Helper()
 	bg := memory.NewTracker(t)
-	albumProviders := map[domain.Provider]ports.AlbumContentProvider{
-		domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
+	albumProviders := map[core.Provider]ports.AlbumContentProvider{
+		core.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
 	}
-	artistProviders := map[domain.Provider]ports.ArtistContentProvider{
-		domain.ProviderDeezer: &memory.ArtistContentProvider{Albums: seedTracks(3)},
+	artistProviders := map[core.Provider]ports.ArtistContentProvider{
+		core.ProviderDeezer: &memory.ArtistContentProvider{Albums: seedTracks(3)},
 	}
 	historyRepo := &fakeSearchHistoryRepo{}
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Search:       searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{&fakeSearchProvider{name: domain.ProviderDeezer}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = historyRepo }),
+		Search:       searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{&fakeSearchProvider{name: core.ProviderDeezer}}, shell.NewCircuitBreaker(clock.Now), func(c *shell.Collaborators) { c.History = historyRepo }),
 		History:      memory.NewListHistory(t, historyRepo),
 		ClearHistory: memory.NewClearHistory(t, historyRepo),
 		Album:        searchtest.NewAlbumTracks(t, albumProviders),
 		Artist:       searchtest.NewArtistContent(t, artistProviders),
-		Enrich:       mustEnrichment(service.NewEnrichmentService(&fakeMetadataEnricher{}, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{})),
+		Enrich:       mustEnrichment(shell.NewEnrichmentService(&fakeMetadataEnricher{}, shell.NoArtwork{}, shell.NoEnrichmentCache{}, shell.NoDetailsMBIDIndex{})),
 	}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -119,30 +119,30 @@ func TestEnrichment_CanonicalMBIDAndBoundedNamesStillServe(t *testing.T) {
 
 var realProviderIDs = []struct {
 	name       string
-	provider   domain.Provider
+	provider   core.Provider
 	externalID string
 }{
-	{"deezer artist id", domain.ProviderDeezer, "27"},
-	{"itunes artist id", domain.ProviderITunes, "159260351"},
-	{"apple music artist id", domain.ProviderAppleMusic, "1258279972"},
-	{"soundcloud user id", domain.ProviderSoundCloud, "3207"},
-	{"spotify base62 id", domain.ProviderSpotify, "4Z8W4fKeB5YxbusRsdQVPb"},
-	{"spotify uri", domain.ProviderSpotify, "spotify:artist:4Z8W4fKeB5YxbusRsdQVPb"},
-	{"musicbrainz uuid", domain.ProviderMusicBrainz, radioheadMBID},
-	{"youtube channel id", domain.ProviderYouTube, "UCmMUZbaYdNH0bEd1PAlAqsA"},
-	{"youtube browse id", domain.ProviderYouTube, "MPREb_4pL8gzRtw1p"},
-	{"theaudiodb artist id", domain.ProviderTheAudioDB, "111239"},
-	{"discogs artist id", domain.ProviderDiscogs, "3840"},
+	{"deezer artist id", core.ProviderDeezer, "27"},
+	{"itunes artist id", core.ProviderITunes, "159260351"},
+	{"apple music artist id", core.ProviderAppleMusic, "1258279972"},
+	{"soundcloud user id", core.ProviderSoundCloud, "3207"},
+	{"spotify base62 id", core.ProviderSpotify, "4Z8W4fKeB5YxbusRsdQVPb"},
+	{"spotify uri", core.ProviderSpotify, "spotify:artist:4Z8W4fKeB5YxbusRsdQVPb"},
+	{"musicbrainz uuid", core.ProviderMusicBrainz, radioheadMBID},
+	{"youtube channel id", core.ProviderYouTube, "UCmMUZbaYdNH0bEd1PAlAqsA"},
+	{"youtube browse id", core.ProviderYouTube, "MPREb_4pL8gzRtw1p"},
+	{"theaudiodb artist id", core.ProviderTheAudioDB, "111239"},
+	{"discogs artist id", core.ProviderDiscogs, "3840"},
 }
 
 func allProvidersArtistRouter(t *testing.T) chi.Router {
 	t.Helper()
-	artistProviders := make(map[domain.Provider]ports.ArtistContentProvider, len(realProviderIDs))
+	artistProviders := make(map[core.Provider]ports.ArtistContentProvider, len(realProviderIDs))
 	for _, c := range realProviderIDs {
 		artistProviders[c.provider] = &memory.ArtistContentProvider{Albums: seedTracks(1)}
 	}
 	return buildDiscoveryRouter(t,
-		&fakeSearchProvider{name: domain.ProviderDeezer}, &fakeSearchHistoryRepo{}, nil, artistProviders)
+		&fakeSearchProvider{name: core.ProviderDeezer}, &fakeSearchHistoryRepo{}, nil, artistProviders)
 }
 
 func TestContentIDs_RealProviderIDsStillServe(t *testing.T) {

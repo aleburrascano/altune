@@ -1,0 +1,108 @@
+package shell
+
+import (
+	"altune/api/search/internal/core"
+	"altune/api/shared/music"
+)
+
+func DropCollabArtistCards(results []core.SearchResult) []core.SearchResult {
+	fans := make(map[string]int64)
+	for _, r := range results {
+		if r.Kind == core.ResultKindArtist {
+			name := core.MatchName(r.Title)
+			fans[name] = max(fans[name], r.FanCount)
+		}
+	}
+	out := make([]core.SearchResult, 0, len(results))
+	for _, r := range results {
+		if r.Kind != core.ResultKindArtist || !isCollabOfListedArtist(r, fans) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func isCollabOfListedArtist(card core.SearchResult, fans map[string]int64) bool {
+	if card.Extras.TopPick || !onlyFromDeezer(card) {
+		return false
+	}
+	names := core.CreditNames(card.Title)
+	if len(names) < 2 {
+		return false
+	}
+	for _, name := range names {
+		if soloFans, listed := fans[name]; listed && soloFans > card.FanCount {
+			return true
+		}
+	}
+	return false
+}
+
+func onlyFromDeezer(r core.SearchResult) bool {
+	provs := providersOf(r)
+	return len(provs) == 1 && provs[core.ProviderDeezer]
+}
+
+func CollapseArtistDuplicates(results []core.SearchResult) []core.SearchResult {
+	type group struct {
+		primaryIdx int
+		primaryPop float64
+		otherIdxs  []int
+	}
+	groups := make(map[string]*group)
+	order := []string{}
+
+	for i, r := range results {
+		if r.Kind != core.ResultKindArtist {
+			continue
+		}
+		key := music.NormalizeForMatch(r.Title)
+		pop := r.Popularity
+		g, exists := groups[key]
+		switch {
+		case !exists:
+			groups[key] = &group{primaryIdx: i, primaryPop: pop}
+			order = append(order, key)
+		case pop > g.primaryPop:
+			g.otherIdxs = append(g.otherIdxs, g.primaryIdx)
+			g.primaryIdx = i
+			g.primaryPop = pop
+		default:
+			g.otherIdxs = append(g.otherIdxs, i)
+		}
+	}
+
+	remove := make(map[int]bool)
+	for _, norm := range order {
+		g := groups[norm]
+		if len(g.otherIdxs) == 0 {
+			continue
+		}
+		collapsedList := make([]core.CollapsedArtistSummary, len(g.otherIdxs))
+		for j, idx := range g.otherIdxs {
+			other := results[idx]
+			other.Extras = other.Extras.WithResult(other)
+			collapsedList[j] = core.CollapsedArtistSummary{
+				Title:    other.Title,
+				Subtitle: other.Subtitle,
+				ImageURL: other.ImageURL,
+				Sources:  other.Sources,
+				Extras:   other.Extras,
+			}
+			remove[idx] = true
+		}
+		results[g.primaryIdx].Extras.CollapsedArtists = collapsedList
+	}
+
+	if len(remove) == 0 {
+		return results
+	}
+
+	out := make([]core.SearchResult, 0, len(results)-len(remove))
+	for i, r := range results {
+		if !remove[i] {
+			out = append(out, r)
+		}
+	}
+	return out
+}

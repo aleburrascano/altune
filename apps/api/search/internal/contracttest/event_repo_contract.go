@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -37,21 +37,21 @@ func EventRepoContract(t *testing.T, newRepo func(t *testing.T) EventRepoUnderTe
 
 func uniqueQuery() string { return "contract-" + uuid.NewString() }
 
-func appendEventOrFail(t *testing.T, r EventRepoUnderTest, event domain.InteractionEvent) {
+func appendEventOrFail(t *testing.T, r EventRepoUnderTest, event core.InteractionEvent) {
 	t.Helper()
 	if err := r.Append(t.Context(), event); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 }
 
-func searchEvent(user ids.UserId, query string, zeroResult bool, at time.Time) domain.InteractionEvent {
-	return domain.InteractionEvent{
+func searchEvent(user ids.UserId, query string, zeroResult bool, at time.Time) core.InteractionEvent {
+	return core.InteractionEvent{
 		UserId:     user,
-		Type:       domain.InteractionTypeSearchPerformed,
+		Type:       core.InteractionTypeSearchPerformed,
 		QueryNorm:  query,
-		SearchId:   domain.SearchID(uuid.NewString()),
+		SearchId:   core.SearchID(uuid.NewString()),
 		OccurredAt: at,
-		Payload:    domain.EventPayload{domain.PayloadKeyZeroResult: json.RawMessage(strconv.FormatBool(zeroResult))},
+		Payload:    core.EventPayload{core.PayloadKeyZeroResult: json.RawMessage(strconv.FormatBool(zeroResult))},
 	}
 }
 
@@ -127,7 +127,7 @@ func contractOldSearchIsOutsideTheWindow(t *testing.T, r EventRepoUnderTest) {
 func contractEventIdIsIdempotent(t *testing.T, r EventRepoUnderTest) {
 	user, query := r.NewUser(t), uniqueQuery()
 	event := searchEvent(user, query, true, clock.Now())
-	event.EventId = domain.EventID(uuid.NewString())
+	event.EventId = core.EventID(uuid.NewString())
 
 	appendEventOrFail(t, r, event)
 	appendEventOrFail(t, r, event)

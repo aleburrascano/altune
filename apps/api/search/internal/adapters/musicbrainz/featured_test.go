@@ -1,7 +1,7 @@
 package musicbrainz_test
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"fmt"
 	"strings"
 	"testing"
@@ -21,7 +21,7 @@ func recordingCreditedTo(credits ...credit) string {
 	return `{"id": "rec-1", "title": "Song", "artist-credit": [` + strings.Join(refs, ",") + `]}`
 }
 
-func featuredOn(t *testing.T, credits ...credit) []domain.FeaturedArtist {
+func featuredOn(t *testing.T, credits ...credit) []core.FeaturedArtist {
 	t.Helper()
 	results := trackSearchResults(t, recordingCreditedTo(credits...))
 	if len(results) != 1 {
@@ -52,7 +52,7 @@ func TestMusicBrainzAdapter_SearchStructured_featuredArtistsFollowTheFeatJoinPhr
 				t.Fatalf("got %d featured, want %d (%v)", len(got), len(tt.want), got)
 			}
 			for i, w := range tt.want {
-				if got[i].Name != w || got[i].Role != domain.RoleFeatured {
+				if got[i].Name != w || got[i].Role != core.RoleFeatured {
 					t.Errorf("featured[%d] = %+v, want %q as featured", i, got[i], w)
 				}
 			}

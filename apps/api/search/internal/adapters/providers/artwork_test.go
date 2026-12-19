@@ -3,7 +3,7 @@ package providers_test
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"testing"
@@ -18,12 +18,12 @@ func TestArtworkFailure(t *testing.T) {
 	}{
 		{name: "404 is a miss", err: outbound.StatusError{Status: 404}, wantMiss: true},
 		{name: "400 is a miss", err: outbound.StatusError{Status: 400}, wantMiss: true},
-		{name: "410 is refused", err: outbound.StatusError{Status: 410}, wantIs: []error{domain.ErrArtworkUnavailable}},
-		{name: "context canceled", err: context.Canceled, wantIs: []error{domain.ErrArtworkUnavailable, context.Canceled}},
+		{name: "410 is refused", err: outbound.StatusError{Status: 410}, wantIs: []error{core.ErrArtworkUnavailable}},
+		{name: "context canceled", err: context.Canceled, wantIs: []error{core.ErrArtworkUnavailable, context.Canceled}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := providers.ArtworkFailure(domain.ProviderCoverArtArchive, tt.err)
+			got, err := providers.ArtworkFailure(core.ProviderCoverArtArchive, tt.err)
 			if got != "" {
 				t.Errorf("url = %q, want empty", got)
 			}

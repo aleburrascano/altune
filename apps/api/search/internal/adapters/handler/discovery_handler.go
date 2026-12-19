@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"context"
@@ -28,14 +28,14 @@ type DiscoveryHandler struct {
 }
 
 type DetailEnrichers struct {
-	Deezer *service.DeezerEnrichmentService
-	Lyrics *service.LyricsService
+	Deezer *shell.DeezerEnrichmentService
+	Lyrics *shell.LyricsService
 }
 
 type UnreleasedReader interface {
 	Search(ctx context.Context, query string) ([]ports.UnreleasedHit, error)
-	Lookup(ctx context.Context, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (service.Lookup, error)
-	Warm(ctx context.Context, artists []service.ArtistToRefresh)
+	Lookup(ctx context.Context, provider core.Provider, externalID, artistName string, known map[core.Provider]string) (shell.Lookup, error)
+	Warm(ctx context.Context, artists []shell.ArtistToRefresh)
 }
 
 type NoUnreleased struct{}
@@ -44,11 +44,11 @@ func (NoUnreleased) Search(context.Context, string) ([]ports.UnreleasedHit, erro
 	return []ports.UnreleasedHit{}, nil
 }
 
-func (NoUnreleased) Lookup(context.Context, domain.Provider, string, string, map[domain.Provider]string) (service.Lookup, error) {
-	return service.Lookup{}, nil
+func (NoUnreleased) Lookup(context.Context, core.Provider, string, string, map[core.Provider]string) (shell.Lookup, error) {
+	return shell.Lookup{}, nil
 }
 
-func (NoUnreleased) Warm(context.Context, []service.ArtistToRefresh) {}
+func (NoUnreleased) Warm(context.Context, []shell.ArtistToRefresh) {}
 
 type ClientEventSink interface {
 	Emit(ctx context.Context, event telemetry.ClientEvent)
@@ -59,17 +59,17 @@ type NoClientEvents struct{}
 func (NoClientEvents) Emit(context.Context, telemetry.ClientEvent) {}
 
 type DiscoveryServices struct {
-	Search        *service.SearchService
-	History       *service.ListSearchHistoryService
-	RecordHistory *service.RecordSearchHistoryService
-	ClearHistory  *service.ClearSearchHistoryService
-	Album         *service.GetAlbumTracksService
-	Artist        *service.GetArtistContentService
-	Related       *service.GetRelatedTracksService
+	Search        *shell.SearchService
+	History       *shell.ListSearchHistoryService
+	RecordHistory *shell.RecordSearchHistoryService
+	ClearHistory  *shell.ClearSearchHistoryService
+	Album         *shell.GetAlbumTracksService
+	Artist        *shell.GetArtistContentService
+	Related       *shell.GetRelatedTracksService
 	Enrich        Enricher
-	Suggest       *service.SuggestService
-	Event         *service.RecordEventService
-	Favorites     *service.FavoritesService
+	Suggest       *shell.SuggestService
+	Event         *shell.RecordEventService
+	Favorites     *shell.FavoritesService
 	Unreleased    UnreleasedReader
 	Enrichers     DetailEnrichers
 	Ownership     OwnershipStamper
@@ -119,10 +119,10 @@ func MustNewDiscoveryHandler(svcs DiscoveryServices, now clock.Func) *DiscoveryH
 
 func NewDiscoveryHandler(svcs DiscoveryServices, now clock.Func) (*DiscoveryHandler, error) {
 	if now == nil {
-		return nil, domain.ErrHandlerClockRequired
+		return nil, core.ErrHandlerClockRequired
 	}
 	if names := svcs.missing(); len(names) > 0 {
-		return nil, fmt.Errorf("%w: missing %s", domain.ErrHandlerServiceRequired, strings.Join(names, ", "))
+		return nil, fmt.Errorf("%w: missing %s", core.ErrHandlerServiceRequired, strings.Join(names, ", "))
 	}
 	ownership := &ownershipStamp{stamper: svcs.Ownership}
 	h := &DiscoveryHandler{
@@ -165,7 +165,7 @@ func NewDiscoveryHandler(svcs DiscoveryServices, now clock.Func) (*DiscoveryHand
 
 func (h *DiscoveryHandler) AttachOwnership(stamper OwnershipStamper) error {
 	if stamper == nil {
-		return domain.ErrOwnershipRequired
+		return core.ErrOwnershipRequired
 	}
 	h.ownership.stamper = stamper
 	return nil

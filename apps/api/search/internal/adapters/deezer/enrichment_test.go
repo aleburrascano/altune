@@ -3,7 +3,7 @@ package deezer_test
 import (
 	"altune/api/search/internal/adapters/deezer"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -33,7 +33,7 @@ func TestDeezerAdapter_ResolveAndLookupTrack(t *testing.T) {
 	defer server.Close()
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
 
-	id, err := adapter.ResolveID(t.Context(), domain.ResultKindTrack, "Eminem", "Lose Yourself")
+	id, err := adapter.ResolveID(t.Context(), core.ResultKindTrack, "Eminem", "Lose Yourself")
 	if err != nil {
 		t.Fatalf("ResolveID: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestDeezerAdapter_ResolveAndLookupTrack(t *testing.T) {
 		t.Fatalf("ResolveID: got %q, want 1109731", id)
 	}
 
-	e, err := adapter.Lookup(t.Context(), domain.ResultKindTrack, id)
+	e, err := adapter.Lookup(t.Context(), core.ResultKindTrack, id)
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestDeezerAdapter_ResolveAndLookupAlbum(t *testing.T) {
 	defer server.Close()
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
 
-	id, err := adapter.ResolveID(t.Context(), domain.ResultKindAlbum, "Daft Punk", "Discovery")
+	id, err := adapter.ResolveID(t.Context(), core.ResultKindAlbum, "Daft Punk", "Discovery")
 	if err != nil {
 		t.Fatalf("ResolveID: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestDeezerAdapter_ResolveAndLookupAlbum(t *testing.T) {
 		t.Fatalf("ResolveID: got %q, want 302127", id)
 	}
 
-	e, err := adapter.Lookup(t.Context(), domain.ResultKindAlbum, id)
+	e, err := adapter.Lookup(t.Context(), core.ResultKindAlbum, id)
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestDeezerAdapter_ArtistKindResolvesToEmpty(t *testing.T) {
 	defer server.Close()
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
 
-	id, err := adapter.ResolveID(t.Context(), domain.ResultKindArtist, "Daft Punk", "Daft Punk")
+	id, err := adapter.ResolveID(t.Context(), core.ResultKindArtist, "Daft Punk", "Daft Punk")
 	if err != nil {
 		t.Fatalf("ResolveID: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestDeezerAdapter_Resolve_PrefersXLArtwork(t *testing.T) {
 	defer server.Close()
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
 
-	img, err := adapter.Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	img, err := adapter.Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

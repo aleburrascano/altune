@@ -2,7 +2,7 @@ package cache_test
 
 import (
 	"altune/api/search/internal/adapters/cache"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,7 +31,7 @@ func lowercaseNorm(s string) string { return strings.ToLower(s) }
 
 func TestVocabularyStore_NilClient_AddReturnsNil(t *testing.T) {
 	store := newVocabularyStore(t, nil, lowercaseNorm, cache.NoMetaphone)
-	err := store.Add(t.Context(), domain.SpellingHintsEntry{
+	err := store.Add(t.Context(), core.SpellingHintsEntry{
 		Term: "test", Kind: "artist", Popularity: 1,
 	})
 	if err != nil {
@@ -41,7 +41,7 @@ func TestVocabularyStore_NilClient_AddReturnsNil(t *testing.T) {
 
 func TestVocabularyStore_NilClient_BulkAddReturnsNil(t *testing.T) {
 	store := newVocabularyStore(t, nil, lowercaseNorm, cache.NoMetaphone)
-	err := store.BulkAdd(t.Context(), []domain.SpellingHintsEntry{
+	err := store.BulkAdd(t.Context(), []core.SpellingHintsEntry{
 		{Term: "a", Kind: "track", Popularity: 1},
 	})
 	if err != nil {
@@ -76,7 +76,7 @@ func TestVocabularyStore_Add_ThenSuggestByPrefix(t *testing.T) {
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
 
-	entry := domain.SpellingHintsEntry{
+	entry := core.SpellingHintsEntry{
 		Term: "Megaman", TermNorm: "megaman", Kind: "track", Popularity: 500,
 	}
 	if err := store.Add(ctx, entry); err != nil {
@@ -99,7 +99,7 @@ func TestVocabularyStore_Add_StoresTheMemberFormat(t *testing.T) {
 	server, client := newRedis(t)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 
-	if err := store.Add(t.Context(), domain.SpellingHintsEntry{Term: "Megaman", Kind: "track", Popularity: 7}); err != nil {
+	if err := store.Add(t.Context(), core.SpellingHintsEntry{Term: "Megaman", Kind: "track", Popularity: 7}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 
@@ -116,7 +116,7 @@ func TestVocabularyStore_SuggestByPrefix_SkipsMalformedMembers(t *testing.T) {
 	server, client := newRedis(t)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
-	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: "Megaman", Kind: "track", Popularity: 1}); err != nil {
+	if err := store.Add(ctx, core.SpellingHintsEntry{Term: "Megaman", Kind: "track", Popularity: 1}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	for _, malformed := range []string{"megano-separators", "megatwo\x00parts"} {
@@ -139,7 +139,7 @@ func TestVocabularyStore_FindClosest_FuzzyMatch(t *testing.T) {
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
 
-	entry := domain.SpellingHintsEntry{
+	entry := core.SpellingHintsEntry{
 		Term: "Megaman", TermNorm: "megaman", Kind: "track", Popularity: 500,
 	}
 	if err := store.Add(ctx, entry); err != nil {
@@ -166,7 +166,7 @@ func TestVocabularyStore_FindClosest_SkipsEntriesWhoseBlobIsMissingOrCorrupt(t *
 	server, client := newRedis(t)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
-	if err := store.BulkAdd(ctx, []domain.SpellingHintsEntry{
+	if err := store.BulkAdd(ctx, []core.SpellingHintsEntry{
 		{Term: "Megaman", Kind: "track", Popularity: 3},
 		{Term: "Megamen", Kind: "track", Popularity: 2},
 		{Term: "Megamon", Kind: "track", Popularity: 1},
@@ -191,7 +191,7 @@ func TestVocabularyStore_FindClosest_RanksByScoreAndHonoursTheLimit(t *testing.T
 	_, client := newRedis(t)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
-	if err := store.BulkAdd(ctx, []domain.SpellingHintsEntry{
+	if err := store.BulkAdd(ctx, []core.SpellingHintsEntry{
 		{Term: "megamxx", Kind: "track"},
 		{Term: "megaman", Kind: "track"},
 		{Term: "megamax", Kind: "track"},
@@ -216,10 +216,10 @@ func TestVocabularyStore_BulkAdd_AllRetrievable(t *testing.T) {
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
 
-	entries := make([]domain.SpellingHintsEntry, 100)
+	entries := make([]core.SpellingHintsEntry, 100)
 	for i := range entries {
 		name := fmt.Sprintf("bulkartist%03d", i)
-		entries[i] = domain.SpellingHintsEntry{
+		entries[i] = core.SpellingHintsEntry{
 			Term:       name,
 			TermNorm:   name,
 			Kind:       "artist",
@@ -245,7 +245,7 @@ func TestVocabularyStore_EmptyPrefix_ReturnsByPopularity(t *testing.T) {
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
 
-	entries := []domain.SpellingHintsEntry{
+	entries := []core.SpellingHintsEntry{
 		{Term: "emppoplow", TermNorm: "emppoplow", Kind: "track", Popularity: 10},
 		{Term: "emppophigh", TermNorm: "emppophigh", Kind: "artist", Popularity: 999},
 		{Term: "emppopmed", TermNorm: "emppopmed", Kind: "album", Popularity: 100},
@@ -285,7 +285,7 @@ func TestVocabularyStore_PrefixResults_SortedByPopularity(t *testing.T) {
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
 
-	entries := []domain.SpellingHintsEntry{
+	entries := []core.SpellingHintsEntry{
 		{Term: "sortpoptrack1", TermNorm: "sortpoptrack1", Kind: "track", Popularity: 50},
 		{Term: "sortpoptrack2", TermNorm: "sortpoptrack2", Kind: "track", Popularity: 500},
 		{Term: "sortpoptrack3", TermNorm: "sortpoptrack3", Kind: "track", Popularity: 200},
@@ -301,7 +301,7 @@ func TestVocabularyStore_PrefixResults_SortedByPopularity(t *testing.T) {
 	if len(results) != 3 {
 		t.Fatalf("expected 3 results, got %d", len(results))
 	}
-	for i, want := range []domain.SpellingHintsEntry{entries[1], entries[2], entries[0]} {
+	for i, want := range []core.SpellingHintsEntry{entries[1], entries[2], entries[0]} {
 		if results[i] != want {
 			t.Errorf("result %d = %+v, want %+v", i, results[i], want)
 		}
@@ -342,7 +342,7 @@ func TestVocabularyStore_Trim_EvictsAcrossAllKeyFamilies(t *testing.T) {
 	victimB := "qatrimvictimb"
 	keeper := "qatrimkeeper"
 
-	entries := []domain.SpellingHintsEntry{
+	entries := []core.SpellingHintsEntry{
 		{Term: "QATrimVictimA", TermNorm: victimA, Kind: "artist", Popularity: -3_000_000_000},
 		{Term: "QATrimVictimB", TermNorm: victimB, Kind: "artist", Popularity: -2_000_000_000},
 		{Term: "QATrimKeeper", TermNorm: keeper, Kind: "artist", Popularity: -1_000_000_000},
@@ -377,7 +377,7 @@ func TestVocabularyStore_Trim_NonPositiveBudgetKeepsEverything(t *testing.T) {
 	_, client := newRedis(t)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	ctx := t.Context()
-	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: "Keeper", Kind: "artist"}); err != nil {
+	if err := store.Add(ctx, core.SpellingHintsEntry{Term: "Keeper", Kind: "artist"}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 
@@ -396,7 +396,7 @@ func TestVocabularyStore_Trim_SkipsMalformedMembers(t *testing.T) {
 	if _, err := server.ZAdd(vocabTermsKey, -1, "malformed"); err != nil {
 		t.Fatalf("seed malformed: %v", err)
 	}
-	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: "Keeper", Kind: "artist", Popularity: 5}); err != nil {
+	if err := store.Add(ctx, core.SpellingHintsEntry{Term: "Keeper", Kind: "artist", Popularity: 5}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 
@@ -416,7 +416,7 @@ func TestVocabularyStore_WithMetaphone_PhoneticOnlyMatch(t *testing.T) {
 	plain := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 	phonetic := newVocabularyStore(t, client, lowercaseNorm, qaTrimMetaphone)
 
-	if err := phonetic.Add(ctx, domain.SpellingHintsEntry{
+	if err := phonetic.Add(ctx, core.SpellingHintsEntry{
 		Term: "vvvv", TermNorm: "vvvv", Kind: "artist", Popularity: 1,
 	}); err != nil {
 		t.Fatalf("Add: %v", err)
@@ -464,13 +464,13 @@ func (h *afterReadHook) ProcessPipelineHook(next goredis.ProcessPipelineHook) go
 func TestVocabularyStore_Trim_ConcurrentReAddSurvives(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		write func(ctx context.Context, s *cache.RedisVocabularyStore, e domain.SpellingHintsEntry) error
+		write func(ctx context.Context, s *cache.RedisVocabularyStore, e core.SpellingHintsEntry) error
 	}{
-		{"Add", func(ctx context.Context, s *cache.RedisVocabularyStore, e domain.SpellingHintsEntry) error {
+		{"Add", func(ctx context.Context, s *cache.RedisVocabularyStore, e core.SpellingHintsEntry) error {
 			return s.Add(ctx, e)
 		}},
-		{"BulkAdd", func(ctx context.Context, s *cache.RedisVocabularyStore, e domain.SpellingHintsEntry) error {
-			return s.BulkAdd(ctx, []domain.SpellingHintsEntry{e})
+		{"BulkAdd", func(ctx context.Context, s *cache.RedisVocabularyStore, e core.SpellingHintsEntry) error {
+			return s.BulkAdd(ctx, []core.SpellingHintsEntry{e})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -481,7 +481,7 @@ func TestVocabularyStore_Trim_ConcurrentReAddSurvives(t *testing.T) {
 
 func testTrimConcurrentReAdd(
 	t *testing.T,
-	write func(ctx context.Context, s *cache.RedisVocabularyStore, e domain.SpellingHintsEntry) error,
+	write func(ctx context.Context, s *cache.RedisVocabularyStore, e core.SpellingHintsEntry) error,
 ) {
 	server, writerClient := newRedis(t)
 	trimClient := secondClient(t, server)
@@ -490,7 +490,7 @@ func testTrimConcurrentReAdd(
 	victim, bumped, keeper := "qatrimracevictim", "qatrimracebumped", "qatrimracekeeper"
 
 	writer := newVocabularyStore(t, writerClient, lowercaseNorm, qaTrimMetaphone)
-	if err := writer.BulkAdd(ctx, []domain.SpellingHintsEntry{
+	if err := writer.BulkAdd(ctx, []core.SpellingHintsEntry{
 		{Term: "QATrimRaceVictim", TermNorm: victim, Kind: "artist", Popularity: -3_000_000_000},
 		{Term: "QATrimRaceBumped", TermNorm: bumped, Kind: "artist", Popularity: -2_000_000_000},
 		{Term: "QATrimRaceKeeper", TermNorm: keeper, Kind: "artist", Popularity: -1_000_000_000},
@@ -501,7 +501,7 @@ func testTrimConcurrentReAdd(
 	reAdded := false
 	trimClient.AddHook(&afterReadHook{cmdName: "zrange", fn: func() {
 		reAdded = true
-		if err := write(ctx, writer, domain.SpellingHintsEntry{
+		if err := write(ctx, writer, core.SpellingHintsEntry{
 			Term: "QATrimRaceBumped", TermNorm: bumped, Kind: "artist", Popularity: -500_000_000,
 		}); err != nil {
 			t.Errorf("concurrent re-add: %v", err)
@@ -566,7 +566,7 @@ func TestNewVocabularyStore_RefusesAMissingNormalizerOrMetaphone(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store, err := cache.NewVocabularyStore(nil, testSignal(), tt.normalize, tt.metaphone)
 
-			if store != nil || !errors.Is(err, domain.ErrVocabularyStoreCollaboratorRequired) {
+			if store != nil || !errors.Is(err, core.ErrVocabularyStoreCollaboratorRequired) {
 				t.Fatalf("got (%v, %v), want a refusal wrapping ErrVocabularyCollaboratorRequired", store, err)
 			}
 		})
@@ -656,11 +656,11 @@ func TestVocabularyStore_Add_DoesNotLowerChartPopularity(t *testing.T) {
 	ctx := t.Context()
 	member := vocabMember("popguard", "PopGuard", "artist")
 
-	chart := domain.SpellingHintsEntry{Term: "PopGuard", Kind: "artist", Popularity: 500}
-	if err := store.BulkAdd(ctx, []domain.SpellingHintsEntry{chart}); err != nil {
+	chart := core.SpellingHintsEntry{Term: "PopGuard", Kind: "artist", Popularity: 500}
+	if err := store.BulkAdd(ctx, []core.SpellingHintsEntry{chart}); err != nil {
 		t.Fatalf("BulkAdd: %v", err)
 	}
-	searched := domain.SpellingHintsEntry{Term: "PopGuard", Kind: "artist", Popularity: 0}
+	searched := core.SpellingHintsEntry{Term: "PopGuard", Kind: "artist", Popularity: 0}
 	if err := store.Add(ctx, searched); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
@@ -670,7 +670,7 @@ func TestVocabularyStore_Add_DoesNotLowerChartPopularity(t *testing.T) {
 	}
 
 	chart.Popularity = 100
-	if err := store.BulkAdd(ctx, []domain.SpellingHintsEntry{chart}); err != nil {
+	if err := store.BulkAdd(ctx, []core.SpellingHintsEntry{chart}); err != nil {
 		t.Fatalf("BulkAdd lower: %v", err)
 	}
 	score, pop = vocabStoredPopularity(t, client, "popguard", member)
@@ -685,7 +685,7 @@ func TestVocabularyStore_Add_NewMemberWithZeroPopularityIsAdded(t *testing.T) {
 	ctx := t.Context()
 	member := vocabMember("zeropop", "ZeroPop", "artist")
 
-	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: "ZeroPop", Kind: "artist"}); err != nil {
+	if err := store.Add(ctx, core.SpellingHintsEntry{Term: "ZeroPop", Kind: "artist"}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	score, pop := vocabStoredPopularity(t, client, "zeropop", member)
@@ -697,7 +697,7 @@ func TestVocabularyStore_Add_NewMemberWithZeroPopularityIsAdded(t *testing.T) {
 func TestVocabularyStore_Add_SetsTheEntryTTL(t *testing.T) {
 	server, client := newRedis(t)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
-	if err := store.Add(t.Context(), domain.SpellingHintsEntry{Term: "Megaman", Kind: "track"}); err != nil {
+	if err := store.Add(t.Context(), core.SpellingHintsEntry{Term: "Megaman", Kind: "track"}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	assertStored(t, server, vocabEntryPfx+"megaman", 90*24*time.Hour)

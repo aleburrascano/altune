@@ -1,7 +1,7 @@
 package learning
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"fmt"
 	"strings"
 )
@@ -29,7 +29,7 @@ type Duplicates struct {
 	counted  map[string]bool
 }
 
-func (d *Duplicates) observe(queryNorm string, served []domain.SearchResult, keyOf func(domain.SearchResult) string) {
+func (d *Duplicates) observe(queryNorm string, served []core.SearchResult, keyOf func(core.SearchResult) string) {
 	if d.counted[queryNorm] {
 		return
 	}
@@ -68,17 +68,17 @@ func (d *Duplicates) observe(queryNorm string, served []domain.SearchResult, key
 	}
 }
 
-func globalID(r domain.SearchResult) string {
+func globalID(r core.SearchResult) string {
 	switch {
-	case r.Kind == domain.ResultKindTrack && r.ISRC != "":
+	case r.Kind == core.ResultKindTrack && r.ISRC != "":
 		return "isrc:" + r.ISRC
-	case r.Kind == domain.ResultKindAlbum && r.UPC != "":
+	case r.Kind == core.ResultKindAlbum && r.UPC != "":
 		return "upc:" + r.UPC
 	}
 	return ""
 }
 
-func describe(r domain.SearchResult) string {
+func describe(r core.SearchResult) string {
 	names := make([]string, 0, len(r.Sources))
 	for _, s := range r.Sources {
 		names = append(names, string(s.Provider))

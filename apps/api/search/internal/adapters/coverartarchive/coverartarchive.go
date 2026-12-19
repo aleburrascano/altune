@@ -3,7 +3,7 @@ package coverartarchive
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"fmt"
@@ -19,11 +19,11 @@ func NewCoverArtArchiveResolver(client *http.Client) *CoverArtArchiveResolver {
 	return &CoverArtArchiveResolver{client: client}
 }
 
-func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
+func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
 	if mbid == "" {
 		return "", nil
 	}
-	if kind == domain.ResultKindArtist {
+	if kind == core.ResultKindArtist {
 		return "", nil
 	}
 
@@ -31,12 +31,12 @@ func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind domain.Resul
 
 	req, err := outbound.NewHeadRequest(ctx, u, outbound.WithHeader("Accept", "image/*"))
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderCoverArtArchive, err)
+		return providers.ArtworkFailure(core.ProviderCoverArtArchive, err)
 	}
 
 	resp, err := outbound.Send(r.client, req)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderCoverArtArchive, err)
+		return providers.ArtworkFailure(core.ProviderCoverArtArchive, err)
 	}
 	_ = resp.Body.Close()
 
@@ -51,11 +51,11 @@ func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind domain.Resul
 		return u, nil
 	}
 
-	return providers.ArtworkFailure(domain.ProviderCoverArtArchive, outbound.StatusError{Status: resp.StatusCode, Host: resp.Request.URL.Host})
+	return providers.ArtworkFailure(core.ProviderCoverArtArchive, outbound.StatusError{Status: resp.StatusCode, Host: resp.Request.URL.Host})
 }
 
-func (*CoverArtArchiveResolver) ArtworkSource() domain.Provider {
-	return domain.ProviderCoverArtArchive
+func (*CoverArtArchiveResolver) ArtworkSource() core.Provider {
+	return core.ProviderCoverArtArchive
 }
 
 type CoverArtArchiveIdentityResolver struct {
@@ -66,7 +66,7 @@ func NewCoverArtArchiveIdentityResolver(r *CoverArtArchiveResolver) CoverArtArch
 	return CoverArtArchiveIdentityResolver{CoverArtArchiveResolver: r}
 }
 
-func (r CoverArtArchiveIdentityResolver) ResolveByIdentity(ctx context.Context, kind domain.ResultKind, id ports.ArtworkIdentity) (string, error) {
+func (r CoverArtArchiveIdentityResolver) ResolveByIdentity(ctx context.Context, kind core.ResultKind, id ports.ArtworkIdentity) (string, error) {
 	return r.Resolve(ctx, kind, "", "", id.MBID)
 }
 

@@ -101,7 +101,7 @@ func importTree(t *testing.T) string {
 	t.Helper()
 	dir := newTree(t)
 	writeFile(t, dir, "search/search.go", "package search\n")
-	writeFile(t, dir, "search/internal/domain/d.go", "package domain\n")
+	writeFile(t, dir, "search/internal/core/d.go", "package domain\n")
 	writeFile(t, dir, "platform/auth/auth.go", "package auth\n")
 	writeFile(t, dir, "platform/leader/leader.go", "package leader\n")
 	writeFile(t, dir, "platform/outbound/outbound.go", "package outbound\n")
@@ -138,7 +138,7 @@ func TestModulesImportOnlyThemselvesAndShared(t *testing.T) {
 		"a shared package imports a platform module":      {"shared/ids/i2.go", pre + "platform/auth", "shared package shared/ids imports module platform/auth"},
 		"a shared package imports another shared package": {"shared/ids/i2.go", pre + "shared/clock", ""},
 		"app imports an inner package":                    {"app/a2.go", pre + "lib/internal/core", "an inner package of module lib"},
-		"cmd imports an inner package":                    {"cmd/api/m2.go", pre + "search/internal/domain", "an inner package of module search"},
+		"cmd imports an inner package":                    {"cmd/api/m2.go", pre + "search/internal/core", "an inner package of module search"},
 		"anyone imports a shared sub-package":             {"app/a2.go", pre + "shared/clock/sub", "an inner package of module shared/clock"},
 		"anyone imports the test door":                    {"app/a2_test.go", pre + "shared/clock/clocktest", ""},
 		"anyone imports an inner package of outbound":     {"app/a2.go", pre + "platform/outbound/internal/egress", "an inner package of module platform/outbound"},

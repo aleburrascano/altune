@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"slices"
@@ -19,21 +19,21 @@ type FactsRepo struct {
 }
 
 type factKey struct {
-	ref   domain.SourceRef
+	ref   core.SourceRef
 	value string
 }
 
 type factRow struct {
-	origin    domain.FactOrigin
+	origin    core.FactOrigin
 	retracted bool
 }
 
-func (r *FactsRepo) FactsFor(_ context.Context, refs []domain.SourceRef) (map[domain.SourceRef]domain.ItemFacts, error) {
+func (r *FactsRepo) FactsFor(_ context.Context, refs []core.SourceRef) (map[core.SourceRef]core.ItemFacts, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	found := make(map[domain.SourceRef]domain.ItemFacts)
+	found := make(map[core.SourceRef]core.ItemFacts)
 	for _, ref := range refs {
-		var facts domain.ItemFacts
+		var facts core.ItemFacts
 		for key, row := range r.rows {
 			if key.ref != ref || row.retracted {
 				continue
@@ -49,7 +49,7 @@ func (r *FactsRepo) FactsFor(_ context.Context, refs []domain.SourceRef) (map[do
 	return found, nil
 }
 
-func (r *FactsRepo) Observe(_ context.Context, observations []domain.Observation) error {
+func (r *FactsRepo) Observe(_ context.Context, observations []core.Observation) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.rows == nil {
@@ -61,7 +61,7 @@ func (r *FactsRepo) Observe(_ context.Context, observations []domain.Observation
 			continue
 		}
 		values := c.Facts.ISRCs
-		if c.Ref.Kind == domain.ResultKindAlbum {
+		if c.Ref.Kind == core.ResultKindAlbum {
 			values = c.Facts.UPCs
 		}
 		for key, row := range r.rows {
@@ -76,7 +76,7 @@ func (r *FactsRepo) Observe(_ context.Context, observations []domain.Observation
 	return nil
 }
 
-func (r *FactsRepo) Rows(ref domain.SourceRef) int {
+func (r *FactsRepo) Rows(ref core.SourceRef) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	n := 0

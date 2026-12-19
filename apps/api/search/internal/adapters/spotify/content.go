@@ -1,7 +1,7 @@
 package spotify
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"strconv"
 	"strings"
@@ -123,32 +123,32 @@ type spotifyAlbumTrack struct {
 	} `json:"artists"`
 }
 
-func mapSpotifyRelease(rel spotifyPFRelease) (domain.SearchResult, bool) {
+func mapSpotifyRelease(rel spotifyPFRelease) (core.SearchResult, bool) {
 	if rel.Name == "" || rel.ID == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
-	r := domain.NewProviderResult(domain.ResultKindAlbum, rel.Name, "",
+	r := core.NewProviderResult(core.ResultKindAlbum, rel.Name, "",
 		spotifyBestImage(rel.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(rel.ID), URL: spotifyReleaseURL(rel.SharingInfo.ShareURL, rel.ID)},
-		domain.Extras{})
+		core.ProviderLink{Provider: core.ProviderSpotify, ExternalID: core.ProviderExternalID(rel.ID), URL: spotifyReleaseURL(rel.SharingInfo.ShareURL, rel.ID)},
+		core.Extras{})
 	r.RecordType = spotifyRecordTypes.Parse(rel.Type)
 	r.ReleaseDate = spotifyReleaseDate(rel.Date.ISOString, rel.Date.Year)
 	r.TrackCount = rel.Tracks.TotalCount
 	return r, true
 }
 
-func mapSpotifyOverviewTrack(t spotifyPFTrack) (domain.SearchResult, bool) {
+func mapSpotifyOverviewTrack(t spotifyPFTrack) (core.SearchResult, bool) {
 	if t.Name == "" || t.ID == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 	artist := ""
 	if len(t.Artists.Items) > 0 {
 		artist = t.Artists.Items[0].Profile.Name
 	}
-	r := domain.NewProviderResult(domain.ResultKindTrack, t.Name, artist,
+	r := core.NewProviderResult(core.ResultKindTrack, t.Name, artist,
 		spotifyBestImage(t.AlbumOfTrack.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(t.ID), URL: "https://open.spotify.com/track/" + t.ID},
-		domain.Extras{})
+		core.ProviderLink{Provider: core.ProviderSpotify, ExternalID: core.ProviderExternalID(t.ID), URL: "https://open.spotify.com/track/" + t.ID},
+		core.Extras{})
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)
 	r.Contributors = spotifyContributors(t.Artists.Items)
 	if t.Duration.TotalMilliseconds > 0 {
@@ -157,20 +157,20 @@ func mapSpotifyOverviewTrack(t spotifyPFTrack) (domain.SearchResult, bool) {
 	return r, true
 }
 
-func mapSpotifyAlbumTrack(t spotifyAlbumTrack) (domain.SearchResult, bool) {
+func mapSpotifyAlbumTrack(t spotifyAlbumTrack) (core.SearchResult, bool) {
 	id := spotifyIDFromURI(t.URI)
 	if t.Name == "" || id == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 	artist := ""
 	if len(t.Artists.Items) > 0 {
 		artist = t.Artists.Items[0].Profile.Name
 	}
-	extras := domain.Extras{FeaturedArtists: spotifyFeaturedArtists(t)}
-	r := domain.NewProviderResult(domain.ResultKindTrack, t.Name, artist, "",
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/track/" + id},
+	extras := core.Extras{FeaturedArtists: spotifyFeaturedArtists(t)}
+	r := core.NewProviderResult(core.ResultKindTrack, t.Name, artist, "",
+		core.ProviderLink{Provider: core.ProviderSpotify, ExternalID: core.ProviderExternalID(id), URL: "https://open.spotify.com/track/" + id},
 		extras)
-	r.TrackPosition = domain.TrackPosition{Disc: t.DiscNumber, Track: t.TrackNumber}
+	r.TrackPosition = core.TrackPosition{Disc: t.DiscNumber, Track: t.TrackNumber}
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)
 	r.Contributors = spotifyContributors(t.Artists.Items)
 	if t.Duration.TotalMilliseconds > 0 {
@@ -179,11 +179,11 @@ func mapSpotifyAlbumTrack(t spotifyAlbumTrack) (domain.SearchResult, bool) {
 	return r, true
 }
 
-func spotifyFeaturedArtists(t spotifyAlbumTrack) []domain.FeaturedArtist {
-	var feats []domain.FeaturedArtist
+func spotifyFeaturedArtists(t spotifyAlbumTrack) []core.FeaturedArtist {
+	var feats []core.FeaturedArtist
 	for _, c := range spotifyContributors(t.Artists.Items) {
-		if c.Role == domain.ContributorFeatured {
-			feats = append(feats, domain.FeaturedArtist{Name: c.Name, Role: domain.RoleFeatured})
+		if c.Role == core.ContributorFeatured {
+			feats = append(feats, core.FeaturedArtist{Name: c.Name, Role: core.RoleFeatured})
 		}
 	}
 	return feats

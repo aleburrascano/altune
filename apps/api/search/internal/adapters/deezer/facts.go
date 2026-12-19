@@ -1,7 +1,7 @@
 package deezer
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"fmt"
@@ -17,16 +17,16 @@ func NewDeezerAlbumFacts(adapter *DeezerAdapter) *DeezerAlbumFacts {
 	return &DeezerAlbumFacts{adapter: adapter}
 }
 
-func (f *DeezerAlbumFacts) Fetch(ctx context.Context, ref domain.SourceRef) (domain.ItemFacts, error) {
-	if ref.Provider != domain.ProviderDeezer || ref.Kind != domain.ResultKindAlbum {
-		return domain.ItemFacts{}, domain.ErrNoFactFetcher
+func (f *DeezerAlbumFacts) Fetch(ctx context.Context, ref core.SourceRef) (core.ItemFacts, error) {
+	if ref.Provider != core.ProviderDeezer || ref.Kind != core.ResultKindAlbum {
+		return core.ItemFacts{}, core.ErrNoFactFetcher
 	}
 	detail, err := f.adapter.lookupAlbumDetail(ctx, string(ref.ExternalID))
 	if err != nil {
-		return domain.ItemFacts{}, fmt.Errorf("deezer album %s detail: %w", ref.ExternalID, err)
+		return core.ItemFacts{}, fmt.Errorf("deezer album %s detail: %w", ref.ExternalID, err)
 	}
-	if upc := domain.ValidUPC(detail.UPC); upc != "" {
-		return domain.ItemFacts{UPCs: []string{upc}}, nil
+	if upc := core.ValidUPC(detail.UPC); upc != "" {
+		return core.ItemFacts{UPCs: []string{upc}}, nil
 	}
-	return domain.ItemFacts{}, nil
+	return core.ItemFacts{}, nil
 }

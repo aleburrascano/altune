@@ -3,7 +3,7 @@ package deezer_test
 import (
 	"altune/api/search/internal/adapters/deezer"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"net/http/httptest"
 	"testing"
 )
@@ -13,10 +13,10 @@ func TestProviderContracts(t *testing.T) {
 		{
 			Name:   "deezer track",
 			Golden: "contract_deezer_track.json",
-			Search: func(t *testing.T, srv *httptest.Server) ([]domain.SearchResult, error) {
+			Search: func(t *testing.T, srv *httptest.Server) ([]core.SearchResult, error) {
 				return deezer.NewDeezerAdapter(contracttest.NewClient(srv.URL)).Search(t.Context(), "bohemian rhapsody", contracttest.TrackKinds())
 			},
-			Required: func(t *testing.T, r domain.SearchResult) {
+			Required: func(t *testing.T, r core.SearchResult) {
 				if r.ISRC == "" {
 					t.Error("ISRC empty — merge's identifier tier consumes it")
 				}
@@ -42,10 +42,10 @@ func TestProviderContracts_ArtistAndAlbum(t *testing.T) {
 		{
 			Name:   "deezer artist",
 			Golden: "contract_deezer_artist.json",
-			Search: func(t *testing.T, srv *httptest.Server) ([]domain.SearchResult, error) {
+			Search: func(t *testing.T, srv *httptest.Server) ([]core.SearchResult, error) {
 				return deezer.NewDeezerAdapter(contracttest.NewClient(srv.URL)).Search(t.Context(), "radiohead", contracttest.ArtistKinds())
 			},
-			Required: func(t *testing.T, r domain.SearchResult) {
+			Required: func(t *testing.T, r core.SearchResult) {
 				if r.FanCount == 0 {
 					t.Error("FanCount zero — artist prominence consumes it")
 				}
@@ -54,10 +54,10 @@ func TestProviderContracts_ArtistAndAlbum(t *testing.T) {
 		{
 			Name:   "deezer album",
 			Golden: "contract_deezer_album.json",
-			Search: func(t *testing.T, srv *httptest.Server) ([]domain.SearchResult, error) {
+			Search: func(t *testing.T, srv *httptest.Server) ([]core.SearchResult, error) {
 				return deezer.NewDeezerAdapter(contracttest.NewClient(srv.URL)).Search(t.Context(), "ok computer", contracttest.AlbumKinds())
 			},
-			Required: func(t *testing.T, r domain.SearchResult) {
+			Required: func(t *testing.T, r core.SearchResult) {
 				if r.ReleaseDate == "" {
 					t.Error("ReleaseDate empty — discography ordering consumes it")
 				}
@@ -74,9 +74,9 @@ func TestProviderContracts_ArtistAndAlbum(t *testing.T) {
 
 func TestAdapterNames(t *testing.T) {
 	tests := []struct {
-		got, want domain.Provider
+		got, want core.Provider
 	}{
-		{(&deezer.DeezerAdapter{}).Name(), domain.ProviderDeezer},
+		{(&deezer.DeezerAdapter{}).Name(), core.ProviderDeezer},
 	}
 	for _, tt := range tests {
 		if tt.got != tt.want {
@@ -86,10 +86,10 @@ func TestAdapterNames(t *testing.T) {
 }
 
 func TestAdapterSupportedKinds_allThree(t *testing.T) {
-	for name, kinds := range map[string]map[domain.ResultKind]bool{
+	for name, kinds := range map[string]map[core.ResultKind]bool{
 		"deezer": (&deezer.DeezerAdapter{}).SupportedKinds(),
 	} {
-		if !kinds[domain.ResultKindTrack] || !kinds[domain.ResultKindAlbum] || !kinds[domain.ResultKindArtist] {
+		if !kinds[core.ResultKindTrack] || !kinds[core.ResultKindAlbum] || !kinds[core.ResultKindArtist] {
 			t.Errorf("%s SupportedKinds = %v, want track+album+artist", name, kinds)
 		}
 	}
@@ -97,7 +97,7 @@ func TestAdapterSupportedKinds_allThree(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.Provider
+		got  core.Provider
 		want string
 	}{
 		{(&deezer.DeezerAdapter{}).ArtworkSource(), "deezer"},

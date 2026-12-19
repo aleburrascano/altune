@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -41,8 +41,8 @@ const factsForSQL = `
 	WHERE f.retracted_at IS NULL
 	ORDER BY f.value`
 
-func (r *PostgresFactsRepository) FactsFor(ctx context.Context, refs []domain.SourceRef) (map[domain.SourceRef]domain.ItemFacts, error) {
-	found := make(map[domain.SourceRef]domain.ItemFacts)
+func (r *PostgresFactsRepository) FactsFor(ctx context.Context, refs []core.SourceRef) (map[core.SourceRef]core.ItemFacts, error) {
+	found := make(map[core.SourceRef]core.ItemFacts)
 	if len(refs) == 0 {
 		return found, nil
 	}
@@ -59,11 +59,11 @@ func (r *PostgresFactsRepository) FactsFor(ctx context.Context, refs []domain.So
 		return nil, fmt.Errorf("scan item facts: %w", err)
 	}
 	for _, s := range stored {
-		kind, err := domain.ParseResultKind(s.Kind)
+		kind, err := core.ParseResultKind(s.Kind)
 		if err != nil {
 			continue
 		}
-		ref := domain.SourceRef{Provider: domain.Provider(s.Provider), ExternalID: domain.ProviderExternalID(s.ExternalID), Kind: kind}
+		ref := core.SourceRef{Provider: core.Provider(s.Provider), ExternalID: core.ProviderExternalID(s.ExternalID), Kind: kind}
 		found[ref] = found[ref].With(kind, s.Value)
 	}
 	return found, nil
@@ -75,12 +75,12 @@ const recordingsOfISRCsSQL = `
 	WHERE f.provider = $1 AND f.item_kind = 'track' AND f.scheme = 'isrc'
 	  AND f.value = ANY($2::text[]) AND f.retracted_at IS NULL`
 
-func (r *PostgresFactsRepository) RecordingsOfISRCs(ctx context.Context, isrcs []string) (domain.RecordingIndex, error) {
-	index := domain.RecordingIndex{}
+func (r *PostgresFactsRepository) RecordingsOfISRCs(ctx context.Context, isrcs []string) (core.RecordingIndex, error) {
+	index := core.RecordingIndex{}
 	if len(isrcs) == 0 {
 		return index, nil
 	}
-	rows, err := r.pool.Query(ctx, recordingsOfISRCsSQL, domain.ProviderMusicBrainz.String(), isrcs)
+	rows, err := r.pool.Query(ctx, recordingsOfISRCsSQL, core.ProviderMusicBrainz.String(), isrcs)
 	if err != nil {
 		return nil, fmt.Errorf("query the recordings of ISRCs: %w", err)
 	}
@@ -146,7 +146,7 @@ type factColumns struct {
 	seen                                              map[[5]string]bool
 }
 
-func (c *factColumns) add(o domain.Observation, scheme, value string) {
+func (c *factColumns) add(o core.Observation, scheme, value string) {
 	key := [5]string{o.Ref.Provider.String(), string(o.Ref.ExternalID), o.Ref.Kind.String(), scheme, value}
 	if c.seen[key] {
 		return
@@ -186,7 +186,7 @@ func (c *factColumns) sorted() *factColumns {
 	return out
 }
 
-func columnsOf(observations []domain.Observation) *factColumns {
+func columnsOf(observations []core.Observation) *factColumns {
 	columns := &factColumns{seen: make(map[[5]string]bool)}
 	for _, o := range observations {
 		cleaned, ok := o.Cleaned()
@@ -203,7 +203,7 @@ func columnsOf(observations []domain.Observation) *factColumns {
 	return columns
 }
 
-func (r *PostgresFactsRepository) Observe(ctx context.Context, observations []domain.Observation) error {
+func (r *PostgresFactsRepository) Observe(ctx context.Context, observations []core.Observation) error {
 	c := columnsOf(observations).sorted()
 	if len(c.value) == 0 {
 		return nil

@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"crypto/sha256"
@@ -91,14 +91,14 @@ type refitData struct {
 	records    []capture.Record
 	refusals   []capture.Record
 	pages      []capture.Page
-	recordings domain.RecordingIndex
+	recordings core.RecordingIndex
 	hash       string
 	newest     time.Time
 }
 
 type step struct {
 	verdict string
-	kind    domain.ModelKind
+	kind    core.ModelKind
 	encoded []byte
 	hash    string
 	reason  string
@@ -150,10 +150,10 @@ func (r *Refitter) Run(ctx context.Context) error {
 	return err
 }
 
-func splitLabels(stored []domain.TrainingRecord) (taps, refusals []capture.Record) {
+func splitLabels(stored []core.TrainingRecord) (taps, refusals []capture.Record) {
 	for _, rec := range stored {
 		converted := recordOf(rec)
-		if rec.Label == domain.TrainingLabelRefusal {
+		if rec.Label == core.TrainingLabelRefusal {
 			refusals = append(refusals, converted)
 			continue
 		}
@@ -187,7 +187,7 @@ func (r *Refitter) load(ctx context.Context, input *refitData, plans []plan) err
 	return err
 }
 
-func (r *Refitter) recordings(ctx context.Context, taps, refusals []capture.Record) (domain.RecordingIndex, error) {
+func (r *Refitter) recordings(ctx context.Context, taps, refusals []capture.Record) (core.RecordingIndex, error) {
 	isrcs := map[string]bool{}
 	for _, set := range [][]capture.Record{taps, refusals} {
 		for _, rec := range set {

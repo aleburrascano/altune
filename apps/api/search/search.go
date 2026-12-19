@@ -4,10 +4,10 @@ import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/search/internal/wiring"
 	"context"
 	"fmt"
@@ -18,11 +18,11 @@ import (
 type (
 	ClientEventSink            = handler.ClientEventSink
 	NoClientEvents             = handler.NoClientEvents
-	FeaturedArtist             = domain.FeaturedArtist
-	ResultKind                 = domain.ResultKind
-	ResultKindSet              = domain.ResultKindSet
-	SearchQuery                = domain.SearchQuery
-	SearchResult               = domain.SearchResult
+	FeaturedArtist             = core.FeaturedArtist
+	ResultKind                 = core.ResultKind
+	ResultKindSet              = core.ResultKindSet
+	SearchQuery                = core.SearchQuery
+	SearchResult               = core.SearchResult
 	OwnedTrack                 = ports.OwnedTrack
 	OwnedTrackLister           = ports.OwnedTrackLister
 	TrackNumberFiller          = ports.TrackNumberFiller
@@ -31,19 +31,19 @@ type (
 	QueryCount                 = ports.QueryCount
 	ChartProvider              = ports.ChartProvider
 	FactFetcher                = ports.FactFetcher
-	SourceRef                  = domain.SourceRef
+	SourceRef                  = core.SourceRef
 	ISRCRecording              = ports.ISRCRecording
 	MusicBrainzRecording       = ports.MusicBrainzRecording
 	MusicBrainzRecordingDetail = ports.MusicBrainzRecordingDetail
 	MusicBrainzRelease         = ports.MusicBrainzRelease
 	MusicBrainzWorkRecording   = ports.MusicBrainzWorkRecording
-	SearchOutput               = service.SearchOutput
-	SearchService              = service.SearchService
-	UnreleasedConfig           = service.UnreleasedConfig
-	OwnershipEnrichmentService = service.OwnershipEnrichmentService
-	NoActivityFeed             = service.NoopActivityFeed
-	RankOptions                = service.RankOptions
-	ReleaseListing             = service.ReleaseListing
+	SearchOutput               = shell.SearchOutput
+	SearchService              = shell.SearchService
+	UnreleasedConfig           = shell.UnreleasedConfig
+	OwnershipEnrichmentService = shell.OwnershipEnrichmentService
+	NoActivityFeed             = shell.NoopActivityFeed
+	RankOptions                = shell.RankOptions
+	ReleaseListing             = shell.ReleaseListing
 	ReplayTap                  = capture.Tap
 	ReplayRecord               = capture.Record
 	ReplayFact                 = capture.Fact
@@ -54,8 +54,8 @@ type (
 	MatcherTrainRequest        = learning.MatcherRequest
 	MatcherLive                = learning.MatcherLive
 	ModelRegistry              = ports.ModelRegistry
-	ModelKind                  = domain.ModelKind
-	ModelID                    = domain.ModelID
+	ModelKind                  = core.ModelKind
+	ModelID                    = core.ModelID
 	Deps                       = wiring.Deps
 	ProviderSettings           = wiring.ProviderSettings
 	SearchSettings             = wiring.SearchSettings
@@ -64,28 +64,28 @@ type (
 )
 
 const (
-	ModelKindSameItem = domain.ModelKindSameItem
-	ModelKindVotes    = domain.ModelKindVotes
+	ModelKindSameItem = core.ModelKindSameItem
+	ModelKindVotes    = core.ModelKindVotes
 )
 
 const (
-	ResultKindAlbum  = domain.ResultKindAlbum
-	ResultKindArtist = domain.ResultKindArtist
-	ResultKindTrack  = domain.ResultKindTrack
+	ResultKindAlbum  = core.ResultKindAlbum
+	ResultKindArtist = core.ResultKindArtist
+	ResultKindTrack  = core.ResultKindTrack
 )
 
 var (
 	DefaultDiscoveryRateLimits    = handler.DefaultDiscoveryRateLimits
-	NewSearchQuery                = domain.NewSearchQuery
+	NewSearchQuery                = core.NewSearchQuery
 	ParseDiscographyGroupBy       = ports.ParseDiscographyGroupBy
-	NewVocabularyRefreshService   = service.NewVocabularyRefreshService
-	NewOwnershipEnrichmentService = service.NewOwnershipEnrichmentService
-	NewOwnershipReader            = service.NewOwnershipReader
+	NewVocabularyRefreshService   = shell.NewVocabularyRefreshService
+	NewOwnershipEnrichmentService = shell.NewOwnershipEnrichmentService
+	NewOwnershipReader            = shell.NewOwnershipReader
 	EmbeddedMatcher               = wiring.EmbeddedMatcher
 	EmbeddedMatcherDocument       = wiring.EmbeddedMatcherDocument
 	EmbeddedVotesDocument         = wiring.EmbeddedVotesDocument
 	EmbeddedVotes                 = wiring.EmbeddedVotes
-	MissingFacts                  = domain.MissingFacts
+	MissingFacts                  = core.MissingFacts
 	ReadReplayTaps                = capture.ReadTaps
 	ReadReplayRecords             = capture.ReadRecords
 	FitVotes                      = learning.FitVotes
@@ -97,7 +97,7 @@ var (
 	ScoreDiscographyReplay        = learning.ScoreDiscographyReplay
 	NewPostgresEventStore         = persistence.NewPostgresEventStore
 	NewModelRegistry              = persistence.NewPostgresModelRegistry
-	ParseModelKind                = domain.ParseModelKind
+	ParseModelKind                = core.ParseModelKind
 	NewCountingTransport          = searchtelemetry.NewCountingTransport
 	ReadProviderMetricsSnapshot   = searchtelemetry.ReadSnapshot
 	ProviderRetryRecorder         = searchtelemetry.RetryRecorder

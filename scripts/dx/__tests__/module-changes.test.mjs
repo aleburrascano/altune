@@ -15,7 +15,7 @@ function change(kind, ...modules) {
 
 describe('the module a file belongs to', () => {
   it('names the module in each app', () => {
-    assert.equal(moduleOf('apps/api/search/internal/domain/rank.go'), 'api:search');
+    assert.equal(moduleOf('apps/api/search/internal/core/rank.go'), 'api:search');
     assert.equal(moduleOf('apps/api/shared/clock/clock.go'), 'api:shared/clock');
     assert.equal(moduleOf('apps/web/src/features/search/core/a.ts'), 'web:features/search');
     assert.equal(moduleOf('apps/web/src/web/wiring/mount.tsx'), 'web:web');
@@ -27,7 +27,7 @@ describe('the module a file belongs to', () => {
 
   it('leaves out tests, generated files and code outside a module', () => {
     for (const file of [
-      'apps/api/search/internal/domain/rank_test.go',
+      'apps/api/search/internal/core/rank_test.go',
       'apps/api/search/searchtest/builders.go',
       'apps/api/cmd/api/main.go',
       'apps/api/openapi.json',

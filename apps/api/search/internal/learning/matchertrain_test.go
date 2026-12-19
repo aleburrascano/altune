@@ -4,7 +4,7 @@ import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"bytes"
 	"encoding/json"
@@ -112,7 +112,7 @@ func TestTrain_LearnsFromPairsThatMusicBrainzFactsConfirmDifferent(t *testing.T)
 	if st.Positives == 0 || st.ConfirmedNegatives == 0 {
 		t.Fatalf("search stats = %+v, want positives and confirmed negatives from the facts", st)
 	}
-	if out.Document.TrainingDataHash != "h" || len(out.Document.Weights) != len(domain.PairFeatureNames()) {
+	if out.Document.TrainingDataHash != "h" || len(out.Document.Weights) != len(core.PairFeatureNames()) {
 		t.Errorf("document = %+v", out.Document)
 	}
 	if out.Held.AUC < 0.5 {
@@ -160,10 +160,10 @@ func TestTrain_CountsThePositivesTheTitleTokenStepWouldMiss(t *testing.T) {
 	}
 }
 
-func recordingsOfSyntheticSearch(t *testing.T) (domain.RecordingIndex, []capture.Record) {
+func recordingsOfSyntheticSearch(t *testing.T) (core.RecordingIndex, []capture.Record) {
 	t.Helper()
 	records := syntheticSearch(t)
-	recordings := domain.RecordingIndex{}
+	recordings := core.RecordingIndex{}
 	for q, rec := range records {
 		for k, item := range rec.Providers[1] {
 			other := isrc(5000 + q*10 + k)

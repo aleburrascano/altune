@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -18,8 +18,8 @@ import (
 
 func newUnreleasedArtist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, store *persistence.PostgresUnreleasedStore) ports.UnreleasedArtistKey {
 	t.Helper()
-	key := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "it-" + ids.Real().String()}
-	if err := store.Record(ctx, key, "Artist "+key.ExternalID, map[domain.Provider]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
+	key := ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "it-" + ids.Real().String()}
+	if err := store.Record(ctx, key, "Artist "+key.ExternalID, map[core.Provider]string{core.ProviderMusicBrainz: "mb"}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	t.Cleanup(func() {
@@ -28,7 +28,7 @@ func newUnreleasedArtist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, 
 	return key
 }
 
-func unreleasedTitles(songs []domain.UnreleasedSong) []string {
+func unreleasedTitles(songs []core.UnreleasedSong) []string {
 	out := make([]string, len(songs))
 	for i, s := range songs {
 		out[i] = s.Title
@@ -46,7 +46,7 @@ func (p postgresUnreleasedUnderContract) NewRecordedArtist(t *testing.T) ports.U
 }
 
 func (p postgresUnreleasedUnderContract) NewUnrecordedArtist(*testing.T) ports.UnreleasedArtistKey {
-	return ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "it-" + ids.Real().String()}
+	return ports.UnreleasedArtistKey{Provider: core.ProviderDeezer, ExternalID: "it-" + ids.Real().String()}
 }
 
 func TestPostgresUnreleasedStore_KeepsTheStoreContract(t *testing.T) {
@@ -67,7 +67,7 @@ func TestUnreleasedStoreWrite(t *testing.T) {
 	}
 
 	t0 := clock.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
-	first := []domain.UnreleasedSong{{Title: "A"}, {Title: "B"}, {Title: "C"}}
+	first := []core.UnreleasedSong{{Title: "A"}, {Title: "B"}, {Title: "C"}}
 	if err := store.Write(ctx, key, first, true, t0, 1); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestUnreleasedStoreWrite(t *testing.T) {
 		t.Fatalf("Read = %v complete=%v built=%v err=%v", unreleasedTitles(songs), complete, built, err)
 	}
 
-	if err := store.Write(ctx, key, []domain.UnreleasedSong{{Title: "Stale"}}, false, t0.Add(-time.Minute), 1); err != nil {
+	if err := store.Write(ctx, key, []core.UnreleasedSong{{Title: "Stale"}}, false, t0.Add(-time.Minute), 1); err != nil {
 		t.Fatalf("stale Write: %v", err)
 	}
 	songs, complete, _, _, _ = store.Read(ctx, key)
@@ -84,7 +84,7 @@ func TestUnreleasedStoreWrite(t *testing.T) {
 		t.Errorf("stale write changed the store: %v complete=%v", unreleasedTitles(songs), complete)
 	}
 
-	if err := store.Write(ctx, key, []domain.UnreleasedSong{{Title: "D"}}, false, t0.Add(time.Minute), 1); err != nil {
+	if err := store.Write(ctx, key, []core.UnreleasedSong{{Title: "D"}}, false, t0.Add(time.Minute), 1); err != nil {
 		t.Fatalf("newer Write: %v", err)
 	}
 	songs, complete, _, _, _ = store.Read(ctx, key)
@@ -130,7 +130,7 @@ func TestUnreleasedStoreDue(t *testing.T) {
 	if len(due) != 2 || due[0].Key != oldest || due[1].Key != middle {
 		t.Fatalf("Due(limit 2) = %+v, want [oldest middle]", due)
 	}
-	if due[0].KnownIDs[domain.ProviderMusicBrainz] != "mb" {
+	if due[0].KnownIDs[core.ProviderMusicBrainz] != "mb" {
 		t.Errorf("KnownIDs = %v", due[0].KnownIDs)
 	}
 
@@ -150,7 +150,7 @@ func TestUnreleasedStoreBuildVersion(t *testing.T) {
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
 
 	t0 := clock.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
-	if err := store.Write(ctx, key, []domain.UnreleasedSong{{Title: "A"}}, true, t0, 3); err != nil {
+	if err := store.Write(ctx, key, []core.UnreleasedSong{{Title: "A"}}, true, t0, 3); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
 	_, _, built, version, err := store.Read(ctx, key)
@@ -185,7 +185,7 @@ func TestUnreleasedSearch_RanksBySimilarityAndMatchesTyposAndAccents(t *testing.
 	store := persistence.NewPostgresUnreleasedStore(pool)
 	ctx := t.Context()
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
-	songs := []domain.UnreleasedSong{
+	songs := []core.UnreleasedSong{
 		{Title: "Magnolia Sessions Extended", Quality: "lossless"},
 		{Title: "Magnólia"},
 		{Title: "Unrelated Title"},
@@ -195,7 +195,7 @@ func TestUnreleasedSearch_RanksBySimilarityAndMatchesTyposAndAccents(t *testing.
 	}
 
 	keys := unreleasedSearchKeys(t, pool, key)
-	if len(keys) != 3 || keys[1] == nil || *keys[1] != domain.TitleKey("Magnólia") {
+	if len(keys) != 3 || keys[1] == nil || *keys[1] != core.TitleKey("Magnólia") {
 		t.Fatalf("search keys = %v, want the title key written for every row", keys)
 	}
 

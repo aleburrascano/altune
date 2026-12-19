@@ -1,7 +1,7 @@
 package soundcloud
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"strconv"
 	"strings"
@@ -35,15 +35,15 @@ type scAPITrack struct {
 	} `json:"user"`
 }
 
-func mapSoundCloudAPITrack(t scAPITrack) (domain.SearchResult, bool) {
+func mapSoundCloudAPITrack(t scAPITrack) (core.SearchResult, bool) {
 	if t.ID == 0 || strings.TrimSpace(t.Title) == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 	if t.Kind != "" && t.Kind != "track" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 
-	extras := domain.Extras{
+	extras := core.Extras{
 		PlaybackCount: max(t.PlaybackCount, 0),
 		LikesCount:    max(t.LikesCount, 0),
 		RepostsCount:  max(t.RepostsCount, 0),
@@ -51,8 +51,8 @@ func mapSoundCloudAPITrack(t scAPITrack) (domain.SearchResult, bool) {
 		Album:         strings.TrimSpace(t.PublisherMetadata.AlbumTitle),
 	}
 
-	r := domain.NewProviderResult(domain.ResultKindTrack, t.Title, t.User.Username, upgradeArtworkResolution(t.ArtworkURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(t.ID, 10)), URL: t.PermalinkURL},
+	r := core.NewProviderResult(core.ResultKindTrack, t.Title, t.User.Username, upgradeArtworkResolution(t.ArtworkURL),
+		core.ProviderLink{Provider: core.ProviderSoundCloud, ExternalID: core.ProviderExternalID(strconv.FormatInt(t.ID, 10)), URL: t.PermalinkURL},
 		extras)
 	r.ISRC = strings.TrimSpace(t.PublisherMetadata.ISRC)
 	r.Album = strings.TrimSpace(t.PublisherMetadata.AlbumTitle)
@@ -94,34 +94,34 @@ func scBestReleaseDate(releaseDate, displayDate, createdAt string) string {
 	return ""
 }
 
-func mapSoundCloudAPIAlbum(a scAPIAlbum) (domain.SearchResult, bool) {
+func mapSoundCloudAPIAlbum(a scAPIAlbum) (core.SearchResult, bool) {
 	if a.ID == 0 || strings.TrimSpace(a.Title) == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 
-	extras := domain.Extras{Genre: strings.TrimSpace(a.Genre)}
+	extras := core.Extras{Genre: strings.TrimSpace(a.Genre)}
 
-	r := domain.NewProviderResult(domain.ResultKindAlbum, a.Title, a.User.Username, upgradeArtworkResolution(a.ArtworkURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(a.ID, 10)), URL: a.PermalinkURL},
+	r := core.NewProviderResult(core.ResultKindAlbum, a.Title, a.User.Username, upgradeArtworkResolution(a.ArtworkURL),
+		core.ProviderLink{Provider: core.ProviderSoundCloud, ExternalID: core.ProviderExternalID(strconv.FormatInt(a.ID, 10)), URL: a.PermalinkURL},
 		extras)
-	r.RecordType = domain.RecordType(strings.TrimSpace(a.SetType))
+	r.RecordType = core.RecordType(strings.TrimSpace(a.SetType))
 	r.TrackCount = a.TrackCount
 	r.ReleaseDate = scBestReleaseDate(a.ReleaseDate, a.DisplayDate, a.CreatedAt)
 	return r, true
 }
 
-func mapSoundCloudStandaloneSingle(t scAPITrack) (domain.SearchResult, bool) {
+func mapSoundCloudStandaloneSingle(t scAPITrack) (core.SearchResult, bool) {
 	if t.ID == 0 || strings.TrimSpace(t.Title) == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 	if t.Kind != "" && t.Kind != "track" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
-	extras := domain.Extras{Genre: strings.TrimSpace(t.Genre)}
-	r := domain.NewProviderResult(domain.ResultKindAlbum, t.Title, t.User.Username, upgradeArtworkResolution(t.ArtworkURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(t.ID, 10)), URL: t.PermalinkURL},
+	extras := core.Extras{Genre: strings.TrimSpace(t.Genre)}
+	r := core.NewProviderResult(core.ResultKindAlbum, t.Title, t.User.Username, upgradeArtworkResolution(t.ArtworkURL),
+		core.ProviderLink{Provider: core.ProviderSoundCloud, ExternalID: core.ProviderExternalID(strconv.FormatInt(t.ID, 10)), URL: t.PermalinkURL},
 		extras)
-	r.RecordType = domain.RecordTypeSingle
+	r.RecordType = core.RecordTypeSingle
 	r.TrackCount = 1
 	r.ReleaseDate = scBestReleaseDate(t.ReleaseDate, t.DisplayDate, t.CreatedAt)
 	return r, true
@@ -135,14 +135,14 @@ type scAPIUser struct {
 	AvatarURL    string `json:"avatar_url"`
 }
 
-func mapSoundCloudAPIUser(u scAPIUser) (domain.SearchResult, bool) {
+func mapSoundCloudAPIUser(u scAPIUser) (core.SearchResult, bool) {
 	if u.ID == 0 || strings.TrimSpace(u.Username) == "" {
-		return domain.SearchResult{}, false
+		return core.SearchResult{}, false
 	}
 
-	return domain.NewProviderResult(domain.ResultKindArtist, u.Username, "", upgradeArtworkResolution(u.AvatarURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(u.ID, 10)), URL: u.PermalinkURL},
-		domain.Extras{}), true
+	return core.NewProviderResult(core.ResultKindArtist, u.Username, "", upgradeArtworkResolution(u.AvatarURL),
+		core.ProviderLink{Provider: core.ProviderSoundCloud, ExternalID: core.ProviderExternalID(strconv.FormatInt(u.ID, 10)), URL: u.PermalinkURL},
+		core.Extras{}), true
 }
 
 func upgradeArtworkResolution(artworkURL string) string {

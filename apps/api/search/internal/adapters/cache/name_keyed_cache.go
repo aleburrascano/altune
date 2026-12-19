@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"crypto/sha256"
@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	_ ports.DeezerEnrichmentCache = (*RedisNameKeyedCache[domain.DeezerEnrichment])(nil)
-	_ ports.LyricsCache           = (*RedisNameKeyedCache[domain.DeezerLyrics])(nil)
+	_ ports.DeezerEnrichmentCache = (*RedisNameKeyedCache[core.DeezerEnrichment])(nil)
+	_ ports.LyricsCache           = (*RedisNameKeyedCache[core.DeezerLyrics])(nil)
 )
 
 const (
@@ -83,14 +83,14 @@ func NewRedisNameKeyedCache[T any](client *goredis.Client, signal *Signal, posPr
 	}, nil
 }
 
-func NewRedisDeezerEnrichmentCache(client *goredis.Client, signal *Signal) (*RedisNameKeyedCache[domain.DeezerEnrichment], error) {
+func NewRedisDeezerEnrichmentCache(client *goredis.Client, signal *Signal) (*RedisNameKeyedCache[core.DeezerEnrichment], error) {
 	return NewRedisNameKeyedCache(client, signal,
 		"discovery:dzenrich:v3:", "discovery:dzenrich:neg:v3:",
-		nameKeyedPositiveTTL, nameKeyedNegativeTTL, domain.EmptyDeezerEnrichment)
+		nameKeyedPositiveTTL, nameKeyedNegativeTTL, core.EmptyDeezerEnrichment)
 }
 
-func NewRedisDeezerLyricsCache(client *goredis.Client, signal *Signal) (*RedisNameKeyedCache[domain.DeezerLyrics], error) {
+func NewRedisDeezerLyricsCache(client *goredis.Client, signal *Signal) (*RedisNameKeyedCache[core.DeezerLyrics], error) {
 	return NewRedisNameKeyedCache(client, signal,
 		"discovery:dzlyrics:v2:", "discovery:dzlyrics:neg:v2:",
-		lyricsPositiveTTL, nameKeyedNegativeTTL, domain.EmptyDeezerLyrics)
+		lyricsPositiveTTL, nameKeyedNegativeTTL, core.EmptyDeezerLyrics)
 }

@@ -3,7 +3,7 @@ package cache_test
 import (
 	"altune/api/search/internal/adapters/cache"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"testing"
 	"time"
@@ -14,19 +14,19 @@ import (
 const humbleNameHash = "432522d092e990b60aed5164042056aa"
 
 func TestRedisDeezerEnrichmentCache_KeepsTheNameKeyedCacheContract(t *testing.T) {
-	contracttest.NameKeyedCacheContract(t, func(t *testing.T) contracttest.NameKeyedCacheUnderTest[domain.DeezerEnrichment] {
+	contracttest.NameKeyedCacheContract(t, func(t *testing.T) contracttest.NameKeyedCacheUnderTest[core.DeezerEnrichment] {
 		_, client := newRedis(t)
 		return built(cache.NewRedisDeezerEnrichmentCache(client, testSignal()))
-	}, domain.DeezerEnrichment{BPM: 172, Explicit: true}, domain.DeezerEnrichment{BPM: 90},
-		func(a, b domain.DeezerEnrichment) bool { return a.BPM == b.BPM && a.Explicit == b.Explicit })
+	}, core.DeezerEnrichment{BPM: 172, Explicit: true}, core.DeezerEnrichment{BPM: 90},
+		func(a, b core.DeezerEnrichment) bool { return a.BPM == b.BPM && a.Explicit == b.Explicit })
 }
 
 func TestRedisDeezerLyricsCache_KeepsTheNameKeyedCacheContract(t *testing.T) {
-	contracttest.NameKeyedCacheContract(t, func(t *testing.T) contracttest.NameKeyedCacheUnderTest[domain.DeezerLyrics] {
+	contracttest.NameKeyedCacheContract(t, func(t *testing.T) contracttest.NameKeyedCacheUnderTest[core.DeezerLyrics] {
 		_, client := newRedis(t)
 		return built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
-	}, domain.DeezerLyrics{Plain: "la la", Copyright: "c"}, domain.DeezerLyrics{Plain: "other"},
-		func(a, b domain.DeezerLyrics) bool { return a.Plain == b.Plain && a.Copyright == b.Copyright })
+	}, core.DeezerLyrics{Plain: "la la", Copyright: "c"}, core.DeezerLyrics{Plain: "other"},
+		func(a, b core.DeezerLyrics) bool { return a.Plain == b.Plain && a.Copyright == b.Copyright })
 }
 
 func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
@@ -42,7 +42,7 @@ func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
 		{
 			name: "deezer enrichment",
 			set: func(ctx context.Context, c *redisCaches) error {
-				return c.enrichment.Set(ctx, "humble kendrick lamar", domain.DeezerEnrichment{BPM: 1})
+				return c.enrichment.Set(ctx, "humble kendrick lamar", core.DeezerEnrichment{BPM: 1})
 			},
 			setNegative: func(ctx context.Context, c *redisCaches) error {
 				return c.enrichment.SetNegative(ctx, "humble kendrick lamar")
@@ -55,7 +55,7 @@ func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
 		{
 			name: "deezer lyrics",
 			set: func(ctx context.Context, c *redisCaches) error {
-				return c.lyrics.Set(ctx, "humble kendrick lamar", domain.DeezerLyrics{Plain: "x"})
+				return c.lyrics.Set(ctx, "humble kendrick lamar", core.DeezerLyrics{Plain: "x"})
 			},
 			setNegative: func(ctx context.Context, c *redisCaches) error {
 				return c.lyrics.SetNegative(ctx, "humble kendrick lamar")
@@ -100,8 +100,8 @@ func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
 }
 
 type redisCaches struct {
-	enrichment *cache.RedisNameKeyedCache[domain.DeezerEnrichment]
-	lyrics     *cache.RedisNameKeyedCache[domain.DeezerLyrics]
+	enrichment *cache.RedisNameKeyedCache[core.DeezerEnrichment]
+	lyrics     *cache.RedisNameKeyedCache[core.DeezerLyrics]
 	generic    *cache.RedisNameKeyedCache[int]
 }
 
@@ -121,7 +121,7 @@ func TestRedisNameKeyedCache_PositiveRoundTrip(t *testing.T) {
 	ctx := t.Context()
 	nameKey := "qa-nk|name"
 
-	in := domain.DeezerEnrichment{
+	in := core.DeezerEnrichment{
 		BPM: 92, Gain: -7.1, Explicit: true,
 		Label: "Top Dawg", Genres: []string{"Rap/Hip Hop"},
 		UPC: "00602547311009", RecordType: "album",
@@ -185,7 +185,7 @@ func TestRedisNameKeyedCache_CrossProviderIsolation(t *testing.T) {
 	lyrics := built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
 	ctx := t.Context()
 
-	if err := deezer.Set(ctx, "qa-nkiso", domain.DeezerEnrichment{Label: "only deezer"}); err != nil {
+	if err := deezer.Set(ctx, "qa-nkiso", core.DeezerEnrichment{Label: "only deezer"}); err != nil {
 		t.Fatalf("deezer Set: %v", err)
 	}
 	if _, hit, _ := lyrics.Get(ctx, "qa-nkiso"); hit {
@@ -200,7 +200,7 @@ func TestRedisNameKeyedCache_NilClient_NoOps(t *testing.T) {
 	if v, hit, err := c.Get(ctx, "name"); hit || err != nil || !v.IsZero() {
 		t.Errorf("nil-client Get = (%+v,%v,%v), want empty miss", v, hit, err)
 	}
-	if err := c.Set(ctx, "name", domain.DeezerEnrichment{BPM: 120}); err != nil {
+	if err := c.Set(ctx, "name", core.DeezerEnrichment{BPM: 120}); err != nil {
 		t.Errorf("nil-client Set must no-op, got %v", err)
 	}
 	if neg, err := c.GetNegative(ctx, "name"); neg || err != nil {

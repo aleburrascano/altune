@@ -3,7 +3,7 @@ package discogs
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -31,14 +31,14 @@ func NewDiscogsAdapter(client *http.Client, token, userAgent string) *DiscogsAda
 	}
 }
 
-func (a *DiscogsAdapter) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
-	if kind != domain.ResultKindArtist {
+func (a *DiscogsAdapter) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
+	if kind != core.ResultKindArtist {
 		return "", nil
 	}
 
 	artists, err := a.searchArtists(ctx, title)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
+		return providers.ArtworkFailure(core.ProviderDiscogs, err)
 	}
 	if len(artists) == 0 {
 		return "", nil
@@ -52,7 +52,7 @@ func (a *DiscogsAdapter) Resolve(ctx context.Context, kind domain.ResultKind, ti
 
 	detail, err := a.fetchArtistDetail(ctx, best.ID)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
+		return providers.ArtworkFailure(core.ProviderDiscogs, err)
 	}
 	if len(detail.Images) == 0 {
 		return "", nil
@@ -69,17 +69,17 @@ func (a *DiscogsAdapter) Resolve(ctx context.Context, kind domain.ResultKind, ti
 	return "", nil
 }
 
-func (a *DiscogsAdapter) ResolveByIdentity(ctx context.Context, kind domain.ResultKind, id ports.ArtworkIdentity) (string, error) {
-	if kind != domain.ResultKindArtist {
+func (a *DiscogsAdapter) ResolveByIdentity(ctx context.Context, kind core.ResultKind, id ports.ArtworkIdentity) (string, error) {
+	if kind != core.ResultKindArtist {
 		return "", nil
 	}
-	discogsID, _ := strconv.Atoi(id.ExternalID(domain.ProviderDiscogs))
+	discogsID, _ := strconv.Atoi(id.ExternalID(core.ProviderDiscogs))
 	if discogsID == 0 {
 		return "", nil
 	}
 	detail, err := a.fetchArtistDetail(ctx, discogsID)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
+		return providers.ArtworkFailure(core.ProviderDiscogs, err)
 	}
 	if len(detail.Images) == 0 {
 		return "", nil
@@ -101,7 +101,7 @@ func (a *DiscogsAdapter) ResolveDiscogsArtist(ctx context.Context, name string, 
 		return nil, err
 	}
 	if len(artists) == 0 {
-		return nil, domain.ErrDiscogsArtistNotFound
+		return nil, core.ErrDiscogsArtistNotFound
 	}
 	if len(artists) == 1 {
 		return a.artistInfo(ctx, artists[0], 0), nil
@@ -272,7 +272,7 @@ func (a *DiscogsAdapter) doGet(ctx context.Context, rawURL string) ([]byte, erro
 	return body, nil
 }
 
-func (*DiscogsAdapter) ArtworkSource() domain.Provider { return domain.ProviderDiscogs }
+func (*DiscogsAdapter) ArtworkSource() core.Provider { return core.ProviderDiscogs }
 
 func urlPathOnly(rawURL string) string {
 	u, err := url.Parse(rawURL)

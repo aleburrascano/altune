@@ -2,7 +2,7 @@ package memory
 
 import (
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
@@ -19,14 +19,14 @@ func (q *CountingRelationshipQuerier) FindRelatedByAlbumArtist(_ context.Context
 	return q.MatchesByUser[userId], nil
 }
 
-func NewRelatedTracks(t TB, providers map[string]ports.RelatedTracksProvider) *service.GetRelatedTracksService {
+func NewRelatedTracks(t TB, providers map[string]ports.RelatedTracksProvider) *shell.GetRelatedTracksService {
 	t.Helper()
-	return NewRelatedTracksWithBreaker(t, providers, service.NewCircuitBreaker(clock.Now))
+	return NewRelatedTracksWithBreaker(t, providers, shell.NewCircuitBreaker(clock.Now))
 }
 
-func NewRelatedTracksWithBreaker(t TB, providers map[string]ports.RelatedTracksProvider, breaker *service.CircuitBreaker) *service.GetRelatedTracksService {
+func NewRelatedTracksWithBreaker(t TB, providers map[string]ports.RelatedTracksProvider, breaker *shell.CircuitBreaker) *shell.GetRelatedTracksService {
 	t.Helper()
-	svc, err := service.NewGetRelatedTracksService(providers, breaker)
+	svc, err := shell.NewGetRelatedTracksService(providers, breaker)
 	if err != nil {
 		t.Fatalf("related.NewGetRelatedTracksService: %v", err)
 	}

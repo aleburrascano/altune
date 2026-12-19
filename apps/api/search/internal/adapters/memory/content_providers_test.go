@@ -2,7 +2,7 @@ package memory_test
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -10,7 +10,7 @@ import (
 )
 
 func TestAlbumContentProvider_ZeroValueReturnsNothing(t *testing.T) {
-	got, err := (&memory.AlbumContentProvider{}).GetAlbumTracks(t.Context(), domain.ProviderDeezer, "1")
+	got, err := (&memory.AlbumContentProvider{}).GetAlbumTracks(t.Context(), core.ProviderDeezer, "1")
 
 	if got != nil || err != nil {
 		t.Fatalf("got (%v, %v), want (nil, nil)", got, err)
@@ -18,10 +18,10 @@ func TestAlbumContentProvider_ZeroValueReturnsNothing(t *testing.T) {
 }
 
 func TestAlbumContentProvider_ReturnsCannedResults(t *testing.T) {
-	want := []domain.SearchResult{memory.NewResult(0, "a")}
+	want := []core.SearchResult{memory.NewResult(0, "a")}
 	p := &memory.AlbumContentProvider{Results: want}
 
-	got, err := p.GetAlbumTracks(t.Context(), domain.ProviderDeezer, "1")
+	got, err := p.GetAlbumTracks(t.Context(), core.ProviderDeezer, "1")
 
 	if err != nil || len(got) != 1 || got[0].Title != "a" {
 		t.Fatalf("got (%v, %v), want the canned result", got, err)
@@ -30,13 +30,13 @@ func TestAlbumContentProvider_ReturnsCannedResults(t *testing.T) {
 
 func TestAlbumContentProvider_FuncOverrideWinsOverCannedResults(t *testing.T) {
 	p := &memory.AlbumContentProvider{
-		Results: []domain.SearchResult{memory.NewResult(0, "canned")},
-		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
-			return []domain.SearchResult{memory.NewResult(0, "override")}, nil
+		Results: []core.SearchResult{memory.NewResult(0, "canned")},
+		GetAlbumTracksFn: func(context.Context, core.Provider, string) ([]core.SearchResult, error) {
+			return []core.SearchResult{memory.NewResult(0, "override")}, nil
 		},
 	}
 
-	got, _ := p.GetAlbumTracks(t.Context(), domain.ProviderDeezer, "1")
+	got, _ := p.GetAlbumTracks(t.Context(), core.ProviderDeezer, "1")
 
 	if len(got) != 1 || got[0].Title != "override" {
 		t.Fatalf("got %v, want the override result", got)
@@ -45,11 +45,11 @@ func TestAlbumContentProvider_FuncOverrideWinsOverCannedResults(t *testing.T) {
 
 func TestAlbumContentProvider_ErrorSetBetweenCallsFailsOnlyTheSecond(t *testing.T) {
 	boom := errors.New("boom")
-	p := &memory.AlbumContentProvider{Results: []domain.SearchResult{memory.NewResult(0, "a")}}
+	p := &memory.AlbumContentProvider{Results: []core.SearchResult{memory.NewResult(0, "a")}}
 
-	_, first := p.GetAlbumTracks(t.Context(), domain.ProviderDeezer, "1")
+	_, first := p.GetAlbumTracks(t.Context(), core.ProviderDeezer, "1")
 	p.Err = boom
-	_, second := p.GetAlbumTracks(t.Context(), domain.ProviderDeezer, "1")
+	_, second := p.GetAlbumTracks(t.Context(), core.ProviderDeezer, "1")
 
 	if first != nil || !errors.Is(second, boom) {
 		t.Fatalf("errors = (%v, %v), want (nil, boom)", first, second)
@@ -65,7 +65,7 @@ func TestArtworkResolver_CountsConcurrentCallsExactly(t *testing.T) {
 	wg := timingtest.NewGroup(t)
 	for range 10 {
 		wg.Go(t.Context(), func() {
-			_, _, _ = r.ResolveTagged(t.Context(), domain.ResultKindTrack, "t", "s", "")
+			_, _, _ = r.ResolveTagged(t.Context(), core.ResultKindTrack, "t", "s", "")
 		})
 	}
 	wg.Wait()

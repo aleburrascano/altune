@@ -4,7 +4,7 @@ import (
 	"altune/api/search/internal/adapters/artworkfallback"
 	"altune/api/search/internal/adapters/spotify"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"errors"
@@ -35,8 +35,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity(t *testing.T) {
 		r := spotify.NewSpotifyArtworkLookup(oembedClient(200,
 			"https://image-cdn-ak.spotifycdn.com/image/ab67616100005174HASH", &gotURL))
 
-		url, err := r.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
-			ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"spotify": "SPID123"}})
+		url, err := r.ResolveByIdentity(t.Context(), core.ResultKindArtist,
+			ports.ArtworkIdentity{ExternalIDs: map[core.Provider]string{"spotify": "SPID123"}})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -51,8 +51,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity(t *testing.T) {
 
 	t.Run("no spotify id is a clean miss", func(t *testing.T) {
 		r := spotify.NewSpotifyArtworkLookup(oembedClient(200, "x", nil))
-		url, err := r.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
-			ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"discogs": "1"}})
+		url, err := r.ResolveByIdentity(t.Context(), core.ResultKindArtist,
+			ports.ArtworkIdentity{ExternalIDs: map[core.Provider]string{"discogs": "1"}})
 		if err != nil || url != "" {
 			t.Errorf("got (%q, %v), want clean miss", url, err)
 		}
@@ -60,8 +60,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity(t *testing.T) {
 
 	t.Run("unsupported kind is a clean miss", func(t *testing.T) {
 		r := spotify.NewSpotifyArtworkLookup(oembedClient(200, "x", nil))
-		url, _ := r.ResolveByIdentity(t.Context(), domain.ResultKindPlaylist,
-			ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"spotify": "SPID123"}})
+		url, _ := r.ResolveByIdentity(t.Context(), core.ResultKindPlaylist,
+			ports.ArtworkIdentity{ExternalIDs: map[core.Provider]string{"spotify": "SPID123"}})
 		if url != "" {
 			t.Errorf("url = %q, want miss for unsupported kind", url)
 		}
@@ -69,8 +69,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity(t *testing.T) {
 
 	t.Run("non-200 is a clean miss, not an error", func(t *testing.T) {
 		r := spotify.NewSpotifyArtworkLookup(oembedClient(404, "x", nil))
-		url, err := r.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
-			ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"spotify": "SPID123"}})
+		url, err := r.ResolveByIdentity(t.Context(), core.ResultKindArtist,
+			ports.ArtworkIdentity{ExternalIDs: map[core.Provider]string{"spotify": "SPID123"}})
 		if err != nil || url != "" {
 			t.Errorf("got (%q, %v), want clean miss", url, err)
 		}
@@ -79,9 +79,9 @@ func TestSpotifyArtworkResolver_ResolveByIdentity(t *testing.T) {
 
 func TestSpotifyArtworkResolver_ResolveByIdentity_500IsArtworkUnavailable(t *testing.T) {
 	r := spotify.NewSpotifyArtworkLookup(oembedClient(500, "x", nil))
-	url, err := r.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
-		ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"spotify": "SPID123"}})
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := r.ResolveByIdentity(t.Context(), core.ResultKindArtist,
+		ports.ArtworkIdentity{ExternalIDs: map[core.Provider]string{"spotify": "SPID123"}})
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("got (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -92,7 +92,7 @@ func TestSpotifyArtworkResolver_NameResolveIsNoop(t *testing.T) {
 		called = true
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}")), Header: make(http.Header)}, nil
 	}}})
-	url, _ := r.Resolve(t.Context(), domain.ResultKindArtist, "Che", "", "")
+	url, _ := r.Resolve(t.Context(), core.ResultKindArtist, "Che", "", "")
 	if url != "" || called {
 		t.Errorf("Resolve should be a no-op (url=%q called=%v)", url, called)
 	}
@@ -102,7 +102,7 @@ func TestSpotifyArtworkResolver_NameResolveIsNoop(t *testing.T) {
 }
 
 func spotifyIdentity() ports.ArtworkIdentity {
-	return ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"spotify": "SPID123"}}
+	return ports.ArtworkIdentity{ExternalIDs: map[core.Provider]string{"spotify": "SPID123"}}
 }
 
 func TestSpotifyArtworkResolver_ResolveByIdentity_RateLimitIsArtworkUnavailable(t *testing.T) {
@@ -111,8 +111,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_RateLimitIsArtworkUnavailable(
 	}))
 	defer server.Close()
 
-	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), domain.ResultKindArtist, spotifyIdentity())
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), core.ResultKindArtist, spotifyIdentity())
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("ResolveByIdentity on HTTP 429 = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -123,7 +123,7 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_BadRequestIsAVerifiedMiss(t *t
 	}))
 	defer server.Close()
 
-	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), domain.ResultKindAlbum, spotifyIdentity())
+	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), core.ResultKindAlbum, spotifyIdentity())
 	if url != "" || err != nil {
 		t.Errorf("ResolveByIdentity on HTTP 400 = (%q, %v), want (\"\", nil)", url, err)
 	}
@@ -136,8 +136,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_MalformedBodyIsArtworkUnavaila
 	}))
 	defer server.Close()
 
-	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), domain.ResultKindArtist, spotifyIdentity())
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), core.ResultKindArtist, spotifyIdentity())
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("ResolveByIdentity on a truncated body = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -149,7 +149,7 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_EmptyThumbnailIsAVerifiedMiss(
 	}))
 	defer server.Close()
 
-	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), domain.ResultKindArtist, spotifyIdentity())
+	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), core.ResultKindArtist, spotifyIdentity())
 	if url != "" || err != nil {
 		t.Errorf("ResolveByIdentity with no thumbnail = (%q, %v), want (\"\", nil)", url, err)
 	}
@@ -160,8 +160,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_TransportErrorIsArtworkUnavail
 	serverURL := server.URL
 	server.Close()
 
-	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(serverURL)).ResolveByIdentity(t.Context(), domain.ResultKindArtist, spotifyIdentity())
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(serverURL)).ResolveByIdentity(t.Context(), core.ResultKindArtist, spotifyIdentity())
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("ResolveByIdentity against an unreachable host = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -172,8 +172,8 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_CancelledContextIsUnavailableA
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(ctx, domain.ResultKindArtist, spotifyIdentity())
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
+	url, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(ctx, core.ResultKindArtist, spotifyIdentity())
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
 		t.Errorf("ResolveByIdentity with a cancelled context = (%q, %v), want (\"\", ErrArtworkUnavailable wrapping context.Canceled)", url, err)
 	}
 }
@@ -184,7 +184,7 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_FailureNamesSpotify(t *testing
 	}))
 	defer server.Close()
 
-	_, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), domain.ResultKindArtist, spotifyIdentity())
+	_, err := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL)).ResolveByIdentity(t.Context(), core.ResultKindArtist, spotifyIdentity())
 	if err == nil || !strings.Contains(err.Error(), "spotify") {
 		t.Errorf("err = %v, want a failure that names spotify", err)
 	}
@@ -198,8 +198,8 @@ func TestChainedArtworkResolver_SpotifyIdentityOn503IsDegradedAndUnavailable(t *
 
 	lookup := spotify.NewSpotifyArtworkLookup(contracttest.NewClient(server.URL))
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{lookup})
-	url, _, err := chain.ResolveWithIdentityTagged(t.Context(), domain.ResultKindArtist, "Che", "", spotifyIdentity())
-	if url != "" || !errors.Is(err, domain.ErrArtworkDegraded) || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, _, err := chain.ResolveWithIdentityTagged(t.Context(), core.ResultKindArtist, "Che", "", spotifyIdentity())
+	if url != "" || !errors.Is(err, core.ErrArtworkDegraded) || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("ResolveWithIdentityTagged on Spotify 503 = (%q, %v), want (\"\", ErrArtworkDegraded and ErrArtworkUnavailable)", url, err)
 	}
 }

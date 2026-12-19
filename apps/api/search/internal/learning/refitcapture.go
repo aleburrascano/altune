@@ -1,7 +1,7 @@
 package learning
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"errors"
@@ -19,7 +19,7 @@ var (
 
 const captureBatch = 25
 
-var tappedKinds = domain.ResultKindSet{domain.ResultKindTrack: true, domain.ResultKindAlbum: true, domain.ResultKindArtist: true}
+var tappedKinds = core.ResultKindSet{core.ResultKindTrack: true, core.ResultKindAlbum: true, core.ResultKindArtist: true}
 
 type CaptureDeps struct {
 	Taps        ports.TapReader
@@ -52,8 +52,8 @@ type captureSummary struct {
 }
 
 type pendingTap struct {
-	label     domain.TrainingLabel
-	searchID  domain.SearchID
+	label     core.TrainingLabel
+	searchID  core.SearchID
 	queryNorm string
 	kind      string
 	signature string
@@ -69,10 +69,10 @@ const (
 )
 
 type bookedAnswer struct {
-	groups    [][]domain.SearchResult
+	groups    [][]core.SearchResult
 	status    answerStatus
 	group     string
-	relevance domain.Relevance
+	relevance core.Relevance
 }
 
 func (c *Collector) Run(ctx context.Context) error {
@@ -94,18 +94,18 @@ func (c *Collector) Run(ctx context.Context) error {
 	return err
 }
 
-func pendingOf(signals domain.Signals, have map[domain.TrainingKey]bool) []pendingTap {
+func pendingOf(signals core.Signals, have map[core.TrainingKey]bool) []pendingTap {
 	var pending []pendingTap
 	for _, t := range signals.Taps {
-		key := domain.TrainingKey{SearchID: t.SearchID, Signature: t.Signature, Label: domain.TrainingLabelTap}
+		key := core.TrainingKey{SearchID: t.SearchID, Signature: t.Signature, Label: core.TrainingLabelTap}
 		if !have[key] {
-			pending = append(pending, pendingTap{label: domain.TrainingLabelTap, searchID: t.SearchID, queryNorm: t.QueryNorm, kind: t.Kind, signature: t.Signature, position: t.Position, at: t.At})
+			pending = append(pending, pendingTap{label: core.TrainingLabelTap, searchID: t.SearchID, queryNorm: t.QueryNorm, kind: t.Kind, signature: t.Signature, position: t.Position, at: t.At})
 		}
 	}
 	for _, f := range signals.Refusals {
-		key := domain.TrainingKey{SearchID: f.SearchID, Signature: f.Signature, Label: domain.TrainingLabelRefusal}
+		key := core.TrainingKey{SearchID: f.SearchID, Signature: f.Signature, Label: core.TrainingLabelRefusal}
 		if !have[key] {
-			pending = append(pending, pendingTap{label: domain.TrainingLabelRefusal, searchID: f.SearchID, queryNorm: f.QueryNorm, signature: f.Signature, at: f.At})
+			pending = append(pending, pendingTap{label: core.TrainingLabelRefusal, searchID: f.SearchID, queryNorm: f.QueryNorm, signature: f.Signature, at: f.At})
 		}
 	}
 	slices.SortStableFunc(pending, func(a, b pendingTap) int { return a.at.Compare(b.at) })
@@ -114,7 +114,7 @@ func pendingOf(signals domain.Signals, have map[domain.TrainingKey]bool) []pendi
 
 func (c *Collector) capture(ctx context.Context, pending []pendingTap, sum *captureSummary) error {
 	book := map[string]bookedAnswer{}
-	var batch []domain.TrainingRecord
+	var batch []core.TrainingRecord
 	for _, p := range pending {
 		rec, err := c.recordOf(ctx, book, p, sum)
 		if sum.stopped {
@@ -138,26 +138,26 @@ func (c *Collector) capture(ctx context.Context, pending []pendingTap, sum *capt
 	return c.store(ctx, batch, sum)
 }
 
-func (c *Collector) recordOf(ctx context.Context, book map[string]bookedAnswer, p pendingTap, sum *captureSummary) (domain.TrainingRecord, error) {
+func (c *Collector) recordOf(ctx context.Context, book map[string]bookedAnswer, p pendingTap, sum *captureSummary) (core.TrainingRecord, error) {
 	answer, err := c.booked(ctx, book, p.queryNorm)
 	if errors.Is(err, errLaneClosed) {
 		sum.stopped = true
-		return domain.TrainingRecord{}, nil
+		return core.TrainingRecord{}, nil
 	}
 	if err != nil {
-		return domain.TrainingRecord{}, err
+		return core.TrainingRecord{}, err
 	}
 	if answer.status == incomplete {
 		sum.skipped++
-		return domain.TrainingRecord{}, nil
+		return core.TrainingRecord{}, nil
 	}
-	return domain.TrainingRecord{
+	return core.TrainingRecord{
 		SearchID: p.searchID, Label: p.label, Kind: p.kind, Signature: p.signature, Position: p.position, At: p.at,
 		Group: answer.group, Providers: answer.groups, Relevance: answer.relevance,
 	}, nil
 }
 
-func (c *Collector) store(ctx context.Context, batch []domain.TrainingRecord, sum *captureSummary) error {
+func (c *Collector) store(ctx context.Context, batch []core.TrainingRecord, sum *captureSummary) error {
 	if len(batch) == 0 {
 		return nil
 	}
@@ -188,8 +188,8 @@ func (c *Collector) booked(ctx context.Context, book map[string]bookedAnswer, qu
 }
 
 func (c *Collector) answerFor(ctx context.Context, queryNorm string) (bookedAnswer, error) {
-	text := domain.SearchText(queryNorm)
-	var groups [][]domain.SearchResult
+	text := core.SearchText(queryNorm)
+	var groups [][]core.SearchResult
 	for _, provider := range c.d.Providers {
 		results, status, err := c.ask(ctx, provider, text)
 		if err != nil || status == incomplete {
@@ -199,10 +199,10 @@ func (c *Collector) answerFor(ctx context.Context, queryNorm string) (bookedAnsw
 			groups = append(groups, results)
 		}
 	}
-	return bookedAnswer{groups: groups, status: answered, group: domain.GroupOf(groups), relevance: domain.RelevanceOf(queryNorm, groups)}, nil
+	return bookedAnswer{groups: groups, status: answered, group: core.GroupOf(groups), relevance: core.RelevanceOf(queryNorm, groups)}, nil
 }
 
-func (c *Collector) ask(ctx context.Context, provider ports.SearchProvider, text string) ([]domain.SearchResult, answerStatus, error) {
+func (c *Collector) ask(ctx context.Context, provider ports.SearchProvider, text string) ([]core.SearchResult, answerStatus, error) {
 	callCtx, cancel := context.WithTimeout(c.d.Lane.Enter(ctx), c.d.CallTimeout)
 	defer cancel()
 	results, err := provider.Search(callCtx, text, tappedKinds)
@@ -217,10 +217,10 @@ func (c *Collector) ask(ctx context.Context, provider ports.SearchProvider, text
 	return nil, incomplete, nil
 }
 
-func (c *Collector) factsOf(ctx context.Context, batch []domain.TrainingRecord) (map[domain.SourceRef]domain.ItemFacts, error) {
-	refs := map[domain.SourceRef]bool{}
+func (c *Collector) factsOf(ctx context.Context, batch []core.TrainingRecord) (map[core.SourceRef]core.ItemFacts, error) {
+	refs := map[core.SourceRef]bool{}
 	for _, rec := range batch {
-		for _, ref := range domain.MissingFacts(rec.Providers) {
+		for _, ref := range core.MissingFacts(rec.Providers) {
 			refs[ref] = true
 		}
 	}
@@ -231,8 +231,8 @@ func (c *Collector) capturePages(ctx context.Context, sum *captureSummary) error
 	return pageCapturer{c.d}.run(ctx, sum)
 }
 
-func readFacts(ctx context.Context, reader ports.FactsReader, refs map[domain.SourceRef]bool) (map[domain.SourceRef]domain.ItemFacts, error) {
-	found := map[domain.SourceRef]domain.ItemFacts{}
+func readFacts(ctx context.Context, reader ports.FactsReader, refs map[core.SourceRef]bool) (map[core.SourceRef]core.ItemFacts, error) {
+	found := map[core.SourceRef]core.ItemFacts{}
 	for batch := range slices.Chunk(sortedRefs(refs), lookupBatch) {
 		part, err := reader.FactsFor(ctx, batch)
 		if err != nil {
@@ -245,9 +245,9 @@ func readFacts(ctx context.Context, reader ports.FactsReader, refs map[domain.So
 	return found, nil
 }
 
-func factsAmong(groups [][]domain.SearchResult, found map[domain.SourceRef]domain.ItemFacts) map[string]domain.ItemFacts {
-	facts := map[string]domain.ItemFacts{}
-	for _, ref := range domain.MissingFacts(groups) {
+func factsAmong(groups [][]core.SearchResult, found map[core.SourceRef]core.ItemFacts) map[string]core.ItemFacts {
+	facts := map[string]core.ItemFacts{}
+	for _, ref := range core.MissingFacts(groups) {
 		if item, ok := found[ref]; ok && !item.Empty() {
 			facts[string(ref.Provider)+":"+string(ref.ExternalID)] = item
 		}
@@ -264,17 +264,17 @@ func (c *Collector) report(ctx context.Context, s captureSummary) {
 		"pages", s.pages, "pages_skipped", s.pagesSkipped, "lost_before_capture", s.lost, "stopped_by_closed_lane", s.stopped)
 }
 
-func sortedRefs(set map[domain.SourceRef]bool) []domain.SourceRef {
-	refs := make([]domain.SourceRef, 0, len(set))
+func sortedRefs(set map[core.SourceRef]bool) []core.SourceRef {
+	refs := make([]core.SourceRef, 0, len(set))
 	for ref := range set {
 		refs = append(refs, ref)
 	}
-	slices.SortFunc(refs, func(a, b domain.SourceRef) int {
+	slices.SortFunc(refs, func(a, b core.SourceRef) int {
 		return strings.Compare(refKey(a), refKey(b))
 	})
 	return refs
 }
 
-func refKey(ref domain.SourceRef) string {
+func refKey(ref core.SourceRef) string {
 	return ref.Provider.String() + "\x00" + string(ref.ExternalID) + "\x00" + ref.Kind.String()
 }

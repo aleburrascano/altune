@@ -3,7 +3,7 @@ package theaudiodb
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"fmt"
 	"net/http"
@@ -25,16 +25,16 @@ func (a *Adapter) endpoint(path string) string {
 	return "https://theaudiodb.com/api/v1/json/" + url.PathEscape(a.apiKey) + "/" + path
 }
 
-func (a *Adapter) Name() domain.Provider { return domain.ProviderTheAudioDB }
+func (a *Adapter) Name() core.Provider { return core.ProviderTheAudioDB }
 
-func (a *Adapter) SupportedKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{
-		domain.ResultKindArtist: true,
+func (a *Adapter) SupportedKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{
+		core.ResultKindArtist: true,
 	}
 }
 
-func (a *Adapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
-	if !a.enabled() || !kinds[domain.ResultKindArtist] {
+func (a *Adapter) Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
+	if !a.enabled() || !kinds[core.ResultKindArtist] {
 		return nil, nil
 	}
 
@@ -56,21 +56,21 @@ type artistHit struct {
 	StrArtistThumb string `json:"strArtistThumb"`
 }
 
-func artistResults(artists []artistHit) []domain.SearchResult {
-	var results []domain.SearchResult
+func artistResults(artists []artistHit) []core.SearchResult {
+	var results []core.SearchResult
 	for _, art := range artists {
-		results = append(results, domain.NewProviderResult(domain.ResultKindArtist, art.StrArtist, "", art.StrArtistThumb,
-			domain.ProviderLink{Provider: domain.ProviderTheAudioDB, ExternalID: domain.ProviderExternalID(art.IDArtist)},
-			domain.Extras{}))
+		results = append(results, core.NewProviderResult(core.ResultKindArtist, art.StrArtist, "", art.StrArtistThumb,
+			core.ProviderLink{Provider: core.ProviderTheAudioDB, ExternalID: core.ProviderExternalID(art.IDArtist)},
+			core.Extras{}))
 	}
 	return results
 }
 
-func (a *Adapter) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
+func (a *Adapter) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
 	if !a.enabled() {
 		return "", nil
 	}
-	if kind == domain.ResultKindArtist {
+	if kind == core.ResultKindArtist {
 		return a.resolveArtist(ctx, title, mbid)
 	}
 	return a.resolveAlbum(ctx, title, subtitle)
@@ -80,7 +80,7 @@ func (a *Adapter) resolveArtist(ctx context.Context, title, mbid string) (string
 	if art := a.artistThumbByMBID(ctx, mbid); art != "" {
 		return art, nil
 	}
-	results, err := a.Search(ctx, title, map[domain.ResultKind]bool{domain.ResultKindArtist: true})
+	results, err := a.Search(ctx, title, map[core.ResultKind]bool{core.ResultKindArtist: true})
 	if err != nil {
 		return providers.ArtworkFailure(a.ArtworkSource(), err)
 	}
@@ -130,4 +130,4 @@ func (a *Adapter) artistThumbByMBID(ctx context.Context, mbid string) string {
 	return ""
 }
 
-func (*Adapter) ArtworkSource() domain.Provider { return domain.ProviderTheAudioDB }
+func (*Adapter) ArtworkSource() core.Provider { return core.ProviderTheAudioDB }

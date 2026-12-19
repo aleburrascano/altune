@@ -2,7 +2,7 @@ package learning_test
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"errors"
 	"strings"
@@ -42,7 +42,7 @@ func TestRefitVotes_WithNoTapNewerThanTheLiveCutoffThereIsNothingToDo(t *testing
 	records := timedRecords(t, 12)
 	live := refitLive(t, records[len(records)-1].TappedAt)
 
-	_, err := learning.RefitVotes(records, nil, live, domain.RecordingIndex{}, refitOptions(), "hash")
+	_, err := learning.RefitVotes(records, nil, live, core.RecordingIndex{}, refitOptions(), "hash")
 
 	if !errors.Is(err, learning.ErrNoNewTaps) {
 		t.Fatalf("err = %v, want ErrNoNewTaps", err)
@@ -53,7 +53,7 @@ func TestRefitVotes_WithNoTapAtOrBeforeTheLiveCutoffThereIsNoComparisonModel(t *
 	records := timedRecords(t, 12)
 	live := refitLive(t, refitBase.Add(-time.Hour))
 
-	_, err := learning.RefitVotes(records, nil, live, domain.RecordingIndex{}, refitOptions(), "hash")
+	_, err := learning.RefitVotes(records, nil, live, core.RecordingIndex{}, refitOptions(), "hash")
 
 	if !errors.Is(err, learning.ErrNoSeenTaps) {
 		t.Fatalf("err = %v, want ErrNoSeenTaps", err)
@@ -65,7 +65,7 @@ func TestRefitVotes_ScoresOnTheNewTapsAndPublishesAModelRefitOnAllOfThem(t *test
 	cutoff := records[19].TappedAt
 	live := refitLive(t, cutoff)
 
-	out, err := learning.RefitVotes(records, nil, live, domain.RecordingIndex{}, refitOptions(), "the-hash")
+	out, err := learning.RefitVotes(records, nil, live, core.RecordingIndex{}, refitOptions(), "the-hash")
 	if err != nil {
 		t.Fatalf("RefitVotes: %v", err)
 	}

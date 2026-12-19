@@ -1,6 +1,6 @@
 package providers
 
-import "altune/api/search/internal/domain"
+import "altune/api/search/internal/core"
 
 func FetchPaged[T any](
 	maxPages int,
@@ -12,7 +12,7 @@ func FetchPaged[T any](
 		items, more, err := fetch(page)
 		if err != nil && page > 0 {
 			onPartial(page, err)
-			return all, &domain.PartialResultError{Page: page, Err: err}
+			return all, &core.PartialResultError{Page: page, Err: err}
 		}
 		if err != nil {
 			return nil, err

@@ -3,7 +3,7 @@ package musicbrainz_test
 import (
 	"altune/api/search/internal/adapters/musicbrainz"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"net/http"
 	"net/http/httptest"
@@ -69,7 +69,7 @@ func TestMusicBrainzAdapter_Lookup_Artist(t *testing.T) {
 		_, _ = w.Write([]byte(kendrickArtistLookup))
 	})
 
-	e, err := a.Lookup(t.Context(), domain.ResultKindArtist, "381086ea-mbid")
+	e, err := a.Lookup(t.Context(), core.ResultKindArtist, "381086ea-mbid")
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -93,9 +93,9 @@ func TestMusicBrainzAdapter_Lookup_Artist(t *testing.T) {
 	}
 }
 
-func assertKendrickExternalIDs(t *testing.T, e domain.MusicBrainzEnrichment) {
+func assertKendrickExternalIDs(t *testing.T, e core.MusicBrainzEnrichment) {
 	t.Helper()
-	wantIDs := map[domain.Provider]string{
+	wantIDs := map[core.Provider]string{
 		"discogs":    "1539549",
 		"wikidata":   "Q130798",
 		"spotify":    "2YZyLoL8N0Wb9xBt1NhZWg",
@@ -124,7 +124,7 @@ func TestMusicBrainzAdapter_Lookup_ReleaseGroup(t *testing.T) {
 		_, _ = w.Write([]byte(damnReleaseGroupLookup))
 	})
 
-	e, err := a.Lookup(t.Context(), domain.ResultKindAlbum, "b88655ba-mbid")
+	e, err := a.Lookup(t.Context(), core.ResultKindAlbum, "b88655ba-mbid")
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestMusicBrainzAdapter_Lookup_404IsError(t *testing.T) {
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 	})
-	if _, err := a.Lookup(t.Context(), domain.ResultKindAlbum, "stale-mbid"); err == nil {
+	if _, err := a.Lookup(t.Context(), core.ResultKindAlbum, "stale-mbid"); err == nil {
 		t.Error("a 404 on the lookup must return an error (service degrades it to empty)")
 	}
 }
@@ -155,7 +155,7 @@ func TestMusicBrainzAdapter_Lookup_UnsupportedKindEmpty(t *testing.T) {
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("track lookup must not hit the network in v1")
 	})
-	e, err := a.Lookup(t.Context(), domain.ResultKindTrack, "rec-mbid")
+	e, err := a.Lookup(t.Context(), core.ResultKindTrack, "rec-mbid")
 	if err != nil {
 		t.Fatalf("Lookup(track): %v", err)
 	}
@@ -177,17 +177,17 @@ const rgSearchArtistMatch = `{"release-groups": [
 func TestMusicBrainzAdapter_ResolveMBID(t *testing.T) {
 	tests := []struct {
 		name     string
-		kind     domain.ResultKind
+		kind     core.ResultKind
 		title    string
 		subtitle string
 		body     string
 		want     string
 	}{
-		{"artist exact, skips near-miss first candidate", domain.ResultKindArtist, "Kendrick Lamar", "", artistSearchTwoCandidates, "right-2"},
-		{"artist no match", domain.ResultKindArtist, "Nonexistent Artist", "", `{"artists":[{"id":"x","name":"Other"}]}`, ""},
-		{"album title+artist match, filters wrong artist", domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", rgSearchArtistMatch, "rg-right"},
-		{"album title match but artist mismatch", domain.ResultKindAlbum, "DAMN.", "Drake", rgSearchArtistMatch, ""},
-		{"blank title", domain.ResultKindArtist, "", "", `{}`, ""},
+		{"artist exact, skips near-miss first candidate", core.ResultKindArtist, "Kendrick Lamar", "", artistSearchTwoCandidates, "right-2"},
+		{"artist no match", core.ResultKindArtist, "Nonexistent Artist", "", `{"artists":[{"id":"x","name":"Other"}]}`, ""},
+		{"album title+artist match, filters wrong artist", core.ResultKindAlbum, "DAMN.", "Kendrick Lamar", rgSearchArtistMatch, "rg-right"},
+		{"album title match but artist mismatch", core.ResultKindAlbum, "DAMN.", "Drake", rgSearchArtistMatch, ""},
+		{"blank title", core.ResultKindArtist, "", "", `{}`, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -220,7 +220,7 @@ func TestMusicBrainzAdapter_ResolveMBID_track(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	mbid, err := adapter.ResolveMBID(t.Context(), domain.ResultKindTrack, "Paranoid Android", "Radiohead")
+	mbid, err := adapter.ResolveMBID(t.Context(), core.ResultKindTrack, "Paranoid Android", "Radiohead")
 	if err != nil {
 		t.Fatalf("ResolveMBID: %v", err)
 	}

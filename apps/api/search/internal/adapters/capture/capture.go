@@ -1,7 +1,7 @@
 package capture
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"fmt"
 	"io"
@@ -36,9 +36,9 @@ func (f Fact) Empty() bool { return f.ISRC == "" && len(f.ISRCs) == 0 && f.UPC =
 
 type Record struct {
 	Tap
-	Providers [][]domain.SearchResult `json:"providers"`
-	Facts     map[string]Fact         `json:"facts,omitempty"`
-	Relevance domain.Relevance        `json:"relevance,omitempty"`
+	Providers [][]core.SearchResult `json:"providers"`
+	Facts     map[string]Fact       `json:"facts,omitempty"`
+	Relevance core.Relevance        `json:"relevance,omitempty"`
 }
 
 func (r *Record) Validate() error {
@@ -49,8 +49,8 @@ func (r *Record) Validate() error {
 }
 
 type Listing struct {
-	Provider string                `json:"provider"`
-	Releases []domain.SearchResult `json:"releases"`
+	Provider string              `json:"provider"`
+	Releases []core.SearchResult `json:"releases"`
 }
 
 type Page struct {

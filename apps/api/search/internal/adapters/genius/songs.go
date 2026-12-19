@@ -3,7 +3,7 @@ package genius
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/music"
 	"context"
@@ -86,16 +86,16 @@ func (c *SongCatalog) searchHits(ctx context.Context, query string) ([]geniusSon
 	return songs, nil
 }
 
-func (c *SongCatalog) ArtistSongs(ctx context.Context, artistID, maxPages int) ([]domain.UnreleasedSong, error) {
+func (c *SongCatalog) ArtistSongs(ctx context.Context, artistID, maxPages int) ([]core.UnreleasedSong, error) {
 	next := 1
 	songs, err := providers.FetchPaged(maxPages,
-		func(int) ([]domain.UnreleasedSong, bool, error) {
+		func(int) ([]core.UnreleasedSong, bool, error) {
 			pageSongs, following, err := c.songsPage(ctx, artistID, next)
 			if err != nil {
 				return nil, false, err
 			}
 			next = following
-			var own []domain.UnreleasedSong
+			var own []core.UnreleasedSong
 			for _, s := range pageSongs {
 				if s.PrimaryArtist.ID == artistID {
 					own = append(own, toUnreleasedSong(s))
@@ -104,7 +104,7 @@ func (c *SongCatalog) ArtistSongs(ctx context.Context, artistID, maxPages int) (
 			return own, following > 0, nil
 		},
 		func(int, error) {})
-	var partial *domain.PartialResultError
+	var partial *core.PartialResultError
 	if errors.As(err, &partial) {
 		return nil, partial.Err
 	}
@@ -144,17 +144,17 @@ type geniusSongDetailBody struct {
 	} `json:"response"`
 }
 
-func (c *SongCatalog) SongDetail(ctx context.Context, songID int) (domain.GeniusSongDetail, error) {
+func (c *SongCatalog) SongDetail(ctx context.Context, songID int) (core.GeniusSongDetail, error) {
 	var body geniusSongDetailBody
 	if err := c.get(ctx, fmt.Sprintf("/songs/%d", songID), &body); err != nil {
-		return domain.GeniusSongDetail{}, err
+		return core.GeniusSongDetail{}, err
 	}
 	return body.detail(), nil
 }
 
-func (b geniusSongDetailBody) detail() domain.GeniusSongDetail {
+func (b geniusSongDetailBody) detail() core.GeniusSongDetail {
 	song := b.Response.Song
-	detail := domain.GeniusSongDetail{OnStreamingSite: song.AppleMusicID != ""}
+	detail := core.GeniusSongDetail{OnStreamingSite: song.AppleMusicID != ""}
 	if song.Album != nil {
 		detail.AlbumTitle = song.Album.Name
 	}
@@ -162,9 +162,9 @@ func (b geniusSongDetailBody) detail() domain.GeniusSongDetail {
 		detail.AlbumCoverURL = song.Album.CoverArtURL
 	}
 	for _, m := range song.Media {
-		host := domain.AudioProvider(m.Provider)
-		detail.HasMedia = detail.HasMedia || host == domain.AudioProviderYouTube || host == domain.AudioProviderSoundCloud
-		detail.OnStreamingSite = detail.OnStreamingSite || domain.Provider(m.Provider) == domain.ProviderSpotify
+		host := core.AudioProvider(m.Provider)
+		detail.HasMedia = detail.HasMedia || host == core.AudioProviderYouTube || host == core.AudioProviderSoundCloud
+		detail.OnStreamingSite = detail.OnStreamingSite || core.Provider(m.Provider) == core.ProviderSpotify
 		if link, ok := normalizeAudioLink(m.Provider, m.URL); ok && !slices.Contains(detail.AudioLinks, link) {
 			detail.AudioLinks = append(detail.AudioLinks, link)
 		}
@@ -177,9 +177,9 @@ func (c *SongCatalog) get(ctx context.Context, path string, dst any) error {
 		outbound.WithHeader("Authorization", "Bearer "+c.accessToken))
 }
 
-func toUnreleasedSong(s geniusSong) domain.UnreleasedSong {
-	song := domain.UnreleasedSong{
-		GeniusID:  domain.GeniusID(s.ID),
+func toUnreleasedSong(s geniusSong) core.UnreleasedSong {
+	song := core.UnreleasedSong{
+		GeniusID:  core.GeniusID(s.ID),
 		Title:     s.Title,
 		GeniusURL: s.URL,
 		CoverURL:  songSpecificCover(s),

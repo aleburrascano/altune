@@ -1,27 +1,27 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 )
 
 type DeezerEnricher struct {
 	ResolvedID string
-	Enrichment domain.DeezerEnrichment
+	Enrichment core.DeezerEnrichment
 	ResolveErr error
 	LookupErr  error
 
 	Resolves   int
 	Lookups    int
-	LastKind   domain.ResultKind
+	LastKind   core.ResultKind
 	LastArtist string
 	LastTitle  string
 }
 
 var _ ports.DeezerEnricher = (*DeezerEnricher)(nil)
 
-func (f *DeezerEnricher) ResolveID(_ context.Context, kind domain.ResultKind, artist, title string) (string, error) {
+func (f *DeezerEnricher) ResolveID(_ context.Context, kind core.ResultKind, artist, title string) (string, error) {
 	f.Resolves++
 	f.LastKind = kind
 	f.LastArtist = artist
@@ -32,17 +32,17 @@ func (f *DeezerEnricher) ResolveID(_ context.Context, kind domain.ResultKind, ar
 	return f.ResolvedID, nil
 }
 
-func (f *DeezerEnricher) Lookup(context.Context, domain.ResultKind, string) (domain.DeezerEnrichment, error) {
+func (f *DeezerEnricher) Lookup(context.Context, core.ResultKind, string) (core.DeezerEnrichment, error) {
 	f.Lookups++
 	if f.LookupErr != nil {
-		return domain.EmptyDeezerEnrichment(), f.LookupErr
+		return core.EmptyDeezerEnrichment(), f.LookupErr
 	}
 	return f.Enrichment, nil
 }
 
 type LyricsProvider struct {
 	ResolvedID string
-	Lyrics     domain.DeezerLyrics
+	Lyrics     core.DeezerLyrics
 	ResolveErr error
 	LookupErr  error
 
@@ -64,10 +64,10 @@ func (f *LyricsProvider) ResolveTrackID(_ context.Context, artist, title string)
 	return f.ResolvedID, nil
 }
 
-func (f *LyricsProvider) Lookup(context.Context, string) (domain.DeezerLyrics, error) {
+func (f *LyricsProvider) Lookup(context.Context, string) (core.DeezerLyrics, error) {
 	f.Lookups++
 	if f.LookupErr != nil {
-		return domain.EmptyDeezerLyrics(), f.LookupErr
+		return core.EmptyDeezerLyrics(), f.LookupErr
 	}
 	return f.Lyrics, nil
 }

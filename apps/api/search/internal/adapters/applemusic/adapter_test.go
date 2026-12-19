@@ -3,7 +3,7 @@ package applemusic_test
 import (
 	"altune/api/search/internal/adapters/applemusic"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -137,17 +137,17 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 		t.Fatalf("results = %d, want 3 (song+album+artist)", len(results))
 	}
 
-	byKind := map[domain.ResultKind]domain.SearchResult{}
+	byKind := map[core.ResultKind]core.SearchResult{}
 	for _, r := range results {
 		byKind[r.Kind] = r
 	}
 
-	assertMappedTrack(t, byKind[domain.ResultKindTrack])
-	assertMappedAlbum(t, byKind[domain.ResultKindAlbum])
-	assertMappedArtist(t, byKind[domain.ResultKindArtist])
+	assertMappedTrack(t, byKind[core.ResultKindTrack])
+	assertMappedAlbum(t, byKind[core.ResultKindAlbum])
+	assertMappedArtist(t, byKind[core.ResultKindArtist])
 }
 
-func assertMappedTrack(t *testing.T, track domain.SearchResult) {
+func assertMappedTrack(t *testing.T, track core.SearchResult) {
 	t.Helper()
 	if track.Title != "Blinding Lights" || track.Subtitle != "The Weeknd" {
 		t.Errorf("track = %+v", track)
@@ -178,7 +178,7 @@ func assertMappedTrack(t *testing.T, track domain.SearchResult) {
 	}
 }
 
-func assertMappedAlbum(t *testing.T, album domain.SearchResult) {
+func assertMappedAlbum(t *testing.T, album core.SearchResult) {
 	t.Helper()
 	if album.TrackCount != 14 {
 		t.Errorf("album.TrackCount = %d, want 14", album.TrackCount)
@@ -194,7 +194,7 @@ func assertMappedAlbum(t *testing.T, album domain.SearchResult) {
 	}
 }
 
-func assertMappedArtist(t *testing.T, artist domain.SearchResult) {
+func assertMappedArtist(t *testing.T, artist core.SearchResult) {
 	t.Helper()
 	if artist.Title != "The Weeknd" {
 		t.Errorf("artist.Title = %q", artist.Title)
@@ -213,7 +213,7 @@ func TestAppleMusicAdapter_Search_onlyRequestsAskedKinds(t *testing.T) {
 	}
 
 	a := newTestAppleMusicAdapter(t, api)
-	_, err := a.Search(t.Context(), "x", map[domain.ResultKind]bool{domain.ResultKindArtist: true})
+	_, err := a.Search(t.Context(), "x", map[core.ResultKind]bool{core.ResultKindArtist: true})
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -319,8 +319,8 @@ func TestAppleMusicAdapter_bundleWithoutATokenFailsBeforeTheAPI(t *testing.T) {
 
 func TestAppleMusicAdapter_Name(t *testing.T) {
 	a := applemusic.NewAppleMusicAdapter((&http.Client{}), clock.Now)
-	if got := a.Name(); got != domain.ProviderAppleMusic {
-		t.Errorf("Name() = %v, want %v", got, domain.ProviderAppleMusic)
+	if got := a.Name(); got != core.ProviderAppleMusic {
+		t.Errorf("Name() = %v, want %v", got, core.ProviderAppleMusic)
 	}
 }
 
@@ -340,7 +340,7 @@ func TestAppleMusicAdapter_GetAlbumTracks(t *testing.T) {
 	}
 
 	a := newTestAppleMusicAdapter(t, api)
-	tracks, err := a.GetAlbumTracks(t.Context(), domain.ProviderAppleMusic, "al-1")
+	tracks, err := a.GetAlbumTracks(t.Context(), core.ProviderAppleMusic, "al-1")
 	if err != nil {
 		t.Fatalf("GetAlbumTracks error = %v", err)
 	}
@@ -360,7 +360,7 @@ func appleMusicCallSites() []struct {
 	call       func(ctx context.Context, a *applemusic.AppleMusicAdapter) error
 	decodeText string
 } {
-	all := map[domain.ResultKind]bool{domain.ResultKindTrack: true, domain.ResultKindAlbum: true, domain.ResultKindArtist: true}
+	all := map[core.ResultKind]bool{core.ResultKindTrack: true, core.ResultKindAlbum: true, core.ResultKindArtist: true}
 	return []struct {
 		name       string
 		call       func(ctx context.Context, a *applemusic.AppleMusicAdapter) error
@@ -371,15 +371,15 @@ func appleMusicCallSites() []struct {
 			return errtest.Surface(err)
 		}, "decode catalog search response: "},
 		{"album tracks", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
-			_, err := a.GetAlbumTracks(ctx, domain.ProviderAppleMusic, "al-1")
+			_, err := a.GetAlbumTracks(ctx, core.ProviderAppleMusic, "al-1")
 			return errtest.Surface(err)
 		}, "decode album tracks response: "},
 		{"artist albums", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
-			_, err := a.GetArtistAlbums(ctx, domain.ProviderAppleMusic, "ar-1")
+			_, err := a.GetArtistAlbums(ctx, core.ProviderAppleMusic, "ar-1")
 			return errtest.Surface(err)
 		}, "decode catalog response: "},
 		{"artist top tracks", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
-			_, err := a.GetArtistTopTracks(ctx, domain.ProviderAppleMusic, "ar-1")
+			_, err := a.GetArtistTopTracks(ctx, core.ProviderAppleMusic, "ar-1")
 			return errtest.Surface(err)
 		}, "decode catalog response: "},
 	}
@@ -449,7 +449,7 @@ func TestAlbumTracksLive_E2E(t *testing.T) {
 	client := &http.Client{Timeout: 15 * time.Second}
 
 	ap := applemusic.NewAppleMusicAdapter(client, clock.Now)
-	apTracks, err := ap.GetAlbumTracks(ctx, domain.ProviderAppleMusic, "1895185526")
+	apTracks, err := ap.GetAlbumTracks(ctx, core.ProviderAppleMusic, "1895185526")
 	if err != nil {
 		t.Fatalf("apple GetAlbumTracks: %v", err)
 	}
@@ -511,7 +511,7 @@ func TestAppleMusicAdapter_GetArtistAlbums(t *testing.T) {
 
 	a := newTestAppleMusicAdapter(t, api)
 
-	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderAppleMusic, "artist-1")
+	albums, err := a.GetArtistAlbums(t.Context(), core.ProviderAppleMusic, "artist-1")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums error = %v", err)
 	}
@@ -527,7 +527,7 @@ func TestAppleMusicAdapter_GetArtistAlbums(t *testing.T) {
 	if albums[0].TrackCount != 14 {
 		t.Errorf("album[0].TrackCount = %d, want 14", albums[0].TrackCount)
 	}
-	if albums[0].Sources[0].Provider != domain.ProviderAppleMusic {
+	if albums[0].Sources[0].Provider != core.ProviderAppleMusic {
 		t.Errorf("source provider = %v, want applemusic", albums[0].Sources[0].Provider)
 	}
 }
@@ -545,7 +545,7 @@ func TestAppleMusicAdapter_GetArtistTopTracks(t *testing.T) {
 
 	a := newTestAppleMusicAdapter(t, api)
 
-	tracks, err := a.GetArtistTopTracks(t.Context(), domain.ProviderAppleMusic, "artist-1")
+	tracks, err := a.GetArtistTopTracks(t.Context(), core.ProviderAppleMusic, "artist-1")
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks error = %v", err)
 	}
@@ -567,7 +567,7 @@ func TestAppleMusicAdapter_GetAlbumTracks_http500IsError(t *testing.T) {
 	}
 
 	a := newTestAppleMusicAdapter(t, api)
-	if _, err := a.GetAlbumTracks(t.Context(), domain.ProviderAppleMusic, "al-1"); err == nil {
+	if _, err := a.GetAlbumTracks(t.Context(), core.ProviderAppleMusic, "al-1"); err == nil {
 		t.Fatal("expected an error on a non-auth HTTP 500 (no token re-resolve applies)")
 	}
 }
@@ -578,7 +578,7 @@ func TestAppleMusicAdapter_GetAlbumTracks_malformedJSONIsError(t *testing.T) {
 	}
 
 	a := newTestAppleMusicAdapter(t, api)
-	_, err := a.GetAlbumTracks(t.Context(), domain.ProviderAppleMusic, "al-1")
+	_, err := a.GetAlbumTracks(t.Context(), core.ProviderAppleMusic, "al-1")
 	if err == nil || !strings.Contains(err.Error(), "decode") {
 		t.Fatalf("err = %v, want a decode error on an HTML-instead-of-JSON body", err)
 	}
@@ -600,7 +600,7 @@ func TestAppleMusicAdapter_fetchCatalog_reResolvesTokenOnAuthFailure(t *testing.
 	}
 	site := newAppleMusicSite(t, api, appleMusicFixtureJWT, refreshed)
 
-	tracks, err := site.adapter.GetArtistTopTracks(t.Context(), domain.ProviderAppleMusic, "ar-1")
+	tracks, err := site.adapter.GetArtistTopTracks(t.Context(), core.ProviderAppleMusic, "ar-1")
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks: %v", err)
 	}
@@ -622,7 +622,7 @@ func TestAppleMusicAdapter_meta(t *testing.T) {
 
 	a := newTestAppleMusicAdapter(t, api)
 	kinds := a.SupportedKinds()
-	if !kinds[domain.ResultKindTrack] || !kinds[domain.ResultKindAlbum] || !kinds[domain.ResultKindArtist] {
+	if !kinds[core.ResultKindTrack] || !kinds[core.ResultKindAlbum] || !kinds[core.ResultKindArtist] {
 		t.Errorf("SupportedKinds = %v, want all three", kinds)
 	}
 	if a.SearchTimeout() != 4*time.Second {

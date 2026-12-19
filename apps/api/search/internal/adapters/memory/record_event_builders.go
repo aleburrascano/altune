@@ -2,18 +2,18 @@ package memory
 
 import (
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/clock"
 )
 
-func NewRecordEvent(t TB, store ports.EventStore) *service.RecordEventService {
+func NewRecordEvent(t TB, store ports.EventStore) *shell.RecordEventService {
 	t.Helper()
-	return NewRecordEventWithFeed(t, store, service.NoopActivityFeed{})
+	return NewRecordEventWithFeed(t, store, shell.NoopActivityFeed{})
 }
 
-func NewRecordEventWithFeed(t TB, store ports.EventStore, feed ports.ActivityFeed) *service.RecordEventService {
+func NewRecordEventWithFeed(t TB, store ports.EventStore, feed ports.ActivityFeed) *shell.RecordEventService {
 	t.Helper()
-	svc, err := service.NewRecordEventService(store, feed, clock.Now)
+	svc, err := shell.NewRecordEventService(store, feed, clock.Now)
 	if err != nil {
 		t.Fatalf("useractivity.NewRecordEventService: %v", err)
 	}

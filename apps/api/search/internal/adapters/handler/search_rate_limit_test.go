@@ -3,9 +3,9 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -24,7 +24,7 @@ import (
 func TestNewDiscoveryHandler_RefusesANilClock(t *testing.T) {
 	h, err := handler.NewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{}), nil)
 
-	if !errors.Is(err, domain.ErrHandlerClockRequired) || h != nil {
+	if !errors.Is(err, core.ErrHandlerClockRequired) || h != nil {
 		t.Fatalf("NewDiscoveryHandler(nil clock) = (%v, %v), want handler.ErrClockRequired and no handler", h, err)
 	}
 }
@@ -32,7 +32,7 @@ func TestNewDiscoveryHandler_RefusesANilClock(t *testing.T) {
 func TestNewDiscoveryHandler_NamesEveryMissingService(t *testing.T) {
 	h, err := handler.NewDiscoveryHandler(handler.DiscoveryServices{}, clock.Now)
 
-	if !errors.Is(err, domain.ErrHandlerServiceRequired) || h != nil {
+	if !errors.Is(err, core.ErrHandlerServiceRequired) || h != nil {
 		t.Fatalf("NewDiscoveryHandler(no services) = (%v, %v), want handler.ErrServiceRequired and no handler", h, err)
 	}
 	for _, name := range []string{"search", "album", "unreleased", "lyrics", "ownership", "client events"} {
@@ -48,7 +48,7 @@ func TestNewDiscoveryHandler_RefusesOneMissingService(t *testing.T) {
 
 	_, err := handler.NewDiscoveryHandler(services, clock.Now)
 
-	if !errors.Is(err, domain.ErrHandlerServiceRequired) || !strings.Contains(err.Error(), "missing client events") {
+	if !errors.Is(err, core.ErrHandlerServiceRequired) || !strings.Contains(err.Error(), "missing client events") {
 		t.Fatalf("err = %v, want only client events named", err)
 	}
 }
@@ -56,7 +56,7 @@ func TestNewDiscoveryHandler_RefusesOneMissingService(t *testing.T) {
 func TestDiscoveryHandler_AttachOwnershipRefusesNil(t *testing.T) {
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{}), clock.Now)
 
-	if err := h.AttachOwnership(nil); !errors.Is(err, domain.ErrOwnershipRequired) {
+	if err := h.AttachOwnership(nil); !errors.Is(err, core.ErrOwnershipRequired) {
 		t.Fatalf("AttachOwnership(nil) = %v, want handler.ErrOwnershipRequired", err)
 	}
 }
@@ -73,8 +73,8 @@ func buildFrozenDefaultLimitsRouter(services handler.DiscoveryServices, middlewa
 
 func deezerSearchServices(t *testing.T) handler.DiscoveryServices {
 	bg := memory.NewTracker(t)
-	providers := []ports.SearchProvider{&fakeSearchProvider{name: domain.ProviderDeezer}}
-	return searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchtest.NewSearchService(t, bg, providers, service.NewCircuitBreaker(clock.Now))})
+	providers := []ports.SearchProvider{&fakeSearchProvider{name: core.ProviderDeezer}}
+	return searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchtest.NewSearchService(t, bg, providers, shell.NewCircuitBreaker(clock.Now))})
 }
 
 func TestSearchRateLimit_RapidSearchesAreThrottled(t *testing.T) {
@@ -107,7 +107,7 @@ func TestSearchRateLimit_DefaultBudgetsThenRejects(t *testing.T) {
 		},
 		{
 			name:   "suggest",
-			router: buildFrozenDefaultLimitsRouter(searchtest.CompleteServices(t, handler.DiscoveryServices{Suggest: service.NewSuggestService(&fakeVocabStore{})})),
+			router: buildFrozenDefaultLimitsRouter(searchtest.CompleteServices(t, handler.DiscoveryServices{Suggest: shell.NewSuggestService(&fakeVocabStore{})})),
 			path:   "/discovery/suggest?q=radio",
 			max:    handler.DefaultDiscoveryRateLimits.Suggest.Max,
 		},
@@ -180,8 +180,8 @@ func TestEventRateLimit_DefaultBudgetThenRejects(t *testing.T) {
 func TestSearchRateLimit_BudgetsArePerUserAndPerRoute(t *testing.T) {
 	bg := memory.NewTracker(t)
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Search:  searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
-		Suggest: service.NewSuggestService(&fakeVocabStore{}),
+		Search:  searchtest.NewSearchService(t, bg, nil, shell.NewCircuitBreaker(clock.Now)),
+		Suggest: shell.NewSuggestService(&fakeVocabStore{}),
 		RateLimits: handler.DiscoveryRateLimits{
 			Search:  handler.RequestLimit{Max: 2, Window: time.Hour},
 			Suggest: handler.RequestLimit{Max: 2, Window: time.Hour},
@@ -206,7 +206,7 @@ func TestRequestLimit_BucketAdmitsBurstThenRefillsAtTheWindowRate(t *testing.T) 
 	bg := memory.NewTracker(t)
 	now := time.Unix(1_700_000_000, 0)
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Search:     searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+		Search:     searchtest.NewSearchService(t, bg, nil, shell.NewCircuitBreaker(clock.Now)),
 		RateLimits: handler.DiscoveryRateLimits{Search: handler.RequestLimit{Max: 2, Window: time.Minute}},
 	}), func() time.Time { return now })
 	r := chi.NewRouter()
@@ -258,7 +258,7 @@ var discAsTokenUser = signedInAs(func(token string) ids.UserId {
 func buildRateLimitedRouter(t *testing.T, limits handler.DiscoveryRateLimits) chi.Router {
 	bg := memory.NewTracker(t)
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Search:     searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+		Search:     searchtest.NewSearchService(t, bg, nil, shell.NewCircuitBreaker(clock.Now)),
 		RateLimits: limits,
 	}), clock.Now)
 	r := chi.NewRouter()
@@ -338,7 +338,7 @@ func TestSearchRateLimit_AdmitsAgainAfterWindowResets(t *testing.T) {
 	bg := memory.NewTracker(t)
 	now := time.Unix(1_700_000_000, 0)
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Search:     searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+		Search:     searchtest.NewSearchService(t, bg, nil, shell.NewCircuitBreaker(clock.Now)),
 		RateLimits: handler.DiscoveryRateLimits{Search: handler.RequestLimit{Max: 1, Window: time.Minute}},
 	}), func() time.Time { return now })
 	r := chi.NewRouter()

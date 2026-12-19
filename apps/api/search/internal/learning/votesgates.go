@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 )
 
@@ -37,6 +37,6 @@ func summarizeVotes(outs []queryOutcome, names []string) VotesReplay {
 	return r
 }
 
-func replayRecords(records []capture.Record, matcher domain.Matcher, votes domain.Votes, recordings domain.RecordingIndex, names []string) VotesReplay {
+func replayRecords(records []capture.Record, matcher core.Matcher, votes core.Votes, recordings core.RecordingIndex, names []string) VotesReplay {
 	return summarizeVotes(queryOutcomes(records, servedRanker(matcher, votes), names, recordings), names)
 }

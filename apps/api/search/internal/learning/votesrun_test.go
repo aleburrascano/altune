@@ -4,7 +4,7 @@ import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/votesmodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"bytes"
 	"encoding/json"
@@ -41,7 +41,7 @@ func votesCapture(t *testing.T, queries int) string {
 		rec := search.ReplayRecord{
 			Tap: capture.Tap{
 				QueryNorm: word, Title: right.Title, Subtitle: right.Subtitle,
-				Kind: "track", Signature: domain.ResultSignature(right),
+				Kind: "track", Signature: core.ResultSignature(right),
 			},
 			Providers: [][]search.SearchResult{{right, wrong}, {spotifyWrong, spotifyRight}},
 		}
@@ -181,7 +181,7 @@ func deezerZeroed(t *testing.T, queries int) (learning.Gate, learning.Gate) {
 	live := fittedLive(t, request(t, queries))
 	weights := slices.Clone(live.Document.Weights)
 	weights[slices.Index(live.Document.Features, "rank:deezer")] = 0
-	candidate, err := domain.NewVotes(live.Document.Features, weights)
+	candidate, err := core.NewVotes(live.Document.Features, weights)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func deezerZeroed(t *testing.T, queries int) (learning.Gate, learning.Gate) {
 		t.Fatal(err)
 	}
 	gate := func() learning.Gate {
-		g, err := learning.GateVotesCandidate(records, live, candidate, weights, domain.RecordingIndex{}, "hash")
+		g, err := learning.GateVotesCandidate(records, live, candidate, weights, core.RecordingIndex{}, "hash")
 		if err != nil {
 			t.Fatal(err)
 		}

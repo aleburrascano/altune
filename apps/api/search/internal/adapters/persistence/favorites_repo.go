@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -26,23 +26,23 @@ func NewPostgresFavoritesRepository(pool *pgxpool.Pool) *PostgresFavoritesReposi
 	return &PostgresFavoritesRepository{pool: pool}
 }
 
-func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId, fav domain.Favorite) (domain.Favorite, error) {
+func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId, fav core.Favorite) (core.Favorite, error) {
 	rows, err := r.pool.Query(ctx, addFavoriteBelowCapSQL,
 		userId.UUID(), fav.Kind.String(), fav.Key, fav.Title, fav.Subtitle, fav.ImageURL, fav.Provider.String(), string(fav.ExternalID), ports.MaxFavoritesPerUser,
 	)
 	if err != nil {
-		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", err)
+		return core.Favorite{}, fmt.Errorf("insert favorite: %w", err)
 	}
 	stored, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[storedFavorite])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", domain.ErrFavoritesFull)
+		return core.Favorite{}, fmt.Errorf("insert favorite: %w", core.ErrFavoritesFull)
 	}
 	if err != nil {
-		return domain.Favorite{}, fmt.Errorf("insert favorite: %w", err)
+		return core.Favorite{}, fmt.Errorf("insert favorite: %w", err)
 	}
 	added, ok := stored.favorite()
 	if !ok {
-		return domain.Favorite{}, fmt.Errorf("insert favorite: stored kind %q does not parse", stored.Kind)
+		return core.Favorite{}, fmt.Errorf("insert favorite: stored kind %q does not parse", stored.Kind)
 	}
 	return added, nil
 }
@@ -60,7 +60,7 @@ const addFavoriteBelowCapSQL = `
 	    external_id = COALESCE(EXCLUDED.external_id, search_favorites.external_id)
 	RETURNING kind, entity_key, title, subtitle, image_url, provider, external_id, created_at`
 
-func (r *PostgresFavoritesRepository) Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, key string) error {
+func (r *PostgresFavoritesRepository) Remove(ctx context.Context, userId ids.UserId, kind core.ResultKind, key string) error {
 	_, err := r.pool.Exec(ctx,
 		`DELETE FROM search_favorites WHERE user_id = $1 AND kind = $2 AND entity_key = $3`,
 		userId.UUID(), kind.String(), key,
@@ -82,7 +82,7 @@ func (r *PostgresFavoritesRepository) EraseRowsOfDeletedIdentities(ctx context.C
 		"erase favorites of deleted identities", eraseFavoritesOfDeletedIdentitiesSQL)
 }
 
-func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId ids.UserId) ([]domain.Favorite, error) {
+func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId ids.UserId) ([]core.Favorite, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT kind, entity_key, title, subtitle, image_url, provider, external_id, created_at
 		FROM search_favorites WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
@@ -95,7 +95,7 @@ func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId id
 	if err != nil {
 		return nil, fmt.Errorf("scan favorites: %w", err)
 	}
-	favorites := []domain.Favorite{}
+	favorites := []core.Favorite{}
 	for _, f := range stored {
 		if favorite, known := f.favorite(); known {
 			favorites = append(favorites, favorite)
@@ -115,12 +115,12 @@ type storedFavorite struct {
 	CreatedAt  time.Time
 }
 
-func (f storedFavorite) favorite() (domain.Favorite, bool) {
-	kind, err := domain.ParseResultKind(f.Kind)
+func (f storedFavorite) favorite() (core.Favorite, bool) {
+	kind, err := core.ParseResultKind(f.Kind)
 	if err != nil {
-		return domain.Favorite{}, false
+		return core.Favorite{}, false
 	}
-	fav := domain.Favorite{
+	fav := core.Favorite{
 		Kind:      kind,
 		Key:       f.EntityKey,
 		Title:     f.Title,
@@ -129,7 +129,7 @@ func (f storedFavorite) favorite() (domain.Favorite, bool) {
 		CreatedAt: f.CreatedAt,
 	}
 	if f.Provider != nil && f.ExternalID != nil {
-		fav.Provider, fav.ExternalID = domain.Provider(*f.Provider), domain.ProviderExternalID(*f.ExternalID)
+		fav.Provider, fav.ExternalID = core.Provider(*f.Provider), core.ProviderExternalID(*f.ExternalID)
 	}
 	return fav.WithKnownSource(), true
 }

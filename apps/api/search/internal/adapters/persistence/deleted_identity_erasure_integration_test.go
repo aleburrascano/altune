@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -104,7 +104,7 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 	t.Cleanup(func() { deleteStoredRowsOf(t, pool, owner) })
 
 	history := persistence.NewPostgresSearchHistoryRepository(pool)
-	if err := history.Insert(ctx, &domain.SearchHistoryEntry{
+	if err := history.Insert(ctx, &core.SearchHistoryEntry{
 		ID:         ids.NewEntityId(),
 		UserId:     owner,
 		Query:      "Mac DeMarco",
@@ -115,8 +115,8 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 	}
 
 	favorites := persistence.NewPostgresFavoritesRepository(pool)
-	if _, err := favorites.Add(ctx, owner, domain.Favorite{
-		Kind:  domain.ResultKindArtist,
+	if _, err := favorites.Add(ctx, owner, core.Favorite{
+		Kind:  core.ResultKindArtist,
 		Key:   seededQuery,
 		Title: "Mac DeMarco",
 	}); err != nil {
@@ -124,10 +124,10 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 	}
 
 	events := persistence.NewPostgresEventStore(pool, clock.Now)
-	if err := events.Append(ctx, domain.InteractionEvent{
+	if err := events.Append(ctx, core.InteractionEvent{
 		OccurredAt: clock.Now().UTC(),
 		UserId:     owner,
-		Type:       domain.InteractionTypeSearchPerformed,
+		Type:       core.InteractionTypeSearchPerformed,
 		QueryNorm:  seededQuery,
 		Payload:    memory.Payload(map[string]any{}),
 	}); err != nil {
@@ -252,7 +252,7 @@ func TestDeletedIdentitySweep_AnUnreadableIdentityStoreIsNotEveryAccountDeleted(
 
 	for _, eraser := range deletedIdentityErasers(pool) {
 		erased, err := eraser.EraseRowsOfDeletedIdentities(t.Context())
-		if !errors.Is(err, domain.ErrIdentityStoreUnavailable) {
+		if !errors.Is(err, core.ErrIdentityStoreUnavailable) {
 			t.Errorf("error = %v, want one satisfying ErrIdentityStoreUnavailable", err)
 		}
 		if erased != 0 {

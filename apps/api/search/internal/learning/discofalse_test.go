@@ -3,21 +3,21 @@ package learning_test
 import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"strings"
 	"testing"
 )
 
-func foldEverything(t *testing.T) domain.Matcher {
+func foldEverything(t *testing.T) core.Matcher {
 	t.Helper()
-	n := len(domain.PairFeatureNames())
+	n := len(core.PairFeatureNames())
 	ones := make([]float64, n)
 	for i := range ones {
 		ones[i] = 1
 	}
-	m, err := domain.NewMatcher(domain.MatcherParams{
-		Features: domain.PairFeatureNames(), Weights: make([]float64, n), Means: make([]float64, n), Scales: ones, Bias: 10, Cutoff: 0.5,
+	m, err := core.NewMatcher(core.MatcherParams{
+		Features: core.PairFeatureNames(), Weights: make([]float64, n), Means: make([]float64, n), Scales: ones, Bias: 10, Cutoff: 0.5,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestScore_CountsAMergedReleaseThatHoldsTwoUPCsOfOneProviderAsAFalseMerge(t 
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}
-	apart, err := learning.ScoreDiscography(strings.NewReader(in), domain.Matcher{})
+	apart, err := learning.ScoreDiscography(strings.NewReader(in), core.Matcher{})
 	if err != nil {
 		t.Fatalf("Score: %v", err)
 	}

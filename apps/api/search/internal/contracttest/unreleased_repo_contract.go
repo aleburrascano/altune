@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"slices"
 	"testing"
@@ -29,7 +29,7 @@ func UnreleasedStoreContract(t *testing.T, newStore func(t *testing.T) Unrelease
 	}
 }
 
-func titlesOf(songs []domain.UnreleasedSong) []string {
+func titlesOf(songs []core.UnreleasedSong) []string {
 	out := make([]string, len(songs))
 	for i, s := range songs {
 		out[i] = s.Title
@@ -37,7 +37,7 @@ func titlesOf(songs []domain.UnreleasedSong) []string {
 	return out
 }
 
-func readOrFail(t *testing.T, s UnreleasedStoreUnderTest, key ports.UnreleasedArtistKey) (songs []domain.UnreleasedSong, complete, built bool, version int) {
+func readOrFail(t *testing.T, s UnreleasedStoreUnderTest, key ports.UnreleasedArtistKey) (songs []core.UnreleasedSong, complete, built bool, version int) {
 	t.Helper()
 	songs, complete, built, version, err := s.Read(t.Context(), key)
 	if err != nil {
@@ -48,9 +48,9 @@ func readOrFail(t *testing.T, s UnreleasedStoreUnderTest, key ports.UnreleasedAr
 
 func writeOrFail(t *testing.T, s UnreleasedStoreUnderTest, key ports.UnreleasedArtistKey, titles []string, complete bool, startedAt time.Time, version int) {
 	t.Helper()
-	songs := make([]domain.UnreleasedSong, len(titles))
+	songs := make([]core.UnreleasedSong, len(titles))
 	for i, title := range titles {
-		songs[i] = domain.UnreleasedSong{Title: title}
+		songs[i] = core.UnreleasedSong{Title: title}
 	}
 	if err := s.Write(t.Context(), key, songs, complete, startedAt, version); err != nil {
 		t.Fatalf("Write: %v", err)
@@ -123,7 +123,7 @@ func contractRecordAgainKeepsTheBuild(t *testing.T, s UnreleasedStoreUnderTest) 
 	key := s.NewRecordedArtist(t)
 	writeOrFail(t, s, key, []string{"A"}, true, contractBuildStart(), 1)
 
-	if err := s.Record(t.Context(), key, "Renamed", map[domain.Provider]string{domain.ProviderMusicBrainz: "mb2"}); err != nil {
+	if err := s.Record(t.Context(), key, "Renamed", map[core.Provider]string{core.ProviderMusicBrainz: "mb2"}); err != nil {
 		t.Fatalf("Record again: %v", err)
 	}
 

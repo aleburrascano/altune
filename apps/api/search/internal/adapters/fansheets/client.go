@@ -2,7 +2,7 @@ package fansheets
 
 import (
 	"altune/api/platform/outbound"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -45,24 +45,24 @@ func (NoIndexCache) Set(context.Context, map[string]string, time.Duration) error
 
 func NewClient(liveClient *http.Client, apiKey, hubSheetID string, index ports.TrackerIndexCache) (*Client, error) {
 	if liveClient == nil || index == nil {
-		return nil, domain.ErrTrackerSheetCollaboratorRequired
+		return nil, core.ErrTrackerSheetCollaboratorRequired
 	}
 	own := *liveClient
 	own.Timeout = requestTimeout
 	return &Client{http: &own, baseURL: sheetsBaseURL, apiKey: apiKey, hubID: hubSheetID, index: index}, nil
 }
 
-func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]domain.UnreleasedSong, error) {
+func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]core.UnreleasedSong, error) {
 	index, err := c.hubIndex(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("tracker hub: %w", err)
 	}
 	sheetID, ok := index[music.ArtistIdentityKey(artistName)]
 	if !ok {
-		return []domain.UnreleasedSong{}, nil
+		return []core.UnreleasedSong{}, nil
 	}
 	rows, err := c.artistRows(ctx, sheetID)
-	if err != nil && !errors.Is(err, domain.ErrTrackerPartial) {
+	if err != nil && !errors.Is(err, core.ErrTrackerPartial) {
 		return nil, fmt.Errorf("tracker sheet: %w", err)
 	}
 	return songsFromRows(artistName, rows), err
@@ -117,7 +117,7 @@ func (c *Client) artistRows(ctx context.Context, sheetID string) ([]trackerRow, 
 	}
 	released, err := c.tabRows(ctx, sheetID, tabs.released, parseReleased)
 	if err != nil {
-		return unreleased, fmt.Errorf("%w: released tab of sheet %s: %w", domain.ErrTrackerPartial, sheetID, err)
+		return unreleased, fmt.Errorf("%w: released tab of sheet %s: %w", core.ErrTrackerPartial, sheetID, err)
 	}
 	return append(unreleased, released...), nil
 }

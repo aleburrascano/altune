@@ -5,8 +5,8 @@ import (
 	"altune/api/search/internal/adapters/matchermodel"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/votesmodel"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"altune/api/search/internal/wiring"
 	"altune/api/shared/background"
 	"altune/api/shared/telemetry"
@@ -22,14 +22,14 @@ import (
 	"time"
 )
 
-var liveProviders = []domain.Provider{domain.ProviderDeezer, domain.ProviderSpotify}
+var liveProviders = []core.Provider{core.ProviderDeezer, core.ProviderSpotify}
 
 type loaderRig struct {
 	registry *memory.ModelRegistry
-	holder   *service.ModelHolder
+	holder   *shell.ModelHolder
 	loader   *wiring.ModelLoader
 	logs     *bytes.Buffer
-	embedded service.Models
+	embedded shell.Models
 }
 
 func newLoaderRig(t *testing.T) loaderRig {
@@ -44,12 +44,12 @@ func newLoaderRig(t *testing.T) loaderRig {
 	}
 	var logs bytes.Buffer
 	registry := &memory.ModelRegistry{}
-	holder := service.NewModelHolder(matcher, votes)
+	holder := shell.NewModelHolder(matcher, votes)
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 	return loaderRig{registry, holder, wiring.NewModelLoader(registry, holder, liveProviders, logger), &logs, holder.Current()}
 }
 
-func (r loaderRig) publishMatcher(t *testing.T, cutoff float64) domain.ModelID {
+func (r loaderRig) publishMatcher(t *testing.T, cutoff float64) core.ModelID {
 	t.Helper()
 	doc, err := wiring.EmbeddedMatcherDocument()
 	if err != nil {
@@ -60,10 +60,10 @@ func (r loaderRig) publishMatcher(t *testing.T, cutoff float64) domain.ModelID {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return r.publish(t, domain.ModelKindSameItem, raw)
+	return r.publish(t, core.ModelKindSameItem, raw)
 }
 
-func (r loaderRig) publishVotes(t *testing.T, mutate func(weights []float64)) domain.ModelID {
+func (r loaderRig) publishVotes(t *testing.T, mutate func(weights []float64)) core.ModelID {
 	t.Helper()
 	doc, err := wiring.EmbeddedVotesDocument()
 	if err != nil {
@@ -74,10 +74,10 @@ func (r loaderRig) publishVotes(t *testing.T, mutate func(weights []float64)) do
 	if err != nil {
 		t.Fatal(err)
 	}
-	return r.publish(t, domain.ModelKindVotes, raw)
+	return r.publish(t, core.ModelKindVotes, raw)
 }
 
-func (r loaderRig) publish(t *testing.T, kind domain.ModelKind, raw []byte) domain.ModelID {
+func (r loaderRig) publish(t *testing.T, kind core.ModelKind, raw []byte) core.ModelID {
 	t.Helper()
 	id, err := r.registry.Publish(t.Context(), kind, raw, "hash", "test", "test")
 	if err != nil {
@@ -113,7 +113,7 @@ func (r loaderRig) servesEmbedded() bool {
 }
 
 func zeroTheSpotifyVote(weights []float64) {
-	for i, name := range domain.VoteFeatureNames() {
+	for i, name := range core.VoteFeatureNames() {
 		if name == "rank:spotify" {
 			weights[i] = 0
 		}
@@ -132,10 +132,10 @@ func fallbackCases() map[string]fallbackCase {
 			rig.registry.Err = errors.New("connection refused")
 		}, "registry read failed"},
 		"document that does not parse": {func(t *testing.T, rig loaderRig) {
-			rig.publish(t, domain.ModelKindSameItem, []byte(`{"version":1,"surprise":true}`))
+			rig.publish(t, core.ModelKindSameItem, []byte(`{"version":1,"surprise":true}`))
 		}, "own acceptance"},
 		"feature list that does not match the code": {func(t *testing.T, rig loaderRig) {
-			rig.publish(t, domain.ModelKindSameItem, []byte(`{"version":1,"features":["nope"],"weights":[1],"means":[0],"scales":[1],"bias":0,"cutoff":0.5,"training_data_hash":"h","held_out":{},"floors":{}}`))
+			rig.publish(t, core.ModelKindSameItem, []byte(`{"version":1,"features":["nope"],"weights":[1],"means":[0],"scales":[1],"bias":0,"cutoff":0.5,"training_data_hash":"h","held_out":{},"floors":{}}`))
 		}, "own acceptance"},
 		"votes without a weight for a live provider": {func(t *testing.T, rig loaderRig) {
 			rig.publishVotes(t, zeroTheSpotifyVote)
@@ -180,7 +180,7 @@ func TestModelLoader_ReloadFollowsARollback(t *testing.T) {
 	rig.publishMatcher(t, 0.3)
 	rig.loader.Sync(t.Context())
 
-	if err := rig.registry.Point(t.Context(), domain.ModelKindSameItem, first, "rollback"); err != nil {
+	if err := rig.registry.Point(t.Context(), core.ModelKindSameItem, first, "rollback"); err != nil {
 		t.Fatal(err)
 	}
 	rig.loader.Sync(t.Context())
@@ -195,7 +195,7 @@ func TestModelLoader_ReloadKeepsTheGoodModelWhenTheNewOneIsBad(t *testing.T) {
 	rig.publishMatcher(t, 0.2)
 	rig.loader.Sync(t.Context())
 
-	rig.publish(t, domain.ModelKindSameItem, []byte(`{"version":9}`))
+	rig.publish(t, core.ModelKindSameItem, []byte(`{"version":9}`))
 	rig.loader.Sync(t.Context())
 	rig.loader.Sync(t.Context())
 
@@ -211,7 +211,7 @@ func TestModelLoader_ABadLiveDocumentAtStartupFallsBackToTheNewestVersionThatPas
 	rig := newLoaderRig(t)
 	rig.publishMatcher(t, 0.2)
 	good := rig.publishMatcher(t, 0.3)
-	rig.publish(t, domain.ModelKindSameItem, []byte(`{"version":9}`))
+	rig.publish(t, core.ModelKindSameItem, []byte(`{"version":9}`))
 
 	rig.loader.Sync(t.Context())
 
@@ -274,7 +274,7 @@ func newModule(t *testing.T, rig loaderRig, replay bool) *wiring.Module {
 		Logger:          slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)),
 		Transport:       refusingTransport{},
 		Registry:        rig.registry,
-		Activity:        service.NoopActivityFeed{},
+		Activity:        shell.NoopActivityFeed{},
 		ClientEvents:    handler.NoClientEvents{},
 		ProviderTimeout: 10 * time.Second,
 		ChartTimeout:    15 * time.Second,
@@ -288,7 +288,7 @@ func newModule(t *testing.T, rig loaderRig, replay bool) *wiring.Module {
 	return module
 }
 
-func publishedRegistry(t *testing.T) (loaderRig, domain.ModelID, domain.ModelID) {
+func publishedRegistry(t *testing.T) (loaderRig, core.ModelID, core.ModelID) {
 	t.Helper()
 	rig := newLoaderRig(t)
 	matcherID := rig.publishMatcher(t, 0.321)
@@ -323,7 +323,7 @@ func TestNew_AfterARollbackItServesTheEarlierVersion(t *testing.T) {
 	rig := newLoaderRig(t)
 	first := rig.publishMatcher(t, 0.11)
 	rig.publishMatcher(t, 0.22)
-	if err := rig.registry.Point(t.Context(), domain.ModelKindSameItem, first, "rollback"); err != nil {
+	if err := rig.registry.Point(t.Context(), core.ModelKindSameItem, first, "rollback"); err != nil {
 		t.Fatal(err)
 	}
 

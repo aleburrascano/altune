@@ -3,7 +3,7 @@ package fanarttv_test
 import (
 	"altune/api/search/internal/adapters/fanarttv"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"net/http"
@@ -27,7 +27,7 @@ func TestFanartTvArtworkResolver_Resolve_ArtistThumb(t *testing.T) {
 	defer server.Close()
 
 	resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "test-api-key")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "a74b1b7f-mbid")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "a74b1b7f-mbid")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestFanartTvArtworkResolver_Resolve_ArtistBackground_Fallback(t *testing.T)
 	defer server.Close()
 
 	resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "test-api-key")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "some-mbid")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "some-mbid")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestFanartTvArtworkResolver_Resolve_AlbumCover(t *testing.T) {
 	defer server.Close()
 
 	resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "test-api-key")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindAlbum, "Higher Power", "Coldplay", rgMbid)
+	url, err := resolver.Resolve(t.Context(), core.ResultKindAlbum, "Higher Power", "Coldplay", rgMbid)
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestFanartTvArtworkResolver_Resolve_EmptyMbid(t *testing.T) {
 	defer server.Close()
 
 	resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "test-api-key")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestFanartTvArtworkResolver_Resolve_404(t *testing.T) {
 	defer server.Close()
 
 	resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "test-api-key")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "Unknown", "", "unknown-mbid")
+	url, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "Unknown", "", "unknown-mbid")
 	if err != nil {
 		t.Fatalf("expected nil error on HTTP 404, got: %v", err)
 	}
@@ -134,8 +134,8 @@ func TestFanartTvArtworkResolver_Resolve_500IsArtworkUnavailable(t *testing.T) {
 	defer server.Close()
 
 	resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "test-api-key")
-	url, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "Unknown", "", "some-mbid")
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "Unknown", "", "some-mbid")
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on HTTP 500 = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -143,11 +143,11 @@ func TestFanartTvArtworkResolver_Resolve_500IsArtworkUnavailable(t *testing.T) {
 func TestFanartTvArtworkResolver_EscapesMBIDInRequestURL(t *testing.T) {
 	cases := []struct {
 		name     string
-		kind     domain.ResultKind
+		kind     core.ResultKind
 		wantPath string
 	}{
-		{"artist", domain.ResultKindArtist, "/v3/music/a%2Fb%3Fc%23d"},
-		{"album", domain.ResultKindAlbum, "/v3/music/albums/a%2Fb%3Fc%23d"},
+		{"artist", core.ResultKindArtist, "/v3/music/a%2Fb%3Fc%23d"},
+		{"album", core.ResultKindAlbum, "/v3/music/albums/a%2Fb%3Fc%23d"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,7 +156,7 @@ func TestFanartTvArtworkResolver_EscapesMBIDInRequestURL(t *testing.T) {
 	}
 }
 
-func assertHostileMBIDStaysInItsPath(t *testing.T, kind domain.ResultKind, wantPath string) {
+func assertHostileMBIDStaysInItsPath(t *testing.T, kind core.ResultKind, wantPath string) {
 	t.Helper()
 	var got *http.Request
 	r := fanarttv.NewFanartTvArtworkLookup(contracttest.CapturingClient(&got), "key-1")
@@ -184,8 +184,8 @@ func TestFanartTvArtworkResolver_Resolve_RateLimitIsArtworkUnavailable(t *testin
 	}))
 	defer server.Close()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "some-mbid")
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "some-mbid")
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on HTTP 429 = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -196,7 +196,7 @@ func TestFanartTvArtworkResolver_Resolve_BadRequestIsAVerifiedMiss(t *testing.T)
 	}))
 	defer server.Close()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "not-a-uuid")
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "not-a-uuid")
 	if url != "" || err != nil {
 		t.Errorf("Resolve on HTTP 400 = (%q, %v), want (\"\", nil)", url, err)
 	}
@@ -208,7 +208,7 @@ func TestFanartTvArtworkResolver_Resolve_AlbumNotFoundIsAVerifiedMiss(t *testing
 	}))
 	defer server.Close()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), domain.ResultKindAlbum, "Higher Power", "Coldplay", "rg-mbid")
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), core.ResultKindAlbum, "Higher Power", "Coldplay", "rg-mbid")
 	if url != "" || err != nil {
 		t.Errorf("album Resolve on HTTP 404 = (%q, %v), want (\"\", nil)", url, err)
 	}
@@ -220,8 +220,8 @@ func TestFanartTvArtworkResolver_Resolve_AlbumServerErrorIsArtworkUnavailable(t 
 	}))
 	defer server.Close()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), domain.ResultKindAlbum, "Higher Power", "Coldplay", "rg-mbid")
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), core.ResultKindAlbum, "Higher Power", "Coldplay", "rg-mbid")
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("album Resolve on HTTP 500 = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -233,7 +233,7 @@ func TestFanartTvArtworkResolver_Resolve_NoImagesIsAVerifiedMiss(t *testing.T) {
 	}))
 	defer server.Close()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "some-mbid")
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "some-mbid")
 	if url != "" || err != nil {
 		t.Errorf("Resolve with no images = (%q, %v), want (\"\", nil)", url, err)
 	}
@@ -246,8 +246,8 @@ func TestFanartTvArtworkResolver_Resolve_MalformedBodyIsArtworkUnavailable(t *te
 	}))
 	defer server.Close()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "some-mbid")
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "some-mbid")
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on a non-JSON body = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -257,8 +257,8 @@ func TestFanartTvArtworkResolver_Resolve_TransportErrorIsArtworkUnavailable(t *t
 	serverURL := server.URL
 	server.Close()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(serverURL), "k").Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "some-mbid")
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(serverURL), "k").Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "some-mbid")
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve against an unreachable host = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
 }
@@ -269,8 +269,8 @@ func TestFanartTvArtworkResolver_Resolve_CancelledContextIsUnavailableAndKeepsTh
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(ctx, domain.ResultKindArtist, "Radiohead", "", "some-mbid")
-	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
+	url, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(ctx, core.ResultKindArtist, "Radiohead", "", "some-mbid")
+	if url != "" || !errors.Is(err, core.ErrArtworkUnavailable) || !errors.Is(err, context.Canceled) {
 		t.Errorf("Resolve with a cancelled context = (%q, %v), want (\"\", ErrArtworkUnavailable wrapping context.Canceled)", url, err)
 	}
 }
@@ -281,7 +281,7 @@ func TestFanartTvArtworkResolver_Resolve_FailureNamesFanart(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), domain.ResultKindArtist, "Radiohead", "", "some-mbid")
+	_, err := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k").Resolve(t.Context(), core.ResultKindArtist, "Radiohead", "", "some-mbid")
 	if err == nil || !strings.Contains(err.Error(), "fanart") {
 		t.Errorf("err = %v, want a failure that names fanart", err)
 	}
@@ -289,7 +289,7 @@ func TestFanartTvArtworkResolver_Resolve_FailureNamesFanart(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.Provider
+		got  core.Provider
 		want string
 	}{
 		{(&fanarttv.FanartTvArtworkLookup{}).ArtworkSource(), "fanart"},
@@ -313,7 +313,7 @@ func TestFanartTvArtworkResolver_Resolve_RanksByEnglishThenLikes(t *testing.T) {
 	defer server.Close()
 
 	resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k")
-	got, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "A", "", "mbid")
+	got, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "A", "", "mbid")
 	if err != nil {
 		t.Fatalf("Resolve returned error: %v", err)
 	}
@@ -334,7 +334,7 @@ func TestFanartTvArtworkResolver_Resolve_MalformedImageEntryFailsTheResponse(t *
 			defer server.Close()
 
 			resolver := fanarttv.NewFanartTvArtworkLookup(contracttest.NewClient(server.URL), "k")
-			got, err := resolver.Resolve(t.Context(), domain.ResultKindArtist, "A", "", "mbid")
+			got, err := resolver.Resolve(t.Context(), core.ResultKindArtist, "A", "", "mbid")
 			if err == nil {
 				t.Fatalf("Resolve: got %q and no error, want an error", got)
 			}

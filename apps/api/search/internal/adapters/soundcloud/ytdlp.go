@@ -2,7 +2,7 @@ package soundcloud
 
 import (
 	"altune/api/platform/outbound"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"altune/api/shared/parallel"
 	"context"
@@ -36,21 +36,21 @@ const soundCloudSearchTimeout = 5 * time.Second
 
 func (a *SoundCloudAdapter) SearchTimeout() time.Duration { return soundCloudSearchTimeout }
 
-func (a *SoundCloudAdapter) Name() domain.Provider { return domain.ProviderSoundCloud }
+func (a *SoundCloudAdapter) Name() core.Provider { return core.ProviderSoundCloud }
 
-func (a *SoundCloudAdapter) SupportedKinds() map[domain.ResultKind]bool {
-	return map[domain.ResultKind]bool{
-		domain.ResultKindTrack: true,
+func (a *SoundCloudAdapter) SupportedKinds() map[core.ResultKind]bool {
+	return map[core.ResultKind]bool{
+		core.ResultKindTrack: true,
 	}
 }
 
-func (a *SoundCloudAdapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
-	if !kinds[domain.ResultKindTrack] {
+func (a *SoundCloudAdapter) Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
+	if !kinds[core.ResultKindTrack] {
 		return nil, nil
 	}
 
 	if !a.slots.TryAcquire() {
-		return nil, domain.ErrYtdlpBusy
+		return nil, core.ErrYtdlpBusy
 	}
 	defer a.slots.Release()
 
@@ -70,7 +70,7 @@ func (a *SoundCloudAdapter) Search(ctx context.Context, query string, kinds map[
 		return nil, fmt.Errorf("yt-dlp soundcloud search: %w", err)
 	}
 
-	var results []domain.SearchResult
+	var results []core.SearchResult
 	for _, line := range lines {
 		var entry struct {
 			Title         string  `json:"title"`
@@ -85,10 +85,10 @@ func (a *SoundCloudAdapter) Search(ctx context.Context, query string, kinds map[
 			continue
 		}
 
-		extras := domain.Extras{PlaybackCount: max(entry.PlaybackCount, 0)}
+		extras := core.Extras{PlaybackCount: max(entry.PlaybackCount, 0)}
 
-		r := domain.NewProviderResult(domain.ResultKindTrack, entry.Title, entry.Uploader, entry.Thumbnail,
-			domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(entry.ID), URL: entry.WebpageURL},
+		r := core.NewProviderResult(core.ResultKindTrack, entry.Title, entry.Uploader, entry.Thumbnail,
+			core.ProviderLink{Provider: core.ProviderSoundCloud, ExternalID: core.ProviderExternalID(entry.ID), URL: entry.WebpageURL},
 			extras)
 		r.Duration = music.KnownTrackLength(entry.Duration)
 		results = append(results, r)

@@ -2,31 +2,31 @@ package searchtest
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 )
 
 type artistContentParts struct {
-	identity   service.ArtistIdentity
+	identity   shell.ArtistIdentity
 	anchor     ports.MusicBrainzDiscographyAnchor
 	events     ports.EventStore
 	tracker    *background.Tracker
-	breaker    *service.CircuitBreaker
-	tracklists map[domain.Provider]ports.AlbumContentProvider
-	facts      *service.Facts
-	matcher    domain.Matcher
+	breaker    *shell.CircuitBreaker
+	tracklists map[core.Provider]ports.AlbumContentProvider
+	facts      *shell.Facts
+	matcher    core.Matcher
 }
 
 type ArtistContentPart func(*artistContentParts)
 
-func ArtistTracklists(tracklists map[domain.Provider]ports.AlbumContentProvider) ArtistContentPart {
+func ArtistTracklists(tracklists map[core.Provider]ports.AlbumContentProvider) ArtistContentPart {
 	return func(p *artistContentParts) { p.tracklists = tracklists }
 }
 
-func ArtistIdentity(identity service.ArtistIdentity) ArtistContentPart {
+func ArtistIdentity(identity shell.ArtistIdentity) ArtistContentPart {
 	return func(p *artistContentParts) { p.identity = identity }
 }
 
@@ -38,45 +38,45 @@ func ArtistEvents(store ports.EventStore, tracker *background.Tracker) ArtistCon
 	return func(p *artistContentParts) { p.events, p.tracker = store, tracker }
 }
 
-func ArtistBreaker(breaker *service.CircuitBreaker) ArtistContentPart {
+func ArtistBreaker(breaker *shell.CircuitBreaker) ArtistContentPart {
 	return func(p *artistContentParts) { p.breaker = breaker }
 }
 
-func ArtistFacts(facts *service.Facts) ArtistContentPart {
+func ArtistFacts(facts *shell.Facts) ArtistContentPart {
 	return func(p *artistContentParts) { p.facts = facts }
 }
 
-func NewArtistContent(t memory.TB, providers map[domain.Provider]ports.ArtistContentProvider, parts ...ArtistContentPart) *service.GetArtistContentService {
+func NewArtistContent(t memory.TB, providers map[core.Provider]ports.ArtistContentProvider, parts ...ArtistContentPart) *shell.GetArtistContentService {
 	t.Helper()
-	p := artistContentParts{identity: service.SeedPathIdentity{}, breaker: service.NewCircuitBreaker(clock.Now), tracklists: map[domain.Provider]ports.AlbumContentProvider{}, facts: service.AbsentFacts(), matcher: memory.SyntheticMatcher()}
+	p := artistContentParts{identity: shell.SeedPathIdentity{}, breaker: shell.NewCircuitBreaker(clock.Now), tracklists: map[core.Provider]ports.AlbumContentProvider{}, facts: shell.AbsentFacts(), matcher: memory.SyntheticMatcher()}
 	for _, part := range parts {
 		part(&p)
 	}
-	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity, p.anchoring(t), p.observer(t), p.breaker, p.facts, service.NewModelHolder(p.matcher, domain.Votes{}))
+	svc, err := shell.NewGetArtistContentService(providers, p.tracklists, p.identity, p.anchoring(t), p.observer(t), p.breaker, p.facts, shell.NewModelHolder(p.matcher, core.Votes{}))
 	if err != nil {
 		t.Fatalf("artistpage.NewGetArtistContentService: %v", err)
 	}
 	return svc
 }
 
-func (p artistContentParts) anchoring(t memory.TB) service.Anchoring {
+func (p artistContentParts) anchoring(t memory.TB) shell.Anchoring {
 	t.Helper()
 	if p.anchor == nil {
-		return service.NoAnchoring{}
+		return shell.NoAnchoring{}
 	}
-	musicBrainz, err := service.NewMusicBrainzAnchoring(p.anchor, p.breaker)
+	musicBrainz, err := shell.NewMusicBrainzAnchoring(p.anchor, p.breaker)
 	if err != nil {
 		t.Fatalf("artistpage.NewMusicBrainzAnchoring: %v", err)
 	}
 	return musicBrainz
 }
 
-func (p artistContentParts) observer(t memory.TB) service.DiscographyObserver {
+func (p artistContentParts) observer(t memory.TB) shell.DiscographyObserver {
 	t.Helper()
 	if p.events == nil {
-		return service.NoDiscographyObserver{}
+		return shell.NoDiscographyObserver{}
 	}
-	telemetry, err := service.NewDiscographyTelemetry(p.events, p.tracker, clock.Now)
+	telemetry, err := shell.NewDiscographyTelemetry(p.events, p.tracker, clock.Now)
 	if err != nil {
 		t.Fatalf("artistpage.NewDiscographyTelemetry: %v", err)
 	}
@@ -84,14 +84,14 @@ func (p artistContentParts) observer(t memory.TB) service.DiscographyObserver {
 }
 
 type albumTracksParts struct {
-	featured service.DeezerFeaturedLookup
+	featured shell.DeezerFeaturedLookup
 	fallback ports.SearchProvider
-	breaker  *service.CircuitBreaker
+	breaker  *shell.CircuitBreaker
 }
 
 type AlbumTracksPart func(*albumTracksParts)
 
-func AlbumFeatured(lookup service.DeezerFeaturedLookup) AlbumTracksPart {
+func AlbumFeatured(lookup shell.DeezerFeaturedLookup) AlbumTracksPart {
 	return func(p *albumTracksParts) { p.featured = lookup }
 }
 
@@ -99,50 +99,50 @@ func AlbumFallbackSearcher(searcher ports.SearchProvider) AlbumTracksPart {
 	return func(p *albumTracksParts) { p.fallback = searcher }
 }
 
-func AlbumBreaker(breaker *service.CircuitBreaker) AlbumTracksPart {
+func AlbumBreaker(breaker *shell.CircuitBreaker) AlbumTracksPart {
 	return func(p *albumTracksParts) { p.breaker = breaker }
 }
 
-func NewAlbumTracks(t memory.TB, providers map[domain.Provider]ports.AlbumContentProvider, parts ...AlbumTracksPart) *service.GetAlbumTracksService {
+func NewAlbumTracks(t memory.TB, providers map[core.Provider]ports.AlbumContentProvider, parts ...AlbumTracksPart) *shell.GetAlbumTracksService {
 	t.Helper()
-	p := albumTracksParts{breaker: service.NewCircuitBreaker(clock.Now)}
+	p := albumTracksParts{breaker: shell.NewCircuitBreaker(clock.Now)}
 	for _, part := range parts {
 		part(&p)
 	}
-	svc, err := service.NewGetAlbumTracksService(providers, p.featuredEnrichment(t), p.albumFallback(t), p.breaker)
+	svc, err := shell.NewGetAlbumTracksService(providers, p.featuredEnrichment(t), p.albumFallback(t), p.breaker)
 	if err != nil {
 		t.Fatalf("artistpage.NewGetAlbumTracksService: %v", err)
 	}
 	return svc
 }
 
-func (p albumTracksParts) featuredEnrichment(t memory.TB) service.FeaturedEnrichment {
+func (p albumTracksParts) featuredEnrichment(t memory.TB) shell.FeaturedEnrichment {
 	t.Helper()
 	if p.featured == nil {
-		return service.NoFeaturedEnrichment{}
+		return shell.NoFeaturedEnrichment{}
 	}
-	deezer, err := service.NewDeezerFeaturedEnrichment(p.featured, p.breaker)
+	deezer, err := shell.NewDeezerFeaturedEnrichment(p.featured, p.breaker)
 	if err != nil {
 		t.Fatalf("artistpage.NewDeezerFeaturedEnrichment: %v", err)
 	}
 	return deezer
 }
 
-func (p albumTracksParts) albumFallback(t memory.TB) service.AlbumFallback {
+func (p albumTracksParts) albumFallback(t memory.TB) shell.AlbumFallback {
 	t.Helper()
 	if p.fallback == nil {
-		return service.NoAlbumFallback{}
+		return shell.NoAlbumFallback{}
 	}
-	search, err := service.NewSearchAlbumFallback(p.fallback, p.breaker)
+	search, err := shell.NewSearchAlbumFallback(p.fallback, p.breaker)
 	if err != nil {
 		t.Fatalf("artistpage.NewSearchAlbumFallback: %v", err)
 	}
 	return search
 }
 
-func NewFeaturedResolver(t memory.TB, mb service.MBFeaturedSearcher, deezer service.DeezerFeaturedLookup) *service.FeaturedArtistResolver {
+func NewFeaturedResolver(t memory.TB, mb shell.MBFeaturedSearcher, deezer shell.DeezerFeaturedLookup) *shell.FeaturedArtistResolver {
 	t.Helper()
-	resolver, err := service.NewFeaturedArtistResolver(mb, deezer)
+	resolver, err := shell.NewFeaturedArtistResolver(mb, deezer)
 	if err != nil {
 		t.Fatalf("artistpage.NewFeaturedArtistResolver: %v", err)
 	}

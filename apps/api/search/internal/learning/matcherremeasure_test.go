@@ -4,14 +4,14 @@ import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/matchermodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"errors"
 	"reflect"
 	"testing"
 )
 
-func trainedModel(t *testing.T) (learning.MatcherInputs, matchermodel.Document, domain.Matcher) {
+func trainedModel(t *testing.T) (learning.MatcherInputs, matchermodel.Document, core.Matcher) {
 	t.Helper()
 	in := learning.MatcherInputs{Records: syntheticSearchKnownToMusicBrainz(t), Pages: syntheticPages(t), Hash: "h"}
 	out, err := learning.FitMatcher(in, options())

@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"fmt"
@@ -29,32 +29,32 @@ func NewRedisEnrichmentCache(client *goredis.Client, signal *Signal) (*RedisEnri
 	return &RedisEnrichmentCache{base}, nil
 }
 
-func (c *RedisEnrichmentCache) Get(ctx context.Context, kind domain.ResultKind, mbid string) (domain.MusicBrainzEnrichment, bool, error) {
+func (c *RedisEnrichmentCache) Get(ctx context.Context, kind core.ResultKind, mbid string) (core.MusicBrainzEnrichment, bool, error) {
 	if c.disabled() {
-		return domain.EmptyEnrichment(), false, nil
+		return core.EmptyEnrichment(), false, nil
 	}
-	e, ok := getJSON[domain.MusicBrainzEnrichment](ctx, c.redisJSON, enrichmentKey(kind, mbid))
+	e, ok := getJSON[core.MusicBrainzEnrichment](ctx, c.redisJSON, enrichmentKey(kind, mbid))
 	if !ok {
-		return domain.EmptyEnrichment(), false, nil
+		return core.EmptyEnrichment(), false, nil
 	}
 	return e, true, nil
 }
 
-func (c *RedisEnrichmentCache) Set(ctx context.Context, kind domain.ResultKind, mbid string, e domain.MusicBrainzEnrichment) error {
+func (c *RedisEnrichmentCache) Set(ctx context.Context, kind core.ResultKind, mbid string, e core.MusicBrainzEnrichment) error {
 	if c.disabled() {
 		return nil
 	}
 	return c.setJSON(ctx, enrichmentKey(kind, mbid), e, enrichmentPositiveTTL)
 }
 
-func (c *RedisEnrichmentCache) GetNegative(ctx context.Context, kind domain.ResultKind, nameKey string) (bool, error) {
+func (c *RedisEnrichmentCache) GetNegative(ctx context.Context, kind core.ResultKind, nameKey string) (bool, error) {
 	if c.disabled() {
 		return false, nil
 	}
 	return c.getNegative(ctx, enrichmentNegKey(kind, nameKey))
 }
 
-func (c *RedisEnrichmentCache) SetNegative(ctx context.Context, kind domain.ResultKind, nameKey string) error {
+func (c *RedisEnrichmentCache) SetNegative(ctx context.Context, kind core.ResultKind, nameKey string) error {
 	if c.disabled() {
 		return nil
 	}
@@ -64,7 +64,7 @@ func (c *RedisEnrichmentCache) SetNegative(ctx context.Context, kind domain.Resu
 	return nil
 }
 
-func (c *RedisEnrichmentCache) LookupMBID(ctx context.Context, kind domain.ResultKind, nameKey string) (string, bool) {
+func (c *RedisEnrichmentCache) LookupMBID(ctx context.Context, kind core.ResultKind, nameKey string) (string, bool) {
 	if c.disabled() || nameKey == "" {
 		return "", false
 	}
@@ -75,7 +75,7 @@ func (c *RedisEnrichmentCache) LookupMBID(ctx context.Context, kind domain.Resul
 	return cached, true
 }
 
-func (c *RedisEnrichmentCache) RememberMBID(ctx context.Context, kind domain.ResultKind, nameKey, mbid string) error {
+func (c *RedisEnrichmentCache) RememberMBID(ctx context.Context, kind core.ResultKind, nameKey, mbid string) error {
 	if c.disabled() || nameKey == "" || mbid == "" {
 		return nil
 	}
@@ -85,14 +85,14 @@ func (c *RedisEnrichmentCache) RememberMBID(ctx context.Context, kind domain.Res
 	return nil
 }
 
-func mbidIndexKey(kind domain.ResultKind, nameKey string) string {
+func mbidIndexKey(kind core.ResultKind, nameKey string) string {
 	return hashKey("discovery:mbid:v2:"+kind.String()+":", nameKey)
 }
 
-func enrichmentKey(kind domain.ResultKind, mbid string) string {
+func enrichmentKey(kind core.ResultKind, mbid string) string {
 	return fmt.Sprintf("discovery:mbenrich:v1:%s:%s", kind.String(), mbid)
 }
 
-func enrichmentNegKey(kind domain.ResultKind, nameKey string) string {
+func enrichmentNegKey(kind core.ResultKind, nameKey string) string {
 	return hashKey("discovery:mbenrich:neg:v2:"+kind.String()+":", nameKey)
 }

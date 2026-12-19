@@ -4,7 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/providers"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"context"
 	"errors"
 	"fmt"
@@ -18,7 +18,7 @@ func TestSearchAcrossKinds_DoesNotLogQueryText(t *testing.T) {
 	all := providers.AllSearchKinds()
 
 	_, _ = providers.SearchAcrossKinds(t.Context(), "deezer", contracttest.SensitiveQuery, all, all,
-		func(_ context.Context, _ domain.ResultKind) ([]domain.SearchResult, error) {
+		func(_ context.Context, _ core.ResultKind) ([]core.SearchResult, error) {
 			return nil, fmt.Errorf("get \"https://api.example/search?q=%s\": timeout", url.QueryEscape(contracttest.SensitiveQuery))
 		})
 
@@ -33,21 +33,21 @@ func TestSearchAcrossKinds_OneFailedKindKeepsTheRestAndSaysWhichFailed(t *testin
 	all := providers.AllSearchKinds()
 
 	got, err := providers.SearchAcrossKinds(t.Context(), "deezer", "humble", all, all,
-		func(_ context.Context, kind domain.ResultKind) ([]domain.SearchResult, error) {
-			if kind == domain.ResultKindAlbum {
+		func(_ context.Context, kind core.ResultKind) ([]core.SearchResult, error) {
+			if kind == core.ResultKindAlbum {
 				return nil, context.DeadlineExceeded
 			}
-			return []domain.SearchResult{memory.NewResult(kind, "Humble")}, nil
+			return []core.SearchResult{memory.NewResult(kind, "Humble")}, nil
 		})
 
 	if len(got) != 2 {
 		t.Fatalf("results = %d, want the 2 kinds that answered", len(got))
 	}
-	var partial *domain.PartialKindsError
+	var partial *core.PartialKindsError
 	if !errors.As(err, &partial) {
 		t.Fatalf("err = %v, want a PartialKindsError", err)
 	}
-	if len(partial.Failed) != 1 || partial.Failed[0] != domain.ResultKindAlbum {
+	if len(partial.Failed) != 1 || partial.Failed[0] != core.ResultKindAlbum {
 		t.Errorf("failed kinds = %v, want [album]", partial.Failed)
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -59,11 +59,11 @@ func TestSearchAcrossKinds_AllKindsFailedIsAPlainError(t *testing.T) {
 	all := providers.AllSearchKinds()
 
 	_, err := providers.SearchAcrossKinds(t.Context(), "deezer", "humble", all, all,
-		func(context.Context, domain.ResultKind) ([]domain.SearchResult, error) {
+		func(context.Context, core.ResultKind) ([]core.SearchResult, error) {
 			return nil, errors.New("down")
 		})
 
-	var partial *domain.PartialKindsError
+	var partial *core.PartialKindsError
 	if err == nil || errors.As(err, &partial) {
 		t.Fatalf("err = %v, want a plain failure when nothing answered", err)
 	}

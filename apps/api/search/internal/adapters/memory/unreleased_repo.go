@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"slices"
@@ -12,9 +12,9 @@ import (
 type GeniusSongCatalog struct {
 	ArtistID    int
 	ArtistFound bool
-	Songs       []domain.UnreleasedSong
+	Songs       []core.UnreleasedSong
 	MediaByID   map[int]bool
-	DetailByID  map[int]domain.GeniusSongDetail
+	DetailByID  map[int]core.GeniusSongDetail
 	Err         error
 	MediaErr    error
 	Gate        chan struct{}
@@ -41,11 +41,11 @@ func (g *GeniusSongCatalog) FindArtistID(ctx context.Context, artistName string,
 	return g.ArtistID, g.ArtistFound, g.Err
 }
 
-func (g *GeniusSongCatalog) ArtistSongs(_ context.Context, _, _ int) ([]domain.UnreleasedSong, error) {
-	return append([]domain.UnreleasedSong(nil), g.Songs...), g.Err
+func (g *GeniusSongCatalog) ArtistSongs(_ context.Context, _, _ int) ([]core.UnreleasedSong, error) {
+	return append([]core.UnreleasedSong(nil), g.Songs...), g.Err
 }
 
-func (g *GeniusSongCatalog) SongDetail(_ context.Context, songID int) (domain.GeniusSongDetail, error) {
+func (g *GeniusSongCatalog) SongDetail(_ context.Context, songID int) (core.GeniusSongDetail, error) {
 	g.mu.Lock()
 	g.lookups = append(g.lookups, songID)
 	g.mu.Unlock()
@@ -67,31 +67,31 @@ type ArtistCatalogTitles struct {
 
 var _ ports.ArtistCatalogTitles = (*ArtistCatalogTitles)(nil)
 
-func (c *ArtistCatalogTitles) CatalogTitles(context.Context, domain.Provider, string, map[domain.Provider]string) ([]string, error) {
+func (c *ArtistCatalogTitles) CatalogTitles(context.Context, core.Provider, string, map[core.Provider]string) ([]string, error) {
 	return c.Titles, c.Err
 }
 
 type TrackerSongs struct {
-	Songs []domain.UnreleasedSong
+	Songs []core.UnreleasedSong
 	Err   error
 }
 
 var _ ports.TrackerSongs = (*TrackerSongs)(nil)
 
-func (t *TrackerSongs) ArtistSongs(context.Context, string) ([]domain.UnreleasedSong, error) {
-	return append([]domain.UnreleasedSong(nil), t.Songs...), t.Err
+func (t *TrackerSongs) ArtistSongs(context.Context, string) ([]core.UnreleasedSong, error) {
+	return append([]core.UnreleasedSong(nil), t.Songs...), t.Err
 }
 
 type StoreWrite struct {
 	Key          ports.UnreleasedArtistKey
-	Songs        []domain.UnreleasedSong
+	Songs        []core.UnreleasedSong
 	Complete     bool
 	StartedAt    time.Time
 	BuildVersion int
 }
 
 type StoredArtist struct {
-	Songs        []domain.UnreleasedSong
+	Songs        []core.UnreleasedSong
 	Complete     bool
 	Built        bool
 	BuildVersion int
@@ -114,7 +114,7 @@ type UnreleasedStore struct {
 
 var _ ports.UnreleasedStore = (*UnreleasedStore)(nil)
 
-func (u *UnreleasedStore) Record(_ context.Context, key ports.UnreleasedArtistKey, _ string, _ map[domain.Provider]string) error {
+func (u *UnreleasedStore) Record(_ context.Context, key ports.UnreleasedArtistKey, _ string, _ map[core.Provider]string) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.calls = append(u.calls, "record")
@@ -130,7 +130,7 @@ func (u *UnreleasedStore) Record(_ context.Context, key ports.UnreleasedArtistKe
 	return nil
 }
 
-func (u *UnreleasedStore) Read(_ context.Context, key ports.UnreleasedArtistKey) ([]domain.UnreleasedSong, bool, bool, int, error) {
+func (u *UnreleasedStore) Read(_ context.Context, key ports.UnreleasedArtistKey) ([]core.UnreleasedSong, bool, bool, int, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.calls = append(u.calls, "read")
@@ -138,7 +138,7 @@ func (u *UnreleasedStore) Read(_ context.Context, key ports.UnreleasedArtistKey)
 	return slices.Clone(artist.Songs), artist.Complete, artist.Built, artist.BuildVersion, u.ReadErr
 }
 
-func (u *UnreleasedStore) Write(_ context.Context, key ports.UnreleasedArtistKey, songs []domain.UnreleasedSong, complete bool, startedAt time.Time, buildVersion int) error {
+func (u *UnreleasedStore) Write(_ context.Context, key ports.UnreleasedArtistKey, songs []core.UnreleasedSong, complete bool, startedAt time.Time, buildVersion int) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.calls = append(u.calls, "write")

@@ -3,7 +3,7 @@ package wiring
 import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/learning"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/shell"
 	"altune/api/shared/clock"
 	"errors"
 	"fmt"
@@ -54,7 +54,7 @@ func newRefitter(w wiring) (*learning.Refitter, error) {
 	return refitter, nil
 }
 
-func newCollector(w wiring, artist *service.GetArtistContentService) (*learning.Collector, error) {
+func newCollector(w wiring, artist *shell.GetArtistContentService) (*learning.Collector, error) {
 	if w.deps.Replay || w.stores.Pool == nil || w.deps.ProviderTimeout <= 0 {
 		return nil, errCaptureUnavailable
 	}

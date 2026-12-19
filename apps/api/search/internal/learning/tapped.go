@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 )
 
 type tapped struct {
@@ -14,7 +14,7 @@ func resolveTap(rec capture.Record) tapped {
 	t := tapped{signature: rec.Signature, sources: map[string]bool{}}
 	for _, group := range rec.Providers {
 		for _, r := range group {
-			if domain.ResultSignature(r) != rec.Signature {
+			if core.ResultSignature(r) != rec.Signature {
 				continue
 			}
 			for _, key := range sourceKeys(r) {
@@ -25,7 +25,7 @@ func resolveTap(rec capture.Record) tapped {
 	return t
 }
 
-func TappedIn(rec capture.Record, ranked []domain.SearchResult) []int {
+func TappedIn(rec capture.Record, ranked []core.SearchResult) []int {
 	t := resolveTap(rec)
 	var at []int
 	for i, res := range ranked {
@@ -36,7 +36,7 @@ func TappedIn(rec capture.Record, ranked []domain.SearchResult) []int {
 	return at
 }
 
-func (t tapped) positionIn(ranked []domain.SearchResult) int {
+func (t tapped) positionIn(ranked []core.SearchResult) int {
 	for i, r := range ranked {
 		if t.matches(r) {
 			return i
@@ -45,9 +45,9 @@ func (t tapped) positionIn(ranked []domain.SearchResult) int {
 	return -1
 }
 
-func (t tapped) matches(r domain.SearchResult) bool {
+func (t tapped) matches(r core.SearchResult) bool {
 	if len(t.sources) == 0 {
-		return domain.ResultSignature(r) == t.signature
+		return core.ResultSignature(r) == t.signature
 	}
 	for _, key := range sourceKeys(r) {
 		if t.sources[key] {
@@ -57,7 +57,7 @@ func (t tapped) matches(r domain.SearchResult) bool {
 	return false
 }
 
-func sourceKeys(r domain.SearchResult) []string {
+func sourceKeys(r core.SearchResult) []string {
 	keys := make([]string, 0, len(r.Sources))
 	for _, s := range r.Sources {
 		if s.ExternalID != "" {

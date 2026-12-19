@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"context"
@@ -16,13 +16,13 @@ var _ ports.ModelRegistry = (*ModelRegistry)(nil)
 type ModelRegistry struct {
 	mu       sync.Mutex
 	versions []storedModel
-	live     map[domain.ModelKind]domain.ModelID
-	pinned   map[domain.ModelKind]bool
+	live     map[core.ModelKind]core.ModelID
+	pinned   map[core.ModelKind]bool
 	Err      error
 }
 
 type storedModel struct {
-	kind      domain.ModelKind
+	kind      core.ModelKind
 	document  []byte
 	hash      string
 	createdBy string
@@ -30,28 +30,28 @@ type storedModel struct {
 	createdAt time.Time
 }
 
-func (r *ModelRegistry) Live(_ context.Context, kind domain.ModelKind) (domain.ModelVersion, bool, error) {
+func (r *ModelRegistry) Live(_ context.Context, kind core.ModelKind) (core.ModelVersion, bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Err != nil {
-		return domain.ModelVersion{}, false, r.Err
+		return core.ModelVersion{}, false, r.Err
 	}
 	if !kind.Valid() {
-		return domain.ModelVersion{}, false, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return core.ModelVersion{}, false, fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	id, ok := r.live[kind]
 	if !ok {
-		return domain.ModelVersion{}, false, nil
+		return core.ModelVersion{}, false, nil
 	}
-	return domain.ModelVersion{ID: id, Document: slices.Clone(r.versions[id-1].document), Pinned: r.pinned[kind]}, true, nil
+	return core.ModelVersion{ID: id, Document: slices.Clone(r.versions[id-1].document), Pinned: r.pinned[kind]}, true, nil
 }
 
-func (r *ModelRegistry) Unpin(_ context.Context, kind domain.ModelKind, reason string) error {
+func (r *ModelRegistry) Unpin(_ context.Context, kind core.ModelKind, reason string) error {
 	if !kind.Valid() {
-		return fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	if reason == "" {
-		return domain.ErrModelInvalid
+		return core.ErrModelInvalid
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -62,26 +62,26 @@ func (r *ModelRegistry) Unpin(_ context.Context, kind domain.ModelKind, reason s
 	return nil
 }
 
-func (r *ModelRegistry) Versions(_ context.Context, kind domain.ModelKind) ([]domain.ModelVersion, error) {
+func (r *ModelRegistry) Versions(_ context.Context, kind core.ModelKind) ([]core.ModelVersion, error) {
 	if !kind.Valid() {
-		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return nil, fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var recent []domain.ModelVersion
+	var recent []core.ModelVersion
 	for i := len(r.versions) - 1; i >= 0; i-- {
 		if r.versions[i].kind == kind {
-			recent = append(recent, domain.ModelVersion{ID: domain.ModelID(i + 1), Document: slices.Clone(r.versions[i].document)})
+			recent = append(recent, core.ModelVersion{ID: core.ModelID(i + 1), Document: slices.Clone(r.versions[i].document)})
 		}
 	}
 	return recent, nil
 }
 
-func (r *ModelRegistry) Publish(_ context.Context, kind domain.ModelKind, document []byte, hash, createdBy, reason string) (domain.ModelID, error) {
-	if err := domain.ValidateModelPublication(kind, document, hash, createdBy, reason); err != nil {
+func (r *ModelRegistry) Publish(_ context.Context, kind core.ModelKind, document []byte, hash, createdBy, reason string) (core.ModelID, error) {
+	if err := core.ValidateModelPublication(kind, document, hash, createdBy, reason); err != nil {
 		return 0, err
 	}
 	r.mu.Lock()
@@ -90,42 +90,42 @@ func (r *ModelRegistry) Publish(_ context.Context, kind domain.ModelKind, docume
 		return 0, r.Err
 	}
 	if r.pinned[kind] {
-		return 0, fmt.Errorf("%w: %s", domain.ErrModelPinned, kind)
+		return 0, fmt.Errorf("%w: %s", core.ErrModelPinned, kind)
 	}
 	r.versions = append(r.versions, storedModel{kind: kind, document: slices.Clone(document), hash: hash, createdBy: createdBy, reason: reason, createdAt: clock.Now()})
-	id := domain.ModelID(len(r.versions))
+	id := core.ModelID(len(r.versions))
 	r.pointLocked(kind, id)
 	return id, nil
 }
 
-func (r *ModelRegistry) Point(_ context.Context, kind domain.ModelKind, id domain.ModelID, reason string) error {
+func (r *ModelRegistry) Point(_ context.Context, kind core.ModelKind, id core.ModelID, reason string) error {
 	if !kind.Valid() {
-		return fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
 	if reason == "" {
-		return domain.ErrModelInvalid
+		return core.ErrModelInvalid
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Err != nil {
 		return r.Err
 	}
-	if id < 1 || id > domain.ModelID(len(r.versions)) || r.versions[id-1].kind != kind {
-		return fmt.Errorf("%w: %s %d", domain.ErrModelNotFound, kind, id)
+	if id < 1 || id > core.ModelID(len(r.versions)) || r.versions[id-1].kind != kind {
+		return fmt.Errorf("%w: %s %d", core.ErrModelNotFound, kind, id)
 	}
 	r.pointLocked(kind, id)
 	if r.pinned == nil {
-		r.pinned = make(map[domain.ModelKind]bool)
+		r.pinned = make(map[core.ModelKind]bool)
 	}
 	r.pinned[kind] = true
 	return nil
 }
 
-func (r *ModelRegistry) List(_ context.Context, kind domain.ModelKind, limit int) ([]domain.ModelListing, error) {
+func (r *ModelRegistry) List(_ context.Context, kind core.ModelKind, limit int) ([]core.ModelListing, error) {
 	if !kind.Valid() {
-		return nil, fmt.Errorf("%w: %q", domain.ErrModelKindUnknown, string(kind))
+		return nil, fmt.Errorf("%w: %q", core.ErrModelKindUnknown, string(kind))
 	}
-	if err := domain.ValidateListingLimit(limit); err != nil {
+	if err := core.ValidateListingLimit(limit); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
@@ -133,21 +133,21 @@ func (r *ModelRegistry) List(_ context.Context, kind domain.ModelKind, limit int
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var listing []domain.ModelListing
+	var listing []core.ModelListing
 	for i := len(r.versions) - 1; i >= 0 && len(listing) < limit; i-- {
 		v := r.versions[i]
 		if v.kind != kind {
 			continue
 		}
-		id := domain.ModelID(i + 1)
-		listing = append(listing, domain.ModelListing{ID: id, CreatedAt: v.createdAt, CreatedBy: v.createdBy, Reason: v.reason, TrainingDataHash: v.hash, Live: r.live[kind] == id, Pinned: r.live[kind] == id && r.pinned[kind]})
+		id := core.ModelID(i + 1)
+		listing = append(listing, core.ModelListing{ID: id, CreatedAt: v.createdAt, CreatedBy: v.createdBy, Reason: v.reason, TrainingDataHash: v.hash, Live: r.live[kind] == id, Pinned: r.live[kind] == id && r.pinned[kind]})
 	}
 	return listing, nil
 }
 
-func (r *ModelRegistry) pointLocked(kind domain.ModelKind, id domain.ModelID) {
+func (r *ModelRegistry) pointLocked(kind core.ModelKind, id core.ModelID) {
 	if r.live == nil {
-		r.live = make(map[domain.ModelKind]domain.ModelID)
+		r.live = make(map[core.ModelKind]core.ModelID)
 	}
 	r.live[kind] = id
 }

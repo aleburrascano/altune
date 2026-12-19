@@ -3,7 +3,7 @@ package learning
 import (
 	"altune/api/search/internal/adapters/capture"
 	"altune/api/search/internal/adapters/votesmodel"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -27,8 +27,8 @@ type VotesRequest struct {
 
 type VotesLive struct {
 	Document votesmodel.Document
-	Votes    domain.Votes
-	Matcher  domain.Matcher
+	Votes    core.Votes
+	Matcher  core.Matcher
 	Served   Served
 }
 
@@ -71,7 +71,7 @@ func FitVotes(req VotesRequest, live VotesLive, report, gateReport io.Writer) er
 	return writeVotes(req.OutPath, votesDocument(out, req.Options, hash), report)
 }
 
-func gateVotes(o outcome, live VotesLive, recordings domain.RecordingIndex, hash string) (Gate, error) {
+func gateVotes(o outcome, live VotesLive, recordings core.RecordingIndex, hash string) (Gate, error) {
 	if slices.Equal(o.theta, live.Document.Weights) {
 		return NoChange(), nil
 	}
@@ -98,11 +98,11 @@ func writeVotes(path string, doc votesmodel.Document, report io.Writer) error {
 type trained struct {
 	choice choice
 	theta  []float64
-	votes  domain.Votes
+	votes  core.Votes
 }
 
 func trainVotes(taps []tap, opt VotesOptions, selectFolds int) (trained, error) {
-	names := domain.VoteFeatureNames()
+	names := core.VoteFeatureNames()
 	c, err := choose(taps, opt, selectFolds, len(names))
 	if err != nil {
 		return trained{}, err
@@ -111,14 +111,14 @@ func trainVotes(taps []tap, opt VotesOptions, selectFolds int) (trained, error) 
 	if err != nil {
 		return trained{}, err
 	}
-	votes, err := domain.NewVotes(names, theta)
+	votes, err := core.NewVotes(names, theta)
 	if err != nil {
 		return trained{}, fmt.Errorf("search-fit-votes: %w", err)
 	}
 	return trained{choice: c, theta: theta, votes: votes}, nil
 }
 
-func fitAll(records, refusals []capture.Record, matcher domain.Matcher, recordings domain.RecordingIndex, opt VotesOptions) (outcome, error) {
+func fitAll(records, refusals []capture.Record, matcher core.Matcher, recordings core.RecordingIndex, opt VotesOptions) (outcome, error) {
 	if err := opt.validate(); err != nil {
 		return outcome{}, err
 	}
@@ -157,7 +157,7 @@ func recordsIn(records []capture.Record, cv folding, fold int) []capture.Record 
 	return out
 }
 
-func loadVotesInputs(req VotesRequest) ([]capture.Record, domain.RecordingIndex, string, error) {
+func loadVotesInputs(req VotesRequest) ([]capture.Record, core.RecordingIndex, string, error) {
 	raw, err := os.ReadFile(req.SearchPath)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("search-fit-votes: read the search capture: %w", err)
@@ -175,9 +175,9 @@ func loadVotesInputs(req VotesRequest) ([]capture.Record, domain.RecordingIndex,
 	return records, recordings, hex.EncodeToString(sum.Sum(nil)), nil
 }
 
-func loadVotesRecordings(path string, sum io.Writer) (domain.RecordingIndex, error) {
+func loadVotesRecordings(path string, sum io.Writer) (core.RecordingIndex, error) {
 	if path == "" {
-		return domain.RecordingIndex{}, nil
+		return core.RecordingIndex{}, nil
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -227,7 +227,7 @@ func writeVotesReport(out io.Writer, o outcome, opt VotesOptions) {
 		_, _ = fmt.Fprintf(w, "%s\t%d\t%d\t%.3f\t%d\t%d\t%.3f\n", name, row.AtOne, row.Found, row.MRR, fin.AtOne, fin.Found, fin.MRR)
 	}
 	_, _ = fmt.Fprintln(w, "\nweight of each feature in the final model\tweight")
-	for i, name := range domain.VoteFeatureNames() {
+	for i, name := range core.VoteFeatureNames() {
 		_, _ = fmt.Fprintf(w, "%s\t%.6f\n", name, o.theta[i])
 	}
 	_ = w.Flush()

@@ -3,7 +3,7 @@ package itunes_test
 import (
 	"altune/api/search/internal/adapters/itunes"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/resilience"
@@ -32,7 +32,7 @@ func TestITunesAdapter_Resolve_HighRes(t *testing.T) {
 	defer server.Close()
 
 	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	art, err := adapter.Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := adapter.Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestITunesAdapter_GetArtistAlbums(t *testing.T) {
 	defer server.Close()
 
 	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderITunes, "368183298")
+	results, err := adapter.GetArtistAlbums(t.Context(), core.ProviderITunes, "368183298")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestITunesAdapter_GetArtistAlbums(t *testing.T) {
 		t.Fatalf("expected 2 albums, got %d", len(results))
 	}
 	first := results[0]
-	if first.Kind != domain.ResultKindAlbum {
+	if first.Kind != core.ResultKindAlbum {
 		t.Errorf("kind: got %v, want album", first.Kind)
 	}
 	if first.Title != "DAMN." {
@@ -91,14 +91,14 @@ func TestITunesAdapter_GetAlbumTracks(t *testing.T) {
 	defer server.Close()
 
 	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetAlbumTracks(t.Context(), domain.ProviderITunes, "1440881722")
+	results, err := adapter.GetAlbumTracks(t.Context(), core.ProviderITunes, "1440881722")
 	if err != nil {
 		t.Fatalf("GetAlbumTracks: %v", err)
 	}
 	if len(results) != 2 {
 		t.Fatalf("expected 2 tracks, got %d", len(results))
 	}
-	if results[0].Kind != domain.ResultKindTrack {
+	if results[0].Kind != core.ResultKindTrack {
 		t.Errorf("kind: got %v, want track", results[0].Kind)
 	}
 	if results[0].Title != "BLOOD." {
@@ -131,8 +131,8 @@ func TestITunesAdapter_Resolve_500IsArtworkUnavailable(t *testing.T) {
 	defer server.Close()
 
 	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	art, err := adapter.Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
-	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	art, err := adapter.Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	if art != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on HTTP 500 = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
 }
@@ -146,8 +146,8 @@ func TestITunesAdapter_Resolve_ContextCancelledBeforeTheRequestIsArtworkUnavaila
 	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	art, err := adapter.Resolve(ctx, domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
-	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	art, err := adapter.Resolve(ctx, core.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	if art != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve with a cancelled context = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
 }
@@ -158,8 +158,8 @@ func TestITunesAdapter_Resolve_RateLimitIsArtworkUnavailable(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
-	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	if art != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on HTTP 429 = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
 }
@@ -170,8 +170,8 @@ func TestITunesAdapter_Resolve_ForbiddenIsArtworkUnavailable(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
-	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	if art != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on HTTP 403 = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
 }
@@ -182,7 +182,7 @@ func TestITunesAdapter_Resolve_BadRequestIsAVerifiedMiss(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if art != "" || err != nil {
 		t.Errorf("Resolve on HTTP 400 = (%q, %v), want (\"\", nil)", art, err)
 	}
@@ -195,7 +195,7 @@ func TestITunesAdapter_Resolve_NoResultsIsAVerifiedMiss(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Nothing", "Nobody", "")
+	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), core.ResultKindAlbum, "Nothing", "Nobody", "")
 	if art != "" || err != nil {
 		t.Errorf("Resolve with no results = (%q, %v), want (\"\", nil)", art, err)
 	}
@@ -208,8 +208,8 @@ func TestITunesAdapter_Resolve_MalformedBodyIsArtworkUnavailable(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
-	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	art, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	if art != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on a truncated body = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
 }
@@ -219,8 +219,8 @@ func TestITunesAdapter_Resolve_TransportErrorIsArtworkUnavailable(t *testing.T) 
 	serverURL := server.URL
 	server.Close()
 
-	art, err := itunes.NewITunesAdapter(contracttest.NewClient(serverURL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
-	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
+	art, err := itunes.NewITunesAdapter(contracttest.NewClient(serverURL)).Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	if art != "" || !errors.Is(err, core.ErrArtworkUnavailable) {
 		t.Errorf("Resolve against an unreachable host = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
 }
@@ -231,7 +231,7 @@ func TestITunesAdapter_Resolve_CancelledContextKeepsTheCause(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	_, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(ctx, domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	_, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(ctx, core.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want context.Canceled kept in the chain", err)
 	}
@@ -243,7 +243,7 @@ func TestITunesAdapter_Resolve_FailureNamesITunes(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	_, err := itunes.NewITunesAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), core.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if err == nil || !strings.Contains(err.Error(), "itunes") {
 		t.Errorf("err = %v, want a failure that names itunes", err)
 	}
@@ -251,9 +251,9 @@ func TestITunesAdapter_Resolve_FailureNamesITunes(t *testing.T) {
 
 func TestAdapterNames(t *testing.T) {
 	tests := []struct {
-		got, want domain.Provider
+		got, want core.Provider
 	}{
-		{(&itunes.ITunesAdapter{}).Name(), domain.ProviderITunes},
+		{(&itunes.ITunesAdapter{}).Name(), core.ProviderITunes},
 	}
 	for _, tt := range tests {
 		if tt.got != tt.want {
@@ -264,7 +264,7 @@ func TestAdapterNames(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.Provider
+		got  core.Provider
 		want string
 	}{
 		{(&itunes.ITunesAdapter{}).ArtworkSource(), "itunes"},
@@ -279,7 +279,7 @@ func TestArtworkSourceTags(t *testing.T) {
 func albumTracksLookup(client *http.Client) func(context.Context) error {
 	adapter := itunes.NewITunesAdapter(client)
 	return func(ctx context.Context) error {
-		_, err := adapter.GetAlbumTracks(ctx, domain.ProviderITunes, "1")
+		_, err := adapter.GetAlbumTracks(ctx, core.ProviderITunes, "1")
 		return errtest.Surface(err)
 	}
 }
@@ -316,7 +316,7 @@ func TestITunesAdapter_PassesATransportQueueTimeoutThroughClassified(t *testing.
 
 	err := lookup(t.Context())
 
-	if !errors.Is(err, domain.ErrProviderRateLimitQueueTimeout) || !errors.Is(err, context.DeadlineExceeded) {
+	if !errors.Is(err, core.ErrProviderRateLimitQueueTimeout) || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want the shed to stay a queue timeout and a DeadlineExceeded", err)
 	}
 }
@@ -339,14 +339,14 @@ func TestITunesAdapter_GetArtistTopTracks(t *testing.T) {
 	defer server.Close()
 
 	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	tracks, err := adapter.GetArtistTopTracks(t.Context(), domain.ProviderITunes, "42")
+	tracks, err := adapter.GetArtistTopTracks(t.Context(), core.ProviderITunes, "42")
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks: %v", err)
 	}
 	if len(tracks) != 1 {
 		t.Fatalf("tracks = %d, want 1 (parent wrapper dropped)", len(tracks))
 	}
-	if tracks[0].Kind != domain.ResultKindTrack || tracks[0].Title != "Los Santos" {
+	if tracks[0].Kind != core.ResultKindTrack || tracks[0].Title != "Los Santos" {
 		t.Errorf("track = %+v", tracks[0])
 	}
 }

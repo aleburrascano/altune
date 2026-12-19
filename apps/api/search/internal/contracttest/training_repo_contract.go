@@ -2,7 +2,7 @@ package contracttest
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
 	"reflect"
@@ -12,8 +12,8 @@ import (
 
 type TrainingStoreUnderTest interface {
 	ports.TrainingStore
-	NewSearch(t *testing.T) domain.SearchID
-	EraseSearch(t *testing.T, id domain.SearchID)
+	NewSearch(t *testing.T) core.SearchID
+	EraseSearch(t *testing.T, id core.SearchID)
 }
 
 func TrainingStoreContract(t *testing.T, newStore func(t *testing.T) TrainingStoreUnderTest) {
@@ -31,9 +31,9 @@ func TrainingStoreContract(t *testing.T, newStore func(t *testing.T) TrainingSto
 	}
 }
 
-func trainingRecord(search domain.SearchID, label domain.TrainingLabel, signature string) domain.TrainingRecord {
-	track := memory.TrackFrom(domain.ProviderDeezer, "d1", "First Light", "Ada")
-	return domain.TrainingRecord{
+func trainingRecord(search core.SearchID, label core.TrainingLabel, signature string) core.TrainingRecord {
+	track := memory.TrackFrom(core.ProviderDeezer, "d1", "First Light", "Ada")
+	return core.TrainingRecord{
 		SearchID:  search,
 		Label:     label,
 		Kind:      "track",
@@ -41,23 +41,23 @@ func trainingRecord(search domain.SearchID, label domain.TrainingLabel, signatur
 		Position:  2,
 		At:        time.Date(2099, 1, 2, 3, 4, 5, 0, time.UTC),
 		Group:     "group-1",
-		Providers: [][]domain.SearchResult{{track}},
-		Relevance: domain.Relevance{"deezer|d1": 0.75},
-		Facts:     map[string]domain.ItemFacts{"deezer:d1": {ISRCs: []string{"USRC17607839"}}},
+		Providers: [][]core.SearchResult{{track}},
+		Relevance: core.Relevance{"deezer|d1": 0.75},
+		Facts:     map[string]core.ItemFacts{"deezer:d1": {ISRCs: []string{"USRC17607839"}}},
 	}
 }
 
 func contractTrainingRoundTrip(t *testing.T, s TrainingStoreUnderTest) {
 	ctx := t.Context()
-	want := trainingRecord(s.NewSearch(t), domain.TrainingLabelTap, "track|first light|ada")
-	if err := s.AddRecords(ctx, []domain.TrainingRecord{want}); err != nil {
+	want := trainingRecord(s.NewSearch(t), core.TrainingLabelTap, "track|first light|ada")
+	if err := s.AddRecords(ctx, []core.TrainingRecord{want}); err != nil {
 		t.Fatalf("AddRecords: %v", err)
 	}
 	got, err := s.Records(ctx)
 	if err != nil {
 		t.Fatalf("Records: %v", err)
 	}
-	var found *domain.TrainingRecord
+	var found *core.TrainingRecord
 	for i := range got {
 		if got[i].SearchID == want.SearchID {
 			found = &got[i]
@@ -79,9 +79,9 @@ func contractTrainingRoundTrip(t *testing.T, s TrainingStoreUnderTest) {
 
 func contractTrainingIdempotent(t *testing.T, s TrainingStoreUnderTest) {
 	ctx := t.Context()
-	rec := trainingRecord(s.NewSearch(t), domain.TrainingLabelTap, "track|a|b")
+	rec := trainingRecord(s.NewSearch(t), core.TrainingLabelTap, "track|a|b")
 	for range 2 {
-		if err := s.AddRecords(ctx, []domain.TrainingRecord{rec}); err != nil {
+		if err := s.AddRecords(ctx, []core.TrainingRecord{rec}); err != nil {
 			t.Fatalf("AddRecords: %v", err)
 		}
 	}
@@ -106,10 +106,10 @@ func contractTrainingIdempotent(t *testing.T, s TrainingStoreUnderTest) {
 
 func contractTrainingLabelsApart(t *testing.T, s TrainingStoreUnderTest) {
 	ctx := t.Context()
-	tap := trainingRecord(s.NewSearch(t), domain.TrainingLabelTap, "track|a|b")
+	tap := trainingRecord(s.NewSearch(t), core.TrainingLabelTap, "track|a|b")
 	refusal := tap
-	refusal.Label = domain.TrainingLabelRefusal
-	if err := s.AddRecords(ctx, []domain.TrainingRecord{tap, refusal}); err != nil {
+	refusal.Label = core.TrainingLabelRefusal
+	if err := s.AddRecords(ctx, []core.TrainingRecord{tap, refusal}); err != nil {
 		t.Fatalf("AddRecords: %v", err)
 	}
 	keys, err := s.CapturedKeys(ctx)
@@ -121,12 +121,12 @@ func contractTrainingLabelsApart(t *testing.T, s TrainingStoreUnderTest) {
 func contractTrainingRefusesBad(t *testing.T, s TrainingStoreUnderTest) {
 	ctx := t.Context()
 	search := s.NewSearch(t)
-	for name, rec := range map[string]domain.TrainingRecord{
+	for name, rec := range map[string]core.TrainingRecord{
 		"no label":     trainingRecord(search, "", "track|a|b"),
-		"no signature": trainingRecord(search, domain.TrainingLabelTap, ""),
-		"no group":     withoutGroup(trainingRecord(search, domain.TrainingLabelTap, "track|a|b")),
+		"no signature": trainingRecord(search, core.TrainingLabelTap, ""),
+		"no group":     withoutGroup(trainingRecord(search, core.TrainingLabelTap, "track|a|b")),
 	} {
-		if err := s.AddRecords(ctx, []domain.TrainingRecord{rec}); err == nil {
+		if err := s.AddRecords(ctx, []core.TrainingRecord{rec}); err == nil {
 			t.Errorf("%s: AddRecords stored a bad record, want a refusal", name)
 		}
 	}
@@ -136,13 +136,13 @@ func contractTrainingErasedSearch(t *testing.T, s TrainingStoreUnderTest) {
 	ctx := t.Context()
 	erased := s.NewSearch(t)
 	kept := s.NewSearch(t)
-	if err := s.AddRecords(ctx, []domain.TrainingRecord{trainingRecord(kept, domain.TrainingLabelTap, "track|kept|x")}); err != nil {
+	if err := s.AddRecords(ctx, []core.TrainingRecord{trainingRecord(kept, core.TrainingLabelTap, "track|kept|x")}); err != nil {
 		t.Fatalf("AddRecords: %v", err)
 	}
 	s.EraseSearch(t, erased)
 
-	rec := trainingRecord(erased, domain.TrainingLabelTap, "track|erased|x")
-	if err := s.AddRecords(ctx, []domain.TrainingRecord{rec, trainingRecord(kept, domain.TrainingLabelRefusal, "track|kept|y")}); err != nil {
+	rec := trainingRecord(erased, core.TrainingLabelTap, "track|erased|x")
+	if err := s.AddRecords(ctx, []core.TrainingRecord{rec, trainingRecord(kept, core.TrainingLabelRefusal, "track|kept|y")}); err != nil {
 		t.Fatalf("AddRecords after the erase: %v", err)
 	}
 
@@ -153,33 +153,33 @@ func contractTrainingErasedSearch(t *testing.T, s TrainingStoreUnderTest) {
 	if keys[rec.Key()] {
 		t.Error("a record of a search that was erased first was stored, want it dropped so an erase that commits first wins")
 	}
-	if !keys[trainingRecord(kept, domain.TrainingLabelRefusal, "track|kept|y").Key()] {
+	if !keys[trainingRecord(kept, core.TrainingLabelRefusal, "track|kept|y").Key()] {
 		t.Error("a record of a search that still has its events was dropped, want it stored beside the dropped one")
 	}
 }
 
-func withoutGroup(rec domain.TrainingRecord) domain.TrainingRecord {
+func withoutGroup(rec core.TrainingRecord) core.TrainingRecord {
 	rec.Group = ""
 	return rec
 }
 
-func samePage(got, want domain.TrainingPage) bool {
-	return len(got.Listings) == 1 && got.Listings[0].Provider == domain.ProviderDeezer &&
+func samePage(got, want core.TrainingPage) bool {
+	return len(got.Listings) == 1 && got.Listings[0].Provider == core.ProviderDeezer &&
 		len(got.Listings[0].Releases) == 1 && reflect.DeepEqual(got.Facts, want.Facts)
 }
 
 func contractTrainingPages(t *testing.T, s TrainingStoreUnderTest) {
 	ctx := t.Context()
 	seed := "deezer:" + ids.Real().String()
-	album := memory.NewResult(domain.ResultKindAlbum, "Debut")
-	page := domain.TrainingPage{
+	album := memory.NewResult(core.ResultKindAlbum, "Debut")
+	page := core.TrainingPage{
 		Seed:     seed,
 		At:       time.Date(2099, 1, 2, 3, 4, 5, 0, time.UTC),
-		Listings: []domain.ReleaseListing{{Provider: domain.ProviderDeezer, Releases: []domain.SearchResult{album}}},
-		Facts:    map[string]domain.ItemFacts{"deezer:x": {UPCs: []string{"0123456789012"}}},
+		Listings: []core.ReleaseListing{{Provider: core.ProviderDeezer, Releases: []core.SearchResult{album}}},
+		Facts:    map[string]core.ItemFacts{"deezer:x": {UPCs: []string{"0123456789012"}}},
 	}
 	for range 2 {
-		if err := s.AddPages(ctx, []domain.TrainingPage{page}); err != nil {
+		if err := s.AddPages(ctx, []core.TrainingPage{page}); err != nil {
 			t.Fatalf("AddPages: %v", err)
 		}
 	}
@@ -204,7 +204,7 @@ func contractTrainingPages(t *testing.T, s TrainingStoreUnderTest) {
 	if count != 1 {
 		t.Errorf("pages for the seed = %d, want 1", count)
 	}
-	if err := s.AddPages(ctx, []domain.TrainingPage{{}}); err == nil {
+	if err := s.AddPages(ctx, []core.TrainingPage{{}}); err == nil {
 		t.Error("AddPages stored a page with no seed, want a refusal")
 	}
 }

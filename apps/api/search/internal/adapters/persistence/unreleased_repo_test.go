@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"reflect"
@@ -14,7 +14,7 @@ func TestUnreleasedStore_SongsRoundTripEveryField(t *testing.T) {
 	store := persistence.NewPostgresUnreleasedStore(pool)
 	ctx := t.Context()
 	hasMedia := true
-	cases := map[string]domain.UnreleasedSong{
+	cases := map[string]core.UnreleasedSong{
 		"every field": {
 			GeniusID:     42,
 			Title:        "Lost Song",
@@ -24,7 +24,7 @@ func TestUnreleasedStore_SongsRoundTripEveryField(t *testing.T) {
 			HasMedia:     &hasMedia,
 			Quality:      "snippet",
 			TrackerKey:   "tracker-1",
-			AudioLinks:   []domain.AudioLink{{Provider: domain.AudioProviderSoundCloud, ExternalID: "sc1", URL: "https://soundcloud.com/a/b"}},
+			AudioLinks:   []core.AudioLink{{Provider: core.AudioProviderSoundCloud, ExternalID: "sc1", URL: "https://soundcloud.com/a/b"}},
 			OpenURL:      "https://open.example/x",
 			OpenHost:     "open.example",
 			OffStreaming: true,
@@ -34,7 +34,7 @@ func TestUnreleasedStore_SongsRoundTripEveryField(t *testing.T) {
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
 			key := newUnreleasedArtist(ctx, t, pool, store)
-			if err := store.Write(ctx, key, []domain.UnreleasedSong{want}, true, clock.Now().UTC(), 1); err != nil {
+			if err := store.Write(ctx, key, []core.UnreleasedSong{want}, true, clock.Now().UTC(), 1); err != nil {
 				t.Fatalf("Write: %v", err)
 			}
 			songs, _, _, _, err := store.Read(ctx, key)
@@ -56,7 +56,7 @@ func TestUnreleasedStore_DueReturnsTheRecordedKnownIDs(t *testing.T) {
 		t.Fatalf("park existing artists: %v", err)
 	}
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
-	want := map[domain.Provider]string{domain.ProviderDeezer: "d1", domain.ProviderMusicBrainz: "mb1"}
+	want := map[core.Provider]string{core.ProviderDeezer: "d1", core.ProviderMusicBrainz: "mb1"}
 	if err := store.Record(ctx, key, "Known IDs", want); err != nil {
 		t.Fatalf("Record: %v", err)
 	}

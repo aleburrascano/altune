@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"fmt"
@@ -24,7 +24,7 @@ func NewRedisUnreleasedCache(client *goredis.Client, signal *Signal) (*RedisUnre
 	return &RedisUnreleasedCache{base}, nil
 }
 
-func (c *RedisUnreleasedCache) Get(ctx context.Context, provider domain.Provider, externalID, nameKey string) ([]domain.UnreleasedSong, bool) {
+func (c *RedisUnreleasedCache) Get(ctx context.Context, provider core.Provider, externalID, nameKey string) ([]core.UnreleasedSong, bool) {
 	if c.disabled() {
 		return nil, false
 	}
@@ -35,14 +35,14 @@ func (c *RedisUnreleasedCache) Get(ctx context.Context, provider domain.Provider
 	if cached == nil {
 		return nil, true
 	}
-	songs := make([]domain.UnreleasedSong, len(cached))
+	songs := make([]core.UnreleasedSong, len(cached))
 	for i, s := range cached {
 		songs[i] = s.song()
 	}
 	return songs, true
 }
 
-func (c *RedisUnreleasedCache) Set(ctx context.Context, provider domain.Provider, externalID, nameKey string, songs []domain.UnreleasedSong, ttl time.Duration) error {
+func (c *RedisUnreleasedCache) Set(ctx context.Context, provider core.Provider, externalID, nameKey string, songs []core.UnreleasedSong, ttl time.Duration) error {
 	if c.disabled() {
 		return nil
 	}
@@ -58,14 +58,14 @@ func (c *RedisUnreleasedCache) Set(ctx context.Context, provider domain.Provider
 
 const unreleasedKeyVersion = "v9"
 
-func unreleasedKey(provider domain.Provider, externalID, nameKey string) string {
+func unreleasedKey(provider core.Provider, externalID, nameKey string) string {
 	return fmt.Sprintf("unreleased:songs:%s:%s:%s:%s", unreleasedKeyVersion, provider, externalID, nameKey)
 }
 
 type cachedLink struct {
-	Provider   string                    `json:"provider"`
-	ExternalID domain.ProviderExternalID `json:"external_id"`
-	URL        string                    `json:"url"`
+	Provider   string                  `json:"provider"`
+	ExternalID core.ProviderExternalID `json:"external_id"`
+	URL        string                  `json:"url"`
 }
 
 type cachedVersion struct {
@@ -78,23 +78,23 @@ type cachedVersion struct {
 }
 
 type cachedSong struct {
-	GeniusID     domain.GeniusID `json:"genius_id"`
-	Title        string          `json:"title"`
-	CoverURL     string          `json:"cover_url,omitempty"`
-	GeniusURL    string          `json:"genius_url"`
-	ReleaseDate  string          `json:"release_date,omitempty"`
-	HasMedia     *bool           `json:"has_media"`
-	Quality      string          `json:"quality,omitempty"`
-	TrackerKey   string          `json:"tracker_key,omitempty"`
-	AudioLinks   []cachedLink    `json:"audio_links,omitempty"`
-	OffStreaming bool            `json:"off_streaming,omitempty"`
-	OpenURL      string          `json:"open_url,omitempty"`
-	OpenHost     string          `json:"open_host,omitempty"`
+	GeniusID     core.GeniusID `json:"genius_id"`
+	Title        string        `json:"title"`
+	CoverURL     string        `json:"cover_url,omitempty"`
+	GeniusURL    string        `json:"genius_url"`
+	ReleaseDate  string        `json:"release_date,omitempty"`
+	HasMedia     *bool         `json:"has_media"`
+	Quality      string        `json:"quality,omitempty"`
+	TrackerKey   string        `json:"tracker_key,omitempty"`
+	AudioLinks   []cachedLink  `json:"audio_links,omitempty"`
+	OffStreaming bool          `json:"off_streaming,omitempty"`
+	OpenURL      string        `json:"open_url,omitempty"`
+	OpenHost     string        `json:"open_host,omitempty"`
 
 	Versions []cachedVersion `json:"versions,omitempty"`
 }
 
-func cachedLinksOf(links []domain.AudioLink) []cachedLink {
+func cachedLinksOf(links []core.AudioLink) []cachedLink {
 	if links == nil {
 		return nil
 	}
@@ -105,18 +105,18 @@ func cachedLinksOf(links []domain.AudioLink) []cachedLink {
 	return out
 }
 
-func cachedAudioLinks(links []cachedLink) []domain.AudioLink {
+func cachedAudioLinks(links []cachedLink) []core.AudioLink {
 	if links == nil {
 		return nil
 	}
-	out := make([]domain.AudioLink, len(links))
+	out := make([]core.AudioLink, len(links))
 	for i, l := range links {
-		out[i] = domain.AudioLink{Provider: domain.AudioProvider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
+		out[i] = core.AudioLink{Provider: core.AudioProvider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
 	}
 	return out
 }
 
-func cachedFromSong(s domain.UnreleasedSong) cachedSong {
+func cachedFromSong(s core.UnreleasedSong) cachedSong {
 	out := cachedSong{
 		GeniusID: s.GeniusID, Title: s.Title, CoverURL: s.CoverURL, GeniusURL: s.GeniusURL, ReleaseDate: s.ReleaseDate,
 		HasMedia: s.HasMedia, Quality: s.Quality, TrackerKey: s.TrackerKey, AudioLinks: cachedLinksOf(s.AudioLinks),
@@ -131,16 +131,16 @@ func cachedFromSong(s domain.UnreleasedSong) cachedSong {
 	return out
 }
 
-func (s cachedSong) song() domain.UnreleasedSong {
-	out := domain.UnreleasedSong{
+func (s cachedSong) song() core.UnreleasedSong {
+	out := core.UnreleasedSong{
 		GeniusID: s.GeniusID, Title: s.Title, CoverURL: s.CoverURL, GeniusURL: s.GeniusURL, ReleaseDate: s.ReleaseDate,
 		HasMedia: s.HasMedia, Quality: s.Quality, TrackerKey: s.TrackerKey, AudioLinks: cachedAudioLinks(s.AudioLinks),
 		OffStreaming: s.OffStreaming, OpenURL: s.OpenURL, OpenHost: s.OpenHost,
 	}
 	if s.Versions != nil {
-		out.Versions = make([]domain.UnreleasedVersion, len(s.Versions))
+		out.Versions = make([]core.UnreleasedVersion, len(s.Versions))
 		for i, v := range s.Versions {
-			out.Versions[i] = domain.UnreleasedVersion{Title: v.Title, Label: v.Label, Quality: v.Quality, AudioLinks: cachedAudioLinks(v.AudioLinks), OpenURL: v.OpenURL, OpenHost: v.OpenHost}
+			out.Versions[i] = core.UnreleasedVersion{Title: v.Title, Label: v.Label, Quality: v.Quality, AudioLinks: cachedAudioLinks(v.AudioLinks), OpenURL: v.OpenURL, OpenHost: v.OpenHost}
 		}
 	}
 	return out

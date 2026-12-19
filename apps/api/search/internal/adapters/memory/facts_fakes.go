@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"context"
 	"errors"
@@ -11,7 +11,7 @@ import (
 )
 
 type FakeFacts struct {
-	Found map[domain.SourceRef]domain.ItemFacts
+	Found map[core.SourceRef]core.ItemFacts
 	Err   error
 	Hang  bool
 
@@ -19,10 +19,10 @@ type FakeFacts struct {
 
 	mu       sync.Mutex
 	reads    int
-	observed []domain.Observation
+	observed []core.Observation
 }
 
-func (f *FakeFacts) FactsFor(ctx context.Context, _ []domain.SourceRef) (map[domain.SourceRef]domain.ItemFacts, error) {
+func (f *FakeFacts) FactsFor(ctx context.Context, _ []core.SourceRef) (map[core.SourceRef]core.ItemFacts, error) {
 	f.mu.Lock()
 	f.reads++
 	f.mu.Unlock()
@@ -33,7 +33,7 @@ func (f *FakeFacts) FactsFor(ctx context.Context, _ []domain.SourceRef) (map[dom
 	return f.Found, f.Err
 }
 
-func (f *FakeFacts) Observe(ctx context.Context, observations []domain.Observation) error {
+func (f *FakeFacts) Observe(ctx context.Context, observations []core.Observation) error {
 	if err := clock.Sleep(ctx, f.ObserveDelay); err != nil {
 		return fmt.Errorf("fake facts observe: %w", err)
 	}
@@ -44,32 +44,32 @@ func (f *FakeFacts) Observe(ctx context.Context, observations []domain.Observati
 }
 
 type FakeFetcher struct {
-	Facts       map[domain.SourceRef]domain.ItemFacts
+	Facts       map[core.SourceRef]core.ItemFacts
 	Err         error
 	RefuseFirst int
 
 	mu      sync.Mutex
 	refused int
-	fetched []domain.SourceRef
+	fetched []core.SourceRef
 	lanes   []bool
 }
 
-func (f *FakeFetcher) Fetch(ctx context.Context, ref domain.SourceRef) (domain.ItemFacts, error) {
+func (f *FakeFetcher) Fetch(ctx context.Context, ref core.SourceRef) (core.ItemFacts, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fetched = append(f.fetched, ref)
 	f.lanes = append(f.lanes, ctx.Value(FakeLane{}) != nil)
 	if f.refused < f.RefuseFirst {
 		f.refused++
-		return domain.ItemFacts{}, ErrFakeNoSpareCapacity
+		return core.ItemFacts{}, ErrFakeNoSpareCapacity
 	}
 	return f.Facts[ref], f.Err
 }
 
-func (f *FakeFetcher) Fetched() []domain.SourceRef {
+func (f *FakeFetcher) Fetched() []core.SourceRef {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]domain.SourceRef(nil), f.fetched...)
+	return append([]core.SourceRef(nil), f.fetched...)
 }
 
 func (f *FakeFetcher) AllInTheBackgroundLane() bool {
@@ -99,8 +99,8 @@ func (f *FakeFacts) Reads() int {
 	return f.reads
 }
 
-func (f *FakeFacts) Observed() []domain.Observation {
+func (f *FakeFacts) Observed() []core.Observation {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]domain.Observation(nil), f.observed...)
+	return append([]core.Observation(nil), f.observed...)
 }

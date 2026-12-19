@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/database"
 	"cmp"
@@ -26,7 +26,7 @@ func NewPostgresUnreleasedStore(pool *pgxpool.Pool) *PostgresUnreleasedStore {
 	return &PostgresUnreleasedStore{pool: pool}
 }
 
-func encodeUnreleasedSong(song domain.UnreleasedSong) ([]byte, error) {
+func encodeUnreleasedSong(song core.UnreleasedSong) ([]byte, error) {
 	b, err := json.Marshal(storedFromSong(song))
 	if err != nil {
 		return nil, fmt.Errorf("encode unreleased song: %w", err)
@@ -34,15 +34,15 @@ func encodeUnreleasedSong(song domain.UnreleasedSong) ([]byte, error) {
 	return b, nil
 }
 
-func decodeUnreleasedSong(raw []byte) (domain.UnreleasedSong, error) {
+func decodeUnreleasedSong(raw []byte) (core.UnreleasedSong, error) {
 	var song storedSong
 	if err := json.Unmarshal(raw, &song); err != nil {
-		return domain.UnreleasedSong{}, fmt.Errorf("decode unreleased song: %w", err)
+		return core.UnreleasedSong{}, fmt.Errorf("decode unreleased song: %w", err)
 	}
 	return song.song(), nil
 }
 
-func encodeKnownIDs(ids map[domain.Provider]string) ([]byte, error) {
+func encodeKnownIDs(ids map[core.Provider]string) ([]byte, error) {
 	byKey := make(map[string]string, len(ids))
 	for p, id := range ids {
 		byKey[p.String()] = id
@@ -54,14 +54,14 @@ func encodeKnownIDs(ids map[domain.Provider]string) ([]byte, error) {
 	return b, nil
 }
 
-func decodeKnownIDs(raw []byte) (map[domain.Provider]string, error) {
+func decodeKnownIDs(raw []byte) (map[core.Provider]string, error) {
 	var byKey map[string]string
 	if err := json.Unmarshal(raw, &byKey); err != nil {
 		return nil, fmt.Errorf("decode known ids: %w", err)
 	}
-	ids := make(map[domain.Provider]string, len(byKey))
+	ids := make(map[core.Provider]string, len(byKey))
 	for key, id := range byKey {
-		p, err := domain.ParseSearchProvider(key)
+		p, err := core.ParseSearchProvider(key)
 		if err != nil {
 			return nil, fmt.Errorf("decode known ids: %w", err)
 		}
@@ -81,7 +81,7 @@ const recordUnreleasedArtistSQL = `
 	        ELSE unreleased_artists.last_requested_at
 	    END`
 
-func (s *PostgresUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, knownIDs map[domain.Provider]string) error {
+func (s *PostgresUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, knownIDs map[core.Provider]string) error {
 	known, err := encodeKnownIDs(knownIDs)
 	if err != nil {
 		return err
@@ -92,7 +92,7 @@ func (s *PostgresUnreleasedStore) Record(ctx context.Context, key ports.Unreleas
 	return nil
 }
 
-func (s *PostgresUnreleasedStore) Read(ctx context.Context, key ports.UnreleasedArtistKey) ([]domain.UnreleasedSong, bool, bool, int, error) {
+func (s *PostgresUnreleasedStore) Read(ctx context.Context, key ports.UnreleasedArtistKey) ([]core.UnreleasedSong, bool, bool, int, error) {
 	complete, built, version, err := s.readBuildState(ctx, key)
 	if err != nil || !built {
 		return nil, false, false, 0, err
@@ -119,7 +119,7 @@ func (s *PostgresUnreleasedStore) readBuildState(ctx context.Context, key ports.
 	return complete, builtAt != nil, version, nil
 }
 
-func (s *PostgresUnreleasedStore) readSongs(ctx context.Context, key ports.UnreleasedArtistKey) ([]domain.UnreleasedSong, error) {
+func (s *PostgresUnreleasedStore) readSongs(ctx context.Context, key ports.UnreleasedArtistKey) ([]core.UnreleasedSong, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT song FROM unreleased_songs WHERE provider = $1 AND external_id = $2 ORDER BY position`,
 		key.Provider.String(), key.ExternalID,
@@ -134,10 +134,10 @@ func (s *PostgresUnreleasedStore) readSongs(ctx context.Context, key ports.Unrel
 	return songs, nil
 }
 
-func scanSong(row pgx.CollectableRow) (domain.UnreleasedSong, error) {
+func scanSong(row pgx.CollectableRow) (core.UnreleasedSong, error) {
 	var raw []byte
 	if err := row.Scan(&raw); err != nil {
-		return domain.UnreleasedSong{}, fmt.Errorf("scan unreleased song: %w", err)
+		return core.UnreleasedSong{}, fmt.Errorf("scan unreleased song: %w", err)
 	}
 	return decodeUnreleasedSong(raw)
 }
@@ -147,7 +147,7 @@ const claimUnreleasedBuildSQL = `
 	SET built_at = $3, complete = $4, song_count = $5, build_version = $6
 	WHERE provider = $1 AND external_id = $2 AND (built_at IS NULL OR built_at < $3)`
 
-func (s *PostgresUnreleasedStore) Write(ctx context.Context, key ports.UnreleasedArtistKey, songs []domain.UnreleasedSong, complete bool, startedAt time.Time, buildVersion int) error {
+func (s *PostgresUnreleasedStore) Write(ctx context.Context, key ports.UnreleasedArtistKey, songs []core.UnreleasedSong, complete bool, startedAt time.Time, buildVersion int) error {
 	encoded, err := encodeUnreleasedSongs(songs)
 	if err != nil {
 		return err
@@ -173,7 +173,7 @@ func claimBuild(ctx context.Context, tx pgx.Tx, key ports.UnreleasedArtistKey, s
 	return tag.RowsAffected() > 0, nil
 }
 
-func encodeUnreleasedSongs(songs []domain.UnreleasedSong) ([][]byte, error) {
+func encodeUnreleasedSongs(songs []core.UnreleasedSong) ([][]byte, error) {
 	encoded := make([][]byte, len(songs))
 	for i, song := range songs {
 		raw, err := encodeUnreleasedSong(song)
@@ -185,7 +185,7 @@ func encodeUnreleasedSongs(songs []domain.UnreleasedSong) ([][]byte, error) {
 	return encoded, nil
 }
 
-func replaceSongs(ctx context.Context, tx pgx.Tx, key ports.UnreleasedArtistKey, songs []domain.UnreleasedSong, encoded [][]byte) error {
+func replaceSongs(ctx context.Context, tx pgx.Tx, key ports.UnreleasedArtistKey, songs []core.UnreleasedSong, encoded [][]byte) error {
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM unreleased_songs WHERE provider = $1 AND external_id = $2`,
 		key.Provider.String(), key.ExternalID,
@@ -196,7 +196,7 @@ func replaceSongs(ctx context.Context, tx pgx.Tx, key ports.UnreleasedArtistKey,
 	for i, song := range songs {
 		batch.Queue(
 			`INSERT INTO unreleased_songs (provider, external_id, position, title, song, search_key) VALUES ($1, $2, $3, $4, $5, $6)`,
-			key.Provider.String(), key.ExternalID, i, song.Title, encoded[i], domain.TitleKey(song.Title),
+			key.Provider.String(), key.ExternalID, i, song.Title, encoded[i], core.TitleKey(song.Title),
 		)
 	}
 	return sendAll(ctx, tx, batch, len(songs))
@@ -225,7 +225,7 @@ const searchUnreleasedSQL = `
 	LIMIT $2`
 
 func (s *PostgresUnreleasedStore) Search(ctx context.Context, query string, limit int) ([]ports.UnreleasedHit, error) {
-	rows, err := s.pool.Query(ctx, searchUnreleasedSQL, domain.TitleKey(query), limit)
+	rows, err := s.pool.Query(ctx, searchUnreleasedSQL, core.TitleKey(query), limit)
 	if err != nil {
 		return nil, fmt.Errorf("search unreleased songs: %w", err)
 	}
@@ -259,7 +259,7 @@ func scanHit(row pgx.CollectableRow) (scoredHit, error) {
 	if err := row.Scan(&providerKey, &externalID, &name, &raw, &sim); err != nil {
 		return scoredHit{}, fmt.Errorf("scan unreleased hit: %w", err)
 	}
-	provider, err := domain.ParseSearchProvider(providerKey)
+	provider, err := core.ParseSearchProvider(providerKey)
 	if err != nil {
 		return scoredHit{}, fmt.Errorf("unreleased hit: %w", err)
 	}
@@ -315,7 +315,7 @@ func scanDueArtist(row pgx.CollectableRow) (ports.UnreleasedDueArtist, error) {
 	if err := row.Scan(&providerKey, &externalID, &name, &knownRaw); err != nil {
 		return ports.UnreleasedDueArtist{}, fmt.Errorf("scan due unreleased artist: %w", err)
 	}
-	provider, err := domain.ParseSearchProvider(providerKey)
+	provider, err := core.ParseSearchProvider(providerKey)
 	if err != nil {
 		return ports.UnreleasedDueArtist{}, fmt.Errorf("due unreleased artist: %w", err)
 	}
@@ -331,9 +331,9 @@ func scanDueArtist(row pgx.CollectableRow) (ports.UnreleasedDueArtist, error) {
 }
 
 type storedLink struct {
-	Provider   string                    `json:"provider"`
-	ExternalID domain.ProviderExternalID `json:"external_id"`
-	URL        string                    `json:"url"`
+	Provider   string                  `json:"provider"`
+	ExternalID core.ProviderExternalID `json:"external_id"`
+	URL        string                  `json:"url"`
 }
 
 type storedVersion struct {
@@ -346,23 +346,23 @@ type storedVersion struct {
 }
 
 type storedSong struct {
-	GeniusID     domain.GeniusID `json:"genius_id"`
-	Title        string          `json:"title"`
-	CoverURL     string          `json:"cover_url,omitempty"`
-	GeniusURL    string          `json:"genius_url"`
-	ReleaseDate  string          `json:"release_date,omitempty"`
-	HasMedia     *bool           `json:"has_media"`
-	Quality      string          `json:"quality,omitempty"`
-	TrackerKey   string          `json:"tracker_key,omitempty"`
-	AudioLinks   []storedLink    `json:"audio_links,omitempty"`
-	OffStreaming bool            `json:"off_streaming,omitempty"`
-	OpenURL      string          `json:"open_url,omitempty"`
-	OpenHost     string          `json:"open_host,omitempty"`
+	GeniusID     core.GeniusID `json:"genius_id"`
+	Title        string        `json:"title"`
+	CoverURL     string        `json:"cover_url,omitempty"`
+	GeniusURL    string        `json:"genius_url"`
+	ReleaseDate  string        `json:"release_date,omitempty"`
+	HasMedia     *bool         `json:"has_media"`
+	Quality      string        `json:"quality,omitempty"`
+	TrackerKey   string        `json:"tracker_key,omitempty"`
+	AudioLinks   []storedLink  `json:"audio_links,omitempty"`
+	OffStreaming bool          `json:"off_streaming,omitempty"`
+	OpenURL      string        `json:"open_url,omitempty"`
+	OpenHost     string        `json:"open_host,omitempty"`
 
 	Versions []storedVersion `json:"versions,omitempty"`
 }
 
-func storedLinksOf(links []domain.AudioLink) []storedLink {
+func storedLinksOf(links []core.AudioLink) []storedLink {
 	if links == nil {
 		return nil
 	}
@@ -373,18 +373,18 @@ func storedLinksOf(links []domain.AudioLink) []storedLink {
 	return out
 }
 
-func storedAudioLinks(links []storedLink) []domain.AudioLink {
+func storedAudioLinks(links []storedLink) []core.AudioLink {
 	if links == nil {
 		return nil
 	}
-	out := make([]domain.AudioLink, len(links))
+	out := make([]core.AudioLink, len(links))
 	for i, l := range links {
-		out[i] = domain.AudioLink{Provider: domain.AudioProvider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
+		out[i] = core.AudioLink{Provider: core.AudioProvider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
 	}
 	return out
 }
 
-func storedFromSong(s domain.UnreleasedSong) storedSong {
+func storedFromSong(s core.UnreleasedSong) storedSong {
 	out := storedSong{
 		GeniusID: s.GeniusID, Title: s.Title, CoverURL: s.CoverURL, GeniusURL: s.GeniusURL, ReleaseDate: s.ReleaseDate,
 		HasMedia: s.HasMedia, Quality: s.Quality, TrackerKey: s.TrackerKey, AudioLinks: storedLinksOf(s.AudioLinks),
@@ -399,16 +399,16 @@ func storedFromSong(s domain.UnreleasedSong) storedSong {
 	return out
 }
 
-func (s storedSong) song() domain.UnreleasedSong {
-	out := domain.UnreleasedSong{
+func (s storedSong) song() core.UnreleasedSong {
+	out := core.UnreleasedSong{
 		GeniusID: s.GeniusID, Title: s.Title, CoverURL: s.CoverURL, GeniusURL: s.GeniusURL, ReleaseDate: s.ReleaseDate,
 		HasMedia: s.HasMedia, Quality: s.Quality, TrackerKey: s.TrackerKey, AudioLinks: storedAudioLinks(s.AudioLinks),
 		OffStreaming: s.OffStreaming, OpenURL: s.OpenURL, OpenHost: s.OpenHost,
 	}
 	if s.Versions != nil {
-		out.Versions = make([]domain.UnreleasedVersion, len(s.Versions))
+		out.Versions = make([]core.UnreleasedVersion, len(s.Versions))
 		for i, v := range s.Versions {
-			out.Versions[i] = domain.UnreleasedVersion{Title: v.Title, Label: v.Label, Quality: v.Quality, AudioLinks: storedAudioLinks(v.AudioLinks), OpenURL: v.OpenURL, OpenHost: v.OpenHost}
+			out.Versions[i] = core.UnreleasedVersion{Title: v.Title, Label: v.Label, Quality: v.Quality, AudioLinks: storedAudioLinks(v.AudioLinks), OpenURL: v.OpenURL, OpenHost: v.OpenHost}
 		}
 	}
 	return out

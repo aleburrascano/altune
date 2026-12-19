@@ -1,7 +1,7 @@
 package musicbrainz
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/music"
 	"net/url"
@@ -53,8 +53,8 @@ func sortedGenres(genres []mbGenre) []string {
 	return out
 }
 
-func externalIDsFromRelations(relations []mbRelation) map[domain.Provider]string {
-	ids := map[domain.Provider]string{}
+func externalIDsFromRelations(relations []mbRelation) map[core.Provider]string {
+	ids := map[core.Provider]string{}
 	for _, rel := range relations {
 		key, ok := relationKey(rel)
 		if !ok {
@@ -70,23 +70,23 @@ func externalIDsFromRelations(relations []mbRelation) map[domain.Provider]string
 	return ids
 }
 
-func relationKey(rel mbRelation) (domain.Provider, bool) {
+func relationKey(rel mbRelation) (core.Provider, bool) {
 	res := rel.URL.Resource
 	switch rel.Type {
-	case domain.ProviderDiscogs.String():
-		return domain.ProviderDiscogs, true
-	case domain.ProviderWikidata.String():
-		return domain.ProviderWikidata, true
-	case domain.ProviderSoundCloud.String():
-		return domain.ProviderSoundCloud, true
+	case core.ProviderDiscogs.String():
+		return core.ProviderDiscogs, true
+	case core.ProviderWikidata.String():
+		return core.ProviderWikidata, true
+	case core.ProviderSoundCloud.String():
+		return core.ProviderSoundCloud, true
 	case "free streaming", "streaming", "purchase for download":
 		switch {
 		case strings.Contains(res, "open.spotify.com"):
-			return domain.ProviderSpotify, true
+			return core.ProviderSpotify, true
 		case strings.Contains(res, "deezer.com"):
-			return domain.ProviderDeezer, true
+			return core.ProviderDeezer, true
 		case strings.Contains(res, "music.apple.com"):
-			return domain.ProviderITunes, true
+			return core.ProviderITunes, true
 		}
 	}
 	return "", false

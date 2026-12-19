@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/correlation"
@@ -18,7 +18,7 @@ import (
 )
 
 type eventHandler struct {
-	eventSvc     *service.RecordEventService
+	eventSvc     *shell.RecordEventService
 	clientEvents ClientEventSink
 	limiter      func(http.Handler) http.Handler
 }
@@ -31,14 +31,14 @@ func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	eventType := domain.ParseInteractionType(string(req.Type))
-	if eventType == domain.InteractionTypeUnknown {
+	eventType := core.ParseInteractionType(string(req.Type))
+	if eventType == core.InteractionTypeUnknown {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
 		return
 	}
 
 	client := telemetry.ClientOf(r)
-	input := service.RecordEventInput{
+	input := shell.RecordEventInput{
 		Type:             eventType,
 		SearchId:         req.SearchID,
 		EventId:          req.EventID,
@@ -57,7 +57,7 @@ func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func clientPayload(payload domain.EventPayload) map[string]any {
+func clientPayload(payload core.EventPayload) map[string]any {
 	out := make(map[string]any, len(payload))
 	for key, raw := range payload {
 		var value any
@@ -68,7 +68,7 @@ func clientPayload(payload domain.EventPayload) map[string]any {
 	return out
 }
 
-func (h *eventHandler) emitClientEvent(r *http.Request, eventType domain.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
+func (h *eventHandler) emitClientEvent(r *http.Request, eventType core.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
 	h.clientEvents.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          eventType.String(),
 		EventID:       string(req.EventID),
@@ -76,7 +76,7 @@ func (h *eventHandler) emitClientEvent(r *http.Request, eventType domain.Interac
 		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
 		Platform:      r.Header.Get(telemetry.PlatformHeader),
 		UserID:        userId.String(),
-		Payload:       clientPayload(domain.EventPayload(req.Payload)),
+		Payload:       clientPayload(core.EventPayload(req.Payload)),
 	})
 }
 

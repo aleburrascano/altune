@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"fmt"
@@ -11,7 +11,7 @@ import (
 
 const lookupBatch = 500
 
-func recordOf(rec domain.TrainingRecord) capture.Record {
+func recordOf(rec core.TrainingRecord) capture.Record {
 	return capture.Record{
 		Tap: capture.Tap{
 			SearchID: string(rec.SearchID), QueryNorm: rec.Group, Kind: rec.Kind,
@@ -23,7 +23,7 @@ func recordOf(rec domain.TrainingRecord) capture.Record {
 	}
 }
 
-func pagesOf(stored []domain.TrainingPage) []capture.Page {
+func pagesOf(stored []core.TrainingPage) []capture.Page {
 	pages := make([]capture.Page, 0, len(stored))
 	for _, p := range stored {
 		page := capture.Page{Seed: p.Seed, Partial: p.Partial, Facts: factsOfStored(p.Facts)}
@@ -35,7 +35,7 @@ func pagesOf(stored []domain.TrainingPage) []capture.Page {
 	return pages
 }
 
-func factsOfStored(stored map[string]domain.ItemFacts) map[string]capture.Fact {
+func factsOfStored(stored map[string]core.ItemFacts) map[string]capture.Fact {
 	if len(stored) == 0 {
 		return nil
 	}
@@ -67,8 +67,8 @@ func collectISRCs(rec capture.Record, into map[string]bool) {
 	}
 }
 
-func readRecordings(ctx context.Context, reader ports.RecordingsReader, isrcs map[string]bool) (domain.RecordingIndex, error) {
-	index := domain.RecordingIndex{}
+func readRecordings(ctx context.Context, reader ports.RecordingsReader, isrcs map[string]bool) (core.RecordingIndex, error) {
+	index := core.RecordingIndex{}
 	for batch := range slices.Chunk(sortedKeys(isrcs), lookupBatch) {
 		part, err := reader.RecordingsOfISRCs(ctx, batch)
 		if err != nil {

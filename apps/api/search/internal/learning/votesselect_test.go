@@ -3,7 +3,7 @@ package learning_test
 import (
 	"altune/api/search"
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"fmt"
 	"testing"
@@ -47,7 +47,7 @@ func worldOf(t *testing.T, taps, refused int, refuse func(q pairedQuery, i int) 
 	at := refitBase
 	for i := range taps {
 		q := queryWhereDeezerLeadsWrong(t, fmt.Sprintf("split%d", i))
-		w.taps = append(w.taps, q.record(domain.ResultSignature(q.right), at))
+		w.taps = append(w.taps, q.record(core.ResultSignature(q.right), at))
 		at = at.Add(time.Minute)
 	}
 	for i := range refused {
@@ -58,13 +58,13 @@ func worldOf(t *testing.T, taps, refused int, refuse func(q pairedQuery, i int) 
 	return w
 }
 
-func refuseWhatDeezerPutsFirst(q pairedQuery, _ int) string { return domain.ResultSignature(q.wrong) }
+func refuseWhatDeezerPutsFirst(q pairedQuery, _ int) string { return core.ResultSignature(q.wrong) }
 
 func refuseAtRandom(q pairedQuery, i int) string {
 	if i%2 == 0 {
-		return domain.ResultSignature(q.wrong)
+		return core.ResultSignature(q.wrong)
 	}
-	return domain.ResultSignature(q.right)
+	return core.ResultSignature(q.right)
 }
 
 func refusalOptions() learning.VotesOptions {
@@ -119,11 +119,11 @@ func TestRefusals_ARefitRecordsTheChosenRefusalWeightInTheDocumentOnlyWhenRefusa
 	}
 	live := learning.VotesLive{Matcher: matcher}
 
-	with, err := learning.RefitVotes(w.taps, w.refusals, withCutoff(live, w.taps[2].TappedAt), domain.RecordingIndex{}, refusalOptions(), "hash")
+	with, err := learning.RefitVotes(w.taps, w.refusals, withCutoff(live, w.taps[2].TappedAt), core.RecordingIndex{}, refusalOptions(), "hash")
 	if err != nil {
 		t.Fatalf("RefitVotes: %v", err)
 	}
-	without, err := learning.RefitVotes(w.taps, nil, withCutoff(live, w.taps[2].TappedAt), domain.RecordingIndex{}, refusalOptions(), "hash")
+	without, err := learning.RefitVotes(w.taps, nil, withCutoff(live, w.taps[2].TappedAt), core.RecordingIndex{}, refusalOptions(), "hash")
 	if err != nil {
 		t.Fatalf("RefitVotes without refusals: %v", err)
 	}

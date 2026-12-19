@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -18,10 +18,10 @@ var _ ports.EventStore = (*EventRepo)(nil)
 
 type EventRepo struct {
 	mu     sync.Mutex
-	events []domain.InteractionEvent
+	events []core.InteractionEvent
 }
 
-func (r *EventRepo) Append(_ context.Context, event domain.InteractionEvent) error {
+func (r *EventRepo) Append(_ context.Context, event core.InteractionEvent) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if event.EventId != "" && r.hasEventLocked(event.UserId, event.EventId) {
@@ -30,7 +30,7 @@ func (r *EventRepo) Append(_ context.Context, event domain.InteractionEvent) err
 	if event.OccurredAt.IsZero() {
 		event.OccurredAt = clock.Now()
 	}
-	if event.Type != domain.InteractionTypeSearchPerformed {
+	if event.Type != core.InteractionTypeSearchPerformed {
 		event.QueryNorm = r.searchQueryLocked(event.UserId, event.SearchId)
 	}
 	r.events = append(r.events, event)
@@ -57,9 +57,9 @@ const (
 	zeroFalse
 )
 
-func zeroResult(e domain.InteractionEvent) zeroResultState {
+func zeroResult(e core.InteractionEvent) zeroResultState {
 	var flag bool
-	ok := json.Unmarshal(e.Payload[domain.PayloadKeyZeroResult], &flag) == nil
+	ok := json.Unmarshal(e.Payload[core.PayloadKeyZeroResult], &flag) == nil
 	switch {
 	case !ok:
 		return zeroAbsent
@@ -70,22 +70,22 @@ func zeroResult(e domain.InteractionEvent) zeroResultState {
 	}
 }
 
-func (r *EventRepo) isSearchSince(e domain.InteractionEvent, since time.Time) bool {
-	return e.Type == domain.InteractionTypeSearchPerformed && e.QueryNorm != "" && !e.OccurredAt.Before(since)
+func (r *EventRepo) isSearchSince(e core.InteractionEvent, since time.Time) bool {
+	return e.Type == core.InteractionTypeSearchPerformed && e.QueryNorm != "" && !e.OccurredAt.Before(since)
 }
 
-func (r *EventRepo) hasEventLocked(userId ids.UserId, eventId domain.EventID) bool {
-	return slices.ContainsFunc(r.events, func(e domain.InteractionEvent) bool {
+func (r *EventRepo) hasEventLocked(userId ids.UserId, eventId core.EventID) bool {
+	return slices.ContainsFunc(r.events, func(e core.InteractionEvent) bool {
 		return e.UserId == userId && e.EventId == eventId
 	})
 }
 
-func (r *EventRepo) searchQueryLocked(userId ids.UserId, searchId domain.SearchID) string {
+func (r *EventRepo) searchQueryLocked(userId ids.UserId, searchId core.SearchID) string {
 	if searchId == "" {
 		return ""
 	}
 	for _, e := range r.events {
-		if e.UserId == userId && e.SearchId == searchId && e.Type == domain.InteractionTypeSearchPerformed {
+		if e.UserId == userId && e.SearchId == searchId && e.Type == core.InteractionTypeSearchPerformed {
 			return e.QueryNorm
 		}
 	}
@@ -108,7 +108,7 @@ func rankedCounts(counts map[string]int, limit int) []ports.QueryCount {
 
 type PanickingEventStore struct{ Calls int32 }
 
-func (p *PanickingEventStore) Append(context.Context, domain.InteractionEvent) error {
+func (p *PanickingEventStore) Append(context.Context, core.InteractionEvent) error {
 	atomic.AddInt32(&p.Calls, 1)
 	panic("telemetry adapter bug")
 }

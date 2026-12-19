@@ -2,7 +2,7 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"fmt"
 	"io"
 	"slices"
@@ -29,7 +29,7 @@ type DiscographyResult struct {
 	WithFacts        *DiscographyResult
 }
 
-func ScoreDiscographyReplay(in io.Reader, out io.Writer, model domain.Matcher) error {
+func ScoreDiscographyReplay(in io.Reader, out io.Writer, model core.Matcher) error {
 	res, err := ScoreDiscography(in, model)
 	if err != nil {
 		return err
@@ -37,7 +37,7 @@ func ScoreDiscographyReplay(in io.Reader, out io.Writer, model domain.Matcher) e
 	return ReportDiscography(out, res)
 }
 
-func ScoreDiscography(in io.Reader, model domain.Matcher) (DiscographyResult, error) {
+func ScoreDiscography(in io.Reader, model core.Matcher) (DiscographyResult, error) {
 	pages, err := capture.ReadPages(in)
 	if err != nil {
 		return DiscographyResult{}, fmt.Errorf("read the capture: %w", err)
@@ -61,14 +61,14 @@ func pagesHaveFacts(pages []capture.Page) bool {
 	return slices.ContainsFunc(pages, func(p capture.Page) bool { return len(p.Facts) > 0 })
 }
 
-func evaluateDiscography(pages []capture.Page, model domain.Matcher) DiscographyResult {
+func evaluateDiscography(pages []capture.Page, model core.Matcher) DiscographyResult {
 	if pagesHaveFacts(pages) {
 		return scorePages(pages, withStoredFacts, model)
 	}
 	return scorePages(pages, withoutFacts, model)
 }
 
-func scorePages(pages []capture.Page, use factUse, model domain.Matcher) DiscographyResult {
+func scorePages(pages []capture.Page, use factUse, model core.Matcher) DiscographyResult {
 	res := DiscographyResult{Pages: len(pages)}
 	for _, page := range pages {
 		res.observe(page, use, model)
@@ -76,9 +76,9 @@ func scorePages(pages []capture.Page, use factUse, model domain.Matcher) Discogr
 	return res
 }
 
-func (r *DiscographyResult) observe(page capture.Page, use factUse, model domain.Matcher) {
-	groups := make([]domain.ReleaseGroup, 0, len(page.Listings))
-	listings := make([][]domain.SearchResult, len(page.Listings))
+func (r *DiscographyResult) observe(page capture.Page, use factUse, model core.Matcher) {
+	groups := make([]core.ReleaseGroup, 0, len(page.Listings))
+	listings := make([][]core.SearchResult, len(page.Listings))
 	for i, l := range page.Listings {
 		listings[i] = l.Releases
 	}
@@ -86,10 +86,10 @@ func (r *DiscographyResult) observe(page capture.Page, use factUse, model domain
 		listings = WithFacts(listings, page.Facts)
 	}
 	for _, releases := range listings {
-		groups = append(groups, domain.ReleaseGroup{Releases: releases, IDVerified: true})
+		groups = append(groups, core.ReleaseGroup{Releases: releases, IDVerified: true})
 	}
-	merged := domain.MergeReleases(groups, model)
-	releases := make([]domain.SearchResult, len(merged))
+	merged := core.MergeReleases(groups, model)
+	releases := make([]core.SearchResult, len(merged))
 	for i, m := range merged {
 		releases[i] = m.Result
 	}
@@ -107,7 +107,7 @@ func (r *DiscographyResult) observe(page capture.Page, use factUse, model domain
 	}
 }
 
-func (r *DiscographyResult) observeFalseMerges(merged []domain.SearchResult, listings [][]domain.SearchResult) {
+func (r *DiscographyResult) observeFalseMerges(merged []core.SearchResult, listings [][]core.SearchResult) {
 	upcOf := map[string]string{}
 	for _, releases := range listings {
 		for _, release := range releases {
@@ -128,7 +128,7 @@ func (r *DiscographyResult) observeFalseMerges(merged []domain.SearchResult, lis
 	}
 }
 
-func (r *DiscographyResult) observePair(seed string, a, b domain.SearchResult) {
+func (r *DiscographyResult) observePair(seed string, a, b core.SearchResult) {
 	upc := a.UPC != "" && a.UPC == b.UPC
 	key := OracleKey(a)
 	oracle := key != "" && key == OracleKey(b)

@@ -1,34 +1,34 @@
 package memory
 
-import "altune/api/search/internal/domain"
+import "altune/api/search/internal/core"
 
-func TrackResult(provider domain.Provider, extID, title, subtitle string, opts ...ResultOption) domain.SearchResult {
-	return With(domain.SearchResult{
-		Kind:     domain.ResultKindTrack,
+func TrackResult(provider core.Provider, extID, title, subtitle string, opts ...ResultOption) core.SearchResult {
+	return With(core.SearchResult{
+		Kind:     core.ResultKindTrack,
 		Title:    title,
 		Subtitle: subtitle,
-		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(extID), URL: "https://example.com/" + extID}},
+		Sources:  []core.ProviderLink{{Provider: provider, ExternalID: core.ProviderExternalID(extID), URL: "https://example.com/" + extID}},
 	}, opts...)
 }
 
-func ArtistResult(provider domain.Provider, extID, name string, opts ...ResultOption) domain.SearchResult {
-	return With(domain.SearchResult{
-		Kind:    domain.ResultKindArtist,
+func ArtistResult(provider core.Provider, extID, name string, opts ...ResultOption) core.SearchResult {
+	return With(core.SearchResult{
+		Kind:    core.ResultKindArtist,
 		Title:   name,
-		Sources: []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(extID), URL: "https://example.com/" + extID}},
+		Sources: []core.ProviderLink{{Provider: provider, ExternalID: core.ProviderExternalID(extID), URL: "https://example.com/" + extID}},
 	}, opts...)
 }
 
-func AlbumResult(provider domain.Provider, extID, title, subtitle string, opts ...ResultOption) domain.SearchResult {
-	return With(domain.SearchResult{
-		Kind:     domain.ResultKindAlbum,
+func AlbumResult(provider core.Provider, extID, title, subtitle string, opts ...ResultOption) core.SearchResult {
+	return With(core.SearchResult{
+		Kind:     core.ResultKindAlbum,
 		Title:    title,
 		Subtitle: subtitle,
-		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(extID), URL: "https://example.com/" + extID}},
+		Sources:  []core.ProviderLink{{Provider: provider, ExternalID: core.ProviderExternalID(extID), URL: "https://example.com/" + extID}},
 	}, opts...)
 }
 
-func With(r domain.SearchResult, opts ...ResultOption) domain.SearchResult {
+func With(r core.SearchResult, opts ...ResultOption) core.SearchResult {
 	for _, o := range opts {
 		o(&r)
 	}

@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"cmp"
 	"fmt"
@@ -25,7 +25,7 @@ func Rank(cases []ports.DiscographyCase, groupBy ports.DiscographyGroupBy) ([]po
 		sort.SliceStable(ranked, func(i, j int) bool { return worseThan(ranked[i], ranked[j]) })
 		return ranked, nil
 	default:
-		return nil, fmt.Errorf("%w: %q", domain.ErrUnknownDiscographyGroupBy, groupBy)
+		return nil, fmt.Errorf("%w: %q", core.ErrUnknownDiscographyGroupBy, groupBy)
 	}
 }
 

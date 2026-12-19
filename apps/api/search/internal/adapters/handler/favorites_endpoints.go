@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
@@ -14,7 +14,7 @@ import (
 )
 
 type favoritesHandler struct {
-	favoritesSvc *service.FavoritesService
+	favoritesSvc *shell.FavoritesService
 	limiter      func(http.Handler) http.Handler
 }
 
@@ -27,7 +27,7 @@ func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	items := httpserver.MapSlice(favorites, func(f domain.Favorite) FavoriteDTO {
+	items := httpserver.MapSlice(favorites, func(f core.Favorite) FavoriteDTO {
 		return FavoriteDTO{
 			Kind:     resultKindToWire(f.Kind),
 			Key:      f.Key,
@@ -49,7 +49,7 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	fav := domain.Favorite{
+	fav := core.Favorite{
 		Kind:     kind,
 		Title:    req.Title,
 		Subtitle: req.Subtitle,
@@ -66,7 +66,7 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 
 	httpserver.WriteJSON(w, http.StatusOK, FavoriteDTO{
 		Kind:     resultKindToWire(kind),
-		Key:      domain.FavoriteKey(kind, req.Title, req.Subtitle),
+		Key:      core.FavoriteKey(kind, req.Title, req.Subtitle),
 		Title:    req.Title,
 		Subtitle: req.Subtitle,
 		ImageURL: req.ImageURL,
@@ -90,17 +90,17 @@ func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, domain.ResultKind, FavoriteRequest, bool) {
+func decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, core.ResultKind, FavoriteRequest, bool) {
 	userId := requestuser.UserID(r)
 
 	var req FavoriteRequest
 	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeDiscoveryInvalidBody) {
-		return userId, domain.ResultKindUnknown, req, false
+		return userId, core.ResultKindUnknown, req, false
 	}
-	kind, err := domain.ParseResultKind(req.Kind)
+	kind, err := core.ParseResultKind(req.Kind)
 	if err != nil {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidKind, "invalid kind"))
-		return userId, domain.ResultKindUnknown, req, false
+		return userId, core.ResultKindUnknown, req, false
 	}
 	if req.Title == "" {
 		httpserver.HandleServiceError(w, r, invalidParam("title is required"))

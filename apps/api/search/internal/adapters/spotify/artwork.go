@@ -3,7 +3,7 @@ package spotify
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"context"
 	"fmt"
@@ -26,14 +26,14 @@ var (
 	_ ports.IdentityArtworkLookup = (*SpotifyArtworkLookup)(nil)
 )
 
-func (*SpotifyArtworkLookup) ArtworkSource() domain.Provider { return domain.ProviderSpotify }
+func (*SpotifyArtworkLookup) ArtworkSource() core.Provider { return core.ProviderSpotify }
 
-func (*SpotifyArtworkLookup) Resolve(context.Context, domain.ResultKind, string, string, string) (string, error) {
+func (*SpotifyArtworkLookup) Resolve(context.Context, core.ResultKind, string, string, string) (string, error) {
 	return "", nil
 }
 
-func (a *SpotifyArtworkLookup) ResolveByIdentity(ctx context.Context, kind domain.ResultKind, id ports.ArtworkIdentity) (string, error) {
-	spotifyID := id.ExternalID(domain.ProviderSpotify)
+func (a *SpotifyArtworkLookup) ResolveByIdentity(ctx context.Context, kind core.ResultKind, id ports.ArtworkIdentity) (string, error) {
+	spotifyID := id.ExternalID(core.ProviderSpotify)
 	seg := spotifyURLSegment(kind)
 	if spotifyID == "" || seg == "" {
 		return "", nil
@@ -44,20 +44,20 @@ func (a *SpotifyArtworkLookup) ResolveByIdentity(ctx context.Context, kind domai
 		ThumbnailURL string `json:"thumbnail_url"`
 	}
 	if err := outbound.GetJSON(ctx, a.client, u, &body, outbound.WithHeader("User-Agent", spotifyOEmbedUserAgent)); err != nil {
-		return providers.ArtworkFailure(domain.ProviderSpotify, err)
+		return providers.ArtworkFailure(core.ProviderSpotify, err)
 	}
 	return upgradeSpotifyImageSize(body.ThumbnailURL), nil
 }
 
-func spotifyURLSegment(kind domain.ResultKind) string {
+func spotifyURLSegment(kind core.ResultKind) string {
 	switch kind {
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		return "artist"
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return "album"
-	case domain.ResultKindTrack:
+	case core.ResultKindTrack:
 		return "track"
-	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
 		return ""
 	}
 	return ""

@@ -3,7 +3,7 @@ package spotify
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
@@ -35,24 +35,24 @@ func NewSpotifyAdapter(client *http.Client, now clock.Func) *SpotifyAdapter {
 	return &SpotifyAdapter{client: client, resolver: newSpotifyTokenResolver(client, now)}
 }
 
-func (a *SpotifyAdapter) Name() domain.Provider { return domain.ProviderSpotify }
+func (a *SpotifyAdapter) Name() core.Provider { return core.ProviderSpotify }
 
-func (a *SpotifyAdapter) SupportedKinds() map[domain.ResultKind]bool {
+func (a *SpotifyAdapter) SupportedKinds() map[core.ResultKind]bool {
 	return providers.AllSearchKinds()
 }
 
 func (a *SpotifyAdapter) SearchTimeout() time.Duration { return spotifySearchTimeout }
 
-func (a *SpotifyAdapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (a *SpotifyAdapter) Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	results, err := providers.WithAuthRetry(ctx, a.resolver.CachedResolver,
-		func(ctx context.Context, sess *spotifySession) ([]domain.SearchResult, int, error) {
+		func(ctx context.Context, sess *spotifySession) ([]core.SearchResult, int, error) {
 			return a.doSearch(ctx, sess, query)
 		})
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]domain.SearchResult, 0, len(results))
+	out := make([]core.SearchResult, 0, len(results))
 	for _, r := range results {
 		if kinds[r.Kind] {
 			out = append(out, r)
@@ -61,7 +61,7 @@ func (a *SpotifyAdapter) Search(ctx context.Context, query string, kinds map[dom
 	return out, nil
 }
 
-func (a *SpotifyAdapter) doSearch(ctx context.Context, sess *spotifySession, query string) ([]domain.SearchResult, int, error) {
+func (a *SpotifyAdapter) doSearch(ctx context.Context, sess *spotifySession, query string) ([]core.SearchResult, int, error) {
 	payload, err := json.Marshal(spotifySearchRequest{
 		Variables: spotifySearchVariables{
 			SearchTerm:                     query,
@@ -95,7 +95,7 @@ func (a *SpotifyAdapter) doSearch(ctx context.Context, sess *spotifySession, que
 	}
 
 	sv2 := body.Data.SearchV2
-	results := make([]domain.SearchResult, 0, len(sv2.TracksV2.Items)+len(sv2.AlbumsV2.Items)+len(sv2.Artists.Items))
+	results := make([]core.SearchResult, 0, len(sv2.TracksV2.Items)+len(sv2.AlbumsV2.Items)+len(sv2.Artists.Items))
 	for _, t := range sv2.TracksV2.Items {
 		if r, ok := mapSpotifyTrack(t.Item.Data); ok {
 			results = append(results, r)
@@ -130,12 +130,12 @@ func spotifyPathfinderHeaders(sess *spotifySession) []outbound.ReqOption {
 	}
 }
 
-func (*SpotifyAdapter) ArtworkSource() domain.Provider { return domain.ProviderSpotify }
+func (*SpotifyAdapter) ArtworkSource() core.Provider { return core.ProviderSpotify }
 
-func (a *SpotifyAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *SpotifyAdapter) GetArtistAlbums(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	fetched := 0
 	return providers.FetchPaged(spotifyMaxContentPages,
-		func(page int) ([]domain.SearchResult, bool, error) {
+		func(page int) ([]core.SearchResult, bool, error) {
 			vars := map[string]any{
 				"uri":    "spotify:artist:" + externalID,
 				"offset": page * spotifyContentLimit,
@@ -150,7 +150,7 @@ func (a *SpotifyAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider,
 			if len(groups) == 0 {
 				return nil, false, nil
 			}
-			items := make([]domain.SearchResult, 0, len(groups))
+			items := make([]core.SearchResult, 0, len(groups))
 			for _, g := range groups {
 				if len(g.Releases.Items) == 0 {
 					continue
@@ -169,18 +169,18 @@ func (a *SpotifyAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider,
 		},
 		func(page int, err error) {
 			slog.WarnContext(ctx, "spotify.artist_albums_page_failed",
-				"provider", domain.ProviderSpotify.String(), "artist", externalID, "page", page, logging.KeyError, redact.Secrets(err.Error()))
+				"provider", core.ProviderSpotify.String(), "artist", externalID, "page", page, logging.KeyError, redact.Secrets(err.Error()))
 		})
 }
 
-func (a *SpotifyAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *SpotifyAdapter) GetArtistTopTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	vars := map[string]any{"uri": "spotify:artist:" + externalID, "locale": ""}
 	var body spotifyOverviewResponse
 	if err := a.pathfinderContent(ctx, "queryArtistOverview", spotifyArtistOverviewHash, vars, &body); err != nil {
 		return nil, err
 	}
 	items := body.Data.ArtistUnion.Discography.TopTracks.Items
-	out := make([]domain.SearchResult, 0, len(items))
+	out := make([]core.SearchResult, 0, len(items))
 	for _, it := range items {
 		if r, ok := mapSpotifyOverviewTrack(it.Track); ok {
 			out = append(out, r)
@@ -189,10 +189,10 @@ func (a *SpotifyAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provid
 	return out, nil
 }
 
-func (a *SpotifyAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *SpotifyAdapter) GetAlbumTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	fetched := 0
 	return providers.FetchPaged(spotifyMaxContentPages,
-		func(page int) ([]domain.SearchResult, bool, error) {
+		func(page int) ([]core.SearchResult, bool, error) {
 			vars := map[string]any{"uri": "spotify:album:" + externalID, "offset": page * spotifyContentLimit, "limit": spotifyContentLimit}
 			var body spotifyAlbumTracksResponse
 			if err := a.pathfinderContent(ctx, "queryAlbumTracks", spotifyAlbumTracksHash, vars, &body); err != nil {
@@ -202,7 +202,7 @@ func (a *SpotifyAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, 
 			if len(tracks) == 0 {
 				return nil, false, nil
 			}
-			items := make([]domain.SearchResult, 0, len(tracks))
+			items := make([]core.SearchResult, 0, len(tracks))
 			for _, it := range tracks {
 				if r, ok := mapSpotifyAlbumTrack(it.Track); ok {
 					items = append(items, r)
@@ -218,7 +218,7 @@ func (a *SpotifyAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, 
 		},
 		func(page int, err error) {
 			slog.WarnContext(ctx, "spotify.album_tracks_page_failed",
-				"provider", domain.ProviderSpotify.String(), "album", externalID, "page", page, logging.KeyError, redact.Secrets(err.Error()))
+				"provider", core.ProviderSpotify.String(), "album", externalID, "page", page, logging.KeyError, redact.Secrets(err.Error()))
 		})
 }
 

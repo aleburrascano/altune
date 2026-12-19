@@ -2,7 +2,7 @@ package providers_test
 
 import (
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"errors"
 	"testing"
 )
@@ -19,7 +19,7 @@ func TestFetchPaged_laterPageFailureReturnsPartialResultError(t *testing.T) {
 		},
 		func(page int, _ error) { loggedPage = page })
 
-	var partial *domain.PartialResultError
+	var partial *core.PartialResultError
 	if !errors.As(err, &partial) || partial.Page != 2 || !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want a PartialResultError for page 2 wrapping the cause", err)
 	}
@@ -36,7 +36,7 @@ func TestFetchPaged_firstPageFailureIsAHardError(t *testing.T) {
 	got, err := providers.FetchPaged(3,
 		func(int) ([]int, bool, error) { return nil, false, boom },
 		func(int, error) { t.Error("onPartial called for a page-0 failure") })
-	var partial *domain.PartialResultError
+	var partial *core.PartialResultError
 	if !errors.Is(err, boom) || errors.As(err, &partial) || got != nil {
 		t.Errorf("got = %v, err = %v, want nil and the plain page-0 error", got, err)
 	}

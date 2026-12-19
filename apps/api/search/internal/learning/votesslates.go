@@ -2,8 +2,8 @@ package learning
 
 import (
 	"altune/api/search/internal/adapters/capture"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/service"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/shell"
 	"slices"
 )
 
@@ -22,7 +22,7 @@ type tap struct {
 	refusal bool
 }
 
-func buildTaps(records []capture.Record, matcher domain.Matcher) []tap {
+func buildTaps(records []capture.Record, matcher core.Matcher) []tap {
 	taps := make([]tap, 0, len(records))
 	for _, rec := range records {
 		var found []slate
@@ -36,7 +36,7 @@ func buildTaps(records []capture.Record, matcher domain.Matcher) []tap {
 	return taps
 }
 
-func buildRefusals(records []capture.Record, matcher domain.Matcher) []tap {
+func buildRefusals(records []capture.Record, matcher core.Matcher) []tap {
 	refusals := make([]tap, 0, len(records))
 	for _, rec := range records {
 		var found []slate
@@ -53,7 +53,7 @@ func buildRefusals(records []capture.Record, matcher domain.Matcher) []tap {
 	return refusals
 }
 
-func providerSubsets(rec capture.Record, matcher domain.Matcher) []slate {
+func providerSubsets(rec capture.Record, matcher core.Matcher) []slate {
 	names := GroupNames(rec)
 	slices.Sort(names)
 	subsets := make([]slate, 0, 1<<len(names))
@@ -63,14 +63,14 @@ func providerSubsets(rec capture.Record, matcher domain.Matcher) []slate {
 	return subsets
 }
 
-func voteSlateOf(rec capture.Record, groups [][]domain.SearchResult, matcher domain.Matcher) ([]domain.SearchResult, [][]float64) {
+func voteSlateOf(rec capture.Record, groups [][]core.SearchResult, matcher core.Matcher) ([]core.SearchResult, [][]float64) {
 	if rec.Relevance != nil {
-		return service.VoteSlateStored(groups, rec.Relevance, matcher)
+		return shell.VoteSlateStored(groups, rec.Relevance, matcher)
 	}
-	return service.VoteSlate(groups, rec.QueryNorm, matcher)
+	return shell.VoteSlate(groups, rec.QueryNorm, matcher)
 }
 
-func slateFor(rec capture.Record, names []string, keep int, matcher domain.Matcher) slate {
+func slateFor(rec capture.Record, names []string, keep int, matcher core.Matcher) slate {
 	s := slate{}
 	groups := rec.Providers
 	for i, name := range names {

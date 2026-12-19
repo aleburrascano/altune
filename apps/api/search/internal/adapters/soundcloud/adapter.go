@@ -3,7 +3,7 @@ package soundcloud
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/providers"
-	"altune/api/search/internal/domain"
+	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
@@ -27,7 +27,7 @@ type SoundCloudAPIAdapter struct {
 }
 
 type searchFallback interface {
-	Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error)
+	Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error)
 }
 
 const (
@@ -44,13 +44,13 @@ var errNoFallback = errors.New("soundcloud search has no fallback")
 
 type NoFallback struct{}
 
-func (NoFallback) Search(context.Context, string, map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (NoFallback) Search(context.Context, string, map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	return nil, errNoFallback
 }
 
 func NewSoundCloudAPIAdapter(client *http.Client, fallback searchFallback, now clock.Func) (*SoundCloudAPIAdapter, error) {
 	if client == nil || fallback == nil || now == nil {
-		return nil, domain.ErrSoundCloudCollaboratorRequired
+		return nil, core.ErrSoundCloudCollaboratorRequired
 	}
 	return &SoundCloudAPIAdapter{
 		client:   client,
@@ -60,9 +60,9 @@ func NewSoundCloudAPIAdapter(client *http.Client, fallback searchFallback, now c
 	}, nil
 }
 
-func (a *SoundCloudAPIAdapter) Name() domain.Provider { return domain.ProviderSoundCloud }
+func (a *SoundCloudAPIAdapter) Name() core.Provider { return core.ProviderSoundCloud }
 
-func (a *SoundCloudAPIAdapter) SupportedKinds() map[domain.ResultKind]bool {
+func (a *SoundCloudAPIAdapter) SupportedKinds() map[core.ResultKind]bool {
 	return providers.AllSearchKinds()
 }
 
@@ -88,9 +88,9 @@ func (a *SoundCloudAPIAdapter) getJSON(ctx context.Context, u string, dst any) (
 	return status, nil
 }
 
-func (*SoundCloudAPIAdapter) ArtworkSource() domain.Provider { return domain.ProviderSoundCloud }
+func (*SoundCloudAPIAdapter) ArtworkSource() core.Provider { return core.ProviderSoundCloud }
 
-func (a *SoundCloudAPIAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetArtistTopTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	userID, err := a.resolveUserID(ctx, externalID)
 	if err != nil || userID == "" {
 		return nil, err
@@ -103,7 +103,7 @@ func (a *SoundCloudAPIAdapter) GetArtistTopTracks(ctx context.Context, _ domain.
 	}, mapSoundCloudAPITrack)
 }
 
-func (a *SoundCloudAPIAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetAlbumTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	tracks, err := a.fetchPlaylistTracks(ctx, externalID)
 	if err == nil && len(tracks) > 0 {
 		return tracks, nil
@@ -116,8 +116,8 @@ func (a *SoundCloudAPIAdapter) GetAlbumTracks(ctx context.Context, _ domain.Prov
 
 var errSCNotFound = errors.New("soundcloud: not found")
 
-func (a *SoundCloudAPIAdapter) fetchPlaylistTracks(ctx context.Context, playlistID string) ([]domain.SearchResult, error) {
-	var out []domain.SearchResult
+func (a *SoundCloudAPIAdapter) fetchPlaylistTracks(ctx context.Context, playlistID string) ([]core.SearchResult, error) {
+	var out []core.SearchResult
 	err := a.resolveAndFetch(ctx, func(clientID string) (int, error) {
 		u := fmt.Sprintf("%s/playlists/%s?client_id=%s",
 			a.baseURL, url.PathEscape(playlistID), url.QueryEscape(clientID))
@@ -131,7 +131,7 @@ func (a *SoundCloudAPIAdapter) fetchPlaylistTracks(ctx context.Context, playlist
 		if err != nil {
 			return status, err
 		}
-		out = make([]domain.SearchResult, 0, len(pl.Tracks))
+		out = make([]core.SearchResult, 0, len(pl.Tracks))
 		for _, t := range pl.Tracks {
 			if r, ok := mapSoundCloudAPITrack(t); ok {
 				out = append(out, r)
@@ -142,8 +142,8 @@ func (a *SoundCloudAPIAdapter) fetchPlaylistTracks(ctx context.Context, playlist
 	return out, err
 }
 
-func (a *SoundCloudAPIAdapter) fetchSingleAsTracklist(ctx context.Context, trackID string) ([]domain.SearchResult, error) {
-	var out []domain.SearchResult
+func (a *SoundCloudAPIAdapter) fetchSingleAsTracklist(ctx context.Context, trackID string) ([]core.SearchResult, error) {
+	var out []core.SearchResult
 	err := a.resolveAndFetch(ctx, func(clientID string) (int, error) {
 		u := fmt.Sprintf("%s/tracks/%s?client_id=%s",
 			a.baseURL, url.PathEscape(trackID), url.QueryEscape(clientID))
@@ -153,14 +153,14 @@ func (a *SoundCloudAPIAdapter) fetchSingleAsTracklist(ctx context.Context, track
 			return status, err
 		}
 		if r, ok := mapSoundCloudAPITrack(t); ok {
-			out = []domain.SearchResult{r}
+			out = []core.SearchResult{r}
 		}
 		return status, nil
 	})
 	return out, err
 }
 
-func (a *SoundCloudAPIAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetArtistAlbums(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	userID, err := a.resolveUserID(ctx, externalID)
 	if err != nil || userID == "" {
 		return nil, err
@@ -203,8 +203,8 @@ func (a *SoundCloudAPIAdapter) resolveUserID(ctx context.Context, ref string) (s
 	return userID, err
 }
 
-func (a *SoundCloudAPIAdapter) fetchArtistPlaylists(ctx context.Context, userID string) ([]domain.SearchResult, map[int64]bool, error) {
-	var albums []domain.SearchResult
+func (a *SoundCloudAPIAdapter) fetchArtistPlaylists(ctx context.Context, userID string) ([]core.SearchResult, map[int64]bool, error) {
+	var albums []core.SearchResult
 	inPlaylist := map[int64]bool{}
 	err := a.resolveAndFetch(ctx, func(clientID string) (int, error) {
 		u := fmt.Sprintf("%s/users/%s/albums?client_id=%s&limit=%d",
@@ -216,7 +216,7 @@ func (a *SoundCloudAPIAdapter) fetchArtistPlaylists(ctx context.Context, userID 
 		if err != nil {
 			return status, err
 		}
-		albums = make([]domain.SearchResult, 0, len(body.Collection))
+		albums = make([]core.SearchResult, 0, len(body.Collection))
 		for _, pl := range body.Collection {
 			for _, tr := range pl.Tracks {
 				if tr.ID != 0 {
@@ -235,8 +235,8 @@ func (a *SoundCloudAPIAdapter) fetchArtistPlaylists(ctx context.Context, userID 
 	return albums, inPlaylist, nil
 }
 
-func (a *SoundCloudAPIAdapter) fetchArtistStandaloneSingles(ctx context.Context, userID string, inPlaylist map[int64]bool) ([]domain.SearchResult, error) {
-	var singles []domain.SearchResult
+func (a *SoundCloudAPIAdapter) fetchArtistStandaloneSingles(ctx context.Context, userID string, inPlaylist map[int64]bool) ([]core.SearchResult, error) {
+	var singles []core.SearchResult
 	err := a.resolveAndFetch(ctx, func(clientID string) (int, error) {
 		u := fmt.Sprintf("%s/users/%s/tracks?client_id=%s&limit=%d",
 			a.baseURL, url.PathEscape(userID), url.QueryEscape(clientID), scArtistContentLimit)
@@ -247,7 +247,7 @@ func (a *SoundCloudAPIAdapter) fetchArtistStandaloneSingles(ctx context.Context,
 		if err != nil {
 			return status, err
 		}
-		singles = make([]domain.SearchResult, 0, len(body.Collection))
+		singles = make([]core.SearchResult, 0, len(body.Collection))
 		for _, t := range body.Collection {
 			if inPlaylist[t.ID] {
 				continue
@@ -276,12 +276,12 @@ func isAllDigits(s string) bool {
 	return true
 }
 
-func (a *SoundCloudAPIAdapter) Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
-	var results []domain.SearchResult
+func (a *SoundCloudAPIAdapter) Search(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
+	var results []core.SearchResult
 	attempted := 0
-	var failed []domain.ResultKind
+	var failed []core.ResultKind
 	var errs []error
-	collect := func(kind domain.ResultKind, items []domain.SearchResult, err error) {
+	collect := func(kind core.ResultKind, items []core.SearchResult, err error) {
 		attempted++
 		if err != nil {
 			failed = append(failed, kind)
@@ -291,23 +291,23 @@ func (a *SoundCloudAPIAdapter) Search(ctx context.Context, query string, kinds m
 		results = append(results, items...)
 	}
 
-	if kinds[domain.ResultKindTrack] {
+	if kinds[core.ResultKindTrack] {
 		tracks, err := a.searchTracksOrFallback(ctx, query, kinds)
-		collect(domain.ResultKindTrack, tracks, err)
+		collect(core.ResultKindTrack, tracks, err)
 	}
-	if kinds[domain.ResultKindAlbum] {
+	if kinds[core.ResultKindAlbum] {
 		albums, err := a.searchAlbums(ctx, query)
-		collect(domain.ResultKindAlbum, albums, err)
+		collect(core.ResultKindAlbum, albums, err)
 	}
-	if kinds[domain.ResultKindArtist] {
+	if kinds[core.ResultKindArtist] {
 		artists, err := a.searchArtists(ctx, query)
-		collect(domain.ResultKindArtist, artists, err)
+		collect(core.ResultKindArtist, artists, err)
 	}
 
 	return results, providers.KindsOutcome(a.Name().String(), attempted, failed, errs)
 }
 
-func (a *SoundCloudAPIAdapter) searchTracksOrFallback(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) searchTracksOrFallback(ctx context.Context, query string, kinds map[core.ResultKind]bool) ([]core.SearchResult, error) {
 	tracks, err := a.searchTracks(ctx, query)
 	if err == nil || ctx.Err() != nil {
 		return tracks, err
@@ -324,9 +324,9 @@ func (a *SoundCloudAPIAdapter) searchTracksOrFallback(ctx context.Context, query
 	return fb, nil
 }
 
-func (a *SoundCloudAPIAdapter) searchTracks(ctx context.Context, query string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) searchTracks(ctx context.Context, query string) ([]core.SearchResult, error) {
 	results, err := providers.WithAuthRetry(ctx, a.resolver.CachedResolver,
-		func(ctx context.Context, id string) ([]domain.SearchResult, int, error) {
+		func(ctx context.Context, id string) ([]core.SearchResult, int, error) {
 			return a.doSearch(ctx, id, query)
 		})
 	if err != nil {
@@ -335,8 +335,8 @@ func (a *SoundCloudAPIAdapter) searchTracks(ctx context.Context, query string) (
 	return results, nil
 }
 
-func (a *SoundCloudAPIAdapter) doSearch(ctx context.Context, clientID, query string) ([]domain.SearchResult, int, error) {
-	results := make([]domain.SearchResult, 0, scMaxResults)
+func (a *SoundCloudAPIAdapter) doSearch(ctx context.Context, clientID, query string) ([]core.SearchResult, int, error) {
+	results := make([]core.SearchResult, 0, scMaxResults)
 	next := fmt.Sprintf(
 		"%s/search/tracks?q=%s&client_id=%s&limit=%d&offset=0",
 		a.baseURL, url.QueryEscape(query), url.QueryEscape(clientID), scSearchLimit,
@@ -356,14 +356,14 @@ func (a *SoundCloudAPIAdapter) doSearch(ctx context.Context, clientID, query str
 	return results, http.StatusOK, nil
 }
 
-func (a *SoundCloudAPIAdapter) fetchSearchPage(ctx context.Context, u string) (tracks []domain.SearchResult, nextHref string, status int, err error) {
+func (a *SoundCloudAPIAdapter) fetchSearchPage(ctx context.Context, u string) (tracks []core.SearchResult, nextHref string, status int, err error) {
 	var body scSearchResponse
 	status, err = a.getJSON(ctx, u, &body)
 	if err != nil {
 		return nil, "", status, err
 	}
 
-	tracks = make([]domain.SearchResult, 0, len(body.Collection))
+	tracks = make([]core.SearchResult, 0, len(body.Collection))
 	for _, t := range body.Collection {
 		if r, ok := mapSoundCloudAPITrack(t); ok {
 			tracks = append(tracks, r)
@@ -372,7 +372,7 @@ func (a *SoundCloudAPIAdapter) fetchSearchPage(ctx context.Context, u string) (t
 	return tracks, body.NextHref, status, nil
 }
 
-func (a *SoundCloudAPIAdapter) searchAlbums(ctx context.Context, query string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) searchAlbums(ctx context.Context, query string) ([]core.SearchResult, error) {
 	return scFetchList(ctx, a, func(clientID string) string {
 		return fmt.Sprintf(
 			"%s/search/albums?q=%s&client_id=%s&limit=%d",
@@ -381,7 +381,7 @@ func (a *SoundCloudAPIAdapter) searchAlbums(ctx context.Context, query string) (
 	}, mapSoundCloudAPIAlbum)
 }
 
-func (a *SoundCloudAPIAdapter) searchArtists(ctx context.Context, query string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) searchArtists(ctx context.Context, query string) ([]core.SearchResult, error) {
 	return scFetchList(ctx, a, func(clientID string) string {
 		return fmt.Sprintf(
 			"%s/search/users?q=%s&client_id=%s&limit=%d",
@@ -390,19 +390,19 @@ func (a *SoundCloudAPIAdapter) searchArtists(ctx context.Context, query string) 
 	}, mapSoundCloudAPIUser)
 }
 
-func (a *SoundCloudAPIAdapter) searchArtworkCandidates(ctx context.Context, kind domain.ResultKind, query string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) searchArtworkCandidates(ctx context.Context, kind core.ResultKind, query string) ([]core.SearchResult, error) {
 	switch kind {
-	case domain.ResultKindArtist:
+	case core.ResultKindArtist:
 		return a.searchArtists(ctx, query)
-	case domain.ResultKindAlbum:
+	case core.ResultKindAlbum:
 		return a.searchAlbums(ctx, query)
-	case domain.ResultKindUnknown, domain.ResultKindTrack, domain.ResultKindPlaylist:
+	case core.ResultKindUnknown, core.ResultKindTrack, core.ResultKindPlaylist:
 		return a.searchArtworkTracks(ctx, query)
 	}
 	return a.searchArtworkTracks(ctx, query)
 }
 
-func (a *SoundCloudAPIAdapter) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
+func (a *SoundCloudAPIAdapter) Resolve(ctx context.Context, kind core.ResultKind, title, subtitle, mbid string) (string, error) {
 	if strings.TrimSpace(title) == "" {
 		return "", nil
 	}
@@ -423,8 +423,8 @@ func (a *SoundCloudAPIAdapter) Resolve(ctx context.Context, kind domain.ResultKi
 	return "", nil
 }
 
-func (a *SoundCloudAPIAdapter) searchArtworkTracks(ctx context.Context, query string) ([]domain.SearchResult, error) {
-	var out []domain.SearchResult
+func (a *SoundCloudAPIAdapter) searchArtworkTracks(ctx context.Context, query string) ([]core.SearchResult, error) {
+	var out []core.SearchResult
 	err := a.resolveAndFetch(ctx, func(clientID string) (int, error) {
 		u := fmt.Sprintf(
 			"%s/search/tracks?q=%s&client_id=%s&limit=%d&offset=0",
@@ -440,7 +440,7 @@ func (a *SoundCloudAPIAdapter) searchArtworkTracks(ctx context.Context, query st
 	return out, nil
 }
 
-func (a *SoundCloudAPIAdapter) GetRelatedTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetRelatedTracks(ctx context.Context, _ core.Provider, externalID string) ([]core.SearchResult, error) {
 	return scFetchList(ctx, a, func(clientID string) string {
 		return fmt.Sprintf(
 			"%s/tracks/%s/related?client_id=%s&limit=%d",
