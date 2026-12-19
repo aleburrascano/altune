@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+script=$PWD/search-ordered-reads.sh
+fail=0
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+
+failed() { echo "FAIL $1"; fail=1; }
+
+repo=$work/repo
+app=$repo/apps/ios
+DIR="$app/AltuneKit/Sources/AltuneSearch/Shell"
+mkdir -p "$app/scripts" "$DIR"
+cp "$PWD/app.pin" "$app/scripts/"
+git -C "$repo" init -q
+
+run() { git -C "$repo" add -A -- .; OUT=$(bash "$script" "$repo" 2>&1); CODE=$?; }
+expect() { [ "$CODE" = "$1" ] || failed "want exit $1 got $CODE: $2: $OUT"; }
+expect_out() { grep -qF -- "$1" <<<"$OUT" || failed "output should mention '$1': $OUT"; }
+
+cat >"$DIR/Clean.swift" <<'SWIFT'
+final class Clean {
+    let list = Loader(signals: signals, about: nil) {
+        try await detail.relatedTracks(of: source)
+    }
+    let content = Loader(
+        signals: signals, about: nil
+    ) { () async throws(RequestFailure) -> Content in
+        try await detail.artistContent(of: source)
+    }
+
+    func load() async {
+        await reads.run { await lookUp() }
+    }
+
+    private func lookUp() async {
+        let page = try? await search.search(request)
+        await again()
+    }
+
+    private func again() async {
+        _ = try? await search.history()
+    }
+
+    func fetch() async {
+        let ticket = tickets.issue(for: query)
+        await answer(ticket)
+    }
+
+    private func answer(_ ticket: ReadTicket) async {
+        _ = try? await detail.artistUnreleased(of: source, artistName: name, matching: query)
+    }
+
+    func favourites() async {
+        await reads.run {
+            let all = try? await favorites.list()
+            use(all)
+        }
+    }
+}
+SWIFT
+run
+expect 0 "reads in a Loader, a ReadQueue turn, a ticketed function or their private callees pass"
+expect_out "runs in its turn"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func load() async {
+        _ = try? await search.history()
+    }
+}
+SWIFT
+run
+expect 1 "a read outside any turn fails"
+expect_out "Bad.swift:3"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func load() async {
+        await reads.run { await lookUp() }
+    }
+
+    func refresh() async {
+        await lookUp()
+    }
+
+    private func lookUp() async {
+        _ = try? await search.search(request)
+    }
+}
+SWIFT
+run
+expect 1 "a read whose function is also called outside its turn fails"
+expect_out "Bad.swift:11"
+rm "$DIR/Bad.swift"
+
+rm -rf "$DIR"
+run
+expect 2 "a tree with no file to check is an error, not a pass"
+
+OUT=$(bash "$script" "$work" 2>&1); CODE=$?
+expect 2 "a folder that is not a checkout is an error"
+
+[ "$fail" = 0 ] && echo "search-ordered-reads tests passed"
+exit "$fail"
