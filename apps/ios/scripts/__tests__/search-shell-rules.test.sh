@@ -44,6 +44,12 @@ final class Clean {
         self.filter = filter
         if let found { show(found) }
         for hit in hits { mark(hit) }
+        guard let self else { return }
+        guard !isClearing else { return }
+        await fetch()
+        guard SaveAll.starts(isSaving: isSaving, batch: batch) else { return }
+        await fetch()
+        guard step.goesOn else { return }
         await reads.run { await read() }
     }
 }
@@ -90,6 +96,8 @@ block '        let next = hits.first(where: { hit in hit.isOwned })' "a first-wh
 block '        let order = added.sorted()' "a sort fails" "a selection over a collection"
 block '        onAdded?(added.map { index in unsaved[index] })' "a closure passed to map fails" "a closure over a collection"
 block '        if let text = FailureMessage.text(error, words) { failure = text }' "precedence by if let fails" "precedence by if let"
+block "$(printf '%s\n' '        guard !isSaving else { return }' '        guard !isBusy else { return }')" "two guards on stored Bools fail" "a start decision split across guards"
+block "$(printf '%s\n' '        guard hit != nil else { return }' '' '        guard list != nil else {' '            return' '        }')" "a guard after a guard fails across a blank line" "a start decision split across guards"
 block '        let failed = asked - added' "arithmetic fails" "arithmetic"
 block '        show(.loaded(loadedPages + [page]))' "joining arrays with + fails" "arithmetic"
 block '        read += page.shownHits' "a compound add of a value fails" "arithmetic"

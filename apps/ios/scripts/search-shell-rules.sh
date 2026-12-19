@@ -46,7 +46,13 @@ line_program=$(cat <<'AWK'
   else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.](drop|prefix)[(]while|[.](min|max)[(]by/) kind = "a selection over a collection"
   else if (line ~ /[.](map|compactMap|flatMap|forEach)[ ]*[{]/) kind = "a closure over a collection"
   else if (bound != "") kind = "precedence by if let"
-  if (kind != "") printf "%d: %s: %s\n", FNR, kind, line
+  else if (checkGuard && line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+(let|var|case)[ \t]/) kind = "a start decision split across guards"
+  at = FNR
+  if (kind == "a start decision split across guards") at = guardLine
+  if (kind != "") printf "%d: %s: %s\n", at, kind, line
+  if (line ~ /^[ \t]*$/) next
+  checkGuard = line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+(let|var|case)[ \t]/ && line ~ /[}][ \t]*$/
+  if (checkGuard) guardLine = FNR
 }
 AWK
 )
