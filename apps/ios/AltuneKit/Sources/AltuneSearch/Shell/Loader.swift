@@ -5,7 +5,7 @@ import Observation
 @Observable
 public final class Loader<Value: Sendable> {
     public private(set) var state: Load<Value> = .loading
-    @ObservationIgnored package var onRead: (@MainActor (Value) -> Void)?
+    @ObservationIgnored package var onAsk: (@MainActor () -> @MainActor (Value) -> Void)?
 
     @ObservationIgnored private let fetch: @Sendable () async throws(RequestFailure) -> Value
     @ObservationIgnored private let signals: SearchSignals
@@ -53,10 +53,11 @@ public final class Loader<Value: Sendable> {
     }
 
     private func readOnce() async -> RequestFailure? {
+        let shown = onAsk?()
         do throws(RequestFailure) {
             let value = try await fetch()
             state = .loaded(value)
-            onRead?(value)
+            shown?(value)
             return nil
         } catch {
             if state.reports(error) { signals.report(work, about: about, error) }

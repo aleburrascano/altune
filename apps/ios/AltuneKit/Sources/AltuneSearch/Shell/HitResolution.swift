@@ -12,7 +12,7 @@ public final class HitResolution {
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored package var onFound: (@MainActor (Hit) -> Void)?
+    @ObservationIgnored package var onAsk: (@MainActor () -> RowsShown)?
 
     init(target: DetailTarget, feature: SearchFeature) {
         self.target = target
@@ -50,11 +50,12 @@ public final class HitResolution {
             phase = .missing
             return nil
         }
+        let shown = onAsk?()
         do throws(RequestFailure) {
             let page = try await search.search(request)
             let found = target.found(in: page)
             phase = phase.after(found)
-            if let found { onFound?(found) }
+            if let found { shown?([found]) }
             return nil
         } catch {
             if phase.reports(error) {

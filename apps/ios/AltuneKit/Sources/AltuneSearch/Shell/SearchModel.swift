@@ -130,8 +130,8 @@ public final class SearchModel {
             return
         }
         let model = ResultsModel(query: query, search: search, poll: poll, signals: signals)
-        model.onRowsRead = { [weak self] hits in self?.rows.rowsRead(hits) }
-        model.unreleased.onRead = { [weak self] hits in self?.rows.rowsRead(unreleased: hits) }
+        model.onRowsAsked = { [rows] in rows.rowsAsked() }
+        model.unreleased.onAsk = { [rows] in rows.unreleasedRowsAsked() }
         results = model
         resultsTask = Task { await model.start() }
     }

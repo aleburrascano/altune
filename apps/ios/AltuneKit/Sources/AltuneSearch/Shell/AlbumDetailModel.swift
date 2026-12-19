@@ -24,7 +24,7 @@ public final class AlbumDetailModel {
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
         saver = AlbumSaver(library: feature.servers.library, signals: feature.signals)
-        resolution.onFound = { [rows] hit in rows.rowsRead([hit]) }
+        resolution.onAsk = { [rows] in rows.rowsAsked() }
         rows.onLibraryChange = { [weak self] _ in
             guard let self else { return nil }
             return await refresh()
@@ -102,7 +102,10 @@ public final class AlbumDetailModel {
                 () async throws(RequestFailure) -> HitList in
                 try await detail.albumTracks(of: source, hint: hint)
             }
-        loader.onRead = { [rows] list in rows.rowsRead(list.items) }
+        loader.onAsk = { [rows] in
+            let shown = rows.rowsAsked()
+            return { list in shown(list.items) }
+        }
         tracks = loader
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(

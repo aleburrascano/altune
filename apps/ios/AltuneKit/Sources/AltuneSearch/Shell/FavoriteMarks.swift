@@ -9,6 +9,7 @@ final class FavoriteMarks {
 
     @ObservationIgnored let favorites: any FavoritesServer
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private var order = WriteOrder<FavoriteKey>()
 
     nonisolated init(favorites: any FavoritesServer) {
         self.favorites = favorites
@@ -36,6 +37,14 @@ final class FavoriteMarks {
         busy.remove(key)
     }
 
+    func writing(_ key: FavoriteKey) {
+        order.begin(key)
+    }
+
+    func landed(_ key: FavoriteKey) {
+        order.land(key)
+    }
+
     func show(_ key: FavoriteKey, isOn: Bool) {
         if isOn {
             showAdded(key)
@@ -60,8 +69,11 @@ final class FavoriteMarks {
         _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
     ) async -> Outcome {
         await reads.run {
+            let asked = order.ask()
             let answer = await listOnce()
-            if case .success(let list) = answer { keys = Set(list.entries.map(\.key)) }
+            if case .success(let list) = answer {
+                keys = order.shown(listed: Set(list.entries.map(\.key)), over: keys, asked: asked)
+            }
             return use(answer)
         }
     }

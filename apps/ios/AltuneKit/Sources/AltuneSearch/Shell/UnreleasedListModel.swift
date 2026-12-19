@@ -158,10 +158,11 @@ public final class UnreleasedListModel {
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
         let ticket = tickets.issue(for: query)
+        let shown = actions.unreleasedRowsAsked()
         let answer = await read(hit, matching: ticket.query)
         tickets.end(ticket)
         let isNewest = tickets.isNewest(ticket, query: query)
-        if isNewest { show(answer, for: ticket.query) }
+        if isNewest { show(answer, for: ticket.query, rows: shown) }
         fetchEnded()
         if !isNewest, !tickets.isReplaced(ticket, query: query) { await readsEnded() }
         return tickets.failure(of: ticket, query: query, newest: newestFailure)
@@ -179,14 +180,18 @@ public final class UnreleasedListModel {
         }
     }
 
-    private func show(_ answer: Result<UnreleasedList, RequestFailure>, for asked: String) {
+    private func show(
+        _ answer: Result<UnreleasedList, RequestFailure>,
+        for asked: String,
+        rows shown: @MainActor ([UnreleasedHit]) -> Void
+    ) {
         do throws(RequestFailure) {
             let found = try answer.get()
             newestFailure = nil
             list = found
             listQuery = asked
             failure = found.unservedText
-            actions.rowsRead(unreleased: found.items)
+            shown(found.items)
             followPending()
         } catch {
             newestFailure = error
