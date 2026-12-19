@@ -34,6 +34,7 @@ final class Clean {
         let found = await lookUp(isCancelled: Task.isCancelled)
         if Task.isCancelled { leave(place) }
         if !Task.isCancelled { task = nil }
+        return !Task.isCancelled
     }
 }
 SWIFT
@@ -50,11 +51,22 @@ plant 'return RequestFailure.cancelled' "naming RequestFailure.cancelled fails"
 plant 'if error.isCancelled { state = .loading } else { state = state.after(error) }' "an isCancelled branch on a failure fails"
 plant 'guard !failure.isCancelled else { return }' "reading isCancelled on a failure fails"
 plant 'if Task.isCancelled { state = before }' "restoring state on Task.isCancelled fails"
+plant 'guard !Task.isCancelled else { asked = before; return }' "restoring state in the else of a guard on Task.isCancelled fails"
+plant 'let gone = Task.isCancelled' "keeping Task.isCancelled in a local fails"
+plant 'var gone: Bool = !Task.isCancelled' "keeping a negated Task.isCancelled in a typed var fails"
+plant 'if failure?.reason == RequestFailure.offline.reason { return }' "comparing a failure's reason with a named case fails"
+plant 'if reason != failure.reason { return }' "comparing against a failure's reason fails"
 
 printf '%s\n' 'final class Bad {' '    func f() {' '        if Task.isCancelled {' '            state = before' '        }' '    }' '}' >"$DIR/Bad.swift"
 run
 expect 1 "restoring state on Task.isCancelled over several lines fails"
 expect_out "Bad.swift:4"
+rm "$DIR/Bad.swift"
+
+printf '%s\n' 'final class Bad {' '    func f() {' '        guard !Task.isCancelled' '        else {' '            asked = before' '            return' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "restoring state in a guard's else over several lines fails"
+expect_out "Bad.swift:5"
 rm "$DIR/Bad.swift"
 
 rm -rf "$DIR"

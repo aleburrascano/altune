@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled or .failed on any type (Load.failed(error) too), reads .isCancelled on anything but Task, catches one failure case, or sets state when Task.isCancelled is true. Words from Strings and Task.isCancelled pass. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled or .failed on any type (Load.failed(error) too), reads .isCancelled on anything but Task, catches one failure case, names a RequestFailure case or compares a failure's reason, sets state when Task.isCancelled is true (in an if, or in the else of a guard !Task.isCancelled), or keeps Task.isCancelled in a let or var to test later. Words from Strings and Task.isCancelled pass. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -17,15 +17,22 @@ program=$(cat <<'AWK'
     if (line ~ /(^|[^=!<>])=([^=]|$)/) printf "%d:%s\n", FNR, $0
     if (line ~ /[}]/) inside = 0
   }
-  if (line ~ /(if|guard)[ \t]+Task[.]isCancelled/) {
+  cancelGuard = (line ~ /guard[ \t]+![ \t]*Task[.]isCancelled/)
+  if (line ~ /(if|guard)[ \t]+Task[.]isCancelled/ || cancelGuard) {
     body = line
+    if (cancelGuard) {
+      if (body ~ /else[ \t]*[{]/) sub(/^.*else[ \t]*/, "", body)
+      else body = "{"
+    }
     if (body ~ /[{].*[}]/) {
       sub(/^[^{]*[{]/, "", body)
       sub(/[}][^}]*$/, "", body)
       if (body ~ /(^|[^=!<>])=([^=]|$)/) printf "%d:%s\n", FNR, $0
     } else inside = 1
   }
+  if (line ~ /(let|var)[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*(:[^=]*)?=[ \t]*!?[ \t]*Task[.]isCancelled/) printf "%d:%s\n", FNR, $0
   gsub(/Strings([.][A-Za-z0-9_]+)+/, "", line)
+  if (line ~ /RequestFailure[.][a-z]/ || line ~ /[.]reason[ \t]*[!=]=/ || line ~ /[!=]=[ \t]*[A-Za-z_.?]*[.]reason([^A-Za-z0-9_]|$)/) printf "%d:%s\n", FNR, $0
   gsub(/Task[.]isCancelled/, "", line)
   if (line ~ /[.](cancelled|failed)([^A-Za-z0-9_]|$)/ || line ~ /[.]isCancelled([^A-Za-z0-9_]|$)/ || line ~ /catch[ \t]+[.]/)
     printf "%d:%s\n", FNR, $0
