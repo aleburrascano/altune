@@ -17,10 +17,11 @@ enum WireBody {
         title: String = "One More Time",
         provider: Schema.Provider = .deezer,
         id: String = "9",
-        extras: Schema.ExtrasDTO = .init()
+        extras: Schema.ExtrasDTO = .init(),
+        confidence: Schema.ConfidenceName = .high
     ) -> Schema.SearchResultDTO {
         Schema.SearchResultDTO(
-            confidence: .high,
+            confidence: confidence,
             extras: extras,
             favoriteKey: "fav-\(id)",
             identityKey: "identity-\(id)",

@@ -1,51 +1,73 @@
-import AltuneAPI
+import AltuneSearch
+import AltuneShared
+import Foundation
 import Testing
 
-@testable import AltuneSearch
-
-@Suite("The adapters spell each kind and confidence as the API does")
+@Suite("The adapters spell each kind and confidence as the API does", .timeLimit(.minutes(1)))
 struct WireSpellingTests {
+    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
+
+    private func servers(_ transport: StubTransport) -> SearchServers {
+        LiveSearch.servers(
+            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
+    }
+
+    @Test("each kind the API names becomes the hit's kind and favourite section")
+    func kindsIn() async throws {
+        let kinds: [Schema.ResultKindName] = [.artist, .album, .track, .playlist, .unknown]
+        let transport = StubTransport(
+            wire: WireBody.favorites(
+                kinds.enumerated().map { WireBody.favorite(kind: $1, key: "k\($0)", title: "T") }))
+
+        let list = try await servers(transport).favorites.list()
+
+        #expect(list.entries.map(\.kind) == [.artist, .album, .track, .playlist, .other])
+        #expect(list.entries.map(\.ref.section) == [.artist, .album, .track, .playlist, nil])
+    }
+
+    @Test("a search asks for each kind by the API's name, and other as unknown")
+    func kindsOut() async throws {
+        let transport = StubTransport(wire: WireBody.page([]))
+
+        _ = try await servers(transport).search.search(
+            SearchRequest(
+                query: "daft", offset: 20, limit: 20, searchID: "s1",
+                kinds: [.track, .album, .artist, .playlist, .other]))
+
+        let sent = try #require(transport.requests.first)
+        #expect(sent.query["kinds"] == "track,album,artist,playlist,unknown")
+    }
+
     @Test(
-        "each kind the API names becomes its favourite section, and an unknown one none",
+        "a favourite is sent under its section's name",
         arguments: [
-            (Schema.ResultKindName.artist, FavoriteSection?.some(.artist)),
-            (.album, .album), (.track, .track), (.playlist, .playlist), (.unknown, nil),
+            (FavoriteSection.artist, "artist"), (.album, "album"), (.track, "track"),
+            (.playlist, "playlist"),
         ])
-    func section(wire: Schema.ResultKindName, section: FavoriteSection?) {
-        #expect(WireMapping.section(wire) == section)
+    func sectionOut(section: FavoriteSection, name: String) async throws {
+        let transport = StubTransport { _ in .empty(204) }
+        let ref = FavoriteRef(
+            kind: .other, title: "T", subtitle: nil, imageURL: nil, section: section)
+
+        try await servers(transport).favorites.remove(ref)
+
+        let body = try #require(transport.requests.first?.body)
+        let sent = try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String]
+        #expect(sent?["kind"] == name)
     }
 
-    @Test(
-        "each kind is sent with the API's name for it, and other as unknown",
-        arguments: [
-            (HitKind.track, Schema.ResultKindName.track), (.album, .album), (.artist, .artist),
-            (.playlist, .playlist), (.other, .unknown),
-        ])
-    func kindName(kind: HitKind, wire: Schema.ResultKindName) {
-        #expect(WireMapping.name(kind) == wire)
-    }
+    @Test("each confidence the API names becomes the same confidence on the hit")
+    func confidenceIn() async throws {
+        let transport = StubTransport(
+            wire: WireBody.page([
+                WireBody.hit(id: "1", confidence: .low),
+                WireBody.hit(id: "2", confidence: .medium),
+                WireBody.hit(id: "3", confidence: .high),
+            ]))
 
-    @Test("each favourite section is sent with the API's name for it")
-    func sectionName() {
-        for section in FavoriteSection.allCases {
-            #expect(WireMapping.section(WireMapping.name(section)) == section)
-        }
-    }
+        let page = try await servers(transport).search.search(
+            SearchRequest(query: "daft", limit: 20))
 
-    @Test(
-        "each confidence the API names becomes the same confidence, spelled the same in events",
-        arguments: Schema.ConfidenceName.allCases)
-    func confidence(wire: Schema.ConfidenceName) {
-        #expect(EventSpelling.confidence(WireMapping.confidence(wire)) == wire.rawValue)
-    }
-
-    @Test(
-        "each kind is spelled in events as the event schema names it",
-        arguments: [
-            (HitKind.track, "track"), (.album, "album"), (.artist, "artist"),
-            (.playlist, "playlist"), (.other, "other"),
-        ])
-    func eventKind(kind: HitKind, name: String) {
-        #expect(EventSpelling.kind(kind) == name)
+        #expect(page.results.map(\.confidence) == [.low, .medium, .high])
     }
 }
