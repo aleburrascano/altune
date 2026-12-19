@@ -1,9 +1,9 @@
-package service_test
+package shell_test
 
 import (
-	"altune/api/platform/leader/internal/domain"
+	"altune/api/platform/leader/internal/core"
 	"altune/api/platform/leader/internal/ports"
-	"altune/api/platform/leader/internal/service"
+	"altune/api/platform/leader/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
@@ -37,14 +37,14 @@ const (
 	predecessorDetectionIntervals = 2
 )
 
-func awaitLeader(t *testing.T, e *service.Election, within time.Duration) bool {
+func awaitLeader(t *testing.T, e *shell.Election, within time.Duration) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), within)
 	defer cancel()
 	return e.Await(ctx)
 }
 
-func isLeader(t *testing.T, e *service.Election) bool {
+func isLeader(t *testing.T, e *shell.Election) bool {
 	t.Helper()
 	_, release, ok := e.LeaderContext(t.Context())
 	if ok {
@@ -53,9 +53,9 @@ func isLeader(t *testing.T, e *service.Election) bool {
 	return ok
 }
 
-func newElection(t *testing.T, locks ports.LockStore, key int64, interval time.Duration) *service.Election {
+func newElection(t *testing.T, locks ports.LockStore, key int64, interval time.Duration) *shell.Election {
 	t.Helper()
-	e, err := service.NewElection(locks, key, interval, clock.Now, clock.NewTimer, clock.NewTicker)
+	e, err := shell.NewElection(locks, key, interval, clock.Now, clock.NewTimer, clock.NewTicker)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func newElection(t *testing.T, locks ports.LockStore, key int64, interval time.D
 }
 
 func TestNewElection_RefusesAMissingTicker(t *testing.T) {
-	e, err := service.NewElection((&store{}).locks(), testKey, singleTick, clock.Now, clock.NewTimer, nil)
+	e, err := shell.NewElection((&store{}).locks(), testKey, singleTick, clock.Now, clock.NewTimer, nil)
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a ticker") {
 		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-ticker error", e, err)
@@ -71,7 +71,7 @@ func TestNewElection_RefusesAMissingTicker(t *testing.T) {
 }
 
 func TestNewElection_RefusesAMissingClock(t *testing.T) {
-	e, err := service.NewElection((&store{}).locks(), testKey, singleTick, nil, clock.NewTimer, clock.NewTicker)
+	e, err := shell.NewElection((&store{}).locks(), testKey, singleTick, nil, clock.NewTimer, clock.NewTicker)
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a clock") {
 		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-clock error", e, err)
@@ -79,14 +79,14 @@ func TestNewElection_RefusesAMissingClock(t *testing.T) {
 }
 
 func TestNewElection_RefusesAMissingTimer(t *testing.T) {
-	e, err := service.NewElection((&store{}).locks(), testKey, singleTick, clock.Now, nil, clock.NewTicker)
+	e, err := shell.NewElection((&store{}).locks(), testKey, singleTick, clock.Now, nil, clock.NewTicker)
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a timer") {
 		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-timer error", e, err)
 	}
 }
 
-func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) *service.Election {
+func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) *shell.Election {
 	t.Helper()
 	e := newElection(t, locks, testKey, interval)
 	e.Start(t.Context())
@@ -94,9 +94,9 @@ func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) 
 	return e
 }
 
-func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *service.Election {
+func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *shell.Election {
 	t.Helper()
-	return startElection(t, service.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), interval)
+	return startElection(t, shell.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), interval)
 }
 
 type signal struct {
@@ -142,7 +142,7 @@ func (s *store) acquire(context.Context) (lockConn, error) {
 	return s.session, nil
 }
 
-func (s *store) locks() ports.LockStore { return service.AdaptLocks(s.acquire) }
+func (s *store) locks() ports.LockStore { return shell.AdaptLocks(s.acquire) }
 
 type session struct {
 	mu                   sync.Mutex
@@ -238,7 +238,7 @@ func captureLogs(t *testing.T, level slog.Level) *logging.Capture {
 	return logging.CaptureText(t, level)
 }
 
-func runOneTick(t *testing.T, s *store) *service.Election {
+func runOneTick(t *testing.T, s *store) *shell.Election {
 	t.Helper()
 	e := newElection(t, s.locks(), testKey, singleTick)
 	e.Start(t.Context())
@@ -265,7 +265,7 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
 
-	outgoing := newElection(t, service.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), testKey, databaseInterval)
+	outgoing := newElection(t, shell.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), testKey, databaseInterval)
 	outgoing.Start(ctx)
 	if !awaitLeader(t, outgoing, 5*time.Second) {
 		t.Fatal("outgoing election never acquired the lock")
@@ -575,7 +575,7 @@ func (s *lateStore) acquire(context.Context) (lockConn, error) {
 	return s.conn, nil
 }
 
-func (s *lateStore) locks() ports.LockStore { return service.AdaptLocks(s.acquire) }
+func (s *lateStore) locks() ports.LockStore { return shell.AdaptLocks(s.acquire) }
 
 func TestElection_ShutdownReleasesALockWonWhileItWasRunning(t *testing.T) {
 	conn := newSession()
@@ -680,7 +680,7 @@ func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 	case <-timingtest.After(2 * time.Second):
 		t.Fatal("in-flight job context survived the loss of leadership")
 	}
-	if cause := context.Cause(jobCtx); !errors.Is(cause, domain.ErrLeadershipLost) {
+	if cause := context.Cause(jobCtx); !errors.Is(cause, core.ErrLeadershipLost) {
 		t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
 	}
 	if _, _, ok := e.LeaderContext(t.Context()); ok {

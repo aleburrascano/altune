@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/platform/leader/internal/domain"
+	"altune/api/platform/leader/internal/core"
 	"altune/api/platform/leader/internal/ports"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
@@ -71,7 +71,7 @@ func NewElection(locks ports.LockStore, key int64, interval time.Duration, now c
 	}, nil
 }
 
-func (e *Election) Counters() domain.Counters {
+func (e *Election) Counters() core.Counters {
 	return e.counters.read()
 }
 

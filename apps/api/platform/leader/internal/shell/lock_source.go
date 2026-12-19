@@ -1,4 +1,4 @@
-package service
+package shell
 
 import (
 	"altune/api/platform/leader/internal/ports"

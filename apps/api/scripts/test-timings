@@ -13,7 +13,7 @@
 ./platform/auth/internal/adapters/tokenverify 13
 ./shared/database 12
 ./overseer/internal/adapters/history 10
-./platform/leader/internal/service 10
+./platform/leader/internal/shell 10
 ./search/internal/adapters/ytmusic 9
 ./shared/collabcheck 9
 ./download/internal/adapters/ytdlp 8

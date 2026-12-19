@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/platform/leader/internal/domain"
+	"altune/api/platform/leader/internal/core"
 	"context"
 	"sync"
 )
@@ -41,7 +41,7 @@ func (t *term) end() {
 	defer t.mu.Unlock()
 	t.ended = true
 	for _, cancel := range t.cancels {
-		cancel(domain.ErrLeadershipLost)
+		cancel(core.ErrLeadershipLost)
 	}
 	t.cancels = nil
 }

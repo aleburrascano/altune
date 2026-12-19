@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/platform/leader/internal/domain"
+	"altune/api/platform/leader/internal/core"
 	"sync/atomic"
 )
 
@@ -14,8 +14,8 @@ type electionCounters struct {
 	holdsLost atomic.Int64
 }
 
-func (c *electionCounters) read() domain.Counters {
-	return domain.Counters{
+func (c *electionCounters) read() core.Counters {
+	return core.Counters{
 		Attempts:  c.attempts.Load(),
 		Wins:      c.wins.Load(),
 		Contended: c.contended.Load(),
