@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a server write (favourites add or remove, addTrack, retryDownload, record, clearHistory, reportWrongAlbum) runs inside a Task block, so it can land after its mark; or when a function takes its ticket's stamp after a server read, made there or in a function it called first, so the stamp comes after the answer; or when a tracked .swift file in AltuneKit/Sources declares a let or var of type Writing, so a write token outlives its write. The compiler holds the rest: only ReadQueue.swift can build a ReadAsked or a Writing, and every server write takes a Writing. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a server write (favourites add or remove, addTrack, retryDownload, record, clearHistory, reportWrongAlbum) runs inside a Task block, so it can land after its mark; or when a function takes its ticket's stamp after a server read, made there or in a function it called first, so the stamp comes after the answer; or when a Shell file names a write token (a parameter of type Writing, or the name a write or writeAll closure gives it) inside a Task, assigns it, appends it or captures it in a closure it assigns, or when a tracked .swift file in AltuneKit/Sources declares a let or var whose type spells Writing, so a write token outlives its write; or when a file in AltuneSearch outside Shell/ReadQueue.swift and Core/Hit/Stamps.swift calls ReadClock or builds a WriteOrder, or builds a WriteMarks anywhere but as a stored let, so a stamp or token is made outside the queue or a write skips its list's marks. The compiler holds the rest: only Core/Hit/Stamps.swift can build a ReadAsked or a Writing, and every server write takes a Writing. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -15,8 +15,25 @@ mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
   || { echo "search-ordered-reads: git tracks no .swift file under $shell_dir, so there is nothing to check" >&2; exit 2; }
 
 program=$(cat <<'AWK'
+function mentions(text,    t) {
+  for (t in token) if (text ~ ("(^|[^A-Za-z0-9_.])" t "([^A-Za-z0-9_]|$)")) return 1
+  return 0
+}
 FNR == NR {
   if (match($0, /func [A-Za-z_][A-Za-z0-9_]*/)) declared[substr($0, RSTART + 5, RLENGTH - 5)] = 1
+  rest = $0
+  while (match(rest, /[A-Za-z_][A-Za-z0-9_]*[ ]*:[ ]*Writing([^A-Za-z0-9_]|$)/)) {
+    t = substr(rest, RSTART, RLENGTH)
+    sub(/[ ]*:.*$/, "", t)
+    token[t] = 1
+    rest = substr(rest, RSTART + RLENGTH)
+  }
+  if (match($0, /[.](write|writeAll)[(][^{]*[{][ ]*[A-Za-z_][A-Za-z0-9_]*[ ]+in([^A-Za-z0-9_]|$)/)) {
+    t = substr($0, RSTART, RLENGTH)
+    sub(/^.*[{][ ]*/, "", t)
+    sub(/[ ]+in.*$/, "", t)
+    token[t] = 1
+  }
   if (match($0, /(let|var)[ ]+[A-Za-z_][A-Za-z0-9_]*[ ]*(=[ ]*ReadQueue[(]|:[ ]*ReadQueue([^A-Za-z0-9_]|$))/)) {
     q = substr($0, RSTART, RLENGTH)
     sub(/^(let|var)[ ]+/, "", q)
@@ -56,8 +73,17 @@ FNR == NR {
     if (cur != "") reading[cur] = 1
   }
   if (cur != "" && line ~ /[.]issue[(]asking:/) { ni++; iline[ni] = FNR; ifunc[ni] = cur; itext[ni] = line }
-  if (line ~ /(^|[^A-Za-z0-9_])Task([.]detached)?[ ]*([(][^()]*[)])?[ ]*[{]/) { tsp++; tdepth[tsp] = depth }
+  if (line ~ /(^|[^A-Za-z0-9_])Task(<[^>]*>)?([.]detached)?[ ]*([(][^()]*[)])?[ ]*[{]/) { tsp++; tdepth[tsp] = depth }
   if (tsp > 0 && (probe ~ /favorites[?]?[.](add|remove)[(]/ || probe ~ /[.](addTrack|retryDownload|clearHistory|reportWrongAlbum)[(]/ || probe ~ /[.]record[(]query:/)) printf "%d: a server write fired in a Task, so it can land after its mark: %s\n", FNR, line
+  else if (tsp > 0 && mentions(line)) printf "%d: a write token taken into a Task, so its write can land after its mark: %s\n", FNR, line
+  if (match(line, /(^|[^=!<>])=[ ]*[A-Za-z_][A-Za-z0-9_]*[ ]*$/)) {
+    rhs = substr(line, RSTART, RLENGTH)
+    sub(/^[^=]*=[ ]*/, "", rhs)
+    sub(/[ ]*$/, "", rhs)
+    if (rhs in token) printf "%d: a write token kept, so it outlives its write: %s\n", FNR, line
+  }
+  if (line ~ /[.]append[(]/ && mentions(line)) printf "%d: a write token kept, so it outlives its write: %s\n", FNR, line
+  if (line ~ /(^|[^=!<>])=[ ]*[{]/ && mentions(line)) printf "%d: a write token captured by a kept closure, so it outlives its write: %s\n", FNR, line
   if (opens) { rsp++; rdepth[rsp] = depth; rparen[rsp] = paren; risen[rsp] = 0 }
   o = gsub(/[{]/, "{", line); c = gsub(/[}]/, "}", line)
   po = gsub(/[(]/, "(", line); pc = gsub(/[)]/, ")", line)
@@ -121,7 +147,28 @@ for file in "${sources[@]}"; do
     [ -n "$number" ] || continue
     echo "search-ordered-reads: $file:$number: a write token kept in a let or var, so it outlives its write: $text"
     found=$((found + 1))
-  done < <(grep -nE '(let|var)[ ]+[A-Za-z_][A-Za-z0-9_]*[ ]*:[ ]*[[(]?[ ]*Writing([^A-Za-z0-9_]|$)' "$root/$file" || true)
+  done < <(grep -nE '(let|var)[ ]+[A-Za-z_][A-Za-z0-9_]*[ ]*:[^=]*(^|[^A-Za-z0-9_])Writing([^A-Za-z0-9_]|$)' "$root/$file" | grep -v -- '->' || true)
+done
+
+queue_file=$shell_dir/ReadQueue.swift
+stamps_file=$swift_app_dir/AltuneKit/Sources/AltuneSearch/Core/Hit/Stamps.swift
+mapfile -d '' -t search_sources < <(git -C "$root" ls-files -z -- "$swift_app_dir/AltuneKit/Sources/AltuneSearch/*.swift")
+for file in "${search_sources[@]}"; do
+  [ -f "$root/$file" ] || continue
+  if [ "$file" != "$queue_file" ] && [ "$file" != "$stamps_file" ]; then
+    while IFS=: read -r number text; do
+      [ -n "$number" ] || continue
+      echo "search-ordered-reads: $file:$number: a read stamp or write token made outside the read queue: $text"
+      found=$((found + 1))
+    done < <(grep -nE '(^|[^A-Za-z0-9_])(ReadClock[.]|WriteOrder(<[^>]*>)?[(])' "$root/$file" || true)
+  fi
+  while IFS=: read -r number text; do
+    [ -n "$number" ] || continue
+    echo "search-ordered-reads: $file:$number: a WriteMarks built in place, so its writes skip the list's own marks: $text"
+    found=$((found + 1))
+  done < <(grep -nE '(^|[^A-Za-z0-9_])WriteMarks(<[^>]*>)?[(]' "$root/$file" \
+    | grep -vE '^[0-9]+:[ ]*((@ObservationIgnored|private|fileprivate|package|public)[ ]+)*let[ ]+[A-Za-z_][A-Za-z0-9_]*([ ]*:[^=]*)?[ ]*=[ ]*WriteMarks(<[^>]*>)?[(][)][ ]*$' \
+    | grep -vE '^[0-9]+:[ ]*(self[.])?[A-Za-z_][A-Za-z0-9_]*[ ]*=[ ]*WriteMarks(<[^>]*>)?[(][)][ ]*$' || true)
 done
 
 if [ "$found" -gt 0 ]; then

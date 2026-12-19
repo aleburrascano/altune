@@ -174,6 +174,57 @@ expect_out "runs in its turn"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
+    private var kept: Any?
+    private var later: (@Sendable () async -> Void)?
+
+    func report(_ report: WrongAlbumReport) async {
+        _ = await writes.write(key) { writing in Task { _ = await self.send(report, writing) }; return nil }
+    }
+
+    private func send(_ query: String, _ writing: Writing) async {
+        Task<Void, Never> { try? await search.record(query: query, writing) }
+        kept = writing
+        later = { [search] in try? await search.clearHistory(writing) }
+        held.append(writing)
+    }
+}
+SWIFT
+run
+expect 1 "a write token taken into a Task, kept, captured by a kept closure or appended fails"
+expect_out "Bad.swift:6: a write token taken into a Task"
+expect_out "Bad.swift:10: a server write fired in a Task"
+expect_out "Bad.swift:11: a write token kept"
+expect_out "Bad.swift:12: a write token captured by a kept closure"
+expect_out "Bad.swift:13: a write token kept"
+rm "$DIR/Bad.swift"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    @ObservationIgnored private let writes = WriteMarks<SaveKey>()
+    private let marks: WriteMarks<FavoriteKey>
+
+    init() {
+        marks = WriteMarks()
+    }
+
+    func add() async {
+        await WriteMarks<FavoriteKey>().write(key) { writing in await send(writing) }
+        let asked = ReadClock.now()
+        var order = WriteOrder<Int>()
+    }
+}
+SWIFT
+run
+expect 1 "a WriteMarks built in place, or a stamp or token made outside the queue, fails"
+expect_out "Bad.swift:10: a WriteMarks built in place"
+expect_out "Bad.swift:11: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:12: a read stamp or write token made outside the read queue"
+grep -q "Bad.swift:2:\|Bad.swift:6:" <<<"$OUT" && failed "a WriteMarks kept in a stored let should pass: $OUT"
+rm "$DIR/Bad.swift"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    private var kept: Optional<Writing> = nil
     private var token: Writing?
     private var kept: [Writing] = []
 }
@@ -182,6 +233,7 @@ run
 expect 1 "a write token kept in a property fails"
 expect_out "Bad.swift:2: a write token kept in a let or var"
 expect_out "Bad.swift:3: a write token kept in a let or var"
+expect_out "Bad.swift:4: a write token kept in a let or var"
 rm "$DIR/Bad.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
