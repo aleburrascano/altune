@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"altune/api/app/internal/adapters/libraryfromdownload"
 	"altune/api/app/internal/adapters/libraryfromsearch"
 	"altune/api/app/internal/jobs"
 	"altune/api/download"
@@ -43,7 +44,7 @@ func (a *libraryWiring) wireCatalog(
 	if err != nil {
 		return catalogWiring{}, err
 	}
-	module, err := a.wireLibrary(tap, disc, downloads, backend.AudioStore, backend.Links, dbMetrics)
+	module, err := a.wireLibrary(tap, disc, libraryfromdownload.NewAcquisitionScheduler(downloads), backend.AudioStore, backend.Links, dbMetrics)
 	if err != nil {
 		return catalogWiring{}, err
 	}

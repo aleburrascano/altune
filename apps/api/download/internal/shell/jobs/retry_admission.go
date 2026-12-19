@@ -20,15 +20,9 @@ const (
 	minRetryAfter = time.Second
 )
 
-type cooldownRefusedError struct {
-	wait time.Duration
-}
-
-func (e cooldownRefusedError) Error() string             { return core.ErrCooldownActive.Error() }
-func (e cooldownRefusedError) Unwrap() error             { return core.ErrCooldownActive }
-func (e cooldownRefusedError) RetryAfter() time.Duration { return max(e.wait, minRetryAfter) }
-
 const releaseTimeout = 5 * time.Second
+
+type scheduleFunc = func() (core.ScheduleOutcome, error)
 
 type cooldownGate struct {
 	store    ports.CooldownStore
@@ -37,19 +31,36 @@ type cooldownGate struct {
 	timeout  clock.TimeoutFunc
 }
 
-func (g cooldownGate) run(ctx context.Context, trackID ids.TrackId, schedule func() error) error {
+func (g cooldownGate) run(ctx context.Context, trackID ids.TrackId, schedule scheduleFunc) (core.Admission, error) {
 	at, ok, wait, err := g.store.Reserve(ctx, trackID, g.kind, g.cooldown)
 	if err != nil {
-		return fmt.Errorf("%s admission: %w", g.kind, err)
+		return core.Admission{}, fmt.Errorf("%s admission: %w", g.kind, err)
 	}
 	if !ok {
-		return cooldownRefusedError{wait: wait}
+		return core.Admission{Outcome: core.AdmissionCoolingDown, RetryAfter: max(wait, minRetryAfter)}, nil
 	}
-	if err := schedule(); err != nil {
+	outcome, err := schedule()
+	if err != nil || outcome != core.ScheduleAccepted {
 		g.release(ctx, trackID, at)
-		return err
 	}
-	return nil
+	if err != nil {
+		return core.Admission{}, err
+	}
+	return admissionOf(outcome)
+}
+
+func admissionOf(outcome core.ScheduleOutcome) (core.Admission, error) {
+	switch outcome {
+	case core.ScheduleAccepted:
+		return core.Admission{Outcome: core.AdmissionGranted}, nil
+	case core.ScheduleJobInFlight:
+		return core.Admission{Outcome: core.AdmissionJobInFlight}, nil
+	case core.ScheduleShuttingDown:
+		return core.Admission{Outcome: core.AdmissionShuttingDown}, nil
+	case core.SchedulePaused:
+		return core.Admission{Outcome: core.AdmissionPaused}, nil
+	}
+	return core.Admission{}, fmt.Errorf("admit a track: %s %d", outcome, int(outcome))
 }
 
 func (g cooldownGate) release(ctx context.Context, trackID ids.TrackId, at time.Time) {
@@ -68,9 +79,9 @@ func NewRetryAdmission(store ports.CooldownStore, timeout clock.TimeoutFunc) *Re
 	return &RetryAdmission{gate: cooldownGate{store: store, kind: core.CooldownRetry, cooldown: RetryCooldown, timeout: timeout}}
 }
 
-func (a *RetryAdmission) Admit(ctx context.Context, track *core.TrackSnapshot, schedule func() error) error {
+func (a *RetryAdmission) Admit(ctx context.Context, track *core.TrackSnapshot, schedule scheduleFunc) (core.Admission, error) {
 	if track == nil || track.Status != core.TrackFailed {
-		return core.ErrRetryNotFailed
+		return core.Admission{Outcome: core.AdmissionTrackNotFailed}, nil
 	}
 	return a.gate.run(ctx, track.ID, schedule)
 }
@@ -83,9 +94,9 @@ func NewReacquireAdmission(store ports.CooldownStore, timeout clock.TimeoutFunc)
 	return &ReacquireAdmission{gate: cooldownGate{store: store, kind: core.CooldownReacquire, cooldown: ReacquireCooldown, timeout: timeout}}
 }
 
-func (a *ReacquireAdmission) Admit(ctx context.Context, track *core.TrackSnapshot, schedule func() error) error {
+func (a *ReacquireAdmission) Admit(ctx context.Context, track *core.TrackSnapshot, schedule scheduleFunc) (core.Admission, error) {
 	if track == nil || !track.Streamable {
-		return core.ErrReacquireNotReady
+		return core.Admission{Outcome: core.AdmissionTrackHasNoAudio}, nil
 	}
 	return a.gate.run(ctx, track.ID, schedule)
 }

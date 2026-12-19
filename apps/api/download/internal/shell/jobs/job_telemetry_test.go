@@ -62,8 +62,8 @@ func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, verification 
 		progress := &progressStages{}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(t.Context())
-		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil {
-			t.Fatalf("Schedule = %v, want nil", err)
+		if outcome, err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 
 		time.Sleep(10 * time.Second)

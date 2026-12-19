@@ -174,8 +174,8 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	if err := module.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Errorf("Schedule = %v with acquisition off, want nil so the track waits for a module that downloads", err)
+	if outcome, err := module.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+		t.Errorf("Schedule = %v, %v with acquisition off, want ScheduleAccepted so the track waits for a module that downloads", outcome, err)
 	}
 	if status := module.Status(t.Context()); !reflect.DeepEqual(status, download.Status{}) {
 		t.Errorf("Status = %+v, want the zero status with acquisition off", status)
@@ -201,8 +201,8 @@ func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 	userA := ids.NewUserId(ids.Real())
 	const pastOldGlobalDepth = concurrency*4 + 5
 	for i := 0; i < pastOldGlobalDepth; i++ {
-		if err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule %d of %d for one user: err = %v, want nil (the queue has no depth limit)", i+1, pastOldGlobalDepth, err)
+		if outcome, err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("schedule %d of %d for one user: err = %v, %v, want ScheduleAccepted (the queue has no depth limit)", i+1, pastOldGlobalDepth, outcome, err)
 		}
 	}
 }
@@ -214,12 +214,12 @@ func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 
 	userA := ids.NewUserId(ids.Real())
 	for i := 0; i < principalCap+2; i++ {
-		if err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil {
-			t.Fatalf("schedule %d past userA's old share: err = %v, want nil (the cap no longer refuses)", i+1, err)
+		if outcome, err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("schedule %d past userA's old share: err = %v, %v, want ScheduleAccepted (the cap no longer refuses)", i+1, outcome, err)
 		}
 	}
-	if err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil {
-		t.Fatalf("schedule for second principal: err = %v, want nil", err)
+	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("schedule for second principal: err = %v, %v, want ScheduleAccepted", outcome, err)
 	}
 }
 
@@ -752,8 +752,8 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 	j := newJourney(t, download.Settings{Env: "test"})
 	id := j.seed(core.TrackPending)
 
-	if err := j.module.Schedule(t.Context(), j.user, id); err != nil {
-		t.Fatalf("Schedule: %v", err)
+	if outcome, err := j.module.Schedule(t.Context(), j.user, id); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("Schedule: %v, %v", outcome, err)
 	}
 
 	got := j.awaitReady(t, id, "the saved track to become ready")
@@ -1286,8 +1286,8 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 	}
 	user, track := ids.NewUserId(ids.Real()), ids.NewTrackId()
 	library.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: core.TrackPending}})
-	if err := module.Schedule(t.Context(), user, track); err != nil {
-		t.Fatalf("Schedule: %v", err)
+	if outcome, err := module.Schedule(t.Context(), user, track); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("Schedule: %v, %v", outcome, err)
 	}
 	select {
 	case <-hang.started:

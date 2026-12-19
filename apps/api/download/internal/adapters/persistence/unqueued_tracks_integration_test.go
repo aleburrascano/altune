@@ -55,12 +55,13 @@ func (u contractPgxUnqueued) AddFailedWithoutJob(t *testing.T, userID ids.UserId
 
 type enqueueingScheduler struct{ queue *persistence.PostgresJobQueue }
 
-func (s enqueueingScheduler) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (map[ids.TrackId]error, error) {
+func (s enqueueingScheduler) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (core.BatchSchedule, error) {
 	trackIDs := make([]ids.TrackId, len(tracks))
 	for i, track := range tracks {
 		trackIDs[i] = track.TrackID
 	}
-	return errtest.SurfaceValue(s.queue.EnqueueAll(ctx, trackIDs, core.JobKindAcquire))
+	failed, err := s.queue.EnqueueAll(ctx, trackIDs, core.JobKindAcquire)
+	return core.BatchSchedule{Outcome: core.ScheduleAccepted, Failed: failed}, errtest.Surface(err)
 }
 
 func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableOnceTheGraceHasPassed(t *testing.T) {

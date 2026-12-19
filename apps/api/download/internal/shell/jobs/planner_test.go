@@ -7,9 +7,11 @@ import (
 	"altune/api/download/internal/shell/jobs"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"cmp"
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -22,12 +24,13 @@ func picking(picks ...core.UpgradeCandidate) *memory.UpgradeState {
 
 type recordingScheduler struct {
 	scheduled []ids.TrackId
+	refuse    core.ScheduleOutcome
 	err       error
 }
 
-func (r *recordingScheduler) ScheduleUpgrade(_ context.Context, _ ids.UserId, trackId ids.TrackId) error {
+func (r *recordingScheduler) ScheduleUpgrade(_ context.Context, _ ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
 	r.scheduled = append(r.scheduled, trackId)
-	return r.err
+	return cmp.Or(r.refuse, core.ScheduleAccepted), r.err
 }
 
 func TestPlanner_SchedulesThePickedTrackForTheCurrentGeneration(t *testing.T) {
@@ -108,7 +111,7 @@ func TestPlanner_ReportsAFailedPickOrSchedule(t *testing.T) {
 
 func TestPlanner_ASchedulerThatIsPausedIsNotAnError(t *testing.T) {
 	picks := picking(core.UpgradeCandidate{TrackID: ids.NewTrackId()})
-	scheduler := &recordingScheduler{err: core.ErrAcquisitionPaused}
+	scheduler := &recordingScheduler{refuse: core.SchedulePaused}
 
 	if err := jobs.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
 		t.Errorf("PlanNext while paused = %v, want nil: a paused lane is not a failing job", err)
@@ -126,7 +129,7 @@ func TestInterval_SpreadsTheHourlyBudgetEvenly(t *testing.T) {
 
 func TestPlanner_ATrackWithAJobInFlightIsSkippedNotAFailure(t *testing.T) {
 	picks := picking(core.UpgradeCandidate{TrackID: ids.NewTrackId()})
-	scheduler := &recordingScheduler{err: core.ErrTrackJobInFlight}
+	scheduler := &recordingScheduler{refuse: core.ScheduleJobInFlight}
 
 	if err := jobs.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
 		t.Errorf("PlanNext with a job in flight = %v, want nil: the batch goes on", err)
@@ -143,5 +146,17 @@ func TestPlanner_RescuingLowBitrateAsksTheStoreForTheFloor(t *testing.T) {
 	want := core.UpgradeSelection{Limit: 1, Generation: core.PipelineGeneration, RetryAfter: 6 * time.Hour, MaxQueued: 2, LowBitrateFloorKbps: 112}
 	if !reflect.DeepEqual(store.LastSelection(), want) {
 		t.Errorf("selection = %+v, want %+v", store.LastSelection(), want)
+	}
+}
+
+func TestPlanner_ASchedulerThatIsShuttingDownIsReportedWithItsTrack(t *testing.T) {
+	track := ids.NewTrackId()
+	picks := picking(core.UpgradeCandidate{TrackID: track})
+	scheduler := &recordingScheduler{refuse: core.ScheduleShuttingDown}
+
+	err := jobs.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context())
+
+	if err == nil || !strings.Contains(err.Error(), track.String()) || !strings.Contains(err.Error(), "shutting down") {
+		t.Errorf("PlanNext while shutting down = %v, want an error naming track %s and the shutdown", err, track)
 	}
 }

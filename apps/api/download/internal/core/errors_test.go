@@ -30,8 +30,8 @@ func TestKindOf_AnErrorWithNoKindHasNone(t *testing.T) {
 }
 
 func TestKindedError_EachSentinelMatchesOnlyItself(t *testing.T) {
-	if errors.Is(core.ErrRetryNotFailed, core.ErrReacquireNotReady) {
-		t.Error("ErrRetryNotFailed matches ErrReacquireNotReady, want each sentinel to match only itself")
+	if errors.Is(core.ErrNoAudioProber, core.ErrNoAudioIdentifier) {
+		t.Error("ErrNoAudioProber matches ErrNoAudioIdentifier, want each sentinel to match only itself")
 	}
 }
 
@@ -42,12 +42,6 @@ type kindedCase struct {
 
 func everyDomainError() map[string]kindedCase {
 	return map[string]kindedCase{
-		"ErrRetryNotFailed":      {core.ErrRetryNotFailed, core.KindConflict},
-		"ErrCooldownActive":      {core.ErrCooldownActive, core.KindRateLimited},
-		"ErrReacquireNotReady":   {core.ErrReacquireNotReady, core.KindConflict},
-		"ErrTrackJobInFlight":    {core.ErrTrackJobInFlight, core.KindConflict},
-		"ErrSchedulerShutdown":   {core.ErrSchedulerShutdown, core.KindUnavailable},
-		"ErrAcquisitionPaused":   {core.ErrAcquisitionPaused, core.KindUnavailable},
 		"ErrLeaseLost":           {core.ErrLeaseLost, core.KindConflict},
 		"ErrNoJobAvailable":      {core.ErrNoJobAvailable, core.KindNotFound},
 		"ErrJobKindConflict":     {core.ErrJobKindConflict, core.KindConflict},

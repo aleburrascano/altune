@@ -122,9 +122,7 @@ func acquireThroughPostgres(t *testing.T) (library.Track, string, download.Verif
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers())
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 	return awaitReady(t, repo, track, userID), musicDir, scheduler.Status(t.Context()).Verification
 }
 
@@ -150,6 +148,16 @@ func assertReadyWithAudio(t *testing.T, track library.Track, musicDir string) {
 	stored, err := os.Stat(filepath.Join(musicDir, *track.AudioRef()))
 	if err != nil || stored.Size() == 0 {
 		t.Fatalf("stored audio %q: size %v err %v", *track.AudioRef(), stored, err)
+	}
+}
+
+func mustSchedule(t *testing.T) func(download.ScheduleOutcome, error) {
+	t.Helper()
+	return func(outcome download.ScheduleOutcome, err error) {
+		t.Helper()
+		if err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
+		}
 	}
 }
 
@@ -208,9 +216,7 @@ func TestCatalogAcquisition_RecordsTheOutcomeThroughThePostgresStore(t *testing.
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers())
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 
 	timingtest.Until(t, 5*time.Second, fmt.Sprintf("a download_outcomes row for track %s (download.New must record outcomes in the Postgres store)", track.ID()), func() bool {
 		return countAcquisitionOutcomeRows(t, pool, track.ID().String()) == 1
@@ -264,9 +270,7 @@ func TestCatalogAcquisition_StoresTheServerPipelineEventsOfARealAcquisition(t *t
 	scheduler := module
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 	awaitReady(t, repo, track, userID)
 	relay, _ := module.RelayPipelineEvents()
 	timingtest.Until(t, 5*time.Second, "the relayed server pipeline events in client_events", func() bool {
@@ -410,9 +414,7 @@ func TestCatalogAcquisition_ShutdownCancelsAJobThatOutlivesTheConfiguredDrainBud
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, downloadtest.SourceOrder{First: []downloadtest.AudioSource{hang}})
 	var shutdown sync.Once
 	t.Cleanup(func() { shutdown.Do(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) }) })
-	if err := scheduler.Schedule(t.Context(), userID, track.ID()); err != nil {
-		t.Fatalf("schedule: %v", err)
-	}
+	mustSchedule(t)(scheduler.Schedule(t.Context(), userID, track.ID()))
 	select {
 	case <-hang.started:
 	case <-timingtest.After(10 * time.Second):

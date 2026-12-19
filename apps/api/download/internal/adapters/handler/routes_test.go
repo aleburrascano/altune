@@ -79,11 +79,11 @@ func declaredErrorCodes(t *testing.T, operation map[string]any) map[string]bool 
 	return codes
 }
 
-func mappedCode(t *testing.T, err error) string {
+func wireCode(t *testing.T, err error) string {
 	t.Helper()
 	var coded *apierror.CodedError
-	if !errors.As(handler.MapError(err), &coded) {
-		t.Fatalf("MapError(%v) is not a coded error", err)
+	if !errors.As(err, &coded) {
+		t.Fatalf("%v is not a coded error", err)
 	}
 	return coded.Code().String()
 }
@@ -111,18 +111,15 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	retry := declaredErrorCodes(t, doc.Paths["/v1/tracks/{trackId}/retry"]["post"])
 	reacquire := declaredErrorCodes(t, doc.Paths["/v1/tracks/{trackId}/reacquire"]["post"])
 
-	shared := []error{core.ErrCooldownActive, core.ErrTrackJobInFlight, core.ErrSchedulerShutdown, core.ErrAcquisitionPaused, core.ErrTrackNotFound}
-	for _, err := range shared {
-		code := mappedCode(t, err)
-		if !retry[code] || !reacquire[code] {
-			t.Errorf("%v answers %s, and the spec lists it for retry=%v reacquire=%v", err, code, retry[code], reacquire[code])
+	if code := wireCode(t, handler.MapError(core.ErrTrackNotFound)); !retry[code] || !reacquire[code] {
+		t.Errorf("a missing track answers %s, and the spec lists it for retry=%v reacquire=%v", code, retry[code], reacquire[code])
+	}
+	for outcome, refusal := range everyRefusal() {
+		code := wireCode(t, handler.RefusalOf(refusal))
+		wantRetry, wantReacquire := outcome != core.AdmissionTrackHasNoAudio, outcome != core.AdmissionTrackNotFailed
+		if retry[code] != wantRetry || reacquire[code] != wantReacquire {
+			t.Errorf("%s is in the spec for retry=%v reacquire=%v, want %v and %v", code, retry[code], reacquire[code], wantRetry, wantReacquire)
 		}
-	}
-	if code := mappedCode(t, core.ErrRetryNotFailed); !retry[code] {
-		t.Errorf("retry answers %s for a track that has not failed, and the spec does not list it", code)
-	}
-	if code := mappedCode(t, core.ErrReacquireNotReady); !reacquire[code] {
-		t.Errorf("reacquire answers %s for a track with no audio, and the spec does not list it", code)
 	}
 }
 

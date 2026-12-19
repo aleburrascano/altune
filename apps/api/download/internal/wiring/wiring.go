@@ -134,14 +134,16 @@ func (d Deps) validate() error {
 }
 
 type downloads interface {
-	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
+	Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error)
 	Status(ctx context.Context) core.SchedulerStatus
 	Shutdown(ctx context.Context)
 }
 
 type downloadsOff struct{}
 
-func (downloadsOff) Schedule(context.Context, ids.UserId, ids.TrackId) error { return nil }
+func (downloadsOff) Schedule(context.Context, ids.UserId, ids.TrackId) (core.ScheduleOutcome, error) {
+	return core.ScheduleAccepted, nil
+}
 
 func (downloadsOff) Status(context.Context) core.SchedulerStatus { return core.SchedulerStatus{} }
 
@@ -181,11 +183,12 @@ func (m *Module) RequeueUnqueued() (run func(context.Context) error, every time.
 
 func (m *Module) MountRoutes(r chi.Router) { m.routes.Bounded(r) }
 
-func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
-	if err := m.downloads.Schedule(ctx, userId, trackId); err != nil {
-		return fmt.Errorf("schedule the download of track %s: %w", trackId, err)
+func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
+	outcome, err := m.downloads.Schedule(ctx, userId, trackId)
+	if err != nil {
+		return 0, fmt.Errorf("schedule the download of track %s: %w", trackId, err)
 	}
-	return nil
+	return outcome, nil
 }
 
 func (m *Module) Status(ctx context.Context) core.SchedulerStatus {

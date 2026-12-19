@@ -111,7 +111,7 @@ func retryAfterSeconds(t *testing.T, header string) int {
 
 func TestHandleRetryAcquisition_ShuttingDownSurfaces503AndKeepsCooldown(t *testing.T) {
 	repo := memory.NewLedger()
-	scheduler := &retryFakeScheduler{err: core.ErrSchedulerShutdown}
+	scheduler := &retryFakeScheduler{refuse: core.ScheduleShuttingDown}
 	track := failedTrack(retryTestUserId)
 	repo.Seed(track)
 	router := buildRetryRouter(repo, scheduler)
@@ -120,7 +120,7 @@ func TestHandleRetryAcquisition_ShuttingDownSurfaces503AndKeepsCooldown(t *testi
 	rec := retryServe(t, router, http.MethodPost, path)
 	assertShuttingDown(t, rec.Code, rec.Body.Bytes())
 
-	scheduler.err = nil
+	scheduler.refuse = 0
 	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
 	if len(scheduler.scheduled) != 1 {
 		t.Errorf("scheduled = %d, want 1 (only the post-drain retry queued)", len(scheduler.scheduled))
@@ -129,7 +129,7 @@ func TestHandleRetryAcquisition_ShuttingDownSurfaces503AndKeepsCooldown(t *testi
 
 func TestHandleReacquire_ShuttingDownSurfaces503AndKeepsCooldown(t *testing.T) {
 	repo := memory.NewLedger()
-	scheduler := &reacquireFakeScheduler{err: core.ErrSchedulerShutdown}
+	scheduler := &reacquireFakeScheduler{refuse: core.ScheduleShuttingDown}
 	track := readyTrack(reacquireTestUserId)
 	repo.Seed(track)
 	router := buildReacquireRouter(repo, scheduler)
@@ -138,7 +138,7 @@ func TestHandleReacquire_ShuttingDownSurfaces503AndKeepsCooldown(t *testing.T) {
 	rec := retryServe(t, router, http.MethodPost, path)
 	assertShuttingDown(t, rec.Code, rec.Body.Bytes())
 
-	scheduler.err = nil
+	scheduler.refuse = 0
 	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
 	if len(scheduler.replaced) != 1 {
 		t.Errorf("replaced = %d, want 1 (only the post-drain reacquire queued)", len(scheduler.replaced))
@@ -163,8 +163,9 @@ func assertShuttingDown(t *testing.T, status int, body []byte) {
 
 type admitAlways struct{}
 
-func (admitAlways) Admit(_ context.Context, _ *core.TrackSnapshot, schedule func() error) error {
-	return schedule()
+func (admitAlways) Admit(_ context.Context, _ *core.TrackSnapshot, schedule func() (core.ScheduleOutcome, error)) (core.Admission, error) {
+	_, err := schedule()
+	return core.Admission{Outcome: core.AdmissionGranted}, err
 }
 
 func TestHandleRetryAcquisition_UsesTheInjectedAdmission(t *testing.T) {
@@ -210,15 +211,15 @@ var (
 
 type reacquireFakeScheduler struct {
 	replaced []ids.TrackId
-	err      error
+	refuse   core.ScheduleOutcome
 }
 
-func (s *reacquireFakeScheduler) ScheduleReplace(_ context.Context, _ ids.UserId, trackId ids.TrackId) error {
-	if s.err != nil {
-		return s.err
+func (s *reacquireFakeScheduler) ScheduleReplace(_ context.Context, _ ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
+	if s.refuse != 0 {
+		return s.refuse, nil
 	}
 	s.replaced = append(s.replaced, trackId)
-	return nil
+	return core.ScheduleAccepted, nil
 }
 
 func buildReacquireRouter(trackRepo *memory.Ledger, scheduler *reacquireFakeScheduler) chi.Router {
@@ -386,16 +387,16 @@ func readyTrack(userId ids.UserId) memory.LedgerTrack {
 type retryFakeScheduler struct {
 	scheduled []ids.TrackId
 	corrIDs   []string
-	err       error
+	refuse    core.ScheduleOutcome
 }
 
-func (s *retryFakeScheduler) Schedule(ctx context.Context, _ ids.UserId, trackId ids.TrackId) error {
-	if s.err != nil {
-		return s.err
+func (s *retryFakeScheduler) Schedule(ctx context.Context, _ ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
+	if s.refuse != 0 {
+		return s.refuse, nil
 	}
 	s.scheduled = append(s.scheduled, trackId)
 	s.corrIDs = append(s.corrIDs, logging.CorrelationIDFromContext(ctx).String())
-	return nil
+	return core.ScheduleAccepted, nil
 }
 
 func TestHandleRetryAcquisition_TheSchedulerSeesTheRequestsCorrelationID(t *testing.T) {

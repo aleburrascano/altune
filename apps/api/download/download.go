@@ -16,6 +16,8 @@ type (
 	Verification = core.Verification
 	JobRecord    = core.JobRecord
 
+	ScheduleOutcome = core.ScheduleOutcome
+
 	TrackLibrary    = ports.TrackLibrary
 	StatusRules     = ports.StatusRules
 	InPlaceVerdicts = ports.InPlaceVerdicts
@@ -54,6 +56,13 @@ type (
 	Deps              = wiring.Deps
 	SourceDeps        = wiring.SourceDeps
 	Module            = wiring.Module
+)
+
+const (
+	ScheduleAccepted     = core.ScheduleAccepted
+	ScheduleJobInFlight  = core.ScheduleJobInFlight
+	ScheduleShuttingDown = core.ScheduleShuttingDown
+	SchedulePaused       = core.SchedulePaused
 )
 
 var (

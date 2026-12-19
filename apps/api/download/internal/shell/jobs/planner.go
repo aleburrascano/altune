@@ -6,14 +6,13 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 )
 
 type UpgradeScheduler interface {
-	ScheduleUpgrade(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error
+	ScheduleUpgrade(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error)
 }
 
 type ReplacementPlanner struct {
@@ -68,21 +67,24 @@ func (p *ReplacementPlanner) PlanNext(ctx context.Context) error {
 }
 
 func (p *ReplacementPlanner) schedule(ctx context.Context, candidate core.UpgradeCandidate) error {
-	err := p.scheduler.ScheduleUpgrade(ctx, candidate.UserID, candidate.TrackID)
-	if errors.Is(err, core.ErrAcquisitionPaused) {
-		slog.InfoContext(ctx, "acquisition.upgrade_planning_paused")
-		return nil
-	}
-	if errors.Is(err, core.ErrTrackJobInFlight) {
-		slog.InfoContext(ctx, "acquisition.upgrade_skipped_job_in_flight", logging.KeyTrackID, candidate.TrackID.String())
-		return nil
-	}
+	outcome, err := p.scheduler.ScheduleUpgrade(ctx, candidate.UserID, candidate.TrackID)
 	if err != nil {
 		return fmt.Errorf("schedule upgrade of track %s: %w", candidate.TrackID, err)
 	}
-	slog.InfoContext(ctx, "acquisition.upgrade_scheduled",
-		logging.KeyTrackID, candidate.TrackID.String(), "grade", candidate.Grade)
-	return nil
+	switch outcome {
+	case core.ScheduleAccepted:
+		slog.InfoContext(ctx, "acquisition.upgrade_scheduled",
+			logging.KeyTrackID, candidate.TrackID.String(), "grade", candidate.Grade)
+		return nil
+	case core.SchedulePaused:
+		slog.InfoContext(ctx, "acquisition.upgrade_planning_paused")
+		return nil
+	case core.ScheduleJobInFlight:
+		slog.InfoContext(ctx, "acquisition.upgrade_skipped_job_in_flight", logging.KeyTrackID, candidate.TrackID.String())
+		return nil
+	case core.ScheduleShuttingDown:
+	}
+	return fmt.Errorf("schedule upgrade of track %s: %s", candidate.TrackID, outcome)
 }
 
 func PlanInterval(perHour int) time.Duration {
