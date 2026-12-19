@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"context"
 	"errors"
@@ -20,14 +20,14 @@ type VerifyInput struct {
 
 const linkInvalid = "Email link is invalid or has expired"
 
-func kindsFor(verifyType string) ([]domain.OneTimeKind, error) {
+func kindsFor(verifyType string) ([]core.OneTimeKind, error) {
 	switch verifyType {
 	case typeSignup:
-		return []domain.OneTimeKind{domain.OneTimeConfirmation}, nil
+		return []core.OneTimeKind{core.OneTimeConfirmation}, nil
 	case typeRecovery:
-		return []domain.OneTimeKind{domain.OneTimeRecovery}, nil
+		return []core.OneTimeKind{core.OneTimeRecovery}, nil
 	case typeEmail:
-		return []domain.OneTimeKind{domain.OneTimeConfirmation, domain.OneTimeRecovery}, nil
+		return []core.OneTimeKind{core.OneTimeConfirmation, core.OneTimeRecovery}, nil
 	}
 	return nil, rejectValidation("Unsupported verification type")
 }
@@ -39,33 +39,33 @@ type Verification struct {
 	account   *Account
 }
 
-func (s *Verification) consume(ctx context.Context, tx ports.Tx, hash domain.TokenHash, verifyType string) (domain.User, domain.OneTimeKind, error) {
+func (s *Verification) consume(ctx context.Context, tx ports.Tx, hash core.TokenHash, verifyType string) (core.User, core.OneTimeKind, error) {
 	kinds, err := kindsFor(verifyType)
 	if err != nil {
-		return domain.User{}, "", err
+		return core.User{}, "", err
 	}
 	token, err := findOneTime(ctx, tx, kinds, hash)
-	if errors.Is(err, domain.ErrNotFound) {
-		return domain.User{}, "", domain.Reject(domain.KindOTPExpired, linkInvalid)
+	if errors.Is(err, core.ErrNotFound) {
+		return core.User{}, "", core.Reject(core.KindOTPExpired, linkInvalid)
 	}
 	if err != nil {
-		return domain.User{}, "", fmt.Errorf("find one-time token: %w", err)
+		return core.User{}, "", fmt.Errorf("find one-time token: %w", err)
 	}
 	user, err := s.sessions.loadUser(ctx, tx, token.UserID)
 	if err != nil {
-		return domain.User{}, "", err
+		return core.User{}, "", err
 	}
 	if user.Banned(s.Now()) {
-		return domain.User{}, "", domain.Reject(domain.KindBanned, "User is banned")
+		return core.User{}, "", core.Reject(core.KindBanned, "User is banned")
 	}
 	sentAt := user.RecoverySentAt
-	if token.Kind == domain.OneTimeConfirmation {
+	if token.Kind == core.OneTimeConfirmation {
 		sentAt = user.ConfirmationSentAt
 	}
 	if sentAt == nil || s.Now().After(sentAt.Add(s.Settings.OTPTTL)) {
-		return domain.User{}, "", domain.Reject(domain.KindOTPExpired, linkInvalid)
+		return core.User{}, "", core.Reject(core.KindOTPExpired, linkInvalid)
 	}
-	if token.Kind == domain.OneTimeConfirmation {
+	if token.Kind == core.OneTimeConfirmation {
 		user, err = s.account.confirm(ctx, tx, user)
 		return user, token.Kind, err
 	}
@@ -73,23 +73,23 @@ func (s *Verification) consume(ctx context.Context, tx ports.Tx, hash domain.Tok
 	return user, token.Kind, err
 }
 
-func findOneTime(ctx context.Context, tx ports.Tx, kinds []domain.OneTimeKind, hash domain.TokenHash) (domain.OneTimeToken, error) {
-	candidates := []domain.TokenHash{hash}
+func findOneTime(ctx context.Context, tx ports.Tx, kinds []core.OneTimeKind, hash core.TokenHash) (core.OneTimeToken, error) {
+	candidates := []core.TokenHash{hash}
 	if !strings.HasPrefix(string(hash), pkcePrefix) {
-		candidates = append(candidates, domain.TokenHash(pkcePrefix+string(hash)))
+		candidates = append(candidates, core.TokenHash(pkcePrefix+string(hash)))
 	}
 	for _, kind := range kinds {
 		for _, candidate := range candidates {
 			token, err := tx.OneTimeTokens().ByHash(ctx, kind, candidate)
-			if !errors.Is(err, domain.ErrNotFound) {
+			if !errors.Is(err, core.ErrNotFound) {
 				return token, err
 			}
 		}
 	}
-	return domain.OneTimeToken{}, domain.ErrNotFound
+	return core.OneTimeToken{}, core.ErrNotFound
 }
 
-func (s *Verification) recovered(ctx context.Context, tx ports.Tx, user domain.User) (domain.User, error) {
+func (s *Verification) recovered(ctx context.Context, tx ports.Tx, user core.User) (core.User, error) {
 	user.RecoveryToken = ""
 	if err := tx.Users().Save(ctx, user); err != nil {
 		return user, fmt.Errorf("clear recovery token: %w", err)
@@ -115,7 +115,7 @@ func (s *Verification) VerifyToken(ctx context.Context, in VerifyInput, c Client
 		if err != nil {
 			return err
 		}
-		grant, err = s.sessions.issue(ctx, tx, user, domain.MethodOTP, c)
+		grant, err = s.sessions.issue(ctx, tx, user, core.MethodOTP, c)
 		return err
 	})
 	if err != nil {
@@ -124,7 +124,7 @@ func (s *Verification) VerifyToken(ctx context.Context, in VerifyInput, c Client
 	return grant, nil
 }
 
-func (s *Verification) verifyHash(in VerifyInput) (domain.TokenHash, error) {
+func (s *Verification) verifyHash(in VerifyInput) (core.TokenHash, error) {
 	if in.Type == "" {
 		return "", rejectValidation("Verify requires a verification type")
 	}
@@ -136,16 +136,16 @@ func (s *Verification) verifyHash(in VerifyInput) (domain.TokenHash, error) {
 	}
 	email, err := normalizeEmail(in.Email)
 	if err != nil {
-		return "", domain.Reject(domain.KindValidation, "Invalid email format")
+		return "", core.Reject(core.KindValidation, "Invalid email format")
 	}
 	return hashOTP(email, in.Token), nil
 }
 
-func hashOnly(in VerifyInput) (domain.TokenHash, error) {
+func hashOnly(in VerifyInput) (core.TokenHash, error) {
 	if in.Email != "" || in.RedirectTo != "" {
 		return "", rejectValidation("Only the token_hash and type should be provided")
 	}
-	return domain.TokenHash(in.TokenHash), nil
+	return core.TokenHash(in.TokenHash), nil
 }
 
 type VerifyRedirect struct {
@@ -163,7 +163,7 @@ func (s *Verification) VerifyLink(ctx context.Context, in VerifyInput, c Client)
 	}
 	var redirect string
 	err := s.Store.Do(ctx, func(tx ports.Tx) error {
-		user, kind, err := s.consume(ctx, tx, domain.TokenHash(in.Token), in.Type)
+		user, kind, err := s.consume(ctx, tx, core.TokenHash(in.Token), in.Type)
 		if err != nil {
 			return err
 		}
@@ -173,7 +173,7 @@ func (s *Verification) VerifyLink(ctx context.Context, in VerifyInput, c Client)
 	if err == nil {
 		return VerifyRedirect{URL: redirect}, nil
 	}
-	var rejection *domain.RejectionError
+	var rejection *core.RejectionError
 	if errors.As(err, &rejection) {
 		return VerifyRedirect{URL: errorRedirect(target, rejection, flow)}, nil
 	}
@@ -188,8 +188,8 @@ const (
 )
 
 type linkOutcome struct {
-	user       domain.User
-	kind       domain.OneTimeKind
+	user       core.User
+	kind       core.OneTimeKind
 	flow       linkFlow
 	target     string
 	verifyType string
@@ -199,7 +199,7 @@ func (s *Verification) linkOutcome(ctx context.Context, tx ports.Tx, o linkOutco
 	if o.flow == flowPKCE {
 		return s.pkceOutcome(ctx, tx, o)
 	}
-	grant, err := s.sessions.issue(ctx, tx, o.user, domain.MethodOTP, c)
+	grant, err := s.sessions.issue(ctx, tx, o.user, core.MethodOTP, c)
 	if err != nil {
 		return "", err
 	}
@@ -207,13 +207,13 @@ func (s *Verification) linkOutcome(ctx context.Context, tx ports.Tx, o linkOutco
 }
 
 func (s *Verification) pkceOutcome(ctx context.Context, tx ports.Tx, o linkOutcome) (string, error) {
-	flowKind := domain.FlowRecovery
-	if o.kind == domain.OneTimeConfirmation {
-		flowKind = domain.FlowSignup
+	flowKind := core.FlowRecovery
+	if o.kind == core.OneTimeConfirmation {
+		flowKind = core.FlowSignup
 	}
 	flow, err := tx.Flows().LatestForUser(ctx, o.user.ID, flowKind)
-	if errors.Is(err, domain.ErrNotFound) {
-		return "", domain.Reject(domain.KindFlowNotFound, "No associated flow state found.")
+	if errors.Is(err, core.ErrNotFound) {
+		return "", core.Reject(core.KindFlowNotFound, "No associated flow state found.")
 	}
 	if err != nil {
 		return "", fmt.Errorf("find flow state: %w", err)
@@ -249,7 +249,7 @@ func fragmentURL(target string, q url.Values) string {
 	return u.String()
 }
 
-func codeURL(target string, code domain.AuthCode) string {
+func codeURL(target string, code core.AuthCode) string {
 	u, err := url.Parse(target)
 	if err != nil {
 		return target
@@ -260,14 +260,14 @@ func codeURL(target string, code domain.AuthCode) string {
 	return u.String()
 }
 
-var oauthErrorNames = map[domain.Kind]string{
-	domain.KindBanned:         "access_denied",
-	domain.KindSignupDisabled: "access_denied",
-	domain.KindOTPExpired:     "access_denied",
-	domain.KindUnexpected:     "server_error",
+var oauthErrorNames = map[core.Kind]string{
+	core.KindBanned:         "access_denied",
+	core.KindSignupDisabled: "access_denied",
+	core.KindOTPExpired:     "access_denied",
+	core.KindUnexpected:     "server_error",
 }
 
-func errorRedirect(target string, r *domain.RejectionError, flow linkFlow) string {
+func errorRedirect(target string, r *core.RejectionError, flow linkFlow) string {
 	u, err := url.Parse(target)
 	if err != nil {
 		return target

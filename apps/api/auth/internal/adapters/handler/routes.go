@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
-	"altune/api/auth/internal/service"
+	"altune/api/auth/internal/shell"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -32,7 +32,7 @@ type Limits struct {
 }
 
 type Handler struct {
-	svc     *service.Service
+	svc     *shell.Service
 	cookies sessionCookies
 	signIn  ports.Limiter
 	signUp  ports.Limiter
@@ -42,7 +42,7 @@ type Handler struct {
 
 var errServiceRequired = errors.New("auth: the handler needs a service and a clock")
 
-func New(svc *service.Service, limits Limits, now clock.Func) (*Handler, error) {
+func New(svc *shell.Service, limits Limits, now clock.Func) (*Handler, error) {
 	if svc == nil || now == nil {
 		return nil, errServiceRequired
 	}
@@ -173,8 +173,8 @@ func decodeFailure(err error) error {
 	return badJSON()
 }
 
-func clientOf(r *http.Request) service.Client {
-	return service.Client{UserAgent: r.UserAgent(), IP: requestuser.ClientKey(r)}
+func clientOf(r *http.Request) shell.Client {
+	return shell.Client{UserAgent: r.UserAgent(), IP: requestuser.ClientKey(r)}
 }
 
 func bearer(r *http.Request) string {
@@ -186,7 +186,7 @@ func bearer(r *http.Request) string {
 	return strings.TrimSpace(token)
 }
 
-func (h *Handler) allow(w http.ResponseWriter, limiter ports.Limiter, kind domain.Kind, keys ...string) bool {
+func (h *Handler) allow(w http.ResponseWriter, limiter ports.Limiter, kind core.Kind, keys ...string) bool {
 	for _, key := range keys {
 		if ok, wait := limiter.Allow(key); !ok {
 			writeRateLimited(w, kind, wait)
@@ -224,7 +224,7 @@ func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
 	case GrantTypeNamePKCE:
 		h.codeGrant(w, r)
 	default:
-		writeError(w, r, domain.Reject(domain.KindInvalidCredentials, "unsupported_grant_type"))
+		writeError(w, r, core.Reject(core.KindInvalidCredentials, "unsupported_grant_type"))
 	}
 }
 
@@ -234,7 +234,7 @@ func (h *Handler) passwordGrant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if !h.allow(w, h.signIn, domain.KindRateLimited, ipKey(r), accountKey(in.Email)) {
+	if !h.allow(w, h.signIn, core.KindRateLimited, ipKey(r), accountKey(in.Email)) {
 		return
 	}
 	grant, err := h.svc.Credentials.SignInPassword(r.Context(), in.Email, in.Password, clientOf(r))
@@ -256,7 +256,7 @@ func (h *Handler) refreshGrant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if !h.allow(w, h.signIn, domain.KindRateLimited, credentialKey(r, "refresh", token)) {
+	if !h.allow(w, h.signIn, core.KindRateLimited, credentialKey(r, "refresh", token)) {
 		return
 	}
 	grant, err := h.svc.Sessions.Refresh(r.Context(), token, clientOf(r))
@@ -273,7 +273,7 @@ func (h *Handler) codeGrant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if !h.allow(w, h.signIn, domain.KindRateLimited, credentialKey(r, "code", in.AuthCode)) {
+	if !h.allow(w, h.signIn, core.KindRateLimited, credentialKey(r, "code", in.AuthCode)) {
 		return
 	}
 	grant, err := h.svc.OAuth.ExchangeCode(r.Context(), in.AuthCode, in.CodeVerifier, clientOf(r))
@@ -290,16 +290,16 @@ func (h *Handler) signUpHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if !h.allow(w, h.signUp, domain.KindRateLimited, ipKey(r), accountKey(in.Email)) {
+	if !h.allow(w, h.signUp, core.KindRateLimited, ipKey(r), accountKey(in.Email)) {
 		return
 	}
-	challenge, err := service.ParseChallenge(in.CodeChallenge, in.CodeChallengeMethod)
+	challenge, err := shell.ParseChallenge(in.CodeChallenge, in.CodeChallengeMethod)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	result, err := h.svc.SignUps.SignUp(r.Context(), service.SignUpInput{
-		Email: in.Email, Password: in.Password, Data: domain.Metadata(in.Data), Challenge: challenge, RedirectTo: httpserver.QueryString(r, "redirect_to"),
+	result, err := h.svc.SignUps.SignUp(r.Context(), shell.SignUpInput{
+		Email: in.Email, Password: in.Password, Data: core.Metadata(in.Data), Challenge: challenge, RedirectTo: httpserver.QueryString(r, "redirect_to"),
 	}, clientOf(r))
 	if err != nil {
 		writeError(w, r, err)
@@ -318,10 +318,10 @@ func (h *Handler) recoverHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if !h.allow(w, h.reset, domain.KindEmailRateLimited, ipKey(r), accountKey(in.Email)) {
+	if !h.allow(w, h.reset, core.KindEmailRateLimited, ipKey(r), accountKey(in.Email)) {
 		return
 	}
-	challenge, err := service.ParseChallenge(in.CodeChallenge, in.CodeChallengeMethod)
+	challenge, err := shell.ParseChallenge(in.CodeChallenge, in.CodeChallengeMethod)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -354,7 +354,7 @@ func (h *Handler) putUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	user, err := h.svc.Account.UpdateUser(r.Context(), caller, service.UpdateInput{Email: in.Email, Password: in.Password, Data: domain.Metadata(in.Data)})
+	user, err := h.svc.Account.UpdateUser(r.Context(), caller, shell.UpdateInput{Email: in.Email, Password: in.Password, Data: core.Metadata(in.Data)})
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -363,7 +363,7 @@ func (h *Handler) putUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	scope, err := service.ParseScope(httpserver.QueryString(r, "scope"))
+	scope, err := shell.ParseScope(httpserver.QueryString(r, "scope"))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -385,7 +385,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
-	challenge, err := service.ParseChallenge(httpserver.QueryString(r, "code_challenge"), httpserver.QueryString(r, "code_challenge_method"))
+	challenge, err := shell.ParseChallenge(httpserver.QueryString(r, "code_challenge"), httpserver.QueryString(r, "code_challenge_method"))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -399,7 +399,7 @@ func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
-	target, err := h.svc.OAuth.Callback(r.Context(), service.CallbackInput{
+	target, err := h.svc.OAuth.Callback(r.Context(), shell.CallbackInput{
 		State:            httpserver.QueryString(r, "state"),
 		Code:             httpserver.QueryString(r, "code"),
 		ProviderError:    httpserver.QueryString(r, "error"),
@@ -413,10 +413,10 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) verifyLink(w http.ResponseWriter, r *http.Request) {
-	if !h.allow(w, h.verify, domain.KindRateLimited, ipKey(r)) {
+	if !h.allow(w, h.verify, core.KindRateLimited, ipKey(r)) {
 		return
 	}
-	result, err := h.svc.Verification.VerifyLink(r.Context(), service.VerifyInput{
+	result, err := h.svc.Verification.VerifyLink(r.Context(), shell.VerifyInput{
 		Type:       httpserver.QueryString(r, "type"),
 		Token:      httpserver.QueryString(r, "token"),
 		RedirectTo: httpserver.QueryString(r, "redirect_to"),
@@ -434,10 +434,10 @@ func (h *Handler) verifyPost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if !h.allow(w, h.verify, domain.KindRateLimited, verifyKeys(r, in.Email)...) {
+	if !h.allow(w, h.verify, core.KindRateLimited, verifyKeys(r, in.Email)...) {
 		return
 	}
-	grant, err := h.svc.Verification.VerifyToken(r.Context(), service.VerifyInput{
+	grant, err := h.svc.Verification.VerifyToken(r.Context(), shell.VerifyInput{
 		Type: string(in.Type), Token: in.Token, TokenHash: in.TokenHash, Email: in.Email, RedirectTo: in.RedirectTo,
 	}, clientOf(r))
 	if err != nil {

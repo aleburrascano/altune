@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"altune/api/shared/database"
 	"context"
@@ -54,17 +54,17 @@ func mapErr(op string, err error) error {
 		return nil
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.ErrNotFound
+		return core.ErrNotFound
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
-		return domain.ErrConflict
+		return core.ErrConflict
 	}
 	return fmt.Errorf("%s: %w", op, err)
 }
 
-func decodeMetadata(raw []byte) (domain.Metadata, error) {
-	meta := domain.Metadata{}
+func decodeMetadata(raw []byte) (core.Metadata, error) {
+	meta := core.Metadata{}
 	if len(raw) == 0 {
 		return meta, nil
 	}
@@ -74,7 +74,7 @@ func decodeMetadata(raw []byte) (domain.Metadata, error) {
 	return meta, nil
 }
 
-func encodeMetadata(meta domain.Metadata) ([]byte, error) {
+func encodeMetadata(meta core.Metadata) ([]byte, error) {
 	if meta == nil {
 		return []byte("{}"), nil
 	}

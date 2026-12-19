@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -16,13 +16,13 @@ type Passwords struct {
 
 func (s *Passwords) checkStrength(password string) error {
 	if len(password) > maxPasswordBytes {
-		return domain.Reject(domain.KindValidation, fmt.Sprintf("Password cannot be longer than %d characters", maxPasswordBytes))
+		return core.Reject(core.KindValidation, fmt.Sprintf("Password cannot be longer than %d characters", maxPasswordBytes))
 	}
 	reasons, messages := s.weaknesses(password)
 	if len(reasons) == 0 {
 		return nil
 	}
-	rejection := domain.Reject(domain.KindWeakPassword, strings.Join(messages, " "))
+	rejection := core.Reject(core.KindWeakPassword, strings.Join(messages, " "))
 	rejection.Reasons = reasons
 	return rejection
 }

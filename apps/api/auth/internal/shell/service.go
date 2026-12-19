@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -14,9 +14,9 @@ import (
 
 type Settings struct {
 	Issuer            string
-	Audience          domain.Audience
+	Audience          core.Audience
 	AccessTTL         time.Duration
-	DefaultRole       domain.Role
+	DefaultRole       core.Role
 	SiteURL           string
 	ExternalURL       string
 	RedirectAllowList []string
@@ -33,7 +33,7 @@ type Settings struct {
 }
 
 type Secrets interface {
-	RefreshToken() domain.Token
+	RefreshToken() core.Token
 	OTP(digits int) string
 }
 
@@ -61,7 +61,7 @@ type Service struct {
 }
 
 func rejectValidation(message string) error {
-	return domain.Reject(domain.KindValidation, message)
+	return core.Reject(core.KindValidation, message)
 }
 
 var errDepsIncomplete = errors.New("auth: the service needs a store, signer, mailer, provider, secrets, id source, clock, issuer, audience and positive lifetimes")
@@ -113,8 +113,8 @@ type TokenGrant struct {
 	AccessToken     string
 	ExpiresAt       time.Time
 	ExpiresIn       int
-	RefreshToken    domain.Token
-	User            domain.User
+	RefreshToken    core.Token
+	User            core.User
 	ProviderToken   string
 	ProviderRefresh string
 	WeakPassword    []string

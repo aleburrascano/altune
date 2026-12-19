@@ -1,13 +1,13 @@
 package memory
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"context"
 )
 
 type oneTimeRepo struct{ d *data }
 
-func (r oneTimeRepo) Replace(_ context.Context, token domain.OneTimeToken) error {
+func (r oneTimeRepo) Replace(_ context.Context, token core.OneTimeToken) error {
 	for hash, t := range r.d.oneTime {
 		if t.UserID == token.UserID && t.Kind == token.Kind {
 			delete(r.d.oneTime, hash)
@@ -17,14 +17,14 @@ func (r oneTimeRepo) Replace(_ context.Context, token domain.OneTimeToken) error
 	return nil
 }
 
-func (r oneTimeRepo) ByHash(_ context.Context, kind domain.OneTimeKind, hash domain.TokenHash) (domain.OneTimeToken, error) {
+func (r oneTimeRepo) ByHash(_ context.Context, kind core.OneTimeKind, hash core.TokenHash) (core.OneTimeToken, error) {
 	if t, ok := r.d.oneTime[hash]; ok && t.Kind == kind {
 		return t, nil
 	}
-	return domain.OneTimeToken{}, domain.ErrNotFound
+	return core.OneTimeToken{}, core.ErrNotFound
 }
 
-func (r oneTimeRepo) ClearForUser(_ context.Context, user domain.UserID) error {
+func (r oneTimeRepo) ClearForUser(_ context.Context, user core.UserID) error {
 	for hash, t := range r.d.oneTime {
 		if t.UserID == user {
 			delete(r.d.oneTime, hash)

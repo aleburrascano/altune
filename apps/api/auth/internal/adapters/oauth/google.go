@@ -1,7 +1,7 @@
 package oauth
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"altune/api/platform/outbound"
 	"context"
@@ -61,7 +61,7 @@ func NewGoogle(s Settings) (*Google, error) {
 
 func (g *Google) Enabled() bool { return true }
 
-func (g *Google) AuthorizeURL(state domain.FlowID) string {
+func (g *Google) AuthorizeURL(state core.FlowID) string {
 	q := url.Values{}
 	q.Set("client_id", g.s.ClientID)
 	q.Set("redirect_uri", g.s.RedirectURI)
@@ -108,7 +108,7 @@ func (g *Google) Exchange(ctx context.Context, code string) (ports.ProviderGrant
 	return ports.ProviderGrant{
 		AccessToken: token.AccessToken, RefreshToken: token.RefreshToken,
 		Profile: ports.ProviderProfile{
-			Subject: domain.ProviderSubject(profile.ID), Email: domain.Email(profile.Email), EmailVerified: profile.VerifiedEmail || profile.EmailVerified,
+			Subject: core.ProviderSubject(profile.ID), Email: core.Email(profile.Email), EmailVerified: profile.VerifiedEmail || profile.EmailVerified,
 			Name: profile.Name, Picture: profile.Picture,
 		},
 	}, nil
@@ -120,7 +120,7 @@ var errDisabled = errors.New("auth: Google sign-in is not configured")
 
 func (Disabled) Enabled() bool { return false }
 
-func (Disabled) AuthorizeURL(domain.FlowID) string { return "" }
+func (Disabled) AuthorizeURL(core.FlowID) string { return "" }
 
 func (Disabled) Exchange(context.Context, string) (ports.ProviderGrant, error) {
 	return ports.ProviderGrant{}, errDisabled

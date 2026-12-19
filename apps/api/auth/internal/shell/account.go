@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"context"
 	"errors"
@@ -12,8 +12,8 @@ import (
 )
 
 type Caller struct {
-	User    domain.User
-	Session domain.Session
+	User    core.User
+	Session core.Session
 }
 
 type Account struct {
@@ -24,11 +24,11 @@ type Account struct {
 
 func (s *Account) Authenticate(ctx context.Context, bearer string) (Caller, error) {
 	if bearer == "" {
-		return Caller{}, domain.Reject(domain.KindNoAuthorization, "This endpoint requires a valid Bearer token")
+		return Caller{}, core.Reject(core.KindNoAuthorization, "This endpoint requires a valid Bearer token")
 	}
 	claims, err := s.Signer.Verify(bearer, s.Now())
 	if err != nil {
-		return Caller{}, domain.Reject(domain.KindBadJWT, "invalid JWT: unable to parse or verify signature, "+err.Error())
+		return Caller{}, core.Reject(core.KindBadJWT, "invalid JWT: unable to parse or verify signature, "+err.Error())
 	}
 	if claims.Audience != s.Settings.Audience {
 		return Caller{}, rejectValidation("Token audience doesn't match request audience")
@@ -40,11 +40,11 @@ func (s *Account) Authenticate(ctx context.Context, bearer string) (Caller, erro
 			return forbidUnknownUser(err)
 		}
 		if user.Banned(s.Now()) {
-			return domain.Reject(domain.KindBanned, "User is banned")
+			return core.Reject(core.KindBanned, "User is banned")
 		}
 		session, err := tx.Sessions().ByID(ctx, claims.SessionID)
-		if errors.Is(err, domain.ErrNotFound) || claims.SessionID == "" {
-			return domain.Reject(domain.KindSessionNotFound, "Session from session_id claim in JWT does not exist")
+		if errors.Is(err, core.ErrNotFound) || claims.SessionID == "" {
+			return core.Reject(core.KindSessionNotFound, "Session from session_id claim in JWT does not exist")
 		}
 		if err != nil {
 			return fmt.Errorf("load session: %w", err)
@@ -59,8 +59,8 @@ func (s *Account) Authenticate(ctx context.Context, bearer string) (Caller, erro
 }
 
 func forbidUnknownUser(err error) error {
-	if kind, ok := domain.KindOf(err); ok && kind == domain.KindUserNotFound {
-		return domain.Reject(domain.KindUserNotFound, "User from sub claim in JWT does not exist")
+	if kind, ok := core.KindOf(err); ok && kind == core.KindUserNotFound {
+		return core.Reject(core.KindUserNotFound, "User from sub claim in JWT does not exist")
 	}
 	return err
 }
@@ -106,17 +106,17 @@ func (s *Account) Logout(ctx context.Context, caller Caller, scope LogoutScope) 
 type UpdateInput struct {
 	Email    string
 	Password *string
-	Data     domain.Metadata
+	Data     core.Metadata
 }
 
-func (s *Account) UpdateUser(ctx context.Context, caller Caller, in UpdateInput) (domain.User, error) {
+func (s *Account) UpdateUser(ctx context.Context, caller Caller, in UpdateInput) (core.User, error) {
 	if in.Email != "" && !strings.EqualFold(in.Email, string(caller.User.Email)) {
-		return domain.User{}, rejectValidation("Changing the email address is not supported")
+		return core.User{}, rejectValidation("Changing the email address is not supported")
 	}
 	if err := s.checkOptionalStrength(in.Password); err != nil {
-		return domain.User{}, err
+		return core.User{}, err
 	}
-	var updated domain.User
+	var updated core.User
 	err := s.Store.Do(ctx, func(tx ports.Tx) error {
 		user, err := s.sessions.loadUser(ctx, tx, caller.User.ID)
 		if err != nil {
@@ -129,7 +129,7 @@ func (s *Account) UpdateUser(ctx context.Context, caller Caller, in UpdateInput)
 		return err
 	})
 	if err != nil {
-		return domain.User{}, wrapStore(err)
+		return core.User{}, wrapStore(err)
 	}
 	return updated, nil
 }
@@ -141,14 +141,14 @@ func (s *Account) checkOptionalStrength(password *string) error {
 	return s.passwords.checkStrength(*password)
 }
 
-func (s *Account) changePassword(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session, password *string) (domain.User, error) {
+func (s *Account) changePassword(ctx context.Context, tx ports.Tx, user core.User, session core.Session, password *string) (core.User, error) {
 	if password == nil {
 		return user, nil
 	}
 	return s.replacePassword(ctx, tx, user, session, *password)
 }
 
-func (s *Account) changeMetadata(ctx context.Context, tx ports.Tx, user domain.User, incoming domain.Metadata) (domain.User, error) {
+func (s *Account) changeMetadata(ctx context.Context, tx ports.Tx, user core.User, incoming core.Metadata) (core.User, error) {
 	if incoming == nil {
 		return user, nil
 	}
@@ -159,12 +159,12 @@ func (s *Account) changeMetadata(ctx context.Context, tx ports.Tx, user domain.U
 	return user, nil
 }
 
-func (s *Account) replacePassword(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session, password string) (domain.User, error) {
+func (s *Account) replacePassword(ctx context.Context, tx ports.Tx, user core.User, session core.Session, password string) (core.User, error) {
 	if err := s.requireAAL2(ctx, tx, user, session); err != nil {
 		return user, err
 	}
 	if user.HasPassword() && bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) == nil {
-		return user, domain.Reject(domain.KindSamePassword, "New password should be different from the old password.")
+		return user, core.Reject(core.KindSamePassword, "New password should be different from the old password.")
 	}
 	hash, err := s.passwords.hashPassword(password)
 	if err != nil {
@@ -185,8 +185,8 @@ func (s *Account) replacePassword(ctx context.Context, tx ports.Tx, user domain.
 	return user, nil
 }
 
-func (s *Account) requireAAL2(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session) error {
-	if session.AAL == domain.AAL2 {
+func (s *Account) requireAAL2(ctx context.Context, tx ports.Tx, user core.User, session core.Session) error {
+	if session.AAL == core.AAL2 {
 		return nil
 	}
 	enrolled, err := tx.Users().HasVerifiedFactor(ctx, user.ID)
@@ -194,12 +194,12 @@ func (s *Account) requireAAL2(ctx context.Context, tx ports.Tx, user domain.User
 		return fmt.Errorf("check second factor: %w", err)
 	}
 	if enrolled {
-		return domain.Reject(domain.KindInsufficientAAL, "AAL2 session is required to update email or password when MFA is enabled.")
+		return core.Reject(core.KindInsufficientAAL, "AAL2 session is required to update email or password when MFA is enabled.")
 	}
 	return nil
 }
 
-func (s *Account) confirm(ctx context.Context, tx ports.Tx, user domain.User) (domain.User, error) {
+func (s *Account) confirm(ctx context.Context, tx ports.Tx, user core.User) (core.User, error) {
 	now := s.Now().UTC()
 	user.EmailConfirmedAt = &now
 	user.ConfirmationToken = ""
@@ -215,7 +215,7 @@ func (s *Account) confirm(ctx context.Context, tx ports.Tx, user domain.User) (d
 		return user, fmt.Errorf("load identities: %w", err)
 	}
 	for i, identity := range identities {
-		if identity.Provider != domain.ProviderEmail {
+		if identity.Provider != core.ProviderEmail {
 			continue
 		}
 		identity.Data = identity.Data.With("email_verified", []byte("true"))

@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"context"
 	"encoding/json"
@@ -26,9 +26,9 @@ func (s *OAuth) Authorize(ctx context.Context, provider string, challenge Challe
 	if !challenge.Present() {
 		return "", rejectValidation(challengeRequired)
 	}
-	flow := domain.FlowState{
-		ID: domain.FlowID(s.IDs.NewString()), AuthCode: domain.AuthCode(s.IDs.NewString()), CodeChallenge: challenge.Value,
-		Provider: googleName, Kind: domain.FlowOAuth, Referrer: s.redirects.RedirectTarget(redirectTo), CreatedAt: s.Now().UTC(),
+	flow := core.FlowState{
+		ID: core.FlowID(s.IDs.NewString()), AuthCode: core.AuthCode(s.IDs.NewString()), CodeChallenge: challenge.Value,
+		Provider: googleName, Kind: core.FlowOAuth, Referrer: s.redirects.RedirectTarget(redirectTo), CreatedAt: s.Now().UTC(),
 	}
 	err := s.Store.Do(ctx, func(tx ports.Tx) error { return tx.Flows().Create(ctx, flow) })
 	if err != nil {
@@ -51,14 +51,14 @@ func (s *OAuth) Callback(ctx context.Context, in CallbackInput) (string, error) 
 	}
 	target := s.redirects.RedirectTarget(flow.Referrer)
 	if in.ProviderError != "" {
-		return s.callbackFailure(target, domain.Reject(domain.KindBadOAuthCallback, in.ProviderErrorMsg))
+		return s.callbackFailure(target, core.Reject(core.KindBadOAuthCallback, in.ProviderErrorMsg))
 	}
 	if in.Code == "" {
-		return s.callbackFailure(target, domain.Reject(domain.KindBadOAuthCallback, "OAuth callback with missing authorization code missing"))
+		return s.callbackFailure(target, core.Reject(core.KindBadOAuthCallback, "OAuth callback with missing authorization code missing"))
 	}
 	grant, err := s.Provider.Exchange(ctx, in.Code)
 	if err != nil {
-		return s.callbackFailure(target, domain.Reject(domain.KindUnexpected, "Unable to exchange external code"))
+		return s.callbackFailure(target, core.Reject(core.KindUnexpected, "Unable to exchange external code"))
 	}
 	err = s.Store.Do(ctx, func(tx ports.Tx) error { return s.completeFlow(ctx, tx, flow, grant) })
 	if err != nil {
@@ -68,45 +68,45 @@ func (s *OAuth) Callback(ctx context.Context, in CallbackInput) (string, error) 
 }
 
 func (s *OAuth) callbackFailure(target string, err error) (string, error) {
-	var rejection *domain.RejectionError
+	var rejection *core.RejectionError
 	if errors.As(err, &rejection) {
 		return errorRedirect(target, rejection, flowPKCE), nil
 	}
 	return "", wrapStore(err)
 }
 
-func (s *OAuth) openFlow(ctx context.Context, state string) (domain.FlowState, error) {
+func (s *OAuth) openFlow(ctx context.Context, state string) (core.FlowState, error) {
 	if state == "" {
-		return domain.FlowState{}, domain.Reject(domain.KindBadOAuthCallback, "OAuth state parameter missing")
+		return core.FlowState{}, core.Reject(core.KindBadOAuthCallback, "OAuth state parameter missing")
 	}
-	var flow domain.FlowState
+	var flow core.FlowState
 	err := s.Store.Do(ctx, func(tx ports.Tx) error {
 		var err error
-		flow, err = tx.Flows().ByID(ctx, domain.FlowID(state))
+		flow, err = tx.Flows().ByID(ctx, core.FlowID(state))
 		return err
 	})
-	if errors.Is(err, domain.ErrNotFound) {
-		return flow, domain.Reject(domain.KindBadOAuthState, "OAuth state not found or expired")
+	if errors.Is(err, core.ErrNotFound) {
+		return flow, core.Reject(core.KindBadOAuthState, "OAuth state not found or expired")
 	}
 	if err != nil {
 		return flow, fmt.Errorf("find flow state: %w", err)
 	}
-	if flow.Kind != domain.FlowOAuth || s.flowExpired(flow) {
-		return flow, domain.Reject(domain.KindBadOAuthState, "OAuth state has expired")
+	if flow.Kind != core.FlowOAuth || s.flowExpired(flow) {
+		return flow, core.Reject(core.KindBadOAuthState, "OAuth state has expired")
 	}
 	if flow.UserID != "" {
-		return flow, domain.Reject(domain.KindBadOAuthState, "State has already been used")
+		return flow, core.Reject(core.KindBadOAuthState, "State has already been used")
 	}
 	return flow, nil
 }
 
-func (s *OAuth) completeFlow(ctx context.Context, tx ports.Tx, flow domain.FlowState, grant ports.ProviderGrant) error {
+func (s *OAuth) completeFlow(ctx context.Context, tx ports.Tx, flow core.FlowState, grant ports.ProviderGrant) error {
 	user, err := s.resolveExternal(ctx, tx, grant.Profile)
 	if err != nil {
 		return err
 	}
 	if user.Banned(s.Now()) {
-		return domain.Reject(domain.KindBanned, "User is banned")
+		return core.Reject(core.KindBanned, "User is banned")
 	}
 	issued := s.Now().UTC()
 	flow.UserID, flow.ProviderToken, flow.ProviderRefresh, flow.AuthCodeIssuedAt = user.ID, grant.AccessToken, grant.RefreshToken, &issued
@@ -116,12 +116,12 @@ func (s *OAuth) completeFlow(ctx context.Context, tx ports.Tx, flow domain.FlowS
 	return nil
 }
 
-func profileData(p ports.ProviderProfile) domain.Metadata {
+func profileData(p ports.ProviderProfile) core.Metadata {
 	verified := "false"
 	if p.EmailVerified {
 		verified = "true"
 	}
-	fields := domain.Metadata{
+	fields := core.Metadata{
 		"iss": quoted("https://accounts.google.com"), "sub": quoted(string(p.Subject)), "provider_id": quoted(string(p.Subject)),
 		"email": quoted(string(p.Email)), "email_verified": []byte(verified),
 	}
@@ -134,33 +134,33 @@ func profileData(p ports.ProviderProfile) domain.Metadata {
 	return fields
 }
 
-func (s *OAuth) resolveExternal(ctx context.Context, tx ports.Tx, p ports.ProviderProfile) (domain.User, error) {
+func (s *OAuth) resolveExternal(ctx context.Context, tx ports.Tx, p ports.ProviderProfile) (core.User, error) {
 	if p.Subject == "" || p.Email == "" {
-		return domain.User{}, domain.Reject(domain.KindUnexpected, "Error getting user email from external provider")
+		return core.User{}, core.Reject(core.KindUnexpected, "Error getting user email from external provider")
 	}
-	p.Email = domain.Email(strings.ToLower(string(p.Email)))
-	identity, err := tx.Identities().ByProvider(ctx, domain.ProviderGoogle, p.Subject)
+	p.Email = core.Email(strings.ToLower(string(p.Email)))
+	identity, err := tx.Identities().ByProvider(ctx, core.ProviderGoogle, p.Subject)
 	if err == nil {
 		return s.refreshExternal(ctx, tx, identity, p)
 	}
-	if !errors.Is(err, domain.ErrNotFound) {
-		return domain.User{}, fmt.Errorf("find identity: %w", err)
+	if !errors.Is(err, core.ErrNotFound) {
+		return core.User{}, fmt.Errorf("find identity: %w", err)
 	}
 	existing, err := tx.Users().ByEmailIdentity(ctx, s.Settings.Audience, p.Email)
 	if err == nil {
 		return s.linkExternal(ctx, tx, existing, p)
 	}
-	if !errors.Is(err, domain.ErrNotFound) {
-		return domain.User{}, fmt.Errorf("find user by email: %w", err)
+	if !errors.Is(err, core.ErrNotFound) {
+		return core.User{}, fmt.Errorf("find user by email: %w", err)
 	}
 	return s.createExternal(ctx, tx, p)
 }
 
-func (s *OAuth) refreshExternal(ctx context.Context, tx ports.Tx, identity domain.Identity, p ports.ProviderProfile) (domain.User, error) {
+func (s *OAuth) refreshExternal(ctx context.Context, tx ports.Tx, identity core.Identity, p ports.ProviderProfile) (core.User, error) {
 	now := s.Now().UTC()
 	identity.Data, identity.LastSignInAt = profileData(p), &now
 	if err := tx.Identities().Save(ctx, identity); err != nil {
-		return domain.User{}, fmt.Errorf("update identity: %w", err)
+		return core.User{}, fmt.Errorf("update identity: %w", err)
 	}
 	user, err := s.sessions.loadUser(ctx, tx, identity.UserID)
 	if err != nil {
@@ -170,12 +170,12 @@ func (s *OAuth) refreshExternal(ctx context.Context, tx ports.Tx, identity domai
 	return user, s.saveProviders(ctx, tx, user)
 }
 
-func (s *OAuth) linkExternal(ctx context.Context, tx ports.Tx, existing domain.User, p ports.ProviderProfile) (domain.User, error) {
+func (s *OAuth) linkExternal(ctx context.Context, tx ports.Tx, existing core.User, p ports.ProviderProfile) (core.User, error) {
 	if !p.EmailVerified {
-		return domain.User{}, domain.Reject(domain.KindEmailExists, "Unverified email with google already belongs to an existing account. Sign in to that account to link google")
+		return core.User{}, core.Reject(core.KindEmailExists, "Unverified email with google already belongs to an existing account. Sign in to that account to link google")
 	}
 	if err := s.addIdentity(ctx, tx, existing.ID, p); err != nil {
-		return domain.User{}, err
+		return core.User{}, err
 	}
 	user, err := s.sessions.loadUser(ctx, tx, existing.ID)
 	if err != nil {
@@ -188,24 +188,24 @@ func (s *OAuth) linkExternal(ctx context.Context, tx ports.Tx, existing domain.U
 	return user, s.saveProviders(ctx, tx, user)
 }
 
-func (s *OAuth) confirmIfNeeded(ctx context.Context, tx ports.Tx, user domain.User) (domain.User, error) {
+func (s *OAuth) confirmIfNeeded(ctx context.Context, tx ports.Tx, user core.User) (core.User, error) {
 	if user.Confirmed() {
 		return user, nil
 	}
 	return s.account.confirm(ctx, tx, user)
 }
 
-func (s *OAuth) createExternal(ctx context.Context, tx ports.Tx, p ports.ProviderProfile) (domain.User, error) {
+func (s *OAuth) createExternal(ctx context.Context, tx ports.Tx, p ports.ProviderProfile) (core.User, error) {
 	if !s.Settings.SignupEnabled {
-		return domain.User{}, domain.Reject(domain.KindSignupDisabled, "Signups not allowed for this instance")
+		return core.User{}, core.Reject(core.KindSignupDisabled, "Signups not allowed for this instance")
 	}
 	if !p.EmailVerified {
-		return domain.User{}, domain.Reject(domain.KindProviderEmailUnknown, "Unverified email with google. Verify the email with google in order to sign in")
+		return core.User{}, core.Reject(core.KindProviderEmailUnknown, "Unverified email with google. Verify the email with google in order to sign in")
 	}
 	now := s.Now().UTC()
-	user := domain.User{
-		ID: domain.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Role: s.Settings.DefaultRole, Email: p.Email,
-		EmailConfirmedAt: &now, AppMeta: domain.Metadata{}, UserMeta: profileData(p), CreatedAt: now, UpdatedAt: now,
+	user := core.User{
+		ID: core.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Role: s.Settings.DefaultRole, Email: p.Email,
+		EmailConfirmedAt: &now, AppMeta: core.Metadata{}, UserMeta: profileData(p), CreatedAt: now, UpdatedAt: now,
 	}
 	if err := tx.Users().Create(ctx, user); err != nil {
 		return user, fmt.Errorf("create user: %w", err)
@@ -216,10 +216,10 @@ func (s *OAuth) createExternal(ctx context.Context, tx ports.Tx, p ports.Provide
 	return user, s.saveProviders(ctx, tx, user)
 }
 
-func (s *OAuth) addIdentity(ctx context.Context, tx ports.Tx, user domain.UserID, p ports.ProviderProfile) error {
+func (s *OAuth) addIdentity(ctx context.Context, tx ports.Tx, user core.UserID, p ports.ProviderProfile) error {
 	now := s.Now().UTC()
-	identity := domain.Identity{
-		ID: domain.IdentityID(s.IDs.NewString()), UserID: user, Provider: domain.ProviderGoogle, ProviderID: p.Subject,
+	identity := core.Identity{
+		ID: core.IdentityID(s.IDs.NewString()), UserID: user, Provider: core.ProviderGoogle, ProviderID: p.Subject,
 		Data: profileData(p), Email: p.Email, LastSignInAt: &now, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := tx.Identities().Create(ctx, identity); err != nil {
@@ -228,7 +228,7 @@ func (s *OAuth) addIdentity(ctx context.Context, tx ports.Tx, user domain.UserID
 	return nil
 }
 
-func (s *OAuth) saveProviders(ctx context.Context, tx ports.Tx, user domain.User) error {
+func (s *OAuth) saveProviders(ctx context.Context, tx ports.Tx, user core.User) error {
 	identities, err := tx.Identities().ByUser(ctx, user.ID)
 	if err != nil {
 		return fmt.Errorf("load identities: %w", err)
@@ -265,7 +265,7 @@ func (s *OAuth) ExchangeCode(ctx context.Context, code, verifier string, c Clien
 		if err != nil {
 			return err
 		}
-		if grant, err = s.sessions.issue(ctx, tx, user, domain.Method(flow.Kind), c); err != nil {
+		if grant, err = s.sessions.issue(ctx, tx, user, core.Method(flow.Kind), c); err != nil {
 			return err
 		}
 		grant.ProviderToken, grant.ProviderRefresh = flow.ProviderToken, flow.ProviderRefresh
@@ -277,24 +277,24 @@ func (s *OAuth) ExchangeCode(ctx context.Context, code, verifier string, c Clien
 	return grant, nil
 }
 
-func (s *OAuth) redeemable(ctx context.Context, tx ports.Tx, code, verifier string) (domain.FlowState, error) {
-	flow, err := tx.Flows().ByAuthCode(ctx, domain.AuthCode(code))
-	if errors.Is(err, domain.ErrNotFound) || flow.UserID == "" {
-		return flow, domain.Reject(domain.KindFlowNotFound, "invalid flow state, no valid flow state found")
+func (s *OAuth) redeemable(ctx context.Context, tx ports.Tx, code, verifier string) (core.FlowState, error) {
+	flow, err := tx.Flows().ByAuthCode(ctx, core.AuthCode(code))
+	if errors.Is(err, core.ErrNotFound) || flow.UserID == "" {
+		return flow, core.Reject(core.KindFlowNotFound, "invalid flow state, no valid flow state found")
 	}
 	if err != nil {
 		return flow, fmt.Errorf("find flow state: %w", err)
 	}
 	if s.flowExpired(flow) {
-		return flow, domain.Reject(domain.KindFlowExpired, "invalid flow state, flow state has expired")
+		return flow, core.Reject(core.KindFlowExpired, "invalid flow state, flow state has expired")
 	}
 	if !(Challenge{Value: flow.CodeChallenge, S256: true}).Verify(verifier) {
-		return flow, domain.Reject(domain.KindBadCodeVerifier, "code challenge does not match previously saved code verifier")
+		return flow, core.Reject(core.KindBadCodeVerifier, "code challenge does not match previously saved code verifier")
 	}
 	return flow, nil
 }
 
-func (s *OAuth) flowExpired(flow domain.FlowState) bool {
+func (s *OAuth) flowExpired(flow core.FlowState) bool {
 	started := flow.CreatedAt
 	if flow.AuthCodeIssuedAt != nil {
 		started = *flow.AuthCodeIssuedAt

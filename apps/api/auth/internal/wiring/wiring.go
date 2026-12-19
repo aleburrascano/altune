@@ -8,7 +8,7 @@ import (
 	"altune/api/auth/internal/adapters/randomcodes"
 	"altune/api/auth/internal/adapters/signing"
 	"altune/api/auth/internal/ports"
-	"altune/api/auth/internal/service"
+	"altune/api/auth/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"errors"
@@ -34,7 +34,7 @@ type MailSettings struct {
 }
 
 type Settings struct {
-	Service         service.Settings
+	Service         shell.Settings
 	JWTKeys         string
 	JWTSecret       string
 	Google          GoogleSettings
@@ -67,7 +67,7 @@ func New(d Deps) (http.Handler, error) {
 	return h.Routes(), nil
 }
 
-func NewService(d Deps) (*service.Service, error) {
+func NewService(d Deps) (*shell.Service, error) {
 	if (d.Pool == nil && d.Store == nil) || d.Transport == nil || d.IDs == nil || d.Now == nil {
 		return nil, errDeps
 	}
@@ -87,7 +87,7 @@ func NewService(d Deps) (*service.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	svc, err := service.New(service.Deps{
+	svc, err := shell.New(shell.Deps{
 		Store: store, Signer: signer, Mailer: mail, Provider: provider, Secrets: randomcodes.Generator{},
 		IDs: d.IDs, Now: d.Now, Settings: d.Settings.Service,
 	})

@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"context"
 	"errors"
@@ -16,16 +16,16 @@ type Sessions struct {
 	Deps
 }
 
-func (s *Sessions) issue(ctx context.Context, tx ports.Tx, user domain.User, method domain.Method, c Client) (TokenGrant, error) {
+func (s *Sessions) issue(ctx context.Context, tx ports.Tx, user core.User, method core.Method, c Client) (TokenGrant, error) {
 	now := s.Now().UTC()
-	session := domain.Session{
-		ID: domain.SessionID(s.IDs.NewString()), UserID: user.ID, AAL: domain.AAL1,
+	session := core.Session{
+		ID: core.SessionID(s.IDs.NewString()), UserID: user.ID, AAL: core.AAL1,
 		UserAgent: c.UserAgent, IP: c.IP, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := tx.Sessions().Create(ctx, session); err != nil {
 		return TokenGrant{}, fmt.Errorf("auth: create session: %w", err)
 	}
-	refresh := domain.RefreshToken{
+	refresh := core.RefreshToken{
 		Token: s.Secrets.RefreshToken(), UserID: user.ID, SessionID: session.ID, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := tx.RefreshTokens().Create(ctx, refresh); err != nil {
@@ -41,7 +41,7 @@ func (s *Sessions) issue(ctx context.Context, tx ports.Tx, user domain.User, met
 	return s.grant(ctx, tx, user, session, refresh.Token)
 }
 
-func (s *Sessions) grant(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session, refresh domain.Token) (TokenGrant, error) {
+func (s *Sessions) grant(ctx context.Context, tx ports.Tx, user core.User, session core.Session, refresh core.Token) (TokenGrant, error) {
 	now := s.Now().UTC()
 	methods, err := tx.Sessions().Claims(ctx, session.ID)
 	if err != nil {
@@ -53,7 +53,7 @@ func (s *Sessions) grant(ctx context.Context, tx ports.Tx, user domain.User, ses
 	}
 	user.Identities = identities
 	expires := now.Add(s.Settings.AccessTTL)
-	signed, err := s.Signer.Sign(domain.AccessClaims{
+	signed, err := s.Signer.Sign(core.AccessClaims{
 		Subject: user.ID, Audience: user.Aud, Issuer: s.Settings.Issuer, IssuedAt: now, ExpiresAt: expires,
 		Email: user.Email, AppMeta: user.AppMeta, UserMeta: user.UserMeta, Role: user.Role,
 		AAL: session.AAL, Methods: methods, SessionID: session.ID, Anonymous: user.IsAnonymous,
@@ -67,27 +67,27 @@ func (s *Sessions) grant(ctx context.Context, tx ports.Tx, user domain.User, ses
 	}, nil
 }
 
-func (s *Sessions) loadUser(ctx context.Context, tx ports.Tx, id domain.UserID) (domain.User, error) {
+func (s *Sessions) loadUser(ctx context.Context, tx ports.Tx, id core.UserID) (core.User, error) {
 	user, err := tx.Users().ByID(ctx, id)
 	if err != nil {
-		return domain.User{}, userLookupFailed(err)
+		return core.User{}, userLookupFailed(err)
 	}
 	identities, err := tx.Identities().ByUser(ctx, id)
 	if err != nil {
-		return domain.User{}, fmt.Errorf("auth: load identities: %w", err)
+		return core.User{}, fmt.Errorf("auth: load identities: %w", err)
 	}
 	user.Identities = identities
 	return user, nil
 }
 
 func userLookupFailed(err error) error {
-	if errors.Is(err, domain.ErrNotFound) {
-		return domain.Reject(domain.KindUserNotFound, "User not found")
+	if errors.Is(err, core.ErrNotFound) {
+		return core.Reject(core.KindUserNotFound, "User not found")
 	}
 	return fmt.Errorf("auth: load user: %w", err)
 }
 
-func (s *Sessions) sessionValid(session domain.Session, refreshedAt time.Time) bool {
+func (s *Sessions) sessionValid(session core.Session, refreshedAt time.Time) bool {
 	now := s.Now()
 	if session.NotAfter != nil && now.After(*session.NotAfter) {
 		return false
@@ -108,27 +108,27 @@ type refreshOutcome struct {
 
 func (s *Sessions) Refresh(ctx context.Context, raw string, c Client) (TokenGrant, error) {
 	if !refreshTokenShape.MatchString(raw) {
-		return TokenGrant{}, domain.Reject(domain.KindValidation, "Refresh token is not valid")
+		return TokenGrant{}, core.Reject(core.KindValidation, "Refresh token is not valid")
 	}
 	var out refreshOutcome
 	err := s.Store.Do(ctx, func(tx ports.Tx) error {
 		var err error
-		out, err = s.rotate(ctx, tx, domain.Token(raw), c)
+		out, err = s.rotate(ctx, tx, core.Token(raw), c)
 		return err
 	})
 	if err != nil {
 		return TokenGrant{}, wrapStore(err)
 	}
 	if out.reused {
-		return TokenGrant{}, domain.Reject(domain.KindRefreshAlreadyUsed, "Invalid Refresh Token: Already Used")
+		return TokenGrant{}, core.Reject(core.KindRefreshAlreadyUsed, "Invalid Refresh Token: Already Used")
 	}
 	return out.grant, nil
 }
 
-func (s *Sessions) rotate(ctx context.Context, tx ports.Tx, raw domain.Token, c Client) (refreshOutcome, error) {
+func (s *Sessions) rotate(ctx context.Context, tx ports.Tx, raw core.Token, c Client) (refreshOutcome, error) {
 	token, err := tx.RefreshTokens().Lock(ctx, raw)
-	if errors.Is(err, domain.ErrNotFound) {
-		return refreshOutcome{}, domain.Reject(domain.KindRefreshNotFound, "Invalid Refresh Token: Refresh Token Not Found")
+	if errors.Is(err, core.ErrNotFound) {
+		return refreshOutcome{}, core.Reject(core.KindRefreshNotFound, "Invalid Refresh Token: Refresh Token Not Found")
 	}
 	if err != nil {
 		return refreshOutcome{}, fmt.Errorf("lock refresh token: %w", err)
@@ -138,17 +138,17 @@ func (s *Sessions) rotate(ctx context.Context, tx ports.Tx, raw domain.Token, c 
 		return refreshOutcome{}, err
 	}
 	if user.Banned(s.Now()) {
-		return refreshOutcome{}, domain.Reject(domain.KindBanned, "Invalid Refresh Token: User Banned")
+		return refreshOutcome{}, core.Reject(core.KindBanned, "Invalid Refresh Token: User Banned")
 	}
 	session, err := tx.Sessions().ByID(ctx, token.SessionID)
-	if errors.Is(err, domain.ErrNotFound) || token.SessionID == "" {
-		return refreshOutcome{}, domain.Reject(domain.KindSessionNotFound, "Invalid Refresh Token: No Valid Session Found")
+	if errors.Is(err, core.ErrNotFound) || token.SessionID == "" {
+		return refreshOutcome{}, core.Reject(core.KindSessionNotFound, "Invalid Refresh Token: No Valid Session Found")
 	}
 	if err != nil {
 		return refreshOutcome{}, fmt.Errorf("load session: %w", err)
 	}
 	if !s.sessionValid(session, token.UpdatedAt) {
-		return refreshOutcome{}, domain.Reject(domain.KindSessionExpired, "Invalid Refresh Token: Session Expired (Inactivity)")
+		return refreshOutcome{}, core.Reject(core.KindSessionExpired, "Invalid Refresh Token: Session Expired (Inactivity)")
 	}
 	issued, reused, err := s.nextToken(ctx, tx, token, session)
 	if err != nil || reused {
@@ -161,12 +161,12 @@ func (s *Sessions) rotate(ctx context.Context, tx ports.Tx, raw domain.Token, c 
 	return refreshOutcome{grant: grant}, err
 }
 
-func (s *Sessions) replayed(ctx context.Context, tx ports.Tx, token domain.RefreshToken, session domain.Session) (domain.Token, bool, error) {
+func (s *Sessions) replayed(ctx context.Context, tx ports.Tx, token core.RefreshToken, session core.Session) (core.Token, bool, error) {
 	if !token.Revoked {
 		return "", false, nil
 	}
 	active, err := tx.RefreshTokens().Active(ctx, session.ID)
-	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+	if err != nil && !errors.Is(err, core.ErrNotFound) {
 		return "", false, fmt.Errorf("find active refresh token: %w", err)
 	}
 	if err == nil && active.Parent == token.Token {
@@ -182,7 +182,7 @@ func (s *Sessions) replayed(ctx context.Context, tx ports.Tx, token domain.Refre
 	return "", true, nil
 }
 
-func (s *Sessions) nextToken(ctx context.Context, tx ports.Tx, token domain.RefreshToken, session domain.Session) (domain.Token, bool, error) {
+func (s *Sessions) nextToken(ctx context.Context, tx ports.Tx, token core.RefreshToken, session core.Session) (core.Token, bool, error) {
 	now := s.Now().UTC()
 	replay, reused, err := s.replayed(ctx, tx, token, session)
 	if err != nil || reused || replay != "" {
@@ -191,7 +191,7 @@ func (s *Sessions) nextToken(ctx context.Context, tx ports.Tx, token domain.Refr
 	if err := tx.RefreshTokens().Revoke(ctx, token.ID, now); err != nil {
 		return "", false, fmt.Errorf("revoke refresh token: %w", err)
 	}
-	child := domain.RefreshToken{
+	child := core.RefreshToken{
 		Token: s.Secrets.RefreshToken(), UserID: token.UserID, SessionID: session.ID, Parent: token.Token, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := tx.RefreshTokens().Create(ctx, child); err != nil {

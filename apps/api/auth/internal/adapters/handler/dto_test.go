@@ -1,7 +1,7 @@
 package handler_test
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"encoding/json"
 	"os"
 	"slices"
@@ -56,7 +56,7 @@ func TestKind_TheWireEnumListsExactlyTheCatalogKinds(t *testing.T) {
 		t.Fatalf("decode the spec: %v", err)
 	}
 	var catalog []string
-	for _, kind := range domain.Kinds() {
+	for _, kind := range core.Kinds() {
 		catalog = append(catalog, kind.String())
 	}
 	wire := slices.Clone(doc.Components.Schemas["Kind"].Enum)

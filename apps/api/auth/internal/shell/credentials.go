@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"context"
 	"errors"
@@ -17,18 +17,18 @@ const (
 
 const invalidLogin = "Invalid login credentials"
 
-func normalizeEmail(raw string) (domain.Email, error) {
+func normalizeEmail(raw string) (core.Email, error) {
 	if raw == "" {
-		return "", domain.Reject(domain.KindValidation, "An email address is required")
+		return "", core.Reject(core.KindValidation, "An email address is required")
 	}
 	if len(raw) > maxEmailLength {
-		return "", domain.Reject(domain.KindValidation, "An email address is too long")
+		return "", core.Reject(core.KindValidation, "An email address is too long")
 	}
 	addr, err := mail.ParseAddress(raw)
 	if err != nil || addr.Address != raw || !strings.Contains(raw, "@") {
-		return "", domain.Reject(domain.KindValidation, "Unable to validate email address: invalid format")
+		return "", core.Reject(core.KindValidation, "Unable to validate email address: invalid format")
 	}
-	return domain.Email(strings.ToLower(raw)), nil
+	return core.Email(strings.ToLower(raw)), nil
 }
 
 type Credentials struct {
@@ -39,25 +39,25 @@ type Credentials struct {
 
 func (s *Credentials) SignInPassword(ctx context.Context, rawEmail, password string, c Client) (TokenGrant, error) {
 	if rawEmail == "" || password == "" {
-		return TokenGrant{}, domain.Reject(domain.KindValidation, "missing email or phone")
+		return TokenGrant{}, core.Reject(core.KindValidation, "missing email or phone")
 	}
-	email := domain.Email(strings.ToLower(rawEmail))
+	email := core.Email(strings.ToLower(rawEmail))
 	var grant TokenGrant
 	err := s.Store.Do(ctx, func(tx ports.Tx) error {
 		user, err := tx.Users().ByEmail(ctx, s.Settings.Audience, email)
-		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		if err != nil && !errors.Is(err, core.ErrNotFound) {
 			return fmt.Errorf("auth: find user: %w", err)
 		}
 		if !s.passwords.passwordMatches(user.PasswordHash, password) {
-			return domain.Reject(domain.KindInvalidCredentials, invalidLogin)
+			return core.Reject(core.KindInvalidCredentials, invalidLogin)
 		}
 		if user.Banned(s.Now()) {
-			return domain.Reject(domain.KindBanned, "User is banned")
+			return core.Reject(core.KindBanned, "User is banned")
 		}
 		if !user.Confirmed() {
-			return domain.Reject(domain.KindEmailNotConfirmed, "Email not confirmed")
+			return core.Reject(core.KindEmailNotConfirmed, "Email not confirmed")
 		}
-		grant, err = s.sessions.issue(ctx, tx, user, domain.MethodPassword, c)
+		grant, err = s.sessions.issue(ctx, tx, user, core.MethodPassword, c)
 		return err
 	})
 	if err != nil {
@@ -68,7 +68,7 @@ func (s *Credentials) SignInPassword(ctx context.Context, rawEmail, password str
 }
 
 func wrapStore(err error) error {
-	if _, ok := domain.KindOf(err); ok {
+	if _, ok := core.KindOf(err); ok {
 		return err
 	}
 	return fmt.Errorf("auth: %w", err)

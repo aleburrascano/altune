@@ -2,8 +2,8 @@ package auth
 
 import (
 	"altune/api/auth/internal/adapters/handler"
-	"altune/api/auth/internal/domain"
-	"altune/api/auth/internal/service"
+	"altune/api/auth/internal/core"
+	"altune/api/auth/internal/shell"
 	"altune/api/auth/internal/wiring"
 	"context"
 	"fmt"
@@ -16,13 +16,13 @@ type (
 	GoogleSettings = wiring.GoogleSettings
 	MailSettings   = wiring.MailSettings
 	Limits         = handler.Limits
-	Audience       = domain.Audience
-	Role           = domain.Role
-	ServiceConfig  = service.Settings
+	Audience       = core.Audience
+	Role           = core.Role
+	ServiceConfig  = shell.Settings
 )
 
 type Provisioner struct {
-	signUps *service.SignUps
+	signUps *shell.SignUps
 }
 
 func NewProvisioner(d Deps) (*Provisioner, error) {

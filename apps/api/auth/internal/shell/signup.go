@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"altune/api/auth/internal/ports"
 	"context"
 	"encoding/json"
@@ -12,14 +12,14 @@ import (
 type SignUpInput struct {
 	Email      string
 	Password   string
-	Data       domain.Metadata
+	Data       core.Metadata
 	Challenge  Challenge
 	RedirectTo string
 }
 
 type SignUpResult struct {
 	Grant *TokenGrant
-	User  domain.User
+	User  core.User
 }
 
 type SignUps struct {
@@ -33,7 +33,7 @@ type SignUps struct {
 
 func (s *SignUps) SignUp(ctx context.Context, in SignUpInput, c Client) (SignUpResult, error) {
 	if !s.Settings.SignupEnabled {
-		return SignUpResult{}, domain.Reject(domain.KindSignupDisabled, "Signups not allowed for this instance")
+		return SignUpResult{}, core.Reject(core.KindSignupDisabled, "Signups not allowed for this instance")
 	}
 	if in.Password == "" {
 		return SignUpResult{}, rejectValidation("Signup requires a valid password")
@@ -61,9 +61,9 @@ func (s *SignUps) SignUp(ctx context.Context, in SignUpInput, c Client) (SignUpR
 	return result, nil
 }
 
-func (s *SignUps) register(ctx context.Context, tx ports.Tx, in SignUpInput, email domain.Email, hash string, c Client) (SignUpResult, error) {
+func (s *SignUps) register(ctx context.Context, tx ports.Tx, in SignUpInput, email core.Email, hash string, c Client) (SignUpResult, error) {
 	existing, err := tx.Users().ByEmailIdentity(ctx, s.Settings.Audience, email)
-	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+	if err != nil && !errors.Is(err, core.ErrNotFound) {
 		return SignUpResult{}, fmt.Errorf("find existing user: %w", err)
 	}
 	if err == nil {
@@ -79,39 +79,39 @@ func (s *SignUps) register(ctx context.Context, tx ports.Tx, in SignUpInput, ema
 	return s.pendingSignUp(ctx, tx, user, in)
 }
 
-func (s *SignUps) createUser(ctx context.Context, tx ports.Tx, profile domain.Metadata, email domain.Email, hash string) (domain.User, error) {
+func (s *SignUps) createUser(ctx context.Context, tx ports.Tx, profile core.Metadata, email core.Email, hash string) (core.User, error) {
 	now := s.Now().UTC()
-	user := domain.User{
-		ID: domain.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Role: s.Settings.DefaultRole, Email: email, PasswordHash: hash,
-		AppMeta:  domain.Metadata{"provider": []byte(`"email"`), "providers": []byte(`["email"]`)},
+	user := core.User{
+		ID: core.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Role: s.Settings.DefaultRole, Email: email, PasswordHash: hash,
+		AppMeta:  core.Metadata{"provider": []byte(`"email"`), "providers": []byte(`["email"]`)},
 		UserMeta: profile, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := tx.Users().Create(ctx, user); err != nil {
-		return domain.User{}, fmt.Errorf("create user: %w", err)
+		return core.User{}, fmt.Errorf("create user: %w", err)
 	}
-	identity := domain.Identity{
-		ID: domain.IdentityID(s.IDs.NewString()), UserID: user.ID, Provider: domain.ProviderEmail, ProviderID: domain.ProviderSubject(user.ID),
+	identity := core.Identity{
+		ID: core.IdentityID(s.IDs.NewString()), UserID: user.ID, Provider: core.ProviderEmail, ProviderID: core.ProviderSubject(user.ID),
 		Data: identityData(user, profile), Email: email, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := tx.Identities().Create(ctx, identity); err != nil {
-		return domain.User{}, fmt.Errorf("create identity: %w", err)
+		return core.User{}, fmt.Errorf("create identity: %w", err)
 	}
-	user.Identities = []domain.Identity{identity}
+	user.Identities = []core.Identity{identity}
 	return user, nil
 }
 
-func (s *SignUps) requireUnregistered(ctx context.Context, tx ports.Tx, email domain.Email) error {
+func (s *SignUps) requireUnregistered(ctx context.Context, tx ports.Tx, email core.Email) error {
 	_, err := tx.Users().ByEmailIdentity(ctx, s.Settings.Audience, email)
-	if errors.Is(err, domain.ErrNotFound) {
+	if errors.Is(err, core.ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("find existing user: %w", err)
 	}
-	return domain.Reject(domain.KindUserAlreadyExists, "User already registered")
+	return core.Reject(core.KindUserAlreadyExists, "User already registered")
 }
 
-func (s *SignUps) Provision(ctx context.Context, rawEmail, password string) (domain.UserID, error) {
+func (s *SignUps) Provision(ctx context.Context, rawEmail, password string) (core.UserID, error) {
 	if password == "" {
 		return "", rejectValidation("A password is required")
 	}
@@ -126,7 +126,7 @@ func (s *SignUps) Provision(ctx context.Context, rawEmail, password string) (dom
 	if err != nil {
 		return "", err
 	}
-	var id domain.UserID
+	var id core.UserID
 	err = s.Store.Do(ctx, func(tx ports.Tx) error {
 		if err := s.requireUnregistered(ctx, tx, email); err != nil {
 			return err
@@ -148,57 +148,57 @@ func (s *SignUps) Provision(ctx context.Context, rawEmail, password string) (dom
 	return id, nil
 }
 
-func identityData(user domain.User, extra domain.Metadata) domain.Metadata {
-	claims := domain.Metadata{}.Merge(extra)
+func identityData(user core.User, extra core.Metadata) core.Metadata {
+	claims := core.Metadata{}.Merge(extra)
 	claims = claims.With("sub", quoted(string(user.ID)))
 	claims = claims.With("email", quoted(string(user.Email)))
 	claims = claims.With("email_verified", []byte("false"))
 	return claims.With("phone_verified", []byte("false"))
 }
 
-func (s *SignUps) registerExisting(ctx context.Context, tx ports.Tx, in SignUpInput, existing domain.User) (SignUpResult, error) {
+func (s *SignUps) registerExisting(ctx context.Context, tx ports.Tx, in SignUpInput, existing core.User) (SignUpResult, error) {
 	switch {
 	case !existing.Confirmed():
 		return s.pendingSignUp(ctx, tx, existing, in)
 	case s.Settings.Autoconfirm:
-		return SignUpResult{}, domain.Reject(domain.KindUserAlreadyExists, "User already registered")
+		return SignUpResult{}, core.Reject(core.KindUserAlreadyExists, "User already registered")
 	default:
 		return SignUpResult{User: s.decoy(existing.Email, in.Data)}, nil
 	}
 }
 
-func (s *SignUps) pendingSignUp(ctx context.Context, tx ports.Tx, user domain.User, in SignUpInput) (SignUpResult, error) {
+func (s *SignUps) pendingSignUp(ctx context.Context, tx ports.Tx, user core.User, in SignUpInput) (SignUpResult, error) {
 	if err := s.links.throttled(user.ConfirmationSentAt); err != nil {
 		return SignUpResult{}, err
 	}
-	if err := s.recovery.startFlow(ctx, tx, user.ID, domain.FlowSignup, string(domain.ProviderEmail), in.Challenge); err != nil {
+	if err := s.recovery.startFlow(ctx, tx, user.ID, core.FlowSignup, string(core.ProviderEmail), in.Challenge); err != nil {
 		return SignUpResult{}, err
 	}
-	sent, err := s.links.sendLink(ctx, tx, linkRequest{user: user, kind: domain.OneTimeConfirmation, pkce: in.Challenge.Present(), redirect: in.RedirectTo})
+	sent, err := s.links.sendLink(ctx, tx, linkRequest{user: user, kind: core.OneTimeConfirmation, pkce: in.Challenge.Present(), redirect: in.RedirectTo})
 	if err != nil {
 		return SignUpResult{}, err
 	}
 	return SignUpResult{User: sent}, nil
 }
 
-func (s *SignUps) confirmedSignUp(ctx context.Context, tx ports.Tx, user domain.User, c Client) (SignUpResult, error) {
+func (s *SignUps) confirmedSignUp(ctx context.Context, tx ports.Tx, user core.User, c Client) (SignUpResult, error) {
 	user, err := s.account.confirm(ctx, tx, user)
 	if err != nil {
 		return SignUpResult{}, err
 	}
-	grant, err := s.sessions.issue(ctx, tx, user, domain.MethodPassword, c)
+	grant, err := s.sessions.issue(ctx, tx, user, core.MethodPassword, c)
 	if err != nil {
 		return SignUpResult{}, err
 	}
 	return SignUpResult{Grant: &grant, User: grant.User}, nil
 }
 
-func (s *SignUps) decoy(email domain.Email, meta domain.Metadata) domain.User {
+func (s *SignUps) decoy(email core.Email, meta core.Metadata) core.User {
 	now := s.Now().UTC()
-	return domain.User{
-		ID: domain.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Email: email, ConfirmationSentAt: &now,
+	return core.User{
+		ID: core.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Email: email, ConfirmationSentAt: &now,
 		CreatedAt: now, UpdatedAt: now, UserMeta: meta,
-		AppMeta: domain.Metadata{"provider": []byte(`"email"`), "providers": []byte(`["email"]`)},
+		AppMeta: core.Metadata{"provider": []byte(`"email"`), "providers": []byte(`["email"]`)},
 	}
 }
 

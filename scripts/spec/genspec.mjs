@@ -28,7 +28,7 @@ const OPEN_EVENTS_GO = 'apps/api/platform/monitoring/internal/domain/open_events
 const SEARCH_GO = 'apps/api/search/internal/domain/event_types.generated.go';
 const CODES_GO = 'apps/api/shared/apierror/codes.generated.go';
 const KIND_STATUS_GO = 'apps/api/shared/httpserver/kind_status.generated.go';
-const AUTH_KINDS_GO = 'apps/api/auth/internal/domain/kinds.generated.go';
+const AUTH_KINDS_GO = 'apps/api/auth/internal/core/kinds.generated.go';
 const AUTH_STATUS_GO = 'apps/api/auth/internal/adapters/handler/kind_status.generated.go';
 
 const GO_STATUS_NAMES = new Map([
@@ -216,7 +216,7 @@ function authCodes(catalog) {
 function authKindsGo(catalog) {
   const kinds = authCodes(catalog);
   const lines = [
-    'package domain',
+    'package core',
     '',
     'type Kind struct{ name string }',
     '',
@@ -246,14 +246,14 @@ function authStatusGo(catalog) {
     'package handler',
     '',
     'import (',
-    '"altune/api/auth/internal/domain"',
+    '"altune/api/auth/internal/core"',
     '"net/http"',
     ')',
     '',
-    'var statusByKind = map[domain.Kind]int{',
+    'var statusByKind = map[core.Kind]int{',
   ];
   for (const kind of authCodes(catalog))
-    lines.push(`domain.${kind.go}: http.${statusName(catalog, kind.kind, kind.code)},`);
+    lines.push(`core.${kind.go}: http.${statusName(catalog, kind.kind, kind.code)},`);
   lines.push('}', '');
   return lines.join('\n');
 }

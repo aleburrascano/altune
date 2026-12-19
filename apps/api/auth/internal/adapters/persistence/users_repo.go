@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/auth/internal/domain"
+	"altune/api/auth/internal/core"
 	"context"
 	"errors"
 
@@ -17,49 +17,49 @@ const userColumns = `id::text, coalesce(aud, ''), coalesce(role, ''), coalesce(e
 
 type userRepo struct{ tx pgx.Tx }
 
-func scanUser(row pgx.Row) (domain.User, error) {
-	var u domain.User
+func scanUser(row pgx.Row) (core.User, error) {
+	var u core.User
 	var id, aud, role, email, confirmation, recovery string
 	var appMeta, userMeta []byte
 	err := row.Scan(&id, &aud, &role, &email, &u.PasswordHash, &u.EmailConfirmedAt, &confirmation, &u.ConfirmationSentAt,
 		&recovery, &u.RecoverySentAt, &u.LastSignInAt, &u.BannedUntil, &appMeta, &userMeta, &u.IsAnonymous, &u.IsSSO,
 		&u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
-		return domain.User{}, mapErr("scan user", err)
+		return core.User{}, mapErr("scan user", err)
 	}
-	u.ID, u.Aud, u.Role, u.Email = domain.UserID(id), domain.Audience(aud), domain.Role(role), domain.Email(email)
-	u.ConfirmationToken, u.RecoveryToken = domain.TokenHash(confirmation), domain.TokenHash(recovery)
+	u.ID, u.Aud, u.Role, u.Email = core.UserID(id), core.Audience(aud), core.Role(role), core.Email(email)
+	u.ConfirmationToken, u.RecoveryToken = core.TokenHash(confirmation), core.TokenHash(recovery)
 	if u.AppMeta, err = decodeMetadata(appMeta); err != nil {
-		return domain.User{}, err
+		return core.User{}, err
 	}
 	if u.UserMeta, err = decodeMetadata(userMeta); err != nil {
-		return domain.User{}, err
+		return core.User{}, err
 	}
 	return u, nil
 }
 
-func (r userRepo) ByEmail(ctx context.Context, aud domain.Audience, email domain.Email) (domain.User, error) {
+func (r userRepo) ByEmail(ctx context.Context, aud core.Audience, email core.Email) (core.User, error) {
 	return scanUser(r.tx.QueryRow(ctx, `SELECT `+userColumns+` FROM auth.users
 		WHERE instance_id = $1 AND lower(email) = $2 AND aud = $3 AND is_sso_user = false LIMIT 1`, noInstance, string(email), string(aud)))
 }
 
-func (r userRepo) ByID(ctx context.Context, id domain.UserID) (domain.User, error) {
+func (r userRepo) ByID(ctx context.Context, id core.UserID) (core.User, error) {
 	return scanUser(r.tx.QueryRow(ctx, `SELECT `+userColumns+` FROM auth.users WHERE id = $1::uuid`, string(id)))
 }
 
-func (r userRepo) ByEmailIdentity(ctx context.Context, aud domain.Audience, email domain.Email) (domain.User, error) {
+func (r userRepo) ByEmailIdentity(ctx context.Context, aud core.Audience, email core.Email) (core.User, error) {
 	user, err := scanUser(r.tx.QueryRow(ctx, `SELECT `+userColumns+` FROM auth.users u
 		WHERE u.aud = $2 AND u.is_sso_user = false AND u.id IN (SELECT user_id FROM auth.identities WHERE email = $1) LIMIT 1`, string(email), string(aud)))
 	if err == nil {
 		return user, nil
 	}
-	if !errors.Is(err, domain.ErrNotFound) {
+	if !errors.Is(err, core.ErrNotFound) {
 		return user, err
 	}
 	return r.ByEmail(ctx, aud, email)
 }
 
-func (r userRepo) Create(ctx context.Context, u domain.User) error {
+func (r userRepo) Create(ctx context.Context, u core.User) error {
 	appMeta, err := encodeMetadata(u.AppMeta)
 	if err != nil {
 		return err
@@ -79,7 +79,7 @@ func (r userRepo) Create(ctx context.Context, u domain.User) error {
 	return mapErr("create user", err)
 }
 
-func (r userRepo) Save(ctx context.Context, u domain.User) error {
+func (r userRepo) Save(ctx context.Context, u core.User) error {
 	appMeta, err := encodeMetadata(u.AppMeta)
 	if err != nil {
 		return err
@@ -97,12 +97,12 @@ func (r userRepo) Save(ctx context.Context, u domain.User) error {
 		return mapErr("save user", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
+		return core.ErrNotFound
 	}
 	return nil
 }
 
-func (r userRepo) HasVerifiedFactor(ctx context.Context, id domain.UserID) (bool, error) {
+func (r userRepo) HasVerifiedFactor(ctx context.Context, id core.UserID) (bool, error) {
 	var found bool
 	err := r.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM auth.mfa_factors WHERE user_id = $1::uuid AND status = 'verified')`, string(id)).Scan(&found)
 	return found, mapErr("check factors", err)
