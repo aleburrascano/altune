@@ -8,6 +8,7 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/shell"
 	"altune/api/shared/background"
+	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -70,9 +71,11 @@ func TestSearch_SoundCloudFallsBackToYtDlpWhenItsAPIFails(t *testing.T) {
 	bin := t.TempDir()
 	marker := filepath.Join(bin, "called")
 	script := "#!/bin/sh\necho called >> \"" + marker + "\"\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(bin, "yt-dlp"), []byte(script), 0o755); err != nil {
+	fakeYtDlp := filepath.Join(bin, "yt-dlp")
+	if err := os.WriteFile(fakeYtDlp, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	spendSlowFirstStart(t, fakeYtDlp, marker)
 	dbtest.PrependPath(t, bin)
 	providers := everyProviderOff()
 	h := newHarness(t, providers)
@@ -84,6 +87,14 @@ func TestSearch_SoundCloudFallsBackToYtDlpWhenItsAPIFails(t *testing.T) {
 
 	if _, err := os.Stat(marker); err != nil {
 		t.Error("SoundCloud search never fell back to yt-dlp after its API failed")
+	}
+}
+
+func spendSlowFirstStart(t *testing.T, script, marker string) {
+	t.Helper()
+	_, _, runErr := childprocess.RunWithTimeout(t.Context(), time.Minute, script)
+	if err := os.Remove(marker); err != nil {
+		t.Fatalf("the fake never ran: %v, %v", runErr, err)
 	}
 }
 
