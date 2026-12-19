@@ -7,36 +7,12 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
-	"context"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 )
-
-type recordingOrphanQueue struct {
-	mu       sync.Mutex
-	recorded []core.OrphanedAudio
-	err      error
-}
-
-func (q *recordingOrphanQueue) RecordOrphanedAudio(_ context.Context, o core.OrphanedAudio) error {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.err != nil {
-		return q.err
-	}
-	q.recorded = append(q.recorded, o)
-	return nil
-}
-
-func (q *recordingOrphanQueue) entries() []core.OrphanedAudio {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	return append([]core.OrphanedAudio(nil), q.recorded...)
-}
 
 func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 	track := seedReadyTrack(t)
@@ -60,50 +36,6 @@ func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 	}
 }
 
-func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T) {
-	track := seedReadyTrack(t)
-	queue := &recordingOrphanQueue{}
-	grace := 168 * time.Hour
-	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
-
-	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
-		t.Fatalf("ExecuteReplace: %v", err)
-	}
-
-	recorded := queue.entries()
-	if len(recorded) != 1 {
-		t.Fatalf("recorded = %+v, want exactly one orphan", recorded)
-	}
-	want := core.OrphanedAudio{AudioRef: track.originalRef, UserId: track.userID, TrackId: track.trackID, NotBefore: pipelineNow.Add(grace)}
-	if recorded[0] != want {
-		t.Errorf("recorded = %+v, want the superseded audio %+v", recorded[0], want)
-	}
-	if !track.store.holds(track.originalRef) {
-		t.Error("the superseded object was deleted inside the grace window")
-	}
-}
-
-func TestExecuteReplace_SupersededAudioOfUnknownUsageIsQueuedAfterTheGraceAndKept(t *testing.T) {
-	track := seedReadyTrack(t)
-	queue, grace, now := &recordingOrphanQueue{}, 168*time.Hour, time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
-	stages := noStages(orphaningInto(queue))
-	stages.Now = func() time.Time { return now }
-	ledger := &refUsageLedger{Ledger: track.ledger, usage: func(int) (bool, error) { return false, errors.New("database unavailable") }}
-	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: track.store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, withTestSupersededGrace(grace))
-
-	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
-		t.Fatalf("ExecuteReplace: %v", err)
-	}
-
-	want := core.OrphanedAudio{AudioRef: track.originalRef, UserId: track.userID, TrackId: track.trackID, NotBefore: now.Add(grace)}
-	if recorded := queue.entries(); len(recorded) != 1 || recorded[0] != want {
-		t.Errorf("recorded = %+v, want exactly %+v: the sweep checks the usage again before it deletes", recorded, want)
-	}
-	if !track.store.holds(track.originalRef) {
-		t.Error("the superseded object was deleted while its usage was unknown")
-	}
-}
-
 func TestExecuteReplace_QueueFailureDoesNotFailTheJob(t *testing.T) {
 	track := seedReadyTrack(t)
 	track.store.deleteErr = errors.New("object storage unavailable")
@@ -112,22 +44,6 @@ func TestExecuteReplace_QueueFailureDoesNotFailTheJob(t *testing.T) {
 
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v, want success despite the queue failing", err)
-	}
-}
-
-func TestExecuteReplace_NothingIsDeletedAtCommitAndExactlyOneEntryIsQueued(t *testing.T) {
-	track := seedReadyTrack(t)
-	queue := &recordingOrphanQueue{}
-	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(time.Hour))
-
-	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
-		t.Fatalf("ExecuteReplace: %v", err)
-	}
-	if !track.store.holds(track.originalRef) {
-		t.Error("the superseded object was deleted at commit, want it kept for the sweep")
-	}
-	if recorded := queue.entries(); len(recorded) != 1 || recorded[0].AudioRef != track.originalRef {
-		t.Errorf("recorded = %+v, want exactly one entry for %s", recorded, track.originalRef)
 	}
 }
 

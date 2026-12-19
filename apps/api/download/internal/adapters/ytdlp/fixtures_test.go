@@ -1,9 +1,9 @@
 package ytdlp_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
@@ -21,6 +21,77 @@ import (
 	"testing"
 	"time"
 )
+
+const (
+	secretCookiePath    = "/secret/cookies.txt"
+	soundCloudTrackURL  = "https://soundcloud.com/bran-van-3000/drinking-in-l-a-3"
+	stderrTruncated     = "...(truncated)"
+	embeddedStderrLimit = 2048
+)
+
+func downloadArgv(t *testing.T, s *ytdlp.Client, url string) []string {
+	t.Helper()
+	outDir := t.TempDir()
+	calls := installYtDlp(t, stubDownload(outDir))
+	if _, err := s.Download(t.Context(), url, outDir); err != nil {
+		t.Fatalf("Download error: %v", err)
+	}
+	return onlyCall(t, calls)
+}
+
+type panickingContext struct{}
+
+func (panickingContext) Deadline() (time.Time, bool) { panic("deadline exploded") }
+func (panickingContext) Done() <-chan struct{}       { return nil }
+func (panickingContext) Err() error                  { return nil }
+func (panickingContext) Value(any) any               { return nil }
+
+const leakyStderr = "echo \"ERROR: unable to open /home/op/secrets/cookies.txt https://cdn.example/a?Expires=1&token=SIGNEDTOKEN123456&Signature=SIGNEDSIG987654\" >&2\n" +
+	"head -c 100000 /dev/zero | tr '\\0' 'x' >&2\n" +
+	"exit 1"
+
+func assertStderrEmbeddedSafely(t *testing.T, msg string) {
+	t.Helper()
+	if !strings.Contains(msg, "(stderr: ") {
+		t.Fatalf("error lost its stderr section (binary not run?): %q", msg)
+	}
+	for _, leak := range []string{"cookies.txt", "SIGNEDTOKEN123456", "SIGNEDSIG987654"} {
+		if strings.Contains(msg, leak) {
+			t.Errorf("error leaks %q: %.300s", leak, msg)
+		}
+	}
+	if limit := embeddedStderrLimit + 512; len(msg) > limit {
+		t.Errorf("error is %d bytes, want <= %d", len(msg), limit)
+	}
+}
+
+type ytDlpCaller struct {
+	marker string
+	call   func(ctx context.Context, s *ytdlp.Client, outDir string)
+}
+
+var ytDlpCallers = map[string]ytDlpCaller{
+	"search": {"--dump-json", func(ctx context.Context, s *ytdlp.Client, _ string) {
+		_, _ = s.SearchQueries(ctx, []string{"x"})
+	}},
+	"download": {"-x", func(ctx context.Context, s *ytdlp.Client, outDir string) {
+		_, _ = s.Download(ctx, youTubeWatchURL, outDir)
+	}},
+	"inspect": {"-J", func(ctx context.Context, s *ytdlp.Client, _ string) {
+		s.MarkUnplayable(ctx, []core.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/a/b")})
+	}},
+	"canary": {"--simulate", func(ctx context.Context, s *ytdlp.Client, _ string) {
+		_ = s.Canary(ctx, ytdlp.YouTubeCanary)
+	}},
+}
+
+func recordedArgv(t *testing.T, s *ytdlp.Client, caller ytDlpCaller) []string {
+	t.Helper()
+	outDir := t.TempDir()
+	calls := installYtDlp(t, ytDlpByMode("", "echo '{\"duration\":240}'", stubDownload(outDir)))
+	caller.call(t.Context(), s, outDir)
+	return callWith(t, calls, caller.marker)
+}
 
 const youTubeWatchURL = "https://youtube.com/watch?v=1"
 
@@ -202,7 +273,7 @@ func downloadWithScript(t *testing.T, body string) (core.FetchedAudio, error) {
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	fetched, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).Download(t.Context(), youTubeWatchURL, outDir)
+	fetched, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).Download(t.Context(), youTubeWatchURL, outDir)
 	return fetched, errtest.Surface(err)
 }
 

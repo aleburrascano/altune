@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 )
@@ -52,7 +53,12 @@ func (p reacquirePolicy) reconcileReady(ctx context.Context, track *core.TrackSn
 }
 
 func (p reacquirePolicy) revertToPending(ctx context.Context, track *core.TrackSnapshot) error {
-	if err := p.ledger.RevertAt(ctx, *track); err != nil {
+	err := p.ledger.RevertAt(ctx, *track)
+	if errors.Is(err, core.ErrTrackNotFound) {
+		slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, track.ID.String())
+		return fmt.Errorf("the track was deleted before its new run: %w", core.ErrLeaseLost)
+	}
+	if err != nil {
 		return fmt.Errorf("revert to pending: %w", err)
 	}
 	return nil

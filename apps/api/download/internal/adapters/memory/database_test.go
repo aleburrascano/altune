@@ -1,20 +1,20 @@
 package memory_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
-	"altune/api/shared/clock"
 	"context"
 	"testing"
 	"time"
 )
 
 func TestDatabase_PrunesNothingBecauseItKeepsEveryRow(t *testing.T) {
-	outcomes, rejections := memory.NewDatabase(clock.Now).Retention()
+	outcomes, rejections := memory.NewDatabase(downloadtest.FixedNow).Retention()
 
 	for name, pruner := range map[string]interface {
 		Prune(context.Context, time.Time) (int64, error)
 	}{"outcomes": outcomes, "rejections": rejections} {
-		pruned, err := pruner.Prune(t.Context(), clock.Now())
+		pruned, err := pruner.Prune(t.Context(), downloadtest.FixedNow())
 
 		if pruned != 0 || err != nil {
 			t.Fatalf("%s Prune = %d, %v, want 0 and no error", name, pruned, err)
@@ -23,7 +23,7 @@ func TestDatabase_PrunesNothingBecauseItKeepsEveryRow(t *testing.T) {
 }
 
 func TestDatabase_HandsOutTheSameUpgradeRecordsEachTime(t *testing.T) {
-	db := memory.NewDatabase(clock.Now)
+	db := memory.NewDatabase(downloadtest.FixedNow)
 
 	first, second := db.Upgrades(), db.Upgrades()
 	if first != second {

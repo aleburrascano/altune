@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
@@ -278,7 +279,7 @@ func TestPostgresRejectionStore_ActiveKeysForATrackWithNoRejectionsIsEmpty(t *te
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 
-	keys, err := activeKeys(t.Context(), store, ids.Real().String(), clock.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(t.Context(), store, ids.Real().String(), downloadtest.FixedNow().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -319,7 +320,7 @@ func TestPostgresRejectionStore_ActiveKeysWithCancelledContextReturnsError(t *te
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	_, err := activeKeys(ctx, store, ids.Real().String(), clock.Now().Add(-30*24*time.Hour))
+	_, err := activeKeys(ctx, store, ids.Real().String(), downloadtest.FixedNow().Add(-30*24*time.Hour))
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("ActiveKeys with a cancelled context = %v, want an error wrapping context.Canceled", err)
 	}
@@ -454,17 +455,17 @@ func TestPostgresRejectionStore_PruneDeletesRowsOlderThanRetentionAndKeepsNewer(
 		age string
 	}{{"ancient", "61 days"}, {"inside-lookback", "45 days"}, {"fresh", "1 day"}} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, $2, 'no_match', now() - $3::interval)`,
-			trackID, seed.key, seed.age); err != nil {
+			`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at) VALUES ($1::text, $1::text::uuid, $2, 'no_match', $4::timestamptz - $3::interval)`,
+			trackID, seed.key, seed.age, downloadtest.FixedNow()); err != nil {
 			t.Fatalf("seed rejection %s: %v", seed.key, err)
 		}
 	}
 
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
+	if _, err := store.Prune(ctx, downloadtest.FixedNow()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(ctx, store, trackID, clock.Now().Add(-90*24*time.Hour))
+	keys, err := activeKeys(ctx, store, trackID, downloadtest.FixedNow().Add(-90*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -486,12 +487,12 @@ func TestPostgresRejectionStore_PruneRemovesMoreRowsThanOneBatch(t *testing.T) {
 
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, rejected_at)
-		 SELECT $1::text, $1::text::uuid, 'k' || g, 'no_match', now() - interval '100 days' FROM generate_series(1, $2) g`,
-		trackID, total); err != nil {
+		 SELECT $1::text, $1::text::uuid, 'k' || g, 'no_match', $3::timestamptz - interval '100 days' FROM generate_series(1, $2) g`,
+		trackID, total, downloadtest.FixedNow()); err != nil {
 		t.Fatalf("seed rejections: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
+	if _, err := store.Prune(ctx, downloadtest.FixedNow()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -711,7 +712,7 @@ func TestPostgresRejectionStore_PruneRemovesUnlinkedRowsWhoseTrackIsGoneInMoreTh
 		}
 	}
 
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
+	if _, err := store.Prune(ctx, downloadtest.FixedNow()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 

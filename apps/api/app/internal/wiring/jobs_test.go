@@ -271,9 +271,10 @@ func startJobRig(t *testing.T, f jwksFixture, pool *pgxpool.Pool, redis *goredis
 	logs := logging.CaptureText(t, slog.LevelInfo)
 	ctx, cancel := context.WithCancel(t.Context())
 	tickers := &manualTickers{}
+	startedAt := clock.Now()
 	assembly, err := wiring.Assemble(ctx, f.cfg, wiring.Handles{
 		Pool: pool, Redis: redis, Transport: transport, Tracker: testTracker(t),
-		Election: alwaysLeading{}, NewTicker: tickers.newTicker,
+		Election: alwaysLeading{}, NewTicker: tickers.newTicker, Now: func() time.Time { return startedAt },
 	})
 	if err != nil {
 		cancel()

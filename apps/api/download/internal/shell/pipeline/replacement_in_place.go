@@ -34,6 +34,7 @@ type InPlaceProbe interface {
 }
 
 type inPlaceRechecker struct {
+	ledger   ports.LibraryTracks
 	evidence ports.EvidenceCodec
 	inPlace  InPlace
 }
@@ -156,12 +157,14 @@ func (r *inPlaceRechecker) checkInPlace(ctx context.Context, track *core.TrackSn
 
 const maxInPlaceErrors = 3
 
+var errDeletedDuringCheck = fmt.Errorf("the track was deleted during its in-place check: %w", core.ErrLeaseLost)
+
 func (r *inPlaceRechecker) failedCheck(ctx context.Context, track *core.TrackSnapshot, stored core.InPlaceEvidence, checkErr error) (inPlaceOutcome, error) {
 	errCount, err := r.inPlace.check.noteError(ctx, track.ID)
 	switch {
 	case errors.Is(err, core.ErrTrackMissing):
 		slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, track.ID.String())
-		return inPlaceOutcome{grade: stored.Grade, settled: true}, nil
+		return inPlaceOutcome{}, errDeletedDuringCheck
 	case err != nil:
 		slog.ErrorContext(ctx, "acquisition.upgrade_in_place_failure_unrecorded",
 			logging.KeyTrackID, track.ID.String(), logging.KeyError, redact.LogError(err))
@@ -222,8 +225,12 @@ func (r *inPlaceRechecker) recordInPlace(ctx context.Context, track *core.TrackS
 	if err != nil {
 		return fmt.Errorf("record in-place verdict of track %s: %w", track.ID, err)
 	}
-	if !recorded {
-		slog.InfoContext(ctx, "acquisition.upgrade_in_place_file_changed", logging.KeyTrackID, track.ID.String())
+	if recorded {
+		return nil
 	}
+	if trackIsGone(ctx, r.ledger, core.AcquisitionJob{TrackID: track.ID, UserID: track.UserId}) {
+		return errDeletedDuringCheck
+	}
+	slog.InfoContext(ctx, "acquisition.upgrade_in_place_file_changed", logging.KeyTrackID, track.ID.String())
 	return nil
 }

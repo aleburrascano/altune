@@ -200,7 +200,10 @@ func wantBlankKeyRefused(t *testing.T, key string) {
 	t.Helper()
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	id := newIdentifier(t, chromaprint.Settings{BinDir: t.TempDir(), APIKey: key})
+	if !newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 200), APIKey: "key"}).Available() {
+		t.Fatal("the identifier with a key is not available, so a blank key would decide nothing")
+	}
+	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 200), APIKey: key})
 
 	if id.Available() {
 		t.Error("a blank key must not report the identifier as available")

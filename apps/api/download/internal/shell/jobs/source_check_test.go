@@ -1,9 +1,9 @@
 package jobs_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/jobs"
-	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
@@ -34,7 +34,7 @@ func fakeChecks(results map[string]error, names ...string) ([]ports.SourceCheck,
 func TestRun_NilWhenEverySourceExtracts(t *testing.T) {
 	checks, probed := fakeChecks(nil, "youtube", "ytmusic", "soundcloud", "ytmsearch")
 
-	if err := jobs.RunChecks(t.Context(), clock.Now, checks); err != nil {
+	if err := jobs.RunChecks(t.Context(), downloadtest.FixedNow, checks); err != nil {
 		t.Fatalf("RunChecks() = %v, want nil when every source is healthy", err)
 	}
 
@@ -50,7 +50,7 @@ func TestRun_NamesEveryDarkSource(t *testing.T) {
 		"ytmsearch":  errors.New("search: HTTP 400"),
 	}, "youtube", "ytmusic", "soundcloud", "ytmsearch")
 
-	err := jobs.RunChecks(t.Context(), clock.Now, checks)
+	err := jobs.RunChecks(t.Context(), downloadtest.FixedNow, checks)
 
 	want := `sources dark: youtube ("Sign in to confirm you're not a bot"), soundcloud ("preview only"), ytmsearch ("search: HTTP 400")`
 	if err == nil || err.Error() != want {
@@ -65,7 +65,7 @@ func TestRun_LogsEachProbeWithItsOutcome(t *testing.T) {
 	logs := captureLogs(t)
 	checks, _ := fakeChecks(map[string]error{"youtube": errors.New("boom")}, "youtube", "ytmusic")
 
-	_ = jobs.RunChecks(t.Context(), clock.Now, checks)
+	_ = jobs.RunChecks(t.Context(), downloadtest.FixedNow, checks)
 
 	var lines []map[string]any
 	for _, raw := range strings.Split(strings.TrimSpace(logs.String()), "\n") {

@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
@@ -274,13 +275,13 @@ func TestPostgresOutcomeStore_PruneDeletesOutcomesOlderThanRetentionAndKeepsNewe
 		age     string
 	}{{oldTrack, "91 days"}, {newTrack, "89 days"}} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now() - $2::interval)`,
-			seed.trackID, seed.age); err != nil {
+			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, $3::timestamptz - $2::interval)`,
+			seed.trackID, seed.age, downloadtest.FixedNow()); err != nil {
 			t.Fatalf("seed outcome: %v", err)
 		}
 	}
 
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
+	if _, err := store.Prune(ctx, downloadtest.FixedNow()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -453,7 +454,7 @@ func TestPostgresOutcomeStore_PruneRemovesUnlinkedRowsWhoseTrackIsGoneInMoreThan
 		}
 	}
 
-	if _, err := store.Prune(ctx, clock.Now()); err != nil {
+	if _, err := store.Prune(ctx, downloadtest.FixedNow()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 

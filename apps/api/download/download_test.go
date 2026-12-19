@@ -71,7 +71,7 @@ func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) downlo
 	return download.Deps{
 		Settings:          cfg,
 		Transport:         outbound.DefaultTransport(),
-		Database:          memory.NewDatabase(clock.Now),
+		Database:          memory.NewDatabase(downloadtest.FixedNow),
 		InPlaceVerdicts:   verdictSink{},
 		Events:            events.NoopPublisher(),
 		PipelineEvents:    downloadtest.NewPipelineEvents(),
@@ -84,8 +84,8 @@ func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) downlo
 		RecordingLookup:   download.NoopRecordingLookup(),
 		Rerecordings:      download.NoopRerecordingFinder(),
 		Sources:           sources,
-		Now:               clock.Now,
-		Sleep:             clock.Sleep,
+		Now:               downloadtest.FixedNow,
+		Sleep:             downloadtest.InstantSleep,
 		NewTimer:          clock.NewTimer,
 		NewTimeout:        clock.NewTimeout,
 		NewTicker:         clock.NewTicker,
@@ -291,7 +291,7 @@ func TestNew_ReportsFingerprintingReadyOnlyWithAnAcoustIDKey(t *testing.T) {
 func liveSources(t *testing.T, cfg download.Settings) downloadtest.SourceOrder {
 	t.Helper()
 	cfg.AcquisitionFileHostPageTimeout = time.Second
-	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
+	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: newClient, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep})
 	if err != nil {
 		t.Fatalf("LiveSources: %v", err)
 	}
@@ -401,7 +401,7 @@ func TestYouTubeDownloader_PassesTheConfiguredRemoteComponentsToYtDlp(t *testing
 	}
 	dbtest.PrependPath(t, bin)
 
-	_, _ = download.NewYouTubeDownloader(download.Settings{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}, clock.Now, clock.Sleep).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, _ = download.NewYouTubeDownloader(download.Settings{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}, downloadtest.FixedNow, downloadtest.InstantSleep).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	raw, err := os.ReadFile(argv)
 	if err != nil {
@@ -449,7 +449,7 @@ func readFirstSignInError(t *testing.T, jar string) *firstSignInError {
 func TestYouTubeDownloader_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
 	jar := botCheckedJar(t)
 
-	_, err := download.NewYouTubeDownloader(download.Settings{YtDLPCookieFile: jar, Env: "production"}, clock.Now, clock.Sleep).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, err := download.NewYouTubeDownloader(download.Settings{YtDLPCookieFile: jar, Env: "production"}, downloadtest.FixedNow, downloadtest.InstantSleep).Download(t.Context(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	if err == nil {
 		t.Fatal("Download() = nil, want the bot check's failure")
@@ -488,7 +488,7 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 func TestLiveSources_TheSavedLinkReadsFileHostPagesThroughTheInjectedTransport(t *testing.T) {
 	transport := &recordingTransport{}
-	tiers, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, Transport: transport, NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
+	tiers, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, Transport: transport, NewClient: newClient, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep})
 	if err != nil {
 		t.Fatalf("LiveSources: %v", err)
 	}
@@ -537,7 +537,7 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 	}
 
 	cfg := download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}
-	if _, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: recording, Now: clock.Now, Sleep: clock.Sleep}); err != nil {
+	if _, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: recording, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep}); err != nil {
 		t.Fatalf("LiveSources without redis: %v", err)
 	}
 
@@ -552,7 +552,7 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 	unbounded := func(_ string, _ outbound.Policy, transport http.RoundTripper) *http.Client {
 		return &http.Client{Transport: transport}
 	}
-	if _, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: unbounded, Now: clock.Now, Sleep: clock.Sleep}); err == nil {
+	if _, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: outbound.DefaultTransport(), NewClient: unbounded, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep}); err == nil {
 		t.Error("LiveSources accepted an InnerTube client without a timeout, want a refusal")
 	}
 }
@@ -562,7 +562,7 @@ func TestLiveSources_RefusesABudgetSettingThatPacesNothingInsteadOfRunningWithou
 	t.Cleanup(func() { _ = redis.Close() })
 	settings := download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second, YtmInnerTubeMinInterval: 0, YtmInnerTubeCooldown: time.Hour}
 
-	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: settings, Redis: redis, Transport: outbound.DefaultTransport(), NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
+	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: settings, Redis: redis, Transport: outbound.DefaultTransport(), NewClient: newClient, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep})
 
 	if err == nil {
 		t.Fatalf("LiveSources with redis and a zero InnerTube interval built %d sources, want a refusal so no instance calls YouTube Music outside the shared budget", len(sources.First))
@@ -631,7 +631,7 @@ func checkedSourcesOnPath(t *testing.T, cfg download.Settings, bin string) strin
 	t.Helper()
 	t.Setenv("PATH", bin)
 	cfg.AcquisitionFileHostPageTimeout = time.Second
-	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: failingTransport{}, NewClient: newClient, Now: clock.Now, Sleep: clock.Sleep})
+	sources, err := download.LiveSources(t.Context(), download.SourceDeps{Settings: cfg, Transport: failingTransport{}, NewClient: newClient, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep})
 	if err != nil {
 		t.Fatalf("LiveSources: %v", err)
 	}
@@ -741,7 +741,7 @@ type journey struct {
 
 func newJourney(t *testing.T, cfg download.Settings) *journey {
 	t.Helper()
-	return newJourneyOn(t, memory.NewDatabase(clock.Now), cfg)
+	return newJourneyOn(t, memory.NewDatabase(downloadtest.FixedNow), cfg)
 }
 
 func newJourneyOn(t *testing.T, db ports.Database, cfg download.Settings) *journey {
@@ -906,7 +906,7 @@ func upgradeStateOf(t *testing.T, db *memory.Database) *memory.UpgradeState {
 }
 
 func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABetterOne(t *testing.T) {
-	db := memory.NewDatabase(clock.Now)
+	db := memory.NewDatabase(downloadtest.FixedNow)
 	j := newJourneyOn(t, db, download.Settings{Env: "test", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
 	id := j.seedReady(t, core.GradeF)
 	state := upgradeStateOf(t, db)
@@ -931,7 +931,7 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 }
 
 func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInPlaceCheck(t *testing.T) {
-	db := memory.NewDatabase(clock.Now)
+	db := memory.NewDatabase(downloadtest.FixedNow)
 	j := newJourneyOn(t, db, download.Settings{Env: "development", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
 	id := j.seedReady(t, core.GradeF)
 	upgradeStateOf(t, db).PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)
@@ -999,7 +999,7 @@ func newHeldJourney(t *testing.T) *heldJourney {
 		journey: &journey{library: memory.NewLibrary(), audio: memory.NewAudioStore(), user: ids.NewUserId(ids.Real())},
 		commits: make(chan string, 1),
 		sweep:   orphanQueue{recorded: make(chan core.OrphanedAudio, 2)},
-		clock:   clocktest.NewManual(clock.Now()),
+		clock:   clocktest.NewManual(downloadtest.FixedNow()),
 	}
 	h.db = &databaseLosingTracks{Database: memory.NewDatabase(h.clock.Func())}
 	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionDrainBudgetSeconds: 1}, fixtureTiers())
@@ -1242,7 +1242,7 @@ func (f foundUnqueued) FindUnqueued(context.Context, time.Time, int) ([]core.Unq
 
 func newObservedDatabase() *observedDatabase {
 	return &observedDatabase{
-		Database:   memory.NewDatabase(clock.Now),
+		Database:   memory.NewDatabase(downloadtest.FixedNow),
 		outcomes:   &recordingPruner{},
 		rejections: &recordingPruner{},
 		outbox:     &prunedOutbox{EventOutbox: memory.NewEventOutbox()},
@@ -1268,7 +1268,7 @@ func TestModule_RelayPipelineEventsHandsStagedEventsToTheRecorderEveryTenSeconds
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	event := core.PipelineEvent{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId(), Name: core.PipelineGradeWritten, OccurredAt: clock.Now().Add(-time.Minute)}
+	event := core.PipelineEvent{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId(), Name: core.PipelineGradeWritten, OccurredAt: downloadtest.FixedNow().Add(-time.Minute)}
 	if err := db.outbox.Stage([]core.PipelineEvent{event}).Run(t.Context(), nil); err != nil {
 		t.Fatalf("stage: %v", err)
 	}
@@ -1324,16 +1324,14 @@ func TestModule_PruneAcquisitionRowsPrunesOutcomesRejectionsAndSentEventsAtOneIn
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	before := clock.Now()
-
 	if err := module.PruneAcquisitionRows(t.Context()); err != nil {
 		t.Fatalf("PruneAcquisitionRows: %v", err)
 	}
 
 	prunes := map[string][]time.Time{"outcomes": db.outcomes.at, "rejections": db.rejections.at, "sent events": db.outbox.pruned.at}
 	for name, at := range prunes {
-		if len(at) != 1 || at[0].Before(before) || at[0] != db.outcomes.at[0] {
-			t.Errorf("%s pruned at %v, want once, at the same instant as the others, no earlier than %v", name, at, before)
+		if len(at) != 1 || !at[0].Equal(downloadtest.FixedNow()) {
+			t.Errorf("%s pruned at %v, want once, at the module's own time %v", name, at, downloadtest.FixedNow())
 		}
 	}
 }

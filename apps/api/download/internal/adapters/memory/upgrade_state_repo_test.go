@@ -1,10 +1,10 @@
 package memory_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"encoding/json"
@@ -25,14 +25,14 @@ func (k knownTracks) DeleteTrack(_ *testing.T, trackID ids.TrackId) {
 
 func TestUpgradeState_KeepsTheUpgradeStateRepoContract(t *testing.T) {
 	contracttest.UpgradeStateRepoContract(t, func(*testing.T) contracttest.UpgradeStateRepoUnderTest {
-		return knownTracks{memory.NewUpgradeState(clock.Now)}
+		return knownTracks{memory.NewUpgradeState(downloadtest.FixedNow)}
 	})
 }
 
 func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t *testing.T) {
 	ctx := t.Context()
 	id := ids.NewTrackId()
-	state := memory.NewUpgradeState(clock.Now, id)
+	state := memory.NewUpgradeState(downloadtest.FixedNow, id)
 
 	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"a"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t
 }
 
 func TestUpgradeState_ACorruptTryCountPanicsInsteadOfCountingZero(t *testing.T) {
-	state := memory.NewUpgradeState(clock.Now)
+	state := memory.NewUpgradeState(downloadtest.FixedNow)
 	id := ids.NewTrackId()
 	state.Seed(id, core.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":"many"}`)})
 
@@ -61,7 +61,7 @@ func TestUpgradeState_ACorruptTryCountPanicsInsteadOfCountingZero(t *testing.T) 
 }
 
 func TestUpgradeState_AnUnknownTrackHasNoState(t *testing.T) {
-	got, err := memory.NewUpgradeState(clock.Now).State(t.Context(), ids.NewTrackId())
+	got, err := memory.NewUpgradeState(downloadtest.FixedNow).State(t.Context(), ids.NewTrackId())
 
 	if err != nil || len(got.RejectedSourceKeys) != 0 || got.Evidence != nil {
 		t.Errorf("State = %+v, %v, want empty", got, err)

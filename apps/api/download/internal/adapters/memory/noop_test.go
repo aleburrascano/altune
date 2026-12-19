@@ -7,7 +7,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"errors"
@@ -47,7 +46,7 @@ func TestNoopRecordingResolver_ResolvesASongNobodyKnowsToNothingLikeTheRealResol
 
 func realMatcherWithNoLookupKey() ports.PreviewMatcher {
 	printer := previewcheck.NewFpcalcPrinter("fpcalc")
-	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{}, BaseURL: previewcheck.BaseURL, Printer: printer, Sleep: clock.Sleep, Now: clock.Now})
+	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{}, BaseURL: previewcheck.BaseURL, Printer: printer, Sleep: downloadtest.InstantSleep, Now: downloadtest.FixedNow})
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 
@@ -111,7 +110,7 @@ func TestNoopRejectionStore_KeepsNoRejectionItWasGiven(t *testing.T) {
 		t.Fatalf("Record: %v", err)
 	}
 
-	got, err := store.Active(t.Context(), track, clock.Now())
+	got, err := store.Active(t.Context(), track, downloadtest.FixedNow())
 
 	if err != nil || len(got) != 0 {
 		t.Errorf("Active = %v, %v, want none and no error", got, err)

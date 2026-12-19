@@ -38,7 +38,7 @@ func settleContext(ctx context.Context, timeout clock.TimeoutFunc) (context.Cont
 }
 
 func (o outcomeReporter) settleExecute(ctx context.Context, err error, ac *AcquisitionContext) error {
-	terminal, err := settledError(ctx, ac.Job, err, WillRetry)
+	terminal, err := o.settledError(ctx, ac.Job, err, WillRetry)
 	if !terminal {
 		return err
 	}
@@ -46,23 +46,32 @@ func (o outcomeReporter) settleExecute(ctx context.Context, err error, ac *Acqui
 }
 
 func (o outcomeReporter) settleReplace(ctx context.Context, err error, retry retryPolicy, ac *AcquisitionContext) error {
-	terminal, err := settledError(ctx, ac.Job, err, retry)
+	terminal, err := o.settledError(ctx, ac.Job, err, retry)
 	if !terminal {
 		return err
 	}
 	return o.reportReplaceError(ctx, err, ac)
 }
 
-func settledError(ctx context.Context, job core.AcquisitionJob, err error, retry retryPolicy) (terminal bool, settled error) {
+func (o outcomeReporter) settledError(ctx context.Context, job core.AcquisitionJob, err error, retry retryPolicy) (terminal bool, settled error) {
 	timedOut := ownBudgetSpent(ctx)
 	if errors.Is(err, core.ErrLeaseLost) || (!timedOut && job.CancelledByScheduler(ctx)) {
 		return false, err
 	}
 	err = ownTimeout(ctx, err)
 	if retry(job, err) {
-		return false, fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
+		return false, o.retryUnlessDeleted(ctx, job, err)
 	}
 	return true, err
+}
+
+func (o outcomeReporter) retryUnlessDeleted(ctx context.Context, job core.AcquisitionJob, err error) error {
+	settleCtx, cancel := settleContext(ctx, o.timeout)
+	defer cancel()
+	if trackIsGone(settleCtx, o.ledger, job) {
+		return errors.Join(err, core.ErrLeaseLost)
+	}
+	return fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
 }
 
 func (o outcomeReporter) reportReplaceError(ctx context.Context, err error, ac *AcquisitionContext) error {
@@ -70,7 +79,7 @@ func (o outcomeReporter) reportReplaceError(ctx context.Context, err error, ac *
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if o.trackIsGone(settleCtx, ac.Job) {
+	if trackIsGone(settleCtx, o.ledger, ac.Job) {
 		return errors.Join(err, core.ErrLeaseLost)
 	}
 	o.events.Publish(settleCtx, userId, events.TrackReplaceFailed{
@@ -95,8 +104,8 @@ func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *
 	return err
 }
 
-func (o outcomeReporter) trackIsGone(ctx context.Context, job core.AcquisitionJob) bool {
-	_, err := o.ledger.Get(ctx, job.TrackID, job.UserID)
+func trackIsGone(ctx context.Context, ledger ports.LibraryTracks, job core.AcquisitionJob) bool {
+	_, err := ledger.Get(ctx, job.TrackID, job.UserID)
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		return false
 	}

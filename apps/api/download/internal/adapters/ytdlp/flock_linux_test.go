@@ -100,7 +100,7 @@ func TestCookieJar_AWriteBackGivesUpAndWarnsWhenTheRunEndsWhileTheJarIsLocked(t 
 	running := runningCall{"Download() after its context was canceled", done}
 
 	go func() {
-		_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).Download(ctx, youTubeWatchURL, outDir)
+		_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep).Download(ctx, youTubeWatchURL, outDir)
 		done <- err
 	}()
 	running.waitFor(t, "a try at the jar lock another process holds", func() bool { return opens.seen(t) >= 1 })
@@ -127,7 +127,7 @@ func TestCookieJar_AWriteBackForACallerWithNoDeadlineGivesUpOnALockThatIsNeverRe
 	running := runningCall{"Download() with no deadline", done}
 
 	go func() {
-		_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).Download(t.Context(), youTubeWatchURL, outDir)
+		_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, jarNow, clock.Sleep).Download(t.Context(), youTubeWatchURL, outDir)
 		done <- err
 	}()
 

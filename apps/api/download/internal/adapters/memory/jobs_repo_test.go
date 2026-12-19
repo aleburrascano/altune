@@ -1,10 +1,10 @@
 package memory_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/ids"
 	"errors"
@@ -275,7 +275,7 @@ func TestQueue_RememberUserNamesTheOwnerOfAJobAlreadyQueued(t *testing.T) {
 
 func TestQueue_EnqueueWakesTheWorkersWithoutBlockingOnAFullWakeChannel(t *testing.T) {
 	wake := make(chan struct{}, 1)
-	q := memory.NewQueueOfAnyTrack(wake, clock.Now)
+	q := memory.NewQueueOfAnyTrack(wake, downloadtest.FixedNow)
 	ctx := t.Context()
 	trackID := ids.NewTrackId()
 

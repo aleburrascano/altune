@@ -250,7 +250,11 @@ func (l *LibraryTracks) RevertAt(ctx context.Context, snapshot download.TrackSna
 	if err := track.RevertToPending(l.now); err != nil {
 		return fmt.Errorf("revert to pending: %w", err)
 	}
-	if err := l.store.Update(ctx, track, snapshot.Version); err != nil {
+	err = l.store.Update(ctx, track, snapshot.Version)
+	if errors.Is(err, library.ErrTrackNotFound) {
+		return download.ErrTrackNotFound
+	}
+	if err != nil {
 		return fmt.Errorf("revert to pending: %w", err)
 	}
 	return nil

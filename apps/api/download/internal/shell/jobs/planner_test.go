@@ -1,11 +1,11 @@
 package jobs_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/jobs"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"cmp"
 	"context"
@@ -17,7 +17,7 @@ import (
 )
 
 func picking(picks ...core.UpgradeCandidate) *memory.UpgradeState {
-	store := memory.NewUpgradeState(clock.Now)
+	store := memory.NewUpgradeState(downloadtest.FixedNow)
 	store.PickCandidates(picks, nil)
 	return store
 }
@@ -129,7 +129,7 @@ func TestPlanner_SchedulesNothingWhenNothingIsPicked(t *testing.T) {
 
 func TestPlanner_ReportsAFailedPickOrSchedule(t *testing.T) {
 	pickErr := errors.New("db down")
-	pickFails := memory.NewUpgradeState(clock.Now)
+	pickFails := memory.NewUpgradeState(downloadtest.FixedNow)
 	pickFails.PickCandidates(nil, pickErr)
 	if err := mustPlan(t)(jobs.NewReplacementPlanner(pickFails, &recordingScheduler{}, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour})).PlanNext(t.Context()); !errors.Is(err, pickErr) {
 		t.Errorf("PlanNext with a failing pick = %v, want the pick error", err)

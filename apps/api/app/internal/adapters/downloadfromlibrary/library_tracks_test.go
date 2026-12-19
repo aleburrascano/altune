@@ -370,6 +370,23 @@ func TestTrackDeletedBetweenLoadAndWriteReturnsNotFound(t *testing.T) {
 	}
 }
 
+func (deletedBeforeWriteStore) Update(context.Context, *librarydoor.Track, int) error {
+	return fmt.Errorf("update track: %w", librarydoor.ErrTrackNotFound)
+}
+
+func TestRevertAtOfATrackDeletedBetweenLoadAndWriteReturnsNotFound(t *testing.T) {
+	track, userId := newTrack(t, 5)
+	if err := track.FailAcquisition("boom"); err != nil {
+		t.Fatal(err)
+	}
+	ledger := newLibraryTracks(deletedBeforeWriteStore{newFakeStore(track)})
+
+	err := ledger.RevertAt(t.Context(), download.TrackSnapshot{ID: track.ID(), UserId: userId, Version: 5})
+	if !errors.Is(err, download.ErrTrackNotFound) {
+		t.Fatalf("want download.ErrTrackNotFound for a track deleted before the write, got %v", err)
+	}
+}
+
 func TestRevertAtMissingTrackReturnsNotFound(t *testing.T) {
 	_, userId := newTrack(t, 1)
 	ledger := newLibraryTracks(newFakeStore())

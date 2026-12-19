@@ -157,6 +157,14 @@ type handles struct {
 	Metrics   *telemetry.Registry
 	Election  jobs.Election
 	NewTicker clock.TickerFunc
+	Now       clock.Func
+}
+
+func (h handles) now() clock.Func {
+	if h.Now == nil {
+		return clock.Now
+	}
+	return h.Now
 }
 
 func NewTracker(cfg *config.Config) (*background.Tracker, error) {
@@ -204,7 +212,7 @@ func (a *Module) attach(ctx context.Context, h handles) {
 	a.clientEvents = monitoring.NewPostgresClientEventStore(h.Pool)
 	a.openEvents = monitoring.NewPostgresOpenClientEventStore(h.Pool)
 	a.refusalStore = monitoring.NewPostgresRefusalStore(h.Pool)
-	a.refusals = monitoring.NewRefusalCounter(clock.Now)
+	a.refusals = monitoring.NewRefusalCounter(h.now())
 	a.probes.DB = h.Pool.Ping
 	a.redisClient = h.Redis
 	if h.Redis != nil {

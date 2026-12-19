@@ -14,8 +14,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 const verifyPerHour = 3600
@@ -66,13 +69,27 @@ func (w *world) storedEvidence(evidence json.RawMessage) {
 }
 
 func (w *world) checkedRunner(cfg pipeline.RunnerConfig, checker pipeline.InPlaceProbe, recorder ports.InPlaceStore) *pipeline.Runner {
-	return w.runnerChecking(cfg, events.NoopPublisher(), func(*pipeline.AcquireTrackAudioService) pipeline.InPlace {
-		inPlace, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: checker, Recorder: recorder, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep}, verifyPerHour)
+	return w.runnerChecking(cfg, events.NoopPublisher(), w.inPlaceCheck(verifyPerHour, pipeline.InPlacePorts{Checker: checker, Recorder: recorder}))
+}
+
+func (w *world) pacedRunner(pub events.Publisher, perHour int, wired pipeline.InPlacePorts) *pipeline.Runner {
+	return w.runnerChecking(pipeline.RunnerConfig{MaxTries: 3}, pub, w.inPlaceCheck(perHour, wired))
+}
+
+func (w *world) inPlaceCheck(perHour int, wired pipeline.InPlacePorts) func(*pipeline.AcquireTrackAudioService) pipeline.InPlace {
+	if wired.Now == nil {
+		wired.Now = downloadtest.FixedNow
+	}
+	if wired.Sleep == nil {
+		wired.Sleep = downloadtest.InstantSleep
+	}
+	return func(*pipeline.AcquireTrackAudioService) pipeline.InPlace {
+		inPlace, err := pipeline.InPlaceCheckOf(wired, perHour)
 		if err != nil {
 			w.t.Fatalf("InPlaceCheckOf: %v", err)
 		}
 		return inPlace
-	})
+	}
 }
 
 func TestInPlaceCheckOf_RefusesAMissingCheckerOrRecorder(t *testing.T) {
@@ -411,15 +428,136 @@ func (*deletedTrackInPlaceStore) NoteInPlaceError(context.Context, ids.TrackId) 
 	return 0, fmt.Errorf("note in place failure: %w", core.ErrTrackMissing)
 }
 
-func TestRunner_ATrackDeletedBeforeItsFailedCheckIsNotedEndsTheUpgradeQuietly(t *testing.T) {
+func TestRunner_ATrackDeletedBeforeItsFailedCheckIsNotedEndsAsALostLeaseAndPublishesNothing(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelInfo)
-	w := seed(t, core.GradeC)
+	w, published := seed(t, core.GradeC), &publisher{}
 	recorder := &deletedTrackInPlaceStore{}
 
-	err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{err: errors.New("no file")}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+	err := w.pacedRunner(published, 1, pipeline.InPlacePorts{Checker: &fixedChecker{err: errors.New("no file")}, Recorder: recorder}).
+		ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
 
-	if err != nil || w.source.finds != 0 || len(recorder.records) != 0 {
-		t.Errorf("ExecuteUpgrade = %v after %d searches and %d verdicts, want nil and nothing done for a deleted track", err, w.source.finds, len(recorder.records))
+	if !errors.Is(err, core.ErrLeaseLost) || w.source.finds != 0 || len(recorder.records) != 0 || published.published != 0 {
+		t.Errorf("ExecuteUpgrade = %v after %d searches, %d verdicts and %d events, want ErrLeaseLost and nothing done for a deleted track", err, w.source.finds, len(recorder.records), published.published)
 	}
 	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
+}
+
+type unmatchedInPlaceStore struct {
+	recordingInPlaceStore
+	meanwhile func()
+}
+
+func (s *unmatchedInPlaceStore) RecordInPlace(context.Context, ids.TrackId, core.InPlaceRecord) (bool, error) {
+	s.meanwhile()
+	return false, nil
+}
+
+const fileChangedAtInfo = "level=INFO msg=acquisition.upgrade_in_place_file_changed"
+
+type unmatchedVerdict struct {
+	finding      pipeline.Finding
+	userUpload   bool
+	wantSearches int
+}
+
+func unmatchedVerdicts() map[string]unmatchedVerdict {
+	return map[string]unmatchedVerdict{
+		"a proven file":          {finding: replaceHardMatch},
+		"a wrong file":           {finding: otherTake, wantSearches: 1},
+		"a proven user upload":   {finding: replaceHardMatch, userUpload: true},
+		"a file nobody can tell": {finding: noAnswer, wantSearches: 1},
+	}
+}
+
+type unmatchedRun struct {
+	err       error
+	logged    string
+	published int
+}
+
+func (v unmatchedVerdict) run(w *world, meanwhile func()) unmatchedRun {
+	logs, published := logging.CaptureText(w.t, slog.LevelInfo), &publisher{}
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
+	if v.userUpload {
+		w.asUserUpload()
+	}
+	wired := pipeline.InPlacePorts{Checker: &fixedChecker{finding: v.finding}, Recorder: &unmatchedInPlaceStore{meanwhile: meanwhile}}
+	err := w.pacedRunner(published, 1, wired).ExecuteUpgrade(w.t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+	return unmatchedRun{err: err, logged: logs.String(), published: published.published}
+}
+
+func TestRunner_ATrackDeletedDuringASuccessfulCheckEndsAsALostLeaseAndPublishesNothing(t *testing.T) {
+	for name, verdict := range unmatchedVerdicts() {
+		t.Run(name, func(t *testing.T) {
+			w := seed(t, core.GradeC)
+
+			got := verdict.run(w, func() { w.tracks.DeleteTrack(w.trackId) })
+
+			if !errors.Is(got.err, core.ErrLeaseLost) || w.source.finds != 0 || got.published != 0 {
+				t.Errorf("ExecuteUpgrade = %v after %d searches and %d events, want ErrLeaseLost and nothing done for a deleted track", got.err, w.source.finds, got.published)
+			}
+			if strings.Contains(got.logged, fileChangedAtInfo) {
+				t.Errorf("logged %q, want no changed file: there is no track to have one", got.logged)
+			}
+			wantTrackMissingAtInfo(t, got.logged, w.trackId)
+		})
+	}
+}
+
+func TestRunner_AFileChangedDuringItsCheckIsLoggedAndTheRunGoesOn(t *testing.T) {
+	for name, verdict := range unmatchedVerdicts() {
+		t.Run(name, func(t *testing.T) {
+			w := seed(t, core.GradeC)
+
+			got := verdict.run(w, func() {})
+
+			if settled := verdict.wantSearches == 0; errors.Is(got.err, core.ErrLeaseLost) || (settled && got.err != nil) || w.source.finds != verdict.wantSearches {
+				t.Errorf("ExecuteUpgrade = %v after %d searches, want %d searches and no lost lease: the track still exists", got.err, w.source.finds, verdict.wantSearches)
+			}
+			if !strings.Contains(got.logged, fileChangedAtInfo+" track_id="+w.trackId.String()) || strings.Contains(got.logged, "acquisition.track_missing") {
+				t.Errorf("logged %q, want the changed file and no missing track", got.logged)
+			}
+		})
+	}
+}
+
+func TestRunner_InPlaceChecksAreSpreadEvenlyOverTheHour(t *testing.T) {
+	now := downloadtest.FixedNow()
+	var waits []time.Duration
+	w, checker := seed(t, core.GradeC), &fixedChecker{finding: replaceHardMatch}
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
+	runner := w.pacedRunner(events.NoopPublisher(), 60, pipeline.InPlacePorts{
+		Checker: checker, Recorder: &recordingInPlaceStore{}, Now: func() time.Time { return now },
+		Sleep: func(_ context.Context, wait time.Duration) error { waits = append(waits, wait); return nil },
+	})
+	upgrade := func() {
+		if err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+			t.Fatalf("ExecuteUpgrade: %v", err)
+		}
+	}
+
+	upgrade()
+	upgrade()
+	upgrade()
+	now = now.Add(10 * time.Minute)
+	upgrade()
+
+	if want := []time.Duration{0, time.Minute, 2 * time.Minute, 0}; !slices.Equal(waits, want) || checker.calls != len(want) {
+		t.Errorf("waits = %v before %d checks, want %v: 60 an hour is one a minute, and a slot long past is free", waits, checker.calls, want)
+	}
+}
+
+func TestRunner_ACheckWhoseWaitForASlotIsCancelledNeverRuns(t *testing.T) {
+	w, checker := seed(t, core.GradeC), &fixedChecker{finding: replaceHardMatch}
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
+	runner := w.pacedRunner(events.NoopPublisher(), 60, pipeline.InPlacePorts{
+		Checker: checker, Recorder: &recordingInPlaceStore{},
+		Sleep: func(context.Context, time.Duration) error { return context.Canceled },
+	})
+
+	err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+	if !errors.Is(err, context.Canceled) || checker.calls != 0 || w.source.finds != 0 {
+		t.Errorf("ExecuteUpgrade = %v after %d checks and %d searches, want the cancel and neither", err, checker.calls, w.source.finds)
+	}
 }
