@@ -187,7 +187,7 @@ func TestNewAudioURLService_RefusesANilClock(t *testing.T) {
 	svc, err := shell.NewAudioURLService(memory.NewTrackRepo(), newRecordingSigner(), nil, &librarytest.Metrics{})
 
 	if !errors.Is(err, core.ErrAudioClockRequired) || svc != nil {
-		t.Fatalf("NewAudioURLService(nil clock) = (%v, %v), want domain.ErrAudioClockRequired and no service", svc, err)
+		t.Fatalf("NewAudioURLService(nil clock) = (%v, %v), want core.ErrAudioClockRequired and no service", svc, err)
 	}
 }
 

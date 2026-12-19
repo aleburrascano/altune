@@ -219,7 +219,7 @@ func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
 		}
 	}
 	if got, want := len(wire), reflect.TypeOf(extras).NumField()-len(retired); got != want {
-		t.Errorf("wire extras carry %d keys, domain.Extras has %d fields and %d are retired", got, reflect.TypeOf(extras).NumField(), len(retired))
+		t.Errorf("wire extras carry %d keys, core.Extras has %d fields and %d are retired", got, reflect.TypeOf(extras).NumField(), len(retired))
 	}
 }
 

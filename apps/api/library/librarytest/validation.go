@@ -10,6 +10,6 @@ func AssertValidationError(t testing.TB, err error) {
 	t.Helper()
 	var invalid *core.ValidationError
 	if !errors.As(err, &invalid) {
-		t.Fatalf("error = %T (%v), want a *domain.ValidationError", err, err)
+		t.Fatalf("error = %T (%v), want a *core.ValidationError", err, err)
 	}
 }

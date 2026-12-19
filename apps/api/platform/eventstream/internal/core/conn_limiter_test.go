@@ -18,7 +18,7 @@ func TestConnLimiter(t *testing.T) {
 		t.Fatalf("second acquire should succeed: %v", err)
 	}
 	if err := l.Acquire("u"); !errors.Is(err, core.ErrUserConnLimit) {
-		t.Fatalf("third acquire = %v, want domain.ErrUserConnLimit at the cap", err)
+		t.Fatalf("third acquire = %v, want core.ErrUserConnLimit at the cap", err)
 	}
 	l.Release("u")
 	if err := l.Acquire("u"); err != nil {
@@ -35,17 +35,17 @@ func TestConnLimiter_GlobalCapAcrossUsers(t *testing.T) {
 		t.Fatalf("a: %v", err)
 	}
 	if err := l.Acquire("a"); !errors.Is(err, core.ErrUserConnLimit) {
-		t.Fatalf("a again = %v, want domain.ErrUserConnLimit", err)
+		t.Fatalf("a again = %v, want core.ErrUserConnLimit", err)
 	}
 	if err := l.Acquire("b"); err != nil {
 		t.Fatalf("b must fit: the per-user rejection must not hold a global slot: %v", err)
 	}
 	if err := l.Acquire("c"); !errors.Is(err, core.ErrGlobalConnLimit) {
-		t.Fatalf("c = %v, want domain.ErrGlobalConnLimit", err)
+		t.Fatalf("c = %v, want core.ErrGlobalConnLimit", err)
 	}
 	l.Release("never-acquired")
 	if err := l.Acquire("c"); !errors.Is(err, core.ErrGlobalConnLimit) {
-		t.Fatalf("c after stray release = %v, want domain.ErrGlobalConnLimit", err)
+		t.Fatalf("c after stray release = %v, want core.ErrGlobalConnLimit", err)
 	}
 	l.Release("a")
 	if err := l.Acquire("c"); err != nil {

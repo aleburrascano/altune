@@ -69,7 +69,7 @@ func vmSnapData(t *testing.T, snap core.Snapshot) shell.VMStorageData {
 	t.Helper()
 	data, ok := snap.Data.(shell.VMStorageData)
 	if !ok {
-		t.Fatalf("snapshot data is %T, want service.VMStorageData", snap.Data)
+		t.Fatalf("snapshot data is %T, want shell.VMStorageData", snap.Data)
 	}
 	return data
 }

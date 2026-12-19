@@ -182,7 +182,7 @@ func assertInvalidFavorite(t *testing.T, err error) {
 	t.Helper()
 	var invalid *core.InvalidFavoriteError
 	if !errors.As(err, &invalid) {
-		t.Fatalf("err = %v, want a domain.InvalidFavoriteError", err)
+		t.Fatalf("err = %v, want a core.InvalidFavoriteError", err)
 	}
 }
 
@@ -190,7 +190,7 @@ func assertFavoritesFull(t *testing.T, err error) {
 	t.Helper()
 	var full *core.FavoritesFullError
 	if !errors.As(err, &full) || full.Limit != ports.MaxFavoritesPerUser {
-		t.Fatalf("err = %v, want a domain.FavoritesFullError at the per-user cap", err)
+		t.Fatalf("err = %v, want a core.FavoritesFullError at the per-user cap", err)
 	}
 }
 

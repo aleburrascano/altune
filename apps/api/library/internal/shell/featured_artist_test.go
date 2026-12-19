@@ -691,7 +691,7 @@ func TestNewBackfillFeaturedService_RefusesANilClock(t *testing.T) {
 	svc, err := shell.NewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, nil, shell.BackfillSettings{})
 
 	if !errors.Is(err, core.ErrBackfillClockRequired) || svc != nil {
-		t.Fatalf("NewBackfillFeaturedService(nil clock) = (%v, %v), want domain.ErrBackfillClockRequired and no service", svc, err)
+		t.Fatalf("NewBackfillFeaturedService(nil clock) = (%v, %v), want core.ErrBackfillClockRequired and no service", svc, err)
 	}
 }
 

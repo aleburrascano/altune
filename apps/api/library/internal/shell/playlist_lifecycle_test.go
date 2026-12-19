@@ -164,7 +164,7 @@ func TestPlaylistLifecycleService_Create_RejectsPastUserCap(t *testing.T) {
 	playlist, _, err := svc.Create(ctx, userId, "One Too Many", nil)
 
 	if !errors.Is(err, core.ErrTooManyPlaylists) {
-		t.Fatalf("error = %v, want domain.ErrTooManyPlaylists", err)
+		t.Fatalf("error = %v, want core.ErrTooManyPlaylists", err)
 	}
 	if playlist != nil {
 		t.Fatalf("playlist = %+v, want nil", playlist)

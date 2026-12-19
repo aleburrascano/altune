@@ -16,7 +16,7 @@ type GetTrackStatusService struct {
 
 func NewGetTrackStatusService(trackRepo ports.TrackGetter, facts ports.TrackFactsReader) *GetTrackStatusService {
 	if facts == nil {
-		panic("service.NewGetTrackStatusService: a facts reader is required")
+		panic("shell.NewGetTrackStatusService: a facts reader is required")
 	}
 	return &GetTrackStatusService{trackRepo: trackRepo, facts: facts}
 }

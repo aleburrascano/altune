@@ -13,7 +13,7 @@ import (
 
 func RunChecks(ctx context.Context, now clock.Func, checks []ports.SourceCheck) error {
 	if now == nil {
-		panic("service.RunChecks: a nil clock")
+		panic("shell.RunChecks: a nil clock")
 	}
 	var dark []string
 	for _, check := range checks {

@@ -446,10 +446,10 @@ func TestRecordEventService_Execute_RefusesAnEventWithoutEventId(t *testing.T) {
 func TestInvalidEventLookAlikeIsNotCoded(t *testing.T) {
 	var invalid *core.InvalidEventError
 	if errors.As(errors.New("discovery.invalid_event"), &invalid) {
-		t.Error("a plain error whose text is the code must not match *domain.InvalidEventError")
+		t.Error("a plain error whose text is the code must not match *core.InvalidEventError")
 	}
 	if !errors.As(core.NewInvalidEventError("x"), &invalid) || invalid.Reason != "x" {
-		t.Errorf("NewInvalidEventError should match *domain.InvalidEventError carrying its reason, got %v", invalid)
+		t.Errorf("NewInvalidEventError should match *core.InvalidEventError carrying its reason, got %v", invalid)
 	}
 }
 

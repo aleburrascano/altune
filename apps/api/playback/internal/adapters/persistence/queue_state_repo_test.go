@@ -121,7 +121,7 @@ func assertServerFault(t *testing.T, err error) {
 		t.Fatal("expected an error for a corrupt stored row, got nil")
 	}
 	if !errors.Is(err, core.ErrCorruptStoredState) {
-		t.Fatalf("corrupt stored row must satisfy domain.ErrCorruptStoredState so the service can degrade, got %v", err)
+		t.Fatalf("corrupt stored row must satisfy core.ErrCorruptStoredState so the service can degrade, got %v", err)
 	}
 	if got := answeredStatus(t, err); got != http.StatusInternalServerError {
 		t.Fatalf("a corrupt stored row answered %d, want 500: a server-side data fault is not a client error", got)
@@ -792,7 +792,7 @@ func TestListOwnersWithoutIdentity_UnreadableIdentityStoreIsNotDeletedAccounts(t
 			page, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
 
 			if !errors.Is(err, core.ErrIdentityStoreUnavailable) {
-				t.Fatalf("SQLSTATE %s = %v, want domain.ErrIdentityStoreUnavailable so the sweep idles", sqlState, err)
+				t.Fatalf("SQLSTATE %s = %v, want core.ErrIdentityStoreUnavailable so the sweep idles", sqlState, err)
 			}
 			if page.Orphaned != nil {
 				t.Errorf("reported %d owners as deleted from an identity store it could not read", len(page.Orphaned))

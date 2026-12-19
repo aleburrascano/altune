@@ -14,7 +14,7 @@ type RefusalCounter struct {
 
 func NewRefusalCounter(now clock.Func) *RefusalCounter {
 	if now == nil {
-		panic("service.NewRefusalCounter: a clock is required")
+		panic("shell.NewRefusalCounter: a clock is required")
 	}
 	return &RefusalCounter{counts: map[core.RefusalKey]uint64{}, now: now}
 }

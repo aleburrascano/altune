@@ -47,7 +47,7 @@ func NewFactsFetching(t memory.TB, bg *background.Tracker, breaker *shell.Circui
 	settings := shell.FactsSettings{Timeout: timeout, WriteTimeout: time.Second, QueueSize: factsQueueSize, FetchBudget: time.Second}
 	svc, err := shell.NewFacts(factsDeps(bg, breaker, facts, fetcher, settings))
 	if err != nil {
-		t.Fatalf("service.NewFacts: %v", err)
+		t.Fatalf("shell.NewFacts: %v", err)
 	}
 	return svc
 }

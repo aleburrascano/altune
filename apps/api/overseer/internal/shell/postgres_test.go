@@ -66,7 +66,7 @@ func postgresSnapData(t *testing.T, snap core.Snapshot) shell.PostgresData {
 	t.Helper()
 	data, ok := snap.Data.(shell.PostgresData)
 	if !ok {
-		t.Fatalf("snapshot data is %T, want service.PostgresData", snap.Data)
+		t.Fatalf("snapshot data is %T, want shell.PostgresData", snap.Data)
 	}
 	return data
 }
