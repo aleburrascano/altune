@@ -8,6 +8,12 @@ package enum FailureMessage {
         failure == .cancelled ? nil : failed(failure.reason)
     }
 
+    package static func shown(
+        after failure: RequestFailure, shown: String?, _ failed: (String) -> String
+    ) -> String? {
+        text(failure, failed) ?? shown
+    }
+
     package static func refresh(_ failure: RequestFailure?) -> String? {
         failure.flatMap { text($0, Strings.Search.Refresh.failed(reason:)) }
     }

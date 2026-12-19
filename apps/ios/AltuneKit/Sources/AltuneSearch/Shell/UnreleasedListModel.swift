@@ -164,7 +164,7 @@ public final class UnreleasedListModel {
         let isNewest = tickets.isNewest(ticket, query: query)
         if isNewest { show(answer, for: ticket.query, rows: shown) }
         fetchEnded()
-        if !isNewest, !tickets.isReplaced(ticket, query: query) { await readsEnded() }
+        if tickets.waitsForNewest(ticket, query: query) { await readsEnded() }
         return tickets.failure(of: ticket, query: query, newest: newestFailure)
     }
 
@@ -195,9 +195,8 @@ public final class UnreleasedListModel {
             followPending()
         } catch {
             newestFailure = error
-            failure =
-                FailureMessage.text(error, Strings.Search.Unreleased.List.failed(reason:))
-                ?? failure
+            failure = FailureMessage.shown(
+                after: error, shown: failure, Strings.Search.Unreleased.List.failed(reason:))
         }
     }
 

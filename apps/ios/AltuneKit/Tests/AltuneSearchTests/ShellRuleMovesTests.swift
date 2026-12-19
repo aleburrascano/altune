@@ -95,4 +95,26 @@ struct ShellRuleMovesTests {
         #expect(AcquisitionBudget.allows(looks: AcquisitionBudget.maximumLooks - 1))
         #expect(!AcquisitionBudget.allows(looks: AcquisitionBudget.maximumLooks))
     }
+
+    @Test("an older read of the same text waits for the newest, and a read of other text does not")
+    func waitsForNewest() {
+        var tickets = ReadTickets()
+        let older = tickets.issue(for: "a")
+        let newest = tickets.issue(for: "a")
+
+        #expect(tickets.waitsForNewest(older, query: "a"))
+        #expect(!tickets.waitsForNewest(newest, query: "a"))
+        #expect(!tickets.waitsForNewest(older, query: "b"))
+    }
+
+    @Test("a failed read shows why, and a cancelled one keeps what was shown")
+    func failureShownAfter() {
+        let failed = Strings.Search.Unreleased.List.failed(reason:)
+
+        #expect(
+            FailureMessage.shown(after: .offline, shown: "before", failed)
+                == failed(RequestFailure.offline.reason))
+        #expect(FailureMessage.shown(after: .cancelled, shown: "before", failed) == "before")
+        #expect(FailureMessage.shown(after: .cancelled, shown: nil, failed) == nil)
+    }
 }
