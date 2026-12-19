@@ -2,7 +2,7 @@ package contracttest_test
 
 import "testing"
 
-func TestNoHTMLTemplateInDomainOrService(t *testing.T) {
+func TestNoHTMLTemplateInCoreOrShell(t *testing.T) {
 	pkgs := []string{
 		"altune/api/overseer/internal/core",
 		"altune/api/overseer/internal/shell",

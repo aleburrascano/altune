@@ -15,7 +15,7 @@ func tokenUserDirs(t *testing.T) []string {
 	t.Helper()
 	out, _, err := childprocess.RunWithTimeout(t.Context(), 2*time.Minute, "go", "list", "-f", "{{.Dir}}", "altune/api/overseer/internal/shell", "altune/api/overseer/internal/adapters/env")
 	if err != nil {
-		t.Fatalf("go list service and env: %v", err)
+		t.Fatalf("go list shell and env: %v", err)
 	}
 	dirs := strings.Fields(out)
 	if len(dirs) == 0 {
