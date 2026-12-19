@@ -104,7 +104,7 @@ func contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless(t *testing.T, o 
 	staged(t, o, event)
 
 	for range 2 {
-		if err := o.MarkSent(context.Background(), []string{event.EventID(), "00000000-0000-0000-0000-000000000000"}, clock.Now().UTC()); err != nil {
+		if err := o.MarkSent(context.Background(), []core.PipelineEventID{event.EventID(), "00000000-0000-0000-0000-000000000000"}, clock.Now().UTC()); err != nil {
 			t.Fatalf("MarkSent: %v", err)
 		}
 	}
@@ -137,7 +137,7 @@ func contractPruneRemovesOnlySentEventsOlderThanTheRetention(t *testing.T, o Eve
 	old, recent, unsent := probeEvent("ref-old"), probeEvent("ref-recent"), probeEvent("ref-unsent")
 	staged(t, o, old, recent, unsent)
 	mark := func(event core.PipelineEvent, at time.Time) {
-		if err := o.MarkSent(context.Background(), []string{event.EventID()}, at); err != nil {
+		if err := o.MarkSent(context.Background(), []core.PipelineEventID{event.EventID()}, at); err != nil {
 			t.Fatalf("MarkSent: %v", err)
 		}
 	}

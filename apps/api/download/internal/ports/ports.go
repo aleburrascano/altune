@@ -216,8 +216,8 @@ type EventOutbox interface {
 	RetentionPruner
 	Stage(events []core.PipelineEvent) database.Step
 	Due(ctx context.Context, now time.Time, limit int) ([]core.OutboxEvent, error)
-	MarkSent(ctx context.Context, eventIDs []string, now time.Time) error
-	Defer(ctx context.Context, eventID string, until time.Time) error
+	MarkSent(ctx context.Context, eventIDs []core.PipelineEventID, now time.Time) error
+	Defer(ctx context.Context, eventID core.PipelineEventID, until time.Time) error
 }
 
 type StoredAudioReader interface {

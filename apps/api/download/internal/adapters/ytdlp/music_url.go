@@ -24,13 +24,13 @@ func ytDlpURL(raw string) string {
 	return core.YouTubeMusicWatchURL(id)
 }
 
-func youTubeWatchID(u *url.URL) string {
+func youTubeWatchID(u *url.URL) core.YouTubeVideoID {
 	host := strings.ToLower(u.Host)
 	switch {
 	case host == "youtu.be":
-		return strings.TrimPrefix(u.Path, "/")
+		return core.YouTubeVideoID(strings.TrimPrefix(u.Path, "/"))
 	case youTubeWatchHosts[host] && u.Path == "/watch":
-		return u.Query().Get("v")
+		return core.YouTubeVideoID(u.Query().Get("v"))
 	}
 	return ""
 }

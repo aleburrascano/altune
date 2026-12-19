@@ -119,17 +119,17 @@ func (i *Identifier) fingerprintFile(ctx context.Context, filePath string) (fing
 }
 
 type lookupRecording struct {
-	ID       string            `json:"id"`
+	ID       core.MBID         `json:"id"`
 	Title    string            `json:"title"`
 	Duration music.TrackLength `json:"duration"`
 	Artists  []struct {
 		Name string `json:"name"`
 	} `json:"artists"`
 	ReleaseGroups []struct {
-		ID             string   `json:"id"`
-		Title          string   `json:"title"`
-		Type           string   `json:"type"`
-		SecondaryTypes []string `json:"secondarytypes"`
+		ID             core.MBID `json:"id"`
+		Title          string    `json:"title"`
+		Type           string    `json:"type"`
+		SecondaryTypes []string  `json:"secondarytypes"`
 	} `json:"releasegroups"`
 }
 
@@ -139,7 +139,7 @@ type lookupResponse struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Results []struct {
-		ID         string            `json:"id"`
+		ID         core.AcoustID     `json:"id"`
 		Score      float64           `json:"score"`
 		Recordings []lookupRecording `json:"recordings"`
 	} `json:"results"`
@@ -203,7 +203,7 @@ func acoustIDResults(full lookupResponse) []core.AcoustIDResult {
 			continue
 		}
 		results = append(results, core.AcoustIDResult{
-			ID:         core.AcoustID(result.ID),
+			ID:         result.ID,
 			Score:      result.Score,
 			Recordings: linkedRecordings(result.Recordings),
 		})
@@ -216,7 +216,7 @@ func linkedRecordings(recordings []lookupRecording) []core.LinkedRecording {
 	linked := make([]core.LinkedRecording, 0, len(recordings))
 	for _, recording := range recordings {
 		linked = append(linked, core.LinkedRecording{
-			MBID:          core.MBID(recording.ID),
+			MBID:          recording.ID,
 			Title:         recording.Title,
 			Artists:       artistNames(recording.Artists),
 			Duration:      recording.Duration,
@@ -246,7 +246,7 @@ func releaseGroups(recording lookupRecording) []core.ReleaseGroup {
 	groups := make([]core.ReleaseGroup, 0, len(recording.ReleaseGroups))
 	for _, group := range recording.ReleaseGroups {
 		groups = append(groups, core.ReleaseGroup{
-			MBID:           core.MBID(group.ID),
+			MBID:           group.ID,
 			Title:          group.Title,
 			Type:           group.Type,
 			SecondaryTypes: group.SecondaryTypes,

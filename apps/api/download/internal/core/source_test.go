@@ -41,7 +41,7 @@ func (a answeringSongs) SearchSongs(context.Context, string) ([]ytmsearch.Song, 
 	return a, nil
 }
 
-func ytMusicWatchURL(t *testing.T, videoID string) string {
+func ytMusicWatchURL(t *testing.T, videoID core.YouTubeVideoID) string {
 	t.Helper()
 	song := ytmsearch.Song{VideoID: videoID, Type: ytmsearch.VideoTypeAudioOnly, Title: "Song", Artists: []string{"Artist"}}
 	found, err := ytmsearch.NewSource(answeringSongs{song}, nil).Find(t.Context(), core.FindRequest{Title: "Song", Artist: "Artist"})
@@ -73,7 +73,7 @@ func TestYouTubeMusicWatchURL_KeysAsTheVideo(t *testing.T) {
 
 func TestIsYouTubeVideoID_AcceptsExactlyElevenURLSafeCharacters(t *testing.T) {
 	cases := []struct {
-		id   string
+		id   core.YouTubeVideoID
 		want bool
 	}{
 		{"dQw4w9WgXcQ", true},

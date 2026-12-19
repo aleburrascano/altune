@@ -50,8 +50,9 @@ func (o *PostgresEventOutbox) Stage(events []core.PipelineEvent) database.Step {
 }
 
 type stagedRows struct {
-	eventIDs, userIDs, trackIDs, names, subjects, correlations, fields []string
-	occurredAt                                                         []time.Time
+	eventIDs                                                 []core.PipelineEventID
+	userIDs, trackIDs, names, subjects, correlations, fields []string
+	occurredAt                                               []time.Time
 }
 
 func stagedColumns(events []core.PipelineEvent) (stagedRows, error) {
@@ -121,7 +122,7 @@ const markEventsSentSQL = `
 UPDATE download_event_outbox SET sent_at = $2
 WHERE event_id = ANY($1::uuid[]) AND sent_at IS NULL`
 
-func (o *PostgresEventOutbox) MarkSent(ctx context.Context, eventIDs []string, now time.Time) error {
+func (o *PostgresEventOutbox) MarkSent(ctx context.Context, eventIDs []core.PipelineEventID, now time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -135,7 +136,7 @@ const deferEventSQL = `
 UPDATE download_event_outbox SET attempts = attempts + 1, retry_at = $2
 WHERE event_id = $1 AND sent_at IS NULL`
 
-func (o *PostgresEventOutbox) Defer(ctx context.Context, eventID string, until time.Time) error {
+func (o *PostgresEventOutbox) Defer(ctx context.Context, eventID core.PipelineEventID, until time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 

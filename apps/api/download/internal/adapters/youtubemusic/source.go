@@ -20,7 +20,7 @@ type audioFetcher interface {
 }
 
 type videoLookup interface {
-	Watch(ctx context.Context, videoID string) (ytmsearch.Watch, error)
+	Watch(ctx context.Context, videoID core.YouTubeVideoID) (ytmsearch.Watch, error)
 }
 
 var _ ports.AudioSource = (*Source)(nil)
@@ -43,31 +43,31 @@ func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCa
 	}
 	if !core.IsYouTubeVideoID(videoID) {
 		slog.WarnContext(ctx, "acquisition.ytmusic_video_id_rejected",
-			"video_id", videoID, "title", req.Title)
+			"video_id", string(videoID), "title", req.Title)
 		return nil, nil
 	}
 
 	slog.InfoContext(ctx, "acquisition.ytmusic_resolved",
-		"video_id", videoID, "title", req.Title)
+		"video_id", string(videoID), "title", req.Title)
 
 	return []core.AudioCandidate{s.pinnedCandidate(ctx, videoID, fromCatalogPin)}, nil
 }
 
-func pinnedVideoID(req core.FindRequest) (videoID string, fromCatalogPin bool) {
+func pinnedVideoID(req core.FindRequest) (videoID core.YouTubeVideoID, fromCatalogPin bool) {
 	for _, pin := range req.CatalogSources {
 		if pin.Provider == string(identityKey) && pin.ExternalID != "" {
-			return string(pin.ExternalID), true
+			return core.YouTubeVideoID(pin.ExternalID), true
 		}
 	}
 	resolved, _ := req.Identity.SourceFor(identityKey)
-	return string(resolved.ExternalID), false
+	return core.YouTubeVideoID(resolved.ExternalID), false
 }
 
-func (s *Source) pinnedCandidate(ctx context.Context, videoID string, fromCatalogPin bool) core.AudioCandidate {
+func (s *Source) pinnedCandidate(ctx context.Context, videoID core.YouTubeVideoID, fromCatalogPin bool) core.AudioCandidate {
 	return CandidateForWatch(videoID, s.observe(ctx, videoID), fromCatalogPin)
 }
 
-func CandidateForWatch(videoID string, observed ytmsearch.Watch, pinned bool) core.AudioCandidate {
+func CandidateForWatch(videoID core.YouTubeVideoID, observed ytmsearch.Watch, pinned bool) core.AudioCandidate {
 	resolved := pinned || isCatalogVideo(observed.Type)
 	kind := core.KindUpload
 	if resolved {
@@ -95,10 +95,10 @@ func resolvedKind(videoType ytmsearch.VideoType) core.CandidateKind {
 	return core.KindPinnedVideo
 }
 
-func (s *Source) observe(ctx context.Context, videoID string) ytmsearch.Watch {
+func (s *Source) observe(ctx context.Context, videoID core.YouTubeVideoID) ytmsearch.Watch {
 	watch, err := s.lookup.Watch(ctx, videoID)
 	if err != nil {
-		slog.WarnContext(ctx, "acquisition.ytmusic_lookup_failed", "video_id", videoID, logging.KeyError, err)
+		slog.WarnContext(ctx, "acquisition.ytmusic_lookup_failed", "video_id", string(videoID), logging.KeyError, err)
 		return ytmsearch.Watch{}
 	}
 	return watch

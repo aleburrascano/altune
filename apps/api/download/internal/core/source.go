@@ -47,12 +47,12 @@ var videoIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
 
 const youTubeMusicWatchURLPrefix = "https://music.youtube.com/watch?v="
 
-func IsYouTubeVideoID(id string) bool {
-	return videoIDPattern.MatchString(id)
+func IsYouTubeVideoID(id YouTubeVideoID) bool {
+	return videoIDPattern.MatchString(string(id))
 }
 
-func YouTubeMusicWatchURL(videoID string) string {
-	return youTubeMusicWatchURLPrefix + videoID
+func YouTubeMusicWatchURL(id YouTubeVideoID) string {
+	return youTubeMusicWatchURLPrefix + string(id)
 }
 
 func SourceKey(rawURL string) string {
@@ -65,7 +65,7 @@ func SourceKey(rawURL string) string {
 		return otherHostKey(host, u)
 	}
 	if id := videoIDOnYouTubeHost(host, u); id != "" {
-		return "youtube:" + id
+		return "youtube:" + string(id)
 	}
 	return ""
 }
@@ -87,7 +87,7 @@ func otherHostKey(host string, u *url.URL) string {
 	return host + path
 }
 
-func videoIDOnYouTubeHost(host string, u *url.URL) string {
+func videoIDOnYouTubeHost(host string, u *url.URL) YouTubeVideoID {
 	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
 	switch {
 	case host == shortYouTubeHost:
@@ -100,11 +100,12 @@ func videoIDOnYouTubeHost(host string, u *url.URL) string {
 	return ""
 }
 
-func videoID(candidateID string) string {
-	if !IsYouTubeVideoID(candidateID) {
+func videoID(text string) YouTubeVideoID {
+	id := YouTubeVideoID(text)
+	if !IsYouTubeVideoID(id) {
 		return ""
 	}
-	return candidateID
+	return id
 }
 
 func hostlessKey(rawURL string) string {

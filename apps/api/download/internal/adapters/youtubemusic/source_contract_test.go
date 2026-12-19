@@ -18,7 +18,7 @@ type stubLookup struct {
 	err   error
 }
 
-func (l stubLookup) Watch(context.Context, string) (ytmsearch.Watch, error) {
+func (l stubLookup) Watch(context.Context, core.YouTubeVideoID) (ytmsearch.Watch, error) {
 	return l.watch, l.err
 }
 

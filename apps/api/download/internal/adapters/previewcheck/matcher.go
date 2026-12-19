@@ -22,7 +22,7 @@ func NewMatcher(previews *Previews, printer RawFingerprint, matchMax float64) *M
 }
 
 func (m *Matcher) MatchesPreview(ctx context.Context, filePath string, target core.PreviewTarget) (core.PreviewComparison, error) {
-	clip, err := m.previews.Clip(ctx, Target{ISRC: target.ISRC, DeezerTrackID: string(target.DeezerTrackID)})
+	clip, err := m.previews.Clip(ctx, Target{ISRC: target.ISRC, DeezerTrackID: target.DeezerTrackID})
 	if err != nil {
 		return core.PreviewComparison{}, err
 	}

@@ -49,8 +49,8 @@ type OutboxEvent struct {
 	Attempts int
 }
 
-func (e PipelineEvent) EventID() string {
-	return ids.Derived(e.TrackID.String(), string(e.Name), e.Subject)
+func (e PipelineEvent) EventID() PipelineEventID {
+	return PipelineEventID(ids.Derived(e.TrackID.String(), string(e.Name), e.Subject))
 }
 
 func UpgradeJourney(trackID ids.TrackId) correlation.ID {

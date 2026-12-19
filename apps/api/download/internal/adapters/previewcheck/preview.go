@@ -47,7 +47,7 @@ const (
 const FingerprintedItemCap = 9500
 
 type Clip struct {
-	DeezerTrackID string
+	DeezerTrackID core.DeezerTrackID
 	DeezerTitle   string
 	Print         []uint32
 	Unavailable   string
@@ -55,7 +55,7 @@ type Clip struct {
 
 type Target struct {
 	ISRC          string
-	DeezerTrackID string
+	DeezerTrackID core.DeezerTrackID
 }
 
 type RawFingerprint interface {
@@ -152,7 +152,7 @@ func trackPath(identity Target) string {
 	case identity.ISRC != "":
 		return "/track/isrc:" + url.PathEscape(music.CanonicalISRC(identity.ISRC))
 	case identity.DeezerTrackID != "":
-		return "/track/" + url.PathEscape(identity.DeezerTrackID)
+		return "/track/" + url.PathEscape(string(identity.DeezerTrackID))
 	}
 	return ""
 }
@@ -173,7 +173,7 @@ func (d *Previews) Clip(ctx context.Context, identity Target) (Clip, error) {
 	if err != nil {
 		return Clip{}, err
 	}
-	return Clip{DeezerTrackID: strconv.FormatInt(track.ID, 10), DeezerTitle: track.Title, Print: prints}, nil
+	return Clip{DeezerTrackID: core.DeezerTrackID(strconv.FormatInt(track.ID, 10)), DeezerTitle: track.Title, Print: prints}, nil
 }
 
 func (b deezerTrackBody) unavailability() string {

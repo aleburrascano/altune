@@ -21,14 +21,14 @@ type outboxRow struct {
 
 type EventOutbox struct {
 	mu    sync.Mutex
-	rows  map[string]*outboxRow
-	order []string
+	rows  map[core.PipelineEventID]*outboxRow
+	order []core.PipelineEventID
 }
 
 var _ ports.EventOutbox = (*EventOutbox)(nil)
 
 func NewEventOutbox() *EventOutbox {
-	return &EventOutbox{rows: map[string]*outboxRow{}}
+	return &EventOutbox{rows: map[core.PipelineEventID]*outboxRow{}}
 }
 
 func (o *EventOutbox) Stage(events []core.PipelineEvent) database.Step {
@@ -66,7 +66,7 @@ func (o *EventOutbox) Due(_ context.Context, now time.Time, limit int) ([]core.O
 	return due, nil
 }
 
-func (o *EventOutbox) MarkSent(_ context.Context, eventIDs []string, now time.Time) error {
+func (o *EventOutbox) MarkSent(_ context.Context, eventIDs []core.PipelineEventID, now time.Time) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	for _, id := range eventIDs {
@@ -77,7 +77,7 @@ func (o *EventOutbox) MarkSent(_ context.Context, eventIDs []string, now time.Ti
 	return nil
 }
 
-func (o *EventOutbox) Defer(_ context.Context, eventID string, until time.Time) error {
+func (o *EventOutbox) Defer(_ context.Context, eventID core.PipelineEventID, until time.Time) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if row, ok := o.rows[eventID]; ok && row.sentAt.IsZero() {
