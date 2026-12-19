@@ -7,9 +7,11 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
 	"errors"
+	"log/slog"
 	"sync/atomic"
 	"testing"
 )
@@ -101,6 +103,31 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 			requireReconciledTrack(t, got, memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{Status: tt.wantStatus, Version: tt.wantVersion}, FailureReason: tt.wantReason})
 		})
 	}
+}
+
+type storeDeletingTheTrack struct {
+	reacquireStore
+	ledger  *memory.Ledger
+	trackID ids.TrackId
+}
+
+func (s storeDeletingTheTrack) Exists(context.Context, core.AudioRef) (bool, error) {
+	s.ledger.DeleteTrack(s.trackID)
+	return false, nil
+}
+
+func TestExecute_ATrackDeletedWhileItsFileIsLookedUpEndsAsALostLeaseAndPublishesNothing(t *testing.T) {
+	logs, published := logging.CaptureText(t, slog.LevelInfo), &publisher{}
+	track, source := seedReadyTrack(t), &reacquireSource{}
+	store := storeDeletingTheTrack{ledger: track.ledger, trackID: track.trackID}
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: track.ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: store}, withServiceEvents(published))
+
+	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID})
+
+	if !errors.Is(err, core.ErrLeaseLost) || source.finds.Load() != 0 || published.published != 0 {
+		t.Errorf("Execute = %v after %d searches and %d events, want ErrLeaseLost and nothing done for a deleted track", err, source.finds.Load(), published.published)
+	}
+	wantTrackMissingAtInfo(t, logs.String(), track.trackID)
 }
 
 func requireReconciledTrack(t *testing.T, got, want memory.LedgerTrack) {
