@@ -61,8 +61,8 @@ type UpgradeLane struct {
 var ErrUpgradeWorkersBelowOne = errors.New("an upgrade lane needs at least one worker")
 
 func UpgradeLaneOf(runner upgradeRunner, workers int) (UpgradeLane, error) {
-	if err := errors.Join(pipeline.MissingPort("UpgradeLaneOf", "runner", runner)); err != nil {
-		return UpgradeLane{}, err
+	if runner == nil {
+		return UpgradeLane{}, fmt.Errorf("UpgradeLaneOf: runner: %w; pass an explicit adapter when the wiring has none", pipeline.ErrMissingCollaborator)
 	}
 	if workers < 1 {
 		return UpgradeLane{}, fmt.Errorf("UpgradeLaneOf: %w: got %d", ErrUpgradeWorkersBelowOne, workers)

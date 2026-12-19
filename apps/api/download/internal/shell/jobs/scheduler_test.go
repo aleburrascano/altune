@@ -3426,8 +3426,9 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingClock(t *testing.T) {
 func TestUpgradeLaneOf_RefusesAMissingRunner(t *testing.T) {
 	_, err := jobs.UpgradeLaneOf(nil, 2)
 
-	if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), "runner") {
-		t.Errorf("error = %v, want ErrMissingCollaborator naming the runner", err)
+	const want = "UpgradeLaneOf: runner: a required collaborator is missing; pass an explicit adapter when the wiring has none"
+	if !errors.Is(err, pipeline.ErrMissingCollaborator) || err.Error() != want {
+		t.Errorf("error = %v, want ErrMissingCollaborator reading %q", err, want)
 	}
 }
 
