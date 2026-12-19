@@ -39,7 +39,7 @@ final class FavoriteMarks {
     }
 
     func add(_ ref: FavoriteRef, key: FavoriteKey) async -> FavoriteAdded {
-        await writes.write(key) {
+        await writes.write(key) { _ in
             show(key, isOn: true)
             do throws(RequestFailure) {
                 let outcome = try await favorites.add(ref)
@@ -53,7 +53,7 @@ final class FavoriteMarks {
     }
 
     func remove(_ ref: FavoriteRef, key: FavoriteKey, showsFirst: Bool) async -> RequestFailure? {
-        await writes.write(key) {
+        await writes.write(key) { _ in
             if showsFirst { show(key, isOn: false) }
             do throws(RequestFailure) {
                 try await favorites.remove(ref)

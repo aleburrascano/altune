@@ -159,8 +159,8 @@ public final class UnreleasedListModel {
     @discardableResult
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
-        let ticket = tickets.issue(for: query)
-        return await ReadClock.asking { asked in await answer(hit, ticket: ticket, asked: asked) }
+        let issued = tickets.issue(asking: query)
+        return await answer(hit, ticket: issued.ticket, asked: issued.asked)
     }
 
     private func answer(_ hit: Hit, ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {

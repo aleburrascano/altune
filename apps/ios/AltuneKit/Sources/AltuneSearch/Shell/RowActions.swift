@@ -110,7 +110,7 @@ public final class RowActions {
         if !isRetry(hit) { signals.rowShowsBusy(key) }
         errors.set(.save(key), nil)
         readFailed.remove(key)
-        let sent = await saves.write(key) { await send(hit, key: key) }
+        let sent = await saves.write(key) { writing in await send(hit, key: key, writing) }
         var unread: RequestFailure?
         if let onLibraryChange {
             if SaveGuard.guardsAdded(sent.added, showsList: showsList()) { unreadSaves.insert(key) }
@@ -128,7 +128,7 @@ public final class RowActions {
         if sent.added { signals.rowShowsAdded(key) }
     }
 
-    private func send(_ hit: Hit, key: SaveKey) async -> SaveSent {
+    private func send(_ hit: Hit, key: SaveKey, _ writing: Writing) async -> SaveSent {
         do throws(RequestFailure) {
             if isRetry(hit), let ownership = hit.ownership {
                 signals.retryRequested(ownership.trackID)

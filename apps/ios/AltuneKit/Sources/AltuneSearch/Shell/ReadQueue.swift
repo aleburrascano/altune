@@ -62,11 +62,20 @@ package final class ReadQueue {
     }
 }
 
-package enum ReadClock {
+package struct AskedTicket {
+    package let ticket: ReadTicket
+    package let asked: ReadAsked
+}
+
+extension ReadTickets {
     @MainActor
-    package static func asking<Result>(_ read: (ReadAsked) async -> Result) async -> Result {
-        await read(ReadAsked(number: tick()))
+    package mutating func issue(asking query: String) -> AskedTicket {
+        AskedTicket(ticket: issue(for: query), asked: ReadAsked(number: tick()))
     }
+}
+
+package struct Writing {
+    fileprivate init() {}
 }
 
 @MainActor
@@ -77,9 +86,9 @@ package final class WriteMarks<Key: Hashable & Sendable> {
         order = WriteOrder()
     }
 
-    package func write<Result>(_ key: Key, _ body: () async -> Result) async -> Result {
+    package func write<Result>(_ key: Key, _ body: (Writing) async -> Result) async -> Result {
         order.begin(key)
-        let result = await body()
+        let result = await body(Writing())
         order.land(key, at: tick())
         return result
     }
