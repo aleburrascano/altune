@@ -29,7 +29,10 @@ var _ context.Context = (*timeoutContext)(nil)
 
 func (c *timeoutContext) Deadline() (time.Time, bool) { return c.deadline, true }
 
-func (c *timeoutContext) Done() <-chan struct{} { return c.done }
+func (c *timeoutContext) Done() <-chan struct{} {
+	c.endWithParent()
+	return c.done
+}
 
 func (c *timeoutContext) Value(key any) any { return c.value(key) }
 

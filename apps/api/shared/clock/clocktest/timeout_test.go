@@ -258,3 +258,19 @@ func TestTimeout_AnErrorIsNeverReportedBeforeDoneCloses(t *testing.T) {
 		}
 	})
 }
+
+func TestTimeout_DoneIsClosedTheMomentAPlainParentIsCancelled(t *testing.T) {
+	onEachTimeoutClock(t, func(t *testing.T, c timeoutClock) {
+		parent, cancelParent := context.WithCancel(t.Context())
+		ctx, cancel := c.timeout(parent, time.Minute, errBudgetSpent)
+		defer cancel()
+
+		cancelParent()
+
+		select {
+		case <-ctx.Done():
+		default:
+			t.Error("Done is still open after the parent was cancelled, want it closed at once")
+		}
+	})
+}
