@@ -1,6 +1,7 @@
 package pipeline_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
@@ -90,6 +91,27 @@ func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T
 	}
 	if !track.store.holds(track.originalRef) {
 		t.Error("the superseded object was deleted inside the grace window")
+	}
+}
+
+func TestExecuteReplace_SupersededAudioOfUnknownUsageIsQueuedAfterTheGraceAndKept(t *testing.T) {
+	track := seedReadyTrack(t)
+	queue, grace, now := &recordingOrphanQueue{}, 168*time.Hour, time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	stages := noStages(orphaningInto(queue))
+	stages.Now = func() time.Time { return now }
+	ledger := &refUsageLedger{Ledger: track.ledger, usage: func(int) (bool, error) { return false, errors.New("database unavailable") }}
+	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: track.store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, withTestSupersededGrace(grace))
+
+	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
+		t.Fatalf("ExecuteReplace: %v", err)
+	}
+
+	want := core.OrphanedAudio{AudioRef: track.originalRef, UserId: track.userID, TrackId: track.trackID, NotBefore: now.Add(grace)}
+	if recorded := queue.entries(); len(recorded) != 1 || recorded[0] != want {
+		t.Errorf("recorded = %+v, want exactly %+v: the sweep checks the usage again before it deletes", recorded, want)
+	}
+	if !track.store.holds(track.originalRef) {
+		t.Error("the superseded object was deleted while its usage was unknown")
 	}
 }
 

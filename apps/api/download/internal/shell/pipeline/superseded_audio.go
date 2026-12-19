@@ -30,7 +30,7 @@ func (a supersededAudio) release(ctx context.Context, userId ids.UserId, trackId
 	}
 	delCtx, cancel := background.DetachWith(ctx, a.timeout, supersededDeleteBudget)
 	defer cancel()
-	if a.servedByAnotherTrack(delCtx, trackId, old) {
+	if a.knownToServeAnotherTrack(delCtx, trackId, old) {
 		return
 	}
 	a.handToRecorder(delCtx, userId, trackId, old)
@@ -50,12 +50,12 @@ func (a supersededAudio) handToRecorder(ctx context.Context, userId ids.UserId, 
 		logging.KeyTrackID, trackId.String(), "audio_ref", old, "grace", a.grace.String())
 }
 
-func (a supersededAudio) servedByAnotherTrack(ctx context.Context, trackId ids.TrackId, audioRef core.AudioRef) bool {
+func (a supersededAudio) knownToServeAnotherTrack(ctx context.Context, trackId ids.TrackId, audioRef core.AudioRef) bool {
 	inUse, err := a.ledger.AudioRefInUse(ctx, audioRef, trackId)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.replace_audio_usage_unknown",
 			logging.KeyTrackID, trackId.String(), "audio_ref", audioRef, logging.KeyError, redact.LogError(err))
-		return true
+		return false
 	}
 	if inUse {
 		slog.InfoContext(ctx, "acquisition.replace_kept_shared_audio",
