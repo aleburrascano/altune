@@ -19,8 +19,8 @@ public protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
     func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion]
     func history() async throws(RequestFailure) -> [HistoryEntry]
-    func record(query: String) async throws(RequestFailure)
-    func clearHistory() async throws(RequestFailure)
+    func record(query: String, _ writing: Writing) async throws(RequestFailure)
+    func clearHistory(_ writing: Writing) async throws(RequestFailure)
     func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit]
 }
 
@@ -39,16 +39,19 @@ public protocol DetailServer: Sendable {
     func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int?
     func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String]
-    func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure)
+    func reportWrongAlbum(_ report: WrongAlbumReport, _ writing: Writing)
+        async throws(RequestFailure)
 }
 
 public protocol FavoritesServer: Sendable {
     func list() async throws(RequestFailure) -> FavoriteList
-    func add(_ ref: FavoriteRef) async throws(RequestFailure) -> FavoriteAddOutcome
-    func remove(_ ref: FavoriteRef) async throws(RequestFailure)
+    func add(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure)
+        -> FavoriteAddOutcome
+    func remove(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure)
 }
 
 public protocol LibraryServer: Sendable {
-    func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack
-    func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome
+    func addTrack(_ track: NewTrack, _ writing: Writing) async throws(RequestFailure) -> SavedTrack
+    func retryDownload(trackID: TrackID, _ writing: Writing) async throws(RequestFailure)
+        -> RetryOutcome
 }

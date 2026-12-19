@@ -130,7 +130,9 @@ struct OpenAPIDetailServer: DetailServer {
         return wire.hasContent ? (wire.featuredArtists ?? []).map(\.name) : []
     }
 
-    func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure) {
+    func reportWrongAlbum(
+        _ report: WrongAlbumReport, _ writing: Writing
+    ) async throws(RequestFailure) {
         let payload = Wire.EventPayloadDTO(
             resultSignature: report.resultSignature?.value,
             additionalProperties: try Self.details(of: report)

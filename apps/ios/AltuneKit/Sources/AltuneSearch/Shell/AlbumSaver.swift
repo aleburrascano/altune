@@ -42,7 +42,7 @@ public final class AlbumSaver {
         let numbered = Array(tracks.enumerated())
         return await withTaskGroup(of: TrackSaved.self) { group in
             for (index, track) in numbered.prefix(SaveAll.maximumInFlight) {
-                group.addTask { await Self.saveOne(track, at: index, to: library) }
+                group.addTask { await Self.saveOne(track, at: index, to: library, writing) }
             }
             var waiting = numbered.dropFirst(SaveAll.maximumInFlight)
             var added: [Int] = []
@@ -53,7 +53,9 @@ public final class AlbumSaver {
                     added.append(saved.index)
                 }
                 if let next = waiting.popFirst() {
-                    group.addTask { await Self.saveOne(next.element, at: next.offset, to: library) }
+                    group.addTask {
+                        await Self.saveOne(next.element, at: next.offset, to: library, writing)
+                    }
                 }
             }
             return added
@@ -61,11 +63,11 @@ public final class AlbumSaver {
     }
 
     private static func saveOne(
-        _ track: NewTrack, at index: Int, to library: any LibraryServer
+        _ track: NewTrack, at index: Int, to library: any LibraryServer, _ writing: Writing
     ) async -> TrackSaved {
         let about = track.about
         do throws(RequestFailure) {
-            _ = try await library.addTrack(track)
+            _ = try await library.addTrack(track, writing)
             return TrackSaved(index: index, about: about, failure: nil)
         } catch {
             return TrackSaved(index: index, about: about, failure: error)

@@ -99,9 +99,9 @@ struct CannedSearchServer: SearchServer {
         ScreenFixtures.recentQueries.map { HistoryEntry(query: $0) }
     }
 
-    func record(query: String) async throws(RequestFailure) {}
+    func record(query: String, _ writing: Writing) async throws(RequestFailure) {}
 
-    func clearHistory() async throws(RequestFailure) {}
+    func clearHistory(_ writing: Writing) async throws(RequestFailure) {}
 
     func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit] {
         ScreenFixtures.unreleased
@@ -163,7 +163,10 @@ struct CannedDetailServer: DetailServer {
         []
     }
 
-    func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure) {}
+    func reportWrongAlbum(
+        _ report: WrongAlbumReport,
+        _ writing: Writing
+    ) async throws(RequestFailure) {}
 }
 
 struct CannedFavoritesServer: FavoritesServer {
@@ -178,19 +181,28 @@ struct CannedFavoritesServer: FavoritesServer {
             ], total: 1)
     }
 
-    func add(_ ref: FavoriteRef) async throws(RequestFailure) -> FavoriteAddOutcome {
+    func add(
+        _ ref: FavoriteRef,
+        _ writing: Writing
+    ) async throws(RequestFailure) -> FavoriteAddOutcome {
         .added
     }
 
-    func remove(_ ref: FavoriteRef) async throws(RequestFailure) {}
+    func remove(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure) {}
 }
 
 struct CannedLibraryServer: LibraryServer {
-    func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack {
+    func addTrack(
+        _ track: NewTrack,
+        _ writing: Writing
+    ) async throws(RequestFailure) -> SavedTrack {
         SavedTrack(id: "saved", status: .pending)
     }
 
-    func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome {
+    func retryDownload(
+        trackID: TrackID,
+        _ writing: Writing
+    ) async throws(RequestFailure) -> RetryOutcome {
         .started
     }
 }

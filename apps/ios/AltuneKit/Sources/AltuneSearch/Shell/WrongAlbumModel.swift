@@ -13,6 +13,7 @@ public final class WrongAlbumModel {
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let eventID: EventID
+    @ObservationIgnored private let writes = WriteMarks<SaveKey>()
 
     init(detail: any DetailServer, clock: any WallClock, eventID: EventID) {
         self.detail = detail
@@ -41,14 +42,14 @@ public final class WrongAlbumModel {
         state = .sending
         failure = nil
         let report = WrongAlbumReport(eventID: eventID, occurredAt: clock.now(), hit: hit)
-        let failed = await send(report)
+        let failed = await writes.write(hit.saveKey) { writing in await send(report, writing) }
         state = WrongAlbumState.after(failed)
         failure = WrongAlbumState.message(failed)
     }
 
-    private func send(_ report: WrongAlbumReport) async -> RequestFailure? {
+    private func send(_ report: WrongAlbumReport, _ writing: Writing) async -> RequestFailure? {
         do throws(RequestFailure) {
-            try await detail.reportWrongAlbum(report)
+            try await detail.reportWrongAlbum(report, writing)
             return nil
         } catch {
             return error

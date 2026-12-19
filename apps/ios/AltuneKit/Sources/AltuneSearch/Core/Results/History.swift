@@ -48,3 +48,8 @@ package struct HistoryClearing: Equatable, Sendable {
         .loaded(before)
     }
 }
+
+package enum HistoryWrite: Hashable, Sendable {
+    case record
+    case clear
+}

@@ -12,7 +12,10 @@ struct OpenAPIFavoritesServer: FavoritesServer {
         return FavoriteList(entries: entries, total: wire.total)
     }
 
-    func add(_ ref: FavoriteRef) async throws(RequestFailure) -> FavoriteAddOutcome {
+    func add(
+        _ ref: FavoriteRef,
+        _ writing: Writing
+    ) async throws(RequestFailure) -> FavoriteAddOutcome {
         let input = Operations.PutV1DiscoveryFavorites.Input(body: .json(Self.body(ref)))
         do throws(RequestFailure) {
             _ = try await api.call { try await api.client.putV1DiscoveryFavorites(input).ok }
@@ -22,7 +25,7 @@ struct OpenAPIFavoritesServer: FavoritesServer {
         }
     }
 
-    func remove(_ ref: FavoriteRef) async throws(RequestFailure) {
+    func remove(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure) {
         let input = Operations.DeleteV1DiscoveryFavorites.Input(body: .json(Self.body(ref)))
         _ = try await api.call { try await api.client.deleteV1DiscoveryFavorites(input).noContent }
     }

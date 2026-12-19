@@ -130,10 +130,10 @@ public final class RowActions {
                 signals.retryRequested(ownership.trackID)
                 errors.set(
                     .save(key),
-                    try await library.retryDownload(trackID: ownership.trackID).message)
+                    try await library.retryDownload(trackID: ownership.trackID, writing).message)
                 return SaveSent(added: false, wrote: true)
             }
-            let saved = try await addTrack(hit, key: key)
+            let saved = try await addTrack(hit, key: key, writing)
             signals.trackCreated(key, saved.id)
             if let searchID = originID() { signals.resultAdded(hit, searchID) }
             return SaveSent(added: true, wrote: true)
@@ -143,9 +143,11 @@ public final class RowActions {
         }
     }
 
-    private func addTrack(_ hit: Hit, key: SaveKey) async throws(RequestFailure) -> SavedTrack {
+    private func addTrack(
+        _ hit: Hit, key: SaveKey, _ writing: Writing
+    ) async throws(RequestFailure) -> SavedTrack {
         do {
-            return try await library.addTrack(NewTrack(hit: hit))
+            return try await library.addTrack(NewTrack(hit: hit), writing)
         } catch {
             signals.addFailed(key, AddFailure(error))
             throw error

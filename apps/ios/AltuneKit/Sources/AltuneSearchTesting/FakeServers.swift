@@ -90,12 +90,12 @@ public actor FakeSearchServer: SearchServer {
         return try await historyReply().get()
     }
 
-    public func record(query: String) async throws(RequestFailure) {
+    public func record(query: String, _ writing: Writing) async throws(RequestFailure) {
         await log.record(.record(query))
         try await recordReply(query).get()
     }
 
-    public func clearHistory() async throws(RequestFailure) {
+    public func clearHistory(_ writing: Writing) async throws(RequestFailure) {
         await log.record(.clearHistory)
         try await clearReply().get()
     }
@@ -237,7 +237,9 @@ public actor FakeDetailServer: DetailServer {
         return try guestArtistsReply.get()
     }
 
-    public func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure) {
+    public func reportWrongAlbum(
+        _ report: WrongAlbumReport, _ writing: Writing
+    ) async throws(RequestFailure) {
         await log.record(.wrongAlbum(report))
         await wrongAlbumGate?.pass()
         try wrongAlbumReply.get()
@@ -284,7 +286,9 @@ public actor FakeFavoritesServer: FavoritesServer {
         return answer
     }
 
-    public func add(_ ref: FavoriteRef) async throws(RequestFailure) -> FavoriteAddOutcome {
+    public func add(
+        _ ref: FavoriteRef, _ writing: Writing
+    ) async throws(RequestFailure) -> FavoriteAddOutcome {
         await log.record(.add(ref))
         await changeGate?.pass()
         if let changeFailure { throw changeFailure }
@@ -299,7 +303,7 @@ public actor FakeFavoritesServer: FavoritesServer {
         return .added
     }
 
-    public func remove(_ ref: FavoriteRef) async throws(RequestFailure) {
+    public func remove(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure) {
         await log.record(.remove(ref))
         await changeGate?.pass()
         if let changeFailure { throw changeFailure }
@@ -352,7 +356,9 @@ public actor FakeLibraryServer: LibraryServer {
     public func hold(behind gate: Gate) { self.gate = gate }
     public func answerRetries(with outcome: RetryOutcome) { retryOutcome = outcome }
 
-    public func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack {
+    public func addTrack(
+        _ track: NewTrack, _ writing: Writing
+    ) async throws(RequestFailure) -> SavedTrack {
         await concurrency.enter()
         await log.record(.add(track))
         await gate?.pass()
@@ -362,7 +368,9 @@ public actor FakeLibraryServer: LibraryServer {
         return SavedTrack(id: "saved-1", status: .pending)
     }
 
-    public func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome {
+    public func retryDownload(
+        trackID: TrackID, _ writing: Writing
+    ) async throws(RequestFailure) -> RetryOutcome {
         await log.record(.retry(trackID))
         await gate?.pass()
         if let failure { throw failure }

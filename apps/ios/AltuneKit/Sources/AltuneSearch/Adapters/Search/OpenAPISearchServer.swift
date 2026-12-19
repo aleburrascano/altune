@@ -45,7 +45,7 @@ struct OpenAPISearchServer: SearchServer {
         return wire.items.map { HistoryEntry(query: $0.query) }
     }
 
-    func record(query: String) async throws(RequestFailure) {
+    func record(query: String, _ writing: Writing) async throws(RequestFailure) {
         let input = Operations.PostV1DiscoverySearchHistory.Input(
             body: .json(.init(query: query))
         )
@@ -54,7 +54,7 @@ struct OpenAPISearchServer: SearchServer {
         }
     }
 
-    func clearHistory() async throws(RequestFailure) {
+    func clearHistory(_ writing: Writing) async throws(RequestFailure) {
         _ = try await api.call {
             try await api.client.deleteV1DiscoverySearchHistory(.init()).noContent
         }

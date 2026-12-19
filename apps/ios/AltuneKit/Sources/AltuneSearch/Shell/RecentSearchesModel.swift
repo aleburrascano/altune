@@ -17,6 +17,7 @@ public final class RecentSearchesModel {
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let reads = ReadQueue()
+    @ObservationIgnored private let writes = WriteMarks<HistoryWrite>()
 
     package var waitingReads: Int {
         reads.waiting
@@ -60,11 +61,8 @@ public final class RecentSearchesModel {
     }
 
     func record(_ query: String) async {
-        do throws(RequestFailure) {
-            try await search.record(query: query)
-        } catch {
-            signals.report(.recordSearch, error)
-        }
+        let failure = await writes.write(.record) { writing in await send(query, writing) }
+        if let failure { signals.report(.recordSearch, failure) }
         await load()
     }
 
@@ -82,15 +80,31 @@ public final class RecentSearchesModel {
         clearFailure = nil
         let clearing = HistoryClearing(before: before)
         entries = clearing.shownFirst
-        var cleared = false
-        do throws(RequestFailure) {
-            try await search.clearHistory()
-            cleared = true
-        } catch {
+        let failure = await writes.write(.clear) { writing in await clear(writing) }
+        let cleared = failure == nil
+        if let failure {
             entries = clearing.shownOnFailure
-            clearFailure = FailureMessage.text(error, Strings.Search.Recent.Clear.failed(reason:))
+            clearFailure = FailureMessage.text(failure, Strings.Search.Recent.Clear.failed(reason:))
         }
         await read()
         if cleared { signals.historyRead(entries.value?.count ?? 0, true) }
+    }
+
+    private func send(_ query: String, _ writing: Writing) async -> RequestFailure? {
+        do throws(RequestFailure) {
+            try await search.record(query: query, writing)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func clear(_ writing: Writing) async -> RequestFailure? {
+        do throws(RequestFailure) {
+            try await search.clearHistory(writing)
+            return nil
+        } catch {
+            return error
+        }
     }
 }

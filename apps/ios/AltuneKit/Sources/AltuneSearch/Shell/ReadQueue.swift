@@ -82,7 +82,7 @@ extension ReadTickets {
     }
 }
 
-package struct Writing {
+public struct Writing: Sendable {
     fileprivate init() {}
 }
 

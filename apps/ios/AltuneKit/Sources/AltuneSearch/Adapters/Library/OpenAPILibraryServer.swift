@@ -4,7 +4,10 @@ import AltuneShared
 struct OpenAPILibraryServer: LibraryServer {
     let api: SearchAPI
 
-    func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack {
+    func addTrack(
+        _ track: NewTrack,
+        _ writing: Writing
+    ) async throws(RequestFailure) -> SavedTrack {
         let input = Operations.PostV1Tracks.Input(body: .json(Self.body(track)))
         let wire = try await api.call {
             let output = try await api.client.postV1Tracks(input)
@@ -21,7 +24,9 @@ struct OpenAPILibraryServer: LibraryServer {
         return SavedTrack(id: TrackID(wire.id), status: WireMapping.status(wire.acquisitionStatus))
     }
 
-    func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome {
+    func retryDownload(
+        trackID: TrackID, _ writing: Writing
+    ) async throws(RequestFailure) -> RetryOutcome {
         let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID.value))
         do throws(RequestFailure) {
             _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
