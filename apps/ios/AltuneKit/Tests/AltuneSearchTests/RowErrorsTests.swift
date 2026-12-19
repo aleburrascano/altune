@@ -81,10 +81,24 @@ struct RowErrorsTests {
         errors.set(.favorite("gone"), "Couldn't remove Gone.")
         errors.set(.save("s1"), "Couldn't save.")
 
-        errors.keepFavorites(listed: ["kept"])
+        errors.keepFavorites(after: .read(listed: ["kept"]))
 
         #expect(errors.message(for: .favorite("kept")) == "Couldn't remove Kept.")
         #expect(errors.message(for: .favorite("gone")) == nil)
+        #expect(errors.message(for: .save("s1")) == "Couldn't save.")
+    }
+
+    @Test("a write that succeeds on a favourite drops its failure, and keeps the others")
+    func writtenFavoriteFailureDropped() {
+        var errors = RowErrors()
+        errors.set(.favorite("kept"), "Couldn't remove Kept.")
+        errors.set(.favorite("written"), "Couldn't remove Written.")
+        errors.set(.save("s1"), "Couldn't save.")
+
+        errors.keepFavorites(after: .wrote("written"))
+
+        #expect(errors.message(for: .favorite("kept")) == "Couldn't remove Kept.")
+        #expect(errors.message(for: .favorite("written")) == nil)
         #expect(errors.message(for: .save("s1")) == "Couldn't save.")
     }
 }

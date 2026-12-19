@@ -36,10 +36,18 @@ package struct RowErrors: Equatable, Sendable {
         if let message { shown.append((key, message)) }
     }
 
-    package mutating func keepFavorites(listed keys: Set<FavoriteKey>) {
+    package enum FavoriteSettled: Sendable {
+        case read(listed: Set<FavoriteKey>)
+        case wrote(FavoriteKey)
+    }
+
+    package mutating func keepFavorites(after settled: FavoriteSettled) {
         shown.removeAll { shown in
             guard case .favorite(let key) = shown.key else { return false }
-            return !keys.contains(key)
+            switch settled {
+            case .read(let listed): return !listed.contains(key)
+            case .wrote(let written): return key == written
+            }
         }
     }
 

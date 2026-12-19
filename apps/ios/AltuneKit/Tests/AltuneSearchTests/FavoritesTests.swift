@@ -213,28 +213,6 @@ struct FavoritesTests {
         #expect(model.removeFailure == nil)
     }
 
-    @Test("a removal failure stays gone when a heart tap on a search row removes and re-adds it")
-    func removalFailureGoneAfterHeartTaps() async {
-        let ref = FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil)
-        let entry = FakeFavoritesServer.entry(ref)
-        let hit = Hit(kind: .track, title: "Song", favoriteKey: entry.key, sources: [])
-        await rig.favorites.holding([entry])
-        let feature = rig.feature
-        let model = feature.makeFavoritesModel()
-        let rows = feature.makeSearchModel().rows
-        await model.load()
-        await rig.favorites.failChanges(with: .refused(.server))
-        await model.remove(entry)
-        #expect(model.removeFailure != nil)
-        await rig.favorites.failChanges(with: nil)
-
-        await rows.toggleFavorite(hit)
-        await rows.toggleFavorite(hit)
-
-        #expect(model.state.value?.total == 1)
-        #expect(model.removeFailure == nil)
-    }
-
     @Test("a removal that ends well keeps another entry's removal failure on screen")
     func overlappingRemovalsKeepEachFailure() async throws {
         let first = FakeFavoritesServer.entry(

@@ -47,6 +47,7 @@ final class FavoriteMarks {
             do throws(RequestFailure) {
                 let outcome = try await favorites.add(ref, writing)
                 show(key, isOn: heart.shown(after: outcome))
+                removeFailures.keepFavorites(after: .wrote(key))
                 adds = adds.after(outcome, adding: FavoriteEntry(key: key, ref: ref))
                 return .success(outcome)
             } catch {
@@ -63,6 +64,7 @@ final class FavoriteMarks {
             do throws(RequestFailure) {
                 try await favorites.remove(ref, writing)
                 show(key, isOn: heart.shown(after: nil))
+                removeFailures.keepFavorites(after: .wrote(key))
                 adds = adds.dropping([key])
                 return nil
             } catch {
@@ -102,7 +104,7 @@ final class FavoriteMarks {
         if case .success(let found) = answer {
             let listed = Set(found.entries.map(\.key))
             keys = writes.shown(listed: listed, over: keys, asked: asked)
-            removeFailures.keepFavorites(listed: listed)
+            removeFailures.keepFavorites(after: .read(listed: listed))
             adds = adds.dropping(writes.answered(by: asked, among: adds.keys))
             list = found
         }
