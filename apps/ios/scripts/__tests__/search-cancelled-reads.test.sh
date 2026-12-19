@@ -56,11 +56,23 @@ plant 'let gone = Task.isCancelled' "keeping Task.isCancelled in a local fails"
 plant 'var gone: Bool = !Task.isCancelled' "keeping a negated Task.isCancelled in a typed var fails"
 plant 'if failure?.reason == RequestFailure.offline.reason { return }' "comparing a failure's reason with a named case fails"
 plant 'if reason != failure.reason { return }' "comparing against a failure's reason fails"
+plant 'if (Task.isCancelled) { state = .loading }' "restoring state in a bracketed if on Task.isCancelled fails"
+plant 'if !Task.isCancelled {} else { state = .loading }' "restoring state in the else of an if on !Task.isCancelled fails"
+plant 'do { try await a() } catch is CancellationError { b() }' "catching CancellationError fails"
+plant 'if String(describing: failure).contains(word) { return }' "judging a failure by its description fails"
+plant 'let text = failure.localizedDescription' "judging a failure by its localized description fails"
 
 printf '%s\n' 'final class Bad {' '    func f() {' '        if Task.isCancelled {' '            state = before' '        }' '    }' '}' >"$DIR/Bad.swift"
 run
 expect 1 "restoring state on Task.isCancelled over several lines fails"
 expect_out "Bad.swift:4"
+rm "$DIR/Bad.swift"
+
+printf '%s\n' 'final class Bad {' '    func f() {' '        if !Task.isCancelled {' '            task = nil' '        } else {' '            state = before' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "restoring state in the else of an if on !Task.isCancelled over several lines fails"
+expect_out "Bad.swift:6"
+grep -q "Bad.swift:4" <<<"$OUT" && failed "clearing a task when not cancelled should pass: $OUT"
 rm "$DIR/Bad.swift"
 
 printf '%s\n' 'final class Bad {' '    func f() {' '        guard !Task.isCancelled' '        else {' '            asked = before' '            return' '        }' '    }' '}' >"$DIR/Bad.swift"
