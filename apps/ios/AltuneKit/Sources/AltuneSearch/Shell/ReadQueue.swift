@@ -9,14 +9,17 @@ package final class ReadQueue {
     @ObservationIgnored private var line: [Int] = []
     @ObservationIgnored private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
     @ObservationIgnored private var issued = 0
+    @ObservationIgnored private let readClock: ReadClock
 
-    package nonisolated init() {}
+    package nonisolated init(readClock: ReadClock) {
+        self.readClock = readClock
+    }
 
     @discardableResult
     package func run<Result: SkippedRead>(_ read: (ReadAsked) async -> Result) async -> Result {
         guard await turn() else { return .skipped }
         defer { pass() }
-        return await read(ReadClock.now())
+        return await read(readClock.now())
     }
 
     private func turn() async -> Bool {
@@ -62,17 +65,19 @@ package struct AskedTicket {
 
 extension ReadTickets {
     @MainActor
-    package mutating func issue(asking query: String) -> AskedTicket {
-        AskedTicket(ticket: issue(for: query), asked: ReadClock.now())
+    package mutating func issue(asking query: String, readClock: ReadClock) -> AskedTicket {
+        AskedTicket(ticket: issue(for: query), asked: readClock.now())
     }
 }
 
 @MainActor
 package final class WriteMarks<Key: Hashable & Sendable> {
     private var order: WriteOrder<Key>
+    private let readClock: ReadClock
 
-    package nonisolated init() {
+    package nonisolated init(readClock: ReadClock) {
         order = WriteOrder()
+        self.readClock = readClock
     }
 
     package func write<Result>(_ key: Key, _ body: (Writing) async -> Result) async -> Result {
@@ -82,9 +87,9 @@ package final class WriteMarks<Key: Hashable & Sendable> {
     package func writeAll<Result>(
         _ keys: [Key], _ body: (Writing) async -> Result
     ) async -> Result {
-        let writing = order.begin(keys)
+        let writing = readClock.begin(keys, in: &order)
         let result = await body(writing)
-        let landing = ReadClock.now()
+        let landing = readClock.now()
         for key in keys { order.land(key, at: landing) }
         return result
     }

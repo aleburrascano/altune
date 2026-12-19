@@ -11,15 +11,17 @@ public final class Loader<Value: Sendable> {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let work: SearchWork
     @ObservationIgnored private let about: String?
-    @ObservationIgnored private let reads = ReadQueue()
+    @ObservationIgnored private let reads: ReadQueue
 
     package init(
         signals: SearchSignals,
+        readClock: ReadClock,
         work: SearchWork,
         about: String?,
         _ fetch: @escaping @Sendable () async throws(RequestFailure) -> Value
     ) {
         self.signals = signals
+        reads = ReadQueue(readClock: readClock)
         self.work = work
         self.about = about
         self.fetch = fetch
@@ -74,9 +76,16 @@ public final class Loader<Value: Sendable> {
 
 extension Loader where Value == HitList {
     static func tracks(
-        of source: HitSource, hint: AlbumHint, from detail: any DetailServer, signals: SearchSignals
+        of source: HitSource,
+        hint: AlbumHint,
+        from detail: any DetailServer,
+        signals: SearchSignals,
+        readClock: ReadClock
     ) -> Loader<HitList> {
-        Loader(signals: signals, work: .refreshAlbumTracks, about: source.reference) {
+        Loader(
+            signals: signals, readClock: readClock, work: .refreshAlbumTracks,
+            about: source.reference
+        ) {
             () async throws(RequestFailure) -> HitList in
             try await detail.albumTracks(of: source, hint: hint)
         }
@@ -85,9 +94,15 @@ extension Loader where Value == HitList {
 
 extension Loader where Value == LibraryTrackPage {
     static func libraryTracks(
-        _ filter: LibraryFilter, from detail: any DetailServer, signals: SearchSignals
+        _ filter: LibraryFilter,
+        from detail: any DetailServer,
+        signals: SearchSignals,
+        readClock: ReadClock
     ) -> Loader<LibraryTrackPage> {
-        Loader(signals: signals, work: filter.refreshWork, about: filter.subject) {
+        Loader(
+            signals: signals, readClock: readClock, work: filter.refreshWork,
+            about: filter.subject
+        ) {
             () async throws(RequestFailure) -> LibraryTrackPage in
             try await detail.libraryTracks(filter)
         }

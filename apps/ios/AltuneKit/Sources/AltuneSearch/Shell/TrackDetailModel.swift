@@ -18,13 +18,18 @@ public final class TrackDetailModel {
         let source = target.source
         rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
-        related = Loader(signals: feature.signals, work: .refreshRelated, about: source.reference) {
+        related = Loader(
+            signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
+            about: source.reference
+        ) {
             () async throws(RequestFailure) -> HitList in
             try await detail.relatedTracks(of: source)
         }
-        enrichment = EnrichmentModel(detail: detail, signals: feature.signals)
+        enrichment = EnrichmentModel(
+            detail: detail, signals: feature.signals, readClock: feature.readClock)
         wrongAlbum = WrongAlbumModel(
-            detail: detail, clock: feature.clock, eventID: feature.makeEventID())
+            detail: detail, clock: feature.clock, readClock: feature.readClock,
+            eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
         resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
         related.onRead = { [rows] list, asked in rows.rowsRead(list.items, asked: asked) }

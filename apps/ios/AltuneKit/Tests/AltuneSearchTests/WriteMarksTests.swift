@@ -14,8 +14,9 @@ private final class WriteSeen {
 struct WriteMarksTests {
     @Test("a read asked while a write is in flight does not answer for it, though it answers after")
     func readDuringWrite() async throws {
-        let queue = ReadQueue()
-        let marks = WriteMarks<String>()
+        let readClock = ReadClock()
+        let queue = ReadQueue(readClock: readClock)
+        let marks = WriteMarks<String>(readClock: readClock)
         let steps = CallLog<Int>()
         let sent = Gate()
         let answered = Gate()
@@ -47,8 +48,9 @@ struct WriteMarksTests {
 
     @Test("a read that waits in line while a write lands answers for it, as its turn starts after")
     func readWaitingThroughWrite() async throws {
-        let queue = ReadQueue()
-        let marks = WriteMarks<String>()
+        let readClock = ReadClock()
+        let queue = ReadQueue(readClock: readClock)
+        let marks = WriteMarks<String>(readClock: readClock)
         let steps = CallLog<Int>()
         let held = Gate()
         let seen = WriteSeen()

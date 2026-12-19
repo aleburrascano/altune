@@ -18,9 +18,10 @@ public final class HitResolution {
         self.target = target
         search = feature.servers.search
         signals = feature.signals
+        reads = ReadQueue(readClock: feature.readClock)
     }
 
-    @ObservationIgnored private let reads = ReadQueue()
+    @ObservationIgnored private let reads: ReadQueue
 
     package var waitingReads: Int {
         reads.waiting

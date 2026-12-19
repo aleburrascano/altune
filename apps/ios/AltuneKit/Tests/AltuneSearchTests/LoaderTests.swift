@@ -27,14 +27,20 @@ private actor Reads {
 @Suite("A loader read again while a read runs ends on the newest answer", .timeLimit(.minutes(1)))
 struct LoaderTests {
     private func loader(_ reads: Reads) -> Loader<String> {
-        Loader<String>(signals: SearchSignals(), work: .refreshArtistUnreleased, about: nil) {
+        Loader<String>(
+            signals: SearchSignals(), readClock: ReadClock(), work: .refreshArtistUnreleased,
+            about: nil
+        ) {
             () async throws(RequestFailure) -> String in
             try await reads.next().get()
         }
     }
 
     private func cancellable(_ reads: Reads) -> Loader<String> {
-        Loader<String>(signals: SearchSignals(), work: .refreshArtistUnreleased, about: nil) {
+        Loader<String>(
+            signals: SearchSignals(), readClock: ReadClock(), work: .refreshArtistUnreleased,
+            about: nil
+        ) {
             () async throws(RequestFailure) -> String in
             let answer = await reads.next()
             if Task.isCancelled { throw .cancelled }

@@ -20,20 +20,24 @@ public final class ResultsModel {
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isLookingAgain = false
-    @ObservationIgnored private let reads = ReadQueue()
+    @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private var shownFor: SearchID?
 
     init(
         query: String,
         search: any SearchServer,
         poll: AcquisitionPoll,
+        readClock: ReadClock,
         signals: SearchSignals = .silent
     ) {
         self.query = query
+        reads = ReadQueue(readClock: readClock)
         self.search = search
         self.poll = poll
         self.signals = signals
-        unreleased = Loader(signals: signals, work: .refreshResultsUnreleased, about: nil) {
+        unreleased = Loader(
+            signals: signals, readClock: readClock, work: .refreshResultsUnreleased, about: nil
+        ) {
             () async throws(RequestFailure) -> [UnreleasedHit] in
             try await search.unreleased(matching: query)
         }

@@ -15,7 +15,7 @@ private final class Steps {
 struct ReadQueueTests {
     @Test("a cancelled waiter leaves without reading, and the reads after it still run in order")
     func cancelledWaiterLeaves() async throws {
-        let queue = ReadQueue()
+        let queue = ReadQueue(readClock: ReadClock())
         let gate = Gate()
         let steps = Steps()
         let held = Task {
@@ -54,7 +54,7 @@ struct ReadQueueTests {
 
     @Test("a cancelled waiter is told its read was cancelled")
     func cancelledWaiterHearsCancelled() async throws {
-        let queue = ReadQueue()
+        let queue = ReadQueue(readClock: ReadClock())
         let gate = Gate()
         let steps = Steps()
         let held = Task {

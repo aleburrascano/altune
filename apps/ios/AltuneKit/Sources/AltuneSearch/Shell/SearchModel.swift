@@ -17,6 +17,7 @@ public final class SearchModel {
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let readClock: ReadClock
     @ObservationIgnored private var commitTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTickets = ReadTickets()
@@ -28,7 +29,9 @@ public final class SearchModel {
         clock = feature.clock
         poll = AcquisitionPoll(clock: feature.clock)
         signals = feature.signals
-        recent = RecentSearchesModel(search: feature.servers.search, signals: feature.signals)
+        readClock = feature.readClock
+        recent = RecentSearchesModel(
+            search: feature.servers.search, readClock: feature.readClock, signals: feature.signals)
         rows = feature.makeRowActions()
         rows.onLibraryChange = { [weak self] hit in
             guard let results = self?.results else { return nil }
@@ -128,7 +131,8 @@ public final class SearchModel {
             resultsTask = nil
             return
         }
-        let model = ResultsModel(query: query, search: search, poll: poll, signals: signals)
+        let model = ResultsModel(
+            query: query, search: search, poll: poll, readClock: readClock, signals: signals)
         model.onRowsRead = { [rows] hits, asked in rows.rowsRead(hits, asked: asked) }
         model.unreleased.onRead = { [rows] hits, asked in
             rows.rowsRead(unreleased: hits, asked: asked)

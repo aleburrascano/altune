@@ -10,10 +10,11 @@ public final class TopMatchModel {
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private let reads = ReadQueue()
+    @ObservationIgnored private let reads: ReadQueue
 
-    init(search: any SearchServer) {
+    init(search: any SearchServer, readClock: ReadClock) {
         self.search = search
+        reads = ReadQueue(readClock: readClock)
     }
 
     public var match: DetailTarget? {

@@ -21,15 +21,17 @@ public final class RowActions {
     private var busySaves: Set<SaveKey> = []
     private var unreadSaves: Set<SaveKey> = []
     private var awaitingRead: Set<SaveKey> = []
-    @ObservationIgnored private let saves = WriteMarks<SaveKey>()
+    @ObservationIgnored private let saves: WriteMarks<SaveKey>
 
     init(
         marks: FavoriteMarks,
         library: any LibraryServer,
         playback: any PlaybackPort,
         signals: SearchSignals,
+        readClock: ReadClock,
         originID: @escaping @MainActor () -> SearchID?
     ) {
+        saves = WriteMarks(readClock: readClock)
         self.marks = marks
         self.library = library
         self.playback = playback

@@ -11,18 +11,18 @@ public struct Writing: Sendable {
 }
 
 @MainActor
-package enum ReadClock {
-    private static var ticks = 0
+package final class ReadClock {
+    private var ticks = 0
 
-    package static func now() -> ReadAsked {
+    package nonisolated init() {}
+
+    package func now() -> ReadAsked {
         ticks += 1
         return ReadAsked(number: ticks)
     }
-}
 
-extension WriteOrder {
-    package mutating func begin(_ keys: [Key]) -> Writing {
-        for key in keys { begin(key) }
+    package func begin<Key>(_ keys: [Key], in order: inout WriteOrder<Key>) -> Writing {
+        for key in keys { order.begin(key) }
         return Writing()
     }
 }

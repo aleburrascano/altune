@@ -14,6 +14,7 @@ public final class ArtistDetailModel {
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let source: HitSource
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let readClock: ReadClock
 
     init(target: DetailTarget, feature: SearchFeature) {
         let detail = feature.servers.detail
@@ -21,10 +22,12 @@ public final class ArtistDetailModel {
         self.detail = detail
         self.source = source
         signals = feature.signals
+        readClock = feature.readClock
         rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
         content = Loader(
-            signals: feature.signals, work: .refreshArtistContent, about: source.reference
+            signals: feature.signals, readClock: feature.readClock, work: .refreshArtistContent,
+            about: source.reference
         ) { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
@@ -94,7 +97,8 @@ public final class ArtistDetailModel {
         let name = hit.title
         if unreleased == nil {
             let loader = Loader(
-                signals: signals, work: .refreshArtistUnreleased, about: source.reference
+                signals: signals, readClock: readClock, work: .refreshArtistUnreleased,
+                about: source.reference
             ) { () async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
@@ -105,7 +109,8 @@ public final class ArtistDetailModel {
         }
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(
-                .artist(identityKey: identityKey), from: detail, signals: signals)
+                .artist(identityKey: identityKey), from: detail, signals: signals,
+                readClock: readClock)
         }
         async let released: Void = unreleased?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()

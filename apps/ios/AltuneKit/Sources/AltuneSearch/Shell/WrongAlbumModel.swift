@@ -13,10 +13,11 @@ public final class WrongAlbumModel {
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let eventID: EventID
-    @ObservationIgnored private let writes = WriteMarks<SaveKey>()
+    @ObservationIgnored private let writes: WriteMarks<SaveKey>
 
-    init(detail: any DetailServer, clock: any WallClock, eventID: EventID) {
+    init(detail: any DetailServer, clock: any WallClock, readClock: ReadClock, eventID: EventID) {
         self.detail = detail
+        writes = WriteMarks(readClock: readClock)
         self.clock = clock
         self.eventID = eventID
     }

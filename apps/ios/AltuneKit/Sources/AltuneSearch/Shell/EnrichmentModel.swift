@@ -9,11 +9,12 @@ public final class EnrichmentModel {
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var loadedFor: EnrichmentLookup?
-    @ObservationIgnored private let reads = ReadQueue()
+    @ObservationIgnored private let reads: ReadQueue
 
-    init(detail: any DetailServer, signals: SearchSignals) {
+    init(detail: any DetailServer, signals: SearchSignals, readClock: ReadClock) {
         self.detail = detail
         self.signals = signals
+        reads = ReadQueue(readClock: readClock)
     }
 
     public func load(for hit: Hit) async {

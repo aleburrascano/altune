@@ -14,15 +14,18 @@ public final class AlbumDetailModel {
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let readClock: ReadClock
     @ObservationIgnored private let poll: AcquisitionPoll
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
         signals = feature.signals
+        readClock = feature.readClock
         rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
         poll = AcquisitionPoll(clock: feature.clock)
-        enrichment = EnrichmentModel(detail: feature.servers.detail, signals: feature.signals)
+        enrichment = EnrichmentModel(
+            detail: feature.servers.detail, signals: feature.signals, readClock: feature.readClock)
         saver = AlbumSaver(library: feature.servers.library, rows: rows, signals: feature.signals)
         resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
         rows.onLibraryChange = { [weak self] _ in
@@ -97,13 +100,15 @@ public final class AlbumDetailModel {
         let source = resolution.target.source
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
         if tracks == nil {
-            let loader = Loader.tracks(of: source, hint: hint, from: detail, signals: signals)
+            let loader = Loader.tracks(
+                of: source, hint: hint, from: detail, signals: signals, readClock: readClock)
             loader.onRead = { [rows] list, asked in rows.rowsRead(list.items, asked: asked) }
             tracks = loader
         }
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(
-                .album(identityKey: identityKey), from: detail, signals: signals)
+                .album(identityKey: identityKey), from: detail, signals: signals,
+                readClock: readClock)
         }
         async let list: Void = tracks?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()

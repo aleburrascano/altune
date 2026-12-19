@@ -18,6 +18,7 @@ public final class UnreleasedListModel {
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
+    @ObservationIgnored private let readClock: ReadClock
     @ObservationIgnored private let source: HitSource
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
@@ -29,6 +30,7 @@ public final class UnreleasedListModel {
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
         clock = feature.clock
+        readClock = feature.readClock
         source = target.source
         actions = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, feature: feature)
@@ -159,7 +161,7 @@ public final class UnreleasedListModel {
     @discardableResult
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
-        let issued = tickets.issue(asking: query)
+        let issued = tickets.issue(asking: query, readClock: readClock)
         return await answer(hit, ticket: issued.ticket, asked: issued.asked)
     }
 
