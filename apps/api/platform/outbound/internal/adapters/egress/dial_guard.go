@@ -1,7 +1,7 @@
 package egress
 
 import (
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"net"
 	"net/http"
 	"net/netip"
@@ -11,11 +11,11 @@ import (
 
 const liveMaxConnsPerHost = 8
 
-var ErrNonPublicAddr = domain.ErrNonPublicAddr
+var ErrNonPublicAddr = core.ErrNonPublicAddr
 
 func refuseNonPublicDial(_, address string, _ syscall.RawConn) error {
 	addrPort, err := netip.ParseAddrPort(address)
-	if err != nil || !domain.PublicAddr(addrPort.Addr()) {
+	if err != nil || !core.PublicAddr(addrPort.Addr()) {
 		return ErrNonPublicAddr
 	}
 	return nil

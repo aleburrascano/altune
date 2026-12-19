@@ -1,7 +1,7 @@
 package pacing
 
 import (
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/resilience"
 	"context"
@@ -46,7 +46,7 @@ func New(now clock.Func, sleep clock.Sleeper) (*Pacer, error) {
 	if sleep == nil {
 		return nil, fmt.Errorf("pacing.New: %w", ErrSleeperRequired)
 	}
-	paced := domain.PacedHosts()
+	paced := core.PacedHosts()
 	limiters := make(map[string]*hostLimiter, len(paced))
 	for host, limit := range paced {
 		limiters[host] = newHostLimiter(limit, now, sleep)
@@ -64,7 +64,7 @@ func (p *Pacer) WaitRetry(req *http.Request) error {
 
 func (p *Pacer) Observe(req *http.Request, status int) {
 	if l := p.limiter(req.URL.Host); l != nil {
-		l.observe(req.Context(), status, domain.IsRefusal(req.URL.Host, status))
+		l.observe(req.Context(), status, core.IsRefusal(req.URL.Host, status))
 	}
 }
 
@@ -207,7 +207,7 @@ func (p *Pacer) limiter(host string) *hostLimiter {
 	return p.limiters[host]
 }
 
-func newHostLimiter(limit domain.HostLimit, now clock.Func, sleep clock.Sleeper) *hostLimiter {
+func newHostLimiter(limit core.HostLimit, now clock.Func, sleep clock.Sleeper) *hostLimiter {
 	interval := time.Duration(float64(time.Second) / limit.PerSecond)
 	return &hostLimiter{limiter: rate.NewLimiter(rate.Limit(limit.PerSecond), limit.Burst), now: now, sleep: sleep, boundedQueue: limit.BoundedQueue, maxWait: min(queueDepth*interval, resilience.MaxQueueWait)}
 }

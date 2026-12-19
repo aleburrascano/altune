@@ -1,7 +1,7 @@
-package domain_test
+package core_test
 
 import (
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"testing"
 )
 
@@ -17,7 +17,7 @@ func TestYtdlpOutputShowsSourceUnavailable(t *testing.T) {
 		"": false,
 	}
 	for output, want := range cases {
-		if got := domain.YtdlpOutputShowsSourceUnavailable(output); got != want {
+		if got := core.YtdlpOutputShowsSourceUnavailable(output); got != want {
 			t.Errorf("YtdlpOutputShowsSourceUnavailable(%q) = %v, want %v", output, got, want)
 		}
 	}

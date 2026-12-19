@@ -1,7 +1,7 @@
-package domain_test
+package core_test
 
 import (
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"net/netip"
 	"testing"
 
@@ -15,7 +15,7 @@ func TestPublicAddr_RefusesEveryNonPublicRange(t *testing.T) {
 		"::1", "::", "fe80::1%eth0", "fc00::1", "::ffff:10.0.0.1", "::a00:1",
 		"64:ff9b::a00:1", "64:ff9b:1::1", "2002::1",
 	} {
-		if domain.PublicAddr(netip.MustParseAddr(addr)) {
+		if core.PublicAddr(netip.MustParseAddr(addr)) {
 			t.Errorf("%s is treated as public, want it refused", addr)
 		}
 	}
@@ -23,7 +23,7 @@ func TestPublicAddr_RefusesEveryNonPublicRange(t *testing.T) {
 
 func TestPublicAddr_AllowsPublicAddresses(t *testing.T) {
 	for _, addr := range []string{"192.0.2.1", "198.51.100.1", "203.0.113.1", "8.8.8.8", "2001:db8::1", "2606:4700::1111", "::ffff:192.0.2.1"} {
-		if !domain.PublicAddr(netip.MustParseAddr(addr)) {
+		if !core.PublicAddr(netip.MustParseAddr(addr)) {
 			t.Errorf("%s is refused, want it treated as public", addr)
 		}
 	}
@@ -45,7 +45,7 @@ func TestPublicAddr_RefusesEveryAddressInsideAPrivateOrSharedRange(t *testing.T)
 		addr := netip.AddrFrom4([4]byte{base[0] | byte(host>>24), base[1] | byte(host>>16), base[2] | byte(host>>8), base[3] | byte(host)})
 		mapped := netip.AddrFrom16(addr.As16())
 
-		if domain.PublicAddr(addr) || domain.PublicAddr(mapped) {
+		if core.PublicAddr(addr) || core.PublicAddr(mapped) {
 			r.Fatalf("%s (or its IPv4-mapped form) in %s is treated as public", addr, prefix)
 		}
 	})

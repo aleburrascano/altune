@@ -1,7 +1,7 @@
 package egress
 
 import (
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/resilience"
@@ -60,7 +60,7 @@ func (t breakerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func failedStatus(resp *http.Response) bool {
-	return resp != nil && domain.RetryableStatus(resp.StatusCode)
+	return resp != nil && core.RetryableStatus(resp.StatusCode)
 }
 
 func logBreakerChange(name string) func(context.Context, resilience.CircuitChange) {

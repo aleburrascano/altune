@@ -2,7 +2,7 @@ package retry
 
 import (
 	"altune/api/platform/outbound/internal/adapters/pacing"
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/random"
@@ -95,7 +95,7 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 		return nil, attemptResult{err: err}, true
 	}
 	resp, err := t.base.RoundTrip(req)
-	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, domain.ErrNonPublicAddr)) {
+	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, core.ErrNonPublicAddr)) {
 		return nil, attemptResult{err: err}, true
 	}
 	if err != nil {
@@ -103,7 +103,7 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 	}
 	t.pacer.Observe(req, resp.StatusCode)
 	pacing.OnRefusal(req.Context(), func() { t.pacer.Refuse(req) })
-	if attempt < attempts-1 && domain.RetryableStatus(resp.StatusCode) {
+	if attempt < attempts-1 && core.RetryableStatus(resp.StatusCode) {
 		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"), t.now())
 		_ = resp.Body.Close()
 		failed := fmt.Errorf("upstream status %d", resp.StatusCode)
@@ -155,7 +155,7 @@ func (t *Transport) reportRetry(req *http.Request, attempt int, cause retryCause
 }
 
 func mayRetry(req *http.Request) bool {
-	repeatable := domain.RepeatableMethod(req.Method) || resilience.IsRetrySafe(req.Context())
+	repeatable := core.RepeatableMethod(req.Method) || resilience.IsRetrySafe(req.Context())
 	return repeatable && !pacing.NeverRetried(req.Context())
 }
 

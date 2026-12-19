@@ -3,7 +3,7 @@ package retry_test
 import (
 	"altune/api/platform/outbound/internal/adapters/pacing"
 	"altune/api/platform/outbound/internal/adapters/retry"
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/resilience"
@@ -376,7 +376,7 @@ func TestTransport_DefaultJitterVariesTheBackoffWithinItsBound(t *testing.T) {
 }
 
 func TestTransport_NoRetryOnContextDeadlineCancelOrARefusedAddress(t *testing.T) {
-	refusedDial := &net.OpError{Op: "dial", Net: "tcp", Err: domain.ErrNonPublicAddr}
+	refusedDial := &net.OpError{Op: "dial", Net: "tcp", Err: core.ErrNonPublicAddr}
 	for _, final := range []error{context.DeadlineExceeded, context.Canceled, refusedDial} {
 		f := &fakeRT{steps: []fakeStep{{err: final}}}
 

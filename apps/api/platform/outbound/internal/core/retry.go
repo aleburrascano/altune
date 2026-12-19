@@ -1,4 +1,4 @@
-package domain
+package core
 
 const statusServerErrorFloor = 500
 

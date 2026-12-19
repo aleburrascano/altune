@@ -1,7 +1,7 @@
-package domain_test
+package core_test
 
 import (
-	"altune/api/platform/outbound/internal/domain"
+	"altune/api/platform/outbound/internal/core"
 	"testing"
 )
 
@@ -10,7 +10,7 @@ func TestRepeatableMethod_OnlyMethodsSafeToSendTwice(t *testing.T) {
 		"GET": true, "HEAD": true, "OPTIONS": true, "TRACE": true, "PUT": true, "DELETE": true,
 		"POST": false, "PATCH": false, "CONNECT": false, "get": false,
 	} {
-		if got := domain.RepeatableMethod(method); got != want {
+		if got := core.RepeatableMethod(method); got != want {
 			t.Errorf("RepeatableMethod(%q) = %v, want %v", method, got, want)
 		}
 	}
@@ -21,7 +21,7 @@ func TestRetryableStatus_IsARateLimitOrAServerFailure(t *testing.T) {
 		429: true, 500: true, 502: true, 503: true, 599: true,
 		200: false, 304: false, 400: false, 401: false, 403: false, 404: false, 428: false, 499: false,
 	} {
-		if got := domain.RetryableStatus(status); got != want {
+		if got := core.RetryableStatus(status); got != want {
 			t.Errorf("RetryableStatus(%d) = %v, want %v", status, got, want)
 		}
 	}
