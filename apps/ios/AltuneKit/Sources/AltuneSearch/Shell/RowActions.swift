@@ -49,8 +49,7 @@ public final class RowActions {
     }
 
     package func error(for hit: Hit) -> String? {
-        errors.message(for: .save(hit.saveKey))
-            ?? hit.favoriteKey.flatMap { errors.message(for: .favorite($0)) }
+        errors.message(save: hit.saveKey, favorite: hit.favoriteKey)
     }
 
     public func row(for hit: Hit, at index: Int) -> ResultRowValue {

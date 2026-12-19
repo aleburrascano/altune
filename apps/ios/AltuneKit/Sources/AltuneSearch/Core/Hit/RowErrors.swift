@@ -17,6 +17,10 @@ package struct RowErrors: Equatable, Sendable {
         shown.last { $0.key == key }?.message
     }
 
+    package func message(save: SaveKey, favorite: FavoriteKey?) -> String? {
+        message(for: .save(save)) ?? favorite.flatMap { message(for: .favorite($0)) }
+    }
+
     package mutating func set(_ key: Key, _ message: String?) {
         shown.removeAll { $0.key == key }
         if let message { shown.append((key, message)) }

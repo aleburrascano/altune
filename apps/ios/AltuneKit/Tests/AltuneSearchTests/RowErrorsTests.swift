@@ -16,6 +16,18 @@ struct RowErrorsTests {
         #expect(errors.message(for: .favorite("f1")) == "Couldn't favourite.")
     }
 
+    @Test(
+        "a row shows its save message over its favourite message, and its favourite message alone")
+    func rowMessage() {
+        var errors = RowErrors()
+
+        errors.set(.favorite("f1"), "Couldn't favourite.")
+        #expect(errors.message(save: "s1", favorite: "f1") == "Couldn't favourite.")
+        #expect(errors.message(save: "s1", favorite: nil) == nil)
+        errors.set(.save("s1"), "Couldn't save.")
+        #expect(errors.message(save: "s1", favorite: "f1") == "Couldn't save.")
+    }
+
     @Test("the latest message shows, and setting an action again makes it the latest")
     func latestShows() {
         var errors = RowErrors()
