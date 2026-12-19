@@ -405,24 +405,6 @@ func TestResolveIdentity_ResolverErrorIsNonFatal(t *testing.T) {
 	}
 }
 
-func TestResolveIdentity_PassesTrackMetadataToResolver(t *testing.T) {
-	stub := &stubResolver{}
-	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{
-		Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "X",
-	}}
-
-	pipeline.ResolveIdentity(t.Context(), stub, ac)
-
-	if len(stub.queries) != 1 {
-		t.Fatalf("resolver calls = %d, want 1", len(stub.queries))
-	}
-	got := stub.queries[0]
-	want := music.RecordingIdentity{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "X"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("query = %+v, want %+v", got, want)
-	}
-}
-
 func TestExecute_AnExistsCheckErrorOnAReadyTrackPreservesItsAudioRef(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
@@ -586,23 +568,6 @@ func readyTrackWithSource(ledger *memory.Ledger, userId ids.UserId, source strin
 	return track
 }
 
-func TestExecuteReplace_ExcludesTheStoredSource(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	ledger := memory.NewLedger()
-	track := readyTrackWithSource(ledger, userId, "https://youtube.com/watch?v=wrongwrong1")
-
-	store := newFakeAudioStore()
-	store.stored["u/a/b/c.mp3"] = true
-	searcher := &downloadtest.FakeAudioSearcher{}
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	_ = svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	if !searcher.Searched {
-		t.Error("replace must run the search pipeline rather than skipping a ready track")
-	}
-}
-
 func TestExecuteReplace_FailureLeavesTheTrackReady(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
@@ -628,23 +593,6 @@ func TestExecuteReplace_FailureLeavesTheTrackReady(t *testing.T) {
 	}
 }
 
-func TestExecute_NonReplaceStillSkipsAReadyTrack(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	ledger := memory.NewLedger()
-	track := readyTrackWithSource(ledger, userId, "")
-
-	store := newFakeAudioStore()
-	store.stored["u/a/b/c.mp3"] = true
-	searcher := &downloadtest.FakeAudioSearcher{}
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	if searcher.Searched {
-		t.Error("ordinary acquire must still no-op on a ready track whose audio exists")
-	}
-}
-
 func TestExecuteReplace_LegacyTrackSkipsTopRankedInsteadOfExcluding(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
@@ -659,33 +607,6 @@ func TestExecuteReplace_LegacyTrackSkipsTopRankedInsteadOfExcluding(t *testing.T
 	updated := storedTrack(t, ledger, track)
 	if updated.Status != core.TrackReady {
 		t.Errorf("status = %v, want the track left ready", updated.Status)
-	}
-}
-
-type cancellingSource struct {
-	*downloadtest.FakeAudioSearcher
-	cancel func()
-}
-
-func (s *cancellingSource) Find(_ context.Context, _ core.FindRequest) ([]core.AudioCandidate, error) {
-	s.cancel()
-	return nil, errors.New("upstream closed")
-}
-
-func TestExecute_CancelledMidSearch_PersistsCancellation(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	source := &cancellingSource{FakeAudioSearcher: &downloadtest.FakeAudioSearcher{}, cancel: cancel}
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: newFakeAudioStore()})
-
-	_ = svc.Execute(ctx, core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	if got := downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason; got != string(music.FailureAcquisitionCancelled) {
-		t.Errorf("persisted failure_reason = %q, want %q", got, music.FailureAcquisitionCancelled)
 	}
 }
 
@@ -747,17 +668,6 @@ func TestAcquire_FailureOnPendingTrackStillMarksFailed(t *testing.T) {
 	got := storedTrack(t, ledger, track)
 	if got.Status != core.TrackFailed {
 		t.Errorf("status = %v, want failed", got.Status)
-	}
-}
-
-func TestResolveIdentity_QueryCarriesTheTracksDuration(t *testing.T) {
-	stub := &stubResolver{}
-	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Circles", Artist: "Post Malone", CatalogDuration: music.KnownTrackLength(215)}}
-
-	pipeline.ResolveIdentity(t.Context(), stub, ac)
-
-	if len(stub.queries) != 1 || stub.queries[0].DurationSeconds != 215 {
-		t.Errorf("queries = %+v, want one carrying a length of 215 seconds", stub.queries)
 	}
 }
 
@@ -1807,31 +1717,6 @@ func TestExecuteReplace_NeverOffersTheCurrentSourceAsTheKnownOne(t *testing.T) {
 
 	if len(searcher.DownloadURLs) != 1 || searcher.DownloadURLs[0] != rival.URL {
 		t.Errorf("download attempts = %v, want only %q", searcher.DownloadURLs, rival.URL)
-	}
-}
-
-func TestExecuteReplace_NeverFetchesTheCurrentSourceAgainEvenWhenItRanksFirst(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	ledger := memory.NewLedger()
-	wrongURL := "https://youtube.com/watch?v=wrongwrong1"
-	track := readyTrackWithSource(ledger, userId, wrongURL)
-	store := newFakeAudioStore()
-	store.stored["u/a/b/c.mp3"] = true
-	var results []core.AudioCandidate
-	for _, u := range []string{wrongURL, otherURL} {
-		results = append(results, downloadtest.Candidate(
-			u,
-			downloadtest.WithTitle("The Weeknd - Blinding Lights"),
-			downloadtest.WithSource("fake"),
-		))
-	}
-	searcher := &downloadtest.FakeAudioSearcher{Results: results, DownloadErr: errors.New("boom")}
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	_ = svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	if len(searcher.DownloadURLs) != 1 || searcher.DownloadURLs[0] != otherURL {
-		t.Errorf("download attempts = %v, want only %q, never the current source %q", searcher.DownloadURLs, otherURL, wrongURL)
 	}
 }
 

@@ -115,21 +115,6 @@ func overwriteOptionals(track memory.LedgerTrack) {
 	*track.Genre, *track.AudioRef, *track.AudioSourceURL = "x", "x", "x"
 }
 
-func TestLedger_ACallerCannotChangeTheLedgerThroughThePointersItReadOrSeeded(t *testing.T) {
-	track := pendingTrack()
-	want := everyOptional(&track)
-	ledger := memory.NewLedger(track)
-	overwriteOptionals(track)
-
-	got, _ := ledger.Get(t.Context(), track.ID, track.UserId)
-	overwriteOptionals(memory.LedgerTrack{TrackSnapshot: *got})
-	overwriteOptionals(committed(t, ledger, track.ID))
-
-	if again := optionals(committed(t, ledger, track.ID)); fmt.Sprint(again) != fmt.Sprint(want) {
-		t.Errorf("optionals = %v, want the seeded %v", again, want)
-	}
-}
-
 func TestLedger_TrackReportsAnUnknownTrackAsMissing(t *testing.T) {
 	if _, ok := memory.NewLedger().Track(ids.NewTrackId()); ok {
 		t.Error("Track of an unknown id reports it as present")

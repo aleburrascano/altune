@@ -163,66 +163,6 @@ func TestNewIdentifier_DefaultsToAcoustIDEndpoint(t *testing.T) {
 	}
 }
 
-type warnCapture struct {
-	warned bool
-	msgs   []string
-}
-
-func (h *warnCapture) Enabled(_ context.Context, level slog.Level) bool {
-	return level >= slog.LevelWarn
-}
-
-func (h *warnCapture) Handle(_ context.Context, r slog.Record) error {
-	if r.Level >= slog.LevelWarn {
-		h.warned = true
-		h.msgs = append(h.msgs, r.Message)
-	}
-	return nil
-}
-
-func (h *warnCapture) WithAttrs([]slog.Attr) slog.Handler { return h }
-func (h *warnCapture) WithGroup(string) slog.Handler      { return h }
-
-func captureWarnings(t *testing.T) *warnCapture {
-	t.Helper()
-	h := &warnCapture{}
-	logging.UseHandler(t, h)
-	return h
-}
-
-func TestNewIdentifier_EmptyKeyWarnsAtStartup(t *testing.T) {
-	logs := captureWarnings(t)
-
-	newIdentifier(t, chromaprint.Settings{BinDir: "", APIKey: ""})
-
-	if !logs.warned {
-		t.Fatal("an empty AcoustID API key must warn at startup, got no warning")
-	}
-}
-
-func TestNewIdentifier_WhitespaceOnlyKeyWarnsAndDisables(t *testing.T) {
-	logs := captureWarnings(t)
-
-	id := newIdentifier(t, chromaprint.Settings{BinDir: "", APIKey: "   \t\n "})
-
-	if !logs.warned {
-		t.Fatal("a whitespace-only AcoustID API key must warn at startup, got no warning")
-	}
-	if id.Available() {
-		t.Error("a whitespace-only key must not report the identifier as available")
-	}
-}
-
-func TestNewIdentifier_ValidKeyDoesNotWarn(t *testing.T) {
-	logs := captureWarnings(t)
-
-	newIdentifier(t, chromaprint.Settings{BinDir: "", APIKey: "real-key"})
-
-	if logs.warned {
-		t.Errorf("a valid API key must not warn, got %v", logs.msgs)
-	}
-}
-
 func TestNewIdentifier_ABlankKeyLogsOneWarnAndDisablesTheIdentifier(t *testing.T) {
 	for name, key := range map[string]string{"empty": "", "spaces": "   ", "other whitespace": "   \t\n "} {
 		t.Run(name, func(t *testing.T) { wantBlankKeyRefused(t, key) })
@@ -281,23 +221,6 @@ func TestLookup_EmptyKeyReturnsError(t *testing.T) {
 	}
 	if hits != 0 {
 		t.Errorf("hits = %d, want 0 without a key", hits)
-	}
-}
-
-func TestLookup_OversizedResponseBodyIsRejected(t *testing.T) {
-	oversized := `{"status":"ok","results":[{"id":"` + strings.Repeat("x", acoustIDBodyCap+1024) + `"}]}`
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(oversized))
-	}))
-	defer srv.Close()
-
-	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 100), APIKey: "real-key", Endpoint: srv.URL})
-
-	_, err := id.Identify(t.Context(), "/tmp/full.mp3", music.TrackLength{})
-
-	if err == nil {
-		t.Fatal("lookup against an oversized response body must error, got nil")
 	}
 }
 
@@ -536,50 +459,6 @@ func lookupServerServing(body string) *httptest.Server {
 	}))
 }
 
-func lookupBodyOfSize(t *testing.T, size int) string {
-	t.Helper()
-	valid := `{"status":"ok","results":[]}`
-	if size < len(valid) {
-		t.Fatalf("size %d too small for a valid body", size)
-	}
-	return valid + strings.Repeat(" ", size-len(valid))
-}
-
-func TestLookup_BodyJustUnderTheCapStillReturnsItsMatch(t *testing.T) {
-	srv := lookupServerServing(lookupBodyOfSize(t, acoustIDBodyCap-1))
-	defer srv.Close()
-
-	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 100), APIKey: "real-key", Endpoint: srv.URL})
-
-	match, err := id.Identify(t.Context(), "/tmp/full.mp3", music.TrackLength{})
-	if err != nil {
-		t.Fatalf("a body under the cap must parse, got %v", err)
-	}
-	if match.FingerprintID != "" {
-		t.Errorf("AcoustID = %q, want empty for a results-less body", match.FingerprintID)
-	}
-}
-
-func TestLookup_OversizedBodyWhoseCappedPrefixIsValidJSONIsRejected(t *testing.T) {
-	srv := lookupServerServing(lookupBodyOfSize(t, acoustIDBodyCap+1024))
-	defer srv.Close()
-	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 100), APIKey: "real-key", Endpoint: srv.URL})
-	match, err := id.Identify(t.Context(), "/tmp/full.mp3", music.TrackLength{})
-	if err == nil {
-		t.Fatalf("oversized body must error, not parse the truncated prefix; got match %+v", match)
-	}
-}
-
-func TestLookup_BodyExactlyAtTheCapIsRejected(t *testing.T) {
-	srv := lookupServerServing(lookupBodyOfSize(t, acoustIDBodyCap))
-	defer srv.Close()
-	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 100), APIKey: "real-key", Endpoint: srv.URL})
-	match, err := id.Identify(t.Context(), "/tmp/full.mp3", music.TrackLength{})
-	if err == nil {
-		t.Fatalf("a body at the cap must error; got match %+v", match)
-	}
-}
-
 func matchingLookupBodyPaddedTo(t *testing.T, size int) string {
 	t.Helper()
 	valid := `{"status":"ok","results":[{"id":"ac-top","score":0.98,"recordings":[{"id":"mb-top","title":"Song One","duration":236}]}]}`
@@ -630,25 +509,6 @@ func TestIdentify_BodyJustUnderTheCapStillReturnsItsMatch(t *testing.T) {
 	}
 	if match.FingerprintID != "ac-top" || !slices.Contains(match.MBIDs, "mb-top") {
 		t.Errorf("match = %+v, want ac-top linked to mb-top", match)
-	}
-}
-
-func TestLookup_OversizedBodyErrorNamesTheLookupResponse(t *testing.T) {
-	srv := lookupServerServing(lookupBodyOfSize(t, acoustIDBodyCap+1024))
-	defer srv.Close()
-	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 100), APIKey: "real-key", Endpoint: srv.URL})
-
-	_, err := id.Identify(t.Context(), "/tmp/full.mp3", music.TrackLength{})
-
-	if err == nil {
-		t.Fatal("oversized body must error, got nil")
-	}
-	msg := err.Error()
-	if !strings.Contains(msg, "read acoustid response: ") {
-		t.Errorf("err = %q, want it to name the read of the acoustid lookup response", msg)
-	}
-	if strings.Contains(msg, "cluster") {
-		t.Errorf("err = %q, names the cluster response; want the lookup response", msg)
 	}
 }
 

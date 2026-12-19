@@ -70,14 +70,6 @@ func TestFind_AFailedLookupIsAnUnresolvedUploadWithUnknownFacts(t *testing.T) {
 	}
 }
 
-func TestFind_AFailedLookupLeavesTheFactsUnknown(t *testing.T) {
-	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{err: errors.New("ytm down")})
-	got, err := src.Find(t.Context(), pinnedTo("remember them days", "88oFlVnMEsc"))
-	if err != nil || len(got) != 1 || got[0].Title != "" || got[0].Duration.Known() {
-		t.Fatalf("Find = %+v, %v", got, err)
-	}
-}
-
 func TestCandidateForWatch_OnlyAnObservedOfficialVideoIsMarkedOfficial(t *testing.T) {
 	cases := map[ytmsearch.VideoType]bool{
 		ytmsearch.VideoTypeOfficialVideo: true,

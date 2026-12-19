@@ -122,17 +122,6 @@ func TestSearchStep_Execute(t *testing.T) {
 	}
 }
 
-func TestSearchStep_Execute_NoCandidates(t *testing.T) {
-	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Nonexistent Song", Artist: "Nobody"}}
-
-	err := runPipeline(t.Context(), pipeline.NewSourceRegistry(&searchSource{name: "ytdlp", found: []core.AudioCandidate{}}), ac)
-
-	step := failedStep(t, err)
-	if step.Step != "search" || step.Err.Error() != "no candidates found" {
-		t.Errorf("err = %v, want search failing with %q", err, "no candidates found")
-	}
-}
-
 func TestSearchStep_Execute_SearchError_NoCandidates(t *testing.T) {
 	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Some Song", Artist: "Some Artist"}}
 

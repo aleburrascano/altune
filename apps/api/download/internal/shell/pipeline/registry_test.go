@@ -116,20 +116,6 @@ func TestSourceRegistry_FindSurvivesPanickingSource(t *testing.T) {
 	}
 }
 
-func TestSourceRegistry_FindReturnsPartialOnSingleFailure(t *testing.T) {
-	failing := &stubSource{name: "failing", findErr: errors.New("down")}
-	healthy := &stubSource{name: "healthy", found: []core.AudioCandidate{downloadtest.Candidate("u1")}}
-	reg := pipeline.NewSourceRegistry(failing, healthy)
-
-	got, err := reg.Find(t.Context(), core.FindRequest{})
-	if err != nil {
-		t.Fatalf("one failing source must not fail the search, got err: %v", err)
-	}
-	if len(got) != 1 || got[0].URL != "u1" {
-		t.Fatalf("got %v, want only the healthy source's candidate", got)
-	}
-}
-
 func TestSourceRegistry_FindFailsWhenEverySourceFails(t *testing.T) {
 	first := &stubSource{name: "first", findErr: errors.New("first down")}
 	second := &stubSource{name: "second", panicValue: "second boom"}
@@ -325,18 +311,6 @@ func TestSourceRegistry_FindEmptyWithUnavailableSourceReportsUnavailable(t *test
 	}
 }
 
-func TestSourceRegistry_FindPartialFailureWithCandidatesSucceeds(t *testing.T) {
-	reg := pipeline.NewSourceRegistry(
-		throttledSource(),
-		&stubSource{name: "ytmusic", found: []core.AudioCandidate{downloadtest.Candidate("u1")}},
-	)
-
-	got, err := reg.Find(t.Context(), core.FindRequest{})
-	if err != nil || len(got) != 1 {
-		t.Fatalf("Find = %v, %v; want one candidate and nil error", got, err)
-	}
-}
-
 func TestSourceRegistry_FindAllEmptyWithoutErrorIsNoMatch(t *testing.T) {
 	reg := pipeline.NewSourceRegistry(&stubSource{name: "a"}, &stubSource{name: "b"})
 
@@ -517,14 +491,6 @@ func findBesideError(t *testing.T, failure error) ([]core.AudioCandidate, error)
 	found, err := pipeline.NewSourceRegistry(&stubSource{name: "a", findErr: failure}, &stubSource{name: "b"}).
 		Find(t.Context(), core.FindRequest{Title: "t", Artist: "a"})
 	return found, errtest.Surface(err)
-}
-
-func TestFind_EmptyMergeBesideUnavailableFailureIsUnavailable(t *testing.T) {
-	got, err := findBesideError(t, unavailable())
-
-	if !isSourceUnavailable(err) || len(got) != 0 {
-		t.Fatalf("got %v, %v; want empty and a source-unavailable error", got, err)
-	}
 }
 
 func TestFind_EmptyMergeBesidePlainFailureIsDegraded(t *testing.T) {

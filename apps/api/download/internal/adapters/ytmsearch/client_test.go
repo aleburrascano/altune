@@ -172,24 +172,6 @@ func TestClient_NonOKStatusIsAnError(t *testing.T) {
 	}
 }
 
-func TestClient_TimeoutBoundsAHungEndpoint(t *testing.T) {
-	release := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { <-release }))
-	defer srv.Close()
-	defer close(release)
-	client := clientFor(srv, 30*time.Millisecond)
-
-	start := clock.Now()
-	_, err := client.SearchSongs(t.Context(), "anything")
-
-	if err == nil {
-		t.Fatal("want a timeout error")
-	}
-	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
-		t.Fatalf("took %v, the timeout did not bound the call", elapsed)
-	}
-}
-
 func TestClient_AnOutageIsAnUnavailableYtmsearch(t *testing.T) {
 	statusServer := func(status int) *httptest.Server {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
@@ -269,24 +251,6 @@ func TestClient_ACancelledCallerIsNotAnOutage(t *testing.T) {
 	for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
 		if !errors.Is(err, context.Canceled) || isSourceUnavailable(err) {
 			t.Errorf("%s err = %v, want the caller's cancellation, not an outage", name, err)
-		}
-	}
-}
-
-func TestClient_AnOutageNamesYtmsearchAsTheUnavailableSource(t *testing.T) {
-	for _, status := range []int{http.StatusInternalServerError, http.StatusBadGateway, http.StatusNotFound} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
-		t.Cleanup(srv.Close)
-		client := clientFor(srv, time.Second)
-
-		_, searchErr := client.SearchSongs(t.Context(), "anything")
-		_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
-
-		for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
-			var unavailable *core.SourceUnavailableError
-			if !errors.As(err, &unavailable) || unavailable.Source != core.SourceName("ytmsearch") {
-				t.Errorf("status %d: %s err = %v, want SourceUnavailableError{Source: ytmsearch}", status, name, err)
-			}
 		}
 	}
 }

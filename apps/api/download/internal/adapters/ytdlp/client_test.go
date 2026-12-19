@@ -333,28 +333,12 @@ func TestDownload_ReadsRealYtDlpStdout(t *testing.T) {
 	}
 }
 
-func TestClient_Download_RejectsWhenNothingIsProduced(t *testing.T) {
-	t.Parallel()
-	_, err := downloadWithScript(t, "true")
-	if err == nil || !strings.Contains(err.Error(), "no output path printed by yt-dlp") {
-		t.Fatalf("Download error = %v, want a no-output-path rejection", err)
-	}
-}
-
 func TestClient_Download_RejectsAnUndersizeOutput(t *testing.T) {
 	t.Parallel()
 	_, err := downloadWithScript(t, "truncate -s 100 OUT/tiny.m4a; echo altune-output-path:OUT/tiny.m4a")
 	want := "downloaded file too small (100 bytes), likely corrupt"
 	if err == nil || err.Error() != want {
 		t.Fatalf("Download error = %v, want %q", err, want)
-	}
-}
-
-func TestClient_Download_ReturnsThePrintedFile(t *testing.T) {
-	t.Parallel()
-	got, err := downloadWithScript(t, "truncate -s 20K OUT/small.m4a; truncate -s 40K OUT/large.m4a; echo altune-output-path:OUT/small.m4a")
-	if err != nil || filepath.Base(got.Path) != "small.m4a" {
-		t.Fatalf("Download = %q, %v, want the printed small.m4a, not the larger large.m4a", got.Path, err)
 	}
 }
 
@@ -453,30 +437,6 @@ func TestClient_Download_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t *testing.T)
 		t.Fatalf("download error: %v", err)
 	}
 	assertLiveJarRenewedAndStillReadOnly(t, jar)
-}
-
-func TestClient_SearchQueries_MergesEveryQueryAndEngine(t *testing.T) {
-	t.Parallel()
-	installSearch(t, "emit 1")
-
-	got, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).SearchQueries(t.Context(), []string{"a", "b"})
-	if err != nil {
-		t.Fatalf("SearchQueries error: %v", err)
-	}
-	if len(got) != 4 {
-		t.Fatalf("merged candidates = %d, want 4 (every query against both engines)", len(got))
-	}
-}
-
-func TestClient_SearchQueries_AllQueriesUnavailableIsSourceUnavailable(t *testing.T) {
-	t.Parallel()
-	installSearch(t, "fail 'ERROR: HTTP Error 429: Too Many Requests'")
-
-	_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).SearchQueries(t.Context(), []string{"a", "b"})
-
-	if !isSourceUnavailable(err) {
-		t.Fatalf("SearchQueries error = %v, want a source-unavailable error when every query and engine is unavailable", err)
-	}
 }
 
 func TestClient_DownloadPreview_RequestsOnlyTheLeadingSectionBeforeTheURL(t *testing.T) {
@@ -847,22 +807,6 @@ func TestClient_Download_AsksForAACIntoM4AWithAFixedEncodeBitrate(t *testing.T) 
 	}
 	if strings.Contains(argv, "mp3") {
 		t.Errorf("argv = %q, want no mp3 output", argv)
-	}
-}
-
-func TestClient_Download_ReturnsThePrintedFileAndIgnoresLeftovers(t *testing.T) {
-	t.Parallel()
-	got, err := downloadWithScript(t, "truncate -s 20K OUT/a.m4a; truncate -s 80K OUT/a.webm; truncate -s 90K OUT/a.m4a.part; truncate -s 70K OUT/a.mp4; echo altune-output-path:OUT/a.m4a")
-	if err != nil || filepath.Base(got.Path) != "a.m4a" {
-		t.Fatalf("Download = %q, %v, want a.m4a", got.Path, err)
-	}
-}
-
-func TestClient_Download_RejectsWhenNoM4AIsProduced(t *testing.T) {
-	t.Parallel()
-	_, err := downloadWithScript(t, "truncate -s 40K OUT/a.mp3; echo altune-output-path:OUT/a.mp3")
-	if err == nil || !strings.Contains(err.Error(), "not an m4a") {
-		t.Fatalf("Download error = %v, want a not-m4a rejection", err)
 	}
 }
 

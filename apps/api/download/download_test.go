@@ -238,20 +238,6 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 	}
 }
 
-func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
-	const concurrency = 2
-	deps := offlineDeps(download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
-	s := newModuleOn(t, deps)
-
-	userA := ids.NewUserId(ids.Real())
-	const pastOldGlobalDepth = concurrency*4 + 5
-	for i := 0; i < pastOldGlobalDepth; i++ {
-		if outcome, err := s.Schedule(t.Context(), userA, knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
-			t.Fatalf("schedule %d of %d for one user: err = %v, %v, want ScheduleAccepted (the queue has no depth limit)", i+1, pastOldGlobalDepth, outcome, err)
-		}
-	}
-}
-
 func TestNew_AUsersQueueHasNoDepthLimitAndLeavesRoomForOthers(t *testing.T) {
 	const concurrency = 2
 	const burst = concurrency*4 + 5

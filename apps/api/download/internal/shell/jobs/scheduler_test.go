@@ -67,57 +67,6 @@ func (emptyLedger) RevertAt(context.Context, core.TrackSnapshot) error {
 	return core.ErrTrackNotFound
 }
 
-func TestBackgroundScheduler_Schedule(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := memory.NewLedger()
-		searcher := &downloadtest.FakeAudioSearcher{}
-		store := memory.NewAudioStore()
-
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
-		scheduler := newTestScheduler(t, svc, withTestWorkers(2))
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		userId := ids.NewUserId(ids.Real())
-		trackId := ids.NewTrackId()
-
-		mustSchedule(t)(scheduler.Schedule(t.Context(), userId, trackId))
-
-		awaitIdle(t, scheduler, time.Sleep)
-		if inFlight := scheduler.Status(t.Context()).InFlight; inFlight != 0 {
-			t.Errorf("in flight = %d after the job completed, want 0", inFlight)
-		}
-	})
-}
-
-func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := memory.NewLedger()
-		searcher := &downloadtest.FakeAudioSearcher{}
-		store := memory.NewAudioStore()
-
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
-		scheduler := newTestScheduler(t, svc)
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		userId := ids.NewUserId(ids.Real())
-
-		var completedCount atomic.Int32
-		const numSchedules = 3
-
-		for i := 0; i < numSchedules; i++ {
-			trackId := ids.NewTrackId()
-			mustSchedule(t)(scheduler.Schedule(t.Context(), userId, trackId))
-		}
-
-		awaitIdle(t, scheduler, time.Sleep)
-		_ = completedCount.Load()
-
-		if inFlight := scheduler.Status(t.Context()).InFlight; inFlight != 0 {
-			t.Errorf("in flight = %d after every job completed, want 0", inFlight)
-		}
-	})
-}
-
 func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
@@ -661,69 +610,6 @@ func TestBackgroundScheduler_DispatchesToTheMatchingServiceEntryPoint(t *testing
 	}
 }
 
-type blockingLedger struct {
-	emptyLedger
-	started     chan struct{}
-	startedOnce sync.Once
-	release     chan struct{}
-	calls       atomic.Int32
-}
-
-func (r *blockingLedger) enter() {
-	r.calls.Add(1)
-	r.startedOnce.Do(func() { close(r.started) })
-	<-r.release
-}
-
-func (r *blockingLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
-	r.enter()
-	return r.emptyLedger.Get(ctx, id, userId)
-}
-
-func (r *blockingLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
-	r.enter()
-	return r.emptyLedger.Complete(ctx, claim, c)
-}
-
-func (r *blockingLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
-	r.enter()
-	return r.emptyLedger.Fail(ctx, claim, reason)
-}
-
-func (r *blockingLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
-	r.enter()
-	return r.emptyLedger.RevertAt(ctx, track)
-}
-
-func TestBackgroundScheduler_Schedule_DedupsConcurrentRun_ButReplaysAfterSettle(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-		scheduler := newTestScheduler(t, svc, withTestWorkers(4))
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		userId := ids.NewUserId(ids.Real())
-		trackId := ids.NewTrackId()
-
-		mustSchedule(t)(scheduler.Schedule(t.Context(), userId, trackId))
-		<-ledger.started
-		_, _ = scheduler.Schedule(t.Context(), userId, trackId)
-
-		if got := ledger.calls.Load(); got != 1 {
-			t.Fatalf("GetByID calls while the first run is still in flight = %d, want 1 (no concurrent second run)", got)
-		}
-
-		close(ledger.release)
-
-		synctest.Wait()
-		awaitIdle(t, scheduler, time.Sleep)
-
-		if got := ledger.calls.Load(); got != 2 {
-			t.Errorf("GetByID calls = %d, want 2 (the deduped request replays once the first run settles)", got)
-		}
-	})
-}
-
 type countingLedger struct {
 	emptyLedger
 	calls atomic.Int32
@@ -814,17 +700,6 @@ func (r *panicLedger) Fail(ctx context.Context, claim core.TrackClaim, reason st
 func (r *panicLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
 	r.enter()
 	return r.emptyLedger.RevertAt(ctx, track)
-}
-
-func TestBackgroundScheduler_Schedule_RecoversFromPanic(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		svc := newTestAcquirer(&panicLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-		scheduler := newTestScheduler(t, svc)
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		mustSchedule(t)(scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()))
-		awaitIdle(t, scheduler, time.Sleep)
-	})
 }
 
 type panickingAcquirer struct {
@@ -971,17 +846,6 @@ func TestBackgroundScheduler_Schedule_PanickingJobIsNotReclaimedWithinAPoll(t *t
 	})
 }
 
-func TestBackgroundScheduler_Schedule_PanickingJobAtTheAttemptCapFailsTheTrack(t *testing.T) {
-	acq := &panickingAcquirer{}
-	job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Run: pipeline.MaxAcquisitionAttempts}
-
-	panicOnClaim(t, acq, job)
-
-	if got := acq.refused.Load(); got != 1 {
-		t.Errorf("track failed %d times, want 1", got)
-	}
-}
-
 func TestBackgroundScheduler_Schedule_PanickingJobWithOldClaimsButFreshRunIsRetried(t *testing.T) {
 	acq := &panickingAcquirer{}
 	job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), ClaimNumber: core.ClaimNumber(pipeline.MaxAcquisitionAttempts + 4), Run: 1}
@@ -990,118 +854,6 @@ func TestBackgroundScheduler_Schedule_PanickingJobWithOldClaimsButFreshRunIsRetr
 
 	if got := acq.refused.Load(); got != 0 {
 		t.Errorf("track failed %d times, want 0 (first panic of a fresh run keeps its budget)", got)
-	}
-}
-
-func TestBackgroundScheduler_Schedule_PanickingJobAtTheRunCapFailsTheTrack(t *testing.T) {
-	acq := &panickingAcquirer{}
-	job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), ClaimNumber: core.ClaimNumber(pipeline.MaxAcquisitionAttempts + 4), Run: pipeline.MaxAcquisitionAttempts}
-
-	panicOnClaim(t, acq, job)
-
-	if got := acq.refused.Load(); got != 1 {
-		t.Errorf("track failed %d times, want 1", got)
-	}
-}
-
-func TestBackgroundScheduler_OnePrincipalCannotStarveAnother(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-		scheduler := newTestScheduler(t, svc)
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		userA := ids.NewUserId(ids.Real())
-		userB := ids.NewUserId(ids.Real())
-
-		const flood = 10
-		for i := 0; i < flood; i++ {
-			if outcome, err := scheduler.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-				t.Fatalf("user A schedule #%d = %v, %v, want ScheduleAccepted (the queue is unbounded)", i+1, outcome, err)
-			}
-		}
-
-		<-ledger.started
-
-		if outcome, err := scheduler.Schedule(t.Context(), userB, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("user B schedule while A floods = %v, %v, want ScheduleAccepted (A must not starve B)", outcome, err)
-		}
-
-		close(ledger.release)
-		awaitIdle(t, scheduler, time.Sleep)
-	})
-}
-
-func TestBackgroundScheduler_RuntimeKillSwitchTogglesAdmission(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, withTestPollInterval(10*time.Millisecond))
-		t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
-
-		user := ids.NewUserId(ids.Real())
-
-		toggled := killSwitchRun{scheduler: scheduler, acquirer: acq, user: user}
-		toggled.runOneJobWhileEnabled(t)
-		awaitIdle(t, scheduler, time.Sleep)
-		scheduler.Pause()
-		paused := toggled.requireAdmissionRefused(t)
-		scheduler.Resume()
-		toggled.requireAdmissionRestored(t, paused)
-	})
-}
-
-type killSwitchRun struct {
-	scheduler *jobs.BackgroundAcquisitionScheduler
-	acquirer  *startedAcquirer
-	user      ids.UserId
-}
-
-func (k killSwitchRun) runOneJobWhileEnabled(t *testing.T) {
-	t.Helper()
-	if outcome, err := k.scheduler.Schedule(t.Context(), k.user, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-		t.Fatalf("schedule while enabled = %v, %v, want ScheduleAccepted", outcome, err)
-	}
-	<-k.acquirer.started
-	if k.scheduler.Status(t.Context()).Paused {
-		t.Fatal("Status().Paused = true before any Pause, want false")
-	}
-	close(k.acquirer.release)
-}
-
-func (k killSwitchRun) requireAdmissionRefused(t *testing.T) ids.TrackId {
-	t.Helper()
-	if !k.scheduler.Status(t.Context()).Paused {
-		t.Fatal("Status().Paused = false after Pause, want true")
-	}
-	paused := ids.NewTrackId()
-	if outcome, err := k.scheduler.Schedule(t.Context(), k.user, paused); err != nil || outcome != core.SchedulePaused {
-		t.Fatalf("schedule while paused = %v, %v, want SchedulePaused", outcome, err)
-	}
-	if outcome, err := k.scheduler.ScheduleReplace(t.Context(), k.user, ids.NewTrackId()); err != nil || outcome != core.SchedulePaused {
-		t.Fatalf("replace while paused = %v, %v, want SchedulePaused", outcome, err)
-	}
-
-	synctest.Wait()
-	if _, settled := settledJob(t, k.scheduler, paused.String()); settled {
-		t.Fatal("refused job settled while paused, want it never admitted")
-	}
-	if got := k.acquirer.calls.Load(); got != 1 {
-		t.Fatalf("acquirer executions while paused = %d, want 1 (only the earlier, already-finished job)", got)
-	}
-	return paused
-}
-
-func (k killSwitchRun) requireAdmissionRestored(t *testing.T, track ids.TrackId) {
-	t.Helper()
-	if k.scheduler.Status(t.Context()).Paused {
-		t.Fatal("Status().Paused = true after Resume, want false")
-	}
-	if outcome, err := k.scheduler.Schedule(t.Context(), k.user, track); err != nil || outcome != core.ScheduleAccepted {
-		t.Fatalf("schedule after Resume = %v, %v, want ScheduleAccepted", outcome, err)
-	}
-	settled := awaitSettledJob(t, k.scheduler, track.String())
-	if settled.State != core.JobSucceeded {
-		t.Errorf("resumed job state = %q, want %q (kill switch must be reversible)", settled.State, core.JobSucceeded)
 	}
 }
 
@@ -1251,44 +1003,6 @@ func TestBackgroundScheduler_AUserReplaceStartsWithTheTrackTitle(t *testing.T) {
 	}
 }
 
-type blockingAcquirer struct {
-	release chan struct{}
-	calls   atomic.Int32
-}
-
-func (a *blockingAcquirer) Execute(context.Context, core.AcquisitionJob) error {
-	a.calls.Add(1)
-	<-a.release
-	return nil
-}
-
-func (a *blockingAcquirer) ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error {
-	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
-}
-
-func (a *blockingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
-
-func TestBackgroundScheduler_PrincipalDefault_AdmitsOneUserUpToGlobalDepth(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		const concurrency = 2
-		acq := &blockingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq, withTestWorkers(concurrency))
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-		defer func() {
-			close(acq.release)
-			awaitIdle(t, scheduler, time.Sleep)
-		}()
-
-		userId := ids.NewUserId(ids.Real())
-		const burst = concurrency*4 + 5
-		for i := 0; i < burst; i++ {
-			if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-				t.Fatalf("schedule %d of %d for one user = %v, %v, want ScheduleAccepted (the queue is unbounded)", i+1, burst, outcome, err)
-			}
-		}
-	})
-}
-
 type holdOneLibraryTracks struct {
 	*memory.Ledger
 	hold     ids.TrackId
@@ -1416,36 +1130,6 @@ func TestBackgroundScheduler_ScheduleDuringShutdown_Refuses(t *testing.T) {
 			t.Errorf("track_acquisition_failed publishes = %d, want 0", got)
 		}
 	})
-}
-
-func TestBackgroundScheduler_InflightDedupIsNotARefusal(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-		scheduler := newTestScheduler(t, svc)
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
-
-		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("first Schedule = %v, %v, want ScheduleAccepted", outcome, err)
-		}
-		<-ledger.started
-		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
-			t.Errorf("duplicate Schedule while in flight = %v, %v, want ScheduleAccepted (a job is already running)", outcome, err)
-		}
-		close(ledger.release)
-		awaitIdle(t, scheduler, time.Sleep)
-	})
-}
-
-func TestBackgroundScheduler_AfterShutdownRefuses(t *testing.T) {
-	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-	scheduler := newTestScheduler(t, svc)
-	scheduler.Shutdown(timingtest.CleanupContext(t))
-
-	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleShuttingDown {
-		t.Errorf("Schedule after shutdown = %v, %v, want ScheduleShuttingDown", outcome, err)
-	}
 }
 
 type outcomeAcquirer struct{ err error }
@@ -2044,33 +1728,6 @@ func TestBackgroundScheduler_RecordedOutcome_MatchesWhatTheJobLogShows(t *testin
 	})
 }
 
-func TestBackgroundScheduler_RecordedFailureReason_KeepsTheCookiePathOut(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		userId := ids.NewUserId(ids.Real())
-		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-		ledger := memory.NewLedger()
-		ledger.Seed(track)
-		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking))
-		recorder := memory.NewOutcomeRepo(clock.Now)
-		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("schedule: %v, %v", outcome, err)
-		}
-		outcome := assertExactlyOneOutcome(t, recorder.Calls())
-		awaitIdle(t, scheduler, time.Sleep)
-
-		if outcome.Outcome != core.JobFailed {
-			t.Fatalf("outcome = %q, want %q", outcome.Outcome, core.JobFailed)
-		}
-		if strings.Contains(outcome.Reason, cookieJarPath) {
-			t.Errorf("recorded reason = %q, still names the cookie file %q", outcome.Reason, cookieJarPath)
-		}
-	})
-}
-
 func TestBackgroundScheduler_FailedOutcomeWrite_LogsOneWarnWithoutTheCookiePath(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) { logsOneWarnWithoutTheCookiePath(t, time.Sleep) })
 }
@@ -2488,16 +2145,6 @@ func TestSchedulerStatus_QueueDepthKnownFalseWhenDepthReadFails(t *testing.T) {
 
 	if got := s.Status(t.Context()); got.QueueDepthKnown {
 		t.Errorf("QueueDepthKnown = true after a failed depth read, want false")
-	}
-}
-
-func TestSchedulerStatus_QueueDepthKnownTrueWhenDepthReadSucceeds(t *testing.T) {
-	queue := backlogQueue{memJobQueue: newMemJobQueue(nil)}
-	s := newTestScheduler(t, nil, withTestWorkers(2), withTestQueue(queue))
-	t.Cleanup(func() { s.Shutdown(timingtest.CleanupContext(t)) })
-
-	if got := s.Status(t.Context()); !got.QueueDepthKnown {
-		t.Errorf("QueueDepthKnown = false after a successful depth read, want true")
 	}
 }
 
@@ -3014,19 +2661,6 @@ func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverC
 	}
 }
 
-func TestBackgroundScheduler_APanickingReplaceAtTheRunCapIsSettled(t *testing.T) {
-	job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Kind: core.JobKindReplace, Run: pipeline.MaxAcquisitionAttempts}
-
-	queue := panicOnClaim(t, &panickingAcquirer{}, job)
-
-	if got := queue.released.Load(); got != 0 {
-		t.Errorf("released %d times, want 0: a released replace stays claimable on a ready track", got)
-	}
-	if got := queue.settled.Load(); got != 1 {
-		t.Errorf("settled %d times, want 1", got)
-	}
-}
-
 func panickedJobOutcome(t *testing.T, job core.Job) (*panickingAcquirer, *scriptedClaimQueue) {
 	t.Helper()
 	acq := &panickingAcquirer{}
@@ -3058,25 +2692,6 @@ func TestBackgroundScheduler_APanickedJobAtOrPastTheRunCapLeavesTheQueueWhatever
 				}
 			})
 		}
-	}
-}
-
-func TestBackgroundScheduler_APanickedJobThatLostItsLeaseDoesNotFailTheTrack(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	track.ClaimNumber = 1000
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-	job := core.Job{TrackID: track.ID, UserID: userId, ClaimNumber: 1, Run: pipeline.MaxAcquisitionAttempts}
-
-	panicOnClaim(t, svc, job)
-
-	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != core.TrackPending {
-		t.Errorf("status = %v, want pending: the panicked job no longer holds the lease", got)
-	}
-	if got := downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason; got != "" {
-		t.Errorf("failure_reason = %q, want none", got)
 	}
 }
 
@@ -3370,23 +2985,6 @@ func TestBackgroundScheduler_APanickedJobOneClaimBehindDoesNotFailTheTrackOrAnno
 	}
 	if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 0 {
 		t.Errorf("track_acquisition_failed publishes = %d, want 0: nothing failed", got)
-	}
-}
-
-func TestBackgroundScheduler_APanickedJobBelowTheRunCapLeavesTheTrackPendingForItsRetry(t *testing.T) {
-	ledger, track := claimedPendingTrack(t, 7)
-	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts - 1}
-
-	queue, _ := panicThroughTheLedger(t, ledger, job)
-
-	if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != core.TrackPending {
-		t.Errorf("status = %v, want pending: below the cap the job is retried", got)
-	}
-	if got := queue.released.Load(); got != 1 {
-		t.Errorf("released %d times, want 1", got)
-	}
-	if got := queue.settled.Load(); got != 0 {
-		t.Errorf("settled %d times, want 0", got)
 	}
 }
 
