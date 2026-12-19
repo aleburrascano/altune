@@ -192,7 +192,8 @@ func TestBackgroundScheduler_FailedJob_KeepsTheCookiePathOutOfTheReasonAndTheLog
 		ledger.Seed(track)
 		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking))
-		scheduler := newTestScheduler(t, svc)
+		recorder := memory.NewOutcomeRepo(clock.Now)
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
@@ -206,6 +207,9 @@ func TestBackgroundScheduler_FailedJob_KeepsTheCookiePathOutOfTheReasonAndTheLog
 		}
 		if strings.Contains(recent[0].Reason, cookieJarPath) {
 			t.Errorf("job reason = %q, still names the cookie file %q", recent[0].Reason, cookieJarPath)
+		}
+		if recorded := assertExactlyOneOutcome(t, recorder.Calls()); recorded.Outcome != core.JobFailed || strings.Contains(recorded.Reason, cookieJarPath) {
+			t.Errorf("recorded outcome = %q with reason %q, want %q without the cookie file", recorded.Outcome, recorded.Reason, core.JobFailed)
 		}
 		if strings.Contains(logs.String(), cookieJarPath) {
 			t.Errorf("scheduler log names the cookie file %q:\n%s", cookieJarPath, logs.String())
@@ -528,7 +532,7 @@ func (r *burstLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) er
 	return r.emptyLedger.RevertAt(ctx, track)
 }
 
-func TestBackgroundScheduler_BoundsQueueDepthUnderBurst(t *testing.T) {
+func TestBackgroundScheduler_ABurstQueuesButRunsNoMoreJobsThanWorkers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
@@ -539,20 +543,22 @@ func TestBackgroundScheduler_BoundsQueueDepthUnderBurst(t *testing.T) {
 		userId := ids.NewUserId(ids.Real())
 		const burst = 60
 		for i := 0; i < burst; i++ {
-			_, _ = scheduler.Schedule(t.Context(), userId, ids.NewTrackId())
+			if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
+				t.Fatalf("schedule %d of %d = %v, %v, want ScheduleAccepted", i+1, burst, outcome, err)
+			}
 		}
 
 		<-ledger.started
 
-		active := len(scheduler.Status(t.Context()).ActiveJobs)
-		maxAllowed := workers * 8
-		if active > maxAllowed {
-			t.Errorf("active job-log entries = %d under burst of %d; want bounded <= %d (arrivals must not spawn unbounded work)",
-				active, burst, maxAllowed)
+		if active := len(scheduler.Status(t.Context()).ActiveJobs); active != workers {
+			t.Errorf("running jobs = %d under a burst of %d, want %d, one for each worker", active, burst, workers)
 		}
 
 		close(ledger.release)
 		awaitIdle(t, scheduler, time.Sleep)
+		if inFlight := scheduler.Status(t.Context()).InFlight; inFlight != 0 {
+			t.Errorf("in flight = %d after every job completed, want 0", inFlight)
+		}
 	})
 }
 
@@ -778,7 +784,7 @@ func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testi
 	}
 }
 
-func TestBackgroundScheduler_Schedule_AfterShutdown_NoOp(t *testing.T) {
+func TestBackgroundScheduler_Schedule_AfterShutdownIsRefusedAndRunsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &countingLedger{}
 		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
@@ -788,7 +794,9 @@ func TestBackgroundScheduler_Schedule_AfterShutdown_NoOp(t *testing.T) {
 		cancel()
 		scheduler.Shutdown(ctx)
 
-		_, _ = scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId())
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleShuttingDown {
+			t.Errorf("Schedule after shutdown = %v, %v, want ScheduleShuttingDown", outcome, err)
+		}
 		awaitIdle(t, scheduler, time.Sleep)
 
 		if got := ledger.calls.Load(); got != 0 {
@@ -2177,6 +2185,9 @@ func TestBackgroundScheduler_DedupedSchedule_ReplaysAndRecordsBothOutcomes(t *te
 		if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
 			t.Fatalf("duplicate schedule = %v, %v, want ScheduleAccepted (already in flight)", outcome, err)
 		}
+		if got := acq.calls.Load(); got != 1 {
+			t.Errorf("acquirer calls while the first run is in flight = %d, want 1", got)
+		}
 		close(acq.release)
 
 		first := awaitOutcome(t, recorder.Calls())
@@ -2397,6 +2408,7 @@ func TestBackgroundScheduler_PauseRefusesAdmissionUntilResume(t *testing.T) {
 
 		user := ids.NewUserId(ids.Real())
 		scheduler.Pause()
+		pausedStates := []bool{scheduler.Status(t.Context()).Paused}
 
 		refused := ids.NewTrackId()
 		if outcome, err := scheduler.Schedule(t.Context(), user, refused); err != nil || outcome != core.SchedulePaused {
@@ -2410,6 +2422,10 @@ func TestBackgroundScheduler_PauseRefusesAdmissionUntilResume(t *testing.T) {
 		}
 
 		scheduler.Resume()
+		pausedStates = append(pausedStates, scheduler.Status(t.Context()).Paused)
+		if !slices.Equal(pausedStates, []bool{true, false}) {
+			t.Errorf("Status().Paused after Pause and after Resume = %v, want true then false", pausedStates)
+		}
 		accepted := ids.NewTrackId()
 		if outcome, err := scheduler.Schedule(t.Context(), user, accepted); err != nil || outcome != core.ScheduleAccepted {
 			t.Fatalf("schedule after Resume = %v, %v, want ScheduleAccepted", outcome, err)
@@ -2464,8 +2480,8 @@ func TestSchedulerStatus_QueueDepthIsThePendingBacklogNotInFlight(t *testing.T) 
 	}
 
 	got := s.Status(t.Context())
-	if got.QueueDepth != 5 {
-		t.Errorf("QueueDepth = %d, want 5 pending jobs", got.QueueDepth)
+	if got.QueueDepth != 5 || !got.QueueDepthKnown {
+		t.Errorf("QueueDepth = %d known %v, want 5 pending jobs, known", got.QueueDepth, got.QueueDepthKnown)
 	}
 	if got.InFlight != 2 {
 		t.Errorf("InFlight = %d, want 2", got.InFlight)

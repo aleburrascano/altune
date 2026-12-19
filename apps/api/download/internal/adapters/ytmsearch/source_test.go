@@ -195,10 +195,16 @@ func TestSource_TheCatalogAlbumBreaksATie(t *testing.T) {
 	}
 }
 
-func TestSource_SearchErrorsAreReturned(t *testing.T) {
-	src := ytmsearch.NewSource(&fakeSongSearch{err: errors.New("innertube 503")}, &recordingDownloader{})
-	if _, err := src.Find(t.Context(), vibesRequest); err == nil {
-		t.Fatal("Find error = nil, want the search error so the fallback runs and the outage is recorded")
+func TestSource_ReturnsTheClientsErrorUnderItsOwnKind(t *testing.T) {
+	outage := &core.SourceUnavailableError{Source: "ytmsearch", Err: errors.New("innertube 503")}
+	for name, searchErr := range map[string]error{"an outage": outage, "a cancelled caller": context.Canceled} {
+		src := ytmsearch.NewSource(&fakeSongSearch{err: searchErr}, &recordingDownloader{})
+
+		_, err := src.Find(t.Context(), vibesRequest)
+
+		if !errors.Is(err, searchErr) || isSourceUnavailable(err) != isSourceUnavailable(searchErr) {
+			t.Errorf("%s: Find error = %v, want %v so the fallback runs and only an outage is recorded", name, err, searchErr)
+		}
 	}
 }
 

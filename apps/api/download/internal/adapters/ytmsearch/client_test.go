@@ -189,7 +189,7 @@ func TestClient_TimeoutBoundsAHungEndpoint(t *testing.T) {
 	}
 }
 
-func TestClient_AnOutageIsSourceUnavailable(t *testing.T) {
+func TestClient_AnOutageIsAnUnavailableYtmsearch(t *testing.T) {
 	statusServer := func(status int) *httptest.Server {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
 		t.Cleanup(srv.Close)
@@ -211,7 +211,10 @@ func TestClient_AnOutageIsSourceUnavailable(t *testing.T) {
 	}{
 		{"429", statusServer(http.StatusTooManyRequests), time.Second},
 		{"503", statusServer(http.StatusServiceUnavailable), time.Second},
+		{"500", statusServer(http.StatusInternalServerError), time.Second},
+		{"502", statusServer(http.StatusBadGateway), time.Second},
 		{"400", statusServer(http.StatusBadRequest), time.Second},
+		{"404", statusServer(http.StatusNotFound), time.Second},
 		{"refused connection", refused, time.Second},
 		{"the client's own timeout", hangingServer, 30 * time.Millisecond},
 		{"an unparsable body", unparsable, time.Second},
@@ -224,8 +227,9 @@ func TestClient_AnOutageIsSourceUnavailable(t *testing.T) {
 			_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
 
 			for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
-				if !isSourceUnavailable(err) {
-					t.Errorf("%s err = %v, want source unavailable", name, err)
+				var outage *core.SourceUnavailableError
+				if !errors.As(err, &outage) || outage.Source != core.SourceName("ytmsearch") {
+					t.Errorf("%s err = %v, want ytmsearch named as the unavailable source", name, err)
 				}
 				if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 					t.Errorf("%s err = %v, must not read as a cancellation", name, err)

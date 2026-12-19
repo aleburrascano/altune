@@ -206,11 +206,11 @@ func TestSearchStep_PlainSourceErrorWithAllExcluded_StaysPermanent(t *testing.T)
 	}
 }
 
-func TestSearchStep_HealthyAllExcluded_StaysNoMatchFound(t *testing.T) {
+func TestSearchStep_HealthySourcesWithNothingNewFailAsNoMatchFound(t *testing.T) {
 	err := searchWithAllExcluded(t, &searchSource{name: "quiet"})
 
-	if got := failedStep(t, err).Err.Error(); got != "no candidates found" {
-		t.Errorf("error = %q", got)
+	if step := failedStep(t, err); step.Step != "search" || step.Err.Error() != "no candidates found" {
+		t.Errorf("err = %v, want search failing with %q", err, "no candidates found")
 	}
 	if got := pipeline.FailureCodeOf(err); got != "no_match_found" || core.IsSourceUnavailable(err) {
 		t.Errorf("failure code = %q, want permanent no_match_found", got)

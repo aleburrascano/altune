@@ -183,7 +183,7 @@ func TestAcquireTrackAudioService_Execute_TrackNotFound(t *testing.T) {
 	}
 }
 
-func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists(t *testing.T) {
+func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists_IsLeftAloneWithoutASearch(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	audioRef := core.AudioRef("user/artist/album/song.mp3")
@@ -202,6 +202,10 @@ func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists(t *testing.T)
 
 	if execErr != nil {
 		t.Fatalf("expected nil for already-ready track with existing audio, got %v", execErr)
+	}
+
+	if searcher.Searched {
+		t.Error("a ready track whose audio exists was searched for again")
 	}
 
 	updated := storedTrack(t, ledger, track)

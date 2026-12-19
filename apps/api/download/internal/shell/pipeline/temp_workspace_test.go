@@ -29,19 +29,17 @@ func (r *recordingWorkspace) SweepAbandoned(_ context.Context, abandonedBefore t
 	return 0
 }
 
-func TestSweepStaleTempDirsSweepsOnceWithLiveJobCutoff(t *testing.T) {
+func TestSweepStaleTempDirsSweepsOnceAndSparesEveryJobStillInsideAcquireTimeout(t *testing.T) {
 	fake := &recordingWorkspace{}
 
-	before := clock.Now()
-	pipeline.SweepStaleTempDirs(t.Context(), fake, clock.Now)
-	after := clock.Now()
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	pipeline.SweepStaleTempDirs(t.Context(), fake, func() time.Time { return now })
 
 	if len(fake.cutoffs) != 1 {
 		t.Fatalf("SweepAbandoned calls = %d, want 1", len(fake.cutoffs))
 	}
-	cutoff := fake.cutoffs[0]
-	if cutoff.Before(before.Add(-maxLiveTempAge)) || cutoff.After(after.Add(-maxLiveTempAge)) {
-		t.Errorf("cutoff = %v, want within [%v, %v]", cutoff, before.Add(-maxLiveTempAge), after.Add(-maxLiveTempAge))
+	if want := now.Add(-maxLiveTempAge); !fake.cutoffs[0].Equal(want) {
+		t.Errorf("cutoff = %v, want %v, a margin past AcquireTimeout", fake.cutoffs[0], want)
 	}
 }
 
@@ -143,7 +141,7 @@ func TestCleanupTemp_RemovesTempDirRootOfNestedLayout(t *testing.T) {
 	}
 }
 
-func TestCleanupTemp_WithoutTempDirRemovesOnlyFileParent(t *testing.T) {
+func TestCleanupTemp_WithoutTempDirKeepsTheFilesDirectoryAndTheOneAboveIt(t *testing.T) {
 	outer := t.TempDir()
 	parent := filepath.Join(outer, "sub")
 	if err := os.MkdirAll(parent, 0o755); err != nil {

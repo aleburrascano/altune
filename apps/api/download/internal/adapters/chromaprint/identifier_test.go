@@ -223,10 +223,21 @@ func TestNewIdentifier_ValidKeyDoesNotWarn(t *testing.T) {
 	}
 }
 
-func TestNewIdentifier_BlankKeyLogsExactlyOneWarn(t *testing.T) {
+func TestNewIdentifier_ABlankKeyLogsOneWarnAndDisablesTheIdentifier(t *testing.T) {
+	for name, key := range map[string]string{"empty": "", "spaces": "   ", "other whitespace": "   \t\n "} {
+		t.Run(name, func(t *testing.T) { wantBlankKeyRefused(t, key) })
+	}
+}
+
+func wantBlankKeyRefused(t *testing.T, key string) {
+	t.Helper()
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	newIdentifier(t, chromaprint.Settings{BinDir: t.TempDir(), APIKey: "   "})
+	id := newIdentifier(t, chromaprint.Settings{BinDir: t.TempDir(), APIKey: key})
+
+	if id.Available() {
+		t.Error("a blank key must not report the identifier as available")
+	}
 
 	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
 	if len(lines) != 1 {
@@ -587,6 +598,9 @@ func TestIdentify_OversizedBodyWhoseCappedPrefixHoldsAMatchIsRejected(t *testing
 
 	if err == nil {
 		t.Fatalf("an oversized body must error, not yield the prefix's match; got %+v", match)
+	}
+	if !strings.Contains(err.Error(), "read acoustid response: ") {
+		t.Errorf("err = %q, want it to name the read of the acoustid lookup response", err)
 	}
 	if match.FingerprintID != "" || slices.Contains(match.MBIDs, "mb-top") {
 		t.Errorf("match = %+v, want the zero match on error", match)

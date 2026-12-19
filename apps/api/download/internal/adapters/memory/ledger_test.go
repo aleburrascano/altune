@@ -69,18 +69,25 @@ func TestLedger_GetReturnsTheSeededTrackToItsOwnerOnly(t *testing.T) {
 
 func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing.T) {
 	track := pendingTrack()
+	want := everyOptional(&track)
 	track.RejectedSourceKeys = []core.SourceKey{"youtube:a"}
 	track.CatalogSources = []core.CatalogSource{{Provider: "deezer", ExternalID: "1"}}
 	track.Evidence = json.RawMessage(`{"grade":"a"}`)
 	ledger := memory.NewLedger(track)
 	track.RejectedSourceKeys[0], track.CatalogSources[0].Provider, track.Evidence[2] = "changed", "changed", 'X'
+	overwriteOptionals(track)
 
 	got, _ := ledger.Get(t.Context(), track.ID, track.UserId)
 	got.RejectedSourceKeys[0], got.CatalogSources[0].Provider, got.Evidence[2] = "changed", "changed", 'X'
+	overwriteOptionals(memory.LedgerTrack{TrackSnapshot: *got})
 	read := committed(t, ledger, track.ID)
 	read.RejectedSourceKeys[0], read.CatalogSources[0].Provider, read.Evidence[2] = "changed", "changed", 'X'
+	overwriteOptionals(read)
 
 	again := committed(t, ledger, track.ID)
+	if fmt.Sprint(optionals(again)) != fmt.Sprint(want) {
+		t.Errorf("optionals = %v, want the seeded %v", optionals(again), want)
+	}
 	if again.RejectedSourceKeys[0] != "youtube:a" || again.CatalogSources[0].Provider != "deezer" || string(again.Evidence) != `{"grade":"a"}` {
 		t.Errorf("ledger track = %+v, want the seeded values untouched", again)
 	}

@@ -43,12 +43,16 @@ func TestHandleReacquire_CooldownSendsRetryAfter(t *testing.T) {
 	repo := memory.NewLedger()
 	track := readyTrack(reacquireTestUserId)
 	repo.Seed(track)
-	router := buildReacquireRouter(repo, &reacquireFakeScheduler{})
+	scheduler := &reacquireFakeScheduler{}
+	router := buildReacquireRouter(repo, scheduler)
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
 	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
 	assertCooldownRefusal(t, postTo(t, router, path), cooldownWindow)
+	if len(scheduler.replaced) != 1 {
+		t.Errorf("scheduled %d replaces, want 1", len(scheduler.replaced))
+	}
 }
 
 func TestHandleRetryAcquisition_CooldownRetryAfterIsTimeLeft(t *testing.T) {
@@ -90,13 +94,18 @@ func assertCooldownActive(t *testing.T, rec *httptest.ResponseRecorder) {
 		t.Fatalf("status = %d, want 429 within the cooldown (body: %s)", rec.Code, rec.Body)
 	}
 	var env struct {
-		Code string `json:"code"`
+		Code   string `json:"code"`
+		Detail string `json:"detail"`
+		Legacy string `json:"error"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode body: %v (raw: %s)", err, rec.Body)
 	}
 	if env.Code != "acquisition.cooldown_active" {
 		t.Errorf("code = %q, want acquisition.cooldown_active", env.Code)
+	}
+	if env.Detail == "" || env.Legacy != "" {
+		t.Errorf("body = %s, want a detail and no legacy error field", rec.Body)
 	}
 }
 

@@ -59,14 +59,14 @@ func TestFind_TheCandidateCarriesWhatThePinnedVideoIs(t *testing.T) {
 	}
 }
 
-func TestFind_AFailedLookupIsAnUnresolvedUpload(t *testing.T) {
+func TestFind_AFailedLookupIsAnUnresolvedUploadWithUnknownFacts(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{err: errors.New("ytm down")})
 	got, err := src.Find(t.Context(), pinnedTo("remember them days", "88oFlVnMEsc"))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
-	if got[0].Kind != core.KindUpload || got[0].IsResolved() {
-		t.Errorf("candidate = %+v, want an unresolved upload", got[0])
+	if got[0].Kind != core.KindUpload || got[0].IsResolved() || got[0].Title != "" || got[0].Duration.Known() {
+		t.Errorf("candidate = %+v, want an unresolved upload with no title and no length", got[0])
 	}
 }
 

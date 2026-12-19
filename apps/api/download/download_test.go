@@ -252,16 +252,16 @@ func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 	}
 }
 
-func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
+func TestNew_AUsersQueueHasNoDepthLimitAndLeavesRoomForOthers(t *testing.T) {
 	const concurrency = 2
-	const principalCap = concurrency
+	const burst = concurrency*4 + 5
 	deps := offlineDeps(download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
 	s := newModuleOn(t, deps)
 
 	userA := ids.NewUserId(ids.Real())
-	for i := 0; i < principalCap+2; i++ {
+	for i := 0; i < burst; i++ {
 		if outcome, err := s.Schedule(t.Context(), userA, knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
-			t.Fatalf("schedule %d past userA's old share: err = %v, %v, want ScheduleAccepted (the cap no longer refuses)", i+1, outcome, err)
+			t.Fatalf("schedule %d of %d for one user: err = %v, %v, want ScheduleAccepted", i+1, burst, outcome, err)
 		}
 	}
 	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {

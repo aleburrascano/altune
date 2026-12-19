@@ -106,8 +106,12 @@ func TestOf_CollapsesEveryURLSpellingOfOneUpload(t *testing.T) {
 	}
 }
 
-func TestOf_CollapsesYouTubeSpellingsWithCaseQueryAndFragment(t *testing.T) {
+func TestOf_CollapsesEverySpellingOfOneYouTubeVideo(t *testing.T) {
 	same := []string{
+		"https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+		"https://www.youtube.com:443/watch?v=dQw4w9WgXcQ",
+		"https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+		"https://www.youtube.com/embed/dQw4w9WgXcQ",
 		"https://WWW.YOUTUBE.COM/watch?v=dQw4w9WgXcQ",
 		"https://WWW.YOUTUBE.COM/shorts/dQw4w9WgXcQ",
 		"http://www.youtube.com/shorts/dQw4w9WgXcQ",
@@ -138,8 +142,9 @@ func TestOf_CollapsesYouTubeSpellingsWithCaseQueryAndFragment(t *testing.T) {
 	}
 }
 
-func TestOf_KeepsDifferentVideosApartAcrossNewSpellings(t *testing.T) {
+func TestOf_KeepsDifferentVideosApartInEverySpelling(t *testing.T) {
 	pairs := [][2]string{
+		{"https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/watch?v=aaaaaaaaaaa"},
 		{"https://www.youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/shorts/aaaaaaaaaaa"},
 		{"https://www.youtube.com/live/dQw4w9WgXcQ", "https://www.youtube.com/live/aaaaaaaaaaa"},
 		{"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube-nocookie.com/embed/aaaaaaaaaaa"},
@@ -154,8 +159,11 @@ func TestOf_KeepsDifferentVideosApartAcrossNewSpellings(t *testing.T) {
 	}
 }
 
-func TestOf_RefusesAVideoIDFromALookalikeOfTheNewHostsAndPaths(t *testing.T) {
+func TestOf_RefusesAVideoIDFromALookalikeHostOrPath(t *testing.T) {
 	imposters := []string{
+		"https://notyoutube.com/watch?v=aaaaaaaaaaa",
+		"https://x.test/?u=youtube.com/watch?v=aaaaaaaaaaa",
+		"https://www.youtube.com@evil.test/watch?v=aaaaaaaaaaa",
 		"https://youtube.com.evil.com/shorts/dQw4w9WgXcQ",
 		"https://www.youtube.com.evil.com/live/dQw4w9WgXcQ",
 		"https://evilyoutube.com/shorts/dQw4w9WgXcQ",
@@ -201,12 +209,15 @@ func TestOf_KeepsALookalikeSoundCloudHostOffTheSoundCloudKey(t *testing.T) {
 	}
 }
 
-func TestOf_CollapsesMobileSoundCloudSpellingsOfOneUpload(t *testing.T) {
+func TestOf_CollapsesEverySpellingOfOneSoundCloudUpload(t *testing.T) {
 	tests := []struct {
 		in   []string
 		want string
 	}{
 		{[]string{
+			"https://soundcloud.com/artist/song",
+			"https://www.soundcloud.com/artist/song/",
+			"https://M.SOUNDCLOUD.COM/Artist/Song",
 			"https://m.soundcloud.com/Artist/Song",
 			"https://m.soundcloud.com/artist/song/",
 			"http://m.soundcloud.com/artist/song",
@@ -216,7 +227,7 @@ func TestOf_CollapsesMobileSoundCloudSpellingsOfOneUpload(t *testing.T) {
 		{[]string{
 			"https://soundcloud.com/artist/sets/album",
 			"https://m.soundcloud.com/artist/sets/album",
-			"https://m.soundcloud.com/Artist/Sets/Album/",
+			"https://M.SoundCloud.com/Artist/Sets/Album/",
 			"https://www.soundcloud.com/artist/sets/album?si=x",
 		}, "soundcloud.com/artist/sets/album"},
 	}
