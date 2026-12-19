@@ -252,7 +252,7 @@ struct SavedRowReadTests {
         model.stop()
 
         #expect(model.list?.items == [owned])
-        #expect(model.rows.first?.card == .saving)
+        #expect(model.view.rows.first?.card == .saving)
     }
 }
 

@@ -61,7 +61,7 @@ struct SearchFeatureTests {
 
         #expect(page.releaseSections.map(\.group) == [.albums, .singles])
         #expect(page.unreleasedRail.map(\.id) == ["Leak a", "Leak b"])
-        #expect(list.rows.map(\.id) == ["Leak b"])
+        #expect(list.view.rows.map(\.id) == ["Leak b"])
     }
 
     @Test("a person opens a favourite: its page when it has a source, else a search for it")

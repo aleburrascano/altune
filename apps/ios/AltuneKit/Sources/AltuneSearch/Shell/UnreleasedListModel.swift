@@ -11,7 +11,7 @@ public final class UnreleasedListModel {
     public private(set) var text = ""
     public private(set) var query = ""
     public private(set) var list: UnreleasedList?
-    public private(set) var failure: String?
+    private var failure: String?
     private var reading = 0
     package private(set) var pendingPolls = 0
     private var askedByPerson = false
@@ -45,7 +45,7 @@ public final class UnreleasedListModel {
             follow: follow)
     }
 
-    public var rows: [UnreleasedRowValue] {
+    private var rows: [UnreleasedRowValue] {
         (list?.items ?? []).map(actions.unreleasedRow)
     }
 
@@ -53,11 +53,11 @@ public final class UnreleasedListModel {
         reading > 0
     }
 
-    public var isLoading: Bool {
+    private var isLoading: Bool {
         asking && (listQuery != query || askedByPerson)
     }
 
-    public var isPending: Bool {
+    private var isPending: Bool {
         list?.isPending == true
     }
 
@@ -65,15 +65,11 @@ public final class UnreleasedListModel {
         PendingFollow(isPending: isPending, polls: pendingPolls)
     }
 
-    public var isBudgetSpent: Bool {
-        follow == .budgetSpent
-    }
-
-    public var isStillFinding: Bool {
+    private var isStillFinding: Bool {
         follow == .finding
     }
 
-    public var emptyText: String {
+    private var emptyText: String {
         UnreleasedQuery.emptyText(for: query)
     }
 

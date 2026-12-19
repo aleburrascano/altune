@@ -76,7 +76,7 @@ struct UnreleasedReadOrderTests {
 
         #expect(await unreleasedCalls() == 3)
         #expect(model.list == newest)
-        #expect(model.failure == nil)
+        #expect(model.view.failure == nil)
     }
 
     @Test(
@@ -110,7 +110,7 @@ struct UnreleasedReadOrderTests {
         model.stop()
 
         #expect(model.list?.items == [owned])
-        #expect(model.failure == nil)
+        #expect(model.view.failure == nil)
     }
 }
 

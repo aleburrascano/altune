@@ -54,9 +54,9 @@ struct ScreenFixturesTests {
 
         await model.load()
 
-        #expect(model.rows.map(\.title) == [ScreenFixtures.unreleasedTitle, "Studio Sketch"])
-        #expect(model.rows.first?.versionsText == "3 versions")
-        #expect(model.rows.last?.versionsText == nil)
+        #expect(model.view.rows.map(\.title) == [ScreenFixtures.unreleasedTitle, "Studio Sketch"])
+        #expect(model.view.rows.first?.versionsText == "3 versions")
+        #expect(model.view.rows.last?.versionsText == nil)
 
         let sleeping = clock.pendingDeadlines.count
         model.edit("studio")
@@ -64,7 +64,7 @@ struct ScreenFixturesTests {
         clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
         await model.settled()
 
-        #expect(model.rows.map(\.title) == ["Studio Sketch"])
+        #expect(model.view.rows.map(\.title) == ["Studio Sketch"])
     }
 }
 
