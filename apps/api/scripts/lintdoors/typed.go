@@ -18,7 +18,7 @@ var basicTypes = map[string]bool{
 var idSuffixes = []string{"ID", "Id", "IDs", "Ids"}
 
 func isTypedFile(segs []string) bool {
-	if len(segs) >= 3 && segs[0] == "internal" && (segs[1] == "core" || segs[1] == "domain") {
+	if len(segs) >= 3 && segs[0] == "internal" && segs[1] == "core" {
 		return true
 	}
 	return len(segs) == 4 && segs[0] == "internal" && segs[1] == "adapters" && segs[2] == "handler" && segs[3] == "dto.go"

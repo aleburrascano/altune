@@ -215,7 +215,7 @@ no key):
 Detail-open enrichment (caps 7–8), mirroring the Discogs enricher. Paths are under
 `apps/api/search/` unless noted:
 
-- `domain/enrichment.go`: the `DeezerEnrichment` value object (+ `Empty`/`IsZero`).
+- `core/enrichment.go`: the `DeezerEnrichment` value object (+ `Empty`/`IsZero`).
 - `ports/enrichment.go`: `DeezerEnricher` (`ResolveID` + `Lookup`) + `DeezerEnrichmentCache`.
 - `adapters/deezer/deezer_enrichment.go`: name-resolve via search, then `/track/{id}` (bpm round /
   gain / explicit) or `/album/{id}` (label / genres dedup / upc / record_type) lookup. Response shapes
@@ -232,7 +232,7 @@ Detail-open enrichment (caps 7–8), mirroring the Discogs enricher. Paths are u
 
 Lyrics (cap 6), distinct from the public-API enrichment (the `pipe` GraphQL path):
 
-- `domain/enrichment.go`: the `DeezerLyrics` value object + `SyncedLyricLine` (+ `Empty`/`IsZero`).
+- `core/enrichment.go`: the `DeezerLyrics` value object + `SyncedLyricLine` (+ `Empty`/`IsZero`).
 - `ports/enrichment.go`: `LyricsProvider` (`ResolveTrackID` + `Lookup`) + `LyricsCache`.
 - `adapters/deezer/deezer_lyrics.go`: `DeezerLyricsAdapter`: delegates track-id resolution to the
   public-API `DeezerAdapter`, fetches lyrics via `pipe.deezer.com` `SynchronizedLyrics`, gated by the

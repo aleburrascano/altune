@@ -1,4 +1,4 @@
-`domain` holds the outbound policy as plain rules: each host's limit, which answers are refusals, which requests may be sent twice, which addresses are public and which yt-dlp output means the source is down.
+`core` holds the outbound policy as plain rules: each host's limit, which answers are refusals, which requests may be sent twice, which addresses are public and which yt-dlp output means the source is down.
 
 ## Must not
 

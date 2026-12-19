@@ -15,15 +15,7 @@ import (
 const neutralProviderText = "unknown"
 
 func checkProviderHome(report reporter, moduleDir string) error {
-	for _, layer := range []string{"core", "domain"} {
-		if err := checkProviderHomeIn(report, moduleDir, filepath.Join(moduleDir, "internal", layer, "provider.go")); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func checkProviderHomeIn(report reporter, moduleDir, home string) error {
+	home := filepath.Join(moduleDir, "internal", "core", "provider.go")
 	texts, err := providerTexts(home)
 	if err != nil || len(texts) == 0 {
 		return err

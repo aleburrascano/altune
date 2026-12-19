@@ -52,7 +52,7 @@ var (
 	moduleAfterWord  = regexp.MustCompile("\\b(?:modules?|features?) `([a-z][a-z0-9]*)`")
 )
 
-var layerDirs = map[string]bool{"core": true, "shell": true, "domain": true, "service": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true, "learning": true}
+var layerDirs = map[string]bool{"core": true, "shell": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true, "learning": true}
 
 var appLayerDirs = map[string]bool{"adapters": true, "wiring": true, "jobs": true, "server": true, "shutdown": true}
 
@@ -300,7 +300,7 @@ func (s *shapeScan) checkLayers(internal, module string) error {
 			if err := s.checkAdapterDirs(path, module); err != nil {
 				return err
 			}
-		case (e.Name() == "shell" || e.Name() == "service") && module != appModule:
+		case e.Name() == "shell" && module != appModule:
 			if err := s.checkSliceDirs(path); err != nil {
 				return err
 			}
@@ -364,11 +364,9 @@ func (s *shapeScan) checkNoNesting(pkg string) error {
 }
 
 func (s *shapeScan) checkFileMap(internal string) {
-	for _, layer := range []string{"core", "domain"} {
-		core := filepath.Join(internal, layer)
-		if isDir(core) && !isFile(filepath.Join(core, "errors.go")) {
-			s.add(core, 0, sectionFileMap, "%s/ has no errors.go; every business error of the module is declared there", layer)
-		}
+	core := filepath.Join(internal, "core")
+	if isDir(core) && !isFile(filepath.Join(core, "errors.go")) {
+		s.add(core, 0, sectionFileMap, "core/ has no errors.go; every business error of the module is declared there")
 	}
 	ports := filepath.Join(internal, "ports")
 	if isDir(ports) && !isFile(filepath.Join(ports, "ports.go")) {
@@ -650,7 +648,7 @@ func (s *shapeScan) checkFile(path string, segs []string, fset *token.FileSet, f
 	s.checkTagsAndSetters(path, segs, zone, fset, f)
 }
 
-var insideLayers = map[string]bool{"core": true, "shell": true, "domain": true, "service": true, "ports": true}
+var insideLayers = map[string]bool{"core": true, "shell": true, "ports": true}
 
 type fileZone struct {
 	inAdapter, inHandler, inCore bool
