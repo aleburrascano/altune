@@ -5,7 +5,6 @@ import Observation
 @MainActor
 @Observable
 public final class SearchModel {
-    package static let searchDebounceSeconds: TimeInterval = 0.3
     package static let suggestionDebounceSeconds: TimeInterval = 0.12
 
     public private(set) var text = ""
@@ -141,7 +140,7 @@ public final class SearchModel {
     private func scheduleCommit() {
         commitTask?.cancel()
         commitTask = Task { [weak self, clock] in
-            guard await clock.pause(seconds: Self.searchDebounceSeconds) else { return }
+            guard await clock.pause(seconds: SearchQuery.searchDebounceSeconds) else { return }
             self?.commitTypedText()
         }
     }
