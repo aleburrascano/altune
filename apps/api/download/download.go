@@ -36,7 +36,6 @@ type (
 	PipelineEvent         = core.PipelineEvent
 	PipelineEventRecorder = ports.PipelineEventRecorder
 
-	SourceKey  = core.SourceKey
 	AudioRef   = core.AudioRef
 	ISRC       = core.ISRC
 	MBID       = core.MBID
