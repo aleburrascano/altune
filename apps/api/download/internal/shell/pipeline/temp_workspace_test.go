@@ -95,8 +95,9 @@ func (r *callRecordingWorkspace) removedPaths() []string {
 	return append([]string(nil), r.removed...)
 }
 
-func TestCleanupTemp_RemovesTempDirRootOfNestedLayout(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "altune-acquire-x")
+func TestCleanupTemp_RemovesTheWholeTempRootAndKeepsTheFolderAboveIt(t *testing.T) {
+	above := t.TempDir()
+	root := filepath.Join(above, "altune-acquire-x")
 	nested := filepath.Join(root, "Artist", "Album")
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
@@ -110,6 +111,9 @@ func TestCleanupTemp_RemovesTempDirRootOfNestedLayout(t *testing.T) {
 
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Errorf("temp root %q should be removed entirely, stat err = %v", root, err)
+	}
+	if _, err := os.Stat(above); err != nil {
+		t.Errorf("the folder above the temp root must survive: %v", err)
 	}
 }
 
