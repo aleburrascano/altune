@@ -157,14 +157,16 @@ func (r *Runner) settle(ctx context.Context, try upgradeTry, runErr error) error
 	}
 	settleCtx, cancel := settleContext(ctx, r.timeout)
 	defer cancel()
-	r.record(settleCtx, try, result)
+	if err := r.record(settleCtx, try, result); err != nil {
+		return err
+	}
 	if result == failed {
 		return runErr
 	}
 	return fmt.Errorf("%w: %s", ErrKept, result)
 }
 
-func (r *Runner) record(ctx context.Context, try upgradeTry, result outcome) {
+func (r *Runner) record(ctx context.Context, try upgradeTry, result outcome) error {
 	note := core.UpgradeAttempt{CountsAsTry: result.countsAsTry(), Outcome: string(result)}
 	if result == keptCurrent {
 		note.RejectedSourceKey = try.attempt.SourceKey
@@ -172,16 +174,17 @@ func (r *Runner) record(ctx context.Context, try upgradeTry, result outcome) {
 	tries, err := r.store.NoteAttempt(ctx, try.trackId, note)
 	if errors.Is(err, core.ErrTrackMissing) {
 		slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, try.trackId.String())
-		return
+		return fmt.Errorf("the track was deleted during its upgrade: %w", core.ErrLeaseLost)
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.upgrade_attempt_unrecorded",
 			logging.KeyTrackID, try.trackId.String(), logging.KeyError, redact.LogError(err))
-		return
+		return nil
 	}
 	if note.CountsAsTry && tries >= r.cfg.MaxTries {
 		r.giveUp(ctx, try.trackId, try.from, tries)
 	}
+	return nil
 }
 
 func (r *Runner) giveUp(ctx context.Context, trackId ids.TrackId, current core.Grade, tries int) {

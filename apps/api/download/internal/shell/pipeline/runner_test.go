@@ -566,17 +566,55 @@ func TestRunner_ATrackWithNoKnownLengthsGetsAGateWithTheLengthRescueOff(t *testi
 	}
 }
 
-func TestRunner_ATrackDeletedBeforeItsAttemptIsNotedIsAnExpectedEnd(t *testing.T) {
+func TestRunner_ATrackDeletedBeforeItsAttemptIsNotedEndsAsALostLease(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelInfo)
 	w := seed(t, core.GradeD)
 	w.upgrades.DeleteTrack(w.trackId)
 
 	err := w.runner(pipeline.RunnerConfig{MaxTries: 1}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
 
-	if !errors.Is(err, pipeline.ErrKept) || len(w.upgrades.GaveUp()) != 0 {
-		t.Errorf("ExecuteUpgrade = %v with give-ups %v, want the kept outcome and no give-up", err, w.upgrades.GaveUp())
+	if !errors.Is(err, core.ErrLeaseLost) || errors.Is(err, pipeline.ErrKept) || len(w.upgrades.GaveUp()) != 0 {
+		t.Errorf("ExecuteUpgrade = %v with give-ups %v, want ErrLeaseLost and no give-up", err, w.upgrades.GaveUp())
 	}
 	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
+}
+
+func TestRunner_ARunWithNoBetterSourceIsKeptUnlessItsTrackWasDeleted(t *testing.T) {
+	cases := map[string]struct {
+		deleted bool
+		want    error
+		notWant error
+	}{
+		"the track still exists":            {false, pipeline.ErrKept, core.ErrLeaseLost},
+		"the track was deleted mid-upgrade": {true, core.ErrLeaseLost, pipeline.ErrKept},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			logs := logging.CaptureText(t, slog.LevelInfo)
+			w, published := seed(t, core.GradeD), &publisher{}
+			stages := replaceNoStages(w.audio)
+			stages.Events = published
+			nothingFound := &searchSource{name: "quiet", onFind: func() {
+				if tc.deleted {
+					w.tracks.DeleteTrack(w.trackId)
+					w.upgrades.DeleteTrack(w.trackId)
+				}
+			}}
+			svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(nothingFound), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: stages}, pipeline.DefaultAcquireSettings())
+
+			err := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+			if !errors.Is(err, tc.want) || errors.Is(err, tc.notWant) {
+				t.Errorf("ExecuteUpgrade = %v, want %v and not %v", err, tc.want, tc.notWant)
+			}
+			if published.published != 0 {
+				t.Errorf("published %d events, want none", published.published)
+			}
+			if tc.deleted {
+				wantTrackMissingAtInfo(t, logs.String(), w.trackId)
+			}
+		})
+	}
 }
 
 func errorsBesidesTheStep(logged string) string {
