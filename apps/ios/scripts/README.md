@@ -4,10 +4,10 @@ The scripts and pins of the iOS app, run by apps/ios/checks and the ios-simulato
 - `swiftlint.pin`: the pinned SwiftLint version and its sha256 per architecture.
 - `checks.sh build|format|lint|api`: runs one Swift check; exit 3 when a tool is not installed.
 - `raw-button.sh [repo-root]`: fails on a SwiftUI `Button` or an `onTapGesture` in any tracked Swift file but the `ActionButton` wrapper, at zero violations.
-- `search-ordered-reads.sh [repo-root]`: fails on a server read in `AltuneSearch/Shell` outside a `Loader` fetch closure, a `ReadQueue` run block or a ticketed function, or the private functions only called from there.
-- `search-cancelled-reads.sh [repo-root]`: fails when a file in `AltuneSearch/Shell` names `.cancelled`, builds `.failed(` or catches one failure case instead of calling the Core rule.
-- `search-shell-rules.sh [repo-root]`: fails on a `switch`, a ternary, an `else if`, `&&` or `||`, a value comparison or a non-empty string literal in `AltuneSearch/Shell`.
-- `search-busy-buttons.sh [repo-root]`: fails on a button in `Altune/Screens/Search` or `Altune/Screens/Components` that starts work with no `.disabled(` in its modifier chain.
+- `search-ordered-reads.sh [repo-root]`: fails on a server read in `AltuneSearch/Shell` outside a `Loader` fetch closure, a `ReadQueue` run block or a ticketed function, or the private functions only called from there, through any name that holds the server; or on a file with two `ReadQueue`s or a run on a queue it does not declare.
+- `search-cancelled-reads.sh [repo-root]`: fails when a file in `AltuneSearch/Shell` names `.cancelled` or `.failed` on any type, reads `.isCancelled` on anything but `Task`, or catches one failure case instead of calling the Core rule.
+- `search-shell-rules.sh [repo-root]`: fails on a `switch`, a ternary, an `else if`, `&&` or `||`, a comma-joined condition, a deciding `case` pattern, a value comparison or a non-empty string literal in `AltuneSearch/Shell`.
+- `search-busy-buttons.sh [repo-root]`: fails on a button in `Altune/Screens/Search` or `Altune/Screens/Components` that starts work, itself or through the function it names, with no `.disabled(` other than `.disabled(false)` in its modifier chain, or on an `onRetry:` that starts work without a call that shows loading.
 - `openapi-generate.sh [--check]`: generates the Swift API client from the spec, or with `--check` fails when the committed files differ.
 - `swiftlint-install.sh`: installs the pinned SwiftLint into the shared cache after its sha256 matches.
 - `xcodebuild.sh [--shard K/N]`: builds the Altune scheme and runs its tests on a simulator, on a Mac.
