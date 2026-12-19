@@ -1,7 +1,7 @@
 package tokenverify
 
 import (
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/platform/auth/internal/ports"
 	"altune/api/platform/outbound"
 	"altune/api/shared/clock"
@@ -196,10 +196,10 @@ func (v *JWTVerifier) onBackgroundRefreshError(ctx context.Context, err error) {
 	)
 }
 
-func (v *JWTVerifier) Verify(ctx context.Context, tokenStr string) (domain.VerifiedToken, error) {
+func (v *JWTVerifier) Verify(ctx context.Context, tokenStr string) (core.VerifiedToken, error) {
 	keySet, err := v.fetchFreshKeySet(ctx)
 	if err != nil {
-		return domain.VerifiedToken{}, err
+		return core.VerifiedToken{}, err
 	}
 
 	token, err := v.parse(tokenStr, keySet)
@@ -207,23 +207,23 @@ func (v *JWTVerifier) Verify(ctx context.Context, tokenStr string) (domain.Verif
 		token, err = v.retryAfterKeyRefresh(ctx, tokenStr, err)
 	}
 	if err != nil {
-		return domain.VerifiedToken{}, err
+		return core.VerifiedToken{}, err
 	}
 
 	return v.verifyClaims(ctx, token)
 }
 
-func (v *JWTVerifier) verifyClaims(ctx context.Context, token jwt.Token) (domain.VerifiedToken, error) {
+func (v *JWTVerifier) verifyClaims(ctx context.Context, token jwt.Token) (core.VerifiedToken, error) {
 	if err := checkLifetime(token); err != nil {
-		return domain.VerifiedToken{}, err
+		return core.VerifiedToken{}, err
 	}
 
 	verified, err := verifiedToken(token)
 	if err != nil {
-		return domain.VerifiedToken{}, err
+		return core.VerifiedToken{}, err
 	}
 	if err := v.checkRevoked(ctx, verified.UserID, token.IssuedAt()); err != nil {
-		return domain.VerifiedToken{}, err
+		return core.VerifiedToken{}, err
 	}
 	return verified, nil
 }
@@ -234,20 +234,20 @@ func (v *JWTVerifier) checkRevoked(ctx context.Context, userID ids.UserId, issue
 		return fmt.Errorf("check token revocation: %w", err)
 	}
 	if revoked {
-		return &domain.InvalidTokenError{Reason: domain.ReasonRevoked, Detail: "token revoked"}
+		return &core.InvalidTokenError{Reason: core.ReasonRevoked, Detail: "token revoked"}
 	}
 	return nil
 }
 
-func verifiedToken(token jwt.Token) (domain.VerifiedToken, error) {
+func verifiedToken(token jwt.Token) (core.VerifiedToken, error) {
 	if token.Expiration().IsZero() {
-		return domain.VerifiedToken{}, &domain.InvalidTokenError{Reason: domain.ReasonClaimMissingEXP, Detail: "missing exp claim"}
+		return core.VerifiedToken{}, &core.InvalidTokenError{Reason: core.ReasonClaimMissingEXP, Detail: "missing exp claim"}
 	}
 	userID, err := extractUserID(token)
 	if err != nil {
-		return domain.VerifiedToken{}, err
+		return core.VerifiedToken{}, err
 	}
-	return domain.VerifiedToken{UserID: userID, ExpiresAt: token.Expiration()}, nil
+	return core.VerifiedToken{UserID: userID, ExpiresAt: token.Expiration()}, nil
 }
 
 func (v *JWTVerifier) parse(tokenStr string, keySet jwk.Set) (jwt.Token, error) {
@@ -260,14 +260,14 @@ func (v *JWTVerifier) parse(tokenStr string, keySet jwk.Set) (jwt.Token, error) 
 		jwt.WithAcceptableSkew(acceptableSkew),
 	)
 	if err != nil {
-		return nil, &domain.InvalidTokenError{Reason: classifyJWTError(err), Detail: err.Error()}
+		return nil, &core.InvalidTokenError{Reason: classifyJWTError(err), Detail: err.Error()}
 	}
 	return token, nil
 }
 
 func isSignatureRejection(err error) bool {
-	var tokenErr *domain.InvalidTokenError
-	return errors.As(err, &tokenErr) && tokenErr.Reason == domain.ReasonSignatureInvalid
+	var tokenErr *core.InvalidTokenError
+	return errors.As(err, &tokenErr) && tokenErr.Reason == core.ReasonSignatureInvalid
 }
 
 func (v *JWTVerifier) retryAfterKeyRefresh(ctx context.Context, tokenStr string, rejection error) (jwt.Token, error) {
@@ -288,14 +288,14 @@ func (v *JWTVerifier) retryAfterKeyRefresh(ctx context.Context, tokenStr string,
 func checkLifetime(token jwt.Token) error {
 	iat := token.IssuedAt()
 	if iat.IsZero() {
-		return &domain.InvalidTokenError{
-			Reason: domain.ReasonClaimInvalidIAT,
+		return &core.InvalidTokenError{
+			Reason: core.ReasonClaimInvalidIAT,
 			Detail: "missing iat claim",
 		}
 	}
 	if lifetime := token.Expiration().Sub(iat); lifetime > maxAccessTokenLifetime+acceptableSkew {
-		return &domain.InvalidTokenError{
-			Reason: domain.ReasonClaimInvalidIAT,
+		return &core.InvalidTokenError{
+			Reason: core.ReasonClaimInvalidIAT,
 			Detail: fmt.Sprintf("token lifetime %s exceeds maximum %s", lifetime, maxAccessTokenLifetime),
 		}
 	}
@@ -359,16 +359,16 @@ func (v *JWTVerifier) CheckHealth(ctx context.Context) error {
 func extractUserID(token jwt.Token) (ids.UserId, error) {
 	sub := token.Subject()
 	if sub == "" {
-		return ids.UserId{}, &domain.InvalidTokenError{
-			Reason: domain.ReasonClaimInvalidSUB,
+		return ids.UserId{}, &core.InvalidTokenError{
+			Reason: core.ReasonClaimInvalidSUB,
 			Detail: "missing sub claim",
 		}
 	}
 
 	userId, err := ids.ParseUserId(sub)
 	if err != nil {
-		return ids.UserId{}, &domain.InvalidTokenError{
-			Reason: domain.ReasonClaimInvalidSUB,
+		return ids.UserId{}, &core.InvalidTokenError{
+			Reason: core.ReasonClaimInvalidSUB,
 			Detail: "invalid sub claim: " + err.Error(),
 		}
 	}

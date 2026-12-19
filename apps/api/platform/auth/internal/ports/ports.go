@@ -1,7 +1,7 @@
 package ports
 
 import (
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/shared/ids"
 	"context"
 	"time"
@@ -27,11 +27,11 @@ func (noopTokenRevoker) Revoked(context.Context, ids.UserId, time.Time) (bool, e
 }
 
 type TokenVerifier interface {
-	Verify(ctx context.Context, token string) (domain.VerifiedToken, error)
+	Verify(ctx context.Context, token string) (core.VerifiedToken, error)
 }
 
-type VerifierFunc func(ctx context.Context, token string) (domain.VerifiedToken, error)
+type VerifierFunc func(ctx context.Context, token string) (core.VerifiedToken, error)
 
-func (f VerifierFunc) Verify(ctx context.Context, token string) (domain.VerifiedToken, error) {
+func (f VerifierFunc) Verify(ctx context.Context, token string) (core.VerifiedToken, error) {
 	return f(ctx, token)
 }

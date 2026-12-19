@@ -1,7 +1,7 @@
 package tokenverify_test
 
 import (
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"testing"
 )
 
@@ -21,7 +21,7 @@ func TestClassifyJWTError_RealJWXSignatureFailures(t *testing.T) {
 
 			_, err := verifier.Verify(t.Context(), f.validToken(t))
 
-			assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
+			assertInvalidTokenReason(t, err, string(core.ReasonSignatureInvalid))
 		})
 	}
 }

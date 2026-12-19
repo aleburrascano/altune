@@ -3,7 +3,7 @@ package handler_test
 import (
 	authhandler "altune/api/platform/auth/internal/adapters/handler"
 	authtelemetry "altune/api/platform/auth/internal/adapters/telemetry"
-	"altune/api/platform/auth/internal/domain"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/platform/auth/internal/ports"
 	wallclock "altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -43,8 +43,8 @@ func (silentAuthMetrics) VerifierUnavailable() {}
 func (silentAuthMetrics) JWKSFetchFailed()     {}
 
 func stubVerifier(userID ids.UserId, err error) ports.VerifierFunc {
-	return func(context.Context, string) (domain.VerifiedToken, error) {
-		return domain.VerifiedToken{UserID: userID, ExpiresAt: wallclock.Now().Add(time.Hour)}, err
+	return func(context.Context, string) (core.VerifiedToken, error) {
+		return core.VerifiedToken{UserID: userID, ExpiresAt: wallclock.Now().Add(time.Hour)}, err
 	}
 }
 
@@ -125,9 +125,9 @@ func TestMiddleware_MalformedHeader(t *testing.T) {
 func TestMiddleware_OversizedBearerIsMalformedAndNeverVerified(t *testing.T) {
 	for _, size := range []int{maxBearerBytes + 1, 64 << 10, 1 << 20} {
 		verified := false
-		verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+		verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 			verified = true
-			return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+			return core.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 		})
 		next, called := noopHandler()
 		handler := authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
@@ -148,9 +148,9 @@ func TestMiddleware_OversizedBearerIsMalformedAndNeverVerified(t *testing.T) {
 
 func TestMiddleware_BearerAtTheBoundStillReachesTheVerifier(t *testing.T) {
 	var got string
-	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
+	verifier := ports.VerifierFunc(func(_ context.Context, token string) (core.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return core.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
 	token := strings.Repeat("a", maxBearerBytes)
@@ -195,7 +195,7 @@ func TestMiddleware_ARejectedTokenReachesTheRequestOutcomeWithItsReason(t *testi
 	observe := func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 		return r, func(o httpserver.Outcome) { outcomes = append(outcomes, o) }
 	}
-	verifier := stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired, Detail: "token expired"})
+	verifier := stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired, Detail: "token expired"})
 	next, _ := noopHandler()
 	handler := httpserver.ObserveRequests(wallclock.Now, observe)(authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next))
 
@@ -238,7 +238,7 @@ func TestMiddleware_ValidToken(t *testing.T) {
 
 func TestMiddleware_InvalidToken(t *testing.T) {
 	verifier := stubVerifier(ids.UserId{},
-		&domain.InvalidTokenError{Reason: reasonExpired, Detail: "token expired"})
+		&core.InvalidTokenError{Reason: reasonExpired, Detail: "token expired"})
 	next, called := noopHandler()
 	handler := authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
@@ -287,7 +287,7 @@ func TestMiddleware_TokenRejectedLogNamesTheCallerAndRoute(t *testing.T) {
 	const bearer = "gqxz-token-value-that-must-not-be-logged"
 	buf := captureJSONLog(t)
 	next, _ := noopHandler()
-	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks", nil)
 	req.RemoteAddr = "203.0.113.42:5555"
 	req.Header.Set("Authorization", "Bearer "+bearer)
@@ -330,9 +330,9 @@ func TestMiddleware_UnreachableVerifierIs503NotTokenRejection(t *testing.T) {
 
 func TestMiddleware_RepeatedFailedVerificationsFromOneCallerAreThrottled(t *testing.T) {
 	calls := 0
-	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+	verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 		calls++
-		return domain.VerifiedToken{}, &domain.InvalidTokenError{Reason: domain.ReasonSignatureInvalid}
+		return core.VerifiedToken{}, &core.InvalidTokenError{Reason: core.ReasonSignatureInvalid}
 	})
 	next, _ := noopHandler()
 	handler := authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
@@ -365,9 +365,9 @@ func throttledMiddleware(verifier ports.TokenVerifier) (http.Handler, *fakeClock
 
 func TestMiddleware_ThrottleRefusesWithoutVerifyingOnceFailuresExhaustBurst(t *testing.T) {
 	calls := 0
-	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+	verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 		calls++
-		return domain.VerifiedToken{}, &domain.InvalidTokenError{Reason: domain.ReasonSignatureInvalid}
+		return core.VerifiedToken{}, &core.InvalidTokenError{Reason: core.ReasonSignatureInvalid}
 	})
 	handler, clock := throttledMiddleware(verifier)
 
@@ -394,7 +394,7 @@ func TestMiddleware_ThrottleRefusesWithoutVerifyingOnceFailuresExhaustBurst(t *t
 }
 
 func TestMiddleware_ThrottleIsPerClient(t *testing.T) {
-	handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}))
+	handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired}))
 	for range testFailureLimits.Burst + 1 {
 		serveBearer(t, handler, "203.0.113.7:1", "t")
 	}
@@ -405,9 +405,9 @@ func TestMiddleware_ThrottleIsPerClient(t *testing.T) {
 
 func TestMiddleware_SuccessfulVerificationsAreNeverThrottled(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
-	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+	verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 		clock.advance(time.Millisecond)
-		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return core.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
 	handler := authhandler.MustMiddleware(verifier, clock.now, silentAuthMetrics{}, testFailureLimits)(next)
@@ -433,9 +433,9 @@ func TestMiddleware_AnOutageStaysAnOutageWhenTheClientAlsoLeft(t *testing.T) {
 	metrics := &recordingMetrics{}
 	next, _ := noopHandler()
 	ctx, cancel := context.WithCancel(t.Context())
-	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+	verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 		cancel()
-		return domain.VerifiedToken{}, errors.New("fetch JWKS: dial tcp 10.0.0.9:443: connection refused")
+		return core.VerifiedToken{}, errors.New("fetch JWKS: dial tcp 10.0.0.9:443: connection refused")
 	})
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer t")
@@ -489,7 +489,7 @@ func TestMiddleware_ClientCancelledDuringVerifyIsNotAnOutage(t *testing.T) {
 
 func TestMiddleware_ThrottledResponseRevealsNothingAboutTheToken(t *testing.T) {
 	bodies := map[string]string{}
-	for _, rejection := range []*domain.InvalidTokenError{{Reason: reasonExpired}, {Reason: domain.ReasonSignatureInvalid}, {Reason: reasonMalformed}} {
+	for _, rejection := range []*core.InvalidTokenError{{Reason: reasonExpired}, {Reason: core.ReasonSignatureInvalid}, {Reason: reasonMalformed}} {
 		reason := string(rejection.Reason)
 		handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, rejection))
 		for range testFailureLimits.Burst {
@@ -505,7 +505,7 @@ func TestMiddleware_ThrottledResponseRevealsNothingAboutTheToken(t *testing.T) {
 		}
 		bodies[reason] = fmt.Sprint(body["detail"])
 	}
-	if bodies[reasonExpired] != bodies[string(domain.ReasonSignatureInvalid)] || bodies[reasonExpired] != bodies[reasonMalformed] {
+	if bodies[reasonExpired] != bodies[string(core.ReasonSignatureInvalid)] || bodies[reasonExpired] != bodies[reasonMalformed] {
 		t.Errorf("throttled bodies differ by token kind: %v", bodies)
 	}
 }
@@ -514,10 +514,10 @@ func TestMiddleware_ConcurrentFailuresCannotOvershootBurst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var calls atomic.Int32
 		release := make(chan struct{})
-		verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+		verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 			calls.Add(1)
 			<-release
-			return domain.VerifiedToken{}, &domain.InvalidTokenError{Reason: domain.ReasonSignatureInvalid}
+			return core.VerifiedToken{}, &core.InvalidTokenError{Reason: core.ReasonSignatureInvalid}
 		})
 		handler, _ := throttledMiddleware(verifier)
 
@@ -544,8 +544,8 @@ func serveBearer(t testing.TB, handler http.Handler, remoteAddr, token string) *
 	return rec
 }
 
-func verifies(verified domain.VerifiedToken) ports.VerifierFunc {
-	return func(context.Context, string) (domain.VerifiedToken, error) {
+func verifies(verified core.VerifiedToken) ports.VerifierFunc {
+	return func(context.Context, string) (core.VerifiedToken, error) {
 		return verified, nil
 	}
 }
@@ -565,7 +565,7 @@ func serveThroughMiddleware(t *testing.T, verifier ports.TokenVerifier) (time.Ti
 
 func TestMiddleware_TokenExpiryReachesHandler(t *testing.T) {
 	want := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
-	verifier := verifies(domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: want})
+	verifier := verifies(core.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: want})
 
 	got, known := serveThroughMiddleware(t, verifier)
 
@@ -580,7 +580,7 @@ func TestMiddleware_RejectsVerifiedTokenWithoutExpiry(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer token")
 	rec := httptest.NewRecorder()
 
-	authhandler.MustMiddleware(verifies(domain.VerifiedToken{UserID: ids.NewUserId(ids.Real())}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	authhandler.MustMiddleware(verifies(core.VerifiedToken{UserID: ids.NewUserId(ids.Real())}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401 for a token with no expiry", rec.Code)
@@ -632,7 +632,7 @@ func TestMiddleware_CountsEveryRejectionAndOutage(t *testing.T) {
 	}{
 		{"missing header", "", nil, http.StatusUnauthorized, []string{reasonMissing}, 0},
 		{"malformed header", "Basic abc", nil, http.StatusUnauthorized, []string{reasonMalformed}, 0},
-		{"invalid token", "Bearer t", &domain.InvalidTokenError{Reason: domain.ReasonSignatureInvalid}, http.StatusUnauthorized, []string{string(domain.ReasonSignatureInvalid)}, 0},
+		{"invalid token", "Bearer t", &core.InvalidTokenError{Reason: core.ReasonSignatureInvalid}, http.StatusUnauthorized, []string{string(core.ReasonSignatureInvalid)}, 0},
 		{"verifier unavailable", "Bearer t", unavailableErr, http.StatusServiceUnavailable, nil, 1},
 		{"failed key refresh after signature rejection", "Bearer t", errors.Join(errors.New("refresh JWKS after signature rejection"), unavailableErr), http.StatusServiceUnavailable, nil, 1},
 		{"valid token", "Bearer t", nil, http.StatusOK, nil, 0},
@@ -668,7 +668,7 @@ func TestMiddleware_ThrottledRequestIsNotCounted(t *testing.T) {
 	metrics := &recordingMetrics{}
 	clock := &fakeClock{}
 	next, _ := noopHandler()
-	verifier := stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired})
+	verifier := stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired})
 	handler := authhandler.MustMiddleware(verifier, clock.now, metrics, testFailureLimits)(next)
 
 	for range testFailureLimits.Burst {
@@ -686,7 +686,7 @@ func TestMiddleware_EveryThrottledRequestIsCounted(t *testing.T) {
 	metrics := &recordingMetrics{}
 	clock := &fakeClock{}
 	next, _ := noopHandler()
-	verifier := stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired})
+	verifier := stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired})
 	handler := authhandler.MustMiddleware(verifier, clock.now, metrics, testFailureLimits)(next)
 
 	for range testFailureLimits.Burst {
@@ -708,7 +708,7 @@ func TestMiddleware_RegistryCountersIncrementThroughRealMiddleware(t *testing.T)
 	reg := telemetry.NewRegistry()
 	metrics := authtelemetry.NewAuthMetrics(reg)
 	next, _ := noopHandler()
-	rejecting := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, metrics, authhandler.DefaultFailureLimits)(next)
+	rejecting := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, metrics, authhandler.DefaultFailureLimits)(next)
 	unavailable := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: timeout")), wallclock.Now, metrics, authhandler.DefaultFailureLimits)(next)
 
 	before := authtelemetry.ReadSnapshot(reg)
@@ -772,9 +772,9 @@ func TestMiddleware_LookAlikeSchemesArePinnedAsMalformed(t *testing.T) {
 	for _, header := range []string{"Basic abc", "Bearer", "Bearerabc"} {
 		t.Run(header, func(t *testing.T) {
 			verified := false
-			verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+			verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 				verified = true
-				return domain.VerifiedToken{}, nil
+				return core.VerifiedToken{}, nil
 			})
 			next, called := noopHandler()
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -793,9 +793,9 @@ func TestMiddleware_LookAlikeSchemesArePinnedAsMalformed(t *testing.T) {
 
 func TestMiddleware_LowerCaseSchemeReachesTheVerifier(t *testing.T) {
 	var got string
-	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
+	verifier := ports.VerifierFunc(func(_ context.Context, token string) (core.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return core.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, called := noopHandler()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -811,7 +811,7 @@ func TestMiddleware_LowerCaseSchemeReachesTheVerifier(t *testing.T) {
 
 func TestMiddleware_InvalidTokenBodyIsPinned(t *testing.T) {
 	next, called := noopHandler()
-	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
 	rec := serveBearer(t, handler, "203.0.113.7:1", "expired-token")
 
@@ -834,7 +834,7 @@ func TestMiddleware_VerifierUnavailableBodyIsPinned(t *testing.T) {
 }
 
 func TestMiddleware_ThrottledBodyIsPinned(t *testing.T) {
-	handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}))
+	handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired}))
 	for range testFailureLimits.Burst {
 		serveBearer(t, handler, "203.0.113.7:1", "t")
 	}
@@ -851,7 +851,7 @@ func TestMiddleware_ThrottledRetryAfterIsNeverZero(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	next, _ := noopHandler()
 	limits := authhandler.FailureLimits{Burst: 1, Refill: time.Millisecond, MaxClients: 10}
-	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), clock.now, silentAuthMetrics{}, limits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: reasonExpired}), clock.now, silentAuthMetrics{}, limits)(next)
 	serveBearer(t, handler, "203.0.113.7:1", "t")
 
 	rec := serveBearer(t, handler, "203.0.113.7:1", "t")
@@ -868,9 +868,9 @@ func TestMiddleware_ThrottledRetryAfterIsNeverZero(t *testing.T) {
 func TestMiddleware_AClientThatLeftDuringVerificationGets499WithNoBody(t *testing.T) {
 	next, _ := noopHandler()
 	ctx, cancel := context.WithCancel(t.Context())
-	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
+	verifier := ports.VerifierFunc(func(context.Context, string) (core.VerifiedToken, error) {
 		cancel()
-		return domain.VerifiedToken{}, context.Canceled
+		return core.VerifiedToken{}, context.Canceled
 	})
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer t")
@@ -884,7 +884,7 @@ func TestMiddleware_AClientThatLeftDuringVerificationGets499WithNoBody(t *testin
 }
 
 func TestMiddleware_EachRejectionReasonAnswersItsOwnCode(t *testing.T) {
-	rejections := []*domain.InvalidTokenError{
+	rejections := []*core.InvalidTokenError{
 		{Reason: "signature_invalid"},
 		{Reason: "expired"},
 		{Reason: "revoked"},
@@ -913,7 +913,7 @@ func TestMiddleware_EachRejectionReasonAnswersItsOwnCode(t *testing.T) {
 
 func TestMiddleware_AnUnknownRejectionReasonAnswersTheGenericInvalidTokenCode(t *testing.T) {
 	next, _ := noopHandler()
-	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: "from_a_future_verifier"}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &core.InvalidTokenError{Reason: "from_a_future_verifier"}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
 	rec := serveBearer(t, handler, "203.0.113.7:1", "t")
 
@@ -944,8 +944,8 @@ func clientAddr(i int) string {
 }
 
 func failingVerifier() ports.VerifierFunc {
-	return func(context.Context, string) (domain.VerifiedToken, error) {
-		return domain.VerifiedToken{}, &domain.InvalidTokenError{Reason: domain.ReasonSignatureInvalid}
+	return func(context.Context, string) (core.VerifiedToken, error) {
+		return core.VerifiedToken{}, &core.InvalidTokenError{Reason: core.ReasonSignatureInvalid}
 	}
 }
 
