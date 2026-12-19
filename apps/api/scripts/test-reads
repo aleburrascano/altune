@@ -44,10 +44,10 @@ spec/cases/account/* none
 spec/cases/download/* none
 spec/cases/search/* none
 spec/cases/telemetry/* none
-spec/cases/playback/saved-queue.json ./playback/internal/domain
+spec/cases/playback/saved-queue.json ./playback/internal/core
 spec/errors/codes.json none
-spec/events/catalog.json ./platform/monitoring/internal/domain
-spec/events/catalog.json ./search/internal/domain
+spec/events/catalog.json ./platform/monitoring/internal/core
+spec/events/catalog.json ./search/internal/core
 spec/features/* none
 spec/slo/* none
 spec/wire/* none
