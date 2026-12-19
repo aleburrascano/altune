@@ -2,8 +2,10 @@ package youtubemusic_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"context"
@@ -18,7 +20,7 @@ type stubLookup struct {
 	err   error
 }
 
-func (l stubLookup) Watch(context.Context, core.YouTubeVideoID) (ytmsearch.Watch, error) {
+func (l stubLookup) Watch(context.Context, youtube.VideoID) (ytmsearch.Watch, error) {
 	return l.watch, l.err
 }
 
@@ -52,6 +54,9 @@ func TestFind_TheCandidateCarriesWhatThePinnedVideoIs(t *testing.T) {
 	if got[0].Title != "2021 Vibes" || got[0].Duration.Known() || !slices.Contains(got[0].Artists, "LUCKI") {
 		t.Errorf("candidate = %+v, want the pinned video's own title and no copied length", got[0])
 	}
+	if !got[0].IsMarkedMusic {
+		t.Errorf("candidate = %+v, want it marked as music: every YouTube Music video is", got[0])
+	}
 }
 
 func TestFind_AFailedLookupIsAnUnresolvedUpload(t *testing.T) {
@@ -82,8 +87,8 @@ func TestCandidateForWatch_OnlyAnObservedOfficialVideoIsMarkedOfficial(t *testin
 	}
 	for videoType, want := range cases {
 		got := youtubemusic.CandidateForWatch("88oFlVnMEsc", ytmsearch.Watch{Type: videoType}, false)
-		if got.ObservedOMV != want {
-			t.Errorf("type %q: ObservedOMV = %v, want %v", videoType, got.ObservedOMV, want)
+		if got.ObservedOfficialVideo != want {
+			t.Errorf("type %q: ObservedOMV = %v, want %v", videoType, got.ObservedOfficialVideo, want)
 		}
 	}
 }
@@ -118,6 +123,9 @@ func TestFind_ResolvesFromTheIdentityVideoID(t *testing.T) {
 	}
 	if got[0].URL != "https://music.youtube.com/watch?v=dQw4w9WgXcQ" {
 		t.Errorf("URL = %q", got[0].URL)
+	}
+	if got[0].SourceKey != "youtube:dQw4w9WgXcQ" {
+		t.Errorf("source key = %q, want the video's key: the registry drops a candidate with none", got[0].SourceKey)
 	}
 	if got[0].IsResolved() {
 		t.Error("a resolver video whose lookup observed no type must stay unresolved so it faces the resemblance gate")
@@ -305,7 +313,7 @@ func TestFind_TheCatalogPinCarriesWhatThatVideoIs(t *testing.T) {
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
-	if got[0].Kind != core.KindArtTrack || !got[0].IsResolved() || got[0].Title != "2021 Vibes" {
+	if got[0].Kind != core.KindOfficialAudio || !got[0].IsResolved() || got[0].Title != "2021 Vibes" {
 		t.Errorf("candidate = %+v, want the art track, resolved video with its own title", got[0])
 	}
 }
@@ -325,7 +333,7 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 		wantResolved bool
 		wantArtist   string
 	}{
-		{"art track is the art track", observedFixture(t, "88oFlVnMEsc"), resolverOnly("88oFlVnMEsc"), core.KindArtTrack, true, "LUCKI"},
+		{"art track is the art track", observedFixture(t, "88oFlVnMEsc"), resolverOnly("88oFlVnMEsc"), core.KindOfficialAudio, true, "LUCKI"},
 		{"official video is the pinned video", observedFixture(t, "u4GAeAYGAqE"), resolverOnly("u4GAeAYGAqE"), core.KindPinnedVideo, true, "slayr"},
 		{"user upload is an unresolved upload", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, resolverOnly("dQw4w9WgXcQ"), core.KindUpload, false, ""},
 		{"user upload the catalog pinned stays resolved", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, catalogPinned("dQw4w9WgXcQ"), core.KindPinnedVideo, true, ""},
@@ -347,4 +355,8 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	contracttest.AudioSourceContract(t, youtubemusic.NewSource(&recordingFetcher{}, observedFixture(t, "88oFlVnMEsc")), pinnedTo("remember them days", "88oFlVnMEsc"))
 }

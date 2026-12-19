@@ -29,9 +29,9 @@ type WorkRecording struct {
 }
 
 type RecordingRelease struct {
-	Title  string
-	Date   string
-	Status string
+	Title      string
+	Date       string
+	IsOfficial bool
 }
 
 type RecordingDetail struct {

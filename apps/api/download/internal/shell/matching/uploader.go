@@ -2,27 +2,26 @@ package matching
 
 import (
 	"altune/api/download/internal/core"
+	"slices"
 	"strings"
 )
 
 const (
-	ChannelTopic  = "topic"
-	ChannelArtist = "artist"
-	ChannelOther  = "other"
+	ChannelOfficial = "topic"
+	ChannelArtist   = "artist"
+	ChannelOther    = "other"
 )
-
-const topicChannelSuffix = "- Topic"
 
 func ChannelClassOf(trackArtist string, c core.AudioCandidate) string {
 	if c.Kind == core.KindCatalogPin {
-		return ChannelTopic
+		return ChannelOfficial
 	}
 	switch {
 	case isCreditedKind(c.Kind):
 		return creditedClass(trackArtist, c.Artists)
-	case artistMatchesChannel(trackArtist, c.Channel) && strings.HasSuffix(c.Channel, topicChannelSuffix):
-		return ChannelTopic
-	case artistMatchesChannel(trackArtist, c.Channel):
+	case artistMatchesChannel(trackArtist, c.ChannelFacts) && c.ChannelFacts.IsGenerated:
+		return ChannelOfficial
+	case artistMatchesChannel(trackArtist, c.ChannelFacts):
 		return ChannelArtist
 	default:
 		return ChannelOther
@@ -36,25 +35,24 @@ func artistMatchesCandidate(trackArtist string, c core.AudioCandidate) bool {
 	if isCreditedKind(c.Kind) {
 		return core.Credits(c.Artists, trackArtist)
 	}
-	return artistMatchesChannel(trackArtist, c.Channel)
+	return artistMatchesChannel(trackArtist, c.ChannelFacts)
 }
 
 func isCreditedKind(kind core.CandidateKind) bool {
-	return kind == core.KindArtTrack || kind == core.KindPinnedVideo
+	return kind == core.KindOfficialAudio || kind == core.KindPinnedVideo
 }
 
 func creditedClass(trackArtist string, credited []string) string {
 	if core.Credits(credited, trackArtist) {
-		return ChannelTopic
+		return ChannelOfficial
 	}
 	return ChannelOther
 }
 
-func artistMatchesChannel(trackArtist, channel string) bool {
-	name := compactCreditKey(strings.TrimSuffix(channel, topicChannelSuffix))
+func artistMatchesChannel(trackArtist string, channel core.ChannelFacts) bool {
 	for _, credited := range creditedArtists(trackArtist) {
-		want := compactCreditKey(credited)
-		if want != "" && (name == want || name == want+"vevo" || name == want+"official") {
+		want := core.CompactCreditKey(credited)
+		if want != "" && slices.Contains(channel.OwnerKeys, want) {
 			return true
 		}
 	}
@@ -68,8 +66,4 @@ func creditedArtists(credit string) []string {
 		names = append(names, core.CreditKey(part))
 	}
 	return names
-}
-
-func compactCreditKey(name string) string {
-	return strings.ReplaceAll(core.CreditKey(name), " ", "")
 }

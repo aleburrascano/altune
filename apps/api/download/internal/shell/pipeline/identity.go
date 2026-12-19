@@ -36,8 +36,8 @@ func withCatalogPin(identity core.ResolvedRecording, pin core.MBID) core.Resolve
 var ErrInPlaceUnavailable = errors.New("the stored file cannot be checked in place: no stored-audio reader or identifier is wired")
 
 const (
-	basisAcoustID = "acoustid"
-	basisPreview  = "preview"
+	basisFingerprint = "acoustid"
+	basisPreview     = "preview"
 
 	verdictPreview = "preview"
 )
@@ -49,10 +49,10 @@ type comparison struct {
 }
 
 func findingOf(verdict matching.Verdict, against comparison) Finding {
-	if verdict.Kind == matching.JudgedUnknown {
+	if verdict.Kind == matching.RulingUnknown {
 		return Finding{}
 	}
-	kind := matching.VerdictKindOf(verdict.Kind)
+	kind := matching.StoredVerdictOf(verdict.Kind)
 	finding := Finding{
 		Verdict:      string(kind),
 		Fingerprint:  matching.FingerprintOf(kind),
@@ -87,14 +87,4 @@ func storedSourceOf(ctx context.Context, codec ports.EvidenceCodec, track *core.
 		kind = core.UserUpload
 	}
 	return judgedSource{kind: kind, title: stored.SourceTitle}
-}
-
-func previewTargetOf(track *core.TrackSnapshot) core.PreviewTarget {
-	target := core.PreviewTarget{ISRC: deref(track.ISRC)}
-	for _, source := range track.CatalogSources {
-		if source.Provider == string(core.ProviderDeezer) {
-			target.DeezerTrackID = core.DeezerTrackID(source.ExternalID)
-		}
-	}
-	return target
 }

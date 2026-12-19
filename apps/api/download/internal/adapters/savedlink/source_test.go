@@ -3,6 +3,7 @@ package savedlink_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/savedlink"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/logging"
 	"context"
@@ -53,7 +54,7 @@ func TestFind_EmitsThePickedSoundCloudUpload(t *testing.T) {
 		downloadtest.WithArtists([]string{"Sophie Ellis-Bextor"}),
 		downloadtest.WithKind(core.KindCatalogPin),
 	)
-	if got[0].URL != want.URL || got[0].Title != want.Title || !got[0].IsResolved() || got[0].Kind != want.Kind ||
+	if got[0].URL != want.URL || got[0].SourceKey != want.SourceKey || got[0].Title != want.Title || !got[0].IsResolved() || got[0].Kind != want.Kind ||
 		len(got[0].Artists) != 1 || got[0].Artists[0] != want.Artists[0] {
 		t.Errorf("candidate = %+v, want %+v", got[0], want)
 	}
@@ -304,4 +305,9 @@ func TestFind_DropsAnImgurggPinWhosePageHasNoCDNFile(t *testing.T) {
 			t.Errorf("%s: Find = %+v, want no candidate", name, got)
 		}
 	}
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	contracttest.AudioSourceContract(t, newSource(t, &recordingFetcher{}, savedlink.NoPageReader()),
+		requestPinning(core.CatalogSource{Provider: "soundcloud", ExternalID: "1", URL: pickedUpload}))
 }

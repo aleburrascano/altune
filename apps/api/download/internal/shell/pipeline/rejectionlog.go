@@ -26,6 +26,7 @@ const (
 
 type RejectionEntry struct {
 	URL        string
+	SourceKey  string
 	Title      string
 	Source     core.SourceName
 	Stage      RejectionStage
@@ -34,7 +35,7 @@ type RejectionEntry struct {
 }
 
 func rejectionOf(c core.AudioCandidate, stage RejectionStage, reason string) RejectionEntry {
-	return RejectionEntry{URL: c.URL, Title: c.Title, Source: c.Source, Stage: stage, Reason: reason}
+	return RejectionEntry{URL: c.URL, SourceKey: c.SourceKey, Title: c.Title, Source: c.Source, Stage: stage, Reason: reason}
 }
 
 func SummarizeRejections(entries []RejectionEntry) string {
@@ -68,8 +69,8 @@ func finalStages(entries []RejectionEntry) map[string]RejectionStage {
 }
 
 func candidateKey(i int, e RejectionEntry) string {
-	if key := core.SourceKey(e.URL); key != "" {
-		return key
+	if e.SourceKey != "" {
+		return e.SourceKey
 	}
 	if e.URL != "" {
 		return e.URL
@@ -117,13 +118,12 @@ func (s RejectionStage) lasting() bool {
 func LastingRejections(entries []RejectionEntry, trackID ids.TrackId, basis core.RejectionBasis) []core.CandidateRejectionRecord {
 	recs := make([]core.CandidateRejectionRecord, 0, len(entries))
 	for _, e := range entries {
-		key := core.SourceKey(e.URL)
-		if !e.Stage.lasting() || e.Unmeasured || key == "" {
+		if !e.Stage.lasting() || e.Unmeasured || e.SourceKey == "" {
 			continue
 		}
 		recs = append(recs, core.CandidateRejectionRecord{
 			TrackID:   trackID,
-			SourceKey: key,
+			SourceKey: e.SourceKey,
 			Reason:    string(e.Stage),
 			Detail:    e.Reason,
 			Basis:     basis,

@@ -212,7 +212,7 @@ func TestRank_ResolvedCandidatesGoFirstThenTopicThenOther(t *testing.T) {
 		"https://x.example/c",
 		downloadtest.WithTitle("Song"),
 		downloadtest.WithDuration(200),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"Artist"}),
 	)
 

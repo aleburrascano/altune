@@ -3,6 +3,8 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/previewcheck"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
@@ -22,7 +24,7 @@ type lookups struct {
 	rerecording ports.RerecordingLookup
 }
 
-func newResolver(t testing.TB, search ports.RecordingSearch, with lookups) *pipeline.MusicBrainzResolver {
+func newResolver(t testing.TB, search ports.RecordingSearch, with lookups) *pipeline.IdentityResolver {
 	t.Helper()
 	if with.isrc == nil {
 		with.isrc = memory.NoopISRCLookup()
@@ -33,7 +35,7 @@ func newResolver(t testing.TB, search ports.RecordingSearch, with lookups) *pipe
 	if with.rerecording == nil {
 		with.rerecording = memory.NoopRerecordingLookup()
 	}
-	resolver, err := pipeline.NewMusicBrainzResolver(pipeline.ResolverPorts{
+	resolver, err := pipeline.NewIdentityResolver(pipeline.ResolverPorts{
 		Search: search, ISRC: with.isrc, Recording: with.recording, Rerecording: with.rerecording,
 	})
 	if err != nil {
@@ -60,7 +62,7 @@ func TestNewRecordingResolver_RefusesEachMissingPort(t *testing.T) {
 			degraded := full
 			drop(&degraded)
 
-			resolver, err := pipeline.NewMusicBrainzResolver(degraded)
+			resolver, err := pipeline.NewIdentityResolver(degraded)
 
 			if !errors.Is(err, pipeline.ErrMissingResolverPort) || !strings.Contains(err.Error(), "Ports."+name) {
 				t.Fatalf("err = %v, want ErrMissingRecordingResolverPort naming Ports.%s", err, name)
@@ -693,7 +695,7 @@ func cureLookup() *stubRecordingLookup {
 
 func TestResolve_TheCatalogPinIsTheIdentity(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
-	liveSource := core.ProviderRef{Provider: core.ProviderYouTube, ExternalID: "live-video"}
+	liveSource := core.ProviderRef{Provider: youtube.Provider, ExternalID: "live-video"}
 	resolver := newResolver(t, searchRanking(cureLiveMBID, 187, liveSource), lookups{recording: cureLookup()})
 
 	identity, err := resolver.Resolve(t.Context(), pinnedCureQuery)
@@ -707,7 +709,7 @@ func TestResolve_TheCatalogPinIsTheIdentity(t *testing.T) {
 	if identity.Duration != music.KnownTrackLength(157.306) || identity.ReferenceDoubted {
 		t.Errorf("duration %v doubted %v, want the pinned length and a trusted reference", identity.Duration, identity.ReferenceDoubted)
 	}
-	if _, adopted := identity.SourceFor(core.ProviderYouTube); adopted {
+	if _, adopted := identity.SourceFor(youtube.Provider); adopted {
 		t.Error("the live recording's youtube source must not follow a rejected search pick")
 	}
 	for _, want := range []string{"acquisition.identity_pin_disagrees", "pinned_mbid=" + cureStudioMBID, "search_mbid=" + cureLiveMBID} {
@@ -741,12 +743,12 @@ func TestResolve_PinnedIdentityHoldsWhateverTheTextSearchDoes(t *testing.T) {
 
 func TestResolve_SearchAgreeingWithThePinKeepsItsSourcesAndLogsNoDisagreement(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
-	studioSource := core.ProviderRef{Provider: core.ProviderYouTube, ExternalID: "studio-video"}
+	studioSource := core.ProviderRef{Provider: youtube.Provider, ExternalID: "studio-video"}
 	resolver := newResolver(t, searchRanking(cureStudioMBID, 157, studioSource), lookups{recording: cureLookup()})
 
 	identity, _ := resolver.Resolve(t.Context(), pinnedCureQuery)
 
-	if got, ok := identity.SourceFor(core.ProviderYouTube); !ok || got.ExternalID != "studio-video" {
+	if got, ok := identity.SourceFor(youtube.Provider); !ok || got.ExternalID != "studio-video" {
 		t.Errorf("youtube source = %+v, %v; want the agreeing search's video", got, ok)
 	}
 	if strings.Contains(logs.String(), "identity_pin_disagrees") {
@@ -1066,8 +1068,8 @@ func TestResolve_AQueryWithoutAnISRCNeverMatchesAHitThatAlsoLacksOne(t *testing.
 }
 
 func TestResolve_DropsASearchedSourceWithNoExternalID(t *testing.T) {
-	keep := core.ProviderRef{Provider: core.ProviderDeezer, ExternalID: "3135556"}
-	resolver := newResolver(t, searchRanking(cureStudioMBID, 157, core.ProviderRef{Provider: core.ProviderYouTube}, keep), lookups{})
+	keep := core.ProviderRef{Provider: previewcheck.Provider, ExternalID: "3135556"}
+	resolver := newResolver(t, searchRanking(cureStudioMBID, 157, core.ProviderRef{Provider: youtube.Provider}, keep), lookups{})
 
 	identity, err := resolver.Resolve(t.Context(), music.RecordingIdentity{Title: "Boys Don't Cry", Artist: "The Cure"})
 

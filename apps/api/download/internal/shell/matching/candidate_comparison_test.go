@@ -27,7 +27,7 @@ func wantComparison(t *testing.T, got matching.CandidateComparison, pipelineURL,
 }
 
 func TestCompare_TheCatalogPinIsJudgedAsThePinnedVideo(t *testing.T) {
-	art := finesseCandidate("art", core.KindArtTrack, 0)
+	art := finesseCandidate("art", core.KindOfficialAudio, 0)
 	pin := finesseCandidate("pin", core.KindCatalogPin, 0)
 
 	got := matching.CompareCandidates(finesse, matching.KeptCandidate{Candidate: &pin}, []core.AudioCandidate{art, pin})
@@ -51,8 +51,8 @@ func TestCompare_AnAbstainingJudgeIsNotADisagreement(t *testing.T) {
 
 func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
 	target := matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", LengthSeconds: 300}
-	kept := finesseCandidate("kept", core.KindArtTrack, 0)
-	other := finesseCandidate("other", core.KindArtTrack, 0)
+	kept := finesseCandidate("kept", core.KindOfficialAudio, 0)
+	other := finesseCandidate("other", core.KindOfficialAudio, 0)
 
 	got := matching.CompareCandidates(target, matching.KeptCandidate{Candidate: &kept, ProbedSeconds: 191}, []core.AudioCandidate{kept, other})
 
@@ -60,7 +60,7 @@ func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
 }
 
 func TestCompare_APipelineThatKeptNothingFailed(t *testing.T) {
-	art := finesseCandidate("art", core.KindArtTrack, 0)
+	art := finesseCandidate("art", core.KindOfficialAudio, 0)
 
 	got := matching.CompareCandidates(finesse, matching.KeptCandidate{}, []core.AudioCandidate{art})
 

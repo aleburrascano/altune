@@ -6,7 +6,7 @@ import (
 )
 
 func TestAcquisitionVerification_ToolsPresentNeedsEveryTool(t *testing.T) {
-	all := core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true}
+	all := core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true}
 	if !all.ToolsPresent() {
 		t.Fatalf("%+v.ToolsPresent() = false, want true with every tool present", all)
 	}
@@ -14,7 +14,7 @@ func TestAcquisitionVerification_ToolsPresentNeedsEveryTool(t *testing.T) {
 		"ffprobe": func(v *core.Verification) { v.Ffprobe = false },
 		"ffmpeg":  func(v *core.Verification) { v.Ffmpeg = false },
 		"fpcalc":  func(v *core.Verification) { v.Fpcalc = false },
-		"yt-dlp":  func(v *core.Verification) { v.YtDlp = false },
+		"yt-dlp":  func(v *core.Verification) { v.Downloader = false },
 	}
 	for tool, drop := range missing {
 		v := all
@@ -26,7 +26,7 @@ func TestAcquisitionVerification_ToolsPresentNeedsEveryTool(t *testing.T) {
 }
 
 func TestAcquisitionVerification_ToolsPresent_RequiresYtDlp(t *testing.T) {
-	armed := core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true}
+	armed := core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true}
 	if !armed.ToolsPresent() {
 		t.Error("ToolsPresent() = false with every tool present, want true")
 	}

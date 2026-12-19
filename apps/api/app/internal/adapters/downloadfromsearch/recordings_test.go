@@ -92,7 +92,7 @@ func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 	mb := &stubMusicBrainz{found: true, detail: search.MusicBrainzRecordingDetail{
 		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []string{"bryan-adams"},
 		ISRCs: []string{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25",
-		Releases: []search.MusicBrainzRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}},
+		Releases: []search.MusicBrainzRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}, {Title: "Promo", Date: "2025-04-01", Status: "Promotion"}},
 	}}
 
 	got, found, err := downloadfromsearch.NewRecordings(mb).RecordingDetail(t.Context(), "classic")
@@ -100,7 +100,7 @@ func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 	want := download.RecordingDetail{
 		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []download.MBID{"bryan-adams"},
 		ISRCs: []string{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25",
-		Releases: []download.RecordingRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}},
+		Releases: []download.RecordingRelease{{Title: "It’s Only Love", Date: "2025-04-25", IsOfficial: true}, {Title: "Promo", Date: "2025-04-01"}},
 	}
 	if err != nil || !found || !reflect.DeepEqual(got, want) || mb.asked != "classic" {
 		t.Errorf("detail %+v found %v err %v asked %q; want %+v", got, found, err, mb.asked, want)

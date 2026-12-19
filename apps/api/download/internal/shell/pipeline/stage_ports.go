@@ -16,6 +16,7 @@ type StagePorts struct {
 	Orphans       ports.OrphanedAudioRecorder
 	Skips         ports.VerifySkipRecorder
 	Evidence      ports.EvidenceCodec
+	SourceKeys    ports.SourceKeyer
 	Events        events.Publisher
 	DownloadLimit *ConcurrencyLimit
 	Observer      func(*AcquisitionContext)
@@ -36,6 +37,7 @@ func (p StagePorts) validate(owner string) error {
 		MissingPort(owner, "Orphans", p.Orphans),
 		MissingPort(owner, "Skips", p.Skips),
 		MissingPort(owner, "Evidence", p.Evidence),
+		MissingPort(owner, "SourceKeys", p.SourceKeys),
 		MissingPort(owner, "Events", p.Events),
 		MissingPort(owner, "DownloadLimit", p.DownloadLimit),
 		MissingPort(owner, "Observer", p.Observer),

@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
@@ -14,6 +15,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -61,7 +65,7 @@ const (
 )
 
 func hardFingerprintOn(mbid string) *identifier {
-	return &identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: []core.AcoustIDResult{
+	return &identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{
 		{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: core.MBID(mbid)}}},
 	}}}
 }
@@ -113,11 +117,50 @@ func TestExecute_StoresTheVerdictScoreSourceTitleAndTheirConfidence(t *testing.T
 	stored := acquireStoringVerified(t, candidate,
 		resolving(resolvedTo(blindingLightsRecording), verifiedBy(hardFingerprintOn(blindingLightsRecording))))
 
-	if e := stored.evidence; e.Verdict != "hard" || e.AcoustIDScore != 0.97 || e.SourceTitle != candidate.Title {
+	if e := stored.evidence; e.Verdict != "hard" || e.FingerprintScore != 0.97 || e.SourceTitle != candidate.Title {
 		t.Errorf("evidence = %+v, want verdict hard, acoustid_score 0.97 and the source title %q", e, candidate.Title)
 	}
 	if want := matching.ScoreConfidence(stored.evidence, blindingLightsLength); stored.track.Confidence != want {
 		t.Errorf("stored confidence = %v, want %v, the score of the stored evidence", stored.track.Confidence, want)
+	}
+}
+
+func TestExecute_TheConfidenceLogKeepsItsEvidenceKeys(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelInfo)
+
+	acquireStoringVerified(t, blindingLightsBy("The Weeknd - Topic", core.KindUpload),
+		resolving(resolvedTo(blindingLightsRecording), verifiedBy(hardFingerprintOn(blindingLightsRecording))))
+
+	var logged struct {
+		Msg      string                     `json:"msg"`
+		Evidence map[string]json.RawMessage `json:"evidence"`
+	}
+	for line := range strings.Lines(logs.String()) {
+		if !strings.Contains(line, `"acquisition.confidence"`) {
+			continue
+		}
+		if err := json.Unmarshal([]byte(line), &logged); err != nil {
+			t.Fatalf("read the log line: %v", err)
+		}
+	}
+	want := []string{
+		"AcoustIDScore", "Channel", "CompletedAt", "DurationDeltaSeconds", "Grade", "ISRCSource", "PipelineGeneration",
+		"Qualifiers", "Resolved", "SourceFormatID", "SourceKbps", "SourceKind", "SourceTitle", "Verdict",
+	}
+	if got := slices.Sorted(maps.Keys(logged.Evidence)); !slices.Equal(got, want) {
+		t.Errorf("evidence keys = %v, want %v: log searches read them", got, want)
+	}
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[core.AcquisitionEvidence]()) {
+		key := field.Name
+		if key == "FingerprintScore" {
+			key = "AcoustIDScore"
+		}
+		if _, isLogged := logged.Evidence[key]; !isLogged {
+			t.Errorf("the log lacks the evidence field %s: add it to loggedEvidence", field.Name)
+		}
+	}
+	if string(logged.Evidence["AcoustIDScore"]) != "0.97" || string(logged.Evidence["Channel"]) != `"topic"` {
+		t.Errorf("evidence = %s, want the score 0.97 and the channel topic", logged.Evidence)
 	}
 }
 
@@ -131,7 +174,7 @@ func TestExecute_StoresTheSourceKindGenerationAndGradePerKind(t *testing.T) {
 		wantKind   core.SourceKind
 		wantGrade  core.Grade
 	}{
-		{"art track proven by fingerprint", "The Weeknd - Topic", core.KindArtTrack, false, hardFingerprintOn(blindingLightsRecording), core.ArtTrack, core.GradeA},
+		{"art track proven by fingerprint", "The Weeknd - Topic", core.KindOfficialAudio, false, hardFingerprintOn(blindingLightsRecording), core.OfficialAudio, core.GradeA},
 		{"official video proven by fingerprint", "The Weeknd", core.KindPinnedVideo, true, hardFingerprintOn(blindingLightsRecording), core.OfficialVideo, core.GradeA},
 		{"pinned video never seen as official, proven by fingerprint", "The Weeknd", core.KindPinnedVideo, false, hardFingerprintOn(blindingLightsRecording), core.FanUpload, core.GradeB},
 		{"artist's own upload proven by fingerprint", "The Weeknd", core.KindUpload, false, hardFingerprintOn(blindingLightsRecording), core.LabelUpload, core.GradeA},
@@ -141,7 +184,7 @@ func TestExecute_StoresTheSourceKindGenerationAndGradePerKind(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			candidate := blindingLightsBy(tc.channel, tc.kind)
-			candidate.ObservedOMV = tc.omv
+			candidate.ObservedOfficialVideo = tc.omv
 			wiring := downloadtest.VerificationPorts()
 			if tc.identifier != nil {
 				wiring = verifiedBy(tc.identifier)
@@ -159,7 +202,7 @@ func TestExecute_StoresTheSourceKindGenerationAndGradePerKind(t *testing.T) {
 func TestExecute_ADoubtedReferenceNeverGradesA(t *testing.T) {
 	identity := core.ResolvedRecording{MBID: blindingLightsRecording, MBIDs: []core.MBID{blindingLightsRecording}, ReferenceDoubted: true}
 
-	e := acquireStoringVerified(t, blindingLightsBy("The Weeknd - Topic", core.KindArtTrack),
+	e := acquireStoringVerified(t, blindingLightsBy("The Weeknd - Topic", core.KindOfficialAudio),
 		resolving(&resolver{identity: identity}, verifiedBy(hardFingerprintOn(blindingLightsRecording)))).evidence
 
 	if e.Grade != core.GradeB {
@@ -230,8 +273,10 @@ func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			found := []core.AudioCandidate{blindingLightsBy("The Weeknd - Topic", core.KindArtTrack), blindingLightsBy("The Weeknd - Topic", core.KindArtTrack)}
-			found[0].URL, found[1].URL = first, second
+			found := []core.AudioCandidate{blindingLightsBy("The Weeknd - Topic", core.KindOfficialAudio), blindingLightsBy("The Weeknd - Topic", core.KindOfficialAudio)}
+			for i, url := range []string{first, second} {
+				found[i].URL, found[i].SourceKey = url, sourcekey.Of(url)
+			}
 			if tc.firstTitle != "" {
 				found[0].Title = tc.firstTitle
 			}

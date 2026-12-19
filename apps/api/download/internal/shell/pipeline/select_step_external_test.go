@@ -41,7 +41,7 @@ func TestSelect_RanksArtTracksByTheResolvedLengthWhenTheTrackHasNone(t *testing.
 			downloadtest.WithDuration(duration),
 			downloadtest.WithArtists([]string{"SLAYR"}),
 			downloadtest.WithAlbum("Phone"),
-			downloadtest.WithKind(core.KindArtTrack),
+			downloadtest.WithKind(core.KindOfficialAudio),
 		)
 	}
 	source := &artTracks{found: []core.AudioCandidate{

@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
@@ -26,7 +27,7 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 	)}}
 	svc := mustAcquisitionServices(served.ledger, pipeline.NewSourceRegistry(source), served.store,
 		scratchfiles.New(), resolving(&resolver{identity: core.ResolvedRecording{MBID: recording, MBIDs: []core.MBID{recording}}},
-			verifiedBy(&identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: []core.AcoustIDResult{
+			verifiedBy(&identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{
 				{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: recording}}},
 			}}})), noStages(deletingFrom(served.store)))
 	snapshot, err := served.ledger.Get(t.Context(), served.trackID, served.userID)
@@ -99,7 +100,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 	if stored.SourceFormatID != "140" || stored.SourceKbps != 130 {
 		t.Errorf("evidence = %+v, want the fetched format 140 at 130 kbps", stored)
 	}
-	if slices.Contains(done.RejectedSourceKeys, core.SourceKey(lowBitrateStoredSource)) {
+	if slices.Contains(done.RejectedSourceKeys, sourcekey.Of(lowBitrateStoredSource)) {
 		t.Errorf("rejected keys = %v, want the stored source left out: the upgrade refetches it", done.RejectedSourceKeys)
 	}
 }

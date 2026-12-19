@@ -20,6 +20,7 @@ type pipeline struct {
 	recordings      ports.RecordingResolver
 	rerecordings    ports.RerecordingFinder
 	evidence        ports.EvidenceCodec
+	sourceKeys      ports.SourceKeyer
 	workspace       ports.ScratchFolder
 	contextObserver func(*AcquisitionContext)
 	now             clock.Func
@@ -104,7 +105,7 @@ func (s *pipeline) runAcquisition(ctx context.Context, ac *AcquisitionContext) e
 func reportDecision(ac *AcquisitionContext) {
 	var key string
 	if ac.Selected != nil {
-		key = sourceKey(ac.Selected.URL)
+		key = ac.Selected.SourceKey
 	}
 	ac.Job.Progress().Decided(core.SourceDecision{
 		Confidence: ac.Confidence, SourceKey: key,

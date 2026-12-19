@@ -100,13 +100,15 @@ func mbidsOf(ids []string) []download.MBID {
 	return out
 }
 
+const officialReleaseStatus = "Official"
+
 func releasesOf(found []search.MusicBrainzRelease) []download.RecordingRelease {
 	if len(found) == 0 {
 		return nil
 	}
 	releases := make([]download.RecordingRelease, len(found))
 	for i, rel := range found {
-		releases[i] = download.RecordingRelease(rel)
+		releases[i] = download.RecordingRelease{Title: rel.Title, Date: rel.Date, IsOfficial: rel.Status == officialReleaseStatus}
 	}
 	return releases
 }

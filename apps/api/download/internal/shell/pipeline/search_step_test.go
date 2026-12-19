@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
@@ -177,7 +178,7 @@ func searchWithAllExcluded(t *testing.T, down *searchSource) error {
 	t.Helper()
 	const url = "https://example.com/a"
 	healthy := &searchSource{name: "healthy", found: []core.AudioCandidate{downloadtest.Candidate(url)}}
-	ac := &pipeline.AcquisitionContext{Replace: pipeline.ReplaceState{ExcludeKeys: []string{core.SourceKey(url)}}}
+	ac := &pipeline.AcquisitionContext{Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(url)}}}
 	err := runPipeline(t.Context(), pipeline.NewSourceRegistry(down, healthy), ac)
 	if failedStep(t, err).Step != "search" {
 		t.Fatalf("err = %v, want the search step to fail", err)
@@ -279,7 +280,7 @@ func TestSearchStep_AResolvedFallbackHitDoesNotMarkTheFallbackSkipped(t *testing
 	fallback := &searchSource{name: "fallback", found: []core.AudioCandidate{downloadtest.Candidate(
 		"u2",
 		downloadtest.WithTitle("Blinding Lights"),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)}}
 	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Song Title", Artist: "Artist"}}
 
@@ -300,7 +301,7 @@ func TestSearchStep_OutageWithOnlyStoredFileMatch_IsSourceUnavailable(t *testing
 	healthy := &searchSource{name: "healthy", found: []core.AudioCandidate{matchingCandidate}}
 	ac := &pipeline.AcquisitionContext{
 		Track:   blindingLightsRef(),
-		Replace: pipeline.ReplaceState{ExcludeKeys: []string{core.SourceKey(matchingCandidate.URL)}},
+		Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(matchingCandidate.URL)}},
 	}
 
 	err := runPipeline(t.Context(), pipeline.NewSourceRegistry(throttled(), healthy), ac)
@@ -315,14 +316,14 @@ func TestSearchStep_FirstTierHoldingOnlyTheStoredFileStillOpensTheFallbackTier(t
 		"https://music.youtube.com/watch?v=TB0z2HVFxEE",
 		downloadtest.WithTitle("Phone (Interlude)"),
 		downloadtest.WithDuration(112),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"SLAYR"}),
 	)
 	first := &searchSource{name: "ytmsearch", found: []core.AudioCandidate{storedArtTrack}}
 	fallback := &searchSource{name: "ytdlp"}
 	ac := &pipeline.AcquisitionContext{
 		Track:   pipeline.TrackRef{Title: "Phone (Interlude)", Artist: "SLAYR", CatalogDuration: music.KnownTrackLength(128)},
-		Replace: pipeline.ReplaceState{ExcludeKeys: []string{core.SourceKey(storedArtTrack.URL)}},
+		Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(storedArtTrack.URL)}},
 	}
 
 	_ = runPipeline(t.Context(), pipeline.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)

@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -24,8 +25,8 @@ const (
 
 func identifiedAs(recordings ...core.LinkedRecording) *identifier {
 	return &identifier{match: core.RecordingMatch{
-		AcoustID: "ac-1",
-		Results:  []core.AcoustIDResult{{ID: "ac-1", Score: 0.97, Recordings: recordings}},
+		FingerprintID: "ac-1",
+		Results:       []core.FingerprintHit{{ID: "ac-1", Score: 0.97, Recordings: recordings}},
 	}}
 }
 
@@ -260,9 +261,9 @@ func TestCheckInPlace_WithNoAcoustIDAnswerThePreviewComparisonDecides(t *testing
 	if finding.Fingerprint != core.FingerprintMatches || finding.Basis != "preview" || finding.Verdict != "preview" || finding.BitErrorRate != 0.05 {
 		t.Errorf("finding = %+v, want a match on the preview basis with the preview verdict and the bit error rate", finding)
 	}
-	want := core.PreviewTarget{ISRC: "GBAAA8000001", DeezerTrackID: "913"}
-	if len(previews.targets) != 1 || previews.targets[0] != want {
-		t.Errorf("preview targets = %+v, want the track's ISRC and Deezer id %+v", previews.targets, want)
+	want := core.PreviewTarget{ISRC: "GBAAA8000001", Sources: inPlaceTrack().CatalogSources}
+	if len(previews.targets) != 1 || !reflect.DeepEqual(previews.targets[0], want) {
+		t.Errorf("preview targets = %+v, want the track's ISRC and catalog sources %+v", previews.targets, want)
 	}
 }
 

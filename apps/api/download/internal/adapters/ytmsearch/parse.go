@@ -1,7 +1,7 @@
 package ytmsearch
 
 import (
-	"altune/api/download/internal/core"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/platform/outbound"
 	"altune/api/shared/music"
 	"encoding/json"
@@ -35,7 +35,7 @@ var (
 )
 
 type Watch struct {
-	VideoID  core.YouTubeVideoID
+	VideoID  youtube.VideoID
 	Title    string
 	Artists  []string
 	Type     VideoType
@@ -43,7 +43,7 @@ type Watch struct {
 }
 
 type Song struct {
-	VideoID  core.YouTubeVideoID
+	VideoID  youtube.VideoID
 	Title    string
 	Artists  []string
 	Album    string
@@ -123,7 +123,7 @@ func ParseWatch(raw []byte) (Watch, error) {
 
 func watchFromPanelVideo(video node) Watch {
 	return Watch{
-		VideoID:  core.YouTubeVideoID(video.at("videoId").text()),
+		VideoID:  youtube.VideoID(video.at("videoId").text()),
 		Title:    joinedRuns(video.at("title", "runs")),
 		Artists:  bylineArtists(video.at("longBylineText", "runs").items()),
 		Type:     VideoType(video.at("navigationEndpoint", "watchEndpoint", "watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType").text()),
@@ -152,7 +152,7 @@ func ParseSongs(raw []byte) ([]Song, error) {
 func songFromListItem(item node) (Song, bool) {
 	play := item.at("overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer",
 		"playNavigationEndpoint", "watchEndpoint")
-	videoID := core.YouTubeVideoID(play.at("videoId").text())
+	videoID := youtube.VideoID(play.at("videoId").text())
 	if videoID == "" {
 		return Song{}, false
 	}

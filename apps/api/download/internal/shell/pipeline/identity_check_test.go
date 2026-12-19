@@ -65,13 +65,13 @@ func (topicUpload) Fetch(_ context.Context, _ core.AudioCandidate, outDir string
 	return core.FetchedAudio{Path: path}, writeFixture(path, []byte("downloaded bytes"))
 }
 
-func acquireIdentifiedAs(t *testing.T, results []core.AcoustIDResult) {
+func acquireIdentifiedAs(t *testing.T, results []core.FingerprintHit) {
 	t.Helper()
 	track := core.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Boys Don't Cry", Artist: "The Cure", Album: "Three Imaginary Boys", Status: core.TrackPending,
 	}
-	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: &pendingLedger{track: track}, Sources: pipeline.NewSourceRegistry(topicUpload{}), AudioStore: storedAudio{}, Workspace: scratchfiles.New(), Verification: resolving(resolvedTo("mbid-a"), verifiedBy(&identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: results}})), Stages: noStages()}, pipeline.DefaultAcquireSettings())
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: &pendingLedger{track: track}, Sources: pipeline.NewSourceRegistry(topicUpload{}), AudioStore: storedAudio{}, Workspace: scratchfiles.New(), Verification: resolving(resolvedTo("mbid-a"), verifiedBy(&identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: results}})), Stages: noStages()}, pipeline.DefaultAcquireSettings())
 
 	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 }
@@ -100,7 +100,7 @@ func loggedVerdictResults(t *testing.T, buf *logging.Capture) []loggedResult {
 func TestExecute_TheAudioVerdictLogCarriesTheAcoustIDResults(t *testing.T) {
 	buf := logging.CaptureJSON(t, slog.LevelInfo)
 
-	acquireIdentifiedAs(t, []core.AcoustIDResult{
+	acquireIdentifiedAs(t, []core.FingerprintHit{
 		{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: "mbid-a"}, {MBID: "mbid-b"}}},
 		{Score: 0.41},
 	})
@@ -117,9 +117,9 @@ func TestExecute_TheAudioVerdictLogCarriesTheAcoustIDResults(t *testing.T) {
 func TestExecute_TheAudioVerdictLogCapsTheResultsAndTheirRecordings(t *testing.T) {
 	buf := logging.CaptureJSON(t, slog.LevelInfo)
 	recordings := make([]core.LinkedRecording, loggedCap+3)
-	results := make([]core.AcoustIDResult, loggedCap+3)
+	results := make([]core.FingerprintHit, loggedCap+3)
 	for i := range results {
-		results[i] = core.AcoustIDResult{Score: 0.5, Recordings: recordings}
+		results[i] = core.FingerprintHit{Score: 0.5, Recordings: recordings}
 	}
 
 	acquireIdentifiedAs(t, results)

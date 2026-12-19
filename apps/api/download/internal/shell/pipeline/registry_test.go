@@ -422,7 +422,7 @@ func TestSourceRegistry_FetchReachesFallbackSources(t *testing.T) {
 
 func TestSourceRegistry_TheKindDecidesTheFallback(t *testing.T) {
 	artTrack := downloadtest.Candidate("https://music.youtube.com/watch?v=abcabcabcab")
-	artTrack.Kind = core.KindArtTrack
+	artTrack.Kind = core.KindOfficialAudio
 	upload := downloadtest.Candidate("https://www.youtube.com/watch?v=def")
 	upload.Kind = core.KindUpload
 

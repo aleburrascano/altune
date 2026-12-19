@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -529,6 +530,9 @@ func TestClient_MarkUnplayable_SetsTheExactPersistedReasonStrings(t *testing.T) 
 			if got := candidates[0].Unplayable; got != tc.want {
 				t.Fatalf("Unplayable = %q, want %q", got, tc.want)
 			}
+			if got := candidates[0].UnplayableDetail; got != "soundcloud "+tc.want {
+				t.Errorf("detail = %q, want %q: rejected tracks store it", got, "soundcloud "+tc.want)
+			}
 		})
 	}
 }
@@ -870,25 +874,28 @@ func TestClient_Download_RejectsWhenNoM4AIsProduced(t *testing.T) {
 }
 
 func TestSearch_ASearchResultIsAnUpload(t *testing.T) {
-	t.Parallel()
-	installSearch(t, `echo '{"title":"Bruno Mars - Finesse","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":185,"channel":"Bruno Mars","categories":["Music"],"view_count":42}'`)
+	for _, channel := range []string{"Bruno Mars", "Bruno Mars - Topic", "BrunoMarsVEVO"} {
+		for _, category := range []string{"Music", "Comedy"} {
+			t.Run(channel+" in "+category, func(t *testing.T) {
+				t.Parallel()
+				installSearch(t, `echo '{"title":"Bruno Mars - Finesse","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":185,"channel":"`+channel+`","categories":["`+category+`"],"view_count":42}'`)
 
-	got, err := searchOneQuery(t)
-	if err != nil || len(got) != 1 {
-		t.Fatalf("Search = %+v, %v, want the one entry", got, err)
-	}
-	want := downloadtest.Candidate(
-		"https://www.youtube.com/watch?v=aaaaaaaaaaa",
-		downloadtest.WithTitle("Bruno Mars - Finesse"),
-		downloadtest.WithDuration(185),
-		downloadtest.WithChannel("Bruno Mars"),
-		downloadtest.WithCategories([]string{"Music"}),
-		downloadtest.WithViewCount(42),
-		downloadtest.WithKind(core.KindUpload),
-	)
-	if c := got[0]; c.Title != want.Title || c.Duration != want.Duration || c.URL != want.URL || c.Channel != want.Channel ||
-		!slices.Equal(c.Categories, want.Categories) || c.ViewCount != want.ViewCount || c.Kind != want.Kind {
-		t.Errorf("candidate = %+v, want %+v", c, want)
+				got, err := searchOneQuery(t)
+
+				want := []core.AudioCandidate{downloadtest.Candidate(
+					"https://www.youtube.com/watch?v=aaaaaaaaaaa",
+					downloadtest.WithTitle("Bruno Mars - Finesse"),
+					downloadtest.WithDuration(185),
+					downloadtest.WithChannel(channel),
+					downloadtest.WithCategories([]string{category}),
+					downloadtest.WithViewCount(42),
+					downloadtest.WithKind(core.KindUpload),
+				)}
+				if err != nil || !reflect.DeepEqual(got, want) {
+					t.Errorf("Search = %+v, %v, want %+v", got, err, want)
+				}
+			})
+		}
 	}
 }
 

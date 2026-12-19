@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
@@ -223,6 +224,7 @@ func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
 		"StoredAudio":   func(p *pipeline.StagePorts) { p.StoredAudio = nil },
 		"Orphans":       func(p *pipeline.StagePorts) { p.Orphans = nil },
 		"Skips":         func(p *pipeline.StagePorts) { p.Skips = nil },
+		"SourceKeys":    func(p *pipeline.StagePorts) { p.SourceKeys = nil },
 		"Events":        func(p *pipeline.StagePorts) { p.Events = nil },
 		"DownloadLimit": func(p *pipeline.StagePorts) { p.DownloadLimit = nil },
 		"Observer":      func(p *pipeline.StagePorts) { p.Observer = nil },
@@ -515,7 +517,7 @@ func TestDownloadStep_AResolvedCandidateFarFromTheTargetLength_IsSkippedBeforeFe
 	ac := &pipeline.AcquisitionContext{
 		Track: pipeline.TrackRef{Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(200)},
 		Ranked: []core.AudioCandidate{
-			downloadtest.Candidate(mix, downloadtest.WithDuration(10800), downloadtest.WithKind(core.KindArtTrack)),
+			downloadtest.Candidate(mix, downloadtest.WithDuration(10800), downloadtest.WithKind(core.KindOfficialAudio)),
 			downloadtest.Candidate("https://example.com/track", downloadtest.WithDuration(201)),
 		},
 	}
@@ -676,7 +678,7 @@ func TestDownloadStep_AnOfficialTrackIsCheckedAgainstItsOwnLength(t *testing.T) 
 					downloadtest.Candidate(
 						"https://music.youtube.com/watch?v=official",
 						downloadtest.WithDuration(168),
-						downloadtest.WithKind(core.KindArtTrack),
+						downloadtest.WithKind(core.KindOfficialAudio),
 					),
 				},
 			}
@@ -711,7 +713,7 @@ func TestDownloadStep_AResolvedTrackMustMatchTheTargetLength(t *testing.T) {
 					downloadtest.Candidate(
 						"https://music.youtube.com/watch?v=art",
 						downloadtest.WithDuration(tc.byline),
-						downloadtest.WithKind(core.KindArtTrack),
+						downloadtest.WithKind(core.KindOfficialAudio),
 					),
 				},
 			}
@@ -731,7 +733,7 @@ func TestDownloadStep_AProbedFileOffTheTargetLengthIsRejectedAfterDownload(t *te
 	art := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=art",
 		downloadtest.WithDuration(275),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)
 	searcher := &fileWritingSearcher{writeFile: true}
 	step := newTestDownloadStep(searcher, withTestProber(&queueProber{durations: []float64{283}}))
@@ -958,7 +960,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 				step := pipeline.NewSearchStep(downloadtest.PlainFinder(&downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{c, other}}))
 				ac := &pipeline.AcquisitionContext{
 					Track:   pipeline.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"},
-					Replace: pipeline.ReplaceState{ExcludeKeys: []string{core.SourceKey(c.URL)}},
+					Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(c.URL)}},
 				}
 				_, _ = step.Execute(ctx, ac, pipeline.PipelineStart{})
 			},
@@ -1101,14 +1103,14 @@ func downloadContext(mbid string) *pipeline.AcquisitionContext {
 
 func referenceMatch() core.RecordingMatch {
 	return core.RecordingMatch{
-		AcoustID: "ac-master", MBIDs: []core.MBID{"mb-master"}, Score: 0.98,
+		FingerprintID: "ac-master", MBIDs: []core.MBID{"mb-master"}, Score: 0.98,
 		Results: linkedResults(core.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night", Artists: []string{"Corey Hart"}}),
 	}
 }
 
 func differentSongMatch() core.RecordingMatch {
 	return core.RecordingMatch{
-		AcoustID: "ac-other", MBIDs: []core.MBID{"mb-other"}, Score: 0.98,
+		FingerprintID: "ac-other", MBIDs: []core.MBID{"mb-other"}, Score: 0.98,
 		Results: linkedResults(core.LinkedRecording{MBID: "mb-other", Title: "Take On Me", Artists: []string{"a-ha"}}),
 	}
 }
@@ -1153,7 +1155,7 @@ func TestDownloadStep_AcceptsAudioFingerprintedAsTheReferenceRecording(t *testin
 
 func TestDownloadStep_NeverRejectsAudioTheFingerprintCannotLink(t *testing.T) {
 	identifier := &stubIdentifier{
-		match: core.RecordingMatch{AcoustID: "ac-unrelated", MBIDs: []core.MBID{"mb-unrelated"}},
+		match: core.RecordingMatch{FingerprintID: "ac-unrelated", MBIDs: []core.MBID{"mb-unrelated"}},
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("mb-master")
@@ -1210,7 +1212,7 @@ func TestDownloadStep_IdentifierErrorIsFailOpen(t *testing.T) {
 }
 
 func TestDownloadStep_NoExpectedMBIDSkipsIdentificationEntirely(t *testing.T) {
-	identifier := &stubIdentifier{match: core.RecordingMatch{AcoustID: "ac-whatever"}}
+	identifier := &stubIdentifier{match: core.RecordingMatch{FingerprintID: "ac-whatever"}}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("")
 
@@ -1251,17 +1253,17 @@ func (r *rejectFirstIdentifier) Identify(context.Context, string, music.TrackLen
 	return referenceMatch(), nil
 }
 
-func linkedResults(recordings ...core.LinkedRecording) []core.AcoustIDResult {
-	return []core.AcoustIDResult{{ID: "ac-audio", Score: 0.97, Recordings: recordings}}
+func linkedResults(recordings ...core.LinkedRecording) []core.FingerprintHit {
+	return []core.FingerprintHit{{ID: "ac-audio", Score: 0.97, Recordings: recordings}}
 }
 
 func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t *testing.T) {
 	live := core.RecordingMatch{
-		AcoustID: "ac-live", MBIDs: []core.MBID{"mb-live"}, Score: 0.97,
+		FingerprintID: "ac-live", MBIDs: []core.MBID{"mb-live"}, Score: 0.97,
 		Results: linkedResults(core.LinkedRecording{MBID: "mb-live", Title: "Nessun dorma (live)"}),
 	}
 	clean := core.RecordingMatch{
-		AcoustID: "ac-studio", MBIDs: []core.MBID{"mb-studio"}, Score: 0.98,
+		FingerprintID: "ac-studio", MBIDs: []core.MBID{"mb-studio"}, Score: 0.98,
 		Results: linkedResults(core.LinkedRecording{MBID: "mb-studio", Title: "Nessun dorma"}),
 	}
 	identifier := &sequenceIdentifier{matches: []core.RecordingMatch{live, clean}}
@@ -1287,7 +1289,7 @@ func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t
 
 func TestDownloadStep_LinksToAnotherSongAreRejected(t *testing.T) {
 	match := core.RecordingMatch{
-		AcoustID: "ac-x", MBIDs: []core.MBID{"mb-x"}, Score: 0.9,
+		FingerprintID: "ac-x", MBIDs: []core.MBID{"mb-x"}, Score: 0.9,
 		Results: linkedResults(core.LinkedRecording{MBID: "mb-x", Title: "Something Else Entirely"}),
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(&stubIdentifier{match: match}))
@@ -1307,7 +1309,7 @@ func TestDownloadStep_LinksToAnotherSongAreRejected(t *testing.T) {
 func TestDownloadStep_LogsAudioVerdictForEveryDecision(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	match := core.RecordingMatch{
-		AcoustID: "ac-a", MBIDs: []core.MBID{"mb-master"}, Score: 0.97,
+		FingerprintID: "ac-a", MBIDs: []core.MBID{"mb-master"}, Score: 0.97,
 		Results: linkedResults(core.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night"}),
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(&stubIdentifier{match: match}))
@@ -1366,7 +1368,7 @@ func (d *durationRecordingIdentifier) Identify(_ context.Context, _ string, hint
 
 func previewMatch(mbid, title string) core.RecordingMatch {
 	return core.RecordingMatch{
-		AcoustID: core.AcoustID("ac-" + mbid), MBIDs: []core.MBID{core.MBID(mbid)}, Score: 0.98,
+		FingerprintID: core.FingerprintID("ac-" + mbid), MBIDs: []core.MBID{core.MBID(mbid)}, Score: 0.98,
 		Results: linkedResults(core.LinkedRecording{MBID: core.MBID(mbid), Title: title}),
 	}
 }
@@ -1768,7 +1770,7 @@ func (i *urlIdentifier) Identify(_ context.Context, path string, _ music.TrackLe
 
 func hardMatch() core.RecordingMatch {
 	return core.RecordingMatch{
-		AcoustID: "ac-a", MBIDs: []core.MBID{"mb-master"}, Score: 0.97,
+		FingerprintID: "ac-a", MBIDs: []core.MBID{"mb-master"}, Score: 0.97,
 		Results: linkedResults(core.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night"}),
 	}
 }
@@ -2289,7 +2291,7 @@ func plainTitledLinks(mbids ...string) core.RecordingMatch {
 		linked[i] = core.MBID(mbid)
 		recordings = append(recordings, core.LinkedRecording{MBID: linked[i], Title: "Sunglasses at Night", Artists: []string{"Corey Hart"}})
 	}
-	return core.RecordingMatch{AcoustID: "ac-linked", MBIDs: linked, Score: 0.97, Results: linkedResults(recordings...)}
+	return core.RecordingMatch{FingerprintID: "ac-linked", MBIDs: linked, Score: 0.97, Results: linkedResults(recordings...)}
 }
 
 func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
@@ -2304,7 +2306,7 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 		lookup       *stubVersionLookup
 		title        string
 		wantReject   string
-		wantVerdict  matching.VerdictKind
+		wantVerdict  matching.StoredVerdict
 		wantVerified bool
 	}{
 		{"an acoustic disambiguation with an acoustic title is another version", factsLookup(acoustic), "Sunglasses at Night (Acoustic)", "contradicted", "", false},
@@ -2359,7 +2361,7 @@ func retitleRanked(ac *pipeline.AcquisitionContext, title string) {
 	}
 }
 
-func acceptedVerdict(t *testing.T, err error, ac *pipeline.AcquisitionContext) (matching.VerdictKind, bool) {
+func acceptedVerdict(t *testing.T, err error, ac *pipeline.AcquisitionContext) (matching.StoredVerdict, bool) {
 	t.Helper()
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -2549,7 +2551,7 @@ func TestDownloadStep_TheGradeOfAVerifiedFileIsTheJudgesAndFollowsTheSource(t *t
 		"an art track": {downloadtest.Candidate(
 			"https://music.youtube.com/watch?v=art00000000",
 			downloadtest.WithTitle("Sunglasses at Night"),
-			downloadtest.WithKind(core.KindArtTrack),
+			downloadtest.WithKind(core.KindOfficialAudio),
 		), "A"},
 		"a fan upload": {downloadtest.Candidate(
 			"https://youtube.com/watch?v=fan00000000",
@@ -2583,7 +2585,7 @@ func TestDownloadStep_ATrackWithNoCatalogIdentityIsGradedBestAvailable(t *testin
 		Ranked: []core.AudioCandidate{downloadtest.Candidate(
 			"https://youtube.com/watch?v=leak0000000",
 			downloadtest.WithTitle("Leaked Song"),
-			downloadtest.WithKind(core.KindArtTrack),
+			downloadtest.WithKind(core.KindOfficialAudio),
 		)},
 	}
 
@@ -2611,7 +2613,7 @@ func TestDownloadStep_ASameTitleLinkWhoseVersionWasNeverLookedUpIsNeverLikely(t 
 
 func TestDownloadStep_ALinkWithNoMBIDNamesNothingSoItNeverContradicts(t *testing.T) {
 	match := core.RecordingMatch{
-		AcoustID: "ac-nameless", Score: 0.97,
+		FingerprintID: "ac-nameless", Score: 0.97,
 		Results: linkedResults(core.LinkedRecording{Title: "Take On Me", Artists: []string{"a-ha"}}),
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(&stubIdentifier{match: match}))
@@ -2948,7 +2950,7 @@ func TestDownloadStep_AMuxedFallbackYieldsToAnAudioOnlyStreamOfTheSameGrade(t *t
 
 func TestDownloadStep_AMuxedFallbackOfAHigherGradeIsKept(t *testing.T) {
 	for _, width := range []int{1, 2} {
-		if got := selectedAmongMuxedAndAudioOnly(t, width, core.KindArtTrack); got != "https://youtube.com/watch?v=muxed0000000" {
+		if got := selectedAmongMuxedAndAudioOnly(t, width, core.KindOfficialAudio); got != "https://youtube.com/watch?v=muxed0000000" {
 			t.Errorf("width %d: selected %s, want the higher-graded muxed candidate", width, got)
 		}
 	}

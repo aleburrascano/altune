@@ -11,9 +11,9 @@ import (
 type TitleKind string
 
 const (
-	TitleArtTrack    TitleKind = "art_track"
-	TitlePinnedVideo TitleKind = "pinned_video"
-	TitleUpload      TitleKind = "upload"
+	TitleOfficialAudio TitleKind = "art_track"
+	TitlePinnedVideo   TitleKind = "pinned_video"
+	TitleUpload        TitleKind = "upload"
 )
 
 type TitleTarget struct {
@@ -109,7 +109,7 @@ func kindRank(k TitleKind) int {
 	switch k {
 	case TitlePinnedVideo:
 		return 0
-	case TitleArtTrack:
+	case TitleOfficialAudio:
 		return 1
 	case TitleUpload:
 		return 2

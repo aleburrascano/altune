@@ -7,7 +7,7 @@ import (
 
 func artTrack(id, title, album string, length float64, explicit bool, artists ...string) matching.TitleCandidate {
 	return matching.TitleCandidate{
-		URL: "https://music.youtube.com/watch?v=" + id, Kind: matching.TitleArtTrack,
+		URL: "https://music.youtube.com/watch?v=" + id, Kind: matching.TitleOfficialAudio,
 		Title: title, Artists: artists, Album: album, LengthSeconds: length, Explicit: explicit,
 	}
 }
@@ -142,30 +142,30 @@ func TestEvaluate_RejectsWithTheReason(t *testing.T) {
 	}{
 		{
 			"common words are part of the title", devil,
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "Devil New Dress", Artists: []string{"Kanye West"}, Album: devil.Album},
+			matching.TitleCandidate{Kind: matching.TitleOfficialAudio, Title: "Devil New Dress", Artists: []string{"Kanye West"}, Album: devil.Album},
 			"different title",
 		},
 		{
 			"another artist", devil,
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "Devil In A New Dress", Artists: []string{"Rick Ross"}, Album: devil.Album},
+			matching.TitleCandidate{Kind: matching.TitleOfficialAudio, Title: "Devil In A New Dress", Artists: []string{"Rick Ross"}, Album: devil.Album},
 			"artist not credited",
 		},
 		{
 			"another version",
 			matching.TitleTarget{Title: "Finesse", Artist: "Bruno Mars", LengthSeconds: 191},
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "Finesse (Remix)", Artists: []string{"Bruno Mars", "Cardi B"}, LengthSeconds: 218},
+			matching.TitleCandidate{Kind: matching.TitleOfficialAudio, Title: "Finesse (Remix)", Artists: []string{"Bruno Mars", "Cardi B"}, LengthSeconds: 218},
 			"different version: want none, got remix",
 		},
 		{
 			"catalog length disagrees",
 			matching.TitleTarget{Title: "I Ran (So Far Away)", Artist: "A Flock of Seagulls", LengthSeconds: 238},
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "I Ran (So Far Away)", Artists: []string{"A Flock of Seagulls"}, LengthSeconds: 305},
+			matching.TitleCandidate{Kind: matching.TitleOfficialAudio, Title: "I Ran (So Far Away)", Artists: []string{"A Flock of Seagulls"}, LengthSeconds: 305},
 			"length disagrees with the catalog length",
 		},
 		{
 			"no catalog length and another album",
 			matching.TitleTarget{Title: "More Than a Feeling", Artist: "Boston", Album: "Greatest Hits"},
-			matching.TitleCandidate{Kind: matching.TitleArtTrack, Title: "More Than a Feeling", Artists: []string{"Boston"}, Album: "Boston", LengthSeconds: 286},
+			matching.TitleCandidate{Kind: matching.TitleOfficialAudio, Title: "More Than a Feeling", Artists: []string{"Boston"}, Album: "Boston", LengthSeconds: 286},
 			"no catalog length and another album: cannot confirm the cut",
 		},
 	}

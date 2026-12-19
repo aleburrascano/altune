@@ -398,7 +398,7 @@ func TestNew_ReportsWhetherYtDlpIsInstalled(t *testing.T) {
 			}
 			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1}, tiers)
 
-			if got := s.Status(t.Context()).Verification.YtDlp; got != tt.installed {
+			if got := s.Status(t.Context()).Verification.Downloader; got != tt.installed {
 				t.Errorf("Status().Verification.YtDlp = %v, want %v", got, tt.installed)
 			}
 		})
@@ -1405,5 +1405,35 @@ func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {
 
 	if plan == nil || every != time.Hour {
 		t.Errorf("Upgrade = plan %v, every %v, want a plan every hour", plan != nil, every)
+	}
+}
+
+var findsCandidates = regexp.MustCompile(`(?m)^func \(.*\) Find\(.*core\.FindRequest\) \(\[\]core\.AudioCandidate, error\)|\bports\.AudioSource\s+=`)
+
+func TestEveryAudioSourceRunsTheSharedContract(t *testing.T) {
+	inFolder := map[string]string{}
+	files, err := filepath.Glob("internal/adapters/*/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inFolder[filepath.Dir(file)] += string(source)
+	}
+	sources := 0
+	for folder, source := range inFolder {
+		if !findsCandidates.MatchString(source) {
+			continue
+		}
+		sources++
+		if !strings.Contains(source, "contracttest.AudioSourceContract(") {
+			t.Errorf("%s finds candidates but never runs contracttest.AudioSourceContract: a candidate with no source key is dropped with only a warning", folder)
+		}
+	}
+	if sources < 5 {
+		t.Errorf("found %d source adapters, want at least the five there are: the pattern no longer matches them", sources)
 	}
 }

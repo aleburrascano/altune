@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
@@ -196,8 +197,8 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	}
 	got := recorded[0]
 	basis := core.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: mbid}
-	if got.TrackID != song.ID || got.SourceKey != core.SourceKey(probed) || got.Reason != string(pipeline.RejectDuration) || got.Basis != basis {
+	if got.TrackID != song.ID || got.SourceKey != sourcekey.Of(probed) || got.Reason != string(pipeline.RejectDuration) || got.Basis != basis {
 		t.Errorf("remembered %+v, want track %s, source %q, reason %q and basis %+v",
-			got, song.ID, core.SourceKey(probed), pipeline.RejectDuration, basis)
+			got, song.ID, sourcekey.Of(probed), pipeline.RejectDuration, basis)
 	}
 }

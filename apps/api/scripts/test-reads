@@ -26,6 +26,7 @@ apps/api/deploy/* none
 apps/api/deploy/Dockerfile ./app
 apps/api/deploy/auth/* ./auth/internal/adapters/handler
 apps/api/deploy/compose.staging.yml ./shared/database
+apps/api/download/internal/adapters/*.go ./download
 apps/api/download/internal/adapters/ytmsearch/testdata/* ./app/internal/wiring
 apps/api/download/internal/adapters/ytmsearch/testdata/* ./download/internal/adapters/youtubemusic
 apps/api/migrations/* importers-of ./shared/dbtest

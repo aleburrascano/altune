@@ -11,6 +11,10 @@ import (
 	"time"
 )
 
+type SourceKeyer interface {
+	SourceKey(url string) string
+}
+
 type EvidenceCodec interface {
 	Encode(evidence core.AcquisitionEvidence) (json.RawMessage, error)
 	Decode(raw json.RawMessage) (core.AcquisitionEvidence, error)
@@ -191,9 +195,9 @@ type SourceOrder struct {
 	Fallback   []AudioSource
 	Previewing []PreviewingSource
 
-	Checks         []SourceCheck
-	YtDlpInstalled bool
-	SignIn         SignInReader
+	Checks              []SourceCheck
+	DownloaderInstalled bool
+	SignIn              SignInReader
 }
 
 func (o SourceOrder) All() []AudioSource {

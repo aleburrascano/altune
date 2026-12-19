@@ -61,7 +61,7 @@ func (c *VerifySkipCounter) Count() uint64 { return c.n.Load() }
 func logVerification(ctx context.Context, v core.Verification) {
 	if !v.ToolsPresent() {
 		slog.WarnContext(ctx, "acquisition.verification_degraded",
-			"ffprobe", v.Ffprobe, "ffmpeg", v.Ffmpeg, "fpcalc", v.Fpcalc, "yt_dlp", v.YtDlp,
+			"ffprobe", v.Ffprobe, "ffmpeg", v.Ffmpeg, "fpcalc", v.Fpcalc, "yt_dlp", v.Downloader,
 			"fingerprint_lookup", fingerprintLookupUnverified)
 		return
 	}

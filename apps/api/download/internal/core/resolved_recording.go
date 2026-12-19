@@ -4,12 +4,6 @@ import "altune/api/shared/music"
 
 type RecordingProvider string
 
-const (
-	ProviderYouTube    RecordingProvider = "youtube"
-	ProviderDeezer     RecordingProvider = "deezer"
-	ProviderSoundCloud RecordingProvider = "soundcloud"
-)
-
 type ProviderRef struct {
 	Provider   RecordingProvider
 	ExternalID ExternalID

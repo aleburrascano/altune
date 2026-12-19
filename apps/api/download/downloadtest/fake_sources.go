@@ -143,7 +143,7 @@ func FirstTierOutage() *pipeline.SourceRegistry {
 		Found: []core.AudioCandidate{Candidate(
 			"https://music.youtube.com/watch?v=artTrackAAA",
 			WithTitle("Blinding Lights"),
-			WithKind(core.KindArtTrack),
+			WithKind(core.KindOfficialAudio),
 		)},
 		FetchErr: &core.SourceUnavailableError{
 			Source: "ytmsearch",

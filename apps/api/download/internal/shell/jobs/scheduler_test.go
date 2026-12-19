@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
@@ -1801,7 +1802,7 @@ func TestNewBackgroundAcquisitionScheduler_LogsVerificationDegradedOrArmed(t *te
 		wantMsg      string
 	}{
 		{"not fully armed warns", core.Verification{Ffprobe: true}, "WARN", "acquisition.verification_degraded"},
-		{"fully armed informs", core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true}, "INFO", "acquisition.verification_armed"},
+		{"fully armed informs", core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true}, "INFO", "acquisition.verification_armed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1823,10 +1824,26 @@ func TestNewBackgroundAcquisitionScheduler_LogsVerificationDegradedOrArmed(t *te
 	}
 }
 
+func TestNewBackgroundAcquisitionScheduler_TheDegradedLogNamesEachTool(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelDebug)
+
+	startVerifiedScheduler(t, core.Verification{Downloader: true})
+
+	var record map[string]any
+	if err := json.Unmarshal([]byte(logs.String()), &record); err != nil {
+		t.Fatalf("expected exactly one JSON log line, got %q: %v", logs.String(), err)
+	}
+	for tool, want := range map[string]bool{"ffprobe": false, "ffmpeg": false, "fpcalc": false, "yt_dlp": true} {
+		if record[tool] != want {
+			t.Errorf("%s = %v, want %v", tool, record[tool], want)
+		}
+	}
+}
+
 func TestNewBackgroundAcquisitionScheduler_NamesFingerprintLookupsUnverified(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	startVerifiedScheduler(t, core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true})
+	startVerifiedScheduler(t, core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true})
 
 	var record struct {
 		FingerprintLookup string `json:"fingerprint_lookup"`
@@ -3274,7 +3291,7 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 		wantMeasured float64
 		wantScored   bool
 	}{
-		{"stored file", &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{stored}, DownloadPath: audio}, 213.4, core.SourceKey(stored.URL), 213.4, true},
+		{"stored file", &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{stored}, DownloadPath: audio}, 213.4, sourcekey.Of(stored.URL), 213.4, true},
 		{"no match: target, no measurement", &downloadtest.FakeAudioSearcher{}, 0, "", 0, false},
 	}
 	for _, tc := range cases {

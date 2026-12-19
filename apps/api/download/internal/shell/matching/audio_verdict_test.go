@@ -7,12 +7,12 @@ import (
 	"testing"
 )
 
-func acoustIDResult(id string, score float64) core.AcoustIDResult {
-	return core.AcoustIDResult{ID: core.AcoustID(id), Score: score}
+func acoustIDResult(id string, score float64) core.FingerprintHit {
+	return core.FingerprintHit{ID: core.FingerprintID(id), Score: score}
 }
 
 func TestAudioVerdictOf_ScoreIsTheTopResultScore(t *testing.T) {
-	results := []core.AcoustIDResult{acoustIDResult("low", 0.6), acoustIDResult("top", 0.93), acoustIDResult("mid", 0.7)}
+	results := []core.FingerprintHit{acoustIDResult("low", 0.6), acoustIDResult("top", 0.93), acoustIDResult("mid", 0.7)}
 
 	verdict := matching.AudioVerdictOf(matching.Verdict{}, results)
 
@@ -22,7 +22,7 @@ func TestAudioVerdictOf_ScoreIsTheTopResultScore(t *testing.T) {
 }
 
 func TestAudioVerdictOf_ScoreIgnoresANaNResultScore(t *testing.T) {
-	results := []core.AcoustIDResult{
+	results := []core.FingerprintHit{
 		acoustIDResult("malformed", math.NaN()),
 		acoustIDResult("top", 0.93),
 		acoustIDResult("mid", 0.7),

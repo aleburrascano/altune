@@ -8,8 +8,8 @@ import (
 	"slices"
 )
 
-func RecordedResolver(hits []music.RecordingIdentity, isrcRecordings []core.ISRCRecording, pinned *core.RecordingFacts) *pipeline.MusicBrainzResolver {
-	return pipeline.MustNewMusicBrainzResolver(pipeline.ResolverPorts{
+func RecordedResolver(hits []music.RecordingIdentity, isrcRecordings []core.ISRCRecording, pinned *core.RecordingFacts) *pipeline.IdentityResolver {
+	return pipeline.MustNewIdentityResolver(pipeline.ResolverPorts{
 		Search:      recordedSearch(hits),
 		ISRC:        recordedISRCLookup(isrcRecordings),
 		Recording:   recordedLookupOf(pinned),

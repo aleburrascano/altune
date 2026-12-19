@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/fakesources"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/childprocess"
@@ -166,11 +167,14 @@ func TestFind_FixtureCandidatesAreShapedLikeProd(t *testing.T) {
 
 	art := findOne(t, fakesources.NewArtTrackSource(fixtureClip), req)
 	wantArt := prodArtTrack(t, req, ytmsearch.Song{VideoID: "dQw4w9WgXcQ", Type: ytmsearch.VideoTypeAudioOnly, Title: "Song", Artists: []string{"Artist"}, Album: "Album", Duration: music.KnownTrackLength(180)})
-	wantArt.URL = fakesources.ArtTrackURL
+	if wantArt.SourceKey != "youtube:dQw4w9WgXcQ" {
+		t.Errorf("source key = %q, want the video's key: the registry drops a candidate with none", wantArt.SourceKey)
+	}
+	wantArt.URL, wantArt.SourceKey = fakesources.ArtTrackURL, "fixture.invalid/art-track.mp3"
 	if !reflect.DeepEqual(art, wantArt) {
 		t.Fatalf("art track %+v, want %+v", art, wantArt)
 	}
-	if art.Kind != core.KindArtTrack || !art.IsResolved() || art.Channel != "" {
+	if art.Kind != core.KindOfficialAudio || !art.IsResolved() || art.Channel != "" {
 		t.Fatalf("art track %+v must be a resolved art_track with no channel", art)
 	}
 
@@ -205,4 +209,11 @@ func findOne(t *testing.T, s ports.AudioSource, req core.FindRequest) core.Audio
 		t.Fatalf("found %v err %v, want one candidate", found, err)
 	}
 	return found[0]
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	req := core.FindRequest{Title: "Song", Artist: "Artist", Duration: music.KnownTrackLength(180)}
+	for _, source := range []ports.AudioSource{fakesources.NewArtTrackSource(fixtureClip), fakesources.NewUploadSource(fixtureClip)} {
+		t.Run(string(source.Name()), func(t *testing.T) { contracttest.AudioSourceContract(t, source, req) })
+	}
 }

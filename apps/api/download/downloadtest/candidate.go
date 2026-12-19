@@ -1,6 +1,9 @@
 package downloadtest
 
 import (
+	"altune/api/download/internal/adapters/sourcekey"
+	"altune/api/download/internal/adapters/youtube"
+	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 )
@@ -8,7 +11,7 @@ import (
 type CandidateOption func(*core.AudioCandidate)
 
 func Candidate(url string, opts ...CandidateOption) core.AudioCandidate {
-	c := core.AudioCandidate{URL: url}
+	c := core.AudioCandidate{URL: url, SourceKey: sourcekey.Of(url)}
 	for _, opt := range opts {
 		opt(&c)
 	}
@@ -21,7 +24,7 @@ func CandidatePtr(url string, opts ...CandidateOption) *core.AudioCandidate {
 }
 
 func ResolvedCandidate(url string, opts ...CandidateOption) core.AudioCandidate {
-	return Candidate(url, append([]CandidateOption{WithKind(core.KindArtTrack)}, opts...)...)
+	return Candidate(url, append([]CandidateOption{WithKind(core.KindOfficialAudio)}, opts...)...)
 }
 
 func WithTitle(title string) CandidateOption {
@@ -33,11 +36,11 @@ func WithDuration(seconds float64) CandidateOption {
 }
 
 func WithChannel(channel string) CandidateOption {
-	return func(c *core.AudioCandidate) { c.Channel = channel }
+	return func(c *core.AudioCandidate) { c.Channel, c.ChannelFacts = channel, youtube.ChannelFactsOf(channel) }
 }
 
 func WithCategories(categories []string) CandidateOption {
-	return func(c *core.AudioCandidate) { c.Categories = categories }
+	return func(c *core.AudioCandidate) { c.IsMarkedMusic = youtube.IsMusic(categories) }
 }
 
 func WithViewCount(views int64) CandidateOption {
@@ -52,12 +55,14 @@ func WithExplicit(explicit bool) CandidateOption {
 	return func(c *core.AudioCandidate) { c.Explicit = explicit }
 }
 
-func WithObservedOMV(observed bool) CandidateOption {
-	return func(c *core.AudioCandidate) { c.ObservedOMV = observed }
+func WithObservedOfficialVideo(observed bool) CandidateOption {
+	return func(c *core.AudioCandidate) { c.ObservedOfficialVideo = observed }
 }
 
 func WithUnplayable(reason string) CandidateOption {
-	return func(c *core.AudioCandidate) { c.Unplayable = reason }
+	return func(c *core.AudioCandidate) {
+		c.Unplayable, c.UnplayableDetail = reason, ytdlp.UnplayableDetail(reason)
+	}
 }
 
 func WithArtists(artists []string) CandidateOption {

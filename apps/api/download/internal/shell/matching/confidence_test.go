@@ -2,6 +2,7 @@ package matching_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/core"
@@ -28,7 +29,7 @@ func TestSourceKindOf(t *testing.T) {
 		channel string
 		want    core.SourceKind
 	}{
-		{"art track", core.KindArtTrack, false, channelOther, core.ArtTrack},
+		{"art track", core.KindOfficialAudio, false, channelOther, core.OfficialAudio},
 		{"observed official video", core.KindPinnedVideo, true, channelOther, core.OfficialVideo},
 		{"pinned video of an unknown type is not official", core.KindPinnedVideo, false, channelTopic, core.FanUpload},
 		{"upload from the artist's channel", core.KindUpload, false, channelArtist, core.LabelUpload},
@@ -38,7 +39,7 @@ func TestSourceKindOf(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := matching.SourceKindOf(downloadtest.Candidate("", downloadtest.WithKind(tc.kind), downloadtest.WithObservedOMV(tc.omv)), tc.channel); got != tc.want {
+			if got := matching.SourceKindOf(downloadtest.Candidate("", downloadtest.WithKind(tc.kind), downloadtest.WithObservedOfficialVideo(tc.omv)), tc.channel); got != tc.want {
 				t.Errorf("SourceKindOf = %q, want %q", got, tc.want)
 			}
 		})
@@ -46,7 +47,7 @@ func TestSourceKindOf(t *testing.T) {
 }
 
 func TestFingerprintOf(t *testing.T) {
-	cases := map[matching.VerdictKind]core.FingerprintResult{
+	cases := map[matching.StoredVerdict]core.FingerprintResult{
 		matching.VerdictHard:          core.FingerprintMatches,
 		matching.VerdictSoft:          core.FingerprintApproximates,
 		matching.VerdictOtherVersion:  core.FingerprintContradicts,
@@ -68,11 +69,11 @@ func TestScoreConfidence(t *testing.T) {
 		track float64
 		want  float64
 	}{
-		{"hard", core.AcquisitionEvidence{Verdict: "hard", AcoustIDScore: 0.97}, 204, 0.95},
-		{"soft", core.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.95}, 204, 0.85},
-		{"hard with a low score", core.AcquisitionEvidence{Verdict: "hard", AcoustIDScore: 0.8}, 204, 0.85},
-		{"soft with a low score stays at the unknown cap", core.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.8}, 204, 0.8},
-		{"hard at exactly the low-score cutoff keeps full confidence", core.AcquisitionEvidence{Verdict: "hard", AcoustIDScore: 0.92}, 204, 0.95},
+		{"hard", core.AcquisitionEvidence{Verdict: "hard", FingerprintScore: 0.97}, 204, 0.95},
+		{"soft", core.AcquisitionEvidence{Verdict: "soft", FingerprintScore: 0.95}, 204, 0.85},
+		{"hard with a low score", core.AcquisitionEvidence{Verdict: "hard", FingerprintScore: 0.8}, 204, 0.85},
+		{"soft with a low score stays at the unknown cap", core.AcquisitionEvidence{Verdict: "soft", FingerprintScore: 0.8}, 204, 0.8},
+		{"hard at exactly the low-score cutoff keeps full confidence", core.AcquisitionEvidence{Verdict: "hard", FingerprintScore: 0.92}, 204, 0.95},
 		{"hard with no score recorded", core.AcquisitionEvidence{Verdict: "hard"}, 204, 0.95},
 		{"topic one second off", core.AcquisitionEvidence{Verdict: "unknown", Channel: channelTopic, DurationDeltaSeconds: secs(1)}, 204, 0.7},
 		{"other channel twenty seconds off", core.AcquisitionEvidence{Verdict: "unknown", Channel: channelOther, DurationDeltaSeconds: secs(20)}, 204, 0.2},
@@ -133,8 +134,8 @@ func TestScoreConfidence_ALengthExactlyAtEachToleranceEarnsThatTiersBonus(t *tes
 
 func TestScoreConfidence_RanksHardOverSoftOverEveryUnknown(t *testing.T) {
 	best := matching.ScoreConfidence(core.AcquisitionEvidence{Channel: channelTopic, Resolved: true, DurationDeltaSeconds: secs(0)}, 204)
-	hard := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: "hard", AcoustIDScore: 0.5}, 204)
-	soft := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.5}, 204)
+	hard := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: "hard", FingerprintScore: 0.5}, 204)
+	soft := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: "soft", FingerprintScore: 0.5}, 204)
 	if !(hard > soft && soft >= best) {
 		t.Errorf("hard %v, soft %v, best unknown %v: want hard > soft >= unknown", hard, soft, best)
 	}
@@ -142,7 +143,7 @@ func TestScoreConfidence_RanksHardOverSoftOverEveryUnknown(t *testing.T) {
 
 type tornerWatch struct{}
 
-func (tornerWatch) Watch(context.Context, core.YouTubeVideoID) (ytmsearch.Watch, error) {
+func (tornerWatch) Watch(context.Context, youtube.VideoID) (ytmsearch.Watch, error) {
 	return ytmsearch.Watch{
 		VideoID: "UeGkPDoLKjI",
 		Title:   "Tornerò",
@@ -178,7 +179,7 @@ func secs(v float64) *float64 { return &v }
 func TestScoreConfidence_AnUnknownVerdictScoresFromZeroToTheUnknownCap(t *testing.T) {
 	lowest := core.AcquisitionEvidence{Channel: channelOther, DurationDeltaSeconds: secs(90), Qualifiers: []string{"edit"}}
 	highest := core.AcquisitionEvidence{Channel: channelTopic, Resolved: true, DurationDeltaSeconds: secs(0)}
-	unknownCap := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: "soft", AcoustIDScore: 0.5}, 204)
+	unknownCap := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: "soft", FingerprintScore: 0.5}, 204)
 
 	if got := matching.ScoreConfidence(lowest, 204); got != 0 {
 		t.Errorf("lowest unknown score = %v, want 0: a constant change that drops it below 0 needs the zero clamp back", got)
@@ -223,7 +224,7 @@ func TestScoreConfidence_AFingerprintMatchNeverScoresBelowAnUnmatchedFile(t *tes
 		unmatched := matching.ScoreConfidence(drawUnmatchedEvidence(t), track)
 		verdict := rapid.SampledFrom([]string{"hard", "soft"}).Draw(t, "verdict")
 
-		matched := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: verdict, AcoustIDScore: rapid.Float64Range(0, 1).Draw(t, "score")}, track)
+		matched := matching.ScoreConfidence(core.AcquisitionEvidence{Verdict: verdict, FingerprintScore: rapid.Float64Range(0, 1).Draw(t, "score")}, track)
 
 		if matched < unmatched || matched > 0.95 {
 			t.Fatalf("%s match scored %v against unmatched %v, want at least the unmatched score and at most 0.95", verdict, matched, unmatched)

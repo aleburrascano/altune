@@ -2,7 +2,9 @@ package ytmsearch_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/ytmsearch"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"context"
@@ -31,7 +33,7 @@ func (d *recordingDownloader) Download(_ context.Context, url, outDir string) (c
 	return core.FetchedAudio{Path: outDir + "/a.m4a"}, nil
 }
 
-func atv(id core.YouTubeVideoID, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
+func atv(id youtube.VideoID, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
 	return ytmsearch.Song{VideoID: id, Title: title, Artists: artists, Duration: music.KnownTrackLength(float64(seconds)), Type: ytmsearch.VideoTypeAudioOnly, Explicit: explicit}
 }
 
@@ -220,7 +222,7 @@ func TestSource_TheArtTrackCarriesWhatTheSearchObserved(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("candidates = %v, want 1", got)
 	}
-	if got[0].Kind != core.KindArtTrack || got[0].Album != "24K Magic" || len(got[0].Artists) != 1 || got[0].Artists[0] != "Bruno Mars" {
+	if got[0].Kind != core.KindOfficialAudio || got[0].Album != "24K Magic" || len(got[0].Artists) != 1 || got[0].Artists[0] != "Bruno Mars" {
 		t.Errorf("candidate = %+v, want the art track with its observed artists and album", got[0])
 	}
 }
@@ -296,8 +298,8 @@ func TestSource_TheArtTrackCarriesNoPlaceholderText(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("candidates = %v, want 1", got)
 	}
-	if got[0].Channel != "" || len(got[0].Categories) != 0 {
-		t.Errorf("art track has channel %q and categories %q, want neither: ytmsearch observes no channel", got[0].Channel, got[0].Categories)
+	if got[0].Channel != "" || got[0].IsMarkedMusic {
+		t.Errorf("art track has channel %q and music mark %v, want neither: ytmsearch observes no channel", got[0].Channel, got[0].IsMarkedMusic)
 	}
 }
 
@@ -308,4 +310,9 @@ func TestSource_AFeaturingBracketIsACreditNotATitle(t *testing.T) {
 	if got := find(t, []ytmsearch.Song{song}, req); len(got) != 1 {
 		t.Fatalf("candidates = %v, want the featuring art track taken as a strong hit", got)
 	}
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	search := &fakeSongSearch{songs: []ytmsearch.Song{atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true)}}
+	contracttest.AudioSourceContract(t, ytmsearch.NewSource(search, &recordingDownloader{}), vibesRequest)
 }

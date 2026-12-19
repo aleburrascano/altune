@@ -47,9 +47,9 @@ var (
 	ErrNoJobAvailable   = newKindedError(KindNotFound, "no acquisition job available")
 	ErrJobKindConflict  = newKindedError(KindConflict, "acquisition job of a different kind is already in flight")
 	ErrSearchDegraded   = newKindedError(KindUnavailable, "search degraded: a query or source failed and nothing was found")
-	ErrEmptyFingerprint = newKindedError(KindInvalid, "fpcalc: empty fingerprint")
+	ErrEmptyFingerprint = newKindedError(KindInvalid, "empty fingerprint")
 
-	ErrIdentifyThrottled = newKindedError(KindUnavailable, "acoustid: throttled")
+	ErrIdentifyThrottled = newKindedError(KindUnavailable, "throttled")
 	ErrStoreUnavailable  = newKindedError(KindUnavailable, "the download store is unavailable, try again later")
 
 	ErrIllegalTransition  = music.ErrIllegalAcquisitionTransition

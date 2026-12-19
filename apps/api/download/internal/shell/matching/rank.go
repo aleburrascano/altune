@@ -34,7 +34,7 @@ type RankEvaluation struct {
 	IdentityScore     float64
 	MetadataRank      float64
 	QualifierDistance int
-	IsTopic           bool
+	IsOfficial        bool
 	ArtistMatch       bool
 	FeatureMatch      bool
 }
@@ -50,7 +50,7 @@ func evaluationOf(e entry) RankEvaluation {
 		IdentityScore:     math.Round(e.identityScore*identityScoreScale) / identityScoreScale,
 		MetadataRank:      math.Round(e.metadataRank*metadataRankScale) / metadataRankScale,
 		QualifierDistance: e.qualDistance,
-		IsTopic:           e.channelClass == ChannelTopic,
+		IsOfficial:        e.channelClass == ChannelOfficial,
 		ArtistMatch:       e.artistMatch,
 		FeatureMatch:      e.featMatch,
 	}
@@ -68,13 +68,13 @@ func Rank(track RankTrack, candidates []core.AudioCandidate) (ranked []core.Audi
 }
 
 type buckets struct {
-	resolved, topic, other []entry
-	evaluated              []RankEvaluation
+	resolved, official, other []entry
+	evaluated                 []RankEvaluation
 }
 
 func (b *buckets) place(track RankTrack, c core.AudioCandidate, maxViews int64) (RankRefusal, bool) {
 	if c.Unplayable != "" {
-		return RankRefusal{Candidate: c, Stage: unplayableStage(c.Unplayable), Reason: "soundcloud " + c.Unplayable}, false
+		return RankRefusal{Candidate: c, Stage: unplayableStage(c.Unplayable), Reason: c.UnplayableDetail}, false
 	}
 	e := score(track, c, maxViews)
 	b.evaluated = append(b.evaluated, evaluationOf(e))
@@ -98,8 +98,8 @@ func (b *buckets) placeUnresolved(track RankTrack, e entry) (RankRefusal, bool) 
 	}
 	e.isOtherVersion = len(qualifiers) > 0
 	switch e.channelClass {
-	case ChannelTopic:
-		b.topic = append(b.topic, e)
+	case ChannelOfficial:
+		b.official = append(b.official, e)
 	default:
 		b.other = append(b.other, e)
 	}
@@ -109,7 +109,7 @@ func (b *buckets) placeUnresolved(track RankTrack, e entry) (RankRefusal, bool) 
 func (b *buckets) ranked() []core.AudioCandidate {
 	var ranked []core.AudioCandidate
 	ranked = appendSorted(ranked, b.resolved, compareResolved)
-	ranked = appendSorted(ranked, b.topic, compareTopic)
+	ranked = appendSorted(ranked, b.official, compareOfficial)
 	return appendSorted(ranked, b.other, compareOther)
 }
 

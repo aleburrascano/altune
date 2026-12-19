@@ -71,7 +71,7 @@ func GradeWire(g Grade) (string, bool) {
 
 func SourceKindWire(k SourceKind) string {
 	switch k {
-	case ArtTrack:
+	case OfficialAudio:
 		return "official_art_track"
 	case LabelUpload, FanUpload, UserUpload:
 		return "upload"

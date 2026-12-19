@@ -17,8 +17,8 @@ import (
 const resolveLimit = 10
 
 var (
-	_ ports.RecordingResolver = (*MusicBrainzResolver)(nil)
-	_ ports.RecordingLookup   = (*MusicBrainzResolver)(nil)
+	_ ports.RecordingResolver = (*IdentityResolver)(nil)
+	_ ports.RecordingLookup   = (*IdentityResolver)(nil)
 )
 
 var ErrMissingResolverPort = errors.New("recording resolver: a required port is missing")
@@ -30,14 +30,14 @@ type ResolverPorts struct {
 	Rerecording ports.RerecordingLookup
 }
 
-type MusicBrainzResolver struct {
+type IdentityResolver struct {
 	search ports.RecordingSearch
 	isrc   ports.ISRCLookup
 	lookup ports.RecordingLookup
 	rerecordingFinder
 }
 
-func NewMusicBrainzResolver(p ResolverPorts) (*MusicBrainzResolver, error) {
+func NewIdentityResolver(p ResolverPorts) (*IdentityResolver, error) {
 	missing := []struct {
 		name string
 		gone bool
@@ -52,22 +52,22 @@ func NewMusicBrainzResolver(p ResolverPorts) (*MusicBrainzResolver, error) {
 			return nil, fmt.Errorf("%w: Ports.%s", ErrMissingResolverPort, port.name)
 		}
 	}
-	return &MusicBrainzResolver{search: p.Search, isrc: p.ISRC, lookup: p.Recording, rerecordingFinder: rerecordingFinder{rerecording: p.Rerecording}}, nil
+	return &IdentityResolver{search: p.Search, isrc: p.ISRC, lookup: p.Recording, rerecordingFinder: rerecordingFinder{rerecording: p.Rerecording}}, nil
 }
 
-func MustNewMusicBrainzResolver(p ResolverPorts) *MusicBrainzResolver {
-	r, err := NewMusicBrainzResolver(p)
+func MustNewIdentityResolver(p ResolverPorts) *IdentityResolver {
+	r, err := NewIdentityResolver(p)
 	if err != nil {
 		panic(err)
 	}
 	return r
 }
 
-func (r *MusicBrainzResolver) RecordingByMBID(ctx context.Context, mbid core.MBID) (core.RecordingFacts, bool, error) {
+func (r *IdentityResolver) RecordingByMBID(ctx context.Context, mbid core.MBID) (core.RecordingFacts, bool, error) {
 	return r.lookup.RecordingByMBID(ctx, mbid)
 }
 
-func (r *MusicBrainzResolver) Resolve(ctx context.Context, q music.RecordingIdentity) (core.ResolvedRecording, error) {
+func (r *IdentityResolver) Resolve(ctx context.Context, q music.RecordingIdentity) (core.ResolvedRecording, error) {
 	if q.RecordingMBID != "" {
 		return r.resolvePinned(ctx, q), nil
 	}
@@ -79,7 +79,7 @@ func (r *MusicBrainzResolver) Resolve(ctx context.Context, q music.RecordingIden
 	return anchored, nil
 }
 
-func (r *MusicBrainzResolver) resolvePinned(ctx context.Context, q music.RecordingIdentity) core.ResolvedRecording {
+func (r *IdentityResolver) resolvePinned(ctx context.Context, q music.RecordingIdentity) core.ResolvedRecording {
 	pin := core.MBID(q.RecordingMBID)
 	identity := r.pinnedIdentity(ctx, pin)
 	searched, err := r.resolveFromSearch(ctx, q)
@@ -97,7 +97,7 @@ func (r *MusicBrainzResolver) resolvePinned(ctx context.Context, q music.Recordi
 	return identity
 }
 
-func (r *MusicBrainzResolver) pinnedIdentity(ctx context.Context, pin core.MBID) core.ResolvedRecording {
+func (r *IdentityResolver) pinnedIdentity(ctx context.Context, pin core.MBID) core.ResolvedRecording {
 	identity := core.ResolvedRecording{MBID: pin, MBIDs: []core.MBID{pin}}
 	facts, found := r.pinnedFacts(ctx, pin)
 	if !found {
@@ -111,7 +111,7 @@ func (r *MusicBrainzResolver) pinnedIdentity(ctx context.Context, pin core.MBID)
 	return identity
 }
 
-func (r *MusicBrainzResolver) pinnedFacts(ctx context.Context, pin core.MBID) (core.RecordingFacts, bool) {
+func (r *IdentityResolver) pinnedFacts(ctx context.Context, pin core.MBID) (core.RecordingFacts, bool) {
 	facts, found, err := r.RecordingByMBID(ctx, pin)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.pinned_recording_lookup_failed", "pinned_mbid", pin, logging.KeyError, err)
@@ -123,7 +123,7 @@ func (r *MusicBrainzResolver) pinnedFacts(ctx context.Context, pin core.MBID) (c
 	return facts, found
 }
 
-func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, identity core.ResolvedRecording) core.ResolvedRecording {
+func (r *IdentityResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, identity core.ResolvedRecording) core.ResolvedRecording {
 	queried := music.KnownTrackLength(q.DurationSeconds)
 	lengthDisagrees := durationDisagrees(queried, identity.Duration)
 	identity.ReferenceDoubted = lengthDisagrees
@@ -143,7 +143,7 @@ func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.Recordin
 	return withReferenceSet(identity, identity.MBID, recordings)
 }
 
-func (r *MusicBrainzResolver) anchorToMismatchedISRC(ctx context.Context, q music.RecordingIdentity, identity core.ResolvedRecording, recordings []core.ISRCRecording) core.ResolvedRecording {
+func (r *IdentityResolver) anchorToMismatchedISRC(ctx context.Context, q music.RecordingIdentity, identity core.ResolvedRecording, recordings []core.ISRCRecording) core.ResolvedRecording {
 	identity.ReferenceDoubted = identity.ReferenceDoubted || identity.MBID != ""
 
 	chosen, ok := closestRecording(recordings, expectedLength(music.KnownTrackLength(q.DurationSeconds), identity.Duration))
@@ -208,7 +208,7 @@ func referenceSet(mbid core.MBID, recordings []core.ISRCRecording) []core.MBID {
 	return set
 }
 
-func (r *MusicBrainzResolver) isrcRecordings(ctx context.Context, isrc string) []core.ISRCRecording {
+func (r *IdentityResolver) isrcRecordings(ctx context.Context, isrc string) []core.ISRCRecording {
 	if isrc == "" {
 		return nil
 	}
@@ -251,7 +251,7 @@ func closestRecording(recordings []core.ISRCRecording, want music.TrackLength) (
 	return best, best.MBID != ""
 }
 
-func (r *MusicBrainzResolver) resolveFromSearch(ctx context.Context, q music.RecordingIdentity) (core.ResolvedRecording, error) {
+func (r *IdentityResolver) resolveFromSearch(ctx context.Context, q music.RecordingIdentity) (core.ResolvedRecording, error) {
 	if q.Title == "" || q.Artist == "" {
 		return core.ResolvedRecording{}, nil
 	}
@@ -266,7 +266,7 @@ func (r *MusicBrainzResolver) resolveFromSearch(ctx context.Context, q music.Rec
 	return toIdentity(best), nil
 }
 
-func (r *MusicBrainzResolver) searchTracks(ctx context.Context, q music.RecordingIdentity) ([]music.RecordingIdentity, error) {
+func (r *IdentityResolver) searchTracks(ctx context.Context, q music.RecordingIdentity) ([]music.RecordingIdentity, error) {
 	results, err := r.search.SearchRecordings(ctx, q.Artist+" "+q.Title, resolveLimit)
 	if err != nil {
 		return nil, fmt.Errorf("resolve recording: %w", err)

@@ -1,6 +1,8 @@
 package savedlink
 
 import (
+	"altune/api/download/internal/adapters/soundcloud"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
@@ -14,8 +16,6 @@ import (
 )
 
 const SourceName core.SourceName = "catalogpin"
-
-const pinnedProvider = core.ProviderSoundCloud
 
 type audioFetcher interface {
 	Download(ctx context.Context, url string, outDir string) (core.FetchedAudio, error)
@@ -114,7 +114,7 @@ func (s *Source) fileURL(ctx context.Context, pin core.CatalogSource) (string, b
 func soundCloudCandidates(ctx context.Context, req core.FindRequest) []core.AudioCandidate {
 	var pinned []core.AudioCandidate
 	for _, pin := range req.CatalogSources {
-		if pin.Provider != string(pinnedProvider) || !usablePinURL(ctx, req, pin) {
+		if pin.Provider != string(soundcloud.Provider) || !usablePinURL(ctx, req, pin) {
 			continue
 		}
 		pinned = append(pinned, pinnedCandidate(req, pin.URL))
@@ -141,10 +141,11 @@ func usablePinURL(ctx context.Context, req core.FindRequest, pin core.CatalogSou
 
 func pinnedCandidate(req core.FindRequest, pinURL string) core.AudioCandidate {
 	return core.AudioCandidate{
-		URL:     pinURL,
-		Title:   req.Title,
-		Artists: []string{req.Artist},
-		Kind:    core.KindCatalogPin,
+		URL:       pinURL,
+		SourceKey: sourcekey.Of(pinURL),
+		Title:     req.Title,
+		Artists:   []string{req.Artist},
+		Kind:      core.KindCatalogPin,
 	}
 }
 
@@ -161,8 +162,7 @@ func isHTTPSURL(rawURL string) bool {
 }
 
 func isSoundCloudURL(rawURL string) bool {
-	host := httpsHost(rawURL)
-	return host == "soundcloud.com" || strings.HasSuffix(host, ".soundcloud.com")
+	return soundcloud.IsHost(httpsHost(rawURL))
 }
 
 func (s *Source) Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {

@@ -5,6 +5,8 @@ import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/savedlink"
+	"altune/api/download/internal/adapters/sourcekey"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
@@ -363,7 +365,7 @@ func TestExecute_FailureReasonResolvesToSpecificMessage(t *testing.T) {
 }
 
 func inPlaceMatch(recordings ...core.LinkedRecording) core.RecordingMatch {
-	return core.RecordingMatch{AcoustID: "ac-1", Results: []core.AcoustIDResult{{ID: "ac-1", Score: 0.97, Recordings: recordings}}}
+	return core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{{ID: "ac-1", Score: 0.97, Recordings: recordings}}}
 }
 
 type stubResolver struct {
@@ -825,7 +827,7 @@ func seeding(prior []core.PriorRejection) func(*memory.RejectionRepo, ids.TrackI
 func priorRejectionsOnTheRunsBasis(urls ...string) []core.PriorRejection {
 	prior := make([]core.PriorRejection, len(urls))
 	for i, u := range urls {
-		prior[i] = core.PriorRejection{SourceKey: core.SourceKey(u), Basis: &core.RejectionBasis{}}
+		prior[i] = core.PriorRejection{SourceKey: sourcekey.Of(u), Basis: &core.RejectionBasis{}}
 	}
 	return prior
 }
@@ -901,7 +903,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 		t.Fatalf("download attempts = %v, the search-length candidate must never be downloaded", searcher.DownloadURLs)
 	}
 	recorded := store.Recorded()
-	if len(recorded) != 1 || recorded[0].Reason != "duration" || recorded[0].SourceKey != core.SourceKey(downloaded.URL) {
+	if len(recorded) != 1 || recorded[0].Reason != "duration" || recorded[0].SourceKey != sourcekey.Of(downloaded.URL) {
 		t.Fatalf("recorded = %+v, want only the probed duration rejection for %q", recorded, downloaded.URL)
 	}
 	if got := recorded[0].TrackID; got != track.ID {
@@ -933,7 +935,7 @@ func retryOnALength(t *testing.T, prior []core.PriorRejection, urls ...string) (
 }
 
 func priorRejectionOn(url string, basis *core.RejectionBasis) []core.PriorRejection {
-	return []core.PriorRejection{{SourceKey: core.SourceKey(url), Basis: basis}}
+	return []core.PriorRejection{{SourceKey: sourcekey.Of(url), Basis: basis}}
 }
 
 func TestExecute_APriorRejectionJudgedOnAnotherLengthIsRetried(t *testing.T) {
@@ -1016,7 +1018,7 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
-	track.RejectedSourceKeys = []string{core.SourceKey("https://youtube.com/watch?v=earlier0000")}
+	track.RejectedSourceKeys = []string{sourcekey.Of("https://youtube.com/watch?v=earlier0000")}
 	ledger.Seed(track)
 	store := newFakeAudioStore()
 	store.stored["u/a/b/c.mp3"] = true
@@ -1209,7 +1211,7 @@ func (s *brokenArtTrackSource) Find(_ context.Context, _ core.FindRequest) ([]co
 	return []core.AudioCandidate{downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=artTrackAAA",
 		downloadtest.WithTitle("Blinding Lights"),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)}, nil
 }
 
@@ -1334,7 +1336,7 @@ func (i *contentRecordingIdentifier) Identify(_ context.Context, path string, _ 
 	defer i.mu.Unlock()
 	i.contents = append(i.contents, string(data))
 	if string(data) == "original bytes" {
-		return core.RecordingMatch{AcoustID: core.AcoustID(i.storedID)}, nil
+		return core.RecordingMatch{FingerprintID: core.FingerprintID(i.storedID)}, nil
 	}
 	return core.RecordingMatch{}, nil
 }
@@ -1547,9 +1549,9 @@ func storesBytes(store *bytesAudioStore, want string) bool {
 func TestExecuteReplace_TheCurrentFileIsFoundByFingerprint(t *testing.T) {
 	source := sameLengthUploads()
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-		"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
+		"original bytes":         {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"the current file again": {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"another upload":         {FingerprintID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
 	}}
 
 	store, err := replaceOfAnUnknownSource(t, source, identifier,
@@ -1579,7 +1581,7 @@ func TestExecuteReplace_NoFingerprintExcludesNothing(t *testing.T) {
 		},
 		"AcoustID has no id for the stored file": {
 			readerFor:  storedBytes,
-			wantLogged: "AcoustID returned no id for the stored file",
+			wantLogged: "the fingerprint lookup returned no id for the stored file",
 		},
 		"no stored-audio reader is wired": {
 			wantLogged: "no stored-audio reader or identifier is wired",
@@ -1589,8 +1591,8 @@ func TestExecuteReplace_NoFingerprintExcludesNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			source := sameLengthUploads()
 			identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-				"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-				"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
+				"the current file again": {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+				"another upload":         {FingerprintID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
 			}}
 			logs := logging.CaptureText(t, slog.LevelInfo)
 
@@ -1629,8 +1631,8 @@ func TestExecuteReplace_AnOutageWithOnlyTheCurrentFileLeftIsSourceUnavailableAnd
 	}
 	rejections := memory.NewRejectionRepo(clock.Now, trackId)
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"original bytes":         {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"the current file again": {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
 	}}
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(outageSource(), healthy), store,
 		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: recordingMBID, Duration: music.KnownTrackLength(112)}}),
@@ -1654,9 +1656,9 @@ func TestExecuteReplace_TheCurrentFileIsFoundWithoutAResolvedRecording(t *testin
 	seedUnknownSourceTrack(t, ledger, userId, trackId)
 	source := sameLengthUploads()
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file"},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file"},
-		"another upload":         {AcoustID: "acoustid-of-another-upload"},
+		"original bytes":         {FingerprintID: "acoustid-of-the-stored-file"},
+		"the current file again": {FingerprintID: "acoustid-of-the-stored-file"},
+		"another upload":         {FingerprintID: "acoustid-of-another-upload"},
 	}}
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(source), store,
 		withServiceResolver(&stubResolver{}), withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store}))
@@ -1795,7 +1797,7 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 		inWindow bool
 	}{
 		{"the stored source goes in the first window", nil, true},
-		{"a rejected stored source is never tried", []string{core.SourceKey(storedSource)}, false},
+		{"a rejected stored source is never tried", []string{sourcekey.Of(storedSource)}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1811,7 +1813,7 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 					downloadtest.WithTitle("Blinding Lights"),
 					downloadtest.WithChannel("The Weeknd"),
 					downloadtest.WithArtists([]string{"The Weeknd"}),
-					downloadtest.WithKind(core.KindArtTrack),
+					downloadtest.WithKind(core.KindOfficialAudio),
 					downloadtest.WithSource("fake"),
 				))
 			}
@@ -1842,7 +1844,7 @@ func TestExecuteReplace_NeverOffersTheCurrentSourceAsTheKnownOne(t *testing.T) {
 	rival := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=aaaaaaaaaaa",
 		downloadtest.WithTitle("Blinding Lights"),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"The Weeknd"}),
 		downloadtest.WithSource("fake"),
 	)
@@ -2023,8 +2025,8 @@ func TestExecute_APriorRejectionAppliesOnlyWhileTheLengthIsWithinTheAuthoritativ
 
 func TestExecute_AStaleRejectionDoesNotReviveASourceRejectedOnTheSameBasis(t *testing.T) {
 	prior := []core.PriorRejection{
-		{SourceKey: core.SourceKey(drmURL), Basis: &core.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID}},
-		{SourceKey: core.SourceKey(otherURL), Basis: &core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID}},
+		{SourceKey: sourcekey.Of(drmURL), Basis: &core.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID}},
+		{SourceKey: sourcekey.Of(otherURL), Basis: &core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID}},
 	}
 
 	searcher := retryWithBasis(t, 200, core.ResolvedRecording{MBID: runMBID}, prior, drmURL, otherURL)
@@ -2386,7 +2388,7 @@ func (audioOnlyOfTheStoredSource) Find(_ context.Context, _ core.FindRequest) ([
 		downloadtest.WithTitle("Blinding Lights"),
 		downloadtest.WithChannel("The Weeknd - Topic"),
 		downloadtest.WithCategories([]string{"Music"}),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithDuration(200),
 	)}, nil
 }
@@ -2733,7 +2735,7 @@ func TestRerecording_AGatedUpgradeNeverTakesARerecording(t *testing.T) {
 func TestRerecording_TheSecondSearchCarriesNoPinOrKnownURLOfTheOriginal(t *testing.T) {
 	pins := []core.CatalogSource{
 		{Provider: "soundcloud", ExternalID: "reckless", URL: "https://soundcloud.com/bryanadams/its-only-love"},
-		{Provider: string(core.ProviderYouTube), ExternalID: "recklessIOL"},
+		{Provider: string(youtube.Provider), ExternalID: "recklessIOL"},
 	}
 	golden := seedItsOnlyLove(t, 0, pins)
 	sources := &itsOnlyLoveSources{}
@@ -2798,7 +2800,7 @@ func TestRerecording_EachPassRemembersItsRejectionsOnItsOwnBasis(t *testing.T) {
 
 		var drm []core.CandidateRejectionRecord
 		for _, rec := range rejections.Recorded() {
-			if rec.SourceKey == core.SourceKey(recklessDRMURL) {
+			if rec.SourceKey == sourcekey.Of(recklessDRMURL) {
 				drm = append(drm, rec)
 			}
 		}
@@ -3414,7 +3416,7 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 	doubtedIdentity := identity
 	doubtedIdentity.ReferenceDoubted = true
 	fingerprinted := func() *identifier {
-		return &identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: []core.AcoustIDResult{
+		return &identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{
 			{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: recording}}},
 		}}}
 	}

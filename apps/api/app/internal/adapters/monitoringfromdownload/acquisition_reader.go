@@ -37,7 +37,7 @@ func (r acquisitionReader) Status(ctx context.Context) monitoring.DownloadStatus
 }
 
 func observeTools(v download.Verification) monitoring.AcquisitionTools {
-	return monitoring.AcquisitionTools{Ffprobe: v.Ffprobe, Ffmpeg: v.Ffmpeg, Fpcalc: v.Fpcalc, YtDlp: v.YtDlp}
+	return monitoring.AcquisitionTools{Ffprobe: v.Ffprobe, Ffmpeg: v.Ffmpeg, Fpcalc: v.Fpcalc, YtDlp: v.Downloader}
 }
 
 func observeJobs(jobs []download.JobRecord) []monitoring.AcquisitionJob {
