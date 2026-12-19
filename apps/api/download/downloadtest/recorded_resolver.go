@@ -2,14 +2,14 @@ package downloadtest
 
 import (
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/music"
 	"context"
 	"slices"
 )
 
-func RecordedResolver(hits []music.RecordingIdentity, isrcRecordings []domain.ISRCRecording, pinned *domain.RecordingFacts) *service.MusicBrainzResolver {
-	return service.MustNewMusicBrainzResolver(service.ResolverPorts{
+func RecordedResolver(hits []music.RecordingIdentity, isrcRecordings []domain.ISRCRecording, pinned *domain.RecordingFacts) *pipeline.MusicBrainzResolver {
+	return pipeline.MustNewMusicBrainzResolver(pipeline.ResolverPorts{
 		Search:      recordedSearch(hits),
 		ISRC:        recordedISRCLookup(isrcRecordings),
 		Recording:   recordedLookupOf(pinned),

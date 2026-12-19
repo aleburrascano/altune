@@ -6,7 +6,7 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -35,30 +35,57 @@ type RecordingPorts struct {
 }
 
 func AcquireWithNoSource(ctx context.Context, ledger *memory.Ledger, recording RecordingPorts, userID ids.UserId, trackID ids.TrackId) error {
-	svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(), memory.NewAudioStore(), scratchfiles.New(),
-		service.VerificationPorts{
-			Identifier:      memory.NoopAudioIdentifier(),
-			RecordingLookup: recording.Lookup,
-			Rerecordings:    recording.Rerecordings,
-			Previews:        memory.NoopPreviewMatcher(),
-			Recordings:      recording.Resolver,
-		}, service.StagePorts{
-			Prober:        SilentAudioProber(),
-			Tagger:        memory.NoopAudioTagger(),
-			Rejections:    memory.NoopRejectionStore(),
-			StoredAudio:   memory.NoopStoredAudioReader(),
-			Orphans:       service.MustDirectDeleteOrphans(memory.NewAudioStore()),
-			Skips:         memory.NoopVerifySkipRecorder(),
-			Evidence:      evidence.NewCodec(),
-			Events:        events.NoopPublisher(),
-			DownloadLimit: service.Unlimited(),
-			Observer:      service.NoObserver(),
-			Sleep:         clock.Sleep,
-			Now:           clock.Now,
-			Unit:          random.Real,
-		}, service.DefaultAcquireSettings())
+	verification := VerificationPorts()
+	verification.RecordingLookup, verification.Rerecordings, verification.Recordings = recording.Lookup, recording.Rerecordings, recording.Resolver
+	svc := NewAcquisitionServices(ledger, pipeline.NewSourceRegistry(), memory.NewAudioStore(), scratchfiles.New(), verification, StagePorts(), pipeline.DefaultAcquireSettings())
 	if err := svc.Execute(ctx, domain.AcquisitionJob{UserID: userID, TrackID: trackID}); err != nil {
 		return fmt.Errorf("execute the acquisition job: %w", err)
 	}
 	return nil
+}
+
+func VerificationPorts() pipeline.VerificationPorts {
+	return pipeline.VerificationPorts{
+		Identifier:      memory.NoopAudioIdentifier(),
+		RecordingLookup: memory.NoopRecordingLookup(),
+		Rerecordings:    memory.NoopRerecordingFinder(),
+		Previews:        memory.NoopPreviewMatcher(),
+		Recordings:      memory.NoopRecordingResolver(),
+	}
+}
+
+type AcquisitionServices struct {
+	*pipeline.AcquireTrackAudioService
+	*pipeline.ReplaceService
+}
+
+func NewAcquisitionServices(
+	ledger ports.LibraryTracks,
+	sources *pipeline.SourceRegistry,
+	audioStore ports.AudioWriter,
+	workspace ports.ScratchFolder,
+	verification pipeline.VerificationPorts,
+	stages pipeline.StagePorts,
+	settings pipeline.AcquireSettings,
+) *AcquisitionServices {
+	acquire := pipeline.MustNewAcquireTrackAudioService(ledger, sources, audioStore, workspace, verification, stages, settings)
+	return &AcquisitionServices{AcquireTrackAudioService: acquire, ReplaceService: pipeline.NewReplaceService(acquire)}
+}
+
+func StagePorts() pipeline.StagePorts {
+	return pipeline.StagePorts{
+		Prober:        SilentAudioProber(),
+		Tagger:        memory.NoopAudioTagger(),
+		Rejections:    memory.NoopRejectionStore(),
+		StoredAudio:   memory.NoopStoredAudioReader(),
+		Orphans:       pipeline.MustDirectDeleteOrphans(memory.NewAudioStore()),
+		Skips:         memory.NoopVerifySkipRecorder(),
+		Evidence:      evidence.NewCodec(),
+		Events:        events.NoopPublisher(),
+		DownloadLimit: pipeline.Unlimited(),
+		Observer:      pipeline.NoObserver(),
+		Sleep:         clock.Sleep,
+		Now:           clock.Now,
+		Unit:          random.Real,
+	}
 }

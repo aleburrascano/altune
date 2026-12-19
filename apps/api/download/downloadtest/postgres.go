@@ -2,7 +2,7 @@ package downloadtest
 
 import (
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/clock"
 )
 
@@ -13,7 +13,7 @@ func NewPostgresJobQueue(db ports.Database, requeuer ports.QueueTracks) Download
 }
 
 func MustNewPostgresInPlaceRecorder(db ports.Database, verdicts ports.InPlaceVerdicts) ports.InPlaceStore {
-	recorder, err := service.NewInPlaceRecorder(verdicts, db.Upgrades())
+	recorder, err := pipeline.NewInPlaceRecorder(verdicts, db.Upgrades())
 	if err != nil {
 		panic(err)
 	}

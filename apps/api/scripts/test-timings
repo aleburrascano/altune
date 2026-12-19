@@ -10,7 +10,6 @@
 ./download/internal/adapters/persistence 16
 ./platform/eventstream/internal/adapters/handler 16
 ./shared/logging 15
-./download/internal/service 13
 ./platform/auth/internal/adapters/tokenverify 13
 ./shared/database 12
 ./overseer/internal/adapters/history 10
@@ -24,8 +23,10 @@
 ./playback/internal/adapters/persistence 7
 ./search/internal/adapters/cache 7
 ./shared/apispec 7
+./download/internal/service/jobs 7
 ./search/internal/service 6
 ./shared/redis 6
+./download/internal/service/pipeline 6
 ./app/internal/adapters/downloadfromlibrary 5
 ./platform/outbound/internal/adapters/youtubemusic 5
 ./search/internal/adapters/artworkfallback 5

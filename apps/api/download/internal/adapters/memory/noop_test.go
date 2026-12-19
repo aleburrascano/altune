@@ -6,7 +6,7 @@ import (
 	"altune/api/download/internal/adapters/previewcheck"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -17,7 +17,7 @@ import (
 
 func resolverWithNoData(t *testing.T) ports.RecordingResolver {
 	t.Helper()
-	resolver, err := service.NewMusicBrainzResolver(service.ResolverPorts{
+	resolver, err := pipeline.NewMusicBrainzResolver(pipeline.ResolverPorts{
 		Search:      downloadtest.SilentRecordingSearch(),
 		ISRC:        memory.NoopISRCLookup(),
 		Recording:   memory.NoopRecordingLookup(),

@@ -6,7 +6,7 @@ import (
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/jobs"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
@@ -144,9 +144,9 @@ func TestPostgresJobQueue_ConcurrentClaimersNeverDoubleClaim(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	ctx := t.Context()
 
-	const jobs = 12
-	tracks := make(map[ids.TrackId]bool, jobs)
-	for range jobs {
+	const queued = 12
+	tracks := make(map[ids.TrackId]bool, queued)
+	for range queued {
 		track := insertPendingTrack(t, pool, clock.Now().Add(-time.Second))
 		tracks[track.ID] = false
 	}
@@ -154,7 +154,7 @@ func TestPostgresJobQueue_ConcurrentClaimersNeverDoubleClaim(t *testing.T) {
 	var mu sync.Mutex
 	var claimed atomic.Int32
 	wg := timingtest.NewGroup(t)
-	for range jobs * 2 {
+	for range queued * 2 {
 		wg.Go(t.Context(), func() {
 			queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
 			job, err := queue.Claim(ctx, 2*time.Minute)
@@ -180,8 +180,8 @@ func TestPostgresJobQueue_ConcurrentClaimersNeverDoubleClaim(t *testing.T) {
 	}
 	wg.Wait()
 
-	if got := claimed.Load(); got != jobs {
-		t.Errorf("claimed = %d, want %d (every job claimed exactly once)", got, jobs)
+	if got := claimed.Load(); got != queued {
+		t.Errorf("claimed = %d, want %d (every job claimed exactly once)", got, queued)
 	}
 }
 
@@ -669,8 +669,8 @@ func TestPostgresJobQueue_PanickedJobRowIsNotClaimableAgainImmediately(t *testin
 	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
 	track := insertPendingTrack(t, pool, clock.Now().Add(-time.Second))
 	acq := &panickingAcquirer{}
-	scheduler := service.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
-		service.SchedulerSettings{PollInterval: 5 * time.Millisecond})
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
+		jobs.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
@@ -1182,8 +1182,8 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 		t.Fatalf("set run attempts: %v", err)
 	}
 	acq := &panickingAcquirer{}
-	scheduler := service.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
-		service.SchedulerSettings{PollInterval: 5 * time.Millisecond})
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
+		jobs.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
@@ -1214,8 +1214,8 @@ func TestPostgresJobQueue_APanickingReplaceBelowTheRunCapIsRetriedAfterItsBackof
 		t.Fatalf("Enqueue = %v", err)
 	}
 	acq := &panickingAcquirer{}
-	scheduler := service.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
-		service.SchedulerSettings{PollInterval: 5 * time.Millisecond})
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
+		jobs.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
@@ -1297,10 +1297,10 @@ func TestPostgresJobQueue_SettledReplaceLeavesNoJobKindBehind(t *testing.T) {
 	}
 }
 
-func integrationSchedulerPorts(queue ports.DownloadQueue) service.SchedulerPorts {
-	return service.SchedulerPorts{
-		Queue:               service.QueueOf(queue),
-		Upgrades:            service.NoUpgradeLane(),
+func integrationSchedulerPorts(queue ports.DownloadQueue) jobs.SchedulerPorts {
+	return jobs.SchedulerPorts{
+		Queue:               jobs.QueueOf(queue),
+		Upgrades:            jobs.NoUpgradeLane(),
 		Notifier:            memory.NewDatabase(clock.Now).JobNotifier(clock.Sleep),
 		Outcomes:            memory.NewDatabase(clock.Now).Outcomes(),
 		Events:              events.NoopPublisher(),

@@ -4,7 +4,7 @@ import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/jobs"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
@@ -74,10 +74,10 @@ func TestPostgresCooldownStore_SurvivesRestart(t *testing.T) {
 	track := insertFailedTrack(t, first)
 	ctx := t.Context()
 
-	if err := service.NewRetryAdmission(persistence.NewPostgresCooldownStore(first)).Admit(ctx, track, queued); err != nil {
+	if err := jobs.NewRetryAdmission(persistence.NewPostgresCooldownStore(first)).Admit(ctx, track, queued); err != nil {
 		t.Fatalf("first Admit = %v, want nil", err)
 	}
-	err := service.NewRetryAdmission(persistence.NewPostgresCooldownStore(second)).Admit(ctx, track, queued)
+	err := jobs.NewRetryAdmission(persistence.NewPostgresCooldownStore(second)).Admit(ctx, track, queued)
 	if !errors.Is(err, domain.ErrCooldownActive) {
 		t.Errorf("Admit from restarted process = %v, want ErrCooldownActive", err)
 	}

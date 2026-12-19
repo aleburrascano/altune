@@ -71,3 +71,16 @@ func WithAlbum(album string) CandidateOption {
 func WithKind(kind domain.CandidateKind) CandidateOption {
 	return func(c *domain.AudioCandidate) { c.Kind = kind }
 }
+
+func BlindingLightsAt(urls ...string) []domain.AudioCandidate {
+	out := make([]domain.AudioCandidate, 0, len(urls))
+	for _, url := range urls {
+		out = append(out, Candidate(
+			url,
+			WithTitle("Blinding Lights"),
+			WithChannel("The Weeknd - Topic"),
+			WithCategories([]string{"Music"}),
+		))
+	}
+	return out
+}

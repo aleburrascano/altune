@@ -15,8 +15,9 @@ import (
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/jobs"
 	"altune/api/download/internal/service/matching"
+	"altune/api/download/internal/service/pipeline"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/clock"
@@ -156,7 +157,7 @@ type Module struct {
 	outcomes   ports.RetentionPruner
 	rejections ports.RetentionPruner
 	unqueued   ports.UnqueuedTrackFinder
-	relay      *service.EventRelay
+	relay      *jobs.EventRelay
 	sentEvents ports.RetentionPruner
 	now        clock.Func
 }
@@ -203,25 +204,25 @@ func (m *Module) PlanUpgrades() (plan func(context.Context) error, every time.Du
 func (m *Module) HasSourceChecks() bool { return len(m.checks) > 0 }
 
 func (m *Module) CheckSources(ctx context.Context) error {
-	if err := service.RunChecks(ctx, m.now, m.checks); err != nil {
+	if err := jobs.RunChecks(ctx, m.now, m.checks); err != nil {
 		return fmt.Errorf("run source canary checks: %w", err)
 	}
 	return nil
 }
 
 func (m *Module) PruneAcquisitionRows(ctx context.Context) error {
-	return service.PruneAcquisitionRows(m.outcomes, m.rejections, m.sentEvents, m.now)(ctx)
+	return jobs.PruneAcquisitionRows(m.outcomes, m.rejections, m.sentEvents, m.now)(ctx)
 }
 
 func New(ctx context.Context, d Deps) (*Module, error) {
 	if err := d.validate(); err != nil {
 		return nil, err
 	}
-	service.SweepStaleTempDirs(ctx, scratchfiles.New(), d.Now)
+	pipeline.SweepStaleTempDirs(ctx, scratchfiles.New(), d.Now)
 
 	outcomes, rejections := d.Database.Retention()
 	outbox := d.Database.EventOutbox()
-	relay, err := service.NewEventRelay(outbox, d.PipelineEvents, d.Now)
+	relay, err := jobs.NewEventRelay(outbox, d.PipelineEvents, d.Now)
 	if err != nil {
 		return nil, fmt.Errorf("build the pipeline event relay: %w", err)
 	}
@@ -275,7 +276,7 @@ type RecordingResolution interface {
 }
 
 func NewRecordingResolver(p RecordingResolverPorts) (RecordingResolution, error) {
-	resolver, err := service.NewMusicBrainzResolver(service.ResolverPorts(p))
+	resolver, err := pipeline.NewMusicBrainzResolver(pipeline.ResolverPorts(p))
 	if err != nil {
 		return nil, fmt.Errorf("build the recording resolver: %w", err)
 	}
@@ -374,12 +375,12 @@ func ytDlpChecks(p sourceProbes) []ports.SourceCheck {
 }
 
 type acquisitionWorker struct {
-	*service.AcquireTrackAudioService
-	*service.ReplaceService
+	*pipeline.AcquireTrackAudioService
+	*pipeline.ReplaceService
 }
 
-func acquireSettings(cfg Settings) service.AcquireSettings {
-	settings := service.DefaultAcquireSettings()
+func acquireSettings(cfg Settings) pipeline.AcquireSettings {
+	settings := pipeline.DefaultAcquireSettings()
 	settings.SupersededAudioGrace = cfg.AcquisitionSupersededAudioGrace
 	settings.StoreKeyPrefix = cfg.AudioKeyPrefix
 	settings.ConfidenceFloor = cfg.AcquisitionConfidenceFloor
@@ -392,28 +393,28 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
-	ledger, err := service.NewTrackLedger(d.Library, upgrades, evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades, evidence.NewCodec())
 	if err != nil {
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}
-	skips := &service.VerifySkipCounter{}
+	skips := &jobs.VerifySkipCounter{}
 	prober := ytdlp.MustNewFfprobeProber(cfg.FFmpegLocation, skips, ytdlp.ProberSettings{})
 	tools.Ffprobe, tools.Ffmpeg = prober.Available()
 	health, identifier, storedAudio := fingerprinting(ctx, d, &tools)
 
-	acquireSvc := service.MustNewAcquireTrackAudioService(
+	acquireSvc := pipeline.MustNewAcquireTrackAudioService(
 		ledger,
-		service.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...),
+		pipeline.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...),
 		d.AudioStore,
 		scratchfiles.New(),
-		service.VerificationPorts{
+		pipeline.VerificationPorts{
 			Identifier:      identifier,
 			RecordingLookup: d.RecordingLookup,
 			Rerecordings:    d.Rerecordings,
 			Previews:        upgradePreviewMatcher(d),
 			Recordings:      d.RecordingResolver,
 		},
-		service.StagePorts{
+		pipeline.StagePorts{
 			Prober:        prober,
 			Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
 			Rejections:    d.Database.Rejections(),
@@ -422,39 +423,39 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 			Skips:         skips,
 			Evidence:      evidence.NewCodec(),
 			Events:        d.Events,
-			DownloadLimit: service.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
-			Observer:      service.NoObserver(),
+			DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
+			Observer:      pipeline.NoObserver(),
 			Sleep:         d.Sleep,
 			Now:           d.Now,
 			Unit:          d.Random,
 		},
 		acquireSettings(cfg),
 	)
-	replaceSvc := service.NewReplaceService(acquireSvc)
-	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, service.NewInPlaceChecker(acquireSvc))
+	replaceSvc := pipeline.NewReplaceService(acquireSvc)
+	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, pipeline.NewInPlaceChecker(acquireSvc))
 	if err != nil {
 		return nil, err
 	}
-	scheduler := service.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, d.Now,
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, d.Now,
 		schedulerPorts(d, ledger, lane, skips, health, tools),
-		service.SchedulerSettings{
+		jobs.SchedulerSettings{
 			Paused:      cfg.AcquisitionPaused,
 			DrainBudget: time.Duration(cfg.AcquisitionDrainBudgetSeconds) * time.Second,
 		},
 	)
 	m.downloads = scheduler
-	m.requeue = service.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
+	m.requeue = jobs.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
 	m.routes = handler.NewRoutes(
-		handler.NewRetryHandler(ledger, scheduler, service.NewRetryAdmission(d.Database.Cooldowns())),
-		handler.NewReacquireHandler(ledger, scheduler, service.NewReacquireAdmission(d.Database.Cooldowns())),
+		handler.NewRetryHandler(ledger, scheduler, jobs.NewRetryAdmission(d.Database.Cooldowns())),
+		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns())),
 		d.Now,
 	)
-	planner := service.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
+	planner := jobs.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
 	if fingerprintingOn(cfg) {
 		planner = planner.CheckingUploads()
 	}
 	m.plan = planner.UpgradingFrom(d.Library).RescuingLowBitrate(cfg.AcquisitionLowBitrateFloorKbps).PlanNext
-	m.planEvery = service.PlanInterval(cfg.AcquisitionUpgradePerHour)
+	m.planEvery = jobs.PlanInterval(cfg.AcquisitionUpgradePerHour)
 	return m, nil
 }
 
@@ -480,40 +481,40 @@ func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
 
 func fingerprintingOn(cfg Settings) bool { return cfg.AcoustIDAPIKey != "" }
 
-func inPlaceCheck(d Deps, checker *service.InPlaceChecker, recorder ports.InPlaceStore) (service.InPlace, error) {
+func inPlaceCheck(d Deps, checker *pipeline.InPlaceChecker, recorder ports.InPlaceStore) (pipeline.InPlace, error) {
 	if !fingerprintingOn(d.Settings) {
-		return service.NoInPlaceCheck(), nil
+		return pipeline.NoInPlaceCheck(), nil
 	}
-	inPlace, err := service.InPlaceCheckOf(checker, recorder, d.Settings.AcquisitionUpgradeVerifyPerHour, d.Now, d.Sleep)
+	inPlace, err := pipeline.InPlaceCheckOf(checker, recorder, d.Settings.AcquisitionUpgradeVerifyPerHour, d.Now, d.Sleep)
 	if err != nil {
-		return service.InPlace{}, fmt.Errorf("build the in-place check: %w", err)
+		return pipeline.InPlace{}, fmt.Errorf("build the in-place check: %w", err)
 	}
 	return inPlace, nil
 }
 
-func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks, replace *service.ReplaceService, checker *service.InPlaceChecker) (service.UpgradeLane, error) {
+func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks, replace *pipeline.ReplaceService, checker *pipeline.InPlaceChecker) (jobs.UpgradeLane, error) {
 	cfg := d.Settings
 	if cfg.AcquisitionUpgradeConcurrency < 1 {
-		return service.NoUpgradeLane(), nil
+		return jobs.NoUpgradeLane(), nil
 	}
-	recorder, err := service.NewInPlaceRecorder(d.InPlaceVerdicts, store)
+	recorder, err := pipeline.NewInPlaceRecorder(d.InPlaceVerdicts, store)
 	if err != nil {
-		return service.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
+		return jobs.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
 	}
 	inPlace, err := inPlaceCheck(d, checker, recorder)
 	if err != nil {
-		return service.UpgradeLane{}, err
+		return jobs.UpgradeLane{}, err
 	}
-	runner := service.MustNewRunner(ledger, replace, store, evidence.NewCodec(),
-		service.RunnerConfig{
+	runner := pipeline.MustNewRunner(ledger, replace, store, evidence.NewCodec(),
+		pipeline.RunnerConfig{
 			MaxTries:            cfg.AcquisitionUpgradeMaxTries,
 			LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,
 		}, inPlace)
-	return service.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
+	return jobs.MustUpgradeLaneOf(runner, cfg.AcquisitionUpgradeConcurrency), nil
 }
 
-func schedulerPorts(d Deps, ledger ports.QueueTracks, lane service.UpgradeLane, skips *service.VerifySkipCounter, health *matching.FingerprintHealth, tools domain.Verification) service.SchedulerPorts {
-	return service.SchedulerPorts{
+func schedulerPorts(d Deps, ledger ports.QueueTracks, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools domain.Verification) jobs.SchedulerPorts {
+	return jobs.SchedulerPorts{
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,
 		Notifier:            d.Database.JobNotifier(d.Sleep),

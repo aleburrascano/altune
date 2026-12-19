@@ -4,7 +4,7 @@ import (
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/domain"
-	"altune/api/download/internal/service"
+	"altune/api/download/internal/service/jobs"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -35,8 +35,8 @@ func TestRoutes_BoundedMountsReacquireAndRetry(t *testing.T) {
 	repo := memory.NewLedger()
 	store := memory.MustNewCooldownStore(clock.Now)
 	rt := handler.NewRoutes(
-		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
-		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),
+		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store)),
+		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store)),
 		clock.Now,
 	)
 
@@ -92,8 +92,8 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	repo := memory.NewLedger()
 	store := memory.MustNewCooldownStore(clock.Now)
 	rt := handler.NewRoutes(
-		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
-		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),
+		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store)),
+		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store)),
 		clock.Now,
 	)
 	r := chi.NewRouter()
@@ -131,8 +131,8 @@ func TestRoutes_TheThirtyFirstQuickRetryOrReacquireOfOneUserIsRefused(t *testing
 	store := memory.MustNewCooldownStore(clock.Now)
 	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	rt := handler.NewRoutes(
-		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
-		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),
+		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store)),
+		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store)),
 		func() time.Time { return now },
 	)
 	r := chi.NewRouter()

@@ -24,7 +24,7 @@ func correlationMintHome(m dsl.Matcher) {
 
 func correlationSetHome(m dsl.Matcher) {
 	m.Match(`logging.ContextWithCorrelationID($*_)`).
-		Where(!m.File().PkgPath.Matches(`/shared/(httpserver|background|logging)$|/download/internal/(service|adapters/persistence)$|test$`)).
+		Where(!m.File().PkgPath.Matches(`/shared/(httpserver|background|logging)$|/download/internal/(service/jobs|adapters/persistence)$|test$`)).
 		Report("bind a correlation id to a context only where a journey starts or resumes (httpserver.CorrelationID, background.RunJob, the download job runner and queue); anywhere else it replaces the id the caller carries")
 }
 
