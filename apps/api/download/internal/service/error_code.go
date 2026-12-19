@@ -93,8 +93,6 @@ func foundNoSource(err error) bool {
 		music.FailureStorageFailed,
 		music.FailureAcquisitionCancelled,
 		music.FailureAcquisitionFailed,
-		music.FailureYtdlpError,
-		music.FailureAcquisitionInterrupted,
 		music.FailureAcquisitionRefused:
 		return false
 	}
@@ -110,8 +108,6 @@ func noSourceHasIt(err error) bool {
 		music.FailureStorageFailed,
 		music.FailureAcquisitionCancelled,
 		music.FailureAcquisitionFailed,
-		music.FailureYtdlpError,
-		music.FailureAcquisitionInterrupted,
 		music.FailureAcquisitionRefused:
 		return false
 	}
