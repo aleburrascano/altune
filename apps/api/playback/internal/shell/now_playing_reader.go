@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -19,7 +19,7 @@ type NowPlayingReader struct {
 
 func NewNowPlayingReader(tracks ports.TrackSource) (*NowPlayingReader, error) {
 	if tracks == nil {
-		return nil, fmt.Errorf("NewNowPlayingReader: the track source: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewNowPlayingReader: the track source: %w", core.ErrCollaboratorRequired)
 	}
 	return &NowPlayingReader{tracks: tracks}, nil
 }
@@ -27,20 +27,20 @@ func NewNowPlayingReader(tracks ports.TrackSource) (*NowPlayingReader, error) {
 func (r *NowPlayingReader) Lookup(
 	ctx context.Context,
 	userId ids.UserId,
-	trackId domain.TrackID,
+	trackId core.TrackID,
 ) (*ports.NowPlayingTrack, error) {
 	id, err := ids.ParseTrackId(string(trackId))
 	if err != nil {
 		slog.WarnContext(ctx, "now_playing.malformed_track_id",
 			"raw_len", len(trackId), logging.KeyError, err)
-		return nil, domain.ErrNowPlayingTrackNotFound
+		return nil, core.ErrNowPlayingTrackNotFound
 	}
 
 	track, err := r.tracks.NowPlayingTrack(ctx, userId, id)
 	switch {
-	case errors.Is(err, domain.ErrNowPlayingTrackNotFound):
-		return nil, domain.ErrNowPlayingTrackNotFound
-	case errors.Is(err, domain.ErrEnrichmentUnavailable):
+	case errors.Is(err, core.ErrNowPlayingTrackNotFound):
+		return nil, core.ErrNowPlayingTrackNotFound
+	case errors.Is(err, core.ErrEnrichmentUnavailable):
 		return nil, err
 	case err != nil:
 		return nil, fmt.Errorf("lookup now-playing track: %w", err)

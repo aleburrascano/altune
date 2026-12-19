@@ -1,15 +1,15 @@
 package ports
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/shared/ids"
 	"context"
 )
 
 type QueueStateRepository interface {
-	Upsert(ctx context.Context, state *domain.QueueState) error
-	UpdatePosition(ctx context.Context, position *domain.QueuePosition) error
-	GetForUser(ctx context.Context, userId ids.UserId) (*domain.QueueState, error)
+	Upsert(ctx context.Context, state *core.QueueState) error
+	UpdatePosition(ctx context.Context, position *core.QueuePosition) error
+	GetForUser(ctx context.Context, userId ids.UserId) (*core.QueueState, error)
 	EraseForUser(ctx context.Context, userId ids.UserId) error
 	EraseForUsers(ctx context.Context, userIds []ids.UserId) error
 }
@@ -39,7 +39,7 @@ type TrackSource interface {
 }
 
 type NowPlayingReader interface {
-	Lookup(ctx context.Context, userId ids.UserId, trackId domain.TrackID) (*NowPlayingTrack, error)
+	Lookup(ctx context.Context, userId ids.UserId, trackId core.TrackID) (*NowPlayingTrack, error)
 }
 
 type EnrichmentMetrics interface {

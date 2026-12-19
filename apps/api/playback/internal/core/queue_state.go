@@ -1,4 +1,4 @@
-package domain
+package core
 
 import (
 	sharedids "altune/api/shared/ids"

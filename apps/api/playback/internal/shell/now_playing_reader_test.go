@@ -1,9 +1,9 @@
-package service_test
+package shell_test
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
+	"altune/api/playback/internal/shell"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -25,14 +25,14 @@ func (s trackShelf) NowPlayingTrack(_ context.Context, userId ids.UserId, id ids
 		return nil, s.err
 	}
 	if s.track == nil || userId != s.user || id != s.track.Id {
-		return nil, domain.ErrNowPlayingTrackNotFound
+		return nil, core.ErrNowPlayingTrackNotFound
 	}
 	return s.track, nil
 }
 
-func newNowPlayingReader(t *testing.T, tracks ports.TrackSource) *service.NowPlayingReader {
+func newNowPlayingReader(t *testing.T, tracks ports.TrackSource) *shell.NowPlayingReader {
 	t.Helper()
-	reader, err := service.NewNowPlayingReader(tracks)
+	reader, err := shell.NewNowPlayingReader(tracks)
 	if err != nil {
 		t.Fatalf("NewNowPlayingReader: %v", err)
 	}
@@ -40,9 +40,9 @@ func newNowPlayingReader(t *testing.T, tracks ports.TrackSource) *service.NowPla
 }
 
 func TestNewNowPlayingReader_RefusesANilTrackSource(t *testing.T) {
-	reader, err := service.NewNowPlayingReader(nil)
+	reader, err := shell.NewNowPlayingReader(nil)
 
-	if !errors.Is(err, domain.ErrCollaboratorRequired) || reader != nil {
+	if !errors.Is(err, core.ErrCollaboratorRequired) || reader != nil {
 		t.Fatalf("NewNowPlayingReader(nil) = (%v, %v), want ErrCollaboratorRequired and no reader", reader, err)
 	}
 	if !strings.Contains(err.Error(), "NewNowPlayingReader") {
@@ -55,7 +55,7 @@ func TestNowPlayingReader_FindsTheUsersTrackByItsCanonicalId(t *testing.T) {
 	stored := &ports.NowPlayingTrack{Id: ids.TrackIdFromUUID(ids.Real()), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
 	reader := newNowPlayingReader(t, trackShelf{user: user, track: stored})
 
-	got, err := reader.Lookup(t.Context(), user, domain.TrackID(strings.ToUpper(stored.Id.String())))
+	got, err := reader.Lookup(t.Context(), user, core.TrackID(strings.ToUpper(stored.Id.String())))
 
 	if err != nil || got != stored {
 		t.Fatalf("Lookup = (%+v, %v), want the user's stored track found by its id in any case", got, err)
@@ -69,7 +69,7 @@ func TestNowPlayingReader_AMalformedIdIsNotFoundWithAWarning(t *testing.T) {
 
 	track, err := reader.Lookup(logging.ContextWithSubjectUser(t.Context(), user.String()), user, "not-a-uuid")
 
-	if !errors.Is(err, domain.ErrNowPlayingTrackNotFound) || track != nil {
+	if !errors.Is(err, core.ErrNowPlayingTrackNotFound) || track != nil {
 		t.Fatalf("Lookup(malformed id) = (%v, %v), want no track and ErrNowPlayingTrackNotFound", track, err)
 	}
 	out := logs.String()
@@ -83,15 +83,15 @@ func TestNowPlayingReader_PassesTheSourcesKnownAnswersThrough(t *testing.T) {
 		source error
 		want   error
 	}{
-		"no such track":          {fmt.Errorf("library: %w", domain.ErrNowPlayingTrackNotFound), domain.ErrNowPlayingTrackNotFound},
-		"enrichment unavailable": {fmt.Errorf("breaker open: %w", domain.ErrEnrichmentUnavailable), domain.ErrEnrichmentUnavailable},
+		"no such track":          {fmt.Errorf("library: %w", core.ErrNowPlayingTrackNotFound), core.ErrNowPlayingTrackNotFound},
+		"enrichment unavailable": {fmt.Errorf("breaker open: %w", core.ErrEnrichmentUnavailable), core.ErrEnrichmentUnavailable},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			logs := playbacktest.CaptureLogs(t)
 			reader := newNowPlayingReader(t, trackShelf{err: tc.source})
 
-			track, err := reader.Lookup(t.Context(), playbacktest.NewUser(), domain.TrackID(ids.Real().String()))
+			track, err := reader.Lookup(t.Context(), playbacktest.NewUser(), core.TrackID(ids.Real().String()))
 
 			if !errors.Is(err, tc.want) || track != nil {
 				t.Fatalf("Lookup = (%v, %v), want no track and %v", track, err, tc.want)
@@ -107,7 +107,7 @@ func TestNowPlayingReader_WrapsAnyOtherSourceError(t *testing.T) {
 	rowError := errors.New("acquisition status no longer parses")
 	reader := newNowPlayingReader(t, trackShelf{err: rowError})
 
-	track, err := reader.Lookup(t.Context(), playbacktest.NewUser(), domain.TrackID(ids.Real().String()))
+	track, err := reader.Lookup(t.Context(), playbacktest.NewUser(), core.TrackID(ids.Real().String()))
 
 	if !errors.Is(err, rowError) || track != nil {
 		t.Fatalf("Lookup = (%v, %v), want no track and the source's error kept in the chain", track, err)
@@ -115,7 +115,7 @@ func TestNowPlayingReader_WrapsAnyOtherSourceError(t *testing.T) {
 	if !strings.Contains(err.Error(), "lookup now-playing track") {
 		t.Errorf("error %q does not say which lookup failed", err)
 	}
-	if errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+	if errors.Is(err, core.ErrNowPlayingTrackNotFound) {
 		t.Errorf("a row error reads as a missing track: %v", err)
 	}
 }

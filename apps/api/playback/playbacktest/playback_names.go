@@ -2,9 +2,9 @@ package playbacktest
 
 import (
 	"altune/api/playback/internal/adapters/telemetry"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 )
 
 type MetricsSnapshot = telemetry.Snapshot
 
-var ErrIdentityStoreUnavailable = domain.ErrIdentityStoreUnavailable
+var ErrIdentityStoreUnavailable = core.ErrIdentityStoreUnavailable

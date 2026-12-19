@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/playback/internal/adapters/handler"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/apispec/apispectest"
@@ -24,7 +24,7 @@ const (
 
 type artworkNowPlaying struct{}
 
-func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
+func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId core.TrackID) (*ports.NowPlayingTrack, error) {
 	id, err := ids.ParseTrackId(string(trackId))
 	if err != nil {
 		return nil, fmt.Errorf("parse the fake's track id: %w", err)
@@ -43,13 +43,13 @@ func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.
 
 func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte {
 	t.Helper()
-	repo := &recordingRepo{saved: &domain.QueueState{
-		TrackIds:     []domain.TrackID{wireTrackA, wireTrackB},
+	repo := &recordingRepo{saved: &core.QueueState{
+		TrackIds:     []core.TrackID{wireTrackA, wireTrackB},
 		CurrentIdx:   1,
 		PositionMs:   42000,
 		Shuffled:     true,
-		SourceId:     domain.SourceID(sourceId),
-		NaturalOrder: []domain.TrackID{wireTrackB, wireTrackA},
+		SourceId:     core.SourceID(sourceId),
+		NaturalOrder: []core.TrackID{wireTrackB, wireTrackA},
 	}}
 	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, repo, nowPlaying, clock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
@@ -75,7 +75,7 @@ func TestWire_QueueStateWithACurrentTrackConformsToTheSchema(t *testing.T) {
 
 type bareNowPlaying struct{}
 
-func (bareNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error) {
+func (bareNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId core.TrackID) (*ports.NowPlayingTrack, error) {
 	id, err := ids.ParseTrackId(string(trackId))
 	if err != nil {
 		return nil, fmt.Errorf("parse the fake's track id: %w", err)

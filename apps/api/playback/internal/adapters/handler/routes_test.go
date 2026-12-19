@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/adapters/memory"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/clock"
@@ -26,24 +26,24 @@ import (
 )
 
 type recordingRepo struct {
-	saved       *domain.QueueState
-	position    *domain.QueuePosition
+	saved       *core.QueueState
+	position    *core.QueuePosition
 	positionErr error
 }
 
-func (r *recordingRepo) Upsert(_ context.Context, state *domain.QueueState) error {
+func (r *recordingRepo) Upsert(_ context.Context, state *core.QueueState) error {
 	r.saved = state
 	return nil
 }
 
-func (r *recordingRepo) UpdatePosition(_ context.Context, position *domain.QueuePosition) error {
+func (r *recordingRepo) UpdatePosition(_ context.Context, position *core.QueuePosition) error {
 	r.position = position
 	return r.positionErr
 }
 
-func (r *recordingRepo) GetForUser(_ context.Context, _ ids.UserId) (*domain.QueueState, error) {
+func (r *recordingRepo) GetForUser(_ context.Context, _ ids.UserId) (*core.QueueState, error) {
 	if r.saved == nil {
-		return nil, domain.ErrQueueStateNotFound
+		return nil, core.ErrQueueStateNotFound
 	}
 	return r.saved, nil
 }
@@ -59,7 +59,7 @@ func (r *recordingRepo) EraseForUsers(_ context.Context, _ []ids.UserId) error {
 }
 
 type nowPlayingReader interface {
-	Lookup(ctx context.Context, userId ids.UserId, trackId domain.TrackID) (*ports.NowPlayingTrack, error)
+	Lookup(ctx context.Context, userId ids.UserId, trackId core.TrackID) (*ports.NowPlayingTrack, error)
 }
 
 type sourceDTO struct {
@@ -106,7 +106,7 @@ func deleteReq(t *testing.T) *http.Request {
 }
 
 func TestHandleForget_DeleteRouteErasesPersistedState(t *testing.T) {
-	repo := &recordingRepo{saved: &domain.QueueState{}}
+	repo := &recordingRepo{saved: &core.QueueState{}}
 	h := newHandler(t, repo)
 	rec := httptest.NewRecorder()
 
@@ -192,8 +192,8 @@ type staleRepo struct {
 	recordingRepo
 }
 
-func (r *staleRepo) Upsert(_ context.Context, _ *domain.QueueState) error {
-	return fmt.Errorf("upsert: %w", domain.ErrStaleQueueWrite)
+func (r *staleRepo) Upsert(_ context.Context, _ *core.QueueState) error {
+	return fmt.Errorf("upsert: %w", core.ErrStaleQueueWrite)
 }
 
 func TestHandleSave_RejectedStaleWriteIsConflictNot204(t *testing.T) {
@@ -260,7 +260,7 @@ func resavedSource(t *testing.T, resumed json.RawMessage) *handler.QueueSourceRe
 	}
 	resaved := &handler.QueueSourceRequest{Kind: handler.QueueSourceKind(source.Kind), Name: source.Name, Query: source.Query}
 	if source.Kind == "playlist" {
-		resaved.PlaylistId = domain.PlaylistID(clientPlaylistId(source.PlaylistId))
+		resaved.PlaylistId = core.PlaylistID(clientPlaylistId(source.PlaylistId))
 	}
 	return resaved
 }
@@ -291,14 +291,14 @@ func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {
 		"id-less token with a name": "playlist::Road+trip",
 	} {
 		t.Run(name, func(t *testing.T) {
-			h := newHandler(t, &recordingRepo{saved: &domain.QueueState{
-				TrackIds: []domain.TrackID{"00000000-0000-4000-8000-000000000001"}, NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"}, SourceId: domain.SourceID(storedSourceId),
+			h := newHandler(t, &recordingRepo{saved: &core.QueueState{
+				TrackIds: []core.TrackID{"00000000-0000-4000-8000-000000000001"}, NaturalOrder: []core.TrackID{"00000000-0000-4000-8000-000000000001"}, SourceId: core.SourceID(storedSourceId),
 			}})
 			rec := httptest.NewRecorder()
 
-			track := domain.TrackID("00000000-0000-4000-8000-000000000001")
+			track := core.TrackID("00000000-0000-4000-8000-000000000001")
 			body := saveBody(t, handler.SaveQueueRequest{
-				TrackIds: []domain.TrackID{track}, RepeatMode: "off", NaturalOrder: []domain.TrackID{track}, Source: resavedSource(t, resumedSource(t, h)),
+				TrackIds: []core.TrackID{track}, RepeatMode: "off", NaturalOrder: []core.TrackID{track}, Source: resavedSource(t, resumedSource(t, h)),
 			})
 			h.Routes().ServeHTTP(rec, savePut(t, body))
 
@@ -314,7 +314,7 @@ func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {
 }
 
 func TestHandleGet_StillSendsSourceIdWhichTheSpecNoLongerRequires(t *testing.T) {
-	h := newHandler(t, &recordingRepo{saved: &domain.QueueState{SourceId: "playlist:abc:Road+trip"}})
+	h := newHandler(t, &recordingRepo{saved: &core.QueueState{SourceId: "playlist:abc:Road+trip"}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
@@ -354,7 +354,7 @@ func TestQueueStateSpec_SourceIdIsOptional(t *testing.T) {
 }
 
 func TestHandleGet_IdlessPlaylistRowResumesWithNoSource(t *testing.T) {
-	h := newHandler(t, &recordingRepo{saved: &domain.QueueState{SourceId: "playlist::"}})
+	h := newHandler(t, &recordingRepo{saved: &core.QueueState{SourceId: "playlist::"}})
 
 	got := string(resumedSource(t, h))
 
@@ -395,16 +395,16 @@ func TestHandleSave_IdlessPlaylistLegacySourceIdIsStoredAsNoSource(t *testing.T)
 
 type failingNowPlaying struct{}
 
-func (failingNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ domain.TrackID) (*ports.NowPlayingTrack, error) {
+func (failingNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ core.TrackID) (*ports.NowPlayingTrack, error) {
 	return nil, errors.New("lookup now-playing track: context deadline exceeded")
 }
 
 func getResume(t *testing.T, nowPlaying nowPlayingReader) (int, map[string]json.RawMessage) {
 	t.Helper()
-	repo := &recordingRepo{saved: &domain.QueueState{
-		TrackIds:     []domain.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
+	repo := &recordingRepo{saved: &core.QueueState{
+		TrackIds:     []core.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
 		CurrentIdx:   1,
-		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
+		NaturalOrder: []core.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
 	}}
 	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, repo, nowPlaying, clock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
@@ -449,11 +449,11 @@ func positionPut(t *testing.T, body string) *http.Request {
 func TestHandleSavePosition_MovesThePositionAndKeepsTheQueue(t *testing.T) {
 	repo := memory.NewQueueStateRepo(clock.Now)
 	user := ids.NewUserId(ids.Real())
-	tracks := make([]domain.TrackID, 8)
+	tracks := make([]core.TrackID, 8)
 	for i := range tracks {
-		tracks[i] = domain.TrackID(fmt.Sprintf("00000000-0000-4000-8000-00000000000%d", i+1))
+		tracks[i] = core.TrackID(fmt.Sprintf("00000000-0000-4000-8000-00000000000%d", i+1))
 	}
-	repo.Seed(&domain.QueueState{UserId: user, TrackIds: tracks, NaturalOrder: tracks, RepeatMode: domain.RepeatAll, SourceId: "library", UpdatedAt: clock.Now().Add(-time.Minute)})
+	repo.Seed(&core.QueueState{UserId: user, TrackIds: tracks, NaturalOrder: tracks, RepeatMode: core.RepeatAll, SourceId: "library", UpdatedAt: clock.Now().Add(-time.Minute)})
 	rec := httptest.NewRecorder()
 
 	newHandler(t, repo).Routes().ServeHTTP(rec, playbacktest.AsUser(positionPut(t, positionBody(t, handler.SaveQueuePositionRequest{CurrentIdx: 7, CurrentTrackId: "00000000-0000-4000-8000-000000000008", PositionMs: 93000})), user))
@@ -468,7 +468,7 @@ func TestHandleSavePosition_MovesThePositionAndKeepsTheQueue(t *testing.T) {
 	if got.CurrentIdx != 7 || got.PositionMs != 93000 {
 		t.Errorf("stored position = idx %d, %d ms; want idx 7, 93000 ms", got.CurrentIdx, got.PositionMs)
 	}
-	if !slices.Equal(got.TrackIds, tracks) || !slices.Equal(got.NaturalOrder, tracks) || got.RepeatMode != domain.RepeatAll || got.SourceId != "library" {
+	if !slices.Equal(got.TrackIds, tracks) || !slices.Equal(got.NaturalOrder, tracks) || got.RepeatMode != core.RepeatAll || got.SourceId != "library" {
 		t.Errorf("a position-only save changed the rest of the queue: %+v", got)
 	}
 }
@@ -497,8 +497,8 @@ func TestHandleSavePosition_InvalidBodyIsBadRequest(t *testing.T) {
 
 func TestHandleSavePosition_UnappliedSaveIsConflictWithItsCode(t *testing.T) {
 	for want, err := range map[string]error{
-		`{"type":"urn:altune:problem:playback.stale_queue_write","title":"A newer queue snapshot is already stored","status":409,"detail":"queue state not saved: a newer snapshot is already stored","code":"playback.stale_queue_write"}`:                                           fmt.Errorf("update: %w", domain.ErrStaleQueueWrite),
-		`{"type":"urn:altune:problem:playback.queue_position_mismatch","title":"Queue position does not match the stored queue","status":409,"detail":"queue position not saved: the stored queue does not hold that track at that index","code":"playback.queue_position_mismatch"}`: fmt.Errorf("update: %w", domain.ErrQueuePositionMismatch),
+		`{"type":"urn:altune:problem:playback.stale_queue_write","title":"A newer queue snapshot is already stored","status":409,"detail":"queue state not saved: a newer snapshot is already stored","code":"playback.stale_queue_write"}`:                                           fmt.Errorf("update: %w", core.ErrStaleQueueWrite),
+		`{"type":"urn:altune:problem:playback.queue_position_mismatch","title":"Queue position does not match the stored queue","status":409,"detail":"queue position not saved: the stored queue does not hold that track at that index","code":"playback.queue_position_mismatch"}`: fmt.Errorf("update: %w", core.ErrQueuePositionMismatch),
 	} {
 		t.Run(want, func(t *testing.T) {
 			rec := httptest.NewRecorder()
@@ -527,16 +527,16 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 	}{
 		"service": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(handler.QueueHandlerDeps{Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
-		}, domain.ErrCollaboratorRequired},
+		}, core.ErrCollaboratorRequired},
 		"clock": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Limit: roomyQueueSaveLimit(), Metrics: noopRateLimitMetrics{}})
-		}, domain.ErrCollaboratorRequired},
+		}, core.ErrCollaboratorRequired},
 		"metrics": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Limit: roomyQueueSaveLimit(), Clock: clock.Now})
-		}, domain.ErrCollaboratorRequired},
+		}, core.ErrCollaboratorRequired},
 		"queue save limit": {func() (*handler.QueueHandler, error) {
 			return handler.NewQueueHandler(handler.QueueHandlerDeps{Service: svc, Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
-		}, domain.ErrInvalidSetting},
+		}, core.ErrInvalidSetting},
 	}
 	for name, tt := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -570,9 +570,9 @@ func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {
 }
 
 func TestHandleGet_ResponseIsUncached(t *testing.T) {
-	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, &recordingRepo{saved: &domain.QueueState{
-		TrackIds:     []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
-		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
+	h := newQueueHandler(t, handler.QueueHandlerDeps{Service: playbacktest.NewQueueService(t, &recordingRepo{saved: &core.QueueState{
+		TrackIds:     []core.TrackID{"00000000-0000-4000-8000-000000000001"},
+		NaturalOrder: []core.TrackID{"00000000-0000-4000-8000-000000000001"},
 	}}, &playbacktest.NowPlaying{}, clock.Now), Limit: roomyQueueSaveLimit(), Clock: clock.Now, Metrics: noopRateLimitMetrics{}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
@@ -589,8 +589,8 @@ type unavailableRepo struct {
 	recordingRepo
 }
 
-func (unavailableRepo) Upsert(_ context.Context, _ *domain.QueueState) error {
-	return fmt.Errorf("upsert: %w", domain.ErrQueueStateUnavailable)
+func (unavailableRepo) Upsert(_ context.Context, _ *core.QueueState) error {
+	return fmt.Errorf("upsert: %w", core.ErrQueueStateUnavailable)
 }
 
 func TestHandleSave_UnavailableWireFormat(t *testing.T) {
@@ -614,7 +614,7 @@ type lookAlikeRepo struct {
 	recordingRepo
 }
 
-func (lookAlikeRepo) Upsert(_ context.Context, _ *domain.QueueState) error {
+func (lookAlikeRepo) Upsert(_ context.Context, _ *core.QueueState) error {
 	return errors.New("queue state temporarily unavailable")
 }
 
@@ -636,7 +636,7 @@ type cancelingPositionRepo struct {
 	cancel context.CancelFunc
 }
 
-func (r *cancelingPositionRepo) UpdatePosition(ctx context.Context, _ *domain.QueuePosition) error {
+func (r *cancelingPositionRepo) UpdatePosition(ctx context.Context, _ *core.QueuePosition) error {
 	r.cancel()
 	<-ctx.Done()
 	return ctx.Err()
@@ -710,10 +710,10 @@ type exactPositionRepo struct {
 	recordingRepo
 }
 
-func (r *exactPositionRepo) UpdatePosition(_ context.Context, position *domain.QueuePosition) error {
+func (r *exactPositionRepo) UpdatePosition(_ context.Context, position *core.QueuePosition) error {
 	stored := r.saved
 	if stored == nil || position.CurrentIdx >= len(stored.TrackIds) || stored.TrackIds[position.CurrentIdx] != position.CurrentTrackId {
-		return domain.ErrQueuePositionMismatch
+		return core.ErrQueuePositionMismatch
 	}
 	r.position = position
 	return nil
@@ -723,7 +723,7 @@ func TestHandleSavePosition_CaseDifferingTrackIdIsNotAConflict(t *testing.T) {
 	h := newHandler(t, &exactPositionRepo{})
 	user := ids.NewUserId(ids.Real())
 	saved := httptest.NewRecorder()
-	h.Routes().ServeHTTP(saved, playbacktest.AsUser(savePut(t, saveBody(t, handler.SaveQueueRequest{TrackIds: []domain.TrackID{"3F2504E0-4F89-11D3-9A0C-0305E82C3301"}, RepeatMode: "off"})), user))
+	h.Routes().ServeHTTP(saved, playbacktest.AsUser(savePut(t, saveBody(t, handler.SaveQueueRequest{TrackIds: []core.TrackID{"3F2504E0-4F89-11D3-9A0C-0305E82C3301"}, RepeatMode: "off"})), user))
 	if saved.Code != http.StatusNoContent {
 		t.Fatalf("save got status %d body %q, want 204", saved.Code, saved.Body.String())
 	}
@@ -738,9 +738,9 @@ func TestHandleSavePosition_CaseDifferingTrackIdIsNotAConflict(t *testing.T) {
 
 func TestHandleSave_GarbageTrackIdsAreRejectedNotStored(t *testing.T) {
 	for name, request := range map[string]handler.SaveQueueRequest{
-		"unparseable id":           {TrackIds: []domain.TrackID{"not-a-uuid"}, RepeatMode: "off"},
-		"empty elements":           {TrackIds: []domain.TrackID{"a", "", ""}, RepeatMode: "off", NaturalOrder: []domain.TrackID{"x"}},
-		"natural order of another": {TrackIds: []domain.TrackID{"3f2504e0-4f89-11d3-9a0c-0305e82c3301"}, RepeatMode: "off", NaturalOrder: []domain.TrackID{"6ba7b810-9dad-11d1-80b4-00c04fd430c8"}},
+		"unparseable id":           {TrackIds: []core.TrackID{"not-a-uuid"}, RepeatMode: "off"},
+		"empty elements":           {TrackIds: []core.TrackID{"a", "", ""}, RepeatMode: "off", NaturalOrder: []core.TrackID{"x"}},
+		"natural order of another": {TrackIds: []core.TrackID{"3f2504e0-4f89-11d3-9a0c-0305e82c3301"}, RepeatMode: "off", NaturalOrder: []core.TrackID{"6ba7b810-9dad-11d1-80b4-00c04fd430c8"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := &recordingRepo{}
@@ -816,9 +816,9 @@ func TestHandleSave_TheStructuredSourceWinsOverTheLegacySourceId(t *testing.T) {
 func TestHandleSave_RefusedSourceIdStaysOutOfTheLogs(t *testing.T) {
 	buf := logging.CaptureJSON(t, slog.LevelDebug)
 	rec := httptest.NewRecorder()
-	track := domain.TrackID("00000000-0000-4000-8000-000000000001")
+	track := core.TrackID("00000000-0000-4000-8000-000000000001")
 	body := saveBody(t, handler.SaveQueueRequest{
-		TrackIds: []domain.TrackID{track}, RepeatMode: "off", SourceId: "mixtape:late night sad songs", NaturalOrder: []domain.TrackID{track},
+		TrackIds: []core.TrackID{track}, RepeatMode: "off", SourceId: "mixtape:late night sad songs", NaturalOrder: []core.TrackID{track},
 	})
 
 	newHandler(t, &recordingRepo{}).Routes().ServeHTTP(rec, savePut(t, body))

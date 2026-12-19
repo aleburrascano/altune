@@ -1,7 +1,7 @@
 package persistence_test
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
@@ -23,7 +23,7 @@ type storedQueueRow struct {
 	updatedAt    time.Time
 }
 
-func readStoredRow(t *testing.T, row storedQueueRow) (*domain.QueueState, error) {
+func readStoredRow(t *testing.T, row storedQueueRow) (*core.QueueState, error) {
 	t.Helper()
 	dbtest.RequireIntegration(t)
 	dbURL := dbtest.DatabaseURL(t)
@@ -52,7 +52,7 @@ func readStoredRow(t *testing.T, row storedQueueRow) (*domain.QueueState, error)
 func TestGetForUser_StoredRowWithCurrentIdxPastEndIsCorrupt(t *testing.T) {
 	_, err := readStoredRow(t, storedQueueRow{trackIds: []string{"a", "b"}, currentIdx: 9, updatedAt: clock.Now()})
 
-	if !errors.Is(err, domain.ErrCorruptStoredState) {
+	if !errors.Is(err, core.ErrCorruptStoredState) {
 		t.Fatalf("GetForUser = %v, want an out-of-range current_idx read as corrupt stored state", err)
 	}
 }
@@ -86,7 +86,7 @@ func TestGetForUser_LoadsALegacyNonCanonicalRowUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a legacy stored row must still load: %v", err)
 	}
-	if !slices.Equal(state.TrackIds, []domain.TrackID{"3F2504E0-4F89-11D3-9A0C-0305E82C3301", "not-a-uuid", ""}) {
+	if !slices.Equal(state.TrackIds, []core.TrackID{"3F2504E0-4F89-11D3-9A0C-0305E82C3301", "not-a-uuid", ""}) {
 		t.Errorf("TrackIds = %q, want the stored ids untouched", state.TrackIds)
 	}
 	if err := state.Validate(); err != nil {

@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -22,11 +22,11 @@ type QueueService struct {
 func NewQueueService(repo ports.QueueStateRepository, nowPlaying ports.NowPlayingReader, now clock.Func) (*QueueService, error) {
 	switch {
 	case repo == nil:
-		return nil, fmt.Errorf("NewQueueService: the queue state repository: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueService: the queue state repository: %w", core.ErrCollaboratorRequired)
 	case nowPlaying == nil:
-		return nil, fmt.Errorf("NewQueueService: the now-playing reader: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueService: the now-playing reader: %w", core.ErrCollaboratorRequired)
 	case now == nil:
-		return nil, fmt.Errorf("NewQueueService: the clock: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueService: the clock: %w", core.ErrCollaboratorRequired)
 	}
 	return &QueueService{repo: repo, nowPlaying: nowPlaying, now: now}, nil
 }
@@ -49,15 +49,15 @@ func (s *QueueService) ForgetDeletedAccounts(ctx context.Context, userIds []ids.
 	return nil
 }
 
-func (s *QueueService) Resume(ctx context.Context, userId ids.UserId) (*domain.QueueState, error) {
+func (s *QueueService) Resume(ctx context.Context, userId ids.UserId) (*core.QueueState, error) {
 	state, err := s.repo.GetForUser(ctx, userId)
-	if errors.Is(err, domain.ErrCorruptStoredState) {
+	if errors.Is(err, core.ErrCorruptStoredState) {
 		slog.ErrorContext(ctx, "resume.corrupt_stored_queue_state",
 			logging.KeyError, err)
-		return domain.EmptyQueueState(userId, s.now()), nil
+		return core.EmptyQueueState(userId, s.now()), nil
 	}
-	if errors.Is(err, domain.ErrQueueStateNotFound) {
-		return domain.EmptyQueueState(userId, s.now()), nil
+	if errors.Is(err, core.ErrQueueStateNotFound) {
+		return core.EmptyQueueState(userId, s.now()), nil
 	}
 	if err != nil {
 		return nil, err
@@ -78,7 +78,7 @@ func (s *QueueService) ResumeView(ctx context.Context, userId ids.UserId) (*Resu
 	}
 
 	current, err := s.nowPlaying.Lookup(ctx, userId, trackId)
-	if errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+	if errors.Is(err, core.ErrNowPlayingTrackNotFound) {
 		return view, nil
 	}
 	if err != nil {
@@ -92,7 +92,7 @@ func (s *QueueService) ResumeView(ctx context.Context, userId ids.UserId) (*Resu
 }
 
 func (s *QueueService) SavePosition(ctx context.Context, userId ids.UserId, input SaveQueuePositionInput) error {
-	position, err := domain.NewQueuePosition(domain.QueuePositionInput{
+	position, err := core.NewQueuePosition(core.QueuePositionInput{
 		UserId:         userId,
 		CurrentIdx:     input.CurrentIdx,
 		CurrentTrackId: input.CurrentTrackId,
@@ -113,29 +113,29 @@ func (s *QueueService) Save(ctx context.Context, userId ids.UserId, input SaveQu
 }
 
 type ResumeView struct {
-	State                   *domain.QueueState
+	State                   *core.QueueState
 	CurrentTrack            *ports.NowPlayingTrack
 	CurrentTrackUnavailable bool
 }
 
 type SaveQueuePositionInput struct {
 	CurrentIdx     int
-	CurrentTrackId domain.TrackID
+	CurrentTrackId core.TrackID
 	PositionMs     int64
 }
 
 type SaveQueueStateInput struct {
-	TrackIds     []domain.TrackID
+	TrackIds     []core.TrackID
 	CurrentIdx   int
 	PositionMs   int64
 	Shuffled     bool
-	RepeatMode   domain.RepeatMode
-	SourceId     domain.SourceID
-	NaturalOrder []domain.TrackID
+	RepeatMode   core.RepeatMode
+	SourceId     core.SourceID
+	NaturalOrder []core.TrackID
 }
 
-func newQueueState(userId ids.UserId, input SaveQueueStateInput, now time.Time) (*domain.QueueState, error) {
-	state, err := domain.NewQueueState(domain.QueueStateInput{
+func newQueueState(userId ids.UserId, input SaveQueueStateInput, now time.Time) (*core.QueueState, error) {
+	state, err := core.NewQueueState(core.QueueStateInput{
 		UserId:       userId,
 		TrackIds:     input.TrackIds,
 		CurrentIdx:   input.CurrentIdx,

@@ -1,7 +1,7 @@
-package domain_test
+package core_test
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"errors"
 	"testing"
 )
@@ -21,7 +21,7 @@ func validationCode(t *testing.T, err error) string {
 	if err == nil {
 		t.Fatal("expected a validation error, got nil")
 	}
-	var invalid *domain.ValidationError
+	var invalid *core.ValidationError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("error = %T (%v), want a domain validation error", err, err)
 	}

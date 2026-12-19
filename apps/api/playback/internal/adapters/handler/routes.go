@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
-	"altune/api/playback/internal/service"
+	"altune/api/playback/internal/shell"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -16,12 +16,12 @@ import (
 )
 
 type QueueHandler struct {
-	svc     *service.QueueService
+	svc     *shell.QueueService
 	limiter func(http.Handler) http.Handler
 }
 
 type QueueHandlerDeps struct {
-	Service *service.QueueService
+	Service *shell.QueueService
 	Limit   QueueSaveLimit
 	Clock   clock.Func
 	Metrics ports.RateLimitMetrics
@@ -30,13 +30,13 @@ type QueueHandlerDeps struct {
 func NewQueueHandler(d QueueHandlerDeps) (*QueueHandler, error) {
 	switch {
 	case d.Service == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", core.ErrCollaboratorRequired)
 	case d.Clock == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the clock: %w", core.ErrCollaboratorRequired)
 	case d.Metrics == nil:
-		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewQueueHandler: the rate limit metrics: %w", core.ErrCollaboratorRequired)
 	case d.Limit.Every <= 0 || d.Limit.Burst < 1:
-		return nil, fmt.Errorf("NewQueueHandler: the queue save limit needs a positive interval and burst: %w", domain.ErrInvalidSetting)
+		return nil, fmt.Errorf("NewQueueHandler: the queue save limit needs a positive interval and burst: %w", core.ErrInvalidSetting)
 	}
 	return &QueueHandler{svc: d.Service, limiter: newUserRateLimiter(d.Limit, d.Clock, d.Metrics)}, nil
 }
@@ -146,7 +146,7 @@ func (h *QueueHandler) handleSavePosition(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	err := h.svc.SavePosition(r.Context(), userId, service.SaveQueuePositionInput{
+	err := h.svc.SavePosition(r.Context(), userId, shell.SaveQueuePositionInput{
 		CurrentIdx:     body.CurrentIdx,
 		CurrentTrackId: body.CurrentTrackId,
 		PositionMs:     body.PositionMs,

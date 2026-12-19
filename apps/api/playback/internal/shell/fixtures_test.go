@@ -1,4 +1,4 @@
-package service_test
+package shell_test
 
 import (
 	"altune/api/playback/internal/adapters/memory"

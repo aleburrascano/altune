@@ -1,7 +1,7 @@
-package service
+package shell
 
 import (
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -45,15 +45,15 @@ type ErasureSweeperDeps struct {
 func NewErasureSweeper(d ErasureSweeperDeps) (*ErasureSweeper, error) {
 	switch {
 	case d.Identities == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the identity lister: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the identity lister: %w", core.ErrCollaboratorRequired)
 	case d.Queues == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the queue service: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the queue service: %w", core.ErrCollaboratorRequired)
 	case d.Metrics == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the sweep metrics: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the sweep metrics: %w", core.ErrCollaboratorRequired)
 	case d.Reaper == nil:
-		return nil, fmt.Errorf("NewErasureSweeper: the reaper: %w", domain.ErrCollaboratorRequired)
+		return nil, fmt.Errorf("NewErasureSweeper: the reaper: %w", core.ErrCollaboratorRequired)
 	case d.RunBudget <= 0:
-		return nil, fmt.Errorf("NewErasureSweeper: the run budget must be positive: %w", domain.ErrInvalidSetting)
+		return nil, fmt.Errorf("NewErasureSweeper: the run budget must be positive: %w", core.ErrInvalidSetting)
 	}
 	return &ErasureSweeper{
 		identities: d.Identities,
@@ -185,7 +185,7 @@ type scanError struct {
 
 func (s *ErasureSweeper) recordScanError(ctx context.Context, run *sweepRun, scanErr scanError) {
 	switch {
-	case errors.Is(scanErr.err, domain.ErrIdentityStoreUnavailable):
+	case errors.Is(scanErr.err, core.ErrIdentityStoreUnavailable):
 		s.metrics.SweepIdle()
 		run.errs = append(run.errs, fmt.Errorf("deleted identity sweep idle: %w", scanErr.err))
 	case scanErr.budgetSpent:

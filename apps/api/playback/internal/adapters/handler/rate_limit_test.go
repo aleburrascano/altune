@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/playback/internal/adapters/handler"
-	"altune/api/playback/internal/domain"
+	"altune/api/playback/internal/core"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/ids"
@@ -20,7 +20,7 @@ import (
 
 func validSaveBody(t *testing.T) string {
 	t.Helper()
-	return saveBody(t, handler.SaveQueueRequest{TrackIds: []domain.TrackID{}, RepeatMode: "off", SourceId: "library"})
+	return saveBody(t, handler.SaveQueueRequest{TrackIds: []core.TrackID{}, RepeatMode: "off", SourceId: "library"})
 }
 
 type fakeClock struct {
@@ -48,7 +48,7 @@ type countingRepo struct {
 	upserts int
 }
 
-func (r *countingRepo) Upsert(ctx context.Context, state *domain.QueueState) error {
+func (r *countingRepo) Upsert(ctx context.Context, state *core.QueueState) error {
 	r.mu.Lock()
 	r.upserts++
 	r.mu.Unlock()
