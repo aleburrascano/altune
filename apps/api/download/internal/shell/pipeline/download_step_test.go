@@ -11,11 +11,8 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
-	"altune/api/shared/ids/idstest"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
-	"altune/api/shared/random"
-	"altune/api/shared/redact"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -33,53 +30,6 @@ import (
 
 	"github.com/google/uuid"
 )
-
-type fileWritingSearcher struct {
-	mu        sync.Mutex
-	writeFile bool
-	err       error
-	gotURL    string
-	gotDir    string
-	calls     int
-}
-
-func (s *fileWritingSearcher) Search(_ context.Context, _ string) ([]core.AudioCandidate, error) {
-	return nil, nil
-}
-
-func (s *fileWritingSearcher) Name() core.SourceName { return "filewriting" }
-
-func (s *fileWritingSearcher) Find(_ context.Context, _ core.FindRequest) ([]core.AudioCandidate, error) {
-	return nil, nil
-}
-
-func (s *fileWritingSearcher) Fetch(ctx context.Context, c core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
-	return fetchedFrom(s.Download(ctx, c.URL, outDir))
-}
-
-func (s *fileWritingSearcher) Download(_ context.Context, url, outDir string) (string, error) {
-	s.mu.Lock()
-	s.calls++
-	s.gotURL = url
-	s.gotDir = outDir
-	s.mu.Unlock()
-	if s.err != nil {
-		return "", s.err
-	}
-	path := filepath.Join(outDir, "track.mp3")
-	if !s.writeFile {
-		return path, nil
-	}
-	if err := writeFixture(path, []byte("audio-bytes")); err != nil {
-		return "", err
-	}
-	return path, nil
-}
-
-func removeTempDirAfter(t *testing.T, ac *pipeline.AcquisitionContext) {
-	t.Helper()
-	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(ac.TempPath)) })
-}
 
 func TestDownloadStep_Execute_FetchesTheSelectedCandidateToATempFile(t *testing.T) {
 	searcher := &fileWritingSearcher{writeFile: true}
@@ -106,144 +56,6 @@ func TestDownloadStep_Execute_FailsWithNoRankedCandidate(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{})
 	if _, err := step.Execute(t.Context(), &pipeline.AcquisitionContext{}, pipeline.AfterSelect{}); err == nil {
 		t.Fatal("expected error when no candidate is selected")
-	}
-}
-
-func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
-	builders := map[string]func() error{
-		"NewDownloadStep": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(&fileWritingSearcher{}), Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
-			return errtest.Surface(err)
-		},
-		"NewStoreStep": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep, Unit: random.Real}, pipeline.StoreSettings{})
-			return errtest.Surface(err)
-		},
-		"NewAcquireTrackAudioService": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
-			return errtest.Surface(err)
-		},
-	}
-	for name, build := range builders {
-		t.Run(name, func(t *testing.T) {
-			err := build()
-
-			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), "workspace") {
-				t.Errorf("%s error = %v, want ErrMissingCollaborator naming the constructor and the workspace", name, err)
-			}
-		})
-	}
-}
-
-func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.T) {
-	cases := map[string]func() error{
-		"ledger": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore(), Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
-			return errtest.Surface(err)
-		},
-		"source registry": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), AudioStore: newFakeAudioStore(), Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
-			return errtest.Surface(err)
-		},
-		"audio store": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
-			return errtest.Surface(err)
-		},
-		"fetcher": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
-			return errtest.Surface(err)
-		},
-		"sleeper": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Unit: random.Real}, pipeline.StoreSettings{})
-			return errtest.Surface(err)
-		},
-		"jitter source": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep}, pipeline.StoreSettings{})
-			return errtest.Surface(err)
-		},
-		"clock": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Timeout: clock.NewTimeout, Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited()}, pipeline.DefaultDownloadSettings())
-			return errtest.Surface(err)
-		},
-		"timeout clock download step": func() error {
-			_, err := pipeline.NewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: osWorkspace{}, Identifier: memory.NoopAudioIdentifier(), Lookup: memory.NoopRecordingLookup(), Prober: downloadtest.SilentAudioProber(), Skips: memory.NoopVerifySkipRecorder(), Limit: pipeline.Unlimited(), Now: downloadtest.FixedNow}, pipeline.DefaultDownloadSettings())
-			return errtest.Surface(err)
-		},
-		"timeout clock store step": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep, Unit: random.Real}, pipeline.StoreSettings{})
-			return errtest.Surface(err)
-		},
-		"audio store step audio store": func() error {
-			_, err := pipeline.NewStoreStep(pipeline.StoreStepDeps{Timeout: clock.NewTimeout, Workspace: osWorkspace{}, Prober: downloadtest.SilentAudioProber(), Orphans: pipeline.MustDirectDeleteOrphans(discardingDeleter{}), Refs: downloadtest.SilentAudioRefLookup(), Sleep: downloadtest.InstantSleep, Unit: random.Real}, pipeline.StoreSettings{})
-			return errtest.Surface(err)
-		},
-	}
-	for name, build := range cases {
-		t.Run(name, func(t *testing.T) {
-			missing := name
-			for _, step := range []string{" step audio store", " download step", " store step"} {
-				missing = strings.TrimSuffix(missing, step)
-			}
-
-			err := build()
-
-			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), missing) {
-				t.Errorf("error = %v, want ErrMissingCollaborator naming %q", err, name)
-			}
-		})
-	}
-}
-
-func TestConstructors_RefuseAMissingVerificationPort(t *testing.T) {
-	cases := map[string]func(*pipeline.VerificationPorts){
-		"Identifier":      func(v *pipeline.VerificationPorts) { v.Identifier = nil },
-		"RecordingLookup": func(v *pipeline.VerificationPorts) { v.RecordingLookup = nil },
-		"Rerecordings":    func(v *pipeline.VerificationPorts) { v.Rerecordings = nil },
-		"Previews":        func(v *pipeline.VerificationPorts) { v.Previews = nil },
-		"Recordings":      func(v *pipeline.VerificationPorts) { v.Recordings = nil },
-	}
-	for field, drop := range cases {
-		t.Run(field, func(t *testing.T) {
-			wiring := downloadtest.VerificationPorts()
-			drop(&wiring)
-
-			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Workspace: osWorkspace{}, Verification: wiring, Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
-
-			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
-				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)
-			}
-		})
-	}
-}
-
-func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
-	cases := map[string]func(*pipeline.StagePorts){
-		"Prober":        func(p *pipeline.StagePorts) { p.Prober = nil },
-		"Tagger":        func(p *pipeline.StagePorts) { p.Tagger = nil },
-		"Rejections":    func(p *pipeline.StagePorts) { p.Rejections = nil },
-		"StoredAudio":   func(p *pipeline.StagePorts) { p.StoredAudio = nil },
-		"Orphans":       func(p *pipeline.StagePorts) { p.Orphans = nil },
-		"Skips":         func(p *pipeline.StagePorts) { p.Skips = nil },
-		"SourceKeys":    func(p *pipeline.StagePorts) { p.SourceKeys = nil },
-		"Events":        func(p *pipeline.StagePorts) { p.Events = nil },
-		"DownloadLimit": func(p *pipeline.StagePorts) { p.DownloadLimit = nil },
-		"Observer":      func(p *pipeline.StagePorts) { p.Observer = nil },
-		"Sleep":         func(p *pipeline.StagePorts) { p.Sleep = nil },
-		"Timeout":       func(p *pipeline.StagePorts) { p.Timeout = nil },
-		"Now":           func(p *pipeline.StagePorts) { p.Now = nil },
-		"Unit":          func(p *pipeline.StagePorts) { p.Unit = nil },
-	}
-	for field, drop := range cases {
-		t.Run(field, func(t *testing.T) {
-			stages := downloadtest.StagePorts()
-			drop(&stages)
-
-			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: stages}, pipeline.DefaultAcquireSettings())
-
-			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
-				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)
-			}
-		})
 	}
 }
 
@@ -559,58 +371,6 @@ func TestDownloadStep_SkippedCandidatesDoNotSpendTheAttemptBudget(t *testing.T) 
 	}
 }
 
-type sequenceFetcher struct {
-	errs  []error
-	calls int
-}
-
-func (f *sequenceFetcher) Fetch(_ context.Context, _ core.AudioCandidate, _ string) (core.FetchedAudio, error) {
-	err := f.errs[f.calls]
-	f.calls++
-	return fetchedFrom("", err)
-}
-
-func TestDownloadStep_WidthOne_EarlierUnavailableSurvivesADifferentLastFailure(t *testing.T) {
-	fetcher := &sequenceFetcher{errs: []error{
-		&core.SourceUnavailableError{Source: "ytdlp", Err: errors.New("HTTP Error 429")},
-		errors.New("exit 1"),
-	}}
-	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("u1"), downloadtest.Candidate("u2")}}
-
-	_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(1)).Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if code := failureCodeOf(&pipeline.StepError{Step: pipeline.StepNameDownload, Err: err}); code != music.FailureSourceUnavailable {
-		t.Fatalf("failure code = %s, want %s", code, music.FailureSourceUnavailable)
-	}
-}
-
-type queueProber struct {
-	mu         sync.Mutex
-	durations  []float64
-	calls      int
-	decodeErrs []error
-	decCalls   int
-}
-
-func (p *queueProber) ProbeDuration(_ context.Context, _ string) (music.TrackLength, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	d := p.durations[p.calls]
-	p.calls++
-	return music.KnownTrackLength(d), nil
-}
-
-func (p *queueProber) ValidateDecodable(_ context.Context, _ string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	var err error
-	if p.decCalls < len(p.decodeErrs) {
-		err = p.decodeErrs[p.decCalls]
-	}
-	p.decCalls++
-	return err
-}
-
 func TestDownloadStep_WidthOne_ProbeQueueVerifiesAndFallsBack(t *testing.T) {
 	searcher := &fileWritingSearcher{writeFile: true}
 	prober := &queueProber{durations: []float64{840, 227}}
@@ -637,24 +397,6 @@ func TestDownloadStep_WidthOne_ProbeQueueVerifiesAndFallsBack(t *testing.T) {
 	}
 	if ac.TempPath == "" {
 		t.Error("expected TempPath set for the accepted candidate")
-	}
-}
-
-func TestDownloadStep_AllCandidatesWrongDuration_Errors(t *testing.T) {
-	searcher := &fileWritingSearcher{writeFile: true}
-	prober := &queueProber{durations: []float64{840}}
-	step := newTestDownloadStep(searcher, withTestProber(prober))
-
-	ac := &pipeline.AcquisitionContext{
-		Track:  pipeline.TrackRef{Title: "How Sweet", Artist: "NewJeans", CatalogDuration: music.KnownTrackLength(226)},
-		Ranked: []core.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=bloated", downloadtest.WithDuration(840))},
-	}
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err == nil {
-		t.Fatal("expected an error when no candidate matches the expected duration")
-	}
-	if ac.TempPath != "" {
-		t.Errorf("TempPath must stay empty when all candidates are rejected, got %q", ac.TempPath)
 	}
 }
 
@@ -807,120 +549,12 @@ func TestDownloadStep_WidthOne_DecodeQueueRejectsUndecodableAudio(t *testing.T) 
 	}
 }
 
-type cancellingProber struct{ cancel context.CancelFunc }
-
-func (p cancellingProber) ProbeDuration(_ context.Context, _ string) (music.TrackLength, error) {
-	return music.KnownTrackLength(226), nil
-}
-
-func (p cancellingProber) ValidateDecodable(_ context.Context, _ string) error {
-	p.cancel()
-	return context.Canceled
-}
-
-func rejectionBasisOf(ac *pipeline.AcquisitionContext) core.RejectionBasis {
-	return core.RejectionBasis{ExpectedSeconds: ac.ExpectedLength().Seconds(), ReferenceMBID: ac.Identity.MBID}
-}
-
-func lengthsOf(ac *pipeline.AcquisitionContext) matching.LengthPolicy {
-	if ac.Identity.ReferenceDoubted {
-		return matching.DoubtedLengthPolicy(ac.Track.CatalogDuration)
-	}
-	return matching.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
-}
-
-func provenISRCOf(ac *pipeline.AcquisitionContext) (core.ISRC, core.ProofSource) {
-	return matching.ProveISRC(matching.ProofFacts{
-		CatalogISRC: ac.Track.ISRC,
-		CatalogMBID: ac.Track.CatalogMBID,
-		Identity:    ac.Identity,
-		HardVerdict: ac.Verdict.Kind == matching.VerdictHard,
-		Surviving:   ac.Verdict.Surviving,
-	})
-}
-
-func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(cancellingProber{cancel: cancel}))
-	ac := &pipeline.AcquisitionContext{
-		Track:  pipeline.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
-		Ranked: []core.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abc", downloadtest.WithDuration(226))},
-	}
-
-	_, err := step.Execute(ctx, ac, pipeline.AfterSelect{})
-
-	if err == nil || !errors.Is(err, context.Canceled) {
-		t.Fatalf("Execute error = %v, want one wrapping context.Canceled", err)
-	}
-	if recs := pipeline.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac)); len(recs) != 0 {
-		t.Errorf("lasting rejection records = %+v, want none for a cancelled decode", recs)
-	}
-}
-
-func TestDownloadStep_DecodeFailureWithLiveContext_RecordsUndecodable(t *testing.T) {
-	prober := &queueProber{
-		durations:  []float64{226},
-		decodeErrs: []error{errors.New("audio stream failed to decode")},
-	}
-	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(prober))
-	ac := &pipeline.AcquisitionContext{
-		Track:  pipeline.TrackRef{ID: ids.TrackIdFromUUID(idstest.Named("t1")), Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
-		Ranked: []core.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abcabcabcab", downloadtest.WithDuration(226))},
-	}
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err == nil {
-		t.Fatal("expected an error when the only candidate is undecodable")
-	}
-	recs := pipeline.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac))
-	if len(recs) != 1 || recs[0].Reason != string(pipeline.RejectUndecodable) {
-		t.Errorf("lasting rejection records = %+v, want one undecodable", recs)
-	}
-}
-
-func TestDownloadStep_AllUndecodable_Errors(t *testing.T) {
-	searcher := &fileWritingSearcher{writeFile: true}
-	prober := &queueProber{
-		durations:  []float64{226},
-		decodeErrs: []error{errors.New("audio stream failed to decode")},
-	}
-	step := newTestDownloadStep(searcher, withTestProber(prober))
-
-	ac := &pipeline.AcquisitionContext{
-		Track:  pipeline.TrackRef{Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
-		Ranked: []core.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=corruptAAAA", downloadtest.WithDuration(226))},
-	}
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err == nil {
-		t.Fatal("expected an error when the only candidate is undecodable")
-	}
-	if ac.TempPath != "" {
-		t.Errorf("TempPath must stay empty when the candidate is rejected, got %q", ac.TempPath)
-	}
-}
-
 const (
 	logTestTrackID = "11111111-2222-3333-4444-555555555555"
 	logTestSource  = "soundcloud"
 )
 
 var logTestTrack = ids.TrackIdFromUUID(uuid.MustParse(logTestTrackID))
-
-type scriptedProber struct {
-	duration  float64
-	probeErr  error
-	decodeErr error
-}
-
-func (p scriptedProber) ProbeDuration(context.Context, string) (music.TrackLength, error) {
-	if p.probeErr != nil {
-		return music.TrackLength{}, p.probeErr
-	}
-	length, err := music.TrackLengthOf(p.duration)
-	return length, errtest.Surface(err)
-}
-
-func (p scriptedProber) ValidateDecodable(context.Context, string) error { return p.decodeErr }
 
 func logTestCandidate() core.AudioCandidate {
 	return downloadtest.Candidate(
@@ -1076,38 +710,6 @@ func runDownloadForLog(ctx context.Context, t *testing.T, ac *pipeline.Acquisiti
 	}
 }
 
-type stubIdentifier struct {
-	mu    sync.Mutex
-	match core.RecordingMatch
-	err   error
-	calls int
-}
-
-func (s *stubIdentifier) Identify(context.Context, string, music.TrackLength) (core.RecordingMatch, error) {
-	s.mu.Lock()
-	s.calls++
-	s.mu.Unlock()
-	return s.match, s.err
-}
-
-func downloadContext(mbid string) *pipeline.AcquisitionContext {
-	return &pipeline.AcquisitionContext{
-		Track:    pipeline.TrackRef{Title: "Sunglasses at Night", Artist: "Corey Hart"},
-		Identity: core.ResolvedRecording{MBID: core.MBID(mbid)},
-		Ranked: []core.AudioCandidate{
-			downloadtest.Candidate("https://youtube.com/watch?v=first000000"),
-			downloadtest.Candidate("https://youtube.com/watch?v=second00000"),
-		},
-	}
-}
-
-func referenceMatch() core.RecordingMatch {
-	return core.RecordingMatch{
-		FingerprintID: "ac-master", MBIDs: []core.MBID{"mb-master"}, Score: 0.98,
-		Results: linkedResults(core.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night", Artists: []string{"Corey Hart"}}),
-	}
-}
-
 func differentSongMatch() core.RecordingMatch {
 	return core.RecordingMatch{
 		FingerprintID: "ac-other", MBIDs: []core.MBID{"mb-other"}, Score: 0.98,
@@ -1251,10 +853,6 @@ func (r *rejectFirstIdentifier) Identify(context.Context, string, music.TrackLen
 		return differentSongMatch(), nil
 	}
 	return referenceMatch(), nil
-}
-
-func linkedResults(recordings ...core.LinkedRecording) []core.FingerprintHit {
-	return []core.FingerprintHit{{ID: "ac-audio", Score: 0.97, Recordings: recordings}}
 }
 
 func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t *testing.T) {
@@ -1455,49 +1053,6 @@ func TestDownloadStep_PreviewIdentifyCarriesTheCandidatesFullDuration(t *testing
 	}
 }
 
-type gatedFetcher struct {
-	mu       sync.Mutex
-	dirs     map[string]string
-	gates    map[string]chan struct{}
-	started  chan string
-	finished chan string
-	inFlight atomic.Int32
-	peak     atomic.Int32
-}
-
-func newGatedFetcher(gates map[string]chan struct{}) *gatedFetcher {
-	return &gatedFetcher{dirs: map[string]string{}, gates: gates, started: make(chan string, 64), finished: make(chan string, 64)}
-}
-
-func (f *gatedFetcher) Fetch(_ context.Context, c core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
-	now := f.inFlight.Add(1)
-	defer func() {
-		f.inFlight.Add(-1)
-		f.finished <- c.URL
-	}()
-	for {
-		peak := f.peak.Load()
-		if now <= peak || f.peak.CompareAndSwap(peak, now) {
-			break
-		}
-	}
-	f.mu.Lock()
-	f.dirs[c.URL] = outDir
-	f.mu.Unlock()
-	f.started <- c.URL
-	if gate := f.gates[c.URL]; gate != nil {
-		<-gate
-	}
-	path := filepath.Join(outDir, "track.mp3")
-	return fetchedFrom(path, writeFixture(path, []byte("audio")))
-}
-
-func (f *gatedFetcher) dirOf(url string) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.dirs[url]
-}
-
 func TestDownloadStep_WindowedKeepsBestRankedAcceptedEvenWhenLowerRankFinishesFirst(t *testing.T) {
 	rank1Gate := make(chan struct{})
 	fetcher := newGatedFetcher(map[string]chan struct{}{"rank1": rank1Gate})
@@ -1695,94 +1250,6 @@ func TestDownloadStep_Execute_NestedLayout_RollbackLeavesNoTempRoot(t *testing.T
 	}
 }
 
-type findOnlySource struct {
-	name       core.SourceName
-	candidates []core.AudioCandidate
-	err        error
-	fetchErr   error
-}
-
-func (s findOnlySource) Name() core.SourceName { return s.name }
-
-func (s findOnlySource) Find(context.Context, core.FindRequest) ([]core.AudioCandidate, error) {
-	return s.candidates, s.err
-}
-
-func (s findOnlySource) Fetch(context.Context, core.AudioCandidate, string) (core.FetchedAudio, error) {
-	return fetchedFrom("", s.fetchErr)
-}
-
-func searchThenDownloadRejectingAll(t *testing.T, down findOnlySource) (core.AcquisitionJob, error) {
-	t.Helper()
-	healthy := findOnlySource{
-		name:       "healthy",
-		candidates: []core.AudioCandidate{downloadtest.Candidate("https://example.com/a")},
-		fetchErr:   errors.New("exit 1"),
-	}
-	registry := pipeline.NewSourceRegistry(down, healthy)
-	ctx := t.Context()
-	job := core.AcquisitionJob{Attempt: 1}
-	ac := &pipeline.AcquisitionContext{Job: job}
-	if _, err := pipeline.NewSearchStep(registry).Execute(ctx, ac, pipeline.PipelineStart{}); err != nil {
-		t.Fatalf("search: %v", err)
-	}
-	ac.Ranked = ac.Candidates
-	_, err := newTestDownloadStep(registry).Execute(ctx, ac, pipeline.AfterSelect{})
-	if err == nil {
-		t.Fatal("expected a download error")
-	}
-	return job, errtest.Surface(err)
-}
-
-func TestDownloadStep_SearchOutageWithAllSurvivorsRejected_IsRetryable(t *testing.T) {
-	down := findOnlySource{name: "down", err: &core.SourceUnavailableError{Source: "down", Err: errors.New("429")}}
-
-	job, err := searchThenDownloadRejectingAll(t, down)
-
-	if !core.IsSourceUnavailable(err) || !pipeline.WillRetry(job, err) {
-		t.Fatalf("err = %v, want a retryable source-unavailable failure", err)
-	}
-}
-
-func TestDownloadStep_HealthySourcesAllRejected_StaysPermanent(t *testing.T) {
-	quiet := findOnlySource{name: "quiet"}
-
-	job, err := searchThenDownloadRejectingAll(t, quiet)
-
-	if core.IsSourceUnavailable(err) || pipeline.WillRetry(job, err) {
-		t.Fatalf("err = %v, want a permanent failure", err)
-	}
-}
-
-type urlIdentifier struct {
-	fetcher *gatedFetcher
-	matches map[string]core.RecordingMatch
-}
-
-func (i *urlIdentifier) Identify(_ context.Context, path string, _ music.TrackLength) (core.RecordingMatch, error) {
-	for url, match := range i.matches {
-		if i.fetcher.dirOf(url) == filepath.Dir(path) {
-			return match, nil
-		}
-	}
-	return core.RecordingMatch{}, nil
-}
-
-func hardMatch() core.RecordingMatch {
-	return core.RecordingMatch{
-		FingerprintID: "ac-a", MBIDs: []core.MBID{"mb-master"}, Score: 0.97,
-		Results: linkedResults(core.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night"}),
-	}
-}
-
-func heldTrackContext(ranked ...core.AudioCandidate) *pipeline.AcquisitionContext {
-	return &pipeline.AcquisitionContext{
-		Track:    pipeline.TrackRef{Title: "Sunglasses at Night", Artist: "Corey Hart", CatalogDuration: music.KnownTrackLength(236)},
-		Identity: core.ResolvedRecording{MBID: "mb-master"},
-		Ranked:   ranked,
-	}
-}
-
 func TestDownloadStep_WalksPastUnknownFingerprintToALaterHardMatch(t *testing.T) {
 	for _, width := range []int{1, 2} {
 		t.Run(fmt.Sprintf("width %d", width), func(t *testing.T) {
@@ -1816,41 +1283,6 @@ func TestDownloadStep_WalksPastUnknownFingerprintToALaterHardMatch(t *testing.T)
 	}
 }
 
-func TestDownloadStep_CleanHoldBeatsAHigherRankedOtherVersionHold(t *testing.T) {
-	fetcher := newGatedFetcher(nil)
-	identifier := &urlIdentifier{fetcher: fetcher, matches: map[string]core.RecordingMatch{"edit": hardMatch()}}
-	ac := heldTrackContext(
-		downloadtest.Candidate(
-			"edit",
-			downloadtest.WithTitle("Sunglasses at Night (Radio Edit)"),
-			downloadtest.WithChannel("Corey Hart - Topic"),
-			downloadtest.WithDuration(236),
-		),
-		downloadtest.Candidate(
-			"clean",
-			downloadtest.WithTitle("Sunglasses at Night"),
-			downloadtest.WithChannel("Corey Hart - Topic"),
-			downloadtest.WithDuration(236),
-		),
-	)
-	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier))
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	removeTempDirAfter(t, ac)
-
-	if ac.Selected == nil || ac.Selected.URL != "clean" {
-		t.Fatalf("selected = %+v, want the clean hold", ac.Selected)
-	}
-	if !ac.BestEffort || ac.Provenance() != music.ProvenanceBestEffort {
-		t.Errorf("a held selection must be best_effort, got BestEffort=%v provenance=%q", ac.BestEffort, ac.Provenance())
-	}
-	if _, err := os.Stat(fetcher.dirOf("edit")); !os.IsNotExist(err) {
-		t.Errorf("the displaced other-version hold's temp dir should be removed, stat err = %v", err)
-	}
-}
-
 func TestDownloadStep_HeldCandidateBelowTheFloorFailsAsNoConfidentMatch(t *testing.T) {
 	fetcher := newGatedFetcher(nil)
 	ac := heldTrackContext(downloadtest.Candidate("reupload", downloadtest.WithChannel("chill uploads"), downloadtest.WithDuration(256)))
@@ -1863,24 +1295,6 @@ func TestDownloadStep_HeldCandidateBelowTheFloorFailsAsNoConfidentMatch(t *testi
 	}
 	if _, statErr := os.Stat(fetcher.dirOf("reupload")); !os.IsNotExist(statErr) {
 		t.Errorf("the refused hold's temp dir should be removed, stat err = %v", statErr)
-	}
-}
-
-func TestDownloadStep_OtherVersionOfTheWrongLengthIsNeverStored(t *testing.T) {
-	fetcher := newGatedFetcher(nil)
-	ac := heldTrackContext(downloadtest.Candidate(
-		"edit",
-		downloadtest.WithTitle("Sunglasses at Night (Radio Edit)"),
-		downloadtest.WithChannel("Corey Hart - Topic"),
-		downloadtest.WithDuration(236),
-	))
-	prober := scriptedProber{duration: 245}
-	step := newTestDownloadStep(fetcher, withTestProber(prober))
-
-	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if !errors.Is(err, pipeline.ErrNoConfidentMatch) {
-		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
 	}
 }
 
@@ -2039,28 +1453,6 @@ func TestDownloadStep_SuccessfulProbeRecordsNoSkip(t *testing.T) {
 	}
 }
 
-type scriptedSourceFetcher struct {
-	hangURL     string
-	unavailable core.SourceName
-	mu          sync.Mutex
-	calls       map[core.SourceName]int
-}
-
-func (f *scriptedSourceFetcher) Fetch(ctx context.Context, c core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
-	f.mu.Lock()
-	f.calls[c.Source]++
-	f.mu.Unlock()
-	if c.URL == f.hangURL {
-		<-ctx.Done()
-		return fetchedFrom("", ctx.Err())
-	}
-	if c.Source == f.unavailable {
-		return fetchedFrom("", &core.SourceUnavailableError{Source: c.Source, Err: errors.New("HTTP Error 429")})
-	}
-	path := filepath.Join(outDir, "track.mp3")
-	return fetchedFrom(path, writeFixture(path, []byte("audio-bytes")))
-}
-
 func TestDownloadStep_HungFirstCandidateDoesNotStarveFallbackSource(t *testing.T) {
 	fetcher := &scriptedSourceFetcher{hangURL: "u1", calls: map[core.SourceName]int{}}
 	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{
@@ -2077,45 +1469,6 @@ func TestDownloadStep_HungFirstCandidateDoesNotStarveFallbackSource(t *testing.T
 	t.Cleanup(func() { _ = os.RemoveAll(ac.TempDir) })
 	if ac.Selected == nil || ac.Selected.URL != "u2" {
 		t.Fatalf("selected = %+v, want u2", ac.Selected)
-	}
-}
-
-func TestDownloadStep_EveryCandidateTimingOutIsTransient(t *testing.T) {
-	fetcher := &scriptedSourceFetcher{hangURL: "u1", calls: map[core.SourceName]int{}}
-	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("u1", downloadtest.WithSource("ytmusic"))}}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-
-	_, err := newTestDownloadStep(fetcher, withTestCandidateTimeout(20*time.Millisecond)).Execute(ctx, ac, pipeline.AfterSelect{})
-
-	if code := failureCodeOf(&pipeline.StepError{Step: pipeline.StepNameDownload, Err: err}); code != music.FailureSourceUnavailable {
-		t.Fatalf("failure code = %s, want %s (err=%v)", code, music.FailureSourceUnavailable, err)
-	}
-	if !pipeline.WillRetry(core.AcquisitionJob{Attempt: 1}, err) {
-		t.Fatalf("willRetry = false for %v", err)
-	}
-}
-
-func TestDownloadStep_UnavailableSourceIsFetchedOncePerJob(t *testing.T) {
-	for _, width := range []int{1, 2} {
-		t.Run(fmt.Sprintf("width%d", width), func(t *testing.T) {
-			fetcher := &scriptedSourceFetcher{unavailable: "ytdlp", calls: map[core.SourceName]int{}}
-			ranked := make([]core.AudioCandidate, 8)
-			for i := range ranked {
-				ranked[i] = downloadtest.Candidate(fmt.Sprintf("u%d", i), downloadtest.WithSource("ytdlp"))
-			}
-			ac := &pipeline.AcquisitionContext{Ranked: ranked}
-
-			_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(width)).Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-			if code := failureCodeOf(&pipeline.StepError{Step: pipeline.StepNameDownload, Err: err}); code != music.FailureSourceUnavailable {
-				t.Fatalf("failure code = %s, want %s", code, music.FailureSourceUnavailable)
-			}
-			want := width
-			if got := fetcher.calls["ytdlp"]; got != want {
-				t.Errorf("fetch calls = %d, want %d", got, want)
-			}
-		})
 	}
 }
 
@@ -2219,50 +1572,6 @@ func TestDownloadStep_WorkspaceRollbackWithOnlyTempPathRemovesThatFile(t *testin
 
 	if got := ws.removedPaths(); len(got) != 1 || got[0] != file {
 		t.Errorf("removed = %v, want exactly [%s]", got, file)
-	}
-}
-
-func assertNoCookiePathInText(t *testing.T, logs, wantMsg string) {
-	t.Helper()
-	if !strings.Contains(logs, wantMsg) {
-		t.Fatalf("expected log %q, got:\n%s", wantMsg, logs)
-	}
-	if strings.Contains(logs, secretCookiePath) || strings.Contains(logs, "/run/secrets") {
-		t.Fatalf("cookie file path leaked into logs:\n%s", logs)
-	}
-	if !strings.Contains(logs, "exit status 1") {
-		t.Fatalf("redaction dropped the diagnostic error text:\n%s", logs)
-	}
-}
-
-func TestDownloadStep_ACandidatesDownloadErrorNamesTheCandidateAndRedactsTheCookiePath(t *testing.T) {
-	logs := logging.CaptureText(t, slog.LevelDebug)
-	step := newTestDownloadStep(&fileWritingSearcher{err: ytdlpCookieErr()})
-	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("https://example.com/x", downloadtest.WithSource("youtube"))}}
-
-	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if err == nil {
-		t.Fatal("expected download error")
-	}
-	if strings.Contains(logs.String(), "exit status 1") {
-		t.Errorf("the step logged the error it returns:\n%s", logs.String())
-	}
-	reported := redact.LogError(err)
-	assertNoCookiePathInText(t, reported, "https://example.com/x from youtube")
-}
-
-func TestDownloadStep_TheErrorOfEveryFailedCandidateReachesTheStepError(t *testing.T) {
-	step := newTestDownloadStep(&fileWritingSearcher{err: errors.New("fetch boom")})
-	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{
-		downloadtest.Candidate("https://example.com/first", downloadtest.WithSource("youtube")),
-		downloadtest.Candidate("https://example.com/second", downloadtest.WithSource("youtube")),
-	}}
-
-	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if err == nil || !strings.Contains(err.Error(), "https://example.com/first") || !strings.Contains(err.Error(), "https://example.com/second") {
-		t.Errorf("step error = %v, want both candidates' failures in it", err)
 	}
 }
 
@@ -2485,43 +1794,6 @@ func equalStrings(a, b []string) bool {
 	return len(a) == len(b) && strings.Join(a, "\x00") == strings.Join(b, "\x00")
 }
 
-func TestDownloadStep_AnOtherVersionWithNoKnownLengthIsNeverStored(t *testing.T) {
-	fetcher := newGatedFetcher(nil)
-	ac := heldTrackContext(downloadtest.Candidate(
-		"edit",
-		downloadtest.WithTitle("Sunglasses at Night (Radio Edit)"),
-		downloadtest.WithChannel("Corey Hart - Topic"),
-		downloadtest.WithDuration(236),
-	))
-	ac.Track.CatalogDuration = music.TrackLength{}
-	step := newTestDownloadStep(fetcher, withTestProber(scriptedProber{duration: 236}))
-
-	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if !errors.Is(err, pipeline.ErrNoConfidentMatch) {
-		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
-	}
-}
-
-func TestDownloadStep_AFingerprintedOtherVersionWithNoKnownLengthIsNeverStored(t *testing.T) {
-	fetcher := newGatedFetcher(nil)
-	identifier := &urlIdentifier{fetcher: fetcher, matches: map[string]core.RecordingMatch{"edit": hardMatch()}}
-	ac := heldTrackContext(downloadtest.Candidate(
-		"edit",
-		downloadtest.WithTitle("Sunglasses at Night (Radio Edit)"),
-		downloadtest.WithChannel("Corey Hart - Topic"),
-		downloadtest.WithDuration(236),
-	))
-	ac.Track.CatalogDuration = music.TrackLength{}
-	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier), withTestProber(scriptedProber{duration: 236}))
-
-	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if !errors.Is(err, pipeline.ErrNoConfidentMatch) {
-		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
-	}
-}
-
 func TestDownloadStep_AFingerprintNamingAnotherSongIsOneSourceSoItIsHeldAndNeverRejected(t *testing.T) {
 	identifier := &stubIdentifier{match: differentSongMatch()}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
@@ -2644,51 +1916,6 @@ func TestDownloadStep_AZeroFloorIsUsedAsGiven(t *testing.T) {
 
 	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
 		t.Fatalf("a floor of 0 should store the held candidate, got %v", err)
-	}
-}
-
-func TestDownloadStep_AnOtherVersionIsStoredOrRejectedByItsProbedLength(t *testing.T) {
-	tests := []struct {
-		name       string
-		probed     float64
-		rejected   bool
-		wantReason string
-	}{
-		{"on length is stored", 203, false, ""},
-		{"exactly the 6s allowance long is stored", 206, false, ""},
-		{"exactly the 6s allowance short is stored", 194, false, ""},
-		{"just past the allowance long is rejected as an other version", 206.5, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, 6.5)},
-		{"just past the allowance short is rejected as an other version", 193.5, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, -6.5)},
-		{"inside the loose window but past the allowance is rejected as an other version", 214, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, 14.0)},
-		{"30s off is rejected", 230, true, ""},
-		{"no probed length is rejected", 0, true, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ac := heldTrackContext(downloadtest.Candidate(
-				"edit",
-				downloadtest.WithTitle("Song (Radio Edit)"),
-				downloadtest.WithChannel("Artist - Topic"),
-				downloadtest.WithDuration(200),
-			))
-			ac.Track = pipeline.TrackRef{Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}
-			step := newTestDownloadStep(newGatedFetcher(nil), withTestProber(scriptedProber{duration: tt.probed}), withTestStepFloor(0))
-
-			_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-			switch {
-			case !tt.rejected:
-				if err != nil {
-					t.Fatalf("Execute = %v, want the other version stored", err)
-				}
-			case err == nil:
-				t.Fatal("Execute = nil, want the other version refused")
-			case tt.wantReason != "":
-				if len(ac.Rejections) != 1 || ac.Rejections[0].Reason != tt.wantReason {
-					t.Errorf("rejections = %+v, want one with reason %q", ac.Rejections, tt.wantReason)
-				}
-			}
-		})
 	}
 }
 
@@ -2915,101 +2142,6 @@ func TestDownloadStep_AnEmptyFingerprintIsAVerifySkip(t *testing.T) {
 	downloadtest.FindLogRecord(t, logs, "acquisition.identify_failed")
 	if strings.Contains(logs.String(), "acquisition.identify_unknown") {
 		t.Errorf("empty fingerprint logged as identify_unknown: %s", logs.String())
-	}
-}
-
-type formatByURLFetcher struct {
-	formats map[string]core.SourceFormat
-}
-
-func (f *formatByURLFetcher) Fetch(_ context.Context, c core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
-	path := filepath.Join(outDir, "track.mp3")
-	if err := writeFixture(path, []byte("audio-bytes")); err != nil {
-		return core.FetchedAudio{}, err
-	}
-	return core.FetchedAudio{Path: path, Format: f.formats[c.URL]}, nil
-}
-
-func selectedAmongMuxedAndAudioOnly(t *testing.T, width int, muxedKind core.CandidateKind) string {
-	t.Helper()
-	const muxedURL, audioOnlyURL = "https://youtube.com/watch?v=muxed0000000", "https://soundcloud.com/a/audio"
-	fetcher := &formatByURLFetcher{formats: map[string]core.SourceFormat{
-		muxedURL:     {ID: "18", Kbps: 96},
-		audioOnlyURL: {ID: "hls_aac_160k", Kbps: 160},
-	}}
-	step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: osWorkspace{}, Identifier: &stubIdentifier{match: referenceMatch()}}, withTestVerifyWidth(width))
-	ac := downloadContext("mb-master")
-	ac.Ranked = []core.AudioCandidate{downloadtest.Candidate(muxedURL, downloadtest.WithKind(muxedKind)), downloadtest.Candidate(audioOnlyURL, downloadtest.WithKind(core.KindUpload))}
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-		t.Fatalf("Execute error: %v", err)
-	}
-	removeTempDirAfter(t, ac)
-	return ac.Selected.URL
-}
-
-func TestDownloadStep_AMuxedFallbackYieldsToAnAudioOnlyStreamOfTheSameGrade(t *testing.T) {
-	for _, width := range []int{1, 2} {
-		if got := selectedAmongMuxedAndAudioOnly(t, width, core.KindUpload); got != "https://soundcloud.com/a/audio" {
-			t.Errorf("width %d: selected %s, want the audio-only candidate", width, got)
-		}
-	}
-}
-
-func TestDownloadStep_AMuxedFallbackOfAHigherGradeIsKept(t *testing.T) {
-	for _, width := range []int{1, 2} {
-		if got := selectedAmongMuxedAndAudioOnly(t, width, core.KindOfficialAudio); got != "https://youtube.com/watch?v=muxed0000000" {
-			t.Errorf("width %d: selected %s, want the higher-graded muxed candidate", width, got)
-		}
-	}
-}
-
-func TestDownloadStep_WhenEveryCandidateIsMuxedTheFirstAcceptedFileIsStored(t *testing.T) {
-	const firstURL, secondURL = "https://youtube.com/watch?v=first0000000", "https://youtube.com/watch?v=second000000"
-	for _, width := range []int{1, 2} {
-		fetcher := &formatByURLFetcher{formats: map[string]core.SourceFormat{
-			firstURL:  {ID: "18", Kbps: 96},
-			secondURL: {ID: "18", Kbps: 96},
-		}}
-		step := mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(fetcher), Workspace: osWorkspace{}, Identifier: &stubIdentifier{match: referenceMatch()}}, withTestVerifyWidth(width))
-		ac := downloadContext("mb-master")
-		ac.Ranked = []core.AudioCandidate{downloadtest.Candidate(firstURL, downloadtest.WithKind(core.KindUpload)), downloadtest.Candidate(secondURL, downloadtest.WithKind(core.KindUpload))}
-		if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-			t.Fatalf("width %d: Execute error: %v", width, err)
-		}
-		if ac.Selected.URL != firstURL {
-			t.Errorf("width %d: selected %s, want the first accepted muxed file", width, ac.Selected.URL)
-		}
-		if _, err := os.Stat(ac.TempPath); err != nil {
-			t.Errorf("width %d: stored file missing: %v", width, err)
-		}
-		_ = os.RemoveAll(filepath.Dir(ac.TempPath))
-	}
-}
-
-func TestResolvedIdentity_StandingInTheDarkCatalogLengthConflictReachesTheReaders(t *testing.T) {
-	const isrc, mbid = "USAAA2400001", "standing-in-the-dark-live"
-	resolver := downloadtest.RecordedResolver(
-		[]music.RecordingIdentity{{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, RecordingMBID: mbid, DurationSeconds: 197}},
-		[]core.ISRCRecording{{MBID: mbid, Duration: music.KnownTrackLength(197)}}, nil)
-	ac := &pipeline.AcquisitionContext{
-		Track:   pipeline.TrackRef{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, CatalogDuration: music.KnownTrackLength(300)},
-		Verdict: matching.AudioVerdict{Kind: matching.VerdictHard, Surviving: []core.LinkedRecording{{MBID: mbid}}},
-	}
-
-	pipeline.ResolveIdentity(t.Context(), resolver, ac)
-
-	if ac.Identity.ReferenceDoubted || ac.Identity.Duration != music.KnownTrackLength(197) {
-		t.Fatalf("identity = %+v, want the 197s reference undoubted", ac.Identity)
-	}
-	if got := lengthsOf(ac).Resolved(); got != music.KnownTrackLength(197) {
-		t.Errorf("resolved length = %v, want 197", got)
-	}
-	if lengthsOf(ac).Corroborated() {
-		t.Error("lengths corroborated = true, want false: catalog 300s and reference 197s still disagree")
-	}
-	ac.Track.ISRC = ""
-	if got, source := provenISRCOf(ac); got != isrc || source != core.ProofFingerprint {
-		t.Errorf("proven ISRC = (%q, %q), want (%q, fingerprint): with the catalog's own ISRC set aside, the surviving recording on the undoubted reference proves it", got, source, isrc)
 	}
 }
 
