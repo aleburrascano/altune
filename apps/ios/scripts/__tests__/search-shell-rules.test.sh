@@ -157,6 +157,7 @@ block "$(printf '%s\n' '        let grouped = Dictionary(' "            grouping
 block "$(printf '%s\n' '        let saved = hits.count(' "            where: { \$0.isSaved })")" "count(where:) wrapped onto the next line fails" "a grouping or count rule"
 block "$(printf '%s\n' '        _ = parted.partition(' "            by: { \$0.isSaved })")" "partition(by:) wrapped onto the next line fails" "a closure handed to partition"
 block '        _ = parted.partition(by: \.isSaved)' "partition(by:) with a key path fails" "a closure handed to partition"
+block '        _ = parted.partition(by: \SearchHit.isSaved)' "partition(by:) with a key path that names its type fails" "a closure handed to partition"
 inrefresh() {
   printf '%s\n' 'final class Bad {' '    func f() {' '        poll.start(' '            while: { [weak self] in self?.isAcquiring == true },' '            refresh: { [weak self] in' '                guard let self else { return }' "${@:3}" '                await refresh()' '            }' '        )' '    }' '}' >"$DIR/Bad.swift"
   run; expect 1 "$1"; expect_out "Bad.swift:7"; expect_out "$2"; rm "$DIR/Bad.swift"
