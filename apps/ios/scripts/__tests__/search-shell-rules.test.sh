@@ -156,6 +156,8 @@ block "$(printf '%s\n' '        let shownKinds: [HitKind] = [' '            .art
 block "$(printf '%s\n' '        let grouped = Dictionary(' "            grouping: hits, by: { \$0.kind })")" "Dictionary(grouping:by:) wrapped onto the next line fails" "a grouping or count rule"
 block "$(printf '%s\n' '        let saved = hits.count(' "            where: { \$0.isSaved })")" "count(where:) wrapped onto the next line fails" "a grouping or count rule"
 block "$(printf '%s\n' '        _ = parted.partition(' "            by: { \$0.isSaved })")" "partition(by:) wrapped onto the next line fails" "a closure handed to partition"
+block '        _ = parted.partition(by: \.isSaved)' "partition(by:) with a key path fails" "a closure handed to partition"
+block '        let rest = hits.trimmingPrefix(while: \.isSaved)' "trimmingPrefix(while:) with a key path fails" "a closure handed to trimmingPrefix"
 
 cat >"$DIR/Wiring.swift" <<'SWIFT'
 final class Wiring {
@@ -173,6 +175,9 @@ final class Wiring {
         let sent = await writes.write(key) { writing in await send(writing) }
         let added = await rows.saveAll(unsaved) { [library] writing in await add(writing) }
         group.addTask { await Self.saveOne(track) }
+        let keys = hits.map(\.saveKey)
+        let shown = pages.flatMap(\.shownHits)
+        let added = await saves.writeAll(hits.map(\.saveKey), send)
         poll.start(
             while: { [weak self] in self?.isAcquiring == true },
             refresh: { [weak self] in await self?.refresh() }
