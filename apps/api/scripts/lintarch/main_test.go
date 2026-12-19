@@ -189,6 +189,18 @@ func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	}
 }
 
+func TestEveryTableDownloadOwnsIsNamedAsItsOwn(t *testing.T) {
+	code, owned, stderr := lint(t, "--owned", "download", "../..")
+	if code != 0 || owned == "" {
+		t.Fatalf("--owned download = exit %d, %q, %q, want its tables", code, owned, stderr)
+	}
+	for table := range strings.Lines(owned) {
+		if !strings.HasPrefix(table, "download_") {
+			t.Errorf("download owns %q without the download_ prefix: download/internal/adapters/persistence/database.go would report its broken rule as the library's", strings.TrimSpace(table))
+		}
+	}
+}
+
 func TestTablesListsEveryTableWithItsOwner(t *testing.T) {
 	code, out, _ := lint(t, "--tables", newTree(t))
 
