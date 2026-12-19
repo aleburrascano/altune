@@ -30,7 +30,7 @@ public final class RecentSearchesModel {
     public func load() async {
         await reads.run {
             await read()
-            return ReadEnded()
+            return ReadEnded.read
         }
     }
 
@@ -66,7 +66,7 @@ public final class RecentSearchesModel {
         isClearing = true
         await reads.run {
             await clearThenRead()
-            return ReadEnded()
+            return ReadEnded.read
         }
         isClearing = false
     }

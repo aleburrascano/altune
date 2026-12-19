@@ -20,7 +20,7 @@ public final class EnrichmentModel {
         guard let lookup = EnrichmentLookup(hit: hit) else { return }
         await reads.run {
             await read(lookup, about: hit.sources.first?.reference)
-            return ReadEnded()
+            return ReadEnded.read
         }
     }
 

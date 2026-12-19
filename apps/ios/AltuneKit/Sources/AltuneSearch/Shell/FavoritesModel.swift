@@ -52,7 +52,7 @@ public final class FavoritesModel {
     private func fetch() async {
         await marks.read { answer in
             show(answer)
-            return ReadEnded()
+            return ReadEnded.read
         }
     }
 

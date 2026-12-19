@@ -4,10 +4,9 @@ package protocol SkippedRead {
     static var skipped: Self { get }
 }
 
-package struct ReadEnded: SkippedRead, Sendable {
-    package static let skipped = ReadEnded()
-
-    package init() {}
+package enum ReadEnded: SkippedRead, Equatable, Sendable {
+    case read
+    case skipped
 }
 
 extension Optional: SkippedRead where Wrapped == RequestFailure {

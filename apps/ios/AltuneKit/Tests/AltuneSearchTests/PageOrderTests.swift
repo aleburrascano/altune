@@ -48,4 +48,31 @@ struct PageOrderTests {
 
         #expect(results.hits.map(\.title) == ["Song t1"])
     }
+
+    @Test("a load more cancelled while it waits for its turn leaves load more as it was")
+    func cancelledLoadMoreLeavesItIdle() async throws {
+        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        await rig.search.onSearch { _ in first }
+        let model = rig.searchModel()
+        await ended { await model.submit("daft") }
+        let results = try #require(model.results)
+        let gate = Gate()
+        await rig.search.onSearch { request in
+            guard request.offset == 0 else { return Fixture.page([Fixture.track("t2")], offset: 1) }
+            await gate.pass()
+            return first
+        }
+
+        let pulling = Task { await results.refresh() }
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
+        let paging = Task { await results.loadMore() }
+        try await eventually { results.waitingReads == 1 }
+        paging.cancel()
+        await ended(paging)
+
+        #expect(results.morePages == .idle)
+        await gate.open()
+        await ended(pulling)
+        results.stopPolling()
+    }
 }

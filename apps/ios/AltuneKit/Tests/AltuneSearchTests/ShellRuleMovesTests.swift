@@ -210,4 +210,11 @@ struct ShellRuleMovesTests {
         #expect(SearchQuery.announces([Suggestion(text: "daft punk", kind: .artist)]))
         #expect(!SearchQuery.announces([]))
     }
+
+    @Test("a load more that left the line before its turn goes back to what it was")
+    func loadMoreAfterSkip() {
+        #expect(MorePages.loading.after(.skipped, before: .idle) == .idle)
+        #expect(MorePages.loading.after(.skipped, before: .failed("x")) == .failed("x"))
+        #expect(MorePages.idle.after(.read, before: .failed("x")) == .idle)
+    }
 }
