@@ -52,10 +52,12 @@ var (
 	ErrIdentifyThrottled = newKindedError(KindUnavailable, "acoustid: throttled")
 	ErrStoreUnavailable  = newKindedError(KindUnavailable, "the download store is unavailable, try again later")
 
-	ErrIllegalTransition = music.ErrIllegalAcquisitionTransition
-	ErrTrackNotFound     = newKindedError(KindNotFound, "track not found")
-	ErrTrackMissing      = newKindedError(KindNotFound, "the track was deleted before the write")
-	ErrRowRefused        = newKindedError(KindInvalid, "a value breaks a rule of the download store")
+	ErrIllegalTransition  = music.ErrIllegalAcquisitionTransition
+	ErrTrackNotFound      = newKindedError(KindNotFound, "track not found")
+	ErrTrackMissing       = newKindedError(KindNotFound, "the track was deleted before the write")
+	ErrClaimNumberMissing = newKindedError(KindInvalid, "a write names no claim number, so nothing guards it against a newer claim")
+	ErrLibraryRowRefused  = newKindedError(KindInvalid, "a value breaks a rule of the library store")
+	ErrRowRefused         = newKindedError(KindInvalid, "a value breaks a rule of the download store")
 
 	ErrNoAudioIdentifier   = newKindedError(KindUnavailable, "no audio identifier is wired")
 	ErrNoAudioProber       = newKindedError(KindUnavailable, "no audio prober is wired")

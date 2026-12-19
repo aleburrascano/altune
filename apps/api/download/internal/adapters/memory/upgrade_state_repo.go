@@ -14,6 +14,8 @@ import (
 	"time"
 )
 
+const neverClaimed core.ClaimNumber = 0
+
 type SettleCall struct {
 	ClaimNumber core.ClaimNumber
 	Keys        []string
@@ -28,6 +30,7 @@ type upgradeRow struct {
 type UpgradeState struct {
 	mu            sync.Mutex
 	now           clock.Func
+	tracks        map[ids.TrackId]bool
 	rows          map[ids.TrackId]*upgradeRow
 	err           error
 	attempts      []core.UpgradeAttempt
@@ -45,8 +48,21 @@ var (
 	_ ports.InPlaceState = (*UpgradeState)(nil)
 )
 
-func NewUpgradeState(now clock.Func) *UpgradeState {
-	return &UpgradeState{now: now, rows: map[ids.TrackId]*upgradeRow{}}
+func NewUpgradeState(now clock.Func, tracks ...ids.TrackId) *UpgradeState {
+	return &UpgradeState{now: now, tracks: trackSet(tracks), rows: map[ids.TrackId]*upgradeRow{}}
+}
+
+func (s *UpgradeState) AddTrack(trackID ids.TrackId) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tracks[trackID] = true
+}
+
+func (s *UpgradeState) DeleteTrack(trackID ids.TrackId) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.tracks, trackID)
+	delete(s.rows, trackID)
 }
 
 func (s *UpgradeState) FailWith(err error) {
@@ -59,7 +75,7 @@ func (s *UpgradeState) Seed(trackID ids.TrackId, snapshot core.UpgradeStateSnaps
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	row := &upgradeRow{rejected: slices.Clone(snapshot.RejectedSourceKeys)}
-	s.rows[trackID] = row
+	s.tracks[trackID], s.rows[trackID] = true, row
 	if len(snapshot.Evidence) == 0 {
 		return
 	}
@@ -152,6 +168,9 @@ func (s *UpgradeState) NoteAttempt(_ context.Context, trackID ids.TrackId, attem
 	if s.err != nil {
 		return 0, s.err
 	}
+	if !s.tracks[trackID] {
+		return 0, fmt.Errorf("note upgrade attempt: %w", core.ErrTrackMissing)
+	}
 	r := s.row(trackID)
 	tries := r.count("upgrade_tries")
 	if attempt.CountsAsTry {
@@ -173,6 +192,9 @@ func (s *UpgradeState) GiveUp(_ context.Context, trackID ids.TrackId, generation
 	if s.err != nil {
 		return s.err
 	}
+	if !s.tracks[trackID] {
+		return nil
+	}
 	r := s.row(trackID)
 	r.set("best_available_generation", generation)
 	r.set("best_available_reason", reason)
@@ -187,6 +209,9 @@ func (s *UpgradeState) RecordInPlaceState(_ context.Context, trackID ids.TrackId
 	s.inPlaceWrites++
 	if s.err != nil {
 		return s.err
+	}
+	if !s.tracks[trackID] {
+		return nil
 	}
 	r := s.row(trackID)
 	delete(r.evidence, "in_place_failures")
@@ -206,6 +231,9 @@ func (s *UpgradeState) NoteInPlaceError(_ context.Context, trackID ids.TrackId) 
 	defer s.mu.Unlock()
 	if s.err != nil {
 		return 0, s.err
+	}
+	if !s.tracks[trackID] {
+		return 0, fmt.Errorf("note in-place failure: %w", core.ErrTrackMissing)
 	}
 	r := s.row(trackID)
 	errCount := r.count("in_place_failures") + 1
@@ -242,6 +270,12 @@ func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId,
 	s.settled = append(s.settled, SettleCall{ClaimNumber: claimNumber, Keys: slices.Clone(settlement.RejectedSourceKeys), Reset: settlement.Evidence == core.ResetEvidence})
 	if s.err != nil {
 		return s.err
+	}
+	if err := claimNumber.CheckAgainst(neverClaimed); err != nil {
+		return fmt.Errorf("settle track %s: %w", trackID, err)
+	}
+	if !s.tracks[trackID] {
+		return fmt.Errorf("settle acquisition state: %w", core.ErrTrackMissing)
 	}
 	r := s.row(trackID)
 	r.rejected = core.AppendRejectedSourceKeys(r.rejected, settlement.RejectedSourceKeys)

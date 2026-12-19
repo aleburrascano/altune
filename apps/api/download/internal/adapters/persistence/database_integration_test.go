@@ -9,6 +9,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -103,5 +104,29 @@ func TestDatabase_AValueThatBreaksACheckIsRefusedByNameAndKeepsTheDriverErrorIns
 				t.Errorf("write = %v, want no pgconn error in the chain", err)
 			}
 		})
+	}
+}
+
+type ruleBreakingRequeuer struct{ tracksRequeuer }
+
+func (ruleBreakingRequeuer) RequeueStep([]ids.TrackId) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DO $$ BEGIN RAISE EXCEPTION 'a rule of the tracks table is broken' USING ERRCODE = 'check_violation', TABLE = 'tracks'; END $$`); err != nil {
+			return fmt.Errorf("break a rule of the tracks table: %w", err)
+		}
+		return nil
+	})
+}
+
+func TestDatabase_ABrokenRuleOfTheLibraryStoreIsReportedAsTheLibrarys(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	queue := persistence.MustNewPostgresJobQueue(pool, ruleBreakingRequeuer{tracksRequeuer{pool: pool}})
+
+	err := queue.Enqueue(t.Context(), insertFailedTrack(t, pool).ID, core.JobKindAcquire, 0)
+
+	if !errors.Is(err, core.ErrLibraryRowRefused) || errors.Is(err, core.ErrRowRefused) {
+		t.Errorf("Enqueue = %v, want ErrLibraryRowRefused: the broken rule is on the library table", err)
 	}
 }

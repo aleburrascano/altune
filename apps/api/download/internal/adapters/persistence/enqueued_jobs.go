@@ -201,19 +201,14 @@ func (q *jobEnqueuer) resolveUnapplied(ctx context.Context, trackIDs []ids.Track
 		}
 		return refused, nil
 	}
-	upgradable := core.StatusWires(q.requeuer.Upgradable())
 	var lapsed []heldJob
 	for _, id := range trackIDs {
 		job, found := held[id]
-		switch {
-		case !found:
-			refused.add(id, fmt.Errorf("enqueue acquisition job: track %s: %w", id, core.ErrTrackMissing))
-		case request.kind == core.JobKindAcquire && slices.Contains(upgradable, job.status):
-		case job.leaseIsLive:
-			refused.add(id, conflictUnlessSameKind(job.kind, request.kind))
-		default:
+		if found && !job.leaseIsLive && !q.needsNoAcquire(job, request) {
 			lapsed = append(lapsed, job)
+			continue
 		}
+		refused.add(id, q.refusal(id, held, request))
 	}
 	return refused, q.retryLapsed(ctx, lapsed, request, refused)
 }
@@ -227,21 +222,35 @@ func (q *jobEnqueuer) retryLapsed(ctx context.Context, lapsed []heldJob, request
 		trackIDs[i] = job.trackID
 	}
 	applied, err := q.applyEnqueue(ctx, trackIDs, request)
-	for _, job := range lapsed {
-		switch {
-		case slices.Contains(applied, job.trackID):
-		case err != nil:
-			refused.add(job.trackID, err)
-		default:
-			refused.add(job.trackID, conflictUnlessSameKind(job.kind, request.kind))
+	rest := without(trackIDs, applied)
+	if len(rest) == 0 {
+		return applied
+	}
+	held := map[ids.TrackId]heldJob{}
+	if err == nil {
+		held, err = q.heldJobs(ctx, rest)
+	}
+	for _, id := range rest {
+		if err != nil {
+			refused.add(id, err)
+			continue
 		}
+		refused.add(id, q.refusal(id, held, request))
 	}
 	return applied
 }
 
-func conflictUnlessSameKind(held, requested core.JobKind) error {
-	if held != requested {
-		return core.ErrJobKindConflict
+func (q *jobEnqueuer) needsNoAcquire(job heldJob, request jobRequest) bool {
+	return request.kind == core.JobKindAcquire && slices.Contains(core.StatusWires(q.requeuer.Upgradable()), job.status)
+}
+
+func (q *jobEnqueuer) refusal(id ids.TrackId, held map[ids.TrackId]heldJob, request jobRequest) error {
+	job, found := held[id]
+	switch {
+	case !found:
+		return fmt.Errorf("enqueue acquisition job: track %s: %w", id, core.ErrTrackMissing)
+	case q.needsNoAcquire(job, request) || job.kind == request.kind:
+		return nil
 	}
-	return nil
+	return core.ErrJobKindConflict
 }

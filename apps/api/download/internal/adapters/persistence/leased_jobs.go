@@ -194,9 +194,9 @@ func storedCorrelationID(stored *string) correlation.ID {
 	return correlation.Lenient(*stored)
 }
 
-type fencedUpdate struct{ op, sql string }
+type claimedUpdate struct{ op, sql string }
 
-func (q *jobLeases) execFenced(ctx context.Context, trackID ids.TrackId, update fencedUpdate, args ...any) error {
+func (q *jobLeases) execUnderClaim(ctx context.Context, trackID ids.TrackId, update claimedUpdate, args ...any) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -237,7 +237,7 @@ func (q *jobLeases) VerifyLease(ctx context.Context, trackID ids.TrackId, claimN
 }
 
 func (q *jobLeases) Heartbeat(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error {
-	return q.execFenced(ctx, trackID, fencedUpdate{op: "heartbeat", sql: heartbeatJobSQL}, trackID.UUID(), int(claimNumber), lease.Seconds())
+	return q.execUnderClaim(ctx, trackID, claimedUpdate{op: "heartbeat", sql: heartbeatJobSQL}, trackID.UUID(), int(claimNumber), lease.Seconds())
 }
 
 const releaseJobSQL = `
@@ -247,7 +247,7 @@ FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
 func (q *jobLeases) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
-	return q.execFenced(ctx, trackID, fencedUpdate{op: "release", sql: releaseJobSQL}, trackID.UUID(), int(claimNumber), delay.Seconds())
+	return q.execUnderClaim(ctx, trackID, claimedUpdate{op: "release", sql: releaseJobSQL}, trackID.UUID(), int(claimNumber), delay.Seconds())
 }
 
 const settleJobSQL = `
@@ -265,5 +265,5 @@ FROM (SELECT id, acquisition_status FROM library_track_acquisition WHERE id = $1
 WHERE j.track_id = t.id AND j.attempts = $2`
 
 func (q *jobLeases) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
-	return q.execFenced(ctx, trackID, fencedUpdate{op: "settle", sql: settleJobSQL}, trackID.UUID(), int(claimNumber), core.StatusWires(q.requeuer.Claimable()))
+	return q.execUnderClaim(ctx, trackID, claimedUpdate{op: "settle", sql: settleJobSQL}, trackID.UUID(), int(claimNumber), core.StatusWires(q.requeuer.Claimable()))
 }

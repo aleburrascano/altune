@@ -14,28 +14,28 @@ var (
 )
 
 type Source struct {
-	searcher *Client
+	client *Client
 }
 
-func NewSource(searcher *Client) *Source {
-	return &Source{searcher: searcher}
+func NewSource(client *Client) *Source {
+	return &Source{client: client}
 }
 
 func (s *Source) Name() core.SourceName { return SourceName }
 
 func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error) {
-	candidates, err := s.searcher.SearchQueries(ctx, searchQueries(req))
+	candidates, err := s.client.SearchQueries(ctx, searchQueries(req))
 	if err != nil {
 		return nil, err
 	}
-	s.searcher.MarkUnplayable(ctx, candidates)
+	s.client.MarkUnplayable(ctx, candidates)
 	return candidates, nil
 }
 
 func (s *Source) Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
-	return s.searcher.Download(ctx, candidate.URL, outDir)
+	return s.client.Download(ctx, candidate.URL, outDir)
 }
 
 func (s *Source) FetchPreview(ctx context.Context, candidate core.AudioCandidate, outDir string, seconds int) (string, error) {
-	return s.searcher.DownloadPreview(ctx, candidate.URL, outDir, seconds)
+	return s.client.DownloadPreview(ctx, candidate.URL, outDir, seconds)
 }

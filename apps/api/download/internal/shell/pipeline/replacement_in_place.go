@@ -158,11 +158,14 @@ const maxInPlaceErrors = 3
 
 func (r *inPlaceRechecker) failedCheck(ctx context.Context, track *core.TrackSnapshot, stored core.InPlaceEvidence, checkErr error) (inPlaceOutcome, error) {
 	errCount, err := r.inPlace.check.noteError(ctx, track.ID)
-	if err != nil {
+	switch {
+	case errors.Is(err, core.ErrTrackMissing):
+		slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, track.ID.String())
+		return inPlaceOutcome{grade: stored.Grade, settled: true}, nil
+	case err != nil:
 		slog.ErrorContext(ctx, "acquisition.upgrade_in_place_failure_unrecorded",
 			logging.KeyTrackID, track.ID.String(), logging.KeyError, redact.LogError(err))
-	}
-	if err == nil && errCount >= maxInPlaceErrors {
+	case errCount >= maxInPlaceErrors:
 		slog.WarnContext(ctx, "acquisition.upgrade_in_place_given_up",
 			logging.KeyTrackID, track.ID.String(), "failures", errCount, logging.KeyError, redact.LogError(checkErr))
 		return r.settleFinding(ctx, track, stored, Finding{})

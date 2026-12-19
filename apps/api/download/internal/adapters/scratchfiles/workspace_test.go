@@ -86,8 +86,8 @@ func TestSweepAbandonedEmptyRootReturnsZero(t *testing.T) {
 
 func TestSweepAbandonedRemovesAgedKeepsFresh(t *testing.T) {
 	root := useTempRoot(t)
-	aged := agedDir(t, root, tempDirPrefix+"abandoned", testMaxAge+time.Hour)
-	fresh := agedDir(t, root, tempDirPrefix+"live", testMaxAge-time.Minute)
+	aged := agedDir(t, filepath.Join(root, tempDirPrefix+"abandoned"), testMaxAge+time.Hour)
+	fresh := agedDir(t, filepath.Join(root, tempDirPrefix+"live"), testMaxAge-time.Minute)
 
 	if got := newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 1 {
 		t.Errorf("SweepAbandoned = %d, want 1", got)
@@ -102,8 +102,8 @@ func TestSweepAbandonedRemovesAgedKeepsFresh(t *testing.T) {
 
 func TestSweepAbandonedRefusesLookAlikes(t *testing.T) {
 	root := useTempRoot(t)
-	foreignDir := agedDir(t, root, "unrelated-service-cache", testMaxAge+time.Hour)
-	namedFile := agedFile(t, root, tempDirPrefix+"notadir", testMaxAge+time.Hour)
+	foreignDir := agedDir(t, filepath.Join(root, "unrelated-service-cache"), testMaxAge+time.Hour)
+	namedFile := agedFile(t, filepath.Join(root, tempDirPrefix+"notadir"), testMaxAge+time.Hour)
 
 	if got := newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 0 {
 		t.Errorf("SweepAbandoned = %d, want 0", got)
@@ -118,8 +118,8 @@ func TestSweepAbandonedRefusesLookAlikes(t *testing.T) {
 func TestSweepAbandonedBetweenTicks(t *testing.T) {
 	root := useTempRoot(t)
 	ws := newWorkspace()
-	dir := agedDir(t, root, tempDirPrefix+"job", time.Minute)
-	agedDir(t, root, tempDirPrefix+"old", testMaxAge+time.Hour)
+	dir := agedDir(t, filepath.Join(root, tempDirPrefix+"job"), time.Minute)
+	agedDir(t, filepath.Join(root, tempDirPrefix+"old"), testMaxAge+time.Hour)
 
 	if got := ws.SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 1 {
 		t.Fatalf("first sweep = %d, want 1", got)
@@ -138,7 +138,7 @@ func TestSweepAbandonedBetweenTicks(t *testing.T) {
 
 func TestSweepAbandonedLogsNothingWithoutStaleDirs(t *testing.T) {
 	root := useTempRoot(t)
-	agedDir(t, root, tempDirPrefix+"live", testMaxAge-time.Minute)
+	agedDir(t, filepath.Join(root, tempDirPrefix+"live"), testMaxAge-time.Minute)
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
 	newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge))
@@ -150,7 +150,7 @@ func TestSweepAbandonedLogsNothingWithoutStaleDirs(t *testing.T) {
 
 func TestSweepAbandonedLogsTheSweptCount(t *testing.T) {
 	root := useTempRoot(t)
-	agedDir(t, root, tempDirPrefix+"old", testMaxAge+time.Hour)
+	agedDir(t, filepath.Join(root, tempDirPrefix+"old"), testMaxAge+time.Hour)
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
 	newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge))
@@ -178,24 +178,22 @@ func useTempRoot(t *testing.T) string {
 	return root
 }
 
-func agedDir(t *testing.T, root, name string, age time.Duration) string {
+func agedDir(t *testing.T, path string, age time.Duration) string {
 	t.Helper()
-	path := filepath.Join(root, name)
 	if err := os.Mkdir(path, 0o755); err != nil {
-		t.Fatalf("create %s: %v", name, err)
+		t.Fatalf("create %s: %v", path, err)
 	}
 	if err := os.WriteFile(filepath.Join(path, "track.m4a"), []byte("audio"), 0o600); err != nil {
-		t.Fatalf("write downloaded file in %s: %v", name, err)
+		t.Fatalf("write downloaded file in %s: %v", path, err)
 	}
 	backdate(t, path, age)
 	return path
 }
 
-func agedFile(t *testing.T, root, name string, age time.Duration) string {
+func agedFile(t *testing.T, path string, age time.Duration) string {
 	t.Helper()
-	path := filepath.Join(root, name)
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
-		t.Fatalf("create %s: %v", name, err)
+		t.Fatalf("create %s: %v", path, err)
 	}
 	backdate(t, path, age)
 	return path

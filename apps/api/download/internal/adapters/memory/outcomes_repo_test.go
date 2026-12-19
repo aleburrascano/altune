@@ -15,8 +15,10 @@ func (r recordedOutcomes) Recorded(_ *testing.T, trackID ids.TrackId) []core.Acq
 	return r.OutcomeRepo.Recorded(trackID)
 }
 
-func (recordedOutcomes) AddTrack(*testing.T) ids.TrackId {
-	return ids.NewTrackId()
+func (r recordedOutcomes) AddTrack(*testing.T) ids.TrackId {
+	id := ids.NewTrackId()
+	r.OutcomeRepo.AddTrack(id)
+	return id
 }
 
 func TestOutcomeRepo_KeepsTheOutcomeRepoContract(t *testing.T) {

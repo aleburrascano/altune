@@ -18,14 +18,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func insertTrackWithNoJobRow(t *testing.T, pool *pgxpool.Pool, userID ids.UserId, status string, age time.Duration) ids.TrackId {
+type jobLessTrack struct {
+	userID ids.UserId
+	status string
+	age    time.Duration
+}
+
+func insertTrackWithNoJobRow(t *testing.T, pool *pgxpool.Pool, spec jobLessTrack) ids.TrackId {
 	t.Helper()
-	track := blindingLights(userID)
+	track := blindingLights(spec.userID)
 	ctx := t.Context()
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, acquisition_started_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, now() - make_interval(secs => $8))`,
-		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, ids.Real().String(), status, age.Seconds()); err != nil {
+		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, ids.Real().String(), spec.status, spec.age.Seconds()); err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
 	t.Cleanup(func() {
@@ -46,11 +52,11 @@ type contractPgxUnqueued struct {
 func (u contractPgxUnqueued) Now() time.Time { return clock.Now() }
 
 func (u contractPgxUnqueued) AddPendingWithoutJob(t *testing.T, userID ids.UserId, age time.Duration) ids.TrackId {
-	return insertTrackWithNoJobRow(t, u.pool, userID, "pending", age)
+	return insertTrackWithNoJobRow(t, u.pool, jobLessTrack{userID, "pending", age})
 }
 
 func (u contractPgxUnqueued) AddFailedWithoutJob(t *testing.T, userID ids.UserId, age time.Duration) ids.TrackId {
-	return insertTrackWithNoJobRow(t, u.pool, userID, "failed", age)
+	return insertTrackWithNoJobRow(t, u.pool, jobLessTrack{userID, "failed", age})
 }
 
 type enqueueingScheduler struct{ queue *persistence.PostgresJobQueue }
@@ -72,8 +78,8 @@ func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableO
 	requeue := jobs.RequeueUnqueuedTracks(persistence.NewPostgresUnqueuedTracks(pool), enqueueingScheduler{queue: queue}, clock.Now)
 	ctx := t.Context()
 	userID := ids.NewUserId(ids.Real())
-	killed := insertTrackWithNoJobRow(t, pool, userID, "pending", time.Hour)
-	justAdded := insertTrackWithNoJobRow(t, pool, userID, "pending", 0)
+	killed := insertTrackWithNoJobRow(t, pool, jobLessTrack{userID, "pending", time.Hour})
+	justAdded := insertTrackWithNoJobRow(t, pool, jobLessTrack{userID, "pending", 0})
 
 	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
 		t.Fatalf("Claim before the sweep = %v, want ErrNoJobAvailable: nothing queued the track", err)

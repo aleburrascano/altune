@@ -40,17 +40,24 @@ type LibraryTracks struct {
 
 var _ download.TrackLibrary = (*LibraryTracks)(nil)
 
-func NewLibraryTracks(store TrackStore, now clock.Func, source ids.Source, outbox EventStager) *LibraryTracks {
-	if now == nil {
+type Deps struct {
+	Store  TrackStore
+	Now    clock.Func
+	IDs    ids.Source
+	Outbox EventStager
+}
+
+func NewLibraryTracks(d Deps) *LibraryTracks {
+	if d.Now == nil {
 		panic("downloadfromlibrary: NewLibraryTracks requires a clock")
 	}
-	if source == nil {
+	if d.IDs == nil {
 		panic("downloadfromlibrary: NewLibraryTracks requires an id source")
 	}
-	if outbox == nil {
+	if d.Outbox == nil {
 		panic("downloadfromlibrary: NewLibraryTracks requires an event outbox, or a completion's pipeline events are lost with a crash")
 	}
-	return &LibraryTracks{store: store, now: now, source: source, outbox: outbox}
+	return &LibraryTracks{store: d.Store, now: d.Now, source: d.IDs, outbox: d.Outbox}
 }
 
 func (l *LibraryTracks) AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID ids.TrackId) (bool, error) {
@@ -138,7 +145,7 @@ func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
 
 func (l *LibraryTracks) Complete(ctx context.Context, claim download.TrackClaim, c download.Completion) error {
 	return l.loadAndUpdate(ctx, claim, l.outbox.Stage(c.Events).Run, func(track *library.Track) error {
-		return complete(ctx, track, c, l.source, l.now)
+		return l.complete(ctx, track, c)
 	})
 }
 
@@ -146,13 +153,13 @@ func (l *LibraryTracks) EvidenceAccepted(c download.Completion) bool {
 	return c.Evidence != nil && (&library.Track{}).SetAcquisitionConfidence(c.Confidence, c.Evidence) == nil
 }
 
-func complete(ctx context.Context, track *library.Track, c download.Completion, source ids.Source, now clock.Func) error {
-	if err := settleAudio(track, c, source); err != nil {
+func (l *LibraryTracks) complete(ctx context.Context, track *library.Track, c download.Completion) error {
+	if err := settleAudio(track, c, l.source); err != nil {
 		return err
 	}
 	track.SetDuration(c.Duration)
 	recordMetadata(ctx, track, c)
-	if err := relabel(ctx, track, c.Relabel, now); err != nil {
+	if err := relabel(ctx, track, c.Relabel, l.now); err != nil {
 		return err
 	}
 	track.AdoptISRC(c.ISRC)
@@ -268,18 +275,17 @@ func (l *LibraryTracks) attempt(ctx context.Context, claim download.TrackClaim, 
 	if err != nil {
 		return fmt.Errorf("get track: %w", err)
 	}
-	if leaseSuperseded(claim.Number, track.AcquisitionFence()) {
-		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", claim.TrackID, track.AcquisitionFence(), claim.Number, download.ErrLeaseLost)
+	if err := claim.Number.CheckAgainst(download.ClaimNumber(track.AcquisitionFence())); err != nil {
+		return fmt.Errorf("write track %s: %w", claim.TrackID, err)
 	}
 	expectedVersion := track.Version()
 	if err := mutate(track); err != nil {
 		return err
 	}
-	return l.writeFenced(ctx, track, expectedVersion, claim.Number, alongside)
+	return writeOutcome(l.store.UpdateFenced(ctx, track, expectedVersion, libraryFence(claim.Number), alongside))
 }
 
-func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, expectedVersion int, fence download.ClaimNumber, alongside database.TxWork) error {
-	err := l.store.UpdateFenced(ctx, track, expectedVersion, int(fence), alongside)
+func writeOutcome(err error) error {
 	switch {
 	case err == nil:
 		return nil
@@ -292,6 +298,10 @@ func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, e
 	}
 }
 
-func leaseSuperseded(held download.ClaimNumber, current int) bool {
-	return held > 0 && current > 0 && current != int(held)
+func libraryFence(number download.ClaimNumber) int {
+	const unfenced = 0
+	if number == download.NoClaim {
+		return unfenced
+	}
+	return int(number)
 }

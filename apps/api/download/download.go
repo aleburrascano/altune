@@ -59,6 +59,8 @@ type (
 )
 
 const (
+	NoClaim = core.NoClaim
+
 	ScheduleAccepted     = core.ScheduleAccepted
 	ScheduleJobInFlight  = core.ScheduleJobInFlight
 	ScheduleShuttingDown = core.ScheduleShuttingDown

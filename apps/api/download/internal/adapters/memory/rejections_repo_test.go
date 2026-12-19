@@ -8,12 +8,16 @@ import (
 	"testing"
 )
 
-type anyTrackRejections struct{ *memory.RejectionRepo }
+type trackedRejections struct{ *memory.RejectionRepo }
 
-func (anyTrackRejections) AddTrack(*testing.T) ids.TrackId { return ids.NewTrackId() }
+func (r trackedRejections) AddTrack(*testing.T) ids.TrackId {
+	id := ids.NewTrackId()
+	r.RejectionRepo.AddTrack(id)
+	return id
+}
 
 func TestRejectionRepo_KeepsTheRejectionRepoContract(t *testing.T) {
 	contracttest.RejectionRepoContract(t, func(*testing.T) contracttest.RejectionRepoUnderTest {
-		return anyTrackRejections{memory.NewRejectionRepo(clock.Now)}
+		return trackedRejections{memory.NewRejectionRepo(clock.Now)}
 	})
 }

@@ -8,8 +8,15 @@ import (
 	"slices"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+)
+
+const (
+	longestEventName    = 64
+	longestEventSubject = 512
+	longestCorrelation  = 128
 )
 
 type outboxRow struct {
@@ -35,6 +42,9 @@ func (o *EventOutbox) Stage(events []core.PipelineEvent) database.Step {
 	return database.StepOf(func(context.Context, pgx.Tx) error {
 		o.mu.Lock()
 		defer o.mu.Unlock()
+		if slices.ContainsFunc(events, breaksEventRule) {
+			return refusedRow("an event with no name, or with a text that is too long")
+		}
 		for _, event := range events {
 			id := event.EventID()
 			if _, seen := o.rows[id]; seen {
@@ -45,6 +55,12 @@ func (o *EventOutbox) Stage(events []core.PipelineEvent) database.Step {
 		}
 		return nil
 	})
+}
+
+func breaksEventRule(event core.PipelineEvent) bool {
+	return event.Name == "" || utf8.RuneCountInString(string(event.Name)) > longestEventName ||
+		utf8.RuneCountInString(event.Subject) > longestEventSubject ||
+		utf8.RuneCountInString(event.Correlation.String()) > longestCorrelation
 }
 
 func (o *EventOutbox) Due(_ context.Context, now time.Time, limit int) ([]core.OutboxEvent, error) {

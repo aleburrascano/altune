@@ -4,16 +4,19 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/database"
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
 
 type EventOutboxUnderTest interface {
 	ports.EventOutbox
-	Commit(t *testing.T, work database.Step)
+	Commit(t *testing.T, work database.Step) error
 }
 
 const (
@@ -33,7 +36,9 @@ func probeEvent(subject string) core.PipelineEvent {
 
 func staged(t *testing.T, o EventOutboxUnderTest, events ...core.PipelineEvent) {
 	t.Helper()
-	o.Commit(t, o.Stage(events))
+	if err := o.Commit(t, o.Stage(events)); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
 }
 
 type dueEvents []core.OutboxEvent
@@ -169,6 +174,7 @@ var eventOutboxContractCases = []struct {
 }{
 	{"a staged event is due with everything it was staged with", contractAStagedEventIsDueWithEverythingItWasStagedWith},
 	{"staging an event twice keeps one row", contractStagingAnEventTwiceKeepsOneRow},
+	{"a batch holding an event that breaks a rule of the store is refused whole", contractABatchHoldingAnEventThatBreaksARuleIsRefusedWhole},
 	{"an event not yet due is held back", contractAnEventNotYetDueIsHeldBack},
 	{"a sent event is never due again and marking twice is harmless", contractASentEventIsNeverDueAgainAndMarkingTwiceIsHarmless},
 	{"deferring an event counts the attempt and holds it back", contractDeferringAnEventCountsTheAttemptAndHoldsItBack},
@@ -179,5 +185,24 @@ func EventOutboxContract(t *testing.T, newOutbox func(t *testing.T) EventOutboxU
 	t.Helper()
 	for _, c := range eventOutboxContractCases {
 		t.Run(c.name, func(t *testing.T) { c.run(t, newOutbox(t)) })
+	}
+}
+
+func contractABatchHoldingAnEventThatBreaksARuleIsRefusedWhole(t *testing.T, o EventOutboxUnderTest) {
+	for name, spoil := range map[string]func(*core.PipelineEvent){
+		"no name":                func(e *core.PipelineEvent) { e.Name = "" },
+		"a name too long":        func(e *core.PipelineEvent) { e.Name = core.PipelineEventName(strings.Repeat("n", 65)) },
+		"a subject too long":     func(e *core.PipelineEvent) { e.Subject = strings.Repeat("s", 513) },
+		"a correlation too long": func(e *core.PipelineEvent) { e.Correlation = correlation.ID(strings.Repeat("c", 129)) },
+	} {
+		sound, broken := probeEvent("ref-sound"), probeEvent("ref-broken")
+		spoil(&broken)
+
+		if err := o.Commit(t, o.Stage([]core.PipelineEvent{sound, broken})); !errors.Is(err, core.ErrRowRefused) {
+			t.Errorf("commit of an event with %s = %v, want ErrRowRefused", name, err)
+		}
+		if _, ok := dueAt(t, o, clock.Now().UTC()).entry(sound); ok {
+			t.Errorf("the sound event staged beside one with %s is due, want the batch refused whole", name)
+		}
 	}
 }

@@ -8,10 +8,12 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"testing"
 )
@@ -399,4 +401,23 @@ func TestRunner_AProvenButNotLoweringFindingNeverLowersAStoredGrade(t *testing.T
 	if len(recorder.records) != 1 || recorder.records[0].MayLower {
 		t.Errorf("records = %+v, want no permission to lower", recorder.records)
 	}
+}
+
+type deletedTrackInPlaceStore struct{ recordingInPlaceStore }
+
+func (*deletedTrackInPlaceStore) NoteInPlaceError(context.Context, ids.TrackId) (int, error) {
+	return 0, fmt.Errorf("note in place failure: %w", core.ErrTrackMissing)
+}
+
+func TestRunner_ATrackDeletedBeforeItsFailedCheckIsNotedEndsTheUpgradeQuietly(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelInfo)
+	w := seed(t, core.GradeC)
+	recorder := &deletedTrackInPlaceStore{}
+
+	err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{err: errors.New("no file")}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+	if err != nil || w.source.finds != 0 || len(recorder.records) != 0 {
+		t.Errorf("ExecuteUpgrade = %v after %d searches and %d verdicts, want nil and nothing done for a deleted track", err, w.source.finds, len(recorder.records))
+	}
+	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
 }

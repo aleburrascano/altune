@@ -254,9 +254,9 @@ func probeDecodesCleanly(t *testing.T, ffmpeg, path string) {
 	}
 }
 
-func probeFixture(t *testing.T, ffmpeg, dir, name string, args ...string) string {
+func probeFixture(t *testing.T, path string, args ...string) string {
 	t.Helper()
-	path := filepath.Join(dir, name)
+	ffmpeg, _ := probeTools(t)
 	full := append([]string{"-v", "error", "-y"}, args...)
 	probeRun(t, ffmpeg, append(full, path)...)
 	return path
@@ -265,7 +265,7 @@ func probeFixture(t *testing.T, ffmpeg, dir, name string, args ...string) string
 func TestTagger_EmbeddingTheISRCKeepsEveryM4AShapePlayableAndTheAudioIdentical(t *testing.T) {
 	ffmpeg, ffprobe := probeTools(t)
 	dir := t.TempDir()
-	cover := probeFixture(t, ffmpeg, dir, "cover.png", "-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1")
+	cover := probeFixture(t, filepath.Join(dir, "cover.png"), "-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1")
 	sine := []string{"-f", "lavfi", "-i", "sine=frequency=440:duration=3"}
 	cases := map[string][]string{
 		"moov after mdat":            append(append([]string{}, sine...), "-c:a", "aac"),
@@ -277,7 +277,7 @@ func TestTagger_EmbeddingTheISRCKeepsEveryM4AShapePlayableAndTheAudioIdentical(t
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
-			path := probeFixture(t, ffmpeg, t.TempDir(), "audio.m4a", args...)
+			path := probeFixture(t, filepath.Join(t.TempDir(), "audio.m4a"), args...)
 			before := probeAudioMD5(t, ffmpeg, path)
 			tags := fullTags
 			tags.ISRC = "USRC17607839"
@@ -300,7 +300,7 @@ func TestTagger_EmbeddingTheISRCKeepsEveryM4AShapePlayableAndTheAudioIdentical(t
 
 func TestTagger_LeavesAFragmentedM4AEitherUntouchedOrPlayable(t *testing.T) {
 	ffmpeg, ffprobe := probeTools(t)
-	path := probeFixture(t, ffmpeg, t.TempDir(), "audio.m4a", "-f", "lavfi", "-i", "sine=duration=5", "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "500000")
+	path := probeFixture(t, filepath.Join(t.TempDir(), "audio.m4a"), "-f", "lavfi", "-i", "sine=duration=5", "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "500000")
 	original, _ := os.ReadFile(path)
 	before := probeAudioMD5(t, ffmpeg, path)
 	tags := fullTags
@@ -310,7 +310,7 @@ func TestTagger_LeavesAFragmentedM4AEitherUntouchedOrPlayable(t *testing.T) {
 
 	t.Logf("Tag() on a fragmented m4a = %v", err)
 	if err != nil {
-		requireFileUnchanged(t, path, original, err)
+		requireFileUnchanged(t, path, original)
 		return
 	}
 	probeDecodesCleanly(t, ffmpeg, path)
@@ -322,16 +322,16 @@ func TestTagger_LeavesAFragmentedM4AEitherUntouchedOrPlayable(t *testing.T) {
 	}
 }
 
-func requireFileUnchanged(t *testing.T, path string, original []byte, refusal error) {
+func requireFileUnchanged(t *testing.T, path string, original []byte) {
 	t.Helper()
 	if got, _ := os.ReadFile(path); !bytes.Equal(got, original) {
-		t.Fatalf("Tag() = %v and the file changed, want the original untouched on refusal", refusal)
+		t.Fatal("Tag() refused and the file changed, want the original untouched on refusal")
 	}
 }
 
 func TestTagger_RetaggingAFileHoldsOneISRCAtomWithTheLatestValue(t *testing.T) {
 	ffmpeg, ffprobe := probeTools(t)
-	path := probeFixture(t, ffmpeg, t.TempDir(), "audio.m4a", "-f", "lavfi", "-i", "sine=duration=3", "-c:a", "aac")
+	path := probeFixture(t, filepath.Join(t.TempDir(), "audio.m4a"), "-f", "lavfi", "-i", "sine=duration=3", "-c:a", "aac")
 	before := probeAudioMD5(t, ffmpeg, path)
 	tagger := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{})
 	tags := fullTags
@@ -362,7 +362,7 @@ func TestTagger_RetaggingAFileHoldsOneISRCAtomWithTheLatestValue(t *testing.T) {
 func TestTagger_WithoutAnISRCWritesTheSameBytesAsATagPassWithoutOne(t *testing.T) {
 	ffmpeg, _ := probeTools(t)
 	dir := t.TempDir()
-	source := probeFixture(t, ffmpeg, dir, "source.m4a", "-f", "lavfi", "-i", "sine=duration=3", "-c:a", "aac")
+	source := probeFixture(t, filepath.Join(dir, "source.m4a"), "-f", "lavfi", "-i", "sine=duration=3", "-c:a", "aac")
 	tagger := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{})
 	var outputs [][]byte
 	for _, name := range []string{"a.m4a", "b.m4a"} {

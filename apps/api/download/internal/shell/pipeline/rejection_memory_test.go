@@ -178,7 +178,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	offered[0].Duration = music.KnownTrackLength(30)
 	short, probed := offered[0].URL, offered[1].URL
 	source := &offeringSource{found: offered}
-	remembered := memory.NewRejectionRepo(clock.Now)
+	remembered := memory.NewRejectionRepo(clock.Now, song.ID)
 	svc := mustAcquisitionServices(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[string]string{}},
 		scratchfiles.New(), resolving(resolvedTo(mbid), downloadtest.VerificationPorts()), noStages(rejectingInto(remembered), probedBy(lengthProber(30))))
 

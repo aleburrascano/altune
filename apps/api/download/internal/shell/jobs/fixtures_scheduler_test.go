@@ -59,17 +59,21 @@ type jobRunner interface {
 	RefuseQueued(ctx context.Context, job core.AcquisitionJob)
 }
 
-func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistry, store ports.AudioWriter, mods ...func(*pipeline.StagePorts)) *downloadtest.AcquisitionServices {
-	stages := downloadtest.StagePorts()
-	stages.Orphans = pipeline.MustDirectDeleteOrphans(store)
+func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistry, mods ...func(*pipeline.AcquireDeps)) *downloadtest.AcquisitionServices {
+	deps := pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: memory.NewAudioStore(), Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}
 	for _, mod := range mods {
-		mod(&stages)
+		mod(&deps)
 	}
-	return downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, pipeline.DefaultAcquireSettings())
+	deps.Stages.Orphans = pipeline.MustDirectDeleteOrphans(deps.AudioStore)
+	return downloadtest.NewAcquisitionServices(deps, pipeline.DefaultAcquireSettings())
 }
 
-func publishingTo(pub events.Publisher) func(*pipeline.StagePorts) {
-	return func(stages *pipeline.StagePorts) { stages.Events = pub }
+func storingIn(store ports.AudioWriter) func(*pipeline.AcquireDeps) {
+	return func(deps *pipeline.AcquireDeps) { deps.AudioStore = store }
+}
+
+func publishingTo(pub events.Publisher) func(*pipeline.AcquireDeps) {
+	return func(deps *pipeline.AcquireDeps) { deps.Stages.Events = pub }
 }
 
 type oneJob struct {
@@ -86,7 +90,7 @@ func runOneJob(t *testing.T, acquirer jobRunner, track memory.LedgerTrack) jobOu
 
 func (j oneJob) outcome(t *testing.T) jobOutcome {
 	t.Helper()
-	queue := &firstOutcomeQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), run: j.run, outcome: make(chan jobOutcome, 1)}
+	queue := &firstOutcomeQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), run: j.run, outcome: make(chan jobOutcome, 1)}
 	scheduler := newTestScheduler(t, j.acquirer, append([]any{withTestQueue(queue)}, j.opts...)...)
 	defer scheduler.Shutdown(t.Context())
 	if outcome, err := scheduler.Schedule(t.Context(), j.track.UserId, j.track.ID); err != nil || outcome != core.ScheduleAccepted {
@@ -99,8 +103,10 @@ type schedulerPortsOption func(*jobs.SchedulerPorts)
 
 func testSchedulerPorts() jobs.SchedulerPorts {
 	return jobs.SchedulerPorts{
-		Now:                 clock.Now,
-		Queue:               memory.NewQueueFactory(),
+		Now: clock.Now,
+		Queue: func(wake chan<- struct{}, now clock.Func) ports.DownloadQueue {
+			return memory.NewQueueOfAnyTrack(wake, now)
+		},
 		Upgrades:            jobs.NoUpgradeLane(),
 		Notifier:            memory.NewDatabase(clock.Now).JobNotifier(clock.Sleep),
 		Outcomes:            memory.NewDatabase(clock.Now).Outcomes(),
@@ -205,7 +211,7 @@ type upgradeRunner interface {
 }
 
 func pendingBlindingLightsOfKnownLength() memory.LedgerTrack {
-	track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	track.CatalogDuration = music.KnownTrackLength(200)
 	return track
 }

@@ -13,12 +13,14 @@ import (
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -116,7 +118,7 @@ func seed(t *testing.T, stored core.Grade) *world {
 		tracks:   memory.NewLedger(track),
 		audio:    &audioStore{objects: map[string]string{originalRef: "original bytes"}},
 		source:   &source{},
-		upgrades: memory.NewUpgradeState(clock.Now),
+		upgrades: memory.NewUpgradeState(clock.Now, track.ID),
 		userId:   track.UserId,
 		trackId:  track.ID,
 	}
@@ -449,7 +451,7 @@ func (f *failingGiveUpStore) GiveUp(context.Context, ids.TrackId, int, string) e
 
 func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 	w := seed(t, core.GradeD)
-	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(clock.Now)}
+	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(clock.Now, w.trackId)}
 	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: replaceNoStages(w.audio)}, pipeline.DefaultAcquireSettings())
 	runner := newRunner(t, w.tracks, pipeline.NewReplaceService(svc), store, pipeline.RunnerConfig{MaxTries: 1})
 
@@ -560,4 +562,54 @@ func TestRunner_ATrackWithNoKnownLengthsGetsAGateWithTheLengthRescueOff(t *testi
 	if len(replacer.gates) != 1 || replacer.gates[0].CatalogLength.Known() || replacer.gates[0].StoredLength.Known() {
 		t.Errorf("gates = %+v, want one with catalog and stored lengths 0", replacer.gates)
 	}
+}
+
+func TestRunner_ATrackDeletedBeforeItsAttemptIsNotedIsAnExpectedEnd(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelInfo)
+	w := seed(t, core.GradeD)
+	w.upgrades.DeleteTrack(w.trackId)
+
+	err := w.runner(pipeline.RunnerConfig{MaxTries: 1}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+	if !errors.Is(err, pipeline.ErrKept) || len(w.upgrades.GaveUp()) != 0 {
+		t.Errorf("ExecuteUpgrade = %v with give-ups %v, want the kept outcome and no give-up", err, w.upgrades.GaveUp())
+	}
+	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
+}
+
+func errorsBesidesTheStep(logged string) string {
+	var found strings.Builder
+	for line := range strings.Lines(logged) {
+		if strings.Contains(line, "level=ERROR") && !strings.Contains(line, `msg="pipeline step failed"`) {
+			found.WriteString(line)
+		}
+	}
+	return found.String()
+}
+
+func wantTrackMissingAtInfo(t *testing.T, logged string, trackID ids.TrackId) {
+	t.Helper()
+	if errorsBesidesTheStep(logged) != "" || !strings.Contains(logged, "level=INFO msg=acquisition.track_missing track_id="+trackID.String()) {
+		t.Errorf("logged %q, want the missing track at info and no error", logged)
+	}
+}
+
+func TestRunner_AReplacedTrackDeletedAtTheCommitEndsAsALostLease(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelInfo)
+	w, published := seed(t, core.GradeF), &publisher{}
+	w.upgrades.DeleteTrack(w.trackId)
+	stages := replaceNoStages(w.audio)
+	stages.Events = published
+	ledger := deletedTrackLedger{w.tracks}
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: stages}, pipeline.DefaultAcquireSettings())
+
+	err := newRunner(t, ledger, pipeline.NewReplaceService(svc), w.upgrades, pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+	if !errors.Is(err, core.ErrLeaseLost) {
+		t.Errorf("ExecuteUpgrade = %v, want ErrLeaseLost: the claim went with the track", err)
+	}
+	if published.published != 0 {
+		t.Errorf("published %d events, want no replace failure for a deleted track", published.published)
+	}
+	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
 }

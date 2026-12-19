@@ -24,7 +24,7 @@ type CooldownStore struct {
 	mu         sync.Mutex
 	now        clock.Func
 	admittedAt map[cooldownKey]time.Time
-	deleted    map[ids.TrackId]bool
+	tracks     map[ids.TrackId]bool
 	reserveErr error
 	releaseErr error
 	releases   int
@@ -32,15 +32,15 @@ type CooldownStore struct {
 
 var ErrCooldownClockRequired = errors.New("the cooldown store needs a clock")
 
-func NewCooldownStore(now clock.Func) (*CooldownStore, error) {
+func NewCooldownStore(now clock.Func, tracks ...ids.TrackId) (*CooldownStore, error) {
 	if now == nil {
 		return nil, fmt.Errorf("NewCooldownStore: %w", ErrCooldownClockRequired)
 	}
-	return &CooldownStore{now: now, admittedAt: map[cooldownKey]time.Time{}, deleted: map[ids.TrackId]bool{}}, nil
+	return &CooldownStore{now: now, admittedAt: map[cooldownKey]time.Time{}, tracks: trackSet(tracks)}, nil
 }
 
-func MustNewCooldownStore(now clock.Func) *CooldownStore {
-	s, err := NewCooldownStore(now)
+func MustNewCooldownStore(now clock.Func, tracks ...ids.TrackId) *CooldownStore {
+	s, err := NewCooldownStore(now, tracks...)
 	if err != nil {
 		panic(err)
 	}
@@ -59,10 +59,16 @@ func (s *CooldownStore) FailRelease(err error) {
 	s.releaseErr = err
 }
 
+func (s *CooldownStore) AddTrack(trackID ids.TrackId) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tracks[trackID] = true
+}
+
 func (s *CooldownStore) DeleteTrack(trackID ids.TrackId) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.deleted[trackID] = true
+	delete(s.tracks, trackID)
 	maps.DeleteFunc(s.admittedAt, func(key cooldownKey, _ time.Time) bool { return key.track == trackID })
 }
 
@@ -78,7 +84,10 @@ func (s *CooldownStore) Reserve(_ context.Context, trackID ids.TrackId, kind cor
 	if err := s.reserveErr; err != nil {
 		return time.Time{}, false, 0, err
 	}
-	if s.deleted[trackID] {
+	if kind != core.CooldownRetry && kind != core.CooldownReacquire {
+		return time.Time{}, false, 0, fmt.Errorf("reserve cooldown: %w", refusedRow("unknown kind "+string(kind)))
+	}
+	if !s.tracks[trackID] {
 		return time.Time{}, false, 0, fmt.Errorf("reserve cooldown: %w", core.ErrTrackMissing)
 	}
 	now, key := s.now(), cooldownKey{track: trackID, kind: kind}

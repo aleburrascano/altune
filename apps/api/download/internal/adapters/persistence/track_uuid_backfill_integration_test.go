@@ -45,10 +45,27 @@ func TestTrackUUIDBackfill_LinksRowsOfLiveTracksAndDeletesTheRest(t *testing.T) 
 	for _, table := range tables {
 		for _, tc := range cases {
 			t.Run(table+" of "+tc.name, func(t *testing.T) {
-				wantLinkedRows(t, pool, table, tc.textID, tc.track, tc.kept)
+				rows, linked := countRows(t, pool, trackRows{table, tc.textID, tc.track})
+				if rows != tc.kept || linked != tc.kept {
+					t.Errorf("%d rows left, %d linked to the track, want %d of each", rows, linked, tc.kept)
+				}
 			})
 		}
 	}
+}
+
+type trackRows struct {
+	table, textID string
+	track         ids.TrackId
+}
+
+func countRows(t *testing.T, pool *pgxpool.Pool, of trackRows) (rows, linked int) {
+	t.Helper()
+	if err := pool.QueryRow(t.Context(),
+		`SELECT count(*), count(*) FILTER (WHERE track_uuid = $2) FROM `+of.table+` WHERE track_id = $1`, of.textID, of.track.UUID()).Scan(&rows, &linked); err != nil {
+		t.Fatalf("count the rows of %s: %v", of.textID, err)
+	}
+	return rows, linked
 }
 
 func seedUnlinkedRows(t *testing.T, pool *pgxpool.Pool, textID string) {
@@ -60,17 +77,5 @@ func seedUnlinkedRows(t *testing.T, pool *pgxpool.Pool, textID string) {
 		if _, err := pool.Exec(t.Context(), insert, textID, rowsPerID); err != nil {
 			t.Fatalf("seed the rows of %s: %v", textID, err)
 		}
-	}
-}
-
-func wantLinkedRows(t *testing.T, pool *pgxpool.Pool, table, textID string, track ids.TrackId, want int) {
-	t.Helper()
-	var rows, linked int
-	if err := pool.QueryRow(t.Context(),
-		`SELECT count(*), count(*) FILTER (WHERE track_uuid = $2) FROM `+table+` WHERE track_id = $1`, textID, track.UUID()).Scan(&rows, &linked); err != nil {
-		t.Fatalf("count the rows of %s: %v", textID, err)
-	}
-	if rows != want || linked != want {
-		t.Errorf("%d rows left, %d linked to the track, want %d of each", rows, linked, want)
 	}
 }
