@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/adapters/savedlink"
+	"altune/api/download/internal/adapters/soundcloud"
 	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
 	"altune/api/shared/childprocess"
@@ -24,7 +24,7 @@ const soundCloudPreviewDuration = 30.0
 const (
 	youtubeCanaryName    = string(youtube.Provider)
 	ytMusicCanaryName    = "ytmusic"
-	soundCloudCanaryName = string(savedlink.Provider)
+	soundCloudCanaryName = string(soundcloud.Provider)
 )
 
 type CanarySource struct {

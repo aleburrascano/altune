@@ -1,6 +1,7 @@
 package ytdlp
 
 import (
+	"altune/api/download/internal/adapters/soundcloud"
 	"altune/api/download/internal/core"
 	"altune/api/shared/childprocess"
 	"altune/api/shared/expiringcache"
@@ -112,8 +113,7 @@ func isSoundCloudURL(rawURL string) bool {
 	if err != nil {
 		return false
 	}
-	host := strings.ToLower(u.Hostname())
-	return host == "soundcloud.com" || strings.HasSuffix(host, ".soundcloud.com")
+	return soundcloud.IsHost(u.Hostname())
 }
 
 type inspector struct {

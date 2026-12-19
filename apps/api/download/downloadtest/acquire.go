@@ -4,8 +4,8 @@ import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/previewcheck"
-	"altune/api/download/internal/adapters/savedlink"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/soundcloud"
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
@@ -28,7 +28,7 @@ type (
 const (
 	ProviderYouTube    = youtube.Provider
 	ProviderDeezer     = previewcheck.Provider
-	ProviderSoundCloud = savedlink.Provider
+	ProviderSoundCloud = soundcloud.Provider
 )
 
 type RecordingPorts struct {
