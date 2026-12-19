@@ -1,0 +1,51 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneTestSupport
+import Observation
+import Testing
+
+@MainActor
+@Observable
+private final class Done {
+    var isSet = false
+}
+
+@MainActor
+@Suite("Results pages are written by one read at a time", .timeLimit(.minutes(1)))
+struct PageOrderTests {
+    let rig = Rig()
+
+    @Test("a next page asked before a pull that shortened the list is not added after it")
+    func nextPageWaitsForThePull() async throws {
+        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        await rig.search.onSearch { _ in first }
+        let model = rig.searchModel()
+        await model.submit("daft")
+        let results = try #require(model.results)
+        let gate = Gate()
+        let last = Fixture.page([Fixture.track("t1")], hasMore: false, searchID: "s-1")
+        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+        await rig.search.onSearch { request in
+            guard request.offset == 0 else {
+                await gate.pass()
+                return second
+            }
+            return last
+        }
+
+        let paging = Task { await results.loadMore() }
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
+        let done = Done()
+        let pulling = Task {
+            await results.refresh()
+            done.isSet = true
+        }
+        try await eventually { results.waitingReads == 1 || done.isSet }
+        await gate.open()
+        await ended(paging)
+        await ended(pulling)
+        results.stopPolling()
+
+        #expect(results.hits.map(\.title) == ["Song t1"])
+    }
+}

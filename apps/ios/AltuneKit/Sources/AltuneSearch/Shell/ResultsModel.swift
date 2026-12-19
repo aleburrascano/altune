@@ -21,7 +21,6 @@ public final class ResultsModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isLookingAgain = false
     @ObservationIgnored private let reads = ReadQueue()
-    @ObservationIgnored private let pageReads = ReadQueue()
     @ObservationIgnored private var shownFor: SearchID?
 
     init(
@@ -41,7 +40,7 @@ public final class ResultsModel {
     }
 
     package var waitingReads: Int {
-        reads.waiting + pageReads.waiting
+        reads.waiting
     }
 
     public var view: SearchView {
@@ -122,7 +121,7 @@ public final class ResultsModel {
     public func loadMore() async {
         guard morePages.canLoad, NextPage.after(loadedPages) != nil else { return }
         morePages = .loading
-        await pageReads.run {
+        await reads.run {
             await readNextPage()
             return ReadEnded()
         }
