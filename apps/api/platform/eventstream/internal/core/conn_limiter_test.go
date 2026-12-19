@@ -1,7 +1,7 @@
-package domain_test
+package core_test
 
 import (
-	"altune/api/platform/eventstream/internal/domain"
+	"altune/api/platform/eventstream/internal/core"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"errors"
@@ -10,14 +10,14 @@ import (
 )
 
 func TestConnLimiter(t *testing.T) {
-	l := domain.NewLimiter(2, 0)
+	l := core.NewLimiter(2, 0)
 	if err := l.Acquire("u"); err != nil {
 		t.Fatalf("first acquire should succeed: %v", err)
 	}
 	if err := l.Acquire("u"); err != nil {
 		t.Fatalf("second acquire should succeed: %v", err)
 	}
-	if err := l.Acquire("u"); !errors.Is(err, domain.ErrUserConnLimit) {
+	if err := l.Acquire("u"); !errors.Is(err, core.ErrUserConnLimit) {
 		t.Fatalf("third acquire = %v, want domain.ErrUserConnLimit at the cap", err)
 	}
 	l.Release("u")
@@ -30,21 +30,21 @@ func TestConnLimiter(t *testing.T) {
 }
 
 func TestConnLimiter_GlobalCapAcrossUsers(t *testing.T) {
-	l := domain.NewLimiter(1, 2)
+	l := core.NewLimiter(1, 2)
 	if err := l.Acquire("a"); err != nil {
 		t.Fatalf("a: %v", err)
 	}
-	if err := l.Acquire("a"); !errors.Is(err, domain.ErrUserConnLimit) {
+	if err := l.Acquire("a"); !errors.Is(err, core.ErrUserConnLimit) {
 		t.Fatalf("a again = %v, want domain.ErrUserConnLimit", err)
 	}
 	if err := l.Acquire("b"); err != nil {
 		t.Fatalf("b must fit: the per-user rejection must not hold a global slot: %v", err)
 	}
-	if err := l.Acquire("c"); !errors.Is(err, domain.ErrGlobalConnLimit) {
+	if err := l.Acquire("c"); !errors.Is(err, core.ErrGlobalConnLimit) {
 		t.Fatalf("c = %v, want domain.ErrGlobalConnLimit", err)
 	}
 	l.Release("never-acquired")
-	if err := l.Acquire("c"); !errors.Is(err, domain.ErrGlobalConnLimit) {
+	if err := l.Acquire("c"); !errors.Is(err, core.ErrGlobalConnLimit) {
 		t.Fatalf("c after stray release = %v, want domain.ErrGlobalConnLimit", err)
 	}
 	l.Release("a")
@@ -55,7 +55,7 @@ func TestConnLimiter_GlobalCapAcrossUsers(t *testing.T) {
 
 func TestConnLimiter_GlobalCapHoldsUnderConcurrency(t *testing.T) {
 	const limit, attempts = 5, 200
-	l := domain.NewLimiter(8, limit)
+	l := core.NewLimiter(8, limit)
 	var granted atomic.Int64
 	wg := timingtest.NewGroup(t)
 	for range attempts {
@@ -72,18 +72,18 @@ func TestConnLimiter_GlobalCapHoldsUnderConcurrency(t *testing.T) {
 }
 
 func TestConnLimiter_ReleaseOfUserWithNoSlotsLeavesTotalUnchanged(t *testing.T) {
-	l := domain.NewLimiter(2, 1)
+	l := core.NewLimiter(2, 1)
 	if err := l.Acquire("a"); err != nil {
 		t.Fatalf("a: %v", err)
 	}
 	l.Release("ghost")
-	if err := l.Acquire("b"); !errors.Is(err, domain.ErrGlobalConnLimit) {
+	if err := l.Acquire("b"); !errors.Is(err, core.ErrGlobalConnLimit) {
 		t.Fatalf("b = %v, want ErrGlobalConnLimit: a stray release must not free a global slot", err)
 	}
 }
 
 func TestConnLimiter_ReleasingTheLastSlotOfAUserGivesBackTheWholeBudget(t *testing.T) {
-	l := domain.NewLimiter(2, 2)
+	l := core.NewLimiter(2, 2)
 	if err := l.Acquire("a"); err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
@@ -94,13 +94,13 @@ func TestConnLimiter_ReleasingTheLastSlotOfAUserGivesBackTheWholeBudget(t *testi
 			t.Fatalf("acquire %d after the user released everything: %v", i+1, err)
 		}
 	}
-	if err := l.Acquire("b"); !errors.Is(err, domain.ErrGlobalConnLimit) {
+	if err := l.Acquire("b"); !errors.Is(err, core.ErrGlobalConnLimit) {
 		t.Fatalf("b = %v, want ErrGlobalConnLimit: the released slot was counted back exactly once", err)
 	}
 }
 
 func TestConnLimiter_ReleasingOneOfSeveralSlotsKeepsTheRestCounted(t *testing.T) {
-	l := domain.NewLimiter(2, 0)
+	l := core.NewLimiter(2, 0)
 	for range 2 {
 		if err := l.Acquire("a"); err != nil {
 			t.Fatalf("acquire: %v", err)
@@ -111,13 +111,13 @@ func TestConnLimiter_ReleasingOneOfSeveralSlotsKeepsTheRestCounted(t *testing.T)
 	if err := l.Acquire("a"); err != nil {
 		t.Fatalf("acquire into the freed slot: %v", err)
 	}
-	if err := l.Acquire("a"); !errors.Is(err, domain.ErrUserConnLimit) {
+	if err := l.Acquire("a"); !errors.Is(err, core.ErrUserConnLimit) {
 		t.Fatalf("acquire past the cap = %v, want ErrUserConnLimit: the slot still held was forgotten", err)
 	}
 }
 
 func TestConnLimiter_ZeroCapsAreUnlimited(t *testing.T) {
-	l := domain.NewLimiter(0, 0)
+	l := core.NewLimiter(0, 0)
 	for i := range 100 {
 		if err := l.Acquire("a"); err != nil {
 			t.Fatalf("acquire %d with no caps: %v", i+1, err)
