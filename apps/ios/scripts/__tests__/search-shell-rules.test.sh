@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+script=$PWD/search-shell-rules.sh
+fail=0
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+
+failed() { echo "FAIL $1"; fail=1; }
+
+repo=$work/repo
+app=$repo/apps/ios
+DIR="$app/AltuneKit/Sources/AltuneSearch/Shell"
+mkdir -p "$app/scripts" "$DIR"
+cp "$PWD/app.pin" "$app/scripts/"
+git -C "$repo" init -q
+
+run() { git -C "$repo" add -A -- .; OUT=$(bash "$script" "$repo" 2>&1); CODE=$?; }
+expect() { [ "$CODE" = "$1" ] || failed "want exit $1 got $CODE: $2: $OUT"; }
+expect_out() { grep -qF -- "$1" <<<"$OUT" || failed "output should mention '$1': $OUT"; }
+
+cat >"$DIR/Clean.swift" <<'SWIFT'
+final class Clean {
+    var text = ""
+    func load() async {
+        guard list != nil, value == nil, flag == true else { return }
+        if let found, !found.isEmpty { show(found) }
+        await reads.run { await read() }
+    }
+}
+extension Task where Failure == Never {}
+SWIFT
+run
+expect 0 "wiring, nil checks, empty strings and type constraints pass"
+expect_out "no rule"
+
+plant() { printf '%s\n' "final class Bad { func f() { $1 } }" >"$DIR/Bad.swift"; run; expect 1 "$2"; expect_out "Bad.swift:1"; rm "$DIR/Bad.swift"; }
+plant 'switch state { default: break }' "a switch fails"
+plant 'let a = isOn ? 1 : 2' "a ternary fails"
+plant 'if a { x() } else if b { y() }' "an else if fails"
+plant 'guard a && b else { return }' "&& fails"
+plant 'guard a || b else { return }' "|| fails"
+plant 'guard state == .idle else { return }' "a comparison with a value fails"
+plant 'guard looks < limit else { return }' "an ordering comparison fails"
+plant 'let words = "Saved"' "a string literal fails"
+
+rm -rf "$DIR"
+run
+expect 2 "a tree with no file to check is an error, not a pass"
+
+OUT=$(bash "$script" "$work" 2>&1); CODE=$?
+expect 2 "a folder that is not a checkout is an error"
+
+[ "$fail" = 0 ] && echo "search-shell-rules tests passed"
+exit "$fail"
