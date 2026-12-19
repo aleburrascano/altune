@@ -36,7 +36,7 @@ type RecordingPorts struct {
 func AcquireWithNoSource(ctx context.Context, ledger *memory.Ledger, recording RecordingPorts, track core.TrackSnapshot) error {
 	verification := VerificationPorts()
 	verification.RecordingLookup, verification.Rerecordings, verification.Recordings = recording.Lookup, recording.Rerecordings, recording.Resolver
-	svc := NewAcquisitionServices(ledger, pipeline.NewSourceRegistry(), memory.NewAudioStore(), scratchfiles.New(), verification, StagePorts(), pipeline.DefaultAcquireSettings())
+	svc := NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(), AudioStore: memory.NewAudioStore(), Workspace: scratchfiles.New(), Verification: verification, Stages: StagePorts()}, pipeline.DefaultAcquireSettings())
 	if err := svc.Execute(ctx, core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err != nil {
 		return fmt.Errorf("execute the acquisition job: %w", err)
 	}
@@ -58,16 +58,8 @@ type AcquisitionServices struct {
 	*pipeline.ReplaceService
 }
 
-func NewAcquisitionServices(
-	ledger ports.LibraryTracks,
-	sources *pipeline.SourceRegistry,
-	audioStore ports.AudioWriter,
-	workspace ports.ScratchFolder,
-	verification pipeline.VerificationPorts,
-	stages pipeline.StagePorts,
-	settings pipeline.AcquireSettings,
-) *AcquisitionServices {
-	acquire := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: audioStore, Workspace: workspace, Verification: verification, Stages: stages}, settings)
+func NewAcquisitionServices(deps pipeline.AcquireDeps, settings pipeline.AcquireSettings) *AcquisitionServices {
+	acquire := pipeline.MustNewAcquireTrackAudioService(deps, settings)
 	return &AcquisitionServices{AcquireTrackAudioService: acquire, ReplaceService: pipeline.NewReplaceService(acquire)}
 }
 

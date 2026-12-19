@@ -58,7 +58,7 @@ func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, verification 
 	synctest.Test(t, func(t *testing.T) {
 		track := pendingBlindingLightsOfKnownLength()
 		ledger := memory.NewLedger(track)
-		svc := downloadtest.NewAcquisitionServices(ledger, pipeline.NewSourceRegistry(source), memory.NewAudioStore(), scratchfiles.New(), verification, stages, pipeline.DefaultAcquireSettings())
+		svc := downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: memory.NewAudioStore(), Workspace: scratchfiles.New(), Verification: verification, Stages: stages}, pipeline.DefaultAcquireSettings())
 		progress := &progressStages{}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(t.Context())

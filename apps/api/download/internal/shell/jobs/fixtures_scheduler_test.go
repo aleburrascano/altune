@@ -65,7 +65,7 @@ func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistr
 	for _, mod := range mods {
 		mod(&stages)
 	}
-	return downloadtest.NewAcquisitionServices(ledger, sources, store, scratchfiles.New(), downloadtest.VerificationPorts(), stages, pipeline.DefaultAcquireSettings())
+	return downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, pipeline.DefaultAcquireSettings())
 }
 
 func publishingTo(pub events.Publisher) func(*pipeline.StagePorts) {

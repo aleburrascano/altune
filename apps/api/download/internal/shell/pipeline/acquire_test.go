@@ -3120,7 +3120,7 @@ func newTestAcquireServiceIn(
 			panic(fmt.Sprintf("newTestAcquireService: unsupported option %T", opt))
 		}
 	}
-	return downloadtest.NewAcquisitionServices(ledger, sources, audioStore, workspace, wiring, stages, tweakedAcquireSettings(tweaks))
+	return downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: audioStore, Workspace: workspace, Verification: wiring, Stages: stages}, tweakedAcquireSettings(tweaks))
 }
 
 func mustAcquisitionServices(
@@ -3132,7 +3132,7 @@ func mustAcquisitionServices(
 	stages pipeline.StagePorts,
 	opts ...acquireTweak,
 ) *downloadtest.AcquisitionServices {
-	return downloadtest.NewAcquisitionServices(ledger, sources, audioStore, workspace, wiring, stages, tweakedAcquireSettings(opts))
+	return downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: audioStore, Workspace: workspace, Verification: wiring, Stages: stages}, tweakedAcquireSettings(opts))
 }
 
 type acquireTweak func(*pipeline.AcquireSettings)
