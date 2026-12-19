@@ -1,6 +1,7 @@
 package pipeline_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
@@ -46,9 +47,9 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 
 func TestGetOverlaysTheUpgradeStateOnTheTrackEvidence(t *testing.T) {
 	f := newLedgerFixture(t, true, func(s *core.TrackSnapshot) {
-		s.Evidence = json.RawMessage(`{"grade":"B","upgrade_tries":9}`)
+		s.Evidence = downloadtest.StoredEvidenceWithProgress(core.AcquisitionEvidence{Grade: core.GradeB}, downloadtest.UpgradeProgress{Tries: 9})
 	})
-	f.state.Seed(f.id, core.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":2}`), RejectedSourceKeys: []core.SourceKey{"bad"}})
+	f.state.Seed(f.id, core.UpgradeStateSnapshot{Evidence: downloadtest.StoredUpgradeProgress(downloadtest.UpgradeProgress{Tries: 2}), RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	snap, err := f.ledger.Get(t.Context(), f.id, f.user)
 	if err != nil {

@@ -1,6 +1,7 @@
 package pipeline_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
@@ -61,8 +62,8 @@ var (
 	looseHit         = pipeline.Finding{Verdict: "preview", Fingerprint: core.FingerprintApproximates, Basis: "preview", BitErrorRate: 0.15}
 )
 
-func (w *world) storedEvidence(evidence string) {
-	w.edit(func(track *memory.LedgerTrack) { track.Evidence = json.RawMessage(evidence) })
+func (w *world) storedEvidence(evidence json.RawMessage) {
+	w.edit(func(track *memory.LedgerTrack) { track.Evidence = evidence })
 }
 
 func (w *world) checkedRunner(cfg pipeline.RunnerConfig, checker pipeline.InPlaceProbe, recorder ports.InPlaceStore) *pipeline.Runner {
@@ -90,8 +91,8 @@ func TestInPlaceCheckOf_RefusesAMissingCheckerOrRecorder(t *testing.T) {
 	}
 }
 
-func evidenceFor(g core.Grade, kind core.SourceKind) string {
-	return fmt.Sprintf(`{"grade":%q,"source_kind":%q,"pipeline_generation":1}`, g, kind)
+func evidenceFor(g core.Grade, kind core.SourceKind) json.RawMessage {
+	return downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: g, SourceKind: kind, PipelineGeneration: 1})
 }
 
 func TestRunner_AnArtTrackGradedCWithAMatchingFingerprintBecomesAWithNoDownload(t *testing.T) {
@@ -188,7 +189,7 @@ func TestRunner_AMatchOnAnUnofficialSourceIsBAndStillLooksForAnOfficialOne(t *te
 
 func TestRunner_ATrackCheckedThisGenerationIsNotCheckedAgain(t *testing.T) {
 	w := seed(t, core.GradeC)
-	w.storedEvidence(fmt.Sprintf(`{"grade":"C","source_kind":"art_track","in_place_generation":%d}`, core.PipelineGeneration))
+	w.storedEvidence(judgedEvidence(core.GradeC, core.PipelineGeneration))
 	checker := &fixedChecker{finding: replaceHardMatch}
 
 	if err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, checker, &recordingInPlaceStore{}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil && !errors.Is(err, pipeline.ErrKept) {
@@ -321,8 +322,10 @@ func TestRunner_APreviewMatchAboveTheOfficialCutGradesBAndStillLooksForABetterSo
 	}
 }
 
-func judgedEvidence(g core.Grade, inPlaceGeneration int) string {
-	return fmt.Sprintf(`{"grade":%q,"source_kind":"art_track","in_place_generation":%d}`, g, inPlaceGeneration)
+func judgedEvidence(g core.Grade, inPlaceGeneration int) json.RawMessage {
+	return downloadtest.StoredEvidenceWithProgress(
+		core.AcquisitionEvidence{Grade: g, SourceKind: core.OfficialAudio},
+		downloadtest.UpgradeProgress{InPlaceGeneration: inPlaceGeneration})
 }
 
 func TestRunner_ATrackGradedBestAvailableIsNeitherCheckedNorReplaced(t *testing.T) {

@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/dbtest"
@@ -74,7 +75,7 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
 
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","source_kbps":96}`, sourceURL: sourceURL("state")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: string(downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: core.GradeC, SourceKbps: 96})), sourceURL: sourceURL("state")})
 
 	if _, err := store.NoteAttempt(ctx, id, core.UpgradeAttempt{RejectedSourceKey: "yt:bad", CountsAsTry: true}); err != nil {
 		t.Fatalf("NoteAttempt = %v", err)

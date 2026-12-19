@@ -19,7 +19,6 @@ type UpgradeStateRepoUnderTest interface {
 	GiveUp(ctx context.Context, trackID ids.TrackId, generation int, reason string) error
 	AddTrack(t *testing.T) ids.TrackId
 	DeleteTrack(t *testing.T, trackID ids.TrackId)
-	SeedEvidence(t *testing.T, trackID ids.TrackId, evidence json.RawMessage)
 }
 
 type upgradeTrack struct {
@@ -149,7 +148,8 @@ func contractSettlingKeepsOnlyTheNewestRejectedKeys(t *testing.T, repo UpgradeSt
 
 func contractSettlingWithEvidenceKeptLeavesItAlone(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	track := newUpgradeTrack(t, repo)
-	repo.SeedEvidence(t, track.id, json.RawMessage(`{"upgrade_tries":2}`))
+	track.noteAttempt(t, core.UpgradeAttempt{CountsAsTry: true})
+	track.noteAttempt(t, core.UpgradeAttempt{CountsAsTry: true})
 
 	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.KeepEvidence})
 
@@ -160,7 +160,8 @@ func contractSettlingWithEvidenceKeptLeavesItAlone(t *testing.T, repo UpgradeSta
 
 func contractSettlingWithEvidenceResetEmptiesItAndKeepsRejectedKeys(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	track := newUpgradeTrack(t, repo)
-	repo.SeedEvidence(t, track.id, json.RawMessage(`{"upgrade_tries":2}`))
+	track.noteAttempt(t, core.UpgradeAttempt{CountsAsTry: true})
+	track.noteAttempt(t, core.UpgradeAttempt{CountsAsTry: true})
 
 	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.ResetEvidence})
 

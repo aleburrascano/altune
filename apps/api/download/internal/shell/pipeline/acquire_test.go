@@ -21,7 +21,6 @@ import (
 	"altune/api/shared/random"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -2612,7 +2611,7 @@ func acquireFromAKnownSourceURL(ctx context.Context, golden itsOnlyLoveTrack, so
 func TestRerecording_AReplaceOfAGradeFFileTakesTheRerecording(t *testing.T) {
 	golden := seedItsOnlyLove(t, 195, nil)
 	row := golden.row()
-	row.Evidence = json.RawMessage(`{"grade":"F"}`)
+	row.Evidence = downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: core.GradeF})
 	golden.book.Seed(row)
 
 	if err := golden.service(&itsOnlyLoveSources{}, findsGoldenRerecording()).ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {

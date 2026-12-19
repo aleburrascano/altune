@@ -109,7 +109,7 @@ func seed(t *testing.T, stored core.Grade) *world {
 			ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 			Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",
 			Status: core.TrackReady, Streamable: true, AudioRef: &ref, AudioSourceURL: &sourceURL, ISRC: &isrc,
-			Evidence: json.RawMessage(fmt.Sprintf(`{"grade":%q,"pipeline_generation":1}`, stored)),
+			Evidence: downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: stored, PipelineGeneration: 1}),
 		},
 		Confidence: 0.5,
 	}
@@ -486,19 +486,25 @@ func requireOneGateCarryingFormat18(t *testing.T, gates []matching.ReplacementGa
 	}
 }
 
+func judgedGradeAStoredAs(format core.SourceFormat) json.RawMessage {
+	return downloadtest.StoredEvidenceWithProgress(
+		core.AcquisitionEvidence{Grade: core.GradeA, SourceFormatID: format.ID, SourceKbps: format.Kbps},
+		downloadtest.UpgradeProgress{InPlaceGeneration: core.PipelineGeneration})
+}
+
 func TestRunner_ALowBitrateFileAtAIsNotSettled(t *testing.T) {
 	cases := []struct {
-		name     string
-		evidence string
-		reached  bool
+		name    string
+		stored  core.SourceFormat
+		reached bool
 	}{
-		{"a muxed format 18 file", `{"grade":"A","source_format_id":"18","source_kbps":96,"in_place_generation":%d}`, true},
-		{"an audio-only file above the floor", `{"grade":"A","source_format_id":"140","source_kbps":130,"in_place_generation":%d}`, false},
+		{"a muxed format 18 file", core.SourceFormat{ID: "18", Kbps: 96}, true},
+		{"an audio-only file above the floor", core.SourceFormat{ID: "140", Kbps: 130}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			w := seed(t, core.GradeA)
-			w.storedEvidence(fmt.Sprintf(tc.evidence, core.PipelineGeneration))
+			w.storedEvidence(judgedGradeAStoredAs(tc.stored))
 			replacer := &replaceGateRecorder{}
 			runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: replacer, Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
 
@@ -534,7 +540,7 @@ func TestRunner_TheGateCarriesTheCatalogAndStoredLengths(t *testing.T) {
 
 func TestRunner_ALowBitrateGateAlsoCarriesTheCatalogAndStoredLengths(t *testing.T) {
 	w := seed(t, core.GradeA)
-	w.storedEvidence(fmt.Sprintf(`{"grade":"A","source_format_id":"18","source_kbps":96,"in_place_generation":%d}`, core.PipelineGeneration))
+	w.storedEvidence(judgedGradeAStoredAs(core.SourceFormat{ID: "18", Kbps: 96}))
 	w.storedLengths(195, 292)
 	replacer := &replaceGateRecorder{}
 	runner := newRunner(t, pipeline.RunnerPorts{Ledger: w.tracks, Replacer: replacer, Store: w.upgrades}, pipeline.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
