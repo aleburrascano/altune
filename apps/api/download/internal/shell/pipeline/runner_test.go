@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
@@ -221,6 +222,7 @@ type replaceAudioDeleter interface {
 
 func replaceNoStages(store replaceAudioDeleter) pipeline.StagePorts {
 	return pipeline.StagePorts{
+		SourceKeys:    sourcekey.Keyer{},
 		Prober:        downloadtest.SilentAudioProber(),
 		Tagger:        memory.NoopAudioTagger(),
 		Rejections:    memory.NoopRejectionStore(),

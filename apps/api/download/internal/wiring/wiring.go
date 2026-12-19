@@ -10,6 +10,7 @@ import (
 	"altune/api/download/internal/adapters/previewcheck"
 	"altune/api/download/internal/adapters/savedlink"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
@@ -425,6 +426,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 			Orphans:       d.Orphans,
 			Skips:         skips,
 			Evidence:      evidence.NewCodec(),
+			SourceKeys:    sourcekey.Keyer{},
 			Events:        d.Events,
 			DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
 			Observer:      pipeline.NoObserver(),

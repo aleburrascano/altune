@@ -2,6 +2,7 @@ package youtubemusic_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/core"
@@ -18,7 +19,7 @@ type stubLookup struct {
 	err   error
 }
 
-func (l stubLookup) Watch(context.Context, core.YouTubeVideoID) (ytmsearch.Watch, error) {
+func (l stubLookup) Watch(context.Context, youtube.VideoID) (ytmsearch.Watch, error) {
 	return l.watch, l.err
 }
 
@@ -118,6 +119,9 @@ func TestFind_ResolvesFromTheIdentityVideoID(t *testing.T) {
 	}
 	if got[0].URL != "https://music.youtube.com/watch?v=dQw4w9WgXcQ" {
 		t.Errorf("URL = %q", got[0].URL)
+	}
+	if got[0].SourceKey != "youtube:dQw4w9WgXcQ" {
+		t.Errorf("source key = %q, want the video's key: the registry drops a candidate with none", got[0].SourceKey)
 	}
 	if got[0].IsResolved() {
 		t.Error("a resolver video whose lookup observed no type must stay unresolved so it faces the resemblance gate")

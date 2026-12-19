@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
@@ -99,7 +100,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 	if stored.SourceFormatID != "140" || stored.SourceKbps != 130 {
 		t.Errorf("evidence = %+v, want the fetched format 140 at 130 kbps", stored)
 	}
-	if slices.Contains(done.RejectedSourceKeys, core.SourceKey(lowBitrateStoredSource)) {
+	if slices.Contains(done.RejectedSourceKeys, sourcekey.Of(lowBitrateStoredSource)) {
 		t.Errorf("rejected keys = %v, want the stored source left out: the upgrade refetches it", done.RejectedSourceKeys)
 	}
 }

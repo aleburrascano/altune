@@ -1,6 +1,7 @@
 package fakesources
 
 import (
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/core"
@@ -56,7 +57,7 @@ func artTrackCandidate(req core.FindRequest) core.AudioCandidate {
 		Album:    req.Album,
 		Duration: fixtureLength(req.Duration),
 	})
-	candidate.URL = ArtTrackURL
+	candidate.URL, candidate.SourceKey = ArtTrackURL, sourcekey.Of(ArtTrackURL)
 	return candidate
 }
 

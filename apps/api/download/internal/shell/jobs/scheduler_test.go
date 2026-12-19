@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
@@ -3290,7 +3291,7 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 		wantMeasured float64
 		wantScored   bool
 	}{
-		{"stored file", &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{stored}, DownloadPath: audio}, 213.4, core.SourceKey(stored.URL), 213.4, true},
+		{"stored file", &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{stored}, DownloadPath: audio}, 213.4, sourcekey.Of(stored.URL), 213.4, true},
 		{"no match: target, no measurement", &downloadtest.FakeAudioSearcher{}, 0, "", 0, false},
 	}
 	for _, tc := range cases {

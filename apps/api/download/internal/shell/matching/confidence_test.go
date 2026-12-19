@@ -2,6 +2,7 @@ package matching_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/core"
@@ -142,7 +143,7 @@ func TestScoreConfidence_RanksHardOverSoftOverEveryUnknown(t *testing.T) {
 
 type tornerWatch struct{}
 
-func (tornerWatch) Watch(context.Context, core.YouTubeVideoID) (ytmsearch.Watch, error) {
+func (tornerWatch) Watch(context.Context, youtube.VideoID) (ytmsearch.Watch, error) {
 	return ytmsearch.Watch{
 		VideoID: "UeGkPDoLKjI",
 		Title:   "Tornerò",

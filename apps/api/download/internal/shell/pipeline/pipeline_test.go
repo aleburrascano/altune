@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
@@ -507,7 +508,7 @@ func TestRunPipeline_ShadowLogsAFailedPipeline(t *testing.T) {
 }
 
 func TestSearch_AReplaceExcludesAVideoUnderItsOtherURLSpelling(t *testing.T) {
-	excluded := core.SourceKey("https://music.youtube.com/watch?v=dQw4w9WgXcQ")
+	excluded := sourcekey.Of("https://music.youtube.com/watch?v=dQw4w9WgXcQ")
 	tests := []struct {
 		name      string
 		url       string

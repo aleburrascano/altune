@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
@@ -263,7 +264,9 @@ func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			found := []core.AudioCandidate{blindingLightsBy("The Weeknd - Topic", core.KindOfficialAudio), blindingLightsBy("The Weeknd - Topic", core.KindOfficialAudio)}
-			found[0].URL, found[1].URL = first, second
+			for i, url := range []string{first, second} {
+				found[i].URL, found[i].SourceKey = url, sourcekey.Of(url)
+			}
 			if tc.firstTitle != "" {
 				found[0].Title = tc.firstTitle
 			}

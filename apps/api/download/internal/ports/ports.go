@@ -11,6 +11,10 @@ import (
 	"time"
 )
 
+type SourceKeyer interface {
+	SourceKey(url string) string
+}
+
 type EvidenceCodec interface {
 	Encode(evidence core.AcquisitionEvidence) (json.RawMessage, error)
 	Decode(raw json.RawMessage) (core.AcquisitionEvidence, error)

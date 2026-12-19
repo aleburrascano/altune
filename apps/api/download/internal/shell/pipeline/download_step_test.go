@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
@@ -223,6 +224,7 @@ func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
 		"StoredAudio":   func(p *pipeline.StagePorts) { p.StoredAudio = nil },
 		"Orphans":       func(p *pipeline.StagePorts) { p.Orphans = nil },
 		"Skips":         func(p *pipeline.StagePorts) { p.Skips = nil },
+		"SourceKeys":    func(p *pipeline.StagePorts) { p.SourceKeys = nil },
 		"Events":        func(p *pipeline.StagePorts) { p.Events = nil },
 		"DownloadLimit": func(p *pipeline.StagePorts) { p.DownloadLimit = nil },
 		"Observer":      func(p *pipeline.StagePorts) { p.Observer = nil },
@@ -958,7 +960,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 				step := pipeline.NewSearchStep(downloadtest.PlainFinder(&downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{c, other}}))
 				ac := &pipeline.AcquisitionContext{
 					Track:   pipeline.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"},
-					Replace: pipeline.ReplaceState{ExcludeKeys: []string{core.SourceKey(c.URL)}},
+					Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(c.URL)}},
 				}
 				_, _ = step.Execute(ctx, ac, pipeline.PipelineStart{})
 			},

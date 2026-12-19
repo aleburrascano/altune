@@ -5,6 +5,8 @@ import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/savedlink"
+	"altune/api/download/internal/adapters/sourcekey"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
@@ -825,7 +827,7 @@ func seeding(prior []core.PriorRejection) func(*memory.RejectionRepo, ids.TrackI
 func priorRejectionsOnTheRunsBasis(urls ...string) []core.PriorRejection {
 	prior := make([]core.PriorRejection, len(urls))
 	for i, u := range urls {
-		prior[i] = core.PriorRejection{SourceKey: core.SourceKey(u), Basis: &core.RejectionBasis{}}
+		prior[i] = core.PriorRejection{SourceKey: sourcekey.Of(u), Basis: &core.RejectionBasis{}}
 	}
 	return prior
 }
@@ -901,7 +903,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 		t.Fatalf("download attempts = %v, the search-length candidate must never be downloaded", searcher.DownloadURLs)
 	}
 	recorded := store.Recorded()
-	if len(recorded) != 1 || recorded[0].Reason != "duration" || recorded[0].SourceKey != core.SourceKey(downloaded.URL) {
+	if len(recorded) != 1 || recorded[0].Reason != "duration" || recorded[0].SourceKey != sourcekey.Of(downloaded.URL) {
 		t.Fatalf("recorded = %+v, want only the probed duration rejection for %q", recorded, downloaded.URL)
 	}
 	if got := recorded[0].TrackID; got != track.ID {
@@ -933,7 +935,7 @@ func retryOnALength(t *testing.T, prior []core.PriorRejection, urls ...string) (
 }
 
 func priorRejectionOn(url string, basis *core.RejectionBasis) []core.PriorRejection {
-	return []core.PriorRejection{{SourceKey: core.SourceKey(url), Basis: basis}}
+	return []core.PriorRejection{{SourceKey: sourcekey.Of(url), Basis: basis}}
 }
 
 func TestExecute_APriorRejectionJudgedOnAnotherLengthIsRetried(t *testing.T) {
@@ -1016,7 +1018,7 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
-	track.RejectedSourceKeys = []string{core.SourceKey("https://youtube.com/watch?v=earlier0000")}
+	track.RejectedSourceKeys = []string{sourcekey.Of("https://youtube.com/watch?v=earlier0000")}
 	ledger.Seed(track)
 	store := newFakeAudioStore()
 	store.stored["u/a/b/c.mp3"] = true
@@ -1795,7 +1797,7 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 		inWindow bool
 	}{
 		{"the stored source goes in the first window", nil, true},
-		{"a rejected stored source is never tried", []string{core.SourceKey(storedSource)}, false},
+		{"a rejected stored source is never tried", []string{sourcekey.Of(storedSource)}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2023,8 +2025,8 @@ func TestExecute_APriorRejectionAppliesOnlyWhileTheLengthIsWithinTheAuthoritativ
 
 func TestExecute_AStaleRejectionDoesNotReviveASourceRejectedOnTheSameBasis(t *testing.T) {
 	prior := []core.PriorRejection{
-		{SourceKey: core.SourceKey(drmURL), Basis: &core.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID}},
-		{SourceKey: core.SourceKey(otherURL), Basis: &core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID}},
+		{SourceKey: sourcekey.Of(drmURL), Basis: &core.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID}},
+		{SourceKey: sourcekey.Of(otherURL), Basis: &core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID}},
 	}
 
 	searcher := retryWithBasis(t, 200, core.ResolvedRecording{MBID: runMBID}, prior, drmURL, otherURL)
@@ -2733,7 +2735,7 @@ func TestRerecording_AGatedUpgradeNeverTakesARerecording(t *testing.T) {
 func TestRerecording_TheSecondSearchCarriesNoPinOrKnownURLOfTheOriginal(t *testing.T) {
 	pins := []core.CatalogSource{
 		{Provider: "soundcloud", ExternalID: "reckless", URL: "https://soundcloud.com/bryanadams/its-only-love"},
-		{Provider: string(core.ProviderYouTube), ExternalID: "recklessIOL"},
+		{Provider: string(youtube.Provider), ExternalID: "recklessIOL"},
 	}
 	golden := seedItsOnlyLove(t, 0, pins)
 	sources := &itsOnlyLoveSources{}
@@ -2798,7 +2800,7 @@ func TestRerecording_EachPassRemembersItsRejectionsOnItsOwnBasis(t *testing.T) {
 
 		var drm []core.CandidateRejectionRecord
 		for _, rec := range rejections.Recorded() {
-			if rec.SourceKey == core.SourceKey(recklessDRMURL) {
+			if rec.SourceKey == sourcekey.Of(recklessDRMURL) {
 				drm = append(drm, rec)
 			}
 		}

@@ -5,7 +5,6 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/shared/events"
-	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
 	"fmt"
@@ -69,7 +68,7 @@ func (noRerecordingFinder) FindRerecording(context.Context, core.RerecordingQuer
 func attemptOf(ac *AcquisitionContext, err error) ReplaceAttempt {
 	attempt := ReplaceAttempt{NoSource: err != nil && foundNoSource(err)}
 	if ac != nil && ac.Selected != nil {
-		attempt.SourceKey = sourceKey(ac.Selected.URL)
+		attempt.SourceKey = ac.Selected.SourceKey
 		attempt.Grade = ac.CollectEvidence().Grade
 	}
 	return attempt
@@ -87,7 +86,7 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job core.Acquisition
 	if err := s.noteUpgradeFacts(r.kind, track, ac); err != nil {
 		return ac, s.outcomes().settleReplace(ctx, err, r.retry, ac)
 	}
-	if err := configureReplaceExclusion(ctx, ac, track, trackId); err != nil {
+	if err := s.configureExclusion(ctx, ac, track); err != nil {
 		return ac, s.outcomes().settleReplace(ctx, err, r.retry, ac)
 	}
 	s.storedFiles.fingerprint(ctx, ac, track)
@@ -125,20 +124,21 @@ func storedFileKnownWrong(codec ports.EvidenceCodec, track *core.TrackSnapshot) 
 	return err == nil && evidence.Grade == core.GradeF
 }
 
-func configureReplaceExclusion(ctx context.Context, ac *AcquisitionContext, track *core.TrackSnapshot, trackId ids.TrackId) error {
-	ac.preserveCurrentAudio(track)
+func (s *ReplaceService) configureExclusion(ctx context.Context, ac *AcquisitionContext, track *core.TrackSnapshot) error {
+	currentKey := s.sourceKeys.SourceKey(deref(track.AudioSourceURL))
+	ac.preserveCurrentAudio(track, currentKey)
 	if track.AudioSourceURL == nil {
-		slog.InfoContext(ctx, "acquisition.replacing_unknown_source", logging.KeyTrackID, trackId.String())
+		slog.InfoContext(ctx, "acquisition.replacing_unknown_source", logging.KeyTrackID, track.ID.String())
 	}
 	if len(ac.Replace.ExcludeKeys) > 0 {
 		slog.InfoContext(ctx, "acquisition.replacing_source",
-			logging.KeyTrackID, trackId.String(), "excluded_keys", ac.Replace.ExcludeKeys)
+			logging.KeyTrackID, track.ID.String(), "excluded_keys", ac.Replace.ExcludeKeys)
 	}
-	return requireCurrentFileFact(track)
+	return requireCurrentFileFact(track, currentKey)
 }
 
-func requireCurrentFileFact(track *core.TrackSnapshot) error {
-	if sourceKey(deref(track.AudioSourceURL)) != "" || track.StoredDuration.Known() {
+func requireCurrentFileFact(track *core.TrackSnapshot, currentKey string) error {
+	if currentKey != "" || track.StoredDuration.Known() {
 		return nil
 	}
 	return ErrReplaceFactMissing

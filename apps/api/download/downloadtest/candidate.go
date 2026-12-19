@@ -1,6 +1,7 @@
 package downloadtest
 
 import (
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 )
@@ -8,7 +9,7 @@ import (
 type CandidateOption func(*core.AudioCandidate)
 
 func Candidate(url string, opts ...CandidateOption) core.AudioCandidate {
-	c := core.AudioCandidate{URL: url}
+	c := core.AudioCandidate{URL: url, SourceKey: sourcekey.Of(url)}
 	for _, opt := range opts {
 		opt(&c)
 	}

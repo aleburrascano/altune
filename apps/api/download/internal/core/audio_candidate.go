@@ -20,6 +20,7 @@ type AudioCandidate struct {
 	Title                 string
 	Duration              music.TrackLength
 	URL                   string
+	SourceKey             string
 	Channel               string
 	Categories            []string
 	ViewCount             int64
@@ -37,5 +38,5 @@ func (c AudioCandidate) IsResolved() bool {
 }
 
 func (c AudioCandidate) HasSourceKey() bool {
-	return SourceKey(c.URL) != ""
+	return c.SourceKey != ""
 }

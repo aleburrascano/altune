@@ -11,5 +11,3 @@ type DeezerTrackID string
 type FingerprintID string
 
 type PipelineEventID string
-
-type YouTubeVideoID string

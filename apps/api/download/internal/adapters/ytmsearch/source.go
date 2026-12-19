@@ -1,6 +1,7 @@
 package ytmsearch
 
 import (
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/music"
@@ -55,13 +56,14 @@ func (s *Source) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCa
 
 func CandidateFor(hit Song) core.AudioCandidate {
 	return core.AudioCandidate{
-		Title:    hit.Title,
-		Duration: hit.Duration,
-		URL:      core.YouTubeMusicWatchURL(hit.VideoID),
-		Explicit: hit.Explicit,
-		Artists:  hit.Artists,
-		Album:    hit.Album,
-		Kind:     core.KindOfficialAudio,
+		Title:     hit.Title,
+		Duration:  hit.Duration,
+		URL:       hit.VideoID.MusicWatchURL(),
+		SourceKey: sourcekey.Of(hit.VideoID.MusicWatchURL()),
+		Explicit:  hit.Explicit,
+		Artists:   hit.Artists,
+		Album:     hit.Album,
+		Kind:      core.KindOfficialAudio,
 	}
 }
 
@@ -77,7 +79,7 @@ func strongHit(songs []Song, req core.FindRequest) (Song, bool) {
 	var best Song
 	found := false
 	for _, song := range songs[:min(len(songs), topResults)] {
-		if !core.IsYouTubeVideoID(song.VideoID) || !matches(song, req) {
+		if !song.VideoID.IsValid() || !matches(song, req) {
 			continue
 		}
 		if !found || better(song, best, req) {

@@ -1,6 +1,7 @@
 package ytdlp
 
 import (
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/platform/outbound"
 	"altune/api/shared/childprocess"
@@ -421,6 +422,7 @@ func CandidateFromEntry(e Entry) core.AudioCandidate {
 		Title:      e.Title,
 		Duration:   e.Duration,
 		URL:        e.WebpageURL,
+		SourceKey:  sourcekey.Of(e.WebpageURL),
 		Channel:    e.Channel,
 		Categories: e.Categories,
 		ViewCount:  e.ViewCount,

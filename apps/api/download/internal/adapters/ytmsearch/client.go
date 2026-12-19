@@ -1,6 +1,7 @@
 package ytmsearch
 
 import (
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
 	"altune/api/platform/outbound"
 	"bytes"
@@ -72,7 +73,7 @@ func ForClient(client *http.Client) (*Client, error) {
 
 func (c *Client) Timeout() time.Duration { return c.timeout }
 
-func (c *Client) Watch(ctx context.Context, videoID core.YouTubeVideoID) (Watch, error) {
+func (c *Client) Watch(ctx context.Context, videoID youtube.VideoID) (Watch, error) {
 	raw, err := c.postInnerTube(ctx, "next", map[string]any{"videoId": videoID})
 	if err != nil {
 		return Watch{}, c.outage(ctx, err)
@@ -106,7 +107,7 @@ func (c *Client) outage(ctx context.Context, err error) error {
 	return &core.SourceUnavailableError{Source: SourceName, Err: err}
 }
 
-func (c *Client) OEmbed(ctx context.Context, videoID core.YouTubeVideoID) (OEmbed, error) {
+func (c *Client) OEmbed(ctx context.Context, videoID youtube.VideoID) (OEmbed, error) {
 	query := url.Values{"url": {watchURLPrefix + string(videoID)}, "format": {"json"}}
 	target := c.oembedURL + "?" + query.Encode()
 	raw, err := c.call(ctx, "/oembed", func(ctx context.Context) (int, []byte, error) {

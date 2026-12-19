@@ -166,7 +166,10 @@ func TestFind_FixtureCandidatesAreShapedLikeProd(t *testing.T) {
 
 	art := findOne(t, fakesources.NewArtTrackSource(fixtureClip), req)
 	wantArt := prodArtTrack(t, req, ytmsearch.Song{VideoID: "dQw4w9WgXcQ", Type: ytmsearch.VideoTypeAudioOnly, Title: "Song", Artists: []string{"Artist"}, Album: "Album", Duration: music.KnownTrackLength(180)})
-	wantArt.URL = fakesources.ArtTrackURL
+	if wantArt.SourceKey != "youtube:dQw4w9WgXcQ" {
+		t.Errorf("source key = %q, want the video's key: the registry drops a candidate with none", wantArt.SourceKey)
+	}
+	wantArt.URL, wantArt.SourceKey = fakesources.ArtTrackURL, "fixture.invalid/art-track.mp3"
 	if !reflect.DeepEqual(art, wantArt) {
 		t.Fatalf("art track %+v, want %+v", art, wantArt)
 	}

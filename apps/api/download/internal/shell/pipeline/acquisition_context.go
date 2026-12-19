@@ -226,14 +226,11 @@ func (ac *AcquisitionContext) refetchesCurrentSource() bool {
 	return ac.Replace.Gate.RefetchesCurrentSource()
 }
 
-func (ac *AcquisitionContext) preserveCurrentAudio(track *core.TrackSnapshot) {
+func (ac *AcquisitionContext) preserveCurrentAudio(track *core.TrackSnapshot, currentKey string) {
 	ac.Replace.PreservedRef = deref(track.AudioRef)
 	ac.Track.AudioSourceURL = ""
 	if !ac.refetchesCurrentSource() {
-		ac.Replace.ExcludeKeys = mergeSourceKeys(
-			ac.Replace.ExcludeKeys,
-			sourceKey(deref(track.AudioSourceURL)),
-		)
+		ac.Replace.ExcludeKeys = mergeSourceKeys(ac.Replace.ExcludeKeys, currentKey)
 	}
 }
 
@@ -244,10 +241,9 @@ func (ac *AcquisitionContext) admitFetched(fetched core.Grade) error {
 	return nil
 }
 
-func (ac *AcquisitionContext) priorRejected(url string) bool {
-	key := sourceKey(url)
+func (ac *AcquisitionContext) priorRejected(c core.AudioCandidate) bool {
 	for _, rejected := range ac.PriorRejections {
-		if rejected.SourceKey == key && ac.stillJudgedOnTheSameBasis(rejected.Basis) {
+		if rejected.SourceKey == c.SourceKey && ac.stillJudgedOnTheSameBasis(rejected.Basis) {
 			return true
 		}
 	}
@@ -311,22 +307,12 @@ func (r ReplaceState) allowsRerecording() bool {
 	return r.PreservedRef == "" || r.StoredKnownWrong
 }
 
-func (r ReplaceState) excludes(url string) bool {
-	key := sourceKey(url)
-	for _, excluded := range r.ExcludeKeys {
-		if excluded == key {
-			return true
-		}
-	}
-	return false
-}
-
 func (r ReplaceState) isCurrentFile(match core.RecordingMatch) bool {
 	return r.StoredFingerprintID != "" && match.FingerprintID == r.StoredFingerprintID
 }
 
 func (r ReplaceState) excludesCandidate(c core.AudioCandidate) bool {
-	return r.excludes(c.URL)
+	return slices.Contains(r.ExcludeKeys, c.SourceKey)
 }
 
 func (t TrackRef) RecordingIdentity() music.RecordingIdentity {

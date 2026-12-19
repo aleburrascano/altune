@@ -13,10 +13,9 @@ func DedupeCandidatesBySourceKey(merged, results []AudioCandidate, positionByKey
 }
 
 func mergeCandidate(merged []AudioCandidate, c AudioCandidate, positionByKey map[string]int) []AudioCandidate {
-	key := SourceKey(c.URL)
-	position, isDuplicate := positionByKey[key]
+	position, isDuplicate := positionByKey[c.SourceKey]
 	if !isDuplicate {
-		positionByKey[key] = len(merged)
+		positionByKey[c.SourceKey] = len(merged)
 		return append(merged, c)
 	}
 	if c.IsResolved() && !merged[position].IsResolved() {

@@ -1,8 +1,8 @@
 package ytmsearch_test
 
 import (
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/ytmsearch"
-	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"errors"
 	"net/http"
@@ -25,7 +25,7 @@ func fixture(t *testing.T, name string) []byte {
 
 func TestClientWatch_ReadsTypeTitleArtistsAndExplicitBadge(t *testing.T) {
 	tests := map[string]struct {
-		videoID core.YouTubeVideoID
+		videoID youtube.VideoID
 		want    ytmsearch.Watch
 	}{
 		"official audio is ATV and explicit": {

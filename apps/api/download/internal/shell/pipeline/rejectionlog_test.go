@@ -1,6 +1,7 @@
 package pipeline_test
 
 import (
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
@@ -52,33 +53,33 @@ func TestSummary_UntriedAndDuplicatesAreNotCountedAsRejected(t *testing.T) {
 		want string
 	}{
 		{"same source in both tiers counts once, last real stage wins", []pipeline.RejectionEntry{
-			{URL: "yt:a", Stage: pipeline.RejectIdentity},
-			{URL: "yt:a", Stage: pipeline.RejectDownload},
+			{URL: "yt:a", SourceKey: sourcekey.Of("yt:a"), Stage: pipeline.RejectIdentity},
+			{URL: "yt:a", SourceKey: sourcekey.Of("yt:a"), Stage: pipeline.RejectDownload},
 		}, "all 1 candidate rejected (1 download)"},
 		{"untried reported apart", []pipeline.RejectionEntry{
-			{URL: "yt:a", Stage: pipeline.RejectDownload},
-			{URL: "yt:b", Stage: pipeline.RejectDownload},
-			{URL: "yt:c", Stage: pipeline.RejectNotAttempted},
-			{URL: "yt:d", Stage: pipeline.RejectNotAttempted},
-			{URL: "yt:d", Stage: pipeline.RejectNotAttempted},
+			{URL: "yt:a", SourceKey: sourcekey.Of("yt:a"), Stage: pipeline.RejectDownload},
+			{URL: "yt:b", SourceKey: sourcekey.Of("yt:b"), Stage: pipeline.RejectDownload},
+			{URL: "yt:c", SourceKey: sourcekey.Of("yt:c"), Stage: pipeline.RejectNotAttempted},
+			{URL: "yt:d", SourceKey: sourcekey.Of("yt:d"), Stage: pipeline.RejectNotAttempted},
+			{URL: "yt:d", SourceKey: sourcekey.Of("yt:d"), Stage: pipeline.RejectNotAttempted},
 		}, "all 2 candidates rejected (2 download), 2 not tried"},
 		{"skipped after being judged stays judged", []pipeline.RejectionEntry{
-			{URL: "yt:a", Stage: pipeline.RejectIdentity},
-			{URL: "yt:a", Stage: pipeline.RejectNotAttempted},
+			{URL: "yt:a", SourceKey: sourcekey.Of("yt:a"), Stage: pipeline.RejectIdentity},
+			{URL: "yt:a", SourceKey: sourcekey.Of("yt:a"), Stage: pipeline.RejectNotAttempted},
 		}, "all 1 candidate rejected (1 identity)"},
 		{"only untried", []pipeline.RejectionEntry{
-			{URL: "yt:a", Stage: pipeline.RejectNotAttempted},
+			{URL: "yt:a", SourceKey: sourcekey.Of("yt:a"), Stage: pipeline.RejectNotAttempted},
 		}, "1 candidate not tried"},
 		{"several untried", []pipeline.RejectionEntry{
-			{URL: "yt:a", Stage: pipeline.RejectNotAttempted},
-			{URL: "yt:b", Stage: pipeline.RejectNotAttempted},
+			{URL: "yt:a", SourceKey: sourcekey.Of("yt:a"), Stage: pipeline.RejectNotAttempted},
+			{URL: "yt:b", SourceKey: sourcekey.Of("yt:b"), Stage: pipeline.RejectNotAttempted},
 		}, "2 candidates not tried"},
 		{"url-less entries count on their own", []pipeline.RejectionEntry{
 			{Stage: pipeline.RejectIdentity}, {Stage: pipeline.RejectIdentity},
 		}, "all 2 candidates rejected (2 identity)"},
 		{"two spellings of one video count once", []pipeline.RejectionEntry{
-			{URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", Stage: pipeline.RejectIdentity},
-			{URL: "https://music.youtube.com/watch?v=dQw4w9WgXcQ", Stage: pipeline.RejectDuration},
+			{URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", SourceKey: sourcekey.Of("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), Stage: pipeline.RejectIdentity},
+			{URL: "https://music.youtube.com/watch?v=dQw4w9WgXcQ", SourceKey: sourcekey.Of("https://music.youtube.com/watch?v=dQw4w9WgXcQ"), Stage: pipeline.RejectDuration},
 		}, "all 1 candidate rejected (1 duration)"},
 	}
 	for _, tt := range tests {
@@ -103,14 +104,14 @@ func TestStage_NamesStoredInAcquisitionRejectionsStayStable(t *testing.T) {
 		pipeline.RejectFingerprint: "fingerprint",
 	}
 	for stage, reason := range stored {
-		recs := pipeline.LastingRejections([]pipeline.RejectionEntry{{URL: rejectedURL, Stage: stage}}, rejectionTrack, core.RejectionBasis{})
+		recs := pipeline.LastingRejections([]pipeline.RejectionEntry{{URL: rejectedURL, SourceKey: sourcekey.Of(rejectedURL), Stage: stage}}, rejectionTrack, core.RejectionBasis{})
 		if len(recs) != 1 || recs[0].Reason != reason {
 			t.Errorf("stage %q stored as %+v, want one download_rejections row with reason %q", stage, recs, reason)
 		}
 	}
 
 	for _, stage := range []pipeline.RejectionStage{pipeline.RejectDownload, pipeline.RejectNotAttempted, pipeline.RejectCurrentFile} {
-		if recs := pipeline.LastingRejections([]pipeline.RejectionEntry{{URL: rejectedURL, Stage: stage}}, rejectionTrack, core.RejectionBasis{}); len(recs) != 0 {
+		if recs := pipeline.LastingRejections([]pipeline.RejectionEntry{{URL: rejectedURL, SourceKey: sourcekey.Of(rejectedURL), Stage: stage}}, rejectionTrack, core.RejectionBasis{}); len(recs) != 0 {
 			t.Errorf("stage %q stored as %+v, want no row: it says nothing lasting about the source", stage, recs)
 		}
 	}
@@ -118,15 +119,15 @@ func TestStage_NamesStoredInAcquisitionRejectionsStayStable(t *testing.T) {
 
 func TestLasting_KeepsFingerprintAndDropsTransientStages(t *testing.T) {
 	entries := []pipeline.RejectionEntry{
-		{URL: "https://youtube.com/watch?v=aaaaaaaaaaa", Stage: pipeline.RejectFingerprint, Reason: "other version"},
-		{URL: "https://youtube.com/watch?v=bbbbbbbbbbb", Stage: pipeline.RejectDownload, Reason: "download failed"},
-		{URL: "https://youtube.com/watch?v=ccccccccccc", Stage: pipeline.RejectNotAttempted, Reason: "skipped"},
+		{URL: "https://youtube.com/watch?v=aaaaaaaaaaa", SourceKey: sourcekey.Of("https://youtube.com/watch?v=aaaaaaaaaaa"), Stage: pipeline.RejectFingerprint, Reason: "other version"},
+		{URL: "https://youtube.com/watch?v=bbbbbbbbbbb", SourceKey: sourcekey.Of("https://youtube.com/watch?v=bbbbbbbbbbb"), Stage: pipeline.RejectDownload, Reason: "download failed"},
+		{URL: "https://youtube.com/watch?v=ccccccccccc", SourceKey: sourcekey.Of("https://youtube.com/watch?v=ccccccccccc"), Stage: pipeline.RejectNotAttempted, Reason: "skipped"},
 	}
 
 	recs := pipeline.LastingRejections(entries, rejectionTrack, core.RejectionBasis{})
 
 	if len(recs) != 1 || recs[0].Reason != "fingerprint" || recs[0].TrackID != rejectionTrack ||
-		recs[0].SourceKey != core.SourceKey("https://youtube.com/watch?v=aaaaaaaaaaa") || recs[0].Detail != "other version" {
+		recs[0].SourceKey != sourcekey.Of("https://youtube.com/watch?v=aaaaaaaaaaa") || recs[0].Detail != "other version" {
 		t.Errorf("records = %+v, want only the fingerprint rejection", recs)
 	}
 }
@@ -134,7 +135,7 @@ func TestLasting_KeepsFingerprintAndDropsTransientStages(t *testing.T) {
 func TestLasting_CarriesTheRunsBasis(t *testing.T) {
 	basis := core.RejectionBasis{ExpectedSeconds: 322, ReferenceMBID: "mbid-1"}
 
-	recs := pipeline.LastingRejections([]pipeline.RejectionEntry{{URL: "https://youtube.com/watch?v=aaaaaaaaaaa", Stage: pipeline.RejectDuration, Reason: "too short"}}, rejectionTrack, basis)
+	recs := pipeline.LastingRejections([]pipeline.RejectionEntry{{URL: "https://youtube.com/watch?v=aaaaaaaaaaa", SourceKey: sourcekey.Of("https://youtube.com/watch?v=aaaaaaaaaaa"), Stage: pipeline.RejectDuration, Reason: "too short"}}, rejectionTrack, basis)
 
 	if len(recs) != 1 || recs[0].Basis != basis {
 		t.Errorf("records = %+v, want one carrying basis %+v", recs, basis)
@@ -143,13 +144,13 @@ func TestLasting_CarriesTheRunsBasis(t *testing.T) {
 
 func TestLasting_DropsAnUnmeasuredDuration(t *testing.T) {
 	entries := []pipeline.RejectionEntry{
-		{URL: "https://youtube.com/watch?v=aaaaaaaaaaa", Stage: pipeline.RejectDuration, Reason: "search duration 30s vs expected 200s", Unmeasured: true},
-		{URL: "https://youtube.com/watch?v=bbbbbbbbbbb", Stage: pipeline.RejectDuration, Reason: "duration 30s vs expected 200s"},
+		{URL: "https://youtube.com/watch?v=aaaaaaaaaaa", SourceKey: sourcekey.Of("https://youtube.com/watch?v=aaaaaaaaaaa"), Stage: pipeline.RejectDuration, Reason: "search duration 30s vs expected 200s", Unmeasured: true},
+		{URL: "https://youtube.com/watch?v=bbbbbbbbbbb", SourceKey: sourcekey.Of("https://youtube.com/watch?v=bbbbbbbbbbb"), Stage: pipeline.RejectDuration, Reason: "duration 30s vs expected 200s"},
 	}
 
 	recs := pipeline.LastingRejections(entries, rejectionTrack, core.RejectionBasis{})
 
-	if len(recs) != 1 || recs[0].SourceKey != core.SourceKey("https://youtube.com/watch?v=bbbbbbbbbbb") {
+	if len(recs) != 1 || recs[0].SourceKey != sourcekey.Of("https://youtube.com/watch?v=bbbbbbbbbbb") {
 		t.Errorf("records = %+v, want only the measured duration rejection", recs)
 	}
 }

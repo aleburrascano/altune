@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"altune/api/download/internal/core"
+	"altune/api/download/internal/adapters/youtube"
 	"net/url"
 	"strings"
 )
@@ -18,19 +18,19 @@ func ytDlpURL(raw string) string {
 		return raw
 	}
 	id := youTubeWatchID(parsed)
-	if !core.IsYouTubeVideoID(id) {
+	if !id.IsValid() {
 		return raw
 	}
-	return core.YouTubeMusicWatchURL(id)
+	return id.MusicWatchURL()
 }
 
-func youTubeWatchID(u *url.URL) core.YouTubeVideoID {
+func youTubeWatchID(u *url.URL) youtube.VideoID {
 	host := strings.ToLower(u.Host)
 	switch {
 	case host == "youtu.be":
-		return core.YouTubeVideoID(strings.TrimPrefix(u.Path, "/"))
+		return youtube.VideoID(strings.TrimPrefix(u.Path, "/"))
 	case youTubeWatchHosts[host] && u.Path == "/watch":
-		return core.YouTubeVideoID(u.Query().Get("v"))
+		return youtube.VideoID(u.Query().Get("v"))
 	}
 	return ""
 }

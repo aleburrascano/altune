@@ -3,7 +3,10 @@ package downloadtest
 import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/savedlink"
 	"altune/api/download/internal/adapters/scratchfiles"
+	"altune/api/download/internal/adapters/sourcekey"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
@@ -22,9 +25,9 @@ type (
 )
 
 const (
-	ProviderYouTube    = core.ProviderYouTube
+	ProviderYouTube    = youtube.Provider
 	ProviderDeezer     = core.ProviderDeezer
-	ProviderSoundCloud = core.ProviderSoundCloud
+	ProviderSoundCloud = savedlink.Provider
 )
 
 type RecordingPorts struct {
@@ -72,6 +75,7 @@ func StagePorts() pipeline.StagePorts {
 		Orphans:       pipeline.MustDirectDeleteOrphans(memory.NewAudioStore()),
 		Skips:         memory.NoopVerifySkipRecorder(),
 		Evidence:      evidence.NewCodec(),
+		SourceKeys:    sourcekey.Keyer{},
 		Events:        events.NoopPublisher(),
 		DownloadLimit: pipeline.Unlimited(),
 		Observer:      pipeline.NoObserver(),

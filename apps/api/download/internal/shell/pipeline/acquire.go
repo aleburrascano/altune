@@ -45,6 +45,7 @@ func NewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) (*Acqu
 			recordings:      verification.Recordings,
 			rerecordings:    verification.Rerecordings,
 			evidence:        stages.Evidence,
+			sourceKeys:      stages.SourceKeys,
 			workspace:       d.Workspace,
 			contextObserver: stages.Observer,
 			now:             stages.Now,

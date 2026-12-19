@@ -2,6 +2,7 @@ package ytmsearch_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
@@ -31,7 +32,7 @@ func (d *recordingDownloader) Download(_ context.Context, url, outDir string) (c
 	return core.FetchedAudio{Path: outDir + "/a.m4a"}, nil
 }
 
-func atv(id core.YouTubeVideoID, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
+func atv(id youtube.VideoID, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
 	return ytmsearch.Song{VideoID: id, Title: title, Artists: artists, Duration: music.KnownTrackLength(float64(seconds)), Type: ytmsearch.VideoTypeAudioOnly, Explicit: explicit}
 }
 
