@@ -94,10 +94,7 @@ func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionCon
 }
 
 func (c *InPlaceChecker) previewInPlace(ctx context.Context, track *core.TrackSnapshot, path string) *matching.PreviewEvidence {
-	target := previewTargetOf(track)
-	if target == (core.PreviewTarget{}) {
-		return nil
-	}
+	target := core.PreviewTarget{ISRC: deref(track.ISRC), Sources: track.CatalogSources}
 	comparison, err := c.previews.MatchesPreview(ctx, path, target)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.in_place_preview_failed",

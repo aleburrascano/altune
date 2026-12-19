@@ -88,13 +88,3 @@ func storedSourceOf(ctx context.Context, codec ports.EvidenceCodec, track *core.
 	}
 	return judgedSource{kind: kind, title: stored.SourceTitle}
 }
-
-func previewTargetOf(track *core.TrackSnapshot) core.PreviewTarget {
-	target := core.PreviewTarget{ISRC: deref(track.ISRC)}
-	for _, source := range track.CatalogSources {
-		if source.Provider == string(core.ProviderDeezer) {
-			target.DeezerTrackID = core.DeezerTrackID(source.ExternalID)
-		}
-	}
-	return target
-}

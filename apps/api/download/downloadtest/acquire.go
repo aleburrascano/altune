@@ -3,6 +3,7 @@ package downloadtest
 import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/previewcheck"
 	"altune/api/download/internal/adapters/savedlink"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/sourcekey"
@@ -26,7 +27,7 @@ type (
 
 const (
 	ProviderYouTube    = youtube.Provider
-	ProviderDeezer     = core.ProviderDeezer
+	ProviderDeezer     = previewcheck.Provider
 	ProviderSoundCloud = savedlink.Provider
 )
 

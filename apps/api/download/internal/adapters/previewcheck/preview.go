@@ -38,6 +38,10 @@ var deezerPause = resilience.MustCappedBackoff(deezerBackoff, deezerBackoff<<(de
 
 var ErrDeezerThrottled = errors.New("deezer is still throttling after retries")
 
+const Provider core.RecordingProvider = "deezer"
+
+type TrackID string
+
 const (
 	noLookupKey       = "no ISRC or Deezer track id to look a preview up by"
 	unknownToDeezer   = "deezer does not know this track"
@@ -47,7 +51,7 @@ const (
 const FingerprintedItemCap = 9500
 
 type Clip struct {
-	DeezerTrackID core.DeezerTrackID
+	DeezerTrackID TrackID
 	DeezerTitle   string
 	Print         []uint32
 	Unavailable   string
@@ -55,7 +59,17 @@ type Clip struct {
 
 type Target struct {
 	ISRC          string
-	DeezerTrackID core.DeezerTrackID
+	DeezerTrackID TrackID
+}
+
+func targetOf(track core.PreviewTarget) Target {
+	target := Target{ISRC: track.ISRC}
+	for _, source := range track.Sources {
+		if source.Provider == string(Provider) {
+			target.DeezerTrackID = TrackID(source.ExternalID)
+		}
+	}
+	return target
 }
 
 type RawFingerprint interface {
@@ -181,7 +195,7 @@ func (d *Previews) Clip(ctx context.Context, identity Target) (Clip, error) {
 	if err != nil {
 		return Clip{}, err
 	}
-	return Clip{DeezerTrackID: core.DeezerTrackID(strconv.FormatInt(track.ID, 10)), DeezerTitle: track.Title, Print: prints}, nil
+	return Clip{DeezerTrackID: TrackID(strconv.FormatInt(track.ID, 10)), DeezerTitle: track.Title, Print: prints}, nil
 }
 
 func (b deezerTrackBody) unavailability() string {

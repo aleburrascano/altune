@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
+	"altune/api/download/internal/adapters/previewcheck"
 	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
@@ -1067,7 +1068,7 @@ func TestResolve_AQueryWithoutAnISRCNeverMatchesAHitThatAlsoLacksOne(t *testing.
 }
 
 func TestResolve_DropsASearchedSourceWithNoExternalID(t *testing.T) {
-	keep := core.ProviderRef{Provider: core.ProviderDeezer, ExternalID: "3135556"}
+	keep := core.ProviderRef{Provider: previewcheck.Provider, ExternalID: "3135556"}
 	resolver := newResolver(t, searchRanking(cureStudioMBID, 157, core.ProviderRef{Provider: youtube.Provider}, keep), lookups{})
 
 	identity, err := resolver.Resolve(t.Context(), music.RecordingIdentity{Title: "Boys Don't Cry", Artist: "The Cure"})

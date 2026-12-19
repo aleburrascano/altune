@@ -85,7 +85,7 @@ func TestMatcher_AnotherSongDoesNotMatch(t *testing.T) {
 	server := deezerServing(t, previewTrackBody)
 
 	got, err := matcherFor(server, &printByCall{prints: [][]uint32{randomItems(1, 300), file}}).
-		MatchesPreview(t.Context(), "file.mp3", core.PreviewTarget{DeezerTrackID: "132201194"})
+		MatchesPreview(t.Context(), "file.mp3", core.PreviewTarget{Sources: []core.CatalogSource{{Provider: "youtube", ExternalID: "vid"}, {Provider: "deezer", ExternalID: "132201194"}}})
 
 	if err != nil || got.Matched || got.BitErrorRate < 0.35 {
 		t.Errorf("comparison = %+v, err = %v, want no match and a rate near one half", got, err)
@@ -100,6 +100,7 @@ func TestMatcher_SaysWhyItCouldNotCompare(t *testing.T) {
 		prints [][]uint32
 		want   string
 	}{
+		{"only another service knows the track", previewTrackBody, core.PreviewTarget{Sources: []core.CatalogSource{{Provider: "youtube", ExternalID: "vid"}}}, nil, "no ISRC or Deezer track id to look a preview up by"},
 		{"no lookup key", previewTrackBody, core.PreviewTarget{}, nil, "no ISRC or Deezer track id to look a preview up by"},
 		{"deezer has no preview", func(string) string { return `{"id":1,"title":"x","preview":""}` }, core.PreviewTarget{ISRC: "USSM11607554"}, nil, "deezer has no preview for this track"},
 		{"the preview is too short", previewTrackBody, core.PreviewTarget{ISRC: "USSM11607554"}, [][]uint32{randomItems(1, 10), randomItems(2, 500)}, previewcheck.ErrPreviewTooShort.Error()},

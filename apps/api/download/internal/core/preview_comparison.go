@@ -1,8 +1,8 @@
 package core
 
 type PreviewTarget struct {
-	ISRC          string
-	DeezerTrackID DeezerTrackID
+	ISRC    string
+	Sources []CatalogSource
 }
 
 type PreviewComparison struct {
