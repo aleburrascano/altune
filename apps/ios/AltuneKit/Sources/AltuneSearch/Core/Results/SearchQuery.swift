@@ -19,6 +19,12 @@ public enum SearchQuery {
         isSearchable(typed) && typed != committed
     }
 
+    package static func suggestions(
+        _ fetched: [Suggestion], typed: String, committed: String
+    ) -> [Suggestion] {
+        showsSuggestions(typed: typed, committed: committed) ? fetched : []
+    }
+
     package static func countsAsTyped(_ wanted: String) -> Bool {
         !wanted.isEmpty
     }

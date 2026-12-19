@@ -36,6 +36,14 @@ final class FavoriteMarks {
         busy.remove(key)
     }
 
+    func show(_ key: FavoriteKey, isOn: Bool) {
+        if isOn {
+            showAdded(key)
+        } else {
+            showRemoved(key)
+        }
+    }
+
     func showAdded(_ key: FavoriteKey) {
         keys = (keys ?? []).union([key])
     }

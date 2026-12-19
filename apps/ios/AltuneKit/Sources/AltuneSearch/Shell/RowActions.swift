@@ -88,35 +88,26 @@ public final class RowActions {
         errors.set(.favorite(key), nil)
         defer { marks.end(key) }
         if !marks.isLoaded, let failure = await marks.fetch() {
-            errors.set(
-                .favorite(key),
-                FailureMessage.text(failure) {
-                    Strings.Search.Favorite.Item.failed(title: hit.title, reason: $0)
-                })
+            errors.set(.favorite(key), hit.favoriteFailure(failure, adding: true))
             return
         }
         errors.set(.favoriteList, nil)
         let adding = !isFavorite(hit)
-        adding ? marks.showAdded(key) : marks.showRemoved(key)
+        marks.show(key, isOn: adding)
         do throws(RequestFailure) {
             let ref = FavoriteRef(
                 kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
                 source: hit.favoriteSource)
-            if !adding {
+            if adding {
+                let outcome = try await marks.favorites.add(ref)
+                marks.show(key, isOn: !outcome.isFull)
+                errors.set(.favorite(key), outcome.message)
+            } else {
                 try await marks.favorites.remove(ref)
-            } else if try await marks.favorites.add(ref) == .full {
-                marks.showRemoved(key)
-                errors.set(.favorite(key), Strings.Search.Favorite.Full.failed)
             }
         } catch {
-            adding ? marks.showRemoved(key) : marks.showAdded(key)
-            errors.set(
-                .favorite(key),
-                FailureMessage.text(error) {
-                    adding
-                        ? Strings.Search.Favorite.Item.failed(title: hit.title, reason: $0)
-                        : Strings.Search.Favorite.Remove.failed(title: hit.title, reason: $0)
-                })
+            marks.show(key, isOn: !adding)
+            errors.set(.favorite(key), hit.favoriteFailure(error, adding: adding))
         }
         if let failure = await marks.fetch() { signals.report(.readFavorites, failure) }
     }
@@ -203,16 +194,15 @@ public final class RowActions {
     }
 
     public func play(_ hit: Hit) {
-        if let track = hit.playableTrack {
-            play([track])
-        } else if let url = hit.previewURL {
-            notice = playback.play(.preview(url: url, title: hit.title)).notice
-        }
+        play(PlayRequest.hit(hit, from: originID()))
     }
 
     public func play(_ tracks: [PlayTrack]) {
-        guard !tracks.isEmpty else { return }
-        let origin = originID()
-        notice = playback.play(.library(tracks: tracks.map { $0.found(in: origin) })).notice
+        play(PlayRequest.tracks(tracks, from: originID()))
+    }
+
+    private func play(_ request: PlayRequest?) {
+        guard let request else { return }
+        notice = playback.play(request).notice
     }
 }

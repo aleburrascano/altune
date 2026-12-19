@@ -37,7 +37,7 @@ public final class WrongAlbumModel {
     }
 
     public func report(_ hit: Hit) async {
-        guard state == .idle else { return }
+        guard state.canReport else { return }
         state = .sending
         failure = nil
         let report = WrongAlbumReport(eventID: eventID, occurredAt: clock.now(), hit: hit)

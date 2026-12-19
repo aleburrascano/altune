@@ -8,7 +8,11 @@ public enum TopMatchOutcome: Equatable, Sendable {
     case cancelled
     case busy
 
-    package init(page: SearchPage, name: String) {
+    package init(page: SearchPage, name: String, isCancelled: Bool = false) {
+        guard !isCancelled else {
+            self = .cancelled
+            return
+        }
         guard let hit = page.results.first,
             let target = DetailTarget(hit: hit, searchID: page.searchID)
         else {

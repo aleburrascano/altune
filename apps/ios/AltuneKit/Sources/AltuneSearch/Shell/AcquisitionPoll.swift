@@ -3,9 +3,7 @@ import Foundation
 
 @MainActor
 final class AcquisitionPoll {
-    static let intervalSeconds: TimeInterval = 5
-    static let budgetSeconds: TimeInterval = 180
-    static let maximumLooks = Int(budgetSeconds / intervalSeconds)
+    static let intervalSeconds = AcquisitionBudget.intervalSeconds
 
     private let clock: any WallClock
     private var task: Task<Void, Never>?
@@ -21,7 +19,7 @@ final class AcquisitionPoll {
         guard task == nil, isAcquiring() else { return }
         task = Task { [weak self, clock] in
             var looks = 0
-            while !Task.isCancelled, isAcquiring(), looks < Self.maximumLooks {
+            while !Task.isCancelled, isAcquiring(), AcquisitionBudget.allows(looks: looks) {
                 guard await clock.pause(seconds: Self.intervalSeconds) else { return }
                 await refresh()
                 looks += 1

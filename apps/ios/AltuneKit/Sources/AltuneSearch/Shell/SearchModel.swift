@@ -48,7 +48,7 @@ public final class SearchModel {
     }
 
     public var suggestions: [Suggestion] {
-        SearchQuery.showsSuggestions(typed: typed, committed: committed) ? fetchedSuggestions : []
+        SearchQuery.suggestions(fetchedSuggestions, typed: typed, committed: committed)
     }
 
     public var pane: DiscoverPane {

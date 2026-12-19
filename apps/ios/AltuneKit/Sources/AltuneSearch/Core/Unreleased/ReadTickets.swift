@@ -1,3 +1,5 @@
+import AltuneShared
+
 package struct ReadTicket: Equatable, Sendable {
     package let number: Int
     package let query: String
@@ -25,5 +27,15 @@ package struct ReadTickets: Equatable, Sendable {
 
     package func isNewest(_ ticket: ReadTicket, query: String) -> Bool {
         ticket.number == latest && ticket.query == query
+    }
+
+    package func isReplaced(_ ticket: ReadTicket, query: String) -> Bool {
+        ticket.query != query
+    }
+
+    package func failure(
+        of ticket: ReadTicket, query: String, newest: RequestFailure?
+    ) -> RequestFailure? {
+        isReplaced(ticket, query: query) ? .cancelled : newest
     }
 }

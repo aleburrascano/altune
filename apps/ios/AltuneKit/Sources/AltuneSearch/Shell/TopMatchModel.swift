@@ -60,8 +60,7 @@ public final class TopMatchModel {
         do throws(RequestFailure) {
             let page = try await search.search(
                 SearchRequest(query: query, limit: 1, kinds: Self.kinds))
-            if Task.isCancelled { return .cancelled }
-            return TopMatchOutcome(page: page, name: query)
+            return TopMatchOutcome(page: page, name: query, isCancelled: Task.isCancelled)
         } catch {
             return TopMatchOutcome(failure: error, name: query)
         }

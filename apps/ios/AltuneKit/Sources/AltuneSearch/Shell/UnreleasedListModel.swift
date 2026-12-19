@@ -12,7 +12,6 @@ public final class UnreleasedListModel {
     public private(set) var query = ""
     private var list: UnreleasedList?
     private var failure: String?
-    private var reading = 0
     package private(set) var pendingPolls = 0
     private var askedByPerson = false
     private var listQuery: String?
@@ -24,7 +23,7 @@ public final class UnreleasedListModel {
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
-    @ObservationIgnored private var tickets = ReadTickets()
+    private var tickets = ReadTickets()
     @ObservationIgnored private var newestFailure: RequestFailure?
 
     init(target: DetailTarget, feature: SearchFeature) {
@@ -50,7 +49,7 @@ public final class UnreleasedListModel {
     }
 
     private var asking: Bool {
-        reading > 0
+        tickets.isReading
     }
 
     private var isLoading: Bool {
@@ -67,7 +66,7 @@ public final class UnreleasedListModel {
     }
 
     private var isStillFinding: Bool {
-        follow == .finding
+        follow.isFinding
     }
 
     private var emptyText: String {
@@ -82,7 +81,7 @@ public final class UnreleasedListModel {
             return
         }
         commit(UnreleasedQuery.normalized(text))
-        if fetchTask == nil, listQuery != query { await fetch() }
+        if fetchTask == nil, UnreleasedQuery.isOther(listQuery, than: query) { await fetch() }
         if pollTask == nil { followPending() }
     }
 
@@ -147,7 +146,7 @@ public final class UnreleasedListModel {
     }
 
     private func commit(_ wanted: String) {
-        guard wanted != query, resolution.hit != nil else { return }
+        guard UnreleasedQuery.isOther(wanted, than: query), resolution.hit != nil else { return }
         query = wanted
         pendingPolls = 0
         pollTask?.cancel()
@@ -158,20 +157,14 @@ public final class UnreleasedListModel {
     @discardableResult
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
-        let asked = query
-        let ticket = tickets.issue(for: asked)
-        reading += 1
-        let answer = await read(hit, matching: asked)
-        reading -= 1
+        let ticket = tickets.issue(for: query)
+        let answer = await read(hit, matching: ticket.query)
+        tickets.end(ticket)
         let isNewest = tickets.isNewest(ticket, query: query)
-        if isNewest { show(answer, for: asked) }
+        if isNewest { show(answer, for: ticket.query) }
         fetchEnded()
-        guard isNewest else {
-            guard asked == query else { return .cancelled }
-            await readsEnded()
-            return newestFailure
-        }
-        return newestFailure
+        if !isNewest, !tickets.isReplaced(ticket, query: query) { await readsEnded() }
+        return tickets.failure(of: ticket, query: query, newest: newestFailure)
     }
 
     private func read(
@@ -187,21 +180,19 @@ public final class UnreleasedListModel {
     }
 
     private func show(_ answer: Result<UnreleasedList, RequestFailure>, for asked: String) {
-        switch answer {
-        case .success(let found):
+        do throws(RequestFailure) {
+            let found = try answer.get()
             newestFailure = nil
             list = found
             listQuery = asked
             failure = found.unservedText
             actions.rowsRead(unreleased: found.items)
             followPending()
-        case .failure(let error):
+        } catch {
             newestFailure = error
-            guard
-                let text = FailureMessage.text(
-                    error, Strings.Search.Unreleased.List.failed(reason:))
-            else { return }
-            failure = text
+            failure =
+                FailureMessage.text(error, Strings.Search.Unreleased.List.failed(reason:))
+                ?? failure
         }
     }
 

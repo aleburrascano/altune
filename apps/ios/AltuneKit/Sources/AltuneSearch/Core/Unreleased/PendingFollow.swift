@@ -3,6 +3,10 @@ public enum PendingFollow: Equatable, Sendable {
     case finding
     case budgetSpent
 
+    package var isFinding: Bool {
+        self == .finding
+    }
+
     package init(isPending: Bool, polls: Int) {
         if !isPending {
             self = .done

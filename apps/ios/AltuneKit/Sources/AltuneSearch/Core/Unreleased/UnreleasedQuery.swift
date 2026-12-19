@@ -18,6 +18,10 @@ package enum UnreleasedQuery {
         Array(items.prefix(railLimit))
     }
 
+    package static func isOther(_ text: String?, than query: String) -> Bool {
+        text != query
+    }
+
     package static func showsLoading(
         isAsking: Bool, shownQuery: String?, query: String, askedByPerson: Bool
     ) -> Bool {
