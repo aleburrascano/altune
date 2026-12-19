@@ -66,13 +66,12 @@ public final class RowActions {
     }
 
     package func saveState(of hit: Hit) -> SaveState {
-        isSaving(hit) ? .saving : hit.saveState
+        SaveGuard.state(of: hit, isSaving: isSaving(hit))
     }
 
     public func unreleasedRow(_ hit: UnreleasedHit) -> UnreleasedRowValue {
         let plain = UnreleasedRowValue(hit)
-        let row = plain.failing(error(for: plain.saveHit))
-        return isSaving(row.saveHit) ? row.saving() : row
+        return plain.shown(failure: error(for: plain.saveHit), isSaving: isSaving(plain.saveHit))
     }
 
     public func loadFavorites() async {

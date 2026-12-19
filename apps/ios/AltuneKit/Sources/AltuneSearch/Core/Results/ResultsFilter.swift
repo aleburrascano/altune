@@ -19,6 +19,20 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
         all.count > unreleasedPreviewCount
     }
 
+    package static func chips(
+        unreleased: [UnreleasedHit]?, selected: ResultsFilter
+    ) -> [ResultsFilter] {
+        chips(hasUnreleased: unreleased?.isEmpty == false, selected: selected)
+    }
+
+    package func hits(from all: [Hit]) -> [Hit] {
+        kind.map(all.ofKind) ?? []
+    }
+
+    package func noneFoundText(for shown: [Hit]) -> String? {
+        shown.isEmpty ? kind?.noneFoundText : nil
+    }
+
     package static func chips(hasUnreleased: Bool, selected: ResultsFilter) -> [ResultsFilter] {
         hasUnreleased || selected == .unreleased ? chipOrder + [.unreleased] : chipOrder
     }

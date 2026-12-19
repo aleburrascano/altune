@@ -19,6 +19,10 @@ public enum SearchQuery {
         isSearchable(typed) && typed != committed
     }
 
+    package static func countsAsTyped(_ wanted: String) -> Bool {
+        !wanted.isEmpty
+    }
+
     package static func commits(typed: String, after committed: String) -> Bool {
         typed != committed && (typed.isEmpty || isSearchable(typed))
     }

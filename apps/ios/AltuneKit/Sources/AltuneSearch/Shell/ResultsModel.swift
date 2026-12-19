@@ -66,15 +66,15 @@ public final class ResultsModel {
     }
 
     public var chips: [ResultsFilter] {
-        ResultsFilter.chips(hasUnreleased: unreleased.value?.isEmpty == false, selected: filter)
+        ResultsFilter.chips(unreleased: unreleased.value, selected: filter)
     }
 
     public var noneFoundText: String? {
-        filteredHits.isEmpty ? filter.kind?.noneFoundText : nil
+        filter.noneFoundText(for: filteredHits)
     }
 
     public var filteredHits: [Hit] {
-        filter.kind.map(hits.ofKind) ?? []
+        filter.hits(from: hits)
     }
 
     public var plainResults: [Hit] {
@@ -216,7 +216,9 @@ public final class ResultsModel {
     }
 
     public func rowAppeared() {
-        guard let searchID = firstPage?.trackedID, !hits.isEmpty, shownFor != searchID
+        guard
+            let searchID = ShownReport.due(
+                on: firstPage, hasHits: !hits.isEmpty, reported: shownFor)
         else { return }
         shownFor = searchID
         signals.resultsShown(searchID, hits.map { shown($0) })

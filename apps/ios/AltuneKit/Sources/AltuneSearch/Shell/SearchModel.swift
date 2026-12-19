@@ -147,7 +147,7 @@ public final class SearchModel {
         let wanted = typed
         guard SearchQuery.commits(typed: wanted, after: committed) else { return }
         let keepText = text
-        if !wanted.isEmpty { signals.typedSearch() }
+        if SearchQuery.countsAsTyped(wanted) { signals.typedSearch() }
         commit(wanted)
         text = keepText
     }

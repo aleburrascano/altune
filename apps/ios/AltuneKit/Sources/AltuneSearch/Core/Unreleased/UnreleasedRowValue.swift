@@ -52,6 +52,11 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         }
     }
 
+    package func shown(failure: String?, isSaving: Bool) -> UnreleasedRowValue {
+        let row = failing(failure)
+        return isSaving ? row.saving() : row
+    }
+
     func failing(_ error: String?) -> UnreleasedRowValue {
         var row = self
         row.error = error

@@ -129,6 +129,10 @@ extension Hit {
 }
 
 package enum SaveGuard {
+    package static func state(of hit: Hit, isSaving: Bool) -> SaveState {
+        isSaving ? .saving : hit.saveState
+    }
+
     package static func guardsAdded(_ added: Bool, showsList: Bool) -> Bool {
         added && showsList
     }
