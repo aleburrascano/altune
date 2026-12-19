@@ -131,6 +131,12 @@ block '        let index = hits.firstIndex { hit in hit.isSaved }' "a firstIndex
 block "        let lowest = counts.min { \$0.rank }" "a min with a trailing closure fails" "a selection over a collection"
 block "$(printf '%s\n' '        if cleared == false {' '            entries = clearing.shownOnFailure' '        }')" "state restored in a multi-line if on == false fails" "state set by an if"
 block "$(printf '%s\n' '        if failure != nil {' '            entries = clearing.shownOnFailure' '        }')" "state restored in a multi-line if on != nil fails" "state set by an if"
+block "        _ = hits.contains { \$0.isSaved }" "a contains with a trailing closure fails" "a trailing closure on contains"
+block "$(printf '%s\n' '        let any = hits.contains {' "            \$0.isSaved" '        }')" "a contains with a multi-line trailing closure fails" "a trailing closure on contains"
+block "$(printf '%s\n' '        _ = hits.max {' "            Hit.isEarlier(\$0, \$1)" '        }')" "a max whose closure body is on the next lines fails" "a trailing closure on max"
+block '        _ = hits.max { (a, b) in a.title.isEarlier(b.title) }' "a max with a bracketed closure fails" "a trailing closure on max"
+block "$(printf '%s\n' '        let saved = hits.first {' "            \$0.isSaved" '        }')" "a first with a multi-line trailing closure fails" "a trailing closure on first"
+block '        let picked = hits.pick(by: order) { hit in hit.isSaved }' "a trailing closure on any other member call fails" "a trailing closure on pick"
 
 cat >"$DIR/Wiring.swift" <<'SWIFT'
 final class Wiring {
@@ -143,6 +149,11 @@ final class Wiring {
             let loader = Loader.tracks(of: source)
             tracks = loader
         }
+        let ended = await reads.run { asked in await readOnce(asked) }
+        await marks.read { answer in show(answer) }
+        let sent = await writes.write(key) { writing in await send(writing) }
+        let added = await rows.saveAll(unsaved) { [library] writing in await add(writing) }
+        group.addTask { await Self.saveOne(track) }
     }
 }
 SWIFT
