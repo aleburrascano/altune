@@ -137,7 +137,7 @@ public final class ResultsModel {
         let finish = signals.pageRequested(firstPage?.searchID)
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
-            show(.loaded(loadedPages + [page]))
+            show(.loaded(loadedPages.adding(page)))
             onRowsRead?(page.shownHits, asked)
             listLoaded()
             morePages = .idle

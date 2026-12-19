@@ -32,6 +32,10 @@ package struct NextPage: Equatable, Sendable {
 }
 
 extension Array where Element == SearchPage {
+    package func adding(_ page: SearchPage) -> [SearchPage] {
+        self + [page]
+    }
+
     package func positions(where wanted: (SearchPage) -> Bool) -> [Int] {
         indices.filter { wanted(self[$0]) }
     }

@@ -254,4 +254,12 @@ struct ShellRuleMovesTests {
             FailureMessage.favoriteRemove(.offline)
                 == Strings.Favorites.Remove.failed(reason: reason))
     }
+
+    @Test("a next page goes after the pages already loaded")
+    func pageAdded() {
+        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+
+        #expect([first].adding(second) == [first, second])
+    }
 }
