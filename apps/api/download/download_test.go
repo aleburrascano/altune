@@ -1408,7 +1408,7 @@ func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {
 	}
 }
 
-var findsCandidates = regexp.MustCompile(`(?m)^func \(.*\) Find\(.*core\.FindRequest\) \(\[\]core\.AudioCandidate, error\)`)
+var findsCandidates = regexp.MustCompile(`(?m)^func \(.*\) Find\(.*core\.FindRequest\) \(\[\]core\.AudioCandidate, error\)|\bports\.AudioSource\s+=`)
 
 func TestEveryAudioSourceRunsTheSharedContract(t *testing.T) {
 	inFolder := map[string]string{}
