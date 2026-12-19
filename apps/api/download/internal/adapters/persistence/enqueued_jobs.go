@@ -207,7 +207,7 @@ func (q *jobEnqueuer) resolveUnapplied(ctx context.Context, trackIDs []ids.Track
 		job, found := held[id]
 		switch {
 		case !found:
-			refused.add(id, fmt.Errorf("enqueue acquisition job: track %s: %w", id, core.ErrTrackMissing))
+			refused.add(id, missingTrack(id))
 		case request.kind == core.JobKindAcquire && slices.Contains(upgradable, job.status):
 		case job.leaseIsLive:
 			refused.add(id, conflictUnlessSameKind(job.kind, request.kind))
@@ -227,16 +227,30 @@ func (q *jobEnqueuer) retryLapsed(ctx context.Context, lapsed []heldJob, request
 		trackIDs[i] = job.trackID
 	}
 	applied, err := q.applyEnqueue(ctx, trackIDs, request)
-	for _, job := range lapsed {
+	rest := without(trackIDs, applied)
+	if len(rest) == 0 {
+		return applied
+	}
+	held := map[ids.TrackId]heldJob{}
+	if err == nil {
+		held, err = q.heldJobs(ctx, rest)
+	}
+	for _, id := range rest {
+		job, found := held[id]
 		switch {
-		case slices.Contains(applied, job.trackID):
 		case err != nil:
-			refused.add(job.trackID, err)
+			refused.add(id, err)
+		case !found:
+			refused.add(id, missingTrack(id))
 		default:
-			refused.add(job.trackID, conflictUnlessSameKind(job.kind, request.kind))
+			refused.add(id, conflictUnlessSameKind(job.kind, request.kind))
 		}
 	}
 	return applied
+}
+
+func missingTrack(id ids.TrackId) error {
+	return fmt.Errorf("enqueue acquisition job: track %s: %w", id, core.ErrTrackMissing)
 }
 
 func conflictUnlessSameKind(held, requested core.JobKind) error {
