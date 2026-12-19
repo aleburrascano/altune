@@ -54,4 +54,23 @@ struct RowErrorsTests {
         right.set(.favoriteList, "b")
         #expect(left == right)
     }
+
+    @Test("a favourite's failure shows only while its entry is listed")
+    func favoriteFailureNeedsItsEntry() {
+        let kept = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Kept", subtitle: nil, imageURL: nil))
+        let gone = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Gone", subtitle: nil, imageURL: nil))
+        var errors = RowErrors()
+        errors.set(.favorite(kept.key), "Couldn't remove Kept.")
+        errors.set(.favorite(gone.key), "Couldn't remove Gone.")
+
+        let both = FavoritesView(list: FavoriteList(entries: [kept, gone], total: 2))
+        let one = FavoritesView(list: FavoriteList(entries: [kept], total: 1))
+        let none = FavoritesView(list: FavoriteList(entries: [], total: 0))
+        #expect(errors.latest(listed: both) == "Couldn't remove Gone.")
+        #expect(errors.latest(listed: one) == "Couldn't remove Kept.")
+        #expect(errors.latest(listed: none) == nil)
+        #expect(errors.latest(listed: nil) == nil)
+    }
 }

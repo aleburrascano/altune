@@ -18,7 +18,7 @@ public final class FavoritesModel {
     }
 
     public var removeFailure: String? {
-        removeFailures.latest
+        removeFailures.latest(listed: state.value)
     }
 
     public var state: Load<FavoritesView> {

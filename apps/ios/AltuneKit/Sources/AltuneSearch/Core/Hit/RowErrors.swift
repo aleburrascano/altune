@@ -14,6 +14,14 @@ package struct RowErrors: Equatable, Sendable {
         shown.last?.message
     }
 
+    package func latest(listed view: FavoritesView?) -> String? {
+        let listed = Set((view?.groups ?? []).flatMap(\.entries).map(\.key))
+        return shown.last { shown in
+            guard case .favorite(let key) = shown.key else { return false }
+            return listed.contains(key)
+        }?.message
+    }
+
     package func message(for key: Key) -> String? {
         shown.last { $0.key == key }?.message
     }

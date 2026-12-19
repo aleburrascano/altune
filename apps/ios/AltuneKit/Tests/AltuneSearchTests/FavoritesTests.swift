@@ -188,6 +188,25 @@ struct FavoritesTests {
         #expect(!model.isRemoving(entry))
     }
 
+    @Test("a removal failure leaves once its entry leaves the list another way")
+    func removalFailureLeavesWithItsEntry() async {
+        let entry = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
+        await rig.favorites.holding([entry])
+        let model = rig.feature.makeFavoritesModel()
+        await model.load()
+        await rig.favorites.failChanges(with: .refused(.server))
+        await model.remove(entry)
+        #expect(model.removeFailure != nil)
+
+        await rig.favorites.failChanges(with: nil)
+        await rig.favorites.holding([])
+        await model.refresh()
+
+        #expect(model.state.value?.isEmpty == true)
+        #expect(model.removeFailure == nil)
+    }
+
     @Test("a removal that ends well keeps another entry's removal failure on screen")
     func overlappingRemovalsKeepEachFailure() async throws {
         let first = FakeFavoritesServer.entry(
