@@ -109,3 +109,16 @@ func TestExecuteReplace_AFailureIsStillPublishedWhenTheTrackCannotBeLookedUp(t *
 		t.Errorf("published %d failure events, want 1", got)
 	}
 }
+
+func TestRefuseQueued_ATrackThatIsGoneIsLoggedAtInfoAndPublishesNothing(t *testing.T) {
+	logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
+	gone := ids.NewTrackId()
+
+	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: gone})
+
+	wantTrackMissingAtInfo(t, logs.String(), gone)
+	if got := published.Count(events.TypeTrackAcquisitionFailed); got != 0 {
+		t.Errorf("published %d failure events, want none for a track that is gone", got)
+	}
+}
