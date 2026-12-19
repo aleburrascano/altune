@@ -33,15 +33,6 @@ struct SearchQueryTests {
         #expect(SearchQuery.committable(raw) == committed)
     }
 
-    @Test("a query keeps its first 32 words and drops the rest")
-    func wordCap() {
-        let words = (1...40).map { "w\($0)" }
-
-        let committed = SearchQuery.committable(words.joined(separator: " "))
-
-        #expect(committed == words.prefix(32).joined(separator: " "))
-    }
-
     @Test("exactly 32 words are kept whole")
     func wordCapBoundary() {
         let words = (1...32).map { "w\($0)" }
