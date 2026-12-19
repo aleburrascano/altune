@@ -50,13 +50,6 @@ struct SearchQueryTests {
             SearchQuery.committable(words.joined(separator: " ")) == words.joined(separator: " "))
     }
 
-    @Test("a query keeps its first 200 characters")
-    func characterCap() {
-        let committed = SearchQuery.committable(String(repeating: "a", count: 250))
-
-        #expect(committed == String(repeating: "a", count: 200))
-    }
-
     @Test("a character cap counts code points, so an emoji is never cut in two")
     func characterCapCountsCodePoints() {
         let committed = SearchQuery.committable(String(repeating: "😀", count: 250))

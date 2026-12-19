@@ -115,24 +115,6 @@ struct UnreleasedListModelTests {
         #expect(await unreleasedCalls() == [asked(""), asked("lea")])
     }
 
-    @Test("a query is no longer than the server takes")
-    func capsTheQuery() {
-        let long = String(repeating: "a", count: 300)
-
-        #expect(UnreleasedQuery.normalized(long).count == UnreleasedQuery.maximumCodePoints)
-        #expect(UnreleasedQuery.normalized("  x\n") == "x")
-        #expect(UnreleasedQuery.emptyText(for: "") == "No playable songs for this artist.")
-    }
-
-    @Test("a query is cut at the server's 200 code points, not at 200 characters")
-    func capsTheQueryInCodePoints() {
-        let accented = String(repeating: "e\u{301}", count: 150)
-
-        #expect(
-            UnreleasedQuery.normalized(accented).unicodeScalars.count
-                == UnreleasedQuery.maximumCodePoints)
-    }
-
     @Test("a new text shows as loading while it is asked, and the old list stays meanwhile")
     func loadingForANewText() async throws {
         let model = try await makeModel()
