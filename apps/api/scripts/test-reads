@@ -2,6 +2,8 @@
 apps/api/* ./download/internal/adapters/fakesources
 *.md none
 apps/api/*.go ./scripts/featurefacts
+apps/api/*.go ./scripts/lintarch
+apps/api/migrations/* ./scripts/lintarch
 apps/api/*.go ./shared/httpserver
 apps/api/*.go ./shared/music
 apps/api/app/*.go ./app
