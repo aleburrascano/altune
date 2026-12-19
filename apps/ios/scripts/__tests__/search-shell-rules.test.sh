@@ -126,11 +126,19 @@ block '        lastIndex = hits.indices.max()' "a max with no closure fails" "a 
 block '        if failure != nil { removeFailures.set(.favoriteList, nil) }' "a mutating call in a one-line if on a nil test fails" "state set by an if"
 block "$(printf '%s\n' '        if !cleared {' '            entries = .loaded(before)' '        }')" "state restored in a multi-line negated if fails" "state set by an if"
 block "$(printf '%s\n' '        if !cleared {' '            pending.insert(key)' '        }')" "a mutating call in a multi-line negated if fails" "state set by an if"
+block "        _ = hits.first { \$0.isSaved }" "a first with a trailing closure fails" "a selection over a collection"
+block '        let index = hits.firstIndex { hit in hit.isSaved }' "a firstIndex with a trailing closure fails" "a selection over a collection"
+block "        let lowest = counts.min { \$0.rank }" "a min with a trailing closure fails" "a selection over a collection"
+block "$(printf '%s\n' '        if cleared == false {' '            entries = clearing.shownOnFailure' '        }')" "state restored in a multi-line if on == false fails" "state set by an if"
+block "$(printf '%s\n' '        if failure != nil {' '            entries = clearing.shownOnFailure' '        }')" "state restored in a multi-line if on != nil fails" "state set by an if"
 
 cat >"$DIR/Wiring.swift" <<'SWIFT'
 final class Wiring {
     func saved() {
         if sent.wrote { awaitingRead.insert(key) }
+        while let next = line.first {
+            line.removeFirst()
+        }
         if tracks == nil {
             let loader = Loader.tracks(of: source)
             tracks = loader
