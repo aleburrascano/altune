@@ -3,14 +3,20 @@ package jobs_test
 import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/jobs"
+	"altune/api/shared/clock"
+	"altune/api/shared/errtest"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 )
 
 func startVerifiedScheduler(t *testing.T, v core.Verification) {
@@ -97,5 +103,45 @@ func TestNewBackgroundAcquisitionScheduler_RefusesSettingsWithoutAWorker(t *test
 		if !errors.Is(err, jobs.ErrWorkersBelowOne) {
 			t.Errorf("workers %d: error = %v, want ErrWorkersBelowOne", workers, err)
 		}
+	}
+}
+
+type leaseNotingQueue struct {
+	*memJobQueue
+	lease atomic.Int64
+}
+
+func (q *leaseNotingQueue) Claim(ctx context.Context, lease time.Duration) (core.Job, error) {
+	q.lease.Store(int64(lease))
+	return errtest.SurfaceValue(q.memJobQueue.Claim(ctx, lease))
+}
+
+func TestNewBackgroundAcquisitionScheduler_ASettingThatIsNotPositiveTakesItsDefault(t *testing.T) {
+	for name, given := range map[string]time.Duration{"unset": 0, "negative": -time.Second} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var drain, beat, poll atomic.Int64
+				queue := &leaseNotingQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1))}
+				noting := schedulerPortsOption(func(wiring *jobs.SchedulerPorts) {
+					wiring.Timer = func(d time.Duration) (<-chan time.Time, func() bool) { poll.Store(int64(d)); return clock.NewTimer(d) }
+					wiring.Ticker = func(d time.Duration) (<-chan time.Time, func()) { beat.Store(int64(d)); return clock.NewTicker(d) }
+					wiring.Timeout = func(ctx context.Context, d time.Duration, cause error) (context.Context, context.CancelFunc) {
+						drain.Store(int64(d))
+						return clock.NewTimeout(ctx, d, cause)
+					}
+				})
+				scheduler := newTestScheduler(t, outcomeAcquirer{}, withTestQueue(queue), noting,
+					withTestDrainBudget(given), withTestLeaseDuration(given), withTestHeartbeatInterval(given), withTestPollInterval(given))
+
+				finishOneJob(t, scheduler, time.Sleep)
+				synctest.Wait()
+				scheduler.Shutdown(t.Context())
+
+				got := []time.Duration{time.Duration(drain.Load()), time.Duration(queue.lease.Load()), time.Duration(beat.Load()), time.Duration(poll.Load())}
+				if want := []time.Duration{time.Minute, 2 * time.Minute, 30 * time.Second, 5 * time.Second}; !slices.Equal(got, want) {
+					t.Errorf("drain, lease, heartbeat and poll = %v, want %v", got, want)
+				}
+			})
+		})
 	}
 }
