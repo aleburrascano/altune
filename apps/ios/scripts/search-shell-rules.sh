@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty or count in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a comparison other than against nil, true or false, or a string literal other than \"\". Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty, count or a first or last nil test in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce, drop, prefix, split, partition or removeAll with a closure, or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a comparison other than against nil, true or false, or a string literal other than \"\"; a guard is judged as one statement however its condition and else are laid out. Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -15,8 +15,7 @@ mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
   || { echo "search-shell-rules: git tracks no .swift file under $shell_dir, so there is nothing to check" >&2; exit 2; }
 
 line_program=$(cat <<'AWK'
-{
-  line = $0
+function judge(line, here,    kind, plain, cmp, math, coalesce, exits, bound, at) {
   kind = ""
   plain = line
   gsub(/""/, "", plain)
@@ -46,19 +45,45 @@ line_program=$(cat <<'AWK'
   else if (line ~ /(^|[^A-Za-z0-9_.])(min|max)[(]/) kind = "arithmetic"
   else if (line ~ /[.](union|subtracting|intersection|symmetricDifference|formUnion|subtract|formIntersection|formSymmetricDifference|isSubset|isStrictSubset|isSuperset|isStrictSuperset|isDisjoint)[(]/) kind = "set algebra"
   else if (line ~ /[.]isEmpty([^A-Za-z0-9_]|$)/) kind = "a collection test"
+  else if (line ~ /[.](first|last)[ ]*(==|!=)[ ]*nil([^A-Za-z0-9_]|$)/) kind = "a collection test"
   else if (line ~ /^[ \t]*(\}[ \t]*)?(for|catch|case|while)([ \t]|$)/ && line ~ /[ \t]where[ \t]/) kind = "where clause"
-  else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.](drop|prefix)[(]while|[.](min|max)[(]by/) kind = "a selection over a collection"
+  else if (line ~ /[.](filter|sorted|reduce|allSatisfy)[ ]*[({]|[.](first|last|contains|firstIndex|lastIndex)[(]where|[.](drop|prefix)[(]while|[.](drop|prefix|split|partition|removeAll|trimmingPrefix)[ ]*[{]|[.](removeAll|split|trimmingPrefix)[(]where|[.](min|max)[(]by/) kind = "a selection over a collection"
   else if (line ~ /[.](map|compactMap|flatMap|forEach)[ ]*[{]/) kind = "a closure over a collection"
   else if (bound != "") kind = "precedence by if let"
   else if (checkGuard && (exits || (line ~ /^[ \t]*guard[ \t]/ && line !~ /^[ \t]*guard[ \t]+let[ \t]+self[ \t]/))) kind = "a start decision split across guards"
   else if (line ~ /^[ \t]*(guard|if)[ \t]/ && line ~ /[{][ \t]*return[ \t]+(true|false)[ \t]*[}]/) kind = "a Bool decided by an early return"
-  at = FNR
+  at = here
   if (kind == "a start decision split across guards") at = guardLine
   if (kind != "") printf "%d: %s: %s\n", at, kind, line
-  if (line ~ /^[ \t]*$/) next
+  if (line ~ /^[ \t]*$/) return
   checkGuard = exits && line ~ /[}][ \t]*$/
-  if (checkGuard) guardLine = FNR
+  if (checkGuard) guardLine = here
 }
+function braces(text,    o, c) {
+  o = gsub(/[{]/, "{", text)
+  c = gsub(/[}]/, "}", text)
+  return o - c
+}
+{
+  if (joining) {
+    joined = joined " " $0
+    sub(/^[ \t]+/, "", joined)
+    if (joined ~ /(^|[ \t])else[ \t]*[{]/ && braces(joined) <= 0) {
+      joining = 0
+      judge(guardText " " joined, joinStart)
+    }
+    next
+  }
+  if ($0 ~ /^[ \t]*guard([ \t]|$)/ && !($0 ~ /[ \t]else[ \t]*[{]/ && braces($0) <= 0)) {
+    joining = 1
+    joinStart = FNR
+    guardText = $0
+    joined = ""
+    next
+  }
+  judge($0, FNR)
+}
+END { if (joining) judge(guardText " " joined, joinStart) }
 AWK
 )
 
