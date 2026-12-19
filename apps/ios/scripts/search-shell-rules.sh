@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty, count or a first or last nil test in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce, drop, prefix, split, partition or removeAll with a closure, or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let, a list of cases written out, an if whose body only returns, a property set in a one-line if (other than when !Task.isCancelled), a mutating call in a one-line if on a negation or a nil test, a property set, or mutated by set, insert, remove, removeAll, append, formUnion, subtract, removeValue or updateValue, in a multi-line if on a negation, == false, != true or != nil, a closure literal handed to any member call, trailing, in brackets or by a label such as by: or where:, or a key path handed to any member call but map or flatMap, but the wiring calls run, read, write, saveAll, addTask and start (a poll) (so any selection or test over a collection), Dictionary(grouping:) or count(where:), firstIndex, lastIndex, min() or max(), a comparison other than against nil, true or false, or a string literal other than \"\"; a guard is judged as one statement however its condition and else are laid out. Each statement is read whole, joined onto its first line while a ( or [ is open, however swift-format wraps it. It cannot see a restore in the else of a positive if or in a guard's else, a restore by any other mutating method under == false, a restore under an if on a Bool named for failure, a search written by hand as a loop with if and break, or a closure handed to a free function; review catches those. Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, isEmpty, count or a first or last nil test in a condition, ?? that falls back to anything but a literal or a bare case, arithmetic other than += 1 and -= 1, a where clause, filter, sorted, reduce, drop, prefix, split, partition or removeAll with a closure, or a first, contains or index search, a closure passed to map, compactMap, flatMap or forEach, a property set from an if let on one line or several, a list of cases written out, an if whose body only returns, a property set in a one-line if (other than when !Task.isCancelled), a mutating call in a one-line if on a negation or a nil test, a property set, or mutated by set, insert, remove, removeAll, append, formUnion, subtract, removeValue or updateValue, in a multi-line if on a negation, == false, != true or != nil, a closure literal handed to any member call, trailing, in brackets or by a label such as by: or where:, or a key path handed to any member call but map or flatMap, but the wiring calls run, read, write, saveAll, addTask and start (a poll) (so any selection or test over a collection), Dictionary(grouping:) or count(where:), firstIndex, lastIndex, min() or max(), a comparison other than against nil, true or false, or a string literal other than \"\"; a guard is judged as one statement however its condition and else are laid out. Each statement is read whole, joined onto its first line while a ( or [ is open, however swift-format wraps it. It cannot see a restore in the else of a positive if or in a guard's else, a restore by any other mutating method under == false, a restore under an if on a Bool named for failure, a search written by hand as a loop with if and break, or a closure handed to a free function; review catches those. Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -132,6 +132,19 @@ function braces(text,    o, c) {
     if (negDepth <= 0) negIf = 0
   } else if (($0 ~ /^[ \t]*if[ \t]+![ \t]*[A-Za-z_(]/ || $0 ~ /^[ \t]*if[ \t][^{]*(==[ \t]*false|!=[ \t]*true|!=[ \t]*nil)[ \t]*[{]/) && $0 !~ /Task[.]isCancelled/ && $0 !~ /(let|var|case)[ \t]/ && braces($0) > 0) {
     negIf = 1; negFlagged = 0; negStart = FNR; negText = $0; negDepth = braces($0)
+  }
+  if (letIf) {
+    if (!letFlagged && $0 ~ ("^[ \t]*(self[.])?[A-Za-z_][A-Za-z0-9_.]*[ \t]*=[ \t]*" letBound "[ \t]*$")) {
+      printf "%d: precedence by if let: %s\n", letStart, letText
+      letFlagged = 1
+    }
+    letDepth += braces($0)
+    if (letDepth <= 0) letIf = 0
+  } else if ($0 ~ /^[ \t]*if[ \t]+let[ \t]+[A-Za-z_][A-Za-z0-9_]*([ \t]*=[^{]*)?[ \t]*[{][ \t]*$/) {
+    letBound = $0
+    sub(/^[ \t]*if[ \t]+let[ \t]+/, "", letBound)
+    sub(/[^A-Za-z0-9_].*$/, "", letBound)
+    letIf = 1; letFlagged = 0; letStart = FNR; letText = $0; letDepth = braces($0)
   }
   judge($0, FNR)
 }

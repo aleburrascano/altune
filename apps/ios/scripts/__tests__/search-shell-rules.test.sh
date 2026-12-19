@@ -157,6 +157,8 @@ block "$(printf '%s\n' '        let grouped = Dictionary(' "            grouping
 block "$(printf '%s\n' '        let saved = hits.count(' "            where: { \$0.isSaved })")" "count(where:) wrapped onto the next line fails" "a grouping or count rule"
 block "$(printf '%s\n' '        _ = parted.partition(' "            by: { \$0.isSaved })")" "partition(by:) wrapped onto the next line fails" "a closure handed to partition"
 block '        _ = parted.partition(by: \.isSaved)' "partition(by:) with a key path fails" "a closure handed to partition"
+block "$(printf '%s\n' '        if let added = sent.added {' '            lastAdded = added' '        }')" "a property set inside a multi-line if let fails" "precedence by if let"
+block "$(printf '%s\n' '        if let added {' '            self.lastAdded = added' '        }')" "a property set inside a multi-line shorthand if let fails" "precedence by if let"
 block '        let rest = hits.trimmingPrefix(while: \.isSaved)' "trimmingPrefix(while:) with a key path fails" "a closure handed to trimmingPrefix"
 
 cat >"$DIR/Wiring.swift" <<'SWIFT'
@@ -178,6 +180,9 @@ final class Wiring {
         let keys = hits.map(\.saveKey)
         let shown = pages.flatMap(\.shownHits)
         let added = await saves.writeAll(hits.map(\.saveKey), send)
+        if let failure {
+            entries = clearing.shownOnFailure
+        }
         poll.start(
             while: { [weak self] in self?.isAcquiring == true },
             refresh: { [weak self] in await self?.refresh() }
