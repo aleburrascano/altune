@@ -23,6 +23,11 @@ private func isAdd(_ call: FakeLibraryServer.Call) -> Bool {
     return false
 }
 
+private func isFavoriteAdd(_ call: FakeFavoritesServer.Call) -> Bool {
+    if case .add = call { return true }
+    return false
+}
+
 private func isRemove(_ call: FakeFavoritesServer.Call) -> Bool {
     if case .remove = call { return true }
     return false
@@ -188,5 +193,31 @@ struct ReaderStampTests {
         await ended(removing)
 
         #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["B"])
+    }
+
+    @Test(
+        "a favourites list asked before an add shows the add once it lands, though the add's read fails"
+    )
+    func favouritesAddStamp() async throws {
+        let first = favorite("A")
+        await rig.favorites.holding([first])
+        let feature = rig.feature
+        let model = feature.makeFavoritesModel()
+        let rows = feature.makeSearchModel().rows
+        await ended { await model.load() }
+        let gate = Gate()
+        await rig.favorites.holdNextList(behind: gate)
+
+        let pulling = Task { await model.refresh() }
+        try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
+        await rig.favorites.failList(with: .refused(.server))
+        let adding = Task { await rows.toggleFavorite(Fixture.track("t2")) }
+        try await rig.favorites.log.waitForCalls(1, matching: isFavoriteAdd)
+        try await eventually { model.waitingReads == 1 }
+        await gate.open()
+        await ended(pulling)
+        await ended(adding)
+
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Song t2", "A"])
     }
 }

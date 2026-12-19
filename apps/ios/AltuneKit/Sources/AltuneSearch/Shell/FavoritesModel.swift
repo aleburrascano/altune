@@ -5,27 +5,30 @@ import Observation
 @MainActor
 @Observable
 public final class FavoritesModel {
-    public private(set) var state: Load<FavoritesView> = .loading
+    private var asked: Load<FavoriteList> = .loading
     public private(set) var removeFailure: String?
 
     @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored private let marks: FavoriteMarks
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private var list: FavoriteList?
     init(marks: FavoriteMarks, signals: SearchSignals) {
         self.marks = marks
         self.signals = signals
     }
 
+    public var state: Load<FavoritesView> {
+        marks.favorites(asked)
+    }
+
     public func load() async {
-        let before = state
-        state = .loading
+        let before = asked
+        asked = .loading
         let ended = await fetch()
-        state = ended.shown(state, before: before)
+        asked = ended.shown(asked, before: before)
     }
 
     public func refresh() async {
-        guard state.value != nil else { return await load() }
+        guard asked.value != nil else { return await load() }
         await fetch()
     }
 
@@ -44,7 +47,6 @@ public final class FavoritesModel {
         let failure = await marks.remove(entry.ref, key: entry.key, showsFirst: false)
         removeFailure = FailureMessage.favoriteRemove(failure)
         guard failure == nil else { return }
-        showKept()
         await fetch()
         await onRemoved?()
     }
@@ -57,18 +59,12 @@ public final class FavoritesModel {
         }
     }
 
-    private func showKept() {
-        guard let list else { return }
-        state = .loaded(FavoritesView(list: list.keeping(marks.keys)))
-    }
-
     private func show(_ answer: Result<FavoriteList, RequestFailure>) {
         do throws(RequestFailure) {
-            list = try answer.get()
-            showKept()
+            asked = .loaded(try answer.get())
         } catch {
-            if state.reports(error) { signals.report(.readFavorites, error) }
-            state = state.after(error)
+            if asked.reports(error) { signals.report(.readFavorites, error) }
+            asked = asked.after(error)
         }
     }
 }

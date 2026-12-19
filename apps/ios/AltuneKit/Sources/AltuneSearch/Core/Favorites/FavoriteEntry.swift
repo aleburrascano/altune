@@ -1,3 +1,4 @@
+import AltuneShared
 import Foundation
 
 @dynamicMemberLookup
@@ -24,10 +25,47 @@ public struct FavoriteList: Equatable, Sendable {
         self.total = total
     }
 
-    package func keeping(_ keys: Set<FavoriteKey>?) -> FavoriteList {
+    package func shown(keys: Set<FavoriteKey>?, adds: FavoriteAdds) -> FavoriteList {
         guard let keys else { return self }
         let kept = entries.filter { keys.contains($0.key) }
-        return FavoriteList(entries: kept, total: total - (entries.count - kept.count))
+        let listed = Set(entries.map(\.key))
+        let landed = adds.entries.filter { keys.contains($0.key) && !listed.contains($0.key) }
+        return FavoriteList(
+            entries: landed + kept, total: total - (entries.count - kept.count) + landed.count)
+    }
+}
+
+package struct FavoriteAdds: Equatable, Sendable {
+    fileprivate private(set) var entries: [FavoriteEntry] = []
+
+    package init() {}
+
+    package var keys: [FavoriteKey] {
+        entries.map(\.key)
+    }
+
+    package func after(_ outcome: FavoriteAddOutcome, adding entry: FavoriteEntry) -> FavoriteAdds {
+        guard outcome == .added else { return self }
+        var next = dropping([entry.key])
+        next.entries.insert(entry, at: 0)
+        return next
+    }
+
+    package func dropping(_ keys: [FavoriteKey]) -> FavoriteAdds {
+        var next = self
+        next.entries = entries.filter { !keys.contains($0.key) }
+        return next
+    }
+}
+
+extension FavoritesView {
+    package static func state(
+        _ asked: Load<FavoriteList>,
+        newest: FavoriteList?,
+        keys: Set<FavoriteKey>?,
+        adds: FavoriteAdds
+    ) -> Load<FavoritesView> {
+        asked.map { own in FavoritesView(list: (newest ?? own).shown(keys: keys, adds: adds)) }
     }
 }
 

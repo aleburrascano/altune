@@ -6,6 +6,8 @@ import Observation
 final class FavoriteMarks {
     private(set) var keys: Set<FavoriteKey>?
     private(set) var busy: Set<FavoriteKey> = []
+    private var list: FavoriteList?
+    private var adds = FavoriteAdds()
 
     @ObservationIgnored private let favorites: any FavoritesServer
     @ObservationIgnored private let reads: ReadQueue
@@ -44,6 +46,7 @@ final class FavoriteMarks {
             do throws(RequestFailure) {
                 let outcome = try await favorites.add(ref)
                 show(key, isOn: !outcome.isFull)
+                adds = adds.after(outcome, adding: FavoriteEntry(key: key, ref: ref))
                 return .success(outcome)
             } catch {
                 show(key, isOn: false)
@@ -58,6 +61,7 @@ final class FavoriteMarks {
             do throws(RequestFailure) {
                 try await favorites.remove(ref)
                 show(key, isOn: false)
+                adds = adds.dropping([key])
                 return nil
             } catch {
                 if showsFirst { show(key, isOn: true) }
@@ -72,6 +76,10 @@ final class FavoriteMarks {
         } else {
             keys = (keys ?? []).subtracting([key])
         }
+    }
+
+    func favorites(_ asked: Load<FavoriteList>) -> Load<FavoritesView> {
+        FavoritesView.state(asked, newest: list, keys: keys, adds: adds)
     }
 
     var waitingReads: Int {
@@ -89,8 +97,10 @@ final class FavoriteMarks {
         _ asked: ReadAsked, _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
     ) async -> Outcome {
         let answer = await listOnce()
-        if case .success(let list) = answer {
-            keys = writes.shown(listed: Set(list.entries.map(\.key)), over: keys, asked: asked)
+        if case .success(let found) = answer {
+            keys = writes.shown(listed: Set(found.entries.map(\.key)), over: keys, asked: asked)
+            adds = adds.dropping(writes.answered(by: asked, among: adds.keys))
+            list = found
         }
         return use(answer)
     }
