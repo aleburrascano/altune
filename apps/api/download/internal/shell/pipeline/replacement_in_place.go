@@ -96,11 +96,13 @@ func (c *inPlaceCheck) record(ctx context.Context, trackID ids.TrackId, record c
 var ErrMissingInPlacePort = errors.New("download: an in-place check needs a checker, a recorder, a clock and a sleeper")
 
 type InPlace struct {
-	check   *inPlaceCheck
-	enabled bool
+	check  *inPlaceCheck
+	chosen bool
 }
 
-func NoInPlaceCheck() InPlace { return InPlace{} }
+func NoInPlaceCheck() InPlace { return InPlace{chosen: true} }
+
+func (i InPlace) enabled() bool { return i.check != nil }
 
 type InPlacePorts struct {
 	Checker  InPlaceProbe
@@ -114,7 +116,7 @@ func InPlaceCheckOf(p InPlacePorts, perHour int) (InPlace, error) {
 		return InPlace{}, ErrMissingInPlacePort
 	}
 	every := time.Hour / time.Duration(max(perHour, 1))
-	return InPlace{check: &inPlaceCheck{checker: p.Checker, recorder: p.Recorder, pacer: &pacer{every: every, now: p.Now, sleep: p.Sleep}}, enabled: true}, nil
+	return InPlace{check: &inPlaceCheck{checker: p.Checker, recorder: p.Recorder, pacer: &pacer{every: every, now: p.Now, sleep: p.Sleep}}, chosen: true}, nil
 }
 
 func isUserUpload(track *core.TrackSnapshot) bool {
@@ -122,7 +124,7 @@ func isUserUpload(track *core.TrackSnapshot) bool {
 }
 
 func (r *inPlaceRechecker) isUnchecked(track *core.TrackSnapshot) bool {
-	return r.inPlace.enabled && r.inPlaceEvidenceOf(track.Evidence).InPlaceGeneration < core.PipelineGeneration
+	return r.inPlace.enabled() && r.inPlaceEvidenceOf(track.Evidence).InPlaceGeneration < core.PipelineGeneration
 }
 
 type inPlaceOutcome struct {

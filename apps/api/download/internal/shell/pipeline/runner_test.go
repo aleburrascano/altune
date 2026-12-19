@@ -185,7 +185,7 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 
 func newRunner(t testing.TB, ledger ports.LibraryTracks, replacer pipeline.Replacer, store ports.UpgradeStore, cfg pipeline.RunnerConfig) *pipeline.Runner {
 	t.Helper()
-	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: ledger, Replacer: replacer, Store: store, Evidence: evidence.NewCodec(), Timeout: clock.NewTimeout}, cfg)
+	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: ledger, Replacer: replacer, Store: store, Evidence: evidence.NewCodec(), InPlace: pipeline.NoInPlaceCheck(), Timeout: clock.NewTimeout}, cfg)
 	if err != nil {
 		t.Fatalf("NewUpgradeRunner: %v", err)
 	}
@@ -195,14 +195,15 @@ func newRunner(t testing.TB, ledger ports.LibraryTracks, replacer pipeline.Repla
 func TestNewUpgradeRunner_RefusesEachMissingPort(t *testing.T) {
 	w := seed(t, core.GradeB)
 	cases := map[string]func(*pipeline.RunnerPorts){
-		"ledger":        func(p *pipeline.RunnerPorts) { p.Ledger = nil },
-		"replacer":      func(p *pipeline.RunnerPorts) { p.Replacer = nil },
-		"store":         func(p *pipeline.RunnerPorts) { p.Store = nil },
-		"evidence":      func(p *pipeline.RunnerPorts) { p.Evidence = nil },
-		"timeout clock": func(p *pipeline.RunnerPorts) { p.Timeout = nil },
+		"ledger":         func(p *pipeline.RunnerPorts) { p.Ledger = nil },
+		"replacer":       func(p *pipeline.RunnerPorts) { p.Replacer = nil },
+		"store":          func(p *pipeline.RunnerPorts) { p.Store = nil },
+		"evidence":       func(p *pipeline.RunnerPorts) { p.Evidence = nil },
+		"in-place check": func(p *pipeline.RunnerPorts) { p.InPlace = pipeline.InPlace{} },
+		"timeout clock":  func(p *pipeline.RunnerPorts) { p.Timeout = nil },
 	}
 	for name, remove := range cases {
-		wired := pipeline.RunnerPorts{Ledger: w.tracks, Replacer: &replaceGateRecorder{}, Store: w.upgrades, Evidence: evidence.NewCodec(), Timeout: clock.NewTimeout}
+		wired := pipeline.RunnerPorts{Ledger: w.tracks, Replacer: &replaceGateRecorder{}, Store: w.upgrades, Evidence: evidence.NewCodec(), InPlace: pipeline.NoInPlaceCheck(), Timeout: clock.NewTimeout}
 		remove(&wired)
 		runner, err := pipeline.NewRunner(wired, pipeline.RunnerConfig{})
 

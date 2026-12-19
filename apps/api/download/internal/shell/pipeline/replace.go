@@ -19,6 +19,14 @@ type replacement struct {
 	kind  core.JobKind
 }
 
+func replaceOnRequest(track *core.TrackSnapshot) replacement {
+	return replacement{track: track, retry: WillRetry, kind: core.JobKindReplace}
+}
+
+func replaceIfBetter(track *core.TrackSnapshot, gate matching.ReplacementGate) replacement {
+	return replacement{track: track, gate: gate, retry: neverRetry, kind: core.JobKindUpgrade}
+}
+
 type ReplaceService struct {
 	*pipeline
 }
@@ -34,14 +42,14 @@ func (s *ReplaceService) ExecuteReplace(ctx context.Context, job core.Acquisitio
 	if err != nil || !found {
 		return err
 	}
-	_, err = s.replaceLoaded(ctx, job, replacement{track: track, retry: WillRetry, kind: core.JobKindReplace})
+	_, err = s.replaceLoaded(ctx, job, replaceOnRequest(track))
 	return err
 }
 
 func (s *ReplaceService) ReplaceGated(ctx context.Context, job core.AcquisitionJob, track *core.TrackSnapshot, gate matching.ReplacementGate) (ReplaceAttempt, error) {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
-	ac, err := s.forUpgradeSweep().replaceLoaded(ctx, job, replacement{track: track, gate: gate, retry: neverRetry, kind: core.JobKindUpgrade})
+	ac, err := s.forUpgradeSweep().replaceLoaded(ctx, job, replaceIfBetter(track, gate))
 	return attemptOf(ac, err), err
 }
 

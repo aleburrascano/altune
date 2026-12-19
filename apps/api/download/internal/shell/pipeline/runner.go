@@ -60,6 +60,7 @@ func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 		{"replacer", p.Replacer == nil},
 		{"store", p.Store == nil},
 		{"evidence", p.Evidence == nil},
+		{"in-place check", !p.InPlace.chosen},
 		{"timeout clock", p.Timeout == nil},
 	}
 	for _, port := range missing {
