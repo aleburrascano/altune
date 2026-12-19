@@ -16,19 +16,27 @@ joins() {
 
 joins "$(printf '%s\n' '        let a = f(x)' '        let b = g(y)')" "balanced lines stay as they are" \
   '        let a = f(x)' '        let b = g(y)'
-joins "$(printf '%s\n' '        let grouped = Dictionary( grouping: hits, by: { hit.kind })' '')" "a call wrapped onto the next line joins on its first line" \
+joins "$(printf '%s\n' '        let grouped = Dictionary(grouping: hits, by: { hit.kind })' '')" "a call wrapped onto the next line joins on its first line" \
   '        let grouped = Dictionary(' '            grouping: hits, by: { hit.kind })'
-joins "$(printf '%s\n' '        let kinds: [HitKind] = [ .artist, .track, ]' '' '' '')" "a list over several lines joins" \
+joins "$(printf '%s\n' '        let kinds: [HitKind] = [.artist, .track,]' '' '' '')" "a list over several lines joins" \
   '        let kinds: [HitKind] = [' '            .artist,' '            .track,' '        ]'
-joins "$(printf '%s\n' '        let any = hits.pick(where: { hit.isSaved })' '' '')" "a closure inside brackets joins up to its closing bracket" \
+joins "$(printf '%s\n' '        let any = hits.pick(where: {' '            hit.isSaved' '        })')" "a closure body left open inside brackets keeps its lines" \
   '        let any = hits.pick(where: {' '            hit.isSaved' '        })'
+joins "$(printf '%s\n' '        poll.start(while: { [weak self] in self?.isAcquiring == true }, refresh: { [weak self] in' '' '' '                guard let self else { return }' '                if !isAcquiring { tracks = nil }' '                guard isAcquiring else { return }' '                await refresh()' '            })' '')" "an if and a guard inside a multi-line closure argument keep their own lines" \
+  '        poll.start(' '            while: { [weak self] in self?.isAcquiring == true },' '            refresh: { [weak self] in' '                guard let self else { return }' '                if !isAcquiring { tracks = nil }' '                guard isAcquiring else { return }' '                await refresh()' '            }' '        )'
+joins "$(printf '%s\n' '        poll.start(while: { [weak self] in self?.isAcquiring == true }, refresh: { [weak self] in await self?.refresh() })' '' '' '')" "Shell's own poll.start, whose closures close on their lines, joins whole" \
+  '        poll.start(' '            while: { [weak self] in self?.isAcquiring == true },' '            refresh: { [weak self] in await self?.refresh() }' '        )'
+joins "$(printf '%s\n' '        run(work: {' '            let grouped = Dictionary(grouping: hits, by: { hit.kind })' '' '            if grouped.isEmpty { return }' '        })')" "a wrapped call inside a closure body joins on its own first line" \
+  '        run(work: {' '            let grouped = Dictionary(' '                grouping: hits, by: { hit.kind })' '            if grouped.isEmpty { return }' '        })'
+joins "$(printf '%s\n' '                if Task.isCancelled {' '                    leave(place)' '' '                }')" "a call wrapped after its open bracket joins with no space" \
+  '                if Task.isCancelled {' '                    leave(' '                        place)' '                }'
 joins "$(printf '%s\n' '        if ready {' '            go()' '        }')" "a brace alone does not join, so a body keeps its lines" \
   '        if ready {' '            go()' '        }'
 joins "$(printf '%s\n' '        let a = f(")(")' '        let b = g(y)')" "brackets inside a string are not counted" \
   '        let a = f(")(")' '        let b = g(y)'
 joins "$(printf '%s\n' '        let a = f("\")(")' '        let b = g(y)')" "an escaped quote does not end the string" \
   '        let a = f("\")(")' '        let b = g(y)'
-joins "$(printf '%s\n' '        let a = f( x' '')" "an unclosed bracket at the end of the file still prints, with its lines" \
+joins "$(printf '%s\n' '        let a = f(x' '')" "an unclosed bracket at the end of the file still prints, with its lines" \
   '        let a = f(' '            x'
 
 [ "$fail" = 0 ] && echo "swift-statements tests passed"

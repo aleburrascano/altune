@@ -125,6 +125,10 @@ printf '%s\n' 'final class Clean2 {' '    func f() async {' '        if Task.isC
 run
 expect 0 "a cancelled branch that only lets its waiter go or returns passes"
 rm "$DIR/Clean2.swift"
+printf '%s\n' 'final class Clean2 {' '    func f() async {' '        if Task.isCancelled {' '            leave(' '                place)' '        }' '    }' '}' >"$DIR/Clean2.swift"
+run
+expect 0 "a cancelled branch whose leave(place) is wrapped after its bracket passes"
+rm "$DIR/Clean2.swift"
 
 printf '%s\n' 'final class Bad {' '    func f() {' '        if Task.isCancelled {' '            state = before' '        }' '    }' '}' >"$DIR/Bad.swift"
 run

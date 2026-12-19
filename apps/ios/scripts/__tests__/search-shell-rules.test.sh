@@ -157,6 +157,16 @@ block "$(printf '%s\n' '        let grouped = Dictionary(' "            grouping
 block "$(printf '%s\n' '        let saved = hits.count(' "            where: { \$0.isSaved })")" "count(where:) wrapped onto the next line fails" "a grouping or count rule"
 block "$(printf '%s\n' '        _ = parted.partition(' "            by: { \$0.isSaved })")" "partition(by:) wrapped onto the next line fails" "a closure handed to partition"
 block '        _ = parted.partition(by: \.isSaved)' "partition(by:) with a key path fails" "a closure handed to partition"
+inrefresh() {
+  printf '%s\n' 'final class Bad {' '    func f() {' '        poll.start(' '            while: { [weak self] in self?.isAcquiring == true },' '            refresh: { [weak self] in' '                guard let self else { return }' "${@:3}" '                await refresh()' '            }' '        )' '    }' '}' >"$DIR/Bad.swift"
+  run; expect 1 "$1"; expect_out "Bad.swift:7"; expect_out "$2"; rm "$DIR/Bad.swift"
+}
+inrefresh "a one-line negated if that sets state inside a multi-line closure argument fails" "state set by an if" '                if !isAcquiring { tracks = nil }'
+inrefresh "a multi-line negated if that sets state inside a multi-line closure argument fails" "state set by an if" '                if !isAcquiring {' '                    tracks = nil' '                }'
+inrefresh "an if that only returns inside a multi-line closure argument fails" "an early exit written as an if" '                if isAcquiring { return }'
+inrefresh "a case pattern that binds nothing inside a multi-line closure argument fails" "case pattern that decides" '                if case .loaded = resolution {' '                    await refresh()' '                }'
+inrefresh "a one-line if that sets state inside a multi-line closure argument fails" "state set by an if" '                if isAcquiring { lastPoll = polls }'
+inrefresh "two condition guards in a row inside a multi-line closure argument fail" "a start decision split across guards" '                guard isAcquiring else { return }' '                guard isVisible else { return }'
 block "$(printf '%s\n' '        if let added = sent.added {' '            lastAdded = added' '        }')" "a property set inside a multi-line if let fails" "precedence by if let"
 block "$(printf '%s\n' '        if let added {' '            self.lastAdded = added' '        }')" "a property set inside a multi-line shorthand if let fails" "precedence by if let"
 block '        let rest = hits.trimmingPrefix(while: \.isSaved)' "trimmingPrefix(while:) with a key path fails" "a closure handed to trimmingPrefix"
