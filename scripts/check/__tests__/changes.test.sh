@@ -156,7 +156,7 @@ grep -qx 'ios=true' <<<"$out" || fail "a job this script cannot find in the work
 new_repo go-tests-read
 count=0
 while read -r pattern _; do
-  case $pattern in '*' | '*.md') continue ;; esac
+  case $pattern in '*!'* | '*.md') continue ;; esac
   count=$((count + 1))
   g checkout -q --detach "$base"
   change "${pattern//\*/x}"

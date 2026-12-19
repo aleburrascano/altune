@@ -1,5 +1,5 @@
-* ./scripts/nocomments
-* ./download/internal/adapters/fakesources
+*!*.go!*.ts!*.tsx!*.json ./scripts/nocomments
+apps/api/* ./download/internal/adapters/fakesources
 *.md none
 apps/api/*.go ./scripts/featurefacts
 apps/api/*.go ./shared/httpserver
