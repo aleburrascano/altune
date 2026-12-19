@@ -83,6 +83,9 @@ struct FavoritesScreen: View {
                 retryAction: .favoritesListRetry
             )
         case .loaded(let view):
+            if let failure = model.refreshFailure {
+                ErrorNotice(message: failure)
+            }
             loaded(view)
         }
     }

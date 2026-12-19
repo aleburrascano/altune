@@ -7,6 +7,7 @@ import Observation
 public final class FavoritesModel {
     private var asked: Load<FavoriteList> = .loading
     public private(set) var removeFailure: String?
+    public private(set) var refreshFailure: String?
 
     @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
     @ObservationIgnored private let marks: FavoriteMarks
@@ -29,7 +30,8 @@ public final class FavoritesModel {
 
     public func refresh() async {
         guard asked.value != nil else { return await load() }
-        await fetch()
+        let failure = await pull()
+        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
     package var waitingReads: Int {
@@ -51,6 +53,14 @@ public final class FavoritesModel {
         await onRemoved?()
     }
 
+    private func pull() async -> RequestFailure? {
+        await marks.read { answer in
+            show(answer)
+            guard case .failure(let failure) = answer else { return nil }
+            return failure
+        }
+    }
+
     @discardableResult
     private func fetch() async -> ReadEnded {
         await marks.read { answer in
@@ -62,6 +72,7 @@ public final class FavoritesModel {
     private func show(_ answer: Result<FavoriteList, RequestFailure>) {
         do throws(RequestFailure) {
             asked = .loaded(try answer.get())
+            refreshFailure = nil
         } catch {
             if asked.reports(error) { signals.report(.readFavorites, error) }
             asked = asked.after(error)

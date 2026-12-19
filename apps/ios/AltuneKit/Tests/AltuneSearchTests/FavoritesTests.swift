@@ -1,6 +1,7 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Testing
 
@@ -253,5 +254,25 @@ extension FavoritesTests {
                 == FavoriteSection.allCases.filter { section in
                     entries.contains { $0.section == section }
                 })
+    }
+
+    @Test(
+        "a failed pull on a shown list keeps the list and says the refresh failed, and a good one clears it"
+    )
+    func failedPullShown() async {
+        await rig.favorites.holding([Self.entry("Song", .track)])
+        let model = rig.feature.makeFavoritesModel()
+        await model.load()
+        await rig.favorites.failList(with: .offline)
+
+        await model.refresh()
+
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Song"])
+        #expect(
+            model.refreshFailure
+                == Strings.Search.Refresh.failed(reason: RequestFailure.offline.reason))
+        await rig.favorites.failList(with: nil)
+        await model.refresh()
+        #expect(model.refreshFailure == nil)
     }
 }
