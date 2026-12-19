@@ -168,6 +168,9 @@ inrefresh "an if that only returns inside a multi-line closure argument fails" "
 inrefresh "a case pattern that binds nothing inside a multi-line closure argument fails" "case pattern that decides" '                if case .loaded = resolution {' '                    await refresh()' '                }'
 inrefresh "a one-line if that sets state inside a multi-line closure argument fails" "state set by an if" '                if isAcquiring { lastPoll = polls }'
 inrefresh "two condition guards in a row inside a multi-line closure argument fail" "a start decision split across guards" '                guard isAcquiring else { return }' '                guard isVisible else { return }'
+inrefresh "a test joined to guard let self inside a multi-line closure argument fails" "comma-joined condition" '                guard let self, isAcquiring else { return }'
+block '        guard let self, isAcquiring else { return }' "a test joined to guard let self fails" "comma-joined condition"
+block '        guard let self = self, !isVisible else { return }' "a test joined to guard let self = self fails" "comma-joined condition"
 block "$(printf '%s\n' '        if let added = sent.added {' '            lastAdded = added' '        }')" "a property set inside a multi-line if let fails" "precedence by if let"
 block "$(printf '%s\n' '        if let added {' '            self.lastAdded = added' '        }')" "a property set inside a multi-line shorthand if let fails" "precedence by if let"
 block '        let rest = hits.trimmingPrefix(while: \.isSaved)' "trimmingPrefix(while:) with a key path fails" "a closure handed to trimmingPrefix"
@@ -194,6 +197,8 @@ final class Wiring {
         if let failure {
             entries = clearing.shownOnFailure
         }
+        guard let self else { return }
+        guard let first = hits.first, let key = first.favoriteKey else { return }
         poll.start(
             while: { [weak self] in self?.isAcquiring == true },
             refresh: { [weak self] in await self?.refresh() }
