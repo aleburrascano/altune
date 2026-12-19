@@ -16,10 +16,16 @@ final class AcquisitionPoll {
         while isAcquiring: @escaping @MainActor @Sendable () -> Bool,
         refresh: @escaping @MainActor @Sendable () async -> Void
     ) {
-        guard task == nil, isAcquiring() else { return }
+        guard AcquisitionBudget.starts(isPolling: task != nil, isAcquiring: isAcquiring()) else {
+            return
+        }
         task = Task { [weak self, clock] in
             var looks = 0
-            while !Task.isCancelled, isAcquiring(), AcquisitionBudget.allows(looks: looks) {
+            let goesOn = { @MainActor (looks: Int) in
+                AcquisitionBudget.continues(
+                    isCancelled: Task.isCancelled, isAcquiring: isAcquiring(), looks: looks)
+            }
+            while goesOn(looks) {
                 guard await clock.pause(seconds: Self.intervalSeconds) else { return }
                 await refresh()
                 looks += 1

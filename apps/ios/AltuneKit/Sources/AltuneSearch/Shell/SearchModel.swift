@@ -170,7 +170,9 @@ public final class SearchModel {
         let ticket = suggestionTickets.issue(for: query)
         let found = (try? await search.suggest(query)) ?? []
         suggestionTickets.end(ticket)
-        guard suggestionTickets.isNewest(ticket, query: typed), !Task.isCancelled else { return }
+        guard suggestionTickets.shows(ticket, query: typed, isCancelled: Task.isCancelled) else {
+            return
+        }
         fetchedSuggestions = found
         if !found.isEmpty { signals.suggestionsShown() }
     }

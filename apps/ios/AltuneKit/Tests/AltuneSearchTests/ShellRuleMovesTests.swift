@@ -117,4 +117,58 @@ struct ShellRuleMovesTests {
         #expect(FailureMessage.shown(after: .cancelled, shown: "before", failed) == "before")
         #expect(FailureMessage.shown(after: .cancelled, shown: nil, failed) == nil)
     }
+
+    @Test("save all starts only when nothing is saving and there is a track to save")
+    func saveAllStarts() {
+        let batch = [NewTrack(hit: Fixture.track("t1"))]
+
+        #expect(SaveAll.starts(isSaving: false, batch: batch))
+        #expect(!SaveAll.starts(isSaving: true, batch: batch))
+        #expect(!SaveAll.starts(isSaving: false, batch: []))
+    }
+
+    @Test("a download look starts once, and goes on while it is wanted and has budget")
+    func acquisitionLooks() {
+        #expect(AcquisitionBudget.starts(isPolling: false, isAcquiring: true))
+        #expect(!AcquisitionBudget.starts(isPolling: true, isAcquiring: true))
+        #expect(!AcquisitionBudget.starts(isPolling: false, isAcquiring: false))
+        #expect(AcquisitionBudget.continues(isCancelled: false, isAcquiring: true, looks: 0))
+        #expect(!AcquisitionBudget.continues(isCancelled: true, isAcquiring: true, looks: 0))
+        #expect(!AcquisitionBudget.continues(isCancelled: false, isAcquiring: false, looks: 0))
+        #expect(
+            !AcquisitionBudget.continues(
+                isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks))
+    }
+
+    @Test("suggestions show only for the newest read of the typed text, unless cancelled")
+    func suggestionsShown() {
+        var tickets = ReadTickets()
+        let older = tickets.issue(for: "a")
+        let newest = tickets.issue(for: "a")
+
+        #expect(tickets.shows(newest, query: "a", isCancelled: false))
+        #expect(!tickets.shows(newest, query: "a", isCancelled: true))
+        #expect(!tickets.shows(older, query: "a", isCancelled: false))
+        #expect(!tickets.shows(newest, query: "b", isCancelled: false))
+    }
+
+    @Test("the unreleased list reads again only for new text, and commits only with an artist")
+    func unreleasedReadsAndCommits() {
+        #expect(UnreleasedQuery.needsRead(isReading: false, shown: "a", query: "b"))
+        #expect(!UnreleasedQuery.needsRead(isReading: true, shown: "a", query: "b"))
+        #expect(!UnreleasedQuery.needsRead(isReading: false, shown: "b", query: "b"))
+        #expect(UnreleasedQuery.commits("b", over: "a", hasArtist: true))
+        #expect(!UnreleasedQuery.commits("b", over: "a", hasArtist: false))
+        #expect(!UnreleasedQuery.commits("a", over: "a", hasArtist: true))
+    }
+
+    @Test("load more reads only when no page is loading and there is a next page")
+    func loadMoreReads() {
+        let more = [Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")]
+        let last = [Fixture.page([Fixture.track("t1")], hasMore: false, searchID: "s-1")]
+
+        #expect(MorePages.idle.canLoad(after: more))
+        #expect(!MorePages.loading.canLoad(after: more))
+        #expect(!MorePages.idle.canLoad(after: last))
+    }
 }

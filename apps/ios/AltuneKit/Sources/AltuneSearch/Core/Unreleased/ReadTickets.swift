@@ -33,6 +33,10 @@ package struct ReadTickets: Equatable, Sendable {
         ticket.query != query
     }
 
+    package func shows(_ ticket: ReadTicket, query: String, isCancelled: Bool) -> Bool {
+        isNewest(ticket, query: query) && !isCancelled
+    }
+
     package func waitsForNewest(_ ticket: ReadTicket, query: String) -> Bool {
         !isNewest(ticket, query: query) && !isReplaced(ticket, query: query)
     }

@@ -20,7 +20,7 @@ public final class AlbumSaver {
     public func saveAll(_ tracks: [Hit], from album: Hit) async {
         let unsaved = SaveAll.unsaved(tracks)
         let batch = unsaved.map { NewTrack(hit: $0, from: album) }
-        guard !isSaving, !batch.isEmpty else { return }
+        guard SaveAll.starts(isSaving: isSaving, batch: batch) else { return }
         isSaving = true
         message = nil
         let added = await Self.save(batch, to: library, signals: signals)

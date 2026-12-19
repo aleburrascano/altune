@@ -8,4 +8,12 @@ package enum AcquisitionBudget {
     package static func allows(looks: Int) -> Bool {
         looks < maximumLooks
     }
+
+    package static func starts(isPolling: Bool, isAcquiring: Bool) -> Bool {
+        !isPolling && isAcquiring
+    }
+
+    package static func continues(isCancelled: Bool, isAcquiring: Bool, looks: Int) -> Bool {
+        !isCancelled && isAcquiring && allows(looks: looks)
+    }
 }

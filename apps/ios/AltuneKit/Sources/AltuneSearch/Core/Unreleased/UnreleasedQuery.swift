@@ -22,6 +22,14 @@ package enum UnreleasedQuery {
         text != query
     }
 
+    package static func needsRead(isReading: Bool, shown: String?, query: String) -> Bool {
+        !isReading && isOther(shown, than: query)
+    }
+
+    package static func commits(_ wanted: String, over query: String, hasArtist: Bool) -> Bool {
+        isOther(wanted, than: query) && hasArtist
+    }
+
     package static func showsLoading(
         isAsking: Bool, shownQuery: String?, query: String, askedByPerson: Bool
     ) -> Bool {

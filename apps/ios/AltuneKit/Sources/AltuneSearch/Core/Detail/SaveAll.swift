@@ -22,6 +22,10 @@ public enum SaveAll {
         tracks.filter { $0.kind == .track && $0.ownership == nil }
     }
 
+    package static func starts(isSaving: Bool, batch: [NewTrack]) -> Bool {
+        !isSaving && !batch.isEmpty
+    }
+
     package static func offered(_ tracks: [Hit], isSaving: (Hit) -> Bool) -> [Hit] {
         unsaved(tracks).filter { !isSaving($0) }
     }

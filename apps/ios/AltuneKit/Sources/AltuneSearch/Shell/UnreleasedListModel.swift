@@ -81,7 +81,9 @@ public final class UnreleasedListModel {
             return
         }
         commit(UnreleasedQuery.normalized(text))
-        if fetchTask == nil, UnreleasedQuery.isOther(listQuery, than: query) { await fetch() }
+        if UnreleasedQuery.needsRead(isReading: fetchTask != nil, shown: listQuery, query: query) {
+            await fetch()
+        }
         if pollTask == nil { followPending() }
     }
 
@@ -146,7 +148,9 @@ public final class UnreleasedListModel {
     }
 
     private func commit(_ wanted: String) {
-        guard UnreleasedQuery.isOther(wanted, than: query), resolution.hit != nil else { return }
+        guard UnreleasedQuery.commits(wanted, over: query, hasArtist: resolution.hit != nil) else {
+            return
+        }
         query = wanted
         pendingPolls = 0
         pollTask?.cancel()
