@@ -573,7 +573,6 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SessionEffects.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/TelemetryWiring.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Detail/OpenAPIDetailServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Detail/UnreleasedWire.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Favorites/FavoriteWire.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Favorites/OpenAPIFavoritesServer.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Library/LibraryWire.swift
@@ -581,6 +580,7 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/LiveSearch.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Search/OpenAPISearchServer.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/SearchAPI.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/UnreleasedWire.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/WireMapping.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/DetailTarget.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Detail/Enrichment.swift
