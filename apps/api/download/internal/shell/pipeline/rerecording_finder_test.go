@@ -42,7 +42,7 @@ func (s *stubRerecordingLookup) RecordingDetail(_ context.Context, mbid core.MBI
 }
 
 func official(title, date string) []core.RecordingRelease {
-	return []core.RecordingRelease{{Title: title, Date: date, Status: "Official"}}
+	return []core.RecordingRelease{{Title: title, Date: date, IsOfficial: true}}
 }
 
 func itsOnlyLoveOriginal() core.RecordingDetail {
@@ -136,7 +136,7 @@ func TestFindRerecording_NoneWhenNoOtherRecordingIsALabelledLaterStudioRerecordi
 	undated, undatedDetail := laterClassic("undated", "It’s Only Love (classic version)", "", bryanAdams)
 	undatedDetail.FirstReleaseDate = ""
 	promoOnly, promoOnlyDetail := laterClassic("promo", "It’s Only Love (classic version)", "", bryanAdams)
-	promoOnlyDetail.Releases = []core.RecordingRelease{{Title: "Classic", Date: "2025-04-25", Status: "Promotion"}}
+	promoOnlyDetail.Releases = []core.RecordingRelease{{Title: "Classic", Date: "2025-04-25"}}
 	noArtist, noArtistDetail := laterClassic("no-artist", "It’s Only Love (classic version)", "", bryanAdams)
 	noArtist.ArtistIDs = nil
 
@@ -216,10 +216,10 @@ func TestFindRerecording_PrefersAnISRCThenTheEarliestReleaseThenMusicBrainzOrder
 func TestFindRerecording_LabelTakesTheEarliestOfficialRelease(t *testing.T) {
 	rec, detail := laterClassic("multi", "It’s Only Love (classic version)", "", bryanAdams)
 	detail.Releases = []core.RecordingRelease{
-		{Title: "Bootleg", Date: "2024-01-01", Status: "Bootleg"},
-		{Title: "Undated", Status: "Official"},
-		{Title: "Later", Date: "2026-02-02", Status: "Official"},
-		{Title: "Earliest", Date: "2025-04-25", Status: "Official"},
+		{Title: "Bootleg", Date: "2024-01-01"},
+		{Title: "Undated", IsOfficial: true},
+		{Title: "Later", Date: "2026-02-02", IsOfficial: true},
+		{Title: "Earliest", Date: "2025-04-25", IsOfficial: true},
 	}
 
 	label, found := findRerecording(t, onlyRecording(rec, detail))

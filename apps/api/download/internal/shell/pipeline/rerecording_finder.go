@@ -12,10 +12,7 @@ import (
 	"strconv"
 )
 
-const (
-	maxRerecordingLookups = 5
-	officialReleaseStatus = "Official"
-)
+const maxRerecordingLookups = 5
 
 var _ ports.RerecordingFinder = (*IdentityResolver)(nil)
 
@@ -110,7 +107,7 @@ func earliestOfficialRelease(releases []core.RecordingRelease) (core.RecordingRe
 	var earliest core.RecordingRelease
 	found := false
 	for _, rel := range releases {
-		if rel.Status != officialReleaseStatus {
+		if !rel.IsOfficial {
 			continue
 		}
 		if !found || releaseDateBefore(rel.Date, earliest.Date) {
