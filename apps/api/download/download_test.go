@@ -770,6 +770,11 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 
 func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
 	t.Helper()
+	return j.answer(t, id, action).Code
+}
+
+func (j *journey) answer(t *testing.T, id ids.TrackId, action string) *httptest.ResponseRecorder {
+	t.Helper()
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -779,7 +784,7 @@ func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
 	j.module.MountRoutes(router)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks/"+id.UUID().String()+"/"+action, nil))
-	return rec.Code
+	return rec
 }
 
 func TestJourney_AFailedTrackRetriedOverHTTPRunsAgainAndBecomesReady(t *testing.T) {
@@ -1003,6 +1008,124 @@ func TestJourney_AJobWhoseLeaseRunsOutStopsAtItsCommitAndQueuesItsStoredAudioFor
 			}
 		})
 	}
+}
+
+type refusal struct {
+	status     int
+	code       string
+	detail     string
+	retryAfter string
+}
+
+func refusalIn(t *testing.T, rec *httptest.ResponseRecorder) refusal {
+	t.Helper()
+	var body struct {
+		Code   string `json:"code"`
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode the refusal %q: %v", rec.Body, err)
+	}
+	return refusal{status: rec.Code, code: body.Code, detail: body.Detail, retryAfter: rec.Header().Get("Retry-After")}
+}
+
+type refusedRequest struct {
+	refuse func(t *testing.T, h *heldJourney) (ids.TrackId, string)
+	want   refusal
+}
+
+func retryHeldAtItsCommit(t *testing.T, h *heldJourney) ids.TrackId {
+	t.Helper()
+	id := h.seed(core.TrackFailed)
+	h.holdAtCommit(t, id, "retry")
+	return id
+}
+
+func reacquireHeldAtItsCommit(t *testing.T, h *heldJourney) ids.TrackId {
+	t.Helper()
+	id := h.seedReady(t, core.GradeF)
+	h.holdAtCommit(t, id, "reacquire")
+	return id
+}
+
+func (j *journey) settleAs(id ids.TrackId, status core.TrackStatus) {
+	track, _ := j.library.Track(id)
+	track.Status, track.Streamable = status, status == core.TrackReady
+	j.library.Seed(track)
+}
+
+func refusedRequests() map[string]refusedRequest {
+	inFlight := refusal{status: http.StatusConflict, code: "acquisition.job_in_flight", detail: "another acquisition for this track is already running, try again later"}
+	coolingDown := refusal{status: http.StatusTooManyRequests, code: "acquisition.cooldown_active", detail: "cooldown active, try again later", retryAfter: "60"}
+	notFound := refusal{status: http.StatusNotFound, code: "catalog.track_not_found", detail: "track not found"}
+	return map[string]refusedRequest{
+		"retry of a track that has not failed": {
+			func(_ *testing.T, h *heldJourney) (ids.TrackId, string) { return h.seed(core.TrackPending), "retry" },
+			refusal{status: http.StatusConflict, code: "acquisition.retry_not_failed", detail: "track is not in failed state"},
+		},
+		"reacquire of a track with no audio": {
+			func(_ *testing.T, h *heldJourney) (ids.TrackId, string) {
+				return h.seed(core.TrackPending), "reacquire"
+			},
+			refusal{status: http.StatusConflict, code: "acquisition.reacquire_not_ready", detail: "track has no audio to replace"},
+		},
+		"retry of a missing track":     {func(*testing.T, *heldJourney) (ids.TrackId, string) { return ids.NewTrackId(), "retry" }, notFound},
+		"reacquire of a missing track": {func(*testing.T, *heldJourney) (ids.TrackId, string) { return ids.NewTrackId(), "reacquire" }, notFound},
+		"second retry inside the cooldown": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := retryHeldAtItsCommit(t, h)
+			h.settleAs(id, core.TrackFailed)
+			return id, "retry"
+		}, coolingDown},
+		"second reacquire inside the cooldown": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			return reacquireHeldAtItsCommit(t, h), "reacquire"
+		}, coolingDown},
+		"reacquire while a retry runs": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := retryHeldAtItsCommit(t, h)
+			h.settleAs(id, core.TrackReady)
+			return id, "reacquire"
+		}, inFlight},
+		"retry while a reacquire runs": {func(t *testing.T, h *heldJourney) (ids.TrackId, string) {
+			id := reacquireHeldAtItsCommit(t, h)
+			h.settleAs(id, core.TrackFailed)
+			return id, "retry"
+		}, inFlight},
+	}
+}
+
+func TestJourney_EachRefusedRequestKeepsItsStatusCodeTextAndRetryAfter(t *testing.T) {
+	for name, request := range refusedRequests() {
+		t.Run(name, func(t *testing.T) {
+			h := newHeldJourney(t)
+			id, action := request.refuse(t, h)
+
+			if got := refusalIn(t, h.answer(t, id, action)); got != request.want {
+				t.Errorf("POST %s = %+v, want %+v", action, got, request.want)
+			}
+		})
+	}
+}
+
+func assertBothRequestsRefusedTwice(t *testing.T, j *journey, want refusal) {
+	t.Helper()
+	for action, id := range map[string]ids.TrackId{"retry": j.seed(core.TrackFailed), "reacquire": j.seedReady(t, core.GradeF)} {
+		first, second := refusalIn(t, j.answer(t, id, action)), refusalIn(t, j.answer(t, id, action))
+		if first != want || second != want {
+			t.Errorf("POST %s twice = %+v then %+v, want %+v both times: a refused request gives its cooldown back", action, first, second, want)
+		}
+	}
+}
+
+func TestJourney_APausedModuleRefusesWithItsOwnCodeAndKeepsTheCooldown(t *testing.T) {
+	j := newJourney(t, download.Settings{Env: "test", AcquisitionPaused: true})
+
+	assertBothRequestsRefusedTwice(t, j, refusal{status: http.StatusServiceUnavailable, code: "acquisition.paused", detail: "acquisition is paused, try again later"})
+}
+
+func TestJourney_AStoppingModuleRefusesWithItsOwnCodeAndKeepsTheCooldown(t *testing.T) {
+	j := newJourney(t, download.Settings{Env: "test"})
+	j.module.Shutdown(t.Context())
+
+	assertBothRequestsRefusedTwice(t, j, refusal{status: http.StatusServiceUnavailable, code: "acquisition.shutting_down", detail: "acquisition is shutting down, try again later"})
 }
 
 type observedDatabase struct {
