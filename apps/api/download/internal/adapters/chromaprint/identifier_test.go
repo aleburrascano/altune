@@ -35,6 +35,33 @@ func newIdentifier(t *testing.T, settings chromaprint.Settings) *chromaprint.Ide
 	return id
 }
 
+type scoredResult struct {
+	ID         string            `json:"id"`
+	Score      float64           `json:"score"`
+	Recordings []linkedRecording `json:"recordings,omitempty"`
+}
+
+type linkedRecording struct {
+	ID       string  `json:"id"`
+	Title    string  `json:"title,omitempty"`
+	Duration float64 `json:"duration,omitempty"`
+}
+
+func linkedTo(id string, score float64, recording linkedRecording) scoredResult {
+	return scoredResult{ID: id, Score: score, Recordings: []linkedRecording{recording}}
+}
+
+func acoustIDAnswer(results ...scoredResult) string {
+	if results == nil {
+		results = []scoredResult{}
+	}
+	raw, err := json.Marshal(map[string]any{"status": "ok", "results": results})
+	if err != nil {
+		panic(fmt.Sprintf("encode the AcoustID answer: %v", err))
+	}
+	return string(raw)
+}
+
 func TestNewIdentifier_RefusesANilClient(t *testing.T) {
 	id, err := chromaprint.NewIdentifier(t.Context(), nil, chromaprint.Settings{BinDir: t.TempDir(), APIKey: "key"})
 
@@ -47,7 +74,7 @@ func TestNewIdentifier_RefusesANilClient(t *testing.T) {
 }
 
 func TestNewIdentifier_SendsLookupsThroughTheClientItWasGiven(t *testing.T) {
-	srv := lookupServerServing(`{"status":"ok","results":[]}`)
+	srv := lookupServerServing(acoustIDAnswer())
 	defer srv.Close()
 	var through int
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -69,7 +96,7 @@ func TestNewIdentifier_SendsLookupsThroughTheClientItWasGiven(t *testing.T) {
 }
 
 func TestIdentify_MarksTheLookupPostRetrySafeSoTheTransportMayRetryIt(t *testing.T) {
-	srv := lookupServerServing(`{"status":"ok","results":[]}`)
+	srv := lookupServerServing(acoustIDAnswer())
 	defer srv.Close()
 	var marked bool
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -106,9 +133,9 @@ func matchFromBody(t *testing.T, body string) core.RecordingMatch {
 }
 
 func TestIdentify_PicksHighestScoreAboveThreshold(t *testing.T) {
-	got := matchFromBody(t, `{"status":"ok","results":[
-		{"id":"weak","score":0.9,"recordings":[{"id":"mbid-a"}]},
-		{"id":"strong","score":0.98,"recordings":[{"id":"mbid-b"}]}]}`)
+	got := matchFromBody(t, acoustIDAnswer(
+		linkedTo("weak", 0.9, linkedRecording{ID: "mbid-a"}),
+		linkedTo("strong", 0.98, linkedRecording{ID: "mbid-b"})))
 
 	if got.FingerprintID != "strong" {
 		t.Errorf("AcoustID = %q, want strong", got.FingerprintID)
@@ -119,14 +146,14 @@ func TestIdentify_PicksHighestScoreAboveThreshold(t *testing.T) {
 }
 
 func TestIdentify_IgnoresLowScores(t *testing.T) {
-	got := matchFromBody(t, `{"status":"ok","results":[{"id":"weak","score":0.3,"recordings":[{"id":"mbid-a"}]}]}`)
+	got := matchFromBody(t, acoustIDAnswer(linkedTo("weak", 0.3, linkedRecording{ID: "mbid-a"})))
 	if got.Known() {
 		t.Errorf("a below-threshold result must not count as known, got %+v", got)
 	}
 }
 
 func TestIdentify_KeepsResultsWithOnlyAnAcoustID(t *testing.T) {
-	got := matchFromBody(t, `{"status":"ok","results":[{"id":"acoustid-only","score":0.99}]}`)
+	got := matchFromBody(t, acoustIDAnswer(scoredResult{ID: "acoustid-only", Score: 0.99}))
 	if !got.Known() {
 		t.Fatalf("an AcoustID with no MusicBrainz links still identifies the audio, got %+v", got)
 	}
@@ -142,7 +169,7 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
-		Body:       io.NopCloser(strings.NewReader(`{"status":"ok","results":[]}`)),
+		Body:       io.NopCloser(strings.NewReader(acoustIDAnswer())),
 		Request:    req,
 	}, nil
 }
@@ -282,7 +309,7 @@ func TestIdentify_SendsCandidateDurationNotFpcalcsMeasuredLength(t *testing.T) {
 		}
 		gotForm = r.PostForm
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok","results":[]}`))
+		_, _ = w.Write([]byte(acoustIDAnswer()))
 	}))
 	defer srv.Close()
 
@@ -365,9 +392,9 @@ func TestIdentify_CarriesReleaseGroupsOnLinkedRecordings(t *testing.T) {
 
 func TestIdentify_TheMatchIsTheTopResult(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"ok","results":[
-			{"id":"ac-first","score":0.95,"recordings":[{"id":"mb-first"}]},
-			{"id":"ac-tied","score":0.95,"recordings":[{"id":"mb-tied"}]}]}`))
+		_, _ = w.Write([]byte(acoustIDAnswer(
+			linkedTo("ac-first", 0.95, linkedRecording{ID: "mb-first"}),
+			linkedTo("ac-tied", 0.95, linkedRecording{ID: "mb-tied"}))))
 	}))
 	defer srv.Close()
 
@@ -392,7 +419,7 @@ func TestIdentify_ZeroFullLengthForPreviewKeepsFpcalcsMeasuredDuration(t *testin
 		}
 		gotForm = r.PostForm
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok","results":[]}`))
+		_, _ = w.Write([]byte(acoustIDAnswer()))
 	}))
 	defer srv.Close()
 
@@ -410,9 +437,7 @@ func TestIdentify_ZeroFullLengthForPreviewKeepsFpcalcsMeasuredDuration(t *testin
 func TestIdentify_KeepsResultAtExactlyTheScoreFloor(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok","results":[
-			{"id":"ac-floor","score":0.85,"recordings":[{"id":"mb-floor","title":"At Floor","duration":200}]}
-		]}`))
+		_, _ = w.Write([]byte(acoustIDAnswer(linkedTo("ac-floor", 0.85, linkedRecording{ID: "mb-floor", Title: "At Floor", Duration: 200}))))
 	}))
 	defer srv.Close()
 
@@ -431,10 +456,9 @@ func TestIdentify_KeepsResultAtExactlyTheScoreFloor(t *testing.T) {
 func TestIdentify_TiedScoresKeepStableInputOrder(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok","results":[
-			{"id":"ac-first","score":0.9,"recordings":[{"id":"mb-first","title":"First","duration":200}]},
-			{"id":"ac-second","score":0.9,"recordings":[{"id":"mb-second","title":"Second","duration":210}]}
-		]}`))
+		_, _ = w.Write([]byte(acoustIDAnswer(
+			linkedTo("ac-first", 0.9, linkedRecording{ID: "mb-first", Title: "First", Duration: 200}),
+			linkedTo("ac-second", 0.9, linkedRecording{ID: "mb-second", Title: "Second", Duration: 210}))))
 	}))
 	defer srv.Close()
 
@@ -461,7 +485,7 @@ func lookupServerServing(body string) *httptest.Server {
 
 func matchingLookupBodyPaddedTo(t *testing.T, size int) string {
 	t.Helper()
-	valid := `{"status":"ok","results":[{"id":"ac-top","score":0.98,"recordings":[{"id":"mb-top","title":"Song One","duration":236}]}]}`
+	valid := acoustIDAnswer(linkedTo("ac-top", 0.98, linkedRecording{ID: "mb-top", Title: "Song One", Duration: 236}))
 	if size < len(valid) {
 		t.Fatalf("size %d too small for a valid body", size)
 	}
@@ -515,7 +539,7 @@ func TestIdentify_BodyJustUnderTheCapStillReturnsItsMatch(t *testing.T) {
 func TestLookup_EndlessStreamingBodyReturnsAnErrorPromptly(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok","results":[]}`))
+		_, _ = w.Write([]byte(acoustIDAnswer()))
 		chunk := []byte(strings.Repeat(" ", 64<<10))
 		for {
 			if r.Context().Err() != nil {
@@ -568,10 +592,12 @@ func throttlingServer(t *testing.T, throttled int, okBody string) (*httptest.Ser
 	return srv, hits
 }
 
-const throttleMatchBody = `{"status":"ok","results":[{"id":"ac-1","score":0.97,"recordings":[{"id":"mb-1"}]}]}`
+func throttleMatchBody() string {
+	return acoustIDAnswer(linkedTo("ac-1", 0.97, linkedRecording{ID: "mb-1"}))
+}
 
 func TestIdentify_AThrottledAnswerSurfacesErrIdentifyThrottledWithoutAnAdapterRetry(t *testing.T) {
-	srv, hits := throttlingServer(t, 2, throttleMatchBody)
+	srv, hits := throttlingServer(t, 2, throttleMatchBody())
 	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 130), APIKey: "real-key", Endpoint: srv.URL})
 
 	_, err := id.Identify(t.Context(), "/tmp/a.mp3", music.TrackLength{})
@@ -588,7 +614,7 @@ func TestIdentify_AThrottledAnswerSurfacesErrIdentifyThrottledWithoutAnAdapterRe
 }
 
 func TestIdentify_NoMatchIsZeroMatchAndServerErrorIsNotThrottled(t *testing.T) {
-	srv, _ := throttlingServer(t, 0, `{"status":"ok","results":[]}`)
+	srv, _ := throttlingServer(t, 0, acoustIDAnswer())
 	id := newIdentifier(t, chromaprint.Settings{BinDir: fakeFpcalcDir(t, 130), APIKey: "real-key", Endpoint: srv.URL})
 	match, err := id.Identify(t.Context(), "/tmp/a.mp3", music.TrackLength{})
 	if err != nil || match.Known() {
@@ -619,7 +645,7 @@ func TestLookup_SendsAPIKeyInPostFormNotURL(t *testing.T) {
 		}
 		gotForm = r.PostForm
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok","results":[]}`))
+		_, _ = w.Write([]byte(acoustIDAnswer()))
 	}))
 	defer srv.Close()
 

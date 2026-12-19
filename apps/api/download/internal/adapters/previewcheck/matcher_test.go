@@ -64,7 +64,7 @@ func matcherFor(server *httptest.Server, prints previewcheck.RawFingerprint) por
 }
 
 func previewTrackBody(server string) string {
-	return `{"id":132201194,"title":"outside","preview":"` + server + `/preview.mp3"}`
+	return deezerTrack("", server+"/preview.mp3")
 }
 
 func TestMatcher_AFileContainingThePreviewMatches(t *testing.T) {
@@ -102,7 +102,7 @@ func TestMatcher_SaysWhyItCouldNotCompare(t *testing.T) {
 	}{
 		{"only another service knows the track", previewTrackBody, core.PreviewTarget{Sources: []core.CatalogSource{{Provider: "youtube", ExternalID: "vid"}}}, nil, "no ISRC or Deezer track id to look a preview up by"},
 		{"no lookup key", previewTrackBody, core.PreviewTarget{}, nil, "no ISRC or Deezer track id to look a preview up by"},
-		{"deezer has no preview", func(string) string { return `{"id":1,"title":"x","preview":""}` }, core.PreviewTarget{ISRC: "USSM11607554"}, nil, "deezer has no preview for this track"},
+		{"deezer has no preview", func(string) string { return deezerTrack("", "") }, core.PreviewTarget{ISRC: "USSM11607554"}, nil, "deezer has no preview for this track"},
 		{"the preview is too short", previewTrackBody, core.PreviewTarget{ISRC: "USSM11607554"}, [][]uint32{randomItems(1, 10), randomItems(2, 500)}, previewcheck.ErrPreviewTooShort.Error()},
 		{"the file is longer than fpcalc reads", previewTrackBody, core.PreviewTarget{ISRC: "USSM11607554"}, [][]uint32{randomItems(1, 200), randomItems(2, previewcheck.FingerprintedItemCap)}, previewcheck.ErrFileReachesCap.Error()},
 		{"the preview is longer than the file", previewTrackBody, core.PreviewTarget{ISRC: "USSM11607554"}, [][]uint32{randomItems(1, 300), randomItems(2, 200)}, previewcheck.ErrPrintLongerThanRef.Error()},
