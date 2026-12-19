@@ -3580,7 +3580,7 @@ func TestAcquireTrackAudioService_RefuseQueued_AlreadySettledTrack_IsQuietNoOp(t
 	}
 }
 
-func TestExecute_ALedgerRefusalForAStaleFenceSurfacesErrLeaseLostWithTheCause(t *testing.T) {
+func TestExecute_ALedgerRefusalForAStaleClaimSurfacesErrLeaseLostWithTheCause(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
 	track.ClaimNumber = 2

@@ -340,13 +340,13 @@ func (deletedBeforeWriteStore) UpdateFenced(context.Context, *librarydoor.Track,
 	return fmt.Errorf("update track: %w", librarydoor.ErrTrackNotFound)
 }
 
-func TestTrackDeletedBetweenLoadAndFencedWriteReturnsNotFound(t *testing.T) {
+func TestTrackDeletedBetweenLoadAndWriteReturnsNotFound(t *testing.T) {
 	track, userId := newTrack(t, 1)
 	ledger := downloadfromlibrary.NewLibraryTracks(deletedBeforeWriteStore{newFakeStore(track)}, clock.Now, ids.Real, discardEvents())
 
 	err := ledger.Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: download.NoClaim}, "boom")
 	if !errors.Is(err, download.ErrTrackNotFound) {
-		t.Fatalf("want download.ErrTrackNotFound for a track deleted before the fenced write, got %v", err)
+		t.Fatalf("want download.ErrTrackNotFound for a track deleted before the write, got %v", err)
 	}
 }
 
@@ -689,7 +689,7 @@ func TestGetExposesThePickedSourceURL(t *testing.T) {
 	}
 }
 
-func TestTrackLedger_CompleteWithAStaleFenceIsLeaseLost(t *testing.T) {
+func TestTrackLedger_CompleteWithAStaleClaimIsLeaseLost(t *testing.T) {
 	track, userId := newTrack(t, 4)
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 3 })
 	store := newFakeStore(track)
@@ -705,7 +705,7 @@ func TestTrackLedger_CompleteWithAStaleFenceIsLeaseLost(t *testing.T) {
 	}
 }
 
-func TestTrackLedger_FailWithAStaleFenceIsLeaseLost(t *testing.T) {
+func TestTrackLedger_FailWithAStaleClaimIsLeaseLost(t *testing.T) {
 	track, userId := newTrack(t, 1)
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 3 })
 	store := newFakeStore(track)
@@ -721,23 +721,23 @@ func TestTrackLedger_FailWithAStaleFenceIsLeaseLost(t *testing.T) {
 	}
 }
 
-func TestTrackLedger_WritesThatOwnTheLeaseOrCarryNoFenceGoThrough(t *testing.T) {
+func TestTrackLedger_WritesThatOwnTheLeaseOrDeclareNoClaimGoThrough(t *testing.T) {
 	cases := []struct {
-		name         string
-		heldFence    download.ClaimNumber
-		trackedFence int
+		name    string
+		held    download.ClaimNumber
+		current int
 	}{
-		{"the held fence is the track's", 3, 3},
+		{"the held claim is the track's", 3, 3},
 		{"no claim is declared", download.NoClaim, 3},
 		{"the track tracks no lease", 3, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			track, userId := newTrack(t, 1)
-			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = tc.trackedFence })
+			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = tc.current })
 			store := newFakeStore(track)
 
-			err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: tc.heldFence}, "boom")
+			err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Fail(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: tc.held}, "boom")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -748,7 +748,7 @@ func TestTrackLedger_WritesThatOwnTheLeaseOrCarryNoFenceGoThrough(t *testing.T) 
 	}
 }
 
-func TestTrackLedger_AClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) {
+func TestTrackLedger_AClaimBetweenReadAndUpdateShutsOutTheWriter(t *testing.T) {
 	track, userId := newTrack(t, 1)
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 2 })
 	store := &reclaimingStore{fakeStore: newFakeStore(track)}
@@ -756,7 +756,7 @@ func TestTrackLedger_AClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) 
 	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 2}, download.Completion{AudioRef: "ref-1"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
-		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
+		t.Fatalf("err = %v, want ErrLeaseLost from the write under an old claim", err)
 	}
 	if got := storedTrack(t, store.fakeStore, track.ID()); got.DownloadStatus() != music.AcquisitionPending {
 		t.Errorf("status = %v, want pending", got.DownloadStatus())
@@ -783,7 +783,7 @@ func (s *reclaimingStore) UpdateFenced(ctx context.Context, track *librarydoor.T
 	return s.fakeStore.UpdateFenced(ctx, track, expectedVersion, fence, alongside)
 }
 
-func TestTrackLedger_AFenceAheadOfTheTracksIsAlsoLeaseLost(t *testing.T) {
+func TestTrackLedger_AClaimAheadOfTheTracksIsAlsoLeaseLost(t *testing.T) {
 	track, userId := newTrack(t, 1)
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = 3 })
 	store := newFakeStore(track)
@@ -791,7 +791,7 @@ func TestTrackLedger_AFenceAheadOfTheTracksIsAlsoLeaseLost(t *testing.T) {
 	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: 4}, download.Completion{AudioRef: "ref-1"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
-		t.Fatalf("err = %v, want ErrLeaseLost: a fence that differs either way is not the owner", err)
+		t.Fatalf("err = %v, want ErrLeaseLost: a claim that differs either way is not the owner", err)
 	}
 	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionPending || got.AudioRef() != nil {
 		t.Errorf("status = %v, audio_ref = %v, want the track pending with no audio", got.DownloadStatus(), got.AudioRef())
@@ -820,11 +820,11 @@ func TestTrackLedger_AStaleReplaceKeepsTheTrackOnItsServingAudio(t *testing.T) {
 	}
 }
 
-func TestTrackLedger_CompleteWithoutAFenceOnEitherSideGoesThrough(t *testing.T) {
+func TestTrackLedger_CompleteWithoutAClaimOnEitherSideGoesThrough(t *testing.T) {
 	cases := []struct {
-		name         string
-		heldFence    download.ClaimNumber
-		trackedFence int
+		name    string
+		held    download.ClaimNumber
+		current int
 	}{
 		{"no claim is declared", download.NoClaim, 3},
 		{"the track tracks no lease", 3, 0},
@@ -832,10 +832,10 @@ func TestTrackLedger_CompleteWithoutAFenceOnEitherSideGoesThrough(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.name+": complete", func(t *testing.T) {
 			track, userId := newTrack(t, 1)
-			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = tc.trackedFence })
+			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence = tc.current })
 			store := newFakeStore(track)
 
-			if err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: tc.heldFence}, download.Completion{AudioRef: "ref-1"}); err != nil {
+			if err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: tc.held}, download.Completion{AudioRef: "ref-1"}); err != nil {
 				t.Fatal(err)
 			}
 			got := storedTrack(t, store, track.ID())
@@ -861,7 +861,7 @@ func TestTrackLedger_AClaimBetweenReadAndUpdateStopsTheOldOwnerFailingTheTrack(t
 		t.Errorf("status = %v, reason = %v, want pending with no failure", got.DownloadStatus(), got.FailureReason())
 	}
 	if got.AcquisitionFence() != 3 {
-		t.Errorf("fence = %d, want the new owner's 3", got.AcquisitionFence())
+		t.Errorf("claim = %d, want the new owner's 3", got.AcquisitionFence())
 	}
 }
 

@@ -113,7 +113,7 @@ func TestPostgresJobQueue_ClaimSkipsUnavailableAndLeasedRows(t *testing.T) {
 		t.Errorf("Claim returned track %s, want the available one %s (not the future-scheduled %s)", job.TrackID, track.ID, future.ID)
 	}
 	if job.ClaimNumber != 1 {
-		t.Errorf("Fence = %d, want 1", job.ClaimNumber)
+		t.Errorf("ClaimNumber = %d, want 1", job.ClaimNumber)
 	}
 
 	if _, err := queue.Claim(ctx, 2*time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
@@ -216,7 +216,7 @@ func TestPostgresJobQueue_LapsedLeaseIsReclaimed(t *testing.T) {
 		t.Fatalf("second Claim returned %s, want reclaimed %s", second.TrackID, track.ID)
 	}
 	if second.ClaimNumber != 2 {
-		t.Errorf("Fence after reclaim = %d, want 2", second.ClaimNumber)
+		t.Errorf("ClaimNumber after reclaim = %d, want 2", second.ClaimNumber)
 	}
 }
 
@@ -360,7 +360,7 @@ func TestPostgresJobQueue_ZombieHeartbeatFailsAfterReclaimAndLeavesNewOwnerAlone
 		t.Fatalf("second Claim returned %s, want reclaimed %s", newOwner.TrackID, track.ID)
 	}
 	if newOwner.ClaimNumber == zombie.ClaimNumber {
-		t.Fatalf("reclaim did not advance the fence: zombie.Fence=%d newOwner.Fence=%d", zombie.ClaimNumber, newOwner.ClaimNumber)
+		t.Fatalf("reclaim did not advance the claim number: the zombie holds %d, the new owner %d", zombie.ClaimNumber, newOwner.ClaimNumber)
 	}
 
 	if err := queue.Heartbeat(ctx, track.ID, zombie.ClaimNumber, time.Minute); !errors.Is(err, core.ErrLeaseLost) {
@@ -816,7 +816,7 @@ func TestPostgresJobQueue_PendingDepthCountsUnleasedJobsAndReportsOldestAge(t *t
 	}
 }
 
-func TestPostgresJobQueue_ReEnqueueAfterPriorClaimsStartsANewRunAndAdvancesTheFence(t *testing.T) {
+func TestPostgresJobQueue_ReEnqueueAfterPriorClaimsStartsANewRunAndAdvancesTheClaim(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -843,7 +843,7 @@ func TestPostgresJobQueue_ReEnqueueAfterPriorClaimsStartsANewRunAndAdvancesTheFe
 	}
 
 	if job.Run != 1 || job.ClaimNumber != 5 {
-		t.Errorf("Run/Fence = %d/%d, want 1/5", job.Run, job.ClaimNumber)
+		t.Errorf("Run/ClaimNumber = %d/%d, want 1/5", job.Run, job.ClaimNumber)
 	}
 	if err := queue.Settle(ctx, track.ID, stale.ClaimNumber); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("stale Settle = %v, want ErrLeaseLost", err)
@@ -913,7 +913,7 @@ func TestPostgresJobQueue_ReleaseDelayIsMeasuredOnTheDatabaseClock(t *testing.T)
 	}
 }
 
-func TestPostgresJobQueue_FencedUpdatesWrapErrorsWithTheirOperation(t *testing.T) {
+func TestPostgresJobQueue_ClaimedUpdatesWrapErrorsWithTheirOperation(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -964,7 +964,7 @@ func requireCancelledWrapsDatabaseError(t *testing.T, op string, err error) {
 	}
 }
 
-func TestPostgresJobQueue_AFencedUpdateBlockedOnTheRowGivesUpAfterFiveSeconds(t *testing.T) {
+func TestPostgresJobQueue_AClaimedUpdateBlockedOnTheRowGivesUpAfterFiveSeconds(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)

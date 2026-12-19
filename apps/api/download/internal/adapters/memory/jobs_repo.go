@@ -32,7 +32,7 @@ type job struct {
 	kind        core.JobKind
 	availableAt time.Time
 	leaseUntil  time.Time
-	fence       int
+	claimNumber core.ClaimNumber
 	run         int
 	leased      bool
 	reenqueued  bool
@@ -120,7 +120,7 @@ type jobRequest struct {
 
 func (j *job) requeue(request jobRequest) {
 	if j.leased {
-		j.fence++
+		j.claimNumber++
 	}
 	j.kind, j.availableAt, j.correlationID = request.kind, request.availableAt, request.correlationID
 	j.leased, j.reenqueued, j.run = false, false, 0
@@ -188,11 +188,11 @@ func (q *Queue) claimMatching(lease time.Duration, match func(*job) bool) (core.
 	}
 	best.leased = true
 	best.leaseUntil = now.Add(lease)
-	best.fence++
+	best.claimNumber++
 	best.run++
 	best.reenqueued = false
 	return core.Job{
-		TrackID: bestID, UserID: best.userID, Kind: best.kind, Run: best.run, ClaimNumber: core.ClaimNumber(best.fence),
+		TrackID: bestID, UserID: best.userID, Kind: best.kind, Run: best.run, ClaimNumber: best.claimNumber,
 		Waited: max(now.Sub(best.availableAt), 0), CorrelationID: best.correlationID,
 	}, nil
 }
@@ -261,7 +261,7 @@ func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, claimNumber co
 		return core.ErrLeaseLost
 	}
 	now := q.now()
-	if !j.leased || core.ClaimNumber(j.fence) != claimNumber || !now.Before(j.leaseUntil) {
+	if !j.leased || j.claimNumber != claimNumber || !now.Before(j.leaseUntil) {
 		return core.ErrLeaseLost
 	}
 	j.leaseUntil = now.Add(lease)
@@ -272,7 +272,7 @@ func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, claimNumber 
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
-	if !ok || !j.leased || core.ClaimNumber(j.fence) != claimNumber || !q.now().Before(j.leaseUntil) {
+	if !ok || !j.leased || j.claimNumber != claimNumber || !q.now().Before(j.leaseUntil) {
 		return core.ErrLeaseLost
 	}
 	return nil
@@ -285,7 +285,7 @@ func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core
 	if !ok {
 		return fmt.Errorf("release acquisition job: track %s not found", trackID)
 	}
-	if core.ClaimNumber(j.fence) != claimNumber {
+	if j.claimNumber != claimNumber {
 		return core.ErrLeaseLost
 	}
 	j.leased = false
@@ -301,7 +301,7 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.
 	if !ok {
 		return nil
 	}
-	if core.ClaimNumber(j.fence) != claimNumber {
+	if j.claimNumber != claimNumber {
 		return core.ErrLeaseLost
 	}
 	if j.reenqueued {

@@ -170,7 +170,7 @@ func (s *claimDuringUpdateStore) UpdateFenced(ctx context.Context, track *librar
 	return errtest.Surface(s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence, alongside))
 }
 
-func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) {
+func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateShutsOutTheWriter(t *testing.T) {
 	pool := dbtest.Pool(t)
 	track := insertUnqueuedTrack(t, pool)
 	held := reclaimTrack(t.Context(), t, pool, track.ID())
@@ -179,7 +179,7 @@ func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *t
 	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real, discardEvents()).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: held}, download.Completion{AudioRef: "old-owner-ref"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
-		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
+		t.Fatalf("err = %v, want ErrLeaseLost from the write under an old claim", err)
 	}
 	status, audioRef, _ := rowState(t, pool, track.ID())
 	if status != "pending" || audioRef != nil {

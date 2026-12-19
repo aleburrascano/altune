@@ -140,17 +140,17 @@ func TestCompleteThatFailsAfterTheStateWriteIsRetriedWithTheSameStateWrite(t *te
 	}
 }
 
-func TestCompleteHandsTheClaimFenceToTheStateWriteAndReturnsALostLease(t *testing.T) {
+func TestCompleteHandsTheClaimNumberToTheStateWriteAndReturnsALostLease(t *testing.T) {
 	f := newLedgerFixture(t, true, nil)
 	f.state.FailWith(core.ErrLeaseLost)
 
 	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: 4}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
 
 	if !errors.Is(err, core.ErrLeaseLost) {
-		t.Fatalf("Complete = %v, want ErrLeaseLost from the fenced state write", err)
+		t.Fatalf("Complete = %v, want ErrLeaseLost from the state write under an old claim", err)
 	}
 	if len(f.state.Settled()) != 1 || f.state.Settled()[0].ClaimNumber != 4 {
-		t.Errorf("settled = %+v, want one write carrying fence 4", f.state.Settled())
+		t.Errorf("settled = %+v, want one write carrying claim 4", f.state.Settled())
 	}
 	if got, _ := f.library.Track(f.id); got.Status != core.TrackPending {
 		t.Errorf("status = %v, want pending because the library write never ran", got.Status)

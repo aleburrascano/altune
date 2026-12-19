@@ -3219,7 +3219,7 @@ func TestBackgroundScheduler_AJobWhoseLeaseWasReclaimedLeavesTheTrackPending(t *
 	})
 }
 
-func TestBackgroundScheduler_ALedgerRefusalForAStaleFenceRecordsCancelledNotFailed(t *testing.T) {
+func TestBackgroundScheduler_ALedgerRefusalForAStaleClaimRecordsCancelledNotFailed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		userId := ids.NewUserId(ids.Real())
@@ -3335,7 +3335,7 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsT
 	}
 }
 
-func TestBackgroundScheduler_APanickedJobOneFenceBehindDoesNotFailTheTrackOrAnnounceIt(t *testing.T) {
+func TestBackgroundScheduler_APanickedJobOneClaimBehindDoesNotFailTheTrackOrAnnounceIt(t *testing.T) {
 	ledger, track := claimedPendingTrack(t, 7)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 6, Run: pipeline.MaxAcquisitionAttempts}
 

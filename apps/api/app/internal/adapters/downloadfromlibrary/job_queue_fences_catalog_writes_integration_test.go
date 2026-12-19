@@ -620,7 +620,7 @@ func TestPostgresJobQueue_HeartbeatReleaseAndSettleLeaveACatalogWriteLoadedDurin
 
 	cases := []struct {
 		op  string
-		run func(trackID ids.TrackId, fence download.ClaimNumber) error
+		run func(trackID ids.TrackId, claimNumber download.ClaimNumber) error
 	}{
 		{"heartbeat", func(id ids.TrackId, f download.ClaimNumber) error { return queue.Heartbeat(ctx, id, f, time.Minute) }},
 		{"release", func(id ids.TrackId, f download.ClaimNumber) error { return queue.Release(ctx, id, f, time.Hour) }},

@@ -606,28 +606,28 @@ func raceOpAgainstTrackDelete(ctx context.Context, t *testing.T, pool *pgxpool.P
 	}
 }
 
-func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleFenceAndWritesNothing(t *testing.T) {
+func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleClaimAndWritesNothing(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
 
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("fence")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("stale-claim")})
 	if _, err := pool.Exec(ctx, `INSERT INTO download_jobs (track_id, attempts) VALUES ($1, 5) ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, id.UUID()); err != nil {
 		t.Fatalf("hold the job at attempt 5: %v", err)
 	}
 
 	err := store.SettleAcquisition(ctx, id, 4, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:stale"}, Evidence: core.ResetEvidence})
 	if !errors.Is(err, core.ErrLeaseLost) {
-		t.Fatalf("SettleAcquisition with fence 4 = %v, want ErrLeaseLost", err)
+		t.Fatalf("SettleAcquisition with claim 4 = %v, want ErrLeaseLost", err)
 	}
 	if _, keys := upgradeStateOf(t, pool, id); len(keys) != 0 {
 		t.Errorf("rejected keys after a refused settle = %v, want none", keys)
 	}
 
 	if err := store.SettleAcquisition(ctx, id, 5, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:fresh"}, Evidence: core.KeepEvidence}); err != nil {
-		t.Fatalf("SettleAcquisition with the held fence = %v", err)
+		t.Fatalf("SettleAcquisition with the held claim = %v", err)
 	}
 	if _, keys := upgradeStateOf(t, pool, id); !slices.Equal(keys, []string{"yt:fresh"}) {
 		t.Errorf("rejected keys = %v, want [yt:fresh]", keys)

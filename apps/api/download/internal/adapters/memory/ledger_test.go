@@ -349,7 +349,7 @@ func TestLedger_WritesToAnUnknownTrackOrAnotherUsersTrackAreNotFound(t *testing.
 	}
 }
 
-func TestLedger_AWriterHoldingAnotherFenceHasLostTheLease(t *testing.T) {
+func TestLedger_AWriterHoldingAnotherClaimHasLostTheLease(t *testing.T) {
 	track := pendingTrack()
 	track.ClaimNumber = 2
 	ledger := memory.NewLedger(track)

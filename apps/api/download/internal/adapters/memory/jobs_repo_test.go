@@ -87,11 +87,11 @@ func TestQueue_AnExpiringLeaseIsReclaimedOnlyOnceItHasLapsed(t *testing.T) {
 	c.Advance(time.Nanosecond)
 	second := claim(t, q)
 	if second.TrackID != trackID || second.ClaimNumber == first.ClaimNumber || second.Run != 2 {
-		t.Errorf("reclaim = %+v, want the same track at run 2 under a fence other than %v", second, first.ClaimNumber)
+		t.Errorf("reclaim = %+v, want the same track at run 2 under a claim number other than %v", second, first.ClaimNumber)
 	}
 }
 
-func TestQueue_AReEnqueueAfterPriorClaimsStartsANewRunAndAdvancesTheFence(t *testing.T) {
+func TestQueue_AReEnqueueAfterPriorClaimsStartsANewRunAndAdvancesTheClaim(t *testing.T) {
 	q, c := newQueue()
 	ctx := t.Context()
 	trackID := ids.NewTrackId()
@@ -106,7 +106,7 @@ func TestQueue_AReEnqueueAfterPriorClaimsStartsANewRunAndAdvancesTheFence(t *tes
 	job := claim(t, q)
 
 	if job.Run != 1 || job.ClaimNumber != 5 {
-		t.Errorf("Run/Fence = %d/%d, want 1/5", job.Run, job.ClaimNumber)
+		t.Errorf("Run/ClaimNumber = %d/%d, want 1/5", job.Run, job.ClaimNumber)
 	}
 	if err := q.Settle(ctx, trackID, stale.ClaimNumber); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("stale Settle = %v, want ErrLeaseLost", err)
@@ -156,7 +156,7 @@ func TestQueue_ReleaseOfAnUnknownTrackIsAnErrorButNotALostLease(t *testing.T) {
 	}
 }
 
-func TestQueue_ReleaseWithAStaleFenceLeavesTheOwnersLeaseLive(t *testing.T) {
+func TestQueue_ReleaseWithAStaleClaimLeavesTheOwnersLeaseLive(t *testing.T) {
 	q, _ := newQueue()
 	ctx := t.Context()
 	trackID := ids.NewTrackId()
@@ -164,7 +164,7 @@ func TestQueue_ReleaseWithAStaleFenceLeavesTheOwnersLeaseLive(t *testing.T) {
 	owner := claim(t, q)
 
 	if err := q.Release(ctx, trackID, owner.ClaimNumber+1, 0); !errors.Is(err, core.ErrLeaseLost) {
-		t.Fatalf("Release with a stale fence = %v, want ErrLeaseLost", err)
+		t.Fatalf("Release with a stale claim = %v, want ErrLeaseLost", err)
 	}
 
 	wantNothingToClaim(t, q, "after a stale Release")
@@ -475,7 +475,7 @@ func TestQueue_AUserJobTakesOverARunningUpgrade(t *testing.T) {
 	}
 }
 
-func TestQueue_VerifyLeaseHoldsOnlyForTheCurrentFenceOfALiveLease(t *testing.T) {
+func TestQueue_VerifyLeaseHoldsOnlyForTheCurrentClaimOfALiveLease(t *testing.T) {
 	q, c := newQueue()
 	ctx := t.Context()
 	trackID := ids.NewTrackId()
@@ -489,10 +489,10 @@ func TestQueue_VerifyLeaseHoldsOnlyForTheCurrentFenceOfALiveLease(t *testing.T) 
 	job := claimUpgrade(t, q)
 
 	if err := q.VerifyLease(ctx, trackID, job.ClaimNumber); err != nil {
-		t.Fatalf("VerifyLease on the claimed fence = %v, want nil", err)
+		t.Fatalf("VerifyLease on the current claim = %v, want nil", err)
 	}
 	if err := q.VerifyLease(ctx, trackID, job.ClaimNumber+1); !errors.Is(err, core.ErrLeaseLost) {
-		t.Errorf("VerifyLease on another fence = %v, want ErrLeaseLost", err)
+		t.Errorf("VerifyLease on another claim = %v, want ErrLeaseLost", err)
 	}
 
 	c.Advance(lease)

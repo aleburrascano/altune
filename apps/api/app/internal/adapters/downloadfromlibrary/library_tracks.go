@@ -275,10 +275,10 @@ func (l *LibraryTracks) attempt(ctx context.Context, claim download.TrackClaim, 
 	if err := mutate(track); err != nil {
 		return err
 	}
-	return l.writeFenced(ctx, track, expectedVersion, libraryFence(claim.Number), alongside)
+	return l.writeUnderClaim(ctx, track, expectedVersion, libraryFence(claim.Number), alongside)
 }
 
-func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error {
+func (l *LibraryTracks) writeUnderClaim(ctx context.Context, track *library.Track, expectedVersion, fence int, alongside database.TxWork) error {
 	err := l.store.UpdateFenced(ctx, track, expectedVersion, fence, alongside)
 	switch {
 	case err == nil:

@@ -231,7 +231,7 @@ func checkClaimNumber(ctx context.Context, tx pgx.Tx, trackID ids.TrackId, claim
 	var current core.ClaimNumber
 	err := tx.QueryRow(ctx, readClaimNumberSQL, trackID.UUID()).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return storeError("read job fence", err)
+		return storeError("read the current claim number", err)
 	}
 	if err := claimNumber.CheckAgainst(current); err != nil {
 		return fmt.Errorf("settle track %s: %w", trackID, err)

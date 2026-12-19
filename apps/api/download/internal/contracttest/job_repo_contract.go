@@ -85,7 +85,7 @@ func contractAJobEnqueuedWithADelayIsNotClaimableYet(t *testing.T, q JobQueueUnd
 	wantNothingToClaim(t, q, "before the delay elapsed")
 }
 
-func contractALapsedLeaseIsReclaimedUnderANewFence(t *testing.T, q JobQueueUnderTest) {
+func contractALapsedLeaseIsReclaimedUnderANewClaim(t *testing.T, q JobQueueUnderTest) {
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	first := claim(t, q)
 
@@ -93,7 +93,7 @@ func contractALapsedLeaseIsReclaimedUnderANewFence(t *testing.T, q JobQueueUnder
 	second := claim(t, q)
 
 	if second.TrackID != trackID || second.ClaimNumber == first.ClaimNumber {
-		t.Errorf("reclaim = %+v, want the same track under a fence other than %v", second, first.ClaimNumber)
+		t.Errorf("reclaim = %+v, want the same track under a claim number other than %v", second, first.ClaimNumber)
 	}
 }
 
@@ -116,7 +116,7 @@ func contractAZombiesHeartbeatReleaseAndSettleFailAndLeaveTheNewOwnerAlone(t *te
 	}
 }
 
-func contractHeartbeatWithTheOwningFenceKeepsTheLeaseLive(t *testing.T, q JobQueueUnderTest) {
+func contractHeartbeatWithTheOwningClaimKeepsTheLeaseLive(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	job := claim(t, q)
@@ -128,15 +128,15 @@ func contractHeartbeatWithTheOwningFenceKeepsTheLeaseLive(t *testing.T, q JobQue
 	wantNothingToClaim(t, q, "after a heartbeat")
 }
 
-func contractHeartbeatWithAnotherFenceIsLeaseLost(t *testing.T, q JobQueueUnderTest) {
+func contractHeartbeatWithAnotherClaimIsLeaseLost(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	job := claim(t, q)
 
-	wantLeaseLost(t, "Heartbeat with a stale fence", q.Heartbeat(ctx, trackID, job.ClaimNumber+1, contractLease))
+	wantLeaseLost(t, "Heartbeat with a stale claim", q.Heartbeat(ctx, trackID, job.ClaimNumber+1, contractLease))
 }
 
-func contractHeartbeatAfterTheLeaseExpiredIsLeaseLostEvenWithTheOwningFence(t *testing.T, q JobQueueUnderTest) {
+func contractHeartbeatAfterTheLeaseExpiredIsLeaseLostEvenWithTheOwningClaim(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	job := claim(t, q)
@@ -175,7 +175,7 @@ func contractReleaseWithADelayHidesTheJobAndReleaseWithoutOneReturnsIt(t *testin
 	}
 }
 
-func contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndFence(t *testing.T, q JobQueueUnderTest) {
+func contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndClaim(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	owner := claim(t, q)
@@ -213,7 +213,7 @@ func contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts(t *testing.T, q JobQu
 	}
 }
 
-func contractAnEnqueueOverALapsedLeaseFencesOutTheStaleWorkerAndKeepsTheNewJob(t *testing.T, q JobQueueUnderTest) {
+func contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	stale := claim(t, q)
@@ -226,7 +226,7 @@ func contractAnEnqueueOverALapsedLeaseFencesOutTheStaleWorkerAndKeepsTheNewJob(t
 	wantLeaseLost(t, "stale Settle", q.Settle(ctx, trackID, stale.ClaimNumber))
 	fresh := claim(t, q)
 	if fresh.TrackID != trackID || fresh.ClaimNumber == stale.ClaimNumber || fresh.Run != 1 {
-		t.Errorf("Claim after the stale calls = %+v, want the new job on a new fence at run 1 (stale fence %v)", fresh, stale.ClaimNumber)
+		t.Errorf("Claim after the stale calls = %+v, want the new job under a new claim number at run 1 (stale claim %v)", fresh, stale.ClaimNumber)
 	}
 }
 
@@ -426,17 +426,17 @@ var contractCases = []struct {
 	{"an enqueued job is claimed once with its track user and kind", contractAnEnqueuedJobIsClaimedOnceWithItsTrackUserAndKind},
 	{"enqueuing an unknown kind is refused", contractEnqueuingAnUnknownKindIsRefused},
 	{"a job enqueued with a delay is not claimable yet", contractAJobEnqueuedWithADelayIsNotClaimableYet},
-	{"a lapsed lease is reclaimed under a new fence", contractALapsedLeaseIsReclaimedUnderANewFence},
+	{"a lapsed lease is reclaimed under a new claim number", contractALapsedLeaseIsReclaimedUnderANewClaim},
 	{"a zombie's heartbeat release and settle fail and leave the new owner alone", contractAZombiesHeartbeatReleaseAndSettleFailAndLeaveTheNewOwnerAlone},
-	{"heartbeat with the owning fence keeps the lease live", contractHeartbeatWithTheOwningFenceKeepsTheLeaseLive},
-	{"heartbeat with another fence is lease lost", contractHeartbeatWithAnotherFenceIsLeaseLost},
-	{"heartbeat after the lease expired is lease lost even with the owning fence", contractHeartbeatAfterTheLeaseExpiredIsLeaseLostEvenWithTheOwningFence},
+	{"heartbeat with the owning claim keeps the lease live", contractHeartbeatWithTheOwningClaimKeepsTheLeaseLive},
+	{"heartbeat with another claim is lease lost", contractHeartbeatWithAnotherClaimIsLeaseLost},
+	{"heartbeat after the lease expired is lease lost even with the owning claim", contractHeartbeatAfterTheLeaseExpiredIsLeaseLostEvenWithTheOwningClaim},
 	{"heartbeat after settle is lease lost", contractHeartbeatAfterSettleIsLeaseLost},
 	{"release with a delay hides the job and release without one returns it", contractReleaseWithADelayHidesTheJobAndReleaseWithoutOneReturnsIt},
-	{"an enqueue over a live lease keeps the owner's lease and fence", contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndFence},
+	{"an enqueue over a live lease keeps the owner's lease and claim", contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndClaim},
 	{"settle after an enqueue over a live lease leaves the job claimable", contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable},
 	{"an enqueue of another kind over a live lease conflicts", contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts},
-	{"an enqueue over a lapsed lease fences out the stale worker and keeps the new job", contractAnEnqueueOverALapsedLeaseFencesOutTheStaleWorkerAndKeepsTheNewJob},
+	{"an enqueue over a lapsed lease shuts out the stale worker and keeps the new job", contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob},
 	{"a stale settle after prior claims and a re-enqueue is lease lost", contractAStaleSettleAfterPriorClaimsAndAReenqueueIsLeaseLost},
 	{"claim prefers the user with no live lease", contractClaimPrefersTheUserWithNoLiveLease},
 	{"the enqueuing request's correlation id travels with every run of the job", contractTheEnqueuingRequestsCorrelationIDTravelsWithEveryRunOfTheJob},
