@@ -73,6 +73,24 @@ func TestRingHandler_RedactsCredentialURLInErrorAttr(t *testing.T) {
 	}
 }
 
+type cacheAddress string
+
+func TestSetup_MasksAPasswordInATypedStringThatHoldsAURL(t *testing.T) {
+	logger, ring, written := setupLogger(t, "info")
+
+	logger.InfoContext(t.Context(), "cache.connected", "address", cacheAddress("redis://default:hunter2pw@cache:6379"))
+
+	snap := ring.Snapshot()
+	if len(snap) != 1 {
+		t.Fatalf("snapshot len = %d, want 1", len(snap))
+	}
+	for place, text := range map[string]string{"ring": snap[0].Attrs["address"], "written log": written()} {
+		if strings.Contains(text, "hunter2pw") || !strings.Contains(text, "@cache:6379") {
+			t.Errorf("%s = %q, want the host kept and the password masked", place, text)
+		}
+	}
+}
+
 func TestSetup_dropsAuthorizationAndJWTAttrsFromRingAndStdout(t *testing.T) {
 	r, w, err := os.Pipe()
 	if err != nil {
