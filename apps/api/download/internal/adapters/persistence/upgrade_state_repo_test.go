@@ -52,7 +52,7 @@ func TestPostgresUpgradeStore_RandomRowsAreSelectedExactlyWhenTheGoSpecification
 			CheckInPlace: limits.CheckInPlace, LowBitrateFloorKbps: limits.LowBitrateFloorKbps,
 			Upgradable: contracttest.Rules{}.Upgradable(),
 		}
-		inSQL := slices.Contains(candidatesAmong(t, store, selection, id), id)
+		inSQL := slices.Contains(among(candidatesOf(t, store, selection), id), id)
 
 		if want := core.UpgradeEligible(row, limits); inSQL != want {
 			rt.Fatalf("row %+v with %+v: SQL selects = %v, Go specification = %v", row, limits, inSQL, want)

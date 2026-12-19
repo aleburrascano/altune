@@ -70,7 +70,7 @@ func TestBackgroundScheduler_Schedule(t *testing.T) {
 		searcher := &downloadtest.FakeAudioSearcher{}
 		store := memory.NewAudioStore()
 
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
 		scheduler := newTestScheduler(t, svc, withTestWorkers(2))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -92,7 +92,7 @@ func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
 		searcher := &downloadtest.FakeAudioSearcher{}
 		store := memory.NewAudioStore()
 
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
 		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -117,11 +117,11 @@ func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
 
 func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	source := downloadtest.NewBlockingSource()
-	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
+	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source))
 	const drainBudget = time.Minute
 	manual := clocktest.NewManual(clock.Now())
 	scheduler := newTestScheduler(t, svc, withTestDrainBudget(drainBudget), withTestTimeout(manual.Timeout()))
@@ -151,13 +151,13 @@ func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t 
 func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheReplaceJobForAnotherWorker(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
 	track.AudioSourceURL = &sourceURL
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	source := downloadtest.NewBlockingSource()
-	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
+	svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source))
 	scheduler := newTestScheduler(t, svc, withTestDrainBudget(10*time.Millisecond))
 	if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
 		t.Fatalf("schedule replace: %v, %v", outcome, err)
@@ -184,11 +184,11 @@ func TestBackgroundScheduler_FailedJob_KeepsTheCookiePathOutOfTheReasonAndTheLog
 	synctest.Test(t, func(t *testing.T) {
 		logs := logging.CaptureJSON(t, slog.LevelDebug)
 		userId := ids.NewUserId(ids.Real())
-		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
 		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking))
 		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -235,7 +235,7 @@ func TestBackgroundScheduler_ScheduleRacingShutdown_NeverLosesAnAcceptedJob(t *t
 
 func scheduleWhileShuttingDown(t *testing.T) (accepted []string, settled map[string]core.JobRecord, remaining map[string]struct{}) {
 	t.Helper()
-	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	var queueAhead atomic.Int64
 	queue := memory.NewQueue(make(chan struct{}, 1), func() time.Time { return clock.Now().Add(time.Duration(queueAhead.Load())) })
 	scheduler := newTestScheduler(t, svc, withTestWorkers(4),
@@ -358,7 +358,7 @@ func settledJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, trackID st
 func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*jobs.BackgroundAcquisitionScheduler) (core.ScheduleOutcome, error)) (*jobs.BackgroundAcquisitionScheduler, func()) {
 	t.Helper()
 	ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	scheduler := newTestScheduler(t, svc, withTestWorkers(2))
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -414,7 +414,7 @@ func TestNewBackgroundAcquisitionScheduler_ReturnsNonNil(t *testing.T) {
 	ledger := memory.NewLedger()
 	searcher := &downloadtest.FakeAudioSearcher{}
 	store := memory.NewAudioStore()
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
 
 	scheduler := newTestScheduler(t, svc)
 	t.Cleanup(func() {
@@ -528,7 +528,7 @@ func (r *burstLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) er
 func TestBackgroundScheduler_BoundsQueueDepthUnderBurst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		const workers = 1
 		scheduler := newTestScheduler(t, svc, withTestWorkers(workers))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -557,7 +557,7 @@ func TestBackgroundScheduler_StatusQueueDrainsAndCountsShutdownRejections(t *tes
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
 		close(ledger.release)
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		const workers = 1
 		scheduler := newTestScheduler(t, svc, withTestWorkers(workers))
 
@@ -604,7 +604,7 @@ func (r *corrCapturingLedger) Get(ctx context.Context, id ids.TrackId, userId id
 func TestBackgroundScheduler_ThreadsCorrelationIDIntoJobContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -648,7 +648,7 @@ func TestBackgroundScheduler_DispatchesToTheMatchingServiceEntryPoint(t *testing
 				ledger.Seed(track)
 				store := storeHolding(t, "u/a/b/c.mp3")
 				searcher := &downloadtest.FakeAudioSearcher{}
-				svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), store)
+				svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
 				scheduler := newTestScheduler(t, svc)
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
 				switch {
@@ -704,7 +704,7 @@ func (r *blockingLedger) RevertAt(ctx context.Context, track core.TrackSnapshot)
 func TestBackgroundScheduler_Schedule_DedupsConcurrentRun_ButReplaysAfterSettle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc, withTestWorkers(4))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -778,7 +778,7 @@ func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testi
 func TestBackgroundScheduler_Schedule_AfterShutdown_NoOp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &countingLedger{}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc)
 
 		ctx, cancel := context.WithCancel(t.Context())
@@ -822,7 +822,7 @@ func (r *panicLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) er
 
 func TestBackgroundScheduler_Schedule_RecoversFromPanic(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		svc := newTestAcquirer(&panicLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(&panicLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1011,7 +1011,7 @@ func TestBackgroundScheduler_Schedule_PanickingJobAtTheRunCapFailsTheTrack(t *te
 func TestBackgroundScheduler_OnePrincipalCannotStarveAnother(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1143,7 +1143,7 @@ func TestBackgroundScheduler_ResumeClaimsWithoutWaitingAPollInterval(t *testing.
 func TestBackgroundScheduler_PauseLeavesInflightRunning(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc, withTestPollInterval(10*time.Millisecond))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1184,7 +1184,7 @@ func TestSchedulerJobReporter_AStageIsRecordedOnTheJobWhenNoEventIsPublished(t *
 		userId := ids.NewUserId(ids.Real())
 		ledger := memory.NewLedger()
 		track := newPendingTrack(t, userId, ledger)
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}))
 		s := newTestScheduler(t, svc, withTestSchedulerEvents(events.NoopPublisher()))
 		defer s.Shutdown(timingtest.CleanupContext(t))
 		if outcome, err := s.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
@@ -1200,7 +1200,7 @@ func TestSchedulerJobReporter_AStageIsRecordedOnTheJobWhenNoEventIsPublished(t *
 }
 
 func readyBlindingLights(userId ids.UserId, audioRef string) memory.LedgerTrack {
-	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	downloadtest.MakeReady(&track, audioRef)
 	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
 	track.AudioSourceURL = &sourceURL
@@ -1226,7 +1226,7 @@ func replaceThroughTheScheduler(t *testing.T, pub *downloadtest.RecordingPublish
 		const originalRef = "u/original.mp3"
 		track := readyBlindingLights(ids.NewUserId(ids.Real()), originalRef)
 		ledger, store := memory.NewLedger(track), storeHolding(t, originalRef)
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store, publishingTo(pub))
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), storingIn(store), publishingTo(pub))
 		scheduler := newTestScheduler(t, svc,
 			withTestPollInterval(5*time.Millisecond), withTestSchedulerEvents(pub))
 
@@ -1311,7 +1311,7 @@ func (r *holdOneLibraryTracks) Get(ctx context.Context, id ids.TrackId, userId i
 
 func newPendingTrack(t *testing.T, userId ids.UserId, ledger *memory.Ledger) memory.LedgerTrack {
 	t.Helper()
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	ledger.Seed(track)
 	return track
 }
@@ -1337,7 +1337,7 @@ func TestBackgroundScheduler_ShutdownCancellation_LeavesTheQueuedJobUnclaimed(t 
 
 		ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
 		pub := downloadtest.NewRecordingPublisher()
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), publishingTo(pub))
 		queue := newMemJobQueue(make(chan struct{}, 1))
 		scheduler := newTestScheduler(t, svc, withTestQueue(queue), withTestDrainBudget(10*time.Millisecond))
 		t.Cleanup(func() {
@@ -1385,7 +1385,7 @@ func TestBackgroundScheduler_ScheduleDuringShutdown_Refuses(t *testing.T) {
 
 		ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
 		pub := downloadtest.NewRecordingPublisher()
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), publishingTo(pub))
 		scheduler := newTestScheduler(t, svc, withTestDrainBudget(time.Hour))
 		t.Cleanup(func() {
 			close(ledger.release)
@@ -1425,7 +1425,7 @@ func TestBackgroundScheduler_ScheduleDuringShutdown_Refuses(t *testing.T) {
 func TestBackgroundScheduler_InflightDedupIsNotARefusal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &blockingLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
@@ -1443,7 +1443,7 @@ func TestBackgroundScheduler_InflightDedupIsNotARefusal(t *testing.T) {
 }
 
 func TestBackgroundScheduler_AfterShutdownRefuses(t *testing.T) {
-	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	scheduler := newTestScheduler(t, svc)
 	scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1565,7 +1565,7 @@ func TestBackgroundScheduler_RecordsOutcome_OnJobCompletion(t *testing.T) {
 
 func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
-	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
@@ -1590,11 +1590,11 @@ func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking), memory.NewAudioStore())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1620,7 +1620,7 @@ func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 
 func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
-	svc := newTestAcquirer(&panicLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(&panicLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
@@ -1703,7 +1703,7 @@ func TestBackgroundScheduler_OutcomeRecorderFailure_DoesNotAffectTheJob(t *testi
 func anErroringRecorderLeavesTheJobSucceeded(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("outcome store unavailable"))
-	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
 	trackId := ids.NewTrackId()
@@ -1764,7 +1764,7 @@ func requireTwoOutcomeCallsSettle(t *testing.T, recorder *memory.OutcomeRepo, ha
 func TestBackgroundScheduler_RecordOutcome_GivesTheRecorderAWorkingMargin(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1843,7 +1843,7 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
 			recorder := memory.NewOutcomeRepo(clock.Now)
 			recorder.FailWith(errors.New("outcome store unavailable"))
-			svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+			svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 			scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 			defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1864,7 +1864,7 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 		synctest.Test(t, func(t *testing.T) {
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
 			recorder := memory.NewOutcomeRepo(clock.Now)
-			svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+			svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 			scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 			defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -1885,12 +1885,12 @@ func TestBackgroundScheduler_RecordOutcome_LogsWarnOnlyWhenRecordFails(t *testin
 func TestBackgroundScheduler_ShutdownMidRun_RecordsTheOutcomeOnALiveContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId := ids.NewUserId(ids.Real())
-		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
 		source := downloadtest.NewBlockingSource()
 		recorder := memory.NewOutcomeRepo(clock.Now)
-		svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
+		svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source))
 		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
 		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
 			t.Fatalf("schedule: %v, %v", outcome, err)
@@ -1926,7 +1926,7 @@ func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T, sleep func(time.Dur
 	running := newPendingTrack(t, userId, base)
 	queued := newPendingTrack(t, userId, base)
 	ledger := &holdOneLibraryTracks{Ledger: base, hold: running.ID, holding: make(chan struct{}), release: make(chan struct{})}
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder), withTestDrainBudget(10*time.Millisecond))
 	var released sync.Once
@@ -1980,7 +1980,7 @@ func TestBackgroundScheduler_Shutdown_WaitsForTheInFlightOutcomeWrite(t *testing
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		hang := 300 * time.Millisecond
 		recorder.HangFor(hang, timingtest.After)
-		svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 
 		start := clock.Now()
@@ -2035,11 +2035,11 @@ func TestBackgroundScheduler_RecordedOutcome_MatchesWhatTheJobLogShows(t *testin
 func TestBackgroundScheduler_RecordedFailureReason_KeepsTheCookiePathOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId := ids.NewUserId(ids.Real())
-		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
 		leaking := &downloadtest.FakeAudioSearcher{SearchErr: errors.New("yt-dlp exited 1: --cookies " + cookieJarPath + ": permission denied")}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(leaking))
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -2335,7 +2335,7 @@ func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsT
 	track := newPendingTrack(t, userId, ledger)
 	searcher := &downloadtest.FakeAudioSearcher{SearchErr: &core.SourceUnavailableError{Source: "fake", Err: errors.New("http error 503")}}
 	pub := downloadtest.NewRecordingPublisher()
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), memory.NewAudioStore(), publishingTo(pub))
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), publishingTo(pub))
 	wake := make(chan struct{}, 1)
 	queue := &releaseRecordingQueue{memJobQueue: newMemJobQueue(wake), releases: make(chan releaseRecord, 1)}
 	queue.RememberUser(track.ID, userId)
@@ -2524,7 +2524,7 @@ func (brokenBatchQueue) EnqueueAll(context.Context, []ids.TrackId, core.JobKind)
 
 func startedBatchScheduler(t *testing.T, opts ...any) *jobs.BackgroundAcquisitionScheduler {
 	t.Helper()
-	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	return newTestScheduler(t, svc, opts...)
 }
 
@@ -2646,7 +2646,7 @@ func TestBackgroundScheduler_ScheduleAll_IsRefusedWhilePausedAndAfterShutdown(t 
 func TestBackgroundScheduler_Schedule_RejectedSecondRequestKeepsTheQueuedJobsCorrelationID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 		queue := &conflictingQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), gate: make(chan struct{})}
 		scheduler := newTestScheduler(t, svc,
 			withTestQueue(queue), withTestPollInterval(5*time.Millisecond))
@@ -2808,7 +2808,7 @@ func scheduledOutcome(t *testing.T, source ports.AudioSource) core.AcquisitionOu
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	track := pendingBlindingLightsOfKnownLength()
 	ledger := memory.NewLedger(track)
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(source), memory.NewAudioStore())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(source))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 	if outcome, err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil || outcome != core.ScheduleAccepted {
@@ -2961,7 +2961,7 @@ func (u *committingUpgrader) ExecuteUpgrade(ctx context.Context, job core.Acquis
 
 func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverCommits(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	acq := &committingUpgrader{
@@ -3043,11 +3043,11 @@ func TestBackgroundScheduler_APanickedJobAtOrPastTheRunCapLeavesTheQueueWhatever
 
 func TestBackgroundScheduler_APanickedJobThatLostItsLeaseDoesNotFailTheTrack(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	track.ClaimNumber = 1000
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	job := core.Job{TrackID: track.ID, UserID: userId, ClaimNumber: 1, Run: pipeline.MaxAcquisitionAttempts}
 
 	panicOnClaim(t, svc, job)
@@ -3196,11 +3196,11 @@ func TestBackgroundScheduler_AJobWhoseLeaseWasReclaimedLeavesTheTrackPending(t *
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		userId := ids.NewUserId(ids.Real())
-		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 		track.ClaimNumber = 1000
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}))
 		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -3223,11 +3223,11 @@ func TestBackgroundScheduler_ALedgerRefusalForAStaleClaimRecordsCancelledNotFail
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
 		userId := ids.NewUserId(ids.Real())
-		track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 		track.ClaimNumber = 1000
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{SearchErr: errors.New("boom")}))
 		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
@@ -3281,11 +3281,11 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 				recorder := memory.NewOutcomeRepo(clock.Now)
 				userId := ids.NewUserId(ids.Real())
 				ledger := memory.NewLedger()
-				track := downloadtest.PendingTrack(userId, "Fell In Love", "Lil Tecca", "")
+				track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Fell In Love", Artist: "Lil Tecca"})
 				track.CatalogDuration = music.KnownTrackLength(target)
 				ledger.Seed(track)
-				svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(tc.searcher), memory.NewAudioStore(), func(stages *pipeline.StagePorts) {
-					stages.Prober = fixedLengthProber{AudioProber: stages.Prober, seconds: tc.measured}
+				svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(tc.searcher), func(deps *pipeline.AcquireDeps) {
+					deps.Stages.Prober = fixedLengthProber{AudioProber: deps.Stages.Prober, seconds: tc.measured}
 				})
 				scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -3308,7 +3308,7 @@ func claimedPendingTrack(t *testing.T, claimNumber int) (*memory.Ledger, memory.
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	track.ClaimNumber = core.ClaimNumber(claimNumber)
 	ledger.Seed(track)
 	return ledger, track
@@ -3317,7 +3317,7 @@ func claimedPendingTrack(t *testing.T, claimNumber int) (*memory.Ledger, memory.
 func panicThroughTheLedger(t *testing.T, store ports.LibraryTracks, job core.Job) (*scriptedClaimQueue, *downloadtest.RecordingPublisher) {
 	t.Helper()
 	pub := downloadtest.NewRecordingPublisher()
-	svc := newTestAcquirer(store, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), memory.NewAudioStore(), publishingTo(pub))
+	svc := newTestAcquirer(store, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), publishingTo(pub))
 	return panicOnClaim(t, svc, job), pub
 }
 
@@ -3417,7 +3417,7 @@ func TestBackgroundScheduler_APanickedReplaceOrUpgradeThatLostItsLeaseLeavesTheT
 func TestBackgroundScheduler_APanickedUpgradeAtTheRunCapThatHoldsItsLeaseLeavesAReadyTrackReady(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	downloadtest.MakeReady(&track, "audio/ref.mp3")
 	track.ClaimNumber = 7
 	ledger.Seed(track)
@@ -3526,9 +3526,9 @@ func TestNewBackgroundAcquisitionScheduler_RefusesAMissingPort(t *testing.T) {
 
 func TestScheduler_AFirstTierOutageOnAnEarlyRunIsReleasedForARetry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Song", Artist: "Artist", Album: "Album"})
 		ledger := memory.NewLedger(track)
-		svc := newTestAcquirer(ledger, downloadtest.FirstTierOutage(), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, downloadtest.FirstTierOutage())
 
 		outcome := runOneJob(t, svc, track)
 
@@ -3543,9 +3543,9 @@ func TestScheduler_AFirstTierOutageOnAnEarlyRunIsReleasedForARetry(t *testing.T)
 
 func TestScheduler_ABrokenSearchIsSettledWithoutARetry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Song", Artist: "Artist", Album: "Album"})
 		ledger := memory.NewLedger(track)
-		svc := newTestAcquirer(ledger, downloadtest.BrokenSearchBesideEmptyResults(), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, downloadtest.BrokenSearchBesideEmptyResults())
 
 		outcome := runOneJob(t, svc, track)
 
@@ -3560,10 +3560,10 @@ func TestScheduler_ABrokenSearchIsSettledWithoutARetry(t *testing.T) {
 
 func TestScheduler_AJobThatRunsOutItsOwnTimeIsRetried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Song", Artist: "Artist", Album: "Album"})
 		ledger := memory.NewLedger(track)
 		stalled := pipeline.NewSourceRegistry(&downloadtest.AnsweringSource{Source: "ytdlp", Stall: true})
-		svc := newTestAcquirer(ledger, stalled, memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, stalled)
 
 		outcome := runOneJob(t, svc, track)
 
@@ -3577,9 +3577,9 @@ func TestScheduler_AJobThatRunsOutItsOwnTimeIsRetried(t *testing.T) {
 }
 
 func TestScheduledRun_TellsTheClientWhenItReachesTheUpdateTrackStage(t *testing.T) {
-	track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger := memory.NewLedger(track)
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), memory.NewAudioStore())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}))
 	progress := &progressStages{}
 
 	outcome := oneJob{acquirer: svc, track: track, opts: []any{withTestSchedulerEvents(progress)}}.outcome(t)

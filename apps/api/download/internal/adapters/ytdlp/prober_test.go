@@ -48,15 +48,11 @@ func TestFakeFfmpeg_IsNotWrittenWhileAProcessStarts(t *testing.T) {
 	<-written
 }
 
-type skipRecorder interface{ RecordVerifySkip(gate string) }
-
-func newProber(t testing.TB, ffmpegLocation string, skips skipRecorder, settings ytdlp.ProberSettings) *ytdlp.FfprobeProber {
-	t.Helper()
-	p, err := ytdlp.NewFfprobeProber(ffmpegLocation, skips, settings)
+func mustProber(prober *ytdlp.FfprobeProber, err error) *ytdlp.FfprobeProber {
 	if err != nil {
-		t.Fatalf("NewFfprobeProber: %v", err)
+		panic(err)
 	}
-	return p
+	return prober
 }
 
 func TestNewFfprobeProber_RefusesAMissingSkipRecorder(t *testing.T) {
@@ -76,7 +72,7 @@ func missingFfmpeg(t *testing.T) string {
 
 func TestFfprobeProber_ValidateDecodable_AcceptsADecodeThatOutranItsDeadline(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	p := newProber(t, fakeFfmpegDir(t, "#!/bin/sh\nsleep 30\n"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{DecodeTimeout: 100 * time.Millisecond})
+	p := mustProber(ytdlp.NewFfprobeProber(fakeFfmpegDir(t, "#!/bin/sh\nsleep 30\n"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{DecodeTimeout: 100 * time.Millisecond}))
 
 	err := p.ValidateDecodable(t.Context(), decodedFile)
 	if err != nil {
@@ -89,7 +85,7 @@ func TestFfprobeProber_ValidateDecodable_AcceptsADecodeThatOutranItsDeadline(t *
 
 func TestFfprobeProber_ValidateDecodable_WarnsWhenTheDecoderCannotStart(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	p := newProber(t, missingFfmpeg(t), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{})
+	p := mustProber(ytdlp.NewFfprobeProber(missingFfmpeg(t), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{}))
 
 	err := p.ValidateDecodable(t.Context(), decodedFile)
 	if err != nil {
@@ -114,7 +110,7 @@ func unrunnableFfmpegOutsideTheTempDir(t *testing.T) string {
 func TestFfprobeProber_ValidateDecodable_MasksTheHostBinPathWhenTheDecoderCannotStart(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	binDir := unrunnableFfmpegOutsideTheTempDir(t)
-	p := newProber(t, binDir, memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{})
+	p := mustProber(ytdlp.NewFfprobeProber(binDir, memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{}))
 
 	err := p.ValidateDecodable(t.Context(), decodedFile)
 	if err != nil {
@@ -131,7 +127,7 @@ func TestFfprobeProber_ValidateDecodable_MasksTheHostBinPathWhenTheDecoderCannot
 
 func TestFfprobeProber_ValidateDecodable_ReportsWhatTheDecoderRefused(t *testing.T) {
 	t.Parallel()
-	p := newProber(t, refusingFfmpegDir(t, "Invalid data found when processing input"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{})
+	p := mustProber(ytdlp.NewFfprobeProber(refusingFfmpegDir(t, "Invalid data found when processing input"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{}))
 
 	err := p.ValidateDecodable(t.Context(), decodedFile)
 
@@ -146,7 +142,7 @@ func TestFfprobeProber_ValidateDecodable_ReportsWhatTheDecoderRefused(t *testing
 func TestFfprobeProber_ValidateDecodable_PropagatesACancelledCaller(t *testing.T) {
 	t.Parallel()
 	started := filepath.Join(t.TempDir(), "started")
-	p := newProber(t, fakeFfmpegDir(t, "#!/bin/sh\ntouch '"+started+"'\nsleep 30\n"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{})
+	p := mustProber(ytdlp.NewFfprobeProber(fakeFfmpegDir(t, "#!/bin/sh\ntouch '"+started+"'\nsleep 30\n"), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{}))
 	ctx := cancelOnceFileExists(t, started)
 
 	err := p.ValidateDecodable(ctx, decodedFile)
@@ -163,7 +159,7 @@ func (r *gateRecorder) RecordVerifySkip(gate string) { r.gates = append(r.gates,
 func TestFfprobeProber_ValidateDecodable_RecordsADecodeTimeoutSkip(t *testing.T) {
 	t.Parallel()
 	rec := &gateRecorder{}
-	p := newProber(t, fakeFfmpegDir(t, "#!/bin/sh\nsleep 30\n"), rec, ytdlp.ProberSettings{DecodeTimeout: 100 * time.Millisecond})
+	p := mustProber(ytdlp.NewFfprobeProber(fakeFfmpegDir(t, "#!/bin/sh\nsleep 30\n"), rec, ytdlp.ProberSettings{DecodeTimeout: 100 * time.Millisecond}))
 
 	if err := p.ValidateDecodable(t.Context(), decodedFile); err != nil {
 		t.Fatalf("ValidateDecodable() = %v, want nil", err)
@@ -175,7 +171,7 @@ func TestFfprobeProber_ValidateDecodable_RecordsADecodeTimeoutSkip(t *testing.T)
 
 func TestFfprobeProber_ValidateDecodable_RecordsADecoderUnavailableSkip(t *testing.T) {
 	rec := &gateRecorder{}
-	p := newProber(t, missingFfmpeg(t), rec, ytdlp.ProberSettings{})
+	p := mustProber(ytdlp.NewFfprobeProber(missingFfmpeg(t), rec, ytdlp.ProberSettings{}))
 
 	if err := p.ValidateDecodable(t.Context(), decodedFile); err != nil {
 		t.Fatalf("ValidateDecodable() = %v, want nil", err)
@@ -187,7 +183,7 @@ func TestFfprobeProber_ValidateDecodable_RecordsADecoderUnavailableSkip(t *testi
 
 func decoderDiagnostic(t *testing.T, stderr string) string {
 	t.Helper()
-	err := newProber(t, refusingFfmpegDir(t, stderr), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{}).ValidateDecodable(t.Context(), decodedFile)
+	err := mustProber(ytdlp.NewFfprobeProber(refusingFfmpegDir(t, stderr), memory.NoopVerifySkipRecorder(), ytdlp.ProberSettings{})).ValidateDecodable(t.Context(), decodedFile)
 	if err == nil {
 		t.Fatal("ValidateDecodable() = nil, want the decoder's refusal")
 	}
@@ -223,7 +219,7 @@ func TestFfprobeProber_ValidateDecodable_LeavesAShortDiagnosticAndCapsLongASCII(
 func TestFfprobeProber_ValidateDecodable_ANonPositiveTimeoutKeepsTheDefault(t *testing.T) {
 	t.Parallel()
 	rec := &gateRecorder{}
-	p := newProber(t, fakeFfmpegDir(t, "#!/bin/sh\nexit 0\n"), rec, ytdlp.ProberSettings{DecodeTimeout: 0})
+	p := mustProber(ytdlp.NewFfprobeProber(fakeFfmpegDir(t, "#!/bin/sh\nexit 0\n"), rec, ytdlp.ProberSettings{DecodeTimeout: 0}))
 
 	if err := p.ValidateDecodable(t.Context(), decodedFile); err != nil {
 		t.Fatalf("ValidateDecodable() = %v, want nil", err)

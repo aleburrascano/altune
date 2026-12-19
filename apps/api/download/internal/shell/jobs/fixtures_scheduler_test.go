@@ -59,17 +59,21 @@ type jobRunner interface {
 	RefuseQueued(ctx context.Context, job core.AcquisitionJob)
 }
 
-func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistry, store ports.AudioWriter, mods ...func(*pipeline.StagePorts)) *downloadtest.AcquisitionServices {
-	stages := downloadtest.StagePorts()
-	stages.Orphans = pipeline.MustDirectDeleteOrphans(store)
+func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistry, mods ...func(*pipeline.AcquireDeps)) *downloadtest.AcquisitionServices {
+	deps := pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: memory.NewAudioStore(), Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}
 	for _, mod := range mods {
-		mod(&stages)
+		mod(&deps)
 	}
-	return downloadtest.NewAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: sources, AudioStore: store, Workspace: scratchfiles.New(), Verification: downloadtest.VerificationPorts(), Stages: stages}, pipeline.DefaultAcquireSettings())
+	deps.Stages.Orphans = pipeline.MustDirectDeleteOrphans(deps.AudioStore)
+	return downloadtest.NewAcquisitionServices(deps, pipeline.DefaultAcquireSettings())
 }
 
-func publishingTo(pub events.Publisher) func(*pipeline.StagePorts) {
-	return func(stages *pipeline.StagePorts) { stages.Events = pub }
+func storingIn(store ports.AudioWriter) func(*pipeline.AcquireDeps) {
+	return func(deps *pipeline.AcquireDeps) { deps.AudioStore = store }
+}
+
+func publishingTo(pub events.Publisher) func(*pipeline.AcquireDeps) {
+	return func(deps *pipeline.AcquireDeps) { deps.Stages.Events = pub }
 }
 
 type oneJob struct {
@@ -205,7 +209,7 @@ type upgradeRunner interface {
 }
 
 func pendingBlindingLightsOfKnownLength() memory.LedgerTrack {
-	track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	track.CatalogDuration = music.KnownTrackLength(200)
 	return track
 }

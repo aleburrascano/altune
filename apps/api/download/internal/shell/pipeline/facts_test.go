@@ -74,7 +74,7 @@ func acquireWithFormat(t *testing.T, format core.SourceFormat) (*memory.Ledger, 
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: format}), &bytesAudioStore{objects: map[string]string{}}, pipelineServiceOptions()...)
 	if err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
@@ -162,7 +162,7 @@ func TestPipelineEvents_AcquireAtOrAboveTheFloorIsNotBelowIt(t *testing.T) {
 func seedStoredEvidence(t *testing.T, raw string) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ref := pipeline.BuildAudioRef(trackRefOf(track), "audio.mp3")
 	downloadtest.MakeReady(&track, ref)
 	useSource(&track, lowBitrateStoredSource)
@@ -260,7 +260,7 @@ func TestPipelineEvents_AReplaceIsNeitherAnAcquireNorAnUpgrade(t *testing.T) {
 func TestPipelineEvents_ACompletionThatFailsStagesNoEvent(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
-	track := downloadtest.PendingTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger.Seed(track)
 	ledger.FailWrites(errors.New("disk full"))
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: "140", Kbps: 130}}), &bytesAudioStore{objects: map[string]string{}},

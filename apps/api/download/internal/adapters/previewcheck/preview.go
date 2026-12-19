@@ -195,7 +195,7 @@ func (b deezerTrackBody) unavailability() string {
 }
 
 func (d *Previews) track(ctx context.Context, path string) (deezerTrackBody, error) {
-	raw, err := d.get(ctx, d.baseURL+path, bodyRead{limit: deezerTrackCap, fetch: outbound.GetBytesCapped}, isDeezerQuota)
+	raw, err := d.get(ctx, d.baseURL+path, d.trackAnswer, isDeezerQuota)
 	if err != nil {
 		return deezerTrackBody{}, err
 	}
@@ -210,7 +210,7 @@ func (d *Previews) track(ctx context.Context, path string) (deezerTrackBody, err
 }
 
 func (d *Previews) fingerprintPreview(ctx context.Context, previewURL string) ([]uint32, error) {
-	audio, err := d.get(ctx, previewURL, bodyRead{limit: previewAudioCap, fetch: outbound.GetBytesPrefix}, noQuotaBody)
+	audio, err := d.get(ctx, previewURL, d.previewAudio, noQuotaBody)
 	if err != nil {
 		return nil, err
 	}
@@ -237,9 +237,25 @@ func isDeezerQuota(_ int, body []byte) bool {
 	return json.Unmarshal(body, &parsed) == nil && parsed.Error != nil && parsed.Error.Code == deezerQuotaCode
 }
 
-type bodyRead struct {
-	limit int64
-	fetch func(context.Context, *http.Client, string, int64, ...outbound.ReqOption) (int, []byte, error)
+type bodyRead func(ctx context.Context, target string) (status int, body []byte, err error)
+
+func (d *Previews) trackAnswer(ctx context.Context, target string) (int, []byte, error) {
+	status, body, err := outbound.GetBytesCapped(ctx, d.client, target, deezerTrackCap, asAltune())
+	return status, body, readFailure(target, err)
+}
+
+func (d *Previews) previewAudio(ctx context.Context, target string) (int, []byte, error) {
+	status, body, err := outbound.GetBytesPrefix(ctx, d.client, target, previewAudioCap, asAltune())
+	return status, body, readFailure(target, err)
+}
+
+func asAltune() outbound.ReqOption { return outbound.WithHeader("User-Agent", deezerUserAgent) }
+
+func readFailure(target string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("deezer %s: %w", target, err)
 }
 
 func (d *Previews) get(ctx context.Context, target string, read bodyRead, isThrottled func(int, []byte) bool) ([]byte, error) {
@@ -273,13 +289,13 @@ func (d *Previews) getOnce(ctx context.Context, target string, read bodyRead) (i
 	if err := d.awaitTurn(ctx); err != nil {
 		return 0, nil, err
 	}
-	status, body, err := read.fetch(ctx, d.client, target, read.limit, outbound.WithHeader("User-Agent", deezerUserAgent))
+	status, body, err := read(ctx, target)
 	var statusErr outbound.StatusError
 	switch {
 	case errors.As(err, &statusErr):
 		return status, body, nil
 	case err != nil:
-		return 0, nil, fmt.Errorf("deezer %s: %w", target, err)
+		return 0, nil, err
 	}
 	return status, body, nil
 }

@@ -72,7 +72,7 @@ func downloadRelayingTo(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 		Events:            acquisitionEventTap(t),
 		PipelineEvents:    relayTo,
 		NewClient:         outbound.MustNewClient,
-		Library:           downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real, database.EventOutbox()),
+		Library:           downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: database.EventOutbox()}),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(repo),
 		AudioStore:        store,
 		StoredAudio:       downloadfromlibrary.NewStoredAudioReader(store),

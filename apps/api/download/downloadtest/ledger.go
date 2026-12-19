@@ -21,19 +21,13 @@ type PipelineEvents = memory.PipelineEvents
 
 var NewPipelineEvents = memory.NewPipelineEvents
 
-func PendingTrack(userId ids.UserId, title, artist, album string) LedgerTrack {
-	title = strings.TrimSpace(title)
-	if strings.TrimSpace(album) == "" {
-		album = title
+func PendingTrack(track core.TrackSnapshot) LedgerTrack {
+	track.ID, track.Status = ids.NewTrackId(), core.TrackPending
+	track.Title = strings.TrimSpace(track.Title)
+	if strings.TrimSpace(track.Album) == "" {
+		track.Album = track.Title
 	}
-	return LedgerTrack{TrackSnapshot: core.TrackSnapshot{
-		ID:     ids.NewTrackId(),
-		UserId: userId,
-		Title:  title,
-		Artist: artist,
-		Album:  album,
-		Status: core.TrackPending,
-	}}
+	return LedgerTrack{TrackSnapshot: track}
 }
 
 func MakeReady(track *LedgerTrack, audioRef string) {

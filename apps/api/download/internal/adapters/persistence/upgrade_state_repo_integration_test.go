@@ -104,13 +104,17 @@ func selectionOf(limit int) core.UpgradeSelection {
 	return core.UpgradeSelection{Limit: limit, Generation: core.PipelineGeneration, RetryAfter: time.Hour, MaxQueued: 10, Upgradable: contracttest.Rules{}.Upgradable()}
 }
 
-func candidatesAmong(t *testing.T, store *persistence.PostgresUpgradeStore, selection core.UpgradeSelection, mine ...sharedids.TrackId) []sharedids.TrackId {
+func candidatesOf(t *testing.T, store *persistence.PostgresUpgradeStore, selection core.UpgradeSelection) []core.UpgradeCandidate {
 	t.Helper()
 	selection.Limit = 1000
 	candidates, err := store.Candidates(t.Context(), selection)
 	if err != nil {
 		t.Fatalf("Candidates: %v", err)
 	}
+	return candidates
+}
+
+func among(candidates []core.UpgradeCandidate, mine ...sharedids.TrackId) []sharedids.TrackId {
 	var ids []sharedids.TrackId
 	for _, c := range candidates {
 		if slices.Contains(mine, c.TrackID) {
@@ -132,7 +136,7 @@ func TestPostgresUpgradeStore_CandidatesAreWorstGradeFirstAndNeverTheGradeA(t *t
 	d := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("dddd")})
 	a := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A"), sourceURL: sourceURL("aaaa")})
 
-	got := candidatesAmong(t, store, selectionOf(10), a, b, c, d, f)
+	got := among(candidatesOf(t, store, selectionOf(10)), a, b, c, d, f)
 
 	want := []sharedids.TrackId{f, d, c, b}
 	if !slices.Equal(got, want) {
@@ -148,7 +152,7 @@ func TestPostgresUpgradeStore_ATrackWithNoGradeIsPickedAsGradeD(t *testing.T) {
 
 	ungraded := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("none")})
 
-	got := candidatesAmong(t, store, selectionOf(10), ungraded)
+	got := among(candidatesOf(t, store, selectionOf(10)), ungraded)
 
 	if !slices.Equal(got, []sharedids.TrackId{ungraded}) {
 		t.Errorf("candidates = %v, want the ungraded track", got)
@@ -166,7 +170,7 @@ func TestPostgresUpgradeStore_AUserUploadIsNeverACandidate(t *testing.T) {
 	emptySource := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: &empty})
 	fromSource := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("real")})
 
-	got := candidatesAmong(t, store, selectionOf(10), noSource, emptySource, fromSource)
+	got := among(candidatesOf(t, store, selectionOf(10)), noSource, emptySource, fromSource)
 
 	if !slices.Equal(got, []sharedids.TrackId{fromSource}) {
 		t.Errorf("candidates = %v, want only the track that came from a source", got)
@@ -189,10 +193,10 @@ func TestPostgresUpgradeStore_UnverifiedUserUploadsAreCandidatesOnlyWhenAsked(t 
 	verified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: fmt.Sprintf(`{"grade":"D","in_place_generation":%d}`, core.PipelineGeneration)})
 	graded := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A_user")})
 
-	if got := candidatesAmong(t, store, selectionOf(10), unverified, verified, graded); len(got) != 0 {
+	if got := among(candidatesOf(t, store, selectionOf(10)), unverified, verified, graded); len(got) != 0 {
 		t.Errorf("candidates = %v, want no user upload unless uploads are asked for", got)
 	}
-	got := candidatesAmong(t, store, uploadsIncluded(), unverified, verified, graded)
+	got := among(candidatesOf(t, store, uploadsIncluded()), unverified, verified, graded)
 	if !slices.Equal(got, []sharedids.TrackId{unverified}) {
 		t.Errorf("candidates = %v, want only the upload not yet checked this generation", got)
 	}
@@ -206,7 +210,7 @@ func TestPostgresUpgradeStore_AGradeAUserTrackIsNeverACandidate(t *testing.T) {
 
 	aUser := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A_user"), sourceURL: sourceURL("mine")})
 
-	if got := candidatesAmong(t, store, uploadsIncluded(), aUser); len(got) != 0 {
+	if got := among(candidatesOf(t, store, uploadsIncluded()), aUser); len(got) != 0 {
 		t.Errorf("candidates = %v, want none: A_user is the top grade", got)
 	}
 }
@@ -230,7 +234,7 @@ func TestPostgresUpgradeStore_NoteInPlaceFailureCountsAndMakesTheTrackWaitItsTur
 	if first != 1 || second != 2 {
 		t.Errorf("failures = %d, %d, want 1, 2", first, second)
 	}
-	if got := candidatesAmong(t, store, selectionOf(10), id); len(got) != 0 {
+	if got := among(candidatesOf(t, store, selectionOf(10)), id); len(got) != 0 {
 		t.Errorf("candidates = %v, want the track to wait out the retry delay", got)
 	}
 }
@@ -246,7 +250,7 @@ func TestPostgresUpgradeStore_AFileThatIsNotReadyIsNeverACandidate(t *testing.T)
 		t.Fatalf("fail track: %v", err)
 	}
 
-	if got := candidatesAmong(t, store, selectionOf(10), failed); len(got) != 0 {
+	if got := among(candidatesOf(t, store, selectionOf(10)), failed); len(got) != 0 {
 		t.Errorf("candidates = %v, want none for a track with no playable file", got)
 	}
 }
@@ -262,12 +266,12 @@ func TestPostgresUpgradeStore_ATrackGivenUpOnWaitsForTheNextGeneration(t *testin
 		t.Fatalf("GiveUp: %v", err)
 	}
 
-	if got := candidatesAmong(t, store, selectionOf(10), id); len(got) != 0 {
+	if got := among(candidatesOf(t, store, selectionOf(10)), id); len(got) != 0 {
 		t.Errorf("candidates in the same generation = %v, want none", got)
 	}
 	next := selectionOf(10)
 	next.Generation = core.PipelineGeneration + 1
-	if got := candidatesAmong(t, store, next, id); !slices.Equal(got, []sharedids.TrackId{id}) {
+	if got := among(candidatesOf(t, store, next), id); !slices.Equal(got, []sharedids.TrackId{id}) {
 		t.Errorf("candidates after the generation bump = %v, want the track again", got)
 	}
 	var reason string
@@ -292,7 +296,7 @@ func TestPostgresUpgradeStore_ATrackTriedRecentlyWaitsBeforeItsNextTry(t *testin
 		t.Fatalf("NoteAttempt: %v", err)
 	}
 
-	if got := candidatesAmong(t, store, selectionOf(10), tried, fresh); !slices.Equal(got, []sharedids.TrackId{fresh}) {
+	if got := among(candidatesOf(t, store, selectionOf(10)), tried, fresh); !slices.Equal(got, []sharedids.TrackId{fresh}) {
 		t.Errorf("candidates = %v, want the untried track while the tried one waits", got)
 	}
 }
@@ -310,7 +314,7 @@ func TestPostgresUpgradeStore_NoCandidatesWhileTheUpgradeQueueIsFull(t *testing.
 	full := selectionOf(10)
 	full.MaxQueued = 1
 
-	if got := candidatesAmong(t, store, full, queued, waiting); len(got) != 0 {
+	if got := among(candidatesOf(t, store, full), queued, waiting); len(got) != 0 {
 		t.Errorf("candidates = %v, want none while the queue holds its maximum", got)
 	}
 }
@@ -390,7 +394,7 @@ func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *test
 	worst := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("ffff")})
 
 	for name, selection := range map[string]core.UpgradeSelection{"plain": selectionOf(10), "with unverified": uploadsIncluded()} {
-		got := candidatesAmong(t, store, selection, bestAvailable, unchecked, worst)
+		got := among(candidatesOf(t, store, selection), bestAvailable, unchecked, worst)
 		if !slices.Equal(got, []sharedids.TrackId{worst}) {
 			t.Errorf("%s: candidates = %v, want only the F track: best_available is not on the ladder and sorts above F as text", name, got)
 		}
@@ -407,10 +411,10 @@ func TestPostgresUpgradeStore_AGradeATrackIsACandidateOnlyWhenNotYetJudgedThisGe
 	staleJudgement := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", core.PipelineGeneration-1), sourceURL: sourceURL("stale")})
 	judged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", core.PipelineGeneration), sourceURL: sourceURL("fresh")})
 
-	if got := candidatesAmong(t, store, selectionOf(10), unjudged, staleJudgement, judged); len(got) != 0 {
+	if got := among(candidatesOf(t, store, selectionOf(10)), unjudged, staleJudgement, judged); len(got) != 0 {
 		t.Errorf("candidates = %v, want no grade A unless the in-place check is asked for", got)
 	}
-	got := candidatesAmong(t, store, uploadsIncluded(), unjudged, staleJudgement, judged)
+	got := among(candidatesOf(t, store, uploadsIncluded()), unjudged, staleJudgement, judged)
 	if len(got) != 2 || !slices.Contains(got, unjudged) || !slices.Contains(got, staleJudgement) {
 		t.Errorf("candidates = %v, want the two grade A tracks the current judge has not seen, so a wrong-length A can be repaired", got)
 	}
@@ -432,10 +436,10 @@ func TestUpgradeStore_Candidates_LowBitrateRescue(t *testing.T) {
 
 	withFloor := selectionOf(10)
 	withFloor.LowBitrateFloorKbps = 112
-	if got := candidatesAmong(t, store, withFloor, muxed, audioOnly); !slices.Equal(got, []sharedids.TrackId{muxed}) {
+	if got := among(candidatesOf(t, store, withFloor), muxed, audioOnly); !slices.Equal(got, []sharedids.TrackId{muxed}) {
 		t.Errorf("candidates at floor 112 = %v, want only the muxed grade-A file %v", got, muxed)
 	}
-	if got := candidatesAmong(t, store, selectionOf(10), muxed, audioOnly); len(got) != 0 {
+	if got := among(candidatesOf(t, store, selectionOf(10)), muxed, audioOnly); len(got) != 0 {
 		t.Errorf("candidates at floor 0 = %v, want none: a zero floor switches the rescue off", got)
 	}
 }
@@ -570,40 +574,38 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
 			for i := 0; i < 30; i++ {
-				raceOpAgainstTrackDelete(ctx, t, pool, store, op.run, fmt.Sprintf("round %d: %s", i, op.name))
+				id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("race")})
+				if _, err := store.NoteInPlaceError(ctx, id); err != nil {
+					t.Fatalf("seed the state row: %v", err)
+				}
+
+				opErr, deleteErr := race(ctx, t, func() error { return op.run(id) }, func() error {
+					_, err := pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, id.UUID())
+					return errtest.Surface(err)
+				})
+
+				if isDeadlock(opErr) || deleteErr != nil {
+					t.Fatalf("round %d: the write = %v, the delete = %v, want no deadlock and the track deleted", i, opErr, deleteErr)
+				}
 			}
 		})
 	}
 }
 
-func raceOpAgainstTrackDelete(ctx context.Context, t *testing.T, pool *pgxpool.Pool, store *persistence.PostgresUpgradeStore, run func(id sharedids.TrackId) error, label string) {
+func race(ctx context.Context, t *testing.T, first, second func() error) (firstErr, secondErr error) {
 	t.Helper()
-	id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("race")})
-	if _, err := store.NoteInPlaceError(ctx, id); err != nil {
-		t.Fatalf("seed the state row: %v", err)
-	}
-
 	wg := timingtest.NewGroup(t)
-	var opErr, deleteErr error
 	start := make(chan struct{})
-	wg.Go(ctx, func() { <-start; opErr = run(id) })
-	wg.Go(ctx, func() {
-		<-start
-		_, deleteErr = pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, id.UUID())
-	})
-
+	wg.Go(ctx, func() { <-start; firstErr = first() })
+	wg.Go(ctx, func() { <-start; secondErr = second() })
 	close(start)
 	wg.Wait()
+	return firstErr, secondErr
+}
 
-	for _, err := range []error{opErr, deleteErr} {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "40P01" {
-			t.Fatalf("%s raced a track delete into a deadlock: %v", label, err)
-		}
-	}
-	if deleteErr != nil {
-		t.Fatalf("%s: delete = %v", label, deleteErr)
-	}
+func isDeadlock(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "40P01"
 }
 
 func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleClaimAndWritesNothing(t *testing.T) {
@@ -782,7 +784,7 @@ func TestPostgresUpgradeStore_CandidatesAgreeWithTheGoSpecification(t *testing.T
 				CheckInPlace: selection.CheckInPlace, LowBitrateFloorKbps: selection.LowBitrateFloorKbps, Now: clock.Now(),
 			}
 			inSQL := make(map[sharedids.TrackId]bool)
-			for _, id := range candidatesAmong(t, store, selection, mine...) {
+			for _, id := range among(candidatesOf(t, store, selection), mine...) {
 				inSQL[id] = true
 			}
 			for name, row := range rows {
@@ -811,7 +813,7 @@ func TestPostgresUpgradeStore_CandidatesFollowTheGradeOrderOfTheGradeList(t *tes
 		}
 	}
 
-	if got := candidatesAmong(t, store, selectionOf(10), mine...); !slices.Equal(got, want) {
+	if got := among(candidatesOf(t, store, selectionOf(10)), mine...); !slices.Equal(got, want) {
 		t.Errorf("candidates = %v, want the eligible grades in the list's worst-first order %v", got, want)
 	}
 }

@@ -216,7 +216,7 @@ func TestScheduler_AnAddRunsAtOnceWhileUpgradeWorkersAreIdle(t *testing.T) {
 
 func TestScheduler_ASelectOutageOnTheFinalRunIsNotRetried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Blinding Lights", "The Weeknd", "After Hours")
+		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 		ledger := memory.NewLedger(track)
 		throttled := &downloadtest.AnsweringSource{Source: "down", FindErr: &core.SourceUnavailableError{Source: "down", Err: errors.New("429")}}
 		healthyButRejected := &downloadtest.AnsweringSource{Source: "healthy", Found: []core.AudioCandidate{downloadtest.Candidate(
@@ -225,7 +225,7 @@ func TestScheduler_ASelectOutageOnTheFinalRunIsNotRetried(t *testing.T) {
 			downloadtest.WithChannel("CookingChannel"),
 			downloadtest.WithDuration(20),
 		)}}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(throttled, healthyButRejected), memory.NewAudioStore())
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(throttled, healthyButRejected))
 
 		finalRun := pipeline.MaxAcquisitionAttempts
 

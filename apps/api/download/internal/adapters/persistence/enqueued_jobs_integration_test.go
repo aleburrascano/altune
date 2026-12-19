@@ -36,12 +36,18 @@ func (c *secondEnqueueTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, 
 
 func (c *secondEnqueueTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
-func holdJob(t *testing.T, pool *pgxpool.Pool, id ids.TrackId, kind core.JobKind, lease time.Duration) {
+type heldJob struct {
+	trackID ids.TrackId
+	kind    core.JobKind
+	lease   time.Duration
+}
+
+func holdJob(t *testing.T, pool *pgxpool.Pool, job heldJob) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(),
 		`UPDATE download_jobs SET job_kind = $2, available_at = now(), attempts = 1, lease_until = now() + make_interval(secs => $3) WHERE track_id = $1`,
-		id.UUID(), string(kind), lease.Seconds()); err != nil {
-		t.Errorf("hold a %s job of track %s: %v", kind, id, err)
+		job.trackID.UUID(), string(job.kind), job.lease.Seconds()); err != nil {
+		t.Errorf("hold a %s job of track %s: %v", job.kind, job.trackID, err)
 	}
 }
 
@@ -59,9 +65,9 @@ func TestPostgresJobQueue_ATrackDeletedBetweenTheHeldReadAndTheSecondEnqueueIsRe
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			track, deleted := insertFailedTrack(t, pool).ID, false
-			holdJob(t, pool, track, tc.held, time.Minute)
+			holdJob(t, pool, heldJob{track, tc.held, time.Minute})
 			tracer := &secondEnqueueTracer{
-				onHeldRead:      func() { holdJob(t, pool, track, tc.held, -time.Minute) },
+				onHeldRead:      func() { holdJob(t, pool, heldJob{track, tc.held, -time.Minute}) },
 				onSecondEnqueue: func() { deleteTrack(t, pool, track); deleted = true },
 			}
 			queue := persistence.MustNewPostgresJobQueue(dbtest.TracedPool(t, tracer), tracksRequeuer{pool: pool})
@@ -83,10 +89,10 @@ func TestPostgresJobQueue_ALapsedJobThatStillCannotBeReplacedKeepsItsOwnRefusal(
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	track := insertFailedTrack(t, pool).ID
-	holdJob(t, pool, track, core.JobKindReplace, time.Minute)
+	holdJob(t, pool, heldJob{track, core.JobKindReplace, time.Minute})
 	tracer := &secondEnqueueTracer{
-		onHeldRead:      func() { holdJob(t, pool, track, core.JobKindReplace, -time.Minute) },
-		onSecondEnqueue: func() { holdJob(t, pool, track, core.JobKindReplace, time.Minute) },
+		onHeldRead:      func() { holdJob(t, pool, heldJob{track, core.JobKindReplace, -time.Minute}) },
+		onSecondEnqueue: func() { holdJob(t, pool, heldJob{track, core.JobKindReplace, time.Minute}) },
 	}
 	queue := persistence.MustNewPostgresJobQueue(dbtest.TracedPool(t, tracer), tracksRequeuer{pool: pool})
 

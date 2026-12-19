@@ -53,7 +53,7 @@ func (a *downloadWiring) wireDownload(
 		Redis:             a.redisClient,
 		Events:            tap,
 		NewClient:         outbound.MustNewClient,
-		Library:           downloadfromlibrary.NewLibraryTracks(trackRepo, clock.Now, ids.Real, downloadDB.EventOutbox()),
+		Library:           downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: trackRepo, Now: clock.Now, IDs: ids.Real, Outbox: downloadDB.EventOutbox()}),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(trackRepo),
 		AudioStore:        audioStore,
 		StoredAudio:       downloadfromlibrary.NewStoredAudioReader(audioStore),

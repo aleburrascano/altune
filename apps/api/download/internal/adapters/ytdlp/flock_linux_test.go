@@ -70,15 +70,16 @@ func TestCookieJar_AWriteBackRetriesUntilAnotherProcessReleasesTheJarLock(t *tes
 	release := holdJarLock(t, jar)
 	opens := watchLockOpens(t, jar)
 	done := make(chan error, 1)
+	running := runningCall{"Canary() after the jar lock was released", done}
 
 	go func() { done <- canaryWith(t, jar) }()
 
-	waitFor(t, "a second try at the jar lock another process holds", done, func() bool { return opens.seen(t) >= 2 })
+	running.waitFor(t, "a second try at the jar lock another process holds", func() bool { return opens.seen(t) >= 2 })
 	if got := jarContents(t, jar); got != signedInJar("old") {
 		t.Fatalf("live jar = %q while another process held the lock, want it untouched", got)
 	}
 	release()
-	if err := returnedWithin(t, waitLimit, "Canary() after the jar lock was released", done); err != nil {
+	if err := running.returnedWithin(t, waitLimit); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 	if got := jarContents(t, jar); got != signedInJar("new") {
@@ -96,15 +97,16 @@ func TestCookieJar_AWriteBackGivesUpAndWarnsWhenTheRunEndsWhileTheJarIsLocked(t 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
+	running := runningCall{"Download() after its context was canceled", done}
 
 	go func() {
 		_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).Download(ctx, youTubeWatchURL, outDir)
 		done <- err
 	}()
-	waitFor(t, "a try at the jar lock another process holds", done, func() bool { return opens.seen(t) >= 1 })
+	running.waitFor(t, "a try at the jar lock another process holds", func() bool { return opens.seen(t) >= 1 })
 	cancel()
 
-	if err := returnedWithin(t, time.Second, "Download() after its context was canceled", done); err != nil {
+	if err := running.returnedWithin(t, time.Second); err != nil {
 		t.Errorf("Download() = %v, want the finished download returned", err)
 	}
 	if got := jarContents(t, jar); got != signedInJar("old") {
@@ -122,13 +124,14 @@ func TestCookieJar_AWriteBackForACallerWithNoDeadlineGivesUpOnALockThatIsNeverRe
 	ytDlpRenewing(t, signedInJar("new"), stubDownload(outDir))
 	holdJarLock(t, jar)
 	done := make(chan error, 1)
+	running := runningCall{"Download() with no deadline", done}
 
 	go func() {
 		_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep).Download(t.Context(), youTubeWatchURL, outDir)
 		done <- err
 	}()
 
-	if err := returnedWithin(t, 2*waitLimit, "Download() with no deadline", done); err != nil {
+	if err := running.returnedWithin(t, 2*waitLimit); err != nil {
 		t.Errorf("Download() = %v, want the finished download returned", err)
 	}
 	if got := jarContents(t, jar); got != signedInJar("old") {
