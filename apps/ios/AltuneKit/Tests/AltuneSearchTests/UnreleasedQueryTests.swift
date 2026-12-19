@@ -2,7 +2,9 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite("An unreleased search is trimmed and capped", .timeLimit(.minutes(1)))
+@Suite(
+    "An unreleased search is trimmed and capped, and its empty list says why",
+    .timeLimit(.minutes(1)))
 struct UnreleasedQueryTests {
     @Test(
         "any query is trimmed, no longer than the server's code points and a prefix of the trimmed text",
@@ -18,5 +20,15 @@ struct UnreleasedQueryTests {
 
         #expect(query.count == min(trimmed.count, UnreleasedQuery.maximumCodePoints))
         #expect(trimmed.starts(with: query))
+    }
+
+    @Test(
+        "an empty list says the artist has none, or names the text that matched nothing",
+        arguments: [
+            ("", "No playable songs for this artist."),
+            ("b", "No matches for \u{201C}b\u{201D}."),
+        ])
+    func emptyText(query: String, text: String) {
+        #expect(UnreleasedQuery.emptyText(for: query) == text)
     }
 }

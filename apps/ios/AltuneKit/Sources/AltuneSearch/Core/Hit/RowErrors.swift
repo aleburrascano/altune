@@ -1,5 +1,5 @@
-struct RowErrors: Equatable, Sendable {
-    enum Key: Hashable, Sendable {
+package struct RowErrors: Equatable, Sendable {
+    package enum Key: Hashable, Sendable {
         case save(SaveKey)
         case favorite(FavoriteKey)
         case favoriteList
@@ -7,20 +7,22 @@ struct RowErrors: Equatable, Sendable {
 
     private var shown: [(key: Key, message: String)] = []
 
-    var latest: String? {
+    package init() {}
+
+    package var latest: String? {
         shown.last?.message
     }
 
-    func message(for key: Key) -> String? {
+    package func message(for key: Key) -> String? {
         shown.last { $0.key == key }?.message
     }
 
-    mutating func set(_ key: Key, _ message: String?) {
+    package mutating func set(_ key: Key, _ message: String?) {
         shown.removeAll { $0.key == key }
         if let message { shown.append((key, message)) }
     }
 
-    static func == (left: RowErrors, right: RowErrors) -> Bool {
+    package static func == (left: RowErrors, right: RowErrors) -> Bool {
         left.shown.map(\.key) == right.shown.map(\.key)
             && left.shown.map(\.message) == right.shown.map(\.message)
     }
