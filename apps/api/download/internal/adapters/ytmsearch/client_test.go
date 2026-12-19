@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
@@ -357,21 +358,35 @@ func TestClient_AConnectionDroppedMidResponseIsSourceUnavailable(t *testing.T) {
 	}
 }
 
-func TestClient_ItsOwnTimeoutSaysItTimedOut(t *testing.T) {
-	hung := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { <-hung }))
-	t.Cleanup(srv.Close)
-	t.Cleanup(func() { close(hung) })
-	client := clientFor(srv, 30*time.Millisecond)
+type hungTransport struct{}
 
-	_, searchErr := client.SearchSongs(t.Context(), "anything")
-	_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
+func (hungTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
 
-	for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
-		if err == nil || !strings.Contains(err.Error(), "timed out after 30ms") {
-			t.Errorf("%s err = %v, want it to say it timed out after 30ms", name, err)
+func TestClient_AHungCallEndsAtItsOwnTimeoutAndSaysSo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const timeout = 30 * time.Second
+		client, err := ytmsearch.New(ytmsearch.Config{HTTP: &http.Client{Transport: hungTransport{}}, Timeout: timeout})
+		if err != nil {
+			t.Fatalf("build the client: %v", err)
 		}
-	}
+		calls := map[string]func() error{
+			"SearchSongs": func() error { _, err := client.SearchSongs(t.Context(), "anything"); return errtest.Surface(err) },
+			"Watch":       func() error { _, err := client.Watch(t.Context(), "XDC3uH1FSgw"); return errtest.Surface(err) },
+		}
+		for name, call := range calls {
+			start := clock.Now()
+			err := call()
+			if err == nil || !strings.Contains(err.Error(), "timed out after 30s") {
+				t.Errorf("%s err = %v, want it to say it timed out after 30s", name, err)
+			}
+			if took := clock.Now().Sub(start); took != timeout {
+				t.Errorf("%s took %v, want exactly the client's own timeout of %v", name, took, timeout)
+			}
+		}
+	})
 }
 
 func TestClient_WaitsForASharedBudgetSlotBeyondTheTimeout(t *testing.T) {
