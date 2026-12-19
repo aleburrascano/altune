@@ -22,12 +22,26 @@ cat >"$DIR/Clean.swift" <<'SWIFT'
 final class Clean {
     var text = ""
     func load() async {
-        guard list != nil, value == nil, flag == true else { return }
+        guard list != nil else { return }
         if let found, !found.isEmpty { show(found) }
+        if case .success(let list) = answer { show(list) }
+        guard case let .loaded(current) = pages else { return }
+        guard
+            let searchID = ShownReport.due(
+                on: firstPage, hasHits: !hits.isEmpty, reported: shownFor)
+        else { return }
+        if value == nil, let found = lookUp() { show(found) }
+        poll.start(
+            while: { [weak self] in self?.isAcquiring == true },
+            refresh: { await self.load() })
         await reads.run { await read() }
     }
 }
 extension Task where Failure == Never {}
+func start(
+    while isAcquiring: @escaping () -> Bool,
+    refresh: @escaping () async -> Void
+) {}
 SWIFT
 run
 expect 0 "wiring, nil checks, empty strings and type constraints pass"
@@ -42,6 +56,15 @@ plant 'guard a || b else { return }' "|| fails"
 plant 'guard state == .idle else { return }' "a comparison with a value fails"
 plant 'guard looks < limit else { return }' "an ordering comparison fails"
 plant 'let words = "Saved"' "a string literal fails"
+
+block() { printf '%s\n' "final class Bad {" "    func f() {" "$1" "    }" "}" >"$DIR/Bad.swift"; run; expect 1 "$2"; expect_out "Bad.swift:3"; expect_out "$3"; rm "$DIR/Bad.swift"; }
+block '        if added, !wrote { return }' "two checks joined by a comma fail" "comma-joined condition"
+block '        guard task == nil, isAcquiring() else { return }' "a comma-joined guard fails" "comma-joined condition"
+block '        while !Task.isCancelled, isAcquiring(), allows(looks) {' "a comma-joined while fails" "comma-joined condition"
+block "$(printf '%s\n' '        guard' '            !isSaving,' '            !batch.isEmpty' '        else { return }')" "a comma-joined guard over lines fails" "comma-joined condition"
+block '        if case .refused(.notFound) = error { state = .loaded(value) }' "a case pattern matching a nested value fails" "case pattern that decides"
+block '        guard case .loaded = pages else { return }' "a case pattern that binds nothing fails" "case pattern that decides"
+block '        } else if case .failed = state { retry() }' "an else if case fails" "else if"
 
 rm -rf "$DIR"
 run

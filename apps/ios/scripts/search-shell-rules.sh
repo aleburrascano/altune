@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a comparison other than against nil, true or false, or a string literal other than \"\". Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-shell-rules.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell holds a pure rule: a switch, a ternary, an else if, && or ||, a condition that joins two checks with a comma, a case pattern that binds nothing or matches a nested value, a comparison other than against nil, true or false, or a string literal other than \"\". Shell only wires parts and holds state; the rule goes to AltuneSearch/Core with a test. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -13,6 +13,76 @@ shell_dir=$swift_app_dir/AltuneKit/Sources/AltuneSearch/Shell
 mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
 [ ${#files[@]} -gt 0 ] \
   || { echo "search-shell-rules: git tracks no .swift file under $shell_dir, so there is nothing to check" >&2; exit 2; }
+
+condition_program=$(cat <<'AWK'
+function trim(text) {
+  sub(/^[ \t]+/, "", text)
+  sub(/[ \t]+$/, "", text)
+  return text
+}
+function judge(part,    pattern, binds, members) {
+  part = trim(part)
+  if (part ~ /^case[ \t]/) {
+    pattern = part
+    sub(/[ \t]=[ \t].*$/, "", pattern)
+    binds = pattern ~ /(^|[^A-Za-z0-9_])(let|var)[ \t]/
+    gsub(/(let|var)[ \t]+[A-Za-z_][A-Za-z0-9_]*/, "", pattern)
+    members = gsub(/[.][A-Za-z_]/, "", pattern)
+    if (!binds || members > 1) caseRule = 1
+    return
+  }
+  if (part ~ /^(let|var)[ \t]/) return
+  checks++
+}
+function finish(    i, c, depth, part) {
+  text = trim(text)
+  sub(/[ \t]else$/, "", text)
+  checks = 0
+  caseRule = 0
+  depth = 0
+  part = ""
+  for (i = 1; i <= length(text); i++) {
+    c = substr(text, i, 1)
+    if (c == "(" || c == "[" || c == "{") depth++
+    if (c == ")" || c == "]" || c == "}") depth--
+    if (c == "," && depth == 0) {
+      judge(part)
+      part = ""
+    } else {
+      part = part c
+    }
+  }
+  judge(part)
+  if (caseRule) printf "%d: case pattern that decides: %s\n", start, first
+  else if (checks > 1) printf "%d: comma-joined condition: %s\n", start, first
+  collecting = 0
+}
+{
+  line = $0
+  if (!collecting) {
+    if (line !~ /^[ \t]*(\}[ \t]*else[ \t]+)?(if|guard|while)([ \t]|$)/) next
+    if (line ~ /^[ \t]*while[ \t]+[A-Za-z_][A-Za-z0-9_]*:/) next
+    collecting = 1
+    start = FNR
+    first = line
+    text = ""
+    depth = 0
+    sub(/^[ \t]*(\}[ \t]*else[ \t]+)?(if|guard|while)/, "", line)
+  }
+  for (i = 1; i <= length(line); i++) {
+    c = substr(line, i, 1)
+    if (c == "{" && depth == 0) {
+      finish()
+      next
+    }
+    if (c == "(" || c == "[" || c == "{") depth++
+    if (c == ")" || c == "]" || c == "}") depth--
+    text = text c
+  }
+  text = text " "
+}
+AWK
+)
 
 found=0
 for file in "${files[@]}"; do
@@ -35,6 +105,8 @@ for file in "${files[@]}"; do
       else if (cmp ~ /==|!=|<=|>=| < | > /) kind = "comparison"
       if (kind != "") printf "%d: %s: %s\n", FNR, kind, line
     }' "$root/$file")
+  conditions=$(awk "$condition_program" "$root/$file")
+  hits=$(printf '%s\n%s\n' "$hits" "$conditions" | sed '/^$/d')
   if [ -n "$hits" ]; then
     while IFS= read -r line; do
       echo "search-shell-rules: $file:${line}"
