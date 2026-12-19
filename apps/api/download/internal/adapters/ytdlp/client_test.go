@@ -20,13 +20,6 @@ import (
 	"unicode/utf8"
 )
 
-const (
-	secretCookiePath    = "/secret/cookies.txt"
-	soundCloudTrackURL  = "https://soundcloud.com/bran-van-3000/drinking-in-l-a-3"
-	stderrTruncated     = "...(truncated)"
-	embeddedStderrLimit = 2048
-)
-
 func TestClient_SearchQueries_TheRealYtDlpFindsAPlayableCandidate(t *testing.T) {
 	t.Parallel()
 	if dbtest.Getenv("YTDLP_LIVE") != "1" {
@@ -58,16 +51,6 @@ func TestClient_SearchQueries_TheRealYtDlpFindsAPlayableCandidate(t *testing.T) 
 	if !first.Duration.Known() {
 		t.Errorf("first candidate Duration = %v, want > 0", first.Duration.Seconds())
 	}
-}
-
-func downloadArgv(t *testing.T, s *ytdlp.Client, url string) []string {
-	t.Helper()
-	outDir := t.TempDir()
-	calls := installYtDlp(t, stubDownload(outDir))
-	if _, err := s.Download(t.Context(), url, outDir); err != nil {
-		t.Fatalf("Download error: %v", err)
-	}
-	return onlyCall(t, calls)
 }
 
 func TestDownload_MaxFilesizeFlagIsTheDownloadedFileCap(t *testing.T) {
@@ -454,48 +437,6 @@ func TestClient_DownloadPreview_RequestsOnlyTheLeadingSectionBeforeTheURL(t *tes
 	}
 }
 
-func inspectedAs(info string) string {
-	return ytDlpByMode("", "echo '"+info+"'", "")
-}
-
-func TestClient_MarkUnplayable_SetsTheExactPersistedReasonStrings(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name       string
-		inspection string
-		want       string
-	}{
-		{"drm", `{"duration":240,"formats":[{"format_id":"hls_aac_160k_encrypted","vcodec":"none"}]}`, "drm"},
-		{"preview", `{"duration":30}`, "preview"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			installYtDlp(t, inspectedAs(tc.inspection))
-			candidates := []core.AudioCandidate{downloadtest.Candidate(
-				soundCloudTrackURL,
-				downloadtest.WithTitle("Drinking in L.A."),
-				downloadtest.WithDuration(240),
-			)}
-
-			ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).MarkUnplayable(t.Context(), candidates)
-
-			if got := candidates[0].Unplayable; got != tc.want {
-				t.Fatalf("Unplayable = %q, want %q", got, tc.want)
-			}
-			if got := candidates[0].UnplayableDetail; got != "soundcloud "+tc.want {
-				t.Errorf("detail = %q, want %q: rejected tracks store it", got, "soundcloud "+tc.want)
-			}
-		})
-	}
-}
-
-type panickingContext struct{}
-
-func (panickingContext) Deadline() (time.Time, bool) { panic("deadline exploded") }
-func (panickingContext) Done() <-chan struct{}       { return nil }
-func (panickingContext) Err() error                  { return nil }
-func (panickingContext) Value(any) any               { return nil }
-
 func TestClient_SearchQueries_APanicInsideEverySearchIsAFailureNotAnEmptyAnswer(t *testing.T) {
 	t.Parallel()
 	candidates, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).
@@ -503,40 +444,6 @@ func TestClient_SearchQueries_APanicInsideEverySearchIsAFailureNotAnEmptyAnswer(
 
 	if err == nil {
 		t.Fatalf("SearchQueries = %d candidates, nil; want an error so the track is not reported as having no match", len(candidates))
-	}
-}
-
-func TestClient_MarkUnplayable_APanicInsideAnInspectionLeavesTheCandidatePlayable(t *testing.T) {
-	t.Parallel()
-	candidates := []core.AudioCandidate{downloadtest.Candidate(
-		soundCloudTrackURL,
-		downloadtest.WithTitle("Drinking in L.A."),
-		downloadtest.WithDuration(240),
-	)}
-
-	ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).MarkUnplayable(panickingContext{}, candidates)
-
-	if got := candidates[0].Unplayable; got != "" {
-		t.Errorf("Unplayable = %q, want it left empty", got)
-	}
-}
-
-const leakyStderr = "echo \"ERROR: unable to open /home/op/secrets/cookies.txt https://cdn.example/a?Expires=1&token=SIGNEDTOKEN123456&Signature=SIGNEDSIG987654\" >&2\n" +
-	"head -c 100000 /dev/zero | tr '\\0' 'x' >&2\n" +
-	"exit 1"
-
-func assertStderrEmbeddedSafely(t *testing.T, msg string) {
-	t.Helper()
-	if !strings.Contains(msg, "(stderr: ") {
-		t.Fatalf("error lost its stderr section (binary not run?): %q", msg)
-	}
-	for _, leak := range []string{"cookies.txt", "SIGNEDTOKEN123456", "SIGNEDSIG987654"} {
-		if strings.Contains(msg, leak) {
-			t.Errorf("error leaks %q: %.300s", leak, msg)
-		}
-	}
-	if limit := embeddedStderrLimit + 512; len(msg) > limit {
-		t.Errorf("error is %d bytes, want <= %d", len(msg), limit)
 	}
 }
 
@@ -560,20 +467,6 @@ func TestClient_DownloadRedactsAndCapsStderr(t *testing.T) {
 	installYtDlp(t, leakyStderr)
 	_, err := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).Download(t.Context(), "https://example.com/v", t.TempDir())
 	assertStderrEmbeddedSafely(t, failedError(t, err))
-}
-
-func TestClient_InspectFailureLogCapsStderr(t *testing.T) {
-	installYtDlp(t, leakyStderr)
-	logs := logging.CaptureJSON(t, slog.LevelDebug)
-	candidates := []core.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))}
-
-	ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).MarkUnplayable(t.Context(), candidates)
-
-	logged := loggedErrors(t, logs, "acquisition.soundcloud_inspect_failed")
-	if len(logged) != 1 {
-		t.Fatalf("inspect failure logs = %d, want 1", len(logged))
-	}
-	assertStderrEmbeddedSafely(t, logged[0])
 }
 
 func embeddedDownloadStderr(t *testing.T, stderr string) string {
@@ -600,34 +493,6 @@ func TestDownload_EmbeddedStderrIsCappedOnARuneBoundaryWithASuffix(t *testing.T)
 	if short := embeddedDownloadStderr(t, "boom"); short != "boom" {
 		t.Errorf("short stderr changed: %q", short)
 	}
-}
-
-type ytDlpCaller struct {
-	marker string
-	call   func(ctx context.Context, s *ytdlp.Client, outDir string)
-}
-
-var ytDlpCallers = map[string]ytDlpCaller{
-	"search": {"--dump-json", func(ctx context.Context, s *ytdlp.Client, _ string) {
-		_, _ = s.SearchQueries(ctx, []string{"x"})
-	}},
-	"download": {"-x", func(ctx context.Context, s *ytdlp.Client, outDir string) {
-		_, _ = s.Download(ctx, youTubeWatchURL, outDir)
-	}},
-	"inspect": {"-J", func(ctx context.Context, s *ytdlp.Client, _ string) {
-		s.MarkUnplayable(ctx, []core.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/a/b")})
-	}},
-	"canary": {"--simulate", func(ctx context.Context, s *ytdlp.Client, _ string) {
-		_ = s.Canary(ctx, ytdlp.YouTubeCanary)
-	}},
-}
-
-func recordedArgv(t *testing.T, s *ytdlp.Client, caller ytDlpCaller) []string {
-	t.Helper()
-	outDir := t.TempDir()
-	calls := installYtDlp(t, ytDlpByMode("", "echo '{\"duration\":240}'", stubDownload(outDir)))
-	caller.call(t.Context(), s, outDir)
-	return callWith(t, calls, caller.marker)
 }
 
 func TestClient_RemoteComponentFlags_PerCaller(t *testing.T) {
@@ -742,51 +607,6 @@ func TestClient_NoPOTokenURLEmitsNoExtractorArgs(t *testing.T) {
 			argv := recordedArgv(t, ytdlp.MustNewClient(ytdlp.ClientSettings{JSRuntime: "node", Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep), caller)
 			if strings.Contains(strings.Join(argv, " "), "youtubepot") {
 				t.Fatalf("argv = %q, want no token provider flag", argv)
-			}
-		})
-	}
-}
-
-func TestDownload_SendsYouTubeWatchLinksThroughYouTubeMusic(t *testing.T) {
-	t.Parallel()
-	cases := map[string]string{
-		"https://www.youtube.com/watch?v=XDC3uH1FSgw":                "https://music.youtube.com/watch?v=XDC3uH1FSgw",
-		"https://youtube.com/watch?v=XDC3uH1FSgw":                    "https://music.youtube.com/watch?v=XDC3uH1FSgw",
-		"https://m.youtube.com/watch?v=XDC3uH1FSgw":                  "https://music.youtube.com/watch?v=XDC3uH1FSgw",
-		"https://youtu.be/XDC3uH1FSgw":                               "https://music.youtube.com/watch?v=XDC3uH1FSgw",
-		"https://www.youtube.com/watch?v=XDC3uH1FSgw&list=RDXDC&t=4": "https://music.youtube.com/watch?v=XDC3uH1FSgw",
-		"https://music.youtube.com/watch?v=XDC3uH1FSgw":              "https://music.youtube.com/watch?v=XDC3uH1FSgw",
-		"https://soundcloud.com/prettifun/rollacoasta":               "https://soundcloud.com/prettifun/rollacoasta",
-		"https://www.youtube.com/playlist?list=PL123":                "https://www.youtube.com/playlist?list=PL123",
-		"https://www.youtube.com/watch?v=short":                      "https://www.youtube.com/watch?v=short",
-		"https://notyoutube.com/watch?v=XDC3uH1FSgw":                 "https://notyoutube.com/watch?v=XDC3uH1FSgw",
-	}
-	for in, want := range cases {
-		t.Run(in, func(t *testing.T) {
-			argv := downloadArgv(t, ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep), in)
-			if got := argv[len(argv)-1]; got != want {
-				t.Errorf("Download(%q) fetched %q, want %q", in, got, want)
-			}
-		})
-	}
-}
-
-func TestClient_DownloadPreviewAndCanaryFetchYouTubeThroughYouTubeMusic(t *testing.T) {
-	t.Parallel()
-	for name, caller := range map[string]ytDlpCaller{
-		"download": {"-x", func(ctx context.Context, s *ytdlp.Client, outDir string) {
-			_, _ = s.Download(ctx, "https://www.youtube.com/watch?v=XDC3uH1FSgw", outDir)
-		}},
-		"preview": {"-x", func(ctx context.Context, s *ytdlp.Client, outDir string) {
-			_, _ = s.DownloadPreview(ctx, "https://youtu.be/XDC3uH1FSgw", outDir, 30)
-		}},
-		"canary": ytDlpCallers["canary"],
-	} {
-		t.Run(name, func(t *testing.T) {
-			argv := recordedArgv(t, ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep), caller)
-			last := argv[len(argv)-1]
-			if !strings.HasPrefix(last, "https://music.youtube.com/watch?v=") {
-				t.Fatalf("yt-dlp got %q, want a music.youtube.com watch URL", last)
 			}
 		})
 	}
@@ -935,17 +755,6 @@ func TestDownload_UsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
 	if _, err := ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).Download(t.Context(), youTubeWatchURL, outDir); err != nil {
 		t.Fatalf("Download error = %v, want nil", err)
 	}
-
-	capture.assertTempCopyUsedAndRemoved(t, jar)
-}
-
-func TestMarkUnplayable_InspectionUsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
-	t.Parallel()
-	jar := cookieJar(t, "cookies.txt", liveJarContents)
-	capture := captureCookieJar(t, "echo '{\"duration\":240}'")
-
-	ytdlp.MustNewClient(ytdlp.ClientSettings{CookieFile: jar, Binary: fakeYtDlp(t)}, downloadtest.FixedNow, downloadtest.InstantSleep).MarkUnplayable(t.Context(),
-		[]core.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))})
 
 	capture.assertTempCopyUsedAndRemoved(t, jar)
 }
