@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneShared
+import AltuneStrings
 import Testing
 
 @Suite("The rules the search Shell asks of Core")
@@ -71,5 +72,47 @@ struct ShellRuleMovesMoreTests {
         #expect(!FavoriteShown.isOn(second, in: [first]))
         #expect(!FavoriteShown.isOn(nil, in: [first]))
         #expect(!FavoriteShown.isOn(first, in: nil))
+    }
+
+    @Test(
+        "a heart add shows on first, then on unless full, off on failure; a remove shows off first only when asked"
+    )
+    func heartWrites() {
+        #expect(HeartWrite.add.shownFirst == true)
+        #expect(HeartWrite.add.shown(after: .added))
+        #expect(!HeartWrite.add.shown(after: .full))
+        #expect(HeartWrite.add.shownOnFailure == false)
+        #expect(HeartWrite.remove(showsFirst: true).shownFirst == false)
+        #expect(HeartWrite.remove(showsFirst: true).shownOnFailure == true)
+        #expect(HeartWrite.remove(showsFirst: false).shownFirst == nil)
+        #expect(HeartWrite.remove(showsFirst: false).shownOnFailure == nil)
+        #expect(!HeartWrite.remove(showsFirst: false).shown(after: nil))
+        #expect(
+            FavoriteShown.keys([FavoriteKey("a")], showing: FavoriteKey("b"), isOn: nil) == [
+                FavoriteKey("a")
+            ])
+        #expect(FavoriteShown.keys(nil, showing: FavoriteKey("b"), isOn: nil) == nil)
+    }
+
+    @Test("clear shows an empty list first and puts the old one back when it fails")
+    func historyClearing() {
+        let entry = HistoryEntry(query: "daft")
+        let clearing = HistoryClearing(before: [entry])
+        #expect(clearing.shownFirst == .loaded([]))
+        #expect(clearing.shownOnFailure == .loaded([entry]))
+    }
+
+    @Test(
+        "a wrong-album report goes to reported when sent and back to idle with a message when it fails"
+    )
+    func wrongAlbumAfter() {
+        #expect(WrongAlbumState.after(nil) == .reported)
+        #expect(WrongAlbumState.after(.offline) == .idle)
+        #expect(WrongAlbumState.message(nil) == nil)
+        #expect(WrongAlbumState.message(.cancelled) == nil)
+        #expect(
+            WrongAlbumState.message(.offline)
+                == Strings.Search.WrongAlbum.failed(reason: RequestFailure.offline.reason))
+        #expect(ResolutionPhase.loading.after(Hit?.none) == .missing)
     }
 }

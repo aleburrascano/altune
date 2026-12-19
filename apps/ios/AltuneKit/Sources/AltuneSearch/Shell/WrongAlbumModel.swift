@@ -41,12 +41,17 @@ public final class WrongAlbumModel {
         state = .sending
         failure = nil
         let report = WrongAlbumReport(eventID: eventID, occurredAt: clock.now(), hit: hit)
+        let failed = await send(report)
+        state = WrongAlbumState.after(failed)
+        failure = WrongAlbumState.message(failed)
+    }
+
+    private func send(_ report: WrongAlbumReport) async -> RequestFailure? {
         do throws(RequestFailure) {
             try await detail.reportWrongAlbum(report)
-            state = .reported
+            return nil
         } catch {
-            state = .idle
-            failure = FailureMessage.text(error, Strings.Search.WrongAlbum.failed(reason:))
+            return error
         }
     }
 }

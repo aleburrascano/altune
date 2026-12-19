@@ -1,3 +1,4 @@
+import AltuneShared
 import AltuneStrings
 
 public enum WrongAlbumState: Equatable, Sendable {
@@ -11,6 +12,14 @@ public enum WrongAlbumState: Equatable, Sendable {
 
     public var canReport: Bool {
         self == .idle
+    }
+
+    package static func after(_ failure: RequestFailure?) -> WrongAlbumState {
+        failure == nil ? .reported : .idle
+    }
+
+    package static func message(_ failure: RequestFailure?) -> String? {
+        failure.flatMap { FailureMessage.text($0, Strings.Search.WrongAlbum.failed(reason:)) }
     }
 
     public var actionText: String {

@@ -80,13 +80,14 @@ public final class RecentSearchesModel {
 
     private func clearThenRead(_ before: [HistoryEntry]) async {
         clearFailure = nil
-        entries = .loaded([])
+        let clearing = HistoryClearing(before: before)
+        entries = clearing.shownFirst
         var cleared = false
         do throws(RequestFailure) {
             try await search.clearHistory()
             cleared = true
         } catch {
-            entries = .loaded(before)
+            entries = clearing.shownOnFailure
             clearFailure = FailureMessage.text(error, Strings.Search.Recent.Clear.failed(reason:))
         }
         await read()

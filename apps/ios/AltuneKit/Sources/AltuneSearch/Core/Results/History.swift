@@ -32,3 +32,19 @@ extension Load where Value == [HistoryEntry] {
         return value
     }
 }
+
+package struct HistoryClearing: Equatable, Sendable {
+    private let before: [HistoryEntry]
+
+    package init(before: [HistoryEntry]) {
+        self.before = before
+    }
+
+    package var shownFirst: Load<[HistoryEntry]> {
+        .loaded([])
+    }
+
+    package var shownOnFailure: Load<[HistoryEntry]> {
+        .loaded(before)
+    }
+}

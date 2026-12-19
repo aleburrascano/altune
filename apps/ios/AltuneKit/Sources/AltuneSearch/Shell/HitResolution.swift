@@ -53,7 +53,7 @@ public final class HitResolution {
     @discardableResult
     private func lookUp(_ asked: ReadAsked) async -> RequestFailure? {
         guard let request = target.lookupRequest else {
-            phase = .missing
+            phase = phase.after(Hit?.none)
             return nil
         }
         do throws(RequestFailure) {

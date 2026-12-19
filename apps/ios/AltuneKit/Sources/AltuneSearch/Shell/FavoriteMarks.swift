@@ -41,14 +41,15 @@ final class FavoriteMarks {
 
     func add(_ ref: FavoriteRef, key: FavoriteKey) async -> FavoriteAdded {
         await writes.write(key) { _ in
-            show(key, isOn: true)
+            let heart = HeartWrite.add
+            show(key, isOn: heart.shownFirst)
             do throws(RequestFailure) {
                 let outcome = try await favorites.add(ref)
-                show(key, isOn: !outcome.isFull)
+                show(key, isOn: heart.shown(after: outcome))
                 adds = adds.after(outcome, adding: FavoriteEntry(key: key, ref: ref))
                 return .success(outcome)
             } catch {
-                show(key, isOn: false)
+                show(key, isOn: heart.shownOnFailure)
                 return .failure(error)
             }
         }
@@ -56,20 +57,21 @@ final class FavoriteMarks {
 
     func remove(_ ref: FavoriteRef, key: FavoriteKey, showsFirst: Bool) async -> RequestFailure? {
         await writes.write(key) { _ in
-            if showsFirst { show(key, isOn: false) }
+            let heart = HeartWrite.remove(showsFirst: showsFirst)
+            show(key, isOn: heart.shownFirst)
             do throws(RequestFailure) {
                 try await favorites.remove(ref)
-                show(key, isOn: false)
+                show(key, isOn: heart.shown(after: nil))
                 adds = adds.dropping([key])
                 return nil
             } catch {
-                if showsFirst { show(key, isOn: true) }
+                show(key, isOn: heart.shownOnFailure)
                 return error
             }
         }
     }
 
-    private func show(_ key: FavoriteKey, isOn: Bool) {
+    private func show(_ key: FavoriteKey, isOn: Bool?) {
         keys = FavoriteShown.keys(keys, showing: key, isOn: isOn)
     }
 

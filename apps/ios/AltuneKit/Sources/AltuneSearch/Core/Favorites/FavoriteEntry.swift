@@ -101,8 +101,35 @@ package enum FavoriteShown {
     }
 
     package static func keys(
-        _ keys: Set<FavoriteKey>?, showing key: FavoriteKey, isOn: Bool
-    ) -> Set<FavoriteKey> {
-        isOn ? (keys ?? []).union([key]) : (keys ?? []).subtracting([key])
+        _ keys: Set<FavoriteKey>?, showing key: FavoriteKey, isOn: Bool?
+    ) -> Set<FavoriteKey>? {
+        guard let isOn else { return keys }
+        return isOn ? (keys ?? []).union([key]) : (keys ?? []).subtracting([key])
+    }
+}
+
+package enum HeartWrite: Equatable, Sendable {
+    case add
+    case remove(showsFirst: Bool)
+
+    package var shownFirst: Bool? {
+        switch self {
+        case .add: true
+        case .remove(let showsFirst): showsFirst ? false : nil
+        }
+    }
+
+    package func shown(after outcome: FavoriteAddOutcome?) -> Bool {
+        switch self {
+        case .add: outcome != .full
+        case .remove: false
+        }
+    }
+
+    package var shownOnFailure: Bool? {
+        switch self {
+        case .add: false
+        case .remove(let showsFirst): showsFirst ? true : nil
+        }
     }
 }
