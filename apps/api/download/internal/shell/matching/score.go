@@ -12,7 +12,6 @@ import (
 const (
 	identityMin        = 60.0
 	titleOnlyPenalty   = 0.6
-	musicCategory      = "Music"
 	unknownSignalScore = 0.5
 
 	channelWeight  = 0.45
@@ -44,7 +43,7 @@ func score(track RankTrack, c core.AudioCandidate, maxViews int64) entry {
 	signals := metadataSignals{
 		channel:  channelScore(channelClass, c.ChannelFacts),
 		length:   durationScore(track.ExpectedSeconds, c.Duration.Seconds()),
-		category: categoryScore(c.Categories),
+		category: categoryScore(c),
 		views:    viewScore(c.ViewCount, maxViews),
 	}
 	return entry{
@@ -160,8 +159,8 @@ func channelScore(channelClass string, channel core.ChannelFacts) float64 {
 	return otherChannelScore
 }
 
-func categoryScore(categories []string) float64 {
-	if slices.Contains(categories, musicCategory) {
+func categoryScore(c core.AudioCandidate) float64 {
+	if c.IsMarkedMusic {
 		return 1.0
 	}
 	return nonMusicScore

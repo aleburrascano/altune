@@ -40,7 +40,7 @@ func WithChannel(channel string) CandidateOption {
 }
 
 func WithCategories(categories []string) CandidateOption {
-	return func(c *core.AudioCandidate) { c.Categories = categories }
+	return func(c *core.AudioCandidate) { c.IsMarkedMusic = youtube.IsMusic(categories) }
 }
 
 func WithViewCount(views int64) CandidateOption {

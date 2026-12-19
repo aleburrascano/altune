@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"context"
@@ -52,6 +53,9 @@ func TestFind_TheCandidateCarriesWhatThePinnedVideoIs(t *testing.T) {
 	}
 	if got[0].Title != "2021 Vibes" || got[0].Duration.Known() || !slices.Contains(got[0].Artists, "LUCKI") {
 		t.Errorf("candidate = %+v, want the pinned video's own title and no copied length", got[0])
+	}
+	if !got[0].IsMarkedMusic {
+		t.Errorf("candidate = %+v, want it marked as music: every YouTube Music video is", got[0])
 	}
 }
 
@@ -351,4 +355,8 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	contracttest.AudioSourceContract(t, youtubemusic.NewSource(&recordingFetcher{}, observedFixture(t, "88oFlVnMEsc")), pinnedTo("remember them days", "88oFlVnMEsc"))
 }

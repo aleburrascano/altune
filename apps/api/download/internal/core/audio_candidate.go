@@ -29,7 +29,7 @@ type AudioCandidate struct {
 	SourceKey             string
 	Channel               string
 	ChannelFacts          ChannelFacts
-	Categories            []string
+	IsMarkedMusic         bool
 	ViewCount             int64
 	Source                SourceName
 	Explicit              bool

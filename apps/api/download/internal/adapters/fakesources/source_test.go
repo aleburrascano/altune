@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/fakesources"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/childprocess"
@@ -208,4 +209,11 @@ func findOne(t *testing.T, s ports.AudioSource, req core.FindRequest) core.Audio
 		t.Fatalf("found %v err %v, want one candidate", found, err)
 	}
 	return found[0]
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	req := core.FindRequest{Title: "Song", Artist: "Artist", Duration: music.KnownTrackLength(180)}
+	for _, source := range []ports.AudioSource{fakesources.NewArtTrackSource(fixtureClip), fakesources.NewUploadSource(fixtureClip)} {
+		t.Run(string(source.Name()), func(t *testing.T) { contracttest.AudioSourceContract(t, source, req) })
+	}
 }

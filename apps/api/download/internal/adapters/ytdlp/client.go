@@ -420,14 +420,14 @@ type Entry struct {
 
 func CandidateFromEntry(e Entry) core.AudioCandidate {
 	return core.AudioCandidate{
-		Title:        e.Title,
-		Duration:     e.Duration,
-		URL:          e.WebpageURL,
-		SourceKey:    sourcekey.Of(e.WebpageURL),
-		Channel:      e.Channel,
-		ChannelFacts: youtube.ChannelFactsOf(e.Channel),
-		Categories:   e.Categories,
-		ViewCount:    e.ViewCount,
-		Kind:         core.KindUpload,
+		Title:         e.Title,
+		Duration:      e.Duration,
+		URL:           e.WebpageURL,
+		SourceKey:     sourcekey.Of(e.WebpageURL),
+		Channel:       e.Channel,
+		ChannelFacts:  youtube.ChannelFactsOf(e.Channel),
+		IsMarkedMusic: youtube.IsMusic(e.Categories),
+		ViewCount:     e.ViewCount,
+		Kind:          core.KindUpload,
 	}
 }

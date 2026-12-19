@@ -81,7 +81,7 @@ func CandidateForWatch(videoID youtube.VideoID, observed ytmsearch.Watch, pinned
 		Explicit:              observed.Explicit,
 		URL:                   videoID.MusicWatchURL(),
 		SourceKey:             sourcekey.Of(videoID.MusicWatchURL()),
-		Categories:            []string{"Music"},
+		IsMarkedMusic:         true,
 		Kind:                  kind,
 		ObservedOfficialVideo: observed.Type == ytmsearch.VideoTypeOfficialVideo,
 	}

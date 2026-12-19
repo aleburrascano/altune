@@ -3,6 +3,7 @@ package ytdlp_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/ytdlp"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
@@ -397,4 +398,11 @@ func TestNewClient_RefusesAMissingClockOrSleeper(t *testing.T) {
 	if s, err := ytdlp.NewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, nil); s != nil || !errors.Is(err, ytdlp.ErrSleeperRequired) {
 		t.Errorf("nil sleeper: got (%v, %v), want ErrSleeperRequired", s, err)
 	}
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	t.Parallel()
+	installSearch(t, `echo '{"title":"Song","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":200}'`)
+	client := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep)
+	contracttest.AudioSourceContract(t, ytdlp.NewSource(client), findRequest())
 }

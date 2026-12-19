@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/adapters/ytmsearch"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"context"
@@ -297,8 +298,8 @@ func TestSource_TheArtTrackCarriesNoPlaceholderText(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("candidates = %v, want 1", got)
 	}
-	if got[0].Channel != "" || len(got[0].Categories) != 0 {
-		t.Errorf("art track has channel %q and categories %q, want neither: ytmsearch observes no channel", got[0].Channel, got[0].Categories)
+	if got[0].Channel != "" || got[0].IsMarkedMusic {
+		t.Errorf("art track has channel %q and music mark %v, want neither: ytmsearch observes no channel", got[0].Channel, got[0].IsMarkedMusic)
 	}
 }
 
@@ -309,4 +310,9 @@ func TestSource_AFeaturingBracketIsACreditNotATitle(t *testing.T) {
 	if got := find(t, []ytmsearch.Song{song}, req); len(got) != 1 {
 		t.Fatalf("candidates = %v, want the featuring art track taken as a strong hit", got)
 	}
+}
+
+func TestSource_AudioSourceContract(t *testing.T) {
+	search := &fakeSongSearch{songs: []ytmsearch.Song{atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true)}}
+	contracttest.AudioSourceContract(t, ytmsearch.NewSource(search, &recordingDownloader{}), vibesRequest)
 }
