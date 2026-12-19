@@ -16,7 +16,7 @@ const lease = time.Minute
 
 func newQueue() (*memory.Queue, *clocktest.Manual) {
 	c := clocktest.NewManual(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	return memory.NewQueue(nil, c.Now), c
+	return memory.NewQueueOfAnyTrack(nil, c.Now), c
 }
 
 func enqueueNow(t *testing.T, q *memory.Queue, trackID ids.TrackId) {
@@ -156,13 +156,13 @@ func TestQueue_ReleaseWithADelayIsClaimableOnlyOnceTheClockPassesIt(t *testing.T
 	}
 }
 
-func TestQueue_ReleaseOfAnUnknownTrackIsAnErrorButNotALostLease(t *testing.T) {
+func TestQueue_ReleaseOfATrackNeverEnqueuedIsALostLease(t *testing.T) {
 	q, _ := newQueue()
 
 	err := q.Release(t.Context(), ids.NewTrackId(), 1, 0)
 
-	if err == nil || errors.Is(err, core.ErrLeaseLost) {
-		t.Errorf("Release of a track never enqueued = %v, want a not-found error", err)
+	if !errors.Is(err, core.ErrLeaseLost) {
+		t.Errorf("Release of a track never enqueued = %v, want ErrLeaseLost", err)
 	}
 }
 
@@ -197,8 +197,8 @@ func TestQueue_SettleRemovesTheJob(t *testing.T) {
 	c.Advance(2 * lease)
 	wantNothingToClaim(t, q, "after Settle")
 	wantDepth(t, q, queueDepth{0, 0})
-	if err := q.Release(ctx, trackID, job.ClaimNumber, 0); err == nil || errors.Is(err, core.ErrLeaseLost) {
-		t.Errorf("Release after Settle = %v, want the not-found error of a removed job", err)
+	if err := q.Release(ctx, trackID, job.ClaimNumber, 0); !errors.Is(err, core.ErrLeaseLost) {
+		t.Errorf("Release after Settle = %v, want ErrLeaseLost", err)
 	}
 	if err := q.Settle(ctx, trackID, job.ClaimNumber); err != nil {
 		t.Errorf("a second Settle = %v, want nil: settling a removed job is a no-op", err)
@@ -275,7 +275,7 @@ func TestQueue_RememberUserNamesTheOwnerOfAJobAlreadyQueued(t *testing.T) {
 
 func TestQueue_EnqueueWakesTheWorkersWithoutBlockingOnAFullWakeChannel(t *testing.T) {
 	wake := make(chan struct{}, 1)
-	q := memory.NewQueue(wake, clock.Now)
+	q := memory.NewQueueOfAnyTrack(wake, clock.Now)
 	ctx := t.Context()
 	trackID := ids.NewTrackId()
 
@@ -549,6 +549,7 @@ type contractQueue struct {
 
 func (q contractQueue) AddTrack(_ *testing.T, userID ids.UserId) ids.TrackId {
 	trackID := ids.NewTrackId()
+	q.Queue.AddTrack(trackID)
 	q.RememberUser(trackID, userID)
 	return trackID
 }

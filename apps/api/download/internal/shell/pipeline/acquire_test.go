@@ -848,7 +848,7 @@ func retryWith(t *testing.T, prepare func(*memory.RejectionRepo, ids.TrackId), u
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)
-	rejections := memory.NewRejectionRepo(clock.Now)
+	rejections := memory.NewRejectionRepo(clock.Now, track.ID)
 	prepare(rejections, track.ID)
 	searcher := &downloadtest.FakeAudioSearcher{DownloadErr: errors.New("boom")}
 	for _, u := range urls {
@@ -891,7 +891,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 	short.Duration = music.KnownTrackLength(30)
 	downloaded := namedCandidate(otherURL)
 	searcher := &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{short, downloaded}, DownloadPath: audio}
-	store := memory.NewRejectionRepo(clock.Now)
+	store := memory.NewRejectionRepo(clock.Now, track.ID)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(store), withServiceProber(&queueProber{durations: []float64{30}}))
 
@@ -924,7 +924,7 @@ func retryOnALength(t *testing.T, prior []core.PriorRejection, urls ...string) (
 	for _, u := range urls {
 		searcher.Results = append(searcher.Results, namedCandidate(u))
 	}
-	store := memory.NewRejectionRepo(clock.Now)
+	store := memory.NewRejectionRepo(clock.Now, track.ID)
 	store.Seed(track.ID, prior...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(store), withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: runMBID}}))
@@ -984,7 +984,7 @@ func TestExecute_RecordsTheBasisWithEachLastingRejection(t *testing.T) {
 	track := queuedTrack(t, ledger, userId)
 	track = withCatalogLength(t, ledger, track, recordedLength)
 	searcher := &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{namedCandidate(otherURL)}, DownloadPath: audio}
-	store := memory.NewRejectionRepo(clock.Now)
+	store := memory.NewRejectionRepo(clock.Now, track.ID)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(store), withServiceProber(&queueProber{durations: []float64{30}}), withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: runMBID}}))
 
@@ -1029,7 +1029,7 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 		))
 	}
 	searcher := &downloadtest.FakeAudioSearcher{Results: results, DownloadErr: errors.New("boom")}
-	rejections := memory.NewRejectionRepo(clock.Now)
+	rejections := memory.NewRejectionRepo(clock.Now, track.ID)
 	rejections.Seed(track.ID, priorRejectionsOnTheRunsBasis(drmURL)...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store, withServiceRejections(rejections))
 
@@ -1627,7 +1627,7 @@ func TestExecuteReplace_AnOutageWithOnlyTheCurrentFileLeftIsSourceUnavailableAnd
 			),
 		},
 	}
-	rejections := memory.NewRejectionRepo(clock.Now)
+	rejections := memory.NewRejectionRepo(clock.Now, trackId)
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
 		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
 		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
@@ -1939,7 +1939,7 @@ func retryWithBasis(t *testing.T, catalogLength float64, identity core.ResolvedR
 	for _, u := range urls {
 		searcher.Results = append(searcher.Results, namedCandidate(u))
 	}
-	rejections := memory.NewRejectionRepo(clock.Now)
+	rejections := memory.NewRejectionRepo(clock.Now, track.ID)
 	rejections.Seed(track.ID, prior...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(rejections), withServiceResolver(&stubResolver{identity: identity}))
@@ -2050,7 +2050,7 @@ func TestExecuteReplace_RetriesAPriorRejectionJudgedOnAnotherLength(t *testing.T
 		))
 	}
 	searcher := &downloadtest.FakeAudioSearcher{Results: results, DownloadErr: errors.New("boom")}
-	rejections := memory.NewRejectionRepo(clock.Now)
+	rejections := memory.NewRejectionRepo(clock.Now, track.ID)
 	rejections.Seed(track.ID, priorRejectionOn(drmURL, &core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID})...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store,
 		withServiceRejections(rejections), withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: runMBID}}))
@@ -2791,7 +2791,7 @@ const recklessDRMURL = "https://music.youtube.com/watch?v=drmCopyIOLx"
 func TestRerecording_EachPassRemembersItsRejectionsOnItsOwnBasis(t *testing.T) {
 	for _, sources := range []*itsOnlyLoveSources{{}, {rerecordingBroken: true}} {
 		golden := seedItsOnlyLove(t, 0, nil)
-		rejections := memory.NewRejectionRepo(clock.Now)
+		rejections := memory.NewRejectionRepo(clock.Now, golden.trackId)
 		svc := golden.service(sources, findsGoldenRerecording(), withServiceRejections(rejections))
 
 		_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: pipeline.MaxAcquisitionAttempts})
@@ -2812,7 +2812,7 @@ func TestRerecording_EachPassRemembersItsRejectionsOnItsOwnBasis(t *testing.T) {
 func TestRerecording_AFailedSecondPassLeavesTheOriginalsRecordsAsIfNoSecondPassRan(t *testing.T) {
 	recordedWith := func(finder *stubRerecordingFinder) []core.CandidateRejectionRecord {
 		golden := seedItsOnlyLove(t, 0, nil)
-		rejections := memory.NewRejectionRepo(clock.Now)
+		rejections := memory.NewRejectionRepo(clock.Now, golden.trackId)
 		svc := golden.service(&itsOnlyLoveSources{rerecordingBroken: true}, finder, withServiceRejections(rejections))
 
 		_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: pipeline.MaxAcquisitionAttempts})

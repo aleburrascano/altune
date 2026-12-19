@@ -16,6 +16,7 @@ const outcomeSignalBuffer = 8
 type OutcomeRepo struct {
 	mu        sync.Mutex
 	now       clock.Func
+	tracks    map[ids.TrackId]bool
 	recorded  []core.AcquisitionOutcome
 	err       error
 	hang      time.Duration
@@ -27,13 +28,26 @@ type OutcomeRepo struct {
 
 var _ ports.OutcomeRecorder = (*OutcomeRepo)(nil)
 
-func NewOutcomeRepo(now clock.Func) *OutcomeRepo {
+func NewOutcomeRepo(now clock.Func, tracks ...ids.TrackId) *OutcomeRepo {
 	return &OutcomeRepo{
 		now:       now,
+		tracks:    trackSet(tracks),
 		calls:     make(chan core.AcquisitionOutcome, outcomeSignalBuffer),
 		deadlines: make(chan time.Duration, outcomeSignalBuffer),
 		ctxErrs:   make(chan error, outcomeSignalBuffer),
 	}
+}
+
+func (r *OutcomeRepo) AddTrack(trackID ids.TrackId) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tracks[trackID] = true
+}
+
+func (r *OutcomeRepo) knows(trackID ids.TrackId) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.tracks[trackID]
 }
 
 func (r *OutcomeRepo) FailWith(err error) {
@@ -85,6 +99,9 @@ func (r *OutcomeRepo) Record(ctx context.Context, o core.AcquisitionOutcome) err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if !r.knows(o.TrackID) {
+		return nil
 	}
 	if err := checkOutcome(o); err != nil {
 		return err

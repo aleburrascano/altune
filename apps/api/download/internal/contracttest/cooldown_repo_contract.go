@@ -119,6 +119,12 @@ func contractReservingForATrackThatNeverExistedSaysTheTrackIsMissing(t *testing.
 	}
 }
 
+func contractReleasingForATrackThatNeverExistedIsNotAnError(t *testing.T, s CooldownUnderTest) {
+	if err := s.Release(context.Background(), contractIDs.NewTrackId(), core.CooldownRetry, neverReservedAt); err != nil {
+		t.Errorf("Release = %v, want nil", err)
+	}
+}
+
 func contractReservingAnUnknownKindIsRefused(t *testing.T, s CooldownUnderTest) {
 	if _, ok, _, err := s.Reserve(context.Background(), s.AddTrack(t), "unknown", contractCooldown); ok || !errors.Is(err, core.ErrRowRefused) {
 		t.Errorf("Reserve of an unknown kind = %v, %v, want ErrRowRefused", ok, err)
@@ -143,6 +149,7 @@ var cooldownCases = []struct {
 	{"releasing the current reservation frees the slot", contractReleasingTheCurrentReservationFreesTheSlot},
 	{"releasing a stale reservation leaves the newer one", contractReleasingAStaleReservationLeavesTheNewerOne},
 	{"reserving for a deleted track says the track is missing", contractReservingForADeletedTrackSaysTheTrackIsMissing},
+	{"releasing for a track that never existed is not an error", contractReleasingForATrackThatNeverExistedIsNotAnError},
 	{"reserving for a track that never existed says the track is missing", contractReservingForATrackThatNeverExistedSaysTheTrackIsMissing},
 	{"reserving an unknown kind is refused", contractReservingAnUnknownKindIsRefused},
 	{"releasing what was never reserved is not an error", contractReleasingWhatWasNeverReservedIsNotAnError},

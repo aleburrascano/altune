@@ -266,7 +266,7 @@ func (h panicOnMessage) Handle(ctx context.Context, r slog.Record) error {
 
 func TestScheduler_AJobWhoseCompletionPanicsAfterItIsRecordedIsRecordedOnce(t *testing.T) {
 	logging.UseHandler(t, panicOnMessage{Handler: slog.NewTextHandler(io.Discard, nil), message: "background acquisition failed"})
-	queue := &firstOutcomeQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
+	queue := &firstOutcomeQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
 	scheduler := newTestScheduler(t, failingAcquirer{}, withTestQueue(queue))
 	defer scheduler.Shutdown(t.Context())
 	trackID := ids.NewTrackId()
@@ -321,7 +321,7 @@ func logsOfOneJob(t *testing.T, acquirer interface {
 	t.Helper()
 	var records []slog.Record
 	logging.UseHandler(t, capturedLogs{mu: &sync.Mutex{}, records: &records})
-	queue := &firstOutcomeQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
+	queue := &firstOutcomeQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
 	scheduler := newTestScheduler(t, acquirer, withTestQueue(queue))
 	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
 		t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
@@ -462,7 +462,7 @@ func (a *alwaysPanickingAcquirer) RefuseQueued(ctx context.Context, job core.Acq
 
 func TestScheduler_ATrackThatKeepsPanickingIsRefusedAndSettledWithinABudgetAtTheAttemptCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
+		queue := &callRecordingQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
 		acquirer := &alwaysPanickingAcquirer{}
 		scheduler := newTestScheduler(t, acquirer, withTestQueue(queue))
 		defer scheduler.Shutdown(t.Context())
@@ -492,7 +492,7 @@ func TestScheduler_ATrackThatKeepsPanickingIsRefusedAndSettledWithinABudgetAtThe
 
 func TestScheduler_TheQueueReleaseOfARetryableJobCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), releasedCh: make(chan queueCall, 1)}
+		queue := &callRecordingQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), releasedCh: make(chan queueCall, 1)}
 		scheduler := newTestScheduler(t, retryingAcquirer{}, withTestQueue(queue))
 		defer scheduler.Shutdown(t.Context())
 		ctx := logging.ContextWithCorrelationID(t.Context(), "corr-release")
@@ -535,7 +535,7 @@ func (q *callRecordingQueue) calls() (settles, heartbeats []queueCall) {
 
 func TestScheduler_TheQueueSettleCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
+		queue := &callRecordingQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
 		scheduler := newTestScheduler(t, &recordingAcquirer{}, withTestQueue(queue))
 		defer scheduler.Shutdown(t.Context())
 		ctx := logging.ContextWithCorrelationID(t.Context(), "corr-settle")
@@ -555,7 +555,7 @@ func TestScheduler_TheQueueSettleCarriesTheCorrelationIDAndABudget(t *testing.T)
 
 func TestScheduler_TheHeartbeatCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), beatCh: make(chan queueCall, 8)}
+		queue := &callRecordingQueue{Queue: memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now), beatCh: make(chan queueCall, 8)}
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
 		scheduler := newTestScheduler(t, acquirer,
 			withTestQueue(queue), withTestHeartbeatInterval(time.Second))

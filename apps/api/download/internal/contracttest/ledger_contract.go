@@ -104,6 +104,24 @@ func contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T, l 
 	wantUntouched(t, l, before)
 }
 
+func contractAWriteToATrackThatNeverExistedIsNotFound(t *testing.T, l LedgerUnderTest) {
+	ctx, unknown := context.Background(), contractTrack(core.TrackReady)
+	claim := core.TrackClaim{TrackID: unknown.ID, UserID: unknown.UserId, Number: core.NoClaim}
+
+	for write, err := range map[string]error{
+		"Complete": l.Complete(ctx, claim, core.Completion{AudioRef: contractAudioRef}),
+		"Fail":     l.Fail(ctx, claim, "no_match_found"),
+		"RevertAt": l.RevertAt(ctx, unknown),
+	} {
+		if !errors.Is(err, core.ErrTrackNotFound) {
+			t.Errorf("%s = %v, want ErrTrackNotFound", write, err)
+		}
+	}
+	if err := l.Requeue(ctx, unknown.ID); err != nil {
+		t.Errorf("Requeue = %v, want nil", err)
+	}
+}
+
 func contractAWriteWithNoClaimNumberIsRefusedAndWritesNothing(t *testing.T, l LedgerUnderTest) {
 	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
@@ -185,6 +203,7 @@ var ledgerContractCases = []struct {
 	{"get finds a track only for its owner", contractGetFindsATrackOnlyForItsOwner},
 	{"complete on another owner's track is not found and writes nothing", contractCompleteOnAnotherOwnersTrackIsNotFoundAndWritesNothing},
 	{"fail on another owner's track is not found and writes nothing", contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing},
+	{"a write to a track that never existed is not found, and a requeue of it is no error", contractAWriteToATrackThatNeverExistedIsNotFound},
 	{"a write with no claim number is refused and writes nothing", contractAWriteWithNoClaimNumberIsRefusedAndWritesNothing},
 	{"get reports each status and whether the track is streamable", contractGetReportsEachStatusAndWhetherTheTrackIsStreamable},
 	{"the status rules answer the same table for every status and event", contractTheStatusRulesAnswerTheSameTableForEveryStatusAndEvent},

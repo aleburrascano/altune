@@ -14,14 +14,12 @@ import (
 	"time"
 )
 
-func NewQueueFactory() ports.QueueFactory {
-	return func(wake chan<- struct{}, now clock.Func) ports.DownloadQueue { return NewQueue(wake, now) }
-}
-
 type Queue struct {
 	mu           sync.Mutex
 	jobs         map[ids.TrackId]*job
+	tracks       map[ids.TrackId]bool
 	deleted      map[ids.TrackId]bool
+	anyTrack     bool
 	pendingUsers map[ids.TrackId]ids.UserId
 	wake         chan<- struct{}
 	now          clock.Func
@@ -46,14 +44,31 @@ var (
 	_ ports.UpgradeJobQueue  = (*Queue)(nil)
 )
 
-func NewQueue(wake chan<- struct{}, now clock.Func) *Queue {
+func NewQueue(wake chan<- struct{}, now clock.Func, tracks ...ids.TrackId) *Queue {
 	return &Queue{
 		jobs:         make(map[ids.TrackId]*job),
+		tracks:       trackSet(tracks),
 		deleted:      make(map[ids.TrackId]bool),
 		pendingUsers: make(map[ids.TrackId]ids.UserId),
 		wake:         wake,
 		now:          now,
 	}
+}
+
+func NewQueueOfAnyTrack(wake chan<- struct{}, now clock.Func) *Queue {
+	q := NewQueue(wake, now)
+	q.anyTrack = true
+	return q
+}
+
+func (q *Queue) AddTrack(trackID ids.TrackId) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.tracks[trackID] = true
+}
+
+func (q *Queue) knows(trackID ids.TrackId) bool {
+	return !q.deleted[trackID] && (q.anyTrack || q.tracks[trackID])
 }
 
 func (q *Queue) RememberUser(trackID ids.TrackId, userID ids.UserId) {
@@ -75,7 +90,7 @@ func (q *Queue) DeleteTrack(trackID ids.TrackId) {
 
 func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error {
 	q.mu.Lock()
-	if q.deleted[trackID] {
+	if !q.knows(trackID) {
 		q.mu.Unlock()
 		return fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, core.ErrTrackMissing)
 	}
@@ -283,7 +298,7 @@ func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
 	if !ok {
-		return fmt.Errorf("release acquisition job: track %s not found", trackID)
+		return fmt.Errorf("release acquisition job for track %s: %w", trackID, core.ErrLeaseLost)
 	}
 	if j.claimNumber != claimNumber {
 		return core.ErrLeaseLost
@@ -298,7 +313,10 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	j, ok := q.jobs[trackID]
-	if !ok {
+	switch {
+	case !q.knows(trackID):
+		return fmt.Errorf("settle acquisition job for track %s: %w", trackID, core.ErrLeaseLost)
+	case !ok:
 		return nil
 	}
 	if j.claimNumber != claimNumber {
@@ -334,12 +352,14 @@ func NewUnqueuedTracks(queue *Queue) *UnqueuedTracks {
 func (u *UnqueuedTracks) AddPending(trackID ids.TrackId, userID ids.UserId, startedAt time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	u.queue.AddTrack(trackID)
 	u.pending = append(u.pending, pendingTrack{track: core.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt})
 }
 
 func (u *UnqueuedTracks) AddFailed(trackID ids.TrackId, userID ids.UserId, startedAt time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	u.queue.AddTrack(trackID)
 	u.pending = append(u.pending, pendingTrack{track: core.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt, failed: true})
 }
 

@@ -36,7 +36,9 @@ import (
 
 type memJobQueue = memory.Queue
 
-func newMemJobQueue(wake chan<- struct{}) *memJobQueue { return memory.NewQueue(wake, clock.Now) }
+func newMemJobQueue(wake chan<- struct{}) *memJobQueue {
+	return memory.NewQueueOfAnyTrack(wake, clock.Now)
+}
 
 type emptyLedger struct{ contracttest.Rules }
 
@@ -237,7 +239,7 @@ func scheduleWhileShuttingDown(t *testing.T) (accepted []string, settled map[str
 	t.Helper()
 	svc := newTestAcquirer(&countingLedger{}, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
 	var queueAhead atomic.Int64
-	queue := memory.NewQueue(make(chan struct{}, 1), func() time.Time { return clock.Now().Add(time.Duration(queueAhead.Load())) })
+	queue := memory.NewQueueOfAnyTrack(make(chan struct{}, 1), func() time.Time { return clock.Now().Add(time.Duration(queueAhead.Load())) })
 	scheduler := newTestScheduler(t, svc, withTestWorkers(4),
 		withTestQueue(queue), withTestPollInterval(time.Millisecond))
 
@@ -2550,7 +2552,7 @@ func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFli
 
 func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesNothingPending(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := memory.NewQueue(make(chan struct{}, 1), clock.Now)
+		queue := memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now)
 		scheduler := startedBatchScheduler(t, withTestQueue(queue))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 		for kind, schedule := range map[core.JobKind]func(context.Context, ids.UserId, ids.TrackId) (core.ScheduleOutcome, error){
@@ -2574,7 +2576,7 @@ func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesN
 func TestBackgroundScheduler_ScheduleAll_NamesTheDeletedTrackAndSchedulesTheRest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		gone, kept := unqueuedTrack(), unqueuedTrack()
-		queue := memory.NewQueue(make(chan struct{}, 1), clock.Now)
+		queue := memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now)
 		queue.DeleteTrack(gone.TrackID)
 		scheduler := startedBatchScheduler(t, withTestQueue(queue))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))

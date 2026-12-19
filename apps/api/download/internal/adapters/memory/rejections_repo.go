@@ -25,6 +25,7 @@ type rejectionRow struct {
 type RejectionRepo struct {
 	mu        sync.Mutex
 	now       clock.Func
+	tracks    map[ids.TrackId]bool
 	rows      map[rejectionKey]rejectionRow
 	recorded  []core.CandidateRejectionRecord
 	since     time.Time
@@ -34,8 +35,14 @@ type RejectionRepo struct {
 
 var _ ports.RejectionStore = (*RejectionRepo)(nil)
 
-func NewRejectionRepo(now clock.Func) *RejectionRepo {
-	return &RejectionRepo{now: now, rows: map[rejectionKey]rejectionRow{}}
+func NewRejectionRepo(now clock.Func, tracks ...ids.TrackId) *RejectionRepo {
+	return &RejectionRepo{now: now, tracks: trackSet(tracks), rows: map[rejectionKey]rejectionRow{}}
+}
+
+func (r *RejectionRepo) AddTrack(trackID ids.TrackId) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tracks[trackID] = true
 }
 
 func (r *RejectionRepo) FailActive(err error) {
@@ -53,6 +60,7 @@ func (r *RejectionRepo) FailRecord(err error) {
 func (r *RejectionRepo) Seed(trackID ids.TrackId, prior ...core.PriorRejection) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.tracks[trackID] = true
 	at := r.now()
 	for _, p := range prior {
 		r.rows[rejectionKey{track: trackID.String(), source: p.SourceKey}] = rejectionRow{basis: p.Basis, rejectedAt: at}
@@ -84,6 +92,7 @@ func (r *RejectionRepo) Record(ctx context.Context, recs []core.CandidateRejecti
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	recs = slices.DeleteFunc(slices.Clone(recs), func(rec core.CandidateRejectionRecord) bool { return !r.tracks[rec.TrackID] })
 	if slices.ContainsFunc(recs, func(rec core.CandidateRejectionRecord) bool { return rec.SourceKey == "" }) {
 		return refusedRow("a rejection with no source key")
 	}

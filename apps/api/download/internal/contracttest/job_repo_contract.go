@@ -308,6 +308,34 @@ func contractEnqueuingADeletedTrackSaysTheTrackIsMissing(t *testing.T, q JobQueu
 	wantNothingToClaim(t, q, "after enqueuing a deleted track")
 }
 
+func contractATrackThatNeverExistedIsMissingToEveryEnqueue(t *testing.T, q JobQueueUnderTest) {
+	unknown, kept := contractIDs.NewTrackId(), q.AddTrack(t, contractIDs.NewUserId())
+
+	if err := q.Enqueue(context.Background(), unknown, core.JobKindAcquire, 0); !errors.Is(err, core.ErrTrackMissing) {
+		t.Errorf("Enqueue = %v, want ErrTrackMissing", err)
+	}
+	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{unknown, kept}, core.JobKindAcquire)
+	if err != nil || len(refused) != 1 || !errors.Is(refused[unknown], core.ErrTrackMissing) {
+		t.Errorf("EnqueueAll = %v, %v, want only %s refused with ErrTrackMissing", refused, err, unknown)
+	}
+	if job := claim(t, q); job.TrackID != kept {
+		t.Errorf("Claim = track %s, want the kept one %s", job.TrackID, kept)
+	}
+}
+
+func contractDeletingAClaimedTrackLosesTheLease(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+	held := claim(t, q).ClaimNumber
+	q.DeleteTrack(t, trackID)
+
+	wantLeaseLost(t, "VerifyLease", q.VerifyLease(ctx, trackID, held))
+	wantLeaseLost(t, "Heartbeat", q.Heartbeat(ctx, trackID, held, contractLease))
+	wantLeaseLost(t, "Release", q.Release(ctx, trackID, held, 0))
+	wantLeaseLost(t, "Settle", q.Settle(ctx, trackID, held))
+	wantNothingToClaim(t, q, "after the claimed track was deleted")
+}
+
 func contractEnqueuingAnUnknownKindIsRefused(t *testing.T, q JobQueueUnderTest) {
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
 
@@ -444,6 +472,8 @@ var contractCases = []struct {
 	{"an accepted second enqueue of the same kind takes the latest request's correlation id", contractAnAcceptedSecondEnqueueOfTheSameKindTakesTheLatestRequestsCorrelationID},
 	{"a batch queues every track and names the ones it refuses", contractABatchQueuesEveryTrackAndNamesTheOnesItRefuses},
 	{"enqueuing a deleted track says the track is missing", contractEnqueuingADeletedTrackSaysTheTrackIsMissing},
+	{"a track that never existed is missing to every enqueue", contractATrackThatNeverExistedIsMissingToEveryEnqueue},
+	{"deleting a claimed track loses the lease", contractDeletingAClaimedTrackLosesTheLease},
 	{"a batch names the deleted track and queues the rest", contractABatchNamesTheDeletedTrackAndQueuesTheRest},
 	{"deleting a track takes its queued job away", contractDeletingATrackTakesItsQueuedJobAway},
 	{"a batch of nothing queues nothing", contractABatchOfNothingQueuesNothing},
