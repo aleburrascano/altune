@@ -34,9 +34,9 @@ func TestHandleRetryAcquisition_CooldownSendsRetryAfter(t *testing.T) {
 	router := buildRetryRouter(repo, &retryFakeScheduler{})
 	path := "/tracks/" + track.ID.UUID().String() + "/retry"
 
-	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
+	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
-	assertCooldownRefusal(t, retryServe(t, router, http.MethodPost, path), cooldownWindow)
+	assertCooldownRefusal(t, postTo(t, router, path), cooldownWindow)
 }
 
 func TestHandleReacquire_CooldownSendsRetryAfter(t *testing.T) {
@@ -46,9 +46,9 @@ func TestHandleReacquire_CooldownSendsRetryAfter(t *testing.T) {
 	router := buildReacquireRouter(repo, &reacquireFakeScheduler{})
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
-	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
+	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
-	assertCooldownRefusal(t, retryServe(t, router, http.MethodPost, path), cooldownWindow)
+	assertCooldownRefusal(t, postTo(t, router, path), cooldownWindow)
 }
 
 func TestHandleRetryAcquisition_CooldownRetryAfterIsTimeLeft(t *testing.T) {
@@ -63,10 +63,10 @@ func TestHandleRetryAcquisition_CooldownRetryAfterIsTimeLeft(t *testing.T) {
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
 	path := "/tracks/" + track.ID.UUID().String() + "/retry"
 
-	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
+	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
 	manual.Advance(45*time.Second + 500*time.Millisecond)
 
-	rec := retryServe(t, router, http.MethodPost, path)
+	rec := postTo(t, router, path)
 	assertCooldownActive(t, rec)
 	if got := retryAfterSeconds(t, rec.Header().Get("Retry-After")); got != 15 {
 		t.Errorf("Retry-After = %d, want 15 (time left, rounded up)", got)
@@ -117,11 +117,11 @@ func TestHandleRetryAcquisition_ShuttingDownSurfaces503AndKeepsCooldown(t *testi
 	router := buildRetryRouter(repo, scheduler)
 	path := "/tracks/" + track.ID.UUID().String() + "/retry"
 
-	rec := retryServe(t, router, http.MethodPost, path)
+	rec := postTo(t, router, path)
 	assertShuttingDown(t, rec.Code, rec.Body.Bytes())
 
 	scheduler.refuse = 0
-	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
+	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
 	if len(scheduler.scheduled) != 1 {
 		t.Errorf("scheduled = %d, want 1 (only the post-drain retry queued)", len(scheduler.scheduled))
 	}
@@ -135,11 +135,11 @@ func TestHandleReacquire_ShuttingDownSurfaces503AndKeepsCooldown(t *testing.T) {
 	router := buildReacquireRouter(repo, scheduler)
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
-	rec := retryServe(t, router, http.MethodPost, path)
+	rec := postTo(t, router, path)
 	assertShuttingDown(t, rec.Code, rec.Body.Bytes())
 
 	scheduler.refuse = 0
-	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
+	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
 	if len(scheduler.replaced) != 1 {
 		t.Errorf("replaced = %d, want 1 (only the post-drain reacquire queued)", len(scheduler.replaced))
 	}
@@ -178,7 +178,7 @@ func TestHandleRetryAcquisition_UsesTheInjectedAdmission(t *testing.T) {
 	router.Use(signedInAs(retryTestUserId))
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
 
-	rec := retryServe(t, router, http.MethodPost, "/tracks/"+track.ID.UUID().String()+"/retry")
+	rec := postTo(t, router, "/tracks/"+track.ID.UUID().String()+"/retry")
 
 	retryAssertStatus(t, rec, http.StatusAccepted)
 	if len(scheduler.scheduled) != 1 {
@@ -196,7 +196,7 @@ func TestHandleReacquire_UsesTheInjectedAdmission(t *testing.T) {
 	router.Use(signedInAs(reacquireTestUserId))
 	router.Post("/tracks/{trackId}/reacquire", h.HandleReacquire)
 
-	rec := retryServe(t, router, http.MethodPost, "/tracks/"+track.ID.UUID().String()+"/reacquire")
+	rec := postTo(t, router, "/tracks/"+track.ID.UUID().String()+"/reacquire")
 
 	retryAssertStatus(t, rec, http.StatusAccepted)
 	if len(scheduler.replaced) != 1 {
@@ -288,7 +288,7 @@ func TestHandleReacquire(t *testing.T) {
 			trackId := tt.setup(repo)
 			router := buildReacquireRouter(repo, scheduler)
 
-			rec := retryServe(t, router, http.MethodPost, "/tracks/"+trackId+"/reacquire")
+			rec := postTo(t, router, "/tracks/"+trackId+"/reacquire")
 
 			retryAssertStatus(t, rec, tt.wantStatus)
 
@@ -310,10 +310,10 @@ func TestHandleReacquire_Cooldown(t *testing.T) {
 	router := buildReacquireRouter(repo, scheduler)
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
-	first := retryServe(t, router, http.MethodPost, path)
+	first := postTo(t, router, path)
 	retryAssertStatus(t, first, http.StatusAccepted)
 
-	second := retryServe(t, router, http.MethodPost, path)
+	second := postTo(t, router, path)
 	retryAssertStatus(t, second, http.StatusTooManyRequests)
 
 	if len(scheduler.replaced) != 1 {
@@ -329,9 +329,9 @@ func TestHandleReacquire_CooldownUsesStandardErrorEnvelope(t *testing.T) {
 	router := buildReacquireRouter(repo, scheduler)
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
-	retryAssertStatus(t, retryServe(t, router, http.MethodPost, path), http.StatusAccepted)
+	retryAssertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
-	rec := retryServe(t, router, http.MethodPost, path)
+	rec := postTo(t, router, path)
 	retryAssertStatus(t, rec, http.StatusTooManyRequests)
 
 	var body map[string]any
@@ -424,9 +424,9 @@ func TestHandleRetryAcquisition_TheSchedulerSeesTheRequestsCorrelationID(t *test
 	}
 }
 
-func retryServe(t *testing.T, router chi.Router, method, path string) *httptest.ResponseRecorder {
+func postTo(t *testing.T, router chi.Router, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil)
 	req.Header.Set("Authorization", "Bearer fake-token")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -462,7 +462,7 @@ func TestHandleRetryAcquisition_ALedgerFailureIsA500AndSchedulesNothing(t *testi
 	router.Use(signedInAs(retryTestUserId))
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
 
-	rec := retryServe(t, router, http.MethodPost, "/tracks/"+track.ID.UUID().String()+"/retry")
+	rec := postTo(t, router, "/tracks/"+track.ID.UUID().String()+"/retry")
 
 	retryAssertStatus(t, rec, http.StatusInternalServerError)
 	if len(scheduler.scheduled) != 0 {
@@ -528,7 +528,7 @@ func TestHandleRetryAcquisition(t *testing.T) {
 			trackId := tt.setup(repo)
 			router := buildRetryRouter(repo, scheduler)
 
-			rec := retryServe(t, router, http.MethodPost, "/tracks/"+trackId+"/retry")
+			rec := postTo(t, router, "/tracks/"+trackId+"/retry")
 
 			retryAssertStatus(t, rec, tt.wantStatus)
 
@@ -587,8 +587,8 @@ func TestHandlers_AnotherUsersTrackIsAnsweredExactlyLikeAMissingOne(t *testing.T
 			cooldowns := memory.MustNewCooldownStore(clock.Now)
 			asIntruder, intruderScheduled := route.mount(ledger, cooldowns, intruder)
 
-			missing := retryServe(t, asIntruder, http.MethodPost, "/tracks/"+ids.Real().String()+route.path)
-			theirs := retryServe(t, asIntruder, http.MethodPost, "/tracks/"+track.ID.UUID().String()+route.path)
+			missing := postTo(t, asIntruder, "/tracks/"+ids.Real().String()+route.path)
+			theirs := postTo(t, asIntruder, "/tracks/"+track.ID.UUID().String()+route.path)
 
 			retryAssertStatus(t, theirs, http.StatusNotFound)
 			if theirs.Body.String() != missing.Body.String() || !reflect.DeepEqual(theirs.Header(), missing.Header()) {
@@ -600,7 +600,7 @@ func TestHandlers_AnotherUsersTrackIsAnsweredExactlyLikeAMissingOne(t *testing.T
 			}
 
 			asOwner, ownerScheduled := route.mount(ledger, cooldowns, owner)
-			retryAssertStatus(t, retryServe(t, asOwner, http.MethodPost, "/tracks/"+track.ID.UUID().String()+route.path), http.StatusAccepted)
+			retryAssertStatus(t, postTo(t, asOwner, "/tracks/"+track.ID.UUID().String()+route.path), http.StatusAccepted)
 			if n := ownerScheduled(); n != 1 {
 				t.Errorf("the owner's request scheduled %d jobs, want 1: another user's request must not use up the owner's cooldown", n)
 			}
@@ -629,7 +629,7 @@ func TestHandlers_RefusalsAreProblemDocumentsWithACode(t *testing.T) {
 		for refusalName, want := range refusals {
 			t.Run(routeName+"/"+refusalName, func(t *testing.T) {
 				router, suffix := build()
-				rec := retryServe(t, router, http.MethodPost, "/tracks/"+want.id+"/"+suffix)
+				rec := postTo(t, router, "/tracks/"+want.id+"/"+suffix)
 				retryAssertStatus(t, rec, want.wantStatus)
 				if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
 					t.Errorf("Content-Type = %q, want application/problem+json", ct)
@@ -674,7 +674,7 @@ func TestHandleRetryAcquisition_ALedgerFailureIsLoggedOnceByTheBoundaryWithTheTr
 	router.Use(signedInAs(retryTestUserId))
 	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
 
-	retryServe(t, router, http.MethodPost, "/tracks/"+track.ID.UUID().String()+"/retry")
+	postTo(t, router, "/tracks/"+track.ID.UUID().String()+"/retry")
 
 	records := logRecords(t, out)
 	if len(records) != 1 {
@@ -692,7 +692,7 @@ func TestHandleRetryAcquisition_AMissingTrackIsLoggedOnceByTheBoundaryAsARejecti
 	out := captureDefaultLog(t)
 	router := buildRetryRouter(memory.NewLedger(), &retryFakeScheduler{})
 
-	rec := retryServe(t, router, http.MethodPost, "/tracks/"+ids.Real().String()+"/retry")
+	rec := postTo(t, router, "/tracks/"+ids.Real().String()+"/retry")
 
 	retryAssertStatus(t, rec, http.StatusNotFound)
 	records := logRecords(t, out)

@@ -669,7 +669,7 @@ func TestPostgresJobQueue_PanickedJobRowIsNotClaimableAgainImmediately(t *testin
 	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
 	track := insertPendingTrack(t, pool, clock.Now().Add(-time.Second))
 	acq := &panickingAcquirer{}
-	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, integrationSchedulerPorts(queue),
 		jobs.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -1182,7 +1182,7 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 		t.Fatalf("set run attempts: %v", err)
 	}
 	acq := &panickingAcquirer{}
-	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, integrationSchedulerPorts(queue),
 		jobs.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -1214,7 +1214,7 @@ func TestPostgresJobQueue_APanickingReplaceBelowTheRunCapIsRetriedAfterItsBackof
 		t.Fatalf("Enqueue = %v", err)
 	}
 	acq := &panickingAcquirer{}
-	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, integrationSchedulerPorts(queue),
 		jobs.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -1299,6 +1299,7 @@ func TestPostgresJobQueue_SettledReplaceLeavesNoJobKindBehind(t *testing.T) {
 
 func integrationSchedulerPorts(queue ports.DownloadQueue) jobs.SchedulerPorts {
 	return jobs.SchedulerPorts{
+		Now:                 clock.Now,
 		Queue:               jobs.QueueOf(queue),
 		Upgrades:            jobs.NoUpgradeLane(),
 		Notifier:            memory.NewDatabase(clock.Now).JobNotifier(clock.Sleep),

@@ -40,7 +40,7 @@ func (r *recordingRetentionPruner) Prune(_ context.Context, now time.Time) (int6
 func TestPruneAcquisitionRows_EveryPruneIsGivenTheClocksInstantInUTC(t *testing.T) {
 	outcomes, rejections, events := &recordingRetentionPruner{}, &recordingRetentionPruner{}, &recordingRetentionPruner{}
 
-	if err := jobs.PruneAcquisitionRows(outcomes, rejections, events, atPruneNow)(t.Context()); err != nil {
+	if err := jobs.PruneAcquisitionRows(jobs.AcquisitionRows{Outcomes: outcomes, Rejections: rejections, SentEvents: events}, atPruneNow)(t.Context()); err != nil {
 		t.Fatalf("run error = %v, want nil", err)
 	}
 
@@ -77,7 +77,9 @@ func TestPruneAcquisitionRows_LogsACountOnlyWhenRowsWereRemoved(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
 			logged := pruneLogs(t, func() {
-				err = jobs.PruneAcquisitionRows(stubRetentionPruner{pruned: tc.outcomes}, stubRetentionPruner{pruned: tc.rejections}, stubRetentionPruner{pruned: tc.events}, atPruneNow)(t.Context())
+				err = jobs.PruneAcquisitionRows(jobs.AcquisitionRows{
+					Outcomes: stubRetentionPruner{pruned: tc.outcomes}, Rejections: stubRetentionPruner{pruned: tc.rejections}, SentEvents: stubRetentionPruner{pruned: tc.events},
+				}, atPruneNow)(t.Context())
 			})
 
 			if err != nil {
@@ -105,7 +107,7 @@ func TestPruneAcquisitionRows_EachFailingPruneIsReturnedNamedAndNotLogged(t *tes
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
 			logged := pruneLogs(t, func() {
-				err = jobs.PruneAcquisitionRows(tc.outcomes, tc.rejections, tc.events, atPruneNow)(t.Context())
+				err = jobs.PruneAcquisitionRows(jobs.AcquisitionRows{Outcomes: tc.outcomes, Rejections: tc.rejections, SentEvents: tc.events}, atPruneNow)(t.Context())
 			})
 
 			if !errors.Is(err, boom) || err.Error() != tc.want {

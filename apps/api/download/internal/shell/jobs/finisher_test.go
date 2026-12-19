@@ -27,7 +27,8 @@ func backoffAfterRun(t *testing.T, run int) time.Duration {
 	t.Helper()
 	var delay time.Duration
 	synctest.Test(t, func(t *testing.T) {
-		outcome := runOneJobAs(t, retryingAcquirer{}, downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album"), run)
+		track := downloadtest.PendingTrack(ids.NewUserId(ids.Real()), "Song", "Artist", "Album")
+		outcome := oneJob{acquirer: retryingAcquirer{}, track: track, run: &run}.outcome(t)
 		if !outcome.released {
 			t.Fatalf("run %d: outcome = %+v, want a retryable job released", run, outcome)
 		}

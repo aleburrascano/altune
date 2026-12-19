@@ -16,22 +16,21 @@ type UpgradeScheduler interface {
 }
 
 type ReplacementPlanner struct {
-	store        ports.UpgradeStore
-	scheduler    UpgradeScheduler
-	maxQueued    int
-	retryAfter   time.Duration
-	checkUploads bool
-	lowBitrate   int
-	upgradable   []core.TrackStatus
+	store      ports.UpgradeStore
+	scheduler  UpgradeScheduler
+	settings   PlannerSettings
+	upgradable []core.TrackStatus
 }
 
-func NewReplacementPlanner(store ports.UpgradeStore, scheduler UpgradeScheduler, maxQueued int, retryAfter time.Duration) *ReplacementPlanner {
-	return &ReplacementPlanner{store: store, scheduler: scheduler, maxQueued: maxQueued, retryAfter: retryAfter}
+type PlannerSettings struct {
+	MaxQueued           int
+	RetryAfter          time.Duration
+	CheckUploads        bool
+	LowBitrateFloorKbps int
 }
 
-func (p *ReplacementPlanner) CheckingUploads() *ReplacementPlanner {
-	p.checkUploads = true
-	return p
+func NewReplacementPlanner(store ports.UpgradeStore, scheduler UpgradeScheduler, settings PlannerSettings) *ReplacementPlanner {
+	return &ReplacementPlanner{store: store, scheduler: scheduler, settings: settings}
 }
 
 func (p *ReplacementPlanner) UpgradingFrom(rules ports.StatusRules) *ReplacementPlanner {
@@ -39,20 +38,15 @@ func (p *ReplacementPlanner) UpgradingFrom(rules ports.StatusRules) *Replacement
 	return p
 }
 
-func (p *ReplacementPlanner) RescuingLowBitrate(floorKbps int) *ReplacementPlanner {
-	p.lowBitrate = floorKbps
-	return p
-}
-
 func (p *ReplacementPlanner) PlanNext(ctx context.Context) error {
 	candidates, err := p.store.Candidates(ctx, core.UpgradeSelection{
 		Limit:        1,
 		Generation:   core.PipelineGeneration,
-		RetryAfter:   p.retryAfter,
-		MaxQueued:    p.maxQueued,
-		CheckInPlace: p.checkUploads,
+		RetryAfter:   p.settings.RetryAfter,
+		MaxQueued:    p.settings.MaxQueued,
+		CheckInPlace: p.settings.CheckUploads,
 
-		LowBitrateFloorKbps: p.lowBitrate,
+		LowBitrateFloorKbps: p.settings.LowBitrateFloorKbps,
 		Upgradable:          p.upgradable,
 	})
 	if err != nil {

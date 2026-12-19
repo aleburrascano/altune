@@ -58,8 +58,8 @@ func (r schedulerJobReporter) Stored(file core.StoredFile) {
 	r.log.update(r.trackID, func(j *core.JobRecord) { j.Stored = file })
 }
 
-func (r schedulerJobReporter) Decided(confidence float64, sourceKey string, target, measured float64) {
+func (r schedulerJobReporter) Decided(d core.SourceDecision) {
 	r.log.update(r.trackID, func(j *core.JobRecord) {
-		j.Confidence, j.SourceKey, j.TargetSeconds, j.MeasuredSeconds = confidence, sourceKey, target, measured
+		j.Confidence, j.SourceKey, j.TargetSeconds, j.MeasuredSeconds = d.Confidence, d.SourceKey, d.TargetSeconds, d.MeasuredSeconds
 	})
 }

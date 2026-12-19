@@ -215,7 +215,7 @@ func (m *Module) CheckSources(ctx context.Context) error {
 }
 
 func (m *Module) PruneAcquisitionRows(ctx context.Context) error {
-	return jobs.PruneAcquisitionRows(m.outcomes, m.rejections, m.sentEvents, m.now)(ctx)
+	return jobs.PruneAcquisitionRows(jobs.AcquisitionRows{Outcomes: m.outcomes, Rejections: m.rejections, SentEvents: m.sentEvents}, m.now)(ctx)
 }
 
 func New(ctx context.Context, d Deps) (*Module, error) {
@@ -439,9 +439,10 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	if err != nil {
 		return nil, err
 	}
-	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, d.Now,
+	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc},
 		schedulerPorts(d, ledger, lane, skips, health, tools),
 		jobs.SchedulerSettings{
+			Workers:     cfg.AcquisitionConcurrency,
 			Paused:      cfg.AcquisitionPaused,
 			DrainBudget: time.Duration(cfg.AcquisitionDrainBudgetSeconds) * time.Second,
 		},
@@ -453,11 +454,12 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		d.Now,
 	)
-	planner := jobs.NewReplacementPlanner(upgrades, scheduler, cfg.AcquisitionUpgradeConcurrency, cfg.AcquisitionUpgradeRetryAfter)
-	if fingerprintingOn(cfg) {
-		planner = planner.CheckingUploads()
-	}
-	m.plan = planner.UpgradingFrom(d.Library).RescuingLowBitrate(cfg.AcquisitionLowBitrateFloorKbps).PlanNext
+	m.plan = jobs.NewReplacementPlanner(upgrades, scheduler, jobs.PlannerSettings{
+		MaxQueued:           cfg.AcquisitionUpgradeConcurrency,
+		RetryAfter:          cfg.AcquisitionUpgradeRetryAfter,
+		CheckUploads:        fingerprintingOn(cfg),
+		LowBitrateFloorKbps: cfg.AcquisitionLowBitrateFloorKbps,
+	}).UpgradingFrom(d.Library).PlanNext
 	m.planEvery = jobs.PlanInterval(cfg.AcquisitionUpgradePerHour)
 	return m, nil
 }
@@ -526,6 +528,7 @@ func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks,
 
 func schedulerPorts(d Deps, ledger ports.RequeueRules, lane jobs.UpgradeLane, skips *jobs.VerifySkipCounter, health *matching.FingerprintHealth, tools core.Verification) jobs.SchedulerPorts {
 	return jobs.SchedulerPorts{
+		Now:                 d.Now,
 		Queue:               d.Database.JobQueue(ledger),
 		Upgrades:            lane,
 		Notifier:            d.Database.JobNotifier(d.Sleep),

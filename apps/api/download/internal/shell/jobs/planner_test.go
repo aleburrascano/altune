@@ -38,7 +38,7 @@ func TestPlanner_SchedulesThePickedTrackForTheCurrentGeneration(t *testing.T) {
 	store := picking(core.UpgradeCandidate{TrackID: trackId, UserID: ids.NewUserId(ids.Real()), Grade: "F"})
 	scheduler := &recordingScheduler{}
 
-	if err := jobs.NewReplacementPlanner(store, scheduler, 2, 6*time.Hour).PlanNext(t.Context()); err != nil {
+	if err := jobs.NewReplacementPlanner(store, scheduler, jobs.PlannerSettings{MaxQueued: 2, RetryAfter: 6 * time.Hour}).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -60,7 +60,7 @@ func (upgradableOnly) Upgradable() []core.TrackStatus {
 func TestPlanner_AsksTheStoreForTheStatusesTheRulesCallUpgradable(t *testing.T) {
 	store := picking()
 
-	if err := jobs.NewReplacementPlanner(store, &recordingScheduler{}, 2, time.Hour).UpgradingFrom(upgradableOnly{}).PlanNext(t.Context()); err != nil {
+	if err := jobs.NewReplacementPlanner(store, &recordingScheduler{}, jobs.PlannerSettings{MaxQueued: 2, RetryAfter: time.Hour}).UpgradingFrom(upgradableOnly{}).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -72,7 +72,7 @@ func TestPlanner_AsksTheStoreForTheStatusesTheRulesCallUpgradable(t *testing.T) 
 func TestPlanner_CheckingUploadsAsksTheStoreForUnverifiedUserUploadsToo(t *testing.T) {
 	store := picking()
 
-	if err := jobs.NewReplacementPlanner(store, &recordingScheduler{}, 2, 6*time.Hour).CheckingUploads().PlanNext(t.Context()); err != nil {
+	if err := jobs.NewReplacementPlanner(store, &recordingScheduler{}, jobs.PlannerSettings{MaxQueued: 2, RetryAfter: 6 * time.Hour, CheckUploads: true}).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -85,7 +85,7 @@ func TestPlanner_CheckingUploadsAsksTheStoreForUnverifiedUserUploadsToo(t *testi
 func TestPlanner_SchedulesNothingWhenNothingIsPicked(t *testing.T) {
 	scheduler := &recordingScheduler{}
 
-	if err := jobs.NewReplacementPlanner(picking(), scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
+	if err := jobs.NewReplacementPlanner(picking(), scheduler, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour}).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -98,13 +98,13 @@ func TestPlanner_ReportsAFailedPickOrSchedule(t *testing.T) {
 	pickErr := errors.New("db down")
 	pickFails := memory.NewUpgradeState(clock.Now)
 	pickFails.PickCandidates(nil, pickErr)
-	if err := jobs.NewReplacementPlanner(pickFails, &recordingScheduler{}, 1, time.Hour).PlanNext(t.Context()); !errors.Is(err, pickErr) {
+	if err := jobs.NewReplacementPlanner(pickFails, &recordingScheduler{}, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour}).PlanNext(t.Context()); !errors.Is(err, pickErr) {
 		t.Errorf("PlanNext with a failing pick = %v, want the pick error", err)
 	}
 
 	scheduleErr := errors.New("paused")
 	picks := picking(core.UpgradeCandidate{TrackID: ids.NewTrackId()})
-	if err := jobs.NewReplacementPlanner(picks, &recordingScheduler{err: scheduleErr}, 1, time.Hour).PlanNext(t.Context()); !errors.Is(err, scheduleErr) {
+	if err := jobs.NewReplacementPlanner(picks, &recordingScheduler{err: scheduleErr}, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour}).PlanNext(t.Context()); !errors.Is(err, scheduleErr) {
 		t.Errorf("PlanNext with a failing schedule = %v, want the schedule error", err)
 	}
 }
@@ -113,7 +113,7 @@ func TestPlanner_ASchedulerThatIsPausedIsNotAnError(t *testing.T) {
 	picks := picking(core.UpgradeCandidate{TrackID: ids.NewTrackId()})
 	scheduler := &recordingScheduler{refuse: core.SchedulePaused}
 
-	if err := jobs.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
+	if err := jobs.NewReplacementPlanner(picks, scheduler, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour}).PlanNext(t.Context()); err != nil {
 		t.Errorf("PlanNext while paused = %v, want nil: a paused lane is not a failing job", err)
 	}
 }
@@ -131,7 +131,7 @@ func TestPlanner_ATrackWithAJobInFlightIsSkippedNotAFailure(t *testing.T) {
 	picks := picking(core.UpgradeCandidate{TrackID: ids.NewTrackId()})
 	scheduler := &recordingScheduler{refuse: core.ScheduleJobInFlight}
 
-	if err := jobs.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
+	if err := jobs.NewReplacementPlanner(picks, scheduler, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour}).PlanNext(t.Context()); err != nil {
 		t.Errorf("PlanNext with a job in flight = %v, want nil: the batch goes on", err)
 	}
 }
@@ -139,7 +139,7 @@ func TestPlanner_ATrackWithAJobInFlightIsSkippedNotAFailure(t *testing.T) {
 func TestPlanner_RescuingLowBitrateAsksTheStoreForTheFloor(t *testing.T) {
 	store := picking()
 
-	if err := jobs.NewReplacementPlanner(store, &recordingScheduler{}, 2, 6*time.Hour).RescuingLowBitrate(112).PlanNext(t.Context()); err != nil {
+	if err := jobs.NewReplacementPlanner(store, &recordingScheduler{}, jobs.PlannerSettings{MaxQueued: 2, RetryAfter: 6 * time.Hour, LowBitrateFloorKbps: 112}).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -154,7 +154,7 @@ func TestPlanner_ASchedulerThatIsShuttingDownIsReportedWithItsTrack(t *testing.T
 	picks := picking(core.UpgradeCandidate{TrackID: track})
 	scheduler := &recordingScheduler{refuse: core.ScheduleShuttingDown}
 
-	err := jobs.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context())
+	err := jobs.NewReplacementPlanner(picks, scheduler, jobs.PlannerSettings{MaxQueued: 1, RetryAfter: time.Hour}).PlanNext(t.Context())
 
 	if err == nil || !strings.Contains(err.Error(), track.String()) || !strings.Contains(err.Error(), "shutting down") {
 		t.Errorf("PlanNext while shutting down = %v, want an error naming track %s and the shutdown", err, track)

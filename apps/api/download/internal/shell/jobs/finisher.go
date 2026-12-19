@@ -45,10 +45,6 @@ type jobFinisher struct {
 	outcomeRecords background.Tracker
 }
 
-func newJobFinisher(queue ports.DownloadQueue, pending *pendingTracker, log *jobLog, refuser queueRefuser, outcomes ports.OutcomeRecorder, unit random.Unit, timeout clock.TimeoutFunc) *jobFinisher {
-	return &jobFinisher{queue: queue, pending: pending, log: log, refuser: refuser, outcomes: outcomes, unit: unit, timeout: timeout}
-}
-
 func (f *jobFinisher) releaseWithin(ctx context.Context, job core.Job, delay time.Duration) error {
 	queueCtx, cancel := background.DetachWith(ctx, f.timeout, queueCallBudget)
 	defer cancel()

@@ -72,23 +72,24 @@ func publishingTo(pub events.Publisher) func(*pipeline.StagePorts) {
 	return func(stages *pipeline.StagePorts) { stages.Events = pub }
 }
 
+type oneJob struct {
+	acquirer jobRunner
+	track    memory.LedgerTrack
+	run      *int
+	opts     []any
+}
+
 func runOneJob(t *testing.T, acquirer jobRunner, track memory.LedgerTrack) jobOutcome {
 	t.Helper()
-	return scheduleOnce(t, acquirer, track, nil)
+	return oneJob{acquirer: acquirer, track: track}.outcome(t)
 }
 
-func runOneJobAs(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run int) jobOutcome {
+func (j oneJob) outcome(t *testing.T) jobOutcome {
 	t.Helper()
-	return scheduleOnce(t, acquirer, track, &run)
-}
-
-func scheduleOnce(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run *int, opts ...any) jobOutcome {
-	t.Helper()
-	queue := &firstOutcomeQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
-	opts = append([]any{withTestQueue(queue)}, opts...)
-	scheduler := newTestScheduler(t, acquirer, 1, clock.Now, opts...)
+	queue := &firstOutcomeQueue{Queue: memory.NewQueue(make(chan struct{}, 1), clock.Now), run: j.run, outcome: make(chan jobOutcome, 1)}
+	scheduler := newTestScheduler(t, j.acquirer, append([]any{withTestQueue(queue)}, j.opts...)...)
 	defer scheduler.Shutdown(t.Context())
-	if outcome, err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+	if outcome, err := scheduler.Schedule(t.Context(), j.track.UserId, j.track.ID); err != nil || outcome != core.ScheduleAccepted {
 		t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
 	}
 	return <-queue.outcome
@@ -98,6 +99,7 @@ type schedulerPortsOption func(*jobs.SchedulerPorts)
 
 func testSchedulerPorts() jobs.SchedulerPorts {
 	return jobs.SchedulerPorts{
+		Now:                 clock.Now,
 		Queue:               memory.NewQueueFactory(),
 		Upgrades:            jobs.NoUpgradeLane(),
 		Notifier:            memory.NewDatabase(clock.Now).JobNotifier(clock.Sleep),
@@ -113,7 +115,7 @@ func testSchedulerPorts() jobs.SchedulerPorts {
 	}
 }
 
-func newTestScheduler(t *testing.T, acquirer jobRunner, workers int, now func() time.Time, opts ...any) *jobs.BackgroundAcquisitionScheduler {
+func newTestScheduler(t *testing.T, acquirer jobRunner, opts ...any) *jobs.BackgroundAcquisitionScheduler {
 	wiring := testSchedulerPorts()
 	var settings jobs.SchedulerSettings
 	for _, opt := range opts {
@@ -126,10 +128,18 @@ func newTestScheduler(t *testing.T, acquirer jobRunner, workers int, now func() 
 			panic(fmt.Sprintf("newTestScheduler: unsupported option %T", opt))
 		}
 	}
-	return jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acquirer, workers, now, wiring, settings)
+	return jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acquirer, wiring, settings)
 }
 
 type schedulerSettingsOption func(*jobs.SchedulerSettings)
+
+func withTestWorkers(n int) schedulerSettingsOption {
+	return func(s *jobs.SchedulerSettings) { s.Workers = n }
+}
+
+func withTestNow(now clock.Func) schedulerPortsOption {
+	return func(given *jobs.SchedulerPorts) { given.Now = now }
+}
 
 func withTestPollInterval(d time.Duration) schedulerSettingsOption {
 	return func(s *jobs.SchedulerSettings) { s.PollInterval = d }

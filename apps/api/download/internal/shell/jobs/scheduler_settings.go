@@ -9,6 +9,7 @@ import (
 )
 
 type SchedulerSettings struct {
+	Workers           int
 	Paused            bool
 	DrainBudget       time.Duration
 	LeaseDuration     time.Duration
@@ -16,19 +17,14 @@ type SchedulerSettings struct {
 	PollInterval      time.Duration
 }
 
-type schedulerTimings struct {
-	drainBudget       time.Duration
-	leaseDuration     time.Duration
-	heartbeatInterval time.Duration
-	pollInterval      time.Duration
-}
-
-func schedulerTimingsOf(settings SchedulerSettings) schedulerTimings {
-	return schedulerTimings{
-		drainBudget:       positiveOr(settings.DrainBudget, defaultDrainBudget),
-		leaseDuration:     positiveOr(settings.LeaseDuration, defaultLeaseDuration),
-		heartbeatInterval: positiveOr(settings.HeartbeatInterval, defaultHeartbeatInterval),
-		pollInterval:      positiveOr(settings.PollInterval, defaultPollInterval),
+func (s SchedulerSettings) withDefaults() SchedulerSettings {
+	return SchedulerSettings{
+		Workers:           max(s.Workers, 1),
+		Paused:            s.Paused,
+		DrainBudget:       positiveOr(s.DrainBudget, defaultDrainBudget),
+		LeaseDuration:     positiveOr(s.LeaseDuration, defaultLeaseDuration),
+		HeartbeatInterval: positiveOr(s.HeartbeatInterval, defaultHeartbeatInterval),
+		PollInterval:      positiveOr(s.PollInterval, defaultPollInterval),
 	}
 }
 

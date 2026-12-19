@@ -2,7 +2,6 @@ package jobs_test
 
 import (
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 	"testing"
@@ -32,7 +31,7 @@ func (slowAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
 func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acquirer, 1, clock.Now)
+		scheduler := newTestScheduler(t, acquirer)
 		defer scheduler.Shutdown(t.Context())
 		defer close(acquirer.release)
 		track := ids.NewTrackId()
@@ -56,7 +55,7 @@ func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 func TestStatus_AFinishedJobReportsHowLongItRan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := slowAcquirer{finish: make(chan struct{})}
-		scheduler := newTestScheduler(t, acquirer, 1, clock.Now)
+		scheduler := newTestScheduler(t, acquirer)
 		defer scheduler.Shutdown(t.Context())
 		track := ids.NewTrackId()
 		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), track); err != nil || outcome != core.ScheduleAccepted {
