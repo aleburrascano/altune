@@ -1,0 +1,18 @@
+import AltuneSearch
+import Testing
+
+@Suite("A track played from search keeps the search it was found in")
+struct PlayTrackTests {
+    private func track(searchID: SearchID?) -> PlayTrack {
+        PlayTrack(
+            trackID: "u1", title: "Song", artist: "Daft Punk", artworkURL: nil,
+            durationSeconds: 65, searchID: searchID)
+    }
+
+    @Test("a track takes the search it was found in, and keeps its own when there is none")
+    func foundIn() {
+        #expect(track(searchID: "own").found(in: "page").searchID == "page")
+        #expect(track(searchID: "own").found(in: nil).searchID == "own")
+        #expect(track(searchID: nil).found(in: "page").title == "Song")
+    }
+}

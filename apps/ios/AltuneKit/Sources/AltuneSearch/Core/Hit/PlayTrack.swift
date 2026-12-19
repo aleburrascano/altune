@@ -27,7 +27,7 @@ public struct PlayTrack: Equatable, Sendable {
         self.searchID = searchID
     }
 
-    func found(in searchID: SearchID?) -> PlayTrack {
+    package func found(in searchID: SearchID?) -> PlayTrack {
         PlayTrack(
             trackID: trackID, title: title, artist: artist, artworkURL: artworkURL,
             durationSeconds: durationSeconds, resultSignature: resultSignature,

@@ -3,7 +3,7 @@ public struct VersionRowValue: Equatable, Sendable, Identifiable {
     public let text: String
     public let quality: String?
 
-    init(index: Int, version: UnreleasedVersion) {
+    package init(index: Int, version: UnreleasedVersion) {
         id = "\(index):\(version.title)"
         text = version.label ?? version.title
         quality = version.quality
