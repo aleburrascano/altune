@@ -32,11 +32,43 @@ struct Clean: View {
             Task { await actions.toggle(hit) }
         }
         .disabled(!row.isEnabled)
+        ActionButton(Strings.CheckAgain.action, action: .check, perform: checkAgain)
+            .disabled(view.isLoading)
+        ErrorNotice(message: failure, onRetry: { Task { await model.reload() } }, retryAction: .retry)
+        DetailScaffold(
+            onRetry: retry
+        )
+        ListSection(
+            onRetry: {
+                Task { await model.tracks?.load() }
+            },
+            retryAction: .retry
+        )
+    }
+
+    private func checkAgain() {
+        Task { await model.checkAgain() }
+    }
+
+    private func retry() {
+        Task { await model.retryLoad() }
+    }
+}
+SWIFT
+cat >"$app/Altune/Screens/Search/Notice.swift" <<'SWIFT'
+struct Notice: View {
+    var onRetry: (@MainActor () -> Void)?
+    let action: () -> Void
+    init(onRetry: @escaping @MainActor () -> Void) {}
+    var body: some View {
+        ActionButton(Strings.Retry.action, action: .retry, perform: onRetry)
+        ActionButton(name, perform: action) { label }
+        Inner(onRetry: onRetry)
     }
 }
 SWIFT
 run
-expect 0 "a working button with .disabled( and a button that only shows something pass"
+expect 0 "a working button with .disabled(, a button that only shows something, a retry that shows loading and a forwarded closure pass"
 expect_out "disabled while it runs"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
@@ -54,6 +86,15 @@ run
 expect 1 "a working button with no .disabled( fails"
 expect_out "Bad.swift:3"
 
+bad() { printf '%s\n' "$1" >"$DIR/Bad.swift"; run; expect 1 "$2"; expect_out "Bad.swift:$3"; expect_out "$4"; rm "$DIR/Bad.swift"; }
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        ActionButton(.clear) { Task { await model.clear() } }' '            .disabled(false)' '    }' '}')" "a button disabled with false fails" 3 "ActionButton"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        ActionButton(Strings.Check.action, action: .check, perform: checkAgain)' '    }' '}')" "a button whose action is a name the file does not define fails" 3 "ActionButton"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        ActionButton(Strings.Check.action, action: .check, perform: checkAgain)' '    }' '    private func checkAgain() {' '        Task { await model.checkAgain() }' '    }' '}')" "a button whose named action starts work fails" 3 "ActionButton"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Section(onRetry: { Task { await model.tracks?.refresh() } })' '    }' '}')" "a retry that shows no loading fails" 3 "a retry that shows no loading"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Section(' '            onRetry: {' '                Task { await model.refresh() }' '            }' '        )' '    }' '}')" "a retry over lines that shows no loading fails" 4 "a retry that shows no loading"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Scaffold(onRetry: retry)' '    }' '    private func retry() {' '        Task { await model.refresh() }' '    }' '}')" "a retry function that shows no loading fails" 3 "a retry that shows no loading"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Scaffold(onRetry: retry)' '    }' '}')" "a retry by a name the file does not define fails" 3 "a retry passed by a name"
+
 cat >"$app/Altune/Screens/Components/Bad.swift" <<'SWIFT'
 struct Bad: View {
     var body: some View {
@@ -61,7 +102,7 @@ struct Bad: View {
     }
 }
 SWIFT
-rm "$DIR/Bad.swift"
+rm -f "$DIR/Bad.swift"
 run
 expect 1 "a component that starts a save with no .disabled( fails too"
 expect_out "Components/Bad.swift:3"
