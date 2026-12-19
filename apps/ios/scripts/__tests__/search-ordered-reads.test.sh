@@ -179,6 +179,50 @@ expect 1 "a read stamp built in another Shell file fails"
 expect_out "Bad.swift:3: a read stamp built outside the read queue"
 rm "$DIR/Bad.swift"
 
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func add() async {
+        Task { _ = try? await favorites.add(ref) }
+    }
+}
+SWIFT
+run
+expect 1 "a favourite add fired in a Task fails"
+expect_out "Bad.swift:3: a server write fired in a Task"
+rm "$DIR/Bad.swift"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func save() async {
+        Task.detached {
+            _ = try? await library.addTrack(track)
+        }
+        let saved = try? await library.addTrack(track)
+    }
+}
+SWIFT
+run
+expect 1 "a save sent from a detached Task over several lines fails"
+expect_out "Bad.swift:4: a server write fired in a Task"
+grep -q "Bad.swift:6" <<<"$OUT" && failed "a save outside the Task should pass: $OUT"
+rm "$DIR/Bad.swift"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    private var tickets = ReadTickets()
+
+    func fetch() async {
+        let answer = try? await detail.artistUnreleased(of: source, artistName: name, matching: query)
+        let issued = tickets.issue(asking: query)
+        show(answer, issued)
+    }
+}
+SWIFT
+run
+expect 1 "a ticket stamped after its read fails"
+expect_out "Bad.swift:6: a read stamped after its answer"
+rm "$DIR/Bad.swift"
+
 CORE="$app/AltuneKit/Sources/AltuneSearch/Core"
 mkdir -p "$CORE"
 cat >"$CORE/Stamp.swift" <<'SWIFT'

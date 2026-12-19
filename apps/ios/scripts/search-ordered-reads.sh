@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a tracked .swift file in AltuneKit/Sources outside AltuneSearch/Shell/ReadQueue.swift builds a ReadAsked, so only the queue stamps a read. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a tracked .swift file in AltuneKit/Sources outside AltuneSearch/Shell/ReadQueue.swift builds a ReadAsked, so only the queue stamps a read; or when a server write (add, remove, addTrack, retryDownload) runs inside a Task block, so it can land after its mark, or a function takes its ticket's stamp after a server read, so the stamp comes after the answer. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -53,13 +53,18 @@ FNR == NR {
   gsub(/self[?]?[.]/, "", probe)
   if (probe ~ /[A-Za-z_][A-Za-z0-9_]*[?]?[.](search|suggest|history|unreleased|albumTracks|relatedTracks|artistContent|artistUnreleased|libraryTracks|releaseYear|guestArtists|list)[(]/) {
     np++; pline[np] = FNR; ptext[np] = line; pfunc[np] = cur; pdirect[np] = here
+    if (cur != "") answered[cur] = 1
   }
+  if (cur != "" && answered[cur] && line ~ /[.]issue[(]asking:/) printf "%d: a read stamped after its answer: %s\n", FNR, line
+  if (line ~ /(^|[^A-Za-z0-9_])Task([.]detached)?[ ]*[{]/) { tsp++; tdepth[tsp] = depth }
+  if (tsp > 0 && (probe ~ /(favorites|library)[?]?[.](add|remove)[(]/ || probe ~ /[.](addTrack|retryDownload)[(]/)) printf "%d: a server write fired in a Task, so it can land after its mark: %s\n", FNR, line
   if (opens) { rsp++; rdepth[rsp] = depth; rparen[rsp] = paren; risen[rsp] = 0 }
   o = gsub(/[{]/, "{", line); c = gsub(/[}]/, "}", line)
   po = gsub(/[(]/, "(", line); pc = gsub(/[)]/, ")", line)
   depth += o - c
   paren += po - pc
   if (rsp > 0 && depth > rdepth[rsp]) risen[rsp] = 1
+  while (tsp > 0 && depth <= tdepth[tsp]) tsp--
   while (rsp > 0 && risen[rsp] && depth <= rdepth[rsp]) rsp--
   if (rsp > 0 && !risen[rsp] && paren <= rparen[rsp]) rsp--
   if (fsp > 0 && depth > fdepth[fsp]) fopen[fsp] = 1
