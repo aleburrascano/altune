@@ -36,11 +36,7 @@ func NewCooldownStore(now clock.Func, tracks ...ids.TrackId) (*CooldownStore, er
 	if now == nil {
 		return nil, fmt.Errorf("NewCooldownStore: %w", ErrCooldownClockRequired)
 	}
-	s := &CooldownStore{now: now, admittedAt: map[cooldownKey]time.Time{}, tracks: map[ids.TrackId]bool{}}
-	for _, id := range tracks {
-		s.AddTrack(id)
-	}
-	return s, nil
+	return &CooldownStore{now: now, admittedAt: map[cooldownKey]time.Time{}, tracks: trackSet(tracks)}, nil
 }
 
 func MustNewCooldownStore(now clock.Func, tracks ...ids.TrackId) *CooldownStore {

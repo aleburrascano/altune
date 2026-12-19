@@ -64,7 +64,11 @@ func (l *TrackLedger) settleUpgradeState(ctx context.Context, claim core.TrackCl
 	if _, err := l.library.Get(ctx, claim.TrackID, claim.UserID); err != nil {
 		return fmt.Errorf("get track: %w", err)
 	}
-	if err := l.state.SettleAcquisition(ctx, claim.TrackID, claim.Number, core.UpgradeSettlement{RejectedSourceKeys: c.RejectedSourceKeys, Evidence: evidence}); err != nil {
+	err := l.state.SettleAcquisition(ctx, claim.TrackID, claim.Number, core.UpgradeSettlement{RejectedSourceKeys: c.RejectedSourceKeys, Evidence: evidence})
+	if errors.Is(err, core.ErrTrackMissing) {
+		return fmt.Errorf("settle upgrade state: %w: %w", core.ErrTrackNotFound, err)
+	}
+	if err != nil {
 		return fmt.Errorf("settle upgrade state: %w", err)
 	}
 	return nil

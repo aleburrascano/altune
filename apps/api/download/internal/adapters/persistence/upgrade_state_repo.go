@@ -27,6 +27,13 @@ func NewPostgresUpgradeStore(pool *pgxpool.Pool) *PostgresUpgradeStore {
 	return &PostgresUpgradeStore{pool: pool}
 }
 
+func trackWriteError(op string, err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("%s: %w", op, core.ErrTrackMissing)
+	}
+	return storeError(op, err)
+}
+
 const upgradeCandidatesSQL = `
 SELECT t.id, t.user_id, COALESCE(t.grade, $9::text)
 FROM library_track_acquisition t
@@ -136,7 +143,7 @@ func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.Trac
 	err := s.pool.QueryRow(ctx, noteUpgradeAttemptSQL,
 		trackID.UUID(), attempt.RejectedSourceKey, counted, core.MaxRejectedSourceKeys, attempt.Outcome).Scan(&tries)
 	if err != nil {
-		return 0, storeError("note upgrade attempt", err)
+		return 0, trackWriteError("note upgrade attempt", err)
 	}
 	return tries, nil
 }
@@ -199,7 +206,7 @@ func (s *PostgresUpgradeStore) NoteInPlaceError(ctx context.Context, trackID ids
 
 	var errCount int
 	if err := s.pool.QueryRow(ctx, noteInPlaceErrorSQL, trackID.UUID()).Scan(&errCount); err != nil {
-		return 0, storeError("note in-place failure", err)
+		return 0, trackWriteError("note in-place failure", err)
 	}
 	return errCount, nil
 }
@@ -266,7 +273,7 @@ func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID id
 		}
 		var existing []string
 		if err := tx.QueryRow(ctx, lockUpgradeStateSQL, trackID.UUID()).Scan(&existing); err != nil {
-			return storeError("lock upgrade state", err)
+			return trackWriteError("lock upgrade state", err)
 		}
 		merged := core.AppendRejectedSourceKeys(existing, settlement.RejectedSourceKeys)
 		if merged == nil {

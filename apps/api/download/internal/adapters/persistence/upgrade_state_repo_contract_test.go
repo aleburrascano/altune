@@ -21,6 +21,11 @@ func (s trackedUpgradeState) AddTrack(t *testing.T) ids.TrackId {
 	return insertFailedTrackForUser(t, s.pool, ids.NewUserId(ids.Real()))
 }
 
+func (s trackedUpgradeState) DeleteTrack(t *testing.T, trackID ids.TrackId) {
+	t.Helper()
+	deleteTrack(t, s.pool, trackID)
+}
+
 func (s trackedUpgradeState) SeedEvidence(t *testing.T, trackID ids.TrackId, evidence json.RawMessage) {
 	t.Helper()
 	_, err := s.pool.Exec(t.Context(),

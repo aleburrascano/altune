@@ -18,6 +18,7 @@ type UpgradeStateRepoUnderTest interface {
 	NoteAttempt(ctx context.Context, trackID ids.TrackId, attempt core.UpgradeAttempt) (int, error)
 	GiveUp(ctx context.Context, trackID ids.TrackId, generation int, reason string) error
 	AddTrack(t *testing.T) ids.TrackId
+	DeleteTrack(t *testing.T, trackID ids.TrackId)
 	SeedEvidence(t *testing.T, trackID ids.TrackId, evidence json.RawMessage)
 }
 
@@ -100,6 +101,9 @@ var upgradeStateRepoContractCases = []struct {
 	{"an in-place state with no basis and no bit error rate leaves them out", contractAnInPlaceStateWithoutBasisLeavesItOut},
 	{"in-place failures are counted and stamp when the track was tried", contractInPlaceErrorsAreCountedAndStamped},
 	{"settling with no claim number is refused and keeps nothing", contractSettlingWithNoClaimNumberIsRefused},
+	{"a write that answers is refused for a track that never existed, and keeps nothing", contractAWriteThatAnswersIsRefusedForATrackThatNeverExisted},
+	{"a write that answers is refused for a deleted track, and its state is gone", contractAWriteThatAnswersIsRefusedForADeletedTrack},
+	{"a write with no answer changes nothing for a track that never existed", contractAWriteWithNoAnswerChangesNothingForATrackThatNeverExisted},
 	{"state belongs to its own track", contractUpgradeStateBelongsToItsOwnTrack},
 }
 
@@ -265,6 +269,50 @@ func contractSettlingWithNoClaimNumberIsRefused(t *testing.T, repo UpgradeStateR
 	if keys := track.state(t).RejectedSourceKeys; len(keys) != 0 {
 		t.Errorf("rejected keys = %v, want none kept", keys)
 	}
+}
+
+func (u upgradeTrack) wantEveryAnsweringWriteRefused(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	_, attemptErr := u.repo.NoteAttempt(ctx, u.id, core.UpgradeAttempt{CountsAsTry: true, RejectedSourceKey: "yt:a"})
+	_, inPlaceErr := u.repo.NoteInPlaceError(ctx, u.id)
+	settleErr := u.repo.SettleAcquisition(ctx, u.id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a"}, Evidence: core.KeepEvidence})
+	for write, err := range map[string]error{"NoteAttempt": attemptErr, "NoteInPlaceError": inPlaceErr, "SettleAcquisition": settleErr} {
+		if !errors.Is(err, core.ErrTrackMissing) {
+			t.Errorf("%s = %v, want ErrTrackMissing", write, err)
+		}
+	}
+	u.wantNoState(t)
+}
+
+func (u upgradeTrack) wantNoState(t *testing.T) {
+	t.Helper()
+	if got := u.state(t); len(got.RejectedSourceKeys) != 0 || len(upgradeEvidenceKeys(t, got)) != 0 {
+		t.Errorf("State = %+v, want none kept for a track that does not exist", got)
+	}
+}
+
+func contractAWriteThatAnswersIsRefusedForATrackThatNeverExisted(t *testing.T, repo UpgradeStateRepoUnderTest) {
+	upgradeTrack{repo: repo, id: contractIDs.NewTrackId()}.wantEveryAnsweringWriteRefused(t)
+}
+
+func contractAWriteThatAnswersIsRefusedForADeletedTrack(t *testing.T, repo UpgradeStateRepoUnderTest) {
+	track := newUpgradeTrack(t, repo)
+	track.noteAttempt(t, core.UpgradeAttempt{CountsAsTry: true, RejectedSourceKey: "yt:a"})
+	repo.DeleteTrack(t, track.id)
+
+	track.wantEveryAnsweringWriteRefused(t)
+}
+
+func contractAWriteWithNoAnswerChangesNothingForATrackThatNeverExisted(t *testing.T, repo UpgradeStateRepoUnderTest) {
+	unknown := upgradeTrack{repo: repo, id: contractIDs.NewTrackId()}
+
+	if err := repo.GiveUp(context.Background(), unknown.id, 3, "nothing better"); err != nil {
+		t.Errorf("GiveUp = %v, want nil", err)
+	}
+	unknown.recordInPlaceState(t, core.InPlaceRecord{Generation: 2, Basis: "acoustid"})
+
+	unknown.wantNoState(t)
 }
 
 func contractUpgradeStateBelongsToItsOwnTrack(t *testing.T, repo UpgradeStateRepoUnderTest) {

@@ -8,9 +8,12 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -49,28 +52,6 @@ func TestExecuteReplace_SwapsTheServingFileForTheOneItStored(t *testing.T) {
 	}
 	if !served.store.holds(*got.AudioRef) {
 		t.Errorf("the store does not hold %q, the file the track now serves", *got.AudioRef)
-	}
-}
-
-type vanishingLedger struct{ *memory.Ledger }
-
-func (vanishingLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
-	return core.ErrTrackNotFound
-}
-
-func TestExecute_ATrackGoneAtTheCommitFailsTheRunAsAcquisitionFailed(t *testing.T) {
-	track := pendingBlindingLights()
-	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	svc := mustAcquisitionServices(vanishingLedger{ledger}, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}),
-		&objectStore{objects: map[string]string{}}, scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
-
-	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
-
-	if err == nil || !strings.Contains(err.Error(), "track not found for update") {
-		t.Fatalf("Execute = %v, want the update step's track-not-found failure", err)
-	}
-	if code := persistedCode(t, ledger, track.ID); code != music.FailureAcquisitionFailed {
-		t.Errorf("persisted failure code = %q, want %q: failure_reason is stored and shown to the client", code, music.FailureAcquisitionFailed)
 	}
 }
 
@@ -264,5 +245,40 @@ func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 				t.Errorf("stored source URL = %v, want %q, the file the run kept", got.AudioSourceURL, tc.want)
 			}
 		})
+	}
+}
+
+type deletedTrackLedger struct{ *memory.Ledger }
+
+func (deletedTrackLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
+	return core.ErrTrackNotFound
+}
+
+func (deletedTrackLedger) Fail(context.Context, core.TrackClaim, string) error {
+	return core.ErrTrackNotFound
+}
+
+func TestExecute_ATrackDeletedAtTheCommitEndsTheRunAsALostLeaseWithNoErrorAndNoFailureEvent(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelInfo)
+	track, published := pendingBlindingLights(), &publisher{}
+	store := &objectStore{objects: map[string]string{}}
+	stages := noStages()
+	stages.Events = published
+	svc := mustAcquisitionServices(deletedTrackLedger{memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})}, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}),
+		store, scratchfiles.New(), downloadtest.VerificationPorts(), stages)
+
+	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+
+	if !errors.Is(err, core.ErrLeaseLost) || !strings.Contains(err.Error(), "track not found for update") {
+		t.Errorf("Execute = %v, want ErrLeaseLost from the update step: the claim went with the track", err)
+	}
+	if len(store.objects) != 0 {
+		t.Errorf("objects = %v, want the new file rolled back", store.objects)
+	}
+	if unexpected := errorsBesidesTheStep(logs.String()); unexpected != "" {
+		t.Errorf("logged %q, want no error but the step's own: a deleted track is an expected end", unexpected)
+	}
+	if published.published != 1 {
+		t.Errorf("published %d events, want only the start", published.published)
 	}
 }

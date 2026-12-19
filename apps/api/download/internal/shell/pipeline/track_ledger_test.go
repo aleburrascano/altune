@@ -36,7 +36,7 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 		seed(&snapshot)
 	}
 	library := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: snapshot})
-	state := memory.NewUpgradeState(clock.Now)
+	state := memory.NewUpgradeState(clock.Now, snapshot.ID)
 	ledger, err := pipeline.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state, evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 	user := ids.NewUserId(ids.Real())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: id, UserId: user, Status: core.TrackPending}}), accepts: true}
-	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(clock.Now), evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(clock.Now, id), evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,5 +232,19 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 
 	if len(snap.RejectedSourceKeys) != 1 || snap.RejectedSourceKeys[0] != "bad" {
 		t.Errorf("rejected keys = %v, want the settled key read back through the memory state", snap.RejectedSourceKeys)
+	}
+}
+
+func TestCompleteOfATrackDeletedBeforeItsStateIsSettledIsNotFound(t *testing.T) {
+	f := newLedgerFixture(t, true, nil)
+	f.state.DeleteTrack(f.id)
+
+	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: 1}, core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+
+	if !errors.Is(err, core.ErrTrackNotFound) {
+		t.Errorf("Complete = %v, want ErrTrackNotFound, as when the track is gone a moment earlier or later", err)
+	}
+	if track, _ := f.library.Track(f.id); track.Status != core.TrackPending {
+		t.Errorf("status = %v, want the library half untouched", track.Status)
 	}
 }

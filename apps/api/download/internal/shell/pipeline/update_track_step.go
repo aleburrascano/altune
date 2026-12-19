@@ -53,7 +53,7 @@ func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, s
 	}
 	err = s.ledger.Complete(ctx, ac.Job.TrackClaim(), completion)
 	if errors.Is(err, core.ErrTrackNotFound) {
-		return afterUpdate{}, errors.New("track not found for update")
+		return afterUpdate{}, fmt.Errorf("track not found for update: %w", core.ErrLeaseLost)
 	}
 	return afterUpdate{}, err
 }

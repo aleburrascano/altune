@@ -170,6 +170,10 @@ func (r *Runner) record(ctx context.Context, try upgradeTry, result outcome) {
 		note.RejectedSourceKey = try.attempt.SourceKey
 	}
 	tries, err := r.store.NoteAttempt(ctx, try.trackId, note)
+	if errors.Is(err, core.ErrTrackMissing) {
+		slog.InfoContext(ctx, "acquisition.track_missing", logging.KeyTrackID, try.trackId.String())
+		return
+	}
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.upgrade_attempt_unrecorded",
 			logging.KeyTrackID, try.trackId.String(), logging.KeyError, redact.LogError(err))

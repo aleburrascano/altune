@@ -13,7 +13,15 @@ import (
 
 type knownTracks struct{ *memory.UpgradeState }
 
-func (knownTracks) AddTrack(*testing.T) ids.TrackId { return ids.NewTrackId() }
+func (k knownTracks) AddTrack(*testing.T) ids.TrackId {
+	id := ids.NewTrackId()
+	k.UpgradeState.AddTrack(id)
+	return id
+}
+
+func (k knownTracks) DeleteTrack(_ *testing.T, trackID ids.TrackId) {
+	k.UpgradeState.DeleteTrack(trackID)
+}
 
 func (k knownTracks) SeedEvidence(_ *testing.T, trackID ids.TrackId, evidence json.RawMessage) {
 	k.Seed(trackID, core.UpgradeStateSnapshot{Evidence: evidence})
@@ -27,8 +35,8 @@ func TestUpgradeState_KeepsTheUpgradeStateRepoContract(t *testing.T) {
 
 func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t *testing.T) {
 	ctx := t.Context()
-	state := memory.NewUpgradeState(clock.Now)
 	id := ids.NewTrackId()
+	state := memory.NewUpgradeState(clock.Now, id)
 
 	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"a"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatal(err)

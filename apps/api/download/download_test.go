@@ -94,7 +94,23 @@ func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) downlo
 
 func newOfflineModule(t *testing.T, cfg download.Settings, sources downloadtest.SourceOrder) *download.Module {
 	t.Helper()
-	module, err := download.New(t.Context(), offlineDeps(cfg, sources))
+	return newModuleOn(t, offlineDeps(cfg, sources))
+}
+
+func knownTrack(t *testing.T, database ports.Database) ids.TrackId {
+	t.Helper()
+	tracks, ok := database.(interface{ AddTrack(id ids.TrackId) })
+	if !ok {
+		t.Fatalf("database = %T, want one that a test can tell of a track", database)
+	}
+	id := ids.NewTrackId()
+	tracks.AddTrack(id)
+	return id
+}
+
+func newModuleOn(t *testing.T, deps download.Deps) *download.Module {
+	t.Helper()
+	module, err := download.New(t.Context(), deps)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -224,12 +240,13 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 
 func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 	const concurrency = 2
-	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
+	deps := offlineDeps(download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
+	s := newModuleOn(t, deps)
 
 	userA := ids.NewUserId(ids.Real())
 	const pastOldGlobalDepth = concurrency*4 + 5
 	for i := 0; i < pastOldGlobalDepth; i++ {
-		if outcome, err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+		if outcome, err := s.Schedule(t.Context(), userA, knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
 			t.Fatalf("schedule %d of %d for one user: err = %v, %v, want ScheduleAccepted (the queue has no depth limit)", i+1, pastOldGlobalDepth, outcome, err)
 		}
 	}
@@ -238,15 +255,16 @@ func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 	const concurrency = 2
 	const principalCap = concurrency
-	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
+	deps := offlineDeps(download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
+	s := newModuleOn(t, deps)
 
 	userA := ids.NewUserId(ids.Real())
 	for i := 0; i < principalCap+2; i++ {
-		if outcome, err := s.Schedule(t.Context(), userA, ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+		if outcome, err := s.Schedule(t.Context(), userA, knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
 			t.Fatalf("schedule %d past userA's old share: err = %v, %v, want ScheduleAccepted (the cap no longer refuses)", i+1, outcome, err)
 		}
 	}
-	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != download.ScheduleAccepted {
+	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
 		t.Fatalf("schedule for second principal: err = %v, %v, want ScheduleAccepted", outcome, err)
 	}
 }
@@ -731,7 +749,7 @@ type journey struct {
 	audio   *memory.AudioStore
 	user    ids.UserId
 
-	cooldowns ports.CooldownStore
+	database ports.Database
 }
 
 func newJourney(t *testing.T, cfg download.Settings) *journey {
@@ -756,13 +774,13 @@ func (j *journey) start(t *testing.T, deps download.Deps) {
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
-	j.module, j.cooldowns = module, deps.Database.Cooldowns()
+	j.module, j.database = module, deps.Database
 }
 
 func (j *journey) addTrack(track memory.LedgerTrack) ids.TrackId {
 	j.library.Seed(track)
-	if cooldowns, inMemory := j.cooldowns.(*memory.CooldownStore); inMemory {
-		cooldowns.AddTrack(track.ID)
+	if database, inMemory := j.database.(interface{ AddTrack(id ids.TrackId) }); inMemory {
+		database.AddTrack(track.ID)
 	}
 	return track.ID
 }
@@ -1361,7 +1379,7 @@ func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T
 	if !ok {
 		t.Fatalf("library = %T, want *memory.Library", deps.Library)
 	}
-	user, track := ids.NewUserId(ids.Real()), ids.NewTrackId()
+	user, track := ids.NewUserId(ids.Real()), knownTrack(t, deps.Database)
 	library.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: core.TrackPending}})
 	if outcome, err := module.Schedule(t.Context(), user, track); err != nil || outcome != download.ScheduleAccepted {
 		t.Fatalf("Schedule: %v, %v", outcome, err)
