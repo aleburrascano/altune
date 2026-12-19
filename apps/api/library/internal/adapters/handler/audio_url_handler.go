@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -21,7 +21,7 @@ import (
 const maxAudioURLBatch = 200
 
 type AudioURLHandler struct {
-	svc             *service.AudioLinkService
+	svc             *shell.AudioLinkService
 	prefetchEnabled bool
 	now             clock.Func
 	limiter         rateLimitMiddleware
@@ -31,16 +31,16 @@ type AudioURLSettings struct {
 	PrefetchDisabled bool
 }
 
-func NewAudioURLHandler(svc *service.AudioLinkService, now clock.Func, settings AudioURLSettings) (*AudioURLHandler, error) {
+func NewAudioURLHandler(svc *shell.AudioLinkService, now clock.Func, settings AudioURLSettings) (*AudioURLHandler, error) {
 	if now == nil {
-		return nil, fmt.Errorf("NewAudioURLHandler: %w", domain.ErrHandlerClockRequired)
+		return nil, fmt.Errorf("NewAudioURLHandler: %w", core.ErrHandlerClockRequired)
 	}
 	h := &AudioURLHandler{svc: svc, prefetchEnabled: !settings.PrefetchDisabled, now: now}
 	h.limiter = newAudioRateLimiter(audioURLRateLimit, h.now)
 	return h, nil
 }
 
-func MustNewAudioURLHandler(svc *service.AudioLinkService, now clock.Func, settings AudioURLSettings) *AudioURLHandler {
+func MustNewAudioURLHandler(svc *shell.AudioLinkService, now clock.Func, settings AudioURLSettings) *AudioURLHandler {
 	h, err := NewAudioURLHandler(svc, now, settings)
 	if err != nil {
 		panic(err)
@@ -57,15 +57,15 @@ func (h *AudioURLHandler) HandleResolve(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if len(body.TrackIDs) > maxAudioURLBatch {
-		HandleError(w, r, domain.ErrBatchTooLarge)
+		HandleError(w, r, core.ErrBatchTooLarge)
 		return
 	}
 
-	ids := make([]domain.TrackId, 0, len(body.TrackIDs))
+	ids := make([]core.TrackId, 0, len(body.TrackIDs))
 	for _, raw := range body.TrackIDs {
-		id, err := domain.ParseTrackId(string(raw))
+		id, err := core.ParseTrackId(string(raw))
 		if err != nil {
-			HandleError(w, r, domain.ErrInvalidTrackID)
+			HandleError(w, r, core.ErrInvalidTrackID)
 			return
 		}
 		ids = append(ids, id)

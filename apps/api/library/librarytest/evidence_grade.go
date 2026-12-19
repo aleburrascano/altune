@@ -1,5 +1,5 @@
 package librarytest
 
-import "altune/api/library/internal/domain"
+import "altune/api/library/internal/core"
 
-var ResolveEvidenceGrade = domain.ResolveEvidenceGrade
+var ResolveEvidenceGrade = core.ResolveEvidenceGrade

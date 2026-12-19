@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
@@ -14,13 +14,13 @@ import (
 )
 
 type FeaturedArtistHandler struct {
-	backfillFeatured *service.FillFeaturedArtistsService
-	listFeaturing    *service.ListFeaturingService
+	backfillFeatured *shell.FillFeaturedArtistsService
+	listFeaturing    *shell.ListFeaturingService
 }
 
 func NewFeaturedArtistHandler(
-	backfillFeatured *service.FillFeaturedArtistsService,
-	listFeaturing *service.ListFeaturingService,
+	backfillFeatured *shell.FillFeaturedArtistsService,
+	listFeaturing *shell.ListFeaturingService,
 ) *FeaturedArtistHandler {
 	return &FeaturedArtistHandler{
 		backfillFeatured: backfillFeatured,
@@ -43,7 +43,7 @@ func (h *FeaturedArtistHandler) handleBackfillFeatured(w http.ResponseWriter, r 
 	httpserver.WriteJSON(w, http.StatusOK, backfillResponse(result))
 }
 
-func withBackfillProgress(err error, result *service.BackfillFeaturedResult) error {
+func withBackfillProgress(err error, result *shell.BackfillFeaturedResult) error {
 	if result == nil || result.Scanned == 0 {
 		return err
 	}
@@ -68,27 +68,27 @@ func (h *FeaturedArtistHandler) handleListFeaturing(w http.ResponseWriter, r *ht
 	httpserver.WriteJSON(w, http.StatusOK, ListFeaturingResponse(httpserver.NewList(tracksToDTO(tracks))))
 }
 
-func featuredArtistFromQuery(r *http.Request) (domain.FeaturedArtist, error) {
+func featuredArtistFromQuery(r *http.Request) (core.FeaturedArtist, error) {
 	deezerID, err := parseDeezerID(r)
 	if err != nil {
-		return domain.FeaturedArtist{}, err
+		return core.FeaturedArtist{}, err
 	}
 	name := httpserver.QueryString(r, "name")
 	mbid := httpserver.QueryString(r, "mbid")
 	if name == "" && mbid == "" && deezerID == 0 {
-		return domain.FeaturedArtist{}, domain.ErrFeaturedArtistKeyRequired
+		return core.FeaturedArtist{}, core.ErrFeaturedArtistKeyRequired
 	}
-	return domain.FeaturedArtistForQuery(name, domain.MBID(mbid), deezerID), nil
+	return core.FeaturedArtistForQuery(name, core.MBID(mbid), deezerID), nil
 }
 
 const maxDeezerID = 1<<53 - 1
 
-func parseDeezerID(r *http.Request) (domain.DeezerID, error) {
+func parseDeezerID(r *http.Request) (core.DeezerID, error) {
 	id, err := httpserver.ParseQueryInt(r, "deezer_id", 0, 1, maxDeezerID, apierror.CodeCatalogInvalidDeezerID)
 	if err != nil {
 		return 0, fmt.Errorf("parse deezer_id: %w", err)
 	}
-	return domain.DeezerID(id), nil
+	return core.DeezerID(id), nil
 }
 
 func (h *FeaturedArtistHandler) Routes(r chi.Router) {

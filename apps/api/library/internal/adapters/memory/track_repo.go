@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/database"
 	sharedids "altune/api/shared/ids"
@@ -15,7 +15,7 @@ import (
 type TrackRepo struct {
 	*FeaturedArtistRepo
 
-	Tracks map[string]*domain.Track
+	Tracks map[string]*core.Track
 
 	claimable  map[string]bool
 	libraryCap int
@@ -27,8 +27,8 @@ type TrackRepo struct {
 	ErrOnUpdate error
 	ErrOnDelete error
 
-	LastAlbumsQuery  domain.LibraryQuery
-	LastArtistsQuery domain.LibraryQuery
+	LastAlbumsQuery  core.LibraryQuery
+	LastArtistsQuery core.LibraryQuery
 }
 
 var (
@@ -48,7 +48,7 @@ var (
 )
 
 func NewTrackRepo() *TrackRepo {
-	return NewCappedTrackRepo(domain.MaxTracksPerUser)
+	return NewCappedTrackRepo(core.MaxTracksPerUser)
 }
 
 func NewCappedTrackRepo(libraryCap int) *TrackRepo {
@@ -56,7 +56,7 @@ func NewCappedTrackRepo(libraryCap int) *TrackRepo {
 		panic("memory: NewCappedTrackRepo requires a positive cap")
 	}
 	repo := &TrackRepo{
-		Tracks:     make(map[string]*domain.Track),
+		Tracks:     make(map[string]*core.Track),
 		claimable:  make(map[string]bool),
 		libraryCap: libraryCap,
 	}
@@ -64,7 +64,7 @@ func NewCappedTrackRepo(libraryCap int) *TrackRepo {
 	return repo
 }
 
-func (r *TrackRepo) Add(_ context.Context, track *domain.Track) (*domain.Track, bool, error) {
+func (r *TrackRepo) Add(_ context.Context, track *core.Track) (*core.Track, bool, error) {
 	if r.ErrOnAdd != nil {
 		return nil, false, r.ErrOnAdd
 	}
@@ -79,35 +79,35 @@ func (r *TrackRepo) Add(_ context.Context, track *domain.Track) (*domain.Track, 
 		held++
 	}
 	if held >= r.libraryCap {
-		return nil, false, domain.ErrLibraryFull
+		return nil, false, core.ErrLibraryFull
 	}
 	r.Tracks[track.ID().String()] = track
-	r.claimable[track.ID().String()] = track.DownloadStatus() == domain.AcquisitionPending
+	r.claimable[track.ID().String()] = track.DownloadStatus() == core.AcquisitionPending
 	return track, true, nil
 }
 
-func (r *TrackRepo) Claimable(id domain.TrackId) bool {
+func (r *TrackRepo) Claimable(id core.TrackId) bool {
 	return r.claimable[id.String()]
 }
 
-func sameIdempotencyKey(a, b *domain.Track) bool {
+func sameIdempotencyKey(a, b *core.Track) bool {
 	return a.IdempotencyKey() != nil && b.IdempotencyKey() != nil &&
 		*a.IdempotencyKey() == *b.IdempotencyKey()
 }
 
-func (r *TrackRepo) GetByID(_ context.Context, id domain.TrackId, userId sharedids.UserId) (*domain.Track, error) {
+func (r *TrackRepo) GetByID(_ context.Context, id core.TrackId, userId sharedids.UserId) (*core.Track, error) {
 	if r.ErrOnGetBy != nil {
 		return nil, r.ErrOnGetBy
 	}
 	for _, t := range r.Tracks {
 		if t.ID() == id && t.UserId() == userId {
-			return domain.RestoreTrack(t.Snapshot()), nil
+			return core.RestoreTrack(t.Snapshot()), nil
 		}
 	}
-	return nil, domain.ErrTrackNotFound
+	return nil, core.ErrTrackNotFound
 }
 
-func (r *TrackRepo) AudioRefInUse(_ context.Context, audioRef string, excludeTrackID domain.TrackId) (bool, error) {
+func (r *TrackRepo) AudioRefInUse(_ context.Context, audioRef string, excludeTrackID core.TrackId) (bool, error) {
 	if r.ErrOnGetBy != nil {
 		return false, r.ErrOnGetBy
 	}
@@ -136,7 +136,7 @@ func (r *TrackRepo) CountForUser(_ context.Context, userId sharedids.UserId, atM
 	return held, nil
 }
 
-func (r *TrackRepo) ListForUser(_ context.Context, userId sharedids.UserId, limit, offset int) ([]*domain.Track, int, error) {
+func (r *TrackRepo) ListForUser(_ context.Context, userId sharedids.UserId, limit, offset int) ([]*core.Track, int, error) {
 	if r.ErrOnList != nil {
 		return nil, 0, r.ErrOnList
 	}
@@ -152,8 +152,8 @@ func (r *TrackRepo) ListForUser(_ context.Context, userId sharedids.UserId, limi
 	return all[offset:end], total, nil
 }
 
-func (r *TrackRepo) newestFirst(userId sharedids.UserId) []*domain.Track {
-	var all []*domain.Track
+func (r *TrackRepo) newestFirst(userId sharedids.UserId) []*core.Track {
+	var all []*core.Track
 	for _, t := range r.Tracks {
 		if t.UserId() == userId {
 			all = append(all, t)
@@ -168,11 +168,11 @@ func (r *TrackRepo) newestFirst(userId sharedids.UserId) []*domain.Track {
 	return all
 }
 
-func (r *TrackRepo) ListByIDs(_ context.Context, userId sharedids.UserId, ids []domain.TrackId) ([]*domain.Track, error) {
+func (r *TrackRepo) ListByIDs(_ context.Context, userId sharedids.UserId, ids []core.TrackId) ([]*core.Track, error) {
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
-	var out []*domain.Track
+	var out []*core.Track
 	for _, id := range ids {
 		if t, ok := r.Tracks[id.String()]; ok && t.UserId() == userId {
 			out = append(out, t)
@@ -181,41 +181,41 @@ func (r *TrackRepo) ListByIDs(_ context.Context, userId sharedids.UserId, ids []
 	return out, nil
 }
 
-func (r *TrackRepo) Update(_ context.Context, track *domain.Track, expectedVersion int) error {
+func (r *TrackRepo) Update(_ context.Context, track *core.Track, expectedVersion int) error {
 	if r.ErrOnUpdate != nil {
 		return r.ErrOnUpdate
 	}
 	existing, ok := r.Tracks[track.ID().String()]
 	if !ok || existing.UserId() != track.UserId() {
-		return fmt.Errorf("%w: track %s was deleted", domain.ErrTrackNotFound, track.ID().String())
+		return fmt.Errorf("%w: track %s was deleted", core.ErrTrackNotFound, track.ID().String())
 	}
 	if existing.Version() != expectedVersion {
 		return fmt.Errorf("%w: track %s expected version %d, found %d",
-			domain.ErrTrackVersionConflict, track.ID().String(), expectedVersion, existing.Version())
+			core.ErrTrackVersionConflict, track.ID().String(), expectedVersion, existing.Version())
 	}
 	track.RecordVersion(expectedVersion + 1)
 	r.Tracks[track.ID().String()] = track
 	return nil
 }
 
-func rewrite(t *domain.Track, change func(*domain.TrackSnapshot)) {
+func rewrite(t *core.Track, change func(*core.TrackSnapshot)) {
 	snapshot := t.Snapshot()
 	change(&snapshot)
-	*t = *domain.RestoreTrack(snapshot)
+	*t = *core.RestoreTrack(snapshot)
 }
 
-func (r *TrackRepo) Requeue(_ context.Context, id domain.TrackId) error {
+func (r *TrackRepo) Requeue(_ context.Context, id core.TrackId) error {
 	for _, t := range r.Tracks {
 		if t.ID() != id {
 			continue
 		}
-		failed := t.DownloadStatus() == domain.AcquisitionFailed
+		failed := t.DownloadStatus() == core.AcquisitionFailed
 		if !failed && (t.FailureReason() == nil || *t.FailureReason() == "") {
 			continue
 		}
-		rewrite(t, func(s *domain.TrackSnapshot) {
+		rewrite(t, func(s *core.TrackSnapshot) {
 			if failed {
-				s.DownloadStatus = domain.AcquisitionPending
+				s.DownloadStatus = core.AcquisitionPending
 			}
 			s.FailureReason = nil
 			s.Version++
@@ -224,11 +224,11 @@ func (r *TrackRepo) Requeue(_ context.Context, id domain.TrackId) error {
 	return nil
 }
 
-func (r *TrackRepo) UpdateFenced(ctx context.Context, track *domain.Track, expectedVersion, _ int, _ database.TxWork) error {
+func (r *TrackRepo) UpdateFenced(ctx context.Context, track *core.Track, expectedVersion, _ int, _ database.TxWork) error {
 	return r.Update(ctx, track, expectedVersion)
 }
 
-func (r *TrackRepo) Delete(_ context.Context, id domain.TrackId, userId sharedids.UserId) (bool, *string, error) {
+func (r *TrackRepo) Delete(_ context.Context, id core.TrackId, userId sharedids.UserId) (bool, *string, error) {
 	if r.ErrOnDelete != nil {
 		return false, nil, r.ErrOnDelete
 	}
@@ -242,16 +242,16 @@ func (r *TrackRepo) Delete(_ context.Context, id domain.TrackId, userId sharedid
 	return true, audioRef, nil
 }
 
-func (r *TrackRepo) Seed(track *domain.Track) {
+func (r *TrackRepo) Seed(track *core.Track) {
 	r.Tracks[track.ID().String()] = track
 }
 
-func (r *TrackRepo) ListFilteredForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]*domain.Track, int, error) {
+func (r *TrackRepo) ListFilteredForUser(_ context.Context, userId sharedids.UserId, query core.LibraryQuery) ([]*core.Track, int, error) {
 	if r.ErrOnList != nil {
 		return nil, 0, r.ErrOnList
 	}
 	needle := strings.ToLower(query.Search)
-	matched := r.userTracks(userId, func(t *domain.Track) bool {
+	matched := r.userTracks(userId, func(t *core.Track) bool {
 		searched := containsFold(t.Title(), needle) || containsFold(t.Artist(), needle) || containsFold(t.Album(), needle)
 		return searched && query.MatchesIdentity(t.Album(), derefText(t.AlbumArtist()), t.Artist())
 	})
@@ -261,8 +261,8 @@ func (r *TrackRepo) ListFilteredForUser(_ context.Context, userId sharedids.User
 	return matched[start:end], len(matched), nil
 }
 
-func (r *TrackRepo) userTracks(userId sharedids.UserId, keep func(*domain.Track) bool) []*domain.Track {
-	var out []*domain.Track
+func (r *TrackRepo) userTracks(userId sharedids.UserId, keep func(*core.Track) bool) []*core.Track {
+	var out []*core.Track
 	for _, t := range r.Tracks {
 		if t.UserId() == userId && keep(t) {
 			out = append(out, t)
@@ -271,25 +271,25 @@ func (r *TrackRepo) userTracks(userId sharedids.UserId, keep func(*domain.Track)
 	return out
 }
 
-func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.AlbumGroup, error) {
+func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId, query core.LibraryQuery) ([]core.AlbumGroup, error) {
 	r.LastAlbumsQuery = query
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
 	needle := strings.ToLower(query.Search)
-	tracks := r.userTracks(userId, func(t *domain.Track) bool {
+	tracks := r.userTracks(userId, func(t *core.Track) bool {
 		return t.Album() != "" &&
 			(containsFold(t.Album(), needle) || containsFold(t.Artist(), needle) || containsFold(albumArtistOrNil(t), needle)) &&
 			query.MatchesAlbumOwner(albumArtistOrNil(t), t.Artist())
 	})
-	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
+	groups := groupTracks(tracks, func(t *core.Track) (string, string, string) {
 		artist := albumArtist(t)
 		return strings.ToLower(t.Album()) + "|||" + strings.ToLower(artist), t.Album(), artist
 	})
 	slices.SortFunc(groups, albumGroupOrder(query.Sort))
-	out := make([]domain.AlbumGroup, 0, len(groups))
+	out := make([]core.AlbumGroup, 0, len(groups))
 	for _, g := range pageGroups(groups, query) {
-		out = append(out, domain.AlbumGroup{
+		out = append(out, core.AlbumGroup{
 			Key: g.key, Album: g.album, Artist: g.artist, ArtworkURL: g.artwork, Year: g.year,
 			TrackCount: g.count, MostRecentAddedAt: g.latest,
 		})
@@ -297,20 +297,20 @@ func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId
 	return out, nil
 }
 
-func (r *TrackRepo) ListArtistsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.ArtistGroup, error) {
+func (r *TrackRepo) ListArtistsForUser(_ context.Context, userId sharedids.UserId, query core.LibraryQuery) ([]core.ArtistGroup, error) {
 	r.LastArtistsQuery = query
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
 	needle := strings.ToLower(query.Search)
-	tracks := r.userTracks(userId, func(t *domain.Track) bool { return containsFold(t.Artist(), needle) })
-	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
+	tracks := r.userTracks(userId, func(t *core.Track) bool { return containsFold(t.Artist(), needle) })
+	groups := groupTracks(tracks, func(t *core.Track) (string, string, string) {
 		return strings.ToLower(t.Artist()), "", t.Artist()
 	})
 	slices.SortFunc(groups, artistGroupOrder(query.Sort))
-	out := make([]domain.ArtistGroup, 0, len(groups))
+	out := make([]core.ArtistGroup, 0, len(groups))
 	for _, g := range pageGroups(groups, query) {
-		out = append(out, domain.ArtistGroup{
+		out = append(out, core.ArtistGroup{
 			Key: g.key, Artist: g.artist, ArtworkURL: g.artwork, TrackCount: g.count, MostRecentAddedAt: g.latest,
 		})
 	}

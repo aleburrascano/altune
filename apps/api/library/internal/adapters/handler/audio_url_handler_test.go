@@ -6,7 +6,7 @@ import (
 	"altune/api/library/internal/adapters/persistence"
 	"altune/api/library/internal/adapters/storage"
 	"altune/api/library/internal/ports"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -33,7 +33,7 @@ func audioURLRoutes(store ports.AudioLinkSigner, settings handler.AudioURLSettin
 	repo := memory.NewTrackRepo()
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, clock.Now, &librarytest.Metrics{}), clock.Now, settings).Routes(router)
+	handler.MustNewAudioURLHandler(shell.MustNewAudioURLService(repo, store, clock.Now, &librarytest.Metrics{}), clock.Now, settings).Routes(router)
 	return repo, router
 }
 
@@ -155,7 +155,7 @@ func TestCorrelationID_ReachesCatalogServiceLogs(t *testing.T) {
 	router.Use(httpserver.CorrelationID)
 	router.Use(httpserver.RequestLogger(clock.Now))
 	router.Use(asBearer)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
+	handler.MustNewAudioURLHandler(shell.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 
 	const inbound = "trace-abc12345"
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
@@ -188,7 +188,7 @@ func TestAudioURLs_ARefusedCatalogDatabaseAnswersTemporarilyUnavailable(t *testi
 	router.Use(asBearer)
 	repo := persistence.NewPostgresTrackRepository(refusedPool(t), librarytest.DiscardDBCallMetrics())
 	signer := &countingAudioStore{AudioStore: memory.NewAudioStore()}
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
+	handler.MustNewAudioURLHandler(shell.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 
 	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{ids.Real().String()}}))
 

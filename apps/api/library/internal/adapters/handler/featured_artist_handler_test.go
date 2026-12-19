@@ -2,8 +2,8 @@ package handler_test
 
 import (
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
@@ -92,7 +92,7 @@ type listFailsAfterFirstPage struct {
 	served bool
 }
 
-func (r *listFailsAfterFirstPage) ListForUser(ctx context.Context, userId ids.UserId, limit, offset int) ([]*domain.Track, int, error) {
+func (r *listFailsAfterFirstPage) ListForUser(ctx context.Context, userId ids.UserId, limit, offset int) ([]*core.Track, int, error) {
 	if r.served {
 		return nil, 0, errors.New("track store unreachable")
 	}
@@ -106,7 +106,7 @@ func TestHandleBackfillFeatured_LogsTheFailedRunsProgressOnceAtError(t *testing.
 
 	repo := &listFailsAfterFirstPage{TrackRepo: memory.NewTrackRepo()}
 	seedTracks(t, repo.TrackRepo, "Song")
-	router := trackRoutesWith(repo.TrackRepo, trackDeps{backfill: service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})})
+	router := trackRoutesWith(repo.TrackRepo, trackDeps{backfill: shell.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, shell.BackfillSettings{})})
 
 	rec := request(t, router, http.MethodPost, "/tracks/featured-backfill", nil)
 
@@ -154,7 +154,7 @@ func TestHandleListFeaturing_AcceptsAPositiveDeezerID(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	track := librarytest.SeedTrack(t, repo, librarytest.UserId(), "Feature", "Artist", "Album")
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
-		s.FeaturedArtists = []domain.FeaturedArtist{domain.NewFeaturedArtistIdentityOnly("SZA", "", 42)}
+		s.FeaturedArtists = []core.FeaturedArtist{core.NewFeaturedArtistIdentityOnly("SZA", "", 42)}
 	})
 	router := trackRoutes(repo)
 
@@ -174,7 +174,7 @@ type stallsAfterFirstResolver struct {
 	calls int
 }
 
-func (r *stallsAfterFirstResolver) Resolve(ctx context.Context, _, _ string) ([]domain.FeaturedArtist, error) {
+func (r *stallsAfterFirstResolver) Resolve(ctx context.Context, _, _ string) ([]core.FeaturedArtist, error) {
 	r.calls++
 	if r.calls > 1 {
 		<-ctx.Done()
@@ -185,7 +185,7 @@ func (r *stallsAfterFirstResolver) Resolve(ctx context.Context, _, _ string) ([]
 func TestHandleBackfillFeatured_AnswersWithinTheBudgetAndResumesWithoutCooldown(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	seedTracks(t, repo, "One", "Two", "Three")
-	backfill := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, clock.Now, service.BackfillSettings{TimeBudget: 50 * time.Millisecond})
+	backfill := shell.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, clock.Now, shell.BackfillSettings{TimeBudget: 50 * time.Millisecond})
 	router := trackRoutesWith(repo, trackDeps{backfill: backfill})
 
 	start := clock.Now()

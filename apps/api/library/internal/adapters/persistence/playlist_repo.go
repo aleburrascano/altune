@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/database"
 	sharedids "altune/api/shared/ids"
@@ -35,7 +35,7 @@ func NewPostgresPlaylistRepository(pool *pgxpool.Pool, metrics ports.DBCallMetri
 	return &PostgresPlaylistRepository{pool: pool, metrics: metrics}
 }
 
-func (r *PostgresPlaylistRepository) Create(ctx context.Context, playlist *domain.Playlist) error {
+func (r *PostgresPlaylistRepository) Create(ctx context.Context, playlist *core.Playlist) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -46,7 +46,7 @@ func (r *PostgresPlaylistRepository) Create(ctx context.Context, playlist *domai
 	return classifyDBError(err)
 }
 
-func (r *PostgresPlaylistRepository) CreateKeyed(ctx context.Context, playlist *domain.Playlist, idempotencyKey string) (*domain.Playlist, bool, error) {
+func (r *PostgresPlaylistRepository) CreateKeyed(ctx context.Context, playlist *core.Playlist, idempotencyKey string) (*core.Playlist, bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -78,13 +78,13 @@ const keyedCreateAttempts = 2
 
 var errKeyedCreateUnsettled = errors.New("create playlist by idempotency key: the winning row kept disappearing")
 
-func (r *PostgresPlaylistRepository) GetByIdempotencyKey(ctx context.Context, userId sharedids.UserId, idempotencyKey string) (*domain.Playlist, bool, error) {
+func (r *PostgresPlaylistRepository) GetByIdempotencyKey(ctx context.Context, userId sharedids.UserId, idempotencyKey string) (*core.Playlist, bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 	return r.findByIdempotencyKey(ctx, userId, idempotencyKey)
 }
 
-func (r *PostgresPlaylistRepository) findByIdempotencyKey(ctx context.Context, userId sharedids.UserId, idempotencyKey string) (*domain.Playlist, bool, error) {
+func (r *PostgresPlaylistRepository) findByIdempotencyKey(ctx context.Context, userId sharedids.UserId, idempotencyKey string) (*core.Playlist, bool, error) {
 	var (
 		pid       uuid.UUID
 		name      string
@@ -101,17 +101,17 @@ func (r *PostgresPlaylistRepository) findByIdempotencyKey(ctx context.Context, u
 	if err != nil {
 		return nil, false, classifyDBError(err)
 	}
-	return &domain.Playlist{ID: domain.PlaylistIdFromUUID(pid), UserId: userId, Name: name, CreatedAt: createdAt, UpdatedAt: updatedAt}, true, nil
+	return &core.Playlist{ID: core.PlaylistIdFromUUID(pid), UserId: userId, Name: name, CreatedAt: createdAt, UpdatedAt: updatedAt}, true, nil
 }
 
-func playlistOrderBy(order domain.PlaylistSort) string {
-	if order == domain.PlaylistSortAlphabetical {
+func playlistOrderBy(order core.PlaylistSort) string {
+	if order == core.PlaylistSortAlphabetical {
 		return `ORDER BY lower(p.name) ASC, p.id DESC`
 	}
 	return `ORDER BY p.created_at DESC, p.id DESC`
 }
 
-func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sharedids.UserId, order domain.PlaylistSort, search string, limit, offset int) ([]domain.PlaylistWithSummary, error) {
+func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sharedids.UserId, order core.PlaylistSort, search string, limit, offset int) ([]core.PlaylistWithSummary, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -137,7 +137,7 @@ func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sha
 		WHERE p.user_id = $1 AND p.name ILIKE $5
 		`+playlistOrderBy(order)+`
 		LIMIT $3 OFFSET $4`,
-		userId.UUID(), domain.PreviewArtworkLimit, limit, offset, pattern,
+		userId.UUID(), core.PreviewArtworkLimit, limit, offset, pattern,
 	)
 	if err != nil {
 		return nil, classifyDBError(err)
@@ -146,7 +146,7 @@ func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sha
 	if err != nil {
 		return nil, classifyDBError(err)
 	}
-	summaries := make([]domain.PlaylistWithSummary, len(stored))
+	summaries := make([]core.PlaylistWithSummary, len(stored))
 	for i, row := range stored {
 		summaries[i] = row.withSummary()
 	}
@@ -163,16 +163,16 @@ type playlistSummaryRow struct {
 	PreviewArtwork []string
 }
 
-func (r playlistSummaryRow) withSummary() domain.PlaylistWithSummary {
-	return domain.PlaylistWithSummary{
-		Playlist: &domain.Playlist{
-			ID:        domain.PlaylistIdFromUUID(r.ID),
+func (r playlistSummaryRow) withSummary() core.PlaylistWithSummary {
+	return core.PlaylistWithSummary{
+		Playlist: &core.Playlist{
+			ID:        core.PlaylistIdFromUUID(r.ID),
 			UserId:    sharedids.NewUserId(r.UserID),
 			Name:      r.Name,
 			CreatedAt: r.CreatedAt,
 			UpdatedAt: r.UpdatedAt,
 		},
-		Summary: domain.PlaylistSummary{
+		Summary: core.PlaylistSummary{
 			TrackCount:         r.TrackCount,
 			PreviewArtworkURLs: r.PreviewArtwork,
 		},
@@ -194,7 +194,7 @@ func (r *PostgresPlaylistRepository) CountForUser(ctx context.Context, userId sh
 	return held, nil
 }
 
-func (r *PostgresPlaylistRepository) GetByID(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, domain.PlaylistSummary, error) {
+func (r *PostgresPlaylistRepository) GetByID(ctx context.Context, id core.PlaylistId, userId sharedids.UserId) (*core.Playlist, core.PlaylistSummary, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -214,24 +214,24 @@ func (r *PostgresPlaylistRepository) GetByID(ctx context.Context, id domain.Play
 	)
 	err := row.Scan(&pid, &uid, &name, &createdAt, &updatedAt, &trackCount)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, domain.PlaylistSummary{}, nil
+		return nil, core.PlaylistSummary{}, nil
 	}
 	if err != nil {
-		return nil, domain.PlaylistSummary{}, classifyDBError(err)
+		return nil, core.PlaylistSummary{}, classifyDBError(err)
 	}
-	playlist := &domain.Playlist{
-		ID:        domain.PlaylistIdFromUUID(pid),
+	playlist := &core.Playlist{
+		ID:        core.PlaylistIdFromUUID(pid),
 		UserId:    sharedids.NewUserId(uid),
 		Name:      name,
 		CreatedAt: createdAt,
 		UpdatedAt: updatedAt,
 	}
-	return playlist, domain.PlaylistSummary{TrackCount: trackCount}, nil
+	return playlist, core.PlaylistSummary{TrackCount: trackCount}, nil
 }
 
-const maxPlaylistTracks = domain.MaxPlaylistTracks
+const maxPlaylistTracks = core.MaxPlaylistTracks
 
-func (r *PostgresPlaylistRepository) GetWithTracks(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, []*domain.Track, error) {
+func (r *PostgresPlaylistRepository) GetWithTracks(ctx context.Context, id core.PlaylistId, userId sharedids.UserId) (*core.Playlist, []*core.Track, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -257,9 +257,9 @@ func (r *PostgresPlaylistRepository) GetWithTracks(ctx context.Context, id domai
 		return playlist, nil, classifyDBError(err)
 	}
 
-	var playlistTracks []domain.PlaylistTrack
+	var playlistTracks []core.PlaylistTrack
 	for i, track := range tracks {
-		playlistTracks = append(playlistTracks, domain.PlaylistTrack{
+		playlistTracks = append(playlistTracks, core.PlaylistTrack{
 			TrackId:  track.ID(),
 			Position: i,
 		})
@@ -268,7 +268,7 @@ func (r *PostgresPlaylistRepository) GetWithTracks(ctx context.Context, id domai
 	return playlist, tracks, nil
 }
 
-func (r *PostgresPlaylistRepository) Delete(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (bool, error) {
+func (r *PostgresPlaylistRepository) Delete(ctx context.Context, id core.PlaylistId, userId sharedids.UserId) (bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -282,7 +282,7 @@ func (r *PostgresPlaylistRepository) Delete(ctx context.Context, id domain.Playl
 	return tag.RowsAffected() > 0, nil
 }
 
-func (r *PostgresPlaylistRepository) Update(ctx context.Context, playlist *domain.Playlist) error {
+func (r *PostgresPlaylistRepository) Update(ctx context.Context, playlist *core.Playlist) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -294,16 +294,16 @@ func (r *PostgresPlaylistRepository) Update(ctx context.Context, playlist *domai
 		return classifyDBError(err)
 	}
 	if tag.RowsAffected() == 0 {
-		return domain.ErrPlaylistNotOwned
+		return core.ErrPlaylistNotOwned
 	}
 	return nil
 }
 
-func (r *PostgresPlaylistRepository) withOwnedPlaylistLock(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, fn func(pgx.Tx) error) error {
+func (r *PostgresPlaylistRepository) withOwnedPlaylistLock(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId, fn func(pgx.Tx) error) error {
 	return classifyDBError(r.runOwnedPlaylistLock(ctx, playlistId, userId, fn))
 }
 
-func (r *PostgresPlaylistRepository) runOwnedPlaylistLock(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, fn func(pgx.Tx) error) error {
+func (r *PostgresPlaylistRepository) runOwnedPlaylistLock(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId, fn func(pgx.Tx) error) error {
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := lockOwnedPlaylist(ctx, tx, playlistId, userId); err != nil {
 			return err
@@ -316,14 +316,14 @@ func (r *PostgresPlaylistRepository) runOwnedPlaylistLock(ctx context.Context, p
 	return nil
 }
 
-func lockOwnedPlaylist(ctx context.Context, tx pgx.Tx, playlistId domain.PlaylistId, userId sharedids.UserId) error {
+func lockOwnedPlaylist(ctx context.Context, tx pgx.Tx, playlistId core.PlaylistId, userId sharedids.UserId) error {
 	var one int
 	err := tx.QueryRow(ctx,
 		`SELECT 1 FROM playlists WHERE id = $1 AND user_id = $2 FOR UPDATE`,
 		playlistId.UUID(), userId.UUID(),
 	).Scan(&one)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.ErrPlaylistNotOwned
+		return core.ErrPlaylistNotOwned
 	}
 	if err != nil {
 		return fmt.Errorf("lock playlist %s: %w", playlistId.UUID(), err)
@@ -331,7 +331,7 @@ func lockOwnedPlaylist(ctx context.Context, tx pgx.Tx, playlistId domain.Playlis
 	return nil
 }
 
-func (r *PostgresPlaylistRepository) Exists(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId) (bool, error) {
+func (r *PostgresPlaylistRepository) Exists(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId) (bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -343,7 +343,7 @@ func (r *PostgresPlaylistRepository) Exists(ctx context.Context, playlistId doma
 	return exists, classifyDBError(err)
 }
 
-func (r *PostgresPlaylistRepository) GetTrackOrder(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId) ([]domain.TrackId, bool, error) {
+func (r *PostgresPlaylistRepository) GetTrackOrder(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId) ([]core.TrackId, bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -363,10 +363,10 @@ func (r *PostgresPlaylistRepository) GetTrackOrder(ctx context.Context, playlist
 	if err != nil {
 		return nil, false, classifyDBError(err)
 	}
-	ids := []domain.TrackId{}
+	ids := []core.TrackId{}
 	for _, id := range members {
 		if id.Valid {
-			ids = append(ids, domain.TrackIdFromUUID(id.Bytes))
+			ids = append(ids, core.TrackIdFromUUID(id.Bytes))
 		}
 	}
 	return ids, len(members) > 0, nil
@@ -377,7 +377,7 @@ const holdingSQL = `SELECT
 	COALESCE((SELECT array_agg(track_id) FROM playlist_tracks WHERE playlist_id = p.id AND track_id = ANY($3)), '{}')
 FROM playlists p WHERE p.id = $1 AND p.user_id = $2`
 
-func (r *PostgresPlaylistRepository) Holding(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error) {
+func (r *PostgresPlaylistRepository) Holding(ctx context.Context, playlistId core.PlaylistId, userId sharedids.UserId, candidates []core.TrackId) (core.PlaylistHolding, bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -387,19 +387,19 @@ func (r *PostgresPlaylistRepository) Holding(ctx context.Context, playlistId dom
 	)
 	err := r.pool.QueryRow(ctx, holdingSQL, playlistId.UUID(), userId.UUID(), trackIdUUIDs(candidates)).Scan(&count, &members)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.PlaylistHolding{}, false, nil
+		return core.PlaylistHolding{}, false, nil
 	}
 	if err != nil {
-		return domain.PlaylistHolding{}, false, classifyDBError(err)
+		return core.PlaylistHolding{}, false, classifyDBError(err)
 	}
-	held := make([]domain.TrackId, len(members))
+	held := make([]core.TrackId, len(members))
 	for i, m := range members {
-		held[i] = domain.TrackIdFromUUID(m)
+		held[i] = core.TrackIdFromUUID(m)
 	}
-	return domain.NewPlaylistHolding(count, held), true, nil
+	return core.NewPlaylistHolding(count, held), true, nil
 }
 
-func (r *PostgresPlaylistRepository) AddTrack(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error {
+func (r *PostgresPlaylistRepository) AddTrack(ctx context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackId core.TrackId) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -414,14 +414,14 @@ func (r *PostgresPlaylistRepository) AddTrack(ctx context.Context, userId shared
 			return fmt.Errorf("add track %s to playlist %s: %w", trackId.UUID(), playlistId.UUID(), err)
 		}
 		if tag.RowsAffected() == 0 {
-			return domain.ErrTrackAlreadyInPlaylist
+			return core.ErrTrackAlreadyInPlaylist
 		}
 		return requireWithinTrackCap(ctx, tx, playlistId)
 	})
 	return missingTrackError(err)
 }
 
-func requireWithinTrackCap(ctx context.Context, tx pgx.Tx, playlistId domain.PlaylistId) error {
+func requireWithinTrackCap(ctx context.Context, tx pgx.Tx, playlistId core.PlaylistId) error {
 	var total int
 	err := tx.QueryRow(ctx,
 		`SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = $1`,
@@ -430,7 +430,7 @@ func requireWithinTrackCap(ctx context.Context, tx pgx.Tx, playlistId domain.Pla
 	if err != nil {
 		return fmt.Errorf("count tracks of playlist %s: %w", playlistId.UUID(), err)
 	}
-	if err := domain.RequirePlaylistWithinCap(total); err != nil {
+	if err := core.RequirePlaylistWithinCap(total); err != nil {
 		return fmt.Errorf("playlist %s over its cap: %w", playlistId.UUID(), err)
 	}
 	return nil
@@ -441,7 +441,7 @@ const foreignKeyViolation = "23503"
 func missingTrackError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
-		return fmt.Errorf("%w: %w", domain.ErrTrackMissing, err)
+		return fmt.Errorf("%w: %w", core.ErrTrackMissing, err)
 	}
 	return err
 }
@@ -467,7 +467,7 @@ CROSS JOIN (
 ) base
 RETURNING track_id`
 
-func (r *PostgresPlaylistRepository) AddTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error) {
+func (r *PostgresPlaylistRepository) AddTracks(ctx context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) ([]core.TrackId, error) {
 	if len(trackIds) == 0 {
 		return nil, nil
 	}
@@ -475,7 +475,7 @@ func (r *PostgresPlaylistRepository) AddTracks(ctx context.Context, userId share
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
-	var added []domain.TrackId
+	var added []core.TrackId
 	err := r.withOwnedPlaylistLock(ctx, playlistId, userId, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, addTracksSQL, playlistId.UUID(), trackIdUUIDs(trackIds))
 		if err != nil {
@@ -497,11 +497,11 @@ func (r *PostgresPlaylistRepository) AddTracks(ctx context.Context, userId share
 	return added, nil
 }
 
-func (r *PostgresPlaylistRepository) RemoveTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error) {
+func (r *PostgresPlaylistRepository) RemoveTracks(ctx context.Context, userId sharedids.UserId, playlistId core.PlaylistId, trackIds []core.TrackId) ([]core.TrackId, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
-	var removed []domain.TrackId
+	var removed []core.TrackId
 	err := r.withOwnedPlaylistLock(ctx, playlistId, userId, func(tx pgx.Tx) error {
 		gone, positions, err := deleteMemberships(ctx, tx, playlistId, trackIds)
 		if err != nil || len(positions) == 0 {
@@ -524,7 +524,7 @@ func (r *PostgresPlaylistRepository) RemoveTracks(ctx context.Context, userId sh
 	return removed, nil
 }
 
-func deleteMemberships(ctx context.Context, tx pgx.Tx, playlistId domain.PlaylistId, trackIds []domain.TrackId) (map[uuid.UUID]bool, []int, error) {
+func deleteMemberships(ctx context.Context, tx pgx.Tx, playlistId core.PlaylistId, trackIds []core.TrackId) (map[uuid.UUID]bool, []int, error) {
 	rows, err := tx.Query(ctx,
 		`DELETE FROM playlist_tracks WHERE playlist_id = $1 AND track_id = ANY($2) RETURNING track_id, position`,
 		playlistId.UUID(), trackIdUUIDs(trackIds),
@@ -551,7 +551,7 @@ type removedMembership struct {
 	Position int
 }
 
-func (r *PostgresPlaylistRepository) ReorderTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, tracks []domain.PlaylistTrack) error {
+func (r *PostgresPlaylistRepository) ReorderTracks(ctx context.Context, userId sharedids.UserId, playlistId core.PlaylistId, tracks []core.PlaylistTrack) error {
 	if len(tracks) == 0 {
 		return nil
 	}
@@ -582,7 +582,7 @@ func (r *PostgresPlaylistRepository) ReorderTracks(ctx context.Context, userId s
 	})
 }
 
-func requirePlanCoversMembership(ctx context.Context, tx pgx.Tx, playlistId domain.PlaylistId, planned []uuid.UUID) error {
+func requirePlanCoversMembership(ctx context.Context, tx pgx.Tx, playlistId core.PlaylistId, planned []uuid.UUID) error {
 	rows, err := tx.Query(ctx,
 		`SELECT track_id FROM playlist_tracks
 		WHERE playlist_id = $1
@@ -599,17 +599,17 @@ func requirePlanCoversMembership(ctx context.Context, tx pgx.Tx, playlistId doma
 		return err
 	}
 	if len(planned) != len(members) {
-		return domain.ErrPlaylistChangedDuringReorder
+		return core.ErrPlaylistChangedDuringReorder
 	}
 	for _, id := range planned {
 		if !members[id] {
-			return domain.ErrPlaylistChangedDuringReorder
+			return core.ErrPlaylistChangedDuringReorder
 		}
 	}
 	return nil
 }
 
-func trackIdUUIDs(ids []domain.TrackId) []uuid.UUID {
+func trackIdUUIDs(ids []core.TrackId) []uuid.UUID {
 	out := make([]uuid.UUID, len(ids))
 	for i, id := range ids {
 		out[i] = id.UUID()
@@ -629,8 +629,8 @@ func collectUUIDSet(rows pgx.Rows) (map[uuid.UUID]bool, error) {
 	return set, nil
 }
 
-func inRequestOrder(requested []domain.TrackId, set map[uuid.UUID]bool) []domain.TrackId {
-	out := make([]domain.TrackId, 0, len(set))
+func inRequestOrder(requested []core.TrackId, set map[uuid.UUID]bool) []core.TrackId {
+	out := make([]core.TrackId, 0, len(set))
 	seen := make(map[uuid.UUID]bool, len(set))
 	for _, id := range requested {
 		u := id.UUID()

@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -16,15 +16,15 @@ import (
 )
 
 type PlaylistHandler struct {
-	lifecycle    *service.PlaylistLifecycleService
-	membership   *service.PlaylistMembershipService
+	lifecycle    *shell.PlaylistLifecycleService
+	membership   *shell.PlaylistMembershipService
 	now          clock.Func
 	writeLimiter rateLimitMiddleware
 }
 
-func NewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership *service.PlaylistMembershipService, now clock.Func) (*PlaylistHandler, error) {
+func NewPlaylistHandler(lifecycle *shell.PlaylistLifecycleService, membership *shell.PlaylistMembershipService, now clock.Func) (*PlaylistHandler, error) {
 	if now == nil {
-		return nil, fmt.Errorf("NewPlaylistHandler: %w", domain.ErrHandlerClockRequired)
+		return nil, fmt.Errorf("NewPlaylistHandler: %w", core.ErrHandlerClockRequired)
 	}
 	h := &PlaylistHandler{
 		lifecycle:  lifecycle,
@@ -35,7 +35,7 @@ func NewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership 
 	return h, nil
 }
 
-func MustNewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership *service.PlaylistMembershipService, now clock.Func) *PlaylistHandler {
+func MustNewPlaylistHandler(lifecycle *shell.PlaylistLifecycleService, membership *shell.PlaylistMembershipService, now clock.Func) *PlaylistHandler {
 	h, err := NewPlaylistHandler(lifecycle, membership, now)
 	if err != nil {
 		panic(err)
@@ -43,10 +43,10 @@ func MustNewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, members
 	return h
 }
 
-func trackIdsFromUUIDs(ids []uuid.UUID) []domain.TrackId {
-	trackIds := make([]domain.TrackId, len(ids))
+func trackIdsFromUUIDs(ids []uuid.UUID) []core.TrackId {
+	trackIds := make([]core.TrackId, len(ids))
 	for i, id := range ids {
-		trackIds[i] = domain.TrackIdFromUUID(id)
+		trackIds[i] = core.TrackIdFromUUID(id)
 	}
 	return trackIds
 }
@@ -75,7 +75,7 @@ func (h *PlaylistHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 func (h *PlaylistHandler) handleList(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	order, err := domain.ParsePlaylistSort(httpserver.QueryString(r, "sort"))
+	order, err := core.ParsePlaylistSort(httpserver.QueryString(r, "sort"))
 	if err != nil {
 		HandleError(w, r, err)
 		return
@@ -96,7 +96,7 @@ func (h *PlaylistHandler) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := httpserver.MapSlice(playlists, func(ps domain.PlaylistWithSummary) PlaylistResponse {
+	items := httpserver.MapSlice(playlists, func(ps core.PlaylistWithSummary) PlaylistResponse {
 		return playlistToResponse(ps.Playlist, ps.Summary.TrackCount, ps.Summary.PreviewArtworkURLs)
 	})
 
@@ -105,7 +105,7 @@ func (h *PlaylistHandler) handleList(w http.ResponseWriter, r *http.Request) {
 
 func (h *PlaylistHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
+	playlistId, ok := httpserver.PathID(w, r, "playlistId", core.ParsePlaylistId, "invalid playlist ID")
 	if !ok {
 		return
 	}
@@ -118,18 +118,18 @@ func (h *PlaylistHandler) handleGet(w http.ResponseWriter, r *http.Request) {
 
 	trackResponses := tracksToDTO(tracks)
 
-	artworkURLs := domain.PreviewArtworkURLs(tracks)
+	artworkURLs := core.PreviewArtworkURLs(tracks)
 
 	httpserver.WriteJSON(w, http.StatusOK, PlaylistDetailResponse{
 		PlaylistResponse:     playlistToResponse(playlist, len(tracks), artworkURLs),
-		TotalDurationSeconds: domain.TotalDurationSeconds(tracks),
+		TotalDurationSeconds: core.TotalDurationSeconds(tracks),
 		Tracks:               trackResponses,
 	})
 }
 
 func (h *PlaylistHandler) handleRename(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
+	playlistId, ok := httpserver.PathID(w, r, "playlistId", core.ParsePlaylistId, "invalid playlist ID")
 	if !ok {
 		return
 	}
@@ -150,7 +150,7 @@ func (h *PlaylistHandler) handleRename(w http.ResponseWriter, r *http.Request) {
 
 func (h *PlaylistHandler) handleDelete(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
+	playlistId, ok := httpserver.PathID(w, r, "playlistId", core.ParsePlaylistId, "invalid playlist ID")
 	if !ok {
 		return
 	}
@@ -165,7 +165,7 @@ func (h *PlaylistHandler) handleDelete(w http.ResponseWriter, r *http.Request) {
 
 func (h *PlaylistHandler) handleAddTrack(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
+	playlistId, ok := httpserver.PathID(w, r, "playlistId", core.ParsePlaylistId, "invalid playlist ID")
 	if !ok {
 		return
 	}
@@ -175,7 +175,7 @@ func (h *PlaylistHandler) handleAddTrack(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	trackId := domain.TrackIdFromUUID(req.TrackID)
+	trackId := core.TrackIdFromUUID(req.TrackID)
 	if err := h.membership.AddTrack(r.Context(), userId, playlistId, trackId); err != nil {
 		HandleError(w, r, err)
 		return
@@ -186,7 +186,7 @@ func (h *PlaylistHandler) handleAddTrack(w http.ResponseWriter, r *http.Request)
 
 func (h *PlaylistHandler) handleAddTracks(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
+	playlistId, ok := httpserver.PathID(w, r, "playlistId", core.ParsePlaylistId, "invalid playlist ID")
 	if !ok {
 		return
 	}
@@ -196,7 +196,7 @@ func (h *PlaylistHandler) handleAddTracks(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if len(req.TrackIDs) == 0 {
-		HandleError(w, r, domain.ErrTrackIDsRequired)
+		HandleError(w, r, core.ErrTrackIDsRequired)
 		return
 	}
 
@@ -216,7 +216,7 @@ func (h *PlaylistHandler) handleAddTracks(w http.ResponseWriter, r *http.Request
 
 func (h *PlaylistHandler) handleRemoveTracks(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
+	playlistId, ok := httpserver.PathID(w, r, "playlistId", core.ParsePlaylistId, "invalid playlist ID")
 	if !ok {
 		return
 	}
@@ -226,7 +226,7 @@ func (h *PlaylistHandler) handleRemoveTracks(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if len(req.TrackIDs) == 0 {
-		HandleError(w, r, domain.ErrTrackIDsRequired)
+		HandleError(w, r, core.ErrTrackIDsRequired)
 		return
 	}
 
@@ -243,7 +243,7 @@ func (h *PlaylistHandler) handleRemoveTracks(w http.ResponseWriter, r *http.Requ
 
 func (h *PlaylistHandler) handleReorder(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	playlistId, ok := httpserver.PathID(w, r, "playlistId", domain.ParsePlaylistId, "invalid playlist ID")
+	playlistId, ok := httpserver.PathID(w, r, "playlistId", core.ParsePlaylistId, "invalid playlist ID")
 	if !ok {
 		return
 	}
@@ -270,7 +270,7 @@ func (h *PlaylistHandler) Routes() chi.Router {
 		write := apispec.Rate(ratePlaylistWrite)
 		apispec.Post(r, "/", h.handleCreate, apispec.Body[CreatePlaylistRequest](),
 			asUser(), write, apispec.Write(apispec.WriteKey),
-			apispec.IdempotencyKey(domain.MaxIdempotencyKeyLength),
+			apispec.IdempotencyKey(core.MaxIdempotencyKeyLength),
 			apispec.Returns[PlaylistResponse](http.StatusCreated), apispec.Returns[PlaylistResponse](http.StatusOK),
 			bodyErrors(apierror.CodeCatalogTooManyPlaylists, apierror.CodeCatalogWriteRateLimited))
 		apispec.Post(r, "/{playlistId}/tracks", h.handleAddTrack, apispec.Body[AddTrackToPlaylistRequest](),

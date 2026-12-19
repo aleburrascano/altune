@@ -1,7 +1,7 @@
 package contracttest
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -10,10 +10,10 @@ import (
 )
 
 type orphanedAudioSuite struct {
-	newQueue func(t *testing.T) (ports.OrphanedAudioQueue, func(track *domain.Track))
+	newQueue func(t *testing.T) (ports.OrphanedAudioQueue, func(track *core.Track))
 }
 
-func OrphanedAudioQueueContract(t *testing.T, newQueue func(t *testing.T) (ports.OrphanedAudioQueue, func(track *domain.Track))) {
+func OrphanedAudioQueueContract(t *testing.T, newQueue func(t *testing.T) (ports.OrphanedAudioQueue, func(track *core.Track))) {
 	suite := &orphanedAudioSuite{newQueue: newQueue}
 
 	t.Run("a recorded ref is listed with its owner, track and a timestamp", suite.recordedRefIsListedWithDetails)
@@ -67,9 +67,9 @@ func (c *orphanedAudioSuite) usage(t *testing.T, q ports.OrphanedAudioQueue, ref
 	return got
 }
 
-func (c *orphanedAudioSuite) newTrack(t *testing.T, userId ids.UserId, audioRef string) *domain.Track {
+func (c *orphanedAudioSuite) newTrack(t *testing.T, userId ids.UserId, audioRef string) *core.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, clock.Now, randomIDs)
+	track, err := core.NewTrack(core.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}

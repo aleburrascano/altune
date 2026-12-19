@@ -5,20 +5,20 @@ import (
 	"altune/api/library/internal/adapters/persistence"
 	"altune/api/library/internal/adapters/storage"
 	"altune/api/library/internal/adapters/telemetry"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/library/internal/wiring"
 	"fmt"
 )
 
 type (
 	AudioStoreSettings              = storage.Settings
-	Track                           = domain.Track
-	TrackId                         = domain.TrackId
-	CatalogSource                   = domain.CatalogSource
-	MBID                            = domain.MBID
-	OwnedTrackRef                   = domain.OwnedTrackRef
+	Track                           = core.Track
+	TrackId                         = core.TrackId
+	CatalogSource                   = core.CatalogSource
+	MBID                            = core.MBID
+	OwnedTrackRef                   = core.OwnedTrackRef
 	ReadyAudioTrack                 = ports.ReadyAudioTrack
 	AudioStore                      = ports.AudioStore
 	AudioLinkSigner                 = ports.AudioLinkSigner
@@ -35,7 +35,7 @@ type (
 	FeaturedArtistCredit            = ports.FeaturedArtistCredit
 	FeaturedArtistCreditSource      = ports.FeaturedArtistCreditSource
 	FeaturedArtistResolver          = ports.FeaturedArtistResolver
-	SetTrackNumberService           = service.SetTrackNumberService
+	SetTrackNumberService           = shell.SetTrackNumberService
 	PostgresTrackRepository         = persistence.PostgresTrackRepository
 	PostgresOrphanedAudioRepository = persistence.PostgresOrphanedAudioRepository
 	Routes                          = handler.Routes
@@ -44,17 +44,17 @@ type (
 )
 
 var (
-	ErrTrackNotFound                   = domain.ErrTrackNotFound
-	ErrDBTransient                     = domain.ErrDBTransient
-	ErrTrackVersionConflict            = domain.ErrTrackVersionConflict
-	ErrTrackFenceSuperseded            = domain.ErrTrackFenceSuperseded
-	ClaimableStatuses                  = domain.ClaimableStatuses
-	RetryableStatuses                  = domain.RetryableStatuses
-	UpgradableStatuses                 = domain.UpgradableStatuses
-	Transition                         = domain.Transition
-	NewYear                            = domain.NewYear
-	NewFeaturedArtistResolver          = service.NewFeaturedArtistResolver
-	NewReconcileOrphanedAudioService   = service.NewReconcileOrphanedAudioService
+	ErrTrackNotFound                   = core.ErrTrackNotFound
+	ErrDBTransient                     = core.ErrDBTransient
+	ErrTrackVersionConflict            = core.ErrTrackVersionConflict
+	ErrTrackFenceSuperseded            = core.ErrTrackFenceSuperseded
+	ClaimableStatuses                  = core.ClaimableStatuses
+	RetryableStatuses                  = core.RetryableStatuses
+	UpgradableStatuses                 = core.UpgradableStatuses
+	Transition                         = core.Transition
+	NewYear                            = core.NewYear
+	NewFeaturedArtistResolver          = shell.NewFeaturedArtistResolver
+	NewReconcileOrphanedAudioService   = shell.NewReconcileOrphanedAudioService
 	NewPostgresTrackRepository         = persistence.NewPostgresTrackRepository
 	NewPostgresOrphanedAudioRepository = persistence.NewPostgresOrphanedAudioRepository
 	NewAudioStore                      = storage.NewAudioStore

@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/library/internal/adapters/handler"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/shared/apierror"
 	"altune/api/shared/dbtest"
 	"errors"
@@ -24,24 +24,24 @@ func TestSentinelErrorCodes(t *testing.T) {
 		err  error
 		want string
 	}{
-		{domain.ErrTrackNotFound, "catalog.track_not_found"},
-		{domain.ErrPlaylistNotFound, "catalog.playlist_not_found"},
-		{domain.ErrAudioNotAvailable, "catalog.audio_not_available"},
-		{domain.ErrAudioOrphaned, "catalog.audio_orphaned"},
-		{domain.ErrCatalogTemporarilyUnavailable, "catalog.temporarily_unavailable"},
-		{domain.ErrAudioTemporarilyUnavailable, "catalog.audio_temporarily_unavailable"},
-		{domain.ErrStorageStalled, "catalog.audio_temporarily_unavailable"},
-		{domain.ErrPlaylistFull, "catalog.playlist_full"},
-		{domain.ErrLibraryFull, "catalog.library_full"},
-		{domain.ErrTooManyPlaylists, "catalog.too_many_playlists"},
-		{domain.ErrTrackAlreadyInPlaylist, "catalog.track_already_in_playlist"},
-		{domain.ErrTrackIDsRequired, "catalog.track_ids_required"},
-		{domain.ErrBatchTooLarge, "catalog.batch_too_large"},
-		{domain.ErrInvalidTrackID, "catalog.invalid_track_id"},
-		{domain.ErrFeaturedArtistKeyRequired, "catalog.featured_artist_key_required"},
-		{domain.ErrInvalidDeezerID, "catalog.invalid_deezer_id"},
-		{domain.ErrBackfillInProgress, "catalog.backfill_in_progress"},
-		{domain.ErrBackfillCoolingDown, "catalog.backfill_cooling_down"},
+		{core.ErrTrackNotFound, "catalog.track_not_found"},
+		{core.ErrPlaylistNotFound, "catalog.playlist_not_found"},
+		{core.ErrAudioNotAvailable, "catalog.audio_not_available"},
+		{core.ErrAudioOrphaned, "catalog.audio_orphaned"},
+		{core.ErrCatalogTemporarilyUnavailable, "catalog.temporarily_unavailable"},
+		{core.ErrAudioTemporarilyUnavailable, "catalog.audio_temporarily_unavailable"},
+		{core.ErrStorageStalled, "catalog.audio_temporarily_unavailable"},
+		{core.ErrPlaylistFull, "catalog.playlist_full"},
+		{core.ErrLibraryFull, "catalog.library_full"},
+		{core.ErrTooManyPlaylists, "catalog.too_many_playlists"},
+		{core.ErrTrackAlreadyInPlaylist, "catalog.track_already_in_playlist"},
+		{core.ErrTrackIDsRequired, "catalog.track_ids_required"},
+		{core.ErrBatchTooLarge, "catalog.batch_too_large"},
+		{core.ErrInvalidTrackID, "catalog.invalid_track_id"},
+		{core.ErrFeaturedArtistKeyRequired, "catalog.featured_artist_key_required"},
+		{core.ErrInvalidDeezerID, "catalog.invalid_deezer_id"},
+		{core.ErrBackfillInProgress, "catalog.backfill_in_progress"},
+		{core.ErrBackfillCoolingDown, "catalog.backfill_cooling_down"},
 	}
 	for _, c := range cases {
 		coded := codeFor(t, c.err)
@@ -55,10 +55,10 @@ func TestSentinelErrorCodes(t *testing.T) {
 }
 
 func TestCatalogDomainErrorCodes(t *testing.T) {
-	if got := codeFor(t, domain.ErrTrackAlreadyInPlaylist).Code().String(); got != "catalog.track_already_in_playlist" {
+	if got := codeFor(t, core.ErrTrackAlreadyInPlaylist).Code().String(); got != "catalog.track_already_in_playlist" {
 		t.Errorf("ErrTrackAlreadyInPlaylist code: got %q", got)
 	}
-	invalid := domain.NewValidationError("x")
+	invalid := core.NewValidationError("x")
 	coded := codeFor(t, invalid)
 	if got := coded.Code().String(); got != "catalog.validation_error" {
 		t.Errorf("ValidationError code: got %q", got)
@@ -69,29 +69,29 @@ func TestCatalogDomainErrorCodes(t *testing.T) {
 }
 
 func TestMapError_ValidationErrorsAreInvalidRequests(t *testing.T) {
-	_ = dbtest.AssertValidationError(t, handler.MapError(domain.NewValidationError("name required")))
-	_ = dbtest.AssertValidationError(t, handler.MapError(fmt.Errorf("reorder: %w", domain.ErrPlaylistChangedDuringReorder)))
+	_ = dbtest.AssertValidationError(t, handler.MapError(core.NewValidationError("name required")))
+	_ = dbtest.AssertValidationError(t, handler.MapError(fmt.Errorf("reorder: %w", core.ErrPlaylistChangedDuringReorder)))
 }
 
 func TestMapError_ThrottleErrorsKeepTheirKind(t *testing.T) {
-	if got := codeFor(t, domain.ErrBackfillCoolingDown).Code().Kind(); got != apierror.KindRateLimited {
+	if got := codeFor(t, core.ErrBackfillCoolingDown).Code().Kind(); got != apierror.KindRateLimited {
 		t.Errorf("cooling down kind = %v, want rate limited", got)
 	}
-	if got := codeFor(t, domain.ErrBackfillInProgress).Code().Kind(); got != apierror.KindConflict {
+	if got := codeFor(t, core.ErrBackfillInProgress).Code().Kind(); got != apierror.KindConflict {
 		t.Errorf("in progress kind = %v, want conflict", got)
 	}
 }
 
 func TestMapError_KeepsTheCauseReachableAndPassesUnknownErrorsThrough(t *testing.T) {
-	wrapped := fmt.Errorf("delete track: %w", domain.ErrTrackNotFound)
-	if mapped := handler.MapError(wrapped); !errors.Is(mapped, domain.ErrTrackNotFound) {
+	wrapped := fmt.Errorf("delete track: %w", core.ErrTrackNotFound)
+	if mapped := handler.MapError(wrapped); !errors.Is(mapped, core.ErrTrackNotFound) {
 		t.Errorf("mapped error lost its cause: %v", mapped)
 	}
 	plain := errors.New("boom")
 	if !errors.Is(handler.MapError(plain), plain) || errors.As(handler.MapError(plain), new(*apierror.CodedError)) {
 		t.Error("an unknown error was rewritten, want it passed through for the 500 path")
 	}
-	reorder := fmt.Errorf("reorder: %w", domain.ErrPlaylistChangedDuringReorder)
+	reorder := fmt.Errorf("reorder: %w", core.ErrPlaylistChangedDuringReorder)
 	if got := codeFor(t, reorder).Code().String(); got != "catalog.validation_error" {
 		t.Errorf("ErrPlaylistChangedDuringReorder code = %q, want a validation error", got)
 	}

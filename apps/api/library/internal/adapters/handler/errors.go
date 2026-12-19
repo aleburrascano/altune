@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"errors"
@@ -17,24 +17,24 @@ var codeOf = []struct {
 	err  error
 	code apierror.Code
 }{
-	{domain.ErrTrackNotFound, apierror.CodeCatalogTrackNotFound},
-	{domain.ErrPlaylistNotFound, apierror.CodeCatalogPlaylistNotFound},
-	{domain.ErrAudioNotAvailable, apierror.CodeCatalogAudioNotAvailable},
-	{domain.ErrAudioTemporarilyUnavailable, apierror.CodeCatalogAudioTemporarilyDown},
-	{domain.ErrCatalogTemporarilyUnavailable, apierror.CodeCatalogTemporarilyDown},
-	{domain.ErrAudioOrphaned, apierror.CodeCatalogAudioOrphaned},
-	{domain.ErrStorageStalled, apierror.CodeCatalogAudioTemporarilyDown},
-	{domain.ErrTrackAlreadyInPlaylist, apierror.CodeCatalogTrackAlreadyInPlaylist},
-	{domain.ErrPlaylistFull, apierror.CodeCatalogPlaylistFull},
-	{domain.ErrLibraryFull, apierror.CodeCatalogLibraryFull},
-	{domain.ErrTooManyPlaylists, apierror.CodeCatalogTooManyPlaylists},
-	{domain.ErrBackfillInProgress, apierror.CodeCatalogBackfillInProgress},
-	{domain.ErrBackfillCoolingDown, apierror.CodeCatalogBackfillCoolingDown},
-	{domain.ErrTrackIDsRequired, apierror.CodeCatalogTrackIDsRequired},
-	{domain.ErrBatchTooLarge, apierror.CodeCatalogBatchTooLarge},
-	{domain.ErrInvalidTrackID, apierror.CodeCatalogInvalidTrackID},
-	{domain.ErrFeaturedArtistKeyRequired, apierror.CodeCatalogFeaturedArtistKeyRequired},
-	{domain.ErrInvalidDeezerID, apierror.CodeCatalogInvalidDeezerID},
+	{core.ErrTrackNotFound, apierror.CodeCatalogTrackNotFound},
+	{core.ErrPlaylistNotFound, apierror.CodeCatalogPlaylistNotFound},
+	{core.ErrAudioNotAvailable, apierror.CodeCatalogAudioNotAvailable},
+	{core.ErrAudioTemporarilyUnavailable, apierror.CodeCatalogAudioTemporarilyDown},
+	{core.ErrCatalogTemporarilyUnavailable, apierror.CodeCatalogTemporarilyDown},
+	{core.ErrAudioOrphaned, apierror.CodeCatalogAudioOrphaned},
+	{core.ErrStorageStalled, apierror.CodeCatalogAudioTemporarilyDown},
+	{core.ErrTrackAlreadyInPlaylist, apierror.CodeCatalogTrackAlreadyInPlaylist},
+	{core.ErrPlaylistFull, apierror.CodeCatalogPlaylistFull},
+	{core.ErrLibraryFull, apierror.CodeCatalogLibraryFull},
+	{core.ErrTooManyPlaylists, apierror.CodeCatalogTooManyPlaylists},
+	{core.ErrBackfillInProgress, apierror.CodeCatalogBackfillInProgress},
+	{core.ErrBackfillCoolingDown, apierror.CodeCatalogBackfillCoolingDown},
+	{core.ErrTrackIDsRequired, apierror.CodeCatalogTrackIDsRequired},
+	{core.ErrBatchTooLarge, apierror.CodeCatalogBatchTooLarge},
+	{core.ErrInvalidTrackID, apierror.CodeCatalogInvalidTrackID},
+	{core.ErrFeaturedArtistKeyRequired, apierror.CodeCatalogFeaturedArtistKeyRequired},
+	{core.ErrInvalidDeezerID, apierror.CodeCatalogInvalidDeezerID},
 }
 
 type mappedError struct {
@@ -55,7 +55,7 @@ func mapError(err error) error {
 			return &mappedError{coded: apierror.NewError(m.code, m.err.Error()), cause: err}
 		}
 	}
-	var invalid *domain.ValidationError
+	var invalid *core.ValidationError
 	if errors.As(err, &invalid) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeCatalogValidation, invalid.Error()), cause: err}
 	}

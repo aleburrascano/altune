@@ -3,20 +3,20 @@ package librarytest
 import (
 	"altune/api/library/internal/adapters/storage"
 	"altune/api/library/internal/adapters/telemetry"
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 )
 
 type (
-	FeaturedArtist  = domain.FeaturedArtist
+	FeaturedArtist  = core.FeaturedArtist
 	MetricsSnapshot = telemetry.Snapshot
 )
 
 var (
-	ErrAudioNotAvailable           = domain.ErrAudioNotAvailable
-	ErrAudioTemporarilyUnavailable = domain.ErrAudioTemporarilyUnavailable
-	ErrTrackMissing                = domain.ErrTrackMissing
-	KnownCatalogProviders          = domain.KnownCatalogProviders
-	NewStreamTrackService          = service.NewStreamTrackService
+	ErrAudioNotAvailable           = core.ErrAudioNotAvailable
+	ErrAudioTemporarilyUnavailable = core.ErrAudioTemporarilyUnavailable
+	ErrTrackMissing                = core.ErrTrackMissing
+	KnownCatalogProviders          = core.KnownCatalogProviders
+	NewStreamTrackService          = shell.NewStreamTrackService
 	NewFilesystemAudioStore        = storage.NewFilesystemAudioStore
 )

@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -23,7 +23,7 @@ import (
 const audioWriteIdleTimeout = 30 * time.Second
 
 type StreamHandler struct {
-	svc              *service.StreamTrackService
+	svc              *shell.StreamTrackService
 	writeIdleTimeout time.Duration
 	now              clock.Func
 	limiter          rateLimitMiddleware
@@ -33,9 +33,9 @@ type StreamSettings struct {
 	WriteIdleTimeout time.Duration
 }
 
-func NewStreamHandler(svc *service.StreamTrackService, now clock.Func, settings StreamSettings) (*StreamHandler, error) {
+func NewStreamHandler(svc *shell.StreamTrackService, now clock.Func, settings StreamSettings) (*StreamHandler, error) {
 	if now == nil {
-		return nil, fmt.Errorf("NewStreamHandler: %w", domain.ErrHandlerClockRequired)
+		return nil, fmt.Errorf("NewStreamHandler: %w", core.ErrHandlerClockRequired)
 	}
 	h := &StreamHandler{svc: svc, writeIdleTimeout: audioWriteIdleTimeout, now: now}
 	if settings.WriteIdleTimeout > 0 {
@@ -45,7 +45,7 @@ func NewStreamHandler(svc *service.StreamTrackService, now clock.Func, settings 
 	return h, nil
 }
 
-func MustNewStreamHandler(svc *service.StreamTrackService, now clock.Func, settings StreamSettings) *StreamHandler {
+func MustNewStreamHandler(svc *shell.StreamTrackService, now clock.Func, settings StreamSettings) *StreamHandler {
 	h, err := NewStreamHandler(svc, now, settings)
 	if err != nil {
 		panic(err)
@@ -58,7 +58,7 @@ func (h *StreamHandler) HandleStreamAudio(w http.ResponseWriter, r *http.Request
 	w = httpserver.ExtendWriteDeadlineOnWrite(h.now, w, h.writeIdleTimeout)
 	userId := requestuser.UserID(r)
 
-	trackId, ok := httpserver.PathID(w, r, "trackId", domain.ParseTrackId, "invalid track ID")
+	trackId, ok := httpserver.PathID(w, r, "trackId", core.ParseTrackId, "invalid track ID")
 	if !ok {
 		return
 	}
@@ -88,7 +88,7 @@ func setAudioBodyHeaders(w http.ResponseWriter, audioRef string) {
 	w.Header().Set("Cache-Control", "private")
 }
 
-func logStreamOutcome(ctx context.Context, trackId domain.TrackId, body *countedAudioBody, elapsed time.Duration) {
+func logStreamOutcome(ctx context.Context, trackId core.TrackId, body *countedAudioBody, elapsed time.Duration) {
 	outcome := streamOutcome(ctx, body.readErr)
 	attrs := []any{
 		logging.KeyTrackID, trackId.String(),
@@ -148,7 +148,7 @@ func (b *countedAudioBody) Seek(offset int64, whence int) (int64, error) {
 func (h *StreamHandler) HandleRecover(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	trackId, ok := httpserver.PathID(w, r, "trackId", domain.ParseTrackId, "invalid track ID")
+	trackId, ok := httpserver.PathID(w, r, "trackId", core.ParseTrackId, "invalid track ID")
 	if !ok {
 		return
 	}

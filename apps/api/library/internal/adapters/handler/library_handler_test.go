@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"maps"
@@ -17,7 +17,7 @@ import (
 )
 
 func libraryRoutes(repo *memory.TrackRepo) chi.Router {
-	library := handler.NewLibraryHandler(service.NewLibraryLensService(repo))
+	library := handler.NewLibraryHandler(shell.NewLibraryLensService(repo))
 	router := chi.NewRouter()
 	router.Use(asBearer)
 	router.Mount("/library", library.Routes())
@@ -55,7 +55,7 @@ func TestLibraryHandler_GroupsCarryIdentityKeysAndAlbumsFilterByArtistKey(t *tes
 func TestLibraryHandler_TrackGroupKeysEqualTheKeysOfTheGroupsListingEachTrack(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	user := librarytest.UserId()
-	for _, track := range []*domain.Track{
+	for _, track := range []*core.Track{
 		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Dreams"), librarytest.WithArtist("Beyoncé"), librarytest.WithAlbum("Lemonade")),
 		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Hold Up"), librarytest.WithArtist("BEYONCÉ"), librarytest.WithAlbum("  LEMONADE ")),
 		librarytest.Track(t, librarytest.WithUser(user), librarytest.WithTitle("Run"), librarytest.WithArtist("Guest  Star"), librarytest.WithAlbum("Compilation"), librarytest.WithAlbumArtist("Various Artists")),
@@ -67,7 +67,7 @@ func TestLibraryHandler_TrackGroupKeysEqualTheKeysOfTheGroupsListingEachTrack(t 
 	}
 	router := newRouter()
 	mountTracks(router, repo, trackDeps{}, clock.Now)
-	router.Mount("/library", handler.NewLibraryHandler(service.NewLibraryLensService(repo)).Routes())
+	router.Mount("/library", handler.NewLibraryHandler(shell.NewLibraryLensService(repo)).Routes())
 
 	var tracks handler.ListTracksResponse
 	rec := request(t, router, http.MethodGet, "/tracks?limit=2000", nil)
@@ -175,7 +175,7 @@ func TestLibraryHandler_ZeroAndPositiveOffsetStillServed(t *testing.T) {
 }
 
 func TestLibraryHandler_SearchTermLengthCapped(t *testing.T) {
-	atCap := strings.Repeat("a", domain.MaxLibrarySearchLength)
+	atCap := strings.Repeat("a", core.MaxLibrarySearchLength)
 	overCap := atCap + "a"
 	tests := []struct {
 		name       string
@@ -220,7 +220,7 @@ func TestSearchTermWithNulByteRejected(t *testing.T) {
 
 func TestHandleListTracks_SearchTermLengthCapped(t *testing.T) {
 	router := trackRoutes(memory.NewTrackRepo())
-	overCap := strings.Repeat("a", domain.MaxLibrarySearchLength+1)
+	overCap := strings.Repeat("a", core.MaxLibrarySearchLength+1)
 
 	rec := request(t, router, http.MethodGet, "/tracks?q="+overCap, nil)
 

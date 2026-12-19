@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/database"
 	sharedids "altune/api/shared/ids"
@@ -33,7 +33,7 @@ func writeTrackFeatured(
 	tx pgx.Tx,
 	userID uuid.UUID,
 	trackID uuid.UUID,
-	feats []domain.FeaturedArtist,
+	feats []core.FeaturedArtist,
 ) error {
 	for i, fa := range feats {
 		faID, err := upsertFeaturedArtist(ctx, tx, userID, fa)
@@ -54,7 +54,7 @@ func writeTrackFeatured(
 	return nil
 }
 
-func upsertFeaturedArtist(ctx context.Context, tx pgx.Tx, userID uuid.UUID, fa domain.FeaturedArtist) (uuid.UUID, error) {
+func upsertFeaturedArtist(ctx context.Context, tx pgx.Tx, userID uuid.UUID, fa core.FeaturedArtist) (uuid.UUID, error) {
 	faID, renamed, err := renameFeaturedArtistByAnyKey(ctx, tx, userID, fa)
 	if err != nil || renamed {
 		return faID, err
@@ -72,7 +72,7 @@ func upsertFeaturedArtist(ctx context.Context, tx pgx.Tx, userID uuid.UUID, fa d
 	return faID, nil
 }
 
-func renameFeaturedArtistByAnyKey(ctx context.Context, tx pgx.Tx, userID uuid.UUID, fa domain.FeaturedArtist) (uuid.UUID, bool, error) {
+func renameFeaturedArtistByAnyKey(ctx context.Context, tx pgx.Tx, userID uuid.UUID, fa core.FeaturedArtist) (uuid.UUID, bool, error) {
 	keys := featuredIdentityKeys(fa)
 	if len(keys) <= 1 {
 		return uuid.Nil, false, nil
@@ -98,7 +98,7 @@ func renameFeaturedArtistByAnyKey(ctx context.Context, tx pgx.Tx, userID uuid.UU
 	return faID, true, nil
 }
 
-func featuredIdentityKeys(fa domain.FeaturedArtist) []string {
+func featuredIdentityKeys(fa core.FeaturedArtist) []string {
 	key, legacy := fa.IdentityKey(), fa.LegacyIdentityKey()
 	if key == legacy {
 		return []string{key}
@@ -106,12 +106,12 @@ func featuredIdentityKeys(fa domain.FeaturedArtist) []string {
 	return []string{key, legacy}
 }
 
-func loadFeaturedForTracks(ctx context.Context, q querier, tracks []*domain.Track) error {
+func loadFeaturedForTracks(ctx context.Context, q querier, tracks []*core.Track) error {
 	if len(tracks) == 0 {
 		return nil
 	}
 	ids := make([]uuid.UUID, len(tracks))
-	byID := make(map[uuid.UUID]*domain.Track, len(tracks))
+	byID := make(map[uuid.UUID]*core.Track, len(tracks))
 	for i, t := range tracks {
 		ids[i] = t.ID().UUID()
 		byID[t.ID().UUID()] = t
@@ -132,7 +132,7 @@ func loadFeaturedForTracks(ctx context.Context, q querier, tracks []*domain.Trac
 	if err != nil {
 		return fmt.Errorf("scan featured artists: %w", err)
 	}
-	linked := make(map[uuid.UUID][]domain.FeaturedArtist, len(tracks))
+	linked := make(map[uuid.UUID][]core.FeaturedArtist, len(tracks))
 	for _, link := range links {
 		if byID[link.TrackID] != nil {
 			linked[link.TrackID] = append(linked[link.TrackID], link.featuredArtist())
@@ -142,7 +142,7 @@ func loadFeaturedForTracks(ctx context.Context, q querier, tracks []*domain.Trac
 		t := byID[id]
 		snapshot := t.Snapshot()
 		snapshot.FeaturedArtists = append(snapshot.FeaturedArtists, feats...)
-		*t = *domain.RestoreTrack(snapshot)
+		*t = *core.RestoreTrack(snapshot)
 	}
 	return nil
 }
@@ -154,15 +154,15 @@ type featuredArtistLink struct {
 	DeezerID int64
 }
 
-func (l featuredArtistLink) featuredArtist() domain.FeaturedArtist {
-	return domain.FeaturedArtist{Name: l.Name, Role: domain.RoleFeatured, MBID: domain.MBID(l.MBID), DeezerID: domain.DeezerID(l.DeezerID)}
+func (l featuredArtistLink) featuredArtist() core.FeaturedArtist {
+	return core.FeaturedArtist{Name: l.Name, Role: core.RoleFeatured, MBID: core.MBID(l.MBID), DeezerID: core.DeezerID(l.DeezerID)}
 }
 
 func (r *PostgresFeaturedArtistRepository) ReplaceFeaturedArtists(
 	ctx context.Context,
-	id domain.TrackId,
+	id core.TrackId,
 	userId sharedids.UserId,
-	feats []domain.FeaturedArtist,
+	feats []core.FeaturedArtist,
 ) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
@@ -170,7 +170,7 @@ func (r *PostgresFeaturedArtistRepository) ReplaceFeaturedArtists(
 	return classifyDBError(r.replaceInTx(ctx, id, userId, feats))
 }
 
-func (r *PostgresFeaturedArtistRepository) replaceInTx(ctx context.Context, id domain.TrackId, userId sharedids.UserId, feats []domain.FeaturedArtist) error {
+func (r *PostgresFeaturedArtistRepository) replaceInTx(ctx context.Context, id core.TrackId, userId sharedids.UserId, feats []core.FeaturedArtist) error {
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := requireOwnedTrack(ctx, tx, id, userId); err != nil {
 			return err
@@ -186,7 +186,7 @@ func (r *PostgresFeaturedArtistRepository) replaceInTx(ctx context.Context, id d
 	return nil
 }
 
-func requireOwnedTrack(ctx context.Context, tx pgx.Tx, id domain.TrackId, userId sharedids.UserId) error {
+func requireOwnedTrack(ctx context.Context, tx pgx.Tx, id core.TrackId, userId sharedids.UserId) error {
 	var owned bool
 	err := tx.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM tracks WHERE id = $1 AND user_id = $2)`,
@@ -201,7 +201,7 @@ func requireOwnedTrack(ctx context.Context, tx pgx.Tx, id domain.TrackId, userId
 	return nil
 }
 
-const featuringResultCap = domain.MaxLibraryPageSize
+const featuringResultCap = core.MaxLibraryPageSize
 
 func buildFeaturingQuery(userID uuid.UUID, identityKeys []string) (string, []any) {
 	sql := `SELECT ` + trackColumnsPrefixed + `
@@ -219,8 +219,8 @@ func buildFeaturingQuery(userID uuid.UUID, identityKeys []string) (string, []any
 func (r *PostgresFeaturedArtistRepository) ListTracksFeaturing(
 	ctx context.Context,
 	userId sharedids.UserId,
-	fa domain.FeaturedArtist,
-) ([]*domain.Track, error) {
+	fa core.FeaturedArtist,
+) ([]*core.Track, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 

@@ -2,7 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/library/internal/adapters/persistence"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
@@ -98,7 +98,7 @@ func TestPostgresRepos_EachFailureShapeIsClassifiedTransientOrNot(t *testing.T) 
 			if err == nil {
 				t.Fatal("GetByID succeeded against a failing database")
 			}
-			if got := errors.Is(err, domain.ErrDBTransient); got != tc.transient {
+			if got := errors.Is(err, core.ErrDBTransient); got != tc.transient {
 				t.Fatalf("transient = %v, want %v (err: %v)", got, tc.transient, err)
 			}
 		})
@@ -117,7 +117,7 @@ func TestPostgresTrackRepo_ADeadlineWhileWaitingForAPooledConnectionIsTransient(
 
 	err = getMissingTrack(ctx, pool, librarytest.DiscardDBCallMetrics())
 
-	if !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, domain.ErrDBTransient) {
+	if !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, core.ErrDBTransient) {
 		t.Fatalf("err = %v, want a transient context.DeadlineExceeded", err)
 	}
 }
@@ -132,7 +132,7 @@ func TestPostgresPlaylistRepo_AddTrack_ACancelInsideItsTransactionIsNotTransient
 
 	err := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics()).AddTrack(ctx, userId, playlistId, librarytest.NewTrackId())
 
-	if !errors.Is(err, context.Canceled) || errors.Is(err, domain.ErrDBTransient) {
+	if !errors.Is(err, context.Canceled) || errors.Is(err, core.ErrDBTransient) {
 		t.Fatalf("err = %v, want context.Canceled, not transient", err)
 	}
 }
@@ -142,10 +142,10 @@ func TestPostgresPlaylistRepo_GetWithTracks_NamesATransientFailureOnce(t *testin
 
 	_, _, err := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics()).GetWithTracks(t.Context(), librarytest.NewPlaylistId(), sharedids.NewUserId(sharedids.Real()))
 
-	if !errors.Is(err, domain.ErrDBTransient) {
+	if !errors.Is(err, core.ErrDBTransient) {
 		t.Fatalf("err = %v, want ErrDBTransient", err)
 	}
-	if n := strings.Count(err.Error(), domain.ErrDBTransient.Error()); n != 1 {
+	if n := strings.Count(err.Error(), core.ErrDBTransient.Error()); n != 1 {
 		t.Errorf("err %q names ErrDBTransient %d times, want once", err, n)
 	}
 }
@@ -162,7 +162,7 @@ type repoCall struct {
 func unansweredCalls(t *testing.T, metrics ports.DBCallMetrics) []repoCall {
 	userId := sharedids.NewUserId(sharedids.Real())
 	track := librarytest.Track(t, librarytest.WithUser(userId))
-	playlist, err := domain.NewPlaylist(userId, "stuck", clock.Now(), sharedids.Real)
+	playlist, err := core.NewPlaylist(userId, "stuck", clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
@@ -192,7 +192,7 @@ func unansweredCalls(t *testing.T, metrics ports.DBCallMetrics) []repoCall {
 			return persistence.NewPostgresCatalogTrackRepository(pool, metrics).ReplaceFeaturedArtists(ctx, track.ID(), userId, nil)
 		}},
 		{"lens.Query/ListFilteredForUser", func(ctx context.Context, pool *pgxpool.Pool) error {
-			_, _, err := persistence.NewPostgresCatalogTrackRepository(pool, metrics).ListFilteredForUser(ctx, userId, domain.LibraryQuery{Limit: 10})
+			_, _, err := persistence.NewPostgresCatalogTrackRepository(pool, metrics).ListFilteredForUser(ctx, userId, core.LibraryQuery{Limit: 10})
 			return errtest.Surface(err)
 		}},
 	}
@@ -251,7 +251,7 @@ func assertCutAtTheDBCallTimeout(t *testing.T, err error, elapsed time.Duration)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
-	if !errors.Is(err, domain.ErrDBTransient) {
+	if !errors.Is(err, core.ErrDBTransient) {
 		t.Errorf("err = %v, want it named catalog.ErrDBTransient", err)
 	}
 	if elapsed < dbCallTimeout || elapsed > dbCallTimeout+dbCallTimeoutSlack {
@@ -458,7 +458,7 @@ func TestPostgresRepos_EveryMethodNamesARefusedConnectionTransient(t *testing.T)
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.call(t.Context(), pool)
 
-			if !errors.Is(err, domain.ErrDBTransient) {
+			if !errors.Is(err, core.ErrDBTransient) {
 				t.Fatalf("err = %v, want catalog.ErrDBTransient", err)
 			}
 		})
@@ -478,7 +478,7 @@ func TestPostgresRepos_ABackendTerminatedInsideATransactionIsTransient(t *testin
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.call(t.Context(), pool)
 
-			if !errors.Is(err, domain.ErrDBTransient) {
+			if !errors.Is(err, core.ErrDBTransient) {
 				t.Fatalf("err = %v, want catalog.ErrDBTransient", err)
 			}
 		})
@@ -507,14 +507,14 @@ func terminateAfterBegin(conn net.Conn) {
 
 type repoFixture struct {
 	userId   sharedids.UserId
-	track    *domain.Track
-	playlist *domain.Playlist
+	track    *core.Track
+	playlist *core.Playlist
 }
 
 func everyRepoMethod(t *testing.T) []repoCall {
 	t.Helper()
 	userId := sharedids.NewUserId(sharedids.Real())
-	playlist, err := domain.NewPlaylist(userId, "refused", clock.Now(), sharedids.Real)
+	playlist, err := core.NewPlaylist(userId, "refused", clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
@@ -553,7 +553,7 @@ func trackRepoMethods(f repoFixture) []repoCall {
 			return errOf(repo(p).GetByIdempotencyKey(ctx, u, "key"))
 		}},
 		{"PostgresTrackRepository.ListByIDs", func(ctx context.Context, p *pgxpool.Pool) error {
-			return errOf(repo(p).ListByIDs(ctx, u, []domain.TrackId{tr.ID()}))
+			return errOf(repo(p).ListByIDs(ctx, u, []core.TrackId{tr.ID()}))
 		}},
 		{"PostgresTrackRepository.ListForUser", func(ctx context.Context, p *pgxpool.Pool) error {
 			return errOf3(repo(p).ListForUser(ctx, u, 10, 0))
@@ -574,7 +574,7 @@ func trackRepoMethods(f repoFixture) []repoCall {
 			return repo(p).Requeue(ctx, tr.ID())
 		}},
 		{"PostgresTrackRepository.RequeueStep", func(ctx context.Context, p *pgxpool.Pool) error {
-			return repo(p).RequeueStep([]domain.TrackId{tr.ID()})(ctx, poolTx{pool: p})
+			return repo(p).RequeueStep([]core.TrackId{tr.ID()})(ctx, poolTx{pool: p})
 		}},
 		{"PostgresTrackRepository.Update", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Update(ctx, tr, tr.Version())
@@ -597,10 +597,10 @@ func catalogTrackRepoMethods(f repoFixture) []repoCall {
 	repo := func(p *pgxpool.Pool) *persistence.PostgresCatalogTrackRepository {
 		return persistence.NewPostgresCatalogTrackRepository(p, librarytest.DiscardDBCallMetrics())
 	}
-	query := domain.LibraryQuery{Limit: 10}
+	query := core.LibraryQuery{Limit: 10}
 	return []repoCall{
 		{"PostgresCatalogTrackRepository.ListTracksFeaturing", func(ctx context.Context, p *pgxpool.Pool) error {
-			return errOf(repo(p).ListTracksFeaturing(ctx, u, domain.FeaturedArtist{Name: "Guest"}))
+			return errOf(repo(p).ListTracksFeaturing(ctx, u, core.FeaturedArtist{Name: "Guest"}))
 		}},
 		{"PostgresCatalogTrackRepository.ReplaceFeaturedArtists", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).ReplaceFeaturedArtists(ctx, tr.ID(), u, nil)
@@ -619,7 +619,7 @@ func catalogTrackRepoMethods(f repoFixture) []repoCall {
 
 func playlistRepoMethods(f repoFixture) []repoCall {
 	u, pl, tr := f.userId, f.playlist, f.track
-	ids := []domain.TrackId{tr.ID()}
+	ids := []core.TrackId{tr.ID()}
 	repo := func(p *pgxpool.Pool) *persistence.PostgresPlaylistRepository {
 		return persistence.NewPostgresPlaylistRepository(p, librarytest.DiscardDBCallMetrics())
 	}
@@ -661,13 +661,13 @@ func playlistRepoMethods(f repoFixture) []repoCall {
 			return errOf3(repo(p).GetWithTracks(ctx, pl.ID, u))
 		}},
 		{"PostgresPlaylistRepository.ListForUser", func(ctx context.Context, p *pgxpool.Pool) error {
-			return errOf(repo(p).ListForUser(ctx, u, domain.PlaylistSortRecent, "", 10, 0))
+			return errOf(repo(p).ListForUser(ctx, u, core.PlaylistSortRecent, "", 10, 0))
 		}},
 		{"PostgresPlaylistRepository.RemoveTracks", func(ctx context.Context, p *pgxpool.Pool) error {
 			return errOf(repo(p).RemoveTracks(ctx, u, pl.ID, ids))
 		}},
 		{"PostgresPlaylistRepository.ReorderTracks", func(ctx context.Context, p *pgxpool.Pool) error {
-			return repo(p).ReorderTracks(ctx, u, pl.ID, []domain.PlaylistTrack{{TrackId: tr.ID()}})
+			return repo(p).ReorderTracks(ctx, u, pl.ID, []core.PlaylistTrack{{TrackId: tr.ID()}})
 		}},
 		{"PostgresPlaylistRepository.Update", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Update(ctx, pl)

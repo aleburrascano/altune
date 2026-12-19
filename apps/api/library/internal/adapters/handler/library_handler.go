@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
@@ -19,35 +19,35 @@ import (
 )
 
 type LibraryHandler struct {
-	lenses *service.LibraryViewService
+	lenses *shell.LibraryViewService
 }
 
-func NewLibraryHandler(lenses *service.LibraryViewService) *LibraryHandler {
+func NewLibraryHandler(lenses *shell.LibraryViewService) *LibraryHandler {
 	return &LibraryHandler{lenses: lenses}
 }
 
-func libraryQuery(r *http.Request) (domain.LibraryQuery, error) {
-	sort, err := domain.ParseLibrarySort(httpserver.QueryString(r, "sort"))
+func libraryQuery(r *http.Request) (core.LibraryQuery, error) {
+	sort, err := core.ParseLibrarySort(httpserver.QueryString(r, "sort"))
 	if err != nil {
-		return domain.LibraryQuery{}, fmt.Errorf("parse library sort: %w", err)
+		return core.LibraryQuery{}, fmt.Errorf("parse library sort: %w", err)
 	}
 	search, err := librarySearchTerm(httpserver.QueryString(r, "q"))
 	if err != nil {
-		return domain.LibraryQuery{}, err
+		return core.LibraryQuery{}, err
 	}
 	limit, offset, err := pageBounds(r)
 	if err != nil {
-		return domain.LibraryQuery{}, err
+		return core.LibraryQuery{}, err
 	}
 	albumKey, err := identityKeyParam(r, "album_key")
 	if err != nil {
-		return domain.LibraryQuery{}, err
+		return core.LibraryQuery{}, err
 	}
 	artistKey, err := identityKeyParam(r, "artist_key")
 	if err != nil {
-		return domain.LibraryQuery{}, err
+		return core.LibraryQuery{}, err
 	}
-	return domain.LibraryQuery{
+	return core.LibraryQuery{
 		Search:    search,
 		AlbumKey:  albumKey,
 		ArtistKey: artistKey,
@@ -59,29 +59,29 @@ func libraryQuery(r *http.Request) (domain.LibraryQuery, error) {
 
 func identityKeyParam(r *http.Request, name string) (string, error) {
 	key := strings.TrimSpace(httpserver.QueryString(r, name))
-	if err := domain.ValidateText(key, name); err != nil {
+	if err := core.ValidateText(key, name); err != nil {
 		return "", fmt.Errorf("validate text: %w", err)
 	}
-	if len(key) > domain.MaxLibrarySearchLength {
-		return "", domain.NewValidationError(name + " exceeds " + strconv.Itoa(domain.MaxLibrarySearchLength) + " characters")
+	if len(key) > core.MaxLibrarySearchLength {
+		return "", core.NewValidationError(name + " exceeds " + strconv.Itoa(core.MaxLibrarySearchLength) + " characters")
 	}
 	return key, nil
 }
 
 func librarySearchTerm(raw string) (string, error) {
 	search := strings.TrimSpace(raw)
-	if err := domain.ValidateText(search, "search term"); err != nil {
+	if err := core.ValidateText(search, "search term"); err != nil {
 		return "", fmt.Errorf("validate text: %w", err)
 	}
-	if len(search) > domain.MaxLibrarySearchLength {
-		return "", domain.NewValidationError(
-			"search term exceeds " + strconv.Itoa(domain.MaxLibrarySearchLength) + " characters")
+	if len(search) > core.MaxLibrarySearchLength {
+		return "", core.NewValidationError(
+			"search term exceeds " + strconv.Itoa(core.MaxLibrarySearchLength) + " characters")
 	}
 	return search, nil
 }
 
 func pageBounds(r *http.Request) (limit, offset int, err error) {
-	limit, err = optionalIntParam(r, "limit", 0, domain.MaxLibraryPageSize)
+	limit, err = optionalIntParam(r, "limit", 0, core.MaxLibraryPageSize)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -118,7 +118,7 @@ func (h *LibraryHandler) handleAlbums(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := httpserver.MapSlice(albums, func(a domain.AlbumGroup) AlbumGroupDTO {
+	items := httpserver.MapSlice(albums, func(a core.AlbumGroup) AlbumGroupDTO {
 		return AlbumGroupDTO{
 			Key:               a.Key,
 			IdentityKey:       music.AlbumIdentityKey(a.Album, a.Artist),
@@ -147,7 +147,7 @@ func (h *LibraryHandler) handleArtists(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := httpserver.MapSlice(artists, func(a domain.ArtistGroup) ArtistGroupDTO {
+	items := httpserver.MapSlice(artists, func(a core.ArtistGroup) ArtistGroupDTO {
 		return ArtistGroupDTO{
 			Key:               a.Key,
 			IdentityKey:       music.ArtistIdentityKey(a.Artist),

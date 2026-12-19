@@ -12,8 +12,8 @@ func typedTree(t *testing.T) string {
 	writeFile(t, dir, "library/README.md", "`library` owns the one thing it does for its callers.\n\n## Must not\n")
 	writeFile(t, dir, "library/CLAUDE.md", "@README.md\n")
 	writeFile(t, dir, "library/librarytest/librarytest.go", "package librarytest\n")
-	writeFile(t, dir, "library/internal/domain/errors.go", "package domain\n")
-	writeFile(t, dir, "library/internal/service/use.go", "package service\n")
+	writeFile(t, dir, "library/internal/core/errors.go", "package domain\n")
+	writeFile(t, dir, "library/internal/shell/use.go", "package service\n")
 	writeFile(t, dir, "library/internal/ports/ports.go", "package ports\n")
 	writeFile(t, dir, "library/internal/contracttest/c.go", "package contracttest\n")
 	writeFile(t, dir, "library/internal/adapters/handler/routes.go", "package handler\n\nimport _ \"github.com/go-chi/chi/v5\"\n")
@@ -37,12 +37,12 @@ func TestShapeRefusesAnUntypedValueInATypedModule(t *testing.T) {
 		want string
 	}{
 		"any in a domain struct": {
-			"library/internal/domain/t.go",
+			"library/internal/core/t.go",
 			"package domain\n\ntype T struct{ Extra any }\n",
 			"any carries no type",
 		},
 		"interface{} in a domain function": {
-			"library/internal/domain/f.go",
+			"library/internal/core/f.go",
 			"package domain\n\nfunc F(v interface{}) {}\n",
 			"interface{} carries no type",
 		},
@@ -52,7 +52,7 @@ func TestShapeRefusesAnUntypedValueInATypedModule(t *testing.T) {
 			"any carries no type",
 		},
 		"a bare string id in a domain struct": {
-			"library/internal/domain/t.go",
+			"library/internal/core/t.go",
 			"package domain\n\ntype T struct{ TrackID string }\n",
 			"field TrackID is an id held as a bare string",
 		},
@@ -62,7 +62,7 @@ func TestShapeRefusesAnUntypedValueInATypedModule(t *testing.T) {
 			"field DeezerID is an id held as a bare int64",
 		},
 		"a pointer to a bare id": {
-			"library/internal/domain/t.go",
+			"library/internal/core/t.go",
 			"package domain\n\ntype T struct{ catalogMBID *string }\n",
 			"field catalogMBID is an id held as a bare string",
 		},
@@ -72,7 +72,7 @@ func TestShapeRefusesAnUntypedValueInATypedModule(t *testing.T) {
 			"field TrackIDs is an id held as a bare string",
 		},
 		"a bare field named id": {
-			"library/internal/domain/t.go",
+			"library/internal/core/t.go",
 			"package domain\n\ntype T struct{ id string }\n",
 			"field id is an id held as a bare string",
 		},
@@ -100,27 +100,27 @@ func TestShapeAcceptsTypedValuesInATypedModule(t *testing.T) {
 		body string
 	}{
 		"a generic bound of any": {
-			"library/internal/domain/clone.go",
+			"library/internal/core/clone.go",
 			"package domain\n\nfunc clone[T any](p *T) *T { return p }\n\ntype box[T any] struct{ v T }\n",
 		},
 		"named id types": {
-			"library/internal/domain/ids.go",
+			"library/internal/core/ids.go",
 			"package domain\n\ntype MBID string\n\ntype DeezerID int64\n\ntype T struct {\n\tMBID     MBID\n\tDeezerID DeezerID\n\tTrackIDs []MBID\n}\n",
 		},
 		"a field that only ends in the letters id": {
-			"library/internal/domain/valid.go",
+			"library/internal/core/valid.go",
 			"package domain\n\ntype T struct {\n\tValid bool\n\tPaid  string\n}\n",
 		},
 		"a flag that is a bool and carries an id in its name": {
-			"library/internal/domain/flag.go",
+			"library/internal/core/flag.go",
 			"package domain\n\ntype T struct {\n\tHasStrongID bool\n\tIsTrackID   bool\n}\n",
 		},
 		"any in a test file": {
-			"library/internal/domain/t_test.go",
+			"library/internal/core/t_test.go",
 			"package domain\n\nvar _ any\n",
 		},
 		"any outside domain and dto.go": {
-			"library/internal/service/use.go",
+			"library/internal/shell/use.go",
 			"package service\n\nvar _ any\n",
 		},
 	}

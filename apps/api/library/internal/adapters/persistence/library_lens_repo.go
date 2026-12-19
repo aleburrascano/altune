@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -55,7 +55,7 @@ func likePattern(search string) string {
 	return "%" + escaped + "%"
 }
 
-func limitOffsetClause(query domain.LibraryQuery, args *[]any) string {
+func limitOffsetClause(query core.LibraryQuery, args *[]any) string {
 	clause := ""
 	if query.Limit > 0 {
 		*args = append(*args, query.Limit)
@@ -68,20 +68,20 @@ func limitOffsetClause(query domain.LibraryQuery, args *[]any) string {
 	return clause
 }
 
-func albumOrderBy(sort domain.LibrarySort) string {
+func albumOrderBy(sort core.LibrarySort) string {
 	switch sort {
-	case domain.SortAlphabetical:
+	case core.SortAlphabetical:
 		return ` ORDER BY min(t.album) ASC, ` + albumGroupKey
-	case domain.SortYear:
+	case core.SortYear:
 		return ` ORDER BY (array_agg(t.year ORDER BY t.added_at DESC) FILTER (WHERE t.year IS NOT NULL))[1] DESC NULLS LAST, ` + albumGroupKey
-	case domain.SortRecent:
+	case core.SortRecent:
 		return ` ORDER BY max(t.added_at) DESC, ` + albumGroupKey
 	}
 	return ` ORDER BY max(t.added_at) DESC, ` + albumGroupKey
 }
 
-func artistOrderBy(sort domain.LibrarySort) string {
-	if sort == domain.SortAlphabetical {
+func artistOrderBy(sort core.LibrarySort) string {
+	if sort == core.SortAlphabetical {
 		return ` ORDER BY min(t.artist) ASC, ` + artistGroupKey
 	}
 	return ` ORDER BY max(t.added_at) DESC, ` + artistGroupKey
@@ -90,8 +90,8 @@ func artistOrderBy(sort domain.LibrarySort) string {
 func (r *PostgresLibraryLensRepository) ListAlbumsForUser(
 	ctx context.Context,
 	userId ids.UserId,
-	query domain.LibraryQuery,
-) ([]domain.AlbumGroup, error) {
+	query core.LibraryQuery,
+) ([]core.AlbumGroup, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -113,8 +113,8 @@ func (r *PostgresLibraryLensRepository) ListAlbumsForUser(
 	if err != nil {
 		return nil, fmt.Errorf("list library albums: %w", classifyDBError(err))
 	}
-	albums, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.AlbumGroup, error) {
-		var g domain.AlbumGroup
+	albums, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.AlbumGroup, error) {
+		var g core.AlbumGroup
 		err := row.Scan(&g.Key, &g.Album, &g.Artist, &g.ArtworkURL, &g.Year, &g.TrackCount, &g.MostRecentAddedAt)
 		if err != nil {
 			return g, fmt.Errorf("scan library album row: %w", err)
@@ -130,7 +130,7 @@ func (r *PostgresLibraryLensRepository) ListAlbumsForUser(
 func (r *PostgresLibraryLensRepository) albumOwnerClause(
 	ctx context.Context,
 	userId ids.UserId,
-	query domain.LibraryQuery,
+	query core.LibraryQuery,
 	args *[]any,
 ) (string, error) {
 	if query.ArtistKey == "" {
@@ -149,8 +149,8 @@ func (r *PostgresLibraryLensRepository) albumOwnerClause(
 func (r *PostgresLibraryLensRepository) ListArtistsForUser(
 	ctx context.Context,
 	userId ids.UserId,
-	query domain.LibraryQuery,
-) ([]domain.ArtistGroup, error) {
+	query core.LibraryQuery,
+) ([]core.ArtistGroup, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -167,8 +167,8 @@ func (r *PostgresLibraryLensRepository) ListArtistsForUser(
 	if err != nil {
 		return nil, fmt.Errorf("list library artists: %w", classifyDBError(err))
 	}
-	artists, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ArtistGroup, error) {
-		var g domain.ArtistGroup
+	artists, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.ArtistGroup, error) {
+		var g core.ArtistGroup
 		err := row.Scan(&g.Key, &g.Artist, &g.ArtworkURL, &g.TrackCount, &g.MostRecentAddedAt)
 		if err != nil {
 			return g, fmt.Errorf("scan library artist row: %w", err)
@@ -181,13 +181,13 @@ func (r *PostgresLibraryLensRepository) ListArtistsForUser(
 	return artists, nil
 }
 
-func trackOrderBy(sort domain.LibrarySort) string {
+func trackOrderBy(sort core.LibrarySort) string {
 	switch sort {
-	case domain.SortAlphabetical:
+	case core.SortAlphabetical:
 		return ` ORDER BY lower(title) ASC, id DESC`
-	case domain.SortYear:
+	case core.SortYear:
 		return ` ORDER BY year DESC NULLS LAST, id DESC`
-	case domain.SortRecent:
+	case core.SortRecent:
 		return ` ORDER BY added_at DESC, id DESC`
 	}
 	return ` ORDER BY added_at DESC, id DESC`
@@ -196,7 +196,7 @@ func trackOrderBy(sort domain.LibrarySort) string {
 func (r *PostgresLibraryLensRepository) identityClause(
 	ctx context.Context,
 	userId ids.UserId,
-	query domain.LibraryQuery,
+	query core.LibraryQuery,
 	placeholder func(any) string,
 ) (clause string, matchesNothing bool, err error) {
 	if !query.HasIdentityKey() {
@@ -243,8 +243,8 @@ func (r *PostgresLibraryLensRepository) trackIDsWhere(
 func (r *PostgresLibraryLensRepository) ListFilteredForUser(
 	ctx context.Context,
 	userId ids.UserId,
-	query domain.LibraryQuery,
-) ([]*domain.Track, int, error) {
+	query core.LibraryQuery,
+) ([]*core.Track, int, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -264,7 +264,7 @@ func (r *PostgresLibraryLensRepository) ListFilteredForUser(
 		return nil, 0, classifyDBError(err)
 	}
 	if matchesNothing {
-		return []*domain.Track{}, 0, nil
+		return []*core.Track{}, 0, nil
 	}
 	where += identityWhere
 	filterArgs := len(args)

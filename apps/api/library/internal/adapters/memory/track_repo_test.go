@@ -2,7 +2,7 @@ package memory_test
 
 import (
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/librarytest"
 	"altune/api/shared/database"
 	"errors"
@@ -23,7 +23,7 @@ func TestTrackRepoFake_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
 
 	err = repo.UpdateFenced(t.Context(), loaded, loaded.Version(), 1, database.NoTxWork)
 
-	if !errors.Is(err, domain.ErrTrackNotFound) {
+	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("UpdateFenced on a deleted row = %v, want it to wrap ErrTrackNotFound", err)
 	}
 }

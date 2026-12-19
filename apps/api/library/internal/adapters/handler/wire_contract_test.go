@@ -3,8 +3,8 @@ package handler_test
 import (
 	"altune/api/library/internal/adapters/handler"
 	"altune/api/library/internal/adapters/memory"
-	"altune/api/library/internal/domain"
-	"altune/api/library/internal/service"
+	"altune/api/library/internal/core"
+	"altune/api/library/internal/shell"
 	"altune/api/library/librarytest"
 	"altune/api/shared/apispec"
 	"altune/api/shared/apispec/apispectest"
@@ -52,14 +52,14 @@ func newWireRig(t *testing.T) *wireRig {
 	playlists.Tracks = tracks
 	store := memory.NewAudioStore()
 	store.Seed("audio/ok.opus", []byte("opus"))
-	resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{"Song": {{Name: "Guest"}}}}
-	deps := trackDeps{backfill: service.MustNewBackfillFeaturedService(tracks, tracks, resolver, clk.now, service.BackfillSettings{})}
-	audio := handler.MustNewAudioURLHandler(service.MustNewAudioURLService(tracks, wireSigner{store}, clk.now, &librarytest.Metrics{}), clk.now, handler.AudioURLSettings{})
+	resolver := memory.FeaturedResolver{ByTitle: map[string][]core.FeaturedArtist{"Song": {{Name: "Guest"}}}}
+	deps := trackDeps{backfill: shell.MustNewBackfillFeaturedService(tracks, tracks, resolver, clk.now, shell.BackfillSettings{})}
+	audio := handler.MustNewAudioURLHandler(shell.MustNewAudioURLService(tracks, wireSigner{store}, clk.now, &librarytest.Metrics{}), clk.now, handler.AudioURLSettings{})
 	router := newRouter()
 	router.Route("/v1", func(v1 chi.Router) {
 		mountTracks(v1, tracks, deps, clk.now)
 		mountPlaylists(v1, playlists, tracks, clk.now)
-		v1.Mount("/library", handler.NewLibraryHandler(service.NewLibraryLensService(tracks)).Routes())
+		v1.Mount("/library", handler.NewLibraryHandler(shell.NewLibraryLensService(tracks)).Routes())
 		audio.Routes(v1)
 	})
 	spec, err := apispec.Build(router)

@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/library/internal/domain"
+	"altune/api/library/internal/core"
 	"altune/api/library/internal/ports"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -22,6 +22,6 @@ func NewTrackEvents(next events.Publisher) ports.TrackEvents {
 	return trackEvents{Publisher: next}
 }
 
-func (e trackEvents) TrackAdded(ctx context.Context, userId ids.UserId, track *domain.Track) {
+func (e trackEvents) TrackAdded(ctx context.Context, userId ids.UserId, track *core.Track) {
 	e.Publish(ctx, userId, events.TrackAddedToLibrary{TrackID: track.ID().String(), Track: json.RawMessage(emptyTrackBody)})
 }
