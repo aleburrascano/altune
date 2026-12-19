@@ -30,8 +30,8 @@ var (
 	ErrTrackVersionConflict          = errors.New("track version conflict")
 	ErrTrackFenceSuperseded          = errors.New("track claimed by a newer acquisition attempt")
 
-	ErrTrackTimestampClockRequired = errors.New("domain: a track needs a clock")
-	ErrIDSourceRequired            = errors.New("domain: an id source is required")
+	ErrTrackTimestampClockRequired = errors.New("core: a track needs a clock")
+	ErrIDSourceRequired            = errors.New("core: an id source is required")
 
 	ErrTrackClockRequired           = errors.New("track: the service requires a clock")
 	ErrTrackIDSourceRequired        = errors.New("track: the service requires an id source")
