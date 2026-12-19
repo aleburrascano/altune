@@ -204,6 +204,11 @@ struct ShellRuleMovesTests {
                 == Strings.Favorites.Load.failed(reason: RequestFailure.offline.reason))
         #expect(FailureMessage.favoritesLoad(.cancelled) == nil)
         #expect(FailureMessage.favoritesLoad(nil) == nil)
+        #expect(FailureMessage.favoritesLoad(after: .cancelled, shown: "shown") == "shown")
+        #expect(FailureMessage.favoritesLoad(after: nil, shown: "shown") == nil)
+        #expect(
+            FailureMessage.favoritesLoad(after: .offline, shown: "shown")
+                == FailureMessage.favoritesLoad(.offline))
     }
 
     @Test("found suggestions are announced, and none are not")

@@ -109,4 +109,28 @@ struct CancelledWaitTests {
         await gate.open()
         await ended(pulling)
     }
+
+    @Test("a favourites read for the hearts cancelled in line keeps the list failure shown")
+    func heartsListFailure() async throws {
+        let feature = rig.feature
+        let favourites = feature.makeFavoritesModel()
+        let rows = feature.makeSearchModel().rows
+        await rig.favorites.failList(with: .refused(.server))
+        await rows.loadFavorites()
+        let shown = try #require(rows.listFailure)
+        await rig.favorites.failList(with: nil)
+        let gate = Gate()
+        await rig.favorites.holdNextList(behind: gate)
+
+        let pulling = Task { await favourites.load() }
+        try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
+        let loading = Task { await rows.loadFavorites() }
+        try await eventually { favourites.waitingReads == 1 }
+        loading.cancel()
+        await ended(loading)
+
+        #expect(rows.listFailure == shown)
+        await gate.open()
+        await ended(pulling)
+    }
 }

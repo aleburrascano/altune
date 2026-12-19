@@ -22,6 +22,10 @@ package enum FailureMessage {
         failure.flatMap { text($0, Strings.Favorites.Load.failed(reason:)) }
     }
 
+    package static func favoritesLoad(after failure: RequestFailure?, shown: String?) -> String? {
+        failure == .cancelled ? shown : favoritesLoad(failure)
+    }
+
     package static func refresh(_ failure: RequestFailure?) -> String? {
         failure.flatMap { text($0, Strings.Search.Refresh.failed(reason:)) }
     }
