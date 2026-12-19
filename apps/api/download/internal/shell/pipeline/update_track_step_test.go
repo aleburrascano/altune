@@ -16,6 +16,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -148,6 +149,15 @@ func TestExecute_TheConfidenceLogKeepsItsEvidenceKeys(t *testing.T) {
 	}
 	if got := slices.Sorted(maps.Keys(logged.Evidence)); !slices.Equal(got, want) {
 		t.Errorf("evidence keys = %v, want %v: log searches read them", got, want)
+	}
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[core.AcquisitionEvidence]()) {
+		key := field.Name
+		if key == "FingerprintScore" {
+			key = "AcoustIDScore"
+		}
+		if _, isLogged := logged.Evidence[key]; !isLogged {
+			t.Errorf("the log lacks the evidence field %s: add it to loggedEvidence", field.Name)
+		}
 	}
 	if string(logged.Evidence["AcoustIDScore"]) != "0.97" || string(logged.Evidence["Channel"]) != `"topic"` {
 		t.Errorf("evidence = %s, want the score 0.97 and the channel topic", logged.Evidence)
