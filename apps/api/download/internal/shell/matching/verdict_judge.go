@@ -201,35 +201,39 @@ func (ev evidence) provenance() music.DownloadProvenance {
 	return music.ProvenanceBestEffort
 }
 
+func (ev *evidence) noteLink(format string, args ...any) {
+	ev.note("acoustid: "+format, args...)
+}
+
 func (ev *evidence) judgeLinks(in VerdictInput) {
 	survivors := recordingsMatchingLength(in.Audio.LengthSeconds, in.Audio.FingerprintHits)
 	ev.linked = survivors
 	if len(survivors) == 0 {
-		ev.note("acoustid: no linked recording of the file's length")
+		ev.noteLink("no linked recording of the file's length")
 		return
 	}
 	if i := slices.IndexFunc(survivors, func(r core.LinkedRecording) bool { return in.Audio.isBound(in.Identity, r) }); i >= 0 {
 		ev.link = linkBound
-		ev.note("acoustid: links the bound recording %s", survivors[i].MBID)
+		ev.noteLink("links the bound recording %s", survivors[i].MBID)
 		return
 	}
 	sameTitle := sameTitleLinks(in.Identity, survivors)
 	if i := slices.IndexFunc(sameTitle, func(r core.LinkedRecording) bool { return in.Audio.isDuplicate(in.Identity, r) }); i >= 0 && !mostTitlesDiffer(in.Identity, survivors) {
 		ev.link = linkDuplicate
-		ev.note("acoustid: links %s, a same-title duplicate of the bound recording", sameTitle[i].MBID)
+		ev.noteLink("links %s, a same-title duplicate of the bound recording", sameTitle[i].MBID)
 		return
 	}
 	if unverified := slices.IndexFunc(sameTitle, func(r core.LinkedRecording) bool { return in.Audio.cannotVerifyVersionOf(r) }); unverified >= 0 {
-		ev.note("acoustid: links %s, a same-title recording whose version could not be verified", sameTitle[unverified].MBID)
+		ev.noteLink("links %s, a same-title recording whose version could not be verified", sameTitle[unverified].MBID)
 		return
 	}
 	named := slices.IndexFunc(survivors, func(r core.LinkedRecording) bool { return music.NormalizeForMatch(r.Title) != "" })
 	if named < 0 {
-		ev.note("acoustid: links only untitled recordings, which name nothing")
+		ev.noteLink("links only untitled recordings, which name nothing")
 		return
 	}
 	ev.link = linkOther
-	ev.note("acoustid: names another recording %q (%s)", survivors[named].Title, survivors[named].MBID)
+	ev.noteLink("names another recording %q (%s)", survivors[named].Title, survivors[named].MBID)
 }
 
 func (a AudioEvidence) isBound(identity IdentityEvidence, recording core.LinkedRecording) bool {
