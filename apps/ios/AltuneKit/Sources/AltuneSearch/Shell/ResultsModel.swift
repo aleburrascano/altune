@@ -13,6 +13,8 @@ public final class ResultsModel {
 
     public let query: String
     package private(set) var pages: Load<[SearchPage]> = .loading
+    public private(set) var refreshFailure: String?
+    @ObservationIgnored package var onListRead: (@MainActor () -> Void)?
     public private(set) var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
@@ -148,7 +150,7 @@ public final class ResultsModel {
         isLookingAgain = true
         defer { isLookingAgain = false }
         while isRefreshing { await withCheckedContinuation { idle.append($0) } }
-        guard case .loaded(let current) = pages else { return }
+        guard case .loaded(let current) = pages else { return await reload() }
         isRefreshing = true
         async let released = unreleased.refresh()
         await lookAgain(at: current)
@@ -166,6 +168,9 @@ public final class ResultsModel {
                 fresh.append(try await search.search(request))
             } catch {
                 signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                if error != .cancelled {
+                    refreshFailure = Strings.Search.Results.Refresh.failed(reason: error.reason)
+                }
                 return
             }
             guard let next = NextPage.after(fresh) else { break }
@@ -173,6 +178,8 @@ public final class ResultsModel {
         }
         let loadedMeanwhile = loadedPages.dropFirst(current.count)
         show(.loaded(fresh.count == current.count ? fresh + loadedMeanwhile : fresh))
+        refreshFailure = nil
+        onListRead?()
         listLoaded()
         followAcquisitions()
     }
@@ -293,6 +300,7 @@ extension ResultsModel {
             }
         }
         show(.loaded(updated + loadedPages.dropFirst(current.count)))
+        onListRead?()
         listLoaded()
         return nil
     }

@@ -148,6 +148,51 @@ struct SavedRowReadTests {
         #expect(results.hits == [ready])
     }
 
+    @Test("a saved track whose results could not be read again is not offered for saving again")
+    func savedButUnreadIsNotSavedTwice() async throws {
+        let hit = Fixture.track("t1")
+        let (model, results) = try await submitted(Fixture.page([hit]))
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+
+        await model.rows.save(hit)
+        await model.rows.save(hit)
+        results.stopPolling()
+
+        #expect(model.rows.row(for: hit, at: 0).save?.isEnabled == false)
+        #expect(await rig.library.log.calls.count == 1)
+    }
+
+    @Test("a pull that reads the results again clears the message that asked for it")
+    func pullClearsTheRefreshMessage() async throws {
+        let hit = Fixture.track("t1")
+        let saved = Fixture.track("t1", owned: Fixture.owned(.pending))
+        let (model, results) = try await submitted(Fixture.page([hit]))
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+        await model.rows.save(hit)
+        await rig.search.onSearch { _ in Fixture.page([saved]) }
+
+        await results.refresh()
+        results.stopPolling()
+
+        #expect(model.rows.error(for: hit) == nil)
+        #expect(results.hits == [saved])
+    }
+
+    @Test("a pull on results that failed to load loads them")
+    func pullReloadsFailedResults() async throws {
+        let hit = Fixture.track("t1")
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+        let model = rig.searchModel()
+        await model.submit("daft")
+        let results = try #require(model.results)
+        await rig.search.onSearch { _ in Fixture.page([hit]) }
+
+        await results.refresh()
+        results.stopPolling()
+
+        #expect(results.hits == [hit])
+    }
+
     @Test("a save while an artist's unreleased list is read waits for that read, then reads again")
     func saveWhileTheListIsRead() async throws {
         let plain = UnreleasedHit(

@@ -77,7 +77,9 @@ public final class ArtistDetailModel {
         async let released = unreleased?.refresh()
         async let owned = library?.refresh()
         let failures = await [artist] + [released, owned].map { $0.flatMap { $0 } }
-        return failures.compactMap { $0 }.first
+        let failure = failures.compactMap { $0 }.first
+        if failure == nil { rows.listReadAgain() }
+        return failure
     }
 
     private func loadExtras(of hit: Hit) async {

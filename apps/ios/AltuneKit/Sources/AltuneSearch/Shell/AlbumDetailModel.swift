@@ -80,8 +80,10 @@ public final class AlbumDetailModel {
         async let list = tracks?.refresh()
         async let owned = library?.refresh()
         let failures = await [list, owned].map { $0.flatMap { $0 } }
+        let failure = failures.compactMap { $0 }.first
+        if failure == nil { rows.listReadAgain() }
         followAcquisitions()
-        return failures.compactMap { $0 }.first
+        return failure
     }
 
     public func playAll() {

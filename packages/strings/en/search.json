@@ -488,6 +488,14 @@
     "platforms": ["ios"],
     "why": "The web page names the song in each failed save, search.save.item.failed"
   },
+  "search.results.refresh.failed": {
+    "text": "Couldn't refresh. {reason} Pull down to try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web results have no pull to refresh, so they never fail one"
+  },
   "search.save.refresh.failed": {
     "text": "Saved. Couldn't show it yet. {reason} Pull down to refresh.",
     "args": {

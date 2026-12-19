@@ -58,7 +58,7 @@ struct DiscoverScreen: View {
                 .padding(.top, Tokens.Spacing.sm)
                 .padding(.bottom, Tokens.Spacing._3xl)
             }
-            .refreshable { await model.results?.refresh() }
+            .refreshable { await model.refresh() }
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
         }

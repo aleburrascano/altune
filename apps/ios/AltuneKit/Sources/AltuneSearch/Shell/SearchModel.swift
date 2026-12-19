@@ -49,6 +49,11 @@ public final class SearchModel {
         SearchQuery.isSearchable(typed) && typed != committed ? fetchedSuggestions : []
     }
 
+    public func refresh() async {
+        guard let results else { return await recent.load() }
+        await results.refresh()
+    }
+
     public func appear() async {
         results?.resumePolling()
         async let history: Void = recent.load()
@@ -119,6 +124,7 @@ public final class SearchModel {
             return
         }
         let model = ResultsModel(query: query, search: search, poll: poll, signals: signals)
+        model.onListRead = { [weak self] in self?.rows.listReadAgain() }
         results = model
         resultsTask = Task { await model.start() }
     }

@@ -56,6 +56,7 @@ public final class TrackDetailModel {
     public func refresh() async -> RequestFailure? {
         await resolution.load()
         let failure = await related.refresh()
+        if failure == nil { rows.listReadAgain() }
         followAcquisitions()
         return failure
     }

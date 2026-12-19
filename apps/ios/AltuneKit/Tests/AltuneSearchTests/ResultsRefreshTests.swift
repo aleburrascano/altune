@@ -115,4 +115,30 @@ struct ResultsRefreshTests {
 
         #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
     }
+
+    @Test("a pull that fails says so with what to do, and the next pull that works clears it")
+    func failedPullSaysSo() async throws {
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
+        let model = try #require(await results())
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+
+        await model.refresh()
+        let failed = model.refreshFailure
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
+        await model.refresh()
+        model.stopPolling()
+
+        #expect(
+            failed == "Couldn't refresh. The server had a problem. Pull down to try again.")
+        #expect(model.refreshFailure == nil)
+    }
+
+    @Test("a pull before any search reads the recent searches again")
+    func pullWithoutResultsReadsRecent() async {
+        let model = rig.searchModel()
+
+        await model.refresh()
+
+        #expect(await rig.search.log.calls == [.history])
+    }
 }

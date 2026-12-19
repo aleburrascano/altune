@@ -18,6 +18,7 @@ public final class RowActions {
     @ObservationIgnored private let library: any LibraryServer
     @ObservationIgnored private let playback: any PlaybackPort
     private var busySaves: Set<SaveKey> = []
+    private var unreadSaves: Set<SaveKey> = []
 
     init(
         marks: FavoriteMarks,
@@ -59,6 +60,7 @@ public final class RowActions {
 
     public func isSaving(_ hit: Hit) -> Bool {
         busySaves.contains(hit.saveKey)
+            || (unreadSaves.contains(hit.saveKey) && hit.saveState == .add)
     }
 
     package func saveState(of hit: Hit) -> SaveState {
@@ -147,6 +149,7 @@ public final class RowActions {
         if let onLibraryChange { unread = await onLibraryChange(hit) }
         busySaves.remove(key)
         if let unread, errors.message(for: .save(key)) == nil {
+            unreadSaves.insert(key)
             errors.set(
                 .save(key), Self.message(unread, Strings.Search.Save.Refresh.failed(reason:)))
         }
@@ -163,7 +166,12 @@ public final class RowActions {
     }
 
     package func canSave(_ hit: Hit) -> Bool {
-        hit.saveState.isActionable && !busySaves.contains(hit.saveKey)
+        hit.saveState.isActionable && !isSaving(hit)
+    }
+
+    package func listReadAgain() {
+        for key in unreadSaves { errors.set(.save(key), nil) }
+        unreadSaves = []
     }
 
     public func isRetry(_ hit: Hit) -> Bool {

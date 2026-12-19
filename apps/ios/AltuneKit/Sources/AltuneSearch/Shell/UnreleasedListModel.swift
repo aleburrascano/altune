@@ -161,6 +161,7 @@ public final class UnreleasedListModel {
             list = found
             listQuery = asked
             failure = found.isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
+            actions.listReadAgain()
             followPending()
             return nil
         } catch {

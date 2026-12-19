@@ -29,6 +29,9 @@ struct ResultsView: View {
             case .empty:
                 emptyNotice
             case .results:
+                if let failure = model.refreshFailure {
+                    ErrorNotice(message: failure)
+                }
                 loaded
             }
         }

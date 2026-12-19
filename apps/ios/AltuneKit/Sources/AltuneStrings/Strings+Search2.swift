@@ -94,6 +94,7 @@ extension Strings.Search.Results {
     public enum None {}
     public enum Original {}
     public enum Partial {}
+    public enum Refresh {}
     public enum Search {}
     public enum Top {}
     public enum Tracks {}
@@ -164,6 +165,12 @@ extension Strings.Search.Results.Partial {
         Some results may be missing. A music source did not answer in time. Search again in a \
         moment.
         """
+}
+
+extension Strings.Search.Results.Refresh {
+    public static func failed(reason: String) -> String {
+        "Couldn't refresh. \(reason) Pull down to try again."
+    }
 }
 
 extension Strings.Search.Results.Search {
@@ -272,30 +279,4 @@ extension Strings.Search.Track.Featuring {
 extension Strings.Search.Track.Related {
     public static let empty = "No related songs found."
     public static let title = "Related songs"
-}
-
-extension Strings.Search.Unreleased {
-    public enum Checking {}
-    public enum GeniusLookup {}
-    public enum List {}
-    public enum Looking {}
-    public enum NoRelease {}
-    public enum OffStreaming {}
-    public enum Open {}
-    public enum OpenWeb {}
-    public enum Retry {}
-    public enum Save {}
-    public enum Saved {}
-    public enum Screen {}
-    public enum Search {}
-    public enum SeeAll {}
-    public enum SeeAllCount {}
-    public enum StillChecking {}
-    public enum Unavailable {}
-    public static let empty = "No unreleased songs found."
-    public static let title = "Unreleased"
-}
-
-extension Strings.Search.Unreleased.Checking {
-    public static let status = "Checking for unreleased songs…"
 }
