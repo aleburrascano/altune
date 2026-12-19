@@ -75,11 +75,9 @@ public final class UnreleasedListModel {
 
     public func load() async {
         await resolution.loadIfNeeded()
-        guard resolution.hit != nil else { return }
-        guard list != nil else {
-            await fetch()
-            return
-        }
+        let step = UnreleasedLoad(hasArtist: resolution.hit != nil, hasList: list != nil)
+        if step.readsFirst { await fetch() }
+        guard step.goesOn else { return }
         commit(UnreleasedQuery.normalized(text))
         if UnreleasedQuery.needsRead(isReading: fetchTask != nil, shown: listQuery, query: query) {
             await fetch()

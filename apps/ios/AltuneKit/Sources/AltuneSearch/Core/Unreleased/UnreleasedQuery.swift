@@ -42,3 +42,13 @@ package enum UnreleasedQuery {
             : Strings.Search.Unreleased.List.NoMatch.empty(query: query)
     }
 }
+
+package struct UnreleasedLoad: Equatable, Sendable {
+    package let readsFirst: Bool
+    package let goesOn: Bool
+
+    package init(hasArtist: Bool, hasList: Bool) {
+        readsFirst = hasArtist && !hasList
+        goesOn = hasArtist && hasList
+    }
+}

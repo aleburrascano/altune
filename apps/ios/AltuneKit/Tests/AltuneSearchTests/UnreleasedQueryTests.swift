@@ -57,4 +57,18 @@ struct UnreleasedQueryTests {
             !UnreleasedQuery.showsLoading(
                 isAsking: false, shownQuery: nil, query: "", askedByPerson: true))
     }
+
+    @Test(
+        "an unreleased list waits for its artist, reads first when it has no list, and goes on when it has one"
+    )
+    func loadSteps() {
+        let waits = UnreleasedLoad(hasArtist: false, hasList: false)
+        let first = UnreleasedLoad(hasArtist: true, hasList: false)
+        let again = UnreleasedLoad(hasArtist: true, hasList: true)
+
+        #expect(!waits.readsFirst && !waits.goesOn)
+        #expect(first.readsFirst && !first.goesOn)
+        #expect(!again.readsFirst && again.goesOn)
+        #expect(UnreleasedLoad(hasArtist: false, hasList: true) == waits)
+    }
 }
