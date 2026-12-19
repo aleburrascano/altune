@@ -71,13 +71,11 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobK
 		return core.ErrJobKindConflict
 	}
 	j := q.jobOrNew(trackID)
-	availableAt := q.now().Add(delay)
-	correlationID := logging.CorrelationIDOrNew(ctx)
-	if held, err := q.enqueueLive(j, kind, availableAt, correlationID); held {
+	request := jobRequest{kind: kind, availableAt: q.now().Add(delay), correlationID: logging.CorrelationIDOrNew(ctx)}
+	if held, err := q.enqueueLive(j, request); held {
 		return err
 	}
-	j.correlationID = correlationID
-	j.requeue(kind, availableAt)
+	j.requeue(request)
 	q.mu.Unlock()
 	notifyWake(q.wake)
 	return nil
@@ -93,11 +91,17 @@ func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind cor
 	return refused, nil
 }
 
-func (j *job) requeue(kind core.JobKind, availableAt time.Time) {
+type jobRequest struct {
+	kind          core.JobKind
+	availableAt   time.Time
+	correlationID correlation.ID
+}
+
+func (j *job) requeue(request jobRequest) {
 	if j.leased {
 		j.fence++
 	}
-	j.kind, j.availableAt = kind, availableAt
+	j.kind, j.availableAt, j.correlationID = request.kind, request.availableAt, request.correlationID
 	j.leased, j.reenqueued, j.run = false, false, 0
 }
 
@@ -115,22 +119,22 @@ func (q *Queue) jobOrNew(trackID ids.TrackId) *job {
 	return j
 }
 
-func (q *Queue) enqueueLive(j *job, kind core.JobKind, availableAt time.Time, correlationID correlation.ID) (held bool, err error) {
+func (q *Queue) enqueueLive(j *job, request jobRequest) (held bool, err error) {
 	if !j.leased || !q.now().Before(j.leaseUntil) {
 		return false, nil
 	}
 	running := j.kind
-	if running == core.JobKindUpgrade && kind != core.JobKindUpgrade {
+	if running == core.JobKindUpgrade && request.kind != core.JobKindUpgrade {
 		return false, nil
 	}
-	if running != kind {
+	if running != request.kind {
 		q.mu.Unlock()
 		return true, core.ErrJobKindConflict
 	}
 	j.reenqueued = true
 	j.run = 0
-	j.correlationID = correlationID
-	j.availableAt = availableAt
+	j.correlationID = request.correlationID
+	j.availableAt = request.availableAt
 	q.mu.Unlock()
 	notifyWake(q.wake)
 	return true, nil

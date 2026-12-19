@@ -58,11 +58,11 @@ func (l LiveContextLedger) Get(ctx context.Context, id ids.TrackId, userId ids.U
 	return errtest.SurfaceValue(l.Ledger.Get(ctx, id, userId))
 }
 
-func (l LiveContextLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
+func (l LiveContextLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return errtest.Surface(l.Ledger.Complete(ctx, id, userId, fence, c))
+	return errtest.Surface(l.Ledger.Complete(ctx, claim, c))
 }
 
 func (l LiveContextLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
@@ -72,9 +72,9 @@ func (l LiveContextLedger) RevertAt(ctx context.Context, track core.TrackSnapsho
 	return errtest.Surface(l.Ledger.RevertAt(ctx, track))
 }
 
-func (l LiveContextLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
+func (l LiveContextLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return errtest.Surface(l.Ledger.Fail(ctx, id, userId, fence, reason))
+	return errtest.Surface(l.Ledger.Fail(ctx, claim, reason))
 }

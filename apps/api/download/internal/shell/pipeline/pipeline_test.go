@@ -200,7 +200,7 @@ func TestRunPipeline_PlainFailureDeletesTheStoredAudioAndQueuesNothing(t *testin
 
 type waitingCommitLedger struct{ *memory.Ledger }
 
-func (waitingCommitLedger) Complete(ctx context.Context, _ ids.TrackId, _ ids.UserId, _ core.ClaimNumber, _ core.Completion) error {
+func (waitingCommitLedger) Complete(ctx context.Context, _ core.TrackClaim, _ core.Completion) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -321,13 +321,13 @@ type failingCommitLedger struct {
 	err error
 }
 
-func (l failingCommitLedger) Complete(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, core.Completion) error {
+func (l failingCommitLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
 	return l.err
 }
 
 type panickingCommitLedger struct{ *memory.Ledger }
 
-func (panickingCommitLedger) Complete(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, core.Completion) error {
+func (panickingCommitLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
 	panic("commit exploded")
 }
 

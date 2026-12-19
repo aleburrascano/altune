@@ -46,8 +46,8 @@ type LibraryTracks interface {
 	TrackRequeuer
 	StatusRules
 	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error)
-	Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error
-	Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error
+	Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error
+	Fail(ctx context.Context, claim core.TrackClaim, reason string) error
 	RevertAt(ctx context.Context, track core.TrackSnapshot) error
 }
 
@@ -245,7 +245,7 @@ type InPlaceVerdicts interface {
 }
 
 type InPlaceState interface {
-	RecordInPlaceState(ctx context.Context, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) error
+	RecordInPlaceState(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) error
 	NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (int, error)
 }
 
@@ -257,7 +257,7 @@ type UpgradeStore interface {
 
 type UpgradeState interface {
 	State(ctx context.Context, trackID ids.TrackId) (core.UpgradeStateSnapshot, error)
-	SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, rejectedSourceKeys []string, evidence core.EvidenceFate) error
+	SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, settlement core.UpgradeSettlement) error
 }
 
 type AudioWriter interface {

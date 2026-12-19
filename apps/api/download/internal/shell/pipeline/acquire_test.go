@@ -2102,7 +2102,7 @@ type stuckFailLedger struct {
 	stuck chan struct{}
 }
 
-func (l stuckFailLedger) Fail(ctx context.Context, _ ids.TrackId, _ ids.UserId, _ core.ClaimNumber, _ string) error {
+func (l stuckFailLedger) Fail(ctx context.Context, _ core.TrackClaim, _ string) error {
 	close(l.stuck)
 	<-ctx.Done()
 	return fmt.Errorf("fail track: %w", ctx.Err())
@@ -2371,9 +2371,9 @@ type completionRecordingLedger struct {
 	completed []core.Completion
 }
 
-func (l *completionRecordingLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
+func (l *completionRecordingLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	l.completed = append(l.completed, c)
-	return l.LibraryTracks.Complete(ctx, id, userId, fence, c)
+	return l.LibraryTracks.Complete(ctx, claim, c)
 }
 
 const lowBitrateStoredSource = "https://www.youtube.com/watch?v=currentAAAA"

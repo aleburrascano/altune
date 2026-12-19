@@ -84,7 +84,7 @@ func contractCompleteOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T
 	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
-	err := l.Complete(context.Background(), track.ID, someoneElse(), 0, core.Completion{AudioRef: contractAudioRef})
+	err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse()}, core.Completion{AudioRef: contractAudioRef})
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Complete as another user = %v, want ErrTrackNotFound", err)
@@ -96,7 +96,7 @@ func contractFailOnAnotherOwnersTrackIsNotFoundAndWritesNothing(t *testing.T, l 
 	track := added(t, l, core.TrackPending)
 	before := ownersView(t, l, track)
 
-	err := l.Fail(context.Background(), track.ID, someoneElse(), 0, "no_match_found")
+	err := l.Fail(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: someoneElse()}, "no_match_found")
 
 	if !errors.Is(err, core.ErrTrackNotFound) {
 		t.Errorf("Fail as another user = %v, want ErrTrackNotFound", err)
@@ -135,7 +135,7 @@ func completeWithLength(t *testing.T, l LedgerUnderTest, prior, length music.Tra
 	track := contractTrack(core.TrackPending)
 	track.StoredDuration = prior
 	l.AddTrack(t, track)
-	if err := l.Complete(context.Background(), track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef, Duration: length}); err != nil {
+	if err := l.Complete(context.Background(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef, Duration: length}); err != nil {
 		t.Fatalf("Complete with length %v = %v, want the track marked ready", length.Seconds(), err)
 	}
 	got := ownersView(t, l, track)
@@ -241,14 +241,14 @@ func contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent(t *testing.T, l L
 	ctx := context.Background()
 	writes := []ledgerWrite{
 		{"fail", core.EventFailPending, func(track core.TrackSnapshot) error {
-			return l.Fail(ctx, track.ID, track.UserId, 0, "no_match_found")
+			return l.Fail(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, "no_match_found")
 		}},
 		{"revert", core.EventRevertToPending, func(track core.TrackSnapshot) error { return l.RevertAt(ctx, track) }},
 		{"complete", core.EventMarkReady, func(track core.TrackSnapshot) error {
-			return l.Complete(ctx, track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef})
+			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef})
 		}},
 		{"replace", core.EventReplaceAudio, func(track core.TrackSnapshot) error {
-			return l.Complete(ctx, track.ID, track.UserId, 0, core.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
+			return l.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: contractAudioRef + ".new", ReplaceAudio: true})
 		}},
 	}
 	for _, write := range writes {

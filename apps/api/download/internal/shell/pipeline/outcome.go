@@ -127,7 +127,7 @@ const (
 
 func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob, reason string) failResult {
 	trackId := job.TrackID
-	err := o.ledger.Fail(ctx, trackId, job.UserID, job.Claim, reason)
+	err := o.ledger.Fail(ctx, core.TrackClaim{TrackID: trackId, UserID: job.UserID, Number: job.Claim}, reason)
 	switch {
 	case err == nil:
 		return failPersisted

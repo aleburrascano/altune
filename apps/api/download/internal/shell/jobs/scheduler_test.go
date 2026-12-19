@@ -52,11 +52,11 @@ func (emptyLedger) AudioRefInUse(context.Context, string, ids.TrackId) (bool, er
 	return false, nil
 }
 
-func (emptyLedger) Complete(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, core.Completion) error {
+func (emptyLedger) Complete(context.Context, core.TrackClaim, core.Completion) error {
 	return core.ErrTrackNotFound
 }
 
-func (emptyLedger) Fail(context.Context, ids.TrackId, ids.UserId, core.ClaimNumber, string) error {
+func (emptyLedger) Fail(context.Context, core.TrackClaim, string) error {
 	return core.ErrTrackNotFound
 }
 
@@ -514,14 +514,14 @@ func (r *burstLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId
 	return r.emptyLedger.Get(ctx, id, userId)
 }
 
-func (r *burstLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
+func (r *burstLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	r.enter()
-	return r.emptyLedger.Complete(ctx, id, userId, fence, c)
+	return r.emptyLedger.Complete(ctx, claim, c)
 }
 
-func (r *burstLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
+func (r *burstLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
 	r.enter()
-	return r.emptyLedger.Fail(ctx, id, userId, fence, reason)
+	return r.emptyLedger.Fail(ctx, claim, reason)
 }
 
 func (r *burstLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
@@ -690,14 +690,14 @@ func (r *blockingLedger) Get(ctx context.Context, id ids.TrackId, userId ids.Use
 	return r.emptyLedger.Get(ctx, id, userId)
 }
 
-func (r *blockingLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
+func (r *blockingLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	r.enter()
-	return r.emptyLedger.Complete(ctx, id, userId, fence, c)
+	return r.emptyLedger.Complete(ctx, claim, c)
 }
 
-func (r *blockingLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
+func (r *blockingLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
 	r.enter()
-	return r.emptyLedger.Fail(ctx, id, userId, fence, reason)
+	return r.emptyLedger.Fail(ctx, claim, reason)
 }
 
 func (r *blockingLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
@@ -748,14 +748,14 @@ func (r *countingLedger) Get(ctx context.Context, id ids.TrackId, userId ids.Use
 	return r.emptyLedger.Get(ctx, id, userId)
 }
 
-func (r *countingLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
+func (r *countingLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	r.enter()
-	return r.emptyLedger.Complete(ctx, id, userId, fence, c)
+	return r.emptyLedger.Complete(ctx, claim, c)
 }
 
-func (r *countingLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
+func (r *countingLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
 	r.enter()
-	return r.emptyLedger.Fail(ctx, id, userId, fence, reason)
+	return r.emptyLedger.Fail(ctx, claim, reason)
 }
 
 func (r *countingLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
@@ -809,14 +809,14 @@ func (r *panicLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId
 	return r.emptyLedger.Get(ctx, id, userId)
 }
 
-func (r *panicLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
+func (r *panicLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	r.enter()
-	return r.emptyLedger.Complete(ctx, id, userId, fence, c)
+	return r.emptyLedger.Complete(ctx, claim, c)
 }
 
-func (r *panicLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
+func (r *panicLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
 	r.enter()
-	return r.emptyLedger.Fail(ctx, id, userId, fence, reason)
+	return r.emptyLedger.Fail(ctx, claim, reason)
 }
 
 func (r *panicLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {

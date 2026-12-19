@@ -136,8 +136,8 @@ func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
 	return out
 }
 
-func (l *LibraryTracks) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, c download.Completion) error {
-	return l.loadAndUpdate(ctx, id, userId, fence, l.outbox.Stage(c.Events).Run, func(track *library.Track) error {
+func (l *LibraryTracks) Complete(ctx context.Context, claim download.TrackClaim, c download.Completion) error {
+	return l.loadAndUpdate(ctx, claim, l.outbox.Stage(c.Events).Run, func(track *library.Track) error {
 		return complete(ctx, track, c, l.source, l.now)
 	})
 }
@@ -223,8 +223,8 @@ func recordMetadata(ctx context.Context, track *library.Track, c download.Comple
 	}
 }
 
-func (l *LibraryTracks) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, reason string) error {
-	return l.loadAndUpdate(ctx, id, userId, fence, database.NoTxWork, func(track *library.Track) error {
+func (l *LibraryTracks) Fail(ctx context.Context, claim download.TrackClaim, reason string) error {
+	return l.loadAndUpdate(ctx, claim, database.NoTxWork, func(track *library.Track) error {
 		return track.FailAcquisition(reason)
 	})
 }
@@ -249,10 +249,10 @@ func (l *LibraryTracks) RevertAt(ctx context.Context, snapshot download.TrackSna
 	return nil
 }
 
-func (l *LibraryTracks) loadAndUpdate(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, alongside database.TxWork, mutate func(*library.Track) error) error {
+func (l *LibraryTracks) loadAndUpdate(ctx context.Context, claim download.TrackClaim, alongside database.TxWork, mutate func(*library.Track) error) error {
 	var lastErr error
 	for attempt := 0; attempt < maxAttempts; attempt++ {
-		lastErr = l.attempt(ctx, id, userId, fence, alongside, mutate)
+		lastErr = l.attempt(ctx, claim, alongside, mutate)
 		if !errors.Is(lastErr, library.ErrTrackVersionConflict) {
 			return lastErr
 		}
@@ -260,22 +260,22 @@ func (l *LibraryTracks) loadAndUpdate(ctx context.Context, id ids.TrackId, userI
 	return fmt.Errorf("update track: exhausted %d CAS attempts: %w", maxAttempts, lastErr)
 }
 
-func (l *LibraryTracks) attempt(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, alongside database.TxWork, mutate func(*library.Track) error) error {
-	track, err := l.store.GetByID(ctx, id, userId)
+func (l *LibraryTracks) attempt(ctx context.Context, claim download.TrackClaim, alongside database.TxWork, mutate func(*library.Track) error) error {
+	track, err := l.store.GetByID(ctx, claim.TrackID, claim.UserID)
 	if errors.Is(err, library.ErrTrackNotFound) {
 		return download.ErrTrackNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("get track: %w", err)
 	}
-	if leaseSuperseded(fence, track.AcquisitionFence()) {
-		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", id, track.AcquisitionFence(), fence, download.ErrLeaseLost)
+	if leaseSuperseded(claim.Number, track.AcquisitionFence()) {
+		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", claim.TrackID, track.AcquisitionFence(), claim.Number, download.ErrLeaseLost)
 	}
 	expectedVersion := track.Version()
 	if err := mutate(track); err != nil {
 		return err
 	}
-	return l.writeFenced(ctx, track, expectedVersion, fence, alongside)
+	return l.writeFenced(ctx, track, expectedVersion, claim.Number, alongside)
 }
 
 func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, expectedVersion int, fence download.ClaimNumber, alongside database.TxWork) error {

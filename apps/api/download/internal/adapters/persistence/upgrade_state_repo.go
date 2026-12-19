@@ -173,11 +173,11 @@ FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
 ON CONFLICT (track_id) DO UPDATE SET
 	evidence = (s.evidence - 'in_place_failures') || EXCLUDED.evidence`
 
-func (s *PostgresUpgradeStore) RecordInPlaceState(ctx context.Context, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) error {
+func (s *PostgresUpgradeStore) RecordInPlaceState(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	if _, err := s.pool.Exec(ctx, recordInPlaceStateSQL, trackID.UUID(), generation, basis, bitErrorRate); err != nil {
+	if _, err := s.pool.Exec(ctx, recordInPlaceStateSQL, trackID.UUID(), record.Generation, record.Basis, record.BitErrorRate); err != nil {
 		return storeError("record in-place state", err)
 	}
 	return nil
@@ -250,7 +250,7 @@ SET rejected_source_keys = $2,
 	evidence = CASE WHEN $3::boolean THEN '{}'::jsonb ELSE evidence END
 WHERE track_id = $1`
 
-func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, rejectedSourceKeys []string, evidence core.EvidenceFate) error {
+func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, settlement core.UpgradeSettlement) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
@@ -268,11 +268,11 @@ func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID id
 		if err := tx.QueryRow(ctx, lockUpgradeStateSQL, trackID.UUID()).Scan(&existing); err != nil {
 			return storeError("lock upgrade state", err)
 		}
-		merged := core.AppendRejectedSourceKeys(existing, rejectedSourceKeys)
+		merged := core.AppendRejectedSourceKeys(existing, settlement.RejectedSourceKeys)
 		if merged == nil {
 			merged = []string{}
 		}
-		if _, err := tx.Exec(ctx, settleUpgradeStateSQL, trackID.UUID(), merged, evidence == core.ResetEvidence); err != nil {
+		if _, err := tx.Exec(ctx, settleUpgradeStateSQL, trackID.UUID(), merged, settlement.Evidence == core.ResetEvidence); err != nil {
 			return storeError("settle upgrade state", err)
 		}
 		return nil

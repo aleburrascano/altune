@@ -31,7 +31,7 @@ func upgradeStateOf(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.Tr
 
 func settleUpgrade(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId, keys []string, fate core.EvidenceFate) {
 	t.Helper()
-	if err := repo.SettleAcquisition(context.Background(), trackID, 0, keys, fate); err != nil {
+	if err := repo.SettleAcquisition(context.Background(), trackID, 0, core.UpgradeSettlement{RejectedSourceKeys: keys, Evidence: fate}); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
 	}
 }
@@ -68,7 +68,7 @@ func noteInPlaceError(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.
 
 func recordInPlaceState(t *testing.T, repo UpgradeStateRepoUnderTest, trackID ids.TrackId, generation int, basis string, bitErrorRate float64) {
 	t.Helper()
-	if err := repo.RecordInPlaceState(context.Background(), trackID, generation, basis, bitErrorRate); err != nil {
+	if err := repo.RecordInPlaceState(context.Background(), trackID, core.InPlaceRecord{Generation: generation, Basis: basis, BitErrorRate: bitErrorRate}); err != nil {
 		t.Fatalf("RecordInPlaceState: %v", err)
 	}
 }

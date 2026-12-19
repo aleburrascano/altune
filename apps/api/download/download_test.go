@@ -858,7 +858,7 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 	j := newJourneyOn(t, db, download.Settings{Env: "test", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
 	id := j.seedReady(t, core.GradeF)
 	state := upgradeStateOf(t, db)
-	if err := state.RecordInPlaceState(t.Context(), id, core.PipelineGeneration, "fingerprint", 0); err != nil {
+	if err := state.RecordInPlaceState(t.Context(), id, core.InPlaceRecord{Generation: core.PipelineGeneration, Basis: "fingerprint"}); err != nil {
 		t.Fatalf("record the in-place check: %v", err)
 	}
 	state.PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)

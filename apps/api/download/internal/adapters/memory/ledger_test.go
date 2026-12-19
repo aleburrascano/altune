@@ -49,7 +49,7 @@ func committed(t *testing.T, l *memory.Ledger, id ids.TrackId) memory.LedgerTrac
 
 func complete(t *testing.T, l *memory.Ledger, track memory.LedgerTrack, c core.Completion) {
 	t.Helper()
-	if err := l.Complete(t.Context(), track.ID, track.UserId, 0, c); err != nil {
+	if err := l.Complete(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, c); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
 }
@@ -234,7 +234,7 @@ func TestLedger_CompleteRefusesAnotherFileOverAServingOneUnlessItReplaces(t *tes
 	track := readyTrack()
 	ledger := memory.NewLedger(track)
 
-	err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{AudioRef: freshRef})
+	err := ledger.Complete(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: freshRef})
 	if !errors.Is(err, core.ErrIllegalTransition) {
 		t.Fatalf("Complete with another file = %v, want ErrIllegalTransition", err)
 	}
@@ -254,7 +254,7 @@ func TestLedger_AReplaceNeedsAServingFile(t *testing.T) {
 	for _, track := range []memory.LedgerTrack{pendingTrack(), failedTrack(), noFile} {
 		ledger := memory.NewLedger(track)
 
-		err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{AudioRef: freshRef, ReplaceAudio: true})
+		err := ledger.Complete(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: freshRef, ReplaceAudio: true})
 
 		if !errors.Is(err, core.ErrIllegalTransition) || err.Error() == core.ErrIllegalTransition.Error() {
 			t.Errorf("replace on %+v = %v, want an ErrIllegalTransition that names the operation", track, err)
@@ -266,7 +266,7 @@ func TestLedger_CompleteNeedsAnAudioRef(t *testing.T) {
 	track := pendingTrack()
 	ledger := memory.NewLedger(track)
 
-	if err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{}); err == nil {
+	if err := ledger.Complete(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{}); err == nil {
 		t.Error("Complete without an audio ref succeeded")
 	}
 	if got := committed(t, ledger, track.ID); got.Status != core.TrackPending || got.Version != 0 {
@@ -311,7 +311,7 @@ func TestLedger_FailFailsOnlyAPendingTrack(t *testing.T) {
 	track := pendingTrack()
 	ledger := memory.NewLedger(track, readyTrack())
 
-	if err := ledger.Fail(t.Context(), track.ID, track.UserId, 0, "no_match_found"); err != nil {
+	if err := ledger.Fail(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, "no_match_found"); err != nil {
 		t.Fatalf("Fail: %v", err)
 	}
 	if got := committed(t, ledger, track.ID); got.Status != core.TrackFailed || got.FailureReason != "no_match_found" || got.Version != 1 {
@@ -320,7 +320,7 @@ func TestLedger_FailFailsOnlyAPendingTrack(t *testing.T) {
 
 	for _, settled := range []memory.LedgerTrack{readyTrack(), failedTrack()} {
 		ledger.Seed(settled)
-		err := ledger.Fail(t.Context(), settled.ID, settled.UserId, 0, "download_failed")
+		err := ledger.Fail(t.Context(), core.TrackClaim{TrackID: settled.ID, UserID: settled.UserId}, "download_failed")
 		if !errors.Is(err, core.ErrIllegalTransition) {
 			t.Errorf("Fail on %v = %v, want ErrIllegalTransition", settled.Status, err)
 		}
@@ -337,9 +337,9 @@ func TestLedger_WritesToAnUnknownTrackOrAnotherUsersTrackAreNotFound(t *testing.
 	ctx := t.Context()
 
 	for name, err := range map[string]error{
-		"complete unknown":   ledger.Complete(ctx, ids.NewTrackId(), track.UserId, 0, core.Completion{AudioRef: servingRef}),
-		"complete stranger":  ledger.Complete(ctx, track.ID, stranger, 0, core.Completion{AudioRef: servingRef}),
-		"fail stranger":      ledger.Fail(ctx, track.ID, stranger, 0, "x"),
+		"complete unknown":   ledger.Complete(ctx, core.TrackClaim{TrackID: ids.NewTrackId(), UserID: track.UserId}, core.Completion{AudioRef: servingRef}),
+		"complete stranger":  ledger.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: stranger}, core.Completion{AudioRef: servingRef}),
+		"fail stranger":      ledger.Fail(ctx, core.TrackClaim{TrackID: track.ID, UserID: stranger}, "x"),
 		"revert unknown":     ledger.RevertAt(ctx, core.TrackSnapshot{ID: ids.NewTrackId(), UserId: track.UserId}),
 		"revert as stranger": ledger.RevertAt(ctx, core.TrackSnapshot{ID: track.ID, UserId: stranger}),
 	} {
@@ -355,8 +355,8 @@ func TestLedger_AWriterHoldingAnotherFenceHasLostTheLease(t *testing.T) {
 	ledger := memory.NewLedger(track)
 	ctx := t.Context()
 
-	completeErr := ledger.Complete(ctx, track.ID, track.UserId, 1, core.Completion{AudioRef: servingRef})
-	failErr := ledger.Fail(ctx, track.ID, track.UserId, 3, "x")
+	completeErr := ledger.Complete(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId, Number: 1}, core.Completion{AudioRef: servingRef})
+	failErr := ledger.Fail(ctx, core.TrackClaim{TrackID: track.ID, UserID: track.UserId, Number: 3}, "x")
 
 	if !errors.Is(completeErr, core.ErrLeaseLost) || !errors.Is(failErr, core.ErrLeaseLost) {
 		t.Errorf("stale writes = %v, %v, want ErrLeaseLost", completeErr, failErr)
@@ -379,7 +379,7 @@ func TestLedger_TheLeaseHolderOrAWriterWithoutAFenceGoesThrough(t *testing.T) {
 			track.ClaimNumber = tc.current
 			ledger := memory.NewLedger(track)
 
-			if err := ledger.Fail(t.Context(), track.ID, track.UserId, tc.held, "x"); err != nil {
+			if err := ledger.Fail(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId, Number: tc.held}, "x"); err != nil {
 				t.Errorf("Fail = %v, want it to go through", err)
 			}
 		})
@@ -434,8 +434,8 @@ func TestLedger_AFailedWriteChangesNothing(t *testing.T) {
 	ctx := t.Context()
 
 	for name, err := range map[string]error{
-		"complete": ledger.Complete(ctx, pending.ID, pending.UserId, 0, core.Completion{AudioRef: servingRef}),
-		"fail":     ledger.Fail(ctx, pending.ID, pending.UserId, 0, "x"),
+		"complete": ledger.Complete(ctx, core.TrackClaim{TrackID: pending.ID, UserID: pending.UserId}, core.Completion{AudioRef: servingRef}),
+		"fail":     ledger.Fail(ctx, core.TrackClaim{TrackID: pending.ID, UserID: pending.UserId}, "x"),
 		"revert":   ledger.RevertAt(ctx, ready.TrackSnapshot),
 	} {
 		if !errors.Is(err, writeErr) {
@@ -450,7 +450,7 @@ func TestLedger_AFailedWriteChangesNothing(t *testing.T) {
 	}
 
 	ledger.FailWrites(nil)
-	if err := ledger.Fail(ctx, pending.ID, pending.UserId, 0, "x"); err != nil {
+	if err := ledger.Fail(ctx, core.TrackClaim{TrackID: pending.ID, UserID: pending.UserId}, "x"); err != nil {
 		t.Errorf("Fail after the store recovered = %v", err)
 	}
 }
@@ -477,13 +477,13 @@ func TestLedger_FailDropsAFileThePendingTrackStillPointedAtAndNeedsAReason(t *te
 	track.AudioRef = &ref
 	ledger := memory.NewLedger(track)
 
-	if err := ledger.Fail(t.Context(), track.ID, track.UserId, 0, ""); err == nil {
+	if err := ledger.Fail(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, ""); err == nil {
 		t.Fatal("Fail without a reason succeeded")
 	}
 	if got := committed(t, ledger, track.ID); got.Status != core.TrackPending || got.Version != 0 {
 		t.Fatalf("track = %+v, want it untouched by a reasonless fail", got)
 	}
-	if err := ledger.Fail(t.Context(), track.ID, track.UserId, 0, "download_failed"); err != nil {
+	if err := ledger.Fail(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, "download_failed"); err != nil {
 		t.Fatalf("Fail: %v", err)
 	}
 	if got := committed(t, ledger, track.ID); got.AudioRef != nil {
@@ -579,7 +579,7 @@ func TestLedger_ARelabelWithoutATitleOrAnMBIDFailsTheCompletionAndWritesNothing(
 		track := pendingTrack()
 		ledger := memory.NewLedger(track)
 
-		err := ledger.Complete(t.Context(), track.ID, track.UserId, 0, core.Completion{AudioRef: servingRef, Relabel: &label})
+		err := ledger.Complete(t.Context(), core.TrackClaim{TrackID: track.ID, UserID: track.UserId}, core.Completion{AudioRef: servingRef, Relabel: &label})
 
 		if err == nil {
 			t.Errorf("Complete with relabel %+v succeeded", label)

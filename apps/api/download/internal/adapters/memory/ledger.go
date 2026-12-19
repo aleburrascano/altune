@@ -106,8 +106,8 @@ func (l *Ledger) AudioRefInUse(_ context.Context, audioRef string, excludeTrackI
 	return false, nil
 }
 
-func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
-	err := l.update(id, userId, fence, func(track *LedgerTrack) error {
+func (l *Ledger) Complete(_ context.Context, claim core.TrackClaim, c core.Completion) error {
+	err := l.update(claim, func(track *LedgerTrack) error {
 		if err := settleAudio(track, c); err != nil {
 			return err
 		}
@@ -140,8 +140,8 @@ func (l *Ledger) StagedEvents() []core.PipelineEvent {
 	return slices.Clone(l.staged)
 }
 
-func (l *Ledger) Fail(_ context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
-	return l.update(id, userId, fence, func(track *LedgerTrack) error {
+func (l *Ledger) Fail(_ context.Context, claim core.TrackClaim, reason string) error {
+	return l.update(claim, func(track *LedgerTrack) error {
 		next, err := music.Transition(track.Status, core.EventFailPending)
 		if err != nil {
 			return illegalTransition("fail acquisition", track.Status)
@@ -203,15 +203,15 @@ func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {
 	return l.write(track)
 }
 
-func (l *Ledger) update(id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, mutate func(*LedgerTrack) error) error {
+func (l *Ledger) update(claim core.TrackClaim, mutate func(*LedgerTrack) error) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	stored, ok := l.tracks[id]
-	if !ok || stored.UserId != userId {
+	stored, ok := l.tracks[claim.TrackID]
+	if !ok || stored.UserId != claim.UserID {
 		return core.ErrTrackNotFound
 	}
-	if fence > 0 && stored.ClaimNumber > 0 && fence != stored.ClaimNumber {
-		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", id, stored.ClaimNumber, fence, core.ErrLeaseLost)
+	if claim.Number > 0 && stored.ClaimNumber > 0 && claim.Number != stored.ClaimNumber {
+		return fmt.Errorf("track %s claimed by fence %d, caller holds %d: %w", claim.TrackID, stored.ClaimNumber, claim.Number, core.ErrLeaseLost)
 	}
 	track := copyTrack(stored)
 	if err := mutate(&track); err != nil {

@@ -43,17 +43,17 @@ func (l *TrackLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId
 	return snapshot, nil
 }
 
-func (l *TrackLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
-	if err := l.settleUpgradeState(ctx, id, userId, fence, c); err != nil {
+func (l *TrackLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
+	if err := l.settleUpgradeState(ctx, claim, c); err != nil {
 		return err
 	}
-	if err := l.library.Complete(ctx, id, userId, fence, c); err != nil {
+	if err := l.library.Complete(ctx, claim, c); err != nil {
 		return fmt.Errorf("complete track: %w", err)
 	}
 	return nil
 }
 
-func (l *TrackLedger) settleUpgradeState(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, c core.Completion) error {
+func (l *TrackLedger) settleUpgradeState(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	evidence := core.KeepEvidence
 	if l.library.EvidenceAccepted(c) {
 		evidence = core.ResetEvidence
@@ -61,17 +61,17 @@ func (l *TrackLedger) settleUpgradeState(ctx context.Context, id ids.TrackId, us
 	if len(c.RejectedSourceKeys) == 0 && evidence == core.KeepEvidence {
 		return nil
 	}
-	if _, err := l.library.Get(ctx, id, userId); err != nil {
+	if _, err := l.library.Get(ctx, claim.TrackID, claim.UserID); err != nil {
 		return fmt.Errorf("get track: %w", err)
 	}
-	if err := l.state.SettleAcquisition(ctx, id, fence, c.RejectedSourceKeys, evidence); err != nil {
+	if err := l.state.SettleAcquisition(ctx, claim.TrackID, claim.Number, core.UpgradeSettlement{RejectedSourceKeys: c.RejectedSourceKeys, Evidence: evidence}); err != nil {
 		return fmt.Errorf("settle upgrade state: %w", err)
 	}
 	return nil
 }
 
-func (l *TrackLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence core.ClaimNumber, reason string) error {
-	if err := l.library.Fail(ctx, id, userId, fence, reason); err != nil {
+func (l *TrackLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
+	if err := l.library.Fail(ctx, claim, reason); err != nil {
 		return fmt.Errorf("fail track: %w", err)
 	}
 	return nil
