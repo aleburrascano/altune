@@ -815,7 +815,7 @@ func TestPostgresUpgradeStore_CandidatesFollowTheGradeOrderOfTheGradeList(t *tes
 		row.Grade = grade
 		id := insertRow(t, pool, row)
 		mine = append(mine, id)
-		if core.UpgradeEligible(row, core.UpgradeRules{Generation: core.PipelineGeneration, MaxQueued: 1, Now: clock.Now()}) {
+		if core.UpgradeEligible(row, core.UpgradeRules{Generation: core.PipelineGeneration, MaxQueued: 1, Now: downloadtest.FixedNow()}) {
 			want = append(want, id)
 		}
 	}
