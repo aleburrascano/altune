@@ -19,13 +19,14 @@ public final class AlbumSaver {
 
     public func saveAll(_ tracks: [Hit], from album: Hit) async {
         let unsaved = SaveAll.unsaved(tracks)
-        let batch = unsaved.map { NewTrack(hit: $0, from: album) }
+        let batch = SaveAll.batch(unsaved, from: album)
         guard SaveAll.starts(isSaving: isSaving, batch: batch) else { return }
         isSaving = true
         message = nil
-        let added = await Self.save(batch, to: library, signals: signals)
-        message = SaveAllOutcome(saved: added.count, failed: batch.count - added.count).text
-        onAdded?(added.map { unsaved[$0] })
+        let added = SaveAll.added(
+            await Self.save(batch, to: library, signals: signals), of: unsaved)
+        message = SaveAllOutcome(asked: batch.count, added: added.count).text
+        onAdded?(added)
         await onFinished?()
         isSaving = false
     }
@@ -52,7 +53,7 @@ public final class AlbumSaver {
                     group.addTask { await Self.saveOne(next.element, at: next.offset, to: library) }
                 }
             }
-            return added.sorted()
+            return added
         }
     }
 
