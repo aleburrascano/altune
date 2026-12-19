@@ -202,7 +202,7 @@ func TestPolicy_ADoubtedResolvedLengthDoesNotMoveThePreDownloadGate(t *testing.T
 	}
 }
 
-func TestPolicy_ThePreDownloadGate(t *testing.T) {
+func TestPolicy_RefusesACandidateFarFromALengthItCanBeHeldTo(t *testing.T) {
 	tests := []struct {
 		name      string
 		policy    matching.LengthPolicy

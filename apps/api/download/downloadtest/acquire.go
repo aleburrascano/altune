@@ -80,8 +80,8 @@ func StagePorts() pipeline.StagePorts {
 		Events:        events.NoopPublisher(),
 		DownloadLimit: pipeline.Unlimited(),
 		Observer:      pipeline.NoObserver(),
-		Sleep:         clock.Sleep,
-		Now:           clock.Now,
+		Sleep:         InstantSleep,
+		Now:           FixedNow,
 		Timeout:       clock.NewTimeout,
 		Unit:          random.Real,
 	}

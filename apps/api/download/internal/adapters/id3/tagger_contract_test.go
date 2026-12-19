@@ -63,7 +63,7 @@ func TestTagger_BadPath_ReturnsError(t *testing.T) {
 	}
 }
 
-func TestTagger_WritesTags(t *testing.T) {
+func TestTagger_WritesTheTitleArtistAndAlbumIntoTheFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "track.mp3")
 	if err := os.WriteFile(file, []byte{}, 0o644); err != nil {
 		t.Fatal(err)

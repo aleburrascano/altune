@@ -59,22 +59,14 @@ func TestFind_TheCandidateCarriesWhatThePinnedVideoIs(t *testing.T) {
 	}
 }
 
-func TestFind_AFailedLookupIsAnUnresolvedUpload(t *testing.T) {
+func TestFind_AFailedLookupIsAnUnresolvedUploadWithUnknownFacts(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{err: errors.New("ytm down")})
 	got, err := src.Find(t.Context(), pinnedTo("remember them days", "88oFlVnMEsc"))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
-	if got[0].Kind != core.KindUpload || got[0].IsResolved() {
-		t.Errorf("candidate = %+v, want an unresolved upload", got[0])
-	}
-}
-
-func TestFind_AFailedLookupLeavesTheFactsUnknown(t *testing.T) {
-	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{err: errors.New("ytm down")})
-	got, err := src.Find(t.Context(), pinnedTo("remember them days", "88oFlVnMEsc"))
-	if err != nil || len(got) != 1 || got[0].Title != "" || got[0].Duration.Known() {
-		t.Fatalf("Find = %+v, %v", got, err)
+	if got[0].Kind != core.KindUpload || got[0].IsResolved() || got[0].Title != "" || got[0].Duration.Known() {
+		t.Errorf("candidate = %+v, want an unresolved upload with no title and no length", got[0])
 	}
 }
 
@@ -210,9 +202,9 @@ func TestFetch_DelegatesToTheDownloader(t *testing.T) {
 	}
 }
 
-func TestName(t *testing.T) {
-	if got := youtubemusic.NewSource(nil, nil).Name(); got != youtubemusic.SourceName {
-		t.Errorf("Name() = %q, want %q", got, youtubemusic.SourceName)
+func TestName_IsTheSourceNameStoredWithEachDownload(t *testing.T) {
+	if got := youtubemusic.NewSource(nil, nil).Name(); got != "ytmusic" {
+		t.Errorf("Name() = %q, want %q", got, "ytmusic")
 	}
 }
 
@@ -357,6 +349,6 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 	}
 }
 
-func TestSource_AudioSourceContract(t *testing.T) {
+func TestSource_KeepsTheAudioSourceContract(t *testing.T) {
 	contracttest.AudioSourceContract(t, youtubemusic.NewSource(&recordingFetcher{}, observedFixture(t, "88oFlVnMEsc")), pinnedTo("remember them days", "88oFlVnMEsc"))
 }

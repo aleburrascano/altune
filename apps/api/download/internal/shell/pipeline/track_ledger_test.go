@@ -1,11 +1,11 @@
 package pipeline_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"encoding/json"
 	"errors"
@@ -36,7 +36,7 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 		seed(&snapshot)
 	}
 	library := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: snapshot})
-	state := memory.NewUpgradeState(clock.Now, snapshot.ID)
+	state := memory.NewUpgradeState(downloadtest.FixedNow, snapshot.ID)
 	ledger, err := pipeline.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state, evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
@@ -46,9 +46,9 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 
 func TestGetOverlaysTheUpgradeStateOnTheTrackEvidence(t *testing.T) {
 	f := newLedgerFixture(t, true, func(s *core.TrackSnapshot) {
-		s.Evidence = json.RawMessage(`{"grade":"B","upgrade_tries":9}`)
+		s.Evidence = downloadtest.StoredEvidenceWithProgress(core.AcquisitionEvidence{Grade: core.GradeB}, downloadtest.UpgradeProgress{Tries: 9})
 	})
-	f.state.Seed(f.id, core.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":2}`), RejectedSourceKeys: []core.SourceKey{"bad"}})
+	f.state.Seed(f.id, core.UpgradeStateSnapshot{Evidence: downloadtest.StoredUpgradeProgress(downloadtest.UpgradeProgress{Tries: 2}), RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	snap, err := f.ledger.Get(t.Context(), f.id, f.user)
 	if err != nil {
@@ -198,7 +198,7 @@ func TestNewTrackLedgerRefusesAMissingLibraryHalfOrUpgradeState(t *testing.T) {
 	library := libraryHalf{Ledger: memory.NewLedger()}
 	cases := map[string]func() (*pipeline.TrackLedger, error){
 		"no library half": func() (*pipeline.TrackLedger, error) {
-			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(clock.Now), evidence.NewCodec())
+			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(downloadtest.FixedNow), evidence.NewCodec())
 		},
 		"no upgrade state": func() (*pipeline.TrackLedger, error) {
 			return pipeline.NewTrackLedger(library, nil, evidence.NewCodec())
@@ -217,7 +217,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 	user := ids.NewUserId(ids.Real())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: id, UserId: user, Status: core.TrackPending}}), accepts: true}
-	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(clock.Now, id), evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(downloadtest.FixedNow, id), evidence.NewCodec())
 	if err != nil {
 		t.Fatal(err)
 	}

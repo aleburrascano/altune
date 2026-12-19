@@ -69,7 +69,7 @@ func passCooldown(t *testing.T, pool *pgxpool.Pool, d time.Duration) {
 	}
 }
 
-func TestPostgresCooldownStore_Contract(t *testing.T) {
+func TestPostgresCooldownStore_KeepsTheCooldownContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)

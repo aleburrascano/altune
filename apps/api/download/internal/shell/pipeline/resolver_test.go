@@ -185,7 +185,7 @@ func TestResolve_SearchErrorSurfacesWithoutISRCAnswer(t *testing.T) {
 	}
 }
 
-func TestResolve_ISRCAnchor_DurationEdges(t *testing.T) {
+func TestResolve_TheISRCRecordingNearestTheSearchLengthWins(t *testing.T) {
 	cases := []struct {
 		name         string
 		searchLength float64

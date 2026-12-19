@@ -59,11 +59,3 @@ func TestSilentAudioRefLookup_SaysAnUnusedFileIsFreeLikeTheLedger(t *testing.T) 
 		})
 	}
 }
-
-func TestSilentRecordingSearch_FindsNoRecordingAndNoError(t *testing.T) {
-	got, err := downloadtest.SilentRecordingSearch().SearchRecordings(t.Context(), "Fixture Song Fixture Artist", 5)
-
-	if err != nil || len(got) != 0 {
-		t.Errorf("SearchRecordings = %v, %v, want none and no error", got, err)
-	}
-}

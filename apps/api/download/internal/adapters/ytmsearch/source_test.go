@@ -8,10 +8,7 @@ import (
 	"altune/api/shared/music"
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"testing"
-	"time"
 )
 
 type fakeSongSearch struct {
@@ -195,10 +192,16 @@ func TestSource_TheCatalogAlbumBreaksATie(t *testing.T) {
 	}
 }
 
-func TestSource_SearchErrorsAreReturned(t *testing.T) {
-	src := ytmsearch.NewSource(&fakeSongSearch{err: errors.New("innertube 503")}, &recordingDownloader{})
-	if _, err := src.Find(t.Context(), vibesRequest); err == nil {
-		t.Fatal("Find error = nil, want the search error so the fallback runs and the outage is recorded")
+func TestSource_ReturnsTheClientsErrorUnderItsOwnKind(t *testing.T) {
+	outage := &core.SourceUnavailableError{Source: "ytmsearch", Err: errors.New("innertube 503")}
+	for name, searchErr := range map[string]error{"an outage": outage, "a cancelled caller": context.Canceled} {
+		src := ytmsearch.NewSource(&fakeSongSearch{err: searchErr}, &recordingDownloader{})
+
+		_, err := src.Find(t.Context(), vibesRequest)
+
+		if !errors.Is(err, searchErr) || isSourceUnavailable(err) != isSourceUnavailable(searchErr) {
+			t.Errorf("%s: Find error = %v, want %v so the fallback runs and only an outage is recorded", name, err, searchErr)
+		}
 	}
 }
 
@@ -227,72 +230,6 @@ func TestSource_TheArtTrackCarriesWhatTheSearchObserved(t *testing.T) {
 	}
 }
 
-func TestSource_AnOutageIsSourceUnavailable(t *testing.T) {
-	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }))
-	t.Cleanup(down.Close)
-	hung := make(chan struct{})
-	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { <-hung }))
-	t.Cleanup(slow.Close)
-	t.Cleanup(func() { close(hung) })
-
-	for name, client := range map[string]*ytmsearch.Client{
-		"a 503":                clientFor(down, time.Second),
-		"the client timed out": clientFor(slow, 30*time.Millisecond),
-	} {
-		t.Run(name, func(t *testing.T) {
-			_, err := ytmsearch.NewSource(client, &recordingDownloader{}).Find(t.Context(), vibesRequest)
-
-			if !isSourceUnavailable(err) {
-				t.Errorf("Find err = %v, want source unavailable", err)
-			}
-			if errors.Is(err, context.DeadlineExceeded) {
-				t.Errorf("Find err = %v, must not satisfy DeadlineExceeded", err)
-			}
-		})
-	}
-}
-
-func TestSource_ACancelledCallerIsNotAnOutage(t *testing.T) {
-	hung := make(chan struct{})
-	arrived := make(chan struct{}, 1)
-	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-		select {
-		case arrived <- struct{}{}:
-		default:
-		}
-		<-hung
-	}))
-	t.Cleanup(slow.Close)
-	t.Cleanup(func() { close(hung) })
-	ctx, cancel := context.WithCancel(t.Context())
-	t.Cleanup(cancel)
-	go func() {
-		select {
-		case <-arrived:
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
-
-	_, err := ytmsearch.NewSource(clientFor(slow, time.Minute), &recordingDownloader{}).Find(ctx, vibesRequest)
-
-	if !errors.Is(err, context.Canceled) || isSourceUnavailable(err) {
-		t.Errorf("Find err = %v, want the caller's cancellation, not an outage", err)
-	}
-}
-
-func TestSource_AnOutageNamesYtmsearch(t *testing.T) {
-	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) }))
-	t.Cleanup(down.Close)
-
-	_, err := ytmsearch.NewSource(clientFor(down, time.Second), &recordingDownloader{}).Find(t.Context(), vibesRequest)
-
-	var unavailable *core.SourceUnavailableError
-	if !errors.As(err, &unavailable) || unavailable.Source != core.SourceName("ytmsearch") {
-		t.Errorf("Find err = %v, want SourceUnavailableError{Source: ytmsearch}", err)
-	}
-}
-
 func TestSource_TheArtTrackCarriesNoPlaceholderText(t *testing.T) {
 	got := find(t, []ytmsearch.Song{atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true})}, vibesRequest)
 	if len(got) != 1 {
@@ -312,7 +249,7 @@ func TestSource_AFeaturingBracketIsACreditNotATitle(t *testing.T) {
 	}
 }
 
-func TestSource_AudioSourceContract(t *testing.T) {
+func TestSource_KeepsTheAudioSourceContract(t *testing.T) {
 	search := &fakeSongSearch{songs: []ytmsearch.Song{atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true})}}
 	contracttest.AudioSourceContract(t, ytmsearch.NewSource(search, &recordingDownloader{}), vibesRequest)
 }

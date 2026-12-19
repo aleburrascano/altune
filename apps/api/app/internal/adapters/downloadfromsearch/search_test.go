@@ -174,3 +174,18 @@ func TestSearchRecordings_RefusesAQueryDiscoveryCannotRunWithoutAskingIt(t *test
 		t.Errorf("err %v, asked %+v; want the query refused before discovery runs it", err, searcher.query)
 	}
 }
+
+func TestSilentRecordingSearch_AnswersASongNobodyKnowsLikeTheRealSearch(t *testing.T) {
+	for name, recordings := range map[string]download.RecordingSearch{
+		"silent":                      downloadtest.SilentRecordingSearch(),
+		"discovery with no track hit": downloadfromsearch.NewSearch(searching()),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := recordings.SearchRecordings(t.Context(), "Fixture Song Fixture Artist", 5)
+
+			if err != nil || len(got) != 0 {
+				t.Errorf("SearchRecordings = %+v, %v, want none and no error", got, err)
+			}
+		})
+	}
+}

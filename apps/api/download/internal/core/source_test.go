@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestSourceFormat_IsLowBitrate(t *testing.T) {
+func TestSourceFormat_TheMuxedFallbackOrAKnownBitrateUnderTheFloorIsLow(t *testing.T) {
 	cases := []struct {
 		name   string
 		format core.SourceFormat
@@ -39,7 +39,7 @@ func TestSourceFormat_IsMuxedFallbackOnlyForTheMuxedFormat(t *testing.T) {
 	}
 }
 
-func TestSourceKind_IsOfficial(t *testing.T) {
+func TestSourceKind_OnlyArtistAndLabelUploadsAreOfficial(t *testing.T) {
 	cases := map[core.SourceKind]bool{
 		core.OfficialAudio: true,
 		core.OfficialVideo: true,

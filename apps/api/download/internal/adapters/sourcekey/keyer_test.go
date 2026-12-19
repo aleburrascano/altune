@@ -21,49 +21,6 @@ func TestOf_KeysTheMusicWatchURLAsTheVideo(t *testing.T) {
 	}
 }
 
-func TestOf_CollapsesTheSameYouTubeVideo(t *testing.T) {
-	same := []string{
-		"https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-		"https://music.youtube.com/watch?v=dQw4w9WgXcQ",
-		"https://m.youtube.com/watch?v=dQw4w9WgXcQ",
-		"https://youtube.com/watch?v=dQw4w9WgXcQ&list=RDabc",
-		"https://youtu.be/dQw4w9WgXcQ?si=xyz",
-		"https://www.youtube.com/embed/dQw4w9WgXcQ",
-		"https://www.youtube.com:443/watch?v=dQw4w9WgXcQ",
-	}
-
-	want := core.SourceKey("youtube:dQw4w9WgXcQ")
-	for _, raw := range same {
-		if got := sourcekey.Of(raw); got != want {
-			t.Errorf("sourcekey.Of(%q) = %q, want %q — the same video under two spellings must exclude as one", raw, got, want)
-		}
-	}
-}
-
-func TestOf_DistinguishesDifferentVideos(t *testing.T) {
-	a := sourcekey.Of("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-	b := sourcekey.Of("https://www.youtube.com/watch?v=aaaaaaaaaaa")
-	if a == b {
-		t.Errorf("distinct videos collapsed to %q", a)
-	}
-}
-
-func TestOf_RefusesAVideoIDFromALookalikeHost(t *testing.T) {
-	imposters := []string{
-		"https://notyoutube.com/watch?v=aaaaaaaaaaa",
-		"https://evilyoutube.com/watch?v=aaaaaaaaaaa",
-		"https://x.test/?u=youtube.com/watch?v=aaaaaaaaaaa",
-		"https://www.youtube.com@evil.test/watch?v=aaaaaaaaaaa",
-	}
-
-	for _, raw := range imposters {
-		got := sourcekey.Of(raw)
-		if strings.HasPrefix(string(got), "youtube:") {
-			t.Errorf("sourcekey.Of(%q) = %q, want a key of its own — a lookalike host must not take a video's identity", raw, got)
-		}
-	}
-}
-
 func TestOf_NormalizesNonYouTubeURLs(t *testing.T) {
 	tests := []struct{ in, want string }{
 		{"https://soundcloud.com/artist/song", "soundcloud.com/artist/song"},
@@ -78,36 +35,12 @@ func TestOf_NormalizesNonYouTubeURLs(t *testing.T) {
 	}
 }
 
-func TestOf_CollapsesEveryURLSpellingOfOneUpload(t *testing.T) {
-	tests := []struct {
-		name string
-		in   []string
-		want string
-	}{
-		{"youtube", []string{
-			"https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-			"https://www.youtube.com/shorts/dQw4w9WgXcQ",
-			"https://youtube.com/live/dQw4w9WgXcQ?feature=share",
-			"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
-			"https://youtube-nocookie.com/embed/dQw4w9WgXcQ",
-		}, "youtube:dQw4w9WgXcQ"},
-		{"soundcloud", []string{
-			"https://soundcloud.com/artist/song",
-			"https://m.soundcloud.com/artist/song",
-			"https://www.soundcloud.com/artist/song/",
-		}, "soundcloud.com/artist/song"},
-	}
-	for _, tt := range tests {
-		for _, raw := range tt.in {
-			if got := sourcekey.Of(raw); string(got) != tt.want {
-				t.Errorf("%s: sourcekey.Of(%q) = %q, want %q", tt.name, raw, got, tt.want)
-			}
-		}
-	}
-}
-
-func TestOf_CollapsesYouTubeSpellingsWithCaseQueryAndFragment(t *testing.T) {
+func TestOf_CollapsesEverySpellingOfOneYouTubeVideo(t *testing.T) {
 	same := []string{
+		"https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+		"https://www.youtube.com:443/watch?v=dQw4w9WgXcQ",
+		"https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+		"https://www.youtube.com/embed/dQw4w9WgXcQ",
 		"https://WWW.YOUTUBE.COM/watch?v=dQw4w9WgXcQ",
 		"https://WWW.YOUTUBE.COM/shorts/dQw4w9WgXcQ",
 		"http://www.youtube.com/shorts/dQw4w9WgXcQ",
@@ -138,8 +71,9 @@ func TestOf_CollapsesYouTubeSpellingsWithCaseQueryAndFragment(t *testing.T) {
 	}
 }
 
-func TestOf_KeepsDifferentVideosApartAcrossNewSpellings(t *testing.T) {
+func TestOf_KeepsDifferentVideosApartInEverySpelling(t *testing.T) {
 	pairs := [][2]string{
+		{"https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/watch?v=aaaaaaaaaaa"},
 		{"https://www.youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/shorts/aaaaaaaaaaa"},
 		{"https://www.youtube.com/live/dQw4w9WgXcQ", "https://www.youtube.com/live/aaaaaaaaaaa"},
 		{"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube-nocookie.com/embed/aaaaaaaaaaa"},
@@ -154,8 +88,11 @@ func TestOf_KeepsDifferentVideosApartAcrossNewSpellings(t *testing.T) {
 	}
 }
 
-func TestOf_RefusesAVideoIDFromALookalikeOfTheNewHostsAndPaths(t *testing.T) {
+func TestOf_RefusesAVideoIDFromALookalikeHostOrPath(t *testing.T) {
 	imposters := []string{
+		"https://notyoutube.com/watch?v=aaaaaaaaaaa",
+		"https://x.test/?u=youtube.com/watch?v=aaaaaaaaaaa",
+		"https://www.youtube.com@evil.test/watch?v=aaaaaaaaaaa",
 		"https://youtube.com.evil.com/shorts/dQw4w9WgXcQ",
 		"https://www.youtube.com.evil.com/live/dQw4w9WgXcQ",
 		"https://evilyoutube.com/shorts/dQw4w9WgXcQ",
@@ -201,12 +138,15 @@ func TestOf_KeepsALookalikeSoundCloudHostOffTheSoundCloudKey(t *testing.T) {
 	}
 }
 
-func TestOf_CollapsesMobileSoundCloudSpellingsOfOneUpload(t *testing.T) {
+func TestOf_CollapsesEverySpellingOfOneSoundCloudUpload(t *testing.T) {
 	tests := []struct {
 		in   []string
 		want string
 	}{
 		{[]string{
+			"https://soundcloud.com/artist/song",
+			"https://www.soundcloud.com/artist/song/",
+			"https://M.SOUNDCLOUD.COM/Artist/Song",
 			"https://m.soundcloud.com/Artist/Song",
 			"https://m.soundcloud.com/artist/song/",
 			"http://m.soundcloud.com/artist/song",
@@ -216,7 +156,7 @@ func TestOf_CollapsesMobileSoundCloudSpellingsOfOneUpload(t *testing.T) {
 		{[]string{
 			"https://soundcloud.com/artist/sets/album",
 			"https://m.soundcloud.com/artist/sets/album",
-			"https://m.soundcloud.com/Artist/Sets/Album/",
+			"https://M.SoundCloud.com/Artist/Sets/Album/",
 			"https://www.soundcloud.com/artist/sets/album?si=x",
 		}, "soundcloud.com/artist/sets/album"},
 	}
@@ -298,18 +238,6 @@ func TestOf_TreatsTheSameQueryInAnyOrderAsOneItem(t *testing.T) {
 
 	if a != b {
 		t.Errorf("keys = %q and %q, want one key for one item", a, b)
-	}
-}
-
-func TestOf_CollapsesAnUppercaseMobileSoundCloudHost(t *testing.T) {
-	tests := []struct{ in, want string }{
-		{"https://M.SOUNDCLOUD.COM/Artist/Song", "soundcloud.com/artist/song"},
-		{"https://M.SoundCloud.com/Artist/Sets/Album/", "soundcloud.com/artist/sets/album"},
-	}
-	for _, tt := range tests {
-		if got := sourcekey.Of(tt.in); string(got) != tt.want {
-			t.Errorf("sourcekey.Of(%q) = %q, want %q", tt.in, got, tt.want)
-		}
 	}
 }
 

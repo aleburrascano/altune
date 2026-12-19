@@ -567,7 +567,7 @@ func TestStoreRollback_WaitsLongerBeforeEachRetryOfTheDelete(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		store := &timingStore{recordingStore: newRecordingStore()}
 		store.failDeletes = 1 << 30
-		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(store)})
+		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(store), Sleep: clock.Sleep})
 
 		err := step.Rollback(t.Context(), &pipeline.AcquisitionContext{AudioRef: "u/song.mp3"})
 
@@ -591,7 +591,7 @@ func TestStoreRollback_StopsWaitingBetweenDeleteRetriesWhenTheContextIsCancelled
 	synctest.Test(t, func(t *testing.T) {
 		store := &timingStore{recordingStore: newRecordingStore()}
 		store.failDeletes = 1 << 30
-		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(store)})
+		step := mustNewStoreStep(pipeline.StoreStepDeps{Store: store, Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(store), Sleep: clock.Sleep})
 		ctx := timingtest.CancelAfter(t.Context(), t, 10*time.Millisecond)
 		start := clock.Now()
 

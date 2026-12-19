@@ -7,7 +7,6 @@ import (
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/music"
 	"context"
 	"errors"
@@ -178,7 +177,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	offered[0].Duration = music.KnownTrackLength(30)
 	short, probed := offered[0].URL, offered[1].URL
 	source := &offeringSource{found: offered}
-	remembered := memory.NewRejectionRepo(clock.Now, song.ID)
+	remembered := memory.NewRejectionRepo(downloadtest.FixedNow, song.ID)
 	svc := mustAcquisitionServices(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: &objectStore{objects: map[core.AudioRef]string{}}, Workspace: scratchfiles.New(), Verification: resolving(resolvedTo(mbid), downloadtest.VerificationPorts()), Stages: noStages(rejectingInto(remembered), probedBy(lengthProber(30)))})
 
 	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})

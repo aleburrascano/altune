@@ -12,6 +12,7 @@ import (
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -116,10 +117,14 @@ func pinnedInPlaceTrack() *core.TrackSnapshot {
 	return track
 }
 
-func fromSource(track *core.TrackSnapshot, evidence string) *core.TrackSnapshot {
+func storedFrom(kind core.SourceKind, title string) json.RawMessage {
+	return downloadtest.StoredEvidence(core.AcquisitionEvidence{SourceKind: kind, SourceTitle: title})
+}
+
+func fromSource(track *core.TrackSnapshot, evidence json.RawMessage) *core.TrackSnapshot {
 	url := "https://music.youtube.com/watch?v=artAAAAAAAA"
 	track.AudioSourceURL = &url
-	track.Evidence = []byte(evidence)
+	track.Evidence = evidence
 	return track
 }
 
@@ -132,7 +137,7 @@ func checkInPlace(t *testing.T, w inPlaceWiring, track *core.TrackSnapshot) pipe
 	return finding
 }
 
-func TestRecordingIdentity_SourceFor(t *testing.T) {
+func TestResolvedRecording_SourceForFindsTheNamedProviderOrSaysItIsMissing(t *testing.T) {
 	id := core.ResolvedRecording{Sources: []core.ProviderRef{
 		{Provider: "deezer", ExternalID: "123"},
 		{Provider: "youtube", ExternalID: "abc"},
@@ -221,7 +226,7 @@ func TestCheckInPlace_AFileTheFingerprintLinksToAnotherVersionContradicts(t *tes
 		identifier: identifiedAs(otherRecording("live-mbid", "Boys Don't Cry (Live)")),
 		lookup:     liveVersionLookup(),
 	}
-	live := fromSource(inPlaceTrack(), `{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)"}`)
+	live := fromSource(inPlaceTrack(), storedFrom(core.OfficialAudio, "Boys Don't Cry (Live)"))
 
 	finding := checkInPlace(t, wiring, live)
 
@@ -239,10 +244,10 @@ func TestCheckInPlace_UnreadableStoredEvidenceJudgesLikeNoEvidence(t *testing.T)
 	}
 
 	logs := logging.CaptureRing(t, "debug")
-	track := fromSource(inPlaceTrack(), `{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)","pipeline_generation":"x"}`)
+	track := fromSource(inPlaceTrack(), json.RawMessage(`{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)","pipeline_generation":"x"}`))
 
 	unreadable := checkInPlace(t, wiring(), track)
-	absent := checkInPlace(t, wiring(), fromSource(inPlaceTrack(), ``))
+	absent := checkInPlace(t, wiring(), fromSource(inPlaceTrack(), nil))
 
 	if unreadable != absent {
 		t.Errorf("unreadable evidence gave %+v, want the same finding as absent evidence %+v: nothing it half-decoded may be used", unreadable, absent)
@@ -308,7 +313,7 @@ func TestCheckInPlace_AContradictionStandsOnlyWhenThePreviewDoesNotMatchEither(t
 				previews:   previews,
 				lookup:     liveVersionLookup(),
 			}
-			live := fromSource(inPlaceTrack(), `{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)"}`)
+			live := fromSource(inPlaceTrack(), storedFrom(core.OfficialAudio, "Boys Don't Cry (Live)"))
 
 			if finding := checkInPlace(t, wiring, live); finding.Fingerprint != core.FingerprintContradicts {
 				t.Errorf("finding = %+v, want the contradiction to stand", finding)
@@ -379,11 +384,11 @@ func TestCheckInPlace_WithoutAnIdentifierOrStoredAudioReaderItSaysSo(t *testing.
 
 func TestCheckInPlace_APreviewAtTheProvenCutGradesAOnAnOfficialSourceAndBOnAFanUpload(t *testing.T) {
 	cases := map[string]struct {
-		evidence string
+		evidence json.RawMessage
 		want     core.FingerprintResult
 	}{
-		"art track":  {`{"source_kind":"art_track"}`, core.FingerprintMatches},
-		"fan upload": {`{"source_kind":"fan_upload"}`, core.FingerprintApproximates},
+		"art track":  {storedFrom(core.OfficialAudio, ""), core.FingerprintMatches},
+		"fan upload": {storedFrom(core.FanUpload, ""), core.FingerprintApproximates},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -402,7 +407,7 @@ func TestCheckInPlace_TheProvenCutIsTheOneTheServiceWasGiven(t *testing.T) {
 		t.Run(fmt.Sprint(provenCut), func(t *testing.T) {
 			wiring := inPlaceWiring{identifier: &identifier{}, previews: judgedPreview(0.12), provenCut: provenCut}
 
-			if finding := checkInPlace(t, wiring, fromSource(inPlaceTrack(), `{"source_kind":"art_track"}`)); finding.Fingerprint != want {
+			if finding := checkInPlace(t, wiring, fromSource(inPlaceTrack(), storedFrom(core.OfficialAudio, ""))); finding.Fingerprint != want {
 				t.Errorf("proven cut %v: finding = %+v, want fingerprint %v", provenCut, finding, want)
 			}
 		})
@@ -412,7 +417,7 @@ func TestCheckInPlace_TheProvenCutIsTheOneTheServiceWasGiven(t *testing.T) {
 func TestCheckInPlace_AnAcoustIDAnswerNamingAnotherRecordingIsOneSourceAndNeverLowersAGrade(t *testing.T) {
 	wiring := inPlaceWiring{identifier: identifiedAs(otherRecording("live-mbid", "Killing an Arab"))}
 
-	finding := checkInPlace(t, wiring, fromSource(inPlaceTrack(), `{"source_kind":"art_track"}`))
+	finding := checkInPlace(t, wiring, fromSource(inPlaceTrack(), storedFrom(core.OfficialAudio, "")))
 
 	if finding.Answered() || finding.Lowers {
 		t.Errorf("finding = %+v, want no answer: unknown never lowers a grade", finding)
@@ -422,13 +427,13 @@ func TestCheckInPlace_AnAcoustIDAnswerNamingAnotherRecordingIsOneSourceAndNeverL
 func TestCheckInPlace_AContradictionNeedsASecondIndependentSource(t *testing.T) {
 	cases := map[string]struct {
 		previews ports.PreviewMatcher
-		evidence string
+		evidence json.RawMessage
 		want     bool
 	}{
-		"an absent preview":                      {judgedPreview(0.45), `{"source_kind":"art_track"}`, true},
-		"a source title with other version tags": {nil, `{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)"}`, true},
-		"a preview that is between the cuts":     {judgedPreview(0.25), `{"source_kind":"art_track"}`, false},
-		"a source title with the same tags":      {nil, `{"source_kind":"art_track","source_title":"Boys Don't Cry (Remastered)"}`, false},
+		"an absent preview":                      {judgedPreview(0.45), storedFrom(core.OfficialAudio, ""), true},
+		"a source title with other version tags": {nil, storedFrom(core.OfficialAudio, "Boys Don't Cry (Live)"), true},
+		"a preview that is between the cuts":     {judgedPreview(0.25), storedFrom(core.OfficialAudio, ""), false},
+		"a source title with the same tags":      {nil, storedFrom(core.OfficialAudio, "Boys Don't Cry (Remastered)"), false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -444,7 +449,7 @@ func TestCheckInPlace_AContradictionNeedsASecondIndependentSource(t *testing.T) 
 }
 
 func TestCheckInPlace_AWrongLengthFileTheFingerprintProvesLowersTheGradeBelowA(t *testing.T) {
-	track := fromSource(inPlaceTrack(), `{"source_kind":"art_track"}`)
+	track := fromSource(inPlaceTrack(), storedFrom(core.OfficialAudio, ""))
 	track.CatalogDuration, track.StoredDuration = music.KnownTrackLength(155), music.KnownTrackLength(262)
 
 	finding := checkInPlace(t, inPlaceWiring{identifier: identifiedAs(boysDontCry(pinnedBoysDontCry))}, track)

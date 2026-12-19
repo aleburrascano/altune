@@ -1,11 +1,11 @@
 package pipeline_test
 
 import (
+	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -61,13 +61,13 @@ var (
 	looseHit         = pipeline.Finding{Verdict: "preview", Fingerprint: core.FingerprintApproximates, Basis: "preview", BitErrorRate: 0.15}
 )
 
-func (w *world) storedEvidence(evidence string) {
-	w.edit(func(track *memory.LedgerTrack) { track.Evidence = json.RawMessage(evidence) })
+func (w *world) storedEvidence(evidence json.RawMessage) {
+	w.edit(func(track *memory.LedgerTrack) { track.Evidence = evidence })
 }
 
 func (w *world) checkedRunner(cfg pipeline.RunnerConfig, checker pipeline.InPlaceProbe, recorder ports.InPlaceStore) *pipeline.Runner {
 	return w.runnerChecking(cfg, events.NoopPublisher(), func(*pipeline.AcquireTrackAudioService) pipeline.InPlace {
-		inPlace, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: checker, Recorder: recorder, Now: clock.Now, Sleep: clock.Sleep}, verifyPerHour)
+		inPlace, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: checker, Recorder: recorder, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep}, verifyPerHour)
 		if err != nil {
 			w.t.Fatalf("InPlaceCheckOf: %v", err)
 		}
@@ -76,22 +76,22 @@ func (w *world) checkedRunner(cfg pipeline.RunnerConfig, checker pipeline.InPlac
 }
 
 func TestInPlaceCheckOf_RefusesAMissingCheckerOrRecorder(t *testing.T) {
-	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Recorder: &recordingInPlaceStore{}, Now: clock.Now, Sleep: clock.Sleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Recorder: &recordingInPlaceStore{}, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil checker: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Now: clock.Now, Sleep: clock.Sleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Now: downloadtest.FixedNow, Sleep: downloadtest.InstantSleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil recorder: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Recorder: &recordingInPlaceStore{}, Sleep: clock.Sleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Recorder: &recordingInPlaceStore{}, Sleep: downloadtest.InstantSleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil clock: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Recorder: &recordingInPlaceStore{}, Now: clock.Now}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Recorder: &recordingInPlaceStore{}, Now: downloadtest.FixedNow}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil sleeper: err = %v, want ErrMissingInPlacePort", err)
 	}
 }
 
-func evidenceFor(g core.Grade, kind core.SourceKind) string {
-	return fmt.Sprintf(`{"grade":%q,"source_kind":%q,"pipeline_generation":1}`, g, kind)
+func evidenceFor(g core.Grade, kind core.SourceKind) json.RawMessage {
+	return downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: g, SourceKind: kind, PipelineGeneration: 1})
 }
 
 func TestRunner_AnArtTrackGradedCWithAMatchingFingerprintBecomesAWithNoDownload(t *testing.T) {
@@ -188,7 +188,7 @@ func TestRunner_AMatchOnAnUnofficialSourceIsBAndStillLooksForAnOfficialOne(t *te
 
 func TestRunner_ATrackCheckedThisGenerationIsNotCheckedAgain(t *testing.T) {
 	w := seed(t, core.GradeC)
-	w.storedEvidence(fmt.Sprintf(`{"grade":"C","source_kind":"art_track","in_place_generation":%d}`, core.PipelineGeneration))
+	w.storedEvidence(judgedEvidence(core.GradeC, core.PipelineGeneration))
 	checker := &fixedChecker{finding: replaceHardMatch}
 
 	if err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, checker, &recordingInPlaceStore{}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil && !errors.Is(err, pipeline.ErrKept) {
@@ -321,8 +321,10 @@ func TestRunner_APreviewMatchAboveTheOfficialCutGradesBAndStillLooksForABetterSo
 	}
 }
 
-func judgedEvidence(g core.Grade, inPlaceGeneration int) string {
-	return fmt.Sprintf(`{"grade":%q,"source_kind":"art_track","in_place_generation":%d}`, g, inPlaceGeneration)
+func judgedEvidence(g core.Grade, inPlaceGeneration int) json.RawMessage {
+	return downloadtest.StoredEvidenceWithProgress(
+		core.AcquisitionEvidence{Grade: g, SourceKind: core.OfficialAudio},
+		downloadtest.UpgradeProgress{InPlaceGeneration: inPlaceGeneration})
 }
 
 func TestRunner_ATrackGradedBestAvailableIsNeitherCheckedNorReplaced(t *testing.T) {

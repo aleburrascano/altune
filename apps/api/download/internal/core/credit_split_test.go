@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestSplitCredit(t *testing.T) {
+func TestSplitCredit_CutsAtEachJoinerButNotInsideABandName(t *testing.T) {
 	cases := map[string][]string{
 		"A & B":            {"A", "B"},
 		"A, B feat. C":     {"A", "B", "C"},
@@ -23,7 +23,7 @@ func TestSplitCredit(t *testing.T) {
 	}
 }
 
-func TestFeaturedCredits(t *testing.T) {
+func TestFeaturedCredits_NamesOnlyTheArtistsAfterFeat(t *testing.T) {
 	if got := core.FeaturedCredits("Song (feat. Beyoncé & JAY-Z)"); !slices.Equal(got, []string{"Beyoncé", "JAY-Z"}) {
 		t.Errorf("got %q", got)
 	}

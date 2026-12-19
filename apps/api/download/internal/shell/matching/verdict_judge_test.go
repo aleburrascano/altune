@@ -17,7 +17,7 @@ func preview(rate float64) *matching.PreviewEvidence {
 	return &matching.PreviewEvidence{BitErrorRate: rate, OverlapSeconds: 29}
 }
 
-func TestJudge_Table(t *testing.T) {
+func TestJudge_RulesAndGradesEachMixOfFingerprintPreviewLengthAndTitle(t *testing.T) {
 	identity := matching.IdentityEvidence{
 		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", Title: "Song", Artist: "Artist",
 		CatalogSeconds: map[string]float64{"deezer": 200, "musicbrainz": 201},
@@ -92,7 +92,7 @@ var judgeGoldens = []struct {
 	{"unreleased track: no catalog identity is never contradicted, whatever the audio says", goldenUnreleasedTrack},
 }
 
-func TestJudge_Goldens(t *testing.T) {
+func TestJudge_AgreesWithTheRecordedVerdictsOfRealTracks(t *testing.T) {
 	for _, g := range judgeGoldens {
 		t.Run(g.name, g.run)
 	}
@@ -185,7 +185,7 @@ func goldenUnreleasedTrack(t *testing.T) {
 	}
 }
 
-func TestJudge_CallerFacts(t *testing.T) {
+func TestJudge_UsesTheLookedUpFactsOfEachLinkedRecording(t *testing.T) {
 	art := matching.SourceEvidence{Kind: core.OfficialAudio}
 	identity := matching.IdentityEvidence{
 		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", MergedMBIDs: []core.MBID{"mb-merged"}, Title: "Song", Artist: "Artist",

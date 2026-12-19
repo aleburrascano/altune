@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
@@ -171,25 +172,7 @@ func TestClient_NonOKStatusIsAnError(t *testing.T) {
 	}
 }
 
-func TestClient_TimeoutBoundsAHungEndpoint(t *testing.T) {
-	release := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { <-release }))
-	defer srv.Close()
-	defer close(release)
-	client := clientFor(srv, 30*time.Millisecond)
-
-	start := clock.Now()
-	_, err := client.SearchSongs(t.Context(), "anything")
-
-	if err == nil {
-		t.Fatal("want a timeout error")
-	}
-	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
-		t.Fatalf("took %v, the timeout did not bound the call", elapsed)
-	}
-}
-
-func TestClient_AnOutageIsSourceUnavailable(t *testing.T) {
+func TestClient_AnOutageIsAnUnavailableYtmsearch(t *testing.T) {
 	statusServer := func(status int) *httptest.Server {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
 		t.Cleanup(srv.Close)
@@ -211,7 +194,10 @@ func TestClient_AnOutageIsSourceUnavailable(t *testing.T) {
 	}{
 		{"429", statusServer(http.StatusTooManyRequests), time.Second},
 		{"503", statusServer(http.StatusServiceUnavailable), time.Second},
+		{"500", statusServer(http.StatusInternalServerError), time.Second},
+		{"502", statusServer(http.StatusBadGateway), time.Second},
 		{"400", statusServer(http.StatusBadRequest), time.Second},
+		{"404", statusServer(http.StatusNotFound), time.Second},
 		{"refused connection", refused, time.Second},
 		{"the client's own timeout", hangingServer, 30 * time.Millisecond},
 		{"an unparsable body", unparsable, time.Second},
@@ -224,8 +210,9 @@ func TestClient_AnOutageIsSourceUnavailable(t *testing.T) {
 			_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
 
 			for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
-				if !isSourceUnavailable(err) {
-					t.Errorf("%s err = %v, want source unavailable", name, err)
+				var outage *core.SourceUnavailableError
+				if !errors.As(err, &outage) || outage.Source != core.SourceName("ytmsearch") {
+					t.Errorf("%s err = %v, want ytmsearch named as the unavailable source", name, err)
 				}
 				if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 					t.Errorf("%s err = %v, must not read as a cancellation", name, err)
@@ -264,24 +251,6 @@ func TestClient_ACancelledCallerIsNotAnOutage(t *testing.T) {
 	for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
 		if !errors.Is(err, context.Canceled) || isSourceUnavailable(err) {
 			t.Errorf("%s err = %v, want the caller's cancellation, not an outage", name, err)
-		}
-	}
-}
-
-func TestClient_AnOutageNamesYtmsearchAsTheUnavailableSource(t *testing.T) {
-	for _, status := range []int{http.StatusInternalServerError, http.StatusBadGateway, http.StatusNotFound} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
-		t.Cleanup(srv.Close)
-		client := clientFor(srv, time.Second)
-
-		_, searchErr := client.SearchSongs(t.Context(), "anything")
-		_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
-
-		for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
-			var unavailable *core.SourceUnavailableError
-			if !errors.As(err, &unavailable) || unavailable.Source != core.SourceName("ytmsearch") {
-				t.Errorf("status %d: %s err = %v, want SourceUnavailableError{Source: ytmsearch}", status, name, err)
-			}
 		}
 	}
 }
@@ -353,21 +322,35 @@ func TestClient_AConnectionDroppedMidResponseIsSourceUnavailable(t *testing.T) {
 	}
 }
 
-func TestClient_ItsOwnTimeoutSaysItTimedOut(t *testing.T) {
-	hung := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { <-hung }))
-	t.Cleanup(srv.Close)
-	t.Cleanup(func() { close(hung) })
-	client := clientFor(srv, 30*time.Millisecond)
+type hungTransport struct{}
 
-	_, searchErr := client.SearchSongs(t.Context(), "anything")
-	_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
+func (hungTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
 
-	for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
-		if err == nil || !strings.Contains(err.Error(), "timed out after 30ms") {
-			t.Errorf("%s err = %v, want it to say it timed out after 30ms", name, err)
+func TestClient_AHungCallEndsAtItsOwnTimeoutAndSaysSo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const timeout = 30 * time.Second
+		client, err := ytmsearch.New(ytmsearch.Config{HTTP: &http.Client{Transport: hungTransport{}}, Timeout: timeout})
+		if err != nil {
+			t.Fatalf("build the client: %v", err)
 		}
-	}
+		calls := map[string]func() error{
+			"SearchSongs": func() error { _, err := client.SearchSongs(t.Context(), "anything"); return errtest.Surface(err) },
+			"Watch":       func() error { _, err := client.Watch(t.Context(), "XDC3uH1FSgw"); return errtest.Surface(err) },
+		}
+		for name, call := range calls {
+			start := clock.Now()
+			err := call()
+			if err == nil || !strings.Contains(err.Error(), "timed out after 30s") {
+				t.Errorf("%s err = %v, want it to say it timed out after 30s", name, err)
+			}
+			if took := clock.Now().Sub(start); took != timeout {
+				t.Errorf("%s took %v, want exactly the client's own timeout of %v", name, took, timeout)
+			}
+		}
+	})
 }
 
 func TestClient_WaitsForASharedBudgetSlotBeyondTheTimeout(t *testing.T) {

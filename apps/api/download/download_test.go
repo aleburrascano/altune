@@ -35,6 +35,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
@@ -238,30 +239,16 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 	}
 }
 
-func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
+func TestNew_AUsersQueueHasNoDepthLimitAndLeavesRoomForOthers(t *testing.T) {
 	const concurrency = 2
+	const burst = concurrency*4 + 5
 	deps := offlineDeps(download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
 	s := newModuleOn(t, deps)
 
 	userA := ids.NewUserId(ids.Real())
-	const pastOldGlobalDepth = concurrency*4 + 5
-	for i := 0; i < pastOldGlobalDepth; i++ {
+	for i := 0; i < burst; i++ {
 		if outcome, err := s.Schedule(t.Context(), userA, knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
-			t.Fatalf("schedule %d of %d for one user: err = %v, %v, want ScheduleAccepted (the queue has no depth limit)", i+1, pastOldGlobalDepth, outcome, err)
-		}
-	}
-}
-
-func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
-	const concurrency = 2
-	const principalCap = concurrency
-	deps := offlineDeps(download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers())
-	s := newModuleOn(t, deps)
-
-	userA := ids.NewUserId(ids.Real())
-	for i := 0; i < principalCap+2; i++ {
-		if outcome, err := s.Schedule(t.Context(), userA, knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
-			t.Fatalf("schedule %d past userA's old share: err = %v, %v, want ScheduleAccepted (the cap no longer refuses)", i+1, outcome, err)
+			t.Fatalf("schedule %d of %d for one user: err = %v, %v, want ScheduleAccepted", i+1, burst, outcome, err)
 		}
 	}
 	if outcome, err := s.Schedule(t.Context(), ids.NewUserId(ids.Real()), knownTrack(t, deps.Database)); err != nil || outcome != download.ScheduleAccepted {
@@ -1369,33 +1356,31 @@ func (sourceThatHangs) Fetch(context.Context, downloadtest.AudioCandidate, strin
 }
 
 func TestNew_ShutdownWaitsTheConfiguredDrainBudgetThenCancelsTheJob(t *testing.T) {
-	hang := sourceThatHangs{started: make(chan struct{}, 1)}
-	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionDrainBudgetSeconds: 1}, downloadtest.SourceOrder{First: []downloadtest.AudioSource{hang}})
-	module, err := download.New(t.Context(), deps)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	library, ok := deps.Library.(*memory.Library)
-	if !ok {
-		t.Fatalf("library = %T, want *memory.Library", deps.Library)
-	}
-	user, track := ids.NewUserId(ids.Real()), knownTrack(t, deps.Database)
-	library.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: core.TrackPending}})
-	if outcome, err := module.Schedule(t.Context(), user, track); err != nil || outcome != download.ScheduleAccepted {
-		t.Fatalf("Schedule: %v, %v", outcome, err)
-	}
-	select {
-	case <-hang.started:
-	case <-timingtest.After(10 * time.Second):
-		t.Fatal("the scheduled job never reached the source within 10s")
-	}
-	start := clock.Now()
+	synctest.Test(t, func(t *testing.T) {
+		hang := sourceThatHangs{started: make(chan struct{}, 1)}
+		deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionDrainBudgetSeconds: 1}, downloadtest.SourceOrder{First: []downloadtest.AudioSource{hang}})
+		module, err := download.New(t.Context(), deps)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		library, ok := deps.Library.(*memory.Library)
+		if !ok {
+			t.Fatalf("library = %T, want *memory.Library", deps.Library)
+		}
+		user, track := ids.NewUserId(ids.Real()), knownTrack(t, deps.Database)
+		library.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: track, UserId: user, Title: "Hanging Song", Artist: "Fixture Artist", Status: core.TrackPending}})
+		if outcome, err := module.Schedule(t.Context(), user, track); err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("Schedule: %v, %v", outcome, err)
+		}
+		<-hang.started
+		start := clock.Now()
 
-	module.Shutdown(timingtest.CancelAfter(t.Context(), t, 30*time.Second))
+		module.Shutdown(timingtest.CancelAfter(t.Context(), t, 30*time.Second))
 
-	if elapsed := clock.Now().Sub(start); elapsed < time.Second || elapsed > 10*time.Second {
-		t.Errorf("Shutdown returned after %s, want the job's 1s drain budget and then its cancel", elapsed)
-	}
+		if elapsed := clock.Now().Sub(start); elapsed != time.Second {
+			t.Errorf("Shutdown returned after %s, want exactly the job's 1s drain budget and then its cancel", elapsed)
+		}
+	})
 }
 
 func TestModule_UpgradeRunsOncePerHourWhenTheRateIsUnset(t *testing.T) {

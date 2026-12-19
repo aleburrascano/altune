@@ -43,12 +43,16 @@ func TestHandleReacquire_CooldownSendsRetryAfter(t *testing.T) {
 	repo := memory.NewLedger()
 	track := readyTrack(reacquireTestUserId)
 	repo.Seed(track)
-	router := buildReacquireRouter(repo, &reacquireFakeScheduler{})
+	scheduler := &reacquireFakeScheduler{}
+	router := buildReacquireRouter(repo, scheduler)
 	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
 
 	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
 
 	assertCooldownRefusal(t, postTo(t, router, path), cooldownWindow)
+	if len(scheduler.replaced) != 1 {
+		t.Errorf("scheduled %d replaces, want 1", len(scheduler.replaced))
+	}
 }
 
 func TestHandleRetryAcquisition_CooldownRetryAfterIsTimeLeft(t *testing.T) {
@@ -90,13 +94,18 @@ func assertCooldownActive(t *testing.T, rec *httptest.ResponseRecorder) {
 		t.Fatalf("status = %d, want 429 within the cooldown (body: %s)", rec.Code, rec.Body)
 	}
 	var env struct {
-		Code string `json:"code"`
+		Code   string `json:"code"`
+		Detail string `json:"detail"`
+		Legacy string `json:"error"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode body: %v (raw: %s)", err, rec.Body)
 	}
 	if env.Code != "acquisition.cooldown_active" {
 		t.Errorf("code = %q, want acquisition.cooldown_active", env.Code)
+	}
+	if env.Detail == "" || env.Legacy != "" {
+		t.Errorf("body = %s, want a detail and no legacy error field", rec.Body)
 	}
 }
 
@@ -236,7 +245,7 @@ func buildReacquireRouter(trackRepo *memory.Ledger, scheduler *reacquireFakeSche
 	return r
 }
 
-func TestHandleReacquire(t *testing.T) {
+func TestHandleReacquire_QueuesAReplaceOnlyForAReadyTrackOfTheCaller(t *testing.T) {
 	tests := []struct {
 		name         string
 		setup        func(*memory.Ledger) string
@@ -305,53 +314,6 @@ func TestHandleReacquire(t *testing.T) {
 				t.Errorf("expected no scheduling, but %d tracks were scheduled for replace", len(scheduler.replaced))
 			}
 		})
-	}
-}
-
-func TestHandleReacquire_Cooldown(t *testing.T) {
-	repo := memory.NewLedger()
-	scheduler := &reacquireFakeScheduler{}
-	track := readyTrack(reacquireTestUserId)
-	repo.Seed(track)
-	router := buildReacquireRouter(repo, scheduler)
-	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
-
-	first := postTo(t, router, path)
-	assertStatus(t, first, http.StatusAccepted)
-
-	second := postTo(t, router, path)
-	assertStatus(t, second, http.StatusTooManyRequests)
-
-	if len(scheduler.replaced) != 1 {
-		t.Errorf("expected exactly one scheduled replace, got %d", len(scheduler.replaced))
-	}
-}
-
-func TestHandleReacquire_CooldownUsesStandardErrorEnvelope(t *testing.T) {
-	repo := memory.NewLedger()
-	scheduler := &reacquireFakeScheduler{}
-	track := readyTrack(reacquireTestUserId)
-	repo.Seed(track)
-	router := buildReacquireRouter(repo, scheduler)
-	path := "/tracks/" + track.ID.UUID().String() + "/reacquire"
-
-	assertStatus(t, postTo(t, router, path), http.StatusAccepted)
-
-	rec := postTo(t, router, path)
-	assertStatus(t, rec, http.StatusTooManyRequests)
-
-	var body map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode body: %v (raw: %s)", err, rec.Body.String())
-	}
-	if _, legacy := body["error"]; legacy {
-		t.Errorf("429 body uses legacy {\"error\":...} envelope, want standard {\"detail\",\"code\"}: %s", rec.Body.String())
-	}
-	if detail, _ := body["detail"].(string); detail == "" {
-		t.Errorf("429 body missing \"detail\", want standard envelope: %s", rec.Body.String())
-	}
-	if code, _ := body["code"].(string); code == "" {
-		t.Errorf("429 body missing \"code\", want standard envelope: %s", rec.Body.String())
 	}
 }
 
@@ -476,7 +438,7 @@ func TestHandleRetryAcquisition_ALedgerFailureIsA500AndSchedulesNothing(t *testi
 	}
 }
 
-func TestHandleRetryAcquisition(t *testing.T) {
+func TestHandleRetryAcquisition_QueuesARetryOnlyForAFailedTrackOfTheCaller(t *testing.T) {
 	tests := []struct {
 		name          string
 		setup         func(*memory.Ledger) string

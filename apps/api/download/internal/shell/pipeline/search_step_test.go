@@ -88,7 +88,7 @@ func TestSearchStep_CancelledMidSearch_ReportsCancellation(t *testing.T) {
 	}
 }
 
-func TestSearchStep_Execute(t *testing.T) {
+func TestSearchStep_Execute_KeepsEveryCandidateInTheSourcesOrder(t *testing.T) {
 	source := &searchSource{name: "ytdlp", found: []core.AudioCandidate{
 		downloadtest.Candidate(
 			"https://youtube.com/watch?v=abcAAAAAAAA",
@@ -119,17 +119,6 @@ func TestSearchStep_Execute(t *testing.T) {
 	}
 	if ac.Candidates[1].URL != "https://youtube.com/watch?v=defAAAAAAAA" {
 		t.Errorf("candidate[1].URL = %q, want %q", ac.Candidates[1].URL, "https://youtube.com/watch?v=defAAAAAAAA")
-	}
-}
-
-func TestSearchStep_Execute_NoCandidates(t *testing.T) {
-	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Nonexistent Song", Artist: "Nobody"}}
-
-	err := runPipeline(t.Context(), pipeline.NewSourceRegistry(&searchSource{name: "ytdlp", found: []core.AudioCandidate{}}), ac)
-
-	step := failedStep(t, err)
-	if step.Step != "search" || step.Err.Error() != "no candidates found" {
-		t.Errorf("err = %v, want search failing with %q", err, "no candidates found")
 	}
 }
 
@@ -168,12 +157,6 @@ func TestSearchStep_Execute_DeduplicatesByURL(t *testing.T) {
 	}
 }
 
-func TestSearchStep_Name(t *testing.T) {
-	if got := pipeline.NewSearchStep(nil).Name(); got != "search" {
-		t.Errorf("Name() = %q, want %q", got, "search")
-	}
-}
-
 func searchWithAllExcluded(t *testing.T, down *searchSource) error {
 	t.Helper()
 	const url = "https://example.com/a"
@@ -206,11 +189,11 @@ func TestSearchStep_PlainSourceErrorWithAllExcluded_StaysPermanent(t *testing.T)
 	}
 }
 
-func TestSearchStep_HealthyAllExcluded_StaysNoMatchFound(t *testing.T) {
+func TestSearchStep_HealthySourcesWithNothingNewFailAsNoMatchFound(t *testing.T) {
 	err := searchWithAllExcluded(t, &searchSource{name: "quiet"})
 
-	if got := failedStep(t, err).Err.Error(); got != "no candidates found" {
-		t.Errorf("error = %q", got)
+	if step := failedStep(t, err); step.Step != "search" || step.Err.Error() != "no candidates found" {
+		t.Errorf("err = %v, want search failing with %q", err, "no candidates found")
 	}
 	if got := pipeline.FailureCodeOf(err); got != "no_match_found" || core.IsSourceUnavailable(err) {
 		t.Errorf("failure code = %q, want permanent no_match_found", got)

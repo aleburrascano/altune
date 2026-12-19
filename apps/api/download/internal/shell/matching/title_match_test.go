@@ -94,7 +94,7 @@ func realLibraryCases() map[string]realCase {
 	}
 }
 
-func TestChoose_RealLibraryCases(t *testing.T) {
+func TestChooseTitle_PicksTheRightUploadForRealLibraryTracks(t *testing.T) {
 	for name, tc := range realLibraryCases() {
 		t.Run(name, func(t *testing.T) {
 			got, decision, ok := matching.ChooseTitle(tc.target, tc.results)

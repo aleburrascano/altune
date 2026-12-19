@@ -136,7 +136,7 @@ func TestBuild_LongNamesDifferingInTailDoNotCollide(t *testing.T) {
 	}
 }
 
-func TestBuild(t *testing.T) {
+func TestNewAudioRef_NamesTheUserArtistAlbumAndTitleInSafeLowerCase(t *testing.T) {
 	tests := []struct {
 		name  string
 		track core.AudioRefParts

@@ -24,8 +24,6 @@ const deezer = "https://deezer.test"
 
 const quota = `{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}`
 
-const noPreview = `{"id":1,"title":"t","preview":""}`
-
 func writeFakeFpcalc(t *testing.T, script string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -100,6 +98,10 @@ func (s *deezerStub) serve() previewSource {
 	return previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: s}, BaseURL: deezer, Printer: fixedPrinter{print: []uint32{7, 8, 9}}, Sleep: clock.Sleep, Now: clock.Now})
 }
 
+func deezerTrack(isrc, previewURL string) string {
+	return fmt.Sprintf(`{"id":132201194,"title":"outside","isrc":%q,"preview":%q}`, isrc, previewURL)
+}
+
 func TestNew_RefusesAMissingClock(t *testing.T) {
 	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Sleep: clock.Sleep})
 
@@ -108,7 +110,7 @@ func TestNew_RefusesAMissingClock(t *testing.T) {
 	}
 }
 
-const trackJSON = `{"id":132201194,"title":"outside","isrc":"USSM11607554","preview":"` + deezer + `/preview.mp3"}`
+func previewedTrack(int) string { return deezerTrack("USSM11607554", deezer+"/preview.mp3") }
 
 func TestNew_RefusesAMissingSleeper(t *testing.T) {
 	previews, err := previewcheck.New(previewcheck.Deps{Client: &http.Client{}, BaseURL: deezer, Printer: fixedPrinter{}, Now: clock.Now})
@@ -119,7 +121,7 @@ func TestNew_RefusesAMissingSleeper(t *testing.T) {
 }
 
 func TestDeezerPreviews_FetchesAndFingerprintsThePreviewOfTheBoundISRC(t *testing.T) {
-	stub := &deezerStub{trackBody: func(int) string { return trackJSON }}
+	stub := &deezerStub{trackBody: previewedTrack}
 
 	clip, err := stub.serve().Clip(t.Context(), previewcheck.Target{ISRC: "ussm1-16-07554", DeezerTrackID: "999"})
 	if err != nil {
@@ -152,7 +154,7 @@ func (p *audioPrinter) Print(_ context.Context, audioPath string) ([]uint32, err
 func TestDeezerPreviews_FingerprintsTheStartOfAPreviewLongerThanTheAudioCap(t *testing.T) {
 	const audioCap = 4 << 20
 	start := "ID3 start of the preview"
-	stub := &deezerStub{trackBody: func(int) string { return trackJSON }, preview: start + strings.Repeat("x", audioCap)}
+	stub := &deezerStub{trackBody: previewedTrack, preview: start + strings.Repeat("x", audioCap)}
 	printer := &audioPrinter{}
 	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: printer, Sleep: clock.Sleep, Now: clock.Now})
 
@@ -165,7 +167,7 @@ func TestDeezerPreviews_FingerprintsTheStartOfAPreviewLongerThanTheAudioCap(t *t
 }
 
 func TestDeezerPreviews_FallsBackToTheDeezerTrackIDWithoutAnISRC(t *testing.T) {
-	stub := &deezerStub{trackBody: func(int) string { return trackJSON }}
+	stub := &deezerStub{trackBody: previewedTrack}
 
 	if _, err := stub.serve().Clip(t.Context(), previewcheck.Target{DeezerTrackID: "132201194"}); err != nil {
 		t.Fatalf("Clip: %v", err)
@@ -185,7 +187,7 @@ func TestDeezerPreviews_SaysWhyThereIsNoPreview(t *testing.T) {
 	}{
 		{"no ISRC and no deezer id", previewcheck.Target{}, "", "no ISRC or Deezer track id to look a preview up by"},
 		{"deezer does not know the ISRC", previewcheck.Target{ISRC: "USSM11607554"}, `{"error":{"type":"DataException","message":"no data","code":800}}`, "deezer does not know this track"},
-		{"deezer knows the track but has no preview", previewcheck.Target{ISRC: "USSM11607554"}, `{"id":1,"title":"outside","preview":""}`, "deezer has no preview for this track"},
+		{"deezer knows the track but has no preview", previewcheck.Target{ISRC: "USSM11607554"}, deezerTrack("", ""), "deezer has no preview for this track"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -206,7 +208,7 @@ func TestDeezerPreviews_BacksOffTenSecondsThenTwentyOnQuotaErrorsAndThenSucceeds
 			if request < 3 {
 				return quota
 			}
-			return trackJSON
+			return previewedTrack(0)
 		}}
 		started := clock.Now()
 
@@ -245,7 +247,7 @@ func TestDeezerPreviews_GivesUpAfterFiveAttemptsWhenQuotaNeverLifts(t *testing.T
 
 func TestDeezerPreviews_AnHTTP429EndsTheCallAtOnceAndHoldsTheNextCallerToTheCooldown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		stub := &throttlingOnce{deezerStub: deezerStub{trackBody: func(int) string { return noPreview }}}
+		stub := &throttlingOnce{deezerStub: deezerStub{trackBody: func(int) string { return deezerTrack("", "") }}}
 		previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: fixedPrinter{}, Sleep: clock.Sleep, Now: clock.Now})
 		started := clock.Now()
 
@@ -288,7 +290,7 @@ func TestDeezerPreviews_HoldsEveryRequestWhileAnotherCallerIsBackingOff(t *testi
 			if request == 1 {
 				return quota
 			}
-			return noPreview
+			return deezerTrack("", "")
 		}}
 		previews := stub.serve()
 		started := clock.Now()
@@ -344,7 +346,7 @@ func (f folderPrinter) Print(_ context.Context, audioPath string) ([]uint32, err
 
 func TestDeezerPreviews_WritesThePreviewInAFolderTheStartupSweepOwns(t *testing.T) {
 	folders := make(chan string, 1)
-	stub := &deezerStub{trackBody: func(int) string { return trackJSON }}
+	stub := &deezerStub{trackBody: previewedTrack}
 	previews := previewcheck.MustNew(previewcheck.Deps{Client: &http.Client{Transport: stub}, BaseURL: deezer, Printer: folderPrinter{folders: folders}, Sleep: clock.Sleep, Now: clock.Now})
 
 	if _, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"}); err != nil {

@@ -21,7 +21,7 @@ const (
 	confidenceFloor = 0.5
 )
 
-func TestSourceKindOf(t *testing.T) {
+func TestSourceKindOf_AnUnprovenUploadIsAFanUpload(t *testing.T) {
 	cases := []struct {
 		name    string
 		kind    core.CandidateKind
@@ -46,7 +46,7 @@ func TestSourceKindOf(t *testing.T) {
 	}
 }
 
-func TestFingerprintOf(t *testing.T) {
+func TestFingerprintOf_AnUnknownVerdictIsSilent(t *testing.T) {
 	cases := map[matching.StoredVerdict]core.FingerprintResult{
 		matching.VerdictHard:          core.FingerprintMatches,
 		matching.VerdictSoft:          core.FingerprintApproximates,
@@ -62,7 +62,7 @@ func TestFingerprintOf(t *testing.T) {
 	}
 }
 
-func TestScoreConfidence(t *testing.T) {
+func TestScoreConfidence_WeighsTheVerdictThenTheChannelLengthAndQualifiers(t *testing.T) {
 	tests := []struct {
 		name  string
 		e     core.AcquisitionEvidence

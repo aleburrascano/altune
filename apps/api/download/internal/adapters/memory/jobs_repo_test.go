@@ -580,7 +580,7 @@ func (u contractUnqueued) AddFailedWithoutJob(_ *testing.T, userID ids.UserId, a
 	return trackID
 }
 
-func TestUnqueuedTracks_Contract(t *testing.T) {
+func TestUnqueuedTracks_KeepsTheUnqueuedTracksContract(t *testing.T) {
 	contracttest.UnqueuedTracksContract(t, func(*testing.T) contracttest.UnqueuedTracksUnderTest {
 		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 		queue := memory.NewQueue(nil, c.Now)
@@ -588,7 +588,7 @@ func TestUnqueuedTracks_Contract(t *testing.T) {
 	})
 }
 
-func TestQueue_Contract(t *testing.T) {
+func TestQueue_KeepsTheDownloadQueueContract(t *testing.T) {
 	contracttest.JobQueueContract(t, func(*testing.T) contracttest.JobQueueUnderTest {
 		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 		return contractQueue{Queue: memory.NewQueue(nil, c.Now), clock: c}

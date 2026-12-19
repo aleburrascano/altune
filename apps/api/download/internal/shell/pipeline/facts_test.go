@@ -8,6 +8,7 @@ import (
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,7 @@ import (
 
 const pipelineFloorKbps = 112
 
-var pipelineNow = time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+var pipelineNow = downloadtest.FixedNow()
 
 type formattedSource struct {
 	downloadtest.FreshAudioSource
@@ -44,7 +45,7 @@ func (s upgradeSource) Fetch(ctx context.Context, c core.AudioCandidate, outDir 
 
 func pipelineServiceOptions() []any {
 	return []any{
-		withServiceNow(func() time.Time { return pipelineNow }),
+		withServiceNow(downloadtest.FixedNow),
 		withTestLowBitrateFloor(pipelineFloorKbps),
 		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
@@ -158,20 +159,24 @@ func TestPipelineEvents_AcquireAtOrAboveTheFloorIsNotBelowIt(t *testing.T) {
 	})
 }
 
-func seedStoredEvidence(t *testing.T, raw string) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId) {
+func storedLowBitrate() json.RawMessage {
+	return downloadtest.StoredEvidence(core.AcquisitionEvidence{SourceFormatID: "18", SourceKbps: 96})
+}
+
+func seedStoredEvidence(t *testing.T, stored json.RawMessage) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ref := pipeline.BuildAudioRef(trackRefOf(track), "audio.mp3")
 	downloadtest.MakeReady(&track, ref)
 	useSource(&track, lowBitrateStoredSource)
-	track.Evidence = []byte(raw)
+	track.Evidence = stored
 	return memory.NewLedger(track), &bytesAudioStore{objects: map[core.AudioRef]string{ref: "original bytes"}}, userId, track.ID
 }
 
-func upgradeOnce(t *testing.T, evidenceJSON string, format core.SourceFormat) (*memory.Ledger, ids.TrackId) {
+func upgradeOnce(t *testing.T, stored json.RawMessage, format core.SourceFormat) (*memory.Ledger, ids.TrackId) {
 	t.Helper()
-	ledger, store, userId, trackId := seedStoredEvidence(t, evidenceJSON)
+	ledger, store, userId, trackId := seedStoredEvidence(t, stored)
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(upgradeSource{format: format}), AudioStore: store}, pipelineServiceOptions()...)
 	track, err := ledger.Get(t.Context(), trackId, userId)
 	if err != nil || track == nil {
@@ -184,10 +189,11 @@ func upgradeOnce(t *testing.T, evidenceJSON string, format core.SourceFormat) (*
 	return ledger, trackId
 }
 
-func TestPipelineEvents_UpgradeOfALowBitrateFile(t *testing.T) {
-	written := pipelineNow.Add(-90 * time.Second).Format(time.RFC3339)
+func TestPipelineEvents_AnUpgradeOfALowBitrateFileReportsItsAttemptsAndItsTime(t *testing.T) {
 	ledger, trackId := upgradeOnce(t,
-		`{"source_format_id":"18","source_kbps":96,"completed_at":"`+written+`","upgrade_tried_at":"2026-12-11T10:00:00Z","upgrade_tries":2,"upgrade_last_outcome":"no_better_source"}`,
+		downloadtest.StoredEvidenceWithProgress(
+			core.AcquisitionEvidence{SourceFormatID: "18", SourceKbps: 96, CompletedAt: pipelineNow.Add(-90 * time.Second)},
+			downloadtest.UpgradeProgress{Tries: 2, TriedAt: pipelineNow.Add(-7 * 24 * time.Hour), LastOutcome: "no_better_source"}),
 		core.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
 	events := byName(ledger.StagedEvents())
 
@@ -209,7 +215,7 @@ func TestPipelineEvents_UpgradeOfALowBitrateFile(t *testing.T) {
 }
 
 func TestPipelineEvents_UpgradeWithNoHistoryHasNoCooldownAndNoBetterMsWithoutAWriteTime(t *testing.T) {
-	ledger, _ := upgradeOnce(t, `{"source_format_id":"18","source_kbps":96}`, core.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
+	ledger, _ := upgradeOnce(t, storedLowBitrate(), core.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
 
 	t.Run("[upgrade_stored] is the first attempt with no cooldown", func(t *testing.T) {
 		event, ok := byName(ledger.StagedEvents())[core.PipelineUpgradeStored]
@@ -224,7 +230,7 @@ func TestPipelineEvents_UpgradeWithNoHistoryHasNoCooldownAndNoBetterMsWithoutAWr
 }
 
 func TestPipelineEvents_AnUpgradeThatStaysBelowTheFloorStoresNothingUpgraded(t *testing.T) {
-	ledger, _ := upgradeOnce(t, `{"source_format_id":"18","source_kbps":96}`, core.SourceFormat{ID: "139", Codec: "mp4a.40.5", Kbps: 100})
+	ledger, _ := upgradeOnce(t, storedLowBitrate(), core.SourceFormat{ID: "139", Codec: "mp4a.40.5", Kbps: 100})
 
 	t.Run("[upgrade_stored] stays silent", func(t *testing.T) {
 		if _, ok := byName(ledger.StagedEvents())[core.PipelineUpgradeStored]; ok {
@@ -234,7 +240,7 @@ func TestPipelineEvents_AnUpgradeThatStaysBelowTheFloorStoresNothingUpgraded(t *
 }
 
 func TestPipelineEvents_AReplaceIsNeitherAnAcquireNorAnUpgrade(t *testing.T) {
-	ledger, store, userId, trackId := seedStoredEvidence(t, `{"source_format_id":"18","source_kbps":96}`)
+	ledger, store, userId, trackId := seedStoredEvidence(t, storedLowBitrate())
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: core.MuxedFallbackFormatID, Kbps: 96}}), AudioStore: store}, pipelineServiceOptions()...)
 	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)

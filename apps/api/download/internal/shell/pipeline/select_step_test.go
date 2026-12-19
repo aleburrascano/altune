@@ -22,7 +22,7 @@ func blindingLightsRef() pipeline.TrackRef {
 	return pipeline.TrackRef{Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}
 }
 
-func TestSelectStep_Execute(t *testing.T) {
+func TestSelectStep_Execute_SelectsTheMatchingCandidate(t *testing.T) {
 	source := &searchSource{name: "ytdlp", found: []core.AudioCandidate{downloadtest.Candidate(
 		"https://youtube.com/watch?v=topic111111",
 		downloadtest.WithTitle("Blinding Lights"),
@@ -58,12 +58,6 @@ func TestSelectStep_Execute_AllCandidatesBelowThreshold(t *testing.T) {
 	step := failedStep(t, err)
 	if step.Step != "select" || step.Err.Error() != noCandidatePassed {
 		t.Errorf("err = %v, want select failing with %q", err, noCandidatePassed)
-	}
-}
-
-func TestSelectStep_Name(t *testing.T) {
-	if got := pipeline.NewSelectStep().Name(); got != "select" {
-		t.Errorf("Name() = %q, want %q", got, "select")
 	}
 }
 

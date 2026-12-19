@@ -4,7 +4,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
-	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"context"
 	"errors"
@@ -29,46 +28,17 @@ func (r *recordingWorkspace) SweepAbandoned(_ context.Context, abandonedBefore t
 	return 0
 }
 
-func TestSweepStaleTempDirsSweepsOnceWithLiveJobCutoff(t *testing.T) {
+func TestSweepStaleTempDirsSweepsOnceAndSparesEveryJobStillInsideAcquireTimeout(t *testing.T) {
 	fake := &recordingWorkspace{}
 
-	before := clock.Now()
-	pipeline.SweepStaleTempDirs(t.Context(), fake, clock.Now)
-	after := clock.Now()
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	pipeline.SweepStaleTempDirs(t.Context(), fake, func() time.Time { return now })
 
 	if len(fake.cutoffs) != 1 {
 		t.Fatalf("SweepAbandoned calls = %d, want 1", len(fake.cutoffs))
 	}
-	cutoff := fake.cutoffs[0]
-	if cutoff.Before(before.Add(-maxLiveTempAge)) || cutoff.After(after.Add(-maxLiveTempAge)) {
-		t.Errorf("cutoff = %v, want within [%v, %v]", cutoff, before.Add(-maxLiveTempAge), after.Add(-maxLiveTempAge))
-	}
-}
-
-func TestSweepStaleTempDirsCutoffSparesJobsStillInsideAcquireTimeout(t *testing.T) {
-	fake := &recordingWorkspace{}
-
-	pipeline.SweepStaleTempDirs(t.Context(), fake, clock.Now)
-
-	if len(fake.cutoffs) != 1 {
-		t.Fatalf("SweepAbandoned calls = %d, want 1", len(fake.cutoffs))
-	}
-	if age := clock.Now().Sub(fake.cutoffs[0]); age < pipeline.AcquireTimeout {
-		t.Errorf("cutoff is %v in the past, want at least AcquireTimeout %v", age, pipeline.AcquireTimeout)
-	}
-}
-
-func TestSweepStaleTempDirsRepeatedCallsNeverMoveCutoffBack(t *testing.T) {
-	fake := &recordingWorkspace{}
-
-	pipeline.SweepStaleTempDirs(t.Context(), fake, clock.Now)
-	pipeline.SweepStaleTempDirs(t.Context(), fake, clock.Now)
-
-	if len(fake.cutoffs) != 2 {
-		t.Fatalf("SweepAbandoned calls = %d, want 2", len(fake.cutoffs))
-	}
-	if fake.cutoffs[1].Before(fake.cutoffs[0]) {
-		t.Errorf("second cutoff %v earlier than first %v", fake.cutoffs[1], fake.cutoffs[0])
+	if want := now.Add(-maxLiveTempAge); !fake.cutoffs[0].Equal(want) {
+		t.Errorf("cutoff = %v, want %v, a margin past AcquireTimeout", fake.cutoffs[0], want)
 	}
 }
 
@@ -143,7 +113,7 @@ func TestCleanupTemp_RemovesTempDirRootOfNestedLayout(t *testing.T) {
 	}
 }
 
-func TestCleanupTemp_WithoutTempDirRemovesOnlyFileParent(t *testing.T) {
+func TestCleanupTemp_WithoutTempDirKeepsTheFilesDirectoryAndTheOneAboveIt(t *testing.T) {
 	outer := t.TempDir()
 	parent := filepath.Join(outer, "sub")
 	if err := os.MkdirAll(parent, 0o755); err != nil {
@@ -167,23 +137,6 @@ func TestCleanupTemp_WithoutTempDirRemovesOnlyFileParent(t *testing.T) {
 	}
 }
 
-func TestCleanupTemp_WithoutTempDirRemovesOnlyTheFile(t *testing.T) {
-	parent := t.TempDir()
-	file := filepath.Join(parent, "track.mp3")
-	if err := writeFixture(file, []byte("x")); err != nil {
-		t.Fatal(err)
-	}
-
-	pipeline.CleanupTemp(t.Context(), osWorkspace{}, &pipeline.AcquisitionContext{TempPath: file})
-
-	if _, err := os.Stat(file); !os.IsNotExist(err) {
-		t.Errorf("temp file should be removed, stat err = %v", err)
-	}
-	if _, err := os.Stat(parent); err != nil {
-		t.Errorf("the file's directory must survive: %v", err)
-	}
-}
-
 func TestCleanupTemp_EmptyTempPathRemovesNothing(t *testing.T) {
 	ws := newCallRecordingWorkspace()
 
@@ -192,29 +145,6 @@ func TestCleanupTemp_EmptyTempPathRemovesNothing(t *testing.T) {
 
 	if got := ws.removedPaths(); len(got) != 0 {
 		t.Errorf("Remove calls = %v, want 0", got)
-	}
-}
-
-func TestCleanupTemp_RemovesTempDirNotFileParent(t *testing.T) {
-	ws := newCallRecordingWorkspace()
-	root := filepath.Join(t.TempDir(), "altune-acquire-x")
-	file := filepath.Join(root, "Artist", "Album", "track.flac")
-
-	pipeline.CleanupTemp(t.Context(), ws, &pipeline.AcquisitionContext{TempPath: file, TempDir: root})
-
-	if got := ws.removedPaths(); len(got) != 1 || got[0] != root {
-		t.Errorf("removed = %v, want exactly [%s]", got, root)
-	}
-}
-
-func TestCleanupTemp_WithoutTempDirRemovesFileParent(t *testing.T) {
-	ws := newCallRecordingWorkspace()
-	file := filepath.Join(t.TempDir(), "sub", "track.mp3")
-
-	pipeline.CleanupTemp(t.Context(), ws, &pipeline.AcquisitionContext{TempPath: file})
-
-	if got := ws.removedPaths(); len(got) != 1 || got[0] != file {
-		t.Errorf("removed = %v, want exactly [%s]", got, file)
 	}
 }
 

@@ -23,10 +23,6 @@ func (k knownTracks) DeleteTrack(_ *testing.T, trackID ids.TrackId) {
 	k.UpgradeState.DeleteTrack(trackID)
 }
 
-func (k knownTracks) SeedEvidence(_ *testing.T, trackID ids.TrackId, evidence json.RawMessage) {
-	k.Seed(trackID, core.UpgradeStateSnapshot{Evidence: evidence})
-}
-
 func TestUpgradeState_KeepsTheUpgradeStateRepoContract(t *testing.T) {
 	contracttest.UpgradeStateRepoContract(t, func(*testing.T) contracttest.UpgradeStateRepoUnderTest {
 		return knownTracks{memory.NewUpgradeState(clock.Now)}

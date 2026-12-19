@@ -3,7 +3,6 @@ package scratchfiles_test
 import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/ports"
-	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"encoding/json"
 	"log/slog"
@@ -79,7 +78,7 @@ func TestRemoveMissingPathIsNil(t *testing.T) {
 
 func TestSweepAbandonedEmptyRootReturnsZero(t *testing.T) {
 	useTempRoot(t)
-	if got := newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 0 {
+	if got := newWorkspace().SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge)); got != 0 {
 		t.Errorf("SweepAbandoned on empty root = %d, want 0", got)
 	}
 }
@@ -89,7 +88,7 @@ func TestSweepAbandonedRemovesAgedKeepsFresh(t *testing.T) {
 	aged := agedDir(t, filepath.Join(root, tempDirPrefix+"abandoned"), testMaxAge+time.Hour)
 	fresh := agedDir(t, filepath.Join(root, tempDirPrefix+"live"), testMaxAge-time.Minute)
 
-	if got := newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 1 {
+	if got := newWorkspace().SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge)); got != 1 {
 		t.Errorf("SweepAbandoned = %d, want 1", got)
 	}
 	if _, err := os.Stat(aged); !os.IsNotExist(err) {
@@ -105,7 +104,7 @@ func TestSweepAbandonedRefusesLookAlikes(t *testing.T) {
 	foreignDir := agedDir(t, filepath.Join(root, "unrelated-service-cache"), testMaxAge+time.Hour)
 	namedFile := agedFile(t, filepath.Join(root, tempDirPrefix+"notadir"), testMaxAge+time.Hour)
 
-	if got := newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 0 {
+	if got := newWorkspace().SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge)); got != 0 {
 		t.Errorf("SweepAbandoned = %d, want 0", got)
 	}
 	for _, path := range []string{foreignDir, namedFile} {
@@ -121,14 +120,14 @@ func TestSweepAbandonedBetweenTicks(t *testing.T) {
 	dir := agedDir(t, filepath.Join(root, tempDirPrefix+"job"), time.Minute)
 	agedDir(t, filepath.Join(root, tempDirPrefix+"old"), testMaxAge+time.Hour)
 
-	if got := ws.SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 1 {
+	if got := ws.SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge)); got != 1 {
 		t.Fatalf("first sweep = %d, want 1", got)
 	}
-	if got := ws.SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 0 {
+	if got := ws.SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge)); got != 0 {
 		t.Errorf("second sweep right after = %d, want 0", got)
 	}
 	backdate(t, dir, testMaxAge+time.Hour)
-	if got := ws.SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge)); got != 1 {
+	if got := ws.SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge)); got != 1 {
 		t.Errorf("sweep after backdating = %d, want 1", got)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -141,7 +140,7 @@ func TestSweepAbandonedLogsNothingWithoutStaleDirs(t *testing.T) {
 	agedDir(t, filepath.Join(root, tempDirPrefix+"live"), testMaxAge-time.Minute)
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge))
+	newWorkspace().SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge))
 
 	if logs.Len() != 0 {
 		t.Errorf("sweep with no stale dirs logged:\n%s", logs.String())
@@ -153,7 +152,7 @@ func TestSweepAbandonedLogsTheSweptCount(t *testing.T) {
 	agedDir(t, filepath.Join(root, tempDirPrefix+"old"), testMaxAge+time.Hour)
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	newWorkspace().SweepAbandoned(t.Context(), clock.Now().Add(-testMaxAge))
+	newWorkspace().SweepAbandoned(t.Context(), sweptAt().Add(-testMaxAge))
 
 	var record struct {
 		Level   string `json:"level"`
@@ -199,9 +198,11 @@ func agedFile(t *testing.T, path string, age time.Duration) string {
 	return path
 }
 
+func sweptAt() time.Time { return time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC) }
+
 func backdate(t *testing.T, path string, age time.Duration) {
 	t.Helper()
-	when := clock.Now().Add(-age)
+	when := sweptAt().Add(-age)
 	if err := os.Chtimes(path, when, when); err != nil {
 		t.Fatalf("backdate %s: %v", path, err)
 	}

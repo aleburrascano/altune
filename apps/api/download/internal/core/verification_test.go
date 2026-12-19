@@ -24,15 +24,3 @@ func TestAcquisitionVerification_ToolsPresentNeedsEveryTool(t *testing.T) {
 		}
 	}
 }
-
-func TestAcquisitionVerification_ToolsPresent_RequiresYtDlp(t *testing.T) {
-	armed := core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true}
-	if !armed.ToolsPresent() {
-		t.Error("ToolsPresent() = false with every tool present, want true")
-	}
-
-	missingYtDlp := core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true}
-	if missingYtDlp.ToolsPresent() {
-		t.Error("ToolsPresent() = true with yt-dlp unavailable; the startup warning never fires (defect)")
-	}
-}

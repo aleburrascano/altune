@@ -264,7 +264,7 @@ func TestRankCandidates_TotalTieIsStillDeterministic(t *testing.T) {
 	}
 }
 
-func TestAcquisitionMatchingRegression(t *testing.T) {
+func TestRank_PicksTheRightUploadForEachPastMismatch(t *testing.T) {
 	tests := []struct {
 		name         string
 		track        matching.RankTrack
@@ -659,7 +659,7 @@ func TestRankCandidates_ProvenanceStillBeatsQualifierDistanceOffTopic(t *testing
 	}
 }
 
-func TestUnrequestedQualifiers(t *testing.T) {
+func TestUnrequestedQualifiers_SplitsTheUnaskedWordsIntoVetoesAndQualifiers(t *testing.T) {
 	tests := []struct {
 		name           string
 		title, artist  string
@@ -875,7 +875,7 @@ func TestRank_RadioEditRanksAfterEveryCleanCandidate(t *testing.T) {
 	}
 }
 
-func TestRank_MustHold8_UnplayableCandidatesAreRejectedBeforeRanking(t *testing.T) {
+func TestRank_UnplayableCandidatesAreRejectedBeforeRanking(t *testing.T) {
 	track := matching.RankTrack{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ExpectedSeconds: 240}
 	candidates := []core.AudioCandidate{
 		downloadtest.Candidate(

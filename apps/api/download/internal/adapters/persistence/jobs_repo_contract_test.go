@@ -29,7 +29,7 @@ func (q contractPgxJobQueue) ExpireLease(t *testing.T, trackID ids.TrackId) {
 	expireLease(t, q.pool, trackID)
 }
 
-func TestPostgresJobQueue_Contract(t *testing.T) {
+func TestPostgresJobQueue_KeepsTheDownloadQueueContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
