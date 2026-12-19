@@ -92,6 +92,7 @@ private struct UnreleasedBody: View {
                     perform: { Task { await model.checkAgain() } }
                 )
                 .buttonStyle(PillButtonStyle(kind: .secondary))
+                .disabled(view.isLoading)
             }
         }
     }

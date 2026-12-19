@@ -65,6 +65,7 @@ struct UnreleasedRowView: View {
                 Task { await actions.save(row.saveHit) }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
+            .disabled(actions.isSaving(row.saveHit))
             .accessibilityLabel(row.saveLabel)
             .accessibilityIdentifier("unreleased-save-\(row.title)")
         case .saving:

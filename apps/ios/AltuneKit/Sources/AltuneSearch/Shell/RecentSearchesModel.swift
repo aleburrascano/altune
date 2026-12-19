@@ -60,12 +60,13 @@ public final class RecentSearchesModel {
 
     public func clear() async {
         guard !isClearing else { return }
+        isClearing = true
         await reads.run { await clearThenRead() }
+        isClearing = false
     }
 
     private func clearThenRead() async {
-        guard !isClearing, let before = entries.value else { return }
-        isClearing = true
+        guard let before = entries.value else { return }
         clearFailure = nil
         entries = .loaded([])
         var cleared = false
@@ -76,7 +77,6 @@ public final class RecentSearchesModel {
             entries = .loaded(before)
             clearFailure = FailureMessage.text(error, Strings.Search.Recent.Clear.failed(reason:))
         }
-        isClearing = false
         await read()
         if cleared { signals.historyRead(entries.value?.count ?? 0, true) }
     }

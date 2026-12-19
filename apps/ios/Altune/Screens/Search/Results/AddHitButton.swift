@@ -17,6 +17,7 @@ struct AddHitButton<Label: View>: View {
             } label: {
                 label
             }
+            .disabled(actions.isSaving(hit))
         } else {
             JourneyActionButton(
                 begin: {
@@ -25,6 +26,7 @@ struct AddHitButton<Label: View>: View {
                 perform: { SaveTaps.add(hit, actions: actions, events: searchEvents, journey: $0) },
                 label: { label }
             )
+            .disabled(actions.isSaving(hit))
         }
     }
 }

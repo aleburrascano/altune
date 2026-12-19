@@ -64,6 +64,7 @@ struct RecentSearchesView: View {
             ) {
                 Task { await model.clear() }
             }
+            .disabled(model.isClearing)
         }
     }
 

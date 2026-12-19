@@ -101,13 +101,13 @@ public final class UnreleasedListModel {
     }
 
     public func retry() async {
-        guard !asking else { return }
+        guard !askedByPerson else { return }
         failure = nil
         await fetchForPerson()
     }
 
     public func checkAgain() async {
-        guard !asking else { return }
+        guard !askedByPerson else { return }
         pendingPolls = 0
         await fetchForPerson()
     }
@@ -129,7 +129,7 @@ public final class UnreleasedListModel {
     private func fetchForPerson() async {
         askedByPerson = true
         defer { askedByPerson = false }
-        await fetch()
+        await lookAgain()
     }
 
     public func stop() {
