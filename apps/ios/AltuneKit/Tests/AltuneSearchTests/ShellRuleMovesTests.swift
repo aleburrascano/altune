@@ -83,10 +83,12 @@ struct ShellRuleMovesTests {
         #expect(FavoriteAddOutcome.added.message == nil)
     }
 
-    @Test("only a cancelled request is cancelled")
+    @Test("only a cancelled request is cancelled, and every other failure is reported")
     func cancelled() {
         #expect(RequestFailure.cancelled.isCancelled)
         #expect(!RequestFailure.offline.isCancelled)
+        #expect(RequestFailure.offline.isReported)
+        #expect(!RequestFailure.cancelled.isReported)
     }
 
     @Test("a download is looked at until its budget of looks is spent")
