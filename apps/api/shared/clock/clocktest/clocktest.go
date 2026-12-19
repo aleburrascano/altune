@@ -38,6 +38,10 @@ func (m *Manual) Ticker() clock.TickerFunc {
 	return m.newTicker
 }
 
+func (m *Manual) Timeout() clock.TimeoutFunc {
+	return m.withTimeout
+}
+
 const blockUntilLimit = 10 * time.Second
 
 func (m *Manual) BlockUntil(t testing.TB, n int) {
@@ -184,4 +188,33 @@ func (m *Manual) Set(t time.Time) {
 	defer m.mu.Unlock()
 	m.now = t
 	m.wakeDueLocked()
+}
+
+func (m *Manual) withTimeout(parent context.Context, budget time.Duration, cause error) (context.Context, context.CancelFunc) {
+	if cause == nil {
+		cause = context.DeadlineExceeded
+	}
+	carrier, setCause := context.WithCancelCause(parent)
+	c := &timeoutContext{deadline: m.Now().Add(budget), value: carrier.Value, parentErr: parent.Err, done: make(chan struct{}), setCause: setCause}
+	if earlier, ok := parent.Deadline(); ok && earlier.Before(c.deadline) {
+		c.deadline = earlier
+	}
+	if err := parent.Err(); err != nil {
+		c.end(err, context.Cause(parent))
+		return c, func() {}
+	}
+	if budget <= 0 {
+		c.end(context.DeadlineExceeded, cause)
+		return c, func() {}
+	}
+	key := m.register(budget, func(time.Time) { c.end(context.DeadlineExceeded, cause) })
+	stop := context.AfterFunc(parent, func() {
+		m.cancel(key)
+		c.end(parent.Err(), context.Cause(parent))
+	})
+	return c, func() {
+		stop()
+		m.cancel(key)
+		c.end(context.Canceled, context.Canceled)
+	}
 }
