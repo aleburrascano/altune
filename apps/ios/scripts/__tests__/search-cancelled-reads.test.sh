@@ -93,6 +93,19 @@ expect_out "Bad.swift:6"
 rm "$DIR/Bad.swift"
 plant 'await withTaskCancellationHandler { await run() } onCancel: { forget() }' "a one-line onCancel that calls anything but cancel() fails"
 plant 'await withTaskCancellationHandler { await run() } onCancel: forgetAll' "an onCancel handed a named function fails"
+plant 'if Task.isCancelled { line.removeAll() }' "a mutating call when Task.isCancelled fails"
+plant 'if Task.isCancelled { forgetAll() }' "a state reset by a method when Task.isCancelled fails"
+plant 'guard !Task.isCancelled else { line.removeAll(); return }' "a mutating call in a guard's else on !Task.isCancelled fails"
+printf '%s\n' 'final class Bad {' '    func f() async {' '        if Task.isCancelled {' '            line.removeAll()' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "a mutating call when Task.isCancelled over several lines fails"
+expect_out "Bad.swift:4"
+rm "$DIR/Bad.swift"
+printf '%s\n' 'final class Bad {' '    func f() async {' '        guard !Task.isCancelled else {' '            line.removeAll()' '            return' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "a mutating call in a multi-line guard's else on !Task.isCancelled fails"
+expect_out "Bad.swift:4"
+rm "$DIR/Bad.swift"
 plant 'await withTaskCancellationHandler(operation: { await run() }, onCancel: forgetAll)' "an onCancel handed a named function by label fails"
 printf '%s\n' 'final class Bad {' '    func f() async {' '        await withTaskCancellationHandler {' '            await run()' '        } onCancel:' '        {' '            Task { @MainActor [weak self] in self?.isReading = false }' '        }' '    }' '}' >"$DIR/Bad.swift"
 run
@@ -107,6 +120,10 @@ rm "$DIR/Clean2.swift"
 printf '%s\n' 'extension Task {' '    func finished() async -> Success {' '        await withTaskCancellationHandler {' '            await value' '        } onCancel: {' '            cancel()' '        }' '    }' '    func ended() async { await withTaskCancellationHandler { await value } onCancel: { cancel() } }' '}' >"$DIR/Clean2.swift"
 run
 expect 0 "an onCancel that only cancels its task passes"
+rm "$DIR/Clean2.swift"
+printf '%s\n' 'final class Clean2 {' '    func f() async {' '        if Task.isCancelled { leave(place) }' '        guard !Task.isCancelled else { return }' '        guard !Task.isCancelled else {' '            return' '        }' '    }' '}' >"$DIR/Clean2.swift"
+run
+expect 0 "a cancelled branch that only lets its waiter go or returns passes"
 rm "$DIR/Clean2.swift"
 
 printf '%s\n' 'final class Bad {' '    func f() {' '        if Task.isCancelled {' '            state = before' '        }' '    }' '}' >"$DIR/Bad.swift"
