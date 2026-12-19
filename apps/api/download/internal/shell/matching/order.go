@@ -29,7 +29,7 @@ func compareTopic(a, b entry) int {
 		trueFirst(a.artistMatch, b.artistMatch),
 		trueFirst(a.featMatch, b.featMatch),
 		cmp.Compare(a.qualDistance, b.qualDistance),
-		cmp.Compare(b.ident, a.ident),
+		cmp.Compare(b.identityScore, a.identityScore),
 		compareTie(a, b),
 	)
 }
@@ -37,9 +37,9 @@ func compareTopic(a, b entry) int {
 func compareOther(a, b entry) int {
 	return cmp.Or(
 		falseFirst(a.isOtherVersion, b.isOtherVersion),
-		cmp.Compare(b.ident, a.ident),
+		cmp.Compare(b.identityScore, a.identityScore),
 		trueFirst(a.featMatch, b.featMatch),
-		cmp.Compare(b.meta, a.meta),
+		cmp.Compare(b.metadataRank, a.metadataRank),
 		cmp.Compare(a.qualDistance, b.qualDistance),
 		compareTie(a, b),
 	)

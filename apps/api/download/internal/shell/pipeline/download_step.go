@@ -84,7 +84,7 @@ func (s *DownloadStep) Execute(ctx context.Context, ac *AcquisitionContext, _ Af
 	return newAttemptWindows(s, ac).run(ctx)
 }
 
-func (s *DownloadStep) settle(ctx context.Context, ac *AcquisitionContext, holds *holdBook, errs *downloadErrors) (afterDownload, error) {
+func (s *DownloadStep) acceptHeld(ctx context.Context, ac *AcquisitionContext, holds *heldAttempts, errs *downloadErrors) (afterDownload, error) {
 	if muxed, ok := holds.takeMuxed(); ok {
 		return muxed.keep(ctx, ac), nil
 	}
@@ -179,11 +179,11 @@ func (s *DownloadStep) verify(
 ) (verificationResult, *downloadRejection) {
 	var result verificationResult
 
-	duration, probed, rejection := s.verifyDuration(ctx, t, filePath)
+	durationVerified, probed, rejection := s.verifyDuration(ctx, t, filePath)
 	if rejection != nil {
 		return result, rejection
 	}
-	result.duration = duration
+	result.durationVerified = durationVerified
 	result.probed = probed
 
 	if rejection := s.verifyDecodable(ctx, t, filePath); rejection != nil {
@@ -192,7 +192,7 @@ func (s *DownloadStep) verify(
 
 	if prior != nil {
 		result.verdict = prior.verdict
-		result.identity = prior.identity
+		result.identityVerified = prior.identityVerified
 		return result, nil
 	}
 	if rejection := s.identify(ctx, t, filePath, &result); rejection != nil {

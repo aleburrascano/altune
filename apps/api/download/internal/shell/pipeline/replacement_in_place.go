@@ -93,7 +93,7 @@ func (c *inPlaceCheck) record(ctx context.Context, trackID ids.TrackId, record c
 	return c.recorder.RecordInPlace(ctx, trackID, record)
 }
 
-var ErrMissingInPlacePort = errors.New("replacement: an in-place check needs a checker, a recorder, a clock and a sleeper")
+var ErrMissingInPlacePort = errors.New("download: an in-place check needs a checker, a recorder, a clock and a sleeper")
 
 type InPlace struct {
 	check   *inPlaceCheck

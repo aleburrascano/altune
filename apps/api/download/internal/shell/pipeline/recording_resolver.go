@@ -21,7 +21,7 @@ var (
 	_ ports.RecordingLookup   = (*MusicBrainzResolver)(nil)
 )
 
-var ErrMissingResolverPort = errors.New("musicbrainzmatch: a required port is missing")
+var ErrMissingResolverPort = errors.New("recording resolver: a required port is missing")
 
 type ResolverPorts struct {
 	Search      ports.RecordingSearch

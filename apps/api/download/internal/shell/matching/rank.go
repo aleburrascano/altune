@@ -47,10 +47,10 @@ const (
 func evaluationOf(e entry) RankEvaluation {
 	return RankEvaluation{
 		Candidate:         e.candidate,
-		IdentityScore:     math.Round(e.ident*identityScoreScale) / identityScoreScale,
-		MetadataRank:      math.Round(e.meta*metadataRankScale) / metadataRankScale,
+		IdentityScore:     math.Round(e.identityScore*identityScoreScale) / identityScoreScale,
+		MetadataRank:      math.Round(e.metadataRank*metadataRankScale) / metadataRankScale,
 		QualifierDistance: e.qualDistance,
-		IsTopic:           e.uploader == ChannelTopic,
+		IsTopic:           e.channelClass == ChannelTopic,
 		ArtistMatch:       e.artistMatch,
 		FeatureMatch:      e.featMatch,
 	}
@@ -89,7 +89,7 @@ func (b *buckets) place(track RankTrack, c core.AudioCandidate, maxViews int64) 
 }
 
 func (b *buckets) placeUnresolved(track RankTrack, e entry) (RankRefusal, bool) {
-	if e.ident < identityMin && !e.artistMatch {
+	if e.identityScore < identityMin && !e.artistMatch {
 		return identityRefusal(e), false
 	}
 	veto, qualifiers := UnrequestedQualifiers(track.Title, track.Artist, e.candidate.Title)
@@ -97,7 +97,7 @@ func (b *buckets) placeUnresolved(track RankTrack, e entry) (RankRefusal, bool) 
 		return qualifierRefusal(e.candidate, veto), false
 	}
 	e.isOtherVersion = len(qualifiers) > 0
-	switch e.uploader {
+	switch e.channelClass {
 	case ChannelTopic:
 		b.topic = append(b.topic, e)
 	default:
@@ -128,6 +128,6 @@ func identityRefusal(e entry) RankRefusal {
 	return RankRefusal{
 		Candidate: e.candidate,
 		Stage:     StageIdentity,
-		Reason:    fmt.Sprintf("identity %.0f below threshold %.0f", e.ident, identityMin),
+		Reason:    fmt.Sprintf("identity %.0f below threshold %.0f", e.identityScore, identityMin),
 	}
 }

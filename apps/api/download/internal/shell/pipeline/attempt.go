@@ -44,14 +44,14 @@ type heldAttempt struct {
 
 func holding(a attempt) heldAttempt { return heldAttempt{attempt: a, held: true} }
 
-type holdBook struct {
+type heldAttempts struct {
 	ws         ports.ScratchFolder
 	best       heldAttempt
 	muxed      heldAttempt
 	retryGiven bool
 }
 
-func (h *holdBook) muxedRetrySpent() bool {
+func (h *heldAttempts) muxedRetrySpent() bool {
 	if !h.muxed.held {
 		return false
 	}
@@ -60,13 +60,13 @@ func (h *holdBook) muxedRetrySpent() bool {
 	return spent
 }
 
-func (h *holdBook) takeMuxed() (attempt, bool) {
+func (h *heldAttempts) takeMuxed() (attempt, bool) {
 	muxed := h.muxed
 	h.muxed = heldAttempt{}
 	return muxed.attempt, muxed.held
 }
 
-func (h *holdBook) resolveAccepted(ctx context.Context, ac *AcquisitionContext, result attempt) (afterDownload, bool) {
+func (h *heldAttempts) resolveAccepted(ctx context.Context, ac *AcquisitionContext, result attempt) (afterDownload, bool) {
 	switch {
 	case !result.muxed() && !h.muxed.held:
 		return result.keep(ctx, ac), true
@@ -80,7 +80,7 @@ func (h *holdBook) resolveAccepted(ctx context.Context, ac *AcquisitionContext, 
 	return afterDownload{}, false
 }
 
-func (h *holdBook) chooseAgainstMuxed(ctx context.Context, ac *AcquisitionContext, audioOnly attempt) afterDownload {
+func (h *heldAttempts) chooseAgainstMuxed(ctx context.Context, ac *AcquisitionContext, audioOnly attempt) afterDownload {
 	muxed, _ := h.takeMuxed()
 	winner, loser := muxed, audioOnly
 	if !gradeOf(ctx, ac, muxed).Beats(gradeOf(ctx, ac, audioOnly)) {
@@ -96,7 +96,7 @@ func gradeOf(ctx context.Context, ac *AcquisitionContext, a attempt) core.Grade 
 	return scratch.CollectEvidence().Grade
 }
 
-func (h *holdBook) offer(ctx context.Context, candidate attempt) {
+func (h *heldAttempts) offer(ctx context.Context, candidate attempt) {
 	if candidate.status != attemptHeld {
 		return
 	}
@@ -108,13 +108,13 @@ func (h *holdBook) offer(ctx context.Context, candidate attempt) {
 	h.best = holding(candidate)
 }
 
-func (h *holdBook) take() (attempt, bool) {
+func (h *heldAttempts) take() (attempt, bool) {
 	best := h.best
 	h.best = heldAttempt{}
 	return best.attempt, best.held
 }
 
-func (h *holdBook) discard(ctx context.Context) {
+func (h *heldAttempts) discard(ctx context.Context) {
 	if h.muxed.held {
 		removeScratch(ctx, h.ws, h.muxed.attempt.tmpDir)
 		h.muxed = heldAttempt{}
@@ -240,8 +240,8 @@ func (a attempt) applyTo(ctx context.Context, ac *AcquisitionContext) {
 	ac.TempPath = a.filePath
 	ac.SourceFormat = a.format
 	ac.TempDir = a.tmpDir
-	ac.DurationVerified = a.verified.duration
-	ac.IdentityVerified = a.verified.identity
+	ac.DurationVerified = a.verified.durationVerified
+	ac.IdentityVerified = a.verified.identityVerified
 	ac.ProbedDuration = a.verified.probed
 	ac.Verdict = a.verified.verdict
 	ac.adopt(ctx, a.evidence, a.confidence)
@@ -301,10 +301,10 @@ func candidateTimedOut(jobCtx, fetchCtx context.Context, candidate core.AudioCan
 }
 
 type verificationResult struct {
-	duration bool
-	identity bool
-	probed   music.TrackLength
-	verdict  matching.AudioVerdict
+	durationVerified bool
+	identityVerified bool
+	probed           music.TrackLength
+	verdict          matching.AudioVerdict
 }
 
 type downloadRejection struct {

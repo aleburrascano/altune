@@ -91,15 +91,15 @@ const (
 )
 
 type evidence struct {
-	linked      []core.LinkedRecording
-	doubted     bool
-	acoustID    acoustIDStance
-	preview     previewStance
-	tagsDiffer  bool
-	lengthFits  bool
-	lengthOuter bool
-	official    bool
-	reasons     []string
+	linked        []core.LinkedRecording
+	doubted       bool
+	acoustID      acoustIDStance
+	preview       previewStance
+	tagsDiffer    bool
+	lengthFits    bool
+	lengthOutside bool
+	official      bool
+	reasons       []string
 }
 
 func Judge(in VerdictInput, cuts Cuts) Verdict {
@@ -144,7 +144,7 @@ func (ev evidence) isFor() bool {
 
 func (ev evidence) againstCount() int {
 	count := 0
-	for _, against := range []bool{ev.acoustID == acoustIDOther, ev.preview == previewAbsent, ev.tagsDiffer, ev.lengthOuter} {
+	for _, against := range []bool{ev.acoustID == acoustIDOther, ev.preview == previewAbsent, ev.tagsDiffer, ev.lengthOutside} {
 		if against {
 			count++
 		}
@@ -153,18 +153,18 @@ func (ev evidence) againstCount() int {
 }
 
 func (ev evidence) isProven() bool {
-	if ev.lengthOuter || ev.doubted {
+	if ev.lengthOutside || ev.doubted {
 		return false
 	}
 	return ev.acoustID == acoustIDBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer)
 }
 
 func (ev evidence) demotedByLength() bool {
-	return ev.lengthOuter && !ev.doubted && (ev.acoustID == acoustIDBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer))
+	return ev.lengthOutside && !ev.doubted && (ev.acoustID == acoustIDBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer))
 }
 
 func (ev evidence) isLikely() bool {
-	isUncontradictedDuplicate := ev.acoustID == acoustIDDuplicate && ev.preview != previewAbsent && !ev.lengthOuter
+	isUncontradictedDuplicate := ev.acoustID == acoustIDDuplicate && ev.preview != previewAbsent && !ev.lengthOutside
 	return ev.acoustID == acoustIDBound || ev.preview == previewProven || ev.preview == previewLikely || isUncontradictedDuplicate
 }
 
@@ -372,8 +372,8 @@ func (ev *evidence) judgeLength(in VerdictInput) {
 		return
 	}
 	ev.lengthFits = slices.ContainsFunc(known, func(catalog float64) bool { return sameRecordingSeconds(catalog, measured) })
-	ev.lengthOuter = !ev.lengthFits
-	if ev.lengthOuter {
+	ev.lengthOutside = !ev.lengthFits
+	if ev.lengthOutside {
 		ev.note("length %.0fs is outside every catalog length %v", measured, known)
 	}
 }

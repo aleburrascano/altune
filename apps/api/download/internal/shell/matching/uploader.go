@@ -13,7 +13,7 @@ const (
 
 const topicChannelSuffix = "- Topic"
 
-func UploaderOf(trackArtist string, c core.AudioCandidate) string {
+func ChannelClassOf(trackArtist string, c core.AudioCandidate) string {
 	if c.Kind == core.KindCatalogPin {
 		return ChannelTopic
 	}

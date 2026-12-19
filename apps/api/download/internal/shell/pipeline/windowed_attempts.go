@@ -13,12 +13,12 @@ import (
 type attemptWindows struct {
 	step  *DownloadStep
 	ac    *AcquisitionContext
-	holds *holdBook
+	holds *heldAttempts
 	errs  downloadErrors
 }
 
 func newAttemptWindows(step *DownloadStep, ac *AcquisitionContext) *attemptWindows {
-	return &attemptWindows{step: step, ac: ac, holds: &holdBook{ws: step.workspace}, errs: newDownloadErrors(ac.SearchUnavailable)}
+	return &attemptWindows{step: step, ac: ac, holds: &heldAttempts{ws: step.workspace}, errs: newDownloadErrors(ac.SearchUnavailable)}
 }
 
 func (s *attemptWindows) run(ctx context.Context) (afterDownload, error) {
@@ -48,7 +48,7 @@ func (s *attemptWindows) run(ctx context.Context) (afterDownload, error) {
 			return downloaded, nil
 		}
 	}
-	return s.step.settle(ctx, ac, s.holds, &s.errs)
+	return s.step.acceptHeld(ctx, ac, s.holds, &s.errs)
 }
 
 func (s *attemptWindows) nextWindow(

@@ -41,8 +41,8 @@ type trial struct {
 }
 
 type identification struct {
-	verdict  matching.AudioVerdict
-	identity bool
+	verdict          matching.AudioVerdict
+	identityVerified bool
 }
 
 func (s *identityCheck) previewer(t trial) (ports.PreviewFetcher, bool) {
@@ -86,7 +86,7 @@ func (s *identityCheck) judgePreview(
 	if rejection := judgeVerdict(ctx, t, match, &judged); rejection != nil {
 		return nil, rejection
 	}
-	return &identification{verdict: verdict, identity: judged.identity}, nil
+	return &identification{verdict: verdict, identityVerified: judged.identityVerified}, nil
 }
 
 type unidentifiedAudio struct {
@@ -212,7 +212,7 @@ type judgedSource struct {
 }
 
 func sourceOf(t trial) judgedSource {
-	return judgedSource{kind: matching.SourceKindOf(t.candidate, matching.UploaderOf(t.ac.Track.Artist, t.candidate)), title: t.candidate.Title}
+	return judgedSource{kind: matching.SourceKindOf(t.candidate, matching.ChannelClassOf(t.ac.Track.Artist, t.candidate)), title: t.candidate.Title}
 }
 
 func (s *identityCheck) classifyMatch(ctx context.Context, t trial, match core.RecordingMatch, probedSeconds float64) matching.AudioVerdict {
@@ -315,32 +315,33 @@ func judgeVerdict(
 ) *downloadRejection {
 	switch result.verdict.Kind {
 	case matching.VerdictHard:
-		result.identity = true
+		result.identityVerified = true
 		return nil
 	case matching.VerdictSoft:
 		return nil
 	case matching.VerdictContradicted:
 		return fingerprintRejection(t.candidate, "contradicted: "+strings.Join(result.verdict.Judged.Reasons, "; "))
 	case matching.VerdictOtherVersion, matching.VerdictDifferentSong, matching.VerdictUnknown:
-		return judgeUnknown(ctx, t, match)
+		logUnproven(ctx, t, match)
+		return nil
 	}
-	return judgeUnknown(ctx, t, match)
+	logUnproven(ctx, t, match)
+	return nil
 }
 
-func judgeUnknown(
+func logUnproven(
 	ctx context.Context,
 	t trial,
 	match core.RecordingMatch,
-) *downloadRejection {
+) {
 	if !match.Known() {
 		slog.InfoContext(ctx, "acquisition.identify_unknown",
 			logging.KeyTrackID, t.ac.Track.ID.String(), logging.KeyURL, t.candidate.URL, logging.KeySource, t.candidate.Source)
-		return nil
+		return
 	}
 	slog.InfoContext(ctx, "acquisition.identify_uncorroborated",
 		logging.KeyTrackID, t.ac.Track.ID.String(), logging.KeyURL, t.candidate.URL, logging.KeySource, t.candidate.Source,
 		"want_mbid", t.ac.Identity.MBID, "got_mbids", match.MBIDs)
-	return nil
 }
 
 func fingerprintRejection(candidate core.AudioCandidate, reason string) *downloadRejection {

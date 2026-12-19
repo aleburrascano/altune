@@ -105,7 +105,7 @@ func (ac *AcquisitionContext) buildEvidence(candidate core.AudioCandidate, verif
 		Verdict:              string(verified.verdict.Kind),
 		AcoustIDScore:        verified.verdict.Score,
 		DurationDeltaSeconds: delta,
-		Channel:              matching.UploaderOf(ac.Track.Artist, candidate),
+		Channel:              matching.ChannelClassOf(ac.Track.Artist, candidate),
 		Qualifiers:           qualifiers,
 		Resolved:             candidate.IsResolved(),
 		SourceTitle:          candidate.Title,

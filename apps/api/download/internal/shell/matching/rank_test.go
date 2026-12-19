@@ -1010,8 +1010,8 @@ func TestUploaderOf_ArtTrackIsTrustedOnlyWhenItsArtistsCreditTheTrackArtist(t *t
 		{"upload on a topic channel is topic", "ezcodylee", downloadtest.Candidate("", downloadtest.WithChannel("ezcodylee - Topic")), matching.ChannelTopic},
 	}
 	for _, tt := range tests {
-		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
-			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
+		if got := matching.ChannelClassOf(tt.artist, tt.candidate); got != tt.want {
+			t.Errorf("%s: ChannelClassOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
@@ -1079,8 +1079,8 @@ func TestUploaderOf_TheCatalogPinIsTrusted(t *testing.T) {
 		downloadtest.WithKind(core.KindCatalogPin),
 		downloadtest.WithArtists([]string{"Sophie Ellis-Bextor"}),
 	)
-	if got := matching.UploaderOf("Sophie Ellis-Bextor", pin); got != matching.ChannelTopic {
-		t.Errorf("UploaderOf = %q, want the user's own pick trusted as %q", got, matching.ChannelTopic)
+	if got := matching.ChannelClassOf("Sophie Ellis-Bextor", pin); got != matching.ChannelTopic {
+		t.Errorf("ChannelClassOf = %q, want the user's own pick trusted as %q", got, matching.ChannelTopic)
 	}
 	pin.Title, pin.Channel = "Murder On The Dancefloor", "someone-else"
 	if got := evaluation(t, song("Murder On The Dancefloor", "Sophie Ellis-Bextor", 230), pin)["artist_match"]; got != true {
@@ -1109,8 +1109,8 @@ func TestUploaderOf_APinnedVideoIsTrustedByItsCredits(t *testing.T) {
 		), matching.ChannelOther},
 	}
 	for _, tt := range tests {
-		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
-			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
+		if got := matching.ChannelClassOf(tt.artist, tt.candidate); got != tt.want {
+			t.Errorf("%s: ChannelClassOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
@@ -1179,8 +1179,8 @@ func TestUploaderOf_ATopicChannelMustBeTheTracksArtist(t *testing.T) {
 		{"the artist's official channel is artist", "Eve", upload("Eve Official"), matching.ChannelArtist},
 	}
 	for _, tt := range tests {
-		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
-			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
+		if got := matching.ChannelClassOf(tt.artist, tt.candidate); got != tt.want {
+			t.Errorf("%s: ChannelClassOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 	steve := downloadtest.Candidate(
@@ -1215,8 +1215,8 @@ func TestUploaderOf_AnyCreditedArtistOwnsTheTopicChannel(t *testing.T) {
 		{"another artist's topic channel stays untrusted", "Usher featuring Pitbull", upload("DJ's United - Topic"), matching.ChannelOther},
 	}
 	for _, tt := range tests {
-		if got := matching.UploaderOf(tt.artist, tt.candidate); got != tt.want {
-			t.Errorf("%s: UploaderOf = %q, want %q", tt.name, got, tt.want)
+		if got := matching.ChannelClassOf(tt.artist, tt.candidate); got != tt.want {
+			t.Errorf("%s: ChannelClassOf = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }

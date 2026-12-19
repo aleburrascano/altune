@@ -49,7 +49,7 @@ type Runner struct {
 	recheck  inPlaceRechecker
 }
 
-var ErrMissingRunnerPort = errors.New("replacement: a required runner port is missing")
+var ErrMissingRunnerPort = errors.New("upgrade runner: a required port is missing")
 
 func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 	missing := []struct {
