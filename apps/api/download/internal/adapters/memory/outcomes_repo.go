@@ -86,7 +86,24 @@ func (r *OutcomeRepo) Record(ctx context.Context, o core.AcquisitionOutcome) err
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := checkOutcome(o); err != nil {
+		return err
+	}
 	r.keep(o)
+	return nil
+}
+
+func checkOutcome(o core.AcquisitionOutcome) error {
+	switch o.Outcome {
+	case core.JobSucceeded, core.JobFailed, core.JobCancelled, core.JobKept:
+	case core.JobQueued, core.JobRunning, core.JobRetrying:
+		return refusedRow(string(o.Outcome) + " is not an outcome")
+	default:
+		return refusedRow("unknown outcome " + string(o.Outcome))
+	}
+	if o.ElapsedMs < 0 || o.Source.Kbps < 0 || o.Stored.Bytes < 0 || o.Run < 0 || o.TargetSeconds < 0 || o.MeasuredSeconds < 0 {
+		return refusedRow("a negative amount in an outcome")
+	}
 	return nil
 }
 

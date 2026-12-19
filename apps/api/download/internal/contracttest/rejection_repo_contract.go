@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -50,6 +51,7 @@ var rejectionRepoContractCases = []struct {
 	{"rejecting a source again replaces what was recorded for it", contractRejectingASourceAgainReplacesIt},
 	{"a batch naming one source twice keeps the last", contractABatchNamingOneSourceTwiceKeepsTheLast},
 	{"active rejections come back in source key order", contractActiveRejectionsComeBackInSourceKeyOrder},
+	{"a batch holding a rejection with no source key is refused whole", contractABatchHoldingARejectionWithNoSourceKeyIsRefusedWhole},
 	{"recording nothing is not an error", contractRecordingNothingIsNotAnError},
 	{"a done context is refused", contractARejectionRepoRefusesADoneContext},
 }
@@ -148,5 +150,20 @@ func contractARejectionRepoRefusesADoneContext(t *testing.T, repo RejectionRepoU
 	}
 	if _, err := repo.Active(done, trackID, anHourAgo()); err == nil {
 		t.Error("Active on a done context = nil, want an error")
+	}
+}
+
+func contractABatchHoldingARejectionWithNoSourceKeyIsRefusedWhole(t *testing.T, repo RejectionRepoUnderTest) {
+	trackID := repo.AddTrack(t)
+
+	err := repo.Record(context.Background(), []core.CandidateRejectionRecord{
+		rejectionRecord(trackID, "yt:aaa", rejectionBasis), rejectionRecord(trackID, "", rejectionBasis),
+	})
+
+	if !errors.Is(err, core.ErrRowRefused) {
+		t.Errorf("Record with an empty source key = %v, want ErrRowRefused", err)
+	}
+	if got := activeRejections(t, repo, trackID); len(got) != 0 {
+		t.Errorf("Active = %+v, want nothing kept of the batch", got)
 	}
 }

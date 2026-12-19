@@ -84,6 +84,9 @@ func (r *RejectionRepo) Record(ctx context.Context, recs []core.CandidateRejecti
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if slices.ContainsFunc(recs, func(rec core.CandidateRejectionRecord) bool { return rec.SourceKey == "" }) {
+		return refusedRow("a rejection with no source key")
+	}
 	at := r.now()
 	for _, rec := range recs {
 		basis := rec.Basis

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -66,6 +67,12 @@ func (l *Ledger) Seed(track LedgerTrack) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.tracks[track.ID] = copyTrack(track)
+}
+
+func (l *Ledger) TrackIDs() []ids.TrackId {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Collect(maps.Keys(l.tracks))
 }
 
 func (l *Ledger) Track(id ids.TrackId) (LedgerTrack, bool) {

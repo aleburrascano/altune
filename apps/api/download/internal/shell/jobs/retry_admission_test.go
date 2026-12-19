@@ -60,7 +60,8 @@ func (s *scheduleSpy) schedule() (core.ScheduleOutcome, error) {
 func TestRetryAdmission_AdmitsTheFirstRetryOfAFailedTrack(t *testing.T) {
 	spy := &scheduleSpy{}
 
-	got, err := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout).Admit(t.Context(), failedTrack(), spy.schedule)
+	track := failedTrack()
+	got, err := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now, track.ID), clock.NewTimeout).Admit(t.Context(), track, spy.schedule)
 
 	if err != nil || got.Outcome != core.AdmissionGranted || spy.calls != 1 {
 		t.Fatalf("Admit = %+v, %v with %d schedules, want it granted and one schedule", got, err, spy.calls)
@@ -68,8 +69,8 @@ func TestRetryAdmission_AdmitsTheFirstRetryOfAFailedTrack(t *testing.T) {
 }
 
 func TestRetryAdmission_RefusesASecondRetryInsideTheCooldownWithoutScheduling(t *testing.T) {
-	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout)
 	track := failedTrack()
+	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now, track.ID), clock.NewTimeout)
 	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Fatalf("first Admit = %+v, %v, want it granted", got, err)
 	}
@@ -87,9 +88,9 @@ func TestRetryAdmission_RefusesASecondRetryInsideTheCooldownWithoutScheduling(t 
 
 func TestRetryAdmission_AdmitsAgainOnceTheOneMinuteCooldownElapsed(t *testing.T) {
 	manual := clocktest.NewManual(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-	store := memory.MustNewCooldownStore(manual.Func())
-	admission := jobs.NewRetryAdmission(store, clock.NewTimeout)
 	track := failedTrack()
+	store := memory.MustNewCooldownStore(manual.Func(), track.ID)
+	admission := jobs.NewRetryAdmission(store, clock.NewTimeout)
 	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Fatalf("first Admit = %+v, %v, want it granted", got, err)
 	}
@@ -101,12 +102,13 @@ func TestRetryAdmission_AdmitsAgainOnceTheOneMinuteCooldownElapsed(t *testing.T)
 }
 
 func TestRetryAdmission_AdmitsDistinctTracksIndependently(t *testing.T) {
-	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout)
+	first, second := failedTrack(), failedTrack()
+	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now, first.ID, second.ID), clock.NewTimeout)
 
-	if got, err := admission.Admit(t.Context(), failedTrack(), scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
+	if got, err := admission.Admit(t.Context(), first, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Errorf("first track Admit = %+v, %v, want it granted", got, err)
 	}
-	if got, err := admission.Admit(t.Context(), failedTrack(), scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
+	if got, err := admission.Admit(t.Context(), second, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Errorf("second track Admit = %+v, %v, want it granted", got, err)
 	}
 }
@@ -142,8 +144,8 @@ func TestReacquireAdmission_RefusesATrackThatIsNotStreamable(t *testing.T) {
 }
 
 func TestReacquireAdmission_AdmitsAStreamableTrackOnceThenHoldsTheCooldown(t *testing.T) {
-	admission := jobs.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout)
 	track := readyTrack()
+	admission := jobs.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now, track.ID), clock.NewTimeout)
 
 	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Fatalf("first Admit = %+v, %v, want it granted", got, err)
@@ -154,8 +156,8 @@ func TestReacquireAdmission_AdmitsAStreamableTrackOnceThenHoldsTheCooldown(t *te
 }
 
 func TestAdmission_RetryAndReacquireWindowsAreIndependent(t *testing.T) {
-	store := memory.MustNewCooldownStore(clock.Now)
 	track := failedTrack()
+	store := memory.MustNewCooldownStore(clock.Now, track.ID)
 	if got, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Fatalf("retry Admit = %+v, %v, want it granted", got, err)
 	}
@@ -167,8 +169,8 @@ func TestAdmission_RetryAndReacquireWindowsAreIndependent(t *testing.T) {
 }
 
 func TestAdmission_TheCooldownLivesInTheStoreAndSurvivesARestart(t *testing.T) {
-	store := memory.MustNewCooldownStore(clock.Now)
 	retryTrack, reacquireTrack := failedTrack(), readyTrack()
+	store := memory.MustNewCooldownStore(clock.Now, retryTrack.ID, reacquireTrack.ID)
 	if got, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), retryTrack, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Fatalf("first retry Admit = %+v, %v, want it granted", got, err)
 	}
@@ -185,7 +187,8 @@ func TestAdmission_TheCooldownLivesInTheStoreAndSurvivesARestart(t *testing.T) {
 }
 
 func TestRetryAdmission_AStoreErrorRefusesWithoutSchedulingAndKeepsTheCause(t *testing.T) {
-	store := memory.MustNewCooldownStore(clock.Now)
+	track := failedTrack()
+	store := memory.MustNewCooldownStore(clock.Now, track.ID)
 	reserveErr := fmt.Errorf("reserve cooldown: %w", &pgconn.PgError{
 		Code:    "42P01",
 		Message: `relation "download_cooldowns" does not exist`,
@@ -193,7 +196,7 @@ func TestRetryAdmission_AStoreErrorRefusesWithoutSchedulingAndKeepsTheCause(t *t
 	store.FailReserve(reserveErr)
 	spy := &scheduleSpy{}
 
-	_, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), failedTrack(), spy.schedule)
+	_, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), track, spy.schedule)
 
 	var pgErr *pgconn.PgError
 	if !errors.Is(err, reserveErr) || !errors.As(err, &pgErr) || pgErr.Code != "42P01" {
@@ -205,8 +208,8 @@ func TestRetryAdmission_AStoreErrorRefusesWithoutSchedulingAndKeepsTheCause(t *t
 }
 
 func TestRetryAdmission_AFailedScheduleRefundsTheCooldownAfterTheCallerHasGone(t *testing.T) {
-	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout)
 	track := failedTrack()
+	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now, track.ID), clock.NewTimeout)
 	gone, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -219,11 +222,12 @@ func TestRetryAdmission_AFailedScheduleRefundsTheCooldownAfterTheCallerHasGone(t
 }
 
 func TestRetryAdmission_AFailedRefundStillReturnsTheScheduleError(t *testing.T) {
-	store := memory.MustNewCooldownStore(clock.Now)
+	track := failedTrack()
+	store := memory.MustNewCooldownStore(clock.Now, track.ID)
 	releaseErr := errors.New("db down")
 	store.FailRelease(releaseErr)
 
-	_, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), failedTrack(), scheduleFails)
+	_, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), track, scheduleFails)
 
 	if !errors.Is(err, errNotQueued) || errors.Is(err, releaseErr) {
 		t.Errorf("Admit = %v, want the schedule error, not the release error", err)
@@ -240,7 +244,8 @@ func TestAdmission_AScheduleThatIsRefusedSaysWhyAndGivesTheCooldownBack(t *testi
 		core.SchedulePaused:       core.AdmissionPaused,
 	} {
 		t.Run(refused.String(), func(t *testing.T) {
-			admission, track := jobs.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout), readyTrack()
+			track := readyTrack()
+			admission := jobs.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now, track.ID), clock.NewTimeout)
 
 			got, err := admission.Admit(t.Context(), track, func() (core.ScheduleOutcome, error) { return refused, nil })
 
@@ -255,7 +260,8 @@ func TestAdmission_AScheduleThatIsRefusedSaysWhyAndGivesTheCooldownBack(t *testi
 }
 
 func TestAdmission_AnOutcomeNobodyListedIsAnError(t *testing.T) {
-	got, err := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now), clock.NewTimeout).Admit(t.Context(), failedTrack(), func() (core.ScheduleOutcome, error) { return 0, nil })
+	track := failedTrack()
+	got, err := jobs.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now, track.ID), clock.NewTimeout).Admit(t.Context(), track, func() (core.ScheduleOutcome, error) { return 0, nil })
 
 	if err == nil {
 		t.Errorf("Admit = %+v, nil for an unlisted outcome, want an error", got)
@@ -264,7 +270,8 @@ func TestAdmission_AnOutcomeNobodyListedIsAnError(t *testing.T) {
 
 func TestRetryAdmission_AWaitUnderASecondIsToldAsOneSecond(t *testing.T) {
 	manual := clocktest.NewManual(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-	admission, track := jobs.NewRetryAdmission(memory.MustNewCooldownStore(manual.Func()), clock.NewTimeout), failedTrack()
+	track := failedTrack()
+	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(manual.Func(), track.ID), clock.NewTimeout)
 	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
 		t.Fatalf("first Admit = %+v, %v, want it granted", got, err)
 	}
@@ -287,7 +294,8 @@ func TestRetryAdmission_ATrackDeletedBeforeEitherWriteIsAnsweredAsMissing(t *tes
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			store, track := memory.MustNewCooldownStore(clock.Now), failedTrack()
+			track := failedTrack()
+			store := memory.MustNewCooldownStore(clock.Now, track.ID)
 			if tc.deleteFirst {
 				store.DeleteTrack(track.ID)
 			}

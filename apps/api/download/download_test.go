@@ -730,6 +730,8 @@ type journey struct {
 	library *memory.Library
 	audio   *memory.AudioStore
 	user    ids.UserId
+
+	cooldowns ports.CooldownStore
 }
 
 func newJourney(t *testing.T, cfg download.Settings) *journey {
@@ -754,7 +756,15 @@ func (j *journey) start(t *testing.T, deps download.Deps) {
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(func() { module.Shutdown(timingtest.CleanupContext(t)) })
-	j.module = module
+	j.module, j.cooldowns = module, deps.Database.Cooldowns()
+}
+
+func (j *journey) addTrack(track memory.LedgerTrack) ids.TrackId {
+	j.library.Seed(track)
+	if cooldowns, inMemory := j.cooldowns.(*memory.CooldownStore); inMemory {
+		cooldowns.AddTrack(track.ID)
+	}
+	return track.ID
 }
 
 func (j *journey) seed(status core.TrackStatus) ids.TrackId {
@@ -762,8 +772,7 @@ func (j *journey) seed(status core.TrackStatus) ids.TrackId {
 		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
 		CatalogDuration: music.KnownTrackLength(212), Status: status,
 	}}
-	j.library.Seed(track)
-	return track.ID
+	return j.addTrack(track)
 }
 
 func (j *journey) awaitReady(t *testing.T, id ids.TrackId, what string) memory.LedgerTrack {
@@ -852,8 +861,7 @@ func (j *journey) seedReady(t *testing.T, grade core.Grade) ids.TrackId {
 	if err := j.audio.Store(t.Context(), old, oldAudioRef); err != nil {
 		t.Fatalf("store the old file: %v", err)
 	}
-	j.library.Seed(track)
-	return track.ID
+	return j.addTrack(track)
 }
 
 func (j *journey) awaitNewFile(t *testing.T, id ids.TrackId, what string) memory.LedgerTrack {

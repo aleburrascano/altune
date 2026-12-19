@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/contracttest"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
+	"altune/api/shared/errtest"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -16,12 +17,9 @@ type committingOutbox struct {
 	pool *pgxpool.Pool
 }
 
-func (o committingOutbox) Commit(t *testing.T, work database.Step) {
+func (o committingOutbox) Commit(t *testing.T, work database.Step) error {
 	t.Helper()
-	err := database.InTx(t.Context(), o.pool, func(tx pgx.Tx) error { return work.Run(t.Context(), tx) })
-	if err != nil {
-		t.Fatalf("commit: %v", err)
-	}
+	return errtest.Surface(database.InTx(t.Context(), o.pool, func(tx pgx.Tx) error { return work.Run(t.Context(), tx) }))
 }
 
 func TestPostgresEventOutbox_KeepsTheEventOutboxContract(t *testing.T) {

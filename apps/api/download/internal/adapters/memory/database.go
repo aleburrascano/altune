@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -45,6 +46,8 @@ func (db *Database) EventOutbox() ports.EventOutbox { return db.outbox }
 func (db *Database) Retention() (outcomes, rejections ports.RetentionPruner) {
 	return keepsEverything{}, keepsEverything{}
 }
+
+func refusedRow(rule string) error { return fmt.Errorf("%w: %s", core.ErrRowRefused, rule) }
 
 type holdsNoTracks struct{}
 

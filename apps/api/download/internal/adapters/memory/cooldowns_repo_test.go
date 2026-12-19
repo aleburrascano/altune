@@ -15,7 +15,11 @@ type trackedCooldowns struct {
 	clock *clocktest.Manual
 }
 
-func (trackedCooldowns) AddTrack(*testing.T) ids.TrackId { return ids.NewTrackId() }
+func (c trackedCooldowns) AddTrack(*testing.T) ids.TrackId {
+	id := ids.NewTrackId()
+	c.CooldownStore.AddTrack(id)
+	return id
+}
 
 func (c trackedCooldowns) DeleteTrack(_ *testing.T, id ids.TrackId) { c.CooldownStore.DeleteTrack(id) }
 

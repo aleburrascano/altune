@@ -79,6 +79,10 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobK
 		q.mu.Unlock()
 		return fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, core.ErrTrackMissing)
 	}
+	if !isJobKind(kind) {
+		q.mu.Unlock()
+		return fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, refusedRow("unknown job kind "+string(kind)))
+	}
 	if existing, queued := q.jobs[trackID]; queued && kind == core.JobKindUpgrade && existing.kind != core.JobKindUpgrade {
 		q.mu.Unlock()
 		return core.ErrJobKindConflict
@@ -92,6 +96,10 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobK
 	q.mu.Unlock()
 	notifyWake(q.wake)
 	return nil
+}
+
+func isJobKind(kind core.JobKind) bool {
+	return kind == core.JobKindAcquire || kind == core.JobKindReplace || kind == core.JobKindUpgrade
 }
 
 func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (map[ids.TrackId]error, error) {

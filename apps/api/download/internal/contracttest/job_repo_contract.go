@@ -308,6 +308,15 @@ func contractEnqueuingADeletedTrackSaysTheTrackIsMissing(t *testing.T, q JobQueu
 	wantNothingToClaim(t, q, "after enqueuing a deleted track")
 }
 
+func contractEnqueuingAnUnknownKindIsRefused(t *testing.T, q JobQueueUnderTest) {
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+
+	if err := q.Enqueue(context.Background(), trackID, "unknown", 0); !errors.Is(err, core.ErrRowRefused) {
+		t.Errorf("Enqueue of an unknown kind = %v, want ErrRowRefused", err)
+	}
+	wantNothingToClaim(t, q, "after enqueuing an unknown kind")
+}
+
 func contractABatchNamesTheDeletedTrackAndQueuesTheRest(t *testing.T, q JobQueueUnderTest) {
 	gone, kept := q.AddTrack(t, contractIDs.NewUserId()), q.AddTrack(t, contractIDs.NewUserId())
 	q.DeleteTrack(t, gone)
@@ -415,6 +424,7 @@ var contractCases = []struct {
 }{
 	{"claim on an empty queue finds nothing", contractClaimOnAnEmptyQueueFindsNothing},
 	{"an enqueued job is claimed once with its track user and kind", contractAnEnqueuedJobIsClaimedOnceWithItsTrackUserAndKind},
+	{"enqueuing an unknown kind is refused", contractEnqueuingAnUnknownKindIsRefused},
 	{"a job enqueued with a delay is not claimable yet", contractAJobEnqueuedWithADelayIsNotClaimableYet},
 	{"a lapsed lease is reclaimed under a new fence", contractALapsedLeaseIsReclaimedUnderANewFence},
 	{"a zombie's heartbeat release and settle fail and leave the new owner alone", contractAZombiesHeartbeatReleaseAndSettleFailAndLeaveTheNewOwnerAlone},
