@@ -950,8 +950,8 @@ func panicOnClaim(t *testing.T, acq jobRunner, job core.Job) *scriptedClaimQueue
 
 type settleKeepsPendingQueue struct{ *memJobQueue }
 
-func (q settleKeepsPendingQueue) Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
-	return errtest.Surface(q.Release(ctx, trackID, fence, 0))
+func (q settleKeepsPendingQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
+	return errtest.Surface(q.Release(ctx, trackID, claimNumber, 0))
 }
 
 func TestBackgroundScheduler_Schedule_PanickingJobIsNotReclaimedWithinAPoll(t *testing.T) {
@@ -2314,8 +2314,8 @@ func TestAcquisitionStatus_ReportsVerifySkipsAndFingerprintVerification(t *testi
 }
 
 type releaseRecord struct {
-	fence core.ClaimNumber
-	delay time.Duration
+	claimNumber core.ClaimNumber
+	delay       time.Duration
 }
 
 type releaseRecordingQueue struct {
@@ -2323,9 +2323,9 @@ type releaseRecordingQueue struct {
 	releases chan releaseRecord
 }
 
-func (q *releaseRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
-	q.releases <- releaseRecord{fence: fence, delay: delay}
-	return errtest.Surface(q.memJobQueue.Release(ctx, trackID, fence, delay))
+func (q *releaseRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+	q.releases <- releaseRecord{claimNumber: claimNumber, delay: delay}
+	return errtest.Surface(q.memJobQueue.Release(ctx, trackID, claimNumber, delay))
 }
 
 func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsTheTrackPending(t *testing.T) {
@@ -2353,8 +2353,8 @@ func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsT
 	case <-timingtest.After(5 * time.Second):
 		t.Fatal("job was never released for retry")
 	}
-	if released.fence != 1 {
-		t.Errorf("released fence = %d, want 1", released.fence)
+	if released.claimNumber != 1 {
+		t.Errorf("released claim number = %d, want 1", released.claimNumber)
 	}
 	if released.delay != 30*time.Second {
 		t.Errorf("released delay = %v, want %v", released.delay, 30*time.Second)
@@ -3170,7 +3170,7 @@ func TestBackgroundScheduler_AJobWhoseLeaseWasReclaimedLeavesTheTrackPending(t *
 		assertExactlyOneOutcome(t, recorder.Calls())
 		awaitIdle(t, scheduler, time.Sleep)
 		if got := downloadtest.CommittedTrack(t, ledger, track.ID).Status; got != core.TrackPending {
-			t.Errorf("status = %v, want pending: the job ran on a fence the track no longer carries", got)
+			t.Errorf("status = %v, want pending: the job ran on a claim number the track no longer carries", got)
 		}
 		if got := downloadtest.CommittedTrack(t, ledger, track.ID).FailureReason; got != "" {
 			t.Errorf("failure_reason = %q, want none", got)
@@ -3263,12 +3263,12 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 	}
 }
 
-func fencedPendingTrack(t *testing.T, fence int) (*memory.Ledger, memory.LedgerTrack) {
+func claimedPendingTrack(t *testing.T, claimNumber int) (*memory.Ledger, memory.LedgerTrack) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := downloadtest.PendingTrack(userId, "Song", "Artist", "Album")
-	track.ClaimNumber = core.ClaimNumber(fence)
+	track.ClaimNumber = core.ClaimNumber(claimNumber)
 	ledger.Seed(track)
 	return ledger, track
 }
@@ -3281,7 +3281,7 @@ func panicThroughTheLedger(t *testing.T, store ports.LibraryTracks, job core.Job
 }
 
 func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsTheTrack(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 7)
+	ledger, track := claimedPendingTrack(t, 7)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts}
 
 	_, pub := panicThroughTheLedger(t, ledger, job)
@@ -3295,14 +3295,14 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsT
 }
 
 func TestBackgroundScheduler_APanickedJobOneFenceBehindDoesNotFailTheTrackOrAnnounceIt(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 7)
+	ledger, track := claimedPendingTrack(t, 7)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 6, Run: pipeline.MaxAcquisitionAttempts}
 
 	_, pub := panicThroughTheLedger(t, ledger, job)
 
 	stored := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if stored.Status != core.TrackPending {
-		t.Errorf("status = %v, want pending: a fence one behind has lost the lease", stored.Status)
+		t.Errorf("status = %v, want pending: a claim number one behind has lost the lease", stored.Status)
 	}
 	if stored.FailureReason != "" {
 		t.Errorf("failure_reason = %q, want none", stored.FailureReason)
@@ -3313,7 +3313,7 @@ func TestBackgroundScheduler_APanickedJobOneFenceBehindDoesNotFailTheTrackOrAnno
 }
 
 func TestBackgroundScheduler_APanickedJobBelowTheRunCapLeavesTheTrackPendingForItsRetry(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 7)
+	ledger, track := claimedPendingTrack(t, 7)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts - 1}
 
 	queue, _ := panicThroughTheLedger(t, ledger, job)
@@ -3330,7 +3330,7 @@ func TestBackgroundScheduler_APanickedJobBelowTheRunCapLeavesTheTrackPendingForI
 }
 
 func TestBackgroundScheduler_AnUnfencedPanickedJobAtTheRunCapStillFailsTheTrack(t *testing.T) {
-	ledger, track := fencedPendingTrack(t, 1000)
+	ledger, track := claimedPendingTrack(t, 1000)
 	job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 0, Run: pipeline.MaxAcquisitionAttempts}
 
 	panicThroughTheLedger(t, ledger, job)
@@ -3361,7 +3361,7 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapSurvivesARefusalThatPanicsAn
 func TestBackgroundScheduler_APanickedReplaceOrUpgradeThatLostItsLeaseLeavesTheTrackPending(t *testing.T) {
 	for _, kind := range []core.JobKind{core.JobKindReplace, core.JobKindUpgrade} {
 		t.Run(string(kind), func(t *testing.T) {
-			ledger, track := fencedPendingTrack(t, 1000)
+			ledger, track := claimedPendingTrack(t, 1000)
 			job := core.Job{TrackID: track.ID, UserID: track.UserId, Kind: kind, ClaimNumber: 1, Run: pipeline.MaxAcquisitionAttempts}
 
 			panicThroughTheLedger(t, ledger, job)

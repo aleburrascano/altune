@@ -43,14 +43,14 @@ func (q *firstOutcomeQueue) Claim(ctx context.Context, lease time.Duration) (cor
 	return job, errtest.Surface(err)
 }
 
-func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
+func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{released: true, delay: delay} })
-	return errtest.Surface(q.Queue.Release(ctx, trackID, fence, delay))
+	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay))
 }
 
-func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
+func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{settled: true} })
-	return errtest.Surface(q.Queue.Settle(ctx, trackID, fence))
+	return errtest.Surface(q.Queue.Settle(ctx, trackID, claimNumber))
 }
 
 type jobRunner interface {

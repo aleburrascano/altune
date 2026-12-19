@@ -425,13 +425,13 @@ func signal(ch chan queueCall, call queueCall) {
 	}
 }
 
-func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, delay time.Duration) error {
+func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
 	call := callOf(ctx)
 	q.mu.Lock()
 	q.releases = append(q.releases, call)
 	q.mu.Unlock()
 	signal(q.releasedCh, call)
-	return errtest.Surface(q.Queue.Release(ctx, trackID, fence, delay))
+	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay))
 }
 
 func (q *callRecordingQueue) released() []queueCall {
@@ -509,22 +509,22 @@ func TestScheduler_TheQueueReleaseOfARetryableJobCarriesTheCorrelationIDAndABudg
 	})
 }
 
-func (q *callRecordingQueue) Settle(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber) error {
+func (q *callRecordingQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	call := callOf(ctx)
 	q.mu.Lock()
 	q.settles = append(q.settles, call)
 	q.mu.Unlock()
 	signal(q.settledCh, call)
-	return errtest.Surface(q.Queue.Settle(ctx, trackID, fence))
+	return errtest.Surface(q.Queue.Settle(ctx, trackID, claimNumber))
 }
 
-func (q *callRecordingQueue) Heartbeat(ctx context.Context, trackID ids.TrackId, fence core.ClaimNumber, lease time.Duration) error {
+func (q *callRecordingQueue) Heartbeat(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error {
 	call := callOf(ctx)
 	q.mu.Lock()
 	q.heartbeats = append(q.heartbeats, call)
 	q.mu.Unlock()
 	signal(q.beatCh, call)
-	return errtest.Surface(q.Queue.Heartbeat(ctx, trackID, fence, lease))
+	return errtest.Surface(q.Queue.Heartbeat(ctx, trackID, claimNumber, lease))
 }
 
 func (q *callRecordingQueue) calls() (settles, heartbeats []queueCall) {
