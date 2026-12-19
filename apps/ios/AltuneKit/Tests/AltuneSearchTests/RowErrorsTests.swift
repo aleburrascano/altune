@@ -81,7 +81,7 @@ struct RowErrorsTests {
         errors.set(.favorite("gone"), "Couldn't remove Gone.")
         errors.set(.save("s1"), "Couldn't save.")
 
-        errors.keepFavorites(after: .read(listed: ["kept"]))
+        errors.keepFavorites(after: .read(listed: ["kept"], answering: ["kept", "gone"]))
 
         #expect(errors.message(for: .favorite("kept")) == "Couldn't remove Kept.")
         #expect(errors.message(for: .favorite("gone")) == nil)
@@ -100,5 +100,18 @@ struct RowErrorsTests {
         #expect(errors.message(for: .favorite("kept")) == "Couldn't remove Kept.")
         #expect(errors.message(for: .favorite("written")) == nil)
         #expect(errors.message(for: .save("s1")) == "Couldn't save.")
+    }
+
+    @Test("a read that does not answer for a favourite keeps its failure though it leaves it out")
+    func unansweredFavoriteFailureKept() {
+        var errors = RowErrors()
+        errors.set(.favorite("older"), "Couldn't remove Older.")
+        errors.set(.favorite("gone"), "Couldn't remove Gone.")
+
+        errors.keepFavorites(after: .read(listed: [], answering: ["gone"]))
+
+        #expect(errors.message(for: .favorite("older")) == "Couldn't remove Older.")
+        #expect(errors.message(for: .favorite("gone")) == nil)
+        #expect(errors.favoriteKeys == ["older"])
     }
 }

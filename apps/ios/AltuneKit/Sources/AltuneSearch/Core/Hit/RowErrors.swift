@@ -37,15 +37,23 @@ package struct RowErrors: Equatable, Sendable {
     }
 
     package enum FavoriteSettled: Sendable {
-        case read(listed: Set<FavoriteKey>)
+        case read(listed: Set<FavoriteKey>, answering: Set<FavoriteKey>)
         case wrote(FavoriteKey)
+    }
+
+    package var favoriteKeys: [FavoriteKey] {
+        shown.compactMap { shown in
+            guard case .favorite(let key) = shown.key else { return nil }
+            return key
+        }
     }
 
     package mutating func keepFavorites(after settled: FavoriteSettled) {
         shown.removeAll { shown in
             guard case .favorite(let key) = shown.key else { return false }
             switch settled {
-            case .read(let listed): return !listed.contains(key)
+            case .read(let listed, let answering):
+                return answering.contains(key) && !listed.contains(key)
             case .wrote(let written): return key == written
             }
         }

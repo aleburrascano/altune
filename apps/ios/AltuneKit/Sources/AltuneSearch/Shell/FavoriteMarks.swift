@@ -104,7 +104,8 @@ final class FavoriteMarks {
         if case .success(let found) = answer {
             let listed = Set(found.entries.map(\.key))
             keys = writes.shown(listed: listed, over: keys, asked: asked)
-            removeFailures.keepFavorites(after: .read(listed: listed))
+            let answering = writes.answered(by: asked, among: removeFailures.favoriteKeys)
+            removeFailures.keepFavorites(after: .read(listed: listed, answering: Set(answering)))
             adds = adds.dropping(writes.answered(by: asked, among: adds.keys))
             list = found
         }
