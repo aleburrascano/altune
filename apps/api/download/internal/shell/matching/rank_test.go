@@ -926,7 +926,7 @@ func TestRank_AnArtTrackIsResolvedByItsKind(t *testing.T) {
 	)
 
 	art := weak
-	art.Kind = core.KindArtTrack
+	art.Kind = core.KindOfficialAudio
 	if got := best(track, art); got == nil || got.URL != art.URL {
 		t.Errorf("selected %v, want the art track: its kind skips the identity gate", got)
 	}
@@ -944,13 +944,13 @@ func TestRank_AnExplicitResolvedTrackBeatsACloserCleanOne(t *testing.T) {
 		"https://music.youtube.com/watch?v=cleanAAAAAA",
 		downloadtest.WithTitle("Matches"),
 		downloadtest.WithDuration(180),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)
 	explicit := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=explicitAAA",
 		downloadtest.WithTitle("Matches"),
 		downloadtest.WithDuration(182),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithExplicit(true),
 	)
 
@@ -964,13 +964,13 @@ func TestRank_TheCatalogExplicitFlagPicksTheTwin(t *testing.T) {
 		"https://music.youtube.com/watch?v=cleanAAAAAA",
 		downloadtest.WithTitle("Matches"),
 		downloadtest.WithDuration(182),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)
 	explicit := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=explicitAAA",
 		downloadtest.WithTitle("Matches"),
 		downloadtest.WithDuration(180),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithExplicit(true),
 	)
 	yes, no := true, false
@@ -995,7 +995,7 @@ func TestRank_TheCatalogExplicitFlagPicksTheTwin(t *testing.T) {
 
 func TestChannelClassOf_ArtTrackIsTrustedOnlyWhenItsArtistsCreditTheTrackArtist(t *testing.T) {
 	artTrack := func(artists ...string) core.AudioCandidate {
-		return downloadtest.Candidate("", downloadtest.WithKind(core.KindArtTrack), downloadtest.WithArtists(artists))
+		return downloadtest.Candidate("", downloadtest.WithKind(core.KindOfficialAudio), downloadtest.WithArtists(artists))
 	}
 	tests := []struct {
 		name      string
@@ -1003,11 +1003,11 @@ func TestChannelClassOf_ArtTrackIsTrustedOnlyWhenItsArtistsCreditTheTrackArtist(
 		candidate core.AudioCandidate
 		want      string
 	}{
-		{"credited art track counts as topic", "ezcodylee", artTrack("ezcodylee"), matching.ChannelTopic},
-		{"credit matches through normalisation", "ASAP Rocky", artTrack("A$AP Rocky"), matching.ChannelTopic},
+		{"credited art track counts as topic", "ezcodylee", artTrack("ezcodylee"), matching.ChannelOfficial},
+		{"credit matches through normalisation", "ASAP Rocky", artTrack("A$AP Rocky"), matching.ChannelOfficial},
 		{"other artist's art track is untrusted", "ezcodylee", artTrack("Someone Else"), matching.ChannelOther},
 		{"art track without credits is untrusted", "ezcodylee", artTrack(), matching.ChannelOther},
-		{"upload on a topic channel is topic", "ezcodylee", downloadtest.Candidate("", downloadtest.WithChannel("ezcodylee - Topic")), matching.ChannelTopic},
+		{"upload on a topic channel is topic", "ezcodylee", downloadtest.Candidate("", downloadtest.WithChannel("ezcodylee - Topic")), matching.ChannelOfficial},
 	}
 	for _, tt := range tests {
 		if got := matching.ChannelClassOf(tt.artist, tt.candidate); got != tt.want {
@@ -1079,8 +1079,8 @@ func TestChannelClassOf_TheCatalogPinIsTrusted(t *testing.T) {
 		downloadtest.WithKind(core.KindCatalogPin),
 		downloadtest.WithArtists([]string{"Sophie Ellis-Bextor"}),
 	)
-	if got := matching.ChannelClassOf("Sophie Ellis-Bextor", pin); got != matching.ChannelTopic {
-		t.Errorf("ChannelClassOf = %q, want the user's own pick trusted as %q", got, matching.ChannelTopic)
+	if got := matching.ChannelClassOf("Sophie Ellis-Bextor", pin); got != matching.ChannelOfficial {
+		t.Errorf("ChannelClassOf = %q, want the user's own pick trusted as %q", got, matching.ChannelOfficial)
 	}
 	pin.Title, pin.Channel = "Murder On The Dancefloor", "someone-else"
 	if got := evaluation(t, song("Murder On The Dancefloor", "Sophie Ellis-Bextor", 230), pin)["artist_match"]; got != true {
@@ -1098,8 +1098,8 @@ func TestChannelClassOf_APinnedVideoIsTrustedByItsCredits(t *testing.T) {
 		candidate core.AudioCandidate
 		want      string
 	}{
-		{"credited pinned video counts as topic", "slayr", pinned("slayr"), matching.ChannelTopic},
-		{"credit matches through normalisation", "ASAP Rocky", pinned("A$AP Rocky"), matching.ChannelTopic},
+		{"credited pinned video counts as topic", "slayr", pinned("slayr"), matching.ChannelOfficial},
+		{"credit matches through normalisation", "ASAP Rocky", pinned("A$AP Rocky"), matching.ChannelOfficial},
 		{"other artist's pinned video is untrusted", "slayr", pinned("Someone Else"), matching.ChannelOther},
 		{"pinned video without credits is untrusted", "slayr", pinned(), matching.ChannelOther},
 		{"upload crediting the artist stays untrusted", "slayr", downloadtest.Candidate(
@@ -1122,7 +1122,7 @@ func TestRankCandidates_TheUsersPickGoesBeforeTheArtTrack(t *testing.T) {
 		downloadtest.WithTitle("Murder On The Dancefloor"),
 		downloadtest.WithDuration(232),
 		downloadtest.WithArtists([]string{"Sophie Ellis-Bextor"}),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)
 	pickedUpload := downloadtest.Candidate(
 		"https://soundcloud.com/sophie-ellis-bextor-official/murder-on-the-dancefloor-album",
@@ -1169,8 +1169,8 @@ func TestChannelClassOf_ATopicChannelMustBeTheTracksArtist(t *testing.T) {
 		candidate core.AudioCandidate
 		want      string
 	}{
-		{"the artist's own topic channel is topic", "Cutting Crew", upload("Cutting Crew - Topic"), matching.ChannelTopic},
-		{"topic channel matches through normalisation", "ASAP Rocky", upload("A$AP Rocky - Topic"), matching.ChannelTopic},
+		{"the artist's own topic channel is topic", "Cutting Crew", upload("Cutting Crew - Topic"), matching.ChannelOfficial},
+		{"topic channel matches through normalisation", "ASAP Rocky", upload("A$AP Rocky - Topic"), matching.ChannelOfficial},
 		{"a karaoke topic channel is untrusted", "Cutting Crew", upload("Karaoke Hits - Topic"), matching.ChannelOther},
 		{"a namesake topic channel is untrusted", "Che", upload("Chechive - Topic"), matching.ChannelOther},
 		{"a substring namesake channel is untrusted", "Eve", upload("Steve Lacy"), matching.ChannelOther},
@@ -1204,11 +1204,11 @@ func TestChannelClassOf_AnyCreditedArtistOwnsTheTopicChannel(t *testing.T) {
 		candidate core.AudioCandidate
 		want      string
 	}{
-		{"first of a featuring credit", "Usher featuring Pitbull", upload("Usher - Topic"), matching.ChannelTopic},
-		{"second of a featuring credit", "Usher featuring Pitbull", upload("Pitbull - Topic"), matching.ChannelTopic},
-		{"first of an ampersand credit", "Fatt Smaxk & Playboi Carti", upload("Fatt Smaxk - Topic"), matching.ChannelTopic},
-		{"the duo's whole name", "Nico & Vinz", upload("Nico & Vinz - Topic"), matching.ChannelTopic},
-		{"a comma credit", "Earth, Wind & Fire", upload("Earth, Wind & Fire - Topic"), matching.ChannelTopic},
+		{"first of a featuring credit", "Usher featuring Pitbull", upload("Usher - Topic"), matching.ChannelOfficial},
+		{"second of a featuring credit", "Usher featuring Pitbull", upload("Pitbull - Topic"), matching.ChannelOfficial},
+		{"first of an ampersand credit", "Fatt Smaxk & Playboi Carti", upload("Fatt Smaxk - Topic"), matching.ChannelOfficial},
+		{"the duo's whole name", "Nico & Vinz", upload("Nico & Vinz - Topic"), matching.ChannelOfficial},
+		{"a comma credit", "Earth, Wind & Fire", upload("Earth, Wind & Fire - Topic"), matching.ChannelOfficial},
 		{"first credited artist's own channel", "Usher featuring Pitbull", upload("Usher"), matching.ChannelArtist},
 		{"a karaoke topic channel stays untrusted", "Usher featuring Pitbull", upload("Karaoke Hits - Topic"), matching.ChannelOther},
 		{"a namesake topic channel stays untrusted", "Fatt Smaxk & Playboi Carti", upload("Chechive - Topic"), matching.ChannelOther},
@@ -1252,7 +1252,7 @@ func TestRank_RejectsRerecordingTitleTheTrackDoesNotCarry(t *testing.T) {
 		"It's Only Love (Re-Recorded)",
 		"It's Only Love (Re-Recording)",
 	} {
-		for _, kind := range []core.CandidateKind{core.KindArtTrack, core.KindUpload} {
+		for _, kind := range []core.CandidateKind{core.KindOfficialAudio, core.KindUpload} {
 			c := downloadtest.Candidate(
 				"https://music.youtube.com/watch?v=Ml2N72dMv_8",
 				downloadtest.WithTitle(title),
@@ -1275,7 +1275,7 @@ func TestRank_RanksRerecordingWhenTrackCarriesIt(t *testing.T) {
 		"https://music.youtube.com/watch?v=Ml2N72dMv_8",
 		downloadtest.WithTitle("It's Only Love (Classic Version)"),
 		downloadtest.WithDuration(194),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"Bryan Adams"}),
 		downloadtest.WithChannel("Bryan Adams - Topic"),
 	)
@@ -1318,7 +1318,7 @@ func TestRank_RerecordingPhraseIsRefusedWhateverItsCaseApostropheOrBracket(t *te
 			"https://music.youtube.com/watch?v=x",
 			downloadtest.WithTitle(title),
 			downloadtest.WithDuration(235),
-			downloadtest.WithKind(core.KindArtTrack),
+			downloadtest.WithKind(core.KindOfficialAudio),
 			downloadtest.WithArtists([]string{"Taylor Swift"}),
 			downloadtest.WithChannel("Taylor Swift - Topic"),
 		)
@@ -1346,7 +1346,7 @@ func TestRank_ClassicOrVersionAloneIsNotARerecording(t *testing.T) {
 			"https://music.youtube.com/watch?v=y",
 			downloadtest.WithTitle(c.candidate),
 			downloadtest.WithDuration(195),
-			downloadtest.WithKind(core.KindArtTrack),
+			downloadtest.WithKind(core.KindOfficialAudio),
 			downloadtest.WithArtists([]string{"Bryan Adams"}),
 			downloadtest.WithChannel("Bryan Adams - Topic"),
 		)
@@ -1368,7 +1368,7 @@ func TestRank_RerecordingPhraseOnlyInChannelOrAlbumDoesNotRefuseTheCandidate(t *
 		"https://music.youtube.com/watch?v=z",
 		downloadtest.WithTitle("It's Only Love"),
 		downloadtest.WithDuration(195),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"Bryan Adams"}),
 		downloadtest.WithChannel("Taylor's Version Archive"),
 		downloadtest.WithAlbum("Classic Version Hits"),
@@ -1385,7 +1385,7 @@ func TestRank_TrackTitledAsATaylorsVersionAcceptsEitherApostrophe(t *testing.T) 
 		"https://music.youtube.com/watch?v=tv",
 		downloadtest.WithTitle("Love Story (Taylor’s Version)"),
 		downloadtest.WithDuration(235),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"Taylor Swift"}),
 		downloadtest.WithChannel("Taylor Swift - Topic"),
 	)
@@ -1402,7 +1402,7 @@ func TestRank_RefusingTheRerecordingStillRanksTheOriginalBesideIt(t *testing.T) 
 			"https://music.youtube.com/watch?v=classic",
 			downloadtest.WithTitle("It's Only Love (Classic Version)"),
 			downloadtest.WithDuration(194),
-			downloadtest.WithKind(core.KindArtTrack),
+			downloadtest.WithKind(core.KindOfficialAudio),
 			downloadtest.WithArtists([]string{"Bryan Adams"}),
 			downloadtest.WithChannel("Bryan Adams - Topic"),
 		),
@@ -1518,7 +1518,7 @@ func evaluations(t *testing.T, track matching.RankTrack, candidates ...core.Audi
 			"identity_score":     ev.IdentityScore,
 			"metadata_rank":      ev.MetadataRank,
 			"qualifier_distance": float64(ev.QualifierDistance),
-			"is_topic":           ev.IsTopic,
+			"is_topic":           ev.IsOfficial,
 			"artist_match":       ev.ArtistMatch,
 			"feature_match":      ev.FeatureMatch,
 		})
@@ -1658,7 +1658,7 @@ func TestRank_ChannelScoreTrustsTopicAndArtistThenVevo(t *testing.T) {
 		{"topic class", "The Weeknd", downloadtest.Candidate("", downloadtest.WithChannel("The Weeknd - Topic")), 1.0},
 		{"topic class without a channel", "The Weeknd", downloadtest.Candidate(
 			"",
-			downloadtest.WithKind(core.KindArtTrack),
+			downloadtest.WithKind(core.KindOfficialAudio),
 			downloadtest.WithArtists([]string{"The Weeknd"}),
 		), 1.0},
 		{"artist class", "The Weeknd", downloadtest.Candidate("", downloadtest.WithChannel("TheWeeknd")), 1.0},
@@ -1894,8 +1894,8 @@ func TestRank_EvaluationCarriesScoresAndTheCandidate(t *testing.T) {
 	if got.IdentityScore != 60 || got.MetadataRank != 1 || got.QualifierDistance != 0 {
 		t.Errorf("scores = %v/%v/%v, want 60/1/0", got.IdentityScore, got.MetadataRank, got.QualifierDistance)
 	}
-	if !got.IsTopic || !got.ArtistMatch || !got.FeatureMatch {
-		t.Errorf("flags topic/artist/feature = %v/%v/%v, want all true", got.IsTopic, got.ArtistMatch, got.FeatureMatch)
+	if !got.IsOfficial || !got.ArtistMatch || !got.FeatureMatch {
+		t.Errorf("flags topic/artist/feature = %v/%v/%v, want all true", got.IsOfficial, got.ArtistMatch, got.FeatureMatch)
 	}
 }
 
@@ -1913,9 +1913,9 @@ func TestRank_AnUnplayableRefusalKeepsTheReasonTextThatIsStored(t *testing.T) {
 
 func TestStoredWords_KeepTheTextThatRowsHold(t *testing.T) {
 	stored := map[string]string{
-		"art_track": string(core.ArtTrack), "official_video": string(core.OfficialVideo), "label_upload": string(core.LabelUpload),
+		"art_track": string(core.OfficialAudio), "official_video": string(core.OfficialVideo), "label_upload": string(core.LabelUpload),
 		"fan_upload": string(core.FanUpload), "user_upload": string(core.UserUpload), "pinned_video": string(core.KindPinnedVideo),
-		"topic": matching.ChannelTopic, "artist": matching.ChannelArtist, "other": matching.ChannelOther,
+		"topic": matching.ChannelOfficial, "artist": matching.ChannelArtist, "other": matching.ChannelOther,
 		"hard": string(matching.VerdictHard), "soft": string(matching.VerdictSoft), "other_version": string(matching.VerdictOtherVersion),
 		"different_song": string(matching.VerdictDifferentSong), "unknown": string(matching.VerdictUnknown), "contradicted": string(matching.VerdictContradicted),
 	}
@@ -1924,7 +1924,7 @@ func TestStoredWords_KeepTheTextThatRowsHold(t *testing.T) {
 			t.Errorf("stored word = %q, want %q", got, want)
 		}
 	}
-	if core.KindArtTrack != "art_track" || matching.JudgedProven != "proven" || matching.JudgedLikely != "likely" {
+	if core.KindOfficialAudio != "art_track" || matching.RulingProven != "proven" || matching.RulingLikely != "likely" {
 		t.Error("a candidate kind or a judge's word changed its text, want it as rows and logs hold it")
 	}
 }
@@ -2002,7 +2002,7 @@ func TestRank_ACreditedKindMatchesTheArtistByItsCredits(t *testing.T) {
 		kind core.CandidateKind
 		want bool
 	}{
-		{"credited art track", core.KindArtTrack, true},
+		{"credited art track", core.KindOfficialAudio, true},
 		{"credited pinned video", core.KindPinnedVideo, true},
 	}
 	for _, tt := range tests {
@@ -2031,7 +2031,7 @@ func TestRank_ACreditedKindMatchesTheArtistByItsCredits(t *testing.T) {
 	}
 }
 
-func TestRank_IsTopicFollowsTheUploaderClass(t *testing.T) {
+func TestRank_IsOfficialFollowsTheChannelClass(t *testing.T) {
 	tests := []struct {
 		channel string
 		want    bool

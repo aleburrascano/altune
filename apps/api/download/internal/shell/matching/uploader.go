@@ -6,22 +6,22 @@ import (
 )
 
 const (
-	ChannelTopic  = "topic"
-	ChannelArtist = "artist"
-	ChannelOther  = "other"
+	ChannelOfficial = "topic"
+	ChannelArtist   = "artist"
+	ChannelOther    = "other"
 )
 
 const topicChannelSuffix = "- Topic"
 
 func ChannelClassOf(trackArtist string, c core.AudioCandidate) string {
 	if c.Kind == core.KindCatalogPin {
-		return ChannelTopic
+		return ChannelOfficial
 	}
 	switch {
 	case isCreditedKind(c.Kind):
 		return creditedClass(trackArtist, c.Artists)
 	case artistMatchesChannel(trackArtist, c.Channel) && strings.HasSuffix(c.Channel, topicChannelSuffix):
-		return ChannelTopic
+		return ChannelOfficial
 	case artistMatchesChannel(trackArtist, c.Channel):
 		return ChannelArtist
 	default:
@@ -40,12 +40,12 @@ func artistMatchesCandidate(trackArtist string, c core.AudioCandidate) bool {
 }
 
 func isCreditedKind(kind core.CandidateKind) bool {
-	return kind == core.KindArtTrack || kind == core.KindPinnedVideo
+	return kind == core.KindOfficialAudio || kind == core.KindPinnedVideo
 }
 
 func creditedClass(trackArtist string, credited []string) string {
 	if core.Credits(credited, trackArtist) {
-		return ChannelTopic
+		return ChannelOfficial
 	}
 	return ChannelOther
 }

@@ -82,7 +82,7 @@ func TestAcquisitionReader_CarriesEveryFieldObserveShows(t *testing.T) {
 		OldestPendingAge: 7 * time.Second,
 		QueueDepthKnown:  true,
 		Workers:          8,
-		Verification:     download.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true, FingerprintVerified: true},
+		Verification:     download.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true, FingerprintVerified: true},
 		ActiveJobs:       []download.JobRecord{jobRecord("active", scheduledAt)},
 		Recent:           []download.JobRecord{jobRecord("recent-1", scheduledAt), jobRecord("recent-2", scheduledAt)},
 	})
@@ -116,7 +116,7 @@ func TestAcquisitionReader_EachToolIsCarriedOnItsOwn(t *testing.T) {
 		"ffprobe": {download.Verification{Ffprobe: true}, monitoring.AcquisitionTools{Ffprobe: true}},
 		"ffmpeg":  {download.Verification{Ffmpeg: true}, monitoring.AcquisitionTools{Ffmpeg: true}},
 		"fpcalc":  {download.Verification{Fpcalc: true}, monitoring.AcquisitionTools{Fpcalc: true}},
-		"yt-dlp":  {download.Verification{YtDlp: true}, monitoring.AcquisitionTools{YtDlp: true}},
+		"yt-dlp":  {download.Verification{Downloader: true}, monitoring.AcquisitionTools{YtDlp: true}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

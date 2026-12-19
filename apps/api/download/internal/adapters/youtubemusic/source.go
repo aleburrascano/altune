@@ -74,13 +74,13 @@ func CandidateForWatch(videoID core.YouTubeVideoID, observed ytmsearch.Watch, pi
 		kind = resolvedKind(observed.Type)
 	}
 	return core.AudioCandidate{
-		Title:       observed.Title,
-		Artists:     observed.Artists,
-		Explicit:    observed.Explicit,
-		URL:         core.YouTubeMusicWatchURL(videoID),
-		Categories:  []string{"Music"},
-		Kind:        kind,
-		ObservedOMV: observed.Type == ytmsearch.VideoTypeOfficialVideo,
+		Title:                 observed.Title,
+		Artists:               observed.Artists,
+		Explicit:              observed.Explicit,
+		URL:                   core.YouTubeMusicWatchURL(videoID),
+		Categories:            []string{"Music"},
+		Kind:                  kind,
+		ObservedOfficialVideo: observed.Type == ytmsearch.VideoTypeOfficialVideo,
 	}
 }
 
@@ -90,7 +90,7 @@ func isCatalogVideo(videoType ytmsearch.VideoType) bool {
 
 func resolvedKind(videoType ytmsearch.VideoType) core.CandidateKind {
 	if videoType == ytmsearch.VideoTypeAudioOnly {
-		return core.KindArtTrack
+		return core.KindOfficialAudio
 	}
 	return core.KindPinnedVideo
 }

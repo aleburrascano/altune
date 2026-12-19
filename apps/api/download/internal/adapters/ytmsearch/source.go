@@ -61,7 +61,7 @@ func CandidateFor(hit Song) core.AudioCandidate {
 		Explicit: hit.Explicit,
 		Artists:  hit.Artists,
 		Album:    hit.Album,
-		Kind:     core.KindArtTrack,
+		Kind:     core.KindOfficialAudio,
 	}
 }
 

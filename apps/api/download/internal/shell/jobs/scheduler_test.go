@@ -1801,7 +1801,7 @@ func TestNewBackgroundAcquisitionScheduler_LogsVerificationDegradedOrArmed(t *te
 		wantMsg      string
 	}{
 		{"not fully armed warns", core.Verification{Ffprobe: true}, "WARN", "acquisition.verification_degraded"},
-		{"fully armed informs", core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true}, "INFO", "acquisition.verification_armed"},
+		{"fully armed informs", core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true}, "INFO", "acquisition.verification_armed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1826,7 +1826,7 @@ func TestNewBackgroundAcquisitionScheduler_LogsVerificationDegradedOrArmed(t *te
 func TestNewBackgroundAcquisitionScheduler_TheDegradedLogNamesEachTool(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	startVerifiedScheduler(t, core.Verification{YtDlp: true})
+	startVerifiedScheduler(t, core.Verification{Downloader: true})
 
 	var record map[string]any
 	if err := json.Unmarshal([]byte(logs.String()), &record); err != nil {
@@ -1842,7 +1842,7 @@ func TestNewBackgroundAcquisitionScheduler_TheDegradedLogNamesEachTool(t *testin
 func TestNewBackgroundAcquisitionScheduler_NamesFingerprintLookupsUnverified(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	startVerifiedScheduler(t, core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true})
+	startVerifiedScheduler(t, core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true})
 
 	var record struct {
 		FingerprintLookup string `json:"fingerprint_lookup"`

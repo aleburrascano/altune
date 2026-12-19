@@ -421,7 +421,7 @@ func TestSourceKey_IgnoresPaddingTrailingSlashAndHostCase(t *testing.T) {
 
 func TestSourceKind_IsOfficial(t *testing.T) {
 	cases := map[core.SourceKind]bool{
-		core.ArtTrack:      true,
+		core.OfficialAudio: true,
 		core.OfficialVideo: true,
 		core.LabelUpload:   true,
 		core.FanUpload:     false,

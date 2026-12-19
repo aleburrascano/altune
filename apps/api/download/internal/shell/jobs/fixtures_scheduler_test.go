@@ -117,7 +117,7 @@ func testSchedulerPorts() jobs.SchedulerPorts {
 		Ticker:              clock.NewTicker,
 		Timeout:             clock.NewTimeout,
 		Unit:                randomtest.Fixed(0.5),
-		Verification:        core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, YtDlp: true},
+		Verification:        core.Verification{Ffprobe: true, Ffmpeg: true, Fpcalc: true, Downloader: true},
 	}
 }
 

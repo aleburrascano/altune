@@ -23,11 +23,11 @@ const (
 )
 
 func ScoreConfidence(e core.AcquisitionEvidence, trackSeconds float64) float64 {
-	switch VerdictKind(e.Verdict) {
+	switch StoredVerdict(e.Verdict) {
 	case VerdictHard:
-		return fingerprintConfidence(hardConfidence, e.AcoustIDScore)
+		return fingerprintConfidence(hardConfidence, e.FingerprintScore)
 	case VerdictSoft:
-		return fingerprintConfidence(softConfidence, e.AcoustIDScore)
+		return fingerprintConfidence(softConfidence, e.FingerprintScore)
 	case VerdictOtherVersion, VerdictDifferentSong, VerdictUnknown, VerdictContradicted:
 		return unknownConfidence(e, trackSeconds)
 	}
@@ -53,7 +53,7 @@ func unknownConfidence(e core.AcquisitionEvidence, trackSeconds float64) float64
 }
 
 func channelBonus(class string) float64 {
-	if class == ChannelTopic || class == ChannelArtist {
+	if class == ChannelOfficial || class == ChannelArtist {
 		return trustedChannelBonus
 	}
 	return 0
@@ -76,8 +76,8 @@ func durationBonus(delta *float64, trackSeconds float64) float64 {
 
 func SourceKindOf(c core.AudioCandidate, channelClass string) core.SourceKind {
 	switch c.Kind {
-	case core.KindArtTrack:
-		return core.ArtTrack
+	case core.KindOfficialAudio:
+		return core.OfficialAudio
 	case core.KindPinnedVideo:
 		return officialVideoKind(c)
 	case core.KindUpload:
@@ -89,20 +89,20 @@ func SourceKindOf(c core.AudioCandidate, channelClass string) core.SourceKind {
 }
 
 func officialVideoKind(c core.AudioCandidate) core.SourceKind {
-	if c.ObservedOMV {
+	if c.ObservedOfficialVideo {
 		return core.OfficialVideo
 	}
 	return core.FanUpload
 }
 
 func uploadSourceKind(channelClass string) core.SourceKind {
-	if channelClass == ChannelTopic || channelClass == ChannelArtist {
+	if channelClass == ChannelOfficial || channelClass == ChannelArtist {
 		return core.LabelUpload
 	}
 	return core.FanUpload
 }
 
-func FingerprintOf(verdict VerdictKind) core.FingerprintResult {
+func FingerprintOf(verdict StoredVerdict) core.FingerprintResult {
 	switch verdict {
 	case VerdictHard:
 		return core.FingerprintMatches

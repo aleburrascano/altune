@@ -22,7 +22,7 @@ func upload(seconds float64) core.AudioCandidate {
 }
 
 func lengthArtTrack(seconds float64) core.AudioCandidate {
-	return downloadtest.Candidate("", downloadtest.WithDuration(seconds), downloadtest.WithKind(core.KindArtTrack))
+	return downloadtest.Candidate("", downloadtest.WithDuration(seconds), downloadtest.WithKind(core.KindOfficialAudio))
 }
 
 func fileAccepted(t *testing.T, p matching.LengthPolicy, actual float64) bool {

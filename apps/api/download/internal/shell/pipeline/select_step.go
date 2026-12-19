@@ -47,7 +47,7 @@ func logEvaluated(ctx context.Context, track TrackRef, ev matching.RankEvaluatio
 		"identity_score", ev.IdentityScore,
 		"metadata_rank", ev.MetadataRank,
 		"qualifier_distance", ev.QualifierDistance,
-		"is_topic", ev.IsTopic,
+		"is_topic", ev.IsOfficial,
 		"artist_match", ev.ArtistMatch,
 		"feature_match", ev.FeatureMatch,
 		"explicit", c.Explicit,

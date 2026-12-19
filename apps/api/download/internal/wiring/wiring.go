@@ -244,7 +244,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if len(d.Sources.All()) == 0 || d.AudioStore == nil {
 		return m, nil
 	}
-	return m.startAcquisition(ctx, d, core.Verification{YtDlp: d.Sources.YtDlpInstalled})
+	return m.startAcquisition(ctx, d, core.Verification{Downloader: d.Sources.DownloaderInstalled})
 }
 
 type neverSignedOut struct{}
@@ -280,7 +280,7 @@ type RecordingResolution interface {
 }
 
 func NewRecordingResolver(p RecordingResolverPorts) (RecordingResolution, error) {
-	resolver, err := pipeline.NewMusicBrainzResolver(pipeline.ResolverPorts(p))
+	resolver, err := pipeline.NewIdentityResolver(pipeline.ResolverPorts(p))
 	if err != nil {
 		return nil, fmt.Errorf("build the recording resolver: %w", err)
 	}
@@ -309,8 +309,8 @@ func innerTubeClient(ctx context.Context, d SourceDeps) (*http.Client, error) {
 func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 	cfg, transport := d.Settings, d.Transport
 	searcher := ytDlpClient(cfg, d.Now, d.Sleep)
-	tiers := ports.SourceOrder{YtDlpInstalled: searcher.Available(), SignIn: searcher}
-	probes := sourceProbes{ytDlp: searcher, ytDlpAvailable: tiers.YtDlpInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
+	tiers := ports.SourceOrder{DownloaderInstalled: searcher.Available(), SignIn: searcher}
+	probes := sourceProbes{ytDlp: searcher, ytDlpAvailable: tiers.DownloaderInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
 	switch {
 	case cfg.YtMusicEnabled:
 		innerTube, err := innerTubeClient(ctx, d)

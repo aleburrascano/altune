@@ -398,7 +398,7 @@ func TestNew_ReportsWhetherYtDlpIsInstalled(t *testing.T) {
 			}
 			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1}, tiers)
 
-			if got := s.Status(t.Context()).Verification.YtDlp; got != tt.installed {
+			if got := s.Status(t.Context()).Verification.Downloader; got != tt.installed {
 				t.Errorf("Status().Verification.YtDlp = %v, want %v", got, tt.installed)
 			}
 		})

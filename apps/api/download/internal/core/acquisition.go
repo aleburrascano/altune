@@ -18,7 +18,7 @@ const (
 
 type AcquisitionEvidence struct {
 	Verdict              string
-	AcoustIDScore        float64
+	FingerprintScore     float64
 	DurationDeltaSeconds *float64
 	Channel              string
 	Qualifiers           []string

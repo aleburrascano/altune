@@ -26,7 +26,7 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 	)}}
 	svc := mustAcquisitionServices(served.ledger, pipeline.NewSourceRegistry(source), served.store,
 		scratchfiles.New(), resolving(&resolver{identity: core.ResolvedRecording{MBID: recording, MBIDs: []core.MBID{recording}}},
-			verifiedBy(&identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: []core.AcoustIDResult{
+			verifiedBy(&identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{
 				{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: recording}}},
 			}}})), noStages(deletingFrom(served.store)))
 	snapshot, err := served.ledger.Get(t.Context(), served.trackID, served.userID)

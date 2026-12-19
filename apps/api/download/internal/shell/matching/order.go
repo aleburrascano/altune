@@ -23,7 +23,7 @@ func compareResolved(a, b entry) int {
 	)
 }
 
-func compareTopic(a, b entry) int {
+func compareOfficial(a, b entry) int {
 	return cmp.Or(
 		falseFirst(a.isOtherVersion, b.isOtherVersion),
 		trueFirst(a.artistMatch, b.artistMatch),

@@ -77,7 +77,7 @@ func observed(candidates []core.AudioCandidate, keptURL string, keptProbedSecond
 
 func kindOf(k core.CandidateKind) TitleKind {
 	switch k {
-	case core.KindArtTrack:
+	case core.KindOfficialAudio:
 		return TitleArtTrack
 	case core.KindPinnedVideo, core.KindCatalogPin:
 		return TitlePinnedVideo

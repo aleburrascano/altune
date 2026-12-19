@@ -96,7 +96,7 @@ func evidenceFor(g core.Grade, kind core.SourceKind) string {
 
 func TestRunner_AnArtTrackGradedCWithAMatchingFingerprintBecomesAWithNoDownload(t *testing.T) {
 	w := seed(t, core.GradeC)
-	w.storedEvidence(evidenceFor(core.GradeC, core.ArtTrack))
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
 	recorder := &recordingInPlaceStore{}
 
 	err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{finding: replaceHardMatch}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
@@ -117,7 +117,7 @@ func TestRunner_AnArtTrackGradedCWithAMatchingFingerprintBecomesAWithNoDownload(
 
 func TestRunner_APreviewMatchProvesTheFileAsWellAsAFingerprint(t *testing.T) {
 	w := seed(t, core.GradeD)
-	w.storedEvidence(evidenceFor(core.GradeD, core.ArtTrack))
+	w.storedEvidence(evidenceFor(core.GradeD, core.OfficialAudio))
 	recorder := &recordingInPlaceStore{}
 
 	if err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{finding: previewHit}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
@@ -134,7 +134,7 @@ func TestRunner_APreviewMatchProvesTheFileAsWellAsAFingerprint(t *testing.T) {
 
 func TestRunner_AMismatchRecordsTheVerdictThenFallsThroughToReacquire(t *testing.T) {
 	w := seed(t, core.GradeC)
-	w.storedEvidence(evidenceFor(core.GradeC, core.ArtTrack))
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
 	recorder := &recordingInPlaceStore{}
 
 	err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{finding: otherTake}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
@@ -154,7 +154,7 @@ func TestRunner_AMismatchRecordsTheVerdictThenFallsThroughToReacquire(t *testing
 
 func TestRunner_AFingerprintThatNeverAnswersFallsThroughToReacquireWithoutChangingTheGrade(t *testing.T) {
 	w := seed(t, core.GradeC)
-	w.storedEvidence(evidenceFor(core.GradeC, core.ArtTrack))
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
 	recorder := &recordingInPlaceStore{}
 
 	if err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{finding: noAnswer}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil && !errors.Is(err, pipeline.ErrKept) {
@@ -261,7 +261,7 @@ func TestRunner_AUserUploadWithNoAnswerOrOnlyASoftOneIsNeitherGradedNorFlagged(t
 
 func TestRunner_ACheckThatFailsRecordsNothingAndReportsTheError(t *testing.T) {
 	w := seed(t, core.GradeC)
-	w.storedEvidence(evidenceFor(core.GradeC, core.ArtTrack))
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
 	recorder := &recordingInPlaceStore{}
 	acoustIDDown := errors.New("acoustid unreachable")
 
@@ -280,7 +280,7 @@ func TestRunner_ACheckThatFailsRecordsNothingAndReportsTheError(t *testing.T) {
 
 func TestRunner_AfterThreeFailedChecksTheTrackFallsThroughToReacquire(t *testing.T) {
 	w := seed(t, core.GradeC)
-	w.storedEvidence(evidenceFor(core.GradeC, core.ArtTrack))
+	w.storedEvidence(evidenceFor(core.GradeC, core.OfficialAudio))
 	recorder := &recordingInPlaceStore{}
 	runner := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{err: errors.New("fpcalc cannot decode")}, recorder)
 
@@ -306,7 +306,7 @@ func TestRunner_AfterThreeFailedChecksTheTrackFallsThroughToReacquire(t *testing
 
 func TestRunner_APreviewMatchAboveTheOfficialCutGradesBAndStillLooksForABetterSource(t *testing.T) {
 	w := seed(t, core.GradeD)
-	w.storedEvidence(evidenceFor(core.GradeD, core.ArtTrack))
+	w.storedEvidence(evidenceFor(core.GradeD, core.OfficialAudio))
 	recorder := &recordingInPlaceStore{}
 
 	if err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{finding: looseHit}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil && !errors.Is(err, pipeline.ErrKept) {

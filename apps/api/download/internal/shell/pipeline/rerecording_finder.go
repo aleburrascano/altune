@@ -17,7 +17,7 @@ const (
 	officialReleaseStatus = "Official"
 )
 
-var _ ports.RerecordingFinder = (*MusicBrainzResolver)(nil)
+var _ ports.RerecordingFinder = (*IdentityResolver)(nil)
 
 type rerecordingFinder struct {
 	rerecording ports.RerecordingLookup

@@ -183,7 +183,7 @@ func (s *identityCheck) identify(
 	filePath string,
 	result *verificationResult,
 ) *downloadRejection {
-	if t.ac.Identity.MBID == "" && t.ac.Replace.StoredAcoustID == "" {
+	if t.ac.Identity.MBID == "" && t.ac.Replace.StoredFingerprintID == "" {
 		return nil
 	}
 
@@ -216,7 +216,7 @@ func sourceOf(t trial) judgedSource {
 }
 
 func (s *identityCheck) classifyMatch(ctx context.Context, t trial, match core.RecordingMatch, probedSeconds float64) matching.AudioVerdict {
-	input := judgeInput(t.ac, matching.AudioEvidence{AcoustID: match.Results, LengthSeconds: probedSeconds}, sourceOf(t))
+	input := judgeInput(t.ac, matching.AudioEvidence{FingerprintHits: match.Results, LengthSeconds: probedSeconds}, sourceOf(t))
 	input.Audio.RecordingFacts = versionFactsOf(ctx, s.factsCache, s.recordingLookup, input)
 	return matching.AudioVerdictOf(matching.Judge(input, s.cuts), match.Results)
 }
@@ -259,7 +259,7 @@ const (
 	maxLoggedReleaseGroups = 5
 )
 
-func logAudioVerdict(ctx context.Context, t trial, verdict matching.AudioVerdict, results []core.AcoustIDResult) {
+func logAudioVerdict(ctx context.Context, t trial, verdict matching.AudioVerdict, results []core.FingerprintHit) {
 	slog.InfoContext(ctx, "acquisition.audio_verdict",
 		logging.KeyTrackID, t.ac.Track.ID.String(),
 		"candidate_url", t.candidate.URL,
@@ -287,7 +287,7 @@ func loggedSurviving(surviving []core.LinkedRecording) []map[string]any {
 	return logged
 }
 
-func loggedResults(results []core.AcoustIDResult) []map[string]any {
+func loggedResults(results []core.FingerprintHit) []map[string]any {
 	logged := make([]map[string]any, 0, min(len(results), maxLoggedResults))
 	for _, result := range results[:min(len(results), maxLoggedResults)] {
 		recordings := make([]string, 0, min(len(result.Recordings), maxLoggedRecordings))
@@ -355,7 +355,7 @@ func fingerprintRejection(candidate core.AudioCandidate, reason string) *downloa
 func currentFileRejection(ctx context.Context, t trial) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_is_current_file",
 		logging.KeyTrackID, t.ac.Track.ID.String(), logging.KeyURL, t.candidate.URL, logging.KeySource, t.candidate.Source,
-		"stored_acoustid", t.ac.Replace.StoredAcoustID)
+		"stored_acoustid", t.ac.Replace.StoredFingerprintID)
 	return &downloadRejection{
 		stage:  RejectCurrentFile,
 		reason: "current file",

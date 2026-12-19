@@ -16,7 +16,7 @@ func NewCodec() Codec { return Codec{} }
 
 type acquisitionRecord struct {
 	Verdict              string              `json:"verdict"`
-	AcoustIDScore        float64             `json:"acoustid_score"`
+	FingerprintScore     float64             `json:"acoustid_score"`
 	DurationDeltaSeconds *float64            `json:"duration_delta_seconds"`
 	Channel              string              `json:"channel"`
 	Qualifiers           []string            `json:"qualifiers"`

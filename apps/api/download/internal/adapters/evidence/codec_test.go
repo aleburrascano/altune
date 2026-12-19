@@ -13,14 +13,14 @@ func TestCodec_EncodeKeepsTheStoredJSONBytes(t *testing.T) {
 	delta := 1.5
 	full := core.AcquisitionEvidence{
 		Verdict:              "hard",
-		AcoustIDScore:        0.93,
+		FingerprintScore:     0.93,
 		DurationDeltaSeconds: &delta,
 		Channel:              "Artist - Topic",
 		Qualifiers:           []string{"live"},
 		Resolved:             true,
 		SourceTitle:          "Song",
 		ISRCSource:           core.ProofCatalog,
-		SourceKind:           core.ArtTrack,
+		SourceKind:           core.OfficialAudio,
 		PipelineGeneration:   3,
 		Grade:                core.GradeA,
 		SourceFormatID:       "251",
@@ -75,7 +75,7 @@ func TestCodec_DecodeInPlaceReadsTheStoredKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeInPlace: %v", err)
 	}
-	want := core.InPlaceEvidence{Grade: core.GradeB, SourceKind: core.ArtTrack, InPlaceGeneration: 2, SourceFormatID: "139", SourceKbps: 48}
+	want := core.InPlaceEvidence{Grade: core.GradeB, SourceKind: core.OfficialAudio, InPlaceGeneration: 2, SourceFormatID: "139", SourceKbps: 48}
 	if got != want {
 		t.Fatalf("got %+v want %+v", got, want)
 	}

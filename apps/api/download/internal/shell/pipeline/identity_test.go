@@ -24,8 +24,8 @@ const (
 
 func identifiedAs(recordings ...core.LinkedRecording) *identifier {
 	return &identifier{match: core.RecordingMatch{
-		AcoustID: "ac-1",
-		Results:  []core.AcoustIDResult{{ID: "ac-1", Score: 0.97, Recordings: recordings}},
+		FingerprintID: "ac-1",
+		Results:       []core.FingerprintHit{{ID: "ac-1", Score: 0.97, Recordings: recordings}},
 	}}
 }
 

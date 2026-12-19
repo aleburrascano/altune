@@ -82,8 +82,8 @@ func TestCandidateForWatch_OnlyAnObservedOfficialVideoIsMarkedOfficial(t *testin
 	}
 	for videoType, want := range cases {
 		got := youtubemusic.CandidateForWatch("88oFlVnMEsc", ytmsearch.Watch{Type: videoType}, false)
-		if got.ObservedOMV != want {
-			t.Errorf("type %q: ObservedOMV = %v, want %v", videoType, got.ObservedOMV, want)
+		if got.ObservedOfficialVideo != want {
+			t.Errorf("type %q: ObservedOMV = %v, want %v", videoType, got.ObservedOfficialVideo, want)
 		}
 	}
 }
@@ -305,7 +305,7 @@ func TestFind_TheCatalogPinCarriesWhatThatVideoIs(t *testing.T) {
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
-	if got[0].Kind != core.KindArtTrack || !got[0].IsResolved() || got[0].Title != "2021 Vibes" {
+	if got[0].Kind != core.KindOfficialAudio || !got[0].IsResolved() || got[0].Title != "2021 Vibes" {
 		t.Errorf("candidate = %+v, want the art track, resolved video with its own title", got[0])
 	}
 }
@@ -325,7 +325,7 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 		wantResolved bool
 		wantArtist   string
 	}{
-		{"art track is the art track", observedFixture(t, "88oFlVnMEsc"), resolverOnly("88oFlVnMEsc"), core.KindArtTrack, true, "LUCKI"},
+		{"art track is the art track", observedFixture(t, "88oFlVnMEsc"), resolverOnly("88oFlVnMEsc"), core.KindOfficialAudio, true, "LUCKI"},
 		{"official video is the pinned video", observedFixture(t, "u4GAeAYGAqE"), resolverOnly("u4GAeAYGAqE"), core.KindPinnedVideo, true, "slayr"},
 		{"user upload is an unresolved upload", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, resolverOnly("dQw4w9WgXcQ"), core.KindUpload, false, ""},
 		{"user upload the catalog pinned stays resolved", stubLookup{watch: ytmsearch.Watch{Type: ytmsearch.VideoTypeUserUpload}}, catalogPinned("dQw4w9WgXcQ"), core.KindPinnedVideo, true, ""},

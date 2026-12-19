@@ -5,43 +5,43 @@ import (
 	"math"
 )
 
-type VerdictKind string
+type StoredVerdict string
 
 const (
-	VerdictHard          VerdictKind = "hard"
-	VerdictSoft          VerdictKind = "soft"
-	VerdictOtherVersion  VerdictKind = "other_version"
-	VerdictDifferentSong VerdictKind = "different_song"
-	VerdictUnknown       VerdictKind = "unknown"
-	VerdictContradicted  VerdictKind = "contradicted"
+	VerdictHard          StoredVerdict = "hard"
+	VerdictSoft          StoredVerdict = "soft"
+	VerdictOtherVersion  StoredVerdict = "other_version"
+	VerdictDifferentSong StoredVerdict = "different_song"
+	VerdictUnknown       StoredVerdict = "unknown"
+	VerdictContradicted  StoredVerdict = "contradicted"
 )
 
 type AudioVerdict struct {
-	Kind      VerdictKind
+	Kind      StoredVerdict
 	Score     float64
 	Surviving []core.LinkedRecording
 	Judged    Verdict
 }
 
-func AudioVerdictOf(judged Verdict, results []core.AcoustIDResult) AudioVerdict {
-	return AudioVerdict{Kind: VerdictKindOf(judged.Kind), Score: TopScore(results), Surviving: judged.Linked, Judged: judged}
+func AudioVerdictOf(judged Verdict, results []core.FingerprintHit) AudioVerdict {
+	return AudioVerdict{Kind: StoredVerdictOf(judged.Kind), Score: TopScore(results), Surviving: judged.Linked, Judged: judged}
 }
 
-func VerdictKindOf(kind JudgedKind) VerdictKind {
+func StoredVerdictOf(kind Ruling) StoredVerdict {
 	switch kind {
-	case JudgedProven:
+	case RulingProven:
 		return VerdictHard
-	case JudgedLikely:
+	case RulingLikely:
 		return VerdictSoft
-	case JudgedContradicted:
+	case RulingContradicted:
 		return VerdictContradicted
-	case JudgedUnknown:
+	case RulingUnknown:
 		return VerdictUnknown
 	}
 	return VerdictUnknown
 }
 
-func TopScore(results []core.AcoustIDResult) float64 {
+func TopScore(results []core.FingerprintHit) float64 {
 	var best float64
 	seen := false
 	for _, result := range results {

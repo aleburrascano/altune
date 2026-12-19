@@ -21,7 +21,7 @@ func CandidatePtr(url string, opts ...CandidateOption) *core.AudioCandidate {
 }
 
 func ResolvedCandidate(url string, opts ...CandidateOption) core.AudioCandidate {
-	return Candidate(url, append([]CandidateOption{WithKind(core.KindArtTrack)}, opts...)...)
+	return Candidate(url, append([]CandidateOption{WithKind(core.KindOfficialAudio)}, opts...)...)
 }
 
 func WithTitle(title string) CandidateOption {
@@ -52,8 +52,8 @@ func WithExplicit(explicit bool) CandidateOption {
 	return func(c *core.AudioCandidate) { c.Explicit = explicit }
 }
 
-func WithObservedOMV(observed bool) CandidateOption {
-	return func(c *core.AudioCandidate) { c.ObservedOMV = observed }
+func WithObservedOfficialVideo(observed bool) CandidateOption {
+	return func(c *core.AudioCandidate) { c.ObservedOfficialVideo = observed }
 }
 
 func WithUnplayable(reason string) CandidateOption {

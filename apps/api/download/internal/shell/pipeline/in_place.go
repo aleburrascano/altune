@@ -64,12 +64,12 @@ func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContex
 		return Finding{}, err
 	}
 	verdict := matching.Judge(input, c.cuts)
-	if verdict.Kind == matching.JudgedProven {
-		return findingOf(verdict, comparison{basis: basisAcoustID, score: score}), nil
+	if verdict.Kind == matching.RulingProven {
+		return findingOf(verdict, comparison{basis: basisFingerprint, score: score}), nil
 	}
 	preview := c.previewInPlace(ctx, track, path)
 	if preview == nil {
-		return findingOf(verdict, comparison{basis: basisAcoustID, score: score}), nil
+		return findingOf(verdict, comparison{basis: basisFingerprint, score: score}), nil
 	}
 	input.Audio.Preview = preview
 	return findingOf(matching.Judge(input, c.cuts), comparison{basis: basisPreview, score: score, bitErrorRate: preview.BitErrorRate}), nil
@@ -88,7 +88,7 @@ func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionCon
 	if err != nil {
 		return 0, fmt.Errorf("fingerprint the stored file: %w", err)
 	}
-	input.Audio.AcoustID = match.Results
+	input.Audio.FingerprintHits = match.Results
 	input.Audio.RecordingFacts = versionFactsOf(ctx, newRecordingFactsCache(c.now, c.timeout), c.recordingLookup, *input)
 	return matching.TopScore(match.Results), nil
 }

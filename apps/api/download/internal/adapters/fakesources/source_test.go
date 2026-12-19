@@ -170,7 +170,7 @@ func TestFind_FixtureCandidatesAreShapedLikeProd(t *testing.T) {
 	if !reflect.DeepEqual(art, wantArt) {
 		t.Fatalf("art track %+v, want %+v", art, wantArt)
 	}
-	if art.Kind != core.KindArtTrack || !art.IsResolved() || art.Channel != "" {
+	if art.Kind != core.KindOfficialAudio || !art.IsResolved() || art.Channel != "" {
 		t.Fatalf("art track %+v must be a resolved art_track with no channel", art)
 	}
 

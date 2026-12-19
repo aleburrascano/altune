@@ -4,12 +4,12 @@ type Verification struct {
 	Ffprobe             bool
 	Ffmpeg              bool
 	Fpcalc              bool
-	YtDlp               bool
+	Downloader          bool
 	FingerprintVerified bool
 }
 
 func (v Verification) ToolsPresent() bool {
-	return v.Ffprobe && v.Ffmpeg && v.Fpcalc && v.YtDlp
+	return v.Ffprobe && v.Ffmpeg && v.Fpcalc && v.Downloader
 }
 
 const (

@@ -22,7 +22,7 @@ type lookups struct {
 	rerecording ports.RerecordingLookup
 }
 
-func newResolver(t testing.TB, search ports.RecordingSearch, with lookups) *pipeline.MusicBrainzResolver {
+func newResolver(t testing.TB, search ports.RecordingSearch, with lookups) *pipeline.IdentityResolver {
 	t.Helper()
 	if with.isrc == nil {
 		with.isrc = memory.NoopISRCLookup()
@@ -33,7 +33,7 @@ func newResolver(t testing.TB, search ports.RecordingSearch, with lookups) *pipe
 	if with.rerecording == nil {
 		with.rerecording = memory.NoopRerecordingLookup()
 	}
-	resolver, err := pipeline.NewMusicBrainzResolver(pipeline.ResolverPorts{
+	resolver, err := pipeline.NewIdentityResolver(pipeline.ResolverPorts{
 		Search: search, ISRC: with.isrc, Recording: with.recording, Rerecording: with.rerecording,
 	})
 	if err != nil {
@@ -60,7 +60,7 @@ func TestNewRecordingResolver_RefusesEachMissingPort(t *testing.T) {
 			degraded := full
 			drop(&degraded)
 
-			resolver, err := pipeline.NewMusicBrainzResolver(degraded)
+			resolver, err := pipeline.NewIdentityResolver(degraded)
 
 			if !errors.Is(err, pipeline.ErrMissingResolverPort) || !strings.Contains(err.Error(), "Ports."+name) {
 				t.Fatalf("err = %v, want ErrMissingRecordingResolverPort naming Ports.%s", err, name)

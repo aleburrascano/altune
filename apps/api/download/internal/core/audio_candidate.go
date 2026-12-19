@@ -10,26 +10,26 @@ const (
 type CandidateKind string
 
 const (
-	KindArtTrack    CandidateKind = "art_track"
-	KindPinnedVideo CandidateKind = "pinned_video"
-	KindUpload      CandidateKind = "upload"
-	KindCatalogPin  CandidateKind = "catalog_pin"
+	KindOfficialAudio CandidateKind = "art_track"
+	KindPinnedVideo   CandidateKind = "pinned_video"
+	KindUpload        CandidateKind = "upload"
+	KindCatalogPin    CandidateKind = "catalog_pin"
 )
 
 type AudioCandidate struct {
-	Title       string
-	Duration    music.TrackLength
-	URL         string
-	Channel     string
-	Categories  []string
-	ViewCount   int64
-	Source      SourceName
-	Explicit    bool
-	Unplayable  string
-	Artists     []string
-	Album       string
-	Kind        CandidateKind
-	ObservedOMV bool
+	Title                 string
+	Duration              music.TrackLength
+	URL                   string
+	Channel               string
+	Categories            []string
+	ViewCount             int64
+	Source                SourceName
+	Explicit              bool
+	Unplayable            string
+	Artists               []string
+	Album                 string
+	Kind                  CandidateKind
+	ObservedOfficialVideo bool
 }
 
 func (c AudioCandidate) IsResolved() bool {

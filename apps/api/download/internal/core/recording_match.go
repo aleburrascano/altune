@@ -17,17 +17,17 @@ type LinkedRecording struct {
 	ReleaseGroups []ReleaseGroup
 }
 
-type AcoustIDResult struct {
-	ID         AcoustID
+type FingerprintHit struct {
+	ID         FingerprintID
 	Score      float64
 	Recordings []LinkedRecording
 }
 
 type RecordingMatch struct {
-	AcoustID AcoustID
-	MBIDs    []MBID
-	Score    float64
-	Results  []AcoustIDResult
+	FingerprintID FingerprintID
+	MBIDs         []MBID
+	Score         float64
+	Results       []FingerprintHit
 }
 
-func (m RecordingMatch) Known() bool { return len(m.MBIDs) > 0 || m.AcoustID != "" }
+func (m RecordingMatch) Known() bool { return len(m.MBIDs) > 0 || m.FingerprintID != "" }

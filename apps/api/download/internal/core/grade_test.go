@@ -15,17 +15,17 @@ func TestOf(t *testing.T) {
 		kind        core.SourceKind
 		want        core.Grade
 	}{
-		{"fingerprint matches an art track", core.FingerprintMatches, music.ProvenanceVerified, core.ArtTrack, core.GradeA},
+		{"fingerprint matches an art track", core.FingerprintMatches, music.ProvenanceVerified, core.OfficialAudio, core.GradeA},
 		{"fingerprint matches an official video", core.FingerprintMatches, music.ProvenanceVerified, core.OfficialVideo, core.GradeA},
 		{"fingerprint matches a label upload", core.FingerprintMatches, music.ProvenanceVerified, core.LabelUpload, core.GradeA},
 		{"fingerprint matches a fan upload", core.FingerprintMatches, music.ProvenanceVerified, core.FanUpload, core.GradeB},
 		{"fingerprint matches the user's own upload", core.FingerprintMatches, music.ProvenanceVerified, core.UserUpload, core.GradeB},
-		{"fingerprint approximates an art track", core.FingerprintApproximates, music.ProvenanceVerified, core.ArtTrack, core.GradeB},
-		{"length only", core.FingerprintSilent, music.ProvenanceCorroborated, core.ArtTrack, core.GradeC},
-		{"best effort", core.FingerprintSilent, music.ProvenanceBestEffort, core.ArtTrack, core.GradeD},
+		{"fingerprint approximates an art track", core.FingerprintApproximates, music.ProvenanceVerified, core.OfficialAudio, core.GradeB},
+		{"length only", core.FingerprintSilent, music.ProvenanceCorroborated, core.OfficialAudio, core.GradeC},
+		{"best effort", core.FingerprintSilent, music.ProvenanceBestEffort, core.OfficialAudio, core.GradeD},
 		{"no evidence", core.FingerprintSilent, music.ProvenanceBestEffort, "", core.GradeD},
-		{"fingerprint finds a different song but proves nothing", core.FingerprintUnsupported, music.ProvenanceCorroborated, core.ArtTrack, core.GradeD},
-		{"fingerprint proves another version or song", core.FingerprintContradicts, music.ProvenanceVerified, core.ArtTrack, core.GradeF},
+		{"fingerprint finds a different song but proves nothing", core.FingerprintUnsupported, music.ProvenanceCorroborated, core.OfficialAudio, core.GradeD},
+		{"fingerprint proves another version or song", core.FingerprintContradicts, music.ProvenanceVerified, core.OfficialAudio, core.GradeF},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

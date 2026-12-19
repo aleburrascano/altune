@@ -191,9 +191,9 @@ type SourceOrder struct {
 	Fallback   []AudioSource
 	Previewing []PreviewingSource
 
-	Checks         []SourceCheck
-	YtDlpInstalled bool
-	SignIn         SignInReader
+	Checks              []SourceCheck
+	DownloaderInstalled bool
+	SignIn              SignInReader
 }
 
 func (o SourceOrder) All() []AudioSource {

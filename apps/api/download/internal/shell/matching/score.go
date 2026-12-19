@@ -151,7 +151,7 @@ func (s metadataSignals) rank() float64 {
 }
 
 func channelScore(channelClass, channel string) float64 {
-	if channelClass == ChannelTopic || channelClass == ChannelArtist {
+	if channelClass == ChannelOfficial || channelClass == ChannelArtist {
 		return 1.0
 	}
 	if strings.Contains(strings.ToLower(channel), "vevo") {

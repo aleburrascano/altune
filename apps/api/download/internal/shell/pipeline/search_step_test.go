@@ -279,7 +279,7 @@ func TestSearchStep_AResolvedFallbackHitDoesNotMarkTheFallbackSkipped(t *testing
 	fallback := &searchSource{name: "fallback", found: []core.AudioCandidate{downloadtest.Candidate(
 		"u2",
 		downloadtest.WithTitle("Blinding Lights"),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)}}
 	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Song Title", Artist: "Artist"}}
 
@@ -315,7 +315,7 @@ func TestSearchStep_FirstTierHoldingOnlyTheStoredFileStillOpensTheFallbackTier(t
 		"https://music.youtube.com/watch?v=TB0z2HVFxEE",
 		downloadtest.WithTitle("Phone (Interlude)"),
 		downloadtest.WithDuration(112),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"SLAYR"}),
 	)
 	first := &searchSource{name: "ytmsearch", found: []core.AudioCandidate{storedArtTrack}}

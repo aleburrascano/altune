@@ -99,7 +99,7 @@ func (i *Identifier) Identify(ctx context.Context, filePath string, fullLengthFo
 		return core.RecordingMatch{}, err
 	}
 	if fp.Fingerprint == "" || !fp.Duration.Known() {
-		return core.RecordingMatch{}, fmt.Errorf("%s: %w", filePath, core.ErrEmptyFingerprint)
+		return core.RecordingMatch{}, fmt.Errorf("%s: fpcalc: %w", filePath, core.ErrEmptyFingerprint)
 	}
 	if fullLengthForPreview.Known() {
 		fp.Duration = music.KnownTrackLength(math.Round(fullLengthForPreview.Seconds()))
@@ -141,9 +141,9 @@ type lookupResponse struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Results []struct {
-		ID         core.AcoustID     `json:"id"`
-		Score      float64           `json:"score"`
-		Recordings []lookupRecording `json:"recordings"`
+		ID         core.FingerprintID `json:"id"`
+		Score      float64            `json:"score"`
+		Recordings []lookupRecording  `json:"recordings"`
 	} `json:"results"`
 }
 
@@ -166,7 +166,7 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (core.Recording
 	case err != nil:
 		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: %w", err)
 	case status == http.StatusTooManyRequests:
-		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d: %w", status, core.ErrIdentifyThrottled)
+		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d: acoustid: %w", status, core.ErrIdentifyThrottled)
 	case status != http.StatusOK:
 		return core.RecordingMatch{}, fmt.Errorf("acoustid lookup: status %d", status)
 	}
@@ -182,7 +182,7 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (core.Recording
 	return matchOf(acoustIDResults(parsed)), nil
 }
 
-func matchOf(results []core.AcoustIDResult) core.RecordingMatch {
+func matchOf(results []core.FingerprintHit) core.RecordingMatch {
 	for _, result := range results {
 		mbids := make([]core.MBID, 0, len(result.Recordings))
 		for _, rec := range result.Recordings {
@@ -193,18 +193,18 @@ func matchOf(results []core.AcoustIDResult) core.RecordingMatch {
 		if result.ID == "" && len(mbids) == 0 {
 			continue
 		}
-		return core.RecordingMatch{AcoustID: result.ID, MBIDs: mbids, Score: result.Score, Results: results}
+		return core.RecordingMatch{FingerprintID: result.ID, MBIDs: mbids, Score: result.Score, Results: results}
 	}
 	return core.RecordingMatch{Results: results}
 }
 
-func acoustIDResults(full lookupResponse) []core.AcoustIDResult {
-	results := make([]core.AcoustIDResult, 0, len(full.Results))
+func acoustIDResults(full lookupResponse) []core.FingerprintHit {
+	results := make([]core.FingerprintHit, 0, len(full.Results))
 	for _, result := range full.Results {
 		if result.Score < MinScore {
 			continue
 		}
-		results = append(results, core.AcoustIDResult{
+		results = append(results, core.FingerprintHit{
 			ID:         result.ID,
 			Score:      result.Score,
 			Recordings: linkedRecordings(result.Recordings),

@@ -363,7 +363,7 @@ func TestExecute_FailureReasonResolvesToSpecificMessage(t *testing.T) {
 }
 
 func inPlaceMatch(recordings ...core.LinkedRecording) core.RecordingMatch {
-	return core.RecordingMatch{AcoustID: "ac-1", Results: []core.AcoustIDResult{{ID: "ac-1", Score: 0.97, Recordings: recordings}}}
+	return core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{{ID: "ac-1", Score: 0.97, Recordings: recordings}}}
 }
 
 type stubResolver struct {
@@ -1209,7 +1209,7 @@ func (s *brokenArtTrackSource) Find(_ context.Context, _ core.FindRequest) ([]co
 	return []core.AudioCandidate{downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=artTrackAAA",
 		downloadtest.WithTitle("Blinding Lights"),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)}, nil
 }
 
@@ -1334,7 +1334,7 @@ func (i *contentRecordingIdentifier) Identify(_ context.Context, path string, _ 
 	defer i.mu.Unlock()
 	i.contents = append(i.contents, string(data))
 	if string(data) == "original bytes" {
-		return core.RecordingMatch{AcoustID: core.AcoustID(i.storedID)}, nil
+		return core.RecordingMatch{FingerprintID: core.FingerprintID(i.storedID)}, nil
 	}
 	return core.RecordingMatch{}, nil
 }
@@ -1547,9 +1547,9 @@ func storesBytes(store *bytesAudioStore, want string) bool {
 func TestExecuteReplace_TheCurrentFileIsFoundByFingerprint(t *testing.T) {
 	source := sameLengthUploads()
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-		"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
+		"original bytes":         {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"the current file again": {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"another upload":         {FingerprintID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
 	}}
 
 	store, err := replaceOfAnUnknownSource(t, source, identifier,
@@ -1579,7 +1579,7 @@ func TestExecuteReplace_NoFingerprintExcludesNothing(t *testing.T) {
 		},
 		"AcoustID has no id for the stored file": {
 			readerFor:  storedBytes,
-			wantLogged: "AcoustID returned no id for the stored file",
+			wantLogged: "the fingerprint lookup returned no id for the stored file",
 		},
 		"no stored-audio reader is wired": {
 			wantLogged: "no stored-audio reader or identifier is wired",
@@ -1589,8 +1589,8 @@ func TestExecuteReplace_NoFingerprintExcludesNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			source := sameLengthUploads()
 			identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-				"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-				"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
+				"the current file again": {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+				"another upload":         {FingerprintID: "acoustid-of-another-upload", MBIDs: []core.MBID{recordingMBID}},
 			}}
 			logs := logging.CaptureText(t, slog.LevelInfo)
 
@@ -1629,8 +1629,8 @@ func TestExecuteReplace_AnOutageWithOnlyTheCurrentFileLeftIsSourceUnavailableAnd
 	}
 	rejections := memory.NewRejectionRepo(clock.Now, trackId)
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"original bytes":         {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
+		"the current file again": {FingerprintID: "acoustid-of-the-stored-file", MBIDs: []core.MBID{recordingMBID}},
 	}}
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(outageSource(), healthy), store,
 		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: recordingMBID, Duration: music.KnownTrackLength(112)}}),
@@ -1654,9 +1654,9 @@ func TestExecuteReplace_TheCurrentFileIsFoundWithoutAResolvedRecording(t *testin
 	seedUnknownSourceTrack(t, ledger, userId, trackId)
 	source := sameLengthUploads()
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]core.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file"},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file"},
-		"another upload":         {AcoustID: "acoustid-of-another-upload"},
+		"original bytes":         {FingerprintID: "acoustid-of-the-stored-file"},
+		"the current file again": {FingerprintID: "acoustid-of-the-stored-file"},
+		"another upload":         {FingerprintID: "acoustid-of-another-upload"},
 	}}
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(source), store,
 		withServiceResolver(&stubResolver{}), withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store}))
@@ -1811,7 +1811,7 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 					downloadtest.WithTitle("Blinding Lights"),
 					downloadtest.WithChannel("The Weeknd"),
 					downloadtest.WithArtists([]string{"The Weeknd"}),
-					downloadtest.WithKind(core.KindArtTrack),
+					downloadtest.WithKind(core.KindOfficialAudio),
 					downloadtest.WithSource("fake"),
 				))
 			}
@@ -1842,7 +1842,7 @@ func TestExecuteReplace_NeverOffersTheCurrentSourceAsTheKnownOne(t *testing.T) {
 	rival := downloadtest.Candidate(
 		"https://music.youtube.com/watch?v=aaaaaaaaaaa",
 		downloadtest.WithTitle("Blinding Lights"),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithArtists([]string{"The Weeknd"}),
 		downloadtest.WithSource("fake"),
 	)
@@ -2386,7 +2386,7 @@ func (audioOnlyOfTheStoredSource) Find(_ context.Context, _ core.FindRequest) ([
 		downloadtest.WithTitle("Blinding Lights"),
 		downloadtest.WithChannel("The Weeknd - Topic"),
 		downloadtest.WithCategories([]string{"Music"}),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 		downloadtest.WithDuration(200),
 	)}, nil
 }
@@ -3414,7 +3414,7 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 	doubtedIdentity := identity
 	doubtedIdentity.ReferenceDoubted = true
 	fingerprinted := func() *identifier {
-		return &identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: []core.AcoustIDResult{
+		return &identifier{match: core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{
 			{Score: 0.97, Recordings: []core.LinkedRecording{{MBID: recording}}},
 		}}}
 	}

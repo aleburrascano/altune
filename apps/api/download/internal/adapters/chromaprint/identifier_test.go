@@ -110,8 +110,8 @@ func TestIdentify_PicksHighestScoreAboveThreshold(t *testing.T) {
 		{"id":"weak","score":0.9,"recordings":[{"id":"mbid-a"}]},
 		{"id":"strong","score":0.98,"recordings":[{"id":"mbid-b"}]}]}`)
 
-	if got.AcoustID != "strong" {
-		t.Errorf("AcoustID = %q, want strong", got.AcoustID)
+	if got.FingerprintID != "strong" {
+		t.Errorf("AcoustID = %q, want strong", got.FingerprintID)
 	}
 	if !slices.Contains(got.MBIDs, "mbid-b") {
 		t.Errorf("MBIDs = %v, want mbid-b", got.MBIDs)
@@ -130,8 +130,8 @@ func TestIdentify_KeepsResultsWithOnlyAnAcoustID(t *testing.T) {
 	if !got.Known() {
 		t.Fatalf("an AcoustID with no MusicBrainz links still identifies the audio, got %+v", got)
 	}
-	if got.AcoustID != "acoustid-only" {
-		t.Errorf("AcoustID = %q, want acoustid-only", got.AcoustID)
+	if got.FingerprintID != "acoustid-only" {
+		t.Errorf("AcoustID = %q, want acoustid-only", got.FingerprintID)
 	}
 }
 
@@ -384,7 +384,7 @@ func TestIdentify_ReturnsEveryResultAboveTheScoreFloorWithLinkedRecordings(t *te
 		t.Fatalf("Identify: %v", err)
 	}
 
-	if match.AcoustID != "ac-top" || match.Score != 0.98 || !slices.Contains(match.MBIDs, "mb-top") {
+	if match.FingerprintID != "ac-top" || match.Score != 0.98 || !slices.Contains(match.MBIDs, "mb-top") {
 		t.Fatalf("top match = %+v, want the ac-top result as before", match)
 	}
 	if len(match.Results) != 2 {
@@ -444,7 +444,7 @@ func TestIdentify_TheMatchIsTheTopResult(t *testing.T) {
 	}
 
 	top := match.Results[0]
-	if top.ID != "ac-first" || match.AcoustID != top.ID || match.Score != top.Score ||
+	if top.ID != "ac-first" || match.FingerprintID != top.ID || match.Score != top.Score ||
 		!reflect.DeepEqual(match.MBIDs, []core.MBID{"mb-first"}) {
 		t.Errorf("match = %+v, want it derived from Results[0] = %+v", match, top)
 	}
@@ -544,8 +544,8 @@ func TestLookup_BodyJustUnderTheCapStillReturnsItsMatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a body under the cap must parse, got %v", err)
 	}
-	if match.AcoustID != "" {
-		t.Errorf("AcoustID = %q, want empty for a results-less body", match.AcoustID)
+	if match.FingerprintID != "" {
+		t.Errorf("AcoustID = %q, want empty for a results-less body", match.FingerprintID)
 	}
 }
 
@@ -588,7 +588,7 @@ func TestIdentify_OversizedBodyWhoseCappedPrefixHoldsAMatchIsRejected(t *testing
 	if err == nil {
 		t.Fatalf("an oversized body must error, not yield the prefix's match; got %+v", match)
 	}
-	if match.AcoustID != "" || slices.Contains(match.MBIDs, "mb-top") {
+	if match.FingerprintID != "" || slices.Contains(match.MBIDs, "mb-top") {
 		t.Errorf("match = %+v, want the zero match on error", match)
 	}
 }
@@ -614,7 +614,7 @@ func TestIdentify_BodyJustUnderTheCapStillReturnsItsMatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a body under the cap must parse, got %v", err)
 	}
-	if match.AcoustID != "ac-top" || !slices.Contains(match.MBIDs, "mb-top") {
+	if match.FingerprintID != "ac-top" || !slices.Contains(match.MBIDs, "mb-top") {
 		t.Errorf("match = %+v, want ac-top linked to mb-top", match)
 	}
 }

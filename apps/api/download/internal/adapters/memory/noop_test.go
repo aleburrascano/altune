@@ -17,7 +17,7 @@ import (
 
 func resolverWithNoData(t *testing.T) ports.RecordingResolver {
 	t.Helper()
-	resolver, err := pipeline.NewMusicBrainzResolver(pipeline.ResolverPorts{
+	resolver, err := pipeline.NewIdentityResolver(pipeline.ResolverPorts{
 		Search:      downloadtest.SilentRecordingSearch(),
 		ISRC:        memory.NoopISRCLookup(),
 		Recording:   memory.NoopRecordingLookup(),

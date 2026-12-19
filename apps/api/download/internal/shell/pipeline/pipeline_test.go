@@ -148,7 +148,7 @@ func (s tierSource) Find(context.Context, core.FindRequest) ([]core.AudioCandida
 		downloadtest.WithArtists([]string{"The Weeknd"}),
 		downloadtest.WithDuration(200),
 		downloadtest.WithCategories([]string{"Music"}),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)}, nil
 }
 
@@ -429,7 +429,7 @@ func finesseOn(url, album string) core.AudioCandidate {
 		downloadtest.WithDuration(191),
 		downloadtest.WithArtists([]string{"Bruno Mars"}),
 		downloadtest.WithAlbum(album),
-		downloadtest.WithKind(core.KindArtTrack),
+		downloadtest.WithKind(core.KindOfficialAudio),
 	)
 }
 

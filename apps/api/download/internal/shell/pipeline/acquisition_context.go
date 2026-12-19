@@ -67,10 +67,10 @@ type AttemptedCandidate struct {
 }
 
 type ReplaceState struct {
-	ExcludeKeys    []string
-	PreservedRef   string
-	StoredAcoustID core.AcoustID
-	Gate           matching.ReplacementGate
+	ExcludeKeys         []string
+	PreservedRef        string
+	StoredFingerprintID core.FingerprintID
+	Gate                matching.ReplacementGate
 
 	StoredKnownWrong bool
 }
@@ -103,7 +103,7 @@ func (ac *AcquisitionContext) buildEvidence(candidate core.AudioCandidate, verif
 	}
 	return core.AcquisitionEvidence{
 		Verdict:              string(verified.verdict.Kind),
-		AcoustIDScore:        verified.verdict.Score,
+		FingerprintScore:     verified.verdict.Score,
 		DurationDeltaSeconds: delta,
 		Channel:              matching.ChannelClassOf(ac.Track.Artist, candidate),
 		Qualifiers:           qualifiers,
@@ -126,8 +126,27 @@ func (ac *AcquisitionContext) adopt(ctx context.Context, evidence core.Acquisiti
 	slog.InfoContext(ctx, "acquisition.confidence",
 		logging.KeyTrackID, ac.Track.ID.String(),
 		"confidence", ac.Confidence,
-		"evidence", evidence,
+		"evidence", loggedEvidence(evidence),
 	)
+}
+
+func loggedEvidence(e core.AcquisitionEvidence) map[string]any {
+	return map[string]any{
+		"Verdict":              e.Verdict,
+		"AcoustIDScore":        e.FingerprintScore,
+		"DurationDeltaSeconds": e.DurationDeltaSeconds,
+		"Channel":              e.Channel,
+		"Qualifiers":           e.Qualifiers,
+		"Resolved":             e.Resolved,
+		"SourceTitle":          e.SourceTitle,
+		"ISRCSource":           e.ISRCSource,
+		"SourceKind":           e.SourceKind,
+		"PipelineGeneration":   e.PipelineGeneration,
+		"Grade":                e.Grade,
+		"SourceFormatID":       e.SourceFormatID,
+		"SourceKbps":           e.SourceKbps,
+		"CompletedAt":          e.CompletedAt,
+	}
 }
 
 func (ac *AcquisitionContext) CollectEvidence() core.AcquisitionEvidence {
@@ -303,7 +322,7 @@ func (r ReplaceState) excludes(url string) bool {
 }
 
 func (r ReplaceState) isCurrentFile(match core.RecordingMatch) bool {
-	return r.StoredAcoustID != "" && match.AcoustID == r.StoredAcoustID
+	return r.StoredFingerprintID != "" && match.FingerprintID == r.StoredFingerprintID
 }
 
 func (r ReplaceState) excludesCandidate(c core.AudioCandidate) bool {

@@ -35,14 +35,14 @@ func (f storedFileFingerprinter) fingerprint(ctx context.Context, ac *Acquisitio
 		warnCurrentFileUnidentified(ctx, trackId, "the stored file could not be fingerprinted")
 		return
 	}
-	if match.AcoustID == "" {
-		warnCurrentFileUnidentified(ctx, trackId, "AcoustID returned no id for the stored file")
+	if match.FingerprintID == "" {
+		warnCurrentFileUnidentified(ctx, trackId, "the fingerprint lookup returned no id for the stored file")
 		return
 	}
-	ac.Replace.StoredAcoustID = match.AcoustID
+	ac.Replace.StoredFingerprintID = match.FingerprintID
 	slog.InfoContext(ctx, "acquisition.replace_current_file_fingerprinted",
 		logging.KeyTrackID, trackId.String(), "audio_ref", *track.AudioRef,
-		"stored_acoustid", match.AcoustID, "known", match.Known())
+		"stored_acoustid", match.FingerprintID, "known", match.Known())
 }
 
 func warnCurrentFileUnidentified(ctx context.Context, trackId ids.TrackId, reason string) {
