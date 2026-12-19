@@ -92,6 +92,13 @@ expect 1 "an onCancel that sets state through a subscript fails"
 expect_out "Bad.swift:6"
 rm "$DIR/Bad.swift"
 plant 'await withTaskCancellationHandler { await run() } onCancel: { forget() }' "a one-line onCancel that calls anything but cancel() fails"
+plant 'await withTaskCancellationHandler { await run() } onCancel: forgetAll' "an onCancel handed a named function fails"
+plant 'await withTaskCancellationHandler(operation: { await run() }, onCancel: forgetAll)' "an onCancel handed a named function by label fails"
+printf '%s\n' 'final class Bad {' '    func f() async {' '        await withTaskCancellationHandler {' '            await run()' '        } onCancel:' '        {' '            Task { @MainActor [weak self] in self?.isReading = false }' '        }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "an onCancel whose brace is on the next line fails"
+expect_out "Bad.swift:5"
+rm "$DIR/Bad.swift"
 
 printf '%s\n' 'final class Clean2 {' '    func f() async {' '        await withTaskCancellationHandler {' '            await run()' '        } onCancel: {' '            Task { @MainActor [weak self] in self?.leave(place) }' '        }' '    }' '}' >"$DIR/Clean2.swift"
 run

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled or .failed on any type (Load.failed(error) too), reads .isCancelled on anything but Task, catches one failure case, names a RequestFailure case or compares a failure's reason, has an onCancel handler that does anything but let its waiter go (Task { @MainActor [weak self] in self?.leave(place) }) or cancel() its task, or when Task.isCancelled is true (in an if, bracketed or not, or compared with true or false, or in the else of a guard or if on !Task.isCancelled, on one line or several), names CancellationError, judges a failure by its text through String(describing:) or localizedDescription, or keeps Task.isCancelled in a let or var to test later. Words from Strings and Task.isCancelled pass. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-cancelled-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell decides by itself what a failed or cancelled read leaves on screen: it names .cancelled or .failed on any type (Load.failed(error) too), reads .isCancelled on anything but Task, catches one failure case, names a RequestFailure case or compares a failure's reason, has an onCancel handler that is not a brace on the same line (a named function fails) or does anything but let its waiter go (Task { @MainActor [weak self] in self?.leave(place) }) or cancel() its task, or when Task.isCancelled is true (in an if, bracketed or not, or compared with true or false, or in the else of a guard or if on !Task.isCancelled, on one line or several), names CancellationError, judges a failure by its text through String(describing:) or localizedDescription, or keeps Task.isCancelled in a let or var to test later. Words from Strings and Task.isCancelled pass. The one rule is in AltuneSearch/Core (Load.after, Load.reports, ResolutionPhase.after, MorePages.after, FailureMessage), so every list keeps what it showed after a cancelled read. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -46,6 +46,8 @@ function allowedCancel(text) {
       cancelDepth = 1 + gsub(/[{]/, "{", cancelOpen) - gsub(/[}]/, "}", cancelClose)
     }
     if (!allowedCancel(cancelBody)) printf "%d:%s\n", FNR, $0
+  } else if (line ~ /(^|[^A-Za-z0-9_])onCancel[ \t]*:/) {
+    printf "%d:%s\n", FNR, $0
   }
   if (inside) {
     if (line ~ /(^|[^=!<>])=([^=]|$)/) printf "%d:%s\n", FNR, $0
