@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a server write (favourites add or remove, addTrack, retryDownload, record, clearHistory, reportWrongAlbum) runs inside a Task block, so it can land after its mark; or when a function takes its ticket's stamp after a server read, made there or in a function it called first, so the stamp comes after the answer; or when a Shell file names a write token (a parameter of type Writing, or the name a write or writeAll closure gives it) inside a Task, assigns it, appends it or captures it in a closure it assigns, or when a tracked .swift file in AltuneKit/Sources declares a let or var whose type spells Writing, so a write token outlives its write; or when a file in AltuneSearch outside Shell/ReadQueue.swift and Core/Hit/Stamps.swift calls ReadClock or builds a WriteOrder, or builds a WriteMarks anywhere but as a stored let, so a stamp or token is made outside the queue or a write skips its list's marks. The compiler holds the rest: only Core/Hit/Stamps.swift can build a ReadAsked or a Writing, and every server write takes a Writing. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a server write (favourites add or remove, addTrack, retryDownload, record, clearHistory, reportWrongAlbum) runs inside a Task block, so it can land after its mark; or when a function takes its ticket's stamp after a server read, made there or in a function it called first, so the stamp comes after the answer; or when a Shell file names a write token (a parameter of type Writing, or the name a write or writeAll closure gives it) inside a Task, assigns it, appends it or captures it in a closure it assigns, or when a tracked .swift file in AltuneKit/Sources declares a let or var whose type spells Writing, so a write token outlives its write; or when a file in AltuneSearch outside Shell/ReadQueue.swift and Core/Hit/Stamps.swift calls ReadClock or builds a WriteOrder, or calls now or begin on a readClock there; or when a file outside Shell/SearchFeature.swift builds a ReadClock; or when a file builds a WriteMarks anywhere but as its one stored let property, or in an assignment to that property, so a stamp or token is made outside the queue or a write skips its list's marks. The compiler holds the rest: only Core/Hit/Stamps.swift can build a ReadAsked or a Writing, and every server write takes a Writing. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -152,6 +152,33 @@ done
 
 queue_file=$shell_dir/ReadQueue.swift
 stamps_file=$swift_app_dir/AltuneKit/Sources/AltuneSearch/Core/Hit/Stamps.swift
+feature_file=$shell_dir/SearchFeature.swift
+marks_program=$(cat <<'AWK'
+function stored(text) {
+  return text ~ /^[ \t]*((@ObservationIgnored|private|fileprivate|package|public)[ \t]+)+let[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*(:[ \t]*WriteMarks|=[ \t]*WriteMarks)/
+}
+function named(text,    n) {
+  n = text
+  sub(/^.*let[ \t]+/, "", n)
+  sub(/[ \t]*[:=].*$/, "", n)
+  return n
+}
+FNR == NR {
+  if (stored($0)) { kept[named($0)] = 1; count++; if (count > 1) printf "%d: a second WriteMarks in one type, so its writes skip the list's own marks: %s\n", FNR, $0 }
+  next
+}
+/(^|[^A-Za-z0-9_])WriteMarks(<[^>]*>)?[(]/ {
+  if (stored($0)) next
+  if (match($0, /^[ \t]*(self[.])?[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*WriteMarks(<[^>]*>)?[(][^()]*[)][ \t]*$/)) {
+    target = $0
+    sub(/^[ \t]*(self[.])?/, "", target)
+    sub(/[ \t]*=.*$/, "", target)
+    if (target in kept) next
+  }
+  printf "%d: a WriteMarks built in place, so its writes skip the list's own marks: %s\n", FNR, $0
+}
+AWK
+)
 mapfile -d '' -t search_sources < <(git -C "$root" ls-files -z -- "$swift_app_dir/AltuneKit/Sources/AltuneSearch/*.swift")
 for file in "${search_sources[@]}"; do
   [ -f "$root/$file" ] || continue
@@ -160,15 +187,22 @@ for file in "${search_sources[@]}"; do
       [ -n "$number" ] || continue
       echo "search-ordered-reads: $file:$number: a read stamp or write token made outside the read queue: $text"
       found=$((found + 1))
-    done < <(grep -nE '(^|[^A-Za-z0-9_])(ReadClock[.]|WriteOrder(<[^>]*>)?[(])' "$root/$file" || true)
+    done < <(grep -nE '(^|[^A-Za-z0-9_])(ReadClock[.]|WriteOrder(<[^>]*>)?[(]|readClock[.](now|begin)[(])|[.]begin[(][^)]*in:[ ]*&' "$root/$file" || true)
   fi
-  while IFS=: read -r number text; do
-    [ -n "$number" ] || continue
-    echo "search-ordered-reads: $file:$number: a WriteMarks built in place, so its writes skip the list's own marks: $text"
-    found=$((found + 1))
-  done < <(grep -nE '(^|[^A-Za-z0-9_])WriteMarks(<[^>]*>)?[(]' "$root/$file" \
-    | grep -vE '^[0-9]+:[ ]*((@ObservationIgnored|private|fileprivate|package|public)[ ]+)*let[ ]+[A-Za-z_][A-Za-z0-9_]*([ ]*:[^=]*)?[ ]*=[ ]*WriteMarks(<[^>]*>)?[(][)][ ]*$' \
-    | grep -vE '^[0-9]+:[ ]*(self[.])?[A-Za-z_][A-Za-z0-9_]*[ ]*=[ ]*WriteMarks(<[^>]*>)?[(][)][ ]*$' || true)
+  if [ "$file" != "$feature_file" ] && [ "$file" != "$stamps_file" ]; then
+    while IFS=: read -r number text; do
+      [ -n "$number" ] || continue
+      echo "search-ordered-reads: $file:$number: a second read clock, so its stamps cannot be compared with the feature's: $text"
+      found=$((found + 1))
+    done < <(grep -nE '(^|[^A-Za-z0-9_])ReadClock[ ]*[(]' "$root/$file" || true)
+  fi
+  hits=$(awk "$marks_program" "$root/$file" "$root/$file")
+  if [ -n "$hits" ]; then
+    while IFS= read -r line; do
+      echo "search-ordered-reads: $file:${line}"
+      found=$((found + 1))
+    done <<<"$hits"
+  fi
 done
 
 if [ "$found" -gt 0 ]; then

@@ -198,28 +198,58 @@ expect_out "Bad.swift:12: a write token captured by a kept closure"
 expect_out "Bad.swift:13: a write token kept"
 rm "$DIR/Bad.swift"
 
-cat >"$DIR/Bad.swift" <<'SWIFT'
-final class Bad {
-    @ObservationIgnored private let writes = WriteMarks<SaveKey>()
+cat >"$DIR/Owner.swift" <<'SWIFT'
+final class Owner {
     private let marks: WriteMarks<FavoriteKey>
 
-    init() {
-        marks = WriteMarks()
+    init(readClock: ReadClock) {
+        marks = WriteMarks(readClock: readClock)
     }
-
-    func add() async {
-        await WriteMarks<FavoriteKey>().write(key) { writing in await send(writing) }
-        let asked = ReadClock.now()
-        var order = WriteOrder<Int>()
+}
+SWIFT
+cat >"$DIR/Kept.swift" <<'SWIFT'
+final class Kept {
+    @ObservationIgnored private let writes = WriteMarks<SaveKey>()
+}
+SWIFT
+cat >"$DIR/SearchFeature.swift" <<'SWIFT'
+struct SearchFeature {
+    init() {
+        let readClock = ReadClock()
     }
 }
 SWIFT
 run
-expect 1 "a WriteMarks built in place, or a stamp or token made outside the queue, fails"
-expect_out "Bad.swift:10: a WriteMarks built in place"
+expect 0 "one stored WriteMarks per type, built where it is declared or in an init, and the feature's one clock pass"
+rm "$DIR/Owner.swift" "$DIR/Kept.swift" "$DIR/SearchFeature.swift"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    @ObservationIgnored private let writes = WriteMarks<SaveKey>()
+    @ObservationIgnored private let spare: WriteMarks<SaveKey>
+
+    func add() async {
+        await WriteMarks<FavoriteKey>().write(key) { writing in await send(writing) }
+        let fresh = WriteMarks<FavoriteKey>(readClock: readClock)
+        spare = WriteMarks(readClock: ReadClock())
+        let asked = ReadClock.now()
+        var order = WriteOrder<Int>()
+        let stamp = readClock.now()
+        let token = readClock.begin([key], in: &order)
+    }
+}
+SWIFT
+run
+expect 1 "a second stored WriteMarks, one built in place or in a local, a second clock, or a stamp or token made outside the queue, fails"
+expect_out "Bad.swift:3: a second WriteMarks in one type"
+expect_out "Bad.swift:6: a WriteMarks built in place"
+expect_out "Bad.swift:7: a WriteMarks built in place"
+expect_out "Bad.swift:8: a second read clock"
+expect_out "Bad.swift:9: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:10: a read stamp or write token made outside the read queue"
 expect_out "Bad.swift:11: a read stamp or write token made outside the read queue"
 expect_out "Bad.swift:12: a read stamp or write token made outside the read queue"
-grep -q "Bad.swift:2:\|Bad.swift:6:" <<<"$OUT" && failed "a WriteMarks kept in a stored let should pass: $OUT"
+grep -q "Bad.swift:2:" <<<"$OUT" && failed "the first stored WriteMarks should pass: $OUT"
 rm "$DIR/Bad.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
