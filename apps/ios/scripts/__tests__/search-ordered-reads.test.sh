@@ -20,6 +20,7 @@ expect_out() { grep -qF -- "$1" <<<"$OUT" || failed "output should mention '$1':
 
 cat >"$DIR/Clean.swift" <<'SWIFT'
 final class Clean {
+    private let reads = ReadQueue()
     let list = Loader(signals: signals, about: nil) {
         try await detail.relatedTracks(of: source)
     }
@@ -57,6 +58,23 @@ final class Clean {
             use(all)
         }
     }
+
+    func typed(_ query: String) {
+        task = Task { [weak self] in await self?.suggest(query) }
+    }
+}
+SWIFT
+cat >"$DIR/Marks.swift" <<'SWIFT'
+final class Marks {
+    private let reads: ReadQueue
+
+    nonisolated init() {
+        reads = ReadQueue()
+    }
+
+    func read() async {
+        await reads.run { _ = try? await self.favorites.list() }
+    }
 }
 SWIFT
 run
@@ -92,6 +110,49 @@ SWIFT
 run
 expect 1 "a read whose function is also called outside its turn fails"
 expect_out "Bad.swift:11"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func load() async {
+        let port = search
+        entries = (try? await port.history()) ?? []
+    }
+}
+SWIFT
+run
+expect 1 "a read through a local name for the server fails"
+expect_out "Bad.swift:4"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    private let reads = ReadQueue()
+    private let pageReads = ReadQueue()
+
+    func refresh() async {
+        await reads.run { await lookAgain() }
+    }
+
+    func loadMore() async {
+        await pageReads.run { await next() }
+    }
+}
+SWIFT
+run
+expect 1 "two read queues in one file fail"
+expect_out "one of 2 read queues"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    private let reads = ReadQueue()
+
+    func refresh() async {
+        await pageReads.run { await lookAgain() }
+    }
+}
+SWIFT
+run
+expect 1 "a read on a queue the file does not declare fails"
+expect_out "a read queue this file does not own"
 rm "$DIR/Bad.swift"
 
 rm -rf "$DIR"

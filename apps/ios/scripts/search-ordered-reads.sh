@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure, a ReadQueue's run { } block, or a function that issues a read ticket, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -17,11 +17,22 @@ mapfile -d '' -t files < <(git -C "$root" ls-files -z -- "$shell_dir/*.swift")
 program=$(cat <<'AWK'
 FNR == NR {
   if (match($0, /func [A-Za-z_][A-Za-z0-9_]*/)) declared[substr($0, RSTART + 5, RLENGTH - 5)] = 1
+  if (match($0, /(let|var)[ ]+[A-Za-z_][A-Za-z0-9_]*[ ]*(=[ ]*ReadQueue[(]|:[ ]*ReadQueue([^A-Za-z0-9_]|$))/)) {
+    q = substr($0, RSTART, RLENGTH)
+    sub(/^(let|var)[ ]+/, "", q)
+    sub(/[ ]*[=:].*$/, "", q)
+    if (!(q in queue)) { queues++; queue[q] = 1; qline[queues] = FNR; qtext[queues] = $0 }
+  }
   next
 }
 {
   line = $0
   opens = (line ~ /[A-Za-z]*[Rr]eads[.]run[ ]*[{]/ || line ~ /(^|[^A-Za-z0-9_])Loader[ ]*[(]/)
+  if (match(line, /[A-Za-z_][A-Za-z0-9_]*[.]run[ ]*[{(]/)) {
+    r = substr(line, RSTART, RLENGTH)
+    sub(/[.]run.*$/, "", r)
+    if (r ~ /[Rr]eads$/ && !(r in queue)) printf "%d: a read queue this file does not own: %s\n", FNR, line
+  }
   here = (rsp > 0) || opens
   isDecl = match(line, /func [A-Za-z_][A-Za-z0-9_]*/)
   if (isDecl) {
@@ -38,7 +49,9 @@ FNR == NR {
       nc++; callee[nc] = n; caller[nc] = cur; direct[nc] = here
     }
   }
-  if (line ~ /(^|[^A-Za-z0-9_])(search|detail|favorites)[.](search|suggest|history|unreleased|albumTracks|relatedTracks|artistContent|artistUnreleased|libraryTracks|releaseYear|guestArtists|list)[(]/) {
+  probe = line
+  gsub(/self[?]?[.]/, "", probe)
+  if (probe ~ /[A-Za-z_][A-Za-z0-9_]*[?]?[.](search|suggest|history|unreleased|albumTracks|relatedTracks|artistContent|artistUnreleased|libraryTracks|releaseYear|guestArtists|list)[(]/) {
     np++; pline[np] = FNR; ptext[np] = line; pfunc[np] = cur; pdirect[np] = here
   }
   if (opens) { rsp++; rdepth[rsp] = depth; rparen[rsp] = paren; risen[rsp] = 0 }
@@ -53,6 +66,7 @@ FNR == NR {
   while (fsp > 0 && fopen[fsp] && depth <= fdepth[fsp]) fsp--
 }
 END {
+  if (queues > 1) for (i = 1; i <= queues; i++) printf "%d: one of %d read queues in one file, so its lists are written from two lines: %s\n", qline[i], queues, qtext[i]
   changed = 1
   while (changed) {
     changed = 0
