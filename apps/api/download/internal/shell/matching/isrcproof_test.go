@@ -26,7 +26,7 @@ func doubted(identity core.ResolvedRecording) core.ResolvedRecording {
 	return identity
 }
 
-func TestProve(t *testing.T) {
+func TestProveISRC_OnlyACatalogAPinOrAHardFingerprintProvesIt(t *testing.T) {
 	tests := []struct {
 		name       string
 		facts      matching.ProofFacts

@@ -263,7 +263,7 @@ func queuedTrack(t *testing.T, ledger *memory.Ledger, userId ids.UserId) ledgerT
 	return track
 }
 
-func TestExecute_AlwaysSearches(t *testing.T) {
+func TestExecute_SearchesAndDownloadsNothingWhenNothingIsFound(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)

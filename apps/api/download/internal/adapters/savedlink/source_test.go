@@ -106,9 +106,9 @@ func TestFetch_DownloadsThePickedURL(t *testing.T) {
 	}
 }
 
-func TestName(t *testing.T) {
-	if got := newSource(t, &recordingFetcher{}, savedlink.NoPageReader()).Name(); got != savedlink.SourceName {
-		t.Errorf("Name() = %q, want %q", got, savedlink.SourceName)
+func TestName_IsTheSourceNameStoredWithEachDownload(t *testing.T) {
+	if got := newSource(t, &recordingFetcher{}, savedlink.NoPageReader()).Name(); got != "catalogpin" {
+		t.Errorf("Name() = %q, want %q", got, "catalogpin")
 	}
 }
 
@@ -307,7 +307,7 @@ func TestFind_DropsAnImgurggPinWhosePageHasNoCDNFile(t *testing.T) {
 	}
 }
 
-func TestSource_AudioSourceContract(t *testing.T) {
+func TestSource_KeepsTheAudioSourceContract(t *testing.T) {
 	contracttest.AudioSourceContract(t, newSource(t, &recordingFetcher{}, savedlink.NoPageReader()),
 		requestPinning(core.CatalogSource{Provider: "soundcloud", ExternalID: "1", URL: pickedUpload}))
 }

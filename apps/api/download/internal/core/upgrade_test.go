@@ -17,7 +17,7 @@ func specRules() core.UpgradeRules {
 	return core.UpgradeRules{Generation: 2, RetryAfter: time.Hour, MaxQueued: 5, Now: specNow}
 }
 
-func TestUpgradeEligible(t *testing.T) {
+func TestUpgradeEligible_OnlyAnImprovableTrackThatIsDueAndHasRoom(t *testing.T) {
 	longAgo, justNow := specNow.Add(-2*time.Hour), specNow.Add(-time.Minute)
 	cases := []struct {
 		name   string

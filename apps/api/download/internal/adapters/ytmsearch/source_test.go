@@ -249,7 +249,7 @@ func TestSource_AFeaturingBracketIsACreditNotATitle(t *testing.T) {
 	}
 }
 
-func TestSource_AudioSourceContract(t *testing.T) {
+func TestSource_KeepsTheAudioSourceContract(t *testing.T) {
 	search := &fakeSongSearch{songs: []ytmsearch.Song{atv(ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Explicit: true})}}
 	contracttest.AudioSourceContract(t, ytmsearch.NewSource(search, &recordingDownloader{}), vibesRequest)
 }

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestOf(t *testing.T) {
+func TestGradeOf_WeighsTheFingerprintThenTheLengthThenTheSource(t *testing.T) {
 	cases := []struct {
 		name        string
 		fingerprint core.FingerprintResult

@@ -14,7 +14,7 @@ func TestBeats_AUserIsTheTopOfTheScale(t *testing.T) {
 	}
 }
 
-func TestGradeAfterInPlace(t *testing.T) {
+func TestGradeAfterInPlace_OnlyAPermittedVerdictLowersTheGrade(t *testing.T) {
 	cases := []struct {
 		name   string
 		stored core.Grade
@@ -36,7 +36,7 @@ func TestGradeAfterInPlace(t *testing.T) {
 	}
 }
 
-func TestBeats(t *testing.T) {
+func TestBeats_OnlyAStrictlyHigherKnownGradeWins(t *testing.T) {
 	cases := []struct {
 		name      string
 		candidate core.Grade

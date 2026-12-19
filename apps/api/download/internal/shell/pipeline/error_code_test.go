@@ -18,7 +18,7 @@ import (
 	"testing"
 )
 
-func TestFailureReason(t *testing.T) {
+func TestFailureCodeOf_NamesTheFailedStepOrWhyItCouldNotRun(t *testing.T) {
 	tests := []struct {
 		name string
 		err  error

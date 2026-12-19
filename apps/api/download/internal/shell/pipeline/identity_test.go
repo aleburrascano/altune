@@ -132,7 +132,7 @@ func checkInPlace(t *testing.T, w inPlaceWiring, track *core.TrackSnapshot) pipe
 	return finding
 }
 
-func TestRecordingIdentity_SourceFor(t *testing.T) {
+func TestResolvedRecording_SourceForFindsTheNamedProviderOrSaysItIsMissing(t *testing.T) {
 	id := core.ResolvedRecording{Sources: []core.ProviderRef{
 		{Provider: "deezer", ExternalID: "123"},
 		{Provider: "youtube", ExternalID: "abc"},

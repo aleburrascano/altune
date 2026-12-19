@@ -245,7 +245,7 @@ func buildReacquireRouter(trackRepo *memory.Ledger, scheduler *reacquireFakeSche
 	return r
 }
 
-func TestHandleReacquire(t *testing.T) {
+func TestHandleReacquire_QueuesAReplaceOnlyForAReadyTrackOfTheCaller(t *testing.T) {
 	tests := []struct {
 		name         string
 		setup        func(*memory.Ledger) string
@@ -438,7 +438,7 @@ func TestHandleRetryAcquisition_ALedgerFailureIsA500AndSchedulesNothing(t *testi
 	}
 }
 
-func TestHandleRetryAcquisition(t *testing.T) {
+func TestHandleRetryAcquisition_QueuesARetryOnlyForAFailedTrackOfTheCaller(t *testing.T) {
 	tests := []struct {
 		name          string
 		setup         func(*memory.Ledger) string

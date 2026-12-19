@@ -29,7 +29,7 @@ func TestQualifierDistance_UnrequestedMarkersCost(t *testing.T) {
 	}
 }
 
-func TestQualifierDistance_IsAsymmetric(t *testing.T) {
+func TestQualifierDistance_AnUnaskedVersionCostsADifferentAmountThanAMissingOne(t *testing.T) {
 	if got := qualifierDistance(t, "Song", "Song (Acoustic)"); got != unrequestedMarkerCost {
 		t.Errorf("not asking for an acoustic and getting one = %d, want %d", got, unrequestedMarkerCost)
 	}

@@ -202,9 +202,9 @@ func TestFetch_DelegatesToTheDownloader(t *testing.T) {
 	}
 }
 
-func TestName(t *testing.T) {
-	if got := youtubemusic.NewSource(nil, nil).Name(); got != youtubemusic.SourceName {
-		t.Errorf("Name() = %q, want %q", got, youtubemusic.SourceName)
+func TestName_IsTheSourceNameStoredWithEachDownload(t *testing.T) {
+	if got := youtubemusic.NewSource(nil, nil).Name(); got != "ytmusic" {
+		t.Errorf("Name() = %q, want %q", got, "ytmusic")
 	}
 }
 
@@ -349,6 +349,6 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 	}
 }
 
-func TestSource_AudioSourceContract(t *testing.T) {
+func TestSource_KeepsTheAudioSourceContract(t *testing.T) {
 	contracttest.AudioSourceContract(t, youtubemusic.NewSource(&recordingFetcher{}, observedFixture(t, "88oFlVnMEsc")), pinnedTo("remember them days", "88oFlVnMEsc"))
 }

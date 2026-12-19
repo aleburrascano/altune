@@ -22,7 +22,7 @@ func blindingLightsRef() pipeline.TrackRef {
 	return pipeline.TrackRef{Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}
 }
 
-func TestSelectStep_Execute(t *testing.T) {
+func TestSelectStep_Execute_SelectsTheMatchingCandidate(t *testing.T) {
 	source := &searchSource{name: "ytdlp", found: []core.AudioCandidate{downloadtest.Candidate(
 		"https://youtube.com/watch?v=topic111111",
 		downloadtest.WithTitle("Blinding Lights"),

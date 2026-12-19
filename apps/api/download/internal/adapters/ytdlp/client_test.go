@@ -28,7 +28,7 @@ const (
 	embeddedStderrLimit = 2048
 )
 
-func TestClient_Search(t *testing.T) {
+func TestClient_SearchQueries_TheRealYtDlpFindsAPlayableCandidate(t *testing.T) {
 	t.Parallel()
 	if dbtest.Getenv("YTDLP_LIVE") != "1" {
 		t.Skip("set YTDLP_LIVE=1 to search YouTube and SoundCloud with the real yt-dlp")

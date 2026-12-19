@@ -97,7 +97,7 @@ func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableO
 	}
 }
 
-func TestPostgresUnqueuedTracks_Contract(t *testing.T) {
+func TestPostgresUnqueuedTracks_KeepsTheUnqueuedTracksContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)

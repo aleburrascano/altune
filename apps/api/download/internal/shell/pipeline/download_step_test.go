@@ -81,7 +81,7 @@ func removeTempDirAfter(t *testing.T, ac *pipeline.AcquisitionContext) {
 	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(ac.TempPath)) })
 }
 
-func TestDownloadStep_Execute_Success(t *testing.T) {
+func TestDownloadStep_Execute_FetchesTheSelectedCandidateToATempFile(t *testing.T) {
 	searcher := &fileWritingSearcher{writeFile: true}
 	step := newTestDownloadStep(searcher)
 	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
@@ -102,7 +102,7 @@ func TestDownloadStep_Execute_Success(t *testing.T) {
 	}
 }
 
-func TestDownloadStep_Execute_NoSelected(t *testing.T) {
+func TestDownloadStep_Execute_FailsWithNoRankedCandidate(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{})
 	if _, err := step.Execute(t.Context(), &pipeline.AcquisitionContext{}, pipeline.AfterSelect{}); err == nil {
 		t.Fatal("expected error when no candidate is selected")

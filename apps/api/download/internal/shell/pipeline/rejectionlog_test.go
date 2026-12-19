@@ -11,7 +11,7 @@ import (
 
 var rejectionTrack = ids.TrackIdFromUUID(idstest.Named("t1"))
 
-func TestSummary(t *testing.T) {
+func TestSummarizeRejections_CountsEachStageInAlphabeticalOrder(t *testing.T) {
 	tests := []struct {
 		name string
 		in   []pipeline.RejectionEntry

@@ -70,7 +70,7 @@ func TestSourceRegistry_NewFiltersNilSources(t *testing.T) {
 	}
 }
 
-func TestSourceRegistry_FindNoSourcesConfigured(t *testing.T) {
+func TestSourceRegistry_FindWithNoSourceIsAnError(t *testing.T) {
 	reg := pipeline.NewSourceRegistry()
 	_, err := reg.Find(t.Context(), core.FindRequest{})
 	if !errors.Is(err, pipeline.ErrNoAudioSources) {
@@ -235,7 +235,7 @@ func TestSourceRegistry_FetchRoutesToOwningSource(t *testing.T) {
 	}
 }
 
-func TestSourceRegistry_FetchUnknownSource(t *testing.T) {
+func TestSourceRegistry_FetchFromAnUnknownSourceNamesItAndTheCandidate(t *testing.T) {
 	reg := pipeline.NewSourceRegistry(&stubSource{name: "a"})
 
 	_, err := reg.Fetch(t.Context(), downloadtest.Candidate("u1", downloadtest.WithSource("ghost")), "/out")

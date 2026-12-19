@@ -1157,7 +1157,7 @@ func newOutcomeScheduler(t *testing.T, err error) *jobs.BackgroundAcquisitionSch
 	return s
 }
 
-func TestAcquisitionStatus_Counts(t *testing.T) {
+func TestAcquisitionStatus_CountsSucceededAndFailedJobsApart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		succeeding := newOutcomeScheduler(t, nil)
 		for range 5 {
@@ -1179,7 +1179,7 @@ func TestAcquisitionStatus_Counts(t *testing.T) {
 	})
 }
 
-func TestAcquisitionStatus_RecentBounded(t *testing.T) {
+func TestAcquisitionStatus_KeepsOnlyTheNewestJobsUpToTheCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newOutcomeScheduler(t, errors.New("boom"))
 		for range jobs.RecentJobCap + 10 {

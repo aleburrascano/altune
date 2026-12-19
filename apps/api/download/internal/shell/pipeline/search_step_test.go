@@ -88,7 +88,7 @@ func TestSearchStep_CancelledMidSearch_ReportsCancellation(t *testing.T) {
 	}
 }
 
-func TestSearchStep_Execute(t *testing.T) {
+func TestSearchStep_Execute_KeepsEveryCandidateInTheSourcesOrder(t *testing.T) {
 	source := &searchSource{name: "ytdlp", found: []core.AudioCandidate{
 		downloadtest.Candidate(
 			"https://youtube.com/watch?v=abcAAAAAAAA",

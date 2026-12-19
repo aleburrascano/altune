@@ -35,7 +35,7 @@ func coreStepsOver(sources *pipeline.SourceRegistry, store *objectStore, workspa
 	return steps
 }
 
-func TestBuildAudioRef(t *testing.T) {
+func TestBuildAudioRef_TakesItsExtensionFromTheDownloadedFile(t *testing.T) {
 	tests := []struct {
 		name     string
 		track    pipeline.TrackRef
@@ -83,7 +83,7 @@ func TestBuildAudioRef(t *testing.T) {
 	}
 }
 
-func TestProvenance(t *testing.T) {
+func TestProvenance_IsOnlyAsStrongAsWhatWasVerified(t *testing.T) {
 	tests := []struct {
 		name string
 		ac   pipeline.AcquisitionContext

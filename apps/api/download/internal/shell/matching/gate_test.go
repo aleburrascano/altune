@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestGate_AdmitFetched(t *testing.T) {
+func TestGate_AdmitsAnAudioOnlyStreamOverAMuxedFileOnlyAtTheSameGradeAndTheFloor(t *testing.T) {
 	const floor = 112
 	muxed := core.SourceFormat{ID: "18", Kbps: 96}
 	audioOnly := core.SourceFormat{ID: "140", Kbps: 130}
@@ -36,7 +36,7 @@ func TestGate_AdmitFetched(t *testing.T) {
 	}
 }
 
-func TestGate_AdmitFetchedByCatalogLength(t *testing.T) {
+func TestGate_AdmitsTheSameGradeOnlyWhenItsLengthFitsAndTheStoredOneDoesNot(t *testing.T) {
 	fmt140 := core.SourceFormat{ID: "140", Kbps: 130}
 	cases := []struct {
 		name    string

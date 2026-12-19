@@ -105,7 +105,7 @@ func TestSource_Find_RunsEveryQueryWhileCandidatesStayScarce(t *testing.T) {
 	}
 }
 
-func TestSource_Find_MustHold9_ISRCQueryWithManyHitsStillRunsEveryOtherQueryVariant(t *testing.T) {
+func TestSource_Find_AnISRCQueryWithManyHitsStillRunsEveryOtherQuery(t *testing.T) {
 	t.Parallel()
 	calls := installSearch(t, "emit 1", searchAnswer{"*USUG11904206", "emit 10"})
 
@@ -240,7 +240,7 @@ func inspected(json string) string {
 	return "echo '" + json + "'"
 }
 
-func TestSource_Find_MustHold8_SoundCloudTrackWithOnlyEncryptedFormatsIsMarkedDRM(t *testing.T) {
+func TestSource_Find_ASoundCloudTrackWithOnlyEncryptedFormatsIsMarkedDRM(t *testing.T) {
 	t.Parallel()
 	inspect := inspected(`{"duration":240,"formats":[{"format_id":"hls_aac_160k","vcodec":"none","has_drm":true},{"format_id":"hls_opus_64k","vcodec":"none","protocol":"m3u8_native_encrypted"}]}`)
 
@@ -400,7 +400,7 @@ func TestNewClient_RefusesAMissingClockOrSleeper(t *testing.T) {
 	}
 }
 
-func TestSource_AudioSourceContract(t *testing.T) {
+func TestSource_KeepsTheAudioSourceContract(t *testing.T) {
 	t.Parallel()
 	installSearch(t, `echo '{"title":"Song","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":200}'`)
 	client := ytdlp.MustNewClient(ytdlp.ClientSettings{Binary: fakeYtDlp(t)}, clock.Now, clock.Sleep)

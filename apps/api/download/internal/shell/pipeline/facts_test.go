@@ -184,7 +184,7 @@ func upgradeOnce(t *testing.T, evidenceJSON string, format core.SourceFormat) (*
 	return ledger, trackId
 }
 
-func TestPipelineEvents_UpgradeOfALowBitrateFile(t *testing.T) {
+func TestPipelineEvents_AnUpgradeOfALowBitrateFileReportsItsAttemptsAndItsTime(t *testing.T) {
 	written := pipelineNow.Add(-90 * time.Second).Format(time.RFC3339)
 	ledger, trackId := upgradeOnce(t,
 		`{"source_format_id":"18","source_kbps":96,"completed_at":"`+written+`","upgrade_tried_at":"2026-12-11T10:00:00Z","upgrade_tries":2,"upgrade_last_outcome":"no_better_source"}`,
