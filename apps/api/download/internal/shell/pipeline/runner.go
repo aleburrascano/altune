@@ -22,7 +22,7 @@ type RunnerConfig struct {
 }
 
 type ReplaceAttempt struct {
-	SourceKey string
+	SourceKey core.SourceKey
 	Grade     core.Grade
 	NoSource  bool
 }

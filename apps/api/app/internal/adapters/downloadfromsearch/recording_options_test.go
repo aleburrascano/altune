@@ -91,7 +91,7 @@ func (m *musicBrainzLog) RecordingDetail(_ context.Context, mbid string) (search
 
 func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *download.MBID) {
 	t.Helper()
-	isrc := unfoundISRC
+	isrc := download.ISRC(unfoundISRC)
 	track := download.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: unfoundTitle, Artist: unfoundArtist, ISRC: &isrc, CatalogMBID: catalogMBID, Status: music.AcquisitionPending,

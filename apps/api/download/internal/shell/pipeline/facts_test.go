@@ -76,7 +76,7 @@ func acquireWithFormat(t *testing.T, format core.SourceFormat) (*memory.Ledger, 
 	ledger := memory.NewLedger()
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger.Seed(track)
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: format}), &bytesAudioStore{objects: map[string]string{}}, pipelineServiceOptions()...)
+	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: format}), &bytesAudioStore{objects: map[core.AudioRef]string{}}, pipelineServiceOptions()...)
 	if err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -167,7 +167,7 @@ func seedStoredEvidence(t *testing.T, raw string) (*memory.Ledger, *bytesAudioSt
 	downloadtest.MakeReady(&track, ref)
 	useSource(&track, lowBitrateStoredSource)
 	track.Evidence = []byte(raw)
-	return memory.NewLedger(track), &bytesAudioStore{objects: map[string]string{ref: "original bytes"}}, userId, track.ID
+	return memory.NewLedger(track), &bytesAudioStore{objects: map[core.AudioRef]string{ref: "original bytes"}}, userId, track.ID
 }
 
 func upgradeOnce(t *testing.T, evidenceJSON string, format core.SourceFormat) (*memory.Ledger, ids.TrackId) {
@@ -263,7 +263,7 @@ func TestPipelineEvents_ACompletionThatFailsStagesNoEvent(t *testing.T) {
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger.Seed(track)
 	ledger.FailWrites(errors.New("disk full"))
-	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: "140", Kbps: 130}}), &bytesAudioStore{objects: map[string]string{}},
+	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(formattedSource{format: core.SourceFormat{ID: "140", Kbps: 130}}), &bytesAudioStore{objects: map[core.AudioRef]string{}},
 		withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding", MBIDs: []core.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(core.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)

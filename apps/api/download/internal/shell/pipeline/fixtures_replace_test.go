@@ -15,19 +15,19 @@ import (
 
 type objectStore struct {
 	mu        sync.Mutex
-	objects   map[string]string
+	objects   map[core.AudioRef]string
 	storeErr  error
 	deleteErr error
 }
 
-func (s *objectStore) Exists(_ context.Context, audioRef string) (bool, error) {
+func (s *objectStore) Exists(_ context.Context, audioRef core.AudioRef) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, ok := s.objects[audioRef]
 	return ok, nil
 }
 
-func (s *objectStore) Store(_ context.Context, sourcePath, audioRef string) error {
+func (s *objectStore) Store(_ context.Context, sourcePath string, audioRef core.AudioRef) error {
 	if s.storeErr != nil {
 		return s.storeErr
 	}
@@ -41,7 +41,7 @@ func (s *objectStore) Store(_ context.Context, sourcePath, audioRef string) erro
 	return nil
 }
 
-func (s *objectStore) Delete(_ context.Context, audioRef string) error {
+func (s *objectStore) Delete(_ context.Context, audioRef core.AudioRef) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.deleteErr != nil {
@@ -51,7 +51,7 @@ func (s *objectStore) Delete(_ context.Context, audioRef string) error {
 	return nil
 }
 
-func (s *objectStore) holds(audioRef string) bool {
+func (s *objectStore) holds(audioRef core.AudioRef) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, ok := s.objects[audioRef]
@@ -63,7 +63,7 @@ type servedTrack struct {
 	store       *objectStore
 	userID      ids.UserId
 	trackID     ids.TrackId
-	originalRef string
+	originalRef core.AudioRef
 }
 
 func seedReadyTrack(t *testing.T) servedTrack {
@@ -78,7 +78,7 @@ func seedReadyTrack(t *testing.T) servedTrack {
 		ID: trackID, UserId: userID, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",
 		Status: core.TrackReady, Streamable: true, AudioRef: &originalRef, AudioSourceURL: &sourceURL,
 	}})
-	store := &objectStore{objects: map[string]string{originalRef: "original bytes"}}
+	store := &objectStore{objects: map[core.AudioRef]string{originalRef: "original bytes"}}
 	return servedTrack{ledger: ledger, store: store, userID: userID, trackID: trackID, originalRef: originalRef}
 }
 
@@ -87,7 +87,7 @@ func (r servedTrack) service(opts ...acquireTweak) *downloadtest.AcquisitionServ
 }
 
 type audioDeleter interface {
-	Delete(ctx context.Context, audioRef string) error
+	Delete(ctx context.Context, audioRef core.AudioRef) error
 }
 
 func deletingFrom(store audioDeleter) stageMod {

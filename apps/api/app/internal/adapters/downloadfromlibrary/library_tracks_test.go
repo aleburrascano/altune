@@ -162,7 +162,7 @@ func TestGetMapsFieldsAndReportsAMissingTrackAsErrTrackNotFound(t *testing.T) {
 	if snap.ID != track.ID() || snap.UserId != userId || snap.Title != "Title" || snap.Artist != "Artist" || snap.Album != "Album" {
 		t.Fatalf("identity fields not mapped: %+v", snap)
 	}
-	if snap.ISRC == nil || *snap.ISRC != isrc || snap.AudioRef == nil || *snap.AudioRef != "ref-1" {
+	if snap.ISRC == nil || string(*snap.ISRC) != isrc || snap.AudioRef == nil || *snap.AudioRef != "ref-1" {
 		t.Fatalf("optional fields not mapped: %+v", snap)
 	}
 	if snap.Status != music.AcquisitionReady || !snap.Streamable || snap.Version != 3 {
@@ -175,6 +175,21 @@ func TestGetMapsFieldsAndReportsAMissingTrackAsErrTrackNotFound(t *testing.T) {
 	}
 }
 
+func TestGet_LoadsAnISRCAndAnAudioRefThatNoRuleWouldAccept(t *testing.T) {
+	track, userId := newTrack(t, 3)
+	oddISRC, oddRef := " us-rc1 ", "//odd ref//"
+	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.ISRC, s.AudioRef = &oddISRC, &oddRef })
+
+	snap, err := newLibraryTracks(newFakeStore(track)).Get(t.Context(), track.ID(), userId)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if snap.ISRC == nil || string(*snap.ISRC) != oddISRC || snap.AudioRef == nil || string(*snap.AudioRef) != oddRef {
+		t.Errorf("snapshot = ISRC %v, audio ref %v, want %q and %q as stored", snap.ISRC, snap.AudioRef, oddISRC, oddRef)
+	}
+}
+
 func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	id := librarytest.NewTrackId()
 	userId := ids.NewUserId(ids.Real())
@@ -184,6 +199,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	catalogLength, storedLength := 226.0, 224.5
 	isrc, year, number := "USRC17607839", 1997, 7
 	albumArtist, genre, audioRef, sourceURL := "Bran Van 3000", "Trip hop", "ref-1", "https://example.test/a"
+	downloadISRC, downloadRef := download.ISRC(isrc), download.AudioRef(audioRef)
 	evidence := json.RawMessage(`{"k":1}`)
 	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}}
 	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{
@@ -203,8 +219,8 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
 		CatalogDuration: music.KnownTrackLength(catalogLength), CatalogMBID: &downloadMBID, CatalogExplicit: &explicit,
 		CatalogSources: []download.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
-		ISRC:           &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
-		AudioRef: &audioRef, AudioSourceURL: &sourceURL, StoredDuration: music.KnownTrackLength(storedLength), Evidence: evidence,
+		ISRC:           &downloadISRC, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
+		AudioRef: &downloadRef, AudioSourceURL: &sourceURL, StoredDuration: music.KnownTrackLength(storedLength), Evidence: evidence,
 		Status: music.AcquisitionReady, Streamable: true, Version: 9,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -608,7 +624,7 @@ func TestCompletePersistsTheResolvedISRCOnlyWhenTheTrackHasNone(t *testing.T) {
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.ISRC = tt.have })
 			store := newFakeStore(track)
 
-			err := newLibraryTracks(store).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: download.NoClaim}, download.Completion{AudioRef: "ref", ISRC: tt.got})
+			err := newLibraryTracks(store).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: userId, Number: download.NoClaim}, download.Completion{AudioRef: "ref", ISRC: download.ISRC(tt.got)})
 			if err != nil {
 				t.Fatal(err)
 			}

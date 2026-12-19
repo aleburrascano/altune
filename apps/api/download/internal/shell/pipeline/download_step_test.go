@@ -829,7 +829,7 @@ func lengthsOf(ac *pipeline.AcquisitionContext) matching.LengthPolicy {
 	return matching.NewLengthPolicy(ac.Track.CatalogDuration, ac.Identity.Duration)
 }
 
-func provenISRCOf(ac *pipeline.AcquisitionContext) (string, core.ProofSource) {
+func provenISRCOf(ac *pipeline.AcquisitionContext) (core.ISRC, core.ProofSource) {
 	return matching.ProveISRC(matching.ProofFacts{
 		CatalogISRC: ac.Track.ISRC,
 		CatalogMBID: ac.Track.CatalogMBID,
@@ -960,7 +960,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 				step := pipeline.NewSearchStep(downloadtest.PlainFinder(&downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{c, other}}))
 				ac := &pipeline.AcquisitionContext{
 					Track:   pipeline.TrackRef{ID: logTestTrack, Title: "Song", Artist: "Artist"},
-					Replace: pipeline.ReplaceState{ExcludeKeys: []string{sourcekey.Of(c.URL)}},
+					Replace: pipeline.ReplaceState{ExcludeKeys: []core.SourceKey{sourcekey.Of(c.URL)}},
 				}
 				_, _ = step.Execute(ctx, ac, pipeline.PipelineStart{})
 			},

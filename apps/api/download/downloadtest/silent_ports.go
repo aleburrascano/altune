@@ -22,7 +22,7 @@ type silentAudioRefLookup struct{}
 
 func SilentAudioRefLookup() ports.AudioRefLookup { return silentAudioRefLookup{} }
 
-func (silentAudioRefLookup) AudioRefInUse(context.Context, string, ids.TrackId) (bool, error) {
+func (silentAudioRefLookup) AudioRefInUse(context.Context, core.AudioRef, ids.TrackId) (bool, error) {
 	return false, nil
 }
 

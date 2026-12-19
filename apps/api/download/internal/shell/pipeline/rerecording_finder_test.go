@@ -73,7 +73,7 @@ func itsOnlyLoveWork() *stubRerecordingLookup {
 	}
 	details[itsOnlyLoveClassi] = core.RecordingDetail{
 		MBID: itsOnlyLoveClassi, Title: "It’s Only Love (classic version)", ArtistIDs: []core.MBID{bryanAdams},
-		ISRCs: []string{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25", Releases: official("It’s Only Love", "2025-04-25"),
+		ISRCs: []core.ISRC{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25", Releases: official("It’s Only Love", "2025-04-25"),
 	}
 	return &stubRerecordingLookup{work: work, details: details}
 }
@@ -117,7 +117,7 @@ func onlyRecording(rec core.WorkRecording, detail core.RecordingDetail) *stubRer
 func laterClassic(mbid, title, disambiguation, artist string) (core.WorkRecording, core.RecordingDetail) {
 	rec := core.WorkRecording{MBID: core.MBID(mbid), Title: title, Disambiguation: disambiguation, ArtistIDs: []core.MBID{core.MBID(artist)}}
 	detail := core.RecordingDetail{
-		MBID: core.MBID(mbid), Title: title, ArtistIDs: []core.MBID{core.MBID(artist)}, ISRCs: []string{"IETLH2500099"},
+		MBID: core.MBID(mbid), Title: title, ArtistIDs: []core.MBID{core.MBID(artist)}, ISRCs: []core.ISRC{"IETLH2500099"},
 		FirstReleaseDate: "2025-04-25", Releases: official("Classic", "2025-04-25"),
 	}
 	return rec, detail

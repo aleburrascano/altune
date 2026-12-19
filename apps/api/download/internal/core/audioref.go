@@ -19,25 +19,30 @@ type AudioRefParts struct {
 	Title  string
 }
 
-func StagedReplace(canonical, attemptID string) string {
-	ext := path.Ext(canonical)
-	return strings.TrimSuffix(canonical, ext) + ".replace-" + attemptID + ext
+func StagedReplace(canonical AudioRef, attemptID string) AudioRef {
+	base, ext := splitExt(canonical)
+	return AudioRef(base + ".replace-" + attemptID + ext)
 }
 
-func TrackScoped(canonical string, trackID ids.TrackId) string {
-	ext := path.Ext(canonical)
-	return strings.TrimSuffix(canonical, ext) + "." + trackID.String() + ext
+func TrackScoped(canonical AudioRef, trackID ids.TrackId) AudioRef {
+	base, ext := splitExt(canonical)
+	return AudioRef(base + "." + trackID.String() + ext)
 }
 
-func NewAudioRef(names AudioRefParts, tempPath string) string {
+func splitExt(ref AudioRef) (base, ext string) {
+	ext = path.Ext(string(ref))
+	return strings.TrimSuffix(string(ref), ext), ext
+}
+
+func NewAudioRef(names AudioRefParts, tempPath string) AudioRef {
 	return build(names, tempPath, normalizePathComponent)
 }
 
-func LegacyAudioRef(names AudioRefParts, tempPath string) string {
+func LegacyAudioRef(names AudioRefParts, tempPath string) AudioRef {
 	return build(names, tempPath, sanitizePathComponent)
 }
 
-func build(names AudioRefParts, tempPath string, segment func(string) string) string {
+func build(names AudioRefParts, tempPath string, segment func(string) string) AudioRef {
 	artist := segment(names.Artist)
 	album := names.Album
 	if album == "" {
@@ -50,7 +55,7 @@ func build(names AudioRefParts, tempPath string, segment func(string) string) st
 	if ext == "" {
 		ext = ".mp3"
 	}
-	return strings.Join([]string{names.UserID.String(), artist, album, title + ext}, "/")
+	return AudioRef(strings.Join([]string{names.UserID.String(), artist, album, title + ext}, "/"))
 }
 
 func normalizePathComponent(s string) string {

@@ -64,7 +64,7 @@ func TestRecordingByMBID_CarriesEveryFactAcrossTheDiscoveryBoundary(t *testing.T
 
 	want := download.RecordingFacts{
 		MBID: cureLiveMBID, Title: "Boys Don’t Cry", Disambiguation: "live, 1991-03-03: The Limehouse, London, UK",
-		Artists: []string{"The Cure"}, ISRCs: []string{"GBAAA8000001"}, Duration: music.KnownTrackLength(187),
+		Artists: []string{"The Cure"}, ISRCs: []download.ISRC{"GBAAA8000001"}, Duration: music.KnownTrackLength(187),
 	}
 	if err != nil || !found || !reflect.DeepEqual(facts, want) || mb.asked != cureLiveMBID {
 		t.Errorf("facts %+v found %v err %v asked %q; want %+v", facts, found, err, mb.asked, want)
@@ -99,7 +99,7 @@ func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 
 	want := download.RecordingDetail{
 		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []download.MBID{"bryan-adams"},
-		ISRCs: []string{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25",
+		ISRCs: []download.ISRC{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25",
 		Releases: []download.RecordingRelease{{Title: "It’s Only Love", Date: "2025-04-25", IsOfficial: true}, {Title: "Promo", Date: "2025-04-01"}},
 	}
 	if err != nil || !found || !reflect.DeepEqual(got, want) || mb.asked != "classic" {

@@ -137,7 +137,7 @@ func (s *ReplaceService) configureExclusion(ctx context.Context, ac *Acquisition
 	return requireCurrentFileFact(track, currentKey)
 }
 
-func requireCurrentFileFact(track *core.TrackSnapshot, currentKey string) error {
+func requireCurrentFileFact(track *core.TrackSnapshot, currentKey core.SourceKey) error {
 	if currentKey != "" || track.StoredDuration.Known() {
 		return nil
 	}

@@ -58,7 +58,7 @@ type JobReporter interface {
 
 type SourceDecision struct {
 	Confidence      float64
-	SourceKey       string
+	SourceKey       SourceKey
 	TargetSeconds   float64
 	MeasuredSeconds float64
 }
@@ -136,7 +136,7 @@ type AcquisitionOutcome struct {
 	Run             int
 	Provenance      string
 	Confidence      float64
-	SourceKey       string
+	SourceKey       SourceKey
 	TargetSeconds   float64
 	MeasuredSeconds float64
 }

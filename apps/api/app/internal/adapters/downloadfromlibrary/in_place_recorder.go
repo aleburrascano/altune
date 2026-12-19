@@ -23,7 +23,7 @@ func NewInPlaceVerdicts(verdicts VerdictStore) *InPlaceVerdicts {
 }
 
 func (r *InPlaceVerdicts) RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record download.InPlaceRecord) (bool, error) {
-	recorded, err := r.verdicts.RecordInPlaceVerdict(ctx, trackID, record.AudioRef, library.InPlaceVerdict{
+	recorded, err := r.verdicts.RecordInPlaceVerdict(ctx, trackID, string(record.AudioRef), library.InPlaceVerdict{
 		Verdict:            record.Verdict,
 		Score:              record.Score,
 		Grade:              record.Grade,

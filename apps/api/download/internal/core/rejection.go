@@ -9,13 +9,13 @@ type RejectionBasis struct {
 
 type CandidateRejectionRecord struct {
 	TrackID   ids.TrackId
-	SourceKey string
+	SourceKey SourceKey
 	Reason    string
 	Detail    string
 	Basis     RejectionBasis
 }
 
 type PriorRejection struct {
-	SourceKey string
+	SourceKey SourceKey
 	Basis     *RejectionBasis
 }

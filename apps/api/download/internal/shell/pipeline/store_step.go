@@ -108,8 +108,8 @@ func (s *StoreStep) Execute(ctx context.Context, ac *AcquisitionContext, tagged 
 	return AfterStore(tagged), nil
 }
 
-func (s *StoreStep) refFor(ctx context.Context, ac *AcquisitionContext) string {
-	audioRef := s.keyPrefix + BuildAudioRef(ac.Track, ac.TempPath)
+func (s *StoreStep) refFor(ctx context.Context, ac *AcquisitionContext) core.AudioRef {
+	audioRef := core.AudioRef(s.keyPrefix) + BuildAudioRef(ac.Track, ac.TempPath)
 	if ac.Replace.PreservedRef != "" {
 		return core.StagedReplace(audioRef, s.attemptID())
 	}
@@ -149,7 +149,7 @@ func (s *StoreStep) Rollback(ctx context.Context, ac *AcquisitionContext) error 
 	return err
 }
 
-func (s *StoreStep) queueOrphan(ctx context.Context, audioRef string) {
+func (s *StoreStep) queueOrphan(ctx context.Context, audioRef core.AudioRef) {
 	s.orphans.add(ctx, core.OrphanedAudio{AudioRef: audioRef, UserId: s.userID, TrackId: s.ownTrackID})
 }
 
@@ -161,7 +161,7 @@ const (
 	refUsageUnknown
 )
 
-func (s *StoreStep) usageByOthers(ctx context.Context, audioRef string) refUsage {
+func (s *StoreStep) usageByOthers(ctx context.Context, audioRef core.AudioRef) refUsage {
 	inUse, err := s.trackRefs.AudioRefInUse(ctx, audioRef, s.ownTrackID)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.audio_usage_unknown",
@@ -174,7 +174,7 @@ func (s *StoreStep) usageByOthers(ctx context.Context, audioRef string) refUsage
 	return refUnused
 }
 
-func (s *StoreStep) deleteWithRetry(ctx context.Context, audioRef string) error {
+func (s *StoreStep) deleteWithRetry(ctx context.Context, audioRef core.AudioRef) error {
 	var err error
 	for attempt := 1; attempt <= s.deleteTries; attempt++ {
 		if err = s.audioStore.Delete(ctx, audioRef); err == nil {

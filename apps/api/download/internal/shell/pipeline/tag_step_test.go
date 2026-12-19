@@ -59,7 +59,7 @@ func acquireStaged(t *testing.T, track core.TrackSnapshot, source ports.AudioSou
 func acquireVerified(t *testing.T, track core.TrackSnapshot, source ports.AudioSource, wiring pipeline.VerificationPorts, stages pipeline.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
 	t.Helper()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: &objectStore{objects: map[string]string{}}, Workspace: scratchfiles.New(), Verification: wiring, Stages: stages}, tweakedAcquireSettings(opts))
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: &objectStore{objects: map[core.AudioRef]string{}}, Workspace: scratchfiles.New(), Verification: wiring, Stages: stages}, tweakedAcquireSettings(opts))
 	return ledger, errtest.Surface(svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}))
 }
 
@@ -172,7 +172,7 @@ func TestExecute_EmbedsOnlyTheProvenISRC(t *testing.T) {
 		ledger, err := acquireVerified(t, track, downloadtest.FreshAudioSource{}, resolving(resolved, downloadtest.VerificationPorts()), noStages(taggedBy(tagger)))
 
 		requireReady(t, ledger, track.ID, err)
-		if _, tags := tagger.calls(); len(tags) != 1 || tags[0].ISRC != tc.want {
+		if _, tags := tagger.calls(); len(tags) != 1 || string(tags[0].ISRC) != tc.want {
 			t.Errorf("%s: tags = %+v, want one call with ISRC %q", name, tags, tc.want)
 		}
 	}

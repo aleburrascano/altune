@@ -88,7 +88,7 @@ type stubISRCLookup struct {
 	calls      int
 }
 
-func (s *stubISRCLookup) RecordingsByISRC(context.Context, string) ([]core.ISRCRecording, error) {
+func (s *stubISRCLookup) RecordingsByISRC(context.Context, core.ISRC) ([]core.ISRCRecording, error) {
 	s.calls++
 	return s.recordings, s.err
 }
@@ -623,7 +623,7 @@ func TestResolve_AnotherVersionIsNotTheSavedSong(t *testing.T) {
 		return identity
 	}
 
-	if got := resolve(acoustic, studio); got.ISRC != studio.ISRC || got.MBID != core.MBID(studio.RecordingMBID) {
+	if got := resolve(acoustic, studio); string(got.ISRC) != studio.ISRC || got.MBID != core.MBID(studio.RecordingMBID) {
 		t.Fatalf("resolved %+v, want the studio recording", got)
 	}
 	if got := resolve(acoustic); got.MBID != "" || got.ISRC != "" {
@@ -758,7 +758,7 @@ func TestResolve_SearchAgreeingWithThePinKeepsItsSourcesAndLogsNoDisagreement(t 
 
 func TestResolve_PinnedRecordingWithOneISRCAnchorsTheReferenceSet(t *testing.T) {
 	facts := cureStudioFacts
-	facts.ISRCs = []string{"GBAAA8000001"}
+	facts.ISRCs = []core.ISRC{"GBAAA8000001"}
 	authority := &stubISRCLookup{recordings: []core.ISRCRecording{
 		{MBID: "greatest-hits-sibling", Duration: music.KnownTrackLength(157)}, {MBID: cureStudioMBID, Duration: music.KnownTrackLength(157)},
 	}}
@@ -777,7 +777,7 @@ func TestResolve_PinnedRecordingWithOneISRCAnchorsTheReferenceSet(t *testing.T) 
 
 func TestResolve_PinnedRecordingWithSeveralISRCsLeavesTheISRCEmpty(t *testing.T) {
 	facts := cureStudioFacts
-	facts.ISRCs = []string{"GBAAA8000001", "GBAAA8000002"}
+	facts.ISRCs = []core.ISRC{"GBAAA8000001", "GBAAA8000002"}
 	authority := &stubISRCLookup{recordings: []core.ISRCRecording{{MBID: "other"}}}
 	lookup := &stubRecordingLookup{facts: map[string]core.RecordingFacts{cureStudioMBID: facts}}
 	resolver := newResolver(t, stubSearcher{}, lookups{recording: lookup, isrc: authority})

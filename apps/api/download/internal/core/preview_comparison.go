@@ -1,7 +1,7 @@
 package core
 
 type PreviewTarget struct {
-	ISRC    string
+	ISRC    ISRC
 	Sources []CatalogSource
 }
 

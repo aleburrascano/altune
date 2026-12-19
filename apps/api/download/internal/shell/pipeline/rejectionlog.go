@@ -26,7 +26,7 @@ const (
 
 type RejectionEntry struct {
 	URL        string
-	SourceKey  string
+	SourceKey  core.SourceKey
 	Title      string
 	Source     core.SourceName
 	Stage      RejectionStage
@@ -70,7 +70,7 @@ func finalStages(entries []RejectionEntry) map[string]RejectionStage {
 
 func candidateKey(i int, e RejectionEntry) string {
 	if e.SourceKey != "" {
-		return e.SourceKey
+		return string(e.SourceKey)
 	}
 	if e.URL != "" {
 		return e.URL

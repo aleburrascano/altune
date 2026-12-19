@@ -25,7 +25,7 @@ import (
 func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 	track := pendingBlindingLights()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	store := &objectStore{objects: map[string]string{}}
+	store := &objectStore{objects: map[core.AudioRef]string{}}
 	svc := mustAcquisitionServices(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store,
 		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
@@ -306,7 +306,7 @@ func (deletedTrackLedger) Fail(context.Context, core.TrackClaim, string) error {
 func TestExecute_ATrackDeletedAtTheCommitEndsTheRunAsALostLeaseWithNoErrorAndNoFailureEvent(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelInfo)
 	track, published := pendingBlindingLights(), &publisher{}
-	store := &objectStore{objects: map[string]string{}}
+	store := &objectStore{objects: map[core.AudioRef]string{}}
 	stages := noStages()
 	stages.Events = published
 	svc := mustAcquisitionServices(deletedTrackLedger{memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})}, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}),

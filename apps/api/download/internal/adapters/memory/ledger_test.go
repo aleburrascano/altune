@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	servingRef = "u/the weeknd/blinding lights.mp3"
-	freshRef   = "u/the weeknd/blinding lights (2).mp3"
+	servingRef core.AudioRef = "u/the weeknd/blinding lights.mp3"
+	freshRef   core.AudioRef = "u/the weeknd/blinding lights (2).mp3"
 )
 
 func pendingTrack() memory.LedgerTrack {
@@ -69,7 +69,7 @@ func TestLedger_GetReturnsTheSeededTrackToItsOwnerOnly(t *testing.T) {
 
 func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing.T) {
 	track := pendingTrack()
-	track.RejectedSourceKeys = []string{"youtube:a"}
+	track.RejectedSourceKeys = []core.SourceKey{"youtube:a"}
 	track.CatalogSources = []core.CatalogSource{{Provider: "deezer", ExternalID: "1"}}
 	track.Evidence = json.RawMessage(`{"grade":"a"}`)
 	ledger := memory.NewLedger(track)
@@ -88,7 +88,7 @@ func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing
 
 func everyOptional(track *memory.LedgerTrack) []any {
 	mbid, explicit := core.MBID("mbid"), true
-	isrc, year, number, albumArtist, genre, ref, url := "ISRC", 2020, 3, "The Weeknd", "pop", servingRef, "https://youtu.be/a"
+	isrc, year, number, albumArtist, genre, ref, url := core.ISRC("ISRC"), 2020, 3, "The Weeknd", "pop", servingRef, "https://youtu.be/a"
 	track.CatalogMBID, track.CatalogExplicit = &mbid, &explicit
 	track.ISRC, track.Year, track.TrackNumber, track.AlbumArtist = &isrc, &year, &number, &albumArtist
 	track.Genre, track.AudioRef, track.AudioSourceURL = &genre, &ref, &url
@@ -131,12 +131,12 @@ func TestLedger_TrackReportsAnUnknownTrackAsMissing(t *testing.T) {
 
 func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarries(t *testing.T) {
 	track := pendingTrack()
-	track.RejectedSourceKeys = []string{"youtube:old"}
+	track.RejectedSourceKeys = []core.SourceKey{"youtube:old"}
 	ledger := memory.NewLedger(track)
 
 	requireNoError(t, ledger.Complete(t.Context(), unclaimed(track), core.Completion{
 		AudioRef: servingRef, Duration: trackLength(t, 201.5), ISRC: "USUG11904206", Provenance: music.ProvenanceVerified,
-		RejectedSourceKeys: []string{"youtube:old", "youtube:new", ""}, SourceURL: "https://music.youtube.com/watch?v=a",
+		RejectedSourceKeys: []core.SourceKey{"youtube:old", "youtube:new", ""}, SourceURL: "https://music.youtube.com/watch?v=a",
 		Confidence: 0.9, Evidence: json.RawMessage(`{"grade":"a"}`),
 	}))
 
@@ -150,7 +150,7 @@ func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarrie
 	if got.Provenance != music.ProvenanceVerified || got.Confidence != 0.9 || string(got.Evidence) != `{"grade":"a"}` {
 		t.Errorf("provenance, confidence, evidence = %q, %v, %s", got.Provenance, got.Confidence, got.Evidence)
 	}
-	if !slices.Equal(got.RejectedSourceKeys, []string{"youtube:old", "youtube:new"}) {
+	if !slices.Equal(got.RejectedSourceKeys, []core.SourceKey{"youtube:old", "youtube:new"}) {
 		t.Errorf("rejected keys = %v, want each non-empty key once", got.RejectedSourceKeys)
 	}
 	if got.AudioSourceURL == nil || *got.AudioSourceURL != "https://music.youtube.com/watch?v=a" {
@@ -160,7 +160,7 @@ func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarrie
 
 func TestLedger_CompleteLeavesWhatTheCompletionDoesNotCarry(t *testing.T) {
 	track := pendingTrack()
-	isrc, url, stored := "GBAAA8000001", "https://www.youtube.com/watch?v=kept", trackLength(t, 180)
+	isrc, url, stored := core.ISRC("GBAAA8000001"), "https://www.youtube.com/watch?v=kept", trackLength(t, 180)
 	track.ISRC, track.AudioSourceURL, track.StoredDuration = &isrc, &url, stored
 	track.Provenance, track.Confidence, track.Evidence = music.ProvenanceCorroborated, 0.4, json.RawMessage(`{"grade":"b"}`)
 	ledger := memory.NewLedger(track)
@@ -194,7 +194,7 @@ func TestLedger_ACompletionLengthAtTheCatalogsCapIsStored(t *testing.T) {
 
 func TestLedger_CompleteAdoptsTheISRCWhenTheTrackHasAnEmptyOne(t *testing.T) {
 	track := pendingTrack()
-	empty := ""
+	empty := core.ISRC("")
 	track.ISRC = &empty
 	ledger := memory.NewLedger(track)
 
@@ -273,7 +273,7 @@ func TestLedger_CompleteNeedsAnAudioRef(t *testing.T) {
 
 func TestLedger_ARelabelStoresTheRecordingActuallyStored(t *testing.T) {
 	track := pendingTrack()
-	isrc, year := "OLD000000001", 2019
+	isrc, year := core.ISRC("OLD000000001"), 2019
 	track.ISRC, track.Year, track.CatalogDuration = &isrc, &year, trackLength(t, 200)
 	ledger := memory.NewLedger(track)
 
@@ -292,7 +292,7 @@ func TestLedger_ARelabelStoresTheRecordingActuallyStored(t *testing.T) {
 
 func TestLedger_ARelabelWithoutOptionalsClearsThemAndTakesTheResolvedISRC(t *testing.T) {
 	track := pendingTrack()
-	isrc, year := "OLD000000001", 2019
+	isrc, year := core.ISRC("OLD000000001"), 2019
 	track.ISRC, track.Year, track.CatalogDuration = &isrc, &year, trackLength(t, 200)
 	ledger := memory.NewLedger(track)
 
@@ -491,9 +491,9 @@ func TestLedger_FailDropsAFileThePendingTrackStillPointedAtAndNeedsAReason(t *te
 func TestLedger_TheRejectedSourceKeysKeepTheNewestTwentyFive(t *testing.T) {
 	track := pendingTrack()
 	ledger := memory.NewLedger(track)
-	var keys []string
+	var keys []core.SourceKey
 	for i := range 26 {
-		keys = append(keys, fmt.Sprintf("youtube:%02d", i))
+		keys = append(keys, core.SourceKey(fmt.Sprintf("youtube:%02d", i)))
 	}
 
 	requireNoError(t, ledger.Complete(t.Context(), unclaimed(track), core.Completion{AudioRef: servingRef, RejectedSourceKeys: keys}))
@@ -506,11 +506,11 @@ func TestLedger_TheRejectedSourceKeysKeepTheNewestTwentyFive(t *testing.T) {
 func TestLedger_AKeyPushedOutOfTheRejectedSourceKeysCanBeRejectedAgainInTheSameCompletion(t *testing.T) {
 	track := pendingTrack()
 	for i := range 25 {
-		track.RejectedSourceKeys = append(track.RejectedSourceKeys, fmt.Sprintf("youtube:%02d", i))
+		track.RejectedSourceKeys = append(track.RejectedSourceKeys, core.SourceKey(fmt.Sprintf("youtube:%02d", i)))
 	}
 	ledger := memory.NewLedger(track)
 
-	requireNoError(t, ledger.Complete(t.Context(), unclaimed(track), core.Completion{AudioRef: servingRef, RejectedSourceKeys: []string{"youtube:new", "youtube:00"}}))
+	requireNoError(t, ledger.Complete(t.Context(), unclaimed(track), core.Completion{AudioRef: servingRef, RejectedSourceKeys: []core.SourceKey{"youtube:new", "youtube:00"}}))
 
 	want := append(slices.Clone(track.RejectedSourceKeys[2:]), "youtube:new", "youtube:00")
 	if got := committed(t, ledger, track.ID).RejectedSourceKeys; !slices.Equal(got, want) {

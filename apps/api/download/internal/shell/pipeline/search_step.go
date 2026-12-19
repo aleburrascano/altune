@@ -95,7 +95,7 @@ func findRequestFor(ac *AcquisitionContext) core.FindRequest {
 	}
 }
 
-func searchHintISRC(ac *AcquisitionContext) string {
+func searchHintISRC(ac *AcquisitionContext) core.ISRC {
 	if ac.Track.ISRC != "" {
 		return ac.Track.ISRC
 	}

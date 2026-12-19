@@ -143,7 +143,7 @@ func TestExecuteReplace_FailedRollbackDeleteIsQueuedForTheSweep(t *testing.T) {
 }
 
 func TestDirectDeleteOrphans_DeleteTheRefAtOnceWhateverTheGrace(t *testing.T) {
-	store := &objectStore{objects: map[string]string{"u/old.mp3": "old bytes"}}
+	store := &objectStore{objects: map[core.AudioRef]string{"u/old.mp3": "old bytes"}}
 	recorder := pipeline.MustDirectDeleteOrphans(store)
 
 	err := recorder.RecordOrphanedAudio(t.Context(), core.OrphanedAudio{AudioRef: "u/old.mp3", NotBefore: clock.Now().Add(time.Hour)})
@@ -154,7 +154,7 @@ func TestDirectDeleteOrphans_DeleteTheRefAtOnceWhateverTheGrace(t *testing.T) {
 }
 
 func TestDirectDeleteOrphans_SurfacesAFailedDelete(t *testing.T) {
-	store := &objectStore{objects: map[string]string{"u/old.mp3": "old bytes"}, deleteErr: errors.New("down")}
+	store := &objectStore{objects: map[core.AudioRef]string{"u/old.mp3": "old bytes"}, deleteErr: errors.New("down")}
 
 	err := pipeline.MustDirectDeleteOrphans(store).RecordOrphanedAudio(t.Context(), core.OrphanedAudio{AudioRef: "u/old.mp3"})
 
@@ -166,7 +166,7 @@ func TestDirectDeleteOrphans_SurfacesAFailedDelete(t *testing.T) {
 func TestStoreRollback_ExhaustedDeleteQueuesTheOrphan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userID, trackID := ids.NewUserId(ids.Real()), ids.NewTrackId()
-		store := &objectStore{objects: map[string]string{"u/new.mp3": "new bytes"}, deleteErr: errors.New("down")}
+		store := &objectStore{objects: map[core.AudioRef]string{"u/new.mp3": "new bytes"}, deleteErr: errors.New("down")}
 		queue := &recordingOrphanQueue{}
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, memory.NewLedger(),
 			withTestStoreOwner(userID, trackID))
@@ -185,12 +185,12 @@ func TestStoreRollback_ExhaustedDeleteQueuesTheOrphan(t *testing.T) {
 func TestStoreRollback_SharedRefIsNeverQueued(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userID, own := ids.NewUserId(ids.Real()), ids.NewTrackId()
-		sharedRef := "u/shared.mp3"
+		sharedRef := core.AudioRef("u/shared.mp3")
 		refs := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 			ID: ids.NewTrackId(), UserId: userID, Status: core.TrackReady, Streamable: true, AudioRef: &sharedRef,
 		}})
 		queue := &recordingOrphanQueue{}
-		store := &objectStore{objects: map[string]string{}, deleteErr: errors.New("down")}
+		store := &objectStore{objects: map[core.AudioRef]string{}, deleteErr: errors.New("down")}
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, refs, withTestStoreOwner(userID, own))
 
 		if err := step.Rollback(t.Context(), &pipeline.AcquisitionContext{AudioRef: sharedRef}); err != nil {

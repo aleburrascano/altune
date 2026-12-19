@@ -114,7 +114,7 @@ func rejectionAwareReason(ctx context.Context, trackId ids.TrackId, err error, a
 	return music.JoinFailureReason(failureCode(err), summary)
 }
 
-func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, trackId ids.TrackId, audioRef string) {
+func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, trackId ids.TrackId, audioRef core.AudioRef) {
 	slog.InfoContext(ctx, "track_acquisition_completed",
 		logging.KeyTrackID, trackId.String(),
 		"audio_ref", audioRef,

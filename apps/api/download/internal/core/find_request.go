@@ -6,7 +6,7 @@ type FindRequest struct {
 	Title    string
 	Artist   string
 	Album    string
-	ISRC     string
+	ISRC     ISRC
 	Duration music.TrackLength
 	Identity ResolvedRecording
 

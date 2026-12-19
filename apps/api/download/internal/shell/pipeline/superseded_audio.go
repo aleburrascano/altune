@@ -36,7 +36,7 @@ func (a supersededAudio) release(ctx context.Context, userId ids.UserId, trackId
 	a.handToRecorder(delCtx, userId, trackId, old)
 }
 
-func (a supersededAudio) handToRecorder(ctx context.Context, userId ids.UserId, trackId ids.TrackId, old string) {
+func (a supersededAudio) handToRecorder(ctx context.Context, userId ids.UserId, trackId ids.TrackId, old core.AudioRef) {
 	queued := a.orphans.add(ctx, core.OrphanedAudio{
 		AudioRef:  old,
 		UserId:    userId,
@@ -50,7 +50,7 @@ func (a supersededAudio) handToRecorder(ctx context.Context, userId ids.UserId, 
 		logging.KeyTrackID, trackId.String(), "audio_ref", old, "grace", a.grace.String())
 }
 
-func (a supersededAudio) servedByAnotherTrack(ctx context.Context, trackId ids.TrackId, audioRef string) bool {
+func (a supersededAudio) servedByAnotherTrack(ctx context.Context, trackId ids.TrackId, audioRef core.AudioRef) bool {
 	inUse, err := a.ledger.AudioRefInUse(ctx, audioRef, trackId)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.replace_audio_usage_unknown",

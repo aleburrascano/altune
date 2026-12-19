@@ -103,7 +103,7 @@ func (s *pipeline) runAcquisition(ctx context.Context, ac *AcquisitionContext) e
 }
 
 func reportDecision(ac *AcquisitionContext) {
-	var key string
+	var key core.SourceKey
 	if ac.Selected != nil {
 		key = ac.Selected.SourceKey
 	}
@@ -143,10 +143,10 @@ func buildTrackRef(track *core.TrackSnapshot) TrackRef {
 	}
 }
 
-func mergeSourceKeys(existing []string, add ...string) []string {
-	merged := make([]string, 0, len(existing)+len(add))
-	seen := make(map[string]bool, len(existing)+len(add))
-	for _, key := range append(append([]string{}, existing...), add...) {
+func mergeSourceKeys(existing []core.SourceKey, add ...core.SourceKey) []core.SourceKey {
+	merged := make([]core.SourceKey, 0, len(existing)+len(add))
+	seen := make(map[core.SourceKey]bool, len(existing)+len(add))
+	for _, key := range append(append([]core.SourceKey{}, existing...), add...) {
 		if key == "" || seen[key] {
 			continue
 		}

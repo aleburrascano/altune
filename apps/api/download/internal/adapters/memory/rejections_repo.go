@@ -5,16 +5,16 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"cmp"
 	"context"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 )
 
 type rejectionKey struct {
 	track  string
-	source string
+	source core.SourceKey
 }
 
 type rejectionRow struct {
@@ -121,6 +121,6 @@ func (r *RejectionRepo) Active(ctx context.Context, trackID ids.TrackId, since t
 			active = append(active, core.PriorRejection{SourceKey: key.source, Basis: row.basis})
 		}
 	}
-	slices.SortFunc(active, func(a, b core.PriorRejection) int { return strings.Compare(a.SourceKey, b.SourceKey) })
+	slices.SortFunc(active, func(a, b core.PriorRejection) int { return cmp.Compare(a.SourceKey, b.SourceKey) })
 	return active, nil
 }

@@ -26,7 +26,7 @@ type trackRow struct {
 	UserId ids.UserId
 }
 
-func insertTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, status, audioRef string, availableAt *time.Time) trackRow {
+func insertTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, status string, audioRef download.AudioRef, availableAt *time.Time) trackRow {
 	t.Helper()
 	track := trackRow{ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real())}
 	_, err := pool.Exec(ctx,

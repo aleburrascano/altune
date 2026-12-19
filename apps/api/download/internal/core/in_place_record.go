@@ -1,7 +1,7 @@
 package core
 
 type InPlaceRecord struct {
-	AudioRef           string
+	AudioRef           AudioRef
 	Generation         int
 	Verdict            string
 	Basis              string

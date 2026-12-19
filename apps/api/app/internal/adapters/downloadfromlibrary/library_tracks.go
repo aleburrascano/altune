@@ -60,8 +60,8 @@ func NewLibraryTracks(d Deps) *LibraryTracks {
 	return &LibraryTracks{store: d.Store, now: d.Now, source: d.IDs, outbox: d.Outbox}
 }
 
-func (l *LibraryTracks) AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID ids.TrackId) (bool, error) {
-	r0, err := l.store.AudioRefInUse(ctx, audioRef, excludeTrackID)
+func (l *LibraryTracks) AudioRefInUse(ctx context.Context, audioRef download.AudioRef, excludeTrackID ids.TrackId) (bool, error) {
+	r0, err := l.store.AudioRefInUse(ctx, string(audioRef), excludeTrackID)
 	if err != nil {
 		return r0, fmt.Errorf("audio ref in use: %w", err)
 	}
@@ -95,7 +95,7 @@ func (l *LibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.User
 
 func snapshotOf(track *library.Track) *download.TrackSnapshot {
 	snapshot := catalogFactsOf(track)
-	snapshot.AudioRef = track.AudioRef()
+	snapshot.AudioRef = textAs[download.AudioRef](track.AudioRef())
 	snapshot.AudioSourceURL = track.AudioSourceURL()
 	snapshot.StoredDuration = track.Duration()
 	snapshot.Evidence = track.AcquisitionEvidence()
@@ -113,10 +113,10 @@ func catalogFactsOf(track *library.Track) *download.TrackSnapshot {
 		Artist:          track.Artist(),
 		Album:           track.Album(),
 		CatalogDuration: track.CatalogDuration(),
-		CatalogMBID:     mbidText(track.CatalogMBID()),
+		CatalogMBID:     textAs[download.MBID](track.CatalogMBID()),
 		CatalogExplicit: track.CatalogExplicit(),
 		CatalogSources:  snapshotSources(track.CatalogSources()),
-		ISRC:            track.ISRC(),
+		ISRC:            textAs[download.ISRC](track.ISRC()),
 		Year:            track.Year(),
 		TrackNumber:     track.TrackNumber(),
 		AlbumArtist:     track.AlbumArtist(),
@@ -124,12 +124,12 @@ func catalogFactsOf(track *library.Track) *download.TrackSnapshot {
 	}
 }
 
-func mbidText(mbid *library.MBID) *download.MBID {
-	if mbid == nil {
+func textAs[To, From ~string](text *From) *To {
+	if text == nil {
 		return nil
 	}
-	text := download.MBID(*mbid)
-	return &text
+	typed := To(*text)
+	return &typed
 }
 
 func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
@@ -162,7 +162,7 @@ func (l *LibraryTracks) complete(ctx context.Context, track *library.Track, c do
 	if err := relabel(ctx, track, c.Relabel, l.now); err != nil {
 		return err
 	}
-	track.AdoptISRC(c.ISRC)
+	track.AdoptISRC(string(c.ISRC))
 	recordLengthCheck(ctx, track, c.Duration)
 	return nil
 }
@@ -180,7 +180,7 @@ func relabel(ctx context.Context, track *library.Track, given *download.TrackLab
 	if track.CatalogMBID() != nil {
 		oldMBID = string(*track.CatalogMBID())
 	}
-	if err := track.RelabelAsRecording(library.MBID(label.MBID), label.Title, label.Album, label.Year, label.ISRC, label.Duration, now); err != nil {
+	if err := track.RelabelAsRecording(library.MBID(label.MBID), label.Title, label.Album, label.Year, string(label.ISRC), label.Duration, now); err != nil {
 		return fmt.Errorf("relabel as recording: %w", err)
 	}
 	slog.InfoContext(ctx, "acquisition.track_relabelled",
@@ -205,11 +205,11 @@ func recordLengthCheck(ctx context.Context, track *library.Track, measured music
 func settleAudio(track *library.Track, c download.Completion, source ids.Source) error {
 	switch {
 	case c.ReplaceAudio:
-		if err := track.ReplaceAudio(c.AudioRef, source); err != nil {
+		if err := track.ReplaceAudio(string(c.AudioRef), source); err != nil {
 			return fmt.Errorf("replace audio: %w", err)
 		}
 	default:
-		if err := track.MarkReady(c.AudioRef, source); err != nil {
+		if err := track.MarkReady(string(c.AudioRef), source); err != nil {
 			return fmt.Errorf("mark ready: %w", err)
 		}
 	}

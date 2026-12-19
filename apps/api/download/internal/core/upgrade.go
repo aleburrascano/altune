@@ -79,7 +79,7 @@ type UpgradeSelection struct {
 }
 
 type UpgradeAttempt struct {
-	RejectedSourceKey string
+	RejectedSourceKey SourceKey
 	CountsAsTry       bool
 	Outcome           string
 }
@@ -106,7 +106,7 @@ const MaxRejectedSourceKeys = 25
 
 type UpgradeStateSnapshot struct {
 	Evidence           json.RawMessage
-	RejectedSourceKeys []string
+	RejectedSourceKeys []SourceKey
 }
 
 type EvidenceFate int
@@ -117,12 +117,12 @@ const (
 )
 
 type UpgradeSettlement struct {
-	RejectedSourceKeys []string
+	RejectedSourceKeys []SourceKey
 	Evidence           EvidenceFate
 }
 
-func AppendRejectedSourceKeys(existing, added []string) []string {
-	out := append([]string(nil), existing...)
+func AppendRejectedSourceKeys(existing, added []SourceKey) []SourceKey {
+	out := append([]SourceKey(nil), existing...)
 	for _, key := range added {
 		if key == "" || containsKey(out, key) {
 			continue
@@ -135,7 +135,7 @@ func AppendRejectedSourceKeys(existing, added []string) []string {
 	return out
 }
 
-func containsKey(keys []string, key string) bool {
+func containsKey(keys []SourceKey, key SourceKey) bool {
 	for _, existing := range keys {
 		if existing == key {
 			return true

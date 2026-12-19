@@ -40,7 +40,7 @@ ON CONFLICT (track_id, source_key) DO UPDATE
 
 type rejectionBatchKey struct {
 	trackID   ids.TrackId
-	sourceKey string
+	sourceKey core.SourceKey
 }
 
 func dedupeLastWins(recs []core.CandidateRejectionRecord) []core.CandidateRejectionRecord {
@@ -62,7 +62,7 @@ func dedupeLastWins(recs []core.CandidateRejectionRecord) []core.CandidateReject
 
 type rejectionColumns struct {
 	trackIDs        []string
-	sourceKeys      []string
+	sourceKeys      []core.SourceKey
 	reasons         []string
 	details         []string
 	expectedSeconds []float64
@@ -73,7 +73,7 @@ type rejectionColumns struct {
 func columnsOf(recs []core.CandidateRejectionRecord) rejectionColumns {
 	cols := rejectionColumns{
 		trackIDs:        make([]string, len(recs)),
-		sourceKeys:      make([]string, len(recs)),
+		sourceKeys:      make([]core.SourceKey, len(recs)),
 		reasons:         make([]string, len(recs)),
 		details:         make([]string, len(recs)),
 		expectedSeconds: make([]float64, len(recs)),
@@ -115,7 +115,7 @@ WHERE (track_uuid = $1 OR (track_uuid IS NULL AND track_id = $1::uuid::text)) AN
 ORDER BY source_key`
 
 func scanActiveRejection(row pgx.CollectableRow) (core.PriorRejection, error) {
-	var key string
+	var key core.SourceKey
 	var expectedSeconds *float64
 	var referenceMBID *string
 	if err := row.Scan(&key, &expectedSeconds, &referenceMBID); err != nil {

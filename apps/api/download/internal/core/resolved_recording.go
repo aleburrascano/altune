@@ -11,7 +11,7 @@ type ProviderRef struct {
 }
 
 type ResolvedRecording struct {
-	ISRC             string
+	ISRC             ISRC
 	MBID             MBID
 	Duration         music.TrackLength
 	Sources          []ProviderRef

@@ -198,7 +198,7 @@ func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) 
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.ID = snapshot.ID
 		s.DownloadStatus = snapshot.Status
-		s.AudioRef = snapshot.AudioRef
+		s.AudioRef = (*string)(snapshot.AudioRef)
 		s.Duration = snapshot.StoredDuration
 	})
 	if _, created, err := l.store.Add(t.Context(), track); err != nil || !created {

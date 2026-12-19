@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-const reacquireRef = "user/artist/album/song.mp3"
+const reacquireRef core.AudioRef = "user/artist/album/song.mp3"
 
 type reacquireSource struct{ finds atomic.Int32 }
 
@@ -34,13 +34,13 @@ type reacquireStore struct {
 	existsErr error
 }
 
-func (s reacquireStore) Exists(_ context.Context, audioRef string) (bool, error) {
+func (s reacquireStore) Exists(_ context.Context, audioRef core.AudioRef) (bool, error) {
 	return s.stored && audioRef == reacquireRef, s.existsErr
 }
 
-func (reacquireStore) Store(context.Context, string, string) error { return nil }
+func (reacquireStore) Store(context.Context, string, core.AudioRef) error { return nil }
 
-func (reacquireStore) Delete(context.Context, string) error { return nil }
+func (reacquireStore) Delete(context.Context, core.AudioRef) error { return nil }
 
 func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 	t.Parallel()
@@ -52,7 +52,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 	tests := []struct {
 		name        string
 		status      core.TrackStatus
-		audioRef    *string
+		audioRef    *core.AudioRef
 		streamable  bool
 		store       reacquireStore
 		writeErr    error

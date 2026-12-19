@@ -102,7 +102,7 @@ func TestProve(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			isrc, source := matching.ProveISRC(tt.facts)
-			if isrc != tt.wantISRC || source != tt.wantSource {
+			if string(isrc) != tt.wantISRC || source != tt.wantSource {
 				t.Errorf("Prove = (%q, %q), want (%q, %q)", isrc, source, tt.wantISRC, tt.wantSource)
 			}
 		})

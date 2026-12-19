@@ -2,7 +2,7 @@ package core
 
 import "fmt"
 
-func DedupeCandidatesBySourceKey(merged, results []AudioCandidate, positionByKey map[string]int) []AudioCandidate {
+func DedupeCandidatesBySourceKey(merged, results []AudioCandidate, positionByKey map[SourceKey]int) []AudioCandidate {
 	for _, c := range results {
 		if !c.HasSourceKey() {
 			continue
@@ -12,7 +12,7 @@ func DedupeCandidatesBySourceKey(merged, results []AudioCandidate, positionByKey
 	return merged
 }
 
-func mergeCandidate(merged []AudioCandidate, c AudioCandidate, positionByKey map[string]int) []AudioCandidate {
+func mergeCandidate(merged []AudioCandidate, c AudioCandidate, positionByKey map[SourceKey]int) []AudioCandidate {
 	position, isDuplicate := positionByKey[c.SourceKey]
 	if !isDuplicate {
 		positionByKey[c.SourceKey] = len(merged)
@@ -38,7 +38,7 @@ func CollectCandidates(searches CandidateSearches) ([]AudioCandidate, error) {
 }
 
 func CollectCandidatesReportingOutage(searches CandidateSearches) (merged []AudioCandidate, outage, err error) {
-	positionByKey := make(map[string]int)
+	positionByKey := make(map[SourceKey]int)
 	var failed searchErrors
 
 	for i := 0; i < searches.Count; i++ {

@@ -16,7 +16,7 @@ func NewOrphanedAudioRecorder(q library.OrphanedAudioRecorder) *OrphanedAudioRec
 
 func (r *OrphanedAudioRecorder) RecordOrphanedAudio(ctx context.Context, orphan download.OrphanedAudio) error {
 	return r.queue.RecordOrphanedAudio(ctx, library.OrphanedAudio{
-		AudioRef:  orphan.AudioRef,
+		AudioRef:  string(orphan.AudioRef),
 		UserId:    orphan.UserId,
 		TrackId:   orphan.TrackId,
 		NotBefore: orphan.NotBefore,

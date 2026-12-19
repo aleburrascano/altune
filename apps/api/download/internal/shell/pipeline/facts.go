@@ -38,7 +38,7 @@ func (f pipelineFacts) eventsFor(ctx context.Context, ac *AcquisitionContext, ev
 	base := core.PipelineEvent{
 		UserID:      ac.Job.UserID,
 		TrackID:     ac.Job.TrackID,
-		Subject:     ac.AudioRef,
+		Subject:     string(ac.AudioRef),
 		Correlation: logging.CorrelationIDFromContext(ctx),
 		OccurredAt:  f.writtenAt(),
 	}

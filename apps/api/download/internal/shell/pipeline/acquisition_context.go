@@ -25,7 +25,7 @@ type AcquisitionContext struct {
 	Selected          *core.AudioCandidate
 	TempPath          string
 	TempDir           string
-	AudioRef          string
+	AudioRef          core.AudioRef
 	ProbedDuration    music.TrackLength
 	DurationVerified  bool
 	IdentityVerified  bool
@@ -67,8 +67,8 @@ type AttemptedCandidate struct {
 }
 
 type ReplaceState struct {
-	ExcludeKeys         []string
-	PreservedRef        string
+	ExcludeKeys         []core.SourceKey
+	PreservedRef        core.AudioRef
 	StoredFingerprintID core.FingerprintID
 	Gate                matching.ReplacementGate
 
@@ -81,7 +81,7 @@ type TrackRef struct {
 	Title       string
 	Artist      string
 	Album       string
-	ISRC        string
+	ISRC        core.ISRC
 	Year        int
 	TrackNumber int
 	AlbumArtist string
@@ -169,7 +169,7 @@ func (ac *AcquisitionContext) gradeFor(kind core.SourceKind) core.Grade {
 	return core.GradeOf(matching.FingerprintOf(ac.Verdict.Kind), ac.Provenance(), kind)
 }
 
-func (ac *AcquisitionContext) provenISRC() (string, core.ProofSource) {
+func (ac *AcquisitionContext) provenISRC() (core.ISRC, core.ProofSource) {
 	return matching.ProveISRC(matching.ProofFacts{
 		CatalogISRC: ac.Track.ISRC,
 		CatalogMBID: ac.Track.CatalogMBID,
@@ -226,7 +226,7 @@ func (ac *AcquisitionContext) refetchesCurrentSource() bool {
 	return ac.Replace.Gate.RefetchesCurrentSource()
 }
 
-func (ac *AcquisitionContext) preserveCurrentAudio(track *core.TrackSnapshot, currentKey string) {
+func (ac *AcquisitionContext) preserveCurrentAudio(track *core.TrackSnapshot, currentKey core.SourceKey) {
 	ac.Replace.PreservedRef = deref(track.AudioRef)
 	ac.Track.AudioSourceURL = ""
 	if !ac.refetchesCurrentSource() {
@@ -321,7 +321,7 @@ func (t TrackRef) RecordingIdentity() music.RecordingIdentity {
 		Artist:          t.Artist,
 		Album:           t.Album,
 		Year:            t.Year,
-		ISRC:            t.ISRC,
+		ISRC:            string(t.ISRC),
 		RecordingMBID:   string(t.CatalogMBID),
 		Position:        music.TrackPosition{Track: t.TrackNumber},
 		Explicit:        t.CatalogExplicit,

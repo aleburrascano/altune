@@ -1,6 +1,7 @@
 package ffmpegtag
 
 import (
+	"altune/api/download/internal/core"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -173,7 +174,7 @@ func insertAt(mp4 []byte, at int, insert []byte) []byte {
 	return append(out, mp4[at:]...)
 }
 
-func embedISRC(path, isrc string) error {
+func embedISRC(path string, isrc core.ISRC) error {
 	if isrc == "" {
 		return nil
 	}
@@ -186,7 +187,7 @@ func embedISRC(path, isrc string) error {
 		return err
 	}
 	ilst := chain[len(chain)-1]
-	atom := freeformAtom("ISRC", isrc)
+	atom := freeformAtom("ISRC", string(isrc))
 	inserted := insertion{at: ilst.end, size: uint32(len(atom))}
 	if err := shiftAllChunkOffsets(mp4, chain[0], inserted); err != nil {
 		return err

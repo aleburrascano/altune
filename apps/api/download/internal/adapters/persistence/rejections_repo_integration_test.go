@@ -29,7 +29,7 @@ func activeKeys(ctx context.Context, store *persistence.PostgresRejectionStore, 
 	prior, err := store.Active(ctx, mustTrackId(trackID), since)
 	keys := make([]string, len(prior))
 	for i, p := range prior {
-		keys[i] = p.SourceKey
+		keys[i] = string(p.SourceKey)
 	}
 	return keys, errtest.Surface(err)
 }
@@ -294,7 +294,7 @@ func TestPostgresRejectionStore_SourceKeyWithQuotesAndUnicodeRoundTripsVerbatim(
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := t.Context()
 	trackID := insertFailedTrack(t, pool).ID.String()
-	hostile := `https://example.com/watch?v=x'); DROP TABLE download_rejections;-- "Beyoncé" ☃`
+	hostile := core.SourceKey(`https://example.com/watch?v=x'); DROP TABLE download_rejections;-- "Beyoncé" ☃`)
 
 	if err := store.Record(ctx, []core.CandidateRejectionRecord{
 		{TrackID: mustTrackId(trackID), SourceKey: hostile, Reason: "qualifier", Detail: `it's "live"`},
@@ -306,7 +306,7 @@ func TestPostgresRejectionStore_SourceKeyWithQuotesAndUnicodeRoundTripsVerbatim(
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
-	if len(keys) != 1 || keys[0] != hostile {
+	if len(keys) != 1 || keys[0] != string(hostile) {
 		t.Errorf("ActiveKeys(...) = %q, want [%q]", keys, hostile)
 	}
 }

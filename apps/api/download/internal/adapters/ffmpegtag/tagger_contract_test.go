@@ -337,7 +337,7 @@ func TestTagger_RetaggingAFileHoldsOneISRCAtomWithTheLatestValue(t *testing.T) {
 	tags := fullTags
 
 	for _, isrc := range []string{"USRC17607839", "USRC17607839", "GBAYE0601498"} {
-		tags.ISRC = isrc
+		tags.ISRC = core.ISRC(isrc)
 		if err := tagger.Tag(t.Context(), path, tags); err != nil {
 			t.Fatalf("Tag(%s) = %v", isrc, err)
 		}

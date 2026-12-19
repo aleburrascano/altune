@@ -364,7 +364,7 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("current")})
 
 	for i := range 27 {
-		attempt := core.UpgradeAttempt{RejectedSourceKey: fmt.Sprintf("youtube:%02d", i)}
+		attempt := core.UpgradeAttempt{RejectedSourceKey: core.SourceKey(fmt.Sprintf("youtube:%02d", i))}
 		if _, err := store.NoteAttempt(t.Context(), id, attempt); err != nil {
 			t.Fatalf("NoteAttempt: %v", err)
 		}
@@ -466,25 +466,25 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	ctx := t.Context()
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","upgrade_tries":3}`, sourceURL: sourceURL("settle")})
 
-	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:a", "yt:a", "", "yt:b"}, Evidence: core.KeepEvidence}); err != nil {
+	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a", "yt:a", "", "yt:b"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
 	}
 	state, err := store.State(ctx, id)
 	if err != nil {
 		t.Fatalf("State: %v", err)
 	}
-	if !slices.Equal(state.RejectedSourceKeys, []string{"yt:a", "yt:b"}) || !strings.Contains(string(state.Evidence), "upgrade_tries") {
+	if !slices.Equal(state.RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b"}) || !strings.Contains(string(state.Evidence), "upgrade_tries") {
 		t.Errorf("state = %s %v, want each key once and the evidence kept", state.Evidence, state.RejectedSourceKeys)
 	}
 
-	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:b", "yt:c"}, Evidence: core.ResetEvidence}); err != nil {
+	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:b", "yt:c"}, Evidence: core.ResetEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition reset: %v", err)
 	}
 	state, err = store.State(ctx, id)
 	if err != nil {
 		t.Fatalf("State: %v", err)
 	}
-	if !slices.Equal(state.RejectedSourceKeys, []string{"yt:a", "yt:b", "yt:c"}) || string(state.Evidence) != "{}" {
+	if !slices.Equal(state.RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b", "yt:c"}) || string(state.Evidence) != "{}" {
 		t.Errorf("state = %s %v, want the keys kept and the upgrade evidence reset", state.Evidence, state.RejectedSourceKeys)
 	}
 }
@@ -514,9 +514,9 @@ func TestPostgresUpgradeStore_SettleAcquisitionKeepsTheNewestTwentyFive(t *testi
 	store := persistence.NewPostgresUpgradeStore(pool)
 	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("cap")})
 
-	var keys []string
+	var keys []core.SourceKey
 	for i := range 30 {
-		keys = append(keys, fmt.Sprintf("youtube:%02d", i))
+		keys = append(keys, core.SourceKey(fmt.Sprintf("youtube:%02d", i)))
 	}
 	if err := store.SettleAcquisition(t.Context(), id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: keys, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
@@ -568,7 +568,7 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 			return errtest.Surface(err)
 		}},
 		{"settle acquisition", func(id sharedids.TrackId) error {
-			return store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:b"}, Evidence: core.ResetEvidence})
+			return store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:b"}, Evidence: core.ResetEvidence})
 		}},
 	}
 	for _, op := range ops {
@@ -620,7 +620,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleClaimAndWritesNothin
 		t.Fatalf("hold the job at attempt 5: %v", err)
 	}
 
-	err := store.SettleAcquisition(ctx, id, 4, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:stale"}, Evidence: core.ResetEvidence})
+	err := store.SettleAcquisition(ctx, id, 4, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:stale"}, Evidence: core.ResetEvidence})
 	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Fatalf("SettleAcquisition with claim 4 = %v, want ErrLeaseLost", err)
 	}
@@ -628,7 +628,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleClaimAndWritesNothin
 		t.Errorf("rejected keys after a refused settle = %v, want none", keys)
 	}
 
-	if err := store.SettleAcquisition(ctx, id, 5, core.UpgradeSettlement{RejectedSourceKeys: []string{"yt:fresh"}, Evidence: core.KeepEvidence}); err != nil {
+	if err := store.SettleAcquisition(ctx, id, 5, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:fresh"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition with the held claim = %v", err)
 	}
 	if _, keys := upgradeStateOf(t, pool, id); !slices.Equal(keys, []string{"yt:fresh"}) {

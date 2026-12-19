@@ -18,13 +18,13 @@ const neverClaimed core.ClaimNumber = 0
 
 type SettleCall struct {
 	ClaimNumber core.ClaimNumber
-	Keys        []string
+	Keys        []core.SourceKey
 	Reset       bool
 }
 
 type upgradeRow struct {
 	evidence map[string]json.RawMessage
-	rejected []string
+	rejected []core.SourceKey
 }
 
 type UpgradeState struct {
@@ -180,7 +180,7 @@ func (s *UpgradeState) NoteAttempt(_ context.Context, trackID ids.TrackId, attem
 	r.set("upgrade_tries", tries)
 	r.set("upgrade_last_outcome", attempt.Outcome)
 	if attempt.RejectedSourceKey != "" {
-		r.rejected = core.AppendRejectedSourceKeys(r.rejected, []string{attempt.RejectedSourceKey})
+		r.rejected = core.AppendRejectedSourceKeys(r.rejected, []core.SourceKey{attempt.RejectedSourceKey})
 	}
 	return tries, nil
 }

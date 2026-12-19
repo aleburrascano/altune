@@ -51,7 +51,7 @@ func (emptyLedger) Requeue(context.Context, ids.TrackId) error {
 	return nil
 }
 
-func (emptyLedger) AudioRefInUse(context.Context, string, ids.TrackId) (bool, error) {
+func (emptyLedger) AudioRefInUse(context.Context, core.AudioRef, ids.TrackId) (bool, error) {
 	return false, nil
 }
 
@@ -1202,7 +1202,7 @@ func TestSchedulerJobReporter_AStageIsRecordedOnTheJobWhenNoEventIsPublished(t *
 	})
 }
 
-func readyBlindingLights(userId ids.UserId, audioRef string) memory.LedgerTrack {
+func readyBlindingLights(userId ids.UserId, audioRef core.AudioRef) memory.LedgerTrack {
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	downloadtest.MakeReady(&track, audioRef)
 	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
@@ -1210,7 +1210,7 @@ func readyBlindingLights(userId ids.UserId, audioRef string) memory.LedgerTrack 
 	return track
 }
 
-func storeHolding(t *testing.T, audioRef string) *memory.AudioStore {
+func storeHolding(t *testing.T, audioRef core.AudioRef) *memory.AudioStore {
 	t.Helper()
 	original := filepath.Join(t.TempDir(), "original.mp3")
 	if err := os.WriteFile(original, []byte("original bytes"), 0o600); err != nil {
@@ -3291,7 +3291,7 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 		wantMeasured float64
 		wantScored   bool
 	}{
-		{"stored file", &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{stored}, DownloadPath: audio}, 213.4, sourcekey.Of(stored.URL), 213.4, true},
+		{"stored file", &downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{stored}, DownloadPath: audio}, 213.4, string(sourcekey.Of(stored.URL)), 213.4, true},
 		{"no match: target, no measurement", &downloadtest.FakeAudioSearcher{}, 0, "", 0, false},
 	}
 	for _, tc := range cases {
@@ -3315,7 +3315,7 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 
 				got := assertExactlyOneOutcome(t, recorder.Calls())
 				awaitIdle(t, scheduler, time.Sleep)
-				if (got.Confidence > 0) != tc.wantScored || got.SourceKey != tc.wantSource || got.TargetSeconds != target || got.MeasuredSeconds != tc.wantMeasured {
+				if (got.Confidence > 0) != tc.wantScored || string(got.SourceKey) != tc.wantSource || got.TargetSeconds != target || got.MeasuredSeconds != tc.wantMeasured {
 					t.Errorf("outcome = %v/%q/%v/%v, want scored=%v/%q/%v/%v", got.Confidence, got.SourceKey, got.TargetSeconds, got.MeasuredSeconds, tc.wantScored, tc.wantSource, float64(target), tc.wantMeasured)
 				}
 			})

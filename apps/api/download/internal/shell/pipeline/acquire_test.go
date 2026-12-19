@@ -94,7 +94,7 @@ func TestAcquireTrackAudioService_Execute_ContextEndsMidSearch_SettlesOnDetached
 	}
 }
 
-func seedTwinTrack(t *testing.T, ledger *memory.Ledger, userId ids.UserId, audioRef string) ids.TrackId {
+func seedTwinTrack(t *testing.T, ledger *memory.Ledger, userId ids.UserId, audioRef core.AudioRef) ids.TrackId {
 	t.Helper()
 	twin := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	downloadtest.MakeReady(&twin, audioRef)
@@ -189,7 +189,7 @@ func TestAcquireTrackAudioService_Execute_TrackNotFound(t *testing.T) {
 func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	audioRef := "user/artist/album/song.mp3"
+	audioRef := core.AudioRef("user/artist/album/song.mp3")
 	downloadtest.MakeReady(&track, audioRef)
 
 	ledger := memory.NewLedger()
@@ -216,7 +216,7 @@ func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists(t *testing.T)
 func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioMissing(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	audioRef := "user/artist/album/song.mp3"
+	audioRef := core.AudioRef("user/artist/album/song.mp3")
 	downloadtest.MakeReady(&track, audioRef)
 
 	ledger := memory.NewLedger()
@@ -462,7 +462,7 @@ func TestExecute_WithoutResolverStillRuns(t *testing.T) {
 func TestExecute_AnExistsCheckErrorOnAReadyTrackPreservesItsAudioRef(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	audioRef := "user/artist/album/song.mp3"
+	audioRef := core.AudioRef("user/artist/album/song.mp3")
 	downloadtest.MakeReady(&track, audioRef)
 
 	ledger := memory.NewLedger()
@@ -488,16 +488,16 @@ func TestExecute_AnExistsCheckErrorOnAReadyTrackPreservesItsAudioRef(t *testing.
 }
 
 type bytesAudioStore struct {
-	objects   map[string]string
+	objects   map[core.AudioRef]string
 	deleteErr error
 }
 
-func (s *bytesAudioStore) Exists(_ context.Context, audioRef string) (bool, error) {
+func (s *bytesAudioStore) Exists(_ context.Context, audioRef core.AudioRef) (bool, error) {
 	_, ok := s.objects[audioRef]
 	return ok, nil
 }
 
-func (s *bytesAudioStore) Store(_ context.Context, sourcePath, audioRef string) error {
+func (s *bytesAudioStore) Store(_ context.Context, sourcePath string, audioRef core.AudioRef) error {
 	data, err := readFixture(sourcePath)
 	if err != nil {
 		return err
@@ -506,7 +506,7 @@ func (s *bytesAudioStore) Store(_ context.Context, sourcePath, audioRef string) 
 	return nil
 }
 
-func (s *bytesAudioStore) Delete(_ context.Context, audioRef string) error {
+func (s *bytesAudioStore) Delete(_ context.Context, audioRef core.AudioRef) error {
 	if s.deleteErr != nil {
 		return s.deleteErr
 	}
@@ -524,7 +524,7 @@ func trackRefOf(track ledgerTrack) pipeline.TrackRef {
 	}
 }
 
-func seedReadyTrackWith(t *testing.T) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId, string) {
+func seedReadyTrackWith(t *testing.T) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId, core.AudioRef) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
@@ -533,7 +533,7 @@ func seedReadyTrackWith(t *testing.T) (*memory.Ledger, *bytesAudioStore, ids.Use
 	useSource(&track, "https://www.youtube.com/watch?v=currentAAAA")
 
 	ledger := memory.NewLedger(track)
-	store := &bytesAudioStore{objects: map[string]string{originalRef: "original bytes"}}
+	store := &bytesAudioStore{objects: map[core.AudioRef]string{originalRef: "original bytes"}}
 	return ledger, store, userId, track.ID, originalRef
 }
 
@@ -576,7 +576,7 @@ func TestExecuteReplace_CommittedSwapPointsAtTheNewAudioAndDropsTheOld(t *testin
 	if _, stillThere := store.objects[originalRef]; stillThere {
 		t.Error("the superseded audio must be deleted once the swap has committed")
 	}
-	if filepath.Ext(*row.AudioRef) != ".mp3" {
+	if filepath.Ext(string(*row.AudioRef)) != ".mp3" {
 		t.Errorf("audio_ref %q lost its extension, which drives the served content type", *row.AudioRef)
 	}
 }
@@ -600,7 +600,7 @@ func TestExecute_FreshAcquisitionKeepsTheCanonicalRef(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 	ledger := memory.NewLedger(track)
-	store := &bytesAudioStore{objects: map[string]string{}}
+	store := &bytesAudioStore{objects: map[core.AudioRef]string{}}
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store)
 
 	if err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
@@ -617,7 +617,7 @@ func TestExecute_FreshAcquisitionKeepsTheCanonicalRef(t *testing.T) {
 func readyTrackWithSource(t *testing.T, ledger *memory.Ledger, userId ids.UserId, ref, source string) ledgerTrack {
 	t.Helper()
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
-	downloadtest.MakeReady(&track, ref)
+	downloadtest.MakeReady(&track, core.AudioRef(ref))
 	useSource(&track, source)
 	ledger.Seed(track)
 	return track
@@ -1018,7 +1018,7 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
-	track.RejectedSourceKeys = []string{sourcekey.Of("https://youtube.com/watch?v=earlier0000")}
+	track.RejectedSourceKeys = []core.SourceKey{sourcekey.Of("https://youtube.com/watch?v=earlier0000")}
 	ledger.Seed(track)
 	store := newFakeAudioStore()
 	store.stored["u/a/b/c.mp3"] = true
@@ -1146,7 +1146,7 @@ func acquireUnknownTopicIn(t *testing.T, ctx context.Context, opts ...any) (ledg
 	track.StoredDuration = music.KnownTrackLength(200)
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(unknownTopicSource{}),
-		&bytesAudioStore{objects: map[string]string{}},
+		&bytesAudioStore{objects: map[core.AudioRef]string{}},
 		append([]any{
 			withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding"}}),
 			withServiceIdentifier(&stubIdentifier{}),
@@ -1191,7 +1191,7 @@ func TestExecuteReplace_AnM4AReplacesAnOldMP3AndDropsIt(t *testing.T) {
 	}
 
 	row := downloadtest.CommittedTrack(t, ledger, trackId)
-	if row.AudioRef == nil || filepath.Ext(*row.AudioRef) != ".m4a" {
+	if row.AudioRef == nil || filepath.Ext(string(*row.AudioRef)) != ".m4a" {
 		t.Fatalf("audio_ref = %v, want an .m4a key", row.AudioRef)
 	}
 	if got := store.objects[*row.AudioRef]; got != "aac bytes" {
@@ -1313,11 +1313,11 @@ type storedBytesReader struct {
 	err   error
 }
 
-func (r storedBytesReader) CopyStored(_ context.Context, audioRef, dir string) (string, error) {
+func (r storedBytesReader) CopyStored(_ context.Context, audioRef core.AudioRef, dir string) (string, error) {
 	if r.err != nil {
 		return "", r.err
 	}
-	path := filepath.Join(dir, "stored"+filepath.Ext(audioRef))
+	path := filepath.Join(dir, "stored"+filepath.Ext(string(audioRef)))
 	return path, writeFixture(path, []byte(r.store.objects[audioRef]))
 }
 
@@ -1681,7 +1681,7 @@ func prodOverTrack(t *testing.T, ledger *memory.Ledger, userId ids.UserId, settl
 	t.Helper()
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Over", Artist: "LUCKI", Album: "Watch My Back"})
 	settle(&track)
-	track.RejectedSourceKeys = []string{"youtube:FjkkqbEbFOY"}
+	track.RejectedSourceKeys = []core.SourceKey{"youtube:FjkkqbEbFOY"}
 	ledger.Seed(track)
 	return track
 }
@@ -1793,11 +1793,11 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		rejected []string
+		rejected []core.SourceKey
 		inWindow bool
 	}{
 		{"the stored source goes in the first window", nil, true},
-		{"a rejected stored source is never tried", []string{sourcekey.Of(storedSource)}, false},
+		{"a rejected stored source is never tried", []core.SourceKey{sourcekey.Of(storedSource)}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1905,7 +1905,7 @@ func acquireLowConfidence(t *testing.T, opts ...any) (ledgerTrack, error) {
 	track.StoredDuration = music.KnownTrackLength(200)
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(lowConfidenceSource{}),
-		&bytesAudioStore{objects: map[string]string{}},
+		&bytesAudioStore{objects: map[core.AudioRef]string{}},
 		append([]any{
 			withServiceResolver(&stubResolver{identity: core.ResolvedRecording{MBID: "mb-blinding"}}),
 			withServiceIdentifier(&stubIdentifier{}),
@@ -2287,7 +2287,7 @@ func TestExecute_AWorkerThatLostItsLeaseCannotLandItsDownload(t *testing.T) {
 			track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
 			track.ClaimNumber = 2
 			ledger := memory.NewLedger(track)
-			store := &bytesAudioStore{objects: map[string]string{}}
+			store := &bytesAudioStore{objects: map[core.AudioRef]string{}}
 			svc := newTestAcquireService(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), store)
 
 			_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: tc.held})
@@ -2333,7 +2333,7 @@ func TestExecute_TheSourceIsAskedWithTheCatalogFacts(t *testing.T) {
 		{Provider: "deezer", ExternalID: "3135556"},
 	}
 	track := seedTrackInRepo(t, ledger, userId, func(tr *ledgerTrack) {
-		tr.ISRC = new("USUM71703861")
+		tr.ISRC = new(core.ISRC("USUM71703861"))
 		tr.CatalogDuration = music.KnownTrackLength(214)
 		tr.StoredDuration = music.KnownTrackLength(200)
 		tr.CatalogExplicit, tr.CatalogSources = &explicit, sources
@@ -2519,19 +2519,19 @@ type itsOnlyLoveTrack struct {
 	ledger  *completionRecordingLedger
 	userId  ids.UserId
 	trackId ids.TrackId
-	ref     string
+	ref     core.AudioRef
 }
 
 func seedItsOnlyLove(t *testing.T, storedSeconds float64, sources []core.CatalogSource) itsOnlyLoveTrack {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"})
-	isrc, mbid := "USAM18490008", core.MBID(recklessMBID)
+	isrc, mbid := core.ISRC("USAM18490008"), core.MBID(recklessMBID)
 	track.ISRC = &isrc
 	track.CatalogDuration = music.KnownTrackLength(195)
 	track.CatalogMBID, track.CatalogSources = &mbid, sources
-	store := &bytesAudioStore{objects: map[string]string{}}
-	var ref string
+	store := &bytesAudioStore{objects: map[core.AudioRef]string{}}
+	var ref core.AudioRef
 	if storedSeconds > 0 {
 		ref = pipeline.BuildAudioRef(trackRefOf(track), "audio.m4a")
 		downloadtest.MakeReady(&track, ref)
@@ -3165,7 +3165,7 @@ func withTestProvenMax(rate float64) acquireTweak {
 
 type discardingDeleter struct{}
 
-func (discardingDeleter) Delete(context.Context, string) error { return nil }
+func (discardingDeleter) Delete(context.Context, core.AudioRef) error { return nil }
 
 func withServiceNow(now clock.Func) portsOption {
 	return func(stages *pipeline.StagePorts, wiring *pipeline.VerificationPorts) { stages.Now = now }
@@ -3411,7 +3411,7 @@ func mustNewTagStep(tagger ports.AudioTagger) *pipeline.TagStep {
 
 func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T) {
 	const resolvedISRC, recording, catalogLength = "USUG11904206", "blinding-lights-single", 200.0
-	catalogISRC, pin := "USUG11904999", core.MBID(recording)
+	catalogISRC, pin := core.ISRC("USUG11904999"), core.MBID(recording)
 	identity := core.ResolvedRecording{ISRC: resolvedISRC, MBID: recording, MBIDs: []core.MBID{recording}}
 	doubtedIdentity := identity
 	doubtedIdentity.ReferenceDoubted = true
@@ -3422,7 +3422,7 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 	}
 	tests := []struct {
 		name        string
-		catalogISRC *string
+		catalogISRC *core.ISRC
 		catalogMBID *core.MBID
 		identity    core.ResolvedRecording
 		identifier  *identifier
@@ -3431,7 +3431,7 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 		wantISRC    string
 		wantSource  core.ProofSource
 	}{
-		{"the catalog's own ISRC is kept over a proven one", &catalogISRC, nil, identity, fingerprinted(), 0, "hard", catalogISRC, core.ProofCatalog},
+		{"the catalog's own ISRC is kept over a proven one", &catalogISRC, nil, identity, fingerprinted(), 0, "hard", string(catalogISRC), core.ProofCatalog},
 		{"the pinned recording's ISRC", nil, &pin, identity, nil, 0, "", resolvedISRC, core.ProofPinnedRecording},
 		{"a fingerprint-proven ISRC", nil, nil, identity, fingerprinted(), 0, "hard", resolvedISRC, core.ProofFingerprint},
 		{"a fingerprint the length demotes to soft proves nothing", nil, nil, identity, fingerprinted(), catalogLength + 10, "soft", "", core.ProofUnproven},
@@ -3508,7 +3508,7 @@ func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) 
 	if got.ISRC == nil {
 		return "", stored
 	}
-	return *got.ISRC, stored
+	return string(*got.ISRC), stored
 }
 
 func makeFailed(track *ledgerTrack, reason string) {
@@ -3524,7 +3524,7 @@ func withCatalogLength(t *testing.T, ledger *memory.Ledger, track ledgerTrack, s
 	return track
 }
 
-func readyWith(ref string) func(*ledgerTrack) {
+func readyWith(ref core.AudioRef) func(*ledgerTrack) {
 	return func(track *ledgerTrack) { downloadtest.MakeReady(track, ref) }
 }
 
@@ -3533,22 +3533,22 @@ func fakeRegistry(s *downloadtest.FakeAudioSearcher) *pipeline.SourceRegistry {
 }
 
 type fakeAudioStore struct {
-	stored map[string]bool
+	stored map[core.AudioRef]bool
 	err    error
 }
 
 func newFakeAudioStore() *fakeAudioStore {
-	return &fakeAudioStore{stored: make(map[string]bool)}
+	return &fakeAudioStore{stored: make(map[core.AudioRef]bool)}
 }
 
-func (s *fakeAudioStore) Exists(_ context.Context, audioRef string) (bool, error) {
+func (s *fakeAudioStore) Exists(_ context.Context, audioRef core.AudioRef) (bool, error) {
 	if s.err != nil {
 		return false, s.err
 	}
 	return s.stored[audioRef], nil
 }
 
-func (s *fakeAudioStore) Store(_ context.Context, _, audioRef string) error {
+func (s *fakeAudioStore) Store(_ context.Context, _ string, audioRef core.AudioRef) error {
 	if s.err != nil {
 		return s.err
 	}
@@ -3556,7 +3556,7 @@ func (s *fakeAudioStore) Store(_ context.Context, _, audioRef string) error {
 	return nil
 }
 
-func (s *fakeAudioStore) Delete(_ context.Context, audioRef string) error {
+func (s *fakeAudioStore) Delete(_ context.Context, audioRef core.AudioRef) error {
 	delete(s.stored, audioRef)
 	return nil
 }

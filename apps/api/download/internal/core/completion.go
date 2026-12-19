@@ -6,12 +6,12 @@ import (
 )
 
 type Completion struct {
-	AudioRef           string
+	AudioRef           AudioRef
 	ReplaceAudio       bool
 	Duration           music.TrackLength
-	ISRC               string
+	ISRC               ISRC
 	Provenance         music.DownloadProvenance
-	RejectedSourceKeys []string
+	RejectedSourceKeys []SourceKey
 	SourceURL          string
 	Confidence         float64
 	Evidence           json.RawMessage

@@ -56,13 +56,13 @@ func (i *identifier) Identify(context.Context, string, music.TrackLength) (core.
 
 type storedAudio struct{}
 
-func (storedAudio) Exists(context.Context, string) (bool, error) { return true, nil }
+func (storedAudio) Exists(context.Context, core.AudioRef) (bool, error) { return true, nil }
 
-func (storedAudio) Store(context.Context, string, string) error { return nil }
+func (storedAudio) Store(context.Context, string, core.AudioRef) error { return nil }
 
-func (storedAudio) Delete(context.Context, string) error { return nil }
+func (storedAudio) Delete(context.Context, core.AudioRef) error { return nil }
 
-func (storedAudio) CopyStored(_ context.Context, audioRef, dir string) (string, error) {
-	path := filepath.Join(dir, "stored"+filepath.Ext(audioRef))
+func (storedAudio) CopyStored(_ context.Context, audioRef core.AudioRef, dir string) (string, error) {
+	path := filepath.Join(dir, "stored"+filepath.Ext(string(audioRef)))
 	return path, writeFixture(path, []byte("stored bytes"))
 }

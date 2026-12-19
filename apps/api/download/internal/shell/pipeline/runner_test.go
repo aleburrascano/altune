@@ -29,21 +29,21 @@ import (
 )
 
 const (
-	freshURL    = "https://www.youtube.com/watch?v=freshAAAAAA"
-	currentURL  = "https://www.youtube.com/watch?v=currentAAAA"
-	originalRef = "u/the weeknd/after hours/blinding lights.mp3"
+	freshURL                  = "https://www.youtube.com/watch?v=freshAAAAAA"
+	currentURL                = "https://www.youtube.com/watch?v=currentAAAA"
+	originalRef core.AudioRef = "u/the weeknd/after hours/blinding lights.mp3"
 )
 
 type audioStore struct {
-	objects map[string]string
+	objects map[core.AudioRef]string
 }
 
-func (s *audioStore) Exists(_ context.Context, audioRef string) (bool, error) {
+func (s *audioStore) Exists(_ context.Context, audioRef core.AudioRef) (bool, error) {
 	_, ok := s.objects[audioRef]
 	return ok, nil
 }
 
-func (s *audioStore) Store(_ context.Context, sourcePath, audioRef string) error {
+func (s *audioStore) Store(_ context.Context, sourcePath string, audioRef core.AudioRef) error {
 	data, err := readFixture(sourcePath)
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ func (s *audioStore) Store(_ context.Context, sourcePath, audioRef string) error
 	return nil
 }
 
-func (s *audioStore) Delete(_ context.Context, audioRef string) error {
+func (s *audioStore) Delete(_ context.Context, audioRef core.AudioRef) error {
 	delete(s.objects, audioRef)
 	return nil
 }
@@ -104,7 +104,7 @@ type world struct {
 
 func seed(t *testing.T, stored core.Grade) *world {
 	t.Helper()
-	ref, sourceURL, isrc := originalRef, currentURL, "USUG11904206"
+	ref, sourceURL, isrc := originalRef, currentURL, core.ISRC("USUG11904206")
 	track := memory.LedgerTrack{
 		TrackSnapshot: core.TrackSnapshot{
 			ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
@@ -117,7 +117,7 @@ func seed(t *testing.T, stored core.Grade) *world {
 	return &world{
 		t:        t,
 		tracks:   memory.NewLedger(track),
-		audio:    &audioStore{objects: map[string]string{originalRef: "original bytes"}},
+		audio:    &audioStore{objects: map[core.AudioRef]string{originalRef: "original bytes"}},
 		source:   &source{},
 		upgrades: memory.NewUpgradeState(clock.Now, track.ID),
 		userId:   track.UserId,
@@ -217,7 +217,7 @@ func TestNewUpgradeRunner_RefusesEachMissingPort(t *testing.T) {
 }
 
 type replaceAudioDeleter interface {
-	Delete(ctx context.Context, audioRef string) error
+	Delete(ctx context.Context, audioRef core.AudioRef) error
 }
 
 func replaceNoStages(store replaceAudioDeleter) pipeline.StagePorts {

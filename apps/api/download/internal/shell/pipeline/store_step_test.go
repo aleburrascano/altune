@@ -29,27 +29,27 @@ var errDeleteFailed = errors.New("object store unavailable")
 type recordingStore struct {
 	*objectStore
 	mu          sync.Mutex
-	writes      []string
+	writes      []core.AudioRef
 	deleteCalls int
 	failDeletes int
 }
 
-func newRecordingStore(held ...string) *recordingStore {
-	objects := make(map[string]string, len(held))
+func newRecordingStore(held ...core.AudioRef) *recordingStore {
+	objects := make(map[core.AudioRef]string, len(held))
 	for _, ref := range held {
 		objects[ref] = "bytes"
 	}
 	return &recordingStore{objectStore: &objectStore{objects: objects}}
 }
 
-func (s *recordingStore) Store(ctx context.Context, sourcePath, audioRef string) error {
+func (s *recordingStore) Store(ctx context.Context, sourcePath string, audioRef core.AudioRef) error {
 	s.mu.Lock()
 	s.writes = append(s.writes, audioRef)
 	s.mu.Unlock()
 	return s.objectStore.Store(ctx, sourcePath, audioRef)
 }
 
-func (s *recordingStore) Delete(ctx context.Context, audioRef string) error {
+func (s *recordingStore) Delete(ctx context.Context, audioRef core.AudioRef) error {
 	s.mu.Lock()
 	s.deleteCalls++
 	failing := s.deleteCalls <= s.failDeletes
@@ -60,7 +60,7 @@ func (s *recordingStore) Delete(ctx context.Context, audioRef string) error {
 	return s.objectStore.Delete(ctx, audioRef)
 }
 
-func (s *recordingStore) wroteTo(audioRef string) bool {
+func (s *recordingStore) wroteTo(audioRef core.AudioRef) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Contains(s.writes, audioRef)
@@ -89,7 +89,7 @@ func (l *refUsageLedger) Requeue(context.Context, ids.TrackId) error {
 	return nil
 }
 
-func (l *refUsageLedger) AudioRefInUse(ctx context.Context, audioRef string, exclude ids.TrackId) (bool, error) {
+func (l *refUsageLedger) AudioRefInUse(ctx context.Context, audioRef core.AudioRef, exclude ids.TrackId) (bool, error) {
 	l.mu.Lock()
 	l.calls++
 	call := l.calls
@@ -115,7 +115,7 @@ type cancellingStore struct {
 	cancel context.CancelFunc
 }
 
-func (s cancellingStore) Store(context.Context, string, string) error {
+func (s cancellingStore) Store(context.Context, string, core.AudioRef) error {
 	s.cancel()
 	return errors.New("put object: connection reset")
 }
@@ -182,21 +182,21 @@ func pending(title, artist, album string) memory.LedgerTrack {
 	}}
 }
 
-func refOf(track memory.LedgerTrack, prefix string) string {
-	return prefix + pipeline.BuildAudioRef(pipeline.TrackRef{
+func refOf(track memory.LedgerTrack, prefix string) core.AudioRef {
+	return core.AudioRef(prefix) + pipeline.BuildAudioRef(pipeline.TrackRef{
 		ID: track.ID, UserID: track.UserId,
 		Title: track.Title, Artist: track.Artist, Album: track.Album,
 	}, "audio.mp3")
 }
 
-func servedBy(track memory.LedgerTrack, audioRef string) memory.LedgerTrack {
+func servedBy(track memory.LedgerTrack, audioRef core.AudioRef) memory.LedgerTrack {
 	serving := pending(track.Title, track.Artist, track.Album)
 	serving.UserId = track.UserId
 	serving.Status, serving.AudioRef, serving.Streamable = core.TrackReady, &audioRef, true
 	return serving
 }
 
-func storedRef(t *testing.T, ledger *memory.Ledger, id ids.TrackId) string {
+func storedRef(t *testing.T, ledger *memory.Ledger, id ids.TrackId) core.AudioRef {
 	t.Helper()
 	got, ok := ledger.Track(id)
 	if !ok || got.AudioRef == nil {
@@ -213,7 +213,7 @@ func TestStore_ANewTrackIsStoredAtItsCanonicalRef(t *testing.T) {
 		t.Fatalf("Execute: %v", err)
 	}
 
-	want := track.UserId.String() + "/artist name/album name/song title.mp3"
+	want := core.AudioRef(track.UserId.String() + "/artist name/album name/song title.mp3")
 	if got := storedRef(t, ledger, track.ID); got != want {
 		t.Errorf("audio ref = %q, want %q", got, want)
 	}
@@ -230,7 +230,7 @@ func TestStore_TheKeyPrefixLeadsTheStoredRef(t *testing.T) {
 		t.Fatalf("Execute: %v", err)
 	}
 
-	want := "staging/" + track.UserId.String() + "/artist name/album name/song title.mp3"
+	want := core.AudioRef("staging/" + track.UserId.String() + "/artist name/album name/song title.mp3")
 	if got := storedRef(t, ledger, track.ID); got != want || !store.holds(want) {
 		t.Errorf("audio ref = %q, stored = %v, want %q stored", got, store.holds(want), want)
 	}
@@ -248,7 +248,7 @@ func TestStore_AReplaceStagesItsOwnPrefixedRef(t *testing.T) {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
-	if got := storedRef(t, ledger, served.trackID); !stagedReplaceRef.MatchString(got) {
+	if got := storedRef(t, ledger, served.trackID); !stagedReplaceRef.MatchString(string(got)) {
 		t.Errorf("audio ref = %q, want a staged replace ref under the prefix", got)
 	}
 }
@@ -289,7 +289,7 @@ func TestStore_ACancelledWriteSettlesTheTrackAsCancelled(t *testing.T) {
 	ledger := memory.NewLedger(track)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	store := cancellingStore{objectStore: &objectStore{objects: map[string]string{}}, cancel: cancel}
+	store := cancellingStore{objectStore: &objectStore{objects: map[core.AudioRef]string{}}, cancel: cancel}
 	svc := mustAcquisitionServices(ledger, sourceFor(track), store,
 		scratchfiles.New(), downloadtest.VerificationPorts(), noStages())
 
@@ -426,7 +426,7 @@ func TestStore_ScopesTheRefWhenAnAmpersandVariantServesTheCanonicalRef(t *testin
 		t.Fatalf("Execute: %v", err)
 	}
 
-	if !strings.Contains(canonical, "simon and garfunkel") {
+	if !strings.Contains(string(canonical), "simon and garfunkel") {
 		t.Fatalf("canonical ref %q does not spell the ampersand out", canonical)
 	}
 	want := core.TrackScoped(canonical, track.ID)
@@ -493,7 +493,7 @@ func TestStore_AReplaceStagesItsOwnRefEvenWhenAnotherTrackServesTheCanonicalRef(
 	}
 
 	got := storedRef(t, served.ledger, served.trackID)
-	if !strings.Contains(got, ".replace-") || store.wroteTo(served.originalRef) || len(store.writes) != 1 {
+	if !strings.Contains(string(got), ".replace-") || store.wroteTo(served.originalRef) || len(store.writes) != 1 {
 		t.Errorf("audio ref = %q, writes = %v, want one write to a staged ref, never %q", got, store.writes, served.originalRef)
 	}
 }
@@ -620,7 +620,7 @@ type timingStore struct {
 	at []time.Time
 }
 
-func (s *timingStore) Delete(ctx context.Context, audioRef string) error {
+func (s *timingStore) Delete(ctx context.Context, audioRef core.AudioRef) error {
 	s.at = append(s.at, clock.Now())
 	return s.recordingStore.Delete(ctx, audioRef)
 }
