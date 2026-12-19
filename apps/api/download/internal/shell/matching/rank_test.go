@@ -1430,14 +1430,14 @@ func TestRank_EveryCandidateIsRankedOrRefusedExactlyOnceWhateverTheOrder(t *test
 		count := rapid.IntRange(0, 12).Draw(t, "count")
 		candidates := make([]core.AudioCandidate, count)
 		for i := range candidates {
-			candidates[i] = core.AudioCandidate{
-				Title:      rapid.SampledFrom(titles).Draw(t, "title"),
-				Channel:    rapid.SampledFrom(channels).Draw(t, "channel"),
-				Duration:   music.KnownTrackLength(rapid.Float64Range(60, 400).Draw(t, "duration")),
-				ViewCount:  rapid.Int64Range(0, 1_000_000).Draw(t, "views"),
-				URL:        fmt.Sprintf("https://example.com/watch?v=%d", i),
-				Unplayable: rapid.SampledFrom([]string{"", "", "", core.UnplayablePreview}).Draw(t, "unplayable"),
-			}
+			candidates[i] = downloadtest.Candidate(
+				fmt.Sprintf("https://example.com/watch?v=%d", i),
+				downloadtest.WithTitle(rapid.SampledFrom(titles).Draw(t, "title")),
+				downloadtest.WithChannel(rapid.SampledFrom(channels).Draw(t, "channel")),
+				downloadtest.WithDuration(rapid.Float64Range(60, 400).Draw(t, "duration")),
+				downloadtest.WithViewCount(rapid.Int64Range(0, 1_000_000).Draw(t, "views")),
+				downloadtest.WithUnplayable(rapid.SampledFrom([]string{"", "", "", core.UnplayablePreview}).Draw(t, "unplayable")),
+			)
 		}
 		track := matching.RankTrack{Title: "Song", Artist: "Artist", ExpectedSeconds: 200}
 		shuffled := rapid.Permutation(candidates).Draw(t, "shuffled")

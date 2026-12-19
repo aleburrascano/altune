@@ -2,6 +2,8 @@ package downloadtest
 
 import (
 	"altune/api/download/internal/adapters/sourcekey"
+	"altune/api/download/internal/adapters/youtube"
+	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 )
@@ -34,7 +36,7 @@ func WithDuration(seconds float64) CandidateOption {
 }
 
 func WithChannel(channel string) CandidateOption {
-	return func(c *core.AudioCandidate) { c.Channel = channel }
+	return func(c *core.AudioCandidate) { c.Channel, c.ChannelFacts = channel, youtube.ChannelFactsOf(channel) }
 }
 
 func WithCategories(categories []string) CandidateOption {
@@ -58,7 +60,9 @@ func WithObservedOfficialVideo(observed bool) CandidateOption {
 }
 
 func WithUnplayable(reason string) CandidateOption {
-	return func(c *core.AudioCandidate) { c.Unplayable = reason }
+	return func(c *core.AudioCandidate) {
+		c.Unplayable, c.UnplayableDetail = reason, ytdlp.UnplayableDetail(reason)
+	}
 }
 
 func WithArtists(artists []string) CandidateOption {

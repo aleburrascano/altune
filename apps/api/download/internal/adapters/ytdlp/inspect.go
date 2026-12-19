@@ -128,10 +128,18 @@ func (s *inspector) MarkUnplayable(ctx context.Context, candidates []core.AudioC
 			continue
 		}
 		g.Go(ctx, func() {
-			candidates[i].Unplayable = s.unplayableReason(ctx, candidates[i])
+			reason := s.unplayableReason(ctx, candidates[i])
+			candidates[i].Unplayable, candidates[i].UnplayableDetail = reason, UnplayableDetail(reason)
 		}, logging.KeyURL, candidates[i].URL)
 	}
 	_ = g.Wait()
+}
+
+func UnplayableDetail(reason string) string {
+	if reason == "" {
+		return ""
+	}
+	return "soundcloud " + reason
 }
 
 func (s *inspector) unplayableReason(ctx context.Context, c core.AudioCandidate) string {

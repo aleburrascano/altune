@@ -20,10 +20,10 @@ const (
 	categoryWeight = 0.20
 	viewsWeight    = 0.10
 
-	vevoChannelScore  = 0.8
-	otherChannelScore = 0.3
-	nonMusicScore     = 0.2
-	looseLengthScore  = 0.5
+	labelNetworkChannelScore = 0.8
+	otherChannelScore        = 0.3
+	nonMusicScore            = 0.2
+	looseLengthScore         = 0.5
 )
 
 type entry struct {
@@ -42,7 +42,7 @@ type entry struct {
 func score(track RankTrack, c core.AudioCandidate, maxViews int64) entry {
 	channelClass := ChannelClassOf(track.Artist, c)
 	signals := metadataSignals{
-		channel:  channelScore(channelClass, c.Channel),
+		channel:  channelScore(channelClass, c.ChannelFacts),
 		length:   durationScore(track.ExpectedSeconds, c.Duration.Seconds()),
 		category: categoryScore(c.Categories),
 		views:    viewScore(c.ViewCount, maxViews),
@@ -150,12 +150,12 @@ func (s metadataSignals) rank() float64 {
 	return channelWeight*s.channel + lengthWeight*s.length + categoryWeight*s.category + viewsWeight*s.views
 }
 
-func channelScore(channelClass, channel string) float64 {
+func channelScore(channelClass string, channel core.ChannelFacts) float64 {
 	if channelClass == ChannelOfficial || channelClass == ChannelArtist {
 		return 1.0
 	}
-	if strings.Contains(strings.ToLower(channel), "vevo") {
-		return vevoChannelScore
+	if channel.IsLabelNetwork {
+		return labelNetworkChannelScore
 	}
 	return otherChannelScore
 }

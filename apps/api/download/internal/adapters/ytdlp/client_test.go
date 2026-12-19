@@ -529,6 +529,9 @@ func TestClient_MarkUnplayable_SetsTheExactPersistedReasonStrings(t *testing.T) 
 			if got := candidates[0].Unplayable; got != tc.want {
 				t.Fatalf("Unplayable = %q, want %q", got, tc.want)
 			}
+			if got := candidates[0].UnplayableDetail; got != "soundcloud "+tc.want {
+				t.Errorf("detail = %q, want %q: rejected tracks store it", got, "soundcloud "+tc.want)
+			}
 		})
 	}
 }

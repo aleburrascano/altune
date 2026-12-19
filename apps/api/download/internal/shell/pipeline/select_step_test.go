@@ -144,7 +144,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		downloadtest.WithCategories([]string{"Music"}),
 	)
 	topic := scored
-	topic.Channel = "Artist - Topic"
+	downloadtest.WithChannel("Artist - Topic")(&topic)
 	topic.URL, topic.SourceKey = "https://youtube.com/watch?v=topic111111", "youtube:topic111111"
 	drm := downloadtest.Candidate(
 		"sc:drm",

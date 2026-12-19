@@ -74,7 +74,7 @@ type buckets struct {
 
 func (b *buckets) place(track RankTrack, c core.AudioCandidate, maxViews int64) (RankRefusal, bool) {
 	if c.Unplayable != "" {
-		return RankRefusal{Candidate: c, Stage: unplayableStage(c.Unplayable), Reason: "soundcloud " + c.Unplayable}, false
+		return RankRefusal{Candidate: c, Stage: unplayableStage(c.Unplayable), Reason: c.UnplayableDetail}, false
 	}
 	e := score(track, c, maxViews)
 	b.evaluated = append(b.evaluated, evaluationOf(e))
