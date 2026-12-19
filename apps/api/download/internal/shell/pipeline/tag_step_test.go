@@ -59,7 +59,7 @@ func acquireStaged(t *testing.T, track core.TrackSnapshot, source ports.AudioSou
 func acquireVerified(t *testing.T, track core.TrackSnapshot, source ports.AudioSource, wiring pipeline.VerificationPorts, stages pipeline.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
 	t.Helper()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	svc := pipeline.MustNewAcquireTrackAudioService(ledger, pipeline.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, tweakedAcquireSettings(opts))
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(source), AudioStore: &objectStore{objects: map[string]string{}}, Workspace: scratchfiles.New(), Verification: wiring, Stages: stages}, tweakedAcquireSettings(opts))
 	return ledger, errtest.Surface(svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}))
 }
 

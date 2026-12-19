@@ -135,41 +135,47 @@ func (r *Runner) ExecuteUpgrade(ctx context.Context, job core.AcquisitionJob) er
 		gate.FloorKbps = r.cfg.LowBitrateFloorKbps
 	}
 	attempt, err := r.replacer.ReplaceGated(ctx, job, track, gate)
-	return r.settle(ctx, job.TrackID, gate, attempt, err)
+	return r.settle(ctx, upgradeTry{trackId: job.TrackID, from: gate.Current, attempt: attempt}, err)
 }
 
-func (r *Runner) settle(ctx context.Context, trackId ids.TrackId, gate matching.ReplacementGate, attempt ReplaceAttempt, runErr error) error {
-	result := outcomeOf(attempt, runErr)
+type upgradeTry struct {
+	trackId ids.TrackId
+	from    core.Grade
+	attempt ReplaceAttempt
+}
+
+func (r *Runner) settle(ctx context.Context, try upgradeTry, runErr error) error {
+	result := outcomeOf(try.attempt, runErr)
 	slog.InfoContext(ctx, "acquisition.upgrade_outcome",
-		logging.KeyTrackID, trackId.String(),
+		logging.KeyTrackID, try.trackId.String(),
 		"outcome", string(result),
-		"from", string(gate.Current),
-		"to", string(attempt.Grade))
+		"from", string(try.from),
+		"to", string(try.attempt.Grade))
 	if result == upgraded || ctx.Err() != nil {
 		return runErr
 	}
 	settleCtx, cancel := settleContext(ctx, r.timeout)
 	defer cancel()
-	r.record(settleCtx, trackId, gate, attempt, result)
+	r.record(settleCtx, try, result)
 	if result == failed {
 		return runErr
 	}
 	return fmt.Errorf("%w: %s", ErrKept, result)
 }
 
-func (r *Runner) record(ctx context.Context, trackId ids.TrackId, gate matching.ReplacementGate, attempt ReplaceAttempt, result outcome) {
+func (r *Runner) record(ctx context.Context, try upgradeTry, result outcome) {
 	note := core.UpgradeAttempt{CountsAsTry: result.countsAsTry(), Outcome: string(result)}
 	if result == keptCurrent {
-		note.RejectedSourceKey = attempt.SourceKey
+		note.RejectedSourceKey = try.attempt.SourceKey
 	}
-	tries, err := r.store.NoteAttempt(ctx, trackId, note)
+	tries, err := r.store.NoteAttempt(ctx, try.trackId, note)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.upgrade_attempt_unrecorded",
-			logging.KeyTrackID, trackId.String(), logging.KeyError, redact.LogError(err))
+			logging.KeyTrackID, try.trackId.String(), logging.KeyError, redact.LogError(err))
 		return
 	}
 	if note.CountsAsTry && tries >= r.cfg.MaxTries {
-		r.giveUp(ctx, trackId, gate.Current, tries)
+		r.giveUp(ctx, try.trackId, try.from, tries)
 	}
 }
 

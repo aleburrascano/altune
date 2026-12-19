@@ -71,9 +71,7 @@ func acquireIdentifiedAs(t *testing.T, results []core.AcoustIDResult) {
 		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Boys Don't Cry", Artist: "The Cure", Album: "Three Imaginary Boys", Status: core.TrackPending,
 	}
-	svc := pipeline.MustNewAcquireTrackAudioService(&pendingLedger{track: track}, pipeline.NewSourceRegistry(topicUpload{}), storedAudio{},
-		scratchfiles.New(),
-		resolving(resolvedTo("mbid-a"), verifiedBy(&identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: results}})), noStages(), pipeline.DefaultAcquireSettings())
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: &pendingLedger{track: track}, Sources: pipeline.NewSourceRegistry(topicUpload{}), AudioStore: storedAudio{}, Workspace: scratchfiles.New(), Verification: resolving(resolvedTo("mbid-a"), verifiedBy(&identifier{match: core.RecordingMatch{AcoustID: "ac-1", Results: results}})), Stages: noStages()}, pipeline.DefaultAcquireSettings())
 
 	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 }

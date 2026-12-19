@@ -403,36 +403,28 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	tools.Ffprobe, tools.Ffmpeg = prober.Available()
 	health, identifier, storedAudio := fingerprinting(ctx, d, &tools)
 
-	acquireSvc := pipeline.MustNewAcquireTrackAudioService(
-		ledger,
-		pipeline.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...),
-		d.AudioStore,
-		scratchfiles.New(),
-		pipeline.VerificationPorts{
-			Identifier:      identifier,
-			RecordingLookup: d.RecordingLookup,
-			Rerecordings:    d.Rerecordings,
-			Previews:        upgradePreviewMatcher(d),
-			Recordings:      d.RecordingResolver,
-		},
-		pipeline.StagePorts{
-			Prober:        prober,
-			Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
-			Rejections:    d.Database.Rejections(),
-			StoredAudio:   storedAudio,
-			Orphans:       d.Orphans,
-			Skips:         skips,
-			Evidence:      evidence.NewCodec(),
-			Events:        d.Events,
-			DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
-			Observer:      pipeline.NoObserver(),
-			Sleep:         d.Sleep,
-			Now:           d.Now,
-			Timeout:       d.NewTimeout,
-			Unit:          d.Random,
-		},
-		acquireSettings(cfg),
-	)
+	acquireSvc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistryWithFallback(sources.First, sources.Fallback, sources.Previewing...), AudioStore: d.AudioStore, Workspace: scratchfiles.New(), Verification: pipeline.VerificationPorts{
+		Identifier:      identifier,
+		RecordingLookup: d.RecordingLookup,
+		Rerecordings:    d.Rerecordings,
+		Previews:        upgradePreviewMatcher(d),
+		Recordings:      d.RecordingResolver,
+	}, Stages: pipeline.StagePorts{
+		Prober:        prober,
+		Tagger:        ffmpegtag.NewTagger(childprocess.ResolveBinary("ffmpeg", cfg.FFmpegLocation), id3.NewTagger()),
+		Rejections:    d.Database.Rejections(),
+		StoredAudio:   storedAudio,
+		Orphans:       d.Orphans,
+		Skips:         skips,
+		Evidence:      evidence.NewCodec(),
+		Events:        d.Events,
+		DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
+		Observer:      pipeline.NoObserver(),
+		Sleep:         d.Sleep,
+		Now:           d.Now,
+		Timeout:       d.NewTimeout,
+		Unit:          d.Random,
+	}}, acquireSettings(cfg))
 	replaceSvc := pipeline.NewReplaceService(acquireSvc)
 	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, pipeline.NewInPlaceChecker(acquireSvc))
 	if err != nil {
@@ -487,7 +479,7 @@ func inPlaceCheck(d Deps, checker *pipeline.InPlaceChecker, recorder ports.InPla
 	if !fingerprintingOn(d.Settings) {
 		return pipeline.NoInPlaceCheck(), nil
 	}
-	inPlace, err := pipeline.InPlaceCheckOf(checker, recorder, d.Settings.AcquisitionUpgradeVerifyPerHour, d.Now, d.Sleep)
+	inPlace, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: checker, Recorder: recorder, Now: d.Now, Sleep: d.Sleep}, d.Settings.AcquisitionUpgradeVerifyPerHour)
 	if err != nil {
 		return pipeline.InPlace{}, fmt.Errorf("build the in-place check: %w", err)
 	}

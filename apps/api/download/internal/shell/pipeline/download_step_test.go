@@ -119,7 +119,7 @@ func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 			return errtest.Surface(err)
 		},
 		"NewAcquireTrackAudioService": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(nil, nil, nil, nil, downloadtest.VerificationPorts(), downloadtest.StagePorts(), pipeline.DefaultAcquireSettings())
+			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 	}
@@ -137,15 +137,15 @@ func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.T) {
 	cases := map[string]func() error{
 		"ledger": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(nil, pipeline.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), pipeline.DefaultAcquireSettings())
+			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore(), Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 		"source registry": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(memory.NewLedger(), nil, newFakeAudioStore(), osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), pipeline.DefaultAcquireSettings())
+			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), AudioStore: newFakeAudioStore(), Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 		"audio store": func() error {
-			_, err := pipeline.NewAcquireTrackAudioService(memory.NewLedger(), pipeline.NewSourceRegistry(), nil, osWorkspace{}, downloadtest.VerificationPorts(), downloadtest.StagePorts(), pipeline.DefaultAcquireSettings())
+			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
 			return errtest.Surface(err)
 		},
 		"fetcher": func() error {
@@ -193,7 +193,7 @@ func TestConstructors_RefuseAMissingVerificationPort(t *testing.T) {
 			wiring := downloadtest.VerificationPorts()
 			drop(&wiring)
 
-			_, err := pipeline.NewAcquireTrackAudioService(nil, nil, nil, osWorkspace{}, wiring, downloadtest.StagePorts(), pipeline.DefaultAcquireSettings())
+			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Workspace: osWorkspace{}, Verification: wiring, Stages: downloadtest.StagePorts()}, pipeline.DefaultAcquireSettings())
 
 			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)
@@ -223,7 +223,7 @@ func TestConstructors_RefuseAMissingStagePort(t *testing.T) {
 			stages := downloadtest.StagePorts()
 			drop(&stages)
 
-			_, err := pipeline.NewAcquireTrackAudioService(nil, nil, nil, osWorkspace{}, downloadtest.VerificationPorts(), stages, pipeline.DefaultAcquireSettings())
+			_, err := pipeline.NewAcquireTrackAudioService(pipeline.AcquireDeps{Workspace: osWorkspace{}, Verification: downloadtest.VerificationPorts(), Stages: stages}, pipeline.DefaultAcquireSettings())
 
 			if !errors.Is(err, pipeline.ErrMissingCollaborator) || !strings.Contains(err.Error(), field) {
 				t.Errorf("error = %v, want ErrMissingCollaborator naming %s", err, field)

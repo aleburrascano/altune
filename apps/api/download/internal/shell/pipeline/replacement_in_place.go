@@ -102,12 +102,19 @@ type InPlace struct {
 
 func NoInPlaceCheck() InPlace { return InPlace{} }
 
-func InPlaceCheckOf(checker InPlaceProbe, recorder ports.InPlaceStore, perHour int, now clock.Func, sleep clock.Sleeper) (InPlace, error) {
-	if checker == nil || recorder == nil || now == nil || sleep == nil {
+type InPlacePorts struct {
+	Checker  InPlaceProbe
+	Recorder ports.InPlaceStore
+	Now      clock.Func
+	Sleep    clock.Sleeper
+}
+
+func InPlaceCheckOf(p InPlacePorts, perHour int) (InPlace, error) {
+	if p.Checker == nil || p.Recorder == nil || p.Now == nil || p.Sleep == nil {
 		return InPlace{}, ErrMissingInPlacePort
 	}
 	every := time.Hour / time.Duration(max(perHour, 1))
-	return InPlace{check: &inPlaceCheck{checker: checker, recorder: recorder, pacer: &pacer{every: every, now: now, sleep: sleep}}, enabled: true}, nil
+	return InPlace{check: &inPlaceCheck{checker: p.Checker, recorder: p.Recorder, pacer: &pacer{every: every, now: p.Now, sleep: p.Sleep}}, enabled: true}, nil
 }
 
 func isUserUpload(track *core.TrackSnapshot) bool {

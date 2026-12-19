@@ -16,51 +16,53 @@ type AcquireTrackAudioService struct {
 	inPlace   *InPlaceChecker
 }
 
-func NewAcquireTrackAudioService(
-	ledger ports.LibraryTracks,
-	sources *SourceRegistry,
-	audioStore ports.AudioWriter,
-	workspace ports.ScratchFolder,
-	wiring VerificationPorts,
-	stages StagePorts,
-	settings AcquireSettings,
-) (*AcquireTrackAudioService, error) {
+type AcquireDeps struct {
+	Ledger       ports.LibraryTracks
+	Sources      *SourceRegistry
+	AudioStore   ports.AudioWriter
+	Workspace    ports.ScratchFolder
+	Verification VerificationPorts
+	Stages       StagePorts
+}
+
+func NewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) (*AcquireTrackAudioService, error) {
 	const owner = "NewAcquireTrackAudioService"
+	verification, stages := d.Verification, d.Stages
 	if err := errors.Join(
 		settings.validate(owner),
-		MissingPort(owner, "ledger", ledger),
-		MissingPort(owner, "source registry", sources),
-		MissingPort(owner, "audio store", audioStore),
-		wiring.validate(owner), stages.validate(owner), requireWorkspace(owner, workspace),
+		MissingPort(owner, "ledger", d.Ledger),
+		MissingPort(owner, "source registry", d.Sources),
+		MissingPort(owner, "audio store", d.AudioStore),
+		verification.validate(owner), stages.validate(owner), requireWorkspace(owner, d.Workspace),
 	); err != nil {
 		return nil, err
 	}
 	cuts := matching.CutsWithProvenMax(settings.ProvenMaxBitErrorRate)
 	s := &AcquireTrackAudioService{
 		pipeline: &pipeline{
-			ledger:          ledger,
+			ledger:          d.Ledger,
 			events:          stages.Events,
-			recordings:      wiring.Recordings,
-			rerecordings:    wiring.Rerecordings,
+			recordings:      verification.Recordings,
+			rerecordings:    verification.Rerecordings,
 			evidence:        stages.Evidence,
-			workspace:       workspace,
+			workspace:       d.Workspace,
 			contextObserver: stages.Observer,
 			now:             stages.Now,
 			timeout:         stages.Timeout,
 			acquireTimeout:  settings.Timeout,
 			floorKbps:       settings.LowBitrateFloorKbps,
 			steps: newStepFactory(stepFactoryDeps{
-				Sources:         sources,
+				Sources:         d.Sources,
 				Tagger:          stages.Tagger,
-				Store:           audioStore,
+				Store:           d.AudioStore,
 				Prober:          stages.Prober,
-				Identifier:      wiring.Identifier,
-				Lookup:          wiring.RecordingLookup,
+				Identifier:      verification.Identifier,
+				Lookup:          verification.RecordingLookup,
 				Skips:           stages.Skips,
 				Orphans:         stages.Orphans,
-				Ledger:          ledger,
+				Ledger:          d.Ledger,
 				Evidence:        stages.Evidence,
-				Workspace:       workspace,
+				Workspace:       d.Workspace,
 				Limit:           stages.DownloadLimit,
 				Sleep:           stages.Sleep,
 				Unit:            stages.Unit,
@@ -72,17 +74,17 @@ func NewAcquireTrackAudioService(
 				FloorKbps:       settings.LowBitrateFloorKbps,
 			}),
 			rejections:  newRejectionMemory(rejectionMemoryDeps{Store: stages.Rejections, Now: stages.Now, Timeout: stages.Timeout}),
-			storedFiles: storedFileFingerprinter{workspace: workspace, reader: stages.StoredAudio, identifier: wiring.Identifier},
-			superseded:  supersededAudio{ledger: ledger, orphans: orphanQueue{recorder: stages.Orphans, timeout: stages.Timeout}, grace: settings.SupersededAudioGrace, now: stages.Now, timeout: stages.Timeout},
+			storedFiles: storedFileFingerprinter{workspace: d.Workspace, reader: stages.StoredAudio, identifier: verification.Identifier},
+			superseded:  supersededAudio{ledger: d.Ledger, orphans: orphanQueue{recorder: stages.Orphans, timeout: stages.Timeout}, grace: settings.SupersededAudioGrace, now: stages.Now, timeout: stages.Timeout},
 		},
-		reacquire: reacquirePolicy{ledger: ledger, audioStore: audioStore},
+		reacquire: reacquirePolicy{ledger: d.Ledger, audioStore: d.AudioStore},
 		inPlace: &InPlaceChecker{
-			workspace:       workspace,
+			workspace:       d.Workspace,
 			storedAudio:     stages.StoredAudio,
-			recordings:      wiring.Recordings,
-			identifier:      wiring.Identifier,
-			previews:        wiring.Previews,
-			recordingLookup: wiring.RecordingLookup,
+			recordings:      verification.Recordings,
+			identifier:      verification.Identifier,
+			previews:        verification.Previews,
+			recordingLookup: verification.RecordingLookup,
 			evidence:        stages.Evidence,
 			now:             stages.Now,
 			timeout:         stages.Timeout,
@@ -92,16 +94,8 @@ func NewAcquireTrackAudioService(
 	return s, nil
 }
 
-func MustNewAcquireTrackAudioService(
-	ledger ports.LibraryTracks,
-	sources *SourceRegistry,
-	audioStore ports.AudioWriter,
-	workspace ports.ScratchFolder,
-	wiring VerificationPorts,
-	stages StagePorts,
-	settings AcquireSettings,
-) *AcquireTrackAudioService {
-	s, err := NewAcquireTrackAudioService(ledger, sources, audioStore, workspace, wiring, stages, settings)
+func MustNewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) *AcquireTrackAudioService {
+	s, err := NewAcquireTrackAudioService(d, settings)
 	if err != nil {
 		panic(err)
 	}

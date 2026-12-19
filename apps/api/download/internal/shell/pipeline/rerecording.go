@@ -27,10 +27,10 @@ func (r rerecording) take(ctx context.Context, steps Pipeline, ac *AcquisitionCo
 	}
 	err := r.runPass(ctx, steps, ac, label)
 	if err == nil {
-		logRerecordingTier(ctx, ac, originalMBID, label.MBID, "taken", nil)
+		logRerecordingTier(ctx, ac, rerecordingTier{original: originalMBID, rerecording: label.MBID, outcome: "taken"})
 		return nil
 	}
-	logRerecordingTier(ctx, ac, originalMBID, label.MBID, "pass_failed", err)
+	logRerecordingTier(ctx, ac, rerecordingTier{original: originalMBID, rerecording: label.MBID, outcome: "pass_failed", err: err})
 	if ctx.Err() != nil {
 		return err
 	}
@@ -58,21 +58,28 @@ func (r rerecording) find(ctx context.Context, ac *AcquisitionContext, originalM
 	label, found, err := r.finder.FindRerecording(ctx, core.RerecordingQuery{OriginalMBID: originalMBID})
 	switch {
 	case err != nil:
-		logRerecordingTier(ctx, ac, originalMBID, "", "finder_failed", err)
+		logRerecordingTier(ctx, ac, rerecordingTier{original: originalMBID, outcome: "finder_failed", err: err})
 	case !found:
-		logRerecordingTier(ctx, ac, originalMBID, "", "none", nil)
+		logRerecordingTier(ctx, ac, rerecordingTier{original: originalMBID, outcome: "none"})
 	case label.MBID == ac.Track.CatalogMBID:
-		logRerecordingTier(ctx, ac, originalMBID, label.MBID, "already_the_rerecording", nil)
+		logRerecordingTier(ctx, ac, rerecordingTier{original: originalMBID, rerecording: label.MBID, outcome: "already_the_rerecording"})
 	default:
 		return label, true
 	}
 	return core.TrackLabel{}, false
 }
 
-func logRerecordingTier(ctx context.Context, ac *AcquisitionContext, originalMBID, rerecordingMBID core.MBID, outcome string, err error) {
-	attrs := []any{logging.KeyTrackID, ac.Track.ID.String(), "original_mbid", originalMBID, "rerecording_mbid", rerecordingMBID, "outcome", outcome}
-	if err != nil {
-		slog.WarnContext(ctx, "acquisition.rerecording_tier", append(attrs, logging.KeyError, redact.LogError(err))...)
+type rerecordingTier struct {
+	original    core.MBID
+	rerecording core.MBID
+	outcome     string
+	err         error
+}
+
+func logRerecordingTier(ctx context.Context, ac *AcquisitionContext, tier rerecordingTier) {
+	attrs := []any{logging.KeyTrackID, ac.Track.ID.String(), "original_mbid", tier.original, "rerecording_mbid", tier.rerecording, "outcome", tier.outcome}
+	if tier.err != nil {
+		slog.WarnContext(ctx, "acquisition.rerecording_tier", append(attrs, logging.KeyError, redact.LogError(tier.err))...)
 		return
 	}
 	slog.InfoContext(ctx, "acquisition.rerecording_tier", attrs...)

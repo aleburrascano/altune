@@ -175,7 +175,7 @@ func (w *world) runnerPublishingTo(cfg pipeline.RunnerConfig, pub events.Publish
 func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, inPlace func(*pipeline.AcquireTrackAudioService) pipeline.InPlace) *pipeline.Runner {
 	stages := replaceNoStages(w.audio)
 	stages.Events = pub
-	svc := pipeline.MustNewAcquireTrackAudioService(w.tracks, pipeline.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), stages, pipeline.DefaultAcquireSettings())
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: stages}, pipeline.DefaultAcquireSettings())
 	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades, Evidence: evidence.NewCodec(), InPlace: inPlace(svc), Timeout: clock.NewTimeout}, cfg)
 	if err != nil {
 		w.t.Fatalf("NewUpgradeRunner: %v", err)
@@ -425,8 +425,7 @@ func TestRunner_PublishesNothingToTheUser(t *testing.T) {
 
 func TestReplace_IsNotHeldToTheRatchet(t *testing.T) {
 	w := seed(t, core.GradeB)
-	svc := pipeline.MustNewAcquireTrackAudioService(w.tracks, pipeline.NewSourceRegistry(w.source), w.audio,
-		scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio), pipeline.DefaultAcquireSettings())
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: replaceNoStages(w.audio)}, pipeline.DefaultAcquireSettings())
 
 	if err := pipeline.NewReplaceService(svc).ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
@@ -450,7 +449,7 @@ func (f *failingGiveUpStore) GiveUp(context.Context, ids.TrackId, int, string) e
 func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 	w := seed(t, core.GradeD)
 	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(clock.Now)}
-	svc := pipeline.MustNewAcquireTrackAudioService(w.tracks, pipeline.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio), pipeline.DefaultAcquireSettings())
+	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: replaceNoStages(w.audio)}, pipeline.DefaultAcquireSettings())
 	runner := newRunner(t, w.tracks, pipeline.NewReplaceService(svc), store, pipeline.RunnerConfig{MaxTries: 1})
 
 	err := runner.ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})

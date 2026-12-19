@@ -137,11 +137,11 @@ func runStages(ctx context.Context, run *pipelineRun, p Pipeline) error {
 
 func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloadErr error) {
 	defer background.RecoverContext(ctx, "acquisition.judge_shadow_panic", logging.KeyTrackID, ac.Track.ID.String())
-	var kept *core.AudioCandidate
+	kept := matching.KeptCandidate{ProbedSeconds: ac.ProbedDuration.Seconds()}
 	if downloadErr == nil {
-		kept = ac.Selected
+		kept.Candidate = ac.Selected
 	}
-	c := matching.CompareCandidates(comparisonTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
+	c := matching.CompareCandidates(comparisonTarget(ac.Track), kept, ac.Candidates)
 	slog.InfoContext(ctx, "acquisition.judge_shadow",
 		logging.KeyTrackID, ac.Track.ID.String(),
 		"pipeline_url", c.PipelineURL,

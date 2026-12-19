@@ -65,7 +65,7 @@ func (w *world) storedEvidence(evidence string) {
 
 func (w *world) checkedRunner(cfg pipeline.RunnerConfig, checker pipeline.InPlaceProbe, recorder ports.InPlaceStore) *pipeline.Runner {
 	return w.runnerChecking(cfg, events.NoopPublisher(), func(*pipeline.AcquireTrackAudioService) pipeline.InPlace {
-		inPlace, err := pipeline.InPlaceCheckOf(checker, recorder, verifyPerHour, clock.Now, clock.Sleep)
+		inPlace, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: checker, Recorder: recorder, Now: clock.Now, Sleep: clock.Sleep}, verifyPerHour)
 		if err != nil {
 			w.t.Fatalf("InPlaceCheckOf: %v", err)
 		}
@@ -74,16 +74,16 @@ func (w *world) checkedRunner(cfg pipeline.RunnerConfig, checker pipeline.InPlac
 }
 
 func TestInPlaceCheckOf_RefusesAMissingCheckerOrRecorder(t *testing.T) {
-	if _, err := pipeline.InPlaceCheckOf(nil, &recordingInPlaceStore{}, verifyPerHour, clock.Now, clock.Sleep); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Recorder: &recordingInPlaceStore{}, Now: clock.Now, Sleep: clock.Sleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil checker: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := pipeline.InPlaceCheckOf(&fixedChecker{}, nil, verifyPerHour, clock.Now, clock.Sleep); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Now: clock.Now, Sleep: clock.Sleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil recorder: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := pipeline.InPlaceCheckOf(&fixedChecker{}, &recordingInPlaceStore{}, verifyPerHour, nil, clock.Sleep); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Recorder: &recordingInPlaceStore{}, Sleep: clock.Sleep}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil clock: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := pipeline.InPlaceCheckOf(&fixedChecker{}, &recordingInPlaceStore{}, verifyPerHour, clock.Now, nil); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
+	if _, err := pipeline.InPlaceCheckOf(pipeline.InPlacePorts{Checker: &fixedChecker{}, Recorder: &recordingInPlaceStore{}, Now: clock.Now}, verifyPerHour); !errors.Is(err, pipeline.ErrMissingInPlacePort) {
 		t.Errorf("nil sleeper: err = %v, want ErrMissingInPlacePort", err)
 	}
 }
