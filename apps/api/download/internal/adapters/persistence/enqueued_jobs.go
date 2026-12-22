@@ -22,8 +22,6 @@ type jobEnqueuer struct {
 	requeuer ports.RequeueRules
 }
 
-const ensureJobRowsSQL = `INSERT INTO download_jobs (track_id) SELECT id FROM library_track_acquisition WHERE id = ANY($1) ORDER BY id FOR UPDATE ON CONFLICT (track_id) DO NOTHING`
-
 const enqueueJobsSQL = `
 UPDATE download_jobs j
 SET job_kind = $2,
