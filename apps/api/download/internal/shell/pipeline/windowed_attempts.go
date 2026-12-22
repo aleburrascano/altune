@@ -57,23 +57,12 @@ func (s *attemptWindows) nextWindow(
 	pending []core.AudioCandidate,
 	used int,
 ) (window, rest []core.AudioCandidate) {
-	ac := s.ac
-	limit := min(s.step.width, attempts.MaxDownloads-used)
-	for i, candidate := range pending {
-		if len(window) == limit {
-			return window, remainingAfter(ac, pending[i:], used+len(window))
-		}
-		if s.errs.sourceDead(candidate) {
-			recordSourceDead(ac, candidate)
-			continue
-		}
-		if !ac.lengths().Plausible(candidate) {
-			recordImplausibleDuration(ctx, ac, candidate)
-			continue
-		}
-		window = append(window, candidate)
+	planned := attempts.NextWindow(pending, used, attempts.WindowRules{Width: s.step.width, Lengths: s.ac.lengths(), DeadSources: s.errs.deadSources})
+	for _, skip := range planned.Skipped {
+		recordSkip(ctx, s.ac, skip)
 	}
-	return window, nil
+	recordNotAttempted(s.ac, planned.Untried)
+	return planned.Tried, planned.Rest
 }
 
 func nextWindowIndex(attempted []AttemptedCandidate) int {
@@ -88,14 +77,6 @@ func recordWindow(ac *AcquisitionContext, window []core.AudioCandidate, index in
 	for _, candidate := range window {
 		ac.Attempted = append(ac.Attempted, AttemptedCandidate{URL: candidate.URL, Window: index})
 	}
-}
-
-func remainingAfter(ac *AcquisitionContext, rest []core.AudioCandidate, started int) []core.AudioCandidate {
-	if started < attempts.MaxDownloads {
-		return rest
-	}
-	recordNotAttempted(ac, rest)
-	return nil
 }
 
 func (s *attemptWindows) runWindow(ctx context.Context, window []core.AudioCandidate) []attempt {

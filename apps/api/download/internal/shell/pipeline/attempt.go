@@ -145,15 +145,6 @@ func (f *downloadErrors) noteAttempt(result attempt) {
 	f.deadSources[result.candidate.Source] = true
 }
 
-func (f *downloadErrors) sourceDead(candidate core.AudioCandidate) bool {
-	return f.deadSources[candidate.Source]
-}
-
-func recordSourceDead(ac *AcquisitionContext, candidate core.AudioCandidate) {
-	ac.recordRejection(candidate, RejectNotAttempted,
-		"source reported itself unavailable earlier in this job")
-}
-
 func (f *downloadErrors) note(err error) {
 	if err == nil {
 		return
@@ -196,14 +187,22 @@ func (f *downloadErrors) earlierErrors() string {
 
 func recordNotAttempted(ac *AcquisitionContext, untried []core.AudioCandidate) {
 	for _, c := range untried {
-		ac.recordRejection(c, RejectNotAttempted,
-			fmt.Sprintf("skipped after %d download attempts", attempts.MaxDownloads))
+		ac.recordRejection(c, RejectNotAttempted, attempts.UntriedReason())
 	}
 }
 
-func recordImplausibleDuration(ctx context.Context, ac *AcquisitionContext, candidate core.AudioCandidate) {
-	ac.recordUnmeasuredRejection(candidate, RejectDuration,
-		fmt.Sprintf("search duration %.0fs vs expected %.0fs", candidate.Duration.Seconds(), ac.ExpectedLength().Seconds()))
+func recordSkip(ctx context.Context, ac *AcquisitionContext, skip attempts.Skip) {
+	switch skip.Cause {
+	case attempts.SourceDead:
+		ac.recordRejection(skip.Candidate, RejectNotAttempted, skip.Reason())
+	case attempts.ImplausibleLength:
+		recordImplausibleDuration(ctx, ac, skip)
+	}
+}
+
+func recordImplausibleDuration(ctx context.Context, ac *AcquisitionContext, skip attempts.Skip) {
+	candidate := skip.Candidate
+	ac.recordUnmeasuredRejection(candidate, RejectDuration, skip.Reason())
 	slog.InfoContext(ctx, "acquisition.candidate_skipped_duration",
 		logging.KeyTrackID, ac.Track.ID.String(),
 		logging.KeyURL, candidate.URL,
