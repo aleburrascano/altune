@@ -454,56 +454,49 @@ func requeueOn(ctx context.Context, db execer, trackIDs []core.TrackId) error {
 	return nil
 }
 
-const refuseAcquisitionSQL = `WITH target AS (
-	SELECT t.id, t.acquisition_status,
-		COALESCE((SELECT j.attempts FROM download_jobs j WHERE j.track_id = t.id FOR SHARE), 0) AS held
-	FROM tracks t WHERE t.id = $1 AND t.user_id = $2
-	FOR NO KEY UPDATE OF t
-), refused AS (
-	UPDATE tracks t SET
-		acquisition_status = $4,
-		failure_reason = $5,
-		audio_ref = NULL,
-		acquisition_started_at = NULL,
-		version = t.version + 1
-	FROM target
-	WHERE t.id = target.id AND target.acquisition_status = ANY($3)
-		AND ($6 = 0 OR target.held = 0 OR target.held = $6)
-	RETURNING t.id
+const (
+	lockTrackStatusSQL = `SELECT acquisition_status FROM tracks WHERE id = $1 AND user_id = $2 FOR NO KEY UPDATE`
+	writeFailureSQL    = `UPDATE tracks SET acquisition_status = $3, failure_reason = $4, audio_ref = $5, acquisition_started_at = $6,
+	version = version + 1
+WHERE id = $1 AND user_id = $2`
 )
-SELECT target.acquisition_status, target.held, EXISTS (SELECT 1 FROM refused) FROM target`
 
 func (r *PostgresTrackRepository) RefuseAcquisition(ctx context.Context, id core.TrackId, userId sharedids.UserId, fence int) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
-	from, to := core.FailPendingTransition()
-	fromWires := make([]string, len(from))
-	for i, status := range from {
-		fromWires[i] = status.String()
-	}
-	var (
-		status  string
-		held    int
-		refused bool
-	)
-	err := r.pool.QueryRow(ctx, refuseAcquisitionSQL, id.UUID(), userId.UUID(), fromWires, to.String(),
-		string(core.FailureAcquisitionRefused), fence).Scan(&status, &held, &refused)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return fmt.Errorf("%w: track %s", core.ErrTrackNotFound, id.String())
-	case err != nil:
-		return classifyDBError(fmt.Errorf("refuse acquisition of track %s: %w", id.String(), err))
-	case refused:
+	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		var status string
+		err := tx.QueryRow(ctx, lockTrackStatusSQL, id.UUID(), userId.UUID()).Scan(&status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%w: track %s", core.ErrTrackNotFound, id.String())
+		}
+		if err != nil {
+			return fmt.Errorf("lock the track: %w", err)
+		}
+		var held int
+		if err := tx.QueryRow(ctx, readJobFenceSQL, id.UUID()).Scan(&held); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read the claim number: %w", err)
+		}
+		if fence > 0 && held > 0 && held != fence {
+			return fmt.Errorf("%w: track %s held by attempt %d, caller holds %d", core.ErrTrackFenceSuperseded, id.String(), held, fence)
+		}
+		current, err := core.ParseAcquisitionStatus(status)
+		if err != nil {
+			return err
+		}
+		failure, err := core.FailAcquisition(current, string(core.FailureAcquisitionRefused))
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, writeFailureSQL, id.UUID(), userId.UUID(), failure.Status.String(), failure.FailureReason, failure.AudioRef, failure.AcquisitionStartedAt); err != nil {
+			return fmt.Errorf("write the failure: %w", err)
+		}
 		return nil
-	}
-	current, err := core.ParseAcquisitionStatus(status)
+	})
 	if err != nil {
-		return fmt.Errorf("refuse acquisition of track %s: %w", id.String(), err)
+		return classifyDBError(fmt.Errorf("refuse acquisition of track %s: %w", id.String(), err))
 	}
-	if _, err := core.Transition(current, core.EventFailPending); err != nil {
-		return fmt.Errorf("refuse acquisition of track %s: %w", id.String(), err)
-	}
-	return fmt.Errorf("%w: track %s held by attempt %d, caller holds %d", core.ErrTrackFenceSuperseded, id.String(), held, fence)
+	return nil
 }
 
 func (r *PostgresTrackRepository) Delete(ctx context.Context, id core.TrackId, userId sharedids.UserId) (deleted bool, audioRef *string, err error) {
