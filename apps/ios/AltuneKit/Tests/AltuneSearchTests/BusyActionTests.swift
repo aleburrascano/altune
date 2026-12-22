@@ -42,11 +42,9 @@ struct BusyActionTests {
 
         let reading = Task { await model.recent.load() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
-        let first = Task { await model.recent.clear() }
-        try await eventually { model.recent.waitingReads == 1 }
+        let first = started { await model.recent.clear() }
         let busy = model.recent.isClearing
-        let second = Task { await model.recent.clear() }
-        try await eventually { model.recent.waitingReads == 2 || model.recent.isClearing }
+        let second = started { await model.recent.clear() }
         await rig.search.onHistory { [] }
         await gate.open()
         await reading.finished()

@@ -2,7 +2,6 @@ import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
 import AltuneTestSupport
-import Observation
 import Testing
 
 private actor Counter {
@@ -12,12 +11,6 @@ private actor Counter {
         made += 1
         return made
     }
-}
-
-@MainActor
-@Observable
-private final class Done {
-    var isSet = false
 }
 
 private func favorite(_ title: String) -> FavoriteEntry {
@@ -56,12 +49,8 @@ struct ReadSweepTests {
 
         let pulling = Task { await model.refresh() }
         try await rig.favorites.log.waitForCalls(2, matching: isList)
-        let done = Done()
-        let removing = Task {
-            await model.remove(first)
-            done.isSet = true
-        }
-        try await eventually { model.waitingReads == 1 || done.isSet }
+        let removing = Task { await model.remove(first) }
+        try await eventually { model.state.value?.groups.flatMap(\.entries).map(\.title) == ["B"] }
         await gate.open()
         await pulling.finished()
         await removing.finished()

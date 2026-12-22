@@ -56,8 +56,7 @@ struct LoaderTests {
 
         let loading = Task { await loader.load() }
         try await reads.calls.waitForCalls(1)
-        let again = Task { await loader.refresh() }
-        try await eventually { loader.waitingReads == 1 }
+        let again = started { await loader.refresh() }
         loading.cancel()
         await loading.finished()
         let failure = await again.finished()
@@ -76,7 +75,7 @@ struct LoaderTests {
         let pulling = Task { await loader.refresh() }
         try await reads.calls.waitForCalls(2)
         let loading = Task { await loader.load() }
-        try await eventually { loader.waitingReads == 1 }
+        try await eventually { loader.state == .loading }
         loading.cancel()
         await ended(loading)
 

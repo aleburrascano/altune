@@ -105,7 +105,10 @@ struct ListReadOrderTests {
         let track = Fixture.track("t1")
         let owned = Fixture.track("t1", owned: Fixture.owned(.pending))
         await rig.search.onSearch { _ in Fixture.page([track]) }
-        let model = rig.feature.makeTrackDetail(try target(track))
+        let created = Done()
+        let feature = rig.feature(
+            signals: SearchSignals(trackCreated: { _, _ in created.isSet = true }))
+        let model = feature.makeTrackDetail(try target(track))
         await model.load()
         model.stopPolling()
         let gate = Gate()
@@ -125,12 +128,8 @@ struct ListReadOrderTests {
                 if case .search = $0 { return true }
                 return false
             })
-        let done = Done()
-        let saving = Task {
-            await model.rows.save(track)
-            done.isSet = true
-        }
-        try await eventually { model.resolution.waitingReads == 1 || done.isSet }
+        let saving = Task { await model.rows.save(track) }
+        try await eventually { created.isSet }
         await gate.open()
         await pulling.finished()
         await saving.finished()
@@ -158,12 +157,8 @@ struct ListReadOrderTests {
 
         let reading = Task { await model.recent.load() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
-        let done = Done()
-        let clearing = Task {
-            await model.recent.clear()
-            done.isSet = true
-        }
-        try await eventually { model.recent.waitingReads == 1 || done.isSet }
+        let clearing = Task { await model.recent.clear() }
+        try await eventually { model.recent.isClearing }
         await gate.open()
         await reading.finished()
         await clearing.finished()

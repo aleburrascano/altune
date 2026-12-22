@@ -27,11 +27,11 @@ struct CancelledWaitTests {
         let pulling = Task { await results.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let reloading = Task { await results.reload() }
-        try await eventually { results.waitingReads == 1 }
+        try await eventually { results.view == .loading }
         reloading.cancel()
         await ended(reloading)
 
-        #expect(results.pages.value != nil)
+        #expect(results.view == .results)
         await gate.open()
         await ended(pulling)
         results.stopPolling()
@@ -52,7 +52,7 @@ struct CancelledWaitTests {
         let reading = Task { await model.recent.load() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
         let reloading = Task { await model.recent.reload() }
-        try await eventually { model.recent.waitingReads == 1 }
+        try await eventually { model.recent.entries == .loading }
         reloading.cancel()
         await ended(reloading)
 
@@ -76,7 +76,7 @@ struct CancelledWaitTests {
         let looking = Task { await model.resolution.load() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let retrying = Task { await model.resolution.retry() }
-        try await eventually { model.resolution.waitingReads == 1 }
+        try await eventually { model.resolution.phase == .loading }
         retrying.cancel()
         await ended(retrying)
 
@@ -101,7 +101,7 @@ struct CancelledWaitTests {
         let pulling = Task { await model.refresh() }
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
         let loading = Task { await model.load() }
-        try await eventually { model.waitingReads == 1 }
+        try await eventually { model.state.value == nil }
         loading.cancel()
         await ended(loading)
 
@@ -124,8 +124,7 @@ struct CancelledWaitTests {
 
         let pulling = Task { await favourites.load() }
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
-        let loading = Task { await rows.loadFavorites() }
-        try await eventually { favourites.waitingReads == 1 }
+        let loading = started { await rows.loadFavorites() }
         loading.cancel()
         await ended(loading)
 

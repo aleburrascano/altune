@@ -1,14 +1,7 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneTestSupport
-import Observation
 import Testing
-
-@MainActor
-@Observable
-private final class Done {
-    var isSet = false
-}
 
 @MainActor
 @Suite("Results pages are written by one read at a time", .timeLimit(.minutes(1)))
@@ -35,12 +28,7 @@ struct PageOrderTests {
 
         let paging = Task { await results.loadMore() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        let done = Done()
-        let pulling = Task {
-            await results.refresh()
-            done.isSet = true
-        }
-        try await eventually { results.waitingReads == 1 || done.isSet }
+        let pulling = started { await results.refresh() }
         await gate.open()
         await ended(paging)
         await ended(pulling)
@@ -66,7 +54,7 @@ struct PageOrderTests {
         let pulling = Task { await results.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let paging = Task { await results.loadMore() }
-        try await eventually { results.waitingReads == 1 }
+        try await eventually { results.morePages == .loading }
         paging.cancel()
         await ended(paging)
 

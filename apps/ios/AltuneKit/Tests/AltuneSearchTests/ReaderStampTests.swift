@@ -23,18 +23,8 @@ private func isAdd(_ call: FakeLibraryServer.Call) -> Bool {
     return false
 }
 
-private func isFavoriteAdd(_ call: FakeFavoritesServer.Call) -> Bool {
-    if case .add = call { return true }
-    return false
-}
-
 private func isAlbumTracks(_ call: FakeDetailServer.Call) -> Bool {
     if case .albumTracks = call { return true }
-    return false
-}
-
-private func isRemove(_ call: FakeFavoritesServer.Call) -> Bool {
-    if case .remove = call { return true }
     return false
 }
 
@@ -191,8 +181,7 @@ struct ReaderStampTests {
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
         await rig.favorites.failList(with: .refused(.server))
         let removing = Task { await model.remove(first) }
-        try await rig.favorites.log.waitForCalls(1, matching: isRemove)
-        try await eventually { model.waitingReads == 1 }
+        try await eventually { model.state.value?.groups.flatMap(\.entries).map(\.title) == ["B"] }
         await gate.open()
         await ended(pulling)
         await ended(removing)
@@ -217,8 +206,7 @@ struct ReaderStampTests {
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
         await rig.favorites.failList(with: .refused(.server))
         let adding = Task { await rows.toggleFavorite(Fixture.track("t2")) }
-        try await rig.favorites.log.waitForCalls(1, matching: isFavoriteAdd)
-        try await eventually { model.waitingReads == 1 }
+        try await eventually { model.state.value?.groups.flatMap(\.entries).map(\.title).contains("Song t2") == true }
         await gate.open()
         await ended(pulling)
         await ended(adding)
@@ -246,7 +234,7 @@ struct ReaderStampTests {
         try await rig.detail.log.waitForCalls(2, matching: isAlbumTracks)
         await rig.detail.holdAlbumTracks(behind: later)
         await sending.open()
-        try await eventually { model.tracks?.waitingReads == 1 }
+        try await eventually { model.saver.message != nil }
         await answering.open()
         try await rig.detail.log.waitForCalls(3, matching: isAlbumTracks)
 

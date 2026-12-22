@@ -4,11 +4,6 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
-private func isFavoriteAdd(_ call: FakeFavoritesServer.Call) -> Bool {
-    if case .add = call { return true }
-    return false
-}
-
 @MainActor
 @Suite("A removal failure stays until a read that answers for its entry", .timeLimit(.minutes(1)))
 struct OlderReadRemovalFailureTests {
@@ -30,8 +25,7 @@ struct OlderReadRemovalFailureTests {
         let pulling = Task { await model.refresh() }
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
         let adding = Task { await rows.toggleFavorite(Fixture.track("t2")) }
-        try await rig.favorites.log.waitForCalls(1, matching: isFavoriteAdd)
-        try await eventually { model.waitingReads == 1 }
+        try await eventually { model.state.value?.groups.flatMap(\.entries).map(\.title).contains("Song t2") == true }
         adding.cancel()
         await ended(adding)
         let added = try #require(

@@ -105,7 +105,7 @@ struct ResultsRefreshTests {
         let looking = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let paging = Task { await model.loadMore() }
-        try await eventually { model.waitingReads == 1 || model.hits.count == 2 }
+        try await eventually { model.morePages == .loading }
         await gate.open()
         await ended(looking)
         await ended(paging)

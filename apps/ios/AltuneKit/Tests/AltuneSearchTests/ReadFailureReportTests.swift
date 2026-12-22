@@ -119,7 +119,7 @@ struct ReadFailureReportTests {
         await rig.search.onSearch { _ in .failure(.offline) }
 
         let reloading = Task { await results.reload() }
-        try await eventually { results.waitingReads == 1 }
+        try await eventually { results.view == .loading }
         await gate.open()
         await ended(pulling)
         await ended(reloading)

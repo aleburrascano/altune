@@ -15,6 +15,10 @@ struct Rig {
     let clock = ManualWallClock(start: start)
 
     var feature: SearchFeature {
+        feature(signals: .silent)
+    }
+
+    func feature(signals: SearchSignals) -> SearchFeature {
         SearchFeature(
             servers: SearchServers(
                 search: search,
@@ -24,7 +28,7 @@ struct Rig {
             ),
             playback: playback,
             clock: clock,
-            signals: .silent,
+            signals: signals,
             makeEventID: { Self.eventID }
         )
     }

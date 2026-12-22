@@ -1,7 +1,6 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneTestSupport
-import Observation
 import Testing
 
 @MainActor
@@ -157,7 +156,7 @@ struct LibraryPagingTests {
         let looking = Task { await library.refresh() }
         try await rig.detail.log.waitForCalls(asked + 1)
         let loading = Task { await library.loadMore() }
-        try await eventually { library.waitingReads == 1 }
+        try await eventually { library.more == .loading }
         await gate.open()
         await ended(looking)
         await ended(loading)
@@ -190,7 +189,7 @@ extension LibraryPagingTests {
 
         let first = Task { await library.loadMore() }
         try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
-        let tapping = try await tapWhileHeld(library)
+        let tapping = started { await library.loadMore() }
         await gate.open()
         await ended(first)
         await ended(tapping)
@@ -211,7 +210,7 @@ extension LibraryPagingTests {
 
         let looking = Task { await library.refresh() }
         try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
-        let tapping = try await tapWhileHeld(library)
+        let tapping = started { await library.loadMore() }
         await gate.open()
         await ended(looking)
         await ended(tapping)
@@ -232,7 +231,7 @@ extension LibraryPagingTests {
         let loading = Task { await model.load() }
         try await rig.detail.log.waitForCalls(1, matching: isLibrary)
         let library = try #require(model.library)
-        let tapping = try await tapWhileHeld(library)
+        let tapping = started { await library.loadMore() }
         await gate.open()
         await ended(loading)
         await ended(tapping)
@@ -279,7 +278,7 @@ extension LibraryPagingTests {
         let looking = Task { await library.refresh() }
         try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
         let paging = Task { await library.loadMore() }
-        try await eventually { library.waitingReads == 1 }
+        try await eventually { library.more == .loading }
         paging.cancel()
         await ended(paging)
         let more = library.more
@@ -304,10 +303,9 @@ extension LibraryPagingTests {
         try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
         let second = Gate()
         await rig.detail.holdLibrary(behind: second)
-        let lookingAgain = Task { await library.refresh() }
-        try await eventually { library.waitingReads == 1 }
+        let lookingAgain = started { await library.refresh() }
         let paging = Task { await library.loadMore() }
-        try await eventually { library.waitingReads == 2 }
+        try await eventually { library.more == .loading }
 
         await first.open()
         await ended(looking)
@@ -335,16 +333,6 @@ extension LibraryPagingTests {
         return try #require(model.library)
     }
 
-    private func tapWhileHeld(_ held: Loader<LibraryTrackPage>) async throws -> Task<Void, Never> {
-        let tap = Tap()
-        let tapping = Task {
-            await held.loadMore()
-            tap.ended = true
-        }
-        try await eventually { tap.ended || held.waitingReads == 1 }
-        return tapping
-    }
-
     private func libraryReads() async -> Int {
         await rig.detail.log.count(matching: isLibrary)
     }
@@ -352,12 +340,6 @@ extension LibraryPagingTests {
     private static func page(_ count: Int) -> LibraryTrackPage {
         LibraryTrackPage(items: tracks(count), total: count)
     }
-}
-
-@MainActor
-@Observable
-private final class Tap {
-    var ended = false
 }
 
 @Sendable private func isLibrary(_ call: FakeDetailServer.Call) -> Bool {
