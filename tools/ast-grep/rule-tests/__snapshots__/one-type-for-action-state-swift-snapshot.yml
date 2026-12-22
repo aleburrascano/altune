@@ -18,6 +18,10 @@ snapshots:
       style: secondary
       start: 46
       end: 51
+    - source: var
+      style: secondary
+      start: 64
+      end: 67
     - source: moreFailure
       style: secondary
       start: 68
@@ -48,6 +52,10 @@ snapshots:
       style: secondary
       start: 104
       end: 109
+    - source: var
+      style: secondary
+      start: 44
+      end: 47
     - source: failure
       style: secondary
       start: 48
@@ -60,6 +68,142 @@ snapshots:
       style: secondary
       start: 24
       end: 64
+  "final class Model {\n    private var isBusy = false\n    private var failure: String?\n}\n":
+    labels:
+    - source: private var isBusy = false
+      style: primary
+      start: 24
+      end: 50
+    - source: var
+      style: secondary
+      start: 32
+      end: 35
+    - source: isBusy
+      style: secondary
+      start: 36
+      end: 42
+    - source: "false"
+      style: secondary
+      start: 45
+      end: 50
+    - source: var
+      style: secondary
+      start: 63
+      end: 66
+    - source: failure
+      style: secondary
+      start: 67
+      end: 74
+    - source: ": String?"
+      style: secondary
+      start: 74
+      end: 83
+    - source: "private var failure: String?"
+      style: secondary
+      start: 55
+      end: 83
+  "final class Model {\n    private var isLoading = false\n    private var errorMessage: String?\n}\n":
+    labels:
+    - source: private var isLoading = false
+      style: primary
+      start: 24
+      end: 53
+    - source: var
+      style: secondary
+      start: 32
+      end: 35
+    - source: isLoading
+      style: secondary
+      start: 36
+      end: 45
+    - source: "false"
+      style: secondary
+      start: 48
+      end: 53
+    - source: var
+      style: secondary
+      start: 66
+      end: 69
+    - source: errorMessage
+      style: secondary
+      start: 70
+      end: 82
+    - source: ": String?"
+      style: secondary
+      start: 82
+      end: 91
+    - source: "private var errorMessage: String?"
+      style: secondary
+      start: 58
+      end: 91
+  "final class Model {\n    private var isLoading = false\n    private var isRefreshing = false\n}\n":
+    labels:
+    - source: private var isLoading = false
+      style: primary
+      start: 24
+      end: 53
+    - source: var
+      style: secondary
+      start: 32
+      end: 35
+    - source: isLoading
+      style: secondary
+      start: 36
+      end: 45
+    - source: "false"
+      style: secondary
+      start: 48
+      end: 53
+    - source: var
+      style: secondary
+      start: 66
+      end: 69
+    - source: isRefreshing
+      style: secondary
+      start: 70
+      end: 82
+    - source: "false"
+      style: secondary
+      start: 85
+      end: 90
+    - source: private var isRefreshing = false
+      style: secondary
+      start: 58
+      end: 90
+  "final class Model {\n    var loading = false\n    var failure: RequestFailure?\n}\n":
+    labels:
+    - source: var loading = false
+      style: primary
+      start: 24
+      end: 43
+    - source: var
+      style: secondary
+      start: 24
+      end: 27
+    - source: loading
+      style: secondary
+      start: 28
+      end: 35
+    - source: "false"
+      style: secondary
+      start: 38
+      end: 43
+    - source: var
+      style: secondary
+      start: 48
+      end: 51
+    - source: failure
+      style: secondary
+      start: 52
+      end: 59
+    - source: ": RequestFailure?"
+      style: secondary
+      start: 59
+      end: 76
+    - source: "var failure: RequestFailure?"
+      style: secondary
+      start: 48
+      end: 76
   "struct Sheet {\n    @State private var isWorking: Bool\n    let title: String\n    @State private var saveError: RequestFailure?\n}\n":
     labels:
     - source: "@State private var isWorking: Bool"
@@ -78,6 +222,10 @@ snapshots:
       style: secondary
       start: 47
       end: 53
+    - source: var
+      style: secondary
+      start: 95
+      end: 98
     - source: saveError
       style: secondary
       start: 99

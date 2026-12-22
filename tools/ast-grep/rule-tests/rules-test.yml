@@ -342,6 +342,11 @@ invalid:
 id: one-type-for-action-state-swift
 valid:
   - |
+    final class Model {
+        private var isLoading = false
+        private var shuffled = false
+    }
+  - |
     final class Adder {
         private var adding = ActionState<String>.idle
         var isAdding: Bool { adding.isRunning }
@@ -380,4 +385,24 @@ invalid:
     actor Pages {
         private var isLoadingMore = false
         private var moreFailure: RequestFailure?
+    }
+  - |
+    final class Model {
+        private var isBusy = false
+        private var failure: String?
+    }
+  - |
+    final class Model {
+        var loading = false
+        var failure: RequestFailure?
+    }
+  - |
+    final class Model {
+        private var isLoading = false
+        private var errorMessage: String?
+    }
+  - |
+    final class Model {
+        private var isLoading = false
+        private var isRefreshing = false
     }
