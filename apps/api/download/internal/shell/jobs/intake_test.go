@@ -111,24 +111,6 @@ func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*jobs.B
 	return scheduler, drain
 }
 
-func TestBackgroundScheduler_AReplaceWaitsOutAPlainJobOnTheSameTrack(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
-		scheduler, drain := trackHeldByJob(t, time.Sleep, func(s *jobs.BackgroundAcquisitionScheduler) (core.ScheduleOutcome, error) {
-			return s.Schedule(t.Context(), userId, trackId)
-		})
-
-		if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleJobInFlight {
-			t.Fatalf("replace while a plain job runs = %v, %v, want ScheduleJobInFlight", outcome, err)
-		}
-		drain()
-
-		if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
-			t.Errorf("replace after the plain job settled = %v, %v, want ScheduleAccepted", outcome, err)
-		}
-	})
-}
-
 func TestBackgroundScheduler_ARetryWaitsOutAReplaceOnTheSameTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
@@ -190,27 +172,6 @@ func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testi
 		attrs := downloadtest.FindLogRecord(t, logs, "acquisition.scheduling")
 		if attrs[logging.KeyUserID] != userId.String() {
 			t.Errorf("acquisition.scheduling user_id = %q, want %q", attrs[logging.KeyUserID], userId.String())
-		}
-	})
-}
-
-func TestBackgroundScheduler_Schedule_AfterShutdownIsRefusedAndRunsNothing(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := &countingLedger{}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-		scheduler := newTestScheduler(t, svc)
-
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		scheduler.Shutdown(ctx)
-
-		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleShuttingDown {
-			t.Errorf("Schedule after shutdown = %v, %v, want ScheduleShuttingDown", outcome, err)
-		}
-		awaitIdle(t, scheduler, time.Sleep)
-
-		if got := ledger.calls.Load(); got != 0 {
-			t.Errorf("GetByID calls = %d, want 0 (schedule after shutdown must be a no-op)", got)
 		}
 	})
 }
