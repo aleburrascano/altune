@@ -16,6 +16,7 @@ struct ServerWorld {
     let fillFavorites: @Sendable () async -> Void
     let refuse: @Sendable (Bool) async -> Void
     let answerRetries: @Sendable (RetryOutcome) async -> Void
+    let stockLibrary: @Sendable ([String]) async -> Void
 
     static func make(_ kind: ServerKind) -> ServerWorld {
         switch kind {
@@ -43,7 +44,16 @@ struct ServerWorld {
                     albumTracks: failure.map { .failure($0) } ?? .success(HitList(items: [])))
                 await search.onSearch { _ in .failure(failure ?? .refused(.server)) }
             },
-            answerRetries: { await library.answerRetries(with: $0) }
+            answerRetries: { await library.answerRetries(with: $0) },
+            stockLibrary: { ids in
+                let tracks = ids.map {
+                    LibraryTrack(
+                        id: TrackID($0), title: "Song", artist: "Daft Punk", album: nil,
+                        durationSeconds: nil, status: .ready)
+                }
+                await detail.set(
+                    library: .success(LibraryTrackPage(items: tracks, total: ids.count)))
+            }
         )
     }
 
@@ -65,7 +75,8 @@ struct ServerWorld {
                 case .gone:
                     server.answerRetries(with: 404)
                 }
-            }
+            },
+            stockLibrary: { server.stockLibrary($0) }
         )
     }
 }
@@ -102,6 +113,25 @@ struct ServerContractTests {
         #expect(entry.title == "Song")
         #expect(entry.subtitle == "Ada")
         #expect(entry.source == Self.source)
+    }
+
+    @Test(
+        "the library is read a page at a time, by offset and limit, with the whole total",
+        arguments: ServerKind.allCases
+    )
+    func libraryPages(kind: ServerKind) async throws {
+        let world = ServerWorld.make(kind)
+        await world.stockLibrary(["u1", "u2", "u3", "u4", "u5"])
+
+        let middle = try await world.servers.detail.libraryTracks(
+            .album(identityKey: "k"), LibraryPageRequest(offset: 2, limit: 2))
+        let last = try await world.servers.detail.libraryTracks(
+            .album(identityKey: "k"), LibraryPageRequest(offset: 4, limit: 2))
+
+        #expect(middle.items.map(\.id) == ["u3", "u4"])
+        #expect(last.items.map(\.id) == ["u5"])
+        #expect(middle.total == 5)
+        #expect(last.total == 5)
     }
 
     @Test("the newest favourite is listed first", arguments: ServerKind.allCases)

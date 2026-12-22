@@ -13,10 +13,14 @@ final class WireServer: @unchecked Sendable {
     private var isFull = false
     private var refusal: Int?
     private var retryStatus = 202
+    private var libraryTracks: [Schema.TrackDTO] = []
 
     func fillFavorites() { lock.withLock { isFull = true } }
     func refuse(with status: Int?) { lock.withLock { refusal = status } }
     func answerRetries(with status: Int) { lock.withLock { retryStatus = status } }
+    func stockLibrary(_ ids: [String]) {
+        lock.withLock { libraryTracks = ids.map { WireBody.track(id: $0) } }
+    }
 
     func reply(_ sent: StubTransport.Sent) -> StubTransport.Reply {
         lock.withLock {
@@ -33,6 +37,8 @@ final class WireServer: @unchecked Sendable {
             return add(sent.body)
         case ("DELETE", "/v1/discovery/favorites"):
             return remove(sent.body)
+        case ("GET", "/v1/tracks"):
+            return .wire(200, libraryPage(sent.query))
         case ("POST", "/v1/tracks"):
             return .wire(201, WireBody.track(status: .pending, id: "saved-1"))
         case ("POST", let path) where path.hasSuffix("/retry"):
@@ -45,6 +51,15 @@ final class WireServer: @unchecked Sendable {
         }
     }
 
+    private func libraryPage(_ query: [String: String]) -> Schema.ListTracksResponse {
+        let offset = min(Int(query["offset"] ?? "") ?? 0, libraryTracks.count)
+        let limit = Int(query["limit"] ?? "") ?? 100
+        let end = min(offset + limit, libraryTracks.count)
+        return Schema.ListTracksResponse(
+            hasMore: end < libraryTracks.count, items: Array(libraryTracks[offset..<end]),
+            limit: limit, offset: offset, total: libraryTracks.count)
+    }
+
     private static var emptyAnswers: [String: StubTransport.Reply] {
         [
             "/v1/discovery/search": .wire(200, WireBody.page([])),
@@ -55,7 +70,6 @@ final class WireServer: @unchecked Sendable {
                 200, WireBody.musicBrainz(year: 0, hasContent: false)),
             "/v1/discovery/enrichment/deezer": .wire(
                 200, WireBody.deezer(guests: [], hasContent: false)),
-            "/v1/tracks": .wire(200, WireBody.tracks([])),
         ]
     }
 
