@@ -99,6 +99,27 @@ struct UnreleasedListModelTests {
         #expect(model.view.emptyText == "No matches for “b”.")
     }
 
+    @Test("typed text is sent as q after exactly 250 ms of quiet, not at 249 ms")
+    func pauseIsTwoHundredFiftyMilliseconds() async throws {
+        let model = try await makeModel()
+        await model.load()
+        model.edit("lea")
+        try await rig.clock.waitForSleepers(1)
+
+        rig.clock.advance(by: 0.249)
+        let waitingAt249 = rig.clock.pendingDeadlines.count
+        let queryAt249 = model.query
+        rig.clock.advance(by: 0.001)
+        let waitingAt250 = rig.clock.pendingDeadlines.count
+        rig.clock.advance(by: 1)
+        await model.settled()
+
+        #expect(waitingAt249 == 1)
+        #expect(queryAt249 == "")
+        #expect(waitingAt250 == 0)
+        #expect(await unreleasedCalls() == [asked(""), asked("lea")])
+    }
+
     @Test("typing again before the pause ends sends only the last text")
     func debounces() async throws {
         let model = try await makeModel()

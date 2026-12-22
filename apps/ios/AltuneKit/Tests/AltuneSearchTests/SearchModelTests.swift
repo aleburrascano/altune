@@ -33,6 +33,27 @@ struct SearchModelTests {
         #expect(!calls.contains(.record("daft")))
     }
 
+    @Test("typing commits after exactly 300 ms of quiet, not at 299 ms")
+    func pauseIsThreeHundredMilliseconds() async throws {
+        let model = rig.searchModel()
+        await answer(with: [Fixture.track("t1")])
+        model.edit("daft")
+        try await rig.clock.waitForSleepers(2)
+
+        rig.clock.advance(by: 0.299)
+        let waitingAt299 = rig.clock.pendingDeadlines.count
+        let committedAt299 = model.committed
+        rig.clock.advance(by: 0.001)
+        let waitingAt300 = rig.clock.pendingDeadlines.count
+        rig.clock.advance(by: 1)
+        await model.settled()
+
+        #expect(waitingAt299 == 1)
+        #expect(committedAt299 == "")
+        #expect(waitingAt300 == 0)
+        #expect(model.committed == "daft")
+    }
+
     @Test("typed text is not rewritten while the person types")
     func typedTextIsKept() async throws {
         let model = rig.searchModel()
