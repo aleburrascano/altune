@@ -15,7 +15,7 @@ package struct UnreleasedVersion: Equatable, Sendable {
 
 public struct UnreleasedHit: Equatable, Sendable {
     package let identityKey: IdentityKey
-    package let title: String
+    public let title: String
     package let artistName: String?
     package let coverURL: URL?
     package let releaseDate: String?
