@@ -46,6 +46,38 @@ struct WriteMarksTests {
         #expect(seen.keys == [])
     }
 
+    @Test("a read that runs and lands while a write is still running does not answer for its key")
+    func readLandingDuringWrite() async throws {
+        let readClock = ReadClock()
+        let queue = ReadQueue(readClock: readClock)
+        let marks = WriteMarks<String>(readClock: readClock)
+        let steps = CallLog<Int>()
+        let sent = Gate()
+        let seen = WriteSeen()
+
+        let writing = Task {
+            await marks.write("k") { _ in
+                await steps.record(1)
+                await sent.pass()
+            }
+        }
+        try await steps.waitForCalls(1)
+        await queue.run { asked in
+            seen.keys = marks.answered(by: asked, among: ["k"])
+            return ReadEnded.read
+        }
+        let during = seen.keys
+        await sent.open()
+        await ended(writing)
+        await queue.run { asked in
+            seen.keys = marks.answered(by: asked, among: ["k"])
+            return ReadEnded.read
+        }
+
+        #expect(during == [])
+        #expect(seen.keys == ["k"])
+    }
+
     @Test("a read that waits in line while a write lands answers for it, as its turn starts after")
     func readWaitingThroughWrite() async throws {
         let readClock = ReadClock()
