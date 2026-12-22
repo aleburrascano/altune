@@ -112,6 +112,42 @@ func TestPostgresJobQueue_EnqueueMarksPendingAndClaimable(t *testing.T) {
 	}
 }
 
+func TestPostgresJobQueue_AnAcquireRunsAgainOnlyOnceTheTrackIsMarkedFailedNotWhileItIsStillReady(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
+	ctx := t.Context()
+	track := insertFailedTrack(t, pool).ID
+	if _, err := pool.Exec(ctx, `UPDATE tracks SET acquisition_status = 'ready', audio_ref = 'audio/gone.opus', failure_reason = NULL WHERE id = $1`, track.UUID()); err != nil {
+		t.Fatalf("make the track ready on a file: %v", err)
+	}
+
+	if err := queue.Enqueue(ctx, track, core.JobKindAcquire, 0); err != nil {
+		t.Fatalf("Enqueue acquire of a ready track = %v, want nil", err)
+	}
+	if job, err := queue.Claim(ctx, time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
+		t.Errorf("Claim after an acquire of a ready track = %+v, %v, want ErrNoJobAvailable: nothing runs while the track is ready", job, err)
+	}
+	if status := acquisitionStatus(t, pool, track); status != "ready" {
+		t.Errorf("status after an acquire of a ready track = %q, want ready", status)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE tracks SET acquisition_status = 'failed', audio_ref = NULL, failure_reason = 'audio file missing from storage' WHERE id = $1`, track.UUID()); err != nil {
+		t.Fatalf("mark the track failed as the player does: %v", err)
+	}
+	if err := queue.Enqueue(ctx, track, core.JobKindAcquire, 0); err != nil {
+		t.Fatalf("Enqueue acquire of the failed track = %v, want nil", err)
+	}
+	job, err := queue.Claim(ctx, time.Minute)
+	if err != nil || job.TrackID != track || job.Kind != core.JobKindAcquire {
+		t.Fatalf("Claim after the track was marked failed = %+v, %v, want its acquire", job, err)
+	}
+	if status := acquisitionStatus(t, pool, track); status != "pending" {
+		t.Errorf("status once the acquire is queued = %q, want pending", status)
+	}
+}
+
 func TestPostgresJobQueue_EnqueueKeepsALiveLeaseSoNoSecondWorkerClaims(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)

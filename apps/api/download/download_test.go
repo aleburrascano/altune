@@ -1979,22 +1979,29 @@ func TestJourney_AReadyTrackWhoseFileIsStoredIsLeftAloneWithoutASearch(t *testin
 	})
 }
 
-func TestJourney_AReadyTrackWhoseFileIsGoneIsFetchedAgain(t *testing.T) {
+func TestJourney_ATrackThePlayerFoundWithoutItsFileIsFetchedAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDoor(t, download.Settings{}, fixtureTiers())
 		id := d.seedReady(t, core.GradeF)
 		if err := d.audio.Delete(t.Context(), oldAudioRef); err != nil {
 			t.Fatalf("lose the stored file: %v", err)
 		}
+		d.markedFailedByThePlayer(id)
 
 		d.schedule(t, id)
 		synctest.Wait()
 
 		got := d.track(t, id)
-		if got.Status != core.TrackReady || len(d.storedFiles(t, *got.AudioRef)) != 1 {
-			t.Errorf("track = %s on %v, want ready on a file the store holds", got.Status, *got.AudioRef)
+		if got.Status != core.TrackReady || got.AudioRef == nil || *got.AudioRef == oldAudioRef || len(d.storedFiles(t, *got.AudioRef)) != 1 {
+			t.Errorf("track = %s on %v, want ready on a new file the store holds", got.Status, got.AudioRef)
 		}
 	})
+}
+
+func (j *journey) markedFailedByThePlayer(id ids.TrackId) {
+	track, _ := j.library.Track(id)
+	track.Status, track.AudioRef, track.Streamable, track.FailureReason = core.TrackFailed, nil, false, "audio file missing from storage"
+	j.library.Seed(track)
 }
 
 func TestJourney_ATrackDeletedBeforeItsRunEndsCancelledWithoutAFailure(t *testing.T) {
