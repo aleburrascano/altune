@@ -30,6 +30,29 @@ struct HeartAnswerTests {
         return shown
     }
 
+    @Test("a favourites read that lands while an add is still being sent keeps the heart on")
+    func readDuringAddKeepsHeartOn() async throws {
+        let rows = rig.rowActions()
+        await rows.loadFavorites()
+        let gate = Gate()
+        await rig.favorites.holdChanges(behind: gate)
+
+        let adding = Task { await rows.toggleFavorite(hit) }
+        try await rig.favorites.log.waitForCalls(
+            1,
+            matching: { call in
+                guard case .add = call else { return false }
+                return true
+            })
+        await rows.loadFavorites()
+        let during = rows.isFavorite(hit)
+        await gate.open()
+        await adding.finished()
+
+        #expect(during)
+        #expect(rows.isFavorite(hit))
+    }
+
     @Test("an add the server answers full shows the heart off before the read after it")
     func fullAddShowsOff() async throws {
         let rows = rig.rowActions()

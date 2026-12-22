@@ -33,6 +33,30 @@ struct ListReadOrderTests {
         try #require(DetailTarget(hit: hit))
     }
 
+    @Test("favourites reads waiting behind a held read are sent one at a time")
+    func favouritesReadsOneAtATime() async throws {
+        let rows = rig.rowActions()
+        let first = Gate()
+        let second = Gate()
+        await rig.favorites.holdNextList(behind: first)
+        await rig.favorites.holdNextList(behind: second)
+        let reading = Task { await rows.loadFavorites() }
+        try await rig.favorites.log.waitForCalls(1, matching: { $0 == .list })
+        let next = Task { await rows.loadFavorites() }
+        let last = Task { await rows.loadFavorites() }
+
+        await first.open()
+        await ended(reading)
+        try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
+        let sentWhileSecondHeld = await rig.favorites.log.count(matching: { $0 == .list })
+        await second.open()
+        await ended(next)
+        await ended(last)
+
+        #expect(sentWhileSecondHeld == 2)
+        #expect(await rig.favorites.log.count(matching: { $0 == .list }) == 3)
+    }
+
     @Test("save all stays saving until the album is read again, so a second press sends nothing")
     func saveAllWaitsForTheRead() async throws {
         let album = Fixture.album("a1")
