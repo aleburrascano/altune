@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
+	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"log/slog"
@@ -126,8 +127,13 @@ func executeAfterOwnTimeBudget(t *testing.T, attempt int) (ledgerTrack, *downloa
 	manual.BlockUntil(t, 1)
 	manual.Advance(pipeline.AcquireTimeout)
 
-	execErr := <-done
-	return storedTrack(t, ledger, track), pub, execErr
+	select {
+	case execErr := <-done:
+		return storedTrack(t, ledger, track), pub, execErr
+	case <-timingtest.After(runLimit):
+		t.Fatalf("Execute never ended within %s of its spent budget", runLimit)
+		return ledgerTrack{}, nil, nil
+	}
 }
 
 func TestExecute_AnExpiredOwnTimeBudgetIsRetried(t *testing.T) {

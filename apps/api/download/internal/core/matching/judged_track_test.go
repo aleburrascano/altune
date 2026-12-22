@@ -31,7 +31,6 @@ func TestJudgedTrack_TheEvidenceCarriesEveryFactTheJudgeReads(t *testing.T) {
 	got := track.Evidence()
 
 	want := matching.IdentityEvidence{
-		Version:        track.Version(),
 		ISRC:           "GBAKW7900012",
 		MBID:           "mbid-boys",
 		MergedMBIDs:    []core.MBID{"mbid-boys", "mbid-boys-merged"},
@@ -51,57 +50,6 @@ func TestJudgedTrack_TheEvidenceTakesTheResolvedISRCOnlyWhenTheTrackHasNone(t *t
 
 	if got := track.Evidence().ISRC; got != "GBAKW0000099" {
 		t.Errorf("Evidence().ISRC = %q, want the resolver's when the track has none", got)
-	}
-}
-
-func TestJudgedTrack_TheVersionChangesWithEachFactAVerdictWasJudgedAgainst(t *testing.T) {
-	base := boysDontCry()
-	changes := map[string]func(*matching.JudgedTrack){
-		"another bound recording":                     func(t *matching.JudgedTrack) { t.Identity.MBID = "mbid-other" },
-		"another own ISRC":                            func(t *matching.JudgedTrack) { t.ISRC = "GBAKW7900013" },
-		"the reference trusted":                       func(t *matching.JudgedTrack) { t.Identity.ReferenceDoubted = false },
-		"the resolver's ISRC once the track has none": func(t *matching.JudgedTrack) { t.ISRC = "" },
-	}
-	for name, change := range changes {
-		t.Run(name, func(t *testing.T) {
-			changed := boysDontCry()
-			change(&changed)
-
-			if changed.Version() == base.Version() {
-				t.Errorf("Version() = %q both times, want a new version", base.Version())
-			}
-		})
-	}
-}
-
-func TestJudgedTrack_TheVersionIgnoresWhatNoVerdictDependsOn(t *testing.T) {
-	base := boysDontCry()
-	changes := map[string]func(*matching.JudgedTrack){
-		"the resolver's ISRC under the track's own": func(t *matching.JudgedTrack) { t.Identity.ISRC = "GBAKW0000100" },
-		"the title":           func(t *matching.JudgedTrack) { t.Title = "Boys Don't Cry (Remastered)" },
-		"the catalog length":  func(t *matching.JudgedTrack) { t.CatalogLength = music.KnownTrackLength(160) },
-		"the merged siblings": func(t *matching.JudgedTrack) { t.Identity.MBIDs = nil },
-	}
-	for name, change := range changes {
-		t.Run(name, func(t *testing.T) {
-			changed := boysDontCry()
-			change(&changed)
-
-			if changed.Version() != base.Version() {
-				t.Errorf("Version() = %q, want %q kept", changed.Version(), base.Version())
-			}
-		})
-	}
-}
-
-func TestJudgedTrack_TheVerdictsOfOneVersionHoldOnlyForThatVersion(t *testing.T) {
-	track := boysDontCry()
-	verdict := matching.Judge(track.Input(matching.AudioEvidence{LengthSeconds: 157}, matching.JudgedSource{Kind: core.OfficialAudio}), matching.DefaultCuts())
-	trusted := boysDontCry()
-	trusted.Identity.ReferenceDoubted = false
-
-	if !verdict.HoldsFor(track.Version()) || verdict.HoldsFor(trusted.Version()) {
-		t.Errorf("verdict judged against %q, want it to hold for %q only", verdict.JudgedAgainst, track.Version())
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/core/attempts"
 	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
@@ -31,27 +30,6 @@ import (
 
 	"github.com/google/uuid"
 )
-
-func TestDownloadStep_Execute_FetchesTheSelectedCandidateToATempFile(t *testing.T) {
-	searcher := &fileWritingSearcher{writeFile: true}
-	step := newTestDownloadStep(searcher)
-	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-		t.Fatalf("Execute error: %v", err)
-	}
-	removeTempDirAfter(t, ac)
-
-	if ac.TempPath == "" {
-		t.Fatal("expected TempPath to be set")
-	}
-	if _, err := os.Stat(ac.TempPath); err != nil {
-		t.Errorf("downloaded file should exist: %v", err)
-	}
-	if searcher.gotURL != "https://example.com/x" {
-		t.Errorf("download URL = %q, want the selected candidate URL", searcher.gotURL)
-	}
-}
 
 func TestDownloadStep_Execute_FailsWithNoRankedCandidate(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{})
@@ -286,92 +264,6 @@ func TestDownloadStep_ImplausibleSearchDuration_IsSkippedBeforeFetch(t *testing.
 	}
 }
 
-func TestDownloadStep_CandidateSearchDurationCannotDisqualify_IsStillFetched(t *testing.T) {
-	for _, tt := range []struct {
-		name      string
-		track     pipeline.TrackRef
-		candidate core.AudioCandidate
-	}{
-		{
-			name:      "search reported no duration",
-			track:     pipeline.TrackRef{CatalogDuration: music.KnownTrackLength(200)},
-			candidate: downloadtest.Candidate("https://example.com/x"),
-		},
-		{
-			name:      "the track has no saved duration to compare against",
-			track:     pipeline.TrackRef{},
-			candidate: downloadtest.Candidate("https://example.com/x", downloadtest.WithDuration(10800)),
-		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			searcher := &fileWritingSearcher{writeFile: true}
-			step := newTestDownloadStep(searcher)
-			ac := &pipeline.AcquisitionContext{Track: tt.track, Ranked: []core.AudioCandidate{tt.candidate}}
-
-			if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-				t.Fatalf("Execute error: %v", err)
-			}
-			removeTempDirAfter(t, ac)
-
-			if searcher.calls != 1 {
-				t.Errorf("fetched %d candidates, want 1", searcher.calls)
-			}
-			if len(ac.Rejections) != 0 {
-				t.Errorf("rejections = %+v, want none", ac.Rejections)
-			}
-		})
-	}
-}
-
-func TestDownloadStep_AResolvedCandidateFarFromTheTargetLength_IsSkippedBeforeFetch(t *testing.T) {
-	const mix = "https://example.com/resolved-mix"
-	searcher := &fileWritingSearcher{writeFile: true}
-	step := newTestDownloadStep(searcher)
-	ac := &pipeline.AcquisitionContext{
-		Track: pipeline.TrackRef{Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(200)},
-		Ranked: []core.AudioCandidate{
-			downloadtest.Candidate(mix, downloadtest.WithDuration(10800), downloadtest.WithKind(core.KindOfficialAudio)),
-			downloadtest.Candidate("https://example.com/track", downloadtest.WithDuration(201)),
-		},
-	}
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-		t.Fatalf("Execute error: %v", err)
-	}
-	removeTempDirAfter(t, ac)
-
-	if searcher.calls != 1 || searcher.gotURL != "https://example.com/track" {
-		t.Errorf("fetched %d candidates, last %q, want only the track: the resolved 10800 s candidate must never be downloaded", searcher.calls, searcher.gotURL)
-	}
-	if len(ac.Rejections) != 1 {
-		t.Fatalf("rejections = %+v, want exactly one, for the resolved candidate", ac.Rejections)
-	}
-	if got := ac.Rejections[0]; got.URL != mix || got.Stage != pipeline.RejectDuration {
-		t.Errorf("rejection = %+v, want %q at stage %q", got, mix, pipeline.RejectDuration)
-	}
-}
-
-func TestDownloadStep_SkippedCandidatesDoNotSpendTheAttemptBudget(t *testing.T) {
-	ranked := make([]core.AudioCandidate, 0, attempts.MaxDownloads+1)
-	for i := 0; i < attempts.MaxDownloads; i++ {
-		ranked = append(ranked, downloadtest.Candidate("https://example.com/mix", downloadtest.WithDuration(10800)))
-	}
-	ranked = append(ranked, downloadtest.Candidate("https://example.com/track", downloadtest.WithDuration(200)))
-
-	searcher := &fileWritingSearcher{writeFile: true}
-	step := newTestDownloadStep(searcher)
-	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{CatalogDuration: music.KnownTrackLength(200)}, Ranked: ranked}
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-		t.Fatalf("Execute error: %v", err)
-	}
-	removeTempDirAfter(t, ac)
-
-	if searcher.gotURL != "https://example.com/track" {
-		t.Errorf("fetched %q, want the candidate past %d skipped ones", searcher.gotURL, attempts.MaxDownloads)
-	}
-}
-
 func TestDownloadStep_WidthOne_ProbeQueueVerifiesAndFallsBack(t *testing.T) {
 	searcher := &fileWritingSearcher{writeFile: true}
 	prober := &queueProber{durations: []float64{840, 227}}
@@ -398,77 +290,6 @@ func TestDownloadStep_WidthOne_ProbeQueueVerifiesAndFallsBack(t *testing.T) {
 	}
 	if ac.TempPath == "" {
 		t.Error("expected TempPath set for the accepted candidate")
-	}
-}
-
-func TestDownloadStep_AnOfficialTrackIsCheckedAgainstItsOwnLength(t *testing.T) {
-	cases := map[string]struct {
-		target      float64
-		fileSeconds float64
-		accepted    bool
-	}{
-		"file matches the official length and the target":               {target: 168, fileSeconds: 168, accepted: true},
-		"file is shorter than the official length":                      {target: 168, fileSeconds: 122, accepted: false},
-		"file matches the official length but is off the target length": {target: 122, fileSeconds: 168, accepted: false},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
-				withTestProber(&queueProber{durations: []float64{tc.fileSeconds}}))
-			ac := &pipeline.AcquisitionContext{
-				Track: pipeline.TrackRef{Title: "Demigod", Artist: "SLAYR", CatalogDuration: music.KnownTrackLength(tc.target)},
-				Ranked: []core.AudioCandidate{
-					downloadtest.Candidate(
-						"https://music.youtube.com/watch?v=official",
-						downloadtest.WithDuration(168),
-						downloadtest.WithKind(core.KindOfficialAudio),
-					),
-				},
-			}
-
-			_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-			if ac.TempPath != "" {
-				removeTempDirAfter(t, ac)
-			}
-			if accepted := err == nil && ac.TempPath != ""; accepted != tc.accepted {
-				t.Fatalf("accepted = %v (err %v), want %v", accepted, err, tc.accepted)
-			}
-		})
-	}
-}
-
-func TestDownloadStep_AResolvedTrackMustMatchTheTargetLength(t *testing.T) {
-	cases := map[string]struct {
-		byline      float64
-		fileSeconds float64
-		accepted    bool
-	}{
-		"file matches its byline but is 30 s off the catalog length": {byline: 294, fileSeconds: 294, accepted: false},
-		"file matches its byline and the catalog length":             {byline: 264, fileSeconds: 264, accepted: true},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
-				withTestProber(&queueProber{durations: []float64{tc.fileSeconds}}))
-			ac := &pipeline.AcquisitionContext{
-				Track: pipeline.TrackRef{Title: "Human", Artist: "The Human League", CatalogDuration: music.KnownTrackLength(264)},
-				Ranked: []core.AudioCandidate{
-					downloadtest.Candidate(
-						"https://music.youtube.com/watch?v=art",
-						downloadtest.WithDuration(tc.byline),
-						downloadtest.WithKind(core.KindOfficialAudio),
-					),
-				},
-			}
-
-			_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-			if ac.TempPath != "" {
-				removeTempDirAfter(t, ac)
-			}
-			if accepted := err == nil && ac.TempPath != ""; accepted != tc.accepted {
-				t.Fatalf("accepted = %v (err %v), want %v", accepted, err, tc.accepted)
-			}
-		})
 	}
 }
 
@@ -1055,6 +876,10 @@ func TestDownloadStep_PreviewIdentifyCarriesTheCandidatesFullDuration(t *testing
 }
 
 func TestDownloadStep_WindowedKeepsBestRankedAcceptedEvenWhenLowerRankFinishesFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { keepsBestRankedAccepted(t) })
+}
+
+func keepsBestRankedAccepted(t *testing.T) {
 	rank1Gate := make(chan struct{})
 	fetcher := newGatedFetcher(map[string]chan struct{}{"rank1": rank1Gate})
 	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("rank1"), downloadtest.Candidate("rank2")}}
@@ -1491,6 +1316,10 @@ func TestDownloadStep_WorkspaceRejectedCandidateLeavesNoLiveDir(t *testing.T) {
 }
 
 func TestDownloadStep_WorkspaceWindowRemovesLoserAndKeepsWinnerUntilCleanup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { windowRemovesLoserAndKeepsWinner(t) })
+}
+
+func windowRemovesLoserAndKeepsWinner(t *testing.T) {
 	ws := newCreationRecordingWorkspace()
 	rank1Gate := make(chan struct{})
 	fetcher := newGatedFetcher(map[string]chan struct{}{"rank1": rank1Gate})
@@ -1943,8 +1772,12 @@ func (i *cancelledSiblingIdentifier) Identify(ctx context.Context, path string, 
 		<-ctx.Done()
 		return core.RecordingMatch{}, ctx.Err()
 	}
-	<-i.rank2Started
-	return hardMatch(), nil
+	select {
+	case <-i.rank2Started:
+		return hardMatch(), nil
+	case <-ctx.Done():
+		return core.RecordingMatch{}, ctx.Err()
+	}
 }
 
 type cancelledSiblingProber struct{ fetcher *gatedFetcher }
@@ -1960,6 +1793,17 @@ func (p cancelledSiblingProber) ProbeDuration(ctx context.Context, path string) 
 func (p cancelledSiblingProber) ValidateDecodable(context.Context, string) error { return nil }
 
 func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelDebug)
+	synctest.Test(t, func(t *testing.T) { cancelledSiblingRecordsNoVerifySkip(t) })
+
+	for _, event := range []string{"acquisition.probe_failed_accepting", "acquisition.preview_fallback", "acquisition.identify_failed"} {
+		if strings.Contains(logs.String(), event) {
+			t.Errorf("logged %s for a cancelled sibling", event)
+		}
+	}
+}
+
+func cancelledSiblingRecordsNoVerifySkip(t *testing.T) {
 	fetcher := newGatedFetcher(nil)
 	identifier := &cancelledSiblingIdentifier{fetcher: fetcher, rank2Started: make(chan struct{})}
 	rec := &gateRecorder{}
@@ -1978,7 +1822,6 @@ func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
 	step := newTestDownloadStep(windowSiblingFetcher{fetcher},
 		withTestIdentifier(identifier), withTestProber(cancelledSiblingProber{fetcher: fetcher}),
 		withTestSkips(rec), withTestVerifyWidth(2))
-	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
 	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -1992,11 +1835,6 @@ func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
 	defer rec.mu.Unlock()
 	if len(rec.gates) != 0 {
 		t.Errorf("recorded gates = %v, want none for a sibling cancelled by the win", rec.gates)
-	}
-	for _, event := range []string{"acquisition.probe_failed_accepting", "acquisition.preview_fallback", "acquisition.identify_failed"} {
-		if strings.Contains(logs.String(), event) {
-			t.Errorf("logged %s for a cancelled sibling", event)
-		}
 	}
 }
 

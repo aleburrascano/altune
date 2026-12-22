@@ -203,6 +203,8 @@ func recordSkip(ctx context.Context, ac *AcquisitionContext, skip attempts.Skip)
 		ac.recordRejection(skip.Candidate, RejectNotAttempted, skip.Reason())
 	case attempts.ImplausibleLength:
 		recordImplausibleDuration(ctx, ac, skip)
+	default:
+		panic(fmt.Sprintf("unknown skip cause %d", skip.Cause))
 	}
 }
 

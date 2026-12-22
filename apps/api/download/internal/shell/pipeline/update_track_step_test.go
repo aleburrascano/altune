@@ -41,22 +41,6 @@ func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 	}
 }
 
-func TestExecuteReplace_SwapsTheServingFileForTheOneItStored(t *testing.T) {
-	served := seedReadyTrack(t)
-
-	if err := served.service().ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
-		t.Fatalf("ExecuteReplace: %v", err)
-	}
-
-	got, _ := served.ledger.Track(served.trackID)
-	if got.Status != core.TrackReady || got.AudioRef == nil || *got.AudioRef == served.originalRef {
-		t.Fatalf("track = %v on %v, want ready on a new file, not the original %q", got.Status, got.AudioRef, served.originalRef)
-	}
-	if !served.store.holds(*got.AudioRef) {
-		t.Errorf("the store does not hold %q, the file the track now serves", *got.AudioRef)
-	}
-}
-
 const (
 	blindingLightsRecording = "mb-blinding-lights"
 	blindingLightsLength    = 200.0

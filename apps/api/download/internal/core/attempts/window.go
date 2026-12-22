@@ -78,8 +78,9 @@ func (s Skip) Reason() string {
 		return sourceDeadReason
 	case ImplausibleLength:
 		return fmt.Sprintf("search duration %.0fs vs expected %.0fs", s.Candidate.Duration.Seconds(), s.Expected)
+	default:
+		panic(fmt.Sprintf("unknown skip cause %d", s.Cause))
 	}
-	return ""
 }
 
 func UntriedReason() string {

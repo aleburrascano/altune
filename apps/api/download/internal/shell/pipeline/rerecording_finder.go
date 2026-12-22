@@ -56,7 +56,7 @@ func (r *rerecordingFinder) releasedAfter(ctx context.Context, original core.Rec
 		if err != nil {
 			return nil, fmt.Errorf("rerecording candidate %s: %w", rec.MBID, err)
 		}
-		if found && recording.ReleasedLaterOfficially(original, detail) {
+		if found && (recording.RerecordingCandidate{Original: original, Candidate: detail}).ReleasedLaterOfficially() {
 			kept = append(kept, detail)
 		}
 	}

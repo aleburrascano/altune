@@ -4,7 +4,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
 	"cmp"
-	"fmt"
 )
 
 type JudgedTrack struct {
@@ -45,7 +44,6 @@ func (t JudgedTrack) Input(audio AudioEvidence, source JudgedSource) VerdictInpu
 
 func (t JudgedTrack) Evidence() IdentityEvidence {
 	return IdentityEvidence{
-		Version:        t.Version(),
 		ISRC:           core.PreferredISRC(t.ISRC, t.Identity),
 		MBID:           t.Identity.MBID,
 		MergedMBIDs:    t.Identity.MBIDs,
@@ -54,8 +52,4 @@ func (t JudgedTrack) Evidence() IdentityEvidence {
 		Title:          t.Title,
 		Artist:         t.Artist,
 	}
-}
-
-func (t JudgedTrack) Version() IdentityVersion {
-	return IdentityVersion(fmt.Sprintf("mbid=%s;isrc=%s;doubted=%t", t.Identity.MBID, core.PreferredISRC(t.ISRC, t.Identity), t.Identity.ReferenceDoubted))
 }

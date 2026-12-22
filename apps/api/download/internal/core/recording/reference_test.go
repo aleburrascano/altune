@@ -49,6 +49,14 @@ func TestAnchor_ISRCRecordingReplacesMismatchedSearchMBID(t *testing.T) {
 	}
 }
 
+func TestAnchor_AnISRCWithNoRecordingsSaysSo(t *testing.T) {
+	got := anchorDrinking(236, 0, nil)
+
+	if got.Outcome != recording.AnchorNoRecordings || got.Identity.MBID != "remix-mbid" {
+		t.Errorf("anchoring = %+v, want AnchorNoRecordings with the search identity kept", got)
+	}
+}
+
 func TestAnchor_SearchMBIDKeptWhenISRCAgrees(t *testing.T) {
 	got := anchorDrinking(236, 0, registered(rec("other", 236), rec("remix-mbid", 300)))
 

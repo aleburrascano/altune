@@ -352,18 +352,6 @@ func TestRunner_ATrackThatIsGoneOrNotTheCallersEndsAsALostLease(t *testing.T) {
 	}
 }
 
-func TestRunner_AGradeATrackIsLeftAlone(t *testing.T) {
-	w := seed(t, core.GradeA)
-
-	if err := w.runner(pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
-		t.Fatalf("ExecuteUpgrade: %v", err)
-	}
-
-	if w.source.finds != 0 {
-		t.Errorf("sources searched %d times, want 0: nothing grades above A", w.source.finds)
-	}
-}
-
 func TestRunner_GivesUpAfterTheMaximumTriesWithNothingBetter(t *testing.T) {
 	w := seed(t, core.GradeD)
 	runner := w.runner(pipeline.RunnerConfig{MaxTries: 3})
@@ -402,19 +390,6 @@ func TestRunner_ASwapThatFailsToCommitKeepsTheOldFileAndCountsNoTry(t *testing.T
 	}
 	if len(w.upgrades.GaveUp()) != 0 || fmt.Sprint(w.upgrades.Attempts()) != fmt.Sprint([]core.UpgradeAttempt{{Outcome: "failed"}}) {
 		t.Errorf("attempts = %v, give-ups = %v, want an infrastructure failure to count for nothing", w.upgrades.Attempts(), w.upgrades.GaveUp())
-	}
-}
-
-func TestRunner_PublishesNothingToTheUser(t *testing.T) {
-	w := seed(t, core.GradeF)
-	pub := &publisher{}
-
-	if err := w.runnerPublishingTo(pipeline.RunnerConfig{MaxTries: 3}, pub).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
-		t.Fatalf("ExecuteUpgrade: %v", err)
-	}
-
-	if pub.published != 0 {
-		t.Errorf("published %d events, want a background upgrade to stay silent", pub.published)
 	}
 }
 

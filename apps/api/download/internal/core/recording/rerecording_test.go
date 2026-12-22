@@ -157,7 +157,7 @@ func TestLabelledRerecordings_FollowsTheLeadArtistOfTheCreditNotItsOtherNames(t 
 	}
 }
 
-func TestReleasedLaterOfficially_NeedsAFirstReleaseAfterTheOriginalAndAnOfficialRelease(t *testing.T) {
+func TestRerecordingCandidate_ReleasedLaterOfficiallyNeedsAFirstReleaseAfterTheOriginalAndAnOfficialRelease(t *testing.T) {
 	cases := []struct {
 		name     string
 		date     string
@@ -176,7 +176,7 @@ func TestReleasedLaterOfficially_NeedsAFirstReleaseAfterTheOriginalAndAnOfficial
 			candidate := laterClassic("classic", "It’s Only Love (classic version)")
 			candidate.FirstReleaseDate, candidate.Releases = tc.date, tc.releases
 
-			if got := recording.ReleasedLaterOfficially(itsOnlyLoveOriginal(), candidate); got != tc.want {
+			if got := (recording.RerecordingCandidate{Original: itsOnlyLoveOriginal(), Candidate: candidate}).ReleasedLaterOfficially(); got != tc.want {
 				t.Errorf("ReleasedLaterOfficially = %v, want %v", got, tc.want)
 			}
 		})

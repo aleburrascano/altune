@@ -114,8 +114,12 @@ func TestJudge_TheLengthBonusIsMeasuredAgainstTheExpectedLengthNotTheProbedOne(t
 
 	got := attempts.Judge(file)
 
-	if got.Standing.Confidence != 0.2 {
-		t.Errorf("confidence = %v, want 0.2: 22 s is past the loose allowance of the expected 300 s (21 s), though inside that of the probed 322 s", got.Standing.Confidence)
+	expected, probed := matching.ScoreConfidence(file.Evidence, 300), matching.ScoreConfidence(file.Evidence, 322)
+	if expected == probed {
+		t.Fatalf("the scores against 300 s and 322 s are both %v, so the test cannot tell them apart", expected)
+	}
+	if got.Standing.Confidence != expected {
+		t.Errorf("confidence = %v, want %v scored against the expected 300 s, not %v against the probed 322 s", got.Standing.Confidence, expected, probed)
 	}
 }
 

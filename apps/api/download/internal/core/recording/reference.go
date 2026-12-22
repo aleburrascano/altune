@@ -24,7 +24,8 @@ type ISRCFacts struct {
 type AnchorOutcome int
 
 const (
-	AnchorNoRecordings AnchorOutcome = iota
+	AnchorUnknown AnchorOutcome = iota
+	AnchorNoRecordings
 	AnchorConfirmed
 	AnchorAmbiguous
 	AnchorAdopted

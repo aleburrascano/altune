@@ -6,6 +6,7 @@ import (
 	"altune/api/download/internal/core/attempts"
 	"altune/api/download/internal/core/matching"
 	"altune/api/shared/music"
+	"altune/api/shared/timingtest"
 	"fmt"
 	"slices"
 	"testing"
@@ -139,6 +140,12 @@ func TestSkip_EachCauseHasTheStoredReason(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSkip_AnUnknownCauseHasNoReasonToStore(t *testing.T) {
+	timingtest.ExpectPanicContaining(t, "unknown skip cause 0", func() {
+		_ = attempts.Skip{Candidate: downloadtest.Candidate("u1")}.Reason()
+	})
 }
 
 func TestUntriedReason_NamesTheBudget(t *testing.T) {
