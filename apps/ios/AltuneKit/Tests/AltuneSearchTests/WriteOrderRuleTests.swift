@@ -66,4 +66,41 @@ struct WriteOrderRuleTests {
 
         #expect(order.answered(by: read, among: ["a", "b", "c", "d"]) == ["d"])
     }
+
+    @Test(
+        "forgetting landings changes no answer for a read still open, nor for a later one",
+        arguments: Seeded.numbers(seed: 811, count: 40, in: 0...1_000_000)
+    )
+    func forgettingKeepsAnswers(seed: Int) {
+        var random = Seeded(seed: UInt64(seed))
+        let clock = ReadClock()
+        let keys = Array(0..<4)
+        var pruned = WriteOrder<Int>()
+        var kept = WriteOrder<Int>()
+        var open: [ReadAsked] = []
+
+        for _ in 0..<80 {
+            switch Int.random(in: 0..<3, using: &random) {
+            case 0:
+                open.append(clock.ask())
+            case 1 where !open.isEmpty:
+                clock.settle(open.remove(at: Int.random(in: open.indices, using: &random)))
+            default:
+                let key = keys.randomElement(using: &random) ?? 0
+                _ = clock.begin([key], in: &pruned)
+                kept.begin(key)
+                let landing = clock.now()
+                pruned.land(key, at: landing)
+                kept.land(key, at: landing)
+                pruned.forgetLandings(notAfter: clock.oldestOpenRead)
+            }
+            for read in open {
+                #expect(
+                    pruned.answered(by: read, among: keys) == kept.answered(by: read, among: keys))
+            }
+        }
+        let later = clock.now()
+
+        #expect(pruned.answered(by: later, among: keys) == kept.answered(by: later, among: keys))
+    }
 }
