@@ -133,8 +133,7 @@ func applyMigrations(ctx context.Context, conn *pgx.Conn, through string) error 
 		if err != nil {
 			return fmt.Errorf("read %s: %w", filepath.Base(file), err)
 		}
-		inline := strings.ReplaceAll(string(raw), "CONCURRENTLY ", "")
-		if err := applyMigration(ctx, conn, inline); err != nil {
+		if err := applyMigration(ctx, conn, withoutConcurrently(raw)); err != nil {
 			return fmt.Errorf("apply %s: %w", filepath.Base(file), err)
 		}
 	}
@@ -196,6 +195,10 @@ func dropSchema(t testing.TB, base, quoted string) {
 	}
 }
 
+func withoutConcurrently(raw []byte) string {
+	return strings.ReplaceAll(string(raw), "CONCURRENTLY ", "")
+}
+
 func RunMigration(t testing.TB, pool *pgxpool.Pool, name string) {
 	t.Helper()
 	dir, err := migrationsDir()
@@ -212,7 +215,7 @@ func RunMigration(t testing.TB, pool *pgxpool.Pool, name string) {
 	}
 	conn := acquired.Hijack()
 	defer func() { _ = conn.Close(context.Background()) }()
-	if err := applyMigration(t.Context(), conn, string(raw)); err != nil {
+	if err := applyMigration(t.Context(), conn, withoutConcurrently(raw)); err != nil {
 		t.Fatalf("apply %s: %v", name, err)
 	}
 }
