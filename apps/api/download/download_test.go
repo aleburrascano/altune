@@ -2200,11 +2200,11 @@ func (db databaseWithOutcomes) AddTrack(id ids.TrackId) {
 	db.outcomes.AddTrack(id)
 }
 
-func newDoorRecordingOutcomes(t *testing.T, sources downloadtest.SourceOrder) (*door, *memory.OutcomeRepo) {
+func newDoorRecordingOutcomes(t *testing.T, cfg download.Settings, sources downloadtest.SourceOrder) (*door, *memory.OutcomeRepo) {
 	t.Helper()
 	d := unopenedDoor()
 	outcomes := memory.NewOutcomeRepo(clock.Now)
-	deps := d.deps(download.Settings{}, sources)
+	deps := d.deps(cfg, sources)
 	deps.Database = databaseWithOutcomes{Database: d.db, outcomes: outcomes}
 	d.start(t, deps)
 	return d, outcomes
@@ -2214,7 +2214,7 @@ func TestJourney_EveryFinishedJobRecordsOneOutcomeNamingTheSourceHostOnlyWhenAFi
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		source.failFinds(errors.New("yt-dlp search: output parsed to nothing"))
-		d, outcomes := newDoorRecordingOutcomes(t, only(source))
+		d, outcomes := newDoorRecordingOutcomes(t, download.Settings{}, only(source))
 		failed, kept := d.seedTitled("Broken Song"), d.seed(core.TrackPending)
 
 		d.schedule(t, failed)
@@ -2245,7 +2245,7 @@ func TestJourney_EveryFinishedJobRecordsOneOutcomeNamingTheSourceHostOnlyWhenAFi
 
 func TestJourney_AFailingOutcomeStoreChangesNothingForTheTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d, outcomes := newDoorRecordingOutcomes(t, fixtureTiers())
+		d, outcomes := newDoorRecordingOutcomes(t, download.Settings{}, fixtureTiers())
 		outcomes.FailWith(errors.New("outcome table is gone"))
 		id := d.seed(core.TrackPending)
 
@@ -2459,7 +2459,7 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		releaseUpgrade := source.holdFetch("Fixture Song")
-		d := newDoor(t, upgradesOn(), only(source))
+		d, outcomes := newDoorRecordingOutcomes(t, upgradesOn(), only(source))
 		id := d.seedReady(t, core.GradeF)
 		d.pickForUpgrade(t, id, core.GradeF)
 		synctest.Wait()
@@ -2472,13 +2472,23 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 		if code != http.StatusAccepted {
 			t.Fatalf("POST reacquire during an upgrade = %d, want %d: the user's replace takes over", code, http.StatusAccepted)
 		}
-		var ended []string
-		for _, end := range d.ends(t, id) {
-			ended = append(ended, string(end.State)+" "+end.Reason)
+		want := map[core.JobKind]download.JobRecord{
+			core.JobKindUpgrade: {State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindUpgrade, Run: 1},
+			core.JobKindReplace: {State: core.JobSucceeded, Kind: core.JobKindReplace, Run: 1},
 		}
-		slices.Sort(ended)
-		if want := []string{"cancelled lease_lost", "succeeded "}; !slices.Equal(ended, want) {
-			t.Errorf("ended jobs = %q, want one succeeded and one cancelled as lease_lost", ended)
+		ended := map[core.JobKind]download.JobRecord{}
+		for _, end := range d.ends(t, id) {
+			ended[end.Kind] = download.JobRecord{State: end.State, Reason: end.Reason, Kind: end.Kind, Run: end.Run}
+		}
+		if !reflect.DeepEqual(ended, want) {
+			t.Errorf("ended jobs by kind = %+v, want each job's own end: %+v", ended, want)
+		}
+		rows := map[core.JobKind]download.JobRecord{}
+		for _, row := range outcomes.Recorded(id) {
+			rows[row.Kind] = download.JobRecord{State: row.Outcome, Reason: row.Reason, Kind: row.Kind, Run: row.Run}
+		}
+		if !reflect.DeepEqual(rows, want) {
+			t.Errorf("outcome rows by kind = %+v, want one row per job with its own kind and run: %+v", rows, want)
 		}
 		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef == oldAudioRef {
 			t.Errorf("track = %s on %s, want ready on the replace's new file", got.Status, *got.AudioRef)

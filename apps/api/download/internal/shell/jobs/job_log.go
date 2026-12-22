@@ -11,23 +11,30 @@ import (
 
 const RecentJobCap = 20
 
+type jobKey struct {
+	track ids.TrackId
+	claim core.ClaimNumber
+}
+
+func keyOf(job core.Job) jobKey { return jobKey{track: job.TrackID, claim: job.ClaimNumber} }
+
 type jobLog struct {
 	now       clock.Func
 	mu        sync.Mutex
-	jobs      map[ids.TrackId]*core.JobRecord
+	jobs      map[jobKey]*core.JobRecord
 	recent    []core.JobRecord
 	succeeded atomic.Uint64
 	failed    atomic.Uint64
 }
 
 func newJobLog(now clock.Func) *jobLog {
-	return &jobLog{now: now, jobs: make(map[ids.TrackId]*core.JobRecord)}
+	return &jobLog{now: now, jobs: make(map[jobKey]*core.JobRecord)}
 }
 
-func (l *jobLog) register(trackID ids.TrackId, sourceURL string) {
+func (l *jobLog) register(key jobKey, sourceURL string) {
 	l.mu.Lock()
-	l.jobs[trackID] = &core.JobRecord{
-		TrackID:     trackID,
+	l.jobs[key] = &core.JobRecord{
+		TrackID:     key.track,
 		SourceURL:   sourceURL,
 		State:       core.JobQueued,
 		ScheduledAt: l.now(),
@@ -35,17 +42,17 @@ func (l *jobLog) register(trackID ids.TrackId, sourceURL string) {
 	l.mu.Unlock()
 }
 
-func (l *jobLog) markRunning(trackID ids.TrackId) {
+func (l *jobLog) markRunning(key jobKey) {
 	l.mu.Lock()
-	if j := l.jobs[trackID]; j != nil {
+	if j := l.jobs[key]; j != nil {
 		j.State = core.JobRunning
 	}
 	l.mu.Unlock()
 }
 
-func (l *jobLog) update(trackID ids.TrackId, fn func(*core.JobRecord)) {
+func (l *jobLog) update(key jobKey, fn func(*core.JobRecord)) {
 	l.mu.Lock()
-	if j := l.jobs[trackID]; j != nil {
+	if j := l.jobs[key]; j != nil {
 		fn(j)
 	}
 	l.mu.Unlock()
@@ -61,16 +68,16 @@ func (l *jobLog) countCompletion(state core.JobState) {
 	}
 }
 
-func (l *jobLog) complete(trackID ids.TrackId, state core.JobState, reason string) core.JobRecord {
+func (l *jobLog) complete(key jobKey, state core.JobState, reason string) core.JobRecord {
 	l.countCompletion(state)
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	j := l.jobs[trackID]
+	j := l.jobs[key]
 	if j == nil {
-		j = &core.JobRecord{TrackID: trackID, ScheduledAt: l.now()}
+		j = &core.JobRecord{TrackID: key.track, ScheduledAt: l.now()}
 	}
-	delete(l.jobs, trackID)
+	delete(l.jobs, key)
 	j.State = state
 	j.Reason = reason
 	j.ElapsedMs = l.now().Sub(j.ScheduledAt).Milliseconds()

@@ -72,10 +72,11 @@ type jobCompletion struct {
 	attrs   []any
 }
 
-func (f *jobFinisher) completeClaimedJob(ctx context.Context, trackId ids.TrackId, end jobEnd) {
+func (f *jobFinisher) completeClaimedJob(ctx context.Context, job jobKey, end jobEnd) {
+	trackId := job.track
 	defer background.RecoverContext(ctx, "acquisition.job_completion_panic", logging.KeyTrackID, trackId.String())
 	done := f.classifyJob(ctx, end)
-	record := f.log.complete(trackId, done.state, done.reason)
+	record := f.log.complete(job, done.state, done.reason)
 	if done.state != core.JobRetrying {
 		f.recordOutcome(ctx, record)
 	}
