@@ -1,4 +1,5 @@
 import { createDownloadsService } from '@features/download';
+import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import { holdSaveRequested } from '@shared/telemetry';
 import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
@@ -12,6 +13,7 @@ import {
   resyncFrameFactory,
   trackDeletedFrameFactory,
 } from '@testing/factories';
+import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { recordingTelemetry } from '@testing/telemetryFakes';
 import { describe, expect, it } from 'vitest';
@@ -23,6 +25,21 @@ const REFRESH_MS = 300;
 const POLL_DOWN_MS = 10_000;
 const ONE_CALL = 1;
 const NO_CALLS = 0;
+
+const READY_REPORT: TrackStatusReport = {
+  status: 'ready',
+  failureReason: null,
+  facts: {
+    queueWaitMs: 11,
+    searchMs: 12,
+    selectMs: 13,
+    downloadMs: 14,
+    verifyMs: 15,
+    tagMs: 16,
+    storeMs: 17,
+    updateTrackMs: 18,
+  },
+};
 
 function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly OpenStep[]) {
   const clock = fakeScheduler();
@@ -230,6 +247,83 @@ describe('DownloadsService sign-out', () => {
     expect(service.getState().lifecycle.statuses).toEqual({});
     expect(clock.pending()).toBe(NO_CALLS);
   });
+
+  it('changes nothing when the answer to a retry arrives after sign-out', async () => {
+    const answer = deferred<RetryOutcome>();
+    const { service, clock, refreshes, recorded, stop, receive } = connected([answer.promise]);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    const sent = service.retry('track-1');
+    stop();
+    const recordedBefore = recorded.events.length;
+
+    answer.resolve({ kind: 'started' });
+    await sent;
+    clock.advance(REFRESH_MS);
+
+    expect(service.getState().lifecycle).toEqual({ entries: {}, statuses: {} });
+    expect(refreshes.count).toBe(NO_CALLS);
+    expect(recorded.events).toHaveLength(recordedBefore);
+  });
+
+  it('records nothing when the status of a finished track arrives after sign-out', async () => {
+    const answer = deferred<TrackStatusReport>();
+    const { script, recorded, stop, receive } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push(answer.promise);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+    stop();
+    const recordedBefore = recorded.events.length;
+
+    answer.resolve(READY_REPORT);
+    await flushPromises();
+
+    expect(recorded.events).toHaveLength(recordedBefore);
+  });
+
+  it('changes nothing when the answer to a poll arrives after sign-out', async () => {
+    const answer = deferred<TrackStatusReport>();
+    const { service, clock, wire, script, refreshes, recorded, stop, receive } = connected();
+    await receive(acquisitionStartedFrameFactory.build());
+    clock.advance(REFRESH_MS);
+    script.reports.push(answer.promise);
+    wire.streams[0]?.end();
+    await flushPromises();
+    clock.advance(POLL_DOWN_MS);
+    stop();
+    const recordedBefore = recorded.events.length;
+
+    answer.resolve(READY_REPORT);
+    await flushPromises();
+    clock.advance(REFRESH_MS);
+
+    expect(script.statusAsked).toEqual(['track-1']);
+    expect(service.getState().lifecycle).toEqual({ entries: {}, statuses: {} });
+    expect(refreshes.count).toBe(ONE_CALL);
+    expect(recorded.events).toHaveLength(recordedBefore);
+  });
+
+  it('sends the next account its own retry while the old one still waits', async () => {
+    const [old, next] = [deferred<RetryOutcome>(), deferred<RetryOutcome>()];
+    const { service, script, stop, receive } = connected([old.promise, next.promise], {
+      kind: 'live',
+    });
+    const failure = [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()];
+    await receive(...failure);
+    const oldRetry = service.retry('track-1');
+    stop();
+    service.connect();
+    await receive(...failure);
+
+    const running = service.retry('track-1');
+    old.resolve({ kind: 'refused', refusal: 'signed-out' });
+    await oldRetry;
+    const again = service.retry('track-1');
+    next.resolve({ kind: 'started' });
+
+    expect(await Promise.all([running, again])).toEqual([{ kind: 'started' }, { kind: 'started' }]);
+    expect(script.asked).toEqual(['track-1', 'track-1']);
+    expect(phases(service)).toEqual({ 'track-1': 'finding' });
+  });
 });
 
 describe('DownloadsService retry', () => {
@@ -294,21 +388,6 @@ interface Typed {
 function typesOf(events: readonly Typed[]): string[] {
   return events.map((event) => event.type);
 }
-
-const READY_REPORT: TrackStatusReport = {
-  status: 'ready',
-  failureReason: null,
-  facts: {
-    queueWaitMs: 11,
-    searchMs: 12,
-    selectMs: 13,
-    downloadMs: 14,
-    verifyMs: 15,
-    tagMs: 16,
-    storeMs: 17,
-    updateTrackMs: 18,
-  },
-};
 
 describe('DownloadsService telemetry', () => {
   it('confirms a finished track with its status and relays track_playable with the server timings', async () => {

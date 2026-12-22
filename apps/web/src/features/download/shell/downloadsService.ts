@@ -34,9 +34,17 @@ export interface DownloadsServiceDeps {
   readonly log: DownloadLog;
 }
 
+interface Session {
+  readonly retrying: Map<string, Promise<RetryOutcome>>;
+}
+
+function newSession(): Session {
+  return { retrying: new Map() };
+}
+
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
   const store = createDownloadsStore(deps.scheduler);
-  const retrying = new Map<string, Promise<RetryOutcome>>();
+  let session = newSession();
   const reporter = createAcquisitionReporter(deps.telemetry);
   let cancelRefresh: (() => void) | null = null;
   let cancelPoll: (() => void) | null = null;
@@ -54,11 +62,14 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   }
 
   async function settle(trackId: string, announced: Outcome): Promise<void> {
+    const mine = session;
     try {
       const report = await deps.acquisition.status(trackId);
+      if (mine !== session) return;
       const outcome = outcomeOf(report, announced);
       if (outcome !== null) reporter.settled(trackId, outcome, report);
     } catch (error) {
+      if (mine !== session) return;
       deps.log.warn('[download] reading the track status failed', error);
       reporter.settled(trackId, announced, null);
     }
@@ -94,8 +105,10 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   }
 
   async function pollOne(trackId: string): Promise<void> {
+    const mine = session;
     try {
       const report = await deps.acquisition.status(trackId);
+      if (mine !== session) return;
       if (report.status === 'ready') apply({ type: 'completed', trackId }, 'poll');
       if (report.status === 'failed') apply({ type: 'failed', trackId }, 'poll');
       if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
@@ -143,26 +156,29 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       stopPolling();
       cancelRefresh?.();
       cancelRefresh = null;
+      session = newSession();
       store.reset();
     };
   }
 
   async function sendRetry(trackId: string): Promise<RetryOutcome> {
+    const mine = session;
     try {
       const outcome = await deps.acquisition.retry(trackId);
+      if (mine !== session) return outcome;
       store.send({ type: outcome.kind === 'started' ? 'retried' : 'retryRefused', trackId });
       if (outcome.kind === 'started') refreshLibrary();
       return outcome;
     } finally {
-      retrying.delete(trackId);
+      mine.retrying.delete(trackId);
     }
   }
 
   function retry(trackId: string): Promise<RetryOutcome> {
-    const running = retrying.get(trackId);
+    const running = session.retrying.get(trackId);
     if (running !== undefined) return running;
     const next = sendRetry(trackId);
-    retrying.set(trackId, next);
+    session.retrying.set(trackId, next);
     return next;
   }
 
