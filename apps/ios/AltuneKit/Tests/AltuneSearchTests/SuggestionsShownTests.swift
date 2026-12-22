@@ -1,8 +1,8 @@
 import AltuneSearch
 import Testing
 
-@Suite("The rules Shell asks Core for: text, follow, suggestions, playback, favourites")
-struct ShellRuleMovesTests {
+@Suite("Suggestions show for the newest read of new typed text, and are announced")
+struct SuggestionsShownTests {
     @Test("suggestions show for typed text that is not the committed search")
     func suggestions() {
         let found = [Suggestion(text: "daft punk", kind: .artist)]
