@@ -1777,7 +1777,12 @@ func TestJourney_AnAcquiredTrackTellsTheUserItStartedEachStageInOrderAndThatItCo
 				told = append(told, string(payload.EventType()))
 			}
 		}
-		want := []string{"track_acquisition_started", "search", "select", "download", "tag", "store", "update_track", "track_acquisition_completed"}
+		want := []string{
+			"track_acquisition_started",
+			string(events.StageSearch), string(events.StageSelect), string(events.StageDownload),
+			string(events.StageTag), string(events.StageStore), string(events.StageUpdateTrack),
+			"track_acquisition_completed",
+		}
 		if !slices.Equal(told, want) {
 			t.Errorf("the user was told %v, want %v", told, want)
 		}
