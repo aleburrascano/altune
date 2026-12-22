@@ -6,7 +6,7 @@ import Observation
 @Observable
 public final class TopMatchModel {
     public private(set) var isSearching = false
-    package private(set) var outcome: TopMatchOutcome?
+    private var outcome: TopMatchOutcome?
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -43,7 +43,7 @@ public final class TopMatchModel {
         task = nil
     }
 
-    package func find(_ name: String) async -> TopMatchOutcome {
+    private func find(_ name: String) async -> TopMatchOutcome {
         guard !isSearching else { return .busy }
         isSearching = true
         outcome = nil

@@ -29,15 +29,11 @@ public final class RowActions {
         self.list = list
     }
 
-    package var failure: String? {
-        errors.latest
-    }
-
     public var listFailure: String? {
         errors.message(for: .favoriteList)
     }
 
-    package func error(for hit: Hit) -> String? {
+    private func error(for hit: Hit) -> String? {
         errors.message(save: hit.saveKey, favorite: hit.favoriteKey)
     }
 
@@ -48,7 +44,7 @@ public final class RowActions {
             detail: DetailTarget(hit: hit, searchID: list.originID()), error: error(for: hit))
     }
 
-    package func isFavorite(_ hit: Hit) -> Bool {
+    private func isFavorite(_ hit: Hit) -> Bool {
         marks.isOn(hit.favoriteKey)
     }
 
@@ -141,7 +137,7 @@ public final class RowActions {
         }
     }
 
-    package func canSave(_ hit: Hit) -> Bool {
+    private func canSave(_ hit: Hit) -> Bool {
         SaveGuard.canSave(hit, isSaving: isSaving(hit))
     }
 

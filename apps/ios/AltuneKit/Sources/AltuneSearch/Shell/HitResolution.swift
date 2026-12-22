@@ -28,7 +28,7 @@ public final class HitResolution {
 
     @ObservationIgnored private let reads: ReadQueue
 
-    package var hit: Hit? {
+    var hit: Hit? {
         phase.hit
     }
 

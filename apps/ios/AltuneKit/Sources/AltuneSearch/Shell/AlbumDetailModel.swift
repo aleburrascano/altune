@@ -38,7 +38,7 @@ public final class AlbumDetailModel {
             detail: feature.servers.detail, signals: feature.signals, readClock: feature.readClock)
     }
 
-    package var unsavedTracks: [Hit] {
+    private var unsavedTracks: [Hit] {
         SaveAll.offered(tracks?.value?.items ?? [], isSaving: rows.isSaving)
     }
 
@@ -52,7 +52,7 @@ public final class AlbumDetailModel {
             playable: playable.count, unsaved: unsavedTracks.count, isSaving: saver.isSaving)
     }
 
-    package var playable: [PlayTrack] {
+    private var playable: [PlayTrack] {
         (tracks?.value?.items ?? []).playableTracks
     }
 

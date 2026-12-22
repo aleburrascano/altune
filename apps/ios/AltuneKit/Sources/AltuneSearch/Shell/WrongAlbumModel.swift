@@ -7,7 +7,7 @@ import Observation
 public final class WrongAlbumModel {
     package typealias State = WrongAlbumState
 
-    package private(set) var state = State.idle
+    private var state = State.idle
     public private(set) var failure: String?
 
     @ObservationIgnored private let detail: any DetailServer

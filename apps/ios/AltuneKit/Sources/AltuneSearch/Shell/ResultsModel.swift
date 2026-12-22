@@ -56,7 +56,7 @@ public final class ResultsModel {
         loadedPages.first
     }
 
-    package var hasMorePages: Bool {
+    private var hasMorePages: Bool {
         NextPage.after(loadedPages) != nil
     }
 
