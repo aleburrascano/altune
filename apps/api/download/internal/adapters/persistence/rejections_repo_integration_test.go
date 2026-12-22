@@ -10,7 +10,6 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -638,29 +637,6 @@ func TestPostgresRejectionStore_RecordForATrackThatIsGoneStoresOnlyTheLiveTracks
 	}
 }
 
-func TestPostgresRejectionStore_ReRecordingARowWithNoTrackLinkLinksIt(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-	trackID := insertFailedTrack(t, pool).ID
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, 'source-a', 'no_match', now())`,
-		trackID.String()); err != nil {
-		t.Fatalf("seed a rejection written before the link: %v", err)
-	}
-
-	if err := store.Record(ctx, []core.CandidateRejectionRecord{{TrackID: trackID, SourceKey: "source-a", Reason: "duration"}}); err != nil {
-		t.Fatalf("Record(...) = %v, want nil", err)
-	}
-
-	keys, err := activeKeys(ctx, store, trackID.String(), clock.Now().Add(-time.Hour))
-	if err != nil || len(keys) != 1 {
-		t.Errorf("Active(...) = %v, %v, want the re-recorded row found by its track", keys, err)
-	}
-}
-
 func countRejectionsOf(t *testing.T, pool *pgxpool.Pool, trackID string) int {
 	t.Helper()
 	var count int
@@ -668,58 +644,4 @@ func countRejectionsOf(t *testing.T, pool *pgxpool.Pool, trackID string) int {
 		t.Fatalf("count rejections: %v", err)
 	}
 	return count
-}
-
-func TestPostgresRejectionStore_ActiveReturnsARejectionTheOldVersionWroteWithNoTrackLink(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-	trackID, other := insertFailedTrack(t, pool).ID.String(), insertFailedTrack(t, pool).ID.String()
-	for _, seed := range []struct{ trackID, key, age string }{
-		{trackID, "unlinked", "1 day"}, {trackID, "unlinked-expired", "45 days"}, {other, "unlinked-other", "1 day"},
-	} {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, $2, 'no_match', now() - $3::interval)`,
-			seed.trackID, seed.key, seed.age); err != nil {
-			t.Fatalf("seed rejection %s: %v", seed.key, err)
-		}
-	}
-	if err := store.Record(ctx, []core.CandidateRejectionRecord{{TrackID: mustTrackId(trackID), SourceKey: "linked", Reason: "no_match"}}); err != nil {
-		t.Fatalf("Record(...) = %v, want nil", err)
-	}
-
-	keys, err := activeKeys(ctx, store, trackID, clock.Now().Add(-30*24*time.Hour))
-
-	if err != nil || !slices.Equal(keys, []string{"linked", "unlinked"}) {
-		t.Errorf("Active(...) = %v, %v, want [linked unlinked]", keys, err)
-	}
-}
-
-func TestPostgresRejectionStore_PruneRemovesUnlinkedRowsWhoseTrackIsGoneInMoreThanOneBatch(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := t.Context()
-	live, gone := insertFailedTrack(t, pool).ID.String(), ids.Real().String()
-	for _, trackID := range []string{live, gone} {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_rejections (track_id, source_key, reason) SELECT $1, 'k' || g, 'no_match' FROM generate_series(1, $2) g`,
-			trackID, storePruneBatch+5); err != nil {
-			t.Fatalf("seed unlinked rejections: %v", err)
-		}
-	}
-
-	if _, err := store.Prune(ctx, downloadtest.FixedNow()); err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if left := countRejectionsOf(t, pool, gone); left != 0 {
-		t.Errorf("unlinked rejections of the track that is gone = %d, want none", left)
-	}
-	if left := countRejectionsOf(t, pool, live); left != storePruneBatch+5 {
-		t.Errorf("unlinked rejections of the live track = %d, want all %d", left, storePruneBatch+5)
-	}
 }

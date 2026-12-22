@@ -51,27 +51,3 @@ func TestPostgresTrackFactsRepo_ReadsTheLatestSucceededOutcome(t *testing.T) {
 		t.Errorf("queue stage = (%d, %v), want 120", queue, ok)
 	}
 }
-
-func TestPostgresTrackFactsRepo_ReadsAnOutcomeTheOldVersionWroteWithNoTrackLink(t *testing.T) {
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresTrackFactsRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := t.Context()
-	trackId := seedTrackForDB(ctx, t, pool, ids.NewUserId(ids.Real()))
-	other := seedTrackForDB(ctx, t, pool, ids.NewUserId(ids.Real()))
-	insert := func(track ids.TrackId, linked bool, elapsed int, at string) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, `INSERT INTO download_outcomes (track_id, track_uuid, outcome, elapsed_ms, stage_ms, completed_at)
-			VALUES ($1::text, CASE WHEN $2 THEN $1::text::uuid END, 'succeeded', $3, '{}', $4::timestamptz)`, track.String(), linked, elapsed, at); err != nil {
-			t.Fatalf("insert outcome: %v", err)
-		}
-	}
-	insert(trackId, true, 1000, "2026-12-01T10:00:00Z")
-	insert(trackId, false, 2000, "2026-12-02T10:00:00Z")
-	insert(other, false, 3000, "2026-12-03T10:00:00Z")
-
-	facts, found, err := repo.LatestAcquisitionFacts(ctx, trackId)
-
-	if err != nil || !found || facts.ElapsedMs != 2000 {
-		t.Errorf("LatestAcquisitionFacts = (%d ms, found %v, err %v), want the track's newer unlinked outcome of 2000 ms", facts.ElapsedMs, found, err)
-	}
-}

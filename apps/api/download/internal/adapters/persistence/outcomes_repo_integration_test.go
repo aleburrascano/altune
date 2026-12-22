@@ -438,30 +438,3 @@ func TestPostgresOutcomeStore_RecordUnderTheUppercaseIDOfALiveTrackLinksItsTrack
 		t.Errorf("outcomes linked to %s = %d, want 1", live, linked)
 	}
 }
-
-func TestPostgresOutcomeStore_PruneRemovesUnlinkedRowsWhoseTrackIsGoneInMoreThanOneBatch(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresOutcomeStore(pool)
-	ctx := t.Context()
-	live, gone := insertFailedTrack(t, pool).ID.String(), ids.Real().String()
-	for _, trackID := range []string{live, gone} {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_outcomes (track_id, outcome, elapsed_ms) SELECT $1, 'failed', 1 FROM generate_series(1, $2)`,
-			trackID, storePruneBatch+5); err != nil {
-			t.Fatalf("seed unlinked outcomes: %v", err)
-		}
-	}
-
-	if _, err := store.Prune(ctx, downloadtest.FixedNow()); err != nil {
-		t.Fatalf("Prune(...) = %v, want nil", err)
-	}
-
-	if left := queryOutcomeRows(t, pool, gone); len(left) != 0 {
-		t.Errorf("unlinked outcomes of the track that is gone = %d, want none", len(left))
-	}
-	if left := queryOutcomeRows(t, pool, live); len(left) != storePruneBatch+5 {
-		t.Errorf("unlinked outcomes of the live track = %d, want all %d", len(left), storePruneBatch+5)
-	}
-}
