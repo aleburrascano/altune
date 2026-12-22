@@ -8,7 +8,7 @@ public final class SearchModel {
     package static let suggestionDebounceSeconds: TimeInterval = 0.12
 
     public private(set) var text = ""
-    package private(set) var committed = ""
+    private var committed = ""
     public private(set) var results: ResultsModel?
     public let recent: RecentSearchesModel
     @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
