@@ -4,6 +4,7 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/events"
@@ -24,12 +25,12 @@ import (
 const verifyPerHour = 3600
 
 type fixedChecker struct {
-	finding pipeline.Finding
+	finding matching.Finding
 	err     error
 	calls   int
 }
 
-func (c *fixedChecker) CheckInPlace(context.Context, *core.TrackSnapshot) (pipeline.Finding, error) {
+func (c *fixedChecker) CheckInPlace(context.Context, *core.TrackSnapshot) (matching.Finding, error) {
 	c.calls++
 	return c.finding, c.err
 }
@@ -55,13 +56,13 @@ func (s *recordingInPlaceStore) RecordInPlace(_ context.Context, _ ids.TrackId, 
 }
 
 var (
-	replaceHardMatch = pipeline.Finding{Verdict: "hard", Fingerprint: core.FingerprintMatches, Basis: "acoustid", Score: 0.97}
-	otherTake        = pipeline.Finding{Verdict: "other_version", Fingerprint: core.FingerprintContradicts, Basis: "acoustid", Score: 0.93}
-	wrongSong        = pipeline.Finding{Verdict: "different_song", Fingerprint: core.FingerprintUnsupported, Basis: "acoustid", Score: 0.9}
-	noAnswer         = pipeline.Finding{}
-	softMatch        = pipeline.Finding{Verdict: "soft", Fingerprint: core.FingerprintApproximates, Basis: "acoustid", Score: 0.9}
-	previewHit       = pipeline.Finding{Verdict: "preview", Fingerprint: core.FingerprintMatches, Basis: "preview", BitErrorRate: 0.06}
-	looseHit         = pipeline.Finding{Verdict: "preview", Fingerprint: core.FingerprintApproximates, Basis: "preview", BitErrorRate: 0.15}
+	replaceHardMatch = matching.Finding{Verdict: "hard", Fingerprint: core.FingerprintMatches, Basis: "acoustid", Score: 0.97}
+	otherTake        = matching.Finding{Verdict: "other_version", Fingerprint: core.FingerprintContradicts, Basis: "acoustid", Score: 0.93}
+	wrongSong        = matching.Finding{Verdict: "different_song", Fingerprint: core.FingerprintUnsupported, Basis: "acoustid", Score: 0.9}
+	noAnswer         = matching.Finding{}
+	softMatch        = matching.Finding{Verdict: "soft", Fingerprint: core.FingerprintApproximates, Basis: "acoustid", Score: 0.9}
+	previewHit       = matching.Finding{Verdict: "preview", Fingerprint: core.FingerprintMatches, Basis: "preview", BitErrorRate: 0.06}
+	looseHit         = matching.Finding{Verdict: "preview", Fingerprint: core.FingerprintApproximates, Basis: "preview", BitErrorRate: 0.15}
 )
 
 func (w *world) storedEvidence(evidence json.RawMessage) {
@@ -235,7 +236,7 @@ func TestRunner_AUserUploadThatMatchesIsGradedAUserAndNeverReplaced(t *testing.T
 }
 
 func TestRunner_AUserUploadThatDoesNotMatchIsFlaggedAndNeverReplaced(t *testing.T) {
-	for name, finding := range map[string]pipeline.Finding{"another version": otherTake, "another song": wrongSong} {
+	for name, finding := range map[string]matching.Finding{"another version": otherTake, "another song": wrongSong} {
 		t.Run(name, func(t *testing.T) {
 			w := seed(t, core.GradeD)
 			w.asUserUpload()
@@ -256,7 +257,7 @@ func TestRunner_AUserUploadThatDoesNotMatchIsFlaggedAndNeverReplaced(t *testing.
 }
 
 func TestRunner_AUserUploadWithNoAnswerOrOnlyASoftOneIsNeitherGradedNorFlagged(t *testing.T) {
-	for name, finding := range map[string]pipeline.Finding{"no answer": noAnswer, "soft": softMatch} {
+	for name, finding := range map[string]matching.Finding{"no answer": noAnswer, "soft": softMatch} {
 		t.Run(name, func(t *testing.T) {
 			w := seed(t, core.GradeD)
 			w.asUserUpload()
@@ -391,7 +392,7 @@ func TestRunner_AGradeATrackCheckedThisGenerationIsSkipped(t *testing.T) {
 func TestRunner_AWrongLengthGradeAIsLoweredAndReacquired(t *testing.T) {
 	w := seed(t, core.GradeA)
 	w.storedEvidence(judgedEvidence(core.GradeA, 0))
-	wrongLength := pipeline.Finding{Verdict: "hard", Fingerprint: core.FingerprintApproximates, Basis: "acoustid", Score: 0.97, Lowers: true}
+	wrongLength := matching.Finding{Verdict: "hard", Fingerprint: core.FingerprintApproximates, Basis: "acoustid", Score: 0.97, Lowers: true}
 	recorder := &recordingInPlaceStore{}
 
 	err := w.checkedRunner(pipeline.RunnerConfig{MaxTries: 3}, &fixedChecker{finding: wrongLength}, recorder).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
@@ -455,7 +456,7 @@ func (s *unmatchedInPlaceStore) RecordInPlace(context.Context, ids.TrackId, core
 const fileChangedAtInfo = "level=INFO msg=acquisition.upgrade_in_place_file_changed"
 
 type unmatchedVerdict struct {
-	finding      pipeline.Finding
+	finding      matching.Finding
 	userUpload   bool
 	wantSearches int
 }

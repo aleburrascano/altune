@@ -31,37 +31,37 @@ func NewInPlaceChecker(acquire *AcquireTrackAudioService) *InPlaceChecker {
 	return acquire.inPlace
 }
 
-func (c *InPlaceChecker) CheckInPlace(ctx context.Context, track *core.TrackSnapshot) (Finding, error) {
+func (c *InPlaceChecker) CheckInPlace(ctx context.Context, track *core.TrackSnapshot) (matching.Finding, error) {
 	if track.AudioRef == nil {
-		return Finding{}, ErrInPlaceUnavailable
+		return matching.Finding{}, ErrInPlaceUnavailable
 	}
 	finding, err := c.checkStoredFile(ctx, track)
 	if errors.Is(err, core.ErrNoStoredAudioReader) || errors.Is(err, core.ErrNoAudioIdentifier) {
-		return Finding{}, ErrInPlaceUnavailable
+		return matching.Finding{}, ErrInPlaceUnavailable
 	}
 	return finding, err
 }
 
-func (c *InPlaceChecker) checkStoredFile(ctx context.Context, track *core.TrackSnapshot) (Finding, error) {
+func (c *InPlaceChecker) checkStoredFile(ctx context.Context, track *core.TrackSnapshot) (matching.Finding, error) {
 	dir, err := c.workspace.Create("in-place-*")
 	if err != nil {
-		return Finding{}, fmt.Errorf("create in-place dir: %w", err)
+		return matching.Finding{}, fmt.Errorf("create in-place dir: %w", err)
 	}
 	defer removeScratch(ctx, c.workspace, dir)
 	path, err := c.storedAudio.CopyStored(ctx, *track.AudioRef, dir)
 	if err != nil {
-		return Finding{}, fmt.Errorf("copy stored audio: %w", err)
+		return matching.Finding{}, fmt.Errorf("copy stored audio: %w", err)
 	}
 	ac := &AcquisitionContext{Track: buildTrackRef(track)}
 	ResolveIdentity(ctx, c.recordings, ac)
 	return c.judgeInPlace(ctx, ac, track, path)
 }
 
-func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContext, track *core.TrackSnapshot, path string) (Finding, error) {
+func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContext, track *core.TrackSnapshot, path string) (matching.Finding, error) {
 	input := judgeInput(ac, matching.AudioEvidence{LengthSeconds: track.StoredDuration.Seconds()}, storedSourceOf(ctx, c.evidence, track))
 	score, err := c.fingerprintInto(ctx, ac, &input, path)
 	if err != nil {
-		return Finding{}, err
+		return matching.Finding{}, err
 	}
 	verdict := matching.Judge(input, c.cuts)
 	if verdict.Kind == matching.RulingProven {

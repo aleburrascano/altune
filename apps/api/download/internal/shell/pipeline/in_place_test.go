@@ -132,7 +132,7 @@ func fromSource(track *core.TrackSnapshot, evidence json.RawMessage) *core.Track
 	return track
 }
 
-func checkInPlace(t *testing.T, w inPlaceWiring, track *core.TrackSnapshot) pipeline.Finding {
+func checkInPlace(t *testing.T, w inPlaceWiring, track *core.TrackSnapshot) matching.Finding {
 	t.Helper()
 	finding, err := inPlaceChecker(w).CheckInPlace(t.Context(), track)
 	if err != nil {

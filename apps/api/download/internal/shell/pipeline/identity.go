@@ -48,12 +48,12 @@ type comparison struct {
 	bitErrorRate float64
 }
 
-func findingOf(verdict matching.Verdict, against comparison) Finding {
+func findingOf(verdict matching.Verdict, against comparison) matching.Finding {
 	if verdict.Kind == matching.RulingUnknown {
-		return Finding{}
+		return matching.Finding{}
 	}
 	kind := matching.StoredVerdictOf(verdict.Kind)
-	finding := Finding{
+	finding := matching.Finding{
 		Verdict:      string(kind),
 		Fingerprint:  matching.FingerprintOf(kind),
 		Basis:        against.basis,
