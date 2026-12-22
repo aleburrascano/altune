@@ -77,4 +77,42 @@ struct WriteMarksTests {
 
         #expect(seen.keys == ["k"])
     }
+
+    @Test("a landing is kept while a read asked before it is open, and dropped once none is")
+    func landingKeptWhileOlderReadOpen() async throws {
+        let readClock = ReadClock()
+        let queue = ReadQueue(readClock: readClock)
+        let marks = WriteMarks<String>(readClock: readClock)
+        let steps = CallLog<Int>()
+        let held = Gate()
+        let seen = WriteSeen()
+
+        let reading = Task {
+            await queue.run { asked in
+                await steps.record(1)
+                await held.pass()
+                seen.keys = marks.answered(by: asked, among: ["k"])
+                return ReadEnded.read
+            }
+        }
+        try await steps.waitForCalls(1)
+        await marks.write("k") { _ in }
+        let keptWhileOpen = marks.landings
+        await held.open()
+        await ended(reading)
+        await marks.write("other") { _ in }
+
+        #expect(keptWhileOpen == 1)
+        #expect(seen.keys == [])
+        #expect(marks.landings == 0)
+    }
+
+    @Test("writes that land with no read open keep no landing, however many land")
+    func landingsStayBounded() async {
+        let marks = WriteMarks<Int>(readClock: ReadClock())
+
+        for key in 0..<500 { await marks.write(key) { _ in } }
+
+        #expect(marks.landings == 0)
+    }
 }

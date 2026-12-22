@@ -19,7 +19,9 @@ package final class ReadQueue {
     package func run<Result: SkippedRead>(_ read: (ReadAsked) async -> Result) async -> Result {
         guard await turn() else { return .skipped }
         defer { pass() }
-        return await read(readClock.now())
+        let asked = readClock.ask()
+        defer { readClock.settle(asked) }
+        return await read(asked)
     }
 
     private func turn() async -> Bool {
@@ -66,7 +68,7 @@ package struct AskedTicket {
 extension ReadTickets {
     @MainActor
     package mutating func issue(asking query: String, readClock: ReadClock) -> AskedTicket {
-        AskedTicket(ticket: issue(for: query), asked: readClock.now())
+        AskedTicket(ticket: issue(for: query), asked: readClock.ask())
     }
 }
 
@@ -91,7 +93,12 @@ package final class WriteMarks<Key: Hashable & Sendable> {
         let result = await body(writing)
         let landing = readClock.now()
         for key in keys { order.land(key, at: landing) }
+        order.forgetLandings(notAfter: readClock.oldestOpenRead)
         return result
+    }
+
+    package var landings: Int {
+        order.landings
     }
 
     package func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {

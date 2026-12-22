@@ -4,6 +4,16 @@ package struct WriteOrder<Key: Hashable & Sendable>: Equatable, Sendable {
 
     package init() {}
 
+    package var landings: Int {
+        landed.count
+    }
+
+    package mutating func forgetLandings(notAfter oldestOpenRead: ReadAsked?) {
+        landed = landed.filter { _, landing in
+            oldestOpenRead.map { $0.number < landing.number } ?? false
+        }
+    }
+
     package mutating func begin(_ key: Key) {
         writing.insert(key)
     }

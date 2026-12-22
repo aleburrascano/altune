@@ -164,6 +164,7 @@ public final class UnreleasedListModel {
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
         let issued = tickets.issue(asking: query, readClock: readClock)
+        defer { readClock.settle(issued.asked) }
         return await answer(hit, ticket: issued.ticket, asked: issued.asked)
     }
 
