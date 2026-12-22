@@ -18,23 +18,15 @@ const (
 	RulingContradicted Ruling = "contradicted"
 )
 
-type IdentityVersion string
-
 type Verdict struct {
 	Kind              Ruling
 	Grade             core.Grade
 	LowersStoredGrade bool
 	Reasons           []string
 	Linked            []core.LinkedRecording
-	JudgedAgainst     IdentityVersion
-}
-
-func (v Verdict) HoldsFor(current IdentityVersion) bool {
-	return v.JudgedAgainst == current
 }
 
 type IdentityEvidence struct {
-	Version        IdentityVersion
 	ISRC           core.ISRC
 	MBID           core.MBID
 	MergedMBIDs    []core.MBID
@@ -105,10 +97,9 @@ type evidence struct {
 func Judge(in VerdictInput, cuts Cuts) Verdict {
 	if !in.Identity.hasCatalogIdentity() {
 		return Verdict{
-			Kind:          RulingUnknown,
-			Grade:         core.BestAvailable,
-			Reasons:       []string{"no catalog identity (no MBID, ISRC or catalog length) to judge against; this is the best available"},
-			JudgedAgainst: in.Identity.Version,
+			Kind:    RulingUnknown,
+			Grade:   core.BestAvailable,
+			Reasons: []string{"no catalog identity (no MBID, ISRC or catalog length) to judge against; this is the best available"},
 		}
 	}
 	ev := gather(in, cuts)
@@ -119,7 +110,6 @@ func Judge(in VerdictInput, cuts Cuts) Verdict {
 		LowersStoredGrade: kind == RulingContradicted || ev.demotedByLength(),
 		Reasons:           ev.reasons,
 		Linked:            ev.linked,
-		JudgedAgainst:     in.Identity.Version,
 	}
 }
 

@@ -19,7 +19,7 @@ func preview(rate float64) *matching.PreviewEvidence {
 
 func TestJudge_RulesAndGradesEachMixOfFingerprintPreviewLengthAndTitle(t *testing.T) {
 	identity := matching.IdentityEvidence{
-		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", Title: "Song", Artist: "Artist",
+		ISRC: "USRC10000001", MBID: "mb-bound", Title: "Song", Artist: "Artist",
 		CatalogSeconds: map[string]float64{"deezer": 200, "musicbrainz": 201},
 	}
 	noISRC := identity
@@ -49,7 +49,7 @@ func TestJudge_RulesAndGradesEachMixOfFingerprintPreviewLengthAndTitle(t *testin
 		{"same-title acoustid duplicate with no ISRC is likely", noISRC, matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-dup", Title: "Song", Artists: []string{"Artist"}, Duration: music.KnownTrackLength(200)})}, LengthSeconds: 200}, art, "Song", matching.RulingLikely, core.GradeB},
 		{"same-title acoustid duplicate with an ISRC is another recording, one source, unknown", identity, matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-dup", Title: "Song", Artists: []string{"Artist"}, Duration: music.KnownTrackLength(200)})}, LengthSeconds: 200}, art, "Song", matching.RulingUnknown, core.GradeD},
 		{"same-title duplicate but the preview is absent is not likely", noISRC, matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-dup", Title: "Song", Artists: []string{"Artist"}, Duration: music.KnownTrackLength(200)})}, Preview: preview(0.40), LengthSeconds: 200}, art, "Song", matching.RulingUnknown, core.GradeC},
-		{"no catalog identity is unknown and best available, whatever the audio says", matching.IdentityEvidence{Version: "v1", Title: "Song", Artist: "Artist"}, matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-other", Title: "Other Song", Artists: []string{"Someone"}, Duration: music.KnownTrackLength(200)})}, Preview: preview(0.45), LengthSeconds: 200}, fan, "Song (Live)", matching.RulingUnknown, core.BestAvailable},
+		{"no catalog identity is unknown and best available, whatever the audio says", matching.IdentityEvidence{Title: "Song", Artist: "Artist"}, matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-other", Title: "Other Song", Artists: []string{"Someone"}, Duration: music.KnownTrackLength(200)})}, Preview: preview(0.45), LengthSeconds: 200}, fan, "Song (Live)", matching.RulingUnknown, core.BestAvailable},
 		{"nothing to go on is unknown", identity, matching.AudioEvidence{}, art, "Song", matching.RulingUnknown, core.GradeD},
 		{"a part number alone never contradicts", identity, matching.AudioEvidence{LengthSeconds: 200}, art, "Song pt 2", matching.RulingUnknown, core.GradeC},
 		{"a preview that is absent alone never contradicts", identity, matching.AudioEvidence{Preview: preview(0.45), LengthSeconds: 200}, art, "Song", matching.RulingUnknown, core.GradeC},
@@ -67,9 +67,6 @@ func TestJudge_RulesAndGradesEachMixOfFingerprintPreviewLengthAndTitle(t *testin
 			}
 			if len(got.Reasons) == 0 {
 				t.Error("a verdict must say why")
-			}
-			if got.JudgedAgainst != tc.identity.Version {
-				t.Errorf("JudgedAgainst = %q, want %q", got.JudgedAgainst, tc.identity.Version)
 			}
 		})
 	}
@@ -99,7 +96,7 @@ func TestJudge_AgreesWithTheRecordedVerdictsOfRealTracks(t *testing.T) {
 }
 
 func goldenKankanNunToMe2(t *testing.T) {
-	identity := matching.IdentityEvidence{Version: "v1", ISRC: "JPPO02000002", Title: "Nun To Me 2", Artist: "KANKAN", CatalogSeconds: map[string]float64{"deezer": 188}}
+	identity := matching.IdentityEvidence{ISRC: "JPPO02000002", Title: "Nun To Me 2", Artist: "KANKAN", CatalogSeconds: map[string]float64{"deezer": 188}}
 	audio := matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-part1", Title: "Nun To Me", Artists: []string{"KANKAN"}, Duration: music.KnownTrackLength(188)})}, Preview: preview(0.08), LengthSeconds: 188}
 
 	official := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Nun To Me 2"}, productionCuts)
@@ -113,28 +110,25 @@ func goldenKankanNunToMe2(t *testing.T) {
 }
 
 func goldenAutumnRePin(t *testing.T) {
-	wrongPin := matching.IdentityEvidence{Version: "pin-1", ISRC: "USAT20000001", Title: "Still The Same!", Artist: "Autumn!", CatalogSeconds: map[string]float64{"deezer": 201}}
+	wrongPin := matching.IdentityEvidence{ISRC: "USAT20000001", Title: "Still The Same!", Artist: "Autumn!", CatalogSeconds: map[string]float64{"deezer": 201}}
 	audio := matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-part1", Title: "Still The Same!", Artists: []string{"Autumn!"}, Duration: music.KnownTrackLength(201)})}, Preview: preview(0.40), LengthSeconds: 201}
 	rejected := matching.Judge(matching.VerdictInput{Identity: wrongPin, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Still The Same! 2"}, productionCuts)
 	if rejected.Kind != matching.RulingContradicted {
 		t.Fatalf("against the wrong pin = %s, want contradicted; reasons: %v", rejected.Kind, rejected.Reasons)
 	}
-	if !rejected.HoldsFor("pin-1") || rejected.HoldsFor("pin-2") {
-		t.Error("a verdict holds only for the identity version it was judged against")
-	}
 
 	repinned := wrongPin
-	repinned.Version, repinned.Title = "pin-2", "Still The Same! 2"
+	repinned.Title = "Still The Same! 2"
 	audio.Preview = preview(0.06)
 	rejudged := matching.Judge(matching.VerdictInput{Identity: repinned, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Still The Same! 2"}, productionCuts)
-	if rejudged.Kind != matching.RulingProven || rejudged.JudgedAgainst != "pin-2" {
-		t.Errorf("after the re-pin = %s against %q, want proven against pin-2; reasons: %v", rejudged.Kind, rejudged.JudgedAgainst, rejudged.Reasons)
+	if rejudged.Kind != matching.RulingProven {
+		t.Errorf("after the re-pin = %s, want proven; reasons: %v", rejudged.Kind, rejudged.Reasons)
 	}
 }
 
 func goldenPlatinumBlondeLive(t *testing.T) {
 	identity := matching.IdentityEvidence{
-		Version: "v1", ISRC: "ITA000000001", Title: "Live at City Hall", Artist: "Platinum Blonde",
+		ISRC: "ITA000000001", Title: "Live at City Hall", Artist: "Platinum Blonde",
 		CatalogSeconds: map[string]float64{"deezer": 251, "musicbrainz": 297},
 	}
 	audio := matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-studio", Title: "City Hall", Artists: []string{"Platinum Blonde"}, Duration: music.KnownTrackLength(297)})}, Preview: preview(0.06), LengthSeconds: 297}
@@ -151,7 +145,7 @@ func goldenPlatinumBlondeLive(t *testing.T) {
 }
 
 func goldenPavarotti(t *testing.T) {
-	identity := matching.IdentityEvidence{Version: "v1", ISRC: "ITB000000001", MBID: "mb-studio", Title: "Nessun Dorma", Artist: "Luciano Pavarotti", CatalogSeconds: map[string]float64{"deezer": 195}}
+	identity := matching.IdentityEvidence{ISRC: "ITB000000001", MBID: "mb-studio", Title: "Nessun Dorma", Artist: "Luciano Pavarotti", CatalogSeconds: map[string]float64{"deezer": 195}}
 	audio := matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-live", Title: "Nessun Dorma (Live)", Artists: []string{"Luciano Pavarotti"}, Duration: music.KnownTrackLength(195)})}, Preview: preview(0.45), LengthSeconds: 195}
 	got := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Nessun Dorma"}, productionCuts)
 	if got.Kind != matching.RulingContradicted || got.Grade != core.GradeF {
@@ -160,7 +154,7 @@ func goldenPavarotti(t *testing.T) {
 }
 
 func goldenTravisScottOutside(t *testing.T) {
-	identity := matching.IdentityEvidence{Version: "v1", ISRC: "USSM10000001", MBID: "mb-ts", Title: "outside", Artist: "Travis Scott", CatalogSeconds: map[string]float64{"deezer": 241}}
+	identity := matching.IdentityEvidence{ISRC: "USSM10000001", MBID: "mb-ts", Title: "outside", Artist: "Travis Scott", CatalogSeconds: map[string]float64{"deezer": 241}}
 	audio := matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-other", Title: "Outside", Artists: []string{"Another Artist"}, Duration: music.KnownTrackLength(215)})}, LengthSeconds: 215}
 	got := matching.Judge(matching.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "outside"}, productionCuts)
 	if got.Kind != matching.RulingContradicted {
@@ -169,7 +163,7 @@ func goldenTravisScottOutside(t *testing.T) {
 }
 
 func goldenUnreleasedTrack(t *testing.T) {
-	unreleased := matching.IdentityEvidence{Version: "v1", Title: "Leaked Song", Artist: "Artist"}
+	unreleased := matching.IdentityEvidence{Title: "Leaked Song", Artist: "Artist"}
 	other := []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-other", Title: "Another Song", Artists: []string{"Someone"}, Duration: music.KnownTrackLength(200)})}
 	answers := map[string]matching.AudioEvidence{
 		"an acoustid answer and a differing tag": {FingerprintHits: other, LengthSeconds: 200},
@@ -179,7 +173,7 @@ func goldenUnreleasedTrack(t *testing.T) {
 	}
 	for name, audio := range answers {
 		got := matching.Judge(matching.VerdictInput{Identity: unreleased, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Leaked Song (Live)"}, productionCuts)
-		if got.Kind != matching.RulingUnknown || got.Grade != core.BestAvailable || len(got.Reasons) == 0 || got.JudgedAgainst != "v1" {
+		if got.Kind != matching.RulingUnknown || got.Grade != core.BestAvailable || len(got.Reasons) == 0 {
 			t.Errorf("%s = %s/%s %v, want unknown/best_available with a reason", name, got.Kind, got.Grade, got.Reasons)
 		}
 	}
@@ -188,7 +182,7 @@ func goldenUnreleasedTrack(t *testing.T) {
 func TestJudge_UsesTheLookedUpFactsOfEachLinkedRecording(t *testing.T) {
 	art := matching.SourceEvidence{Kind: core.OfficialAudio}
 	identity := matching.IdentityEvidence{
-		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", MergedMBIDs: []core.MBID{"mb-merged"}, Title: "Song", Artist: "Artist",
+		ISRC: "USRC10000001", MBID: "mb-bound", MergedMBIDs: []core.MBID{"mb-merged"}, Title: "Song", Artist: "Artist",
 		CatalogSeconds: map[string]float64{"deezer": 200},
 	}
 	noISRC := identity
@@ -229,7 +223,7 @@ func TestJudge_UsesTheLookedUpFactsOfEachLinkedRecording(t *testing.T) {
 }
 
 func TestJudge_ALengthContradictionLowersTheGradeBelowA(t *testing.T) {
-	identity := matching.IdentityEvidence{Version: "v1", MBID: "mb-bound", Title: "Song", Artist: "Artist", CatalogSeconds: map[string]float64{"deezer": 200}}
+	identity := matching.IdentityEvidence{MBID: "mb-bound", Title: "Song", Artist: "Artist", CatalogSeconds: map[string]float64{"deezer": 200}}
 	audio := func(length float64) matching.AudioEvidence {
 		return matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-bound", Title: "Song", Artists: []string{"Artist"}, Duration: music.KnownTrackLength(0)})}, LengthSeconds: length}
 	}
@@ -243,7 +237,7 @@ func TestJudge_ALengthContradictionLowersTheGradeBelowA(t *testing.T) {
 }
 
 func TestJudge_ADoubtedReferenceCapsAFingerprintProofAtLikely(t *testing.T) {
-	identity := matching.IdentityEvidence{Version: "v1", MBID: "mb-bound", Doubted: true, Title: "Song", Artist: "Artist", CatalogSeconds: map[string]float64{"deezer": 200}}
+	identity := matching.IdentityEvidence{MBID: "mb-bound", Doubted: true, Title: "Song", Artist: "Artist", CatalogSeconds: map[string]float64{"deezer": 200}}
 
 	byAcoustID := matching.Judge(matching.VerdictInput{Identity: identity, Audio: matching.AudioEvidence{FingerprintHits: []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-bound", Title: "Song", Artists: []string{"Artist"}, Duration: music.KnownTrackLength(200)})}, LengthSeconds: 200}, Source: matching.SourceEvidence{Kind: core.OfficialAudio}, CandidateTitle: "Song"}, productionCuts)
 	byPreview := matching.Judge(matching.VerdictInput{Identity: identity, Audio: matching.AudioEvidence{Preview: preview(0.05), LengthSeconds: 200}, Source: matching.SourceEvidence{Kind: core.OfficialAudio}, CandidateTitle: "Song"}, productionCuts)
@@ -254,7 +248,7 @@ func TestJudge_ADoubtedReferenceCapsAFingerprintProofAtLikely(t *testing.T) {
 }
 
 func TestJudge_AUserUploadIsProvenByAPreviewAtTheCutWhateverItsSource(t *testing.T) {
-	identity := matching.IdentityEvidence{Version: "v1", ISRC: "USRC10000001", Title: "Song", Artist: "Artist", CatalogSeconds: map[string]float64{"deezer": 200}}
+	identity := matching.IdentityEvidence{ISRC: "USRC10000001", Title: "Song", Artist: "Artist", CatalogSeconds: map[string]float64{"deezer": 200}}
 
 	got := matching.Judge(matching.VerdictInput{Identity: identity, Audio: matching.AudioEvidence{Preview: preview(0.08), LengthSeconds: 200}, Source: matching.SourceEvidence{Kind: core.UserUpload}}, productionCuts)
 
@@ -264,7 +258,7 @@ func TestJudge_AUserUploadIsProvenByAPreviewAtTheCutWhateverItsSource(t *testing
 }
 
 func TestJudge_TheLinkNotesKeepTheTextStoredInRejectionDetails(t *testing.T) {
-	registered := matching.IdentityEvidence{Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", Title: "Song", Artist: "Artist"}
+	registered := matching.IdentityEvidence{ISRC: "USRC10000001", MBID: "mb-bound", Title: "Song", Artist: "Artist"}
 	unregistered := registered
 	unregistered.ISRC = ""
 	duplicate := []core.FingerprintHit{linked(core.LinkedRecording{MBID: "mb-dup", Title: "Song", Artists: []string{"Artist"}, Duration: music.KnownTrackLength(200)})}
