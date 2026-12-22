@@ -1960,7 +1960,7 @@ func TestJourney_ASourceTheUserRejectedIsPassedOverForTheNextOne(t *testing.T) {
 	})
 }
 
-func TestJourney_AReadyTrackWhoseFileIsStoredIsLeftAloneWithoutASearch(t *testing.T) {
+func TestJourney_AScheduleOfAReadyTrackWithItsFileAsksNoSourceAndLeavesItUntouched(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		d := newDoor(t, download.Settings{}, only(source))
