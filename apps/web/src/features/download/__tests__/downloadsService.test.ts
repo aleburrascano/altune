@@ -164,6 +164,16 @@ describe('DownloadsService events', () => {
     expect(phases(service)).toEqual({});
   });
 
+  it('keeps no reason for a repeated failure of a song that has left the list', async () => {
+    const { service, clock, receive } = connected();
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    clock.advance(FAILED_HOLD_MS);
+
+    await receive(acquisitionFailedFrameFactory.build({ id: 'evt-again' }));
+
+    expect(service.getState().reasons).toEqual({});
+  });
+
   it('forgets a deleted track', async () => {
     const { service, receive } = connected();
     await receive(acquisitionStartedFrameFactory.build(), trackDeletedFrameFactory.build());
@@ -294,8 +304,11 @@ describe('DownloadsService sign-out', () => {
     await flushPromises();
 
     expect(wire.requests[0]?.signal.aborted).toBe(true);
-    expect(service.getState().lifecycle.entries).toEqual({});
-    expect(service.getState().lifecycle.statuses).toEqual({});
+    expect(service.getState()).toEqual({
+      lifecycle: { entries: {}, statuses: {} },
+      reasons: {},
+      stream: 'connecting',
+    });
     expect(clock.pending()).toBe(NO_CALLS);
   });
 
@@ -392,6 +405,23 @@ describe('DownloadsService sign-out', () => {
 
     expect(phases(service)).toEqual({ 'track-1': 'finding' });
     expect(refreshes.count).toBe(ONE_CALL);
+  });
+
+  it('asks nothing for the next account about a check the old one waited for', async () => {
+    const answer = deferred<TrackStatusReport>();
+    const { service, script, stop, receive } = connected([], { kind: 'live' });
+    const wait = [resyncFrameFactory.build(), resyncFrameFactory.build()];
+    script.reports.push(answer.promise);
+    await receive(acquisitionStartedFrameFactory.build(), ...wait);
+    stop();
+    service.connect();
+    await receive(acquisitionStartedFrameFactory.build());
+
+    answer.resolve(PENDING_REPORT);
+    await flushPromises();
+
+    expect(phases(service)).toEqual({ 'track-1': 'finding' });
+    expect(script.statusAsked).toEqual(['track-1']);
   });
 
   it('sends the next account its own retry while the old one still waits', async () => {
