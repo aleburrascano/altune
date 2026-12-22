@@ -76,7 +76,24 @@ func (q *Queue) AddTrack(trackID ids.TrackId) {
 }
 
 func (q *Queue) knows(trackID ids.TrackId) bool {
-	return !q.deleted[trackID] && (q.anyTrack || q.tracks[trackID])
+	return !q.deleted[trackID] && (q.anyTrack || q.tracks[trackID]) && q.inLedger(trackID)
+}
+
+func (q *Queue) inLedger(trackID ids.TrackId) bool {
+	if q.statuses == nil {
+		return true
+	}
+	_, known := q.statuses.Track(trackID)
+	return known
+}
+
+func (q *Queue) forgetDeletedTracks() {
+	for trackID := range q.jobs {
+		if !q.inLedger(trackID) {
+			q.deleted[trackID] = true
+			delete(q.jobs, trackID)
+		}
+	}
 }
 
 func (q *Queue) RememberUser(trackID ids.TrackId, userID ids.UserId) {
@@ -204,6 +221,7 @@ func isUserJob(j *job) bool { return j.kind != core.JobKindUpgrade }
 func isUpgradeJob(j *job) bool { return j.kind == core.JobKindUpgrade }
 
 func (q *Queue) claimMatching(lease time.Duration, match func(*job) bool) (core.Job, error) {
+	q.forgetDeletedTracks()
 	now := q.now()
 	bestID, best := q.findClaimable(now, match)
 	if best == nil {
@@ -223,6 +241,7 @@ func (q *Queue) claimMatching(lease time.Duration, match func(*job) bool) (core.
 func (q *Queue) PendingDepth(_ context.Context) (int, time.Duration, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.forgetDeletedTracks()
 	now := q.now()
 	pending := 0
 	var oldest time.Time
@@ -279,6 +298,7 @@ func (q *Queue) liveLeases(now time.Time, userID ids.UserId) int {
 func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.forgetDeletedTracks()
 	j, ok := q.jobs[trackID]
 	if !ok {
 		return core.ErrLeaseLost
@@ -294,6 +314,7 @@ func (q *Queue) Heartbeat(_ context.Context, trackID ids.TrackId, claimNumber co
 func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.forgetDeletedTracks()
 	j, ok := q.jobs[trackID]
 	if !ok || !j.leased || j.claimNumber != claimNumber || !q.now().Before(j.leaseUntil) {
 		return core.ErrLeaseLost
@@ -304,6 +325,7 @@ func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, claimNumber 
 func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.forgetDeletedTracks()
 	j, ok := q.jobs[trackID]
 	if !ok {
 		return fmt.Errorf("release acquisition job for track %s: %w", trackID, core.ErrLeaseLost)
@@ -320,6 +342,7 @@ func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core
 func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.forgetDeletedTracks()
 	j, ok := q.jobs[trackID]
 	switch {
 	case !q.knows(trackID):

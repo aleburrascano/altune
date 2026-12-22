@@ -2004,7 +2004,7 @@ func (j *journey) markedFailedByThePlayer(id ids.TrackId) {
 	j.library.Seed(track)
 }
 
-func TestJourney_ATrackDeletedBeforeItsRunEndsCancelledWithoutAFailure(t *testing.T) {
+func TestJourney_ATrackDeletedBeforeItsRunNeverRunsAndTheUserIsToldNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		releaseFirst := source.holdFind("First Song")
@@ -2018,7 +2018,9 @@ func TestJourney_ATrackDeletedBeforeItsRunEndsCancelledWithoutAFailure(t *testin
 		releaseFirst()
 		synctest.Wait()
 
-		d.endedAs(t, deleted, download.JobRecord{State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindAcquire, Run: 1})
+		if ended := d.ends(t, deleted); len(ended) != 0 {
+			t.Errorf("ended jobs of the deleted track = %+v, want none: its job went with the track", ended)
+		}
 		if told := d.heard.failures(); len(told) != 0 {
 			t.Errorf("the user was told of failures %q, want none for a deleted track", told)
 		}

@@ -562,7 +562,7 @@ func (q contractQueue) MarkReady(_ *testing.T, trackID ids.TrackId) {
 	q.ledger.Seed(track)
 }
 
-func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.Queue.DeleteTrack(trackID) }
+func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.ledger.DeleteTrack(trackID) }
 
 func (q contractQueue) ExpireLease(*testing.T, ids.TrackId) {
 	q.clock.now = q.clock.now.Add(2 * time.Hour)
