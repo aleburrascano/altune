@@ -133,10 +133,9 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
 
   async function settleFromStatus(asked: DownloadEntry): Promise<void> {
     const { trackId } = asked;
-    const mine = session;
     try {
       const report = await deps.acquisition.status(trackId);
-      if (mine !== session || store.getState().lifecycle.entries[trackId] !== asked) return;
+      if (store.getState().lifecycle.entries[trackId] !== asked) return;
       settleAs(trackId, report);
     } catch (error) {
       deps.log.warn('[download] polling the track status failed', error);
