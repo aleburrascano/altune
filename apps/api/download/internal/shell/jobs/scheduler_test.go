@@ -349,7 +349,7 @@ func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
-	awaitIdle(t, scheduler, sleep)
+	awaitNothingInFlight(t, scheduler, sleep)
 	if outcome.Outcome != core.JobFailed {
 		t.Errorf("outcome = %q, want %q", outcome.Outcome, core.JobFailed)
 	}

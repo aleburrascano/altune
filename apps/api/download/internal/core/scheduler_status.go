@@ -4,7 +4,6 @@ import "time"
 
 type SchedulerStatus struct {
 	InFlight         int
-	Pending          int
 	Succeeded        uint64
 	Failed           uint64
 	Rejected         uint64

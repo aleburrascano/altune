@@ -143,7 +143,6 @@ type schedulerParts struct {
 	gate     *intakeGate
 	wake     chan struct{}
 	log      *jobLog
-	pending  *pendingTracker
 	queue    ports.DownloadQueue
 	finisher *jobFinisher
 	runner   *jobRunner
@@ -156,19 +155,17 @@ func newSchedulerParts(svc acquirer, given SchedulerPorts, settings SchedulerSet
 		gate:    newIntakeGate(),
 		wake:    make(chan struct{}, 1),
 		log:     newJobLog(given.Now),
-		pending: newPendingTracker(),
 		runners: &background.Tracker{},
 	}
 	p.gate.paused.Store(settings.Paused)
 	p.queue = given.Queue(p.wake, given.Now)
-	p.finisher = &jobFinisher{queue: p.queue, pending: p.pending, log: p.log, refuser: svc, outcomes: given.Outcomes, unit: given.Unit, timeout: given.Timeout}
+	p.finisher = &jobFinisher{queue: p.queue, log: p.log, refuser: svc, outcomes: given.Outcomes, unit: given.Unit, timeout: given.Timeout}
 	p.runner = &jobRunner{
 		svc:               svc,
 		events:            given.Events,
 		queue:             p.queue,
 		log:               p.log,
 		finisher:          p.finisher,
-		pending:           p.pending,
 		upgrades:          given.Upgrades,
 		ticker:            given.Ticker,
 		timeout:           given.Timeout,
@@ -190,13 +187,12 @@ func newSchedulerParts(svc acquirer, given SchedulerPorts, settings SchedulerSet
 }
 
 func (p schedulerParts) scheduler(given SchedulerPorts, settings SchedulerSettings, cancel context.CancelFunc) *BackgroundAcquisitionScheduler {
-	in := newIntake(intakeDeps{Queue: p.queue, Gate: p.gate, Pending: p.pending})
+	in := newIntake(intakeDeps{Queue: p.queue, Gate: p.gate})
 	return &BackgroundAcquisitionScheduler{
 		intake: in,
 		statusReporter: newStatusReporter(statusReporterDeps{
 			Gate:                p.gate,
 			Log:                 p.log,
-			Pending:             p.pending,
 			Runner:              p.runner,
 			Queue:               p.queue,
 			Intake:              in,

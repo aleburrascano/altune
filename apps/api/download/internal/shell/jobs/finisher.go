@@ -36,7 +36,6 @@ type queueRefuser interface {
 
 type jobFinisher struct {
 	queue          ports.DownloadQueue
-	pending        *pendingTracker
 	log            *jobLog
 	refuser        queueRefuser
 	outcomes       ports.OutcomeRecorder
@@ -148,8 +147,6 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record core.JobRecord) 
 }
 
 func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
-	defer f.pending.finished(job.TrackID.String(), job.Kind, job.ClaimNumber)
-
 	if end.shutdown {
 		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, 0))
 		return

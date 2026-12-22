@@ -357,8 +357,8 @@ func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFli
 		if err != nil || batch.Outcome != core.ScheduleAccepted || len(batch.Failed) != 0 || len(batch.Refused) != 1 || batch.Refused[inFlight.TrackID] != core.ScheduleJobInFlight {
 			t.Errorf("ScheduleAll = %+v, %v, want only %s refused as in flight", batch, err, inFlight.TrackID)
 		}
-		if got := scheduler.Status(t.Context()).Pending; got != 1 {
-			t.Errorf("pending = %d, want the one accepted track", got)
+		if got := scheduler.Status(t.Context()).QueueDepth; got != 1 {
+			t.Errorf("queue depth = %d, want the one accepted track", got)
 		}
 		close(queue.gate)
 		awaitIdle(t, scheduler, time.Sleep)
@@ -382,8 +382,8 @@ func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesN
 				t.Errorf("%s of a deleted track = %v, %v, want ScheduleTrackMissing", kind, outcome, err)
 			}
 		}
-		if got := scheduler.Status(t.Context()); got.Pending != 0 || got.Rejected != 0 {
-			t.Errorf("status = %d pending, %d rejected, want 0 and 0: nobody was refused", got.Pending, got.Rejected)
+		if got := scheduler.Status(t.Context()); got.QueueDepth != 0 || got.Rejected != 0 {
+			t.Errorf("status = %d queued, %d rejected, want 0 and 0: nobody was refused", got.QueueDepth, got.Rejected)
 		}
 	})
 }
@@ -438,8 +438,8 @@ func TestBackgroundScheduler_ScheduleAll_AFailedBatchLeavesNoTrackPending(t *tes
 		if !errors.Is(err, errBatchDown) {
 			t.Errorf("ScheduleAll = %v, want the queue's error", err)
 		}
-		if got := scheduler.Status(t.Context()).Pending; got != 0 {
-			t.Errorf("pending = %d after a failed batch, want 0", got)
+		if got := scheduler.Status(t.Context()).QueueDepth; got != 0 {
+			t.Errorf("queue depth = %d after a failed batch, want 0", got)
 		}
 	})
 }

@@ -1703,10 +1703,15 @@ func (d *door) track(t *testing.T, id ids.TrackId) memory.LedgerTrack {
 	return track
 }
 
-func (d *door) wantPending(t *testing.T, want int, when string) {
+func (d *door) wantWork(t *testing.T, running map[ids.TrackId]core.JobKind, queued int, when string) {
 	t.Helper()
-	if pending := d.module.Status(t.Context()).Pending; pending != want {
-		t.Errorf("Status().Pending %s = %d, want %d", when, pending, want)
+	status := d.module.Status(t.Context())
+	active := map[ids.TrackId]core.JobKind{}
+	for _, job := range status.ActiveJobs {
+		active[job.TrackID] = job.Kind
+	}
+	if !reflect.DeepEqual(active, running) || status.InFlight != len(running) || status.QueueDepth != queued {
+		t.Errorf("%s: running %v (InFlight %d) with %d queued, want running %v with %d queued", when, active, status.InFlight, status.QueueDepth, running, queued)
 	}
 }
 
@@ -2517,14 +2522,14 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 		synctest.Wait()
 		releaseUpgrade()
 		synctest.Wait()
-		d.wantPending(t, 1, "after the upgrade ended with the replace still running")
+		d.wantWork(t, map[ids.TrackId]core.JobKind{id: core.JobKindReplace}, 0, "after the upgrade ended")
 		releaseReplace()
 		synctest.Wait()
 
 		if code != http.StatusAccepted {
 			t.Fatalf("POST reacquire during an upgrade = %d, want %d: the user's replace takes over", code, http.StatusAccepted)
 		}
-		d.wantPending(t, 0, "after both jobs ended")
+		d.wantWork(t, map[ids.TrackId]core.JobKind{}, 0, "after both jobs ended")
 		want := map[core.JobKind]download.JobRecord{
 			core.JobKindUpgrade: {State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindUpgrade, Run: 1},
 			core.JobKindReplace: {State: core.JobSucceeded, Kind: core.JobKindReplace, Run: 1},
@@ -2549,33 +2554,7 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 	})
 }
 
-func TestJourney_AScheduleJoiningARunningRetryIsNoLongerPendingOnceTheTrackIsReady(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		source := newHeldSource()
-		source.failFinds(outage())
-		d := newDoor(t, download.Settings{}, only(source))
-		id := d.seed(core.TrackPending)
-		d.schedule(t, id)
-		synctest.Wait()
-		releaseRetry := source.holdFetch("Fixture Song")
-		time.Sleep(time.Minute)
-		synctest.Wait()
-		if inFlight := d.module.Status(t.Context()).InFlight; inFlight != 1 {
-			t.Fatalf("InFlight after the retry backoff = %d, want the retry run held at its fetch", inFlight)
-		}
-
-		d.schedule(t, id)
-		releaseRetry()
-		synctest.Wait()
-
-		if got := d.track(t, id); got.Status != core.TrackReady {
-			t.Fatalf("track = %s, want ready after the retry run", got.Status)
-		}
-		d.wantPending(t, 0, "after the retry run that the second schedule joined made the track ready")
-	})
-}
-
-func TestJourney_AReplaceWaitingForAWorkerStaysPendingAfterTheUpgradeItTookOverEnds(t *testing.T) {
+func TestJourney_AReplaceWaitingForAWorkerRunsAfterTheUpgradeItTookOverEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		releaseBlocker := source.holdFind("Blocker")
@@ -2595,11 +2574,11 @@ func TestJourney_AReplaceWaitingForAWorkerStaysPendingAfterTheUpgradeItTookOverE
 		}
 		releaseUpgrade()
 		synctest.Wait()
-		d.wantPending(t, 2, "after the upgrade ended with the blocker running and the replace queued")
+		d.wantWork(t, map[ids.TrackId]core.JobKind{blocker: core.JobKindAcquire}, 1, "after the upgrade ended with the only worker busy")
 		releaseBlocker()
 		synctest.Wait()
 
-		d.wantPending(t, 0, "after the blocker and the replace ended")
+		d.wantWork(t, map[ids.TrackId]core.JobKind{}, 0, "after the blocker and the replace ended")
 		d.endedAs(t, id,
 			download.JobRecord{State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindUpgrade, Run: 1},
 			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindReplace, Run: 1})

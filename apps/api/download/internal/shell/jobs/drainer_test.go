@@ -186,7 +186,7 @@ func TestBackgroundScheduler_ShutdownMidRun_RecordsTheOutcomeOnALiveContext(t *t
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		outcome := assertExactlyOneOutcome(t, recorder.Calls())
-		awaitIdle(t, scheduler, time.Sleep)
+		awaitNothingInFlight(t, scheduler, time.Sleep)
 		if outcome.TrackID != track.ID {
 			t.Errorf("track id = %q, want %q", outcome.TrackID, track.ID.String())
 		}

@@ -13,20 +13,18 @@ import (
 )
 
 type intakeDeps struct {
-	Queue   ports.DownloadQueue
-	Gate    *intakeGate
-	Pending *pendingTracker
+	Queue ports.DownloadQueue
+	Gate  *intakeGate
 }
 
 type intake struct {
 	queue    ports.DownloadQueue
 	gate     *intakeGate
-	pending  *pendingTracker
 	rejected atomic.Uint64
 }
 
 func newIntake(deps intakeDeps) *intake {
-	return &intake{queue: deps.Queue, gate: deps.Gate, pending: deps.Pending}
+	return &intake{queue: deps.Queue, gate: deps.Gate}
 }
 
 func (s *intake) rejections() uint64 { return s.rejected.Load() }
@@ -47,17 +45,12 @@ func (s *intake) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (
 	if outcome := s.admit(ctx); outcome != core.ScheduleAccepted {
 		return core.BatchSchedule{Outcome: outcome}, nil
 	}
-	fresh := make([]ids.TrackId, 0, len(tracks))
 	trackIDs := make([]ids.TrackId, len(tracks))
 	for i, track := range tracks {
 		trackIDs[i] = track.TrackID
-		if !s.pending.track(track.TrackID.String()) {
-			fresh = append(fresh, track.TrackID)
-		}
 		s.rememberUser(track.TrackID, track.UserID)
 	}
 	refused, err := s.queue.EnqueueAll(ctx, trackIDs, core.JobKindAcquire)
-	s.untrackUnqueued(fresh, refused, err)
 	if err != nil {
 		return core.BatchSchedule{}, fmt.Errorf("enqueue %d tracks: %w", len(tracks), err)
 	}
@@ -73,14 +66,6 @@ func (s *intake) ScheduleAll(ctx context.Context, tracks []core.UnqueuedTrack) (
 		}
 	}
 	return batch, nil
-}
-
-func (s *intake) untrackUnqueued(fresh []ids.TrackId, refused map[ids.TrackId]error, err error) {
-	for _, id := range fresh {
-		if err != nil || refused[id] != nil {
-			s.pending.untrack(id.String())
-		}
-	}
 }
 
 func (s *intake) admit(ctx context.Context, attrs ...any) core.ScheduleOutcome {
@@ -103,14 +88,9 @@ func (s *intake) enqueue(ctx context.Context, userId ids.UserId, trackId ids.Tra
 		return outcome, nil
 	}
 
-	key := trackId.String()
-	alreadyTracked := s.pending.track(key)
 	s.rememberUser(trackId, userId)
 
 	err := s.queue.Enqueue(ctx, trackId, kind, 0)
-	if err != nil && !alreadyTracked {
-		s.pending.untrack(key)
-	}
 	return s.concludeEnqueue(ctx, trackId, kind, err)
 }
 
@@ -125,10 +105,6 @@ func (s *intake) rememberUser(trackId ids.TrackId, userId ids.UserId) {
 }
 
 func (s *intake) finishEnqueue(ctx context.Context, trackId ids.TrackId, kind core.JobKind) {
-	s.pending.accepted(trackId.String(), kind)
-	if s.gate.closed.Load() {
-		s.pending.untrack(trackId.String())
-	}
 	slog.InfoContext(ctx, "acquisition.scheduling", logging.KeyTrackID, trackId.String(), "kind", string(kind))
 }
 

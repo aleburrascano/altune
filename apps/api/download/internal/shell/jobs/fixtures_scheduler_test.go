@@ -735,13 +735,26 @@ func mustSchedule(t *testing.T) func(core.ScheduleOutcome, error) {
 
 func awaitIdle(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance func(time.Duration)) {
 	t.Helper()
+	awaitUntil(t, advance, "the scheduler to run nothing with nothing queued", func() bool {
+		status := s.Status(t.Context())
+		return status.InFlight == 0 && status.QueueDepth == 0
+	})
+}
+
+func awaitNothingInFlight(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance func(time.Duration)) {
+	t.Helper()
+	awaitUntil(t, advance, "the scheduler to run nothing", func() bool { return s.Status(t.Context()).InFlight == 0 })
+}
+
+func awaitUntil(t *testing.T, advance func(time.Duration), what string, done func() bool) {
+	t.Helper()
 	const rounds = 120
 	for range rounds {
 		synctest.Wait()
-		if s.Status(t.Context()).Pending == 0 {
+		if done() {
 			return
 		}
 		advance(time.Second)
 	}
-	t.Fatalf("scheduler still has %d pending jobs after %d simulated seconds, want idle", s.Status(t.Context()).Pending, rounds)
+	t.Fatalf("waited %d simulated seconds for %s", rounds, what)
 }

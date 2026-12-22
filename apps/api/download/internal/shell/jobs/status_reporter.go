@@ -12,7 +12,6 @@ import (
 type statusReporterDeps struct {
 	Gate                *intakeGate
 	Log                 *jobLog
-	Pending             *pendingTracker
 	Runner              *jobRunner
 	Queue               ports.DownloadQueue
 	Intake              *intake
@@ -39,7 +38,6 @@ func (r *statusReporter) Status(ctx context.Context) core.SchedulerStatus {
 	verification.FingerprintVerified = d.FingerprintVerified()
 	return core.SchedulerStatus{
 		InFlight:         d.Runner.inFlight(),
-		Pending:          d.Pending.size(),
 		Succeeded:        succeeded,
 		Failed:           failed,
 		Rejected:         d.Intake.rejections(),
