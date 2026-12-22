@@ -1,12 +1,16 @@
+import type { AcquisitionPort, StreamOpener } from '@features/download';
 import {
   createDownloadsService,
+  createHttpAcquisitionPort,
+  createHttpStreamOpener,
   DownloadsCard,
   DownloadsDock,
   DownloadsProvider,
   DownloadsStrip,
 } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
-import { TelemetryProvider } from '@shared/telemetry';
+import { createApiClient } from '@shared/apiClient';
+import { holdSaveRequested, TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import type { FakeAcquisition, WireFrame } from '@testing/downloadFakes';
@@ -17,9 +21,12 @@ import {
   acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
   replaceFailedFrameFactory,
+  trackStatusFactory,
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import type { ScriptedReply } from '@testing/scriptedFetch';
+import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,17 +39,24 @@ const ONE_FAILED = /1 failed/;
 const FIRST_LIGHT_HEADING = 'Downloading "First Light"';
 const MAX_ROWS = 3;
 const FOUR_SONGS = 4;
+const SECOND_SONG = 2;
+const OK = 200;
+const DWELL_MS = 500;
+const DONE_HOLD_MS = 1_200;
 
 type Part = 'card' | 'strip';
 
-function setup(retry: FakeAcquisition = fakeAcquisition(), part: Part = 'card') {
+interface ServerPorts {
+  readonly opener: StreamOpener;
+  readonly acquisition: AcquisitionPort;
+}
+
+function renderDock(ports: ServerPorts, part: Part) {
   const clock = fakeScheduler();
   const recorded = recordingTelemetry();
-  const wire = fakeOpener({ kind: 'live' });
   const service = createDownloadsService({
-    opener: wire.opener,
+    ...ports,
     scheduler: clock.scheduler,
-    acquisition: retry.port,
     telemetry: recorded.telemetry,
     log: { warn: () => undefined },
     random: () => 0,
@@ -60,6 +74,12 @@ function setup(retry: FakeAcquisition = fakeAcquisition(), part: Part = 'card') 
       </QueryClientProvider>
     </TelemetryProvider>,
   );
+  return { clock, view, recorded, user: userEvent.setup() };
+}
+
+function setup(retry: FakeAcquisition = fakeAcquisition(), part: Part = 'card') {
+  const wire = fakeOpener({ kind: 'live' });
+  const dock = renderDock({ opener: wire.opener, acquisition: retry.port }, part);
   async function receive(...frames: readonly WireFrame[]): Promise<void> {
     await act(async () => {
       await flushPromises();
@@ -67,13 +87,115 @@ function setup(retry: FakeAcquisition = fakeAcquisition(), part: Part = 'card') 
       await flushPromises();
     });
   }
-  return { clock, wire, view, receive, user: userEvent.setup(), retry, recorded };
+  return { ...dock, wire, receive, retry };
 }
+
+function serverStream() {
+  const controllers: ReadableStreamDefaultController<Uint8Array>[] = [];
+  const body = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      controllers.push(controller);
+    },
+  });
+  async function send(frame: WireFrame): Promise<void> {
+    await act(async () => {
+      controllers[0]?.enqueue(new TextEncoder().encode(sseText(frame)));
+      await flushPromises();
+    });
+  }
+  return { reply: new Response(body, { status: OK }), send };
+}
+
+function overHttp(replies: readonly ScriptedReply[]) {
+  const wire = scriptedFetch(replies);
+  const client = createApiClient(
+    { baseUrl: 'https://altune.test' },
+    {
+      fetch: wire.fetch,
+      accessToken: () => Promise.resolve('access-1'),
+      newCorrelationId: () => 'corr-1',
+    },
+  );
+  const ports = {
+    opener: createHttpStreamOpener({ client }),
+    acquisition: createHttpAcquisitionPort(client),
+  };
+  return { ports, requests: wire.requests };
+}
+
+describe('saving a song and following its download to the end', () => {
+  const REASON = 'storage_failed: disk full';
+
+  it('shows the progress, why it failed, the retry and the finish', async () => {
+    const stream = serverStream();
+    const failed = trackStatusFactory.build({
+      acquisition_status: 'failed',
+      failure_reason: REASON,
+    });
+    const { ports, requests } = overHttp([
+      stream.reply,
+      jsonReply(OK, failed),
+      acceptedReply(),
+      jsonReply(OK, trackStatusFactory.build()),
+    ]);
+    const { clock, user, recorded } = renderDock(ports, 'card');
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    await act(flushPromises);
+
+    await stream.send(acquisitionStartedFrameFactory.build());
+    await stream.send(acquisitionProgressFrameFactory.build());
+    const card = screen.getByRole('region', { name: FIRST_LIGHT_HEADING });
+    expect(within(card).getByText('Downloading…')).toBeVisible();
+
+    await stream.send(
+      acquisitionFailedFrameFactory.build({ data: { track_id: 'track-1', reason: REASON } }),
+    );
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+    const list = screen.getByRole('dialog', { name: 'Downloads' });
+    expect(within(list).getByText("Couldn't save this song")).toBeVisible();
+
+    await user.click(within(list).getByRole('button', { name: 'Retry downloading First Light' }));
+    expect(await within(list).findByText('Finding source…')).toBeVisible();
+    expect(within(list).queryByText("Couldn't save this song")).not.toBeInTheDocument();
+
+    await stream.send(acquisitionCompletedFrameFactory.build());
+    expect(within(list).getByText('Finishing up…')).toBeVisible();
+    act(() => {
+      clock.advance(DWELL_MS);
+    });
+    expect(within(list).getByText('Done')).toBeVisible();
+    act(() => {
+      clock.advance(DONE_HOLD_MS);
+    });
+    expect(screen.queryByText('First Light')).not.toBeInTheDocument();
+
+    expect(requests.map(({ method, url }) => `${method ?? ''} ${url}`)).toEqual([
+      'GET https://altune.test/v1/events',
+      'GET https://altune.test/v1/tracks/track-1/status',
+      'POST https://altune.test/v1/tracks/track-1/retry',
+      'GET https://altune.test/v1/tracks/track-1/status',
+    ]);
+    const milestones = ['track_save_requested', 'retry_tapped', 'acquire_finished'];
+    expect(recorded.events.filter((event) => milestones.includes(event.type))).toMatchObject([
+      { type: 'track_save_requested' },
+      { type: 'acquire_finished', payload: { failed: true, failure_reason: 'store_error' } },
+      { type: 'retry_tapped' },
+      { type: 'acquire_finished', payload: { failed: false, playable: true } },
+    ]);
+  });
+});
 
 function startedTrack(n: number): WireFrame {
   return acquisitionStartedFrameFactory.build({
     id: `evt-s${String(n)}`,
     data: { track_id: `track-${String(n)}`, title: `Song ${String(n)}`, artist: 'Ada Artist' },
+  });
+}
+
+function completedTrack(n: number): WireFrame {
+  return acquisitionCompletedFrameFactory.build({
+    id: `evt-c${String(n)}`,
+    data: { track_id: `track-${String(n)}`, audio_ref: `audio/${String(n)}.m4a` },
   });
 }
 
@@ -126,6 +248,61 @@ describe('DownloadsCard', () => {
 
     const card = screen.getByRole('region', { name: 'Downloading 4 songs' });
     expect(within(card).getAllByRole('listitem')).toHaveLength(MAX_ROWS);
+  });
+
+  it('lists every download, also those the card has no room for', async () => {
+    const { receive, user } = setup();
+    await receive(...Array.from({ length: FOUR_SONGS }, (_, index) => startedTrack(index + 1)));
+
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Downloads' });
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(FOUR_SONGS);
+  });
+
+  it('leaves a finished song out of the card and shows it as done in the list', async () => {
+    const { receive, clock, user } = setup();
+    await receive(startedTrack(1), startedTrack(SECOND_SONG), completedTrack(1));
+    act(() => {
+      clock.advance(DWELL_MS);
+    });
+
+    const card = screen.getByRole('region', { name: 'Downloading "Song 2"' });
+    expect(within(card).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(card).queryByText('Song 1 · Ada Artist')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Downloads' });
+    expect(within(dialog).getByText('Song 1')).toBeInTheDocument();
+    expect(within(dialog).getByText('Done')).toBeInTheDocument();
+  });
+
+  it('names a song the server sent no title for', async () => {
+    const { receive, user } = setup();
+    await receive(acquisitionFailedFrameFactory.build());
+
+    expect(screen.getByRole('button', { name: 'Retry downloading this song' })).toBeVisible();
+    expect(screen.getByText('Song')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Downloads' });
+    expect(within(dialog).getByText('Song')).toBeInTheDocument();
+  });
+
+  it('closes the open list when the last download leaves', async () => {
+    const { receive, clock, user } = setup();
+    await receive(startedTrack(1), completedTrack(1));
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    act(() => {
+      clock.advance(DWELL_MS);
+      clock.advance(DONE_HOLD_MS);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await receive(startedTrack(SECOND_SONG));
+
+    expect(screen.getByRole('region', { name: 'Downloading "Song 2"' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('[acquisition.list.open] opens the list with See all, closes it with Escape and gives focus back', async () => {
