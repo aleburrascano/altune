@@ -61,7 +61,7 @@ struct OpenAPIFavoritesServerTests {
         #expect(outcome == .full)
     }
 
-    @Test("a favourite sends its provider and external id, and an unknown provider sends neither")
+    @Test("a favourite sends its provider and external id, and one with no source sends neither")
     func favouriteSendsSource() async throws {
         let transport = StubTransport { _ in
             .wire(200, WireBody.favorite(kind: .album, key: "k", title: "A"))
@@ -69,12 +69,11 @@ struct OpenAPIFavoritesServerTests {
         let known = FavoriteRef(
             kind: .album, title: "A", subtitle: nil, imageURL: nil,
             source: HitSource(provider: "deezer", externalID: "42"))
-        let unknown = FavoriteRef(
-            kind: .album, title: "A", subtitle: nil, imageURL: nil,
-            source: HitSource(provider: "unknown", externalID: "42"))
+        let sourceless = FavoriteRef(
+            kind: .album, title: "A", subtitle: nil, imageURL: nil, source: nil)
 
         _ = try await servers(transport).favorites.add(known)
-        _ = try await servers(transport).favorites.add(unknown)
+        _ = try await servers(transport).favorites.add(sourceless)
 
         let bodies = try transport.requests.map {
             try #require(

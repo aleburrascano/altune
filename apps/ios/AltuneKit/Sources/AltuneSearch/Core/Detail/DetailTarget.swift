@@ -48,7 +48,7 @@ public struct DetailTarget: Equatable, Hashable, Sendable {
     }
 
     package var isResolvable: Bool {
-        !source.provider.isEmpty && SearchQuery.isSearchable(query)
+        SearchQuery.isSearchable(query)
     }
 
     package func matches(_ hit: Hit) -> Bool {

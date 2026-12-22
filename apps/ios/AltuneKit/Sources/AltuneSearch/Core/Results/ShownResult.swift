@@ -21,7 +21,7 @@ package struct ShownResult: Equatable, Sendable {
 
     package init(hit: Hit, isTop: Bool) {
         self.init(
-            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
+            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider.name,
             confidence: hit.confidence.map(EventSpelling.confidence),
             externalID: hit.sources.first?.externalID, isTop: isTop)
     }

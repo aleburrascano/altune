@@ -16,25 +16,13 @@ extension WireMapping {
     }
 
     static func favoriteSource(_ wire: Wire.FavoriteDTO) -> HitSource? {
-        knownSource(provider: wire.provider, externalID: wire.externalId).map {
-            HitSource(provider: $0.provider.rawValue, externalID: ExternalID($0.externalID))
-        }
-    }
-
-    static func favoriteSource(
-        _ source: HitSource?
-    ) -> (provider: Wire.Provider, externalID: String)? {
-        source.flatMap {
-            knownSource(
-                provider: Wire.Provider(rawValue: $0.provider), externalID: $0.externalID.value)
-        }
-    }
-
-    private static func knownSource(
-        provider: Wire.Provider?, externalID: String?
-    ) -> (provider: Wire.Provider, externalID: String)? {
-        guard let provider, provider != .unknown, let externalID, !externalID.isEmpty
+        guard let known = wire.provider.flatMap(provider), let externalID = wire.externalId,
+            !externalID.isEmpty
         else { return nil }
-        return (provider, externalID)
+        return HitSource(provider: known, externalID: ExternalID(externalID))
+    }
+
+    static func wireProvider(of source: HitSource) -> Wire.Provider? {
+        Wire.Provider(rawValue: source.provider.name)
     }
 }

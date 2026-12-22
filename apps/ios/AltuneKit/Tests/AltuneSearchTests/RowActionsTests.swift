@@ -150,13 +150,12 @@ struct RowActionsTests {
         #expect(rows.failure == nil)
     }
 
-    @Test("a favourite is sent with its first source that names a provider")
+    @Test("a favourite is sent with the hit's first source")
     func favouriteSendsSource() async {
         let rows = rig.rowActions()
         let hit = Hit(
             kind: .album, title: "Discovery", favoriteKey: "fav-discovery",
             sources: [
-                HitSource(provider: "", externalID: "x1"),
                 HitSource(provider: "itunes", externalID: "i9"),
                 HitSource(provider: "deezer", externalID: "d2"),
             ])
@@ -171,12 +170,10 @@ struct RowActionsTests {
         #expect(sent == [HitSource(provider: "itunes", externalID: "i9")])
     }
 
-    @Test("a hit whose sources all lack a provider is favourited with no source")
+    @Test("a hit with no source is favourited with no source")
     func favouriteWithoutSource() async {
         let rows = rig.rowActions()
-        let hit = Hit(
-            kind: .track, title: "Odd", favoriteKey: "fav-odd",
-            sources: [HitSource(provider: "", externalID: "x1")])
+        let hit = Hit(kind: .track, title: "Odd", favoriteKey: "fav-odd")
         await rows.loadFavorites()
 
         await rows.toggleFavorite(hit)

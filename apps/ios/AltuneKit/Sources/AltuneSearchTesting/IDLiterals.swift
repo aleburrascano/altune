@@ -5,3 +5,9 @@ extension Identifier: ExpressibleByStringLiteral, ExpressibleByStringInterpolati
         self.init(value)
     }
 }
+
+extension Provider: ExpressibleByStringLiteral {
+    public init(stringLiteral value: String) {
+        self.init(value)
+    }
+}

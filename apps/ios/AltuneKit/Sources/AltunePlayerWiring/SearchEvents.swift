@@ -40,7 +40,7 @@ public final class SearchEvents {
 
     public static func subject(of hit: Hit) -> String {
         let source = hit.sources.first
-        return "\(source?.provider ?? ""):\(source?.externalID.value ?? "")"
+        return "\(source?.provider.name ?? ""):\(source?.externalID.value ?? "")"
     }
 
     public func clear() {
@@ -121,7 +121,9 @@ public final class SearchEvents {
     private static func matches(_ shown: ShownResult, _ hit: Hit) -> Bool {
         if let signature = shown.resultSignature, signature == hit.resultSignature { return true }
         guard let externalID = shown.externalID else { return false }
-        return hit.sources.contains { $0.provider == shown.provider && $0.externalID == externalID }
+        return hit.sources.contains {
+            $0.provider.name == shown.provider && $0.externalID == externalID
+        }
     }
 
     public func detailShown(hit: Hit, kind: EventDetailShownKind) {

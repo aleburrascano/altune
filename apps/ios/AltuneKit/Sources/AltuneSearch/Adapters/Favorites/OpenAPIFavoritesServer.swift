@@ -31,12 +31,11 @@ struct OpenAPIFavoritesServer: FavoritesServer {
     }
 
     private static func body(_ ref: FavoriteRef) -> Wire.FavoriteRequest {
-        let source = WireMapping.favoriteSource(ref.source)
-        return Wire.FavoriteRequest(
-            externalId: source?.externalID,
+        Wire.FavoriteRequest(
+            externalId: ref.source?.externalID.value,
             imageUrl: ref.imageURL?.absoluteString,
             kind: (ref.section.map(WireMapping.name) ?? WireMapping.name(ref.kind)).rawValue,
-            provider: source?.provider,
+            provider: ref.source.flatMap(WireMapping.wireProvider),
             subtitle: ref.subtitle ?? "",
             title: ref.title
         )

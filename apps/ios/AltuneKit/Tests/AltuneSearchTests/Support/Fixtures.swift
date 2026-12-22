@@ -6,7 +6,7 @@ enum Fixture {
     static let provider = "deezer"
 
     static func source(_ id: String) -> HitSource {
-        HitSource(provider: provider, externalID: ExternalID(id))
+        HitSource(provider: Provider(provider), externalID: ExternalID(id))
     }
 
     static func track(

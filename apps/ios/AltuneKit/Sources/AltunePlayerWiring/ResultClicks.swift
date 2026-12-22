@@ -17,7 +17,7 @@ public enum ResultClicks {
         let source = hit.sources.first
         return RankedResult(
             kind: EventSpelling.kind(hit.kind),
-            provider: source?.provider,
+            provider: source?.provider.name,
             externalID: source?.externalID.value,
             resultSignature: hit.resultSignature?.value)
     }

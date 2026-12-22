@@ -16,7 +16,7 @@ struct OpenAPIDetailServer: DetailServer {
         hint: AlbumHint
     ) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input(
-            path: .init(provider: source.provider, externalId: source.externalID.value),
+            path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(artist: hint.artist, limit: Self.albumTracksLimit, title: hint.title)
         )
         do throws(RequestFailure) {
@@ -32,7 +32,7 @@ struct OpenAPIDetailServer: DetailServer {
 
     func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input(
-            path: .init(provider: source.provider, externalId: source.externalID.value),
+            path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(limit: Self.relatedTracksLimit)
         )
         do throws(RequestFailure) {
@@ -48,7 +48,7 @@ struct OpenAPIDetailServer: DetailServer {
 
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input(
-            path: .init(provider: source.provider, externalId: source.externalID.value),
+            path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(albumsLimit: Self.artistAlbumsLimit, tracksLimit: Self.artistTracksLimit)
         )
         let wire: Wire.ArtistContentResponseDTO
@@ -72,7 +72,7 @@ struct OpenAPIDetailServer: DetailServer {
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input(
-            path: .init(provider: source.provider, externalId: source.externalID.value),
+            path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(name: artistName, q: query.isEmpty ? nil : query)
         )
         let wire: Wire.UnreleasedResponseDTO

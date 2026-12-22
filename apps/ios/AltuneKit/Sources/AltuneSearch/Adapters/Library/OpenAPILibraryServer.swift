@@ -50,7 +50,7 @@ struct OpenAPILibraryServer: LibraryServer {
             isrc: track.isrc,
             mbid: track.mbid,
             sources: track.sources.map {
-                .init(externalId: $0.externalID.value, provider: $0.provider)
+                .init(externalId: $0.externalID.value, provider: $0.provider.name)
             },
             title: track.title,
             trackNumber: track.trackNumber,

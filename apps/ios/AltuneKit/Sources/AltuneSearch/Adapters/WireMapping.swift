@@ -54,11 +54,10 @@ enum WireMapping {
 
     static func audioLinks(_ wire: [Wire.AudioLinkDTO]) -> [HitSource] {
         wire.compactMap { link in
-            guard link.provider != .unknown, !link.externalId.isEmpty, !link.url.isEmpty else {
-                return nil
-            }
-            return HitSource(
-                provider: link.provider.rawValue, externalID: ExternalID(link.externalId))
+            guard let known = provider(link.provider), !link.externalId.isEmpty,
+                !link.url.isEmpty
+            else { return nil }
+            return HitSource(provider: known, externalID: ExternalID(link.externalId))
         }
     }
 
@@ -98,8 +97,12 @@ enum WireMapping {
     }
 
     static func source(_ wire: Wire.SourceRefDTO) -> HitSource? {
-        guard wire.provider != .unknown, !wire.externalId.isEmpty else { return nil }
-        return HitSource(provider: wire.provider.rawValue, externalID: ExternalID(wire.externalId))
+        guard let known = provider(wire.provider), !wire.externalId.isEmpty else { return nil }
+        return HitSource(provider: known, externalID: ExternalID(wire.externalId))
+    }
+
+    static func provider(_ wire: Wire.Provider) -> Provider? {
+        wire == .unknown ? nil : Provider(wire.rawValue)
     }
 
     static func recordType(_ wire: Wire.RecordType?) -> RecordType {

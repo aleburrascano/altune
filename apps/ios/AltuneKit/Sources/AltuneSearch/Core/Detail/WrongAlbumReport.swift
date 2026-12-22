@@ -16,7 +16,7 @@ public struct WrongAlbumReport: Equatable, Sendable {
         self.eventID = eventID
         self.occurredAt = occurredAt
         kind = hit.kind
-        provider = hit.sources.first?.provider
+        provider = hit.sources.first?.provider.name
         externalID = hit.sources.first?.externalID
         resultSignature = hit.resultSignature
     }
