@@ -2130,6 +2130,53 @@ func TestJourney_ATrackTheLibraryCannotWriteKeepsNoFileAndIsRetriedLaterWithoutA
 	})
 }
 
+type libraryFailingAReadOnce struct {
+	download.TrackLibrary
+	mu     sync.Mutex
+	failed bool
+}
+
+func (l *libraryFailingAReadOnce) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	l.mu.Lock()
+	first := !l.failed
+	l.failed = true
+	l.mu.Unlock()
+	if first {
+		return nil, errors.New("connection reset")
+	}
+	return l.TrackLibrary.Get(ctx, id, userId)
+}
+
+func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = &libraryFailingAReadOnce{TrackLibrary: d.library}
+		d.start(t, deps)
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackPending {
+			t.Errorf("track = %s, want it left pending until its next run", got.Status)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1})
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none while the track waits for its next run", told)
+		}
+
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Errorf("track = %s once the library reads again, want ready", got.Status)
+		}
+		d.endedAs(t, id,
+			download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1},
+			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 2})
+	})
+}
+
 type libraryPanickingOnReads struct {
 	download.TrackLibrary
 	mu         sync.Mutex
