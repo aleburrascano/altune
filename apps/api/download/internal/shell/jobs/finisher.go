@@ -91,7 +91,8 @@ func (e jobEnd) faulted() bool {
 }
 
 func (f *jobFinisher) refuseWhenDue(ctx context.Context, job core.Job, end jobEnd) refusal {
-	due := job.FaultStreak+1 >= pipeline.MaxAcquisitionAttempts
+	streak, _ := core.ReleaseAfterFault.NextFaultStreak(job.FaultStreak)
+	due := streak >= pipeline.MaxAcquisitionAttempts
 	if end.shutdown || !end.faulted() || !due {
 		return refusalNotDue
 	}
