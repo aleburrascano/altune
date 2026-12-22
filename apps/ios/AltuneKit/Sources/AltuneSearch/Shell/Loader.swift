@@ -87,13 +87,12 @@ public final class Loader<Value: Sendable> {
         }
     }
 
-    private func readMore(_ asked: ReadAsked) async {
+    private func readMore() async {
         do throws(RequestFailure) {
             let value = try await nextPage()
             more = .idle
             guard let value else { return }
             state = .loaded(value)
-            onRead(value, asked)
         } catch {
             more = more.after(error)
         }
@@ -158,8 +157,8 @@ extension Loader where Value == LibraryTrackPage {
         guard more.canLoad(after: value) else { return }
         let before = more
         more = .loading
-        let ended = await reads.run { asked in
-            await readMore(asked)
+        let ended = await reads.run { _ in
+            await readMore()
             return ReadEnded.read
         }
         more = ended.shown(more, before: before)
