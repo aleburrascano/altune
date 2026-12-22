@@ -263,6 +263,41 @@ extension LibraryPagingTests {
         #expect(library.more.canLoad(after: library.value))
     }
 
+    @Test(
+        "a load more waiting behind a look again that leaves no next page shows loading until it ends"
+    )
+    func waitingLoadMoreShowsLoading() async throws {
+        let library = try await shownLibrary(Self.page(250))
+        let first = Gate()
+        await rig.detail.holdLibrary(behind: first)
+        await rig.detail.set(library: .success(Self.page(100)))
+        let asked = await libraryReads()
+        let looking = Task { await library.refresh() }
+        try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
+        let second = Gate()
+        await rig.detail.holdLibrary(behind: second)
+        let lookingAgain = Task { await library.refresh() }
+        try await eventually { library.waitingReads == 1 }
+        let paging = Task { await library.loadMore() }
+        try await eventually { library.waitingReads == 2 }
+
+        await first.open()
+        await ended(looking)
+        try await rig.detail.log.waitForCalls(2 + asked, matching: isLibrary)
+        let hadMore = library.hasMore
+        let more = library.more
+        let showed = library.showsLoadMore
+        await second.open()
+        await ended(lookingAgain)
+        await ended(paging)
+
+        #expect(!hadMore)
+        #expect(more == .loading)
+        #expect(showed)
+        #expect(library.more == .idle)
+        #expect(!library.showsLoadMore)
+    }
+
     private func shownLibrary(_ page: LibraryTrackPage) async throws -> Loader<LibraryTrackPage> {
         let album = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([album]) }
