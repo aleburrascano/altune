@@ -796,32 +796,34 @@ func (j *journey) seed(status core.TrackStatus) ids.TrackId {
 
 func (j *journey) awaitReady(t *testing.T, id ids.TrackId, what string) memory.LedgerTrack {
 	t.Helper()
-	var got memory.LedgerTrack
-	timingtest.Until(t, 20*time.Second, what, func() bool {
-		got, _ = j.library.Track(id)
-		return got.Status == core.TrackReady
-	})
+	synctest.Wait()
+	got, _ := j.library.Track(id)
+	if got.Status != core.TrackReady {
+		t.Fatalf("waited for %s: track is %s, want ready", what, got.Status)
+	}
 	return got
 }
 
 func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) {
-	j := newJourney(t, download.Settings{Env: "test"})
-	id := j.seed(core.TrackPending)
+	synctest.Test(t, func(t *testing.T) {
+		j := newJourney(t, download.Settings{Env: "test"})
+		id := j.seed(core.TrackPending)
 
-	if outcome, err := j.module.Schedule(t.Context(), j.user, id); err != nil || outcome != download.ScheduleAccepted {
-		t.Fatalf("Schedule: %v, %v", outcome, err)
-	}
+		if outcome, err := j.module.Schedule(t.Context(), j.user, id); err != nil || outcome != download.ScheduleAccepted {
+			t.Fatalf("Schedule: %v, %v", outcome, err)
+		}
 
-	got := j.awaitReady(t, id, "the saved track to become ready")
-	if got.AudioRef == nil || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
-		t.Fatalf("ready track audio = %v from %v, want a stored file from the first-tier art track %s", got.AudioRef, got.AudioSourceURL, downloadtest.ArtTrackURL)
-	}
-	if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
-		t.Errorf("audio store has %s = %v, %v, want the file the track points at", *got.AudioRef, stored, err)
-	}
-	if !got.Streamable || len(got.Evidence) == 0 {
-		t.Errorf("ready track streamable = %v, evidence = %s, want a streamable track with its evidence", got.Streamable, got.Evidence)
-	}
+		got := j.awaitReady(t, id, "the saved track to become ready")
+		if got.AudioRef == nil || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
+			t.Fatalf("ready track audio = %v from %v, want a stored file from the first-tier art track %s", got.AudioRef, got.AudioSourceURL, downloadtest.ArtTrackURL)
+		}
+		if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
+			t.Errorf("audio store has %s = %v, %v, want the file the track points at", *got.AudioRef, stored, err)
+		}
+		if !got.Streamable || len(got.Evidence) == 0 {
+			t.Errorf("ready track streamable = %v, evidence = %s, want a streamable track with its evidence", got.Streamable, got.Evidence)
+		}
+	})
 }
 
 func (j *journey) post(t *testing.T, id ids.TrackId, action string) int {
@@ -844,19 +846,21 @@ func (j *journey) answer(t *testing.T, id ids.TrackId, action string) *httptest.
 }
 
 func TestJourney_AFailedTrackRetriedOverHTTPRunsAgainAndBecomesReady(t *testing.T) {
-	j := newJourney(t, download.Settings{Env: "test"})
-	id := j.seed(core.TrackFailed)
+	synctest.Test(t, func(t *testing.T) {
+		j := newJourney(t, download.Settings{Env: "test"})
+		id := j.seed(core.TrackFailed)
 
-	if code := j.post(t, id, "retry"); code != http.StatusAccepted {
-		t.Fatalf("POST retry = %d, want %d", code, http.StatusAccepted)
-	}
+		if code := j.post(t, id, "retry"); code != http.StatusAccepted {
+			t.Fatalf("POST retry = %d, want %d", code, http.StatusAccepted)
+		}
 
-	if got := j.awaitReady(t, id, "the retried track to become ready"); got.AudioRef == nil {
-		t.Error("retried track is ready with no audio, want the fetched file")
-	}
-	if code := j.post(t, id, "retry"); code != http.StatusConflict {
-		t.Errorf("a second POST retry on the ready track = %d, want %d: only a failed track is retried", code, http.StatusConflict)
-	}
+		if got := j.awaitReady(t, id, "the retried track to become ready"); got.AudioRef == nil {
+			t.Error("retried track is ready with no audio, want the fetched file")
+		}
+		if code := j.post(t, id, "retry"); code != http.StatusConflict {
+			t.Errorf("a second POST retry on the ready track = %d, want %d: only a failed track is retried", code, http.StatusConflict)
+		}
+	})
 }
 
 const oldAudioRef = "fixture/old.mp3"
@@ -885,29 +889,31 @@ func (j *journey) seedReady(t *testing.T, grade core.Grade) ids.TrackId {
 
 func (j *journey) awaitNewFile(t *testing.T, id ids.TrackId, what string) memory.LedgerTrack {
 	t.Helper()
-	var got memory.LedgerTrack
-	timingtest.Until(t, 20*time.Second, what, func() bool {
-		got, _ = j.library.Track(id)
-		return got.AudioRef != nil && *got.AudioRef != oldAudioRef
-	})
+	synctest.Wait()
+	got, _ := j.library.Track(id)
+	if got.AudioRef == nil || *got.AudioRef == oldAudioRef {
+		t.Fatalf("waited for %s: track points at %v, want a new file", what, got.AudioRef)
+	}
 	return got
 }
 
 func TestJourney_AReadyTrackReacquiredOverHTTPGetsItsFileSwapped(t *testing.T) {
-	j := newJourney(t, download.Settings{Env: "test"})
-	id := j.seedReady(t, core.GradeF)
+	synctest.Test(t, func(t *testing.T) {
+		j := newJourney(t, download.Settings{Env: "test"})
+		id := j.seedReady(t, core.GradeF)
 
-	if code := j.post(t, id, "reacquire"); code != http.StatusAccepted {
-		t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
-	}
+		if code := j.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
 
-	got := j.awaitNewFile(t, id, "the reacquired track to point at a new file")
-	if got.Status != core.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
-		t.Errorf("reacquired track = %s from %v, want ready from %s", got.Status, got.AudioSourceURL, downloadtest.ArtTrackURL)
-	}
-	if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
-		t.Errorf("audio store has the new file %s = %v, %v, want it stored", *got.AudioRef, stored, err)
-	}
+		got := j.awaitNewFile(t, id, "the reacquired track to point at a new file")
+		if got.Status != core.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
+			t.Errorf("reacquired track = %s from %v, want ready from %s", got.Status, got.AudioSourceURL, downloadtest.ArtTrackURL)
+		}
+		if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
+			t.Errorf("audio store has the new file %s = %v, %v, want it stored", *got.AudioRef, stored, err)
+		}
+	})
 }
 
 func upgradeStateOf(t *testing.T, db *memory.Database) *memory.UpgradeState {
@@ -920,46 +926,50 @@ func upgradeStateOf(t *testing.T, db *memory.Database) *memory.UpgradeState {
 }
 
 func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABetterOne(t *testing.T) {
-	db := memory.NewDatabase(downloadtest.FixedNow)
-	j := newJourneyOn(t, db, download.Settings{Env: "test", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
-	id := j.seedReady(t, core.GradeF)
-	state := upgradeStateOf(t, db)
-	if err := state.RecordInPlaceState(t.Context(), id, core.InPlaceRecord{Generation: core.PipelineGeneration, Basis: "fingerprint"}); err != nil {
-		t.Fatalf("record the in-place check: %v", err)
-	}
-	state.PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)
-	plan, every := j.module.PlanUpgrades()
+	synctest.Test(t, func(t *testing.T) {
+		db := memory.NewDatabase(downloadtest.FixedNow)
+		j := newJourneyOn(t, db, download.Settings{Env: "test", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
+		id := j.seedReady(t, core.GradeF)
+		state := upgradeStateOf(t, db)
+		if err := state.RecordInPlaceState(t.Context(), id, core.InPlaceRecord{Generation: core.PipelineGeneration, Basis: "fingerprint"}); err != nil {
+			t.Fatalf("record the in-place check: %v", err)
+		}
+		state.PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)
+		plan, every := j.module.PlanUpgrades()
 
-	if err := plan(t.Context()); err != nil {
-		t.Fatalf("plan: %v", err)
-	}
+		if err := plan(t.Context()); err != nil {
+			t.Fatalf("plan: %v", err)
+		}
 
-	if every != 10*time.Minute {
-		t.Errorf("Upgrade interval = %v with 6 upgrades an hour, want 10m", every)
-	}
-	got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file")
-	stored, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil || !stored.Grade.Beats(core.GradeF) {
-		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
-	}
+		if every != 10*time.Minute {
+			t.Errorf("Upgrade interval = %v with 6 upgrades an hour, want 10m", every)
+		}
+		got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file")
+		stored, err := evidence.NewCodec().Decode(got.Evidence)
+		if err != nil || !stored.Grade.Beats(core.GradeF) {
+			t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
+		}
+	})
 }
 
 func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInPlaceCheck(t *testing.T) {
-	db := memory.NewDatabase(downloadtest.FixedNow)
-	j := newJourneyOn(t, db, download.Settings{Env: "development", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
-	id := j.seedReady(t, core.GradeF)
-	upgradeStateOf(t, db).PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)
-	plan, _ := j.module.PlanUpgrades()
+	synctest.Test(t, func(t *testing.T) {
+		db := memory.NewDatabase(downloadtest.FixedNow)
+		j := newJourneyOn(t, db, download.Settings{Env: "development", AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6})
+		id := j.seedReady(t, core.GradeF)
+		upgradeStateOf(t, db).PickCandidates([]core.UpgradeCandidate{{UserID: j.user, TrackID: id, Grade: string(core.GradeF)}}, nil)
+		plan, _ := j.module.PlanUpgrades()
 
-	if err := plan(t.Context()); err != nil {
-		t.Fatalf("plan: %v", err)
-	}
+		if err := plan(t.Context()); err != nil {
+			t.Fatalf("plan: %v", err)
+		}
 
-	got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file with no in-place check")
-	stored, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil || !stored.Grade.Beats(core.GradeF) {
-		t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
-	}
+		got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file with no in-place check")
+		stored, err := evidence.NewCodec().Decode(got.Evidence)
+		if err != nil || !stored.Grade.Beats(core.GradeF) {
+			t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
+		}
+	})
 }
 
 type libraryHoldingItsCommit struct {
@@ -1028,11 +1038,12 @@ func (h *heldJourney) holdAtCommit(t *testing.T, id ids.TrackId, action string) 
 	if code := h.post(t, id, action); code != http.StatusAccepted {
 		t.Fatalf("POST %s = %d, want %d", action, code, http.StatusAccepted)
 	}
+	synctest.Wait()
 	select {
 	case storedRef = <-h.commits:
 		return storedRef
-	case <-timingtest.After(20 * time.Second):
-		t.Fatal("the job never reached its commit within 20s")
+	default:
+		t.Fatal("the job never reached its commit")
 		return ""
 	}
 }
@@ -1042,7 +1053,7 @@ const pastAnyLease = time.Hour
 func (h *heldJourney) loseTheLease(t *testing.T) {
 	t.Helper()
 	h.clock.Advance(pastAnyLease)
-	timingtest.Until(t, 10*time.Second, "the failed heartbeat to end the job", func() bool { return h.module.Status(t.Context()).InFlight == 0 })
+	synctest.Wait()
 	if recent := h.module.Status(t.Context()).Recent; len(recent) != 1 || recent[0].State != core.JobCancelled || recent[0].Reason != "lease_lost" {
 		t.Errorf("ended jobs = %+v, want one cancelled as lease_lost", recent)
 	}
@@ -1071,17 +1082,19 @@ func TestJourney_AJobWhoseLeaseRunsOutStopsAtItsCommitAndQueuesItsStoredAudioFor
 		"replace": {func(t *testing.T, j *journey) ids.TrackId { return j.seedReady(t, core.GradeF) }, "reacquire"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			h := newHeldJourney(t)
-			id := job.seed(t, h.journey)
-			storedRef := h.holdAtCommit(t, id, job.action)
-			before, _ := h.library.Track(id)
+			synctest.Test(t, func(t *testing.T) {
+				h := newHeldJourney(t)
+				id := job.seed(t, h.journey)
+				storedRef := h.holdAtCommit(t, id, job.action)
+				before, _ := h.library.Track(id)
 
-			h.loseTheLease(t)
+				h.loseTheLease(t)
 
-			h.assertKeptForTheSweep(t, id, core.AudioRef(storedRef))
-			if after, _ := h.library.Track(id); !reflect.DeepEqual(after, before) {
-				t.Errorf("track = %+v, want it left as it was for the new owner: %+v", after, before)
-			}
+				h.assertKeptForTheSweep(t, id, core.AudioRef(storedRef))
+				if after, _ := h.library.Track(id); !reflect.DeepEqual(after, before) {
+					t.Errorf("track = %+v, want it left as it was for the new owner: %+v", after, before)
+				}
+			})
 		})
 	}
 }
@@ -1191,12 +1204,14 @@ func refusedRequests() map[string]refusedRequest {
 func TestJourney_EachRefusedRequestKeepsItsStatusCodeTextAndRetryAfter(t *testing.T) {
 	for name, request := range refusedRequests() {
 		t.Run(name, func(t *testing.T) {
-			h := newHeldJourney(t)
-			id, action := request.refuse(t, h)
+			synctest.Test(t, func(t *testing.T) {
+				h := newHeldJourney(t)
+				id, action := request.refuse(t, h)
 
-			if got := refusalIn(t, h.answer(t, id, action)); got != request.want {
-				t.Errorf("POST %s = %+v, want %+v", action, got, request.want)
-			}
+				if got := refusalIn(t, h.answer(t, id, action)); got != request.want {
+					t.Errorf("POST %s = %+v, want %+v", action, got, request.want)
+				}
+			})
 		})
 	}
 }
@@ -1301,20 +1316,22 @@ func TestModule_RelayPipelineEventsHandsStagedEventsToTheRecorderEveryTenSeconds
 }
 
 func TestModule_RequeueUnqueuedSchedulesATrackWhoseAddDiedBeforeQueueingEveryMinute(t *testing.T) {
-	db := newObservedDatabase()
-	j := newJourneyOn(t, db, download.Settings{Env: "test"})
-	id := j.seed(core.TrackPending)
-	db.unqueued = []core.UnqueuedTrack{{TrackID: id, UserID: j.user}}
-	run, every := j.module.RequeueUnqueued()
+	synctest.Test(t, func(t *testing.T) {
+		db := newObservedDatabase()
+		j := newJourneyOn(t, db, download.Settings{Env: "test"})
+		id := j.seed(core.TrackPending)
+		db.unqueued = []core.UnqueuedTrack{{TrackID: id, UserID: j.user}}
+		run, every := j.module.RequeueUnqueued()
 
-	if err := run(t.Context()); err != nil {
-		t.Fatalf("requeue: %v", err)
-	}
+		if err := run(t.Context()); err != nil {
+			t.Fatalf("requeue: %v", err)
+		}
 
-	if every != time.Minute {
-		t.Errorf("requeue interval = %v, want 1m", every)
-	}
-	j.awaitReady(t, id, "the requeued track to be acquired")
+		if every != time.Minute {
+			t.Errorf("requeue interval = %v, want 1m", every)
+		}
+		j.awaitReady(t, id, "the requeued track to be acquired")
+	})
 }
 
 func TestModule_RequeueUnqueuedIsOffWithAcquisitionOff(t *testing.T) {
