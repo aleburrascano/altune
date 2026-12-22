@@ -2254,9 +2254,15 @@ func TestJourney_ATrackTheLibraryNeverReadsIsRefusedAfterItsLastRunOnceTheRefusa
 		d.start(t, deps)
 		id := d.seed(core.TrackPending)
 		d.library.FailWrites(errors.New("connection reset"))
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
+		const gaveUpLine = `"msg":"background acquisition gave up after its last run"`
 
 		d.schedule(t, id)
 		time.Sleep(afterThreePanickedRuns)
+
+		if n := strings.Count(logs.String(), gaveUpLine); n != 0 {
+			t.Errorf("logged giving up %d times, want none while the refusal is not written", n)
+		}
 
 		if got := reads.count(); got != 3 {
 			t.Errorf("the track was read by %d runs, want 3 before a refusal the library could not write sends it to wait", got)
@@ -2269,7 +2275,7 @@ func TestJourney_ATrackTheLibraryNeverReadsIsRefusedAfterItsLastRunOnceTheRefusa
 		}
 		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire}
 		gaveUp := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire}
-		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(gaveUp, 3))
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(retrying, 3))
 
 		d.library.FailWrites(nil)
 		time.Sleep(afterEveryRetry)
@@ -2280,7 +2286,10 @@ func TestJourney_ATrackTheLibraryNeverReadsIsRefusedAfterItsLastRunOnceTheRefusa
 		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
 			t.Errorf("the user was told of failures %q, want the refusal once", told)
 		}
-		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(gaveUp, 3), runOf(gaveUp, 4))
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(retrying, 3), runOf(gaveUp, 4))
+		if n := strings.Count(logs.String(), gaveUpLine); n != 1 {
+			t.Errorf("logged giving up %d times, want once, for the run whose refusal was written", n)
+		}
 	})
 }
 
@@ -2349,8 +2358,9 @@ func TestJourney_ATrackWhoseRunsKeepPanickingIsRefusedOnlyOnceTheLibraryCanWrite
 		if told := d.heard.failures(); len(told) != 0 {
 			t.Errorf("the user was told of failures %q, want none while the refusal is not written", told)
 		}
+		released := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Reason: "panic"}
 		panicked := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Reason: "panic"}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3))
 
 		d.library.FailWrites(nil)
 		time.Sleep(afterEveryRetry)
@@ -2361,7 +2371,7 @@ func TestJourney_ATrackWhoseRunsKeepPanickingIsRefusedOnlyOnceTheLibraryCanWrite
 		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
 			t.Errorf("the user was told of failures %q, want the refusal once", told)
 		}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3), runOf(panicked, 4))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3), runOf(panicked, 4))
 	})
 }
 
@@ -2387,8 +2397,9 @@ func TestJourney_ATrackWhoseRefusalPanicsAfterItsRunsPanickedIsRefusedOnlyOnceTh
 		if told := d.heard.failures(); len(told) != 0 {
 			t.Errorf("the user was told of failures %q, want none while the refusal is not written", told)
 		}
+		released := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Reason: "panic"}
 		panicked := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Reason: "panic"}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3))
 
 		library.panicOnFail(false)
 		time.Sleep(afterEveryRetry)
@@ -2399,7 +2410,7 @@ func TestJourney_ATrackWhoseRefusalPanicsAfterItsRunsPanickedIsRefusedOnlyOnceTh
 		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
 			t.Errorf("the user was told of failures %q, want the refusal once", told)
 		}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3), runOf(panicked, 4))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3), runOf(panicked, 4))
 	})
 }
 

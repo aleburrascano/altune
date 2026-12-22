@@ -59,10 +59,19 @@ func (f *jobFinisher) settleWithin(ctx context.Context, job core.Job) error {
 type jobEnd struct {
 	err      error
 	shutdown bool
-	lastRun  bool
+	refused  bool
 }
 
-func isLastRun(job core.Job) bool { return job.Run >= pipeline.MaxAcquisitionAttempts }
+func (e jobEnd) releasedForRetry() bool {
+	return errors.Is(e.err, errJobPanicked) || errors.Is(e.err, pipeline.ErrAcquisitionRetryable)
+}
+
+func (f *jobFinisher) refuseOnLastRun(ctx context.Context, job core.Job, end jobEnd) bool {
+	if end.shutdown || !end.releasedForRetry() || job.Run < pipeline.MaxAcquisitionAttempts {
+		return false
+	}
+	return f.refusalWritten(ctx, job)
+}
 
 const LeaseLostReason = "lease_lost"
 
@@ -92,15 +101,17 @@ var leaseLost = jobCompletion{state: core.JobCancelled, reason: LeaseLostReason,
 func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion {
 	err := end.err
 	switch {
-	case errors.Is(err, errJobPanicked):
+	case errors.Is(err, errJobPanicked) && end.refused:
 		return jobCompletion{state: core.JobFailed, reason: "panic"}
+	case errors.Is(err, errJobPanicked):
+		return jobCompletion{state: core.JobRetrying, reason: "panic"}
 	case err != nil && end.shutdown:
 		return jobCompletion{state: core.JobCancelled, reason: "shutdown", level: slog.LevelWarn, message: "background acquisition cancelled for shutdown"}
 	case errors.Is(err, pipeline.ErrKept):
 		return jobCompletion{state: core.JobKept}
 	case errors.Is(err, core.ErrLeaseLost):
 		return leaseLost
-	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.lastRun:
+	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.refused:
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up after its last run", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrLibraryUnavailable):
@@ -160,19 +171,11 @@ func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
 		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, 0))
 		return
 	}
-	if errors.Is(end.err, errJobPanicked) || errors.Is(end.err, pipeline.ErrAcquisitionRetryable) {
-		f.releaseOrRefuse(ctx, job)
+	if end.releasedForRetry() && !end.refused {
+		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit)))
 		return
 	}
 	f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
-}
-
-func (f *jobFinisher) releaseOrRefuse(ctx context.Context, job core.Job) {
-	if isLastRun(job) && f.refusalWritten(ctx, job) {
-		f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
-		return
-	}
-	f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit)))
 }
 
 func (f *jobFinisher) refusalWritten(ctx context.Context, job core.Job) bool {

@@ -353,16 +353,14 @@ func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
-	outcome := assertExactlyOneOutcome(t, recorder.Calls())
 	awaitNothingInFlight(t, scheduler, sleep)
-	if outcome.Outcome != core.JobFailed {
-		t.Errorf("outcome = %q, want %q", outcome.Outcome, core.JobFailed)
+	select {
+	case outcome := <-recorder.Calls():
+		t.Errorf("recorded outcome %+v, want none for a first run that panicked and was released", outcome)
+	default:
 	}
-	if outcome.Reason != "panic" {
-		t.Errorf("reason = %q, want %q", outcome.Reason, "panic")
-	}
-	if outcome.ElapsedMs < 0 {
-		t.Errorf("elapsed ms = %d, want >= 0", outcome.ElapsedMs)
+	if recent := scheduler.Status(t.Context()).Recent; len(recent) == 0 || recent[0].State != core.JobRetrying || recent[0].Reason != "panic" {
+		t.Errorf("recent = %+v, want the run recorded as released for a panic", recent)
 	}
 }
 
