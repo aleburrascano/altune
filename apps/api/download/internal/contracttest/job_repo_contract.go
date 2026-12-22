@@ -18,6 +18,7 @@ type JobQueueUnderTest interface {
 	AddTrack(t *testing.T, userID ids.UserId) ids.TrackId
 	DeleteTrack(t *testing.T, trackID ids.TrackId)
 	ExpireLease(t *testing.T, trackID ids.TrackId)
+	MarkReady(t *testing.T, trackID ids.TrackId)
 }
 
 const contractLease = time.Minute
@@ -201,6 +202,20 @@ func contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable(t *testing.
 	if next := claim(t, q); next.TrackID != trackID {
 		t.Errorf("Claim = %+v, want the re-enqueued track %s", next, trackID)
 	}
+}
+
+func contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+	owner := claim(t, q)
+	enqueueAcquire(t, q, trackID)
+	q.MarkReady(t, trackID)
+
+	if err := q.Settle(ctx, trackID, owner.ClaimNumber); err != nil {
+		t.Fatalf("owner Settle = %v, want nil", err)
+	}
+
+	wantNothingToClaim(t, q, "after the owner settled a track that is ready")
 }
 
 func contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts(t *testing.T, q JobQueueUnderTest) {
@@ -463,6 +478,7 @@ var contractCases = []struct {
 	{"release with a delay hides the job and release without one returns it", contractReleaseWithADelayHidesTheJobAndReleaseWithoutOneReturnsIt},
 	{"an enqueue over a live lease keeps the owner's lease and claim", contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndClaim},
 	{"settle after an enqueue over a live lease leaves the job claimable", contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable},
+	{"settle after an enqueue over a live lease of a track now ready runs nothing more", contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore},
 	{"an enqueue of another kind over a live lease conflicts", contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts},
 	{"an enqueue over a lapsed lease shuts out the stale worker and keeps the new job", contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob},
 	{"a stale settle after prior claims and a re-enqueue is lease lost", contractAStaleSettleAfterPriorClaimsAndAReenqueueIsLeaseLost},

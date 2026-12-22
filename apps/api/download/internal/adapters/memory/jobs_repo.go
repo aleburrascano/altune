@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -23,6 +24,7 @@ type Queue struct {
 	pendingUsers map[ids.TrackId]ids.UserId
 	wake         chan<- struct{}
 	now          clock.Func
+	statuses     *Ledger
 }
 
 type job struct {
@@ -59,6 +61,12 @@ func NewQueueOfAnyTrack(wake chan<- struct{}, now clock.Func) *Queue {
 	q := NewQueue(wake, now)
 	q.anyTrack = true
 	return q
+}
+
+func (q *Queue) ReadStatusesFrom(ledger *Ledger) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.statuses = ledger
 }
 
 func (q *Queue) AddTrack(trackID ids.TrackId) {
@@ -322,13 +330,21 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.
 	if j.claimNumber != claimNumber {
 		return core.ErrLeaseLost
 	}
-	if j.reenqueued {
+	if j.reenqueued && q.claimableTrack(trackID) {
 		j.leased = false
 		j.reenqueued = false
 		return nil
 	}
 	delete(q.jobs, trackID)
 	return nil
+}
+
+func (q *Queue) claimableTrack(trackID ids.TrackId) bool {
+	if q.statuses == nil {
+		return true
+	}
+	track, known := q.statuses.Track(trackID)
+	return !known || slices.Contains(q.statuses.Claimable(), track.Status)
 }
 
 type pendingTrack struct {

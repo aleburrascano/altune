@@ -29,6 +29,13 @@ func (q contractPgxJobQueue) ExpireLease(t *testing.T, trackID ids.TrackId) {
 	expireLease(t, q.pool, trackID)
 }
 
+func (q contractPgxJobQueue) MarkReady(t *testing.T, trackID ids.TrackId) {
+	t.Helper()
+	if _, err := q.pool.Exec(t.Context(), `UPDATE tracks SET acquisition_status = 'ready', audio_ref = 'audio/ready.opus', failure_reason = NULL WHERE id = $1`, trackID.UUID()); err != nil {
+		t.Fatalf("mark track %s ready: %v", trackID, err)
+	}
+}
+
 func TestPostgresJobQueue_KeepsTheDownloadQueueContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)

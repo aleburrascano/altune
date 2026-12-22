@@ -761,8 +761,15 @@ func newJourneyOn(t *testing.T, db ports.Database, cfg download.Settings) *journ
 	return j
 }
 
+type readsTrackStatuses interface {
+	ReadStatusesFrom(ledger *memory.Ledger)
+}
+
 func (j *journey) start(t *testing.T, deps download.Deps) {
 	t.Helper()
+	if queues, ok := deps.Database.(readsTrackStatuses); ok {
+		queues.ReadStatusesFrom(j.library.Ledger)
+	}
 	module, err := download.New(t.Context(), deps)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -2079,7 +2086,7 @@ func TestJourney_ACommitTheLibraryRefusesLeavesNoStoredFileAndIsReportedAsFailed
 	})
 }
 
-func TestJourney_ASecondScheduleWhileTheTrackRunsIsAcceptedReplayedAfterItAndFetchesNothingMore(t *testing.T) {
+func TestJourney_ASecondScheduleWhileTheTrackRunsIsAcceptedAndRunsNothingMoreOnceTheTrackIsReady(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		release := source.holdFind("Fixture Song")
@@ -2098,8 +2105,7 @@ func TestJourney_ASecondScheduleWhileTheTrackRunsIsAcceptedReplayedAfterItAndFet
 		if asked := source.askedFor(); len(asked) != 1 {
 			t.Errorf("the source was asked %v, want one search for the two schedules", asked)
 		}
-		replayed := download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1}
-		d.endedAs(t, id, replayed, replayed)
+		d.endedAs(t, id, download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1})
 	})
 }
 
