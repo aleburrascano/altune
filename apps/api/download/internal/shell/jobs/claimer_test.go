@@ -441,7 +441,7 @@ func TestBackgroundScheduler_UpgradeJobsRunOnTheUpgradeLaneAfterEveryWaitingUser
 			t.Fatalf("ran %v while the user's add was still waiting, want the upgrade held back", ran)
 		}
 		release()
-		awaitIdle(t, scheduler, time.Sleep)
+		awaitUntil(t, time.Sleep, "both adds and the upgrade to run", func() bool { return len(acq.entryPointsRun()) == 3 })
 
 		got := acq.entryPointsRun()
 		want := []string{"Execute", "Execute", "ExecuteUpgrade"}

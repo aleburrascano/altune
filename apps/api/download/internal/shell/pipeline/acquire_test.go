@@ -385,7 +385,9 @@ func TestAcquire_StaleFailureDoesNotOverwriteReadyTrack(t *testing.T) {
 	track := seedTrackInRepo(ledger, userId, readyWith("u/a/b/good.opus"))
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
+		t.Fatalf("RefuseQueued = %v, want nil", err)
+	}
 
 	got := storedTrack(t, ledger, track)
 	if got.Status != core.TrackReady {
@@ -404,7 +406,9 @@ func TestAcquire_DuplicateFailureKeepsOriginalReason(t *testing.T) {
 	})
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
+		t.Fatalf("RefuseQueued = %v, want nil", err)
+	}
 
 	got := storedTrack(t, ledger, track)
 	if got.FailureReason != string(music.FailureDownloadFailed) {
@@ -418,7 +422,9 @@ func TestAcquire_FailureOnPendingTrackStillMarksFailed(t *testing.T) {
 	track := seedTrackInRepo(ledger, userId, nil)
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
+		t.Fatalf("RefuseQueued = %v, want nil", err)
+	}
 
 	got := storedTrack(t, ledger, track)
 	if got.Status != core.TrackFailed {
@@ -1629,7 +1635,9 @@ func TestAcquireTrackAudioService_RefuseQueued_AlreadySettledTrack_IsQuietNoOp(t
 	pub := downloadtest.NewRecordingPublisher()
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()}, withServiceEvents(pub))
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
+		t.Fatalf("RefuseQueued = %v, want nil", err)
+	}
 
 	stored := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if stored.Status != core.TrackReady {

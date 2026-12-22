@@ -544,17 +544,36 @@ func (c *tickingClock) Now() time.Time {
 
 type contractQueue struct {
 	*memory.Queue
-	clock *tickingClock
+	clock  *tickingClock
+	ledger *memory.Ledger
 }
 
 func (q contractQueue) AddTrack(_ *testing.T, userID ids.UserId) ids.TrackId {
 	trackID := ids.NewTrackId()
+	q.ledger.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: trackID, UserId: userID, Status: core.TrackPending}})
 	q.Queue.AddTrack(trackID)
 	q.RememberUser(trackID, userID)
 	return trackID
 }
 
-func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.Queue.DeleteTrack(trackID) }
+func (q contractQueue) MarkReady(_ *testing.T, trackID ids.TrackId) {
+	track, _ := q.ledger.Track(trackID)
+	track.Status = core.TrackReady
+	q.ledger.Seed(track)
+}
+
+func (q contractQueue) MarkFailed(_ *testing.T, trackID ids.TrackId) {
+	track, _ := q.ledger.Track(trackID)
+	track.Status, track.FailureReason = core.TrackFailed, "download_failed"
+	q.ledger.Seed(track)
+}
+
+func (q contractQueue) Status(_ *testing.T, trackID ids.TrackId) core.TrackStatus {
+	track, _ := q.ledger.Track(trackID)
+	return track.Status
+}
+
+func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.ledger.DeleteTrack(trackID) }
 
 func (q contractQueue) ExpireLease(*testing.T, ids.TrackId) {
 	q.clock.now = q.clock.now.Add(2 * time.Hour)
@@ -591,6 +610,9 @@ func TestUnqueuedTracks_KeepsTheUnqueuedTracksContract(t *testing.T) {
 func TestQueue_KeepsTheDownloadQueueContract(t *testing.T) {
 	contracttest.JobQueueContract(t, func(*testing.T) contracttest.JobQueueUnderTest {
 		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-		return contractQueue{Queue: memory.NewQueue(nil, c.Now), clock: c}
+		ledger := memory.NewLedger()
+		queue := memory.NewQueue(nil, c.Now)
+		queue.ReadStatusesFrom(ledger)
+		return contractQueue{Queue: queue, clock: c, ledger: ledger}
 	})
 }

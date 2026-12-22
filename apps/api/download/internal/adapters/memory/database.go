@@ -19,6 +19,7 @@ type Database struct {
 	rejections *RejectionRepo
 	upgrades   *UpgradeState
 	cooldowns  *CooldownStore
+	statuses   *Ledger
 }
 
 var _ ports.Database = (*Database)(nil)
@@ -47,8 +48,20 @@ func (db *Database) JobQueue(ports.RequeueRules) ports.QueueFactory {
 		db.mu.Lock()
 		defer db.mu.Unlock()
 		queue := NewQueue(wake, now, db.tracks...)
+		if db.statuses != nil {
+			queue.ReadStatusesFrom(db.statuses)
+		}
 		db.queues = append(db.queues, queue)
 		return queue
+	}
+}
+
+func (db *Database) ReadStatusesFrom(ledger *Ledger) {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	db.statuses = ledger
+	for _, queue := range db.queues {
+		queue.ReadStatusesFrom(ledger)
 	}
 }
 

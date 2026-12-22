@@ -18,6 +18,9 @@ type JobQueueUnderTest interface {
 	AddTrack(t *testing.T, userID ids.UserId) ids.TrackId
 	DeleteTrack(t *testing.T, trackID ids.TrackId)
 	ExpireLease(t *testing.T, trackID ids.TrackId)
+	MarkReady(t *testing.T, trackID ids.TrackId)
+	MarkFailed(t *testing.T, trackID ids.TrackId)
+	Status(t *testing.T, trackID ids.TrackId) core.TrackStatus
 }
 
 const contractLease = time.Minute
@@ -200,6 +203,96 @@ func contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable(t *testing.
 
 	if next := claim(t, q); next.TrackID != trackID {
 		t.Errorf("Claim = %+v, want the re-enqueued track %s", next, trackID)
+	}
+}
+
+func contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+	owner := claim(t, q)
+	enqueueAcquire(t, q, trackID)
+	q.MarkReady(t, trackID)
+
+	if err := q.Settle(ctx, trackID, owner.ClaimNumber); err != nil {
+		t.Fatalf("owner Settle = %v, want nil", err)
+	}
+
+	wantNothingToClaim(t, q, "after the owner settled a track that is ready")
+}
+
+func contractSettleOfAJobWhoseTrackIsStillPendingLeavesItClaimable(t *testing.T, q JobQueueUnderTest) {
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+	owner := claim(t, q)
+
+	if err := q.Settle(context.Background(), trackID, owner.ClaimNumber); err != nil {
+		t.Fatalf("owner Settle = %v, want nil", err)
+	}
+
+	if next := claim(t, q); next.TrackID != trackID || next.Run != owner.Run+1 || next.ClaimNumber == owner.ClaimNumber {
+		t.Errorf("Claim after settling a pending track = %+v, want track %s again as run %d under a new claim", next, trackID, owner.Run+1)
+	}
+}
+
+func contractAnAcquireOfAFailedTrackMarksItPendingAndIsClaimed(t *testing.T, q JobQueueUnderTest) {
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkFailed(t, trackID)
+
+	enqueueAcquire(t, q, trackID)
+
+	if got := q.Status(t, trackID); got != core.TrackPending {
+		t.Errorf("status after an acquire was enqueued = %s, want pending", got)
+	}
+	if job := claim(t, q); job.TrackID != trackID {
+		t.Errorf("Claim = %+v, want the requeued track %s", job, trackID)
+	}
+}
+
+func contractAnAcquireOfAReadyTrackIsAcceptedAndQueuesNothing(t *testing.T, q JobQueueUnderTest) {
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+
+	enqueueAcquire(t, q, trackID)
+
+	if got := q.Status(t, trackID); got != core.TrackReady {
+		t.Errorf("status after an acquire was enqueued = %s, want ready", got)
+	}
+	wantNothingToClaim(t, q, "after an acquire of a ready track")
+}
+
+func contractAnAcquireOfATrackNoLongerPendingIsNotClaimed(t *testing.T, q JobQueueUnderTest) {
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+
+	q.MarkFailed(t, trackID)
+
+	wantNothingToClaim(t, q, "after the track of a queued acquire failed")
+}
+
+func contractAReplaceOfAReadyTrackIsClaimed(t *testing.T, q JobQueueUnderTest) {
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+
+	if err := q.Enqueue(context.Background(), trackID, core.JobKindReplace, 0); err != nil {
+		t.Fatalf("Enqueue replace: %v", err)
+	}
+
+	if job := claim(t, q); job.TrackID != trackID || job.Kind != core.JobKindReplace {
+		t.Errorf("Claim = %+v, want the replace of track %s", job, trackID)
+	}
+}
+
+func contractAnAcquireOfATrackNoLongerPendingDoesNotHoldBackAnUpgrade(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	userID := contractIDs.NewUserId()
+	stale := enqueued(t, q, userID)
+	q.MarkFailed(t, stale)
+	upgraded := q.AddTrack(t, userID)
+	q.MarkReady(t, upgraded)
+	if err := q.Enqueue(ctx, upgraded, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade: %v", err)
+	}
+
+	if job, err := q.ClaimUpgrade(ctx, contractLease); err != nil || job.TrackID != upgraded {
+		t.Errorf("ClaimUpgrade = %+v, %v, want the upgrade of track %s", job, err, upgraded)
 	}
 }
 
@@ -463,6 +556,13 @@ var contractCases = []struct {
 	{"release with a delay hides the job and release without one returns it", contractReleaseWithADelayHidesTheJobAndReleaseWithoutOneReturnsIt},
 	{"an enqueue over a live lease keeps the owner's lease and claim", contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndClaim},
 	{"settle after an enqueue over a live lease leaves the job claimable", contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable},
+	{"settle after an enqueue over a live lease of a track now ready runs nothing more", contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore},
+	{"settle of a job whose track is still pending leaves it claimable", contractSettleOfAJobWhoseTrackIsStillPendingLeavesItClaimable},
+	{"an acquire of a failed track marks it pending and is claimed", contractAnAcquireOfAFailedTrackMarksItPendingAndIsClaimed},
+	{"an acquire of a ready track is accepted and queues nothing", contractAnAcquireOfAReadyTrackIsAcceptedAndQueuesNothing},
+	{"an acquire of a track no longer pending is not claimed", contractAnAcquireOfATrackNoLongerPendingIsNotClaimed},
+	{"a replace of a ready track is claimed", contractAReplaceOfAReadyTrackIsClaimed},
+	{"an acquire of a track no longer pending does not hold back an upgrade", contractAnAcquireOfATrackNoLongerPendingDoesNotHoldBackAnUpgrade},
 	{"an enqueue of another kind over a live lease conflicts", contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts},
 	{"an enqueue over a lapsed lease shuts out the stale worker and keeps the new job", contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob},
 	{"a stale settle after prior claims and a re-enqueue is lease lost", contractAStaleSettleAfterPriorClaimsAndAReenqueueIsLeaseLost},

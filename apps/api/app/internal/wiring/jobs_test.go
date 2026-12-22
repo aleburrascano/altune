@@ -87,7 +87,7 @@ func emptyDatabasePool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("create an empty database: %v", err)
 	}
 	t.Cleanup(func() {
-		if _, err := admin.Exec(timingtest.CleanupContext(t), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+		if _, err := admin.Exec(timingtest.CleanupContext(t), "DROP DATABASE IF EXISTS "+name); err != nil {
 			t.Errorf("drop the empty database: %v", err)
 		}
 	})

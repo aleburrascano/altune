@@ -126,6 +126,6 @@ func (s *AcquireTrackAudioService) Execute(ctx context.Context, job core.Acquisi
 	return nil
 }
 
-func (s *AcquireTrackAudioService) RefuseQueued(ctx context.Context, job core.AcquisitionJob) {
-	s.outcomes().refuseQueued(logging.ContextWithSubjectUser(ctx, job.UserID.String()), job)
+func (s *AcquireTrackAudioService) RefuseQueued(ctx context.Context, job core.AcquisitionJob) error {
+	return s.outcomes().refuseQueued(logging.ContextWithSubjectUser(ctx, job.UserID.String()), job)
 }

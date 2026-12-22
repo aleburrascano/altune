@@ -31,12 +31,11 @@ func retryBackoff(attempts int, unit random.Unit) time.Duration {
 }
 
 type queueRefuser interface {
-	RefuseQueued(ctx context.Context, job core.AcquisitionJob)
+	RefuseQueued(ctx context.Context, job core.AcquisitionJob) error
 }
 
 type jobFinisher struct {
 	queue          ports.DownloadQueue
-	pending        *pendingTracker
 	log            *jobLog
 	refuser        queueRefuser
 	outcomes       ports.OutcomeRecorder
@@ -72,10 +71,11 @@ type jobCompletion struct {
 	attrs   []any
 }
 
-func (f *jobFinisher) completeClaimedJob(ctx context.Context, trackId ids.TrackId, end jobEnd) {
+func (f *jobFinisher) completeClaimedJob(ctx context.Context, job jobKey, end jobEnd) {
+	trackId := job.track
 	defer background.RecoverContext(ctx, "acquisition.job_completion_panic", logging.KeyTrackID, trackId.String())
 	done := f.classifyJob(ctx, end)
-	record := f.log.complete(trackId, done.state, done.reason)
+	record := f.log.complete(job, done.state, done.reason)
 	if done.state != core.JobRetrying {
 		f.recordOutcome(ctx, record)
 	}
@@ -147,8 +147,6 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record core.JobRecord) 
 }
 
 func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
-	defer f.pending.untrack(job.TrackID.String())
-
 	if end.shutdown {
 		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, 0))
 		return
@@ -165,17 +163,19 @@ func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
 }
 
 func (f *jobFinisher) releasePanickedJob(ctx context.Context, job core.Job) {
-	if job.Run >= pipeline.MaxAcquisitionAttempts {
-		f.refuseQueuedRecovering(ctx, job)
+	if job.Run >= pipeline.MaxAcquisitionAttempts && f.refusalWritten(ctx, job) {
 		f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
 		return
 	}
 	f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit)))
 }
 
-func (f *jobFinisher) refuseQueuedRecovering(ctx context.Context, job core.Job) {
-	defer background.RecoverContext(ctx, "acquisition_panic_fail_track", logging.KeyTrackID, job.TrackID.String())
-	f.refuser.RefuseQueued(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID, Claim: job.ClaimNumber, SchedulerOwned: true})
+func (f *jobFinisher) refusalWritten(ctx context.Context, job core.Job) bool {
+	var refused error
+	panicked := background.SafeRun(ctx, "acquisition_panic_fail_track", func() {
+		refused = f.refuser.RefuseQueued(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID, Claim: job.ClaimNumber, SchedulerOwned: true})
+	}, logging.KeyTrackID, job.TrackID.String())
+	return panicked == nil && refused == nil
 }
 
 func (f *jobFinisher) logQueueOutcome(ctx context.Context, op string, trackID ids.TrackId, err error) {

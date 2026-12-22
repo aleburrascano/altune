@@ -21,7 +21,7 @@ func (retryingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) err
 	return pipeline.ErrAcquisitionRetryable
 }
 
-func (retryingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (retryingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func backoffAfterRun(t *testing.T, run int) time.Duration {
 	t.Helper()

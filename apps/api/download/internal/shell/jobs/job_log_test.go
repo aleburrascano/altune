@@ -26,7 +26,7 @@ func (slowAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) error {
 	return nil
 }
 
-func (slowAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (slowAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

@@ -75,7 +75,9 @@ func (a *correlationNotingAcquirer) ExecuteReplace(ctx context.Context, job core
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *correlationNotingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *correlationNotingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error {
+	return nil
+}
 
 func (a *correlationNotingAcquirer) seen() []string {
 	a.mu.Lock()

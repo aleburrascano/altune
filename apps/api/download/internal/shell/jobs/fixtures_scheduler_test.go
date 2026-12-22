@@ -64,7 +64,7 @@ func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, cla
 type jobRunner interface {
 	Execute(ctx context.Context, job core.AcquisitionJob) error
 	ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error
-	RefuseQueued(ctx context.Context, job core.AcquisitionJob)
+	RefuseQueued(ctx context.Context, job core.AcquisitionJob) error
 }
 
 func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistry, mods ...func(*pipeline.AcquireDeps)) *downloadtest.AcquisitionServices {
@@ -252,7 +252,7 @@ func (a *recordingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob)
 	return nil
 }
 
-func (a *recordingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *recordingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func (r *ranTracks) count() int {
 	r.mu.Lock()
@@ -275,7 +275,7 @@ func (a *holdingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) e
 	return nil
 }
 
-func (a *holdingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *holdingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 type queueCall struct {
 	corrID      string
@@ -397,7 +397,7 @@ func (a *startedAcquirer) ExecuteReplace(ctx context.Context, job core.Acquisiti
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *startedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *startedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func awaitSettledJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, trackID string) core.JobRecord {
 	t.Helper()
@@ -435,7 +435,7 @@ func (s *stubAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) erro
 	return nil
 }
 
-func (s *stubAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (s *stubAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func (s *stubAcquirer) record(entryPoint string) {
 	s.mu.Lock()
@@ -641,7 +641,7 @@ func (a outcomeAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) er
 	return a.err
 }
 
-func (outcomeAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (outcomeAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func finishOneJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, sleep func(time.Duration)) {
 	t.Helper()
@@ -702,7 +702,7 @@ func (a *ctxCapturingAcquirer) ExecuteReplace(ctx context.Context, job core.Acqu
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *ctxCapturingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *ctxCapturingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 type flakyHeartbeatQueue struct {
 	*memJobQueue
@@ -735,13 +735,26 @@ func mustSchedule(t *testing.T) func(core.ScheduleOutcome, error) {
 
 func awaitIdle(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance func(time.Duration)) {
 	t.Helper()
+	awaitUntil(t, advance, "the scheduler to run nothing with nothing queued", func() bool {
+		status := s.Status(t.Context())
+		return status.InFlight == 0 && status.QueueDepth == 0
+	})
+}
+
+func awaitNothingInFlight(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance func(time.Duration)) {
+	t.Helper()
+	awaitUntil(t, advance, "the scheduler to run nothing", func() bool { return s.Status(t.Context()).InFlight == 0 })
+}
+
+func awaitUntil(t *testing.T, advance func(time.Duration), what string, done func() bool) {
+	t.Helper()
 	const rounds = 120
 	for range rounds {
 		synctest.Wait()
-		if s.Status(t.Context()).Pending == 0 {
+		if done() {
 			return
 		}
 		advance(time.Second)
 	}
-	t.Fatalf("scheduler still has %d pending jobs after %d simulated seconds, want idle", s.Status(t.Context()).Pending, rounds)
+	t.Fatalf("waited %d simulated seconds for %s", rounds, what)
 }

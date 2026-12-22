@@ -109,8 +109,9 @@ func (a *panickingAcquirer) ExecuteReplace(ctx context.Context, job core.Acquisi
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *panickingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {
+func (a *panickingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error {
 	a.refused.Add(1)
+	return nil
 }
 
 type panickingUpgrader struct{}
@@ -349,7 +350,7 @@ func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
-	awaitIdle(t, scheduler, sleep)
+	awaitNothingInFlight(t, scheduler, sleep)
 	if outcome.Outcome != core.JobFailed {
 		t.Errorf("outcome = %q, want %q", outcome.Outcome, core.JobFailed)
 	}
@@ -1233,7 +1234,7 @@ func TestBackgroundScheduler_APanickedJobWithNoClaimNumberNeverFailsTheTrack(t *
 	})
 }
 
-func TestBackgroundScheduler_APanickedJobAtTheRunCapSurvivesARefusalThatPanicsAndLeavesTheQueue(t *testing.T) {
+func TestBackgroundScheduler_APanickedJobAtTheRunCapSurvivesARefusalThatPanicsAndIsReleasedForALaterRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts}
 
@@ -1247,8 +1248,8 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapSurvivesARefusalThatPanicsAn
 		if queue == nil {
 			t.Fatal("panicThroughTheLedger returned no queue recorder")
 		}
-		if got := queue.settled.Load(); got != 1 {
-			t.Errorf("settled %d times, want 1: the job at the cap still leaves the queue", got)
+		if settled, released := queue.settled.Load(), queue.released.Load(); settled != 0 || released != 1 {
+			t.Errorf("settled %d and released %d times, want released once: a refusal that panicked was not written", settled, released)
 		}
 	})
 }

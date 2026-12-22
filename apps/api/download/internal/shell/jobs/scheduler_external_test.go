@@ -56,7 +56,7 @@ func (failingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) erro
 	return errors.New("every source refused the track")
 }
 
-func (failingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (failingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 type panicOnMessage struct {
 	slog.Handler
@@ -123,7 +123,7 @@ func (h capturedLogs) WithGroup(string) slog.Handler { return h }
 func logsOfOneJob(t *testing.T, acquirer interface {
 	Execute(context.Context, core.AcquisitionJob) error
 	ExecuteReplace(context.Context, core.AcquisitionJob) error
-	RefuseQueued(context.Context, core.AcquisitionJob)
+	RefuseQueued(context.Context, core.AcquisitionJob) error
 },
 ) []slog.Record {
 	t.Helper()
@@ -189,9 +189,10 @@ func (a *alwaysPanickingAcquirer) ExecuteReplace(ctx context.Context, job core.A
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *alwaysPanickingAcquirer) RefuseQueued(ctx context.Context, job core.AcquisitionJob) {
+func (a *alwaysPanickingAcquirer) RefuseQueued(ctx context.Context, job core.AcquisitionJob) error {
 	a.refusedCorrID.Store(logging.CorrelationIDFromContext(ctx).String())
 	a.refused.Add(1)
+	return nil
 }
 
 func TestScheduler_ATrackThatKeepsPanickingIsRefusedAndSettledWithinABudgetAtTheAttemptCap(t *testing.T) {
