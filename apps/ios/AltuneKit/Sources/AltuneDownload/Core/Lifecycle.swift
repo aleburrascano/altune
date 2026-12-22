@@ -126,9 +126,9 @@ public enum Lifecycle {
         case .progressed(let trackID, let phase, let meta):
             return progressed(state, trackID, phase, meta)
         case .completed(let trackID):
-            return settled(state, trackID, .finishing, .ready)
+            return settledOnce(state, trackID, .finishing, .ready)
         case .failed(let trackID):
-            return settled(state, trackID, .failed, .failed)
+            return settledOnce(state, trackID, .failed, .failed)
         case .replaceFailed(let trackID):
             return settled(state, trackID, .failed, .ready)
         case .deleted(let trackID):
@@ -214,6 +214,15 @@ public enum Lifecycle {
             next.setEntry(nil, for: trackID)
             return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
         }
+    }
+
+    private static func settledOnce(
+        _ state: LifecycleState, _ trackID: String, _ phase: Phase, _ status: TrackStatus
+    ) -> LifecycleStep? {
+        let shown = state.entries[trackID]?.phase
+        let isOver = shown == nil || shown == .done
+        if isOver && state.statuses[trackID] == status { return nil }
+        return settled(state, trackID, phase, status)
     }
 
     private static func settled(

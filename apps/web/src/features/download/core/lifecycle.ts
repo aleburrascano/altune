@@ -189,6 +189,18 @@ function settled(
   return step(next, { kind: 'clear', trackId }, timer);
 }
 
+function settledOnce(
+  state: LifecycleState,
+  trackId: string,
+  phase: Phase,
+  status: TrackStatus,
+): LifecycleStep | null {
+  const shown = state.entries[trackId]?.phase;
+  const isOver = shown === undefined || shown === 'done';
+  if (isOver && state.statuses[trackId] === status) return null;
+  return settled(state, trackId, phase, status);
+}
+
 export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): LifecycleStep | null {
   switch (event.type) {
     case 'started':
@@ -196,9 +208,9 @@ export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): Lif
     case 'progressed':
       return progressed(state, event);
     case 'completed':
-      return settled(state, event.trackId, 'finishing', 'ready');
+      return settledOnce(state, event.trackId, 'finishing', 'ready');
     case 'failed':
-      return settled(state, event.trackId, 'failed', 'failed');
+      return settledOnce(state, event.trackId, 'failed', 'failed');
     case 'replaceFailed':
       return settled(state, event.trackId, 'failed', 'ready');
     case 'deleted':

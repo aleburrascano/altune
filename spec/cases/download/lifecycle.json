@@ -527,6 +527,126 @@
       }
     },
     {
+      "name": "a repeated completion of a ready track no longer listed is dropped",
+      "state": { "entries": {}, "statuses": { "t1": "ready" } },
+      "events": [{ "type": "completed", "trackId": "t1" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a repeated completion of a ready track shown as done is dropped",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "done", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "events": [{ "type": "completed", "trackId": "t1" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a repeated failure of a failed track no longer listed is dropped",
+      "state": { "entries": {}, "statuses": { "t1": "failed" } },
+      "events": [{ "type": "failed", "trackId": "t1" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a finished replace of a ready track moves its running entry to finishing",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "events": [{ "type": "completed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
+        ]
+      }
+    },
+    {
+      "name": "a first completion of a track never seen lists it at finishing",
+      "state": { "entries": {}, "statuses": {} },
+      "events": [{ "type": "completed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": null, "artist": null } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
+        ]
+      }
+    },
+    {
+      "name": "a first failure of a track never seen lists it as failed",
+      "state": { "entries": {}, "statuses": {} },
+      "events": [{ "type": "failed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": null, "artist": null } },
+          "statuses": { "t1": "failed" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "hold", "ms": 4000 }
+        ]
+      }
+    },
+    {
+      "name": "a failure of a running entry whose status is still failed is shown",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "failed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "failed" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "hold", "ms": 4000 }
+        ]
+      }
+    },
+    {
+      "name": "a completion of a ready track whose retry waits for its reply moves it to finishing",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "events": [{ "type": "completed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
+        ]
+      }
+    },
+    {
+      "name": "a replace failure of a ready track no longer listed is still shown",
+      "state": { "entries": {}, "statuses": { "t1": "ready" } },
+      "events": [{ "type": "replaceFailed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": null, "artist": null } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "hold", "ms": 4000 }
+        ]
+      }
+    },
+    {
       "name": "at most 256 statuses are remembered, dropping the oldest",
       "state": { "entries": {}, "statuses": {} },
       "generate": { "type": "completed", "prefix": "t", "count": 300 },

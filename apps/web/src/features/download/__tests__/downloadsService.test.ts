@@ -145,6 +145,25 @@ describe('DownloadsService events', () => {
     expect(phases(service)['track-1']).toBeUndefined();
   });
 
+  it('lists no row when a reconnect repeats the completion a poll already showed', async () => {
+    const { service, clock, wire, script, receive } = connected([], { kind: 'live' });
+    script.reports.push({ status: 'ready', failureReason: null, facts: null });
+    await receive(acquisitionStartedFrameFactory.build());
+    wire.streams[0]?.fail(new Error('stream broke'));
+    await flushPromises();
+    clock.advance(POLL_DOWN_MS);
+    await flushPromises();
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+    clock.advance(DWELL_MS + DONE_HOLD_MS);
+    expect(phases(service)).toEqual({});
+
+    wire.streams[1]?.push(sseText(acquisitionCompletedFrameFactory.build()));
+    await flushPromises();
+
+    expect(service.getState().stream).toBe('live');
+    expect(phases(service)).toEqual({});
+  });
+
   it('forgets a deleted track', async () => {
     const { service, receive } = connected();
     await receive(acquisitionStartedFrameFactory.build(), trackDeletedFrameFactory.build());
