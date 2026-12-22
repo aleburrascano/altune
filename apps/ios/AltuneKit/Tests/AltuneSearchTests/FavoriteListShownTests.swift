@@ -67,4 +67,26 @@ struct FavoriteListShownTests {
             list.shown(keys: [key, other.key], adds: adds)
                 == FavoriteList(entries: [newer, other], total: 4))
     }
+
+    @Test("adds that landed show newest first, ahead of the entries the list kept")
+    func newestAddFirst() {
+        func entry(_ key: String) -> FavoriteEntry {
+            FavoriteEntry(
+                key: FavoriteKey(key),
+                ref: FavoriteRef(
+                    kind: .other, title: key, subtitle: nil, imageURL: nil, source: nil,
+                    section: .track))
+        }
+        let first = entry("a")
+        let second = entry("b")
+        let kept = entry("o")
+        let list = FavoriteList(entries: [kept], total: 3)
+
+        let adds = FavoriteAdds().after(.added, adding: first).after(.added, adding: second)
+
+        #expect(adds.keys == [second.key, first.key])
+        #expect(
+            list.shown(keys: [first.key, second.key, kept.key], adds: adds)
+                == FavoriteList(entries: [second, first, kept], total: 5))
+    }
 }
