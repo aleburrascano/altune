@@ -137,11 +137,12 @@ struct OpenAPIDetailServerTests {
     func libraryByAlbum() async throws {
         let transport = StubTransport(wire: WireBody.tracks([WireBody.track()]))
 
-        let page = try await servers(transport).detail.libraryTracks(.album(identityKey: "key-a"))
+        let page = try await servers(transport).detail.libraryTracks(
+            .album(identityKey: "key-a"), .rereading(nil))
 
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/tracks")
-        #expect(sent.query == ["album_key": "key-a", "limit": "100"])
+        #expect(sent.query == ["album_key": "key-a", "limit": "100", "offset": "0"])
         #expect(page.total == 1)
         #expect(page.items.first?.durationSeconds == 245)
         #expect(page.items.first?.status == .ready)
@@ -151,9 +152,13 @@ struct OpenAPIDetailServerTests {
     func libraryByArtist() async throws {
         let transport = StubTransport(wire: WireBody.tracks([]))
 
-        let page = try await servers(transport).detail.libraryTracks(.artist(identityKey: "key-r"))
+        let page = try await servers(transport).detail.libraryTracks(
+            .artist(identityKey: "key-r"), .rereading(nil))
 
-        #expect(transport.requests.first?.query == ["artist_key": "key-r", "limit": "100"])
+        #expect(
+            transport.requests.first?.query == [
+                "artist_key": "key-r", "limit": "100", "offset": "0",
+            ])
         #expect(page == LibraryTrackPage(items: [], total: 0))
     }
 

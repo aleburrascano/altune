@@ -4,10 +4,15 @@ import Observation
 @MainActor
 @Observable
 public final class Loader<Value: Sendable> {
+    package typealias NextRead = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
+
     public private(set) var state: Load<Value> = .loading
+    public private(set) var more = MorePages.idle
     @ObservationIgnored package var onRead: (@MainActor (Value, ReadAsked) -> Void)?
 
-    @ObservationIgnored private let fetch: @Sendable () async throws(RequestFailure) -> Value
+    @ObservationIgnored private let fetch:
+        @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value
+    @ObservationIgnored private let fetchMore: NextRead
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let work: SearchWork
     @ObservationIgnored private let about: String?
@@ -18,12 +23,14 @@ public final class Loader<Value: Sendable> {
         readClock: ReadClock,
         work: SearchWork,
         about: String?,
-        _ fetch: @escaping @Sendable () async throws(RequestFailure) -> Value
+        _ fetch: @escaping @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value,
+        more fetchMore: @escaping NextRead = { _ in nil }
     ) {
         self.signals = signals
         reads = ReadQueue(readClock: readClock)
         self.work = work
         self.about = about
+        self.fetchMore = fetchMore
         self.fetch = fetch
     }
 
@@ -62,7 +69,7 @@ public final class Loader<Value: Sendable> {
     @discardableResult
     private func readOnce(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
-            let value = try await fetch()
+            let value = try await fetch(state.value)
             state = .loaded(value)
             onRead?(value, asked)
             return nil
@@ -70,6 +77,19 @@ public final class Loader<Value: Sendable> {
             if state.reports(error) { signals.report(work, about: about, error) }
             state = state.after(error)
             return error
+        }
+    }
+
+    private func readMore(_ asked: ReadAsked) async {
+        guard let shown = state.value else { return }
+        do throws(RequestFailure) {
+            guard let value = try await fetchMore(shown) else { return }
+            state = .loaded(value)
+            onRead?(value, asked)
+            more = .idle
+        } catch {
+            if state.reports(error) { signals.report(work, about: about, error) }
+            more = more.after(error)
         }
     }
 }
@@ -85,8 +105,7 @@ extension Loader where Value == HitList {
         Loader(
             signals: signals, readClock: readClock, work: .refreshAlbumTracks,
             about: source.reference
-        ) {
-            () async throws(RequestFailure) -> HitList in
+        ) { (_: HitList?) async throws(RequestFailure) -> HitList in
             try await detail.albumTracks(of: source, hint: hint)
         }
     }
@@ -102,9 +121,11 @@ extension Loader where Value == LibraryTrackPage {
         Loader(
             signals: signals, readClock: readClock, work: filter.refreshWork,
             about: filter.subject
-        ) {
-            () async throws(RequestFailure) -> LibraryTrackPage in
-            try await detail.libraryTracks(filter)
+        ) { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
+            try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))
+        } more: { (shown: LibraryTrackPage) async throws(RequestFailure) -> LibraryTrackPage? in
+            guard let next = shown.nextPage else { return nil }
+            return shown.adding(try await detail.libraryTracks(filter, next))
         }
     }
 }
@@ -112,5 +133,24 @@ extension Loader where Value == LibraryTrackPage {
 extension Loader where Value == LibraryTrackPage {
     public var view: LibraryTracksView {
         LibraryTracksView(state)
+    }
+
+    package var hasMore: Bool {
+        value?.hasMore == true
+    }
+
+    public var showsLoadMore: Bool {
+        more.showsButton(hasMorePages: hasMore)
+    }
+
+    public func loadMore() async {
+        guard more.canLoad(after: value) else { return }
+        let before = more
+        more = .loading
+        let ended = await reads.run { asked in
+            await readMore(asked)
+            return ReadEnded.read
+        }
+        more = ended.shown(more, before: before)
     }
 }

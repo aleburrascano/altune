@@ -34,7 +34,7 @@ public final class ArtistDetailModel {
         content = Loader(
             signals: feature.signals, readClock: feature.readClock, work: .refreshArtistContent,
             about: source.reference
-        ) { () async throws(RequestFailure) -> ArtistContent in
+        ) { (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
         resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
@@ -101,7 +101,7 @@ public final class ArtistDetailModel {
             let loader = Loader(
                 signals: signals, readClock: readClock, work: .refreshArtistUnreleased,
                 about: source.reference
-            ) { () async throws(RequestFailure) -> UnreleasedList in
+            ) { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
             loader.onRead = { [rows] list, asked in

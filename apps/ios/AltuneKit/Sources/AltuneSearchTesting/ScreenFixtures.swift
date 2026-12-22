@@ -143,7 +143,10 @@ struct CannedDetailServer: DetailServer {
         return UnreleasedList(items: kept, isPending: false)
     }
 
-    func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage {
+    func libraryTracks(
+        _ filter: LibraryFilter,
+        _ page: LibraryPageRequest
+    ) async throws(RequestFailure) -> LibraryTrackPage {
         let items = [
             LibraryTrack(
                 id: "u1", title: ScreenFixtures.trackTitle, artist: ScreenFixtures.artistName,

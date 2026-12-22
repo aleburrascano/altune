@@ -28,6 +28,10 @@ public enum MorePages: Equatable, Sendable {
         canLoad && NextPage.after(pages) != nil
     }
 
+    package func canLoad(after page: LibraryTrackPage?) -> Bool {
+        canLoad && page?.hasMore == true
+    }
+
     public var title: String {
         switch self {
         case .loading: Strings.Search.LoadMore.Loading.status

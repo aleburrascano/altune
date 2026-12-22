@@ -27,8 +27,7 @@ public final class TrackDetailModel {
         related = Loader(
             signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
             about: source.reference
-        ) {
-            () async throws(RequestFailure) -> HitList in
+        ) { (_: HitList?) async throws(RequestFailure) -> HitList in
             try await detail.relatedTracks(of: source)
         }
         enrichment = EnrichmentModel(

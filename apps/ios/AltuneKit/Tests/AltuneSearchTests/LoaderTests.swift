@@ -30,8 +30,7 @@ struct LoaderTests {
         Loader<String>(
             signals: SearchSignals(), readClock: ReadClock(), work: .refreshArtistUnreleased,
             about: nil
-        ) {
-            () async throws(RequestFailure) -> String in
+        ) { (_: String?) async throws(RequestFailure) -> String in
             try await reads.next().get()
         }
     }
@@ -40,8 +39,7 @@ struct LoaderTests {
         Loader<String>(
             signals: SearchSignals(), readClock: ReadClock(), work: .refreshArtistUnreleased,
             about: nil
-        ) {
-            () async throws(RequestFailure) -> String in
+        ) { (_: String?) async throws(RequestFailure) -> String in
             let answer = await reads.next()
             if Task.isCancelled { throw .cancelled }
             return try answer.get()

@@ -233,7 +233,8 @@ struct ServerContractTests {
         let content = try await servers.detail.artistContent(of: Self.source)
         let unreleased = try await servers.detail.artistUnreleased(
             of: Self.source, artistName: "Ada", matching: "")
-        let library = try await servers.detail.libraryTracks(.album(identityKey: "k"))
+        let library = try await servers.detail.libraryTracks(
+            .album(identityKey: "k"), .rereading(nil))
         let lookup = EnrichmentLookup(kind: .album, title: "A", subtitle: nil, mbid: nil)
 
         #expect(album == empty)

@@ -35,8 +35,7 @@ public final class ResultsModel {
         self.signals = signals
         unreleased = Loader(
             signals: signals, readClock: readClock, work: .refreshResultsUnreleased, about: nil
-        ) {
-            () async throws(RequestFailure) -> [UnreleasedHit] in
+        ) { (_: [UnreleasedHit]?) async throws(RequestFailure) -> [UnreleasedHit] in
             try await search.unreleased(matching: query)
         }
     }

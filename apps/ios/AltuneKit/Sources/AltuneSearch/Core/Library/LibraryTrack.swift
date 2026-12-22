@@ -24,12 +24,44 @@ public struct LibraryTrack: Equatable, Sendable {
 }
 
 public struct LibraryTrackPage: Equatable, Sendable {
+    package static let pageSize = 100
+    package static let maximumShown = 2000
+
     public let items: [LibraryTrack]
     package let total: Int
 
     package init(items: [LibraryTrack], total: Int) {
         self.items = items
         self.total = total
+    }
+
+    package var hasMore: Bool {
+        items.count < min(total, Self.maximumShown)
+    }
+
+    package var nextPage: LibraryPageRequest? {
+        hasMore ? LibraryPageRequest(offset: items.count, limit: Self.pageSize) : nil
+    }
+
+    package func adding(_ next: LibraryTrackPage) -> LibraryTrackPage {
+        LibraryTrackPage(items: items + next.items, total: next.total)
+    }
+}
+
+package struct LibraryPageRequest: Equatable, Sendable {
+    package let offset: Int
+    package let limit: Int
+
+    package init(offset: Int, limit: Int) {
+        self.offset = offset
+        self.limit = limit
+    }
+
+    package static func rereading(_ shown: LibraryTrackPage?) -> LibraryPageRequest {
+        let count = shown?.items.count ?? 0
+        return LibraryPageRequest(
+            offset: 0,
+            limit: min(LibraryTrackPage.maximumShown, max(LibraryTrackPage.pageSize, count)))
     }
 }
 

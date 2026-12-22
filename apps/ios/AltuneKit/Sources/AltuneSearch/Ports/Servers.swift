@@ -36,7 +36,10 @@ package protocol DetailServer: Sendable {
         artistName: String,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList
-    func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage
+    func libraryTracks(
+        _ filter: LibraryFilter,
+        _ page: LibraryPageRequest
+    ) async throws(RequestFailure) -> LibraryTrackPage
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int?
     func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String]
     func reportWrongAlbum(_ report: WrongAlbumReport, _ writing: Writing)

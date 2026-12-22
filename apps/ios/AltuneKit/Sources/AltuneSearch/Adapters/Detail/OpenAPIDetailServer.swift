@@ -7,7 +7,6 @@ struct OpenAPIDetailServer: DetailServer {
     static let artistTracksLimit = 10
     static let albumTracksLimit = 250
     static let relatedTracksLimit = 20
-    static let libraryTrackLimit = 100
 
     let api: SearchAPI
 
@@ -90,8 +89,11 @@ struct OpenAPIDetailServer: DetailServer {
         )
     }
 
-    func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage {
-        var query = Operations.GetV1Tracks.Input.Query(limit: Self.libraryTrackLimit)
+    func libraryTracks(
+        _ filter: LibraryFilter,
+        _ page: LibraryPageRequest
+    ) async throws(RequestFailure) -> LibraryTrackPage {
+        var query = Operations.GetV1Tracks.Input.Query(limit: page.limit, offset: page.offset)
         switch filter {
         case .album(let identityKey):
             query.albumKey = identityKey.value

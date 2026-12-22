@@ -250,10 +250,14 @@ package actor FakeDetailServer: DetailServer {
     }
 
     package func libraryTracks(
-        _ filter: LibraryFilter
+        _ filter: LibraryFilter,
+        _ page: LibraryPageRequest
     ) async throws(RequestFailure) -> LibraryTrackPage {
         await log.record(.library(filter))
-        return try libraryReply.get()
+        let library = try libraryReply.get()
+        let start = min(page.offset, library.items.count)
+        let end = min(start + page.limit, library.items.count)
+        return LibraryTrackPage(items: Array(library.items[start..<end]), total: library.total)
     }
 }
 

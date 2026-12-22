@@ -19,7 +19,8 @@ struct LibraryWireTests {
             json: UnknownWireValue.replacing(
                 "acquisition_status", "ready", with: "quarantined", in: body))
 
-        let page = try await servers(transport).detail.libraryTracks(.album(identityKey: "k"))
+        let page = try await servers(transport).detail.libraryTracks(
+            .album(identityKey: "k"), .rereading(nil))
 
         #expect(page.items.first?.status == .pending)
         #expect(page.items.first.map(LibraryRowValue.init)?.status == "4:05 · Downloading…")
