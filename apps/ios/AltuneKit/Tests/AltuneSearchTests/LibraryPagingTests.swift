@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneTestSupport
 import Testing
 
 @MainActor
@@ -45,13 +46,40 @@ struct LibraryPagingTests {
         #expect(LibraryPageRequest.rereading(page) == LibraryPageRequest(offset: 0, limit: limit))
     }
 
-    @Test("a library section stops offering more at 2000 rows, whatever the total")
+    @Test("a library section shows at most 2000 rows, whatever the total")
     func shownRowsAreBounded() {
         let below = LibraryTrackPage(items: Self.tracks(1999), total: 5000)
         let atBound = LibraryTrackPage(items: Self.tracks(2000), total: 5000)
 
-        #expect(below.nextPage == LibraryPageRequest(offset: 1999, limit: 100))
+        #expect(below.nextPage == LibraryPageRequest(offset: 1999, limit: 1))
         #expect(atBound.nextPage == nil)
+    }
+
+    @Test(
+        "next pages from any shown count reach the total or 2000 rows, never more, without a gap",
+        arguments: Seeded.numbers(seed: 2000, count: 60, in: 0...6000)
+    )
+    func pagingProperties(seed: Int) {
+        var random = Seeded(seed: UInt64(seed))
+        let total = Int.random(in: 0...5000, using: &random)
+        let shown = Int.random(in: 0...min(total, 2000), using: &random)
+        var page = LibraryTrackPage(items: Self.tracks(shown), total: total)
+
+        let reread = LibraryPageRequest.rereading(page)
+        #expect(reread.offset == 0)
+        #expect(reread.limit == min(2000, max(100, shown)))
+        while let next = page.nextPage {
+            #expect(next.offset == page.items.count)
+            #expect(next.limit > 0)
+            #expect(next.offset + next.limit <= 2000)
+            let count = min(next.limit, total - next.offset)
+            page = page.adding(
+                LibraryTrackPage(
+                    items: Array(Self.tracks(next.offset + count)[next.offset...]), total: total))
+        }
+
+        #expect(page.items.count == min(total, 2000))
+        #expect(!page.hasMore)
     }
 
     private static func tracks(_ count: Int) -> [LibraryTrack] {

@@ -40,7 +40,9 @@ public struct LibraryTrackPage: Equatable, Sendable {
     }
 
     package var nextPage: LibraryPageRequest? {
-        hasMore ? LibraryPageRequest(offset: items.count, limit: Self.pageSize) : nil
+        guard hasMore else { return nil }
+        let limit = min(Self.pageSize, Self.maximumShown - items.count)
+        return LibraryPageRequest(offset: items.count, limit: limit)
     }
 
     package func adding(_ next: LibraryTrackPage) -> LibraryTrackPage {
