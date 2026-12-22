@@ -26,38 +26,6 @@ func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac
 
 var ErrInPlaceUnavailable = errors.New("the stored file cannot be checked in place: no stored-audio reader or identifier is wired")
 
-const (
-	basisFingerprint = "acoustid"
-	basisPreview     = "preview"
-
-	verdictPreview = "preview"
-)
-
-type comparison struct {
-	basis        string
-	score        float64
-	bitErrorRate float64
-}
-
-func findingOf(verdict matching.Verdict, against comparison) matching.Finding {
-	if verdict.Kind == matching.RulingUnknown {
-		return matching.Finding{}
-	}
-	kind := matching.StoredVerdictOf(verdict.Kind)
-	finding := matching.Finding{
-		Verdict:      string(kind),
-		Fingerprint:  matching.FingerprintOf(kind),
-		Basis:        against.basis,
-		Score:        against.score,
-		Lowers:       verdict.LowersStoredGrade,
-		BitErrorRate: against.bitErrorRate,
-	}
-	if against.basis == basisPreview {
-		finding.Verdict = verdictPreview
-	}
-	return finding
-}
-
 func storedEvidenceOf(ctx context.Context, codec ports.EvidenceCodec, track *core.TrackSnapshot) core.AcquisitionEvidence {
 	if len(track.Evidence) == 0 {
 		return core.AcquisitionEvidence{}

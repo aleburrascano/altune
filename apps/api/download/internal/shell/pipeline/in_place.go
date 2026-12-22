@@ -65,14 +65,14 @@ func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContex
 	}
 	verdict := matching.Judge(input, c.cuts)
 	if verdict.Kind == matching.RulingProven {
-		return findingOf(verdict, comparison{basis: basisFingerprint, score: score}), nil
+		return matching.FindingOf(verdict, matching.Comparison{Basis: matching.BasisFingerprint, Score: score}), nil
 	}
 	preview := c.previewInPlace(ctx, track, path)
 	if preview == nil {
-		return findingOf(verdict, comparison{basis: basisFingerprint, score: score}), nil
+		return matching.FindingOf(verdict, matching.Comparison{Basis: matching.BasisFingerprint, Score: score}), nil
 	}
 	input.Audio.Preview = preview
-	return findingOf(matching.Judge(input, c.cuts), comparison{basis: basisPreview, score: score, bitErrorRate: preview.BitErrorRate}), nil
+	return matching.FindingOf(matching.Judge(input, c.cuts), matching.Comparison{Basis: matching.BasisPreview, Score: score, BitErrorRate: preview.BitErrorRate}), nil
 }
 
 func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionContext, input *matching.VerdictInput, path string) (float64, error) {
