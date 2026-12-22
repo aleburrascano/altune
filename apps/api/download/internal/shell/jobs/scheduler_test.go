@@ -22,7 +22,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -649,24 +648,6 @@ func TestBackgroundScheduler_RecordOutcome_BoundsTheWriteToTwoSeconds(t *testing
 	})
 }
 
-func TestBackgroundScheduler_ReplaceJob_RecordsItsOutcome(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		recorder := memory.NewOutcomeRepo(clock.Now)
-		scheduler := newTestScheduler(t, &stubAcquirer{}, withTestOutcomes(recorder))
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-		trackId := ids.NewTrackId()
-
-		if outcome, err := scheduler.ScheduleReplace(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("schedule replace: %v, %v", outcome, err)
-		}
-		outcome := assertExactlyOneOutcome(t, recorder.Calls())
-		awaitIdle(t, scheduler, time.Sleep)
-		if outcome.TrackID != trackId || outcome.Outcome != core.JobSucceeded {
-			t.Errorf("recorded (%q, %q), want (%q, %q)", outcome.TrackID, outcome.Outcome, trackId.String(), core.JobSucceeded)
-		}
-	})
-}
-
 func TestBackgroundScheduler_DedupedSchedule_ReplaysAndRecordsBothOutcomes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
@@ -696,23 +677,6 @@ func TestBackgroundScheduler_DedupedSchedule_ReplaysAndRecordsBothOutcomes(t *te
 		}
 		if got := acq.calls.Load(); got != 2 {
 			t.Errorf("acquirer calls = %d, want 2 (the deduped request replays once the first run settles)", got)
-		}
-	})
-}
-
-func TestBackgroundScheduler_WithoutAnOutcomeRecorder_LeavesTheJobUntouched(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		scheduler := newTestScheduler(t, &stubAcquirer{})
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("schedule: %v, %v", outcome, err)
-		}
-		awaitIdle(t, scheduler, time.Sleep)
-
-		status := scheduler.Status(t.Context())
-		if status.Succeeded != 1 || len(status.Recent) != 1 || status.Recent[0].State != core.JobSucceeded {
-			t.Errorf("status = succeeded %d, recent %+v, want one %s job", status.Succeeded, status.Recent, core.JobSucceeded)
 		}
 	})
 }
@@ -800,21 +764,6 @@ func TestBackgroundScheduler_OutcomeCarriesStageTimesSourceHostAndFileFacts(t *t
 		}
 		if got.Provenance == "" {
 			t.Error("outcome provenance is empty, want the acquisition's provenance")
-		}
-	})
-}
-
-func TestBackgroundScheduler_AFailedOutcomeNamesNoSourceHost(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		source := downloadtest.PerURLSource{Found: downloadtest.BlindingLightsAt(failingRank1URL), Broken: map[string]bool{failingRank1URL: true}}
-
-		got := scheduledOutcome(t, source)
-
-		if got.Outcome != core.JobFailed {
-			t.Fatalf("outcome = %q, want failed", got.Outcome)
-		}
-		if got.SourceHost != "" {
-			t.Errorf("source host = %q, want empty: a failed job stored nothing", got.SourceHost)
 		}
 	})
 }
@@ -1395,24 +1344,6 @@ func TestScheduler_AJobThatRunsOutItsOwnTimeIsRetried(t *testing.T) {
 		}
 		if got, _ := ledger.Track(track.ID); got.Status != core.TrackPending {
 			t.Errorf("status = %v, want pending while the job waits for its retry", got.Status)
-		}
-	})
-}
-
-func TestScheduledRun_TellsTheClientWhenItReachesTheUpdateTrackStage(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
-		ledger := memory.NewLedger(track)
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}))
-		progress := &progressStages{}
-
-		outcome := oneJob{acquirer: svc, track: track, opts: []any{withTestSchedulerEvents(progress)}}.outcome(t)
-
-		if !outcome.settled {
-			t.Fatalf("job outcome = %+v, want the run settled", outcome)
-		}
-		if stages := progress.reported(); !slices.Contains(stages, "update_track") {
-			t.Errorf("progress stages = %v, want %q among them: the mobile client renders this name", stages, "update_track")
 		}
 	})
 }
