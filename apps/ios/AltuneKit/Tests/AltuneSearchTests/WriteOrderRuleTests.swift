@@ -104,3 +104,27 @@ struct WriteOrderRuleTests {
         #expect(pruned.answered(by: later, among: keys) == kept.answered(by: later, among: keys))
     }
 }
+
+@MainActor
+@Suite("A write order keeps a landing only while a read asked before it is open", .timeLimit(.minutes(1)))
+struct WriteOrderBoundTests {
+    @Test("an order whose writes all landed with no read open holds nothing")
+    func landingWithNoReadOpenKeepsNothing() {
+        let clock = ReadClock()
+        var order = WriteOrder<String>()
+        _ = clock.begin(["a", "b"], in: &order)
+
+        clock.land(["a", "b"], in: &order)
+
+        #expect(order == WriteOrder())
+    }
+
+    @Test("a clock whose reads have all ended has no oldest open read")
+    func endedReadsLeaveNoneOpen() async {
+        let clock = ReadClock()
+
+        await clock.read { _ in await clock.read { _ in } }
+
+        #expect(clock.oldestOpenRead == nil)
+    }
+}
