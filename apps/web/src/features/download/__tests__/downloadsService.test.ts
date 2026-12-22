@@ -360,6 +360,19 @@ describe('DownloadsService while the stream is down', () => {
     expect(wire.requests.length).toBeGreaterThan(1);
   });
 
+  it.each([
+    ['the reason the server gives', 'storage_failed: disk full', 'storage_failed: disk full'],
+    ['an empty reason when it gives none', null, ''],
+  ])('fails a track the server says has failed, with %s', async (_what, failureReason, kept) => {
+    const { service, script, pass } = await cutOff();
+    script.reports.push({ status: 'failed', failureReason, facts: null });
+
+    await pass(POLL_DOWN_MS);
+
+    expect(phases(service)).toEqual({ 'track-1': 'failed' });
+    expect(service.getState().reasons).toEqual({ 'track-1': kept });
+  });
+
   it('does not ask again for a track whose last status request still waits', async () => {
     const answer = deferred<TrackStatusReport>();
     const { script, pass } = await cutOff();

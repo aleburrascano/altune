@@ -117,7 +117,10 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       const report = await deps.acquisition.status(trackId);
       if (mine !== session || store.getState().lifecycle.entries[trackId] !== asked) return;
       if (report.status === 'ready') apply({ type: 'completed', trackId }, 'poll');
-      if (report.status === 'failed') apply({ type: 'failed', trackId }, 'poll');
+      if (report.status === 'failed') {
+        apply({ type: 'failed', trackId }, 'poll');
+        store.noteReason(trackId, report.failureReason ?? '');
+      }
       if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
     } catch (error) {
       deps.log.warn('[download] polling the track status failed', error);
