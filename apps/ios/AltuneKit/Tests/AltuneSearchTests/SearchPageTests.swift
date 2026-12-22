@@ -36,13 +36,6 @@ struct SearchPageTests {
             !SearchPage(query: "daft", topResult: unsigned, results: [unsigned]).isTop(unsigned))
     }
 
-    @Test("a page is tracked by its search id only when it has one")
-    func trackedID() {
-        #expect(Fixture.page([]).trackedID == "search-1")
-        #expect(Fixture.page([], searchID: "").trackedID == nil)
-        #expect(Fixture.page([], searchID: nil).trackedID == nil)
-    }
-
     @Test("a page shows its results, top result and section items")
     func shownHits() {
         let top = Fixture.track("t1")

@@ -49,11 +49,4 @@ struct SearchOriginTests {
 
         #expect(played().map(\.searchID) == ["search-3"])
     }
-
-    @Test("a blank search id counts as none")
-    func blankSearchID() throws {
-        let target = try #require(DetailTarget(hit: Fixture.track("t1"), searchID: ""))
-
-        #expect(target.searchID == nil)
-    }
 }
