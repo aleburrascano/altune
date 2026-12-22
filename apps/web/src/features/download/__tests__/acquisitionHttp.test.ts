@@ -59,6 +59,37 @@ describe('createHttpAcquisitionPort status', () => {
     });
   });
 
+  it('reads each of the eight server timings into its own field', async () => {
+    const body = trackStatusFactory.build({
+      server_facts: {
+        completed_at: '2026-12-10T08:00:00Z',
+        elapsed_ms: 9_000,
+        queue_wait_ms: 11,
+        search_ms: 12,
+        select_ms: 13,
+        download_ms: 14,
+        verify_ms: 15,
+        tag_ms: 16,
+        store_ms: 17,
+        update_track_ms: 18,
+      },
+    });
+    const wire = scriptedFetch([jsonReply(OK, body)]);
+
+    const report = await portOver(wire.fetch).status('track-1');
+
+    expect(report.facts).toEqual({
+      queueWaitMs: 11,
+      searchMs: 12,
+      selectMs: 13,
+      downloadMs: 14,
+      verifyMs: 15,
+      tagMs: 16,
+      storeMs: 17,
+      updateTrackMs: 18,
+    });
+  });
+
   it('reads a failed track with its reason and no timings', async () => {
     const body = trackStatusFactory.build({
       acquisition_status: 'failed',

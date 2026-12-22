@@ -1,5 +1,57 @@
-import { eventReasonOf } from '@features/download/core/failureReason';
+import { eventReasonOf, failureNoteOf, failureText } from '@features/download/core/failureReason';
+import { serverFrameOf } from '@testing/downloadFakes';
+import {
+  acquisitionCompletedFrameFactory,
+  acquisitionFailedFrameFactory,
+  replaceFailedFrameFactory,
+} from '@testing/factories';
 import { describe, expect, it } from 'vitest';
+
+describe('why a download failed, in words', () => {
+  it.each([
+    ['no_match_found', "Couldn't find this song"],
+    ['no_confident_match', "Couldn't find this song"],
+    ['source_unavailable', "Couldn't reach the music source. Try again."],
+    ['download_failed', 'The download failed'],
+    ['storage_failed', "Couldn't save this song"],
+    ['acquisition_cancelled', 'The download was cancelled'],
+    ['acquisition_failed', "Couldn't get this song"],
+    ['acquisition_refused', 'Too busy to get this song. Try again.'],
+    ['a_code_from_next_year', "Couldn't get this song"],
+    ['', "Couldn't get this song"],
+  ])('words the reason "%s" as "%s", with or without a detail after it', (code, words) => {
+    expect(failureText(code)).toBe(words);
+    expect(failureText(`${code}: ytdlp: exit 1`)).toBe(words);
+  });
+});
+
+describe('the reason a frame carries', () => {
+  it.each([
+    ['a failed download', acquisitionFailedFrameFactory.build(), 'no_match_found'],
+    ['a failed replace', replaceFailedFrameFactory.build(), 'storage_failed'],
+  ])('is read from %s', (_what, frame, reason) => {
+    expect(failureNoteOf(serverFrameOf(frame))).toEqual({ trackId: 'track-1', reason });
+  });
+
+  it('is empty when the server gives none, so the row still says it failed', () => {
+    const frame = serverFrameOf(acquisitionFailedFrameFactory.build());
+
+    expect(failureNoteOf({ ...frame, data: { track_id: 'track-1' } })).toEqual({
+      trackId: 'track-1',
+      reason: '',
+    });
+  });
+
+  it.each([
+    ['another event', serverFrameOf(acquisitionCompletedFrameFactory.build())],
+    [
+      'a failure of no named track',
+      { ...serverFrameOf(acquisitionFailedFrameFactory.build()), data: { reason: 'x' } },
+    ],
+  ])('is not read from %s', (_what, frame) => {
+    expect(failureNoteOf(frame)).toBeNull();
+  });
+});
 
 describe('the failure reason a usage event carries', () => {
   it.each([

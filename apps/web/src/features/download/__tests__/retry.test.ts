@@ -59,6 +59,39 @@ describe('refusalOf', () => {
   });
 });
 
+describe('why a retry was refused, in words', () => {
+  const SERVER_WORDS = 'The server could not restart this download. Retry in a moment.';
+
+  it.each<[RetryRefusal, string]>([
+    [
+      'already-running',
+      'This song is already being downloaded. Watch the downloads bar for progress.',
+    ],
+    ['not-failed', 'This song is no longer marked as failed, so there is nothing to retry.'],
+    [
+      'cooling-down',
+      'This song was tried a moment ago and is cooling down. Wait a little, then retry.',
+    ],
+    ['rate-limited', 'Too many retries just now. Wait a moment, then retry.'],
+    ['paused', 'Downloads are paused or restarting on the server. Retry later.'],
+    ['unavailable', 'The service is unavailable right now. Retry in a moment.'],
+    ['not-found', 'This song is no longer in your library.'],
+    ['signed-out', 'Your session has ended. Sign in again, then retry.'],
+    [
+      'offline',
+      'You seem to be offline, so the retry may not have been sent. Check the connection, then retry.',
+    ],
+    [
+      'timeout',
+      'The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.',
+    ],
+    ['server', SERVER_WORDS],
+    ['unknown', SERVER_WORDS],
+  ])('says for %s: %s', (refusal, words) => {
+    expect(refusalText(refusal)).toBe(words);
+  });
+});
+
 describe('refusalText', () => {
   it.each(ALL_REFUSALS)('words %s in a sentence with no status number in it', (refusal) => {
     const text = refusalText(refusal);

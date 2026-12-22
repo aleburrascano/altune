@@ -1,6 +1,7 @@
 import { namedCases } from '@features/download/__tests__/sharedCases';
 import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
 import { numberOf, textOrNull } from '@shared/apiClient';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 describe('reconnectDelayMs: the cases shared with the Swift app', () => {
@@ -12,6 +13,55 @@ describe('reconnectDelayMs: the cases shared with the Swift app', () => {
         numberOf(test.random, 'random'),
       ),
     ).toBe(numberOf(test.expectMs, 'expectMs'));
+  });
+});
+
+describe('the wait before a reconnect, over every input', () => {
+  const SHORTEST_MS = 1_000;
+  const LONGEST_MS = 37_500;
+  const FIVE_MINUTES_MS = 300_000;
+  const attempts = fc.nat({ max: 200 });
+  const anyRandom = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
+
+  it('stays between 1 s and 37.5 s when the server asks for no wait', () => {
+    fc.assert(
+      fc.property(attempts, anyRandom, (attempt, random) => {
+        const wait = reconnectDelayMs(attempt, 0, random);
+
+        expect(wait).toBeGreaterThanOrEqual(SHORTEST_MS);
+        expect(wait).toBeLessThanOrEqual(LONGEST_MS);
+      }),
+    );
+  });
+
+  it('is never shorter than the server asks, and never longer than it must be', () => {
+    fc.assert(
+      fc.property(
+        attempts,
+        fc.nat({ max: FIVE_MINUTES_MS }),
+        anyRandom,
+        (attempt, asked, random) => {
+          const wait = reconnectDelayMs(attempt, asked, random);
+
+          expect(wait).toBeGreaterThanOrEqual(asked);
+          expect(wait).toBeLessThanOrEqual(Math.max(asked, LONGEST_MS));
+        },
+      ),
+    );
+  });
+
+  it('reads any Retry-After as 0 to 5 minutes', () => {
+    const seconds = fc.integer().map(String);
+    const dates = fc.date({ noInvalidDate: true }).map((date) => date.toUTCString());
+
+    fc.assert(
+      fc.property(fc.oneof(fc.string(), seconds, dates), fc.nat(), (header, now) => {
+        const wait = retryAfterMs(header, now);
+
+        expect(wait).toBeGreaterThanOrEqual(0);
+        expect(wait).toBeLessThanOrEqual(FIVE_MINUTES_MS);
+      }),
+    );
   });
 });
 
