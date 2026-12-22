@@ -234,6 +234,20 @@ func TestChooseRerecording_LabelTakesTheEarliestOfficialRelease(t *testing.T) {
 	}
 }
 
+func TestChooseRerecording_LabelTakesTheFirstListedOfSeveralUndatedOfficialReleases(t *testing.T) {
+	detail := laterClassic("undated", "It’s Only Love (classic version)")
+	detail.Releases = []core.RecordingRelease{
+		{Title: "First", IsOfficial: true},
+		{Title: "Second", IsOfficial: true},
+	}
+
+	label, found := recording.ChooseRerecording([]core.RecordingDetail{detail})
+
+	if !found || label.Album != "First" || label.Year != 0 {
+		t.Fatalf("ChooseRerecording = %+v, %v; want album First and no year", label, found)
+	}
+}
+
 func TestChooseRerecording_LabelsATaylorsVersionWithItsReleaseAndISRC(t *testing.T) {
 	detail := laterClassic("tv", "IT'S ONLY LOVE (TAYLOR'S VERSION)")
 	detail.Releases = official("Only Love (Taylor's Version)", "2025-04-25")

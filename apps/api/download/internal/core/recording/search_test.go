@@ -98,6 +98,15 @@ func TestFromSearch_WhatTheSavedTrackKnowsPicksBetweenEqualTitleAndArtistHits(t 
 			want:  "track-3",
 		},
 		{
+			name: "the release year",
+			hits: []music.RecordingIdentity{
+				{Title: "Song", Artist: "Artist", Year: 2001, RecordingMBID: "original-mbid"},
+				{Title: "Song", Artist: "Artist", Year: 2019, RecordingMBID: "reissue-mbid"},
+			},
+			query: music.RecordingIdentity{Title: "Song", Artist: "Artist", Year: 2019},
+			want:  "reissue-mbid",
+		},
+		{
 			name: "nothing extra takes the first equal hit",
 			hits: []music.RecordingIdentity{
 				{Title: "Song", Artist: "Artist", Album: "A", RecordingMBID: "first-mbid"},
@@ -105,6 +114,15 @@ func TestFromSearch_WhatTheSavedTrackKnowsPicksBetweenEqualTitleAndArtistHits(t 
 			},
 			query: music.RecordingIdentity{Title: "Song", Artist: "Artist"},
 			want:  "first-mbid",
+		},
+		{
+			name: "the ISRC in any letter case",
+			hits: []music.RecordingIdentity{
+				{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", RecordingMBID: "album-mbid"},
+				{Title: "Circles", Artist: "Post Malone", Album: "Other", ISRC: "USUM71915000", RecordingMBID: "isrc-mbid"},
+			},
+			query: music.RecordingIdentity{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "usum71915000"},
+			want:  "isrc-mbid",
 		},
 		{
 			name: "the ISRC still beats an album match",
