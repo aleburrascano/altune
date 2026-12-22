@@ -17,7 +17,7 @@ struct RowActionsTests {
 
         await rows.save(hit)
 
-        #expect(await rig.library.log.calls == [.add(NewTrack(hit: hit))])
+        #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
         #expect(rows.failure == nil)
     }
 

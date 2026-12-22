@@ -211,10 +211,10 @@ struct ResultsRefreshTests {
         #expect(!AcquisitionBudget.continues(isCancelled: false, isAcquiring: false, looks: 0))
         #expect(
             AcquisitionBudget.continues(
-                isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks - 1))
+                isCancelled: false, isAcquiring: true, looks: 35))
         #expect(
             !AcquisitionBudget.continues(
-                isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks))
+                isCancelled: false, isAcquiring: true, looks: 36))
     }
 
     private func pollEndsOrPausesAgain(_ model: ResultsModel) async throws -> PollEnd {

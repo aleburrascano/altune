@@ -246,7 +246,7 @@ struct UnreleasedListModelTests {
 
         try await rig.clock.waitForSleepers(1)
         await rig.detail.set(unreleased: .success(found([leak("a"), leak("b")])))
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+        rig.clock.advance(by: 10)
         try await eventually { model.view.rows.count == 2 }
 
         #expect(!model.view.isStillFinding)
@@ -261,17 +261,16 @@ struct UnreleasedListModelTests {
         await rig.detail.set(unreleased: .success(found([], pending: true)))
         await model.load()
 
-        for round in 1...UnreleasedQuery.maximumPendingPolls {
+        for round in 1...18 {
             try await rig.clock.waitForSleepers(1)
-            rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+            rig.clock.advance(by: 10)
             try await rig.detail.log.waitForCalls(round + 1, matching: { $0 == asked("") })
         }
         try await eventually { model.view.isBudgetSpent }
 
         #expect(!model.view.isStillFinding)
         #expect(rig.clock.pendingDeadlines.isEmpty)
-        #expect(await unreleasedCalls().count == UnreleasedQuery.maximumPendingPolls + 1)
-        #expect(UnreleasedQuery.maximumPendingPolls == 18)
+        #expect(await unreleasedCalls().count == 19)
 
         await model.checkAgain()
 
@@ -287,9 +286,9 @@ struct UnreleasedListModelTests {
         await model.load()
         try await rig.clock.waitForSleepers(1)
 
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds / 2)
+        rig.clock.advance(by: 5)
         await ended { await model.load() }
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds / 2)
+        rig.clock.advance(by: 5)
 
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
         model.stop()

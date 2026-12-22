@@ -10,7 +10,11 @@ struct TopMatchOutcomeTests {
         let found = TopMatchOutcome(page: Fixture.page([artist]), name: "daft")
         let none = TopMatchOutcome(page: Fixture.page([]), name: "daft")
 
-        #expect(found.match == DetailTarget(hit: artist, searchID: "search-1"))
+        #expect(
+            found.match
+                == DetailTarget(
+                    kind: .artist, source: Fixture.source("r1"), query: "Artist r1",
+                    searchID: "search-1"))
         #expect(found.missing == nil)
         #expect(none.match == nil)
         #expect(none.missing != nil)

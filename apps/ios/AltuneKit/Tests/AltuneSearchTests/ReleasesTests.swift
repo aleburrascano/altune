@@ -70,7 +70,7 @@ struct ReleasesTests {
             return items
         }
 
-        #expect(groups == ReleaseGroup.allCases.filter(groups.contains))
+        #expect(groups == [ReleaseGroup.albums, .singles, .compilations].filter(groups.contains))
         #expect(kept.count == hits.count)
         #expect(Set(kept.map(\.title)).count == hits.count)
         for section in sections {

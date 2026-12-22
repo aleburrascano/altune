@@ -37,7 +37,7 @@ struct ResolutionPhaseTests {
         let request = try #require(try target().lookupRequest)
 
         #expect(request.kinds == [.track])
-        #expect(request.limit == DetailTarget.lookupLimit)
+        #expect(request.limit == 20)
         let blank = DetailTarget(kind: .track, source: Fixture.source("t1"), query: "")
         #expect(blank.lookupRequest == nil)
     }

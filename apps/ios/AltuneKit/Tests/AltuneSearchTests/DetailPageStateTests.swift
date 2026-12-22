@@ -110,7 +110,7 @@ struct DetailPageStateTests {
         arguments: [20, 21] + Seeded.numbers(seed: 4481, count: 30, in: 0...60)
     )
     func unreleasedRailLimit(sent: Int) async throws {
-        let shown = min(sent, UnreleasedQuery.railLimit)
+        let shown = min(sent, 20)
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
         let leaks = (0..<sent).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }

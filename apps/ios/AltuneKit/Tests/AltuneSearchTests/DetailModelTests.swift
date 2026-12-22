@@ -175,7 +175,7 @@ struct DetailModelTests {
 
         await model.rows.save(hit)
 
-        #expect(await rig.library.log.calls == [.add(NewTrack(hit: hit))])
+        #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
         #expect(model.resolution.hit == saved)
         model.stopPolling()
     }
@@ -268,7 +268,9 @@ extension DetailModelTests {
 
         model.playAll()
 
-        let expected = try #require(ready.playableTrack)
+        let expected = PlayTrack(
+            trackID: "u1", title: "Song t1", artist: "Daft Punk",
+            artworkURL: URL(string: "https://img.altune.test/t1.jpg"), durationSeconds: 245)
         #expect(rig.playback.requests == [.library(tracks: [expected])])
         #expect(model.rows.notice == "player coming")
     }

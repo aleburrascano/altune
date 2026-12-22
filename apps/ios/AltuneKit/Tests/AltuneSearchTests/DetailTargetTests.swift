@@ -37,7 +37,7 @@ struct DetailTargetTests {
 
         let target = try #require(DetailTarget(hit: hit))
 
-        #expect(target.query.split(separator: " ").count == SearchQuery.maximumWords)
-        #expect(target.query.unicodeScalars.count <= SearchQuery.maximumCodePoints)
+        #expect(target.query.split(separator: " ").count == 32)
+        #expect(target.query.unicodeScalars.count <= 200)
     }
 }

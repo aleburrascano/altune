@@ -26,7 +26,7 @@ struct SearchFeatureTests {
 
         #expect(results.view == .results)
         #expect(hit == song)
-        #expect(await rig.library.log.calls == [.add(NewTrack(hit: song))])
+        #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
         #expect(page.rows.failure == nil)
     }
 

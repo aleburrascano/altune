@@ -1,4 +1,5 @@
 import AltuneSearch
+import Foundation
 import Testing
 
 @Suite(
@@ -8,11 +9,12 @@ struct PlayRequestTests {
     func playback() throws {
         let ready = Fixture.track("t1", owned: Fixture.owned(.ready))
         let preview = Fixture.track("t2", preview: true)
-        let track = try #require(ready.playableTrack)
+        let track = PlayTrack(
+            trackID: "u1", title: "Song t1", artist: "Daft Punk",
+            artworkURL: URL(string: "https://img.altune.test/t1.jpg"), durationSeconds: 245,
+            searchID: "s1")
 
-        #expect(
-            PlayRequest.hit(ready, from: "s1")
-                == .library(tracks: [track.found(in: "s1")]))
+        #expect(PlayRequest.hit(ready, from: "s1") == .library(tracks: [track]))
         #expect(
             PlayRequest.hit(preview, from: nil)
                 == .preview(url: try #require(preview.previewURL), title: preview.title))

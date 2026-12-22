@@ -1,6 +1,7 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -90,15 +91,15 @@ struct AlbumSaverTests {
         await rig.library.hold(behind: gate)
 
         let saving = Task { await model.saveAll() }
-        try await rig.library.log.waitForCalls(SaveAll.maximumInFlight)
+        try await rig.library.log.waitForCalls(4)
         #expect(model.saver.isSaving)
         await ended { await model.saveAll() }
-        #expect(await added().count == SaveAll.maximumInFlight)
+        #expect(await added().count == 4)
         await gate.open()
         await saving.finished()
 
         #expect(await added().count == 6)
-        #expect(await rig.library.concurrency.highest == SaveAll.maximumInFlight)
+        #expect(await rig.library.concurrency.highest == 4)
         #expect(Set(await added().map(\.title)) == Set(tracks.map(\.title)))
         #expect(model.saver.message == "Saved 6 to your library.")
         #expect(!model.saver.isSaving)
@@ -152,7 +153,7 @@ extension AlbumSaverTests {
         await rig.library.failAdding(titles: Set(batch.failing.map { "Song t\($0)" }))
         let gate = Gate()
         await rig.library.hold(behind: gate)
-        let first = min(batch.size, SaveAll.maximumInFlight)
+        let first = min(batch.size, 4)
 
         let saving = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(first)
@@ -161,10 +162,13 @@ extension AlbumSaverTests {
         await saving.finished()
 
         #expect(await added().count == batch.size)
-        #expect(await rig.library.concurrency.highest <= SaveAll.maximumInFlight)
-        let outcome = SaveAllOutcome(
-            saved: batch.size - batch.failing.count, failed: batch.failing.count)
-        #expect(model.saver.message == outcome.text)
+        #expect(await rig.library.concurrency.highest <= 4)
+        let saved = batch.size - batch.failing.count
+        let message =
+            batch.failing.isEmpty
+            ? Strings.Search.Album.Saved.status(count: saved)
+            : Strings.Search.Album.SaveAll.failed(saved: saved, failed: batch.failing.count)
+        #expect(model.saver.message == message)
     }
 
     @Test("save all does not send again a track whose own save is still in flight")

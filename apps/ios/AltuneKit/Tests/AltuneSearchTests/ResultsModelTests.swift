@@ -215,7 +215,7 @@ extension ResultsModelTests {
 
         let model = await results(for: "dafft punk")
 
-        #expect(model?.correction == Correction(page: page))
+        #expect(model?.correction?.corrected == "daft punk")
         #expect(model?.correction?.original == "dafft punk")
     }
 

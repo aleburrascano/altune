@@ -12,7 +12,7 @@ struct PendingFollowTests {
 
     @Test("a pending list is still finding until the last poll, then its budget is spent")
     func pending() {
-        let last = UnreleasedQuery.maximumPendingPolls
+        let last = 18
 
         #expect(PendingFollow(isPending: true, polls: 0) == .finding)
         #expect(PendingFollow(isPending: true, polls: last - 1) == .finding)

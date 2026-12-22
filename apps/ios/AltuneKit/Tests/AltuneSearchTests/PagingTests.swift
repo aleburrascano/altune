@@ -20,7 +20,7 @@ struct PagingTests {
         let last = Fixture.page([Fixture.track("t1")], hasMore: false)
         let empty = Fixture.page([], hasMore: true)
         let far = Fixture.page(
-            [Fixture.track("t1")], offset: NextPage.maximumOffset, hasMore: true)
+            [Fixture.track("t1")], offset: 200, hasMore: true)
 
         #expect(NextPage.after([]) == nil)
         #expect(NextPage.after([last]) == nil)
@@ -30,7 +30,7 @@ struct PagingTests {
 
     @Test("pages stop at 25")
     func pageCap() {
-        let pages = (0..<NextPage.maximumPages).map {
+        let pages = (0..<25).map {
             Fixture.page([Fixture.track("t\($0)")], offset: $0, hasMore: true)
         }
 
@@ -58,7 +58,7 @@ struct PagingTests {
     func nextPageProperties(total: Int) {
         var pages: [SearchPage] = []
         var request = NextPage.firstRequest(query: "daft")
-        for _ in 0...NextPage.maximumPages {
+        for _ in 0...25 {
             let count = max(0, min(request.limit, total - request.offset))
             let results = (0..<count).map { Fixture.track("t\(request.offset + $0)") }
             pages.append(
@@ -73,10 +73,10 @@ struct PagingTests {
         let pageCount = pages.count
         let resultCount = pages.allResults.count
         #expect(nextAfterLast == nil)
-        #expect(offsets == offsets.indices.map { $0 * NextPage.pageSize })
-        #expect(pageCount <= NextPage.maximumPages)
-        #expect((offsets.last ?? 0) <= NextPage.maximumOffset)
-        #expect(resultCount == min(total, NextPage.maximumOffset + NextPage.pageSize))
+        #expect(offsets == offsets.indices.map { $0 * 20 })
+        #expect(pageCount <= 25)
+        #expect((offsets.last ?? 0) <= 200)
+        #expect(resultCount == min(total, 220))
     }
 
     @Test(

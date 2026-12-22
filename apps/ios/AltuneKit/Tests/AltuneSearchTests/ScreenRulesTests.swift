@@ -140,7 +140,7 @@ struct ScreenRulesTests {
         try await rig.library.log.waitForCalls(1)
         let busy = try #require(rows.row(for: hit, at: 0).save)
         #expect(busy.state == .saving)
-        #expect(busy.explanation == SaveState.saving.explanation)
+        #expect(busy.explanation == Strings.Search.Ownership.Saving.status)
         await gate.open()
         await save.finished()
     }

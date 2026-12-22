@@ -1,8 +1,12 @@
 import AltuneSearch
 import AltuneSearchTesting
+import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
+
+private let songT1Page = DetailTarget(
+    kind: .track, source: Fixture.source("t1"), query: "Song t1 Daft Punk", searchID: "search-1")
 
 @MainActor
 @Suite("A name opens the page of its top match", .timeLimit(.minutes(1)))
@@ -17,7 +21,7 @@ struct TopMatchTests {
 
         let outcome = await model.find("Daft Punk")
 
-        #expect(outcome == .found(try #require(DetailTarget(hit: first, searchID: "search-1"))))
+        #expect(outcome == .found(songT1Page))
         #expect(model.failure == nil)
         #expect(!model.isSearching)
         let searches = await rig.search.log.calls.filter(\.isSearch)
@@ -97,7 +101,7 @@ struct TopMatchTests {
         model.explore("Daft Punk")
         try await eventually { model.match != nil }
 
-        #expect(model.match == DetailTarget(hit: first, searchID: "search-1"))
+        #expect(model.match == songT1Page)
     }
 
     @Test("a failed search says why and can be tried again")
@@ -105,14 +109,16 @@ struct TopMatchTests {
         await rig.search.onSearch { _ in .failure(.offline) }
         let model = rig.feature.makeTopMatch()
         let failed = await model.find("Ann")
-        #expect(model.failure != nil)
-        #expect(failed == model.failure.map(TopMatchOutcome.failed))
+        let offline = Strings.Search.TopMatch.failed(
+            name: "Ann", reason: Strings.Error.Kind.Offline.body)
+        #expect(model.failure == offline)
+        #expect(failed == .failed(offline))
 
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         let retried = await model.find("Ann")
 
-        #expect(retried == .found(try #require(DetailTarget(hit: hit, searchID: "search-1"))))
+        #expect(retried == .found(songT1Page))
         #expect(model.failure == nil)
     }
 }
