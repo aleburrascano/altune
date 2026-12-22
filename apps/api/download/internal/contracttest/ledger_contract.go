@@ -238,8 +238,8 @@ func contractTheStatusRulesAnswerTheSameTableForEveryStatusAndEvent(t *testing.T
 			}
 		}
 	}
-	for name, got := range map[string][]core.TrackStatus{"claimable": l.Claimable(), "retryable": l.Retryable(), "upgradable": l.Upgradable()} {
-		want := map[string]core.TrackStatus{"claimable": p, "retryable": f, "upgradable": r}[name]
+	for name, got := range map[string][]core.TrackStatus{"claimable": l.Claimable(), "upgradable": l.Upgradable()} {
+		want := map[string]core.TrackStatus{"claimable": p, "upgradable": r}[name]
 		if len(got) != 1 || got[0] != want {
 			t.Errorf("%s = %v, want [%s]", name, core.StatusWires(got), want)
 		}

@@ -106,8 +106,6 @@ func (l *TrackLedger) Next(from core.TrackStatus, event core.TrackEvent) (core.T
 
 func (l *TrackLedger) Claimable() []core.TrackStatus { return l.library.Claimable() }
 
-func (l *TrackLedger) Retryable() []core.TrackStatus { return l.library.Retryable() }
-
 func (l *TrackLedger) Upgradable() []core.TrackStatus { return l.library.Upgradable() }
 
 func (l *TrackLedger) RequeueStep(trackIDs []ids.TrackId) database.Step {

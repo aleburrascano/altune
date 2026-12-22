@@ -53,17 +53,9 @@ func trackUUIDs(trackIDs []ids.TrackId) []uuid.UUID {
 	return out
 }
 
-const clearNeedsPendingSQL = `
-UPDATE download_jobs j SET needs_pending = false
-FROM (SELECT id FROM library_track_acquisition WHERE id = ANY($1) ORDER BY id FOR UPDATE) t
-WHERE j.track_id = t.id AND j.needs_pending`
-
 func requeueTracks(ctx context.Context, tx pgx.Tx, requeuer ports.TrackRequeueStep, trackIDs []ids.TrackId) error {
 	if err := requeuer.RequeueStep(trackIDs).Run(ctx, tx); err != nil {
 		return storeError("mark the tracks pending", err)
-	}
-	if _, err := tx.Exec(ctx, clearNeedsPendingSQL, trackUUIDs(trackIDs)); err != nil {
-		return storeError("clear needs_pending", err)
 	}
 	return nil
 }

@@ -59,8 +59,6 @@ func (l *Ledger) Next(from core.TrackStatus, event core.TrackEvent) (core.TrackS
 
 func (l *Ledger) Claimable() []core.TrackStatus { return music.ClaimableStatuses() }
 
-func (l *Ledger) Retryable() []core.TrackStatus { return music.RetryableStatuses() }
-
 func (l *Ledger) Upgradable() []core.TrackStatus { return music.UpgradableStatuses() }
 
 func (l *Ledger) Seed(track LedgerTrack) {

@@ -21,6 +21,4 @@ func (Rules) Next(from core.TrackStatus, event core.TrackEvent) (core.TrackStatu
 
 func (Rules) Claimable() []core.TrackStatus { return music.ClaimableStatuses() }
 
-func (Rules) Retryable() []core.TrackStatus { return music.RetryableStatuses() }
-
 func (Rules) Upgradable() []core.TrackStatus { return music.UpgradableStatuses() }
