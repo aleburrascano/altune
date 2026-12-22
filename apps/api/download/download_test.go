@@ -1574,6 +1574,12 @@ func (s *sweptAudio) RecordOrphanedAudio(_ context.Context, orphan core.Orphaned
 	return nil
 }
 
+func (s *sweptAudio) queued() []core.OrphanedAudio {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.orphan)
+}
+
 type audioShelf struct {
 	*memory.AudioStore
 	mu     sync.Mutex
@@ -2250,5 +2256,232 @@ func TestJourney_AFailingOutcomeStoreChangesNothingForTheTrack(t *testing.T) {
 			t.Errorf("track = %s, want ready whatever the outcome store says", got.Status)
 		}
 		d.endedAs(t, id, download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1})
+	})
+}
+
+func TestJourney_ARetryIsAdmittedAgainOnceItsMinuteHasPassed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, nothingFound())
+		id := d.seed(core.TrackFailed)
+		if code := d.post(t, id, "retry"); code != http.StatusAccepted {
+			t.Fatalf("first POST retry = %d, want %d", code, http.StatusAccepted)
+		}
+		synctest.Wait()
+
+		inside := refusalIn(t, d.answer(t, id, "retry"))
+		time.Sleep(time.Minute)
+		after := d.post(t, id, "retry")
+
+		if inside.status != http.StatusTooManyRequests || after != http.StatusAccepted {
+			t.Errorf("POST retry inside the minute = %d, after it = %d, want %d then %d", inside.status, after, http.StatusTooManyRequests, http.StatusAccepted)
+		}
+	})
+}
+
+func TestJourney_RetryAndReacquireCooldownsAreSeparate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackFailed)
+		if code := d.post(t, id, "retry"); code != http.StatusAccepted {
+			t.Fatalf("POST retry = %d, want %d", code, http.StatusAccepted)
+		}
+		synctest.Wait()
+
+		code := d.post(t, id, "reacquire")
+
+		if code != http.StatusAccepted {
+			t.Errorf("POST reacquire right after a retry = %d, want %d: the two cooldowns are separate", code, http.StatusAccepted)
+		}
+	})
+}
+
+func TestJourney_AReacquireThatFindsNothingKeepsTheOldFileAndTellsTheUserTheReplaceFailed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, nothingFound())
+		id := d.seedReady(t, core.GradeF)
+		before := d.track(t, id)
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		synctest.Wait()
+
+		after := d.track(t, id)
+		if after.Status != core.TrackReady || *after.AudioRef != oldAudioRef || len(d.storedFiles(t, oldAudioRef)) != 1 {
+			t.Errorf("track = %s on %v, want still ready on the old file, which the store keeps", after.Status, *after.AudioRef)
+		}
+		if replace, acquire := d.heard.of(events.TrackReplaceFailed{}), d.heard.failures(); len(replace) != 1 || len(acquire) != 0 {
+			t.Errorf("the user was told %d replace failures and acquire failures %q, want one replace failure only", len(replace), acquire)
+		}
+		_ = before
+	})
+}
+
+func TestJourney_AReacquireNeverFetchesTheFileItReplaces(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seedReady(t, core.GradeF)
+		track := d.track(t, id)
+		current := downloadtest.ArtTrackURL
+		track.AudioSourceURL = &current
+		d.library.Seed(track)
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if got.AudioSourceURL == nil || *got.AudioSourceURL != fakesources.UploadURL {
+			t.Errorf("reacquired from %v, want the other source %s, never the current one", got.AudioSourceURL, fakesources.UploadURL)
+		}
+	})
+}
+
+func TestJourney_AReacquireKeepsTheOldFileAndHandsItToTheSweepForAfterTheGrace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{AcquisitionSupersededAudioGrace: 10 * time.Minute}, fixtureTiers())
+		id := d.seedReady(t, core.GradeF)
+		swapped := clock.Now()
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		synctest.Wait()
+
+		want := []core.OrphanedAudio{{AudioRef: oldAudioRef, UserId: d.user, TrackId: id, NotBefore: swapped.Add(10 * time.Minute)}}
+		if got := d.swept.queued(); !reflect.DeepEqual(got, want) {
+			t.Errorf("handed to the sweep %+v, want %+v", got, want)
+		}
+		if kept := d.storedFiles(t, oldAudioRef); len(kept) != 1 {
+			t.Error("the old file is gone at once, want it kept for listeners until the sweep")
+		}
+	})
+}
+
+func TestJourney_AReacquireWhoseCommitFailsKeepsTheOldFileAndLeavesNoNewOne(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seedReady(t, core.GradeF)
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		d.library.FailWrites(errors.New("connection reset"))
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef != oldAudioRef || len(d.shelf.held(t)) != 1 {
+			t.Errorf("track = %s on %v with %d stored files, want ready on the old file, the only one stored", got.Status, *got.AudioRef, len(d.shelf.held(t)))
+		}
+	})
+}
+
+func (d *door) pickForUpgrade(t *testing.T, id ids.TrackId, grade core.Grade) {
+	t.Helper()
+	d.upgrades().PickCandidates([]core.UpgradeCandidate{{UserID: d.user, TrackID: id, Grade: string(grade)}}, nil)
+	plan, _ := d.module.PlanUpgrades()
+	if err := plan(t.Context()); err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+}
+
+func upgradesOn() download.Settings {
+	return download.Settings{AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6}
+}
+
+func gradeOf(t *testing.T, track memory.LedgerTrack) core.Grade {
+	t.Helper()
+	stored, err := evidence.NewCodec().Decode(track.Evidence)
+	if err != nil {
+		t.Fatalf("decode the stored evidence: %v", err)
+	}
+	return stored.Grade
+}
+
+func TestJourney_AnUpgradeSwapsInABetterFileWithoutTellingTheUser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, upgradesOn(), fixtureTiers())
+		id := d.seedReady(t, core.GradeF)
+
+		d.pickForUpgrade(t, id, core.GradeF)
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if *got.AudioRef == oldAudioRef || !gradeOf(t, got).Beats(core.GradeF) {
+			t.Errorf("track on %s graded %q, want a new file graded above F", *got.AudioRef, gradeOf(t, got))
+		}
+		if len(d.heard.heard) != 0 {
+			t.Errorf("the user was told %+v, want nothing: an upgrade is silent", d.heard.heard)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindUpgrade, Run: 1})
+	})
+}
+
+func TestJourney_AnUpgradeThatFindsNothingBetterKeepsTheOldFileAndRejectsTheTriedSource(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, upgradesOn(), fixtureTiers())
+		id := d.seedReady(t, core.GradeB)
+		before := d.track(t, id)
+
+		d.pickForUpgrade(t, id, core.GradeB)
+		synctest.Wait()
+
+		if after := d.track(t, id); *after.AudioRef != oldAudioRef || len(d.storedFiles(t, oldAudioRef)) != 1 {
+			t.Errorf("track on %s, want it kept on the old file %s, which stays stored", *after.AudioRef, *before.AudioRef)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobKept, Kind: core.JobKindUpgrade, Run: 1})
+		state, err := d.upgrades().State(t.Context(), id)
+		if err != nil || !slices.Contains(state.RejectedSourceKeys, sourcekey.Of(downloadtest.ArtTrackURL)) {
+			t.Errorf("rejected sources = %v, %v, want the tried %s so the next upgrade passes it over", state.RejectedSourceKeys, err, downloadtest.ArtTrackURL)
+		}
+	})
+}
+
+func TestJourney_AGradeATrackIsNeverReplacedByAnUpgrade(t *testing.T) {
+	for _, grade := range []core.Grade{core.GradeA, core.GradeAUser} {
+		t.Run(string(grade), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				source := newHeldSource()
+				d := newDoor(t, upgradesOn(), only(source))
+				id := d.seedReady(t, grade)
+
+				d.pickForUpgrade(t, id, grade)
+				synctest.Wait()
+
+				if after := d.track(t, id); *after.AudioRef != oldAudioRef || len(source.askedFor()) != 0 {
+					t.Errorf("track on %s after searches %v, want the %s file kept and no search", *after.AudioRef, source.askedFor(), grade)
+				}
+			})
+		})
+	}
+}
+
+func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		releaseUpgrade := source.holdFetch("Fixture Song")
+		d := newDoor(t, upgradesOn(), only(source))
+		id := d.seedReady(t, core.GradeF)
+		d.pickForUpgrade(t, id, core.GradeF)
+		synctest.Wait()
+
+		code := d.post(t, id, "reacquire")
+		synctest.Wait()
+		releaseUpgrade()
+		synctest.Wait()
+
+		if code != http.StatusAccepted {
+			t.Fatalf("POST reacquire during an upgrade = %d, want %d: the user's replace takes over", code, http.StatusAccepted)
+		}
+		var ended []string
+		for _, end := range d.ends(t, id) {
+			ended = append(ended, string(end.State)+" "+end.Reason)
+		}
+		slices.Sort(ended)
+		if want := []string{"cancelled lease_lost", "succeeded "}; !slices.Equal(ended, want) {
+			t.Errorf("ended jobs = %q, want one succeeded and one cancelled as lease_lost", ended)
+		}
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef == oldAudioRef {
+			t.Errorf("track = %s on %s, want ready on the replace's new file", got.Status, *got.AudioRef)
+		}
 	})
 }
