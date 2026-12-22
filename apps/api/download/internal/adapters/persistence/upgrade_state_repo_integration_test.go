@@ -247,7 +247,7 @@ func TestPostgresUpgradeStore_ATrackGivenUpOnWaitsForTheNextGeneration(t *testin
 	}
 	var reason string
 	if err := pool.QueryRow(t.Context(),
-		`SELECT evidence->>'best_available_reason' FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&reason); err != nil {
+		`SELECT best_available_reason FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&reason); err != nil {
 		t.Fatalf("read reason: %v", err)
 	}
 	if reason != "the extended mix exists only on a promo channel" {
@@ -351,7 +351,7 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 }
 
 func inPlaceStateOf(inPlaceGeneration int) string {
-	return string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration}))
+	return storedUpgradeProgress(core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration})
 }
 
 func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *testing.T) {
@@ -456,7 +456,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("settle")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: storedUpgradeProgress(core.UpgradeProgress{Tries: 3}), sourceURL: sourceURL("settle")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a", "yt:a", "", "yt:b"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
@@ -487,7 +487,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionWithNoRejectedKeysStillResetsTheE
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("nokeys")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: storedUpgradeProgress(core.UpgradeProgress{Tries: 3}), sourceURL: sourceURL("nokeys")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{Evidence: core.ResetEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition with no keys: %v", err)

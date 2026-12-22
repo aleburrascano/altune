@@ -1,15 +1,22 @@
 package persistence_test
 
 import (
+	"altune/api/download/internal/adapters/persistence"
+	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
+	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
+	"context"
 	"encoding/json"
+	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
 	sharedids "altune/api/shared/ids"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,6 +50,24 @@ type oldReleaseProgress struct {
 	InPlaceBasis            string    `json:"in_place_basis"`
 	InPlaceBitErrorRate     float64   `json:"in_place_bit_error_rate"`
 	InPlaceFailures         int       `json:"in_place_failures"`
+}
+
+func storedUpgradeProgress(progress core.UpgradeProgress) string {
+	stored := map[string]any{"in_place_generation": progress.InPlaceGeneration}
+	if progress.Tries != 0 {
+		stored["upgrade_tries"] = progress.Tries
+	}
+	if !progress.TriedAt.IsZero() {
+		stored["upgrade_tried_at"] = progress.TriedAt
+	}
+	if progress.LastOutcome != "" {
+		stored["upgrade_last_outcome"] = progress.LastOutcome
+	}
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		panic(fmt.Sprintf("encode the stored upgrade progress: %v", err))
+	}
+	return string(raw)
 }
 
 const readProgressColumnsSQL = `
@@ -355,5 +380,231 @@ func TestUpgradeStateColumns_TheOldReleasesWritesStillLandAndFillTheColumns(t *t
 		if got := progressColumnsAgreeWithJSON(t, pool, id); !step.want(got) {
 			t.Errorf("after the old release's %s the columns hold %+v", step.name, got)
 		}
+	}
+}
+
+type progressWrite struct {
+	name  string
+	write func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error
+}
+
+func progressWrites() []progressWrite {
+	settle := func(evidence core.EvidenceFate, keys ...core.SourceKey) func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error {
+		return func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
+			return store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: keys, Evidence: evidence})
+		}
+	}
+	inPlace := func(record core.InPlaceRecord) func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error {
+		return func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
+			return store.RecordInPlaceState(ctx, id, record)
+		}
+	}
+	attempt := func(noted core.UpgradeAttempt) func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error {
+		return func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
+			_, err := store.NoteAttempt(ctx, id, noted)
+			return errtest.Surface(err)
+		}
+	}
+	return []progressWrite{
+		{"note a counted attempt", attempt(core.UpgradeAttempt{RejectedSourceKey: "yt:a", CountsAsTry: true, Outcome: "no_better_source"})},
+		{"note an attempt that does not count", attempt(core.UpgradeAttempt{Outcome: "failed"})},
+		{"give up", func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
+			return store.GiveUp(ctx, id, 3, "nothing better")
+		}},
+		{"note an in-place failure", func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
+			_, err := store.NoteInPlaceError(ctx, id)
+			return errtest.Surface(err)
+		}},
+		{"record the in-place state with a basis and a rate", inPlace(core.InPlaceRecord{Generation: 2, Basis: "acoustid", BitErrorRate: floatNeedingEveryDigit})},
+		{"record the in-place state with no basis and no rate", inPlace(core.InPlaceRecord{Generation: 3})},
+		{"settle and keep the progress", settle(core.KeepEvidence, "yt:b")},
+		{"settle and reset the progress", settle(core.ResetEvidence)},
+	}
+}
+
+func writeAndCompare(t *testing.T, pool *pgxpool.Pool, write progressWrite, id sharedids.TrackId) {
+	t.Helper()
+	store := persistence.NewPostgresUpgradeStore(pool)
+	if err := write.write(t.Context(), store, id); err != nil {
+		t.Fatalf("%s = %v", write.name, err)
+	}
+	assertStateReadsTheColumns(t, store, id, progressColumnsAgreeWithJSON(t, pool, id))
+}
+
+func TestPostgresUpgradeStore_WritesTheColumnsAndAJSONThatAgreesWithThemWithOrWithoutTheTrigger(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	for _, trigger := range []string{"ENABLE", "DISABLE"} {
+		t.Run(trigger+" the trigger", func(t *testing.T) {
+			pool := poolWithUpgradeColumns(t)
+			if _, err := pool.Exec(t.Context(), `ALTER TABLE download_upgrade_state `+trigger+` TRIGGER `+upgradeColumnsTrigger); err != nil {
+				t.Fatalf("%s the trigger: %v", trigger, err)
+			}
+			sequence := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("sequence")})
+			for _, write := range progressWrites() {
+				t.Run(write.name+" on a track with no state", func(t *testing.T) {
+					id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("first")})
+					assertNoUpgradeStateRow(t, pool, id)
+					writeAndCompare(t, pool, write, id)
+					writeAndCompare(t, pool, write, id)
+				})
+				t.Run(write.name+" after every earlier write", func(t *testing.T) {
+					writeAndCompare(t, pool, write, sequence)
+				})
+			}
+		})
+	}
+}
+
+func assertNoUpgradeStateRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) {
+	t.Helper()
+	var rows int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("upgrade state rows = %d, %v, want none so the write takes its insert path", rows, err)
+	}
+}
+
+func assertStateReadsTheColumns(t *testing.T, store *persistence.PostgresUpgradeStore, id sharedids.TrackId, columns core.UpgradeProgress) {
+	t.Helper()
+	state, err := store.State(t.Context(), id)
+	if err != nil || !sameUpgradeProgress(state.Progress, columns) {
+		t.Errorf("State = %+v, %v, want the progress the columns hold, %+v", state.Progress, err, columns)
+	}
+}
+
+const oldReleaseUpgradeCandidatesSQL = `
+SELECT t.id, t.user_id, COALESCE(t.grade, $9::text)
+FROM library_track_acquisition t
+LEFT JOIN download_upgrade_state s ON s.track_id = t.id
+LEFT JOIN download_jobs j ON j.track_id = t.id
+WHERE t.acquisition_status = ANY($8::text[])
+	AND t.has_audio
+	AND (t.has_source_url OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2))
+	AND j.available_at IS NULL
+	AND COALESCE(t.grade, $9::text) <> ALL($10::text[])
+	AND (
+		COALESCE(t.grade, $9::text) <> $11::text
+		OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2)
+		OR ($6::int > 0 AND (
+			t.source_format_id = $12::text
+			OR COALESCE(t.source_kbps, 0) BETWEEN 1 AND $6::int - 1))
+	)
+	AND COALESCE((s.evidence->>'best_available_generation')::int, 0) < $2
+	AND COALESCE((s.evidence->>'upgrade_tried_at')::timestamptz, '-infinity') < now() - make_interval(secs => $3)
+	AND (
+		SELECT count(*) FROM download_jobs q
+		WHERE q.job_kind = 'upgrade' AND q.available_at IS NOT NULL
+	) < $4
+ORDER BY array_position($7::text[], COALESCE(t.grade, $9::text)) ASC NULLS FIRST,
+	(s.evidence->>'upgrade_tried_at')::timestamptz ASC NULLS FIRST,
+	t.id
+LIMIT $1`
+
+func gradeNames(grades []core.Grade) []string {
+	names := make([]string, len(grades))
+	for i, g := range grades {
+		names[i] = string(g)
+	}
+	return names
+}
+
+func oldReleaseCandidates(t *testing.T, pool *pgxpool.Pool, selection core.UpgradeSelection) []core.UpgradeCandidate {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), oldReleaseUpgradeCandidatesSQL,
+		selection.Limit, selection.Generation, selection.RetryAfter.Seconds(), selection.MaxQueued, selection.CheckInPlace,
+		selection.LowBitrateFloorKbps, gradeNames(core.WorstFirst()),
+		core.StatusWires(selection.Upgradable), string(core.Ungraded), gradeNames(core.SettledGrades()), string(core.GradeA), core.LowBitrateSourceFormatID)
+	if err != nil {
+		t.Fatalf("the old release's candidates: %v", err)
+	}
+	defer rows.Close()
+	var candidates []core.UpgradeCandidate
+	for rows.Next() {
+		var trackID, userID uuid.UUID
+		var grade string
+		if err := rows.Scan(&trackID, &userID, &grade); err != nil {
+			t.Fatalf("scan the old release's candidate: %v", err)
+		}
+		candidates = append(candidates, core.UpgradeCandidate{TrackID: sharedids.TrackIdFromUUID(trackID), UserID: sharedids.NewUserId(userID), Grade: grade})
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read the old release's candidates: %v", err)
+	}
+	return candidates
+}
+
+func seedEveryCandidateShape(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	now := clock.Now().UTC()
+	at := func(ago time.Duration) string { return now.Add(-ago).Format(time.RFC3339Nano) }
+	states := []string{
+		"",
+		`{}`,
+		`{"in_place_generation": 1, "in_place_at": "` + at(72*time.Hour) + `"}`,
+		fmt.Sprintf(`{"in_place_generation": %d, "in_place_at": %q, "in_place_basis": "acoustid"}`, core.PipelineGeneration, at(72*time.Hour)),
+		`{"upgrade_tries": 1, "upgrade_tried_at": "` + at(48*time.Hour) + `", "upgrade_last_outcome": "failed"}`,
+		`{"upgrade_tries": 2, "upgrade_tried_at": "` + at(30*time.Hour) + `"}`,
+		`{"upgrade_tries": 1, "upgrade_tried_at": "` + at(10*time.Minute) + `"}`,
+		`{"upgrade_tries": 0, "best_available_generation": 1, "best_available_reason": "old", "best_available_at": "` + at(96*time.Hour) + `"}`,
+		fmt.Sprintf(`{"upgrade_tries": 0, "best_available_generation": %d, "best_available_reason": "now", "best_available_at": %q}`, core.PipelineGeneration, at(time.Hour)),
+		`{"upgrade_tried_at": "` + at(26*time.Hour) + `", "in_place_failures": 2}`,
+	}
+	trackEvidence := []string{
+		"",
+		evidenceOf(core.GradeF), evidenceOf(core.GradeD), evidenceOf(core.GradeC), evidenceOf(core.GradeB), evidenceOf(core.GradeA),
+		evidenceOf(core.GradeAUser), evidenceOf(core.BestAvailable),
+		lowBitrateEvidence(core.SourceFormat{ID: core.LowBitrateSourceFormatID, Kbps: 96}),
+		lowBitrateEvidence(core.SourceFormat{ID: "140", Kbps: 64}),
+	}
+	for i, track := range trackEvidence {
+		for j, state := range states {
+			for _, url := range []*string{sourceURL(fmt.Sprintf("s%d-%d", i, j)), nil} {
+				id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: track, sourceURL: url})
+				if track == "" || state == "" {
+					continue
+				}
+				if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
+					ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
+					t.Fatalf("store the upgrade state: %v", err)
+				}
+			}
+		}
+	}
+}
+
+func candidateSelections() []core.UpgradeSelection {
+	var selections []core.UpgradeSelection
+	for _, checkInPlace := range []bool{false, true} {
+		for _, floor := range []int{0, 112} {
+			for _, limit := range []int{1, 1000} {
+				selections = append(selections, core.UpgradeSelection{
+					Limit: limit, Generation: core.PipelineGeneration, RetryAfter: 24 * time.Hour, MaxQueued: 10,
+					CheckInPlace: checkInPlace, LowBitrateFloorKbps: floor, Upgradable: contracttest.Rules{}.Upgradable(),
+				})
+			}
+		}
+	}
+	return selections
+}
+
+func TestPostgresUpgradeStore_PicksTheSameCandidatesInTheSameOrderAsTheOldReleaseOnEveryStoredShape(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := poolWithUpgradeColumns(t)
+	seedEveryCandidateShape(t, pool)
+	store := persistence.NewPostgresUpgradeStore(pool)
+
+	for _, selection := range candidateSelections() {
+		t.Run(fmt.Sprintf("in place %v, floor %d, limit %d", selection.CheckInPlace, selection.LowBitrateFloorKbps, selection.Limit), func(t *testing.T) {
+			want := oldReleaseCandidates(t, pool, selection)
+			got, err := store.Candidates(t.Context(), selection)
+			if err != nil {
+				t.Fatalf("Candidates = %v", err)
+			}
+			if selection.Limit > 1 && len(want) < 20 {
+				t.Fatalf("the old release picks only %d candidates: the seeded shapes cover too little", len(want))
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("candidates differ from the old release's\n got %v\nwant %v", got, want)
+			}
+		})
 	}
 }

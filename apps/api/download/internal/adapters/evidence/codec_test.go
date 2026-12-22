@@ -32,49 +32,6 @@ func TestWrite_RefusesAScoreThatIsNotANumber(t *testing.T) {
 	}
 }
 
-func TestReadUpgradeProgress_ReadsEveryKeyTheUpgradeStoreWrites(t *testing.T) {
-	stored := `{"upgrade_tries": 2, "upgrade_tried_at": "2026-12-02T08:15:30.123456+00:00", "upgrade_last_outcome": "kept_current", "best_available_generation": 3, "best_available_reason": "nothing better", "best_available_at": "2026-12-03T00:00:00+00:00", "in_place_generation": 3, "in_place_at": "2026-12-01T09:00:00.123456+00:00", "in_place_basis": "acoustid", "in_place_bit_error_rate": 0.06, "in_place_failures": 1}`
-
-	got, err := evidence.ReadUpgradeProgress([]byte(stored))
-
-	want := core.UpgradeProgress{
-		TriedAt: time.Date(2026, 12, 2, 8, 15, 30, 123_456_000, time.UTC), Tries: 2, LastOutcome: "kept_current",
-		BestAvailableGeneration: 3, BestAvailableReason: "nothing better", BestAvailableAt: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC),
-		InPlaceGeneration: 3, InPlaceAt: time.Date(2026, 12, 1, 9, 0, 0, 123_456_000, time.UTC), InPlaceBasis: "acoustid",
-		InPlaceBitErrorRate: 0.06, InPlaceFailures: 1,
-	}
-	if err != nil || !sameProgress(got, want) {
-		t.Errorf("ReadUpgradeProgress = %+v, %v, want %+v", got, err, want)
-	}
-}
-
-func sameProgress(got, want core.UpgradeProgress) bool {
-	times := [][2]time.Time{{got.TriedAt, want.TriedAt}, {got.BestAvailableAt, want.BestAvailableAt}, {got.InPlaceAt, want.InPlaceAt}}
-	for _, pair := range times {
-		if !pair[0].Equal(pair[1]) {
-			return false
-		}
-	}
-	got.TriedAt, got.BestAvailableAt, got.InPlaceAt = want.TriedAt, want.BestAvailableAt, want.InPlaceAt
-	return got == want
-}
-
-func TestReadUpgradeProgress_RefusesCorruptProgressInsteadOfCallingItNeverTried(t *testing.T) {
-	cases := map[string]string{
-		"not an object":         `[]`,
-		"not JSON":              `{"upgrade_tried_at":`,
-		"tries is not a number": `{"upgrade_tried_at": "2026-01-10T12:00:00Z", "upgrade_tries": "two"}`,
-		"outcome is not text":   `{"upgrade_tried_at": "2026-01-10T12:00:00Z", "upgrade_last_outcome": 7}`,
-	}
-	for name, raw := range cases {
-		t.Run(name, func(t *testing.T) {
-			if progress, err := evidence.ReadUpgradeProgress([]byte(raw)); err == nil {
-				t.Errorf("ReadUpgradeProgress(%s) = %+v, nil, want an error", raw, progress)
-			}
-		})
-	}
-}
-
 const (
 	currentTrack           = `{"verdict":"hard","acoustid_score":0.93,"duration_delta_seconds":1.5,"channel":"Artist - Topic","qualifiers":["live"],"resolved":true,"source_title":"Song","isrc_source":"catalog","source_kind":"art_track","pipeline_generation":3,"grade":"A","source_format_id":"251","source_kbps":128,"completed_at":"2026-12-01T10:00:00.5Z"}`
 	currentTrackAsPostgres = `{"grade": "A", "channel": "Artist - Topic", "verdict": "hard", "resolved": true, "qualifiers": ["live"], "isrc_source": "catalog", "source_kbps": 128, "source_kind": "art_track", "completed_at": "2026-12-01T10:00:00.5Z", "source_title": "Song", "acoustid_score": 0.93, "source_format_id": "251", "pipeline_generation": 3, "duration_delta_seconds": 1.5}`
@@ -87,11 +44,13 @@ const (
 	fewKeysRewritten       = `{"verdict":"","acoustid_score":0,"duration_delta_seconds":null,"channel":"","qualifiers":null,"resolved":false,"source_title":"","isrc_source":"","source_kind":"fan_upload","pipeline_generation":1,"grade":"C"}`
 	nullDeltaTrack         = `{"grade": "F", "channel": "x", "verdict": "other_version", "resolved": false, "qualifiers": null, "source_kind": "fan_upload", "source_title": "t", "acoustid_score": 0, "pipeline_generation": 2, "duration_delta_seconds": null}`
 	nullDeltaRewritten     = `{"verdict":"other_version","acoustid_score":0,"duration_delta_seconds":null,"channel":"x","qualifiers":null,"resolved":false,"source_title":"t","isrc_source":"","source_kind":"fan_upload","pipeline_generation":2,"grade":"F"}`
+)
 
-	inPlaceState       = `{"in_place_at": "2026-12-01T09:00:00.123456+00:00", "in_place_basis": "acoustid", "in_place_generation": 3, "in_place_bit_error_rate": 0.06}`
-	triedState         = `{"upgrade_tries": 2, "upgrade_tried_at": "2026-12-02T08:15:30.123456+00:00", "upgrade_last_outcome": "no_better_source"}`
-	bestAvailableState = `{"upgrade_tries": 0, "best_available_at": "2026-12-03T00:00:00+00:00", "best_available_reason": "no source graded above D after 3 tries", "best_available_generation": 3}`
-	failingState       = `{"upgrade_tried_at": "2026-12-04T00:00:00+00:00", "in_place_failures": 2}`
+var (
+	inPlaceState = core.UpgradeProgress{InPlaceAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC), InPlaceBasis: "acoustid", InPlaceGeneration: 3, InPlaceBitErrorRate: 0.06}
+	triedState   = core.UpgradeProgress{Tries: 2, TriedAt: time.Date(2026, 12, 2, 8, 15, 30, 0, time.UTC), LastOutcome: "no_better_source"}
+	bestState    = core.UpgradeProgress{BestAvailableAt: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), BestAvailableReason: "no source graded above D after 3 tries", BestAvailableGeneration: 3}
+	failingState = core.UpgradeProgress{TriedAt: time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC), InPlaceFailures: 2}
 )
 
 type storedRead struct {
@@ -125,27 +84,28 @@ func TestStoredShapes_EveryShapeFoundInProductionReadsAsBefore(t *testing.T) {
 	oldInPlace := core.InPlaceEvidence{Grade: core.GradeB, SourceKind: core.OfficialVideo}
 	nothing := core.InPlaceEvidence{Grade: core.Ungraded}
 	cases := []struct {
-		name         string
-		track, state string
-		want         storedRead
+		name  string
+		track string
+		state core.UpgradeProgress
+		want  storedRead
 	}{
-		{"current shape, no upgrade state", currentTrack, "", storedRead{acquisition: current, inPlace: currentInPlace}},
+		{"current shape, no upgrade state", currentTrack, core.UpgradeProgress{}, storedRead{acquisition: current, inPlace: currentInPlace}},
 		{"current shape as Postgres prints it, checked in place", currentTrackAsPostgres, inPlaceState, storedRead{acquisition: current, inPlace: withGeneration(currentInPlace, 3)}},
-		{"every key at its zero value, state reset", zeroTrack, "{}", storedRead{inPlace: nothing}},
-		{"old upgrade and unknown keys on the track are ignored without a state row", oldTrack, "", storedRead{acquisition: old, inPlace: oldInPlace}},
+		{"every key at its zero value, state reset", zeroTrack, core.UpgradeProgress{}, storedRead{inPlace: nothing}},
+		{"old upgrade and unknown keys on the track are ignored without a state row", oldTrack, core.UpgradeProgress{}, storedRead{acquisition: old, inPlace: oldInPlace}},
 		{"old upgrade keys on the track give way to the tried state", oldTrack, triedState, storedRead{acquisition: old, inPlace: oldInPlace, history: core.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "no_better_source"}}},
 		{"old upgrade keys on the track give way to the in-place state", oldTrack, inPlaceState, storedRead{acquisition: old, inPlace: withGeneration(oldInPlace, 3)}},
-		{"only the keys the library's verdict writes, best available", libraryVerdictTrack, bestAvailableState, storedRead{acquisition: core.AcquisitionEvidence{Verdict: "preview", FingerprintScore: 0.97, Grade: core.GradeA}, inPlace: core.InPlaceEvidence{Grade: core.GradeA}}},
+		{"only the keys the library's verdict writes, best available", libraryVerdictTrack, bestState, storedRead{acquisition: core.AcquisitionEvidence{Verdict: "preview", FingerprintScore: 0.97, Grade: core.GradeA}, inPlace: core.InPlaceEvidence{Grade: core.GradeA}}},
 		{"an older row missing most keys, in-place failures", fewKeysTrack, failingState, storedRead{acquisition: core.AcquisitionEvidence{SourceKind: core.FanUpload, PipelineGeneration: 1, Grade: core.GradeC}, inPlace: core.InPlaceEvidence{Grade: core.GradeC, SourceKind: core.FanUpload}, history: core.UpgradeHistory{Tried: true}}},
-		{"a null length gap and null qualifiers", nullDeltaTrack, "", storedRead{acquisition: core.AcquisitionEvidence{Verdict: "other_version", Channel: "x", SourceTitle: "t", SourceKind: core.FanUpload, PipelineGeneration: 2, Grade: core.GradeF}, inPlace: core.InPlaceEvidence{Grade: core.GradeF, SourceKind: core.FanUpload}}},
-		{"no track evidence and no state", "", "", storedRead{inPlace: nothing}},
+		{"a null length gap and null qualifiers", nullDeltaTrack, core.UpgradeProgress{}, storedRead{acquisition: core.AcquisitionEvidence{Verdict: "other_version", Channel: "x", SourceTitle: "t", SourceKind: core.FanUpload, PipelineGeneration: 2, Grade: core.GradeF}, inPlace: core.InPlaceEvidence{Grade: core.GradeF, SourceKind: core.FanUpload}}},
+		{"no track evidence and no state", "", core.UpgradeProgress{}, storedRead{inPlace: nothing}},
 		{"no track evidence but an in-place state", "", inPlaceState, storedRead{inPlace: withGeneration(nothing, 3)}},
-		{"an empty object and a reset state", "{}", "{}", storedRead{inPlace: nothing}},
+		{"an empty object and a reset state", "{}", core.UpgradeProgress{}, storedRead{inPlace: nothing}},
 		{"a JSON null and a tried state", "null", triedState, storedRead{inPlace: nothing, history: core.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "no_better_source"}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := readStored(t, tc.track, tc.state); !reflect.DeepEqual(got, tc.want) {
+			if got := readStored(tc.track, tc.state); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("read\n got %+v\nwant %+v", got, tc.want)
 			}
 		})
@@ -180,14 +140,9 @@ func TestStoredShapes_RewritingWhatWasReadStoresTheBytesStoredToday(t *testing.T
 	}
 }
 
-func readStored(t *testing.T, track, state string) storedRead {
-	t.Helper()
+func readStored(track string, state core.UpgradeProgress) storedRead {
 	stored := evidence.Read(rawOrNil(track))
-	progress, err := evidence.ReadUpgradeProgress(rawOrNil(state))
-	if err != nil {
-		t.Fatalf("ReadUpgradeProgress: %v", err)
-	}
-	stored.Upgrade = progress
+	stored.Upgrade = state
 	inPlace := stored.InPlace()
 	if !inPlace.Grade.IsKnown() && !inPlace.Grade.IsBestAvailable() {
 		inPlace.Grade = core.Ungraded
