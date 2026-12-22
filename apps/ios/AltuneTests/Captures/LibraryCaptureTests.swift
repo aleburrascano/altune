@@ -153,7 +153,7 @@ final class LibraryCaptureTests: CaptureTestCase {
         NavigationStack {
             SettingsScreen(
                 email: FixtureAuth.email, signOutMessage: nil, maintenance: maintenance,
-                isConfirmingClear: confirmingClear, onSignOut: {}
+                dialog: confirmingClear ? .clearHistory : nil, onSignOut: {}
             )
             .shellChrome()
         }

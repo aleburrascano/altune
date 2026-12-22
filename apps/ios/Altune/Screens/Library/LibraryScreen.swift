@@ -116,7 +116,7 @@ struct LibraryScreen: View {
             if let tracks = model.tracks, tracks.selection.isSelecting {
                 SelectionBar(
                     tracks: tracks, playlists: model.playlistsModel, onNotice: { notice = $0 },
-                    isConfirming: confirmingDelete)
+                    dialog: confirmingDelete ? .delete : nil)
             }
         }
         .onAppear { opened = telemetry.begin { ClientEvent.beginLibraryOpened(env: $0) } }

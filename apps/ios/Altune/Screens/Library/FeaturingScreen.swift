@@ -15,7 +15,7 @@ struct FeaturingScreen: View {
     @State private var removing: LibraryEntry?
     @State private var detailing: LibraryEntry?
     @State private var adding: [String] = []
-    @State private var isAdding = false
+    @State private var showsAddToPlaylist = false
     @State private var notice: String?
 
     @Environment(\.palette) private var palette
@@ -77,7 +77,7 @@ struct FeaturingScreen: View {
         .sheet(item: $detailing) { track in
             TrackDetailsSheet(model: model.actions.details(of: track))
         }
-        .sheet(isPresented: $isAdding) {
+        .sheet(isPresented: $showsAddToPlaylist) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
                 notice = text
             }
@@ -170,7 +170,7 @@ struct FeaturingScreen: View {
                     actions: model.actions,
                     onAddToPlaylist: {
                         adding = [track.id]
-                        isAdding = true
+                        showsAddToPlaylist = true
                     },
                     onShowDetails: { detailing = track },
                     removal: TrackMenuItems.Removal(
