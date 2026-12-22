@@ -365,7 +365,7 @@ func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFli
 	})
 }
 
-func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesNothingPending(t *testing.T) {
+func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndRunsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		queue := memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now)
 		scheduler := startedBatchScheduler(t, withTestQueue(queue))
@@ -382,8 +382,9 @@ func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesN
 				t.Errorf("%s of a deleted track = %v, %v, want ScheduleTrackMissing", kind, outcome, err)
 			}
 		}
-		if got := scheduler.Status(t.Context()); got.QueueDepth != 0 || got.Rejected != 0 {
-			t.Errorf("status = %d queued, %d rejected, want 0 and 0: nobody was refused", got.QueueDepth, got.Rejected)
+		synctest.Wait()
+		if got := scheduler.Status(t.Context()); got.QueueDepth != 0 || len(got.Recent) != 0 || got.Rejected != 0 {
+			t.Errorf("status = %d queued, %d ended, %d rejected, want 0, 0 and 0: no job ran and nobody was refused", got.QueueDepth, len(got.Recent), got.Rejected)
 		}
 	})
 }
@@ -428,7 +429,7 @@ func TestBackgroundScheduler_ScheduleAll_NamesTheTrackWhoseOwnEnqueueFailedWithI
 	})
 }
 
-func TestBackgroundScheduler_ScheduleAll_AFailedBatchLeavesNoTrackPending(t *testing.T) {
+func TestBackgroundScheduler_ScheduleAll_AFailedBatchRunsNoTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		scheduler := startedBatchScheduler(t, withTestQueue(brokenBatchQueue{newMemJobQueue(make(chan struct{}, 1))}))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -438,8 +439,9 @@ func TestBackgroundScheduler_ScheduleAll_AFailedBatchLeavesNoTrackPending(t *tes
 		if !errors.Is(err, errBatchDown) {
 			t.Errorf("ScheduleAll = %v, want the queue's error", err)
 		}
-		if got := scheduler.Status(t.Context()).QueueDepth; got != 0 {
-			t.Errorf("queue depth = %d after a failed batch, want 0", got)
+		synctest.Wait()
+		if got := scheduler.Status(t.Context()); got.InFlight != 0 || len(got.Recent) != 0 {
+			t.Errorf("after a failed batch %d jobs run and %d ended, want none", got.InFlight, len(got.Recent))
 		}
 	})
 }
