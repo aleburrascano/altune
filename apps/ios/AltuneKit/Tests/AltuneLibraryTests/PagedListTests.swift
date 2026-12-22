@@ -24,6 +24,7 @@ private actor Pages {
 
     func fetch(_ offset: Int) async throws(RequestFailure) -> Chunk<Row> {
         offsets.append(offset)
+        guard !replies.isEmpty else { throw .unreadableReply }
         let reply = replies.removeFirst()
         await gates[offsets.count]?.pass()
         return try reply.get()

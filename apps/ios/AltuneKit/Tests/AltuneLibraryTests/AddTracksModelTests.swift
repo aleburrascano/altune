@@ -104,6 +104,29 @@ struct AddTracksModelTests {
         #expect(!model.isAdding)
     }
 
+    @Test("a second add while one runs sends nothing and reports no failure")
+    func noDoubleAdd() async throws {
+        let (model, _) = await model()
+        let gate = Gate()
+        await rig.playlists.onAdd { ids, _ in
+            await gate.pass()
+            return .success(AddOutcome(added: ids.count, skipped: 0))
+        }
+        model.toggle("t1")
+        let calls = await rig.playlists.log.calls.count
+
+        let run = Task { await model.add() }
+        try await rig.playlists.log.waitForCalls(calls + 1)
+        try #require(model.isAdding)
+        #expect(await model.add() == nil)
+        #expect(model.failure == nil)
+        #expect(await rig.playlists.log.calls.count == calls + 1)
+        await gate.open()
+
+        #expect(await run.value != nil)
+        #expect(!model.isAdding)
+    }
+
     @Test("nothing chosen sends nothing")
     func nothingChosen() async {
         let (model, _) = await model()
