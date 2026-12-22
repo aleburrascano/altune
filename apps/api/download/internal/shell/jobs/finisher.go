@@ -73,11 +73,11 @@ const (
 )
 
 func (e jobEnd) releasedForRetry() bool {
-	return errors.Is(e.err, errJobPanicked) || errors.Is(e.err, pipeline.ErrAcquisitionRetryable) || errors.Is(e.err, pipeline.ErrTrackUnreadable)
+	return errors.Is(e.err, errJobPanicked) || errors.Is(e.err, pipeline.ErrAcquisitionRetryable)
 }
 
 func (f *jobFinisher) refuseWhenDue(ctx context.Context, job core.Job, end jobEnd) refusal {
-	due := job.Run >= pipeline.MaxAcquisitionAttempts || errors.Is(end.err, pipeline.ErrTrackUnreadable)
+	due := job.Run >= pipeline.MaxAcquisitionAttempts
 	if end.shutdown || !end.releasedForRetry() || !due {
 		return refusalNotDue
 	}
@@ -126,15 +126,6 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 		return leaseLost
 	case end.refusal == refusalLeaseLost:
 		return leaseLost
-	case errors.Is(err, pipeline.ErrTrackUnreadable) && end.refusal == refusalNotNeeded:
-		reason := redact.LogError(err)
-		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up on a track it cannot read and left it as it was: the track is not pending", attrs: []any{logging.KeyError, reason}}
-	case errors.Is(err, pipeline.ErrTrackUnreadable) && end.refusal == refusalWritten:
-		reason := redact.LogError(err)
-		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition refused a track it cannot read", attrs: []any{logging.KeyError, reason}}
-	case errors.Is(err, pipeline.ErrTrackUnreadable):
-		reason := redact.LogError(err)
-		return jobCompletion{state: core.JobRetrying, reason: reason, level: slog.LevelWarn, message: "background acquisition released: the refusal of a track it cannot read was not written", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.refusal == refusalNotNeeded:
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up after its last run and left the track as it was: the track is not pending", attrs: []any{logging.KeyError, reason}}

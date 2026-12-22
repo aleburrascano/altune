@@ -58,7 +58,6 @@ var (
 	ErrClaimNumberMissing = newKindedError(KindInvalid, "a write names no claim number, so nothing guards it against a newer claim")
 	ErrLibraryRowRefused  = newKindedError(KindInvalid, "a value breaks a rule of the library store")
 	ErrRowRefused         = newKindedError(KindInvalid, "a value breaks a rule of the download store")
-	ErrStoredStateCorrupt = newKindedError(KindInvalid, "a stored value of the track cannot be read")
 
 	ErrNoAudioIdentifier   = newKindedError(KindUnavailable, "no audio identifier is wired")
 	ErrNoAudioProber       = newKindedError(KindUnavailable, "no audio prober is wired")

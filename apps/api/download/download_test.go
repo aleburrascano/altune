@@ -2224,14 +2224,19 @@ func TestJourney_AReacquireWhoseTrackTheLibraryCannotReadKeepsTheOldFileAndIsRet
 
 type libraryThatCannotRead struct {
 	download.TrackLibrary
-	mu    sync.Mutex
-	reads int
+	mu     sync.Mutex
+	passes int
+	reads  int
 }
 
-func (l *libraryThatCannotRead) Get(context.Context, ids.TrackId, ids.UserId) (*core.TrackSnapshot, error) {
+func (l *libraryThatCannotRead) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	l.reads++
+	passing := l.reads <= l.passes
+	l.mu.Unlock()
+	if passing {
+		return l.TrackLibrary.Get(ctx, id, userId)
+	}
 	return nil, errors.New("connection reset")
 }
 
@@ -2293,29 +2298,11 @@ func TestJourney_ATrackTheLibraryNeverReadsIsRefusedAfterItsLastRunOnceTheRefusa
 	})
 }
 
-type libraryWithACorruptTrack struct {
-	download.TrackLibrary
-	mu     sync.Mutex
-	passes int
-	reads  int
-}
-
-func (l *libraryWithACorruptTrack) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
-	l.mu.Lock()
-	l.reads++
-	passing := l.reads <= l.passes
-	l.mu.Unlock()
-	if passing {
-		return l.TrackLibrary.Get(ctx, id, userId)
-	}
-	return nil, fmt.Errorf("read the upgrade state: %w", core.ErrStoredStateCorrupt)
-}
-
-func TestJourney_AReacquireOfAReadyTrackWhoseStoredStateIsCorruptGivesUpAndLeavesItReady(t *testing.T) {
+func TestJourney_AReacquireOfAReadyTrackTheLibraryNeverReadsGivesUpAfterItsLastRunAndLeavesItReady(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := unopenedDoor()
 		deps := d.deps(download.Settings{}, fixtureTiers())
-		deps.Library = &libraryWithACorruptTrack{TrackLibrary: d.library, passes: 1}
+		deps.Library = &libraryThatCannotRead{TrackLibrary: d.library, passes: 1}
 		d.start(t, deps)
 		id := d.seedReady(t, core.GradeF)
 		logs := logging.CaptureJSON(t, slog.LevelInfo)
@@ -2328,21 +2315,16 @@ func TestJourney_AReacquireOfAReadyTrackWhoseStoredStateIsCorruptGivesUpAndLeave
 		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef != oldAudioRef {
 			t.Errorf("track = %s on %v, want ready on the old file", got.Status, *got.AudioRef)
 		}
-		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindReplace, Run: 1})
-		gaveUp := downloadtest.FindLogRecord(t, logs, "background acquisition gave up on a track it cannot read and left it as it was: the track is not pending")
+		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindReplace}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), download.JobRecord{State: core.JobFailed, Kind: core.JobKindReplace, Run: 3})
+		gaveUp := downloadtest.FindLogRecord(t, logs, "background acquisition gave up after its last run and left the track as it was: the track is not pending")
 		if gaveUp["level"] != slog.LevelError.String() {
 			t.Errorf("give-up logged at %v, want %v", gaveUp["level"], slog.LevelError)
 		}
-		if strings.Contains(logs.String(), "refused a track") {
+		if strings.Contains(logs.String(), `"msg":"background acquisition gave up after its last run"`) {
 			t.Errorf("logs = %s, want no claim that the track was refused: nothing was written", logs.String())
 		}
 	})
-}
-
-func (l *libraryWithACorruptTrack) count() int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.reads
 }
 
 type libraryLosingTheFirstRefusal struct {
@@ -2381,31 +2363,6 @@ func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGive
 		if n := strings.Count(logs.String(), `"msg":"background acquisition gave up after its last run"`); n != 1 {
 			t.Errorf("logged giving up %d times, want once, for the run whose refusal was written", n)
 		}
-	})
-}
-
-func TestJourney_ATrackWhoseStoredStateIsCorruptIsRefusedOnItsFirstRun(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		d := unopenedDoor()
-		reads := &libraryWithACorruptTrack{TrackLibrary: d.library}
-		deps := d.deps(download.Settings{}, fixtureTiers())
-		deps.Library = reads
-		d.start(t, deps)
-		id := d.seed(core.TrackPending)
-
-		d.schedule(t, id)
-		time.Sleep(afterEveryRetry)
-
-		if got := reads.count(); got != 1 {
-			t.Errorf("the track was read by %d runs, want 1: a corrupt value does not heal on a retry", got)
-		}
-		if got := d.track(t, id); got.Status != core.TrackFailed || got.FailureReason != string(music.FailureAcquisitionRefused) {
-			t.Errorf("track = %s (%q), want failed as %q", got.Status, got.FailureReason, music.FailureAcquisitionRefused)
-		}
-		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
-			t.Errorf("the user was told of failures %q, want the refusal once", told)
-		}
-		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Run: 1})
 	})
 }
 
