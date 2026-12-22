@@ -1,6 +1,7 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import AltuneTestSupport
 import Testing
 
@@ -45,5 +46,28 @@ struct FavoriteFailureTests {
             return true
         }
         #expect(!changed)
+    }
+
+    @Test(
+        "an add says nothing once added, that favourites are full, or why it failed; a remove says why"
+    )
+    func favouriteMessages() {
+        let hit = Fixture.track("t1")
+        let reason = RequestFailure.offline.reason
+
+        #expect(hit.favoriteMessage(added: .success(.added)) == nil)
+        #expect(hit.favoriteMessage(added: .success(.full)) == Strings.Search.Favorite.Full.failed)
+        #expect(
+            hit.favoriteMessage(added: .failure(.offline))
+                == Strings.Search.Favorite.Item.failed(title: hit.title, reason: reason))
+        #expect(hit.favoriteMessage(added: .failure(.cancelled)) == nil)
+        #expect(hit.favoriteMessage(removed: nil) == nil)
+        #expect(
+            hit.favoriteMessage(removed: .offline)
+                == Strings.Search.Favorite.Remove.failed(title: hit.title, reason: reason))
+        #expect(FailureMessage.favoriteRemove(.cancelled) == nil)
+        #expect(
+            FailureMessage.favoriteRemove(.offline)
+                == Strings.Favorites.Remove.failed(reason: reason))
     }
 }

@@ -25,4 +25,12 @@ struct TopMatchOutcomeTests {
         #expect(failed.missing == nil)
         #expect(TopMatchOutcome(failure: .cancelled, name: "daft") == .cancelled)
     }
+
+    @Test("a top match found after its task was cancelled is cancelled")
+    func topMatchCancelled() {
+        let page = Fixture.page([Fixture.artist("r1")])
+
+        #expect(TopMatchOutcome(page: page, name: "r1", isCancelled: true) == .cancelled)
+        #expect(TopMatchOutcome(page: page, name: "r1") != .cancelled)
+    }
 }

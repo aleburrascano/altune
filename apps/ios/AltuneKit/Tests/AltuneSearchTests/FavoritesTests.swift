@@ -370,4 +370,18 @@ extension FavoritesTests {
             model.refreshFailure
                 == Strings.Search.Refresh.failed(reason: RequestFailure.offline.reason))
     }
+
+    @Test("a favourites list that failed says why, and a cancelled one says nothing")
+    func favouritesLoadMessage() {
+        #expect(
+            FailureMessage.favoritesLoad(.offline)
+                == Strings.Favorites.Load.failed(reason: RequestFailure.offline.reason))
+        #expect(FailureMessage.favoritesLoad(.cancelled) == nil)
+        #expect(FailureMessage.favoritesLoad(nil) == nil)
+        #expect(FailureMessage.favoritesLoad(after: .cancelled, shown: "shown") == "shown")
+        #expect(FailureMessage.favoritesLoad(after: nil, shown: "shown") == nil)
+        #expect(
+            FailureMessage.favoritesLoad(after: .offline, shown: "shown")
+                == FailureMessage.favoritesLoad(.offline))
+    }
 }

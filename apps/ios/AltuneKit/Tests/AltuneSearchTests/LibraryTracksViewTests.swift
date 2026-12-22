@@ -5,7 +5,7 @@ import Testing
 
 @Suite("The library section says it is loading, failed or empty, or counts its tracks")
 struct LibraryTracksViewTests {
-    @Test("loading and a failure are worded")
+    @Test("a loading section says the library is loading, and a failed one says why it failed")
     func loadingAndFailure() {
         #expect(LibraryTracksView(.loading) == .loading(Strings.Library.Loading.status))
         #expect(

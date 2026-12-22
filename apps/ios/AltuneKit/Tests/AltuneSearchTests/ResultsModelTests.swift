@@ -229,7 +229,7 @@ extension ResultsModelTests {
     }
 
     @Test(
-        "the announcement names the state",
+        "a search announces nothing while idle or loading, that it failed, no matches, or its count",
         arguments: [
             (SearchView.idle, 0, "" as String),
             (.loading, 0, ""),

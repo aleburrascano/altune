@@ -1,0 +1,42 @@
+import AltuneSearch
+import AltuneSearchTesting
+import Testing
+
+@Suite("A favourites list shows the entries still favourited, with the adds that landed")
+struct FavoriteListShownTests {
+    @Test(
+        "a favourites list keeps the shown keys, adds the landed adds it did not list, and counts both"
+    )
+    func favouritesKept() {
+        let first = FakeFavoritesServer.entry(
+            FavoriteRef(
+                kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil, section: .track
+            ))
+        let second = FakeFavoritesServer.entry(
+            FavoriteRef(
+                kind: .other, title: "B", subtitle: nil, imageURL: nil, source: nil, section: .track
+            ))
+        let list = FavoriteList(entries: [first, second], total: 5)
+
+        let none = FavoriteAdds()
+        #expect(
+            list.shown(keys: [second.key], adds: none) == FavoriteList(entries: [second], total: 4))
+        #expect(list.shown(keys: nil, adds: none) == list)
+        let third = FakeFavoritesServer.entry(
+            FavoriteRef(
+                kind: .other, title: "C", subtitle: nil, imageURL: nil, source: nil, section: .track
+            ))
+        let landed = none.after(.added, adding: third)
+        #expect(
+            list.shown(keys: [second.key, third.key], adds: landed)
+                == FavoriteList(entries: [third, second], total: 5))
+        #expect(
+            list.shown(keys: [second.key], adds: landed)
+                == FavoriteList(entries: [second], total: 4))
+        #expect(none.after(.full, adding: third) == none)
+        #expect(landed.dropping([third.key]) == none)
+        #expect(
+            list.shown(keys: [first.key], adds: none.after(.added, adding: first))
+                == FavoriteList(entries: [first], total: 4))
+    }
+}

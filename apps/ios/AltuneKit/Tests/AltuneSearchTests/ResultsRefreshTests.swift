@@ -163,4 +163,20 @@ struct ResultsRefreshTests {
 
         #expect(await rig.search.log.calls == [.history])
     }
+
+    @Test("a download look starts once, and goes on while it is wanted and has budget")
+    func acquisitionLooks() {
+        #expect(AcquisitionBudget.starts(isPolling: false, isAcquiring: true))
+        #expect(!AcquisitionBudget.starts(isPolling: true, isAcquiring: true))
+        #expect(!AcquisitionBudget.starts(isPolling: false, isAcquiring: false))
+        #expect(AcquisitionBudget.continues(isCancelled: false, isAcquiring: true, looks: 0))
+        #expect(!AcquisitionBudget.continues(isCancelled: true, isAcquiring: true, looks: 0))
+        #expect(!AcquisitionBudget.continues(isCancelled: false, isAcquiring: false, looks: 0))
+        #expect(
+            AcquisitionBudget.continues(
+                isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks - 1))
+        #expect(
+            !AcquisitionBudget.continues(
+                isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks))
+    }
 }

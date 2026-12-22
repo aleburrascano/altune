@@ -20,4 +20,28 @@ struct ReadTicketsTests {
 
         #expect(!tickets.isNewest(ticket, query: "y"))
     }
+
+    @Test(
+        "a read replaced by other text fails as cancelled, an overtaken one gives the newest outcome"
+    )
+    func replacedReads() {
+        var tickets = ReadTickets()
+        let ticket = tickets.issue(for: "a")
+
+        #expect(tickets.isReplaced(ticket, query: "b"))
+        #expect(!tickets.isReplaced(ticket, query: "a"))
+        #expect(tickets.failure(of: ticket, query: "b", newest: nil) == .cancelled)
+        #expect(tickets.failure(of: ticket, query: "a", newest: .offline) == .offline)
+    }
+
+    @Test("an older read of the same text waits for the newest, and a read of other text does not")
+    func waitsForNewest() {
+        var tickets = ReadTickets()
+        let older = tickets.issue(for: "a")
+        let newest = tickets.issue(for: "a")
+
+        #expect(tickets.waitsForNewest(older, query: "a"))
+        #expect(!tickets.waitsForNewest(newest, query: "a"))
+        #expect(!tickets.waitsForNewest(older, query: "b"))
+    }
 }

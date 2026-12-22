@@ -14,4 +14,13 @@ struct SaveAllOfferTests {
 
         #expect(offered == [Fixture.track("t1")])
     }
+
+    @Test("save all starts only when nothing is saving and there is a track to save")
+    func saveAllStarts() {
+        let batch = [NewTrack(hit: Fixture.track("t1"))]
+
+        #expect(SaveAll.starts(isSaving: false, batch: batch))
+        #expect(!SaveAll.starts(isSaving: true, batch: batch))
+        #expect(!SaveAll.starts(isSaving: false, batch: []))
+    }
 }

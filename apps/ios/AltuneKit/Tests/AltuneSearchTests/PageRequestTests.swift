@@ -31,4 +31,16 @@ struct PageRequestTests {
 
         #expect(NextPage.request(forPageAt: 1, of: [only, only], query: "daft") == nil)
     }
+
+    @Test("a look reads again only the pages it wants, in page order")
+    func pagePositions() {
+        let pages = [
+            Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1"),
+            Fixture.page(
+                [Fixture.track("t2", owned: Fixture.owned(.pending))], offset: 1, searchID: "s-1"),
+        ]
+
+        #expect(pages.positions(where: \.isAcquiring) == [1])
+        #expect(pages.positions(where: { _ in true }) == [0, 1])
+    }
 }

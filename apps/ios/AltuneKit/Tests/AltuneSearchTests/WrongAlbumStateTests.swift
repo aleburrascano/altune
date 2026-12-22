@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneShared
 import AltuneStrings
 import Testing
 
@@ -17,5 +18,19 @@ struct WrongAlbumStateTests {
     func offered() {
         #expect(WrongAlbumReport.isOffered(for: Fixture.track("t1")))
         #expect(!WrongAlbumReport.isOffered(for: Fixture.artist("r1")))
+    }
+
+    @Test(
+        "a wrong-album report goes to reported when sent and back to idle with a message when it fails"
+    )
+    func wrongAlbumAfter() {
+        #expect(WrongAlbumState.after(nil) == .reported)
+        #expect(WrongAlbumState.after(.offline) == .idle)
+        #expect(WrongAlbumState.message(nil) == nil)
+        #expect(WrongAlbumState.message(.cancelled) == nil)
+        #expect(
+            WrongAlbumState.message(.offline)
+                == Strings.Search.WrongAlbum.failed(reason: RequestFailure.offline.reason))
+        #expect(ResolutionPhase.loading.after(Hit?.none) == .missing)
     }
 }

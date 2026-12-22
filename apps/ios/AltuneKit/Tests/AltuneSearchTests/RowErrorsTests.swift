@@ -114,4 +114,22 @@ struct RowErrorsTests {
         #expect(errors.message(for: .favorite("gone")) == nil)
         #expect(errors.favoriteKeys == ["older"])
     }
+
+    @Test("a read clears a save message only when a failed read put it there")
+    func readClearsReadFailure() {
+        let key = Fixture.track("t1").saveKey
+        var errors = RowErrors()
+        errors.set(.save(key), "save failed")
+        errors.clearReadFailure(key)
+        #expect(errors.message(for: .save(key)) == "save failed")
+        errors.setReadFailure(key, "read failed")
+        errors.clearReadFailure(key)
+        #expect(errors.message(for: .save(key)) == nil)
+        errors.setReadFailure(key, nil)
+        #expect(errors.message(for: .save(key)) == nil)
+        errors.setReadFailure(key, "read failed")
+        errors.set(.save(key), "save failed")
+        errors.clearReadFailure(key)
+        #expect(errors.message(for: .save(key)) == "save failed")
+    }
 }

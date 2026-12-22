@@ -15,4 +15,12 @@ struct ReadFailureTests {
         #expect(ReadFailure(.cancelled, isShowingValue: true) == .cancelled)
         #expect(ReadFailure(.cancelled, isShowingValue: false) == .cancelled)
     }
+
+    @Test("only a cancelled request is cancelled, and every other failure is reported")
+    func onlyCancelledIsQuiet() {
+        #expect(RequestFailure.cancelled.isCancelled)
+        #expect(!RequestFailure.offline.isCancelled)
+        #expect(RequestFailure.offline.isReported)
+        #expect(!RequestFailure.cancelled.isReported)
+    }
 }

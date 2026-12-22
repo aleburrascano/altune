@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneShared
+import AltuneStrings
 import Testing
 
 @Suite("A failure is worded with its reason, and a cancelled one says nothing")
@@ -14,5 +15,16 @@ struct FailureMessageTests {
     @Test("a cancelled request says nothing")
     func cancelledSaysNothing() {
         #expect(FailureMessage.text(.cancelled) { "Couldn't save. \($0)" } == nil)
+    }
+
+    @Test("a failed read shows why, and a cancelled one keeps what was shown")
+    func failureShownAfter() {
+        let failed = Strings.Search.Unreleased.List.failed(reason:)
+
+        #expect(
+            FailureMessage.shown(after: .offline, shown: "before", failed)
+                == failed(RequestFailure.offline.reason))
+        #expect(FailureMessage.shown(after: .cancelled, shown: "before", failed) == "before")
+        #expect(FailureMessage.shown(after: .cancelled, shown: nil, failed) == nil)
     }
 }

@@ -185,4 +185,14 @@ extension AlbumSaverTests {
         let firstSent = await added().filter { $0.title == "Song t1" }.count
         #expect(firstSent == 1)
     }
+
+    @Test("save all counts as failed every asked track that was not added, and keeps album order")
+    func saveAllCounts() {
+        let album = Fixture.album("a1")
+        let unsaved = [Fixture.track("t1"), Fixture.track("t2"), Fixture.track("t3")]
+
+        #expect(SaveAllOutcome(asked: 3, added: 2) == SaveAllOutcome(saved: 2, failed: 1))
+        #expect(SaveAll.added([2, 0], of: unsaved) == [unsaved[0], unsaved[2]])
+        #expect(SaveAll.batch(unsaved, from: album).count == 3)
+    }
 }

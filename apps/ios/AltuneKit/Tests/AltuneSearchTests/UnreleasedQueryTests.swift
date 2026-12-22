@@ -71,4 +71,21 @@ struct UnreleasedQueryTests {
         #expect(!again.readsFirst && again.goesOn)
         #expect(UnreleasedLoad(hasArtist: false, hasList: true) == waits)
     }
+
+    @Test("a list's text is other than the asked text only when it differs")
+    func otherText() {
+        #expect(UnreleasedQuery.isOther(nil, than: ""))
+        #expect(UnreleasedQuery.isOther("a", than: "b"))
+        #expect(!UnreleasedQuery.isOther("a", than: "a"))
+    }
+
+    @Test("the unreleased list reads again only for new text, and commits only with an artist")
+    func unreleasedReadsAndCommits() {
+        #expect(UnreleasedQuery.needsRead(isReading: false, shown: "a", query: "b"))
+        #expect(!UnreleasedQuery.needsRead(isReading: true, shown: "a", query: "b"))
+        #expect(!UnreleasedQuery.needsRead(isReading: false, shown: "b", query: "b"))
+        #expect(UnreleasedQuery.commits("b", over: "a", hasArtist: true))
+        #expect(!UnreleasedQuery.commits("b", over: "a", hasArtist: false))
+        #expect(!UnreleasedQuery.commits("a", over: "a", hasArtist: true))
+    }
 }

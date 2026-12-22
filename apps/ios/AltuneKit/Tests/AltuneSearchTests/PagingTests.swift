@@ -90,4 +90,22 @@ struct PagingTests {
         #expect(meanwhile.refreshed(with: fresh, asked: 2) == fresh + [meanwhile[2]])
         #expect(meanwhile.refreshed(with: [fresh[0]], asked: 2) == [fresh[0]])
     }
+
+    @Test("load more reads only when no page is loading and there is a next page")
+    func loadMoreReads() {
+        let more = [Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")]
+        let last = [Fixture.page([Fixture.track("t1")], hasMore: false, searchID: "s-1")]
+
+        #expect(MorePages.idle.canLoad(after: more))
+        #expect(!MorePages.loading.canLoad(after: more))
+        #expect(!MorePages.idle.canLoad(after: last))
+    }
+
+    @Test("a next page goes after the pages already loaded")
+    func pageAdded() {
+        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+
+        #expect([first].adding(second) == [first, second])
+    }
 }

@@ -22,4 +22,16 @@ struct SaveFailureTests {
         #expect(!SaveGuard.guardsAdded(true, showsList: false))
         #expect(!SaveGuard.guardsAdded(false, showsList: true))
     }
+
+    @Test(
+        "save all guards its added rows only where a list shows them, and a retry shows no busy row"
+    )
+    func saveAllGuardsAndRetryBusy() {
+        let hits = [Fixture.track("t1"), Fixture.track("t2")]
+        #expect(SaveGuard.guarded(hits, showsList: true) == hits.map(\.saveKey))
+        #expect(SaveGuard.guarded(hits, showsList: false).isEmpty)
+        #expect(SaveGuard.showsBusy(Fixture.track("t1")))
+        let failed = Fixture.track("t2", owned: Fixture.owned(.failed))
+        #expect(SaveGuard.showsBusy(failed) == !failed.isRetry)
+    }
 }
