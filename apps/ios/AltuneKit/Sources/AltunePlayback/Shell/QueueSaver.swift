@@ -67,7 +67,7 @@ final class QueueSaver {
 
     private func drain(owned: Int) async {
         repeat {
-            saving = .running
+            if owned == generation { saving = .running }
             await saveOnce(owned: owned)
             guard owned == generation else { return }
         } while saving == .runningThenAgain
