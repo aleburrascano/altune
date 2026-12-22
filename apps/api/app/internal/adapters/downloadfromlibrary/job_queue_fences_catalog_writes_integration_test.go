@@ -580,7 +580,9 @@ func TestPostgresJobQueue_HeartbeatReleaseAndSettleLeaveACatalogWriteLoadedDurin
 		run func(trackID ids.TrackId, claimNumber download.ClaimNumber) error
 	}{
 		{"heartbeat", func(id ids.TrackId, f download.ClaimNumber) error { return queue.Heartbeat(ctx, id, f, time.Minute) }},
-		{"release", func(id ids.TrackId, f download.ClaimNumber) error { return queue.Release(ctx, id, f, time.Hour) }},
+		{"release", func(id ids.TrackId, f download.ClaimNumber) error {
+			return queue.Release(ctx, id, f, time.Hour, downloadtest.ReleaseUnjudged)
+		}},
 		{"settle", func(id ids.TrackId, f download.ClaimNumber) error { return queue.Settle(ctx, id, f) }},
 	}
 	for _, tc := range cases {

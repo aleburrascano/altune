@@ -80,7 +80,7 @@ type DownloadQueue interface {
 	EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (refused map[ids.TrackId]error, err error)
 	Claim(ctx context.Context, lease time.Duration) (core.Job, error)
 	Heartbeat(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error
-	Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error
+	Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error
 	Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error
 }
 

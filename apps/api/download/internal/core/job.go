@@ -19,10 +19,31 @@ type Job struct {
 	UserID      ids.UserId
 	Kind        JobKind
 	Run         int
+	FaultStreak int
 	ClaimNumber ClaimNumber
 	Waited      time.Duration
 
 	CorrelationID correlation.ID
+}
+
+type ReleaseCause string
+
+const (
+	ReleaseAfterFault ReleaseCause = "fault"
+	ReleaseClean      ReleaseCause = "clean"
+	ReleaseUnjudged   ReleaseCause = "unjudged"
+)
+
+func (c ReleaseCause) NextFaultStreak(streak int) (next int, known bool) {
+	switch c {
+	case ReleaseAfterFault:
+		return streak + 1, true
+	case ReleaseClean:
+		return 0, true
+	case ReleaseUnjudged:
+		return streak, true
+	}
+	return streak, false
 }
 
 type JobRecord struct {

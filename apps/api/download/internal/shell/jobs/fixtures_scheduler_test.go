@@ -51,9 +51,9 @@ func (q *firstOutcomeQueue) Claim(ctx context.Context, lease time.Duration) (cor
 	return job, errtest.Surface(err)
 }
 
-func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{released: true, delay: delay} })
-	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay))
+	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay, cause))
 }
 
 func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
@@ -302,13 +302,13 @@ func signal(ch chan queueCall, call queueCall) {
 	}
 }
 
-func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
 	call := callOf(ctx)
 	q.mu.Lock()
 	q.releases = append(q.releases, call)
 	q.mu.Unlock()
 	signal(q.releasedCh, call)
-	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay))
+	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay, cause))
 }
 
 func (q *callRecordingQueue) released() []queueCall {
@@ -510,6 +510,7 @@ type scriptedClaimQueue struct {
 	settled  atomic.Int32
 	mu       sync.Mutex
 	delays   []time.Duration
+	causes   []core.ReleaseCause
 	outcome  chan struct{}
 }
 
@@ -539,9 +540,10 @@ func (q *scriptedClaimQueue) VerifyLease(context.Context, ids.TrackId, core.Clai
 	return nil
 }
 
-func (q *scriptedClaimQueue) Release(_ context.Context, _ ids.TrackId, _ core.ClaimNumber, delay time.Duration) error {
+func (q *scriptedClaimQueue) Release(_ context.Context, _ ids.TrackId, _ core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
 	q.mu.Lock()
 	q.delays = append(q.delays, delay)
+	q.causes = append(q.causes, cause)
 	q.mu.Unlock()
 	q.released.Add(1)
 	q.outcome <- struct{}{}
@@ -558,6 +560,12 @@ func (q *scriptedClaimQueue) releaseDelays() []time.Duration {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return append([]time.Duration(nil), q.delays...)
+}
+
+func (q *scriptedClaimQueue) releaseCauses() []core.ReleaseCause {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return append([]core.ReleaseCause(nil), q.causes...)
 }
 
 func (q *scriptedClaimQueue) awaitLeaving(t *testing.T) {
