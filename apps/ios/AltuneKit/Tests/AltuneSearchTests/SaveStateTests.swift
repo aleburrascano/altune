@@ -103,4 +103,15 @@ struct SaveStateTests {
         #expect(SaveGuard.canSave(plain, isSaving: false))
         #expect(!SaveGuard.canSave(plain, isSaving: true))
     }
+
+    @Test(
+        "a saved row is saving while its key's save runs, and not while its key only waits for a read"
+    )
+    func saveGuardSets() {
+        let owned = Fixture.track("t1", owned: Fixture.owned(.pending))
+
+        #expect(owned.saveState != .add)
+        #expect(SaveGuard.isSaving(owned, busy: [owned.saveKey], unread: []))
+        #expect(!SaveGuard.isSaving(owned, busy: [], unread: [owned.saveKey]))
+    }
 }
