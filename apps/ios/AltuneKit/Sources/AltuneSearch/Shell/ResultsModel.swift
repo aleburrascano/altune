@@ -183,7 +183,7 @@ public final class ResultsModel {
                 return error
             }
         }
-        show(.loaded(loadedPages.refreshed(with: fresh, asked: current.count)))
+        showRead(loadedPages.refreshed(with: fresh, asked: current.count))
         onRowsRead(fresh.flatMap(\.shownHits), asked)
         listLoaded()
         followAcquisitions()
@@ -218,6 +218,11 @@ public final class ResultsModel {
         hits = loadedPages.allResults
     }
 
+    private func showRead(_ read: [SearchPage]) {
+        show(.loaded(read))
+        morePages = morePages.after(reread: hasMorePages)
+    }
+
     private func loadFirstPage() async {
         _ = await reads.run { asked in await readFirstPage(asked) }
     }
@@ -226,7 +231,7 @@ public final class ResultsModel {
     private func readFirstPage(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
             let page = try await search.search(NextPage.firstRequest(query: query))
-            show(.loaded([page]))
+            showRead([page])
             onRowsRead(page.shownHits, asked)
             listLoaded()
             followAcquisitions()
@@ -289,7 +294,7 @@ extension ResultsModel {
                 return error
             }
         }
-        show(.loaded(loadedPages.refreshed(with: updated, asked: current.count)))
+        showRead(loadedPages.refreshed(with: updated, asked: current.count))
         onRowsRead(read, asked)
         listLoaded()
         return nil
