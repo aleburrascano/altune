@@ -40,18 +40,15 @@ public struct DetailTarget: Equatable, Hashable, Sendable {
         case .playlist, .other:
             return nil
         }
-        guard let source = hit.sources.first(where: { !$0.externalID.value.isEmpty }) else {
-            return nil
-        }
+        guard let source = hit.sources.first else { return nil }
         let recovery = hit.subtitle.map { "\(hit.title) \($0)" } ?? hit.title
         self.init(
             kind: kind, source: source, query: SearchQuery.committable(recovery),
-            searchID: searchID.flatMap { $0.value.isEmpty ? nil : $0 })
+            searchID: searchID)
     }
 
     package var isResolvable: Bool {
-        !source.provider.isEmpty && !source.externalID.value.isEmpty
-            && SearchQuery.isSearchable(query)
+        !source.provider.isEmpty && SearchQuery.isSearchable(query)
     }
 
     package func matches(_ hit: Hit) -> Bool {

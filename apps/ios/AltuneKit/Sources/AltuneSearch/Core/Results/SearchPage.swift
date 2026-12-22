@@ -47,10 +47,6 @@ extension SearchPage {
         return top != nil && top == hit.resultSignature
     }
 
-    package var trackedID: SearchID? {
-        searchID.flatMap { $0.value.isEmpty ? nil : $0 }
-    }
-
     package var shownHits: [Hit] {
         results + (topResult.map { [$0] } ?? []) + sections.flatMap(\.items)
     }

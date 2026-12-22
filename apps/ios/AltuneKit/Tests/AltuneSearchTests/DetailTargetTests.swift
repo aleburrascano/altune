@@ -5,13 +5,13 @@ import Testing
 @Suite(
     "A result opens its page by source, kind and a query to find it again", .timeLimit(.minutes(1)))
 struct DetailTargetTests {
-    @Test("a detail target is the first source with an id and a recovery query of title and artist")
+    @Test("a detail target is the first source and a recovery query of title and artist")
     func detailTarget() {
         let hit = Hit(
             kind: .album, title: "Discovery", subtitle: "Daft Punk",
             sources: [
-                HitSource(provider: "deezer", externalID: ""),
                 HitSource(provider: "itunes", externalID: "42"),
+                HitSource(provider: "deezer", externalID: "7"),
             ])
 
         let target = DetailTarget(hit: hit)
@@ -23,14 +23,9 @@ struct DetailTargetTests {
                     query: "Discovery Daft Punk"))
     }
 
-    @Test("a hit with no usable source or of no known kind is a plain row")
+    @Test("a hit with no source or of no known kind is a plain row")
     func noDetail() {
         #expect(DetailTarget(hit: Hit(kind: .track, title: "x")) == nil)
-        #expect(
-            DetailTarget(
-                hit: Hit(
-                    kind: .track, title: "x", sources: [HitSource(provider: "a", externalID: "")]))
-                == nil)
         #expect(
             DetailTarget(hit: Hit(kind: .other, title: "x", sources: [Fixture.source("1")])) == nil)
     }

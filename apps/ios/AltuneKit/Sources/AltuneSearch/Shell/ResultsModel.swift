@@ -253,7 +253,7 @@ public final class ResultsModel {
     }
 
     private func listLoaded() {
-        guard let searchID = firstPage?.trackedID else { return }
+        guard let searchID = firstPage?.searchID else { return }
         signals.resultsListed(searchID, hits.map(shown))
     }
 

@@ -8,7 +8,7 @@ struct NewTrackTests {
         let sources = (1...20).map { HitSource(provider: "deezer", externalID: "id\($0)") }
         let hit = Hit(
             kind: .track, title: "One More Time", subtitle: "Daft Punk",
-            sources: [HitSource(provider: "itunes", externalID: "")] + sources,
+            sources: sources,
             year: 2000, durationSeconds: 320, explicit: false, album: "Discovery", isrc: "FR1",
             genre: "House", mbid: "mb", trackNumber: 1, featuredArtists: ["Romanthony"])
 

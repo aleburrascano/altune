@@ -107,6 +107,6 @@ extension FavoriteRef {
 
 extension Hit {
     package var favoriteSource: HitSource? {
-        sources.first { !$0.externalID.value.isEmpty && !$0.provider.isEmpty }
+        sources.first { !$0.provider.isEmpty }
     }
 }
