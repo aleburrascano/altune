@@ -1,25 +1,25 @@
+import AltuneShared
 import Observation
 
 @MainActor
 @Observable
 final class FormSubmission {
-    private(set) var state = AuthModel.Submission.idle
+    private(set) var state = ActionState<String>.idle
 
     var isSubmitting: Bool {
-        state == .submitting
+        state.isRunning
     }
 
     var failure: String? {
-        if case .failed(let message) = state { return message }
-        return nil
+        state.failure
     }
 
     func run(_ work: () async -> FormResult) async {
         guard !isSubmitting else { return }
-        state = .submitting
+        state = .running
         switch await work() {
         case .done: state = .idle
-        case .failed(let message): state = .failed(message: message)
+        case .failed(let message): state = .failed(message)
         }
     }
 

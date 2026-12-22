@@ -26,11 +26,16 @@ public final class EventStream {
     private let onState: @MainActor (StreamState) -> Void
     private let warn: @MainActor (String) -> Void
 
-    private var stopped = true
+    private enum Link {
+        case stopped
+        case connecting
+        case live
+    }
+
+    private var link = Link.stopped
     private var generation = 0
     private var attempt = 0
     private var lastEventID = ""
-    private var live = false
     private var cancelTimer: @MainActor () -> Void = {}
     private var connection: Task<Void, Never>?
 
@@ -47,18 +52,17 @@ public final class EventStream {
     }
 
     public func start(resuming: Bool = false) {
-        guard stopped else { return }
-        stopped = false
+        guard link == .stopped else { return }
+        link = .connecting
         generation += 1
         attempt = 0
         if !resuming { lastEventID = "" }
-        live = false
         onState(.connecting)
         connect()
     }
 
     public func stop() {
-        stopped = true
+        link = .stopped
         cancelTimer()
         cancelTimer = {}
         connection?.cancel()
@@ -100,7 +104,7 @@ public final class EventStream {
                 try await read(chunks)
             }
         } catch {
-            if !stopped && !Task.isCancelled { warn("the event stream failed: \(error)") }
+            if link != .stopped && !Task.isCancelled { warn("the event stream failed: \(error)") }
         }
         guard mine == generation else { return }
         reconnect(after: minimum)
@@ -109,10 +113,10 @@ public final class EventStream {
     private func read(_ chunks: AsyncThrowingStream<String, any Error>) async throws {
         var buffer = ""
         for try await chunk in chunks {
-            if stopped || Task.isCancelled { return }
+            if link == .stopped || Task.isCancelled { return }
             attempt = 0
-            if !live {
-                live = true
+            if link != .live {
+                link = .live
                 onState(.live)
             }
             armSilence()
@@ -133,8 +137,8 @@ public final class EventStream {
     }
 
     private func reconnect(after minimum: Double) {
-        guard !stopped else { return }
-        live = false
+        guard link != .stopped else { return }
+        link = .connecting
         onState(.down)
         let delay = StreamTiming.reconnectDelayMilliseconds(
             attempt: attempt, minimumMilliseconds: minimum, random: deps.random())

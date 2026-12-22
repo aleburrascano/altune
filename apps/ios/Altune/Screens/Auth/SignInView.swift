@@ -1,11 +1,12 @@
 import AltuneAuth
+import AltuneShared
 import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
 
 struct SignInView: View {
     @Binding var draft: SignInDraft
-    let submission: AuthModel.Submission
+    let submission: ActionState<String>
     let google: FormSubmission
     let onSubmit: @MainActor (Journey<SigninSubmittedStart>) -> Void
     let onGoogle: @MainActor (Journey<OauthStartedStart>) -> Void
@@ -17,7 +18,7 @@ struct SignInView: View {
     @FocusState private var focus: AuthField?
 
     private var isSubmitting: Bool {
-        submission == .submitting
+        submission.isRunning
     }
 
     var body: some View {
@@ -43,7 +44,7 @@ struct SignInView: View {
                 onReturn: submitFromKeyboard
             )
             forgotPasswordLink
-            if case .failed(let message) = submission {
+            if let message = submission.failure {
                 AuthBanner(tone: .danger, text: message)
             }
             AuthPrimaryButton(
