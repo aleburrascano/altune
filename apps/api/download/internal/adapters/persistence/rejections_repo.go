@@ -24,15 +24,14 @@ func NewPostgresRejectionStore(pool *pgxpool.Pool) *PostgresRejectionStore {
 }
 
 const recordRejectionsSQL = `
-INSERT INTO download_rejections (track_id, track_uuid, source_key, reason, detail, expected_seconds, reference_mbid, rejected_at)
-SELECT u.track_id, t.id, u.source_key, u.reason, u.detail, u.expected_seconds, u.reference_mbid, now()
-FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::double precision[], $6::text[], $7::uuid[])
-	AS u(track_id, source_key, reason, detail, expected_seconds, reference_mbid, track_uuid)
+INSERT INTO download_rejections (track_uuid, source_key, reason, detail, expected_seconds, reference_mbid, rejected_at)
+SELECT t.id, u.source_key, u.reason, u.detail, u.expected_seconds, u.reference_mbid, now()
+FROM unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::double precision[], $6::text[])
+	AS u(track_uuid, source_key, reason, detail, expected_seconds, reference_mbid)
 JOIN library_track_acquisition t ON t.id = u.track_uuid
 FOR KEY SHARE OF t
-ON CONFLICT (track_id, source_key) DO UPDATE
-	SET track_uuid = EXCLUDED.track_uuid,
-		reason = EXCLUDED.reason,
+ON CONFLICT (track_uuid, source_key) DO UPDATE
+	SET reason = EXCLUDED.reason,
 		detail = EXCLUDED.detail,
 		expected_seconds = EXCLUDED.expected_seconds,
 		reference_mbid = EXCLUDED.reference_mbid,
@@ -61,28 +60,25 @@ func dedupeLastWins(recs []core.CandidateRejectionRecord) []core.CandidateReject
 }
 
 type rejectionColumns struct {
-	trackIDs        []string
+	trackUUIDs      []uuid.UUID
 	sourceKeys      []core.SourceKey
 	reasons         []string
 	details         []string
 	expectedSeconds []float64
 	referenceMBIDs  []string
-	trackUUIDs      []uuid.UUID
 }
 
 func columnsOf(recs []core.CandidateRejectionRecord) rejectionColumns {
 	cols := rejectionColumns{
-		trackIDs:        make([]string, len(recs)),
+		trackUUIDs:      make([]uuid.UUID, len(recs)),
 		sourceKeys:      make([]core.SourceKey, len(recs)),
 		reasons:         make([]string, len(recs)),
 		details:         make([]string, len(recs)),
 		expectedSeconds: make([]float64, len(recs)),
 		referenceMBIDs:  make([]string, len(recs)),
-		trackUUIDs:      make([]uuid.UUID, len(recs)),
 	}
 	for i, r := range recs {
 		cols.trackUUIDs[i] = r.TrackID.UUID()
-		cols.trackIDs[i] = r.TrackID.String()
 		cols.sourceKeys[i] = r.SourceKey
 		cols.reasons[i] = r.Reason
 		cols.details[i] = r.Detail
@@ -102,7 +98,7 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []core.Candida
 
 	cols := columnsOf(dedupeLastWins(recs))
 	_, err := s.pool.Exec(ctx, recordRejectionsSQL,
-		cols.trackIDs, cols.sourceKeys, cols.reasons, cols.details, cols.expectedSeconds, cols.referenceMBIDs, cols.trackUUIDs)
+		cols.trackUUIDs, cols.sourceKeys, cols.reasons, cols.details, cols.expectedSeconds, cols.referenceMBIDs)
 	if err != nil {
 		return storeError("record acquisition rejections", err)
 	}
@@ -111,7 +107,7 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []core.Candida
 
 const activeRejectionsSQL = `
 SELECT source_key, expected_seconds, reference_mbid FROM download_rejections
-WHERE (track_uuid = $1 OR (track_uuid IS NULL AND track_id = $1::uuid::text)) AND rejected_at >= $2
+WHERE track_uuid = $1 AND rejected_at >= $2
 ORDER BY source_key`
 
 func scanActiveRejection(row pgx.CollectableRow) (core.PriorRejection, error) {
@@ -154,8 +150,8 @@ const pruneBatchSize = 1000
 
 const pruneRejectionsSQL = `
 DELETE FROM download_rejections
-WHERE (track_id, source_key) IN (
-	SELECT track_id, source_key FROM download_rejections
+WHERE (track_uuid, source_key) IN (
+	SELECT track_uuid, source_key FROM download_rejections
 	WHERE rejected_at < $1
 	LIMIT $2)`
 
@@ -175,36 +171,10 @@ func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ..
 	}
 }
 
-const pruneOrphanRejectionsSQL = `
-DELETE FROM download_rejections
-WHERE (track_id, source_key) IN (
-	SELECT r.track_id, r.source_key FROM download_rejections r
-	WHERE r.track_uuid IS NULL
-		AND r.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-		AND NOT EXISTS (SELECT 1 FROM library_track_acquisition t WHERE t.id = r.track_id::uuid)
-	LIMIT $1)`
-
 func (s *PostgresRejectionStore) Prune(ctx context.Context, now time.Time) (int64, error) {
-	expired, err := s.pruneExpired(ctx, now)
-	if err != nil {
-		return expired, err
-	}
-	orphans, err := s.pruneOrphans(ctx)
-	return expired + orphans, err
-}
-
-func (s *PostgresRejectionStore) pruneExpired(ctx context.Context, now time.Time) (int64, error) {
 	pruned, err := pruneInBatches(ctx, s.pool, pruneRejectionsSQL, now.UTC().Add(-RejectionRetention))
 	if err != nil {
 		return pruned, storeError("prune acquisition rejections", err)
-	}
-	return pruned, nil
-}
-
-func (s *PostgresRejectionStore) pruneOrphans(ctx context.Context) (int64, error) {
-	pruned, err := pruneInBatches(ctx, s.pool, pruneOrphanRejectionsSQL)
-	if err != nil {
-		return pruned, storeError("prune the rejections of deleted tracks", err)
 	}
 	return pruned, nil
 }
