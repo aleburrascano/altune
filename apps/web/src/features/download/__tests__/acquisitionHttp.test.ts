@@ -143,6 +143,7 @@ describe('createHttpAcquisitionPort retry', () => {
     [TOO_MANY, 'auth.throttled', 'rate-limited'],
     [TOO_MANY, undefined, 'rate-limited'],
     [UNAVAILABLE, 'acquisition.paused', 'paused'],
+    [UNAVAILABLE, 'download.paused', 'paused'],
     [UNAVAILABLE, 'download.shutting_down', 'paused'],
     [UNAVAILABLE, 'auth.unavailable', 'unavailable'],
     [UNAVAILABLE, undefined, 'server'],
