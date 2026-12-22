@@ -51,7 +51,7 @@ func (p *pendingTracker) finished(key string, kind core.JobKind, number core.Cla
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	job := p.set[key]
-	if job == (pendingJob{kind: kind, claimed: true, number: number}) {
+	if job == (pendingJob{kind: kind, claimed: true, number: number}) || job == (pendingJob{kind: kind}) {
 		delete(p.set, key)
 	}
 }

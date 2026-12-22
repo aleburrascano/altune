@@ -2549,6 +2549,32 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 	})
 }
 
+func TestJourney_AScheduleJoiningARunningRetryIsNoLongerPendingOnceTheTrackIsReady(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		source.failFinds(outage())
+		d := newDoor(t, download.Settings{}, only(source))
+		id := d.seed(core.TrackPending)
+		d.schedule(t, id)
+		synctest.Wait()
+		releaseRetry := source.holdFetch("Fixture Song")
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if inFlight := d.module.Status(t.Context()).InFlight; inFlight != 1 {
+			t.Fatalf("InFlight after the retry backoff = %d, want the retry run held at its fetch", inFlight)
+		}
+
+		d.schedule(t, id)
+		releaseRetry()
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Fatalf("track = %s, want ready after the retry run", got.Status)
+		}
+		d.wantPending(t, 0, "after the retry run that the second schedule joined made the track ready")
+	})
+}
+
 func TestJourney_AReplaceWaitingForAWorkerStaysPendingAfterTheUpgradeItTookOverEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
