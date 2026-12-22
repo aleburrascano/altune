@@ -7,6 +7,7 @@ struct PendingFollowTests {
     func notPending() {
         #expect(PendingFollow(isPending: false, polls: 0) == .done)
         #expect(PendingFollow(isPending: false, polls: 99) == .done)
+        #expect(!PendingFollow.done.isFinding)
     }
 
     @Test("a pending list is still finding until the last poll, then its budget is spent")
@@ -16,5 +17,7 @@ struct PendingFollowTests {
         #expect(PendingFollow(isPending: true, polls: 0) == .finding)
         #expect(PendingFollow(isPending: true, polls: last - 1) == .finding)
         #expect(PendingFollow(isPending: true, polls: last) == .budgetSpent)
+        #expect(PendingFollow.finding.isFinding)
+        #expect(!PendingFollow.budgetSpent.isFinding)
     }
 }

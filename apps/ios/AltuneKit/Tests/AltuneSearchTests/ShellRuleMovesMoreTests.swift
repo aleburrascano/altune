@@ -35,19 +35,6 @@ struct ShellRuleMovesMoreTests {
         #expect(SaveGuard.showsBusy(failed) == !failed.isRetry)
     }
 
-    @Test("results are reported shown only with rows, and the pane follows the suggestions")
-    func shownAndPaneFromLists() {
-        let first = Fixture.page([Fixture.track("t1")], searchID: "s1")
-        #expect(
-            ShownReport.due(on: first, hits: [Fixture.track("t1")], reported: nil)
-                == ShownReport.due(on: first, hasHits: true, reported: nil))
-        #expect(ShownReport.due(on: first, hits: [], reported: nil) == nil)
-        #expect(
-            DiscoverPane(suggestions: [Suggestion(text: "daft", kind: .artist)], hasResults: true)
-                == .suggestions)
-        #expect(DiscoverPane(suggestions: [], hasResults: true) == .results)
-    }
-
     @Test(
         "clear starts only when not clearing and a list is shown, and a pull with nothing shown loads"
     )

@@ -27,13 +27,6 @@ struct ShellRuleMovesTests {
         #expect(!UnreleasedQuery.isOther("a", than: "a"))
     }
 
-    @Test("only a pending list within its budget is still being found")
-    func finding() {
-        #expect(PendingFollow.finding.isFinding)
-        #expect(!PendingFollow.done.isFinding)
-        #expect(!PendingFollow.budgetSpent.isFinding)
-    }
-
     @Test("suggestions show for typed text that is not the committed search")
     func suggestions() {
         let found = [Suggestion(text: "daft punk", kind: .artist)]
@@ -67,36 +60,12 @@ struct ShellRuleMovesTests {
         #expect(PlayRequest.tracks([], from: nil) == nil)
     }
 
-    @Test("a failed favourite says whether it was an add or a remove, and full favourites say so")
-    func favourites() {
-        let hit = Fixture.track("t1")
-        let reason = RequestFailure.offline.reason
-
-        #expect(
-            hit.favoriteFailure(.offline, adding: true)
-                == Strings.Search.Favorite.Item.failed(title: hit.title, reason: reason))
-        #expect(
-            hit.favoriteFailure(.offline, adding: false)
-                == Strings.Search.Favorite.Remove.failed(title: hit.title, reason: reason))
-        #expect(hit.favoriteFailure(.cancelled, adding: true) == nil)
-        #expect(FavoriteAddOutcome.full.isFull)
-        #expect(FavoriteAddOutcome.full.message == Strings.Search.Favorite.Full.failed)
-        #expect(FavoriteAddOutcome.added.message == nil)
-    }
-
     @Test("only a cancelled request is cancelled, and every other failure is reported")
     func cancelled() {
         #expect(RequestFailure.cancelled.isCancelled)
         #expect(!RequestFailure.offline.isCancelled)
         #expect(RequestFailure.offline.isReported)
         #expect(!RequestFailure.cancelled.isReported)
-    }
-
-    @Test("a download is looked at until its budget of looks is spent")
-    func acquisitionBudget() {
-        #expect(AcquisitionBudget.allows(looks: 0))
-        #expect(AcquisitionBudget.allows(looks: AcquisitionBudget.maximumLooks - 1))
-        #expect(!AcquisitionBudget.allows(looks: AcquisitionBudget.maximumLooks))
     }
 
     @Test("an older read of the same text waits for the newest, and a read of other text does not")
@@ -138,6 +107,9 @@ struct ShellRuleMovesTests {
         #expect(AcquisitionBudget.continues(isCancelled: false, isAcquiring: true, looks: 0))
         #expect(!AcquisitionBudget.continues(isCancelled: true, isAcquiring: true, looks: 0))
         #expect(!AcquisitionBudget.continues(isCancelled: false, isAcquiring: false, looks: 0))
+        #expect(
+            AcquisitionBudget.continues(
+                isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks - 1))
         #expect(
             !AcquisitionBudget.continues(
                 isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks))
@@ -277,6 +249,7 @@ struct ShellRuleMovesTests {
         #expect(
             hit.favoriteMessage(added: .failure(.offline))
                 == Strings.Search.Favorite.Item.failed(title: hit.title, reason: reason))
+        #expect(hit.favoriteMessage(added: .failure(.cancelled)) == nil)
         #expect(hit.favoriteMessage(removed: nil) == nil)
         #expect(
             hit.favoriteMessage(removed: .offline)

@@ -12,4 +12,12 @@ struct DiscoverPaneTests {
     func pane(hasSuggestions: Bool, hasResults: Bool, pane: DiscoverPane) {
         #expect(DiscoverPane(hasSuggestions: hasSuggestions, hasResults: hasResults) == pane)
     }
+
+    @Test("found suggestions count as suggestions, and none do not")
+    func paneFromSuggestions() {
+        #expect(
+            DiscoverPane(suggestions: [Suggestion(text: "daft", kind: .artist)], hasResults: true)
+                == .suggestions)
+        #expect(DiscoverPane(suggestions: [], hasResults: true) == .results)
+    }
 }
