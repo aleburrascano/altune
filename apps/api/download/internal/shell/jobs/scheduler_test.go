@@ -22,6 +22,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -153,7 +154,7 @@ func panicOnClaim(t *testing.T, acq jobRunner, job core.Job) *scriptedClaimQueue
 type settleKeepsPendingQueue struct{ *memJobQueue }
 
 func (q settleKeepsPendingQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
-	return errtest.Surface(q.Release(ctx, trackID, claimNumber, 0))
+	return errtest.Surface(q.Release(ctx, trackID, claimNumber, 0, core.ReleaseClean))
 }
 
 func TestBackgroundScheduler_Schedule_PanickingJobIsNotReclaimedWithinAPoll(t *testing.T) {
@@ -687,6 +688,7 @@ func TestBackgroundScheduler_DedupedSchedule_ReplaysAndRecordsBothOutcomes(t *te
 type releaseRecord struct {
 	claimNumber core.ClaimNumber
 	delay       time.Duration
+	cause       core.ReleaseCause
 }
 
 type releaseRecordingQueue struct {
@@ -694,9 +696,9 @@ type releaseRecordingQueue struct {
 	releases chan releaseRecord
 }
 
-func (q *releaseRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
-	q.releases <- releaseRecord{claimNumber: claimNumber, delay: delay}
-	return errtest.Surface(q.memJobQueue.Release(ctx, trackID, claimNumber, delay))
+func (q *releaseRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
+	q.releases <- releaseRecord{claimNumber: claimNumber, delay: delay, cause: cause}
+	return errtest.Surface(q.memJobQueue.Release(ctx, trackID, claimNumber, delay, cause))
 }
 
 func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsTheTrackPending(t *testing.T) {
@@ -730,6 +732,9 @@ func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsT
 		}
 		if released.delay != 30*time.Second {
 			t.Errorf("released delay = %v, want %v", released.delay, 30*time.Second)
+		}
+		if released.cause != core.ReleaseClean {
+			t.Errorf("released cause = %q, want %q: a source outage is no library fault", released.cause, core.ReleaseClean)
 		}
 		stored := downloadtest.CommittedTrack(t, ledger, track.ID)
 		if stored.Status != core.TrackPending {
@@ -863,6 +868,9 @@ func TestBackgroundScheduler_APanickedJobBelowTheRunCapIsRetriedAfterItsBackoff(
 
 				if got := queue.releaseDelays(); len(got) != 1 || got[0] != tc.want {
 					t.Errorf("release delays = %v, want exactly [%v]", got, tc.want)
+				}
+				if got := queue.releaseCauses(); !slices.Equal(got, []core.ReleaseCause{core.ReleaseAfterFault}) {
+					t.Errorf("release causes = %q, want one %q: a panic is a fault", got, core.ReleaseAfterFault)
 				}
 				if got := queue.settled.Load(); got != 0 {
 					t.Errorf("settled %d times, want 0: below the cap the job keeps its retry", got)

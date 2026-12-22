@@ -108,7 +108,7 @@ func contractAZombiesHeartbeatReleaseAndSettleFailAndLeaveTheNewOwnerAlone(t *te
 	owner := claim(t, q)
 
 	wantLeaseLost(t, "zombie Heartbeat", q.Heartbeat(ctx, trackID, zombie.ClaimNumber, contractLease))
-	wantLeaseLost(t, "zombie Release", q.Release(ctx, trackID, zombie.ClaimNumber, 0))
+	wantLeaseLost(t, "zombie Release", q.Release(ctx, trackID, zombie.ClaimNumber, 0, core.ReleaseUnjudged))
 	wantLeaseLost(t, "zombie Settle", q.Settle(ctx, trackID, zombie.ClaimNumber))
 
 	if err := q.Heartbeat(ctx, trackID, owner.ClaimNumber, contractLease); err != nil {
@@ -165,12 +165,12 @@ func contractReleaseWithADelayHidesTheJobAndReleaseWithoutOneReturnsIt(t *testin
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	job := claim(t, q)
 
-	if err := q.Release(ctx, trackID, job.ClaimNumber, time.Hour); err != nil {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, time.Hour, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release with a delay = %v, want nil", err)
 	}
 	wantNothingToClaim(t, q, "before the release delay elapsed")
 
-	if err := q.Release(ctx, trackID, job.ClaimNumber, 0); err != nil {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release without a delay = %v, want nil", err)
 	}
 	if again := claim(t, q); again.TrackID != trackID {
@@ -315,7 +315,7 @@ func contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob(t 
 	enqueueAcquire(t, q, trackID)
 
 	wantLeaseLost(t, "stale Heartbeat", q.Heartbeat(ctx, trackID, stale.ClaimNumber, contractLease))
-	wantLeaseLost(t, "stale Release", q.Release(ctx, trackID, stale.ClaimNumber, time.Hour))
+	wantLeaseLost(t, "stale Release", q.Release(ctx, trackID, stale.ClaimNumber, time.Hour, core.ReleaseUnjudged))
 	wantLeaseLost(t, "stale Settle", q.Settle(ctx, trackID, stale.ClaimNumber))
 	fresh := claim(t, q)
 	if fresh.TrackID != trackID || fresh.ClaimNumber == stale.ClaimNumber || fresh.Run != 1 {
@@ -424,7 +424,7 @@ func contractDeletingAClaimedTrackLosesTheLease(t *testing.T, q JobQueueUnderTes
 
 	wantLeaseLost(t, "VerifyLease", q.VerifyLease(ctx, trackID, held))
 	wantLeaseLost(t, "Heartbeat", q.Heartbeat(ctx, trackID, held, contractLease))
-	wantLeaseLost(t, "Release", q.Release(ctx, trackID, held, 0))
+	wantLeaseLost(t, "Release", q.Release(ctx, trackID, held, 0, core.ReleaseUnjudged))
 	wantLeaseLost(t, "Settle", q.Settle(ctx, trackID, held))
 	wantNothingToClaim(t, q, "after the claimed track was deleted")
 }
@@ -474,7 +474,7 @@ func contractTheEnqueuingRequestsCorrelationIDTravelsWithEveryRunOfTheJob(t *tes
 	}
 
 	first := claim(t, q)
-	if err := q.Release(context.Background(), trackID, first.ClaimNumber, 0); err != nil {
+	if err := q.Release(context.Background(), trackID, first.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release: %v", err)
 	}
 	second := claim(t, q)
@@ -530,13 +530,122 @@ func contractARefusedEnqueueLeavesTheRunningJobsCorrelationIDAlone(t *testing.T,
 	if !errors.Is(err, core.ErrJobKindConflict) {
 		t.Fatalf("Enqueue of another kind over a live lease = %v, want ErrJobKindConflict", err)
 	}
-	if err := q.Release(context.Background(), trackID, running.ClaimNumber, 0); err != nil {
+	if err := q.Release(context.Background(), trackID, running.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release: %v", err)
 	}
 
 	if got := claim(t, q).CorrelationID; got != "corr-running" {
 		t.Errorf("correlation id after a refused enqueue = %q, want the running job's %q", got, "corr-running")
 	}
+}
+
+func release(t *testing.T, q JobQueueUnderTest, job core.Job, cause core.ReleaseCause) {
+	t.Helper()
+	if err := q.Release(context.Background(), job.TrackID, job.ClaimNumber, 0, cause); err != nil {
+		t.Fatalf("Release %s: %v", cause, err)
+	}
+}
+
+func wantFaultStreak(t *testing.T, job core.Job, want int, why string) {
+	t.Helper()
+	if job.FaultStreak != want {
+		t.Errorf("claimed fault streak = %d, want %d: %s", job.FaultStreak, want, why)
+	}
+}
+
+func claimAfterReleases(t *testing.T, q JobQueueUnderTest, causes ...core.ReleaseCause) core.Job {
+	t.Helper()
+	enqueued(t, q, contractIDs.NewUserId())
+	job := claim(t, q)
+	wantFaultStreak(t, job, 0, "a new job has had no fault")
+	for _, cause := range causes {
+		release(t, q, job, cause)
+		job = claim(t, q)
+	}
+	return job
+}
+
+func contractAFaultReleaseAddsOneToTheStreakTheNextClaimReads(t *testing.T, q JobQueueUnderTest) {
+	wantFaultStreak(t, claimAfterReleases(t, q, core.ReleaseAfterFault, core.ReleaseAfterFault), 2, "two faults in a row")
+}
+
+func contractACleanReleaseEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	wantFaultStreak(t, claimAfterReleases(t, q, core.ReleaseAfterFault, core.ReleaseAfterFault, core.ReleaseClean), 0, "a clean release ends the streak")
+}
+
+func contractAnUnjudgedReleaseKeepsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	wantFaultStreak(t, claimAfterReleases(t, q, core.ReleaseAfterFault, core.ReleaseUnjudged), 1, "a shutdown says nothing about faults")
+}
+
+func contractASettleEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+	if err := q.Settle(context.Background(), job.TrackID, job.ClaimNumber); err != nil {
+		t.Fatalf("Settle: %v", err)
+	}
+
+	wantFaultStreak(t, claim(t, q), 0, "the settled job of a track still pending starts again")
+}
+
+func contractAnEnqueueEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+	if err := q.Release(context.Background(), job.TrackID, job.ClaimNumber, 0, core.ReleaseAfterFault); err != nil {
+		t.Fatalf("Release fault: %v", err)
+	}
+
+	enqueueAcquire(t, q, job.TrackID)
+
+	wantFaultStreak(t, claim(t, q), 0, "an enqueue is new work")
+}
+
+func contractAReclaimAfterALapsedLeaseKeepsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+
+	q.ExpireLease(t, job.TrackID)
+
+	wantFaultStreak(t, claim(t, q), 1, "the lost run's end is unknown")
+}
+
+func contractAStaleReleaseLeavesTheStreakAlone(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	stale := claimAfterReleases(t, q, core.ReleaseAfterFault)
+	q.ExpireLease(t, stale.TrackID)
+	owner := claim(t, q)
+
+	wantLeaseLost(t, "stale Release", q.Release(ctx, stale.TrackID, stale.ClaimNumber, 0, core.ReleaseAfterFault))
+	release(t, q, owner, core.ReleaseUnjudged)
+
+	wantFaultStreak(t, claim(t, q), 1, "a release under a lost claim counts nothing")
+}
+
+func contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+
+	if err := q.Release(context.Background(), job.TrackID, job.ClaimNumber, 0, core.ReleaseCause("guess")); !errors.Is(err, core.ErrRowRefused) {
+		t.Errorf("Release for an unknown cause = %v, want %v", err, core.ErrRowRefused)
+	}
+	q.ExpireLease(t, job.TrackID)
+
+	wantFaultStreak(t, claim(t, q), 1, "a refused release changes nothing")
+}
+
+func contractAnUpgradeClaimReadsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade: %v", err)
+	}
+	job, err := q.ClaimUpgrade(ctx, contractLease)
+	if err != nil {
+		t.Fatalf("ClaimUpgrade: %v", err)
+	}
+	release(t, q, job, core.ReleaseAfterFault)
+
+	again, err := q.ClaimUpgrade(ctx, contractLease)
+	if err != nil {
+		t.Fatalf("ClaimUpgrade again: %v", err)
+	}
+	wantFaultStreak(t, again, 1, "an upgrade counts its faults too")
 }
 
 var contractCases = []struct {
@@ -578,6 +687,15 @@ var contractCases = []struct {
 	{"deleting a track takes its queued job away", contractDeletingATrackTakesItsQueuedJobAway},
 	{"a batch of nothing queues nothing", contractABatchOfNothingQueuesNothing},
 	{"a refused enqueue leaves the running job's correlation id alone", contractARefusedEnqueueLeavesTheRunningJobsCorrelationIDAlone},
+	{"a fault release adds one to the streak the next claim reads", contractAFaultReleaseAddsOneToTheStreakTheNextClaimReads},
+	{"a clean release ends the streak", contractACleanReleaseEndsTheStreak},
+	{"an unjudged release keeps the streak", contractAnUnjudgedReleaseKeepsTheStreak},
+	{"a settle ends the streak", contractASettleEndsTheStreak},
+	{"an enqueue ends the streak", contractAnEnqueueEndsTheStreak},
+	{"a reclaim after a lapsed lease keeps the streak", contractAReclaimAfterALapsedLeaseKeepsTheStreak},
+	{"a stale release leaves the streak alone", contractAStaleReleaseLeavesTheStreakAlone},
+	{"a release for an unknown cause is refused and leaves the streak alone", contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone},
+	{"an upgrade claim reads the streak", contractAnUpgradeClaimReadsTheStreak},
 }
 
 func JobQueueContract(t *testing.T, newQueue func(t *testing.T) JobQueueUnderTest) {

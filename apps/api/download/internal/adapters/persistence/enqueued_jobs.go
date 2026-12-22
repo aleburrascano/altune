@@ -38,6 +38,7 @@ SET job_kind = $2,
 			ELSE 0
 		END,
 	run_attempts = 0,
+	fault_streak = 0,
 	correlation_id = NULLIF($4, '')
 FROM (SELECT id, acquisition_status FROM library_track_acquisition WHERE id = ANY($1) ORDER BY id FOR UPDATE) t
 WHERE j.track_id = t.id

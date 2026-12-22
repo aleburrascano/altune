@@ -143,7 +143,7 @@ func TestQueue_ReleaseWithADelayIsClaimableOnlyOnceTheClockPassesIt(t *testing.T
 	trackID := ids.NewTrackId()
 	enqueueNow(t, q, trackID)
 	job := claim(t, q)
-	if err := q.Release(ctx, trackID, job.ClaimNumber, 10*time.Second); err != nil {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, 10*time.Second, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v", err)
 	}
 
@@ -159,7 +159,7 @@ func TestQueue_ReleaseWithADelayIsClaimableOnlyOnceTheClockPassesIt(t *testing.T
 func TestQueue_ReleaseOfATrackNeverEnqueuedIsALostLease(t *testing.T) {
 	q, _ := newQueue()
 
-	err := q.Release(t.Context(), ids.NewTrackId(), 1, 0)
+	err := q.Release(t.Context(), ids.NewTrackId(), 1, 0, core.ReleaseUnjudged)
 
 	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("Release of a track never enqueued = %v, want ErrLeaseLost", err)
@@ -173,7 +173,7 @@ func TestQueue_ReleaseWithAStaleClaimLeavesTheOwnersLeaseLive(t *testing.T) {
 	enqueueNow(t, q, trackID)
 	owner := claim(t, q)
 
-	if err := q.Release(ctx, trackID, owner.ClaimNumber+1, 0); !errors.Is(err, core.ErrLeaseLost) {
+	if err := q.Release(ctx, trackID, owner.ClaimNumber+1, 0, core.ReleaseUnjudged); !errors.Is(err, core.ErrLeaseLost) {
 		t.Fatalf("Release with a stale claim = %v, want ErrLeaseLost", err)
 	}
 
@@ -197,7 +197,7 @@ func TestQueue_SettleRemovesTheJob(t *testing.T) {
 	c.Advance(2 * lease)
 	wantNothingToClaim(t, q, "after Settle")
 	wantDepth(t, q, queueDepth{0, 0})
-	if err := q.Release(ctx, trackID, job.ClaimNumber, 0); !errors.Is(err, core.ErrLeaseLost) {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, 0, core.ReleaseUnjudged); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("Release after Settle = %v, want ErrLeaseLost", err)
 	}
 	if err := q.Settle(ctx, trackID, job.ClaimNumber); err != nil {
@@ -327,7 +327,7 @@ func TestQueue_AReleaseClearsAReEnqueueSoTheNextSettleRemovesTheJob(t *testing.T
 	owner := claim(t, q)
 	enqueueNow(t, q, trackID)
 
-	if err := q.Release(ctx, trackID, owner.ClaimNumber, 0); err != nil {
+	if err := q.Release(ctx, trackID, owner.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v", err)
 	}
 	next := claim(t, q)

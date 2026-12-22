@@ -235,7 +235,7 @@ func TestPostgresJobQueue_ReleaseSchedulesRetryAtAvailableAt(t *testing.T) {
 		t.Fatalf("Claim = %v", err)
 	}
 
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v, want nil", err)
 	}
 
@@ -243,7 +243,7 @@ func TestPostgresJobQueue_ReleaseSchedulesRetryAtAvailableAt(t *testing.T) {
 		t.Errorf("Claim before the backoff elapses = %v, want ErrNoJobAvailable", err)
 	}
 
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release (immediate retry) = %v, want nil", err)
 	}
 	if _, err := queue.Claim(ctx, time.Minute); err != nil {
@@ -312,7 +312,7 @@ func TestPostgresJobQueue_ZombieHeartbeatFailsAfterReclaimAndLeavesNewOwnerAlone
 	if err := queue.Heartbeat(ctx, track.ID, zombie.ClaimNumber, time.Minute); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("zombie Heartbeat = %v, want ErrLeaseLost", err)
 	}
-	if err := queue.Release(ctx, track.ID, zombie.ClaimNumber, 0); !errors.Is(err, core.ErrLeaseLost) {
+	if err := queue.Release(ctx, track.ID, zombie.ClaimNumber, 0, core.ReleaseUnjudged); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("zombie Release = %v, want ErrLeaseLost", err)
 	}
 	if err := queue.Settle(ctx, track.ID, zombie.ClaimNumber); !errors.Is(err, core.ErrLeaseLost) {
@@ -530,7 +530,7 @@ func TestPostgresJobQueue_ReleaseDelayIsMeasuredOnTheDatabaseClock(t *testing.T)
 	}
 
 	before := databaseClock(t, pool)
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v, want nil", err)
 	}
 	after := databaseClock(t, pool)
@@ -544,7 +544,7 @@ func TestPostgresJobQueue_ReleaseDelayIsMeasuredOnTheDatabaseClock(t *testing.T)
 	}
 
 	before = databaseClock(t, pool)
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release (no delay) = %v, want nil", err)
 	}
 	after = databaseClock(t, pool)
@@ -569,7 +569,9 @@ func TestPostgresJobQueue_ClaimedUpdatesWrapErrorsWithTheirOperation(t *testing.
 		run func(ctx context.Context) error
 	}{
 		{"heartbeat", func(ctx context.Context) error { return queue.Heartbeat(ctx, missing, 1, time.Minute) }},
-		{"release", func(ctx context.Context) error { return queue.Release(ctx, missing, 1, time.Minute) }},
+		{"release", func(ctx context.Context) error {
+			return queue.Release(ctx, missing, 1, time.Minute, core.ReleaseUnjudged)
+		}},
 		{"settle", func(ctx context.Context) error { return queue.Settle(ctx, missing, 1) }},
 	}
 	for _, tc := range cases {

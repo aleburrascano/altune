@@ -98,7 +98,7 @@ SET lease_until = now() + make_interval(secs => $1),
 FROM candidate
 WHERE j.track_id = candidate.id
 	AND (j.lease_until IS NULL OR j.lease_until < now())
-RETURNING j.track_id, (SELECT t.user_id FROM library_track_acquisition t WHERE t.id = j.track_id), j.job_kind, j.attempts, j.run_attempts,
+RETURNING j.track_id, (SELECT t.user_id FROM library_track_acquisition t WHERE t.id = j.track_id), j.job_kind, j.attempts, j.run_attempts, j.fault_streak,
 	GREATEST(EXTRACT(EPOCH FROM now() - j.available_at), 0)::float8,
 	j.correlation_id`
 
@@ -130,17 +130,18 @@ type claimRow struct {
 	kind     string
 	attempts int
 	run      int
+	streak   int
 	waited   float64
 	corrID   *string
 }
 
 func scanClaimedJob(row pgx.Row) (core.Job, error) {
 	var c claimRow
-	if err := row.Scan(&c.trackID, &c.userID, &c.kind, &c.attempts, &c.run, &c.waited, &c.corrID); err != nil {
+	if err := row.Scan(&c.trackID, &c.userID, &c.kind, &c.attempts, &c.run, &c.streak, &c.waited, &c.corrID); err != nil {
 		return core.Job{}, fmt.Errorf("scan track claim: %w", err)
 	}
 	return core.Job{
-		TrackID: ids.TrackIdFromUUID(c.trackID), UserID: ids.NewUserId(c.userID), Kind: core.JobKind(c.kind), Run: c.run,
+		TrackID: ids.TrackIdFromUUID(c.trackID), UserID: ids.NewUserId(c.userID), Kind: core.JobKind(c.kind), Run: c.run, FaultStreak: c.streak,
 		ClaimNumber: core.ClaimNumber(c.attempts), Waited: time.Duration(c.waited * float64(time.Second)),
 		CorrelationID: storedCorrelationID(c.corrID),
 	}, nil
@@ -201,17 +202,26 @@ func (q *jobLeases) Heartbeat(ctx context.Context, trackID ids.TrackId, claimNum
 
 const releaseJobSQL = `
 UPDATE download_jobs j
-SET lease_until = NULL, available_at = now() + make_interval(secs => $3)
+SET lease_until = NULL, available_at = now() + make_interval(secs => $3),
+	fault_streak = CASE $4::text
+		WHEN 'fault' THEN j.fault_streak + 1
+		WHEN 'clean' THEN 0
+		WHEN 'unjudged' THEN j.fault_streak
+	END
 FROM (SELECT id FROM library_track_acquisition WHERE id = $1 FOR UPDATE) t
 WHERE j.track_id = t.id AND j.attempts = $2`
 
-func (q *jobLeases) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
-	return q.execUnderClaim(ctx, trackID, claimedUpdate{op: "release", sql: releaseJobSQL}, trackID.UUID(), int(claimNumber), delay.Seconds())
+func (q *jobLeases) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
+	if _, known := cause.NextFaultStreak(0); !known {
+		return fmt.Errorf("release acquisition job for track %s: %w: unknown release cause %q", trackID, core.ErrRowRefused, cause)
+	}
+	return q.execUnderClaim(ctx, trackID, claimedUpdate{op: "release", sql: releaseJobSQL}, trackID.UUID(), int(claimNumber), delay.Seconds(), string(cause))
 }
 
 const settleJobSQL = `
 UPDATE download_jobs j
 SET lease_until = NULL,
+	fault_streak = 0,
 	available_at = CASE
 		WHEN t.acquisition_status = ANY($3) THEN COALESCE(j.available_at, now())
 	END,

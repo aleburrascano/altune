@@ -44,10 +44,10 @@ type jobFinisher struct {
 	outcomeRecords background.Tracker
 }
 
-func (f *jobFinisher) releaseWithin(ctx context.Context, job core.Job, delay time.Duration) error {
+func (f *jobFinisher) releaseWithin(ctx context.Context, job core.Job, delay time.Duration, cause core.ReleaseCause) error {
 	queueCtx, cancel := background.DetachWith(ctx, f.timeout, queueCallBudget)
 	defer cancel()
-	return f.queue.Release(queueCtx, job.TrackID, job.ClaimNumber, delay)
+	return f.queue.Release(queueCtx, job.TrackID, job.ClaimNumber, delay, cause)
 }
 
 func (f *jobFinisher) settleWithin(ctx context.Context, job core.Job) error {
@@ -74,6 +74,20 @@ const (
 
 func (e jobEnd) releasedForRetry() bool {
 	return errors.Is(e.err, errJobPanicked) || errors.Is(e.err, pipeline.ErrAcquisitionRetryable)
+}
+
+func (e jobEnd) releaseCause() core.ReleaseCause {
+	switch {
+	case e.shutdown:
+		return core.ReleaseUnjudged
+	case e.faulted():
+		return core.ReleaseAfterFault
+	}
+	return core.ReleaseClean
+}
+
+func (e jobEnd) faulted() bool {
+	return errors.Is(e.err, errJobPanicked) || errors.Is(e.err, pipeline.ErrLibraryUnavailable)
 }
 
 func (f *jobFinisher) refuseWhenDue(ctx context.Context, job core.Job, end jobEnd) refusal {
@@ -186,11 +200,11 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record core.JobRecord) 
 
 func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
 	if end.shutdown {
-		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, 0))
+		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, 0, end.releaseCause()))
 		return
 	}
 	if end.releasedForRetry() && (end.refusal == refusalNotDue || end.refusal == refusalNotWritten) {
-		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit)))
+		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit), end.releaseCause()))
 		return
 	}
 	f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
