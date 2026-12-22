@@ -169,6 +169,12 @@ inrefresh "a case pattern that binds nothing inside a multi-line closure argumen
 inrefresh "a one-line if that sets state inside a multi-line closure argument fails" "state set by an if" '                if isAcquiring { lastPoll = polls }'
 inrefresh "two condition guards in a row inside a multi-line closure argument fail" "a start decision split across guards" '                guard isAcquiring else { return }' '                guard isVisible else { return }'
 inrefresh "a test joined to guard let self inside a multi-line closure argument fails" "comma-joined condition" '                guard let self, isAcquiring else { return }'
+printf '%s\n' 'final class Bad {' '    func f() {' '        poll.start(while: {' '            [weak self] in self?.isAcquiring == true' '        }) { [weak self] in' '            await self?.refresh()' '        }' '    }' '' '    func later() {' '        if !isAcquiring { tracks = nil }' '    }' '}' >"$DIR/Bad.swift"
+run
+expect 1 "an if after a trailing closure that follows a multi-line closure argument fails"
+expect_out "Bad.swift:11"
+expect_out "state set by an if"
+rm "$DIR/Bad.swift"
 block '        guard let self, isAcquiring else { return }' "a test joined to guard let self fails" "comma-joined condition"
 block '        guard let self = self, !isVisible else { return }' "a test joined to guard let self = self fails" "comma-joined condition"
 block "$(printf '%s\n' '        if let added = sent.added {' '            lastAdded = added' '        }')" "a property set inside a multi-line if let fails" "precedence by if let"

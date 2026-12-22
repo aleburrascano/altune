@@ -4,6 +4,7 @@ swift_statements_program=$(cat <<'AWK'
 function measure(text,    i, c, quoted) {
   parens = 0
   curls = 0
+  lowest = 0
   quoted = 0
   for (i = 1; i <= length(text); i++) {
     c = substr(text, i, 1)
@@ -17,7 +18,7 @@ function measure(text,    i, c, quoted) {
     else if (c == "(" || c == "[") parens++
     else if (c == ")" || c == "]") parens--
     else if (c == "{") curls++
-    else if (c == "}") curls--
+    else if (c == "}") { curls--; if (curls < lowest) lowest = curls }
   }
 }
 function flush(    i) {
@@ -64,16 +65,23 @@ function start(text) {
     }
     next
   }
-  if (frames > 0 && blockDepth[frames] + curls <= 0) {
+  if (frames > 0 && blockDepth[frames] + lowest <= 0) {
+    rest = blockDepth[frames] + curls
     resumed = savedOpen[frames] + parens
     frames--
     if (resumed > 0) {
       joined = $0
       held = 0
       open = resumed
-      joinCurls = 0
-      joining = 1
-    } else print
+      joinCurls = rest
+      if (joinCurls > 0) {
+        flush()
+        push(open, joinCurls)
+      } else joining = 1
+    } else {
+      print
+      if (frames > 0) blockDepth[frames] += rest
+    }
     next
   }
   if (parens > 0) {

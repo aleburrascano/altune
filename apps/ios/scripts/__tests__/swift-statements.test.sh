@@ -30,6 +30,8 @@ joins "$(printf '%s\n' '        run(work: {' '            let grouped = Dictiona
   '        run(work: {' '            let grouped = Dictionary(' '                grouping: hits, by: { hit.kind })' '            if grouped.isEmpty { return }' '        })'
 joins "$(printf '%s\n' '                if Task.isCancelled {' '                    leave(place)' '' '                }')" "a call wrapped after its open bracket joins with no space" \
   '                if Task.isCancelled {' '                    leave(' '                        place)' '                }'
+joins "$(printf '%s\n' '        poll.start(while: {' '            [weak self] in self?.isAcquiring == true' '        }) { [weak self] in' '            await self?.refresh()' '        }' '    }' '' '    func later() {' '        if !isAcquiring { tracks = nil }' '    }')" "a line that closes a closure argument and opens a trailing closure ends the join" \
+  '        poll.start(while: {' '            [weak self] in self?.isAcquiring == true' '        }) { [weak self] in' '            await self?.refresh()' '        }' '    }' '' '    func later() {' '        if !isAcquiring { tracks = nil }' '    }'
 joins "$(printf '%s\n' '        if ready {' '            go()' '        }')" "a brace alone does not join, so a body keeps its lines" \
   '        if ready {' '            go()' '        }'
 joins "$(printf '%s\n' '        let a = f(")(")' '        let b = g(y)')" "brackets inside a string are not counted" \
