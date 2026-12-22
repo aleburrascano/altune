@@ -127,6 +127,38 @@ struct ReadQueueTests {
         #expect(turns.mostRunning == 1)
     }
 
+    @Test("a read cancelled before it joins the line leaves at once, while the one ahead runs")
+    func cancelledBeforeJoining() async throws {
+        let queue = ReadQueue(readClock: ReadClock())
+        let gate = Gate()
+        let steps = Steps()
+        let held = Task {
+            await queue.run { (_: ReadAsked) -> RequestFailure? in
+                steps.taken.append("started")
+                await gate.passEvenIfCancelled()
+                return nil
+            }
+        }
+        try await eventually { steps.taken == ["started"] }
+        let early = Task { () -> RequestFailure? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            let answer = await queue.run { (_: ReadAsked) -> RequestFailure? in
+                steps.taken.append("early")
+                return nil
+            }
+            steps.taken.append("left")
+            return answer
+        }
+
+        try await eventually { steps.taken == ["started", "left"] }
+        let answer = await ended(early)
+        await gate.open()
+        await ended(held)
+
+        #expect(answer == .some(.some(.cancelled)))
+        #expect(queue.waiting == 0)
+    }
+
     @Test(
         "a state that left the line before its turn goes back to what it was, unless another read changed it"
     )
