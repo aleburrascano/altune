@@ -39,4 +39,32 @@ struct FavoriteListShownTests {
             list.shown(keys: [first.key], adds: none.after(.added, adding: first))
                 == FavoriteList(entries: [first], total: 4))
     }
+
+    @Test("an add landing again for a key keeps one entry for it, the newest, at the front")
+    func addLandsAgain() {
+        let key = FavoriteKey("k")
+        let older = FavoriteEntry(
+            key: key,
+            ref: FavoriteRef(
+                kind: .other, title: "Old", subtitle: nil, imageURL: nil, source: nil,
+                section: .track))
+        let newer = FavoriteEntry(
+            key: key,
+            ref: FavoriteRef(
+                kind: .other, title: "New", subtitle: nil, imageURL: nil, source: nil,
+                section: .track))
+        let other = FavoriteEntry(
+            key: FavoriteKey("o"),
+            ref: FavoriteRef(
+                kind: .other, title: "O", subtitle: nil, imageURL: nil, source: nil,
+                section: .track))
+        let list = FavoriteList(entries: [other], total: 3)
+
+        let adds = FavoriteAdds().after(.added, adding: older).after(.added, adding: newer)
+
+        #expect(adds.keys == [key])
+        #expect(
+            list.shown(keys: [key, other.key], adds: adds)
+                == FavoriteList(entries: [newer, other], total: 4))
+    }
 }
