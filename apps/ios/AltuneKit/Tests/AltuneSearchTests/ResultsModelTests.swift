@@ -256,7 +256,7 @@ extension ResultsModelTests {
 
         rig.clock.advance(by: 5)
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        await model?.waitForPollingToEnd()
+        await ended { await model?.waitForPollingToEnd() }
 
         #expect(model?.hits == [ready])
         #expect(rig.clock.pendingDeadlines.isEmpty)
