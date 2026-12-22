@@ -106,7 +106,9 @@ struct WriteOrderRuleTests {
 }
 
 @MainActor
-@Suite("A write order keeps a landing only while a read asked before it is open", .timeLimit(.minutes(1)))
+@Suite(
+    "A write order keeps a landing only while a read asked before it is open",
+    .timeLimit(.minutes(1)))
 struct WriteOrderBoundTests {
     @Test("an order whose writes all landed with no read open holds nothing")
     func landingWithNoReadOpenKeepsNothing() {
@@ -117,6 +119,22 @@ struct WriteOrderBoundTests {
         clock.land(["a", "b"], in: &order)
 
         #expect(order == WriteOrder())
+    }
+
+    @Test("a landing is forgotten once every open read was asked after it")
+    func landingOlderThanEveryOpenReadIsForgotten() async {
+        let moments = await Stamps.taken(4)
+        var landedBoth = WriteOrder<String>()
+        landedBoth.begin("a")
+        landedBoth.land(["a"], at: moments[1], oldestOpenRead: moments[0])
+        landedBoth.begin("b")
+        var landedOnlyB = WriteOrder<String>()
+        landedOnlyB.begin("b")
+
+        landedBoth.land(["b"], at: moments[3], oldestOpenRead: moments[2])
+        landedOnlyB.land(["b"], at: moments[3], oldestOpenRead: moments[2])
+
+        #expect(landedBoth == landedOnlyB)
     }
 
     @Test("a clock whose reads have all ended has no oldest open read")
