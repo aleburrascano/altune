@@ -3,6 +3,7 @@ package matching
 import (
 	"altune/api/download/internal/core"
 	"math"
+	"strings"
 )
 
 type StoredVerdict string
@@ -21,6 +22,33 @@ type AudioVerdict struct {
 	Score     float64
 	Surviving []core.LinkedRecording
 	Judged    Verdict
+}
+
+type IdentityStanding int
+
+const (
+	IdentityUnproven IdentityStanding = iota
+	IdentityProven
+	IdentityPlausible
+	IdentityRefused
+)
+
+func (v AudioVerdict) Standing() IdentityStanding {
+	switch v.Kind {
+	case VerdictHard:
+		return IdentityProven
+	case VerdictSoft:
+		return IdentityPlausible
+	case VerdictContradicted:
+		return IdentityRefused
+	case VerdictOtherVersion, VerdictDifferentSong, VerdictUnknown:
+		return IdentityUnproven
+	}
+	return IdentityUnproven
+}
+
+func (v AudioVerdict) RefusalReason() string {
+	return "contradicted: " + strings.Join(v.Judged.Reasons, "; ")
 }
 
 func AudioVerdictOf(judged Verdict, results []core.FingerprintHit) AudioVerdict {

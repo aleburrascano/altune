@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -291,15 +290,15 @@ func judgeVerdict(
 	match core.RecordingMatch,
 	result *verificationResult,
 ) *downloadRejection {
-	switch result.verdict.Kind {
-	case matching.VerdictHard:
+	switch result.verdict.Standing() {
+	case matching.IdentityProven:
 		result.identityVerified = true
 		return nil
-	case matching.VerdictSoft:
+	case matching.IdentityPlausible:
 		return nil
-	case matching.VerdictContradicted:
-		return fingerprintRejection(t.candidate, "contradicted: "+strings.Join(result.verdict.Judged.Reasons, "; "))
-	case matching.VerdictOtherVersion, matching.VerdictDifferentSong, matching.VerdictUnknown:
+	case matching.IdentityRefused:
+		return fingerprintRejection(t.candidate, result.verdict.RefusalReason())
+	case matching.IdentityUnproven:
 		logUnproven(ctx, t, match)
 		return nil
 	}
