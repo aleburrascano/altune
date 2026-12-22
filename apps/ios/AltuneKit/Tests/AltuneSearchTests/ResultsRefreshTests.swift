@@ -24,9 +24,10 @@ struct ResultsRefreshTests {
             try await rig.clock.waitForSleepers(1)
             rig.clock.advance(by: 5)
         }
-        await ended { await model.waitForPollingToEnd() }
+        let firstEnd = try await pollEndsOrPausesAgain(model)
         let looked = await rig.search.log.calls.filter(\.isSearch).count
 
+        #expect(firstEnd == .ended)
         #expect(looked == 37)
         #expect(rig.clock.pendingDeadlines.isEmpty)
         await ended { await model.refresh() }
@@ -215,4 +216,25 @@ struct ResultsRefreshTests {
             !AcquisitionBudget.continues(
                 isCancelled: false, isAcquiring: true, looks: AcquisitionBudget.maximumLooks))
     }
+
+    private func pollEndsOrPausesAgain(_ model: ResultsModel) async throws -> PollEnd {
+        let ends = CallLog<PollEnd>()
+        let ending = Task {
+            await model.waitForPollingToEnd()
+            await ends.record(.ended)
+        }
+        let pausing = Task {
+            guard (try? await rig.clock.waitForSleepers(1)) != nil else { return }
+            await ends.record(.pausedAgain)
+        }
+        try await ends.waitForCalls(1)
+        pausing.cancel()
+        ending.cancel()
+        return try #require(await ends.calls.first)
+    }
+}
+
+private enum PollEnd: Sendable, Equatable {
+    case ended
+    case pausedAgain
 }
