@@ -2620,6 +2620,28 @@ func TestJourney_AFailingOutcomeStoreChangesNothingForTheTrack(t *testing.T) {
 	})
 }
 
+func TestJourney_ARetryTheLibraryCannotMarkPendingIsAnsweredWithAnErrorAndQueuesNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackFailed)
+		d.library.FailWrites(errors.New("connection reset"))
+
+		code := d.post(t, id, "retry")
+		d.library.FailWrites(nil)
+		time.Sleep(afterEveryRetry)
+
+		if code != http.StatusInternalServerError {
+			t.Errorf("POST retry = %d, want %d so the user sees the retry was not taken", code, http.StatusInternalServerError)
+		}
+		if got := d.track(t, id); got.Status != core.TrackFailed {
+			t.Errorf("track = %s, want it left failed for the user to retry again", got.Status)
+		}
+		if ends := d.ends(t, id); len(ends) != 0 {
+			t.Errorf("ended jobs = %+v, want none for a retry that was not queued", ends)
+		}
+	})
+}
+
 func TestJourney_ARetryIsAdmittedAgainOnceItsMinuteHasPassed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDoor(t, download.Settings{}, nothingFound())
