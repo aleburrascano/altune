@@ -17,9 +17,11 @@ import (
 	"altune/api/platform/outbound/outboundtest"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
+	"altune/api/shared/correlation"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
 	"altune/api/shared/requestuser"
@@ -1427,14 +1429,30 @@ func TestEveryAudioSourceRunsTheSharedContract(t *testing.T) {
 }
 
 type heardEvents struct {
-	mu    sync.Mutex
-	heard []events.Payload
+	mu           sync.Mutex
+	heard        []events.Payload
+	correlations []correlation.ID
 }
 
-func (h *heardEvents) Publish(_ context.Context, _ ids.UserId, payload events.Payload) {
+func (h *heardEvents) Publish(ctx context.Context, _ ids.UserId, payload events.Payload) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.heard = append(h.heard, payload)
+	h.correlations = append(h.correlations, logging.CorrelationIDFromContext(ctx))
+}
+
+func (h *heardEvents) allCarry(t *testing.T, corr correlation.ID) {
+	t.Helper()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.correlations) == 0 {
+		t.Fatal("the run told the user nothing, want its events")
+	}
+	for i, got := range h.correlations {
+		if got != corr {
+			t.Errorf("event %s carries correlation %q, want the request's %q", h.heard[i].EventType(), got, corr)
+		}
+	}
 }
 
 func (h *heardEvents) of(kind events.Payload) []events.Payload {
@@ -2494,4 +2512,252 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 			t.Errorf("track = %s on %s, want ready on the replace's new file", got.Status, *got.AudioRef)
 		}
 	})
+}
+
+func bothFirst() downloadtest.SourceOrder {
+	return downloadtest.SourceOrder{First: []downloadtest.AudioSource{downloadtest.NewArtTrackSource(downloadtest.Clip), downloadtest.NewUploadSource(downloadtest.Clip)}}
+}
+
+func (d *door) priorRejection(id ids.TrackId, url string, expectedSeconds float64) {
+	rejections := d.db.Rejections().(*memory.RejectionRepo)
+	rejections.Seed(id, core.PriorRejection{SourceKey: sourcekey.Of(url), Basis: &core.RejectionBasis{ExpectedSeconds: expectedSeconds}})
+}
+
+func TestJourney_ASourceRejectedBeforeIsSkippedOnlyWhileItsBasisStillHolds(t *testing.T) {
+	cases := map[string]struct {
+		rejectedAt float64
+		sources    downloadtest.SourceOrder
+		wantFrom   string
+	}{
+		"the same length, with another source to try": {212, bothFirst(), fakesources.UploadURL},
+		"another length": {180, bothFirst(), downloadtest.ArtTrackURL},
+		"the same length, but the only candidate": {212, only(downloadtest.NewArtTrackSource(downloadtest.Clip)), downloadtest.ArtTrackURL},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				d := newDoor(t, download.Settings{}, tc.sources)
+				id := d.seed(core.TrackPending)
+				d.priorRejection(id, downloadtest.ArtTrackURL, tc.rejectedAt)
+
+				d.schedule(t, id)
+				synctest.Wait()
+
+				if got := d.track(t, id); got.Status != core.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != tc.wantFrom {
+					t.Errorf("track = %s from %v, want ready from %s", got.Status, got.AudioSourceURL, tc.wantFrom)
+				}
+			})
+		})
+	}
+}
+
+func TestJourney_AFailingRejectionStoreNeverChangesTheOutcome(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackPending)
+		rejections := d.db.Rejections().(*memory.RejectionRepo)
+		rejections.FailActive(errors.New("rejection table is gone"))
+		rejections.FailRecord(errors.New("rejection table is gone"))
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != downloadtest.ArtTrackURL {
+			t.Errorf("track = %s from %v, want ready from %s whatever the rejection store says", got.Status, got.AudioSourceURL, downloadtest.ArtTrackURL)
+		}
+	})
+}
+
+type shortFileSource struct{ downloadtest.AudioSource }
+
+func (s shortFileSource) Fetch(ctx context.Context, candidate downloadtest.AudioCandidate, outDir string) (downloadtest.FetchedAudio, error) {
+	candidate.Duration = music.TrackLength{}
+	return s.AudioSource.Fetch(ctx, candidate, outDir)
+}
+
+func TestJourney_AFileOfTheWrongLengthIsRememberedWithItsBasisAndTheNextSourceIsTaken(t *testing.T) {
+	if ffprobe, _ := downloadtest.FfprobeAvailable(""); !ffprobe {
+		t.Skip("ffprobe not installed, so the short file's length is never measured")
+	}
+	synctest.Test(t, func(t *testing.T) {
+		short := shortFileSource{AudioSource: downloadtest.NewArtTrackSource(downloadtest.Clip)}
+		d := newDoor(t, download.Settings{}, downloadtest.SourceOrder{First: []downloadtest.AudioSource{short}, Fallback: []downloadtest.AudioSource{downloadtest.NewUploadSource(downloadtest.Clip)}})
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		recorded := d.db.Rejections().(*memory.RejectionRepo).Recorded()
+		want := core.RejectionBasis{ExpectedSeconds: 212}
+		if len(recorded) != 1 || recorded[0].SourceKey != sourcekey.Of(downloadtest.ArtTrackURL) || recorded[0].Basis != want {
+			t.Errorf("remembered rejections = %+v, want the short file's source once, judged on %+v", recorded, want)
+		}
+		if got := d.track(t, id); got.AudioSourceURL == nil || *got.AudioSourceURL != fakesources.UploadURL {
+			t.Errorf("track = %s from %v, want ready from the upload instead", got.Status, got.AudioSourceURL)
+		}
+	})
+}
+
+type pinnedResolver struct{}
+
+func (pinnedResolver) Resolve(_ context.Context, q music.RecordingIdentity) (core.ResolvedRecording, error) {
+	mbid := core.MBID(q.RecordingMBID)
+	return core.ResolvedRecording{MBID: mbid, MBIDs: []core.MBID{mbid}}, nil
+}
+
+type foundRerecording struct {
+	mu    sync.Mutex
+	label core.TrackLabel
+	asked []core.RerecordingQuery
+}
+
+func (f *foundRerecording) FindRerecording(_ context.Context, q core.RerecordingQuery) (core.TrackLabel, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, q)
+	return f.label, true, nil
+}
+
+func (f *foundRerecording) queries() []core.RerecordingQuery {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.asked)
+}
+
+const (
+	originalMBID    core.MBID = "4f1b8c2e-5d3a-4e6b-9c7d-0a1b2c3d4e5f"
+	rerecordingMBID core.MBID = "25d68187-ee71-4f06-9e58-0b49d66bf8a8"
+)
+
+func rerecordedLabel() core.TrackLabel {
+	return core.TrackLabel{MBID: rerecordingMBID, Title: "Fixture Song (classic version)", Album: "Fixture Song", Year: 2025, Duration: music.KnownTrackLength(194)}
+}
+
+type onlyARerecordingFits struct {
+	downloadtest.AudioSource
+	originalFits bool
+}
+
+func (s onlyARerecordingFits) Find(ctx context.Context, req downloadtest.FindRequest) ([]downloadtest.AudioCandidate, error) {
+	if req.Title == rerecordedLabel().Title || s.originalFits {
+		return s.AudioSource.Find(ctx, req)
+	}
+	return []downloadtest.AudioCandidate{downloadtest.Candidate("https://fixture.invalid/live.mp3",
+		downloadtest.WithTitle(req.Title), downloadtest.WithChannel("Fan Uploads"), downloadtest.WithDuration(292))}, nil
+}
+
+func (d *door) seedWithRecording(mbid core.MBID) ids.TrackId {
+	pinned := mbid
+	return d.addTrack(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
+		ID: ids.NewTrackId(), UserId: d.user, Title: "Fixture Song", Artist: "Fixture Artist",
+		CatalogDuration: music.KnownTrackLength(195), CatalogMBID: &pinned, Status: core.TrackPending,
+	}})
+}
+
+func newDoorFindingRerecordings(t *testing.T, originalFits bool) (*door, *foundRerecording) {
+	t.Helper()
+	finder := &foundRerecording{label: rerecordedLabel()}
+	d := unopenedDoor()
+	deps := d.deps(download.Settings{}, only(onlyARerecordingFits{AudioSource: downloadtest.NewArtTrackSource(downloadtest.Clip), originalFits: originalFits}))
+	deps.RecordingResolver, deps.Rerecordings = pinnedResolver{}, finder
+	d.start(t, deps)
+	return d, finder
+}
+
+func TestJourney_WithNoFittingOriginalTheOfficialRerecordingIsTakenAndLabelledAsIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, finder := newDoorFindingRerecordings(t, false)
+		id := d.seedWithRecording(originalMBID)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if got.Status != core.TrackReady || got.Title != rerecordedLabel().Title || got.CatalogMBID == nil || *got.CatalogMBID != rerecordingMBID {
+			t.Errorf("track = %s titled %q on recording %v, want ready and labelled as the rerecording %s", got.Status, got.Title, got.CatalogMBID, rerecordingMBID)
+		}
+		if asked := finder.queries(); len(asked) != 1 || asked[0].OriginalMBID != originalMBID {
+			t.Errorf("rerecordings asked for %+v, want once, for the original %s", asked, originalMBID)
+		}
+	})
+}
+
+func TestJourney_AFittingOriginalNeverAsksForARerecording(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, finder := newDoorFindingRerecordings(t, true)
+		id := d.seedWithRecording(originalMBID)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if got.Status != core.TrackReady || got.Title != "Fixture Song" || *got.CatalogMBID != originalMBID {
+			t.Errorf("track = %s titled %q on recording %v, want ready and still the original", got.Status, got.Title, *got.CatalogMBID)
+		}
+		if asked := finder.queries(); len(asked) != 0 {
+			t.Errorf("rerecordings asked for %+v, want none once the original fits", asked)
+		}
+	})
+}
+
+func TestJourney_AnUpgradeGivesUpAfterItsMaximumTriesAndKeepsTheOldFile(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := upgradesOn()
+		cfg.AcquisitionUpgradeMaxTries = 2
+		d := newDoor(t, cfg, fixtureTiers())
+		id := d.seedReady(t, core.GradeB)
+
+		d.pickForUpgrade(t, id, core.GradeB)
+		synctest.Wait()
+		afterOne := d.upgrades().GaveUp()
+		d.pickForUpgrade(t, id, core.GradeB)
+		synctest.Wait()
+
+		if afterTwo := d.upgrades().GaveUp(); len(afterOne) != 0 || len(afterTwo) != 1 {
+			t.Errorf("give-ups after one try = %q, after two = %q, want none, then one", afterOne, afterTwo)
+		}
+		if got := d.track(t, id); *got.AudioRef != oldAudioRef {
+			t.Errorf("track on %s, want the old file kept to the end", *got.AudioRef)
+		}
+	})
+}
+
+func (d *door) postCorrelated(t *testing.T, id ids.TrackId, action string, corr correlation.ID) int {
+	t.Helper()
+	router := chi.NewRouter()
+	router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := logging.ContextWithCorrelationID(requestuser.ContextWithUserID(r.Context(), d.user), corr)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	})
+	d.module.MountRoutes(router)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks/"+id.UUID().String()+"/"+action, nil))
+	return rec.Code
+}
+
+func TestJourney_EveryEventOfARequestedRunCarriesTheRequestsCorrelationID(t *testing.T) {
+	for _, run := range []struct {
+		action string
+		seed   func(t *testing.T, d *door) ids.TrackId
+	}{
+		{"retry", func(_ *testing.T, d *door) ids.TrackId { return d.seed(core.TrackFailed) }},
+		{"reacquire", func(t *testing.T, d *door) ids.TrackId { return d.seedReady(t, core.GradeF) }},
+	} {
+		t.Run(run.action, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				d := newDoor(t, download.Settings{}, fixtureTiers())
+				id := run.seed(t, d)
+				corr := correlation.New()
+
+				if code := d.postCorrelated(t, id, run.action, corr); code != http.StatusAccepted {
+					t.Fatalf("POST %s = %d, want %d", run.action, code, http.StatusAccepted)
+				}
+				synctest.Wait()
+
+				d.heard.allCarry(t, corr)
+			})
+		})
+	}
 }
