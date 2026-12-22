@@ -876,6 +876,10 @@ func TestDownloadStep_PreviewIdentifyCarriesTheCandidatesFullDuration(t *testing
 }
 
 func TestDownloadStep_WindowedKeepsBestRankedAcceptedEvenWhenLowerRankFinishesFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { keepsBestRankedAccepted(t) })
+}
+
+func keepsBestRankedAccepted(t *testing.T) {
 	rank1Gate := make(chan struct{})
 	fetcher := newGatedFetcher(map[string]chan struct{}{"rank1": rank1Gate})
 	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("rank1"), downloadtest.Candidate("rank2")}}
@@ -1312,6 +1316,10 @@ func TestDownloadStep_WorkspaceRejectedCandidateLeavesNoLiveDir(t *testing.T) {
 }
 
 func TestDownloadStep_WorkspaceWindowRemovesLoserAndKeepsWinnerUntilCleanup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { windowRemovesLoserAndKeepsWinner(t) })
+}
+
+func windowRemovesLoserAndKeepsWinner(t *testing.T) {
 	ws := newCreationRecordingWorkspace()
 	rank1Gate := make(chan struct{})
 	fetcher := newGatedFetcher(map[string]chan struct{}{"rank1": rank1Gate})
@@ -1764,8 +1772,12 @@ func (i *cancelledSiblingIdentifier) Identify(ctx context.Context, path string, 
 		<-ctx.Done()
 		return core.RecordingMatch{}, ctx.Err()
 	}
-	<-i.rank2Started
-	return hardMatch(), nil
+	select {
+	case <-i.rank2Started:
+		return hardMatch(), nil
+	case <-ctx.Done():
+		return core.RecordingMatch{}, ctx.Err()
+	}
 }
 
 type cancelledSiblingProber struct{ fetcher *gatedFetcher }
@@ -1781,6 +1793,17 @@ func (p cancelledSiblingProber) ProbeDuration(ctx context.Context, path string) 
 func (p cancelledSiblingProber) ValidateDecodable(context.Context, string) error { return nil }
 
 func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelDebug)
+	synctest.Test(t, func(t *testing.T) { cancelledSiblingRecordsNoVerifySkip(t) })
+
+	for _, event := range []string{"acquisition.probe_failed_accepting", "acquisition.preview_fallback", "acquisition.identify_failed"} {
+		if strings.Contains(logs.String(), event) {
+			t.Errorf("logged %s for a cancelled sibling", event)
+		}
+	}
+}
+
+func cancelledSiblingRecordsNoVerifySkip(t *testing.T) {
 	fetcher := newGatedFetcher(nil)
 	identifier := &cancelledSiblingIdentifier{fetcher: fetcher, rank2Started: make(chan struct{})}
 	rec := &gateRecorder{}
@@ -1799,7 +1822,6 @@ func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
 	step := newTestDownloadStep(windowSiblingFetcher{fetcher},
 		withTestIdentifier(identifier), withTestProber(cancelledSiblingProber{fetcher: fetcher}),
 		withTestSkips(rec), withTestVerifyWidth(2))
-	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
 	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -1813,11 +1835,6 @@ func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
 	defer rec.mu.Unlock()
 	if len(rec.gates) != 0 {
 		t.Errorf("recorded gates = %v, want none for a sibling cancelled by the win", rec.gates)
-	}
-	for _, event := range []string{"acquisition.probe_failed_accepting", "acquisition.preview_fallback", "acquisition.identify_failed"} {
-		if strings.Contains(logs.String(), event) {
-			t.Errorf("logged %s for a cancelled sibling", event)
-		}
 	}
 }
 

@@ -727,7 +727,7 @@ func newGatedFetcher(gates map[string]chan struct{}) *gatedFetcher {
 	return &gatedFetcher{dirs: map[string]string{}, gates: gates, started: make(chan string, 64), finished: make(chan string, 64)}
 }
 
-func (f *gatedFetcher) Fetch(_ context.Context, c core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
+func (f *gatedFetcher) Fetch(ctx context.Context, c core.AudioCandidate, outDir string) (core.FetchedAudio, error) {
 	now := f.inFlight.Add(1)
 	defer func() {
 		f.inFlight.Add(-1)
@@ -744,7 +744,11 @@ func (f *gatedFetcher) Fetch(_ context.Context, c core.AudioCandidate, outDir st
 	f.mu.Unlock()
 	f.started <- c.URL
 	if gate := f.gates[c.URL]; gate != nil {
-		<-gate
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return core.FetchedAudio{}, ctx.Err()
+		}
 	}
 	path := filepath.Join(outDir, "track.mp3")
 	return fetchedFrom(path, writeFixture(path, []byte("audio")))

@@ -11,6 +11,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
+	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -19,7 +20,10 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
+
+const runLimit = 10 * time.Second
 
 type resolverDeletingTheTrack struct {
 	pinnedRecordingResolver
@@ -201,10 +205,21 @@ func TestExecute_ATrackDeletedDuringARunThatSpentItsOwnTimeBudgetEndsAsALostLeas
 		done <- svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: 1, Claim: 1, SchedulerOwned: true})
 	}()
 	manual.BlockUntil(t, 1)
-	<-source.searching
+	select {
+	case <-source.searching:
+	case err := <-done:
+		t.Fatalf("Execute = %v before it searched, want it searching when its budget is spent", err)
+	case <-timingtest.After(runLimit):
+		t.Fatalf("Execute never searched within %s", runLimit)
+	}
 	ledger.DeleteTrack(track.ID)
 	manual.Advance(pipeline.AcquireTimeout)
-	err := <-done
+	var err error
+	select {
+	case err = <-done:
+	case <-timingtest.After(runLimit):
+		t.Fatalf("Execute never ended within %s of its spent budget", runLimit)
+	}
 
 	if !errors.Is(err, core.ErrLeaseLost) || errors.Is(err, pipeline.ErrAcquisitionRetryable) || published.Count(events.TypeTrackAcquisitionFailed) != 0 {
 		t.Errorf("Execute = %v with %d failure events, want ErrLeaseLost, no retry and no failure event: the track was looked up after the spent budget", err, published.Count(events.TypeTrackAcquisitionFailed))
