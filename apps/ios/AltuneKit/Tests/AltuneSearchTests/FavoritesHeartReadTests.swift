@@ -60,4 +60,30 @@ struct FavoritesHeartReadTests {
         #expect(added == ["Song t1"])
         #expect(during == [])
     }
+
+    @Test("an add a read listed is not listed again once the server dropped it and it is re-sent")
+    func answeredAddIsNotListedAgain() async throws {
+        await rig.favorites.holding([])
+        let feature = rig.feature
+        let model = feature.makeFavoritesModel()
+        let rows = feature.makeSearchModel().rows
+        let hit = Fixture.track("t1")
+        await ended { await model.load() }
+        await ended { await rows.toggleFavorite(hit) }
+        let listed = model.state.value?.groups.flatMap(\.entries).map(\.title)
+        await rig.favorites.holding([])
+        await ended { await rows.loadFavorites() }
+        let gate = Gate()
+        await rig.favorites.holdChanges(behind: gate)
+
+        let adding = Task { await rows.toggleFavorite(hit) }
+        try await rig.favorites.log.waitForCalls(2, matching: isAdd)
+        let during = model.state.value
+        await gate.open()
+        await adding.finished()
+
+        #expect(listed == ["Song t1"])
+        #expect(during?.groups.flatMap(\.entries).map(\.title) == [])
+        #expect(during?.total == 0)
+    }
 }
