@@ -33,6 +33,15 @@ var (
 	UpgradableStatuses              = music.UpgradableStatuses
 )
 
+func FailPendingTransition() (from []DownloadStatus, to DownloadStatus) {
+	for _, status := range AcquisitionStatuses() {
+		if next, err := Transition(status, EventFailPending); err == nil {
+			from, to = append(from, status), next
+		}
+	}
+	return from, to
+}
+
 func illegalTransition(op string, from DownloadStatus) error {
 	return fmt.Errorf("%w: %s from %s", ErrIllegalAcquisitionTransition, op, from)
 }
