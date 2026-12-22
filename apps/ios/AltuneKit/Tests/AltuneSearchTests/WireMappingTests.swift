@@ -139,6 +139,19 @@ struct WireMappingTests {
         #expect(Correction(page: page) == nil)
     }
 
+    @Test("an empty corrected query from the server is no correction")
+    func emptyCorrectedQueryIsNone() async throws {
+        var wire = WireBody.page([WireBody.hit(id: "1")])
+        wire.correctedQuery = ""
+        wire.originalQuery = "daft punk"
+        let transport = StubTransport(wire: wire)
+
+        let page = try await firstPage(transport)
+
+        #expect(page.correctedQuery == nil)
+        #expect(page.originalQuery == "daft punk")
+    }
+
     @Test("an owned hit with a status the app does not know reads as in the library")
     func unknownAcquisitionStatus() async throws {
         let extras = Schema.ExtrasDTO(ownedAcquisitionStatus: .ready, ownedTrackId: "u1")

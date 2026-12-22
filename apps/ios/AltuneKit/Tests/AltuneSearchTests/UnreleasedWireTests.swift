@@ -71,6 +71,33 @@ struct UnreleasedWireTests {
         #expect(hit.artistName == nil)
     }
 
+    @Test("an unreleased hit and its versions with an empty quality, label or best title have none")
+    func emptyCardTextIsNone() async throws {
+        let item = Schema.UnreleasedSearchItemDTO(
+            artist: .init(externalId: "7", name: "Ada Artist", provider: .genius),
+            audioLinks: [],
+            bestVersionTitle: "",
+            extras: Schema.ExtrasDTO(),
+            identityKey: "u-1",
+            offStreaming: false,
+            quality: "",
+            qualityRank: 0,
+            title: "Lost Demo",
+            versions: [
+                Schema.UnreleasedVersionDTO(
+                    extras: Schema.ExtrasDTO(), label: "", quality: "", title: "Take 1")
+            ])
+        let transport = StubTransport(wire: WireBody.unreleasedSearch([item]))
+
+        let hit = try #require(
+            try await servers(transport).search.unreleased(matching: "ada").first)
+
+        #expect(hit.quality == nil)
+        #expect(hit.bestVersionTitle == nil)
+        #expect(hit.versions.map(\.label) == [nil])
+        #expect(hit.versions.map(\.quality) == [nil])
+    }
+
     @Test("an unreleased hit nobody owns has no ownership and no links")
     func withoutOwner() async throws {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))

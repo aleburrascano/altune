@@ -50,6 +50,22 @@ struct FavoriteWireTests {
         #expect(list.entries[2].source == nil)
     }
 
+    @Test("a listed favourite with an empty external id has no source, like an unknown provider")
+    func emptyExternalIDHasNoSource() async throws {
+        let transport = StubTransport(
+            wire: WireBody.favorites([
+                WireBody.favorite(
+                    kind: .album, key: "k1", title: "A", provider: .deezer, externalID: ""),
+                WireBody.favorite(
+                    kind: .album, key: "k2", title: "B", provider: .deezer, externalID: "42"),
+            ]))
+
+        let list = try await servers(transport).favorites.list()
+
+        #expect(
+            list.entries.map(\.source) == [nil, HitSource(provider: "deezer", externalID: "42")])
+    }
+
     @Test(
         "a picture link is kept only when it is an http or https link with a host",
         arguments: Seeded.links(seed: 4481, count: 60)
