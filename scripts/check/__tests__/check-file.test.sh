@@ -184,6 +184,14 @@ run "$ts_dir/zzCheckfileRemark.ts"; check 1 "a new comment in a TS file fails th
 expect_out "Comments are banned" "the ast-grep failure says so"
 rm -f "$ts_dir/zzCheckfileRemark.ts"
 
+swift_file=$clone/apps/ios/Altune/zzCheckfileFlags.swift
+printf 'final class Adder {\n    private var failure: String?\n    private var isAdding = false\n}\n' >"$swift_file"
+run "$swift_file"; check 1 "a busy flag beside a failure in a Swift file fails the ast-grep rule"
+expect_out "ActionState" "the failure names the type to use"
+printf 'final class Adder {\n    private var adding = ActionState<String>.idle\n}\n' >"$swift_file"
+run "$swift_file"; check 0 "a Swift file with one state type passes"
+rm -f "$swift_file"
+
 dash_file=$clone/apps/dashboard/src/zzCheckfileAny.ts
 printf 'export const anything: any = 1;\n' >"$dash_file"
 run "$dash_file"; check 1 "a lint finding in a dashboard file fails biome lint"

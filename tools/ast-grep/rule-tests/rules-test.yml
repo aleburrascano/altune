@@ -338,3 +338,46 @@ invalid:
     export function View() { return <p>{common.cancel.action}</p>; }
   - |
     export function View() { return <p>{strings.common[key]}</p>; }
+---
+id: one-type-for-action-state-swift
+valid:
+  - |
+    final class Adder {
+        private var adding = ActionState<String>.idle
+        var isAdding: Bool { adding.isRunning }
+        var failure: String? { adding.failure }
+    }
+  - |
+    struct Section {
+        let isLoading: Bool
+        let failure: String?
+    }
+  - |
+    struct Screen {
+        @State private var showsRename = false
+        @State private var failure: String?
+    }
+  - |
+    final class Adder {
+        private var isAdding = false
+    }
+    final class Remover {
+        private var failure: String?
+    }
+invalid:
+  - |
+    final class Adder {
+        public private(set) var failure: String?
+        public private(set) var isAdding = false
+    }
+  - |
+    struct Sheet {
+        @State private var isWorking: Bool
+        let title: String
+        @State private var saveError: RequestFailure?
+    }
+  - |
+    actor Pages {
+        private var isLoadingMore = false
+        private var moreFailure: RequestFailure?
+    }

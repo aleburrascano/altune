@@ -1,0 +1,41 @@
+id: one-type-for-action-state-swift
+language: swift
+severity: error
+message: A stored busy flag sits beside a stored failure here, so "busy and failed" can happen. Keep both in one ActionState from AltuneShared, which is idle, running or failed. When the flag means that a dialog is open, name it for that, such as showsRename.
+files:
+  - apps/ios/Altune/**/*.swift
+  - apps/ios/AltuneKit/Sources/**/*.swift
+ignores:
+  - apps/ios/AltuneKit/Sources/AltuneSearch/**
+rule:
+  all:
+    - kind: property_declaration
+    - has:
+        kind: value_binding_pattern
+        regex: ^var$
+    - not:
+        has:
+          kind: computed_property
+    - has:
+        field: name
+        regex: ^is[A-Z][A-Za-z]*ing([A-Z]\w*)?$
+    - any:
+        - has: { kind: boolean_literal }
+        - has:
+            kind: type_annotation
+            regex: ^:\s*Bool$
+    - any:
+        - follows: &failure
+            stopBy: end
+            all:
+              - kind: property_declaration
+              - not:
+                  has:
+                    kind: computed_property
+              - has:
+                  field: name
+                  regex: ([Ff]ailure|[Ee]rror)$
+              - has:
+                  kind: type_annotation
+                  regex: \?$
+        - precedes: *failure

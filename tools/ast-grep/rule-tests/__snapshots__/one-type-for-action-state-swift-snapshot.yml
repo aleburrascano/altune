@@ -1,0 +1,92 @@
+id: one-type-for-action-state-swift
+snapshots:
+  "actor Pages {\n    private var isLoadingMore = false\n    private var moreFailure: RequestFailure?\n}\n":
+    labels:
+    - source: private var isLoadingMore = false
+      style: primary
+      start: 18
+      end: 51
+    - source: var
+      style: secondary
+      start: 26
+      end: 29
+    - source: isLoadingMore
+      style: secondary
+      start: 30
+      end: 43
+    - source: "false"
+      style: secondary
+      start: 46
+      end: 51
+    - source: moreFailure
+      style: secondary
+      start: 68
+      end: 79
+    - source: ": RequestFailure?"
+      style: secondary
+      start: 79
+      end: 96
+    - source: "private var moreFailure: RequestFailure?"
+      style: secondary
+      start: 56
+      end: 96
+  "final class Adder {\n    public private(set) var failure: String?\n    public private(set) var isAdding = false\n}\n":
+    labels:
+    - source: public private(set) var isAdding = false
+      style: primary
+      start: 69
+      end: 109
+    - source: var
+      style: secondary
+      start: 89
+      end: 92
+    - source: isAdding
+      style: secondary
+      start: 93
+      end: 101
+    - source: "false"
+      style: secondary
+      start: 104
+      end: 109
+    - source: failure
+      style: secondary
+      start: 48
+      end: 55
+    - source: ": String?"
+      style: secondary
+      start: 55
+      end: 64
+    - source: "public private(set) var failure: String?"
+      style: secondary
+      start: 24
+      end: 64
+  "struct Sheet {\n    @State private var isWorking: Bool\n    let title: String\n    @State private var saveError: RequestFailure?\n}\n":
+    labels:
+    - source: "@State private var isWorking: Bool"
+      style: primary
+      start: 19
+      end: 53
+    - source: var
+      style: secondary
+      start: 34
+      end: 37
+    - source: isWorking
+      style: secondary
+      start: 38
+      end: 47
+    - source: ": Bool"
+      style: secondary
+      start: 47
+      end: 53
+    - source: saveError
+      style: secondary
+      start: 99
+      end: 108
+    - source: ": RequestFailure?"
+      style: secondary
+      start: 108
+      end: 125
+    - source: "@State private var saveError: RequestFailure?"
+      style: secondary
+      start: 80
+      end: 125
