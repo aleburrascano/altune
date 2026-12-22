@@ -109,6 +109,16 @@ func TestJudge_TheStandingCarriesTheScoredConfidence(t *testing.T) {
 	}
 }
 
+func TestJudge_TheLengthBonusIsMeasuredAgainstTheExpectedLengthNotTheProbedOne(t *testing.T) {
+	file := fetchedFile(matching.VerdictUnknown, nil, 300, 322)
+
+	got := attempts.Judge(file)
+
+	if got.Standing.Confidence != 0.2 {
+		t.Errorf("confidence = %v, want 0.2: 22 s is past the loose allowance of the expected 300 s (21 s), though inside that of the probed 322 s", got.Standing.Confidence)
+	}
+}
+
 func TestStanding_ACleanHoldBeatsAnOtherVersionWhateverTheirConfidence(t *testing.T) {
 	clean := attempts.Standing{Confidence: 0.2}
 	edit := attempts.Standing{Confidence: 0.9, OtherVersion: true}
