@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -164,6 +165,17 @@ func TestRefuseQueued_ATrackThatIsGoneIsLoggedAtInfoAndPublishesNothing(t *testi
 	}
 }
 
+type searchingSource struct {
+	stalledSource
+	searching chan struct{}
+	once      *sync.Once
+}
+
+func (s searchingSource) Find(ctx context.Context, req core.FindRequest) ([]core.AudioCandidate, error) {
+	s.once.Do(func() { close(s.searching) })
+	return s.stalledSource.Find(ctx, req)
+}
+
 type ledgerHonouringItsContext struct{ *memory.Ledger }
 
 func (l ledgerHonouringItsContext) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
@@ -179,13 +191,15 @@ func TestExecute_ATrackDeletedDuringARunThatSpentItsOwnTimeBudgetEndsAsALostLeas
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
 	ledger := memory.NewLedger(track)
 	manual := clocktest.NewManual(downloadtest.FixedNow())
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledgerHonouringItsContext{ledger}, Sources: pipeline.NewSourceRegistry(stalledSource{}), AudioStore: newFakeAudioStore()}, withServiceEvents(published), withServiceTimeout(manual.Timeout()))
+	source := searchingSource{searching: make(chan struct{}), once: &sync.Once{}}
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledgerHonouringItsContext{ledger}, Sources: pipeline.NewSourceRegistry(source), AudioStore: newFakeAudioStore()}, withServiceEvents(published), withServiceTimeout(manual.Timeout()))
 	done := make(chan error, 1)
 
 	go func() {
 		done <- svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: 1, Claim: 1, SchedulerOwned: true})
 	}()
 	manual.BlockUntil(t, 1)
+	<-source.searching
 	ledger.DeleteTrack(track.ID)
 	manual.Advance(pipeline.AcquireTimeout)
 	err := <-done
