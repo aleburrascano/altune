@@ -7,12 +7,18 @@ public final class AlbumSaver {
     public private(set) var isSaving = false
     public private(set) var message: String?
 
-    @ObservationIgnored public var onFinished: (@MainActor @Sendable () async -> Void)?
+    @ObservationIgnored private let onFinished: @MainActor @Sendable () async -> Void
     @ObservationIgnored private let library: any LibraryServer
     @ObservationIgnored private let rows: RowActions
     @ObservationIgnored private let signals: SearchSignals
 
-    init(library: any LibraryServer, rows: RowActions, signals: SearchSignals) {
+    init(
+        library: any LibraryServer,
+        rows: RowActions,
+        signals: SearchSignals,
+        onFinished: @escaping @MainActor @Sendable () async -> Void
+    ) {
+        self.onFinished = onFinished
         self.library = library
         self.rows = rows
         self.signals = signals
@@ -29,7 +35,7 @@ public final class AlbumSaver {
                 await Self.save(batch, to: library, signals: signals, writing), of: unsaved)
         }
         message = SaveAllOutcome(asked: batch.count, added: added.count).text
-        await onFinished?()
+        await onFinished()
         isSaving = false
     }
 

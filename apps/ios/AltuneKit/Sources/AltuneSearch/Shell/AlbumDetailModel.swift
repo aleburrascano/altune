@@ -7,15 +7,17 @@ public final class AlbumDetailModel {
     @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
         feature: feature,
         list: RowList(
-            originID: { [searchID = resolution.target.searchID] in searchID },
+            originID: { [searchID = target.searchID] in searchID },
             isShown: { true },
             readAfterChange: { [weak self] _ in await self?.refresh() }))
-    public let resolution: HitResolution
+    @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
+        target: target, feature: feature, onFound: rows.rowsRead)
     public private(set) var tracks: Loader<HitList>?
     public private(set) var library: Loader<LibraryTrackPage>?
     public let enrichment: EnrichmentModel
     @ObservationIgnored public private(set) lazy var saver: AlbumSaver = AlbumSaver(
-        library: feature.servers.library, rows: rows, signals: feature.signals)
+        library: feature.servers.library, rows: rows, signals: feature.signals,
+        onFinished: { [weak self] in await self?.refresh() })
     public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let detail: any DetailServer
@@ -23,18 +25,17 @@ public final class AlbumDetailModel {
     @ObservationIgnored private let readClock: ReadClock
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let feature: SearchFeature
+    @ObservationIgnored private let target: DetailTarget
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
         signals = feature.signals
         readClock = feature.readClock
         self.feature = feature
-        resolution = HitResolution(target: target, feature: feature)
+        self.target = target
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(
             detail: feature.servers.detail, signals: feature.signals, readClock: feature.readClock)
-        resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
-        saver.onFinished = { [weak self] in await self?.refresh() }
     }
 
     package var unsavedTracks: [Hit] {
@@ -102,10 +103,7 @@ public final class AlbumDetailModel {
         let source = resolution.target.source
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
         if tracks == nil {
-            let loader = Loader.tracks(
-                of: source, hint: hint, from: detail, signals: signals, readClock: readClock)
-            loader.onRead = { [rows] list, asked in rows.rowsRead(list.items, asked: asked) }
-            tracks = loader
+            tracks = Loader.tracks(of: source, hint: hint, in: feature, onRead: rows.rowsRead)
         }
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(

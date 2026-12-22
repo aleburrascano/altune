@@ -163,6 +163,22 @@ public final class RowActions {
         rowsRead(hits.map(\.saveHit), asked: asked)
     }
 
+    package func rowsRead(_ hit: Hit, asked: ReadAsked) {
+        rowsRead([hit], asked: asked)
+    }
+
+    package func rowsRead(_ list: HitList, asked: ReadAsked) {
+        rowsRead(list.items, asked: asked)
+    }
+
+    package func rowsRead(_ content: ArtistContent, asked: ReadAsked) {
+        rowsRead(content.hits, asked: asked)
+    }
+
+    package func rowsRead(_ list: UnreleasedList, asked: ReadAsked) {
+        rowsRead(unreleased: list.items, asked: asked)
+    }
+
     public func isRetry(_ hit: Hit) -> Bool {
         hit.isRetry
     }

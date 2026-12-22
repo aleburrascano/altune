@@ -133,11 +133,8 @@ public final class SearchModel {
             return
         }
         let model = ResultsModel(
-            query: query, search: search, poll: poll, readClock: readClock, signals: signals)
-        model.onRowsRead = { [rows] hits, asked in rows.rowsRead(hits, asked: asked) }
-        model.unreleased.onRead = { [rows] hits, asked in
-            rows.rowsRead(unreleased: hits, asked: asked)
-        }
+            query: query, search: search, poll: poll, readClock: readClock, signals: signals,
+            onRowsRead: rows.rowsRead, onUnreleasedRead: rows.rowsRead(unreleased:asked:))
         results = model
         resultsTask = Task { await model.start() }
     }

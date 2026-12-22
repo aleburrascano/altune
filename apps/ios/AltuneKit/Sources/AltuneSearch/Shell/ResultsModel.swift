@@ -8,7 +8,7 @@ public final class ResultsModel {
     public let query: String
     package private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
-    @ObservationIgnored package var onRowsRead: (@MainActor ([Hit], ReadAsked) -> Void)?
+    @ObservationIgnored private let onRowsRead: @MainActor ([Hit], ReadAsked) -> Void
     public private(set) var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
@@ -26,15 +26,19 @@ public final class ResultsModel {
         search: any SearchServer,
         poll: AcquisitionPoll,
         readClock: ReadClock,
-        signals: SearchSignals = .silent
+        signals: SearchSignals = .silent,
+        onRowsRead: @escaping @MainActor ([Hit], ReadAsked) -> Void = { _, _ in },
+        onUnreleasedRead: @escaping @MainActor ([UnreleasedHit], ReadAsked) -> Void = { _, _ in }
     ) {
         self.query = query
+        self.onRowsRead = onRowsRead
         reads = ReadQueue(readClock: readClock)
         self.search = search
         self.poll = poll
         self.signals = signals
         unreleased = Loader(
-            signals: signals, readClock: readClock, work: .refreshResultsUnreleased, about: nil
+            signals: signals, readClock: readClock, work: .refreshResultsUnreleased, about: nil,
+            onRead: onUnreleasedRead
         ) { (_: [UnreleasedHit]?) async throws(RequestFailure) -> [UnreleasedHit] in
             try await search.unreleased(matching: query)
         }
@@ -144,7 +148,7 @@ public final class ResultsModel {
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
             show(.loaded(loadedPages.adding(page)))
-            onRowsRead?(page.shownHits, asked)
+            onRowsRead(page.shownHits, asked)
             listLoaded()
             morePages = .idle
             finish()
@@ -180,7 +184,7 @@ public final class ResultsModel {
             }
         }
         show(.loaded(loadedPages.refreshed(with: fresh, asked: current.count)))
-        onRowsRead?(fresh.flatMap(\.shownHits), asked)
+        onRowsRead(fresh.flatMap(\.shownHits), asked)
         listLoaded()
         followAcquisitions()
         return nil
@@ -223,7 +227,7 @@ public final class ResultsModel {
         do throws(RequestFailure) {
             let page = try await search.search(NextPage.firstRequest(query: query))
             show(.loaded([page]))
-            onRowsRead?(page.shownHits, asked)
+            onRowsRead(page.shownHits, asked)
             listLoaded()
             followAcquisitions()
             return nil
@@ -286,7 +290,7 @@ extension ResultsModel {
             }
         }
         show(.loaded(loadedPages.refreshed(with: updated, asked: current.count)))
-        onRowsRead?(read, asked)
+        onRowsRead(read, asked)
         listLoaded()
         return nil
     }

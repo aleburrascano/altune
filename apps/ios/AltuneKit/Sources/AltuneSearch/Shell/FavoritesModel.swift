@@ -8,12 +8,23 @@ public final class FavoritesModel {
     private var asked: Load<FavoriteList> = .loading
     public private(set) var refreshFailure: String?
 
-    @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
+    @ObservationIgnored private var removed: @MainActor @Sendable () async -> Void = {}
     @ObservationIgnored private let marks: FavoriteMarks
     @ObservationIgnored private let signals: SearchSignals
     init(marks: FavoriteMarks, signals: SearchSignals) {
         self.marks = marks
         self.signals = signals
+    }
+
+    public var onRemoved: (@MainActor @Sendable () async -> Void)? {
+        get { removed }
+        set {
+            guard let newValue else {
+                removed = {}
+                return
+            }
+            removed = newValue
+        }
     }
 
     public var removeFailure: String? {
@@ -54,7 +65,7 @@ public final class FavoritesModel {
         guard failure == nil else { return }
         let unread = await pull()
         refreshFailure = FailureMessage.refresh(after: unread, shown: refreshFailure)
-        await onRemoved?()
+        await removed()
     }
 
     private func pull() async -> RequestFailure? {

@@ -5,10 +5,11 @@ import Observation
 @Observable
 public final class Loader<Value: Sendable> {
     package typealias NextRead = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
+    package typealias ReadSink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
 
     public private(set) var state: Load<Value> = .loading
     public private(set) var more = MorePages.idle
-    @ObservationIgnored package var onRead: (@MainActor (Value, ReadAsked) -> Void)?
+    @ObservationIgnored private let onRead: ReadSink
 
     @ObservationIgnored private let fetch:
         @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value
@@ -23,9 +24,11 @@ public final class Loader<Value: Sendable> {
         readClock: ReadClock,
         work: SearchWork,
         about: String?,
+        onRead: @escaping ReadSink = { _, _ in },
         _ fetch: @escaping @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value,
         more fetchMore: @escaping NextRead = { _ in nil }
     ) {
+        self.onRead = onRead
         self.signals = signals
         reads = ReadQueue(readClock: readClock)
         self.work = work
@@ -71,7 +74,7 @@ public final class Loader<Value: Sendable> {
         do throws(RequestFailure) {
             let value = try await fetch(state.value)
             state = .loaded(value)
-            onRead?(value, asked)
+            onRead(value, asked)
             return nil
         } catch {
             if state.reports(error) { signals.report(work, about: about, error) }
@@ -86,7 +89,7 @@ public final class Loader<Value: Sendable> {
             more = .idle
             guard let value else { return }
             state = .loaded(value)
-            onRead?(value, asked)
+            onRead(value, asked)
         } catch {
             more = more.after(error)
         }
@@ -102,13 +105,13 @@ extension Loader where Value == HitList {
     static func tracks(
         of source: HitSource,
         hint: AlbumHint,
-        from detail: any DetailServer,
-        signals: SearchSignals,
-        readClock: ReadClock
+        in feature: SearchFeature,
+        onRead: @escaping ReadSink
     ) -> Loader<HitList> {
-        Loader(
-            signals: signals, readClock: readClock, work: .refreshAlbumTracks,
-            about: source.reference
+        let detail = feature.servers.detail
+        return Loader(
+            signals: feature.signals, readClock: feature.readClock, work: .refreshAlbumTracks,
+            about: source.reference, onRead: onRead
         ) { (_: HitList?) async throws(RequestFailure) -> HitList in
             try await detail.albumTracks(of: source, hint: hint)
         }

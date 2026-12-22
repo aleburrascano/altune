@@ -12,10 +12,15 @@ public final class HitResolution {
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored package var onFound: (@MainActor (Hit, ReadAsked) -> Void)?
+    @ObservationIgnored private let onFound: @MainActor (Hit, ReadAsked) -> Void
 
-    init(target: DetailTarget, feature: SearchFeature) {
+    init(
+        target: DetailTarget,
+        feature: SearchFeature,
+        onFound: @escaping @MainActor (Hit, ReadAsked) -> Void = { _, _ in }
+    ) {
         self.target = target
+        self.onFound = onFound
         search = feature.servers.search
         signals = feature.signals
         reads = ReadQueue(readClock: feature.readClock)
@@ -61,7 +66,7 @@ public final class HitResolution {
             let page = try await search.search(request)
             let found = target.found(in: page)
             phase = phase.after(found)
-            if let found { onFound?(found, asked) }
+            if let found { onFound(found, asked) }
             return nil
         } catch {
             if phase.reports(error) {

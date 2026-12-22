@@ -7,37 +7,37 @@ public final class TrackDetailModel {
     @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
         feature: feature,
         list: RowList(
-            originID: { [searchID = resolution.target.searchID] in searchID },
+            originID: { [searchID = target.searchID] in searchID },
             isShown: { true },
             readAfterChange: { [weak self] _ in await self?.refresh() }))
-    public let resolution: HitResolution
-    public let related: Loader<HitList>
+    @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
+        target: target, feature: feature, onFound: rows.rowsRead)
+    @ObservationIgnored public private(set) lazy var related: Loader<HitList> = Loader(
+        signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
+        about: target.source.reference, onRead: rows.rowsRead
+    ) { [detail, source = target.source] (_: HitList?) async throws(RequestFailure) -> HitList in
+        try await detail.relatedTracks(of: source)
+    }
     public let enrichment: EnrichmentModel
     public let wrongAlbum: WrongAlbumModel
     public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let feature: SearchFeature
+    @ObservationIgnored private let target: DetailTarget
+    @ObservationIgnored private let detail: any DetailServer
 
     init(target: DetailTarget, feature: SearchFeature) {
         let detail = feature.servers.detail
-        let source = target.source
+        self.detail = detail
         self.feature = feature
-        resolution = HitResolution(target: target, feature: feature)
-        related = Loader(
-            signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
-            about: source.reference
-        ) { (_: HitList?) async throws(RequestFailure) -> HitList in
-            try await detail.relatedTracks(of: source)
-        }
+        self.target = target
         enrichment = EnrichmentModel(
             detail: detail, signals: feature.signals, readClock: feature.readClock)
         wrongAlbum = WrongAlbumModel(
             detail: detail, clock: feature.clock, readClock: feature.readClock,
             eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
-        resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
-        related.onRead = { [rows] list, asked in rows.rowsRead(list.items, asked: asked) }
     }
 
     public var relatedView: ListView {

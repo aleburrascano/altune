@@ -7,11 +7,17 @@ public final class ArtistDetailModel {
     @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
         feature: feature,
         list: RowList(
-            originID: { [searchID = resolution.target.searchID] in searchID },
+            originID: { [searchID = target.searchID] in searchID },
             isShown: { true },
             readAfterChange: { [weak self] _ in await self?.refresh() }))
-    public let resolution: HitResolution
-    public let content: Loader<ArtistContent>
+    @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
+        target: target, feature: feature, onFound: rows.rowsRead)
+    @ObservationIgnored public private(set) lazy var content: Loader<ArtistContent> = Loader(
+        signals: signals, readClock: readClock, work: .refreshArtistContent,
+        about: source.reference, onRead: rows.rowsRead
+    ) { [detail, source] (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
+        try await detail.artistContent(of: source)
+    }
     public private(set) var unreleased: Loader<UnreleasedList>?
     public private(set) var library: Loader<LibraryTrackPage>?
     public private(set) var refreshFailure: String?
@@ -21,6 +27,7 @@ public final class ArtistDetailModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let readClock: ReadClock
     @ObservationIgnored private let feature: SearchFeature
+    @ObservationIgnored private let target: DetailTarget
 
     init(target: DetailTarget, feature: SearchFeature) {
         let detail = feature.servers.detail
@@ -30,15 +37,7 @@ public final class ArtistDetailModel {
         signals = feature.signals
         readClock = feature.readClock
         self.feature = feature
-        resolution = HitResolution(target: target, feature: feature)
-        content = Loader(
-            signals: feature.signals, readClock: feature.readClock, work: .refreshArtistContent,
-            about: source.reference
-        ) { (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
-            try await detail.artistContent(of: source)
-        }
-        resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
-        content.onRead = { [rows] found, asked in rows.rowsRead(found.hits, asked: asked) }
+        self.target = target
     }
 
     public var topTracks: ListView {
@@ -98,16 +97,12 @@ public final class ArtistDetailModel {
         let source = source
         let name = hit.title
         if unreleased == nil {
-            let loader = Loader(
+            unreleased = Loader(
                 signals: signals, readClock: readClock, work: .refreshArtistUnreleased,
-                about: source.reference
+                about: source.reference, onRead: rows.rowsRead
             ) { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
-            loader.onRead = { [rows] list, asked in
-                rows.rowsRead(unreleased: list.items, asked: asked)
-            }
-            unreleased = loader
         }
         if library == nil, let identityKey = hit.identityKey {
             library = .libraryTracks(
