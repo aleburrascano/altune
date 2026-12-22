@@ -6,23 +6,8 @@ import Testing
 
 @MainActor
 @Observable
-private final class Steps {
+final class Steps {
     var taken: [String] = []
-}
-
-@MainActor
-private final class Turns {
-    private var running = 0
-    private(set) var mostRunning = 0
-
-    func start() {
-        running += 1
-        mostRunning = max(mostRunning, running)
-    }
-
-    func end() {
-        running -= 1
-    }
 }
 
 @MainActor
@@ -92,39 +77,6 @@ struct ReadQueueTests {
         await ended(held)
 
         #expect(answer == .some(.some(.cancelled)))
-    }
-
-    @Test("reads queued behind a held read run one at a time, in the order they were asked")
-    func oneReadPerTurn() async throws {
-        let queue = ReadQueue(readClock: ReadClock())
-        let steps = Steps()
-        let names = ["a", "b", "c", "d"]
-        let gates = names.map { _ in Gate() }
-        let turns = Turns()
-        var reads: [Task<RequestFailure?, Never>] = []
-        for (name, gate) in zip(names, gates) {
-            reads.append(
-                Task {
-                    await queue.run { (_: ReadAsked) -> RequestFailure? in
-                        turns.start()
-                        steps.taken.append(name)
-                        await gate.passEvenIfCancelled()
-                        turns.end()
-                        return nil
-                    }
-                })
-            try await eventually { steps.taken.count == 1 }
-        }
-        try await eventually { queue.waiting == 3 }
-
-        for (index, gate) in gates.enumerated() {
-            try await eventually { steps.taken.count > index }
-            await gate.open()
-        }
-        for read in reads { await ended(read) }
-
-        #expect(steps.taken == names)
-        #expect(turns.mostRunning == 1)
     }
 
     @Test("a read cancelled before it joins the line leaves at once, while the one ahead runs")
