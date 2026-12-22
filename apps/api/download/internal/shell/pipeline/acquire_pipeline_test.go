@@ -12,7 +12,9 @@ import (
 	"altune/api/shared/music"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -219,13 +221,18 @@ func TestExecuteAndReplace_ATrackDeletedBeforeTheRunReadsItEndsAsALostLeaseAndPu
 	}
 	for kind, run := range runs {
 		t.Run(kind, func(t *testing.T) {
+			logs := logging.CaptureText(t, slog.LevelInfo)
 			published, searcher := downloadtest.NewRecordingPublisher(), &downloadtest.FakeAudioSearcher{}
 			svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: fakeRegistry(searcher), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
+			gone := ids.NewTrackId()
 
-			err := run(svc, t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId()})
+			err := run(svc, t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: gone})
 
 			if !errors.Is(err, core.ErrLeaseLost) || searcher.Searched || len(published.ByType) != 0 {
 				t.Errorf("run = %v after %d searches and events %v, want ErrLeaseLost and nothing done for a deleted track", err, len(searcher.Requests), published.ByType)
+			}
+			if logged := logs.String(); strings.Contains(logged, "level=WARN") || !strings.Contains(logged, "level=INFO msg=acquire_track_not_found track_id="+gone.String()) {
+				t.Errorf("logged %q, want the missing track at info: the job's end warns once for it", logged)
 			}
 		})
 	}

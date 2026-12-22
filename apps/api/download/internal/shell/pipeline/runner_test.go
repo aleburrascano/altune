@@ -585,6 +585,21 @@ func TestRunner_ATrackDeletedBeforeItsAttemptIsNotedEndsAsALostLease(t *testing.
 	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
 }
 
+func TestRunner_AnUpgradeOfATrackDeletedBeforeTheRunReadsItIsNotedAtInfo(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelInfo)
+	w := seed(t, core.GradeD)
+	w.tracks.DeleteTrack(w.trackId)
+
+	err := w.runner(pipeline.RunnerConfig{MaxTries: 1}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+	if !errors.Is(err, core.ErrLeaseLost) {
+		t.Errorf("ExecuteUpgrade = %v, want ErrLeaseLost", err)
+	}
+	if logged := logs.String(); strings.Contains(logged, "level=WARN") || !strings.Contains(logged, "level=INFO msg=acquisition.upgrade_track_not_found track_id="+w.trackId.String()) {
+		t.Errorf("logged %q, want the missing track at info: the job's end warns once for it", logged)
+	}
+}
+
 func TestRunner_ARunWithNoBetterSourceIsKeptUnlessItsTrackWasDeleted(t *testing.T) {
 	cases := map[string]struct {
 		deleted bool
