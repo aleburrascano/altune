@@ -165,6 +165,10 @@ func (l *Ledger) Fail(_ context.Context, claim core.TrackClaim, reason string) e
 	})
 }
 
+func (l *Ledger) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	return l.Fail(ctx, claim, string(music.FailureAcquisitionRefused))
+}
+
 func (l *Ledger) RevertAt(_ context.Context, snapshot core.TrackSnapshot) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

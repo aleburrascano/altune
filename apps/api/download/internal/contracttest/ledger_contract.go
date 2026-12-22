@@ -111,6 +111,7 @@ func contractAWriteToATrackThatNeverExistedIsNotFound(t *testing.T, l LedgerUnde
 	for write, err := range map[string]error{
 		"Complete": l.Complete(ctx, claim, core.Completion{AudioRef: contractAudioRef}),
 		"Fail":     l.Fail(ctx, claim, "no_match_found"),
+		"Refuse":   l.Refuse(ctx, claim),
 		"RevertAt": l.RevertAt(ctx, unknown),
 	} {
 		if !errors.Is(err, core.ErrTrackNotFound) {

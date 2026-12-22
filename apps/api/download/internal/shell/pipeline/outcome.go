@@ -147,8 +147,10 @@ const (
 )
 
 func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob, reason string) failResult {
-	trackId := job.TrackID
-	err := o.ledger.Fail(ctx, job.TrackClaim(), reason)
+	return failResultOf(ctx, job.TrackID, o.ledger.Fail(ctx, job.TrackClaim(), reason))
+}
+
+func failResultOf(ctx context.Context, trackId ids.TrackId, err error) failResult {
 	switch {
 	case err == nil:
 		return failPersisted
@@ -172,7 +174,7 @@ func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob,
 func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJob) error {
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	switch o.failTrack(settleCtx, job, string(music.FailureAcquisitionRefused)) {
+	switch failResultOf(settleCtx, job.TrackID, o.ledger.Refuse(settleCtx, job.TrackClaim())) {
 	case failNotPersisted:
 		return fmt.Errorf("%w: %w: the refusal was not written", ErrAcquisitionRetryable, ErrLibraryUnavailable)
 	case failAlreadySettled, failLeaseLost:

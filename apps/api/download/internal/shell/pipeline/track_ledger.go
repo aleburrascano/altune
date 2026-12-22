@@ -78,6 +78,13 @@ func (l *TrackLedger) Fail(ctx context.Context, claim core.TrackClaim, reason st
 	return nil
 }
 
+func (l *TrackLedger) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	if err := l.library.Refuse(ctx, claim); err != nil {
+		return fmt.Errorf("refuse track: %w", err)
+	}
+	return nil
+}
+
 func (l *TrackLedger) RevertAt(ctx context.Context, snapshot core.TrackSnapshot) error {
 	if err := l.library.RevertAt(ctx, snapshot); err != nil {
 		return fmt.Errorf("revert track: %w", err)

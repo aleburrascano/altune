@@ -43,6 +43,7 @@ type LibraryTracks interface {
 	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error)
 	Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error
 	Fail(ctx context.Context, claim core.TrackClaim, reason string) error
+	Refuse(ctx context.Context, claim core.TrackClaim) error
 	RevertAt(ctx context.Context, track core.TrackSnapshot) error
 }
 

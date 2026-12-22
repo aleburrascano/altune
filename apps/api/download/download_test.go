@@ -2235,6 +2235,10 @@ func (l *libraryThatCannotRead) Get(context.Context, ids.TrackId, ids.UserId) (*
 	return nil, errors.New("connection reset")
 }
 
+func (l *libraryThatCannotRead) Fail(context.Context, core.TrackClaim, string) error {
+	return errors.New("get track: connection reset")
+}
+
 func (l *libraryThatCannotRead) count() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -2288,14 +2292,14 @@ type libraryPanickingOnReads struct {
 	failsPanic bool
 }
 
-func (l *libraryPanickingOnReads) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
+func (l *libraryPanickingOnReads) Refuse(ctx context.Context, claim core.TrackClaim) error {
 	l.mu.Lock()
 	panicking := l.failsPanic
 	l.mu.Unlock()
 	if panicking {
 		panic("library write broke")
 	}
-	return l.TrackLibrary.Fail(ctx, claim, reason)
+	return l.TrackLibrary.Refuse(ctx, claim)
 }
 
 func (l *libraryPanickingOnReads) panicOnFail(panics bool) {

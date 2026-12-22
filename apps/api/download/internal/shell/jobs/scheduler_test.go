@@ -89,6 +89,11 @@ func (r *panicLedger) Fail(ctx context.Context, claim core.TrackClaim, reason st
 	return r.emptyLedger.Fail(ctx, claim, reason)
 }
 
+func (r *panicLedger) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	r.enter()
+	return r.emptyLedger.Refuse(ctx, claim)
+}
+
 func (r *panicLedger) RevertAt(ctx context.Context, track core.TrackSnapshot) error {
 	r.enter()
 	return r.emptyLedger.RevertAt(ctx, track)

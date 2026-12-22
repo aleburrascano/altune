@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -28,6 +29,8 @@ const ledgerCASAttempts = 5
 type fakeStore struct {
 	tracks    map[librarydoor.TrackId]*librarydoor.Track
 	updates   []int
+	refusals  []int
+	refuseErr error
 	gets      int
 	conflicts int
 	alongside database.TxWork
@@ -108,6 +111,11 @@ func (s *fakeStore) Update(_ context.Context, track *librarydoor.Track, expected
 
 func (s *fakeStore) Requeue(context.Context, librarydoor.TrackId) error {
 	return nil
+}
+
+func (s *fakeStore) RefuseAcquisition(_ context.Context, _ librarydoor.TrackId, _ ids.UserId, fence int) error {
+	s.refusals = append(s.refusals, fence)
+	return s.refuseErr
 }
 
 func (s *fakeStore) RequeueStep([]librarydoor.TrackId) database.TxWork {
@@ -1269,5 +1277,34 @@ func TestCompleteByAnotherOwnerIsNotFound(t *testing.T) {
 
 	if !errors.Is(err, download.ErrTrackNotFound) {
 		t.Fatalf("Complete = %v, want ErrTrackNotFound", err)
+	}
+}
+
+type unreadableStore struct{ *fakeStore }
+
+func (unreadableStore) GetByID(context.Context, librarydoor.TrackId, ids.UserId) (*librarydoor.Track, error) {
+	return nil, errors.New("connection reset")
+}
+
+func TestTrackLedger_ARefusalIsWrittenUnderTheClaimWithoutReadingTheTrack(t *testing.T) {
+	store := unreadableStore{newFakeStore()}
+	ledger := newLibraryTracks(store)
+
+	err := ledger.Refuse(t.Context(), download.TrackClaim{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Number: 3})
+
+	if err != nil || !slices.Equal(store.refusals, []int{3}) {
+		t.Errorf("Refuse = %v with refusals %v, want nil and one refusal under claim 3", err, store.refusals)
+	}
+}
+
+func TestTrackLedger_ARefusalANewerClaimSupersedesIsLeaseLost(t *testing.T) {
+	store := newFakeStore()
+	store.refuseErr = librarydoor.ErrTrackFenceSuperseded
+	ledger := newLibraryTracks(store)
+
+	err := ledger.Refuse(t.Context(), download.TrackClaim{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Number: 3})
+
+	if !errors.Is(err, download.ErrLeaseLost) {
+		t.Errorf("Refuse = %v, want ErrLeaseLost", err)
 	}
 }
