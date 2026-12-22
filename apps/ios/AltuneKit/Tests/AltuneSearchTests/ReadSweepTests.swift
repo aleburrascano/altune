@@ -125,6 +125,6 @@ struct ReadSweepTests {
         await model.refresh()
         model.stopPolling()
 
-        #expect(model.related.state == .failed(.refused(.server)))
+        #expect(model.relatedView == .error("Couldn't load. The server had a problem. Try again."))
     }
 }

@@ -77,14 +77,14 @@ struct DetailModelTests {
         #expect(
             model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
         )
-        #expect(model.related.state == .loading)
+        #expect(model.relatedView == .loading)
 
         await answer(with: [wanted])
         await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
         await model.retryLoad()
 
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.related.state == .loaded(HitList(items: [Fixture.track("t2")])))
+        #expect(model.relatedView == .items([Fixture.track("t2")]))
         model.stopPolling()
     }
 
@@ -216,7 +216,8 @@ extension DetailModelTests {
 
         await model.load()
 
-        #expect(model.library?.state == .loaded(owned))
+        #expect(model.library?.view.shownCount == "1 song in your library")
+        #expect(model.library?.view.shownIDs == ["u1"])
         #expect(await rig.detail.log.calls.contains(.library(.album(identityKey: "identity-a1"))))
     }
 
@@ -247,7 +248,8 @@ extension DetailModelTests {
 
         await model.load()
 
-        #expect(model.library?.state == .failed(.refused(.server)))
+        #expect(
+            model.library?.view == .failed("Couldn't load. The server had a problem. Try again."))
         #expect(model.tracksView == .items(tracks))
     }
 
@@ -356,7 +358,8 @@ extension DetailModelTests {
 
         await model.load()
 
-        #expect(model.unreleased?.state == .loaded(UnreleasedList(items: [leak], isPending: false)))
+        #expect(model.unreleasedRail.map(\.id) == ["leak-1"])
+        #expect(model.unreleasedTotal == 1)
         #expect(model.unreleasedRailState == .shown)
         let calls = await rig.detail.log.calls
         #expect(calls.contains(.library(.artist(identityKey: "identity-r1"))))
@@ -372,7 +375,7 @@ extension DetailModelTests {
 
         await model.load()
 
-        #expect(model.unreleased?.state == .failed(.refused(.server)))
+        #expect(model.unreleasedRailState == .unavailable)
         #expect(model.resolution.phase == .ready(artist))
     }
 

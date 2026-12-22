@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTestSupport
 import Testing
@@ -6,44 +7,47 @@ import Testing
 private actor Reads {
     let calls = CallLog<Int>()
     private let gates: [Gate?]
-    private let answers: [Result<String, RequestFailure>]
+    private let answers: [Result<[UnreleasedHit], RequestFailure>]
+    private let stopsWhenCancelled: Bool
     private var made = 0
 
-    init(gates: [Gate?], answers: [Result<String, RequestFailure>]) {
+    init(
+        gates: [Gate?],
+        answers: [Result<[UnreleasedHit], RequestFailure>],
+        stopsWhenCancelled: Bool = false
+    ) {
         self.gates = gates
         self.answers = answers
+        self.stopsWhenCancelled = stopsWhenCancelled
     }
 
-    func next() async -> Result<String, RequestFailure> {
+    func next() async -> Result<[UnreleasedHit], RequestFailure> {
         let index = made
         made += 1
         await calls.record(index)
         if index < gates.count, let gate = gates[index] { await gate.pass() }
+        if stopsWhenCancelled, Task.isCancelled { return .failure(.cancelled) }
         return answers[min(index, answers.count - 1)]
     }
+}
+
+private func leak(_ title: String) -> UnreleasedHit {
+    UnreleasedHit(identityKey: IdentityKey(title), title: title)
 }
 
 @MainActor
 @Suite("A loader read again while a read runs ends on the newest answer", .timeLimit(.minutes(1)))
 struct LoaderTests {
-    private func loader(_ reads: Reads) -> Loader<String> {
-        Loader<String>(
-            signals: SearchSignals(), readClock: ReadClock(), work: .refreshArtistUnreleased,
-            about: nil
-        ) { (_: String?) async throws(RequestFailure) -> String in
-            try await reads.next().get()
-        }
+    let rig = Rig()
+
+    private func search(_ reads: Reads) async -> SearchModel {
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
+        await rig.search.onUnreleased { _ in await reads.next() }
+        return rig.searchModel()
     }
 
-    private func cancellable(_ reads: Reads) -> Loader<String> {
-        Loader<String>(
-            signals: SearchSignals(), readClock: ReadClock(), work: .refreshArtistUnreleased,
-            about: nil
-        ) { (_: String?) async throws(RequestFailure) -> String in
-            let answer = await reads.next()
-            if Task.isCancelled { throw .cancelled }
-            return try answer.get()
-        }
+    private func shown(_ results: ResultsModel) -> [String]? {
+        results.unreleasedView(isPreview: false).shownTitles
     }
 
     @Test(
@@ -51,88 +55,111 @@ struct LoaderTests {
     )
     func firstCallerCancelled() async throws {
         let first = Gate()
-        let reads = Reads(gates: [first], answers: [.success("old"), .success("new")])
-        let loader = cancellable(reads)
+        let reads = Reads(
+            gates: [nil, first],
+            answers: [.success([leak("shown")]), .success([leak("old")]), .success([leak("new")])],
+            stopsWhenCancelled: true)
+        let model = await search(reads)
+        await model.submit("daft")
+        let results = try #require(model.results)
 
-        let loading = Task { await loader.load() }
-        try await reads.calls.waitForCalls(1)
-        let again = started { await loader.refresh() }
+        let loading = Task { await results.unreleased.load() }
+        try await reads.calls.waitForCalls(2)
+        let again = started { await results.unreleased.load() }
         loading.cancel()
         await loading.finished()
-        let failure = await again.finished()
+        await again.finished()
 
-        #expect(loader.state == .loaded("new"))
-        #expect(failure == nil)
+        #expect(shown(results) == ["new"])
+        #expect(await reads.calls.calls == [0, 1, 2])
     }
 
-    @Test("a load cancelled while it waits for its turn leaves the shown value as it was")
+    @Test("a load cancelled while it waits for its turn leaves the shown list as it was")
     func cancelledLoadKeepsTheValue() async throws {
         let held = Gate()
-        let reads = Reads(gates: [nil, held], answers: [.success("old")])
-        let loader = loader(reads)
-        await loader.load()
+        let reads = Reads(gates: [nil, held], answers: [.success([leak("old")])])
+        let model = await search(reads)
+        await model.submit("daft")
+        let results = try #require(model.results)
 
-        let pulling = Task { await loader.refresh() }
+        let pulling = Task { await model.refresh() }
         try await reads.calls.waitForCalls(2)
-        let loading = Task { await loader.load() }
-        try await eventually { loader.state == .loading }
+        let loading = Task { await results.unreleased.load() }
+        try await eventually {
+            results.unreleasedView(isPreview: false) == .loading("Looking for unreleased songs…")
+        }
         loading.cancel()
         await ended(loading)
 
-        #expect(loader.state.value == "old")
+        #expect(shown(results) == ["old"])
         await held.open()
         await ended(pulling)
     }
 
-    @Test("a second read again while the first runs waits, so an older answer never lands last")
+    @Test("a second read while a look again runs waits, so an older answer never lands last")
     func overlappingReadsEndOnTheNewest() async throws {
         let first = Gate()
         let second = Gate()
         let reads = Reads(
             gates: [nil, first, second],
-            answers: [.success("loaded"), .success("old"), .success("new")])
-        let loader = loader(reads)
-        await loader.load()
+            answers: [.success([leak("loaded")]), .success([leak("old")]), .success([leak("new")])])
+        let model = await search(reads)
+        await model.submit("daft")
+        let results = try #require(model.results)
 
-        let older = Task { await loader.refresh() }
+        let older = Task { await model.refresh() }
         try await reads.calls.waitForCalls(2)
-        let newer = Task { await loader.refresh() }
+        let newer = started { await results.unreleased.load() }
         await second.open()
         await first.open()
-        let failures = [await older.finished(), await newer.finished()]
+        await older.finished()
+        await newer.finished()
 
-        #expect(loader.value == "new")
-        #expect(failures == [nil, nil])
+        #expect(shown(results) == ["new"])
+        #expect(results.refreshFailure == nil)
     }
 
     @Test(
         "a read again while the first load runs waits for it, even when that load answers or fails last",
-        arguments: [Result<String, RequestFailure>.success("old"), .failure(.timedOut)])
-    func readAgainDuringTheFirstLoad(first answer: Result<String, RequestFailure>) async throws {
+        arguments: [
+            Result<[UnreleasedHit], RequestFailure>.success([leak("old")]), .failure(.timedOut),
+        ])
+    func readAgainDuringTheFirstLoad(first answer: Result<[UnreleasedHit], RequestFailure>)
+        async throws
+    {
         let first = Gate()
-        let reads = Reads(gates: [first], answers: [answer, .success("new")])
-        let loader = loader(reads)
+        let reads = Reads(gates: [first], answers: [answer, .success([leak("new")])])
+        let model = await search(reads)
 
-        let loading = Task { await loader.load() }
+        let submitting = Task { await model.submit("daft") }
         try await reads.calls.waitForCalls(1)
-        let again = Task { await loader.refresh() }
+        let results = try #require(model.results)
+        let again = started { await results.unreleased.load() }
         await first.open()
-        await loading.finished()
-        let failure = await again.finished()
+        await submitting.finished()
+        await again.finished()
 
-        #expect(loader.state == .loaded("new"))
-        #expect(failure == nil)
+        #expect(shown(results) == ["new"])
     }
 
-    @Test("a loader that has a value does not read again when it is asked to load if needed")
+    @Test("a page whose list is shown does not read it again when it loads again")
     func loadIfNeededKeepsTheValue() async throws {
-        let reads = Reads(gates: [], answers: [.success("loaded"), .success("again")])
-        let loader = loader(reads)
-        await ended { await loader.loadIfNeeded() }
+        let track = Fixture.track("t1")
+        await rig.search.onSearch { _ in Fixture.page([track]) }
+        await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
+        let model = rig.feature.makeTrackDetail(try #require(DetailTarget(hit: track)))
+        await ended { await model.load() }
+        model.stopPolling()
+        await rig.detail.set(related: .success(HitList(items: [Fixture.track("t3")])))
 
-        await ended { await loader.loadIfNeeded() }
+        await ended { await model.load() }
+        model.stopPolling()
 
-        #expect(await reads.calls.calls == [0])
-        #expect(loader.state == .loaded("loaded"))
+        let related = await rig.detail.log.count(matching: {
+            if case .related = $0 { return true }
+            return false
+        })
+        #expect(related == 1)
+        #expect(model.relatedView == .items([Fixture.track("t2")]))
     }
 }

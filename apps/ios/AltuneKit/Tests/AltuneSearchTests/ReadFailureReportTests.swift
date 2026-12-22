@@ -90,7 +90,7 @@ struct ReadFailureReportTests {
 
         await ended { await model.load() }
 
-        #expect(model.related.value == nil)
+        #expect(model.relatedView == .error("Couldn't load. You seem to be offline. Try again."))
         #expect(count(.refreshRelated) == 0)
     }
 

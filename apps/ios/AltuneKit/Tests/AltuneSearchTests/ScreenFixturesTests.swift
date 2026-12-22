@@ -29,7 +29,9 @@ struct ScreenFixturesTests {
         #expect(results.firstPage?.topResult?.title == ScreenFixtures.artistName)
         #expect(results.firstPage?.sections.map(\.kind) == [.album, .track, .artist])
         #expect(results.firstPage?.sections[1].seeAllFilter == .track)
-        #expect(results.unreleased.value?.count == 2)
+        #expect(
+            results.unreleasedView(isPreview: false).shownTitles
+                == [ScreenFixtures.unreleasedTitle, "Studio Sketch"])
     }
 
     @Test("every album, track and artist of the fixture opens its own page")

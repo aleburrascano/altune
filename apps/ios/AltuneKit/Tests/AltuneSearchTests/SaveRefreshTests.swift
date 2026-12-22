@@ -78,7 +78,7 @@ struct SaveRefreshTests {
         await model.rows.save(model.rows.unreleasedRow(leak).saveHit)
         results.stopPolling()
 
-        #expect(results.unreleased.value == [owned])
+        #expect(results.unreleasedView(isPreview: false) == .rows([owned]))
         #expect(model.rows.unreleasedRow(owned).card == .saving)
     }
 

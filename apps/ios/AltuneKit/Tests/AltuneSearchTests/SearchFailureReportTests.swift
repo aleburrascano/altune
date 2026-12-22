@@ -115,6 +115,6 @@ struct SearchFailureReportTests {
 
         #expect(seen.reports == [.refreshRelated])
         #expect(seen.reportedAbout == ["deezer:t1"])
-        #expect(model.related.value?.items.map(\.title) == ["Song t2"])
+        #expect(model.relatedView == .items([Fixture.track("t2")]))
     }
 }

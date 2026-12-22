@@ -23,15 +23,15 @@ struct LibraryPagingTests {
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
         let library = try #require(model.library)
-        let first = library.value?.items.count
-        let hadMore = library.hasMore
+        let first = library.view.shownIDs?.count
+        let hadMore = library.showsLoadMore
 
         await library.loadMore()
 
         #expect(first == 100)
         #expect(hadMore)
-        #expect(library.value?.items == tracks)
-        #expect(!library.hasMore)
+        #expect(library.view.shownIDs == tracks.map(\.id))
+        #expect(!library.showsLoadMore)
     }
 
     @Test(
@@ -131,7 +131,7 @@ struct LibraryPagingTests {
         await rig.detail.set(library: .failure(.offline))
 
         await library.loadMore()
-        let shownCount = library.value?.items.count
+        let shownCount = library.view.shownIDs?.count
 
         #expect(library.more.failure != nil)
         #expect(shownCount == 100)
@@ -163,7 +163,7 @@ struct LibraryPagingTests {
 
         #expect(library.more == .idle)
         #expect(!library.showsLoadMore)
-        #expect(library.value?.items == Self.tracks(100))
+        #expect(library.view.shownIDs == Self.ids(100))
         #expect(await rig.detail.log.calls.count == asked + 1)
     }
 
@@ -195,7 +195,7 @@ extension LibraryPagingTests {
         await ended(tapping)
 
         #expect(await libraryReads() == asked + 1)
-        #expect(library.value?.items == Self.tracks(200))
+        #expect(library.view.shownIDs == Self.ids(200))
     }
 
     @Test(
@@ -216,7 +216,7 @@ extension LibraryPagingTests {
         await ended(tapping)
 
         #expect(await libraryReads() == asked + 1)
-        #expect(library.value?.items == Self.tracks(100))
+        #expect(library.view.shownIDs == Self.ids(100))
     }
 
     @Test("a load more asked while nothing is shown sends nothing, even once the first page shows")
@@ -237,7 +237,7 @@ extension LibraryPagingTests {
         await ended(tapping)
 
         #expect(await libraryReads() == 1)
-        #expect(library.value?.items == Self.tracks(100))
+        #expect(library.view.shownIDs == Self.ids(100))
     }
 
     @Test("a look again after load more rereads every shown row, so none drop off")
@@ -247,8 +247,8 @@ extension LibraryPagingTests {
 
         await ended { await library.refresh() }
 
-        #expect(library.value?.items == Self.tracks(200))
-        #expect(library.hasMore)
+        #expect(library.view.shownIDs == Self.ids(200))
+        #expect(library.showsLoadMore)
     }
 
     @Test(
@@ -261,11 +261,14 @@ extension LibraryPagingTests {
         await rig.detail.set(library: .success(Self.page(total)))
 
         await ended { await library.refresh() }
+        let failure = library.more.failure
+        let showed = library.showsLoadMore
+        let asked = await libraryReads()
+        await ended { await library.loadMore() }
 
-        #expect(library.hasMore == nextPageLeft)
-        #expect((library.more.failure != nil) == nextPageLeft)
-        #expect(library.showsLoadMore == nextPageLeft)
-        #expect(library.more.canLoad(after: library.value) == nextPageLeft)
+        #expect((failure != nil) == nextPageLeft)
+        #expect(showed == nextPageLeft)
+        #expect(await libraryReads() == asked + (nextPageLeft ? 1 : 0))
     }
 
     @Test("a library load more cancelled while it waits for its turn leaves load more as it was")
@@ -284,10 +287,11 @@ extension LibraryPagingTests {
         let more = library.more
         await gate.open()
         await ended(looking)
+        let readsBefore = await libraryReads()
+        await ended { await library.loadMore() }
 
         #expect(more == .idle)
-        #expect(library.showsLoadMore)
-        #expect(library.more.canLoad(after: library.value))
+        #expect(await libraryReads() == readsBefore + 1)
     }
 
     @Test(
@@ -310,14 +314,14 @@ extension LibraryPagingTests {
         await first.open()
         await ended(looking)
         try await rig.detail.log.waitForCalls(2 + asked, matching: isLibrary)
-        let hadMore = library.hasMore
+        let countAfterLook = library.view.shownCount
         let more = library.more
         let showed = library.showsLoadMore
         await second.open()
         await ended(lookingAgain)
         await ended(paging)
 
-        #expect(!hadMore)
+        #expect(countAfterLook == "100 songs in your library")
         #expect(more == .loading)
         #expect(showed)
         #expect(library.more == .idle)
@@ -335,6 +339,10 @@ extension LibraryPagingTests {
 
     private func libraryReads() async -> Int {
         await rig.detail.log.count(matching: isLibrary)
+    }
+
+    private static func ids(_ count: Int) -> [TrackID] {
+        (0..<count).map { TrackID("u\($0)") }
     }
 
     private static func page(_ count: Int) -> LibraryTrackPage {
