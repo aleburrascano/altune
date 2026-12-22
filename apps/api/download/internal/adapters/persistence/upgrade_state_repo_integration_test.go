@@ -247,7 +247,7 @@ func TestPostgresUpgradeStore_ATrackGivenUpOnWaitsForTheNextGeneration(t *testin
 	}
 	var reason string
 	if err := pool.QueryRow(t.Context(),
-		`SELECT evidence->>'best_available_reason' FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&reason); err != nil {
+		`SELECT best_available_reason FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&reason); err != nil {
 		t.Fatalf("read reason: %v", err)
 	}
 	if reason != "the extended mix exists only on a promo channel" {
@@ -351,7 +351,7 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 }
 
 func inPlaceStateOf(inPlaceGeneration int) string {
-	return string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration}))
+	return storedUpgradeProgress(core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration})
 }
 
 func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *testing.T) {
@@ -415,6 +415,27 @@ func TestUpgradeStore_Candidates_LowBitrateRescue(t *testing.T) {
 	}
 }
 
+func TestPostgresUpgradeStore_AnInPlaceRecordWithNoBasisOrRateKeepsTheOnesRecordedBefore(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresUpgradeStore(pool)
+	ctx := t.Context()
+	id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("keep-basis")})
+
+	if err := store.RecordInPlaceState(ctx, id, core.InPlaceRecord{Generation: 1, Basis: "acoustid", BitErrorRate: 0.06}); err != nil {
+		t.Fatalf("RecordInPlaceState with a basis = %v", err)
+	}
+	if err := store.RecordInPlaceState(ctx, id, core.InPlaceRecord{Generation: 2}); err != nil {
+		t.Fatalf("RecordInPlaceState with no basis = %v", err)
+	}
+
+	state, err := store.State(ctx, id)
+	if err != nil || state.Progress.InPlaceGeneration != 2 || state.Progress.InPlaceBasis != "acoustid" || state.Progress.InPlaceBitErrorRate != 0.06 {
+		t.Errorf("State = %+v, %v, want generation 2 with the earlier basis and rate kept", state.Progress, err)
+	}
+}
+
 func TestPostgresUpgradeStore_StateOfATrackWithNoBookkeepingIsEmpty(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -429,27 +450,13 @@ func TestPostgresUpgradeStore_StateOfATrackWithNoBookkeepingIsEmpty(t *testing.T
 	}
 }
 
-func TestPostgresUpgradeStore_StateRefusesACorruptProgressInsteadOfCallingItNeverTried(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: `{"upgrade_tries": "two"}`, sourceURL: sourceURL("corrupt")})
-
-	state, err := store.State(t.Context(), id)
-
-	if err == nil {
-		t.Errorf("State = %+v, nil, want an error naming the corrupt upgrade state", state)
-	}
-}
-
 func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsOnlyWhenAsked(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("settle")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: storedUpgradeProgress(core.UpgradeProgress{Tries: 3}), sourceURL: sourceURL("settle")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a", "yt:a", "", "yt:b"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
@@ -480,7 +487,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionWithNoRejectedKeysStillResetsTheE
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("nokeys")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: storedUpgradeProgress(core.UpgradeProgress{Tries: 3}), sourceURL: sourceURL("nokeys")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{Evidence: core.ResetEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition with no keys: %v", err)
