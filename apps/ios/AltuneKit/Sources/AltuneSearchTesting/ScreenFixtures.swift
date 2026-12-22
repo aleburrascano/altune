@@ -10,13 +10,8 @@ public enum ScreenFixtures {
     public static let unreleasedTitle = "Lost Tape"
     public static let recentQueries = ["daft punk", "discovery", "get lucky"]
 
-    public static func servers() -> SearchServers {
-        SearchServers(
-            search: CannedSearchServer(),
-            detail: CannedDetailServer(),
-            favorites: CannedFavoritesServer(),
-            library: CannedLibraryServer()
-        )
+    public static func servers() -> ScreenServers {
+        ScreenServers()
     }
 
     static let artist = Hit(
@@ -74,8 +69,35 @@ public enum ScreenFixtures {
     }
 }
 
-struct CannedSearchServer: SearchServer {
-    func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
+public struct ScreenServers: Sendable {
+    public let search = CannedSearchServer()
+
+    package var all: SearchServers {
+        SearchServers(
+            search: search,
+            detail: CannedDetailServer(),
+            favorites: CannedFavoritesServer(),
+            library: CannedLibraryServer()
+        )
+    }
+}
+
+extension SearchFeature {
+    public init(
+        servers: ScreenServers,
+        playback: any PlaybackPort,
+        clock: any WallClock,
+        signals: SearchSignals,
+        makeEventID: @escaping @Sendable () -> EventID
+    ) {
+        self.init(
+            servers: servers.all, playback: playback, clock: clock, signals: signals,
+            makeEventID: makeEventID)
+    }
+}
+
+public struct CannedSearchServer: SearchServer {
+    package func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
         let everything = ScreenFixtures.albums + ScreenFixtures.tracks + [ScreenFixtures.artist]
         let wanted =
             request.kinds.isEmpty
@@ -87,7 +109,7 @@ struct CannedSearchServer: SearchServer {
             results: wanted)
     }
 
-    func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
+    package func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
         [
             Suggestion(text: "daft punk", kind: .artist),
             Suggestion(text: "daft punk discovery", kind: .album),
@@ -95,15 +117,15 @@ struct CannedSearchServer: SearchServer {
         ]
     }
 
-    func history() async throws(RequestFailure) -> [HistoryEntry] {
+    package func history() async throws(RequestFailure) -> [HistoryEntry] {
         ScreenFixtures.recentQueries.map { HistoryEntry(query: $0) }
     }
 
-    func record(query: String, _ writing: Writing) async throws(RequestFailure) {}
+    package func record(query: String, _ writing: Writing) async throws(RequestFailure) {}
 
-    func clearHistory(_ writing: Writing) async throws(RequestFailure) {}
+    package func clearHistory(_ writing: Writing) async throws(RequestFailure) {}
 
-    func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit] {
+    public func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit] {
         ScreenFixtures.unreleased
     }
 
