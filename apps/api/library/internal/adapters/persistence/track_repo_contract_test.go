@@ -39,3 +39,19 @@ func TestPostgresTrackRepo_Contract(t *testing.T) {
 		return &cleaningTrackRepo{PostgresTrackRepository: persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), t: t, pool: pool}
 	})
 }
+
+func (r *cleaningTrackRepo) HoldClaims(t *testing.T, id core.TrackId, claims int) {
+	t.Helper()
+	if _, err := r.pool.Exec(t.Context(),
+		`INSERT INTO download_jobs (track_id, attempts) VALUES ($1, $2)
+		 ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, id.UUID(), claims); err != nil {
+		t.Fatalf("hold %d claims: %v", claims, err)
+	}
+}
+
+func TestPostgresTrackRepo_RefusalContract(t *testing.T) {
+	pool := dbtest.Pool(t)
+	contracttest.TrackRefusalContract(t, func(t *testing.T) contracttest.TrackRefuserUnderTest {
+		return &cleaningTrackRepo{PostgresTrackRepository: persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), t: t, pool: pool}
+	})
+}

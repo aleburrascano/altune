@@ -25,6 +25,7 @@ type TrackStore interface {
 	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID library.TrackId) (bool, error)
 	Requeue(ctx context.Context, id library.TrackId) error
 	RequeueStep(trackIDs []library.TrackId) database.TxWork
+	RefuseAcquisition(ctx context.Context, id library.TrackId, userId ids.UserId, fence int) error
 }
 
 type EventStager interface {
@@ -251,6 +252,10 @@ func (l *LibraryTracks) Fail(ctx context.Context, claim download.TrackClaim, rea
 	return l.loadAndUpdate(ctx, claim, database.NoTxWork, func(track *library.Track) error {
 		return track.FailAcquisition(reason)
 	})
+}
+
+func (l *LibraryTracks) Refuse(ctx context.Context, claim download.TrackClaim) error {
+	return writeOutcome(l.store.RefuseAcquisition(ctx, claim.TrackID, claim.UserID, libraryFence(claim.Number)))
 }
 
 func (l *LibraryTracks) RevertAt(ctx context.Context, snapshot download.TrackSnapshot) error {

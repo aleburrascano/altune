@@ -1476,3 +1476,56 @@ func TestTrackAcquisitionView_PublishesOnlyItsColumnsLocksTracksAndRefusesWrites
 		}
 	}
 }
+
+func seedClaimedTrack(t *testing.T, pool *pgxpool.Pool, repo *persistence.PostgresTrackRepository, claims int) *core.Track {
+	t.Helper()
+	userId := ids.NewUserId(ids.Real())
+	track := librarytest.Track(t, librarytest.WithUser(userId))
+	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
+	if _, _, err := repo.Add(t.Context(), track); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO download_jobs (track_id, attempts) VALUES ($1, $2)
+		 ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, track.ID().UUID(), claims); err != nil {
+		t.Fatalf("simulate queue claims: %v", err)
+	}
+	return track
+}
+
+func awaitAWaitOnTheTracksRow(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for ctx.Err() == nil {
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+			WHERE NOT l.granted AND a.datname = current_database() AND a.query LIKE '%acquisition_status%'`).Scan(&waiting); err == nil && waiting > 0 {
+			return
+		}
+	}
+	t.Fatal("the refusal never waited on the track row the other transaction holds")
+}
+
+func TestPostgresTrackRepo_RefuseAcquisitionWaitsForAWriterThatLocksTheTrackThenItsJob(t *testing.T) {
+	pool := dbtest.Pool(t)
+	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
+	track := seedClaimedTrack(t, pool, repo, 3)
+	ctx := t.Context()
+	tx := dbtest.TxOn(ctx, t, pool)
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM tracks WHERE id = $1 FOR NO KEY UPDATE`, track.ID().UUID()); err != nil {
+		t.Fatalf("lock the track: %v", err)
+	}
+
+	var refused error
+	wg := timingtest.NewGroup(t)
+	wg.Go(ctx, func() { refused = repo.RefuseAcquisition(ctx, track.ID(), track.UserId(), 3) })
+	awaitAWaitOnTheTracksRow(t, pool)
+	_, wrote := tx.Exec(ctx, `UPDATE download_jobs SET lease_until = NULL WHERE track_id = $1`, track.ID().UUID())
+	committed := tx.Commit(ctx)
+	wg.Wait()
+
+	if wrote != nil || committed != nil || refused != nil {
+		t.Errorf("writer = %v, commit = %v, refusal = %v, want all nil: the refusal must lock the track before the job, as every writer does", wrote, committed, refused)
+	}
+}

@@ -62,12 +62,13 @@ func (r *jobRunner) runClaimedJob(ctx context.Context, job core.Job) {
 	if jobErr != nil && !errors.Is(jobErr, errJobPanicked) {
 		slog.WarnContext(jobCtx, "acquisition.job_ended_with_error", logging.KeyTrackID, job.TrackID.String(), "kind", string(job.Kind), logging.KeyError, redact.LogError(jobErr))
 	}
+	finishCtx, cancelFinish := background.DetachCancelable(jobCtx)
+	defer cancelFinish()
 	end := jobEnd{err: jobErr, shutdown: ctx.Err() != nil}
+	end.refusal = r.finisher.refuseWhenDue(finishCtx, job, end)
 	r.finisher.completeClaimedJob(jobCtx, keyOf(job), end)
 	r.stopClaimedJob(cancelJob, heartbeatDone)
 
-	finishCtx, cancelFinish := background.DetachCancelable(jobCtx)
-	defer cancelFinish()
 	r.finisher.finishJob(finishCtx, job, end)
 }
 

@@ -369,6 +369,10 @@ func (emptyLedger) Fail(context.Context, core.TrackClaim, string) error {
 	return core.ErrTrackNotFound
 }
 
+func (emptyLedger) Refuse(context.Context, core.TrackClaim) error {
+	return core.ErrTrackNotFound
+}
+
 func (emptyLedger) RevertAt(context.Context, core.TrackSnapshot) error {
 	return core.ErrTrackNotFound
 }

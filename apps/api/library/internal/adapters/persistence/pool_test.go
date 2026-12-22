@@ -573,6 +573,9 @@ func trackRepoMethods(f repoFixture) []repoCall {
 		{"PostgresTrackRepository.Requeue", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Requeue(ctx, tr.ID())
 		}},
+		{"PostgresTrackRepository.RefuseAcquisition", func(ctx context.Context, p *pgxpool.Pool) error {
+			return repo(p).RefuseAcquisition(ctx, tr.ID(), tr.UserId(), 1)
+		}},
 		{"PostgresTrackRepository.RequeueStep", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).RequeueStep([]core.TrackId{tr.ID()})(ctx, poolTx{pool: p})
 		}},

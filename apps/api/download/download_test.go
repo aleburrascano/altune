@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -2132,15 +2133,16 @@ func TestJourney_ATrackTheLibraryCannotWriteKeepsNoFileAndIsRetriedLaterWithoutA
 type libraryFailingAReadOnce struct {
 	download.TrackLibrary
 	mu     sync.Mutex
-	failed bool
+	passes int
+	reads  int
 }
 
 func (l *libraryFailingAReadOnce) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	l.mu.Lock()
-	first := !l.failed
-	l.failed = true
+	l.reads++
+	failing := l.reads == l.passes+1
 	l.mu.Unlock()
-	if first {
+	if failing {
 		return nil, errors.New("connection reset")
 	}
 	return l.TrackLibrary.Get(ctx, id, userId)
@@ -2153,14 +2155,26 @@ func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *test
 		deps.Library = &libraryFailingAReadOnce{TrackLibrary: d.library}
 		d.start(t, deps)
 		id := d.seed(core.TrackPending)
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
 
 		d.schedule(t, id)
 		synctest.Wait()
+
+		released := downloadtest.FindLogRecord(t, logs, "background acquisition released: the library could not read or write the track")
+		if released["level"] != slog.LevelWarn.String() {
+			t.Errorf("release logged at %v, want %v so an operator sees the library failing", released["level"], slog.LevelWarn)
+		}
+		if strings.Contains(logs.String(), `"level":"ERROR"`) {
+			t.Errorf("logs = %s, want no error line for a run that will be retried", logs.String())
+		}
 
 		if got := d.track(t, id); got.Status != core.TrackPending {
 			t.Errorf("track = %s, want it left pending until its next run", got.Status)
 		}
 		d.endedAs(t, id, download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1})
+		if ends := d.ends(t, id); len(ends) == 1 && strings.Count(ends[0].Reason, "get track") != 1 {
+			t.Errorf("retry reason = %q, want the failed read named once", ends[0].Reason)
+		}
 		if told := d.heard.failures(); len(told) != 0 {
 			t.Errorf("the user was told of failures %q, want none while the track waits for its next run", told)
 		}
@@ -2176,6 +2190,182 @@ func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *test
 	})
 }
 
+func TestJourney_AReacquireWhoseTrackTheLibraryCannotReadKeepsTheOldFileAndIsRetriedLater(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = &libraryFailingAReadOnce{TrackLibrary: d.library, passes: 1}
+		d.start(t, deps)
+		id := d.seedReady(t, core.GradeF)
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef != oldAudioRef {
+			t.Errorf("track = %s on %v, want ready on the old file until its next run", got.Status, *got.AudioRef)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobRetrying, Kind: core.JobKindReplace, Run: 1})
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none while the reacquire waits for its next run", told)
+		}
+
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef == oldAudioRef {
+			t.Errorf("track = %s on %v once the library reads again, want ready on a new file", got.Status, *got.AudioRef)
+		}
+		d.endedAs(t, id,
+			download.JobRecord{State: core.JobRetrying, Kind: core.JobKindReplace, Run: 1},
+			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindReplace, Run: 2})
+	})
+}
+
+type libraryThatCannotRead struct {
+	download.TrackLibrary
+	mu     sync.Mutex
+	passes int
+	reads  int
+}
+
+func (l *libraryThatCannotRead) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	l.mu.Lock()
+	l.reads++
+	passing := l.reads <= l.passes
+	l.mu.Unlock()
+	if passing {
+		return l.TrackLibrary.Get(ctx, id, userId)
+	}
+	return nil, errors.New("connection reset")
+}
+
+func (l *libraryThatCannotRead) Fail(context.Context, core.TrackClaim, string) error {
+	return errors.New("get track: connection reset")
+}
+
+func (l *libraryThatCannotRead) count() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.reads
+}
+
+func TestJourney_ATrackTheLibraryNeverReadsIsRefusedAfterItsLastRunOnceTheRefusalIsWritten(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		reads := &libraryThatCannotRead{TrackLibrary: d.library}
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = reads
+		d.start(t, deps)
+		id := d.seed(core.TrackPending)
+		d.library.FailWrites(errors.New("connection reset"))
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
+		const gaveUpLine = `"msg":"background acquisition gave up after its last run"`
+
+		d.schedule(t, id)
+		time.Sleep(afterThreePanickedRuns)
+
+		if n := strings.Count(logs.String(), gaveUpLine); n != 0 {
+			t.Errorf("logged giving up %d times, want none while the refusal is not written", n)
+		}
+
+		if got := reads.count(); got != 3 {
+			t.Errorf("the track was read by %d runs, want 3 before a refusal the library could not write sends it to wait", got)
+		}
+		if got := d.track(t, id); got.Status != core.TrackPending {
+			t.Errorf("track = %s, want it left pending while its refusal cannot be written", got.Status)
+		}
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none while the refusal is not written", told)
+		}
+		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire}
+		gaveUp := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(retrying, 3))
+
+		d.library.FailWrites(nil)
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackFailed || got.FailureReason != string(music.FailureAcquisitionRefused) {
+			t.Errorf("track = %s (%q) once the library takes writes again, want failed as %q", got.Status, got.FailureReason, music.FailureAcquisitionRefused)
+		}
+		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
+			t.Errorf("the user was told of failures %q, want the refusal once", told)
+		}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(retrying, 3), runOf(gaveUp, 4))
+		if n := strings.Count(logs.String(), gaveUpLine); n != 1 {
+			t.Errorf("logged giving up %d times, want once, for the run whose refusal was written", n)
+		}
+	})
+}
+
+func TestJourney_AReacquireOfAReadyTrackTheLibraryNeverReadsGivesUpAfterItsLastRunAndLeavesItReady(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = &libraryThatCannotRead{TrackLibrary: d.library, passes: 1}
+		d.start(t, deps)
+		id := d.seedReady(t, core.GradeF)
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef != oldAudioRef {
+			t.Errorf("track = %s on %v, want ready on the old file", got.Status, *got.AudioRef)
+		}
+		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindReplace}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), download.JobRecord{State: core.JobFailed, Kind: core.JobKindReplace, Run: 3})
+		gaveUp := downloadtest.FindLogRecord(t, logs, "background acquisition gave up after its last run and left the track as it was: the track is not pending")
+		if gaveUp["level"] != slog.LevelError.String() {
+			t.Errorf("give-up logged at %v, want %v", gaveUp["level"], slog.LevelError)
+		}
+		if strings.Contains(logs.String(), `"msg":"background acquisition gave up after its last run"`) {
+			t.Errorf("logs = %s, want no claim that the track was refused: nothing was written", logs.String())
+		}
+	})
+}
+
+type libraryLosingTheFirstRefusal struct {
+	libraryThatCannotRead
+	lost bool
+}
+
+func (l *libraryLosingTheFirstRefusal) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	l.mu.Lock()
+	first := !l.lost
+	l.lost = true
+	l.mu.Unlock()
+	if first {
+		return fmt.Errorf("a newer claim holds the track: %w", core.ErrLeaseLost)
+	}
+	return l.TrackLibrary.Refuse(ctx, claim)
+}
+
+func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		library := &libraryLosingTheFirstRefusal{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}}
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = library
+		d.start(t, deps)
+		id := d.seed(core.TrackPending)
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
+
+		d.schedule(t, id)
+		time.Sleep(afterThreePanickedRuns)
+
+		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire}
+		lost := download.JobRecord{State: core.JobCancelled, Kind: core.JobKindAcquire, Reason: "lease_lost"}
+		gaveUp := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(lost, 3), runOf(gaveUp, 4))
+		if n := strings.Count(logs.String(), `"msg":"background acquisition gave up after its last run"`); n != 1 {
+			t.Errorf("logged giving up %d times, want once, for the run whose refusal was written", n)
+		}
+	})
+}
+
 type libraryPanickingOnReads struct {
 	download.TrackLibrary
 	mu         sync.Mutex
@@ -2184,14 +2374,14 @@ type libraryPanickingOnReads struct {
 	failsPanic bool
 }
 
-func (l *libraryPanickingOnReads) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
+func (l *libraryPanickingOnReads) Refuse(ctx context.Context, claim core.TrackClaim) error {
 	l.mu.Lock()
 	panicking := l.failsPanic
 	l.mu.Unlock()
 	if panicking {
 		panic("library write broke")
 	}
-	return l.TrackLibrary.Fail(ctx, claim, reason)
+	return l.TrackLibrary.Refuse(ctx, claim)
 }
 
 func (l *libraryPanickingOnReads) panicOnFail(panics bool) {
@@ -2241,8 +2431,9 @@ func TestJourney_ATrackWhoseRunsKeepPanickingIsRefusedOnlyOnceTheLibraryCanWrite
 		if told := d.heard.failures(); len(told) != 0 {
 			t.Errorf("the user was told of failures %q, want none while the refusal is not written", told)
 		}
+		released := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Reason: "panic"}
 		panicked := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Reason: "panic"}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3))
 
 		d.library.FailWrites(nil)
 		time.Sleep(afterEveryRetry)
@@ -2253,7 +2444,7 @@ func TestJourney_ATrackWhoseRunsKeepPanickingIsRefusedOnlyOnceTheLibraryCanWrite
 		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
 			t.Errorf("the user was told of failures %q, want the refusal once", told)
 		}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3), runOf(panicked, 4))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3), runOf(panicked, 4))
 	})
 }
 
@@ -2279,8 +2470,9 @@ func TestJourney_ATrackWhoseRefusalPanicsAfterItsRunsPanickedIsRefusedOnlyOnceTh
 		if told := d.heard.failures(); len(told) != 0 {
 			t.Errorf("the user was told of failures %q, want none while the refusal is not written", told)
 		}
+		released := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Reason: "panic"}
 		panicked := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Reason: "panic"}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3))
 
 		library.panicOnFail(false)
 		time.Sleep(afterEveryRetry)
@@ -2291,7 +2483,7 @@ func TestJourney_ATrackWhoseRefusalPanicsAfterItsRunsPanickedIsRefusedOnlyOnceTh
 		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
 			t.Errorf("the user was told of failures %q, want the refusal once", told)
 		}
-		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3), runOf(panicked, 4))
+		d.endedAs(t, id, runOf(released, 1), runOf(released, 2), runOf(released, 3), runOf(panicked, 4))
 	})
 }
 
@@ -2513,6 +2705,28 @@ func TestJourney_AFailingOutcomeStoreChangesNothingForTheTrack(t *testing.T) {
 			t.Errorf("track = %s, want ready whatever the outcome store says", got.Status)
 		}
 		d.endedAs(t, id, download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1})
+	})
+}
+
+func TestJourney_ARetryTheLibraryCannotMarkPendingIsAnsweredWithAnErrorAndQueuesNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackFailed)
+		d.library.FailWrites(errors.New("connection reset"))
+
+		code := d.post(t, id, "retry")
+		d.library.FailWrites(nil)
+		time.Sleep(afterEveryRetry)
+
+		if code != http.StatusInternalServerError {
+			t.Errorf("POST retry = %d, want %d so the user sees the retry was not taken", code, http.StatusInternalServerError)
+		}
+		if got := d.track(t, id); got.Status != core.TrackFailed {
+			t.Errorf("track = %s, want it left failed for the user to retry again", got.Status)
+		}
+		if ends := d.ends(t, id); len(ends) != 0 {
+			t.Errorf("ended jobs = %+v, want none for a retry that was not queued", ends)
+		}
 	})
 }
 

@@ -66,6 +66,13 @@ func (l LiveContextLedger) RevertAt(ctx context.Context, track core.TrackSnapsho
 	return errtest.Surface(l.Ledger.RevertAt(ctx, track))
 }
 
+func (l LiveContextLedger) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return errtest.Surface(l.Ledger.Refuse(ctx, claim))
+}
+
 func (l LiveContextLedger) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
 	if err := ctx.Err(); err != nil {
 		return err

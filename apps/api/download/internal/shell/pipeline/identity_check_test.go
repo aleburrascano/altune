@@ -37,6 +37,8 @@ func (l *pendingLedger) Fail(context.Context, core.TrackClaim, string) error {
 	return nil
 }
 
+func (l *pendingLedger) Refuse(context.Context, core.TrackClaim) error { return nil }
+
 func (l *pendingLedger) RevertAt(context.Context, core.TrackSnapshot) error { return nil }
 
 func (l *pendingLedger) Requeue(context.Context, ids.TrackId) error {
