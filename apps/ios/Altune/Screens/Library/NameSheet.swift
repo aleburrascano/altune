@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneShared
 import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
@@ -11,8 +12,7 @@ struct NameSheet: View {
     let onSubmit: (String) async -> String?
 
     @State private var name: String
-    @State private var failure: String?
-    @State private var isWorking = false
+    @State private var submission = ActionState<String>.idle
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -59,10 +59,12 @@ struct NameSheet: View {
                     .background(palette.surface, in: shape)
                     .overlay(shape.stroke(isFocused ? palette.accent : palette.border))
                     .accessibilityIdentifier("playlist-name-field")
-                if let message = failure ?? hint {
+                if let message = submission.failure ?? hint {
                     Text(message)
                         .textStyle(.label)
-                        .foregroundStyle(failure == nil ? palette.textSecondary : palette.danger)
+                        .foregroundStyle(
+                            submission.failure == nil ? palette.textSecondary : palette.danger
+                        )
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -76,10 +78,10 @@ struct NameSheet: View {
                     ActionButton(Strings.Common.Cancel.action, action: .playlistsNameCancel) {
                         dismiss()
                     }
-                    .disabled(isWorking)
+                    .disabled(submission.isRunning)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if isWorking {
+                    if submission.isRunning {
                         ProgressView()
                     } else {
                         ActionButton(submitLabel, action: action, perform: submit)
@@ -98,13 +100,11 @@ struct NameSheet: View {
     }
 
     private func submit() {
-        guard check.isValid, !isWorking else { return }
-        isWorking = true
-        failure = nil
+        guard check.isValid, !submission.isRunning else { return }
+        submission = .running
         Task {
-            failure = await onSubmit(name)
-            isWorking = false
-            if failure == nil { dismiss() }
+            submission = ActionState(endedWith: await onSubmit(name))
+            if submission == .idle { dismiss() }
         }
     }
 }

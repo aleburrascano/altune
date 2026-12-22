@@ -11,9 +11,9 @@ struct PlaylistScreen: View {
     let onOpen: @MainActor (LibraryRoute) -> Void
 
     @State private var page: PlaylistDetailModel
-    @State private var isRenaming = false
-    @State private var isAddingTracks = false
-    @State private var isDeleting = false
+    @State private var showsRename = false
+    @State private var showsAddTracks = false
+    @State private var showsDeleteDialog = false
     @State private var removing: LibraryEntry?
     @State private var detailing: LibraryEntry?
     @State private var notice: String?
@@ -48,7 +48,7 @@ struct PlaylistScreen: View {
         .refreshable { await page.refresh() }
         .reloadsOnLibraryChange { await page.refresh() }
         .onDisappear { page.stopPolling() }
-        .sheet(isPresented: $isRenaming) {
+        .sheet(isPresented: $showsRename) {
             NameSheet(
                 title: Strings.Library.Playlist.Rename.title, initial: page.playlist?.name ?? "",
                 submitLabel: Strings.Library.Playlist.Rename.action, action: .playlistsRename
@@ -59,14 +59,14 @@ struct PlaylistScreen: View {
         .sheet(item: $detailing) { track in
             TrackDetailsSheet(model: page.actions.details(of: track))
         }
-        .sheet(isPresented: $isAddingTracks) {
+        .sheet(isPresented: $showsAddTracks) {
             AddTracksSheet(feature: feature, page: page) { text in
                 notice = text
             }
         }
         .confirmationDialog(
             Strings.Library.Playlist.DeleteDialog.title(name: page.playlist?.name ?? ""),
-            isPresented: $isDeleting,
+            isPresented: $showsDeleteDialog,
             titleVisibility: .visible
         ) {
             ActionButton(
@@ -150,7 +150,7 @@ struct PlaylistScreen: View {
     private func manage(tracks: [LibraryEntry]) -> some View {
         HStack(spacing: Tokens.Spacing.sm) {
             ActionButton(.playlistsAddTracksOpen) {
-                isAddingTracks = true
+                showsAddTracks = true
             } label: {
                 Label(Strings.Library.Playlist.AddTracks.action, systemImage: Icon.add.systemName)
             }
@@ -161,13 +161,13 @@ struct PlaylistScreen: View {
                     offlineAction(offline, tracks: tracks)
                 }
                 ActionButton(.playlistsRenameOpen) {
-                    isRenaming = true
+                    showsRename = true
                 } label: {
                     Label(
                         Strings.Library.Playlist.Rename.action, systemImage: Icon.rename.systemName)
                 }
                 ActionButton(.playlistsDeleteOpen, role: .destructive) {
-                    isDeleting = true
+                    showsDeleteDialog = true
                 } label: {
                     Label(
                         Strings.Library.Playlist.Delete.action, systemImage: Icon.delete.systemName)
