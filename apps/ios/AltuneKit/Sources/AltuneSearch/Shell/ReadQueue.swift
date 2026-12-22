@@ -97,10 +97,6 @@ package final class WriteMarks<Key: Hashable & Sendable> {
         return result
     }
 
-    package var landings: Int {
-        order.landings
-    }
-
     package func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {
         order.answered(by: read, among: keys)
     }
