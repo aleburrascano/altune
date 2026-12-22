@@ -637,6 +637,16 @@ func contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone(t *testin
 	wantFaultStreak(t, claim(t, q), 1, "a refused release changes nothing")
 }
 
+func contractAReleaseForAnUnknownCauseUnderALostClaimIsRefusedForItsCause(t *testing.T, q JobQueueUnderTest) {
+	stale := claimAfterReleases(t, q)
+	q.ExpireLease(t, stale.TrackID)
+	claim(t, q)
+
+	if err := q.Release(context.Background(), stale.TrackID, stale.ClaimNumber, 0, core.ReleaseCause("guess")); !errors.Is(err, core.ErrRowRefused) {
+		t.Errorf("Release for an unknown cause under a lost claim = %v, want %v: the cause is checked before the claim", err, core.ErrRowRefused)
+	}
+}
+
 func contractAnUpgradeClaimReadsTheStreak(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := q.AddTrack(t, contractIDs.NewUserId())
@@ -705,6 +715,7 @@ var contractCases = []struct {
 	{"a reclaim after a lapsed lease keeps the streak", contractAReclaimAfterALapsedLeaseKeepsTheStreak},
 	{"a stale release leaves the streak alone", contractAStaleReleaseLeavesTheStreakAlone},
 	{"a release for an unknown cause is refused and leaves the streak alone", contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone},
+	{"a release for an unknown cause under a lost claim is refused for its cause", contractAReleaseForAnUnknownCauseUnderALostClaimIsRefusedForItsCause},
 	{"an upgrade claim reads the streak", contractAnUpgradeClaimReadsTheStreak},
 }
 

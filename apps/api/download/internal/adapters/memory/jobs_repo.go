@@ -362,6 +362,9 @@ func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, claimNumber 
 }
 
 func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
+	if _, known := cause.NextFaultStreak(0); !known {
+		return fmt.Errorf("release acquisition job for track %s: %w", trackID, refusedRow("unknown release cause "+string(cause)))
+	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.forgetDeletedTracks()
@@ -372,10 +375,7 @@ func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core
 	if j.claimNumber != claimNumber {
 		return core.ErrLeaseLost
 	}
-	streak, known := cause.NextFaultStreak(j.faultStreak)
-	if !known {
-		return fmt.Errorf("release acquisition job for track %s: %w", trackID, refusedRow("unknown release cause "+string(cause)))
-	}
+	streak, _ := cause.NextFaultStreak(j.faultStreak)
 	j.leased = false
 	j.availableAt = q.now().Add(delay)
 	j.reenqueued = false
