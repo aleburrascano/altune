@@ -5,9 +5,9 @@ import Observation
 @MainActor
 @Observable
 public final class WrongAlbumModel {
-    public typealias State = WrongAlbumState
+    package typealias State = WrongAlbumState
 
-    public private(set) var state = State.idle
+    package private(set) var state = State.idle
     public private(set) var failure: String?
 
     @ObservationIgnored private let detail: any DetailServer

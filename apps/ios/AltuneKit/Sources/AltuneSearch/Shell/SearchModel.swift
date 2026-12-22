@@ -42,7 +42,7 @@ public final class SearchModel {
             search: feature.servers.search, readClock: feature.readClock, signals: feature.signals)
     }
 
-    public var typed: String {
+    package var typed: String {
         SearchQuery.committable(text)
     }
 

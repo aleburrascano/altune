@@ -1,10 +1,10 @@
 import Foundation
 
-public struct WrongAlbumReport: Equatable, Sendable {
+package struct WrongAlbumReport: Equatable, Sendable {
     package let eventID: EventID
     package let occurredAt: Date
-    public let kind: HitKind
-    public let provider: String?
+    package let kind: HitKind
+    package let provider: String?
     package let externalID: ExternalID?
     package let resultSignature: ResultSignature?
 

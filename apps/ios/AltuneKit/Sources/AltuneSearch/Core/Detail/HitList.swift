@@ -1,4 +1,4 @@
-public enum ProviderOutcome: Equatable, Sendable {
+package enum ProviderOutcome: Equatable, Sendable {
     case answered
     case pending
     case failed
@@ -8,7 +8,7 @@ public struct HitList: Equatable, Sendable {
     package static let unserved = HitList(items: [], outcome: .failed)
 
     public let items: [Hit]
-    public let outcome: ProviderOutcome
+    package let outcome: ProviderOutcome
 
     package init(items: [Hit], outcome: ProviderOutcome = .answered) {
         self.items = items

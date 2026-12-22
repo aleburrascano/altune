@@ -1,16 +1,16 @@
 import AltuneShared
 import AltuneStrings
 
-public enum WrongAlbumState: Equatable, Sendable {
+package enum WrongAlbumState: Equatable, Sendable {
     case idle
     case sending
     case reported
 
-    public var isSending: Bool {
+    package var isSending: Bool {
         self == .sending
     }
 
-    public var canReport: Bool {
+    package var canReport: Bool {
         self == .idle
     }
 
@@ -22,7 +22,7 @@ public enum WrongAlbumState: Equatable, Sendable {
         failure.flatMap { FailureMessage.text($0, Strings.Search.WrongAlbum.failed(reason:)) }
     }
 
-    public var actionText: String {
+    package var actionText: String {
         self == .reported
             ? Strings.Search.WrongAlbum.Thanks.status : Strings.Search.WrongAlbum.action
     }
