@@ -5,6 +5,8 @@ import OpenAPIRuntime
 struct OpenAPIDetailServer: DetailServer {
     static let artistAlbumsLimit = 50
     static let artistTracksLimit = 10
+    static let albumTracksLimit = 250
+    static let relatedTracksLimit = 20
     static let libraryTrackLimit = 100
 
     let api: SearchAPI
@@ -15,7 +17,7 @@ struct OpenAPIDetailServer: DetailServer {
     ) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input(
             path: .init(provider: source.provider, externalId: source.externalID.value),
-            query: .init(artist: hint.artist, title: hint.title)
+            query: .init(artist: hint.artist, limit: Self.albumTracksLimit, title: hint.title)
         )
         do throws(RequestFailure) {
             let wire = try await api.call {
@@ -30,7 +32,8 @@ struct OpenAPIDetailServer: DetailServer {
 
     func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input(
-            path: .init(provider: source.provider, externalId: source.externalID.value)
+            path: .init(provider: source.provider, externalId: source.externalID.value),
+            query: .init(limit: Self.relatedTracksLimit)
         )
         do throws(RequestFailure) {
             let wire = try await api.call {

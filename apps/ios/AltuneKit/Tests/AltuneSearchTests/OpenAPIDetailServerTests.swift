@@ -15,7 +15,7 @@ struct OpenAPIDetailServerTests {
             serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
     }
 
-    @Test("album tracks are asked for by source, with the album's title and artist")
+    @Test("album tracks are asked for by source, with the album's title and artist, at most 250")
     func albumTracks() async throws {
         let transport = StubTransport(wire: WireBody.content(items: [WireBody.hit(id: "1")]))
 
@@ -26,17 +26,28 @@ struct OpenAPIDetailServerTests {
         #expect(list.outcome == .answered)
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/albums/deezer/9/tracks")
-        #expect(sent.query == ["title": "Discovery", "artist": "Daft Punk"])
+        #expect(sent.query == ["title": "Discovery", "artist": "Daft Punk", "limit": "250"])
     }
 
-    @Test("an album with no artist sends only its title")
+    @Test("an album with no artist sends only its title and the limit")
     func albumTracksWithoutArtist() async throws {
         let transport = StubTransport(wire: WireBody.content(items: []))
 
         _ = try await servers(transport).detail.albumTracks(
             of: source, hint: AlbumHint(title: "Discovery", artist: nil))
 
-        #expect(transport.requests.first?.query == ["title": "Discovery"])
+        #expect(transport.requests.first?.query == ["title": "Discovery", "limit": "250"])
+    }
+
+    @Test("related tracks are asked for by source, at most 20")
+    func relatedTracksLimit() async throws {
+        let transport = StubTransport(wire: WireBody.content(items: []))
+
+        _ = try await servers(transport).detail.relatedTracks(of: source)
+
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/discovery/tracks/deezer/9/related")
+        #expect(sent.query == ["limit": "20"])
     }
 
     @Test("an id with a slash or space stays one path segment")
