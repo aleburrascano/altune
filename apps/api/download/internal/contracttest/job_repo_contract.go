@@ -597,6 +597,15 @@ func contractAnEnqueueEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
 	wantFaultStreak(t, claim(t, q), 0, "an enqueue is new work")
 }
 
+func contractAnEnqueueOverALiveLeaseEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+
+	enqueueAcquire(t, q, job.TrackID)
+	release(t, q, job, core.ReleaseUnjudged)
+
+	wantFaultStreak(t, claim(t, q), 0, "an enqueue while the job runs is new work")
+}
+
 func contractAReclaimAfterALapsedLeaseKeepsTheStreak(t *testing.T, q JobQueueUnderTest) {
 	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
 
@@ -692,6 +701,7 @@ var contractCases = []struct {
 	{"an unjudged release keeps the streak", contractAnUnjudgedReleaseKeepsTheStreak},
 	{"a settle ends the streak", contractASettleEndsTheStreak},
 	{"an enqueue ends the streak", contractAnEnqueueEndsTheStreak},
+	{"an enqueue over a live lease ends the streak", contractAnEnqueueOverALiveLeaseEndsTheStreak},
 	{"a reclaim after a lapsed lease keeps the streak", contractAReclaimAfterALapsedLeaseKeepsTheStreak},
 	{"a stale release leaves the streak alone", contractAStaleReleaseLeavesTheStreakAlone},
 	{"a release for an unknown cause is refused and leaves the streak alone", contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone},
