@@ -85,7 +85,7 @@ public struct UnreleasedList: Equatable, Sendable {
         isServed ? nil : Strings.Search.Unreleased.Unavailable.failed
     }
 
-    public var isServed: Bool {
+    package var isServed: Bool {
         outcome != .failed
     }
 }

@@ -6,7 +6,7 @@ public struct WrongAlbumReport: Equatable, Sendable {
     public let kind: HitKind
     public let provider: String?
     package let externalID: ExternalID?
-    public let resultSignature: ResultSignature?
+    package let resultSignature: ResultSignature?
 
     package static func isOffered(for hit: Hit) -> Bool {
         hit.album != nil

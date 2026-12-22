@@ -64,7 +64,7 @@ public final class SearchModel {
     }
 
     public func appear() async {
-        results?.resumePolling()
+        results?.followAcquisitions()
         async let history: Void = recent.load()
         async let favorites: Void = rows.loadFavorites()
         _ = await (history, favorites)

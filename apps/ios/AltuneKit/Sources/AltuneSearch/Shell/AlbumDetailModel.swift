@@ -37,7 +37,7 @@ public final class AlbumDetailModel {
         saver.onFinished = { [weak self] in await self?.refresh() }
     }
 
-    public var unsavedTracks: [Hit] {
+    package var unsavedTracks: [Hit] {
         SaveAll.offered(tracks?.value?.items ?? [], isSaving: rows.isSaving)
     }
 
@@ -51,7 +51,7 @@ public final class AlbumDetailModel {
             playable: playable.count, unsaved: unsavedTracks.count, isSaving: saver.isSaving)
     }
 
-    public var playable: [PlayTrack] {
+    package var playable: [PlayTrack] {
         (tracks?.value?.items ?? []).playableTracks
     }
 

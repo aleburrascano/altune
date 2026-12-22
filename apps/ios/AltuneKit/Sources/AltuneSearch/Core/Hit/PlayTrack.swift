@@ -6,7 +6,7 @@ public struct PlayTrack: Equatable, Sendable {
     public let artist: String?
     public let artworkURL: URL?
     public let durationSeconds: Int?
-    public let resultSignature: ResultSignature?
+    package let resultSignature: ResultSignature?
     public let searchID: SearchID?
 
     package init(

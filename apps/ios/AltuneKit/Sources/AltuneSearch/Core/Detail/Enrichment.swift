@@ -53,7 +53,7 @@ public struct Enrichment: Equatable, Sendable {
         releaseYear ?? hit.year
     }
 
-    public func guests(of hit: Hit) -> [String] {
+    package func guests(of hit: Hit) -> [String] {
         hit.featuredArtists.isEmpty ? lookedUpGuests : hit.featuredArtists
     }
 }

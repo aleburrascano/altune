@@ -84,7 +84,7 @@ struct ResultsRefreshTests {
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = try #require(await results())
         await ended { await model.loadMore() }
-        model.resumePolling()
+        model.followAcquisitions()
 
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 5)

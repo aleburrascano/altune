@@ -5,8 +5,6 @@ import Observation
 @MainActor
 @Observable
 public final class ResultsModel {
-    public typealias MorePages = AltuneSearch.MorePages
-
     public let query: String
     package private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
@@ -59,7 +57,7 @@ public final class ResultsModel {
         loadedPages.first
     }
 
-    public var hasMorePages: Bool {
+    package var hasMorePages: Bool {
         NextPage.after(loadedPages) != nil
     }
 
@@ -204,11 +202,7 @@ public final class ResultsModel {
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
-    package func resumePolling() {
-        followAcquisitions()
-    }
-
-    public func stopPolling() {
+    package func stopPolling() {
         poll.stop()
     }
 
@@ -261,7 +255,7 @@ public final class ResultsModel {
         ShownResult(hit: hit, isTop: isTop(hit))
     }
 
-    private func followAcquisitions() {
+    package func followAcquisitions() {
         poll.start(
             while: { [weak self] in self?.loadedPages.anyAcquiring == true },
             refresh: { [weak self] in await self?.refreshDownloadingPages() }

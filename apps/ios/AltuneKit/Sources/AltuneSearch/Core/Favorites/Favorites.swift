@@ -62,7 +62,7 @@ public struct FavoriteGroup: Equatable, Sendable, Identifiable {
 }
 
 public struct FavoritesView: Equatable, Sendable {
-    public let total: Int
+    package let total: Int
     public let groups: [FavoriteGroup]
 
     package init(list: FavoriteList) {

@@ -7,8 +7,8 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
     case artist
     case unreleased
 
-    public static let sectionPreviewCount = 5
-    public static let unreleasedPreviewCount = 3
+    static let sectionPreviewCount = 5
+    static let unreleasedPreviewCount = 3
     package static let chipOrder: [ResultsFilter] = [.all, .album, .track, .artist]
 
     package static func unreleasedPreview(of all: [UnreleasedHit]) -> [UnreleasedHit] {

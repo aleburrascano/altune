@@ -4,7 +4,7 @@ import Foundation
 @dynamicMemberLookup
 public struct FavoriteEntry: Equatable, Sendable {
     public let key: FavoriteKey
-    public let ref: FavoriteRef
+    package let ref: FavoriteRef
 
     package init(key: FavoriteKey, ref: FavoriteRef) {
         self.key = key
@@ -18,7 +18,7 @@ public struct FavoriteEntry: Equatable, Sendable {
 
 public struct FavoriteList: Equatable, Sendable {
     public let entries: [FavoriteEntry]
-    public let total: Int
+    package let total: Int
 
     package init(entries: [FavoriteEntry], total: Int) {
         self.entries = entries

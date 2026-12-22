@@ -27,7 +27,7 @@ public final class HitResolution {
         reads.waiting
     }
 
-    public var hit: Hit? {
+    package var hit: Hit? {
         phase.hit
     }
 

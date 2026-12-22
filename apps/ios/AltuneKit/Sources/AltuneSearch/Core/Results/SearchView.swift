@@ -61,7 +61,7 @@ extension Sequence where Element == SearchPage {
 }
 
 extension Sequence where Element == Hit {
-    public func ofKind(_ kind: HitKind) -> [Hit] {
+    package func ofKind(_ kind: HitKind) -> [Hit] {
         filter { $0.kind == kind }
     }
 }

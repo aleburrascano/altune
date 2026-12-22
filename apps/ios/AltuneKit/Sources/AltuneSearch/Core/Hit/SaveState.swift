@@ -55,7 +55,7 @@ public enum SaveState: Equatable, Sendable {
 }
 
 extension Hit {
-    public var saveState: SaveState {
+    package var saveState: SaveState {
         switch ownership?.status {
         case nil:
             return .add

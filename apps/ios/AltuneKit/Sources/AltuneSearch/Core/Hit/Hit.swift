@@ -22,7 +22,7 @@ public struct Hit: Equatable, Sendable {
     package let recordType: RecordType
     package let ownership: Ownership?
     package let ownedCount: Int?
-    public let resultSignature: ResultSignature?
+    package let resultSignature: ResultSignature?
     package let confidence: Confidence?
 
     package init(

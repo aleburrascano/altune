@@ -6,7 +6,7 @@ import Observation
 @Observable
 public final class TopMatchModel {
     public private(set) var isSearching = false
-    public private(set) var outcome: TopMatchOutcome?
+    package private(set) var outcome: TopMatchOutcome?
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private var task: Task<Void, Never>?

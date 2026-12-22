@@ -1,5 +1,5 @@
 package struct ShownResult: Equatable, Sendable {
-    public let resultSignature: ResultSignature?
+    package let resultSignature: ResultSignature?
     public let provider: String?
     package let confidence: String?
     package let externalID: ExternalID?

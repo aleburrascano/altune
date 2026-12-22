@@ -25,7 +25,7 @@ public struct LibraryTrack: Equatable, Sendable {
 
 public struct LibraryTrackPage: Equatable, Sendable {
     public let items: [LibraryTrack]
-    public let total: Int
+    package let total: Int
 
     package init(items: [LibraryTrack], total: Int) {
         self.items = items

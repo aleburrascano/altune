@@ -4,7 +4,7 @@ public struct SearchPage: Equatable, Sendable {
     public let query: String
     public let offset: Int
     public let hasMore: Bool
-    public let isPartial: Bool
+    package let isPartial: Bool
     public let searchID: SearchID?
     package let correctedQuery: String?
     package let originalQuery: String?

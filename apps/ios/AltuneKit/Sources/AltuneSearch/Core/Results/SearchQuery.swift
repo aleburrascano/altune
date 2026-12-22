@@ -38,7 +38,7 @@ public enum SearchQuery {
         typed != committed && (typed.isEmpty || isSearchable(typed))
     }
 
-    public static func committable(_ raw: String) -> String {
+    package static func committable(_ raw: String) -> String {
         let scalars = firstWords(of: raw).unicodeScalars.prefix(maximumCodePoints)
         return String(String.UnicodeScalarView(scalars))
             .split(whereSeparator: \.isWhitespace)
