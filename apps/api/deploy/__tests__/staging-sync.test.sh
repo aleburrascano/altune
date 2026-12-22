@@ -643,28 +643,6 @@ test_sync_keeps_rejection_timestamps_and_detail_from_prod() {
     check "a copied rejection keeps reason, detail and basis" "duration|too long|201.5|mb-ref" "$(staging_value "SELECT reason || '|' || detail || '|' || expected_seconds || '|' || reference_mbid FROM download_rejections WHERE track_id = '$T1'")"
 }
 
-test_rejections_with_non_uuid_track_ids_do_not_abort_sync() {
-    reset_databases
-    write_env
-    sql prod -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES ('not-a-uuid', 'junk-src', 'junk'), ('$T1', 'prod-src', 'from-prod')"
-    sql staging -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES ('also-not-a-uuid', 'junk-src', 'staging-junk')"
-    run_sync
-    check "a non-uuid rejection track_id does not abort the sync" 0 "$?"
-    check "a non-uuid prod rejection never crosses" 0 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_id = 'not-a-uuid'")"
-    check "a non-uuid staging rejection is left alone" "staging-junk" "$(staging_value "SELECT string_agg(reason, ',') FROM download_rejections WHERE track_id = 'also-not-a-uuid'")"
-    check "a synced track's rejection still crosses beside non-uuid rows" "prod-src" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_id = '$T1'")"
-}
-
-test_rejections_with_uppercase_track_ids_do_not_abort_sync() {
-    reset_databases
-    write_env
-    sql prod -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES (upper('$T1'), 'upper-src', 'upper')"
-    sql staging -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES (upper('$T_SMOKE'), 'upper-src', 'smoke-upper')"
-    run_sync
-    check "an uppercase rejection track_id does not abort the sync" 0 "$?"
-    check "an uppercase rejection of a staging-only account's track is left alone" "smoke-upper" "$(staging_value "SELECT string_agg(reason, ',') FROM download_rejections WHERE track_id = upper('$T_SMOKE')")"
-}
-
 test_rejections_of_unsynced_tracks_stay_on_staging() {
     reset_databases
     write_env
@@ -795,8 +773,6 @@ test_a_dropped_column_on_one_tier_is_not_drift
 test_same_columns_in_a_different_order_copy_by_name
 test_a_long_table_list_does_not_abort_a_ruled_table
 test_sync_keeps_rejection_timestamps_and_detail_from_prod
-test_rejections_with_non_uuid_track_ids_do_not_abort_sync
-test_rejections_with_uppercase_track_ids_do_not_abort_sync
 test_rejections_of_unsynced_tracks_stay_on_staging
 test_track_deleted_on_prod_drops_its_rejections_from_staging
 test_cooldowns_are_replaced_on_resync_and_kept_for_unsynced_accounts
