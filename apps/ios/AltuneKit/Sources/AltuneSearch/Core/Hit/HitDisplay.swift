@@ -69,17 +69,23 @@ extension Hit {
 
     func line(guests: [String], year: Int?) -> String {
         var parts = [kind.singularTitle]
-        if kind == .artist { return Format.line(parts) }
+        if kind == .artist { return DetailLine.joining(parts) }
         if let subtitle, !subtitle.isEmpty {
-            parts.append(kind == .track ? Format.featuring(subtitle, guests: guests) : subtitle)
+            parts.append(kind == .track ? Self.featuring(subtitle, guests: guests) : subtitle)
         }
         if kind == .album, let year { parts.append(String(year)) }
-        return Format.line(parts)
+        return DetailLine.joining(parts)
+    }
+
+    private static func featuring(_ artist: String, guests: [String]) -> String {
+        guests.isEmpty
+            ? artist
+            : Strings.Search.Line.Featuring.title(artist: artist, guests: NameList.joining(guests))
     }
 
     package var lineWithDuration: String {
         guard let durationSeconds else { return line }
-        return Format.line([line, Format.duration(seconds: durationSeconds)])
+        return DetailLine.joining([line, DurationText.minutesAndSeconds(durationSeconds)])
     }
 
     package func listID(at index: Int) -> String {

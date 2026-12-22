@@ -22,7 +22,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         geniusURL = hit.geniusURL
         id = hit.identityKey
         title = hit.title
-        details = Format.line(
+        details = DetailLine.joining(
             [
                 hit.artistName,
                 hit.releaseDate ?? Strings.Search.Unreleased.NoRelease.status,

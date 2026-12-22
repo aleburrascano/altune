@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 @Suite("A duration reads as minutes and seconds", .timeLimit(.minutes(1)))
-struct FormatTests {
+struct DurationTextTests {
     @Test(
         "durations read minutes and seconds",
         arguments: [
@@ -11,7 +11,7 @@ struct FormatTests {
         ]
     )
     func duration(seconds: Int, text: String) {
-        #expect(Format.duration(seconds: seconds) == text)
+        #expect(DurationText.minutesAndSeconds(seconds) == text)
     }
 
     @Test(
@@ -19,7 +19,7 @@ struct FormatTests {
         arguments: Seeded.numbers(seed: 60, count: 60, in: -100...20000)
     )
     func durationProperties(seconds: Int) throws {
-        let parts = Format.duration(seconds: seconds).split(separator: ":")
+        let parts = DurationText.minutesAndSeconds(seconds).split(separator: ":")
 
         try #require(parts.count == 2)
         let minutes = try #require(Int(parts[0]))

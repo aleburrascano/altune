@@ -72,7 +72,7 @@ extension Hit {
             facts.append(
                 FactValue(
                     label: Strings.Search.Fact.Length.title,
-                    value: Format.duration(seconds: durationSeconds)))
+                    value: DurationText.minutesAndSeconds(durationSeconds)))
         }
         if let genre {
             facts.append(FactValue(label: Strings.Search.Fact.Genre.title, value: genre))
@@ -80,7 +80,7 @@ extension Hit {
         if !guests.isEmpty {
             facts.append(
                 FactValue(
-                    label: Strings.Library.Featuring.title, value: Format.names(guests),
+                    label: Strings.Library.Featuring.title, value: NameList.joining(guests),
                     links: guests))
         }
         return facts

@@ -9,10 +9,10 @@ public struct LibraryRowValue: Equatable, Sendable, Identifiable {
     package init(_ track: LibraryTrack) {
         id = track.id
         title = track.title
-        line = Format.line([track.artist, track.album].compactMap { $0 })
-        status = Format.line(
+        line = DetailLine.joining([track.artist, track.album].compactMap { $0 })
+        status = DetailLine.joining(
             [
-                track.durationSeconds.map { Format.duration(seconds: $0) },
+                track.durationSeconds.map { DurationText.minutesAndSeconds($0) },
                 Self.statusText(track.status),
             ]
             .compactMap { $0 })
