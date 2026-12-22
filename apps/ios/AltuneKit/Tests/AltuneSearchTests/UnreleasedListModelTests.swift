@@ -280,6 +280,21 @@ struct UnreleasedListModelTests {
         model.stop()
     }
 
+    @Test("a load while a pending list waits to be asked again keeps the wait it had")
+    func loadKeepsThePendingWait() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+
+        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds / 2)
+        await ended { await model.load() }
+        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds / 2)
+
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        model.stop()
+    }
+
     @Test("a list that cannot be loaded says why and loads again on request")
     func failsThenRetries() async throws {
         let model = try await makeModel()
