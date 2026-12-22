@@ -98,7 +98,7 @@ enum WireMapping {
     }
 
     static func source(_ wire: Wire.SourceRefDTO) -> HitSource? {
-        guard wire.provider != .unknown else { return nil }
+        guard wire.provider != .unknown, !wire.externalId.isEmpty else { return nil }
         return HitSource(provider: wire.provider.rawValue, externalID: ExternalID(wire.externalId))
     }
 

@@ -110,6 +110,19 @@ struct WireMappingTests {
         #expect(page.results.compactMap { DetailTarget(hit: $0) }.isEmpty)
     }
 
+    @Test("a source with no external id is dropped, so the hit opens and saves by the next one")
+    func sourceWithoutID() async throws {
+        var wire = WireBody.hit(kind: .album, id: "")
+        wire.sources.append(.init(externalId: "i9", provider: .itunes, url: "https://x.test/i9"))
+        let transport = StubTransport(wire: WireBody.page([wire]))
+
+        let page = try await firstPage(transport)
+
+        let hit = try #require(page.results.first)
+        #expect(hit.sources == [HitSource(provider: "itunes", externalID: "i9")])
+        #expect(DetailTarget(hit: hit)?.source == HitSource(provider: "itunes", externalID: "i9"))
+    }
+
     @Test("an owned hit with a status the app does not know reads as in the library")
     func unknownAcquisitionStatus() async throws {
         let extras = Schema.ExtrasDTO(ownedAcquisitionStatus: .ready, ownedTrackId: "u1")
