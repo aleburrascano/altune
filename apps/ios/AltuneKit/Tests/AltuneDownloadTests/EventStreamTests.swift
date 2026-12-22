@@ -71,6 +71,26 @@ struct EventStreamTests {
         stream.stop()
     }
 
+    @Test("it says it is live once for each connection, and again after it reconnects")
+    func livePerConnection() async {
+        stream.start()
+        await eventually { opener.streams.count == 1 }
+        opener.push(Self.started)
+        opener.push(Self.started)
+        await eventually { frames.values.count == 2 }
+        #expect(states.values == [.connecting, .live])
+
+        opener.end()
+        await eventually { states.values.last == .down }
+        clock.advance(1_000)
+        await eventually { opener.streams.count == 2 }
+        opener.push(Self.started, to: 1)
+        await eventually { frames.values.count == 3 }
+
+        #expect(states.values == [.connecting, .live, .down, .live])
+        stream.stop()
+    }
+
     @Test("a frame cut across two chunks is delivered once whole")
     func splitFrame() async {
         stream.start()
