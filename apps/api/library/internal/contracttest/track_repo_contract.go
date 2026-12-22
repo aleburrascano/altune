@@ -487,3 +487,84 @@ func (s *trackRepositoryLibraryCapSuite) dedupReplayAtCapReturnsStoredTrack(t *t
 		t.Fatalf("replay at the cap = %v/%v/%v, want the first track, not created, no error", stored, created, err)
 	}
 }
+
+type TrackRefuserUnderTest interface {
+	TrackRepositoryUnderTest
+	RefuseAcquisition(ctx context.Context, id core.TrackId, userId sharedids.UserId, fence int) error
+	HoldClaims(t *testing.T, id core.TrackId, claims int)
+}
+
+type trackRefusalSuite struct {
+	newRepo func(t *testing.T) TrackRefuserUnderTest
+}
+
+func TrackRefusalContract(t *testing.T, newRepo func(t *testing.T) TrackRefuserUnderTest) {
+	suite := &trackRefusalSuite{newRepo: newRepo}
+
+	t.Run("a pending track its claim holds is failed as refused", suite.refusesAPendingTrackItsClaimHolds)
+	t.Run("a pending track a newer claim holds is left pending", suite.leavesATrackANewerClaimHolds)
+	t.Run("a ready track is an illegal transition", suite.leavesAReadyTrack)
+	t.Run("a missing track is not found", suite.missingTrackIsNotFound)
+}
+
+func (s *trackRefusalSuite) claimedTrack(t *testing.T, repo TrackRefuserUnderTest, claims int) *core.Track {
+	t.Helper()
+	track := contractTrack(t, randomIDs.NewUserId())
+	contractAdd(t, repo, track)
+	repo.HoldClaims(t, track.ID(), claims)
+	return contractLoad(t, repo, track.ID(), track.UserId())
+}
+
+func (s *trackRefusalSuite) refusesAPendingTrackItsClaimHolds(t *testing.T) {
+	repo := s.newRepo(t)
+	track := s.claimedTrack(t, repo, 3)
+
+	if err := repo.RefuseAcquisition(t.Context(), track.ID(), track.UserId(), 3); err != nil {
+		t.Fatalf("RefuseAcquisition = %v, want nil", err)
+	}
+
+	got := contractLoad(t, repo, track.ID(), track.UserId())
+	if got.DownloadStatus() != core.AcquisitionFailed || got.FailureReason() == nil || *got.FailureReason() != string(core.FailureAcquisitionRefused) || got.Version() != track.Version()+1 {
+		t.Errorf("track = %s (%v) at version %d, want failed as %q at version %d", got.DownloadStatus(), got.FailureReason(), got.Version(), core.FailureAcquisitionRefused, track.Version()+1)
+	}
+}
+
+func (s *trackRefusalSuite) leavesATrackANewerClaimHolds(t *testing.T) {
+	repo := s.newRepo(t)
+	track := s.claimedTrack(t, repo, 4)
+
+	if err := repo.RefuseAcquisition(t.Context(), track.ID(), track.UserId(), 3); !errors.Is(err, core.ErrTrackFenceSuperseded) {
+		t.Errorf("RefuseAcquisition = %v, want %v", err, core.ErrTrackFenceSuperseded)
+	}
+	if got := contractLoad(t, repo, track.ID(), track.UserId()); got.DownloadStatus() != core.AcquisitionPending {
+		t.Errorf("track = %s, want it left pending for the newer claim", got.DownloadStatus())
+	}
+}
+
+func (s *trackRefusalSuite) leavesAReadyTrack(t *testing.T) {
+	repo := s.newRepo(t)
+	track := s.claimedTrack(t, repo, 3)
+	if err := track.MarkReady("s3://bucket/refusal-"+randomIDs.NewString()+".opus", randomIDs); err != nil {
+		t.Fatalf("MarkReady: %v", err)
+	}
+	if err := repo.Update(t.Context(), track, track.Version()); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	if err := repo.RefuseAcquisition(t.Context(), track.ID(), track.UserId(), 3); !errors.Is(err, core.ErrIllegalAcquisitionTransition) {
+		t.Errorf("RefuseAcquisition = %v, want %v", err, core.ErrIllegalAcquisitionTransition)
+	}
+	if got := contractLoad(t, repo, track.ID(), track.UserId()); got.DownloadStatus() != core.AcquisitionReady {
+		t.Errorf("track = %s, want it left ready", got.DownloadStatus())
+	}
+}
+
+func (s *trackRefusalSuite) missingTrackIsNotFound(t *testing.T) {
+	repo := s.newRepo(t)
+
+	err := repo.RefuseAcquisition(t.Context(), randomIDs.NewTrackId(), randomIDs.NewUserId(), 3)
+
+	if !errors.Is(err, core.ErrTrackNotFound) {
+		t.Errorf("RefuseAcquisition = %v, want %v", err, core.ErrTrackNotFound)
+	}
+}

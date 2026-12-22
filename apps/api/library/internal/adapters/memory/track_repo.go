@@ -228,10 +228,13 @@ func (r *TrackRepo) UpdateFenced(ctx context.Context, track *core.Track, guard c
 	return r.Update(ctx, track, guard.Version)
 }
 
-func (r *TrackRepo) RefuseAcquisition(_ context.Context, id core.TrackId, userId sharedids.UserId, _ int) error {
+func (r *TrackRepo) RefuseAcquisition(_ context.Context, id core.TrackId, userId sharedids.UserId, fence int) error {
 	t, ok := r.Tracks[id.String()]
 	if !ok || t.UserId() != userId {
 		return fmt.Errorf("%w: track %s", core.ErrTrackNotFound, id.String())
+	}
+	if held := t.AcquisitionFence(); fence > 0 && held > 0 && held != fence {
+		return fmt.Errorf("%w: track %s held by attempt %d, caller holds %d", core.ErrTrackFenceSuperseded, id.String(), held, fence)
 	}
 	refused := core.RestoreTrack(t.Snapshot())
 	if err := refused.FailAcquisition(string(core.FailureAcquisitionRefused)); err != nil {

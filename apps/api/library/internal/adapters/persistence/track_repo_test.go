@@ -1493,63 +1493,6 @@ func seedClaimedTrack(t *testing.T, pool *pgxpool.Pool, repo *persistence.Postgr
 	return track
 }
 
-func reread(t *testing.T, repo *persistence.PostgresTrackRepository, track *core.Track) *core.Track {
-	t.Helper()
-	got, err := repo.GetByID(t.Context(), track.ID(), track.UserId())
-	if err != nil {
-		t.Fatalf("GetByID: %v", err)
-	}
-	return got
-}
-
-func TestPostgresTrackRepo_RefuseAcquisitionFailsAPendingTrackItsClaimStillHolds(t *testing.T) {
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	track := seedClaimedTrack(t, pool, repo, 3)
-	before := reread(t, repo, track).Version()
-
-	if err := repo.RefuseAcquisition(t.Context(), track.ID(), track.UserId(), 3); err != nil {
-		t.Fatalf("RefuseAcquisition = %v, want nil", err)
-	}
-
-	got := reread(t, repo, track)
-	if got.DownloadStatus() != core.AcquisitionFailed || got.FailureReason() == nil || *got.FailureReason() != string(core.FailureAcquisitionRefused) || got.Version() != before+1 {
-		t.Errorf("track = %s (%v) at version %d, want failed as %q at version %d", got.DownloadStatus(), got.FailureReason(), got.Version(), core.FailureAcquisitionRefused, before+1)
-	}
-}
-
-func TestPostgresTrackRepo_RefuseAcquisitionLeavesATrackANewerClaimHolds(t *testing.T) {
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	track := seedClaimedTrack(t, pool, repo, 4)
-
-	if err := repo.RefuseAcquisition(t.Context(), track.ID(), track.UserId(), 3); !errors.Is(err, core.ErrTrackFenceSuperseded) {
-		t.Errorf("RefuseAcquisition = %v, want %v", err, core.ErrTrackFenceSuperseded)
-	}
-	if got := reread(t, repo, track); got.DownloadStatus() != core.AcquisitionPending {
-		t.Errorf("track = %s, want it left pending for the newer claim", got.DownloadStatus())
-	}
-}
-
-func TestPostgresTrackRepo_RefuseAcquisitionLeavesAReadyTrack(t *testing.T) {
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	track := seedClaimedTrack(t, pool, repo, 3)
-	if err := track.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
-		t.Fatalf("MarkReady: %v", err)
-	}
-	if err := repo.Update(t.Context(), track, track.Version()); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	if err := repo.RefuseAcquisition(t.Context(), track.ID(), track.UserId(), 3); !errors.Is(err, core.ErrIllegalAcquisitionTransition) {
-		t.Errorf("RefuseAcquisition = %v, want %v", err, core.ErrIllegalAcquisitionTransition)
-	}
-	if got := reread(t, repo, track); got.DownloadStatus() != core.AcquisitionReady {
-		t.Errorf("track = %s, want it left ready", got.DownloadStatus())
-	}
-}
-
 func awaitAWaitOnTheTracksRow(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -1584,16 +1527,5 @@ func TestPostgresTrackRepo_RefuseAcquisitionWaitsForAWriterThatLocksTheTrackThen
 
 	if wrote != nil || committed != nil || refused != nil {
 		t.Errorf("writer = %v, commit = %v, refusal = %v, want all nil: the refusal must lock the track before the job, as every writer does", wrote, committed, refused)
-	}
-}
-
-func TestPostgresTrackRepo_RefuseAcquisitionOfAMissingTrackIsNotFound(t *testing.T) {
-	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-
-	err := repo.RefuseAcquisition(t.Context(), ids.NewTrackId(), ids.NewUserId(ids.Real()), 3)
-
-	if !errors.Is(err, core.ErrTrackNotFound) {
-		t.Errorf("RefuseAcquisition = %v, want %v", err, core.ErrTrackNotFound)
 	}
 }
