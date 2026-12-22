@@ -215,9 +215,39 @@
       }
     },
     {
-      "name": "an accepted retry restarts the failed entry at finding",
+      "name": "sending a retry of a failed track marks it retrying, keeps its status and stops its hold",
       "state": {
         "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "retrySent", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "failed" }
+        },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
+      "name": "sending a retry of a track that is not failed is dropped",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "pending" }
+      },
+      "events": [{ "type": "retrySent", "trackId": "t1" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "sending a retry of a track no longer listed is dropped",
+      "state": { "entries": {}, "statuses": { "t1": "failed" } },
+      "events": [{ "type": "retrySent", "trackId": "t1" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "an accepted retry restarts the retrying entry at finding",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "failed" }
       },
       "events": [{ "type": "retried", "trackId": "t1" }],
@@ -230,9 +260,27 @@
       }
     },
     {
-      "name": "a refused retry keeps the failed entry for another 4000 ms hold",
+      "name": "an accepted retry is dropped once a live failure moved the entry",
       "state": {
-        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [
+        { "type": "failed", "trackId": "t1" },
+        { "type": "retried", "trackId": "t1" }
+      ],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "an accepted retry of a track no longer listed is dropped",
+      "state": { "entries": {}, "statuses": {} },
+      "events": [{ "type": "retried", "trackId": "t1" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a refused retry puts the retrying entry back to failed for another 4000 ms hold",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "failed" }
       },
       "events": [{ "type": "retryRefused", "trackId": "t1" }],
@@ -245,6 +293,174 @@
           { "kind": "clear", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "hold", "ms": 4000 }
         ]
+      }
+    },
+    {
+      "name": "a refused retry is dropped once a live failure moved the entry",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [
+        { "type": "failed", "trackId": "t1" },
+        { "type": "retryRefused", "trackId": "t1" }
+      ],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a refused retry of a track no longer listed is dropped",
+      "state": { "entries": {}, "statuses": {} },
+      "events": [{ "type": "retryRefused", "trackId": "t1" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a start while a retry waits for its reply shows the track at finding",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
+      "name": "a start while the retry of a failed replace waits shows the ready track at finding",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
+      "name": "progress while a retry waits for its reply moves the entry to that phase",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": null, "artist": null } }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "failed" }
+        },
+        "commands": []
+      }
+    },
+    {
+      "name": "completed while a retry waits for its reply moves to finishing, ready, and starts the dwell",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "completed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
+        ]
+      }
+    },
+    {
+      "name": "a failure while a retry waits for its reply shows failed and holds it for 4000 ms",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "failed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "failed" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "hold", "ms": 4000 }
+        ]
+      }
+    },
+    {
+      "name": "a replace failure while a retry waits for its reply shows failed and the track ready",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "replaceFailed", "trackId": "t1" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "hold", "ms": 4000 }
+        ]
+      }
+    },
+    {
+      "name": "a track deleted while its retry waits for the reply is forgotten entirely",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "deleted", "trackId": "t1" }],
+      "expect": {
+        "state": { "entries": {}, "statuses": {} },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
+      "name": "sign-out while a retry waits for its reply clears everything",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "signedOut" }],
+      "expect": {
+        "state": { "entries": {}, "statuses": {} },
+        "commands": [{ "kind": "clearAll" }]
+      }
+    },
+    {
+      "name": "a hold timer while a retry waits for its reply is dropped, so the entry stays",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "timer", "trackId": "t1", "timer": "hold" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "the hold timer removes a failed entry beside a retrying one, which is not running",
+      "state": {
+        "entries": {
+          "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" },
+          "t2": { "trackId": "t2", "phase": "retrying", "title": "Other", "artist": null }
+        },
+        "statuses": { "t1": "failed", "t2": "failed" }
+      },
+      "events": [{ "type": "timer", "trackId": "t1", "timer": "hold" }],
+      "expect": {
+        "state": {
+          "entries": { "t2": { "trackId": "t2", "phase": "retrying", "title": "Other", "artist": null } },
+          "statuses": { "t1": "failed", "t2": "failed" }
+        },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
       }
     },
     {

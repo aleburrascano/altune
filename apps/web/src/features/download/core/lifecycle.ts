@@ -32,6 +32,7 @@ export type LifecycleEvent =
   | { readonly type: 'failed'; readonly trackId: string }
   | { readonly type: 'replaceFailed'; readonly trackId: string }
   | { readonly type: 'deleted'; readonly trackId: string }
+  | { readonly type: 'retrySent'; readonly trackId: string }
   | { readonly type: 'retried'; readonly trackId: string }
   | { readonly type: 'retryRefused'; readonly trackId: string }
   | { readonly type: 'timer'; readonly trackId: string; readonly timer: TimerKind }
@@ -94,7 +95,7 @@ function upsert(
 }
 
 function isBehind(entry: DownloadEntry | undefined, next: Phase): boolean {
-  if (entry === undefined) return false;
+  if (entry === undefined || entry.phase === 'retrying') return false;
   return isSettled(entry.phase) || phaseRank(next) < phaseRank(entry.phase);
 }
 
@@ -115,8 +116,9 @@ type ProgressedEvent = Extract<LifecycleEvent, { type: 'progressed' }>;
 
 function started(state: LifecycleState, event: StartedEvent): LifecycleStep | null {
   const { trackId } = event;
-  const stale = state.statuses[trackId] === 'ready' || isBehind(state.entries[trackId], 'finding');
-  if (stale) return null;
+  const entry = state.entries[trackId];
+  const stale = state.statuses[trackId] === 'ready' || isBehind(entry, 'finding');
+  if (stale && entry?.phase !== 'retrying') return null;
   const next = upsert(state, trackId, 'finding', event.meta, 'pending');
   return step(next, { kind: 'clear', trackId });
 }
@@ -140,16 +142,29 @@ function settledTimer(
   }
   if (entry.phase === 'failed' && hasRunning(state))
     return step(state, hold(trackId, FAILED_HOLD_MS));
-  if (!isSettled(entry.phase)) return null;
+  if (!isSettled(entry.phase) || entry.phase === 'retrying') return null;
   return step(
     { ...state, entries: withoutKey(state.entries, trackId) },
     { kind: 'clear', trackId },
   );
 }
 
-function refused(state: LifecycleState, trackId: string): LifecycleStep | null {
+function retrySent(state: LifecycleState, trackId: string): LifecycleStep | null {
   if (state.entries[trackId]?.phase !== 'failed') return null;
-  return step(state, { kind: 'clear', trackId }, hold(trackId, FAILED_HOLD_MS));
+  const next = upsert(state, trackId, 'retrying', NO_META, undefined);
+  return step(next, { kind: 'clear', trackId });
+}
+
+function retried(state: LifecycleState, trackId: string): LifecycleStep | null {
+  if (state.entries[trackId]?.phase !== 'retrying') return null;
+  const next = upsert(state, trackId, 'finding', NO_META, 'pending');
+  return step(next, { kind: 'clear', trackId });
+}
+
+function refused(state: LifecycleState, trackId: string): LifecycleStep | null {
+  if (state.entries[trackId]?.phase !== 'retrying') return null;
+  const next = upsert(state, trackId, 'failed', NO_META, undefined);
+  return step(next, { kind: 'clear', trackId }, hold(trackId, FAILED_HOLD_MS));
 }
 
 function deleted(state: LifecycleState, trackId: string): LifecycleStep {
@@ -188,11 +203,10 @@ export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): Lif
       return settled(state, event.trackId, 'failed', 'ready');
     case 'deleted':
       return deleted(state, event.trackId);
+    case 'retrySent':
+      return retrySent(state, event.trackId);
     case 'retried':
-      return step(upsert(state, event.trackId, 'finding', NO_META, 'pending'), {
-        kind: 'clear',
-        trackId: event.trackId,
-      });
+      return retried(state, event.trackId);
     case 'retryRefused':
       return refused(state, event.trackId);
     case 'timer':

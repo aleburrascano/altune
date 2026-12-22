@@ -1,5 +1,6 @@
 import type { LifecycleEvent, TimerCommand } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
+import { isFailed } from '@features/download/core/phase';
 import type { StreamState } from '@features/download/core/stream';
 import type { DownloadsState, Scheduler } from '@features/download/ports/downloadPorts';
 
@@ -18,8 +19,8 @@ function stillFailed(
   reasons: DownloadsState['reasons'],
   lifecycle: DownloadsState['lifecycle'],
 ): DownloadsState['reasons'] {
-  const kept = Object.entries(reasons).filter(
-    ([trackId]) => lifecycle.entries[trackId]?.phase === 'failed',
+  const kept = Object.entries(reasons).filter(([trackId]) =>
+    isFailed(lifecycle.entries[trackId]?.phase),
   );
   return kept.length === Object.keys(reasons).length ? reasons : Object.fromEntries(kept);
 }
@@ -79,7 +80,7 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
   }
 
   function noteReason(trackId: string, reason: string): void {
-    if (state.lifecycle.entries[trackId]?.phase !== 'failed') return;
+    if (!isFailed(state.lifecycle.entries[trackId]?.phase)) return;
     if (state.reasons[trackId] === reason) return;
     publish({ ...state, reasons: { ...state.reasons, [trackId]: reason } });
   }

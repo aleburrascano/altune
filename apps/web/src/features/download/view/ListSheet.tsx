@@ -1,7 +1,7 @@
 import { failureText } from '@features/download/core/failureReason';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
-import { phaseLabel } from '@features/download/core/phase';
+import { isFailed, phaseLabel } from '@features/download/core/phase';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
@@ -24,6 +24,7 @@ const PHASE_LOOK: Readonly<Record<Phase, PhaseLook>> = {
   finishing: { tone: 'busy', icon: 'download' },
   done: { tone: 'ok', icon: 'checkCircle' },
   failed: { tone: 'bad', icon: 'errorCircle' },
+  retrying: { tone: 'bad', icon: 'errorCircle' },
 };
 
 interface DownloadsSheetProps {
@@ -38,6 +39,7 @@ interface DownloadRowProps {
 
 function DownloadRow({ entry, reason }: DownloadRowProps) {
   const look = PHASE_LOOK[entry.phase];
+  const failed = isFailed(entry.phase);
   return (
     <li className="dl-item">
       <Thumb url={null} round="square" />
@@ -46,16 +48,14 @@ function DownloadRow({ entry, reason }: DownloadRowProps) {
           {entry.title ?? strings.download.entry.untitled.title}
         </span>
         <span className="sub ellipsis">{entry.artist ?? ''}</span>
-        {entry.phase === 'failed' && reason !== undefined && (
-          <span className="sub">{failureText(reason)}</span>
-        )}
+        {failed && reason !== undefined && <span className="sub">{failureText(reason)}</span>}
       </div>
       <span className={`pill ${look.tone}`}>
         <Icon name={look.icon} size={PILL_ICON_PX} />
         {phaseLabel(entry.phase)}
       </span>
       <Steps phase={entry.phase} />
-      {entry.phase === 'failed' && <RetryButton entry={entry} />}
+      {failed && <RetryButton entry={entry} />}
     </li>
   );
 }

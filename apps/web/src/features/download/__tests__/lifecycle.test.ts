@@ -15,7 +15,7 @@ const NO_META = { title: null, artist: null };
 const META = { title: 'First Light', artist: 'Ada Artist' };
 
 function stateWith(
-  phase: 'finding' | 'downloading' | 'finishing' | 'done' | 'failed',
+  phase: 'finding' | 'downloading' | 'finishing' | 'done' | 'failed' | 'retrying',
   status: 'pending' | 'ready' | 'failed',
 ): LifecycleState {
   return {
@@ -222,16 +222,16 @@ describe('nextLifecycle: events that move a track', () => {
     expect(state).toEqual(EMPTY_LIFECYCLE);
   });
 
-  it('restarts a failed entry at finding when a retry is accepted', () => {
-    const step = nextLifecycle(stateWith('failed', 'failed'), { type: 'retried', trackId: 't1' });
+  it('restarts a retrying entry at finding when its retry is accepted', () => {
+    const step = nextLifecycle(stateWith('retrying', 'failed'), { type: 'retried', trackId: 't1' });
 
     expect(step?.state.entries.t1?.phase).toBe('finding');
     expect(step?.state.statuses.t1).toBe('pending');
     expect(step?.commands).toEqual([{ kind: 'clear', trackId: 't1' }]);
   });
 
-  it('keeps a failed entry for another hold when a retry is refused', () => {
-    const step = nextLifecycle(stateWith('failed', 'failed'), {
+  it('holds a retrying entry again when its retry is refused', () => {
+    const step = nextLifecycle(stateWith('retrying', 'failed'), {
       type: 'retryRefused',
       trackId: 't1',
     });

@@ -42,6 +42,7 @@ public enum LifecycleEvent: Equatable, Sendable {
     case failed(trackID: String)
     case replaceFailed(trackID: String)
     case deleted(trackID: String)
+    case retrySent(trackID: String)
     case retried(trackID: String)
     case retryRefused(trackID: String)
     case timer(trackID: String, kind: TimerKind)
@@ -132,15 +133,21 @@ public enum Lifecycle {
             return settled(state, trackID, .failed, .ready)
         case .deleted(let trackID):
             return deleted(state, trackID)
-        case .retried(let trackID):
-            let next = upsert(state, trackID, .finding, .none, status: .pending)
-            return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
-        case .retryRefused(let trackID):
-            return refused(state, trackID)
+        case .retrySent, .retried, .retryRefused:
+            return retry(state, event)
         case .timer(let trackID, let kind):
             return timer(state, trackID, kind)
         case .signedOut:
             return LifecycleStep(state: .empty, commands: [.clearAll])
+        }
+    }
+
+    private static func retry(_ state: LifecycleState, _ event: LifecycleEvent) -> LifecycleStep? {
+        switch event {
+        case .retrySent(let trackID): retrySent(state, trackID)
+        case .retried(let trackID): retried(state, trackID)
+        case .retryRefused(let trackID): refused(state, trackID)
+        default: nil
         }
     }
 
@@ -158,18 +165,31 @@ public enum Lifecycle {
         return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
     }
 
-    private static func refused(_ state: LifecycleState, _ trackID: String) -> LifecycleStep? {
+    private static func retrySent(_ state: LifecycleState, _ trackID: String) -> LifecycleStep? {
         guard state.entries[trackID]?.phase == .failed else { return nil }
+        let next = upsert(state, trackID, .retrying, .none, status: nil)
+        return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
+    }
+
+    private static func retried(_ state: LifecycleState, _ trackID: String) -> LifecycleStep? {
+        guard state.entries[trackID]?.phase == .retrying else { return nil }
+        let next = upsert(state, trackID, .finding, .none, status: .pending)
+        return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
+    }
+
+    private static func refused(_ state: LifecycleState, _ trackID: String) -> LifecycleStep? {
+        guard state.entries[trackID]?.phase == .retrying else { return nil }
+        let next = upsert(state, trackID, .failed, .none, status: nil)
         return LifecycleStep(
-            state: state, commands: [.clear(trackID: trackID), failedHold(trackID)])
+            state: next, commands: [.clear(trackID: trackID), failedHold(trackID)])
     }
 
     private static func started(
         _ state: LifecycleState, _ trackID: String, _ meta: Meta
     ) -> LifecycleStep? {
-        if state.statuses[trackID] == .ready || isBehind(state.entries[trackID], .finding) {
-            return nil
-        }
+        let entry = state.entries[trackID]
+        let isStale = state.statuses[trackID] == .ready || isBehind(entry, .finding)
+        if isStale && entry?.phase != .retrying { return nil }
         let next = upsert(state, trackID, .finding, meta, status: .pending)
         return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
     }
@@ -189,7 +209,7 @@ public enum Lifecycle {
             if entry.phase == .failed && state.hasRunning {
                 return LifecycleStep(state: state, commands: [failedHold(trackID)])
             }
-            guard entry.phase.isSettled else { return nil }
+            guard entry.phase.isSettled, entry.phase != .retrying else { return nil }
             var next = state
             next.setEntry(nil, for: trackID)
             return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
@@ -213,7 +233,7 @@ public enum Lifecycle {
     }
 
     private static func isBehind(_ entry: DownloadEntry?, _ next: Phase) -> Bool {
-        guard let entry else { return false }
+        guard let entry, entry.phase != .retrying else { return false }
         return entry.phase.isSettled || next.rank < entry.phase.rank
     }
 

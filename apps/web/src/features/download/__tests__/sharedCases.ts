@@ -36,7 +36,14 @@ function choice<T extends string>(value: unknown, allowed: readonly T[], at: str
   return found;
 }
 
-const PHASES: readonly Phase[] = ['finding', 'downloading', 'finishing', 'done', 'failed'];
+const PHASES: readonly Phase[] = [
+  'finding',
+  'downloading',
+  'finishing',
+  'done',
+  'failed',
+  'retrying',
+];
 const IN_FLIGHT = ['finding', 'downloading', 'finishing'] as const;
 const STATUSES: readonly TrackStatus[] = ['pending', 'ready', 'failed'];
 const TIMERS: readonly TimerKind[] = ['dwell', 'hold'];
@@ -101,6 +108,7 @@ export function eventOf(value: unknown, at: string): LifecycleEvent {
     case 'failed':
     case 'replaceFailed':
     case 'deleted':
+    case 'retrySent':
     case 'retried':
     case 'retryRefused':
       return { type, trackId };

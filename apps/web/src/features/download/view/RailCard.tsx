@@ -1,6 +1,6 @@
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
-import { phaseLabel } from '@features/download/core/phase';
+import { isFailed, phaseLabel } from '@features/download/core/phase';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
@@ -15,8 +15,8 @@ const SMALL_ICON_PX = 16;
 
 function rowsOf(items: readonly DownloadEntry[]): readonly DownloadEntry[] {
   const live = items.filter((entry) => entry.phase !== 'done');
-  const running = live.filter((entry) => entry.phase !== 'failed');
-  const failed = live.filter((entry) => entry.phase === 'failed');
+  const running = live.filter((entry) => !isFailed(entry.phase));
+  const failed = live.filter((entry) => isFailed(entry.phase));
   return [...running, ...failed].slice(0, MAX_ROWS);
 }
 
@@ -30,7 +30,7 @@ interface CardRowProps {
 }
 
 function CardRow({ entry }: CardRowProps) {
-  const failed = entry.phase === 'failed';
+  const failed = isFailed(entry.phase);
   return (
     <li className="dl">
       <div className="dl-row">

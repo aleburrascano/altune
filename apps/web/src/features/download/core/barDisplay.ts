@@ -1,6 +1,12 @@
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
-import { IN_FLIGHT_PHASES, isSettled, phaseLabel, phaseRank } from '@features/download/core/phase';
+import {
+  IN_FLIGHT_PHASES,
+  isFailed,
+  isSettled,
+  phaseLabel,
+  phaseRank,
+} from '@features/download/core/phase';
 import { strings } from '@generated/strings';
 
 const ORDERED_PHASES: readonly Phase[] = IN_FLIGHT_PHASES;
@@ -16,10 +22,11 @@ export interface BarDisplay {
 function aggregatePhase(items: readonly DownloadEntry[]): Phase {
   const [first, ...rest] = items.filter((entry) => entry.phase !== 'done');
   if (first === undefined) return 'done';
-  return rest.reduce<Phase>(
+  const least = rest.reduce<Phase>(
     (lowest, entry) => (phaseRank(entry.phase) < phaseRank(lowest) ? entry.phase : lowest),
     first.phase,
   );
+  return isFailed(least) ? 'failed' : least;
 }
 
 function settledHeading(failed: number, total: number): string {
@@ -47,7 +54,7 @@ function runningHeading(running: readonly DownloadEntry[], failed: number): stri
 export function deriveBarDisplay(items: readonly DownloadEntry[]): BarDisplay {
   const phase = items.length === 0 ? 'finding' : aggregatePhase(items);
   const running = items.filter((entry) => !isSettled(entry.phase));
-  const failed = items.filter((entry) => entry.phase === 'failed').length;
+  const failed = items.filter((entry) => isFailed(entry.phase)).length;
   const label = phaseLabel(phase);
   if (running.length === 0 && items.length > 0) {
     const heading = settledHeading(failed, items.length);

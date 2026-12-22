@@ -43,6 +43,8 @@ const SECOND_SONG = 2;
 const OK = 200;
 const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
+const FAILED_HOLD_MS = 4_000;
+const RETRY_REPLY_MS = 15_000;
 
 type Part = 'card' | 'strip';
 
@@ -485,6 +487,28 @@ describe('DownloadsCard retry', () => {
       expect(retry.asked).toEqual(['track-1', 'track-1']);
     },
   );
+
+  it('still shows the row as failed, and why, when the retry is refused after a long wait', async () => {
+    const reply = deferred<RetryOutcome>();
+    const { user, clock } = await failedCard(fakeAcquisition(reply.promise));
+    act(() => {
+      clock.advance(FAILED_HOLD_MS - 1);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
+    act(() => {
+      clock.advance(RETRY_REPLY_MS);
+    });
+
+    const card = screen.getByRole('region', { name: ONE_FAILED });
+    expect(within(card).getByText('Failed')).toBeVisible();
+    expect(within(card).getByRole('button', { name: RETRY_NAME })).toHaveTextContent('Retrying…');
+    await act(async () => {
+      reply.resolve({ kind: 'refused', refusal: 'timeout' });
+      await flushPromises();
+    });
+    expect(within(card).getByRole('alert')).toHaveTextContent('may or may not have started');
+  });
 
   it('disables the button while the retry runs, so it cannot be sent twice', async () => {
     const answer = deferred<RetryOutcome>();

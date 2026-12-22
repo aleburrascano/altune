@@ -207,6 +207,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
 
   async function sendRetry(trackId: string): Promise<RetryOutcome> {
     const mine = session;
+    store.send({ type: 'retrySent', trackId });
     try {
       const outcome = await deps.acquisition.retry(trackId);
       if (mine !== session) return outcome;

@@ -47,6 +47,19 @@
       "name": "reads only the failure when every track failed",
       "entries": [{ "trackId": "a", "phase": "failed", "title": "Song" }],
       "expect": { "phase": "failed", "activeIndex": 3, "count": 1, "heading": "1 failed", "label": "Failed" }
+    },
+    {
+      "name": "reads a track whose retry waits for its reply as failed",
+      "entries": [{ "trackId": "a", "phase": "retrying", "title": "Song" }],
+      "expect": { "phase": "failed", "activeIndex": 3, "count": 1, "heading": "1 failed", "label": "Failed" }
+    },
+    {
+      "name": "counts a track whose retry waits for its reply as failed while another runs",
+      "entries": [
+        { "trackId": "a", "phase": "retrying", "title": "Song" },
+        { "trackId": "b", "phase": "downloading", "title": "Song" }
+      ],
+      "expect": { "phase": "downloading", "activeIndex": 1, "count": 1, "heading": "Downloading \"Song\", 1 failed", "label": "Downloading…" }
     }
   ]
 }

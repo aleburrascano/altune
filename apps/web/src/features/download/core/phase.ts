@@ -3,7 +3,7 @@ import type { components } from '@generated/wire.generated';
 
 export type InFlightPhase = 'finding' | 'downloading' | 'finishing';
 
-export type Phase = InFlightPhase | 'done' | 'failed';
+export type Phase = InFlightPhase | 'done' | 'failed' | 'retrying';
 
 type Stage = components['schemas']['AcquisitionStage'];
 
@@ -22,6 +22,7 @@ const PHASE_RANK: Readonly<Record<Phase, number>> = {
   finishing: 2,
   done: 3,
   failed: 3,
+  retrying: 3,
 };
 
 const PHASE_LABEL: Readonly<Record<Phase, string>> = {
@@ -30,6 +31,7 @@ const PHASE_LABEL: Readonly<Record<Phase, string>> = {
   finishing: strings.download.phase.finishing.status,
   done: strings.download.phase.done.status,
   failed: strings.download.phase.failed.status,
+  retrying: strings.download.phase.failed.status,
 };
 
 export const IN_FLIGHT_PHASES: readonly InFlightPhase[] = ['finding', 'downloading', 'finishing'];
@@ -47,6 +49,10 @@ export function phaseLabel(phase: Phase): string {
   return PHASE_LABEL[phase];
 }
 
+export function isFailed(phase: Phase | undefined): boolean {
+  return phase === 'failed' || phase === 'retrying';
+}
+
 export function isSettled(phase: Phase): boolean {
-  return phase === 'done' || phase === 'failed';
+  return phase === 'done' || isFailed(phase);
 }

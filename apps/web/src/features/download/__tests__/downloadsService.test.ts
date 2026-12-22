@@ -30,6 +30,7 @@ const FAILED_HOLD_MS = 4_000;
 const REFRESH_MS = 300;
 const POLL_DOWN_MS = 10_000;
 const SECOND_MS = 1_000;
+const RETRY_REPLY_MS = 15_000;
 const ONE_CALL = 1;
 const NO_CALLS = 0;
 const FIRST_AND_SECOND = 2;
@@ -659,6 +660,43 @@ describe('DownloadsService retry', () => {
     expect(outcome).toEqual({ kind: 'refused', refusal: 'cooling-down' });
     expect(phases(service)).toEqual({ 'track-1': 'failed' });
     clock.advance(FAILED_HOLD_MS);
+    expect(phases(service)).toEqual({});
+  });
+
+  it.each([
+    ['failure', failedTrack, 'failed'],
+    ['completion', acquisitionCompletedFrameFactory.build(), 'finishing'],
+  ])(
+    'keeps the row where a live %s put it when the accepted reply comes after',
+    async (_name, live, phase) => {
+      const reply = deferred<RetryOutcome>();
+      const { service, receive } = connected([reply.promise]);
+      await receive(acquisitionStartedFrameFactory.build(), failedTrack);
+
+      const outcome = service.retry('track-1');
+      await receive(live);
+      reply.resolve({ kind: 'started' });
+
+      expect(await outcome).toEqual({ kind: 'started' });
+      expect(phases(service)).toEqual({ 'track-1': phase });
+    },
+  );
+
+  it('keeps the row while its retry waits, then for one more hold after a late refusal', async () => {
+    const reply = deferred<RetryOutcome>();
+    const { service, clock, receive } = connected([reply.promise]);
+    await receive(acquisitionStartedFrameFactory.build(), failedTrack);
+    clock.advance(FAILED_HOLD_MS - 1);
+
+    const outcome = service.retry('track-1');
+    clock.advance(RETRY_REPLY_MS);
+    reply.resolve({ kind: 'refused', refusal: 'timeout' });
+    await outcome;
+
+    expect(phases(service)).toEqual({ 'track-1': 'failed' });
+    clock.advance(FAILED_HOLD_MS - 1);
+    expect(phases(service)).toEqual({ 'track-1': 'failed' });
+    clock.advance(1);
     expect(phases(service)).toEqual({});
   });
 

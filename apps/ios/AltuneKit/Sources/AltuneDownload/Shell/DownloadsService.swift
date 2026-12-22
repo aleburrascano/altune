@@ -90,6 +90,7 @@ public final class DownloadsService {
 
     public func retry(trackID: String) async -> RetryOutcome {
         if let running = retrying[trackID] { return await running.value }
+        store.send(.retrySent(trackID: trackID))
         let acquisition = deps.acquisition
         let task = Task { await acquisition.retry(trackID: trackID) }
         let mine = session

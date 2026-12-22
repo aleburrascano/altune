@@ -12,6 +12,8 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 - `{ state, commands }`: the state after the last event, and the timer commands it returned (`start` with `timer` and `ms`, `clear`, `clearAll`);
 - `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses.
 
+The phase `retrying` is a failed entry whose retry waits for the server. `retrySent` starts it, `retried` (accepted) or `retryRefused` ends it, and a reply that finds any other phase is dropped. It counts as settled, not running, and a person sees it as failed.
+
 ## `signals.json`
 
 `{ cases }`, each `{ name, frame, expect: { recognised, lifecycle, libraryChanged } }`: what one frame means. `lifecycle` is a lifecycle event or `null`.
