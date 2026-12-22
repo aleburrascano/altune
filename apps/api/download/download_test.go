@@ -4,8 +4,10 @@ import (
 	"altune/api/download"
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/evidence"
+	"altune/api/download/internal/adapters/fakesources"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/savedlink"
+	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytdlp"
 	"altune/api/download/internal/adapters/ytmsearch"
@@ -26,6 +28,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +36,9 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -1419,4 +1424,831 @@ func TestEveryAudioSourceRunsTheSharedContract(t *testing.T) {
 	if sources < 5 {
 		t.Errorf("found %d source adapters, want at least the five there are: the pattern no longer matches them", sources)
 	}
+}
+
+type heardEvents struct {
+	mu    sync.Mutex
+	heard []events.Payload
+}
+
+func (h *heardEvents) Publish(_ context.Context, _ ids.UserId, payload events.Payload) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.heard = append(h.heard, payload)
+}
+
+func (h *heardEvents) of(kind events.Payload) []events.Payload {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var got []events.Payload
+	for _, payload := range h.heard {
+		if payload.EventType() == kind.EventType() {
+			got = append(got, payload)
+		}
+	}
+	return got
+}
+
+func (h *heardEvents) failures() []string {
+	var reasons []string
+	for _, payload := range h.of(events.TrackAcquisitionFailed{}) {
+		reasons = append(reasons, payload.(events.TrackAcquisitionFailed).Reason)
+	}
+	return reasons
+}
+
+type heldSource struct {
+	downloadtest.AudioSource
+	mu         sync.Mutex
+	asked      []string
+	findErrs   []error
+	findHolds  map[string]<-chan time.Time
+	fetchHolds map[string]<-chan time.Time
+}
+
+func newHeldSource() *heldSource {
+	return &heldSource{AudioSource: downloadtest.NewArtTrackSource(downloadtest.Clip), findHolds: map[string]<-chan time.Time{}, fetchHolds: map[string]<-chan time.Time{}}
+}
+
+func outage() error {
+	return &core.SourceUnavailableError{Source: fakesources.SourceName, Err: errors.New("HTTP Error 429: Too Many Requests")}
+}
+
+func (s *heldSource) failFinds(errs ...error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.findErrs = append(s.findErrs, errs...)
+}
+
+func (s *heldSource) holdFind(title string) (release func()) {
+	held := make(chan time.Time)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.findHolds[title] = held
+	return sync.OnceFunc(func() { close(held) })
+}
+
+func (s *heldSource) holdFetch(title string) (release func()) {
+	held := make(chan time.Time)
+	s.fetchUntil(title, held)
+	return sync.OnceFunc(func() { close(held) })
+}
+
+func (s *heldSource) fetchUntil(title string, released <-chan time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fetchHolds[title] = released
+}
+
+func (s *heldSource) askedFor() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.asked)
+}
+
+func (s *heldSource) Find(ctx context.Context, req downloadtest.FindRequest) ([]downloadtest.AudioCandidate, error) {
+	s.mu.Lock()
+	s.asked = append(s.asked, req.Title)
+	held := s.findHolds[req.Title]
+	var err error
+	if len(s.findErrs) > 0 {
+		err, s.findErrs = s.findErrs[0], s.findErrs[1:]
+	}
+	s.mu.Unlock()
+	if err := waitFor(ctx, held); err != nil {
+		return nil, err
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.AudioSource.Find(ctx, req)
+}
+
+func (s *heldSource) Fetch(ctx context.Context, candidate downloadtest.AudioCandidate, outDir string) (downloadtest.FetchedAudio, error) {
+	s.mu.Lock()
+	held := s.fetchHolds[candidate.Title]
+	s.mu.Unlock()
+	if err := waitFor(ctx, held); err != nil {
+		return downloadtest.FetchedAudio{}, err
+	}
+	return s.AudioSource.Fetch(ctx, candidate, outDir)
+}
+
+func waitFor(ctx context.Context, held <-chan time.Time) error {
+	if held == nil {
+		return nil
+	}
+	select {
+	case <-held:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func only(source downloadtest.AudioSource) downloadtest.SourceOrder {
+	return downloadtest.SourceOrder{First: []downloadtest.AudioSource{source}}
+}
+
+func nothingFound() downloadtest.SourceOrder {
+	return only(&downloadtest.AnsweringSource{Source: "empty"})
+}
+
+type door struct {
+	*journey
+	db    *memory.Database
+	heard *heardEvents
+	shelf *audioShelf
+	swept *sweptAudio
+}
+
+type sweptAudio struct {
+	mu     sync.Mutex
+	orphan []core.OrphanedAudio
+}
+
+func (s *sweptAudio) RecordOrphanedAudio(_ context.Context, orphan core.OrphanedAudio) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.orphan = append(s.orphan, orphan)
+	return nil
+}
+
+type audioShelf struct {
+	*memory.AudioStore
+	mu     sync.Mutex
+	stored []core.AudioRef
+}
+
+func (s *audioShelf) Store(ctx context.Context, sourcePath string, audioRef core.AudioRef) error {
+	s.mu.Lock()
+	s.stored = append(s.stored, audioRef)
+	s.mu.Unlock()
+	if err := s.AudioStore.Store(ctx, sourcePath, audioRef); err != nil {
+		return fmt.Errorf("store %s on the shelf: %w", audioRef, err)
+	}
+	return nil
+}
+
+func (s *audioShelf) held(t *testing.T) []core.AudioRef {
+	t.Helper()
+	s.mu.Lock()
+	refs := append([]core.AudioRef{oldAudioRef}, s.stored...)
+	s.mu.Unlock()
+	var held []core.AudioRef
+	for _, ref := range refs {
+		if stored, err := s.Exists(t.Context(), ref); (err != nil || stored) && !slices.Contains(held, ref) {
+			held = append(held, ref)
+		}
+	}
+	return held
+}
+
+func newDoor(t *testing.T, cfg download.Settings, sources downloadtest.SourceOrder) *door {
+	t.Helper()
+	d := unopenedDoor()
+	d.start(t, d.deps(cfg, sources))
+	return d
+}
+
+func unopenedDoor() *door {
+	audio := memory.NewAudioStore()
+	return &door{
+		journey: &journey{library: memory.NewLibrary(), audio: audio, user: ids.NewUserId(ids.Real())},
+		db:      memory.NewDatabase(clock.Now),
+		heard:   &heardEvents{},
+		shelf:   &audioShelf{AudioStore: audio},
+		swept:   &sweptAudio{},
+	}
+}
+
+func (d *door) deps(cfg download.Settings, sources downloadtest.SourceOrder) download.Deps {
+	cfg.Env = cmp.Or(cfg.Env, "test")
+	cfg.AcquisitionDownloadConcurrency = cmp.Or(cfg.AcquisitionDownloadConcurrency, 1)
+	deps := offlineDeps(cfg, sources)
+	deps.Database, deps.Library, deps.AudioStore, deps.Events, deps.Orphans = d.db, d.library, d.shelf, d.heard, d.swept
+	deps.Now, deps.Sleep, deps.NewTimer, deps.NewTicker, deps.NewTimeout = clock.Now, clock.Sleep, clock.NewTimer, clock.NewTicker, clock.NewTimeout
+	deps.Random = random.Seeded(1)
+	return deps
+}
+
+func (d *door) seedTitled(title string) ids.TrackId {
+	return d.addTrack(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
+		ID: ids.NewTrackId(), UserId: d.user, Title: title, Artist: "Fixture Artist",
+		CatalogDuration: music.KnownTrackLength(212), Status: core.TrackPending,
+	}})
+}
+
+func (d *door) schedule(t *testing.T, id ids.TrackId) {
+	t.Helper()
+	if outcome, err := d.module.Schedule(t.Context(), d.user, id); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
+	}
+}
+
+func (d *door) track(t *testing.T, id ids.TrackId) memory.LedgerTrack {
+	t.Helper()
+	track, ok := d.library.Track(id)
+	if !ok {
+		t.Fatalf("track %s is gone from the library", id)
+	}
+	return track
+}
+
+func (d *door) ends(t *testing.T, id ids.TrackId) []download.JobRecord {
+	t.Helper()
+	var ends []download.JobRecord
+	for _, record := range d.module.Status(t.Context()).Recent {
+		if record.TrackID == id {
+			ends = append(ends, record)
+		}
+	}
+	slices.Reverse(ends)
+	return ends
+}
+
+func (d *door) endedAs(t *testing.T, id ids.TrackId, want ...download.JobRecord) {
+	t.Helper()
+	ends := d.ends(t, id)
+	got := make([]download.JobRecord, len(ends))
+	for i, end := range ends {
+		got[i] = download.JobRecord{State: end.State, Kind: end.Kind, Run: end.Run}
+		if i < len(want) && want[i].Reason != "" {
+			got[i].Reason = end.Reason
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ended jobs of the track = %+v, want %+v", got, want)
+	}
+}
+
+func reasonCode(reason string) music.FailureCode {
+	code, _ := music.SplitFailureReason(reason)
+	return code
+}
+
+func (d *door) storedFiles(t *testing.T, refs ...core.AudioRef) []core.AudioRef {
+	t.Helper()
+	var kept []core.AudioRef
+	for _, ref := range refs {
+		if stored, err := d.audio.Exists(t.Context(), ref); err != nil || stored {
+			kept = append(kept, ref)
+		}
+	}
+	return kept
+}
+
+const afterEveryRetry = 24 * time.Hour
+
+func TestJourney_AnAcquiredTrackTellsTheUserItStartedEachStageInOrderAndThatItCompleted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		var told []string
+		for _, payload := range d.heard.heard {
+			switch event := payload.(type) {
+			case events.TrackAcquisitionProgress:
+				told = append(told, string(event.Stage))
+			default:
+				told = append(told, string(payload.EventType()))
+			}
+		}
+		want := []string{"track_acquisition_started", "search", "select", "download", "tag", "store", "update_track", "track_acquisition_completed"}
+		if !slices.Equal(told, want) {
+			t.Errorf("the user was told %v, want %v", told, want)
+		}
+	})
+}
+
+func TestJourney_AnAcquiredTrackStagesEachPipelineEventOnceWithItsCompletion(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		staged := d.library.StagedEvents()
+		seen := map[core.PipelineEventID]bool{}
+		for _, event := range staged {
+			if event.TrackID != id || seen[event.EventID()] {
+				t.Errorf("staged event %+v, want each event of this track once", event)
+			}
+			seen[event.EventID()] = true
+		}
+		if len(staged) == 0 {
+			t.Error("no pipeline event was staged with the completion, want the acquire events")
+		}
+	})
+}
+
+func TestJourney_AnAcquiredTrackIsReportedAsASucceededJobWithTheFileItStored(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		status := d.module.Status(t.Context())
+		d.endedAs(t, id, download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1})
+		if status.Succeeded != 1 || status.Failed != 0 || status.InFlight != 0 {
+			t.Errorf("status counts = %d succeeded, %d failed, %d in flight, want 1, 0, 0", status.Succeeded, status.Failed, status.InFlight)
+		}
+		if end := d.ends(t, id); len(end) == 1 && (end[0].ResolvedSource != downloadtest.ArtTrackURL || end[0].Stored.Bytes == 0) {
+			t.Errorf("succeeded job reports source %q and %d stored bytes, want %s and the file's size", end[0].ResolvedSource, end[0].Stored.Bytes, downloadtest.ArtTrackURL)
+		}
+	})
+}
+
+func TestJourney_ATrackNoSourceFindsFailsAsNoMatchAndTheUserIsToldWhy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, nothingFound())
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if got.Status != core.TrackFailed || reasonCode(got.FailureReason) != music.FailureNoMatchFound {
+			t.Errorf("track = %s with reason %q, want failed as %s", got.Status, got.FailureReason, music.FailureNoMatchFound)
+		}
+		if told := d.heard.failures(); len(told) != 1 || told[0] != got.FailureReason {
+			t.Errorf("the user was told of failures %q, want once, with the stored reason %q", told, got.FailureReason)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Run: 1})
+	})
+}
+
+func TestJourney_AnOutageIsRetriedLaterWhileTheTrackStaysPendingAndTheUserIsToldNoFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		source.failFinds(outage())
+		d := newDoor(t, download.Settings{}, only(source))
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackPending || len(d.heard.failures()) != 0 {
+			t.Errorf("after an outage the track is %s and the user was told %q, want pending and no failure", got.Status, d.heard.failures())
+		}
+		time.Sleep(afterEveryRetry)
+		synctest.Wait()
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Errorf("after the retry the track is %s, want ready", got.Status)
+		}
+		d.endedAs(t, id,
+			download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1},
+			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 2})
+	})
+}
+
+func TestJourney_AnOutageOnEveryRunFailsTheTrackAsSourceUnavailableOnTheLastRunOnly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		source.failFinds(outage(), outage(), outage(), outage())
+		d := newDoor(t, download.Settings{}, only(source))
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		for range 4 {
+			synctest.Wait()
+			time.Sleep(afterEveryRetry)
+		}
+
+		got := d.track(t, id)
+		if got.Status != core.TrackFailed || reasonCode(got.FailureReason) != music.FailureSourceUnavailable {
+			t.Errorf("track = %s with reason %q, want failed as %s", got.Status, got.FailureReason, music.FailureSourceUnavailable)
+		}
+		if asked := source.askedFor(); len(asked) != 3 {
+			t.Errorf("the source was asked %d times, want three runs and no more", len(asked))
+		}
+		if told := d.heard.failures(); len(told) != 1 {
+			t.Errorf("the user was told of failures %q, want only the last run's", told)
+		}
+	})
+}
+
+func TestJourney_ABrokenSearchFailsTheTrackAtOnceWithoutARetry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		broken := &downloadtest.AnsweringSource{Source: "broken", FindErr: errors.New("yt-dlp search: output parsed to nothing")}
+		d := newDoor(t, download.Settings{}, only(broken))
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+		time.Sleep(afterEveryRetry)
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackFailed {
+			t.Errorf("track = %s, want failed on its first run", got.Status)
+		}
+		if ends := d.ends(t, id); len(ends) != 1 || ends[0].State != core.JobFailed {
+			t.Errorf("ended jobs = %+v, want one failed run and no retry", ends)
+		}
+	})
+}
+
+func (d *door) seedRejecting(rejected ...string) ids.TrackId {
+	id := d.seed(core.TrackPending)
+	var keys []core.SourceKey
+	for _, url := range rejected {
+		keys = append(keys, sourcekey.Of(url))
+	}
+	d.upgrades().Seed(id, core.UpgradeStateSnapshot{RejectedSourceKeys: keys})
+	return id
+}
+
+func (d *door) upgrades() *memory.UpgradeState {
+	return d.db.Upgrades().(*memory.UpgradeState)
+}
+
+func TestJourney_TheOnlyCandidateTheUserRejectedIsNeverDownloaded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, only(downloadtest.NewArtTrackSource(downloadtest.Clip)))
+		id := d.seedRejecting(downloadtest.ArtTrackURL)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackFailed {
+			t.Errorf("track = %s, want failed rather than the rejected file", got.Status)
+		}
+		if len(d.shelf.held(t)) != 0 {
+			t.Errorf("audio store holds %d files, want none", len(d.shelf.held(t)))
+		}
+	})
+}
+
+func TestJourney_ASourceTheUserRejectedIsPassedOverForTheNextOne(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seedRejecting(downloadtest.ArtTrackURL)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if got.Status != core.TrackReady || got.AudioSourceURL == nil || *got.AudioSourceURL != fakesources.UploadURL {
+			t.Errorf("track = %s from %v, want ready from the upload %s", got.Status, got.AudioSourceURL, fakesources.UploadURL)
+		}
+	})
+}
+
+func TestJourney_AReadyTrackWhoseFileIsStoredIsLeftAloneWithoutASearch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		d := newDoor(t, download.Settings{}, only(source))
+		id := d.seedReady(t, core.GradeF)
+		before := d.track(t, id)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		if asked := source.askedFor(); len(asked) != 0 {
+			t.Errorf("the source was asked for %v, want no search for a track that plays", asked)
+		}
+		if after := d.track(t, id); !reflect.DeepEqual(after, before) {
+			t.Errorf("track = %+v, want it untouched: %+v", after, before)
+		}
+	})
+}
+
+func TestJourney_AReadyTrackWhoseFileIsGoneIsFetchedAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seedReady(t, core.GradeF)
+		if err := d.audio.Delete(t.Context(), oldAudioRef); err != nil {
+			t.Fatalf("lose the stored file: %v", err)
+		}
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if got.Status != core.TrackReady || len(d.storedFiles(t, *got.AudioRef)) != 1 {
+			t.Errorf("track = %s on %v, want ready on a file the store holds", got.Status, *got.AudioRef)
+		}
+	})
+}
+
+func TestJourney_ATrackDeletedBeforeItsRunEndsCancelledWithoutAFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		releaseFirst := source.holdFind("First Song")
+		d := newDoor(t, download.Settings{}, only(source))
+		first, deleted := d.seedTitled("First Song"), d.seed(core.TrackPending)
+		d.schedule(t, first)
+		synctest.Wait()
+		d.schedule(t, deleted)
+
+		d.library.DeleteTrack(deleted)
+		releaseFirst()
+		synctest.Wait()
+
+		d.endedAs(t, deleted, download.JobRecord{State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindAcquire, Run: 1})
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none for a deleted track", told)
+		}
+		if asked := source.askedFor(); slices.Contains(asked, "Fixture Song") {
+			t.Errorf("the source was asked for %v, want no search for the deleted track", asked)
+		}
+	})
+}
+
+func TestJourney_ATrackDeletedDuringItsSearchEndsCancelledWithoutAFailure(t *testing.T) {
+	for name, answer := range map[string]error{"no match": nil, "an outage": outage()} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				source := newHeldSource()
+				if answer != nil {
+					source.failFinds(answer)
+				}
+				release := source.holdFind("Fixture Song")
+				d := newDoor(t, download.Settings{}, only(&noMatchAfter{heldSource: source, noMatch: answer == nil}))
+				id := d.seed(core.TrackPending)
+				d.schedule(t, id)
+				synctest.Wait()
+
+				d.library.DeleteTrack(id)
+				release()
+				synctest.Wait()
+				time.Sleep(afterEveryRetry)
+				synctest.Wait()
+
+				d.endedAs(t, id, download.JobRecord{State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindAcquire, Run: 1})
+				if told := d.heard.failures(); len(told) != 0 {
+					t.Errorf("the user was told of failures %q, want none for a deleted track", told)
+				}
+			})
+		})
+	}
+}
+
+type noMatchAfter struct {
+	*heldSource
+	noMatch bool
+}
+
+func (s *noMatchAfter) Find(ctx context.Context, req downloadtest.FindRequest) ([]downloadtest.AudioCandidate, error) {
+	found, err := s.heldSource.Find(ctx, req)
+	if s.noMatch && err == nil {
+		return nil, nil
+	}
+	return found, err
+}
+
+func TestJourney_ATrackDeletedBeforeItsCommitEndsCancelledAndItsFileIsNotLeftServing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		release := source.holdFetch("Fixture Song")
+		d := newDoor(t, download.Settings{}, only(source))
+		id := d.seed(core.TrackPending)
+		d.schedule(t, id)
+		synctest.Wait()
+
+		d.library.DeleteTrack(id)
+		release()
+		synctest.Wait()
+
+		d.endedAs(t, id, download.JobRecord{State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindAcquire, Run: 1})
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none for a deleted track", told)
+		}
+		if held := d.shelf.held(t); len(held) != 0 {
+			t.Errorf("audio store holds %v, want no file left for a deleted track", held)
+		}
+	})
+}
+
+func TestJourney_ACommitTheLibraryRefusesLeavesNoStoredFileAndIsReportedAsFailed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDoor(t, download.Settings{}, fixtureTiers())
+		id := d.seed(core.TrackPending)
+		d.library.FailWrites(errors.New("connection reset"))
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		if len(d.shelf.held(t)) != 0 {
+			t.Errorf("audio store holds %d files, want the stored file rolled back", len(d.shelf.held(t)))
+		}
+		if got := d.track(t, id); got.Status != core.TrackPending || got.AudioRef != nil {
+			t.Errorf("track = %s on %v, want it left pending with no file", got.Status, got.AudioRef)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Run: 1})
+		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionFailed)}) {
+			t.Errorf("the user was told of failures %q, want %s once", told, music.FailureAcquisitionFailed)
+		}
+	})
+}
+
+func TestJourney_ASecondScheduleWhileTheTrackRunsIsAcceptedReplayedAfterItAndFetchesNothingMore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		release := source.holdFind("Fixture Song")
+		d := newDoor(t, download.Settings{}, only(source))
+		id := d.seed(core.TrackPending)
+		d.schedule(t, id)
+		synctest.Wait()
+
+		d.schedule(t, id)
+		release()
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Errorf("track = %s, want ready", got.Status)
+		}
+		if asked := source.askedFor(); len(asked) != 1 {
+			t.Errorf("the source was asked %v, want one search for the two schedules", asked)
+		}
+		replayed := download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1}
+		d.endedAs(t, id, replayed, replayed)
+	})
+}
+
+func TestJourney_NoMoreTracksRunAtOnceThanThereAreWorkersAndTheRestWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		d := newDoor(t, download.Settings{AcquisitionConcurrency: 2}, only(source))
+		var releases []func()
+		var tracks []ids.TrackId
+		for _, title := range []string{"One", "Two", "Three"} {
+			releases = append(releases, source.holdFind(title))
+			tracks = append(tracks, d.seedTitled(title))
+		}
+
+		for _, id := range tracks {
+			d.schedule(t, id)
+		}
+		synctest.Wait()
+
+		status := d.module.Status(t.Context())
+		if len(source.askedFor()) != 2 || status.InFlight != 2 || status.QueueDepth != 1 {
+			t.Errorf("searches %v, %d in flight and a queue of %d, want two running and one waiting", source.askedFor(), status.InFlight, status.QueueDepth)
+		}
+		for _, release := range releases {
+			release()
+		}
+		synctest.Wait()
+		for _, id := range tracks {
+			if got := d.track(t, id); got.Status != core.TrackReady {
+				t.Errorf("track %s = %s, want every waiting track to run once a worker frees", got.Title, got.Status)
+			}
+		}
+	})
+}
+
+func TestJourney_APausedModuleAcceptsNoTrackAndRunsNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		d := newDoor(t, download.Settings{AcquisitionPaused: true}, only(source))
+		id := d.seed(core.TrackPending)
+
+		outcome, err := d.module.Schedule(t.Context(), d.user, id)
+		synctest.Wait()
+
+		if err != nil || outcome != download.SchedulePaused {
+			t.Errorf("Schedule = %v, %v, want SchedulePaused", outcome, err)
+		}
+		if asked := source.askedFor(); len(asked) != 0 || d.track(t, id).Status != core.TrackPending {
+			t.Errorf("searches %v and track %s, want no search and the track left pending", asked, d.track(t, id).Status)
+		}
+	})
+}
+
+func TestJourney_AStoppedModuleRefusesNewTracksRunsNothingAndCountsTheRefusals(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		d := newDoor(t, download.Settings{}, only(source))
+		id := d.seed(core.TrackPending)
+		d.module.Shutdown(t.Context())
+
+		outcome, err := d.module.Schedule(t.Context(), d.user, id)
+		synctest.Wait()
+
+		if err != nil || outcome != download.ScheduleShuttingDown {
+			t.Errorf("Schedule = %v, %v, want ScheduleShuttingDown", outcome, err)
+		}
+		if status := d.module.Status(t.Context()); status.Rejected != 1 || len(source.askedFor()) != 0 {
+			t.Errorf("status counts %d refusals and the source was asked %v, want one refusal and no search", status.Rejected, source.askedFor())
+		}
+	})
+}
+
+func TestJourney_ShutdownLetsARunningTrackFinishWithinItsDrainBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		d := newDoor(t, download.Settings{AcquisitionDrainBudgetSeconds: 60}, only(source))
+		id := d.seed(core.TrackPending)
+		fetched, _ := clock.NewTimer(20 * time.Second)
+		source.fetchUntil("Fixture Song", fetched)
+		start := clock.Now()
+		d.schedule(t, id)
+		synctest.Wait()
+
+		d.module.Shutdown(t.Context())
+
+		if waited := clock.Now().Sub(start); waited != 20*time.Second {
+			t.Errorf("Shutdown returned after %s, want once the running fetch ended, 20s later", waited)
+		}
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Errorf("track = %s, want the running job left to finish and the track ready", got.Status)
+		}
+	})
+}
+
+func TestJourney_ShutdownPastTheDrainBudgetLeavesTheTrackPendingWithoutAFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		source.holdFind("Fixture Song")
+		d := newDoor(t, download.Settings{AcquisitionDrainBudgetSeconds: 1}, only(source))
+		id := d.seed(core.TrackPending)
+		d.schedule(t, id)
+		synctest.Wait()
+
+		d.module.Shutdown(t.Context())
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackPending || len(d.heard.failures()) != 0 {
+			t.Errorf("track = %s and the user was told %q, want it pending for the next start and no failure", got.Status, d.heard.failures())
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobCancelled, Reason: "shutdown", Kind: core.JobKindAcquire, Run: 1})
+	})
+}
+
+type databaseWithOutcomes struct {
+	*memory.Database
+	outcomes *memory.OutcomeRepo
+}
+
+func (db databaseWithOutcomes) Outcomes() ports.OutcomeRecorder { return db.outcomes }
+
+func (db databaseWithOutcomes) AddTrack(id ids.TrackId) {
+	db.Database.AddTrack(id)
+	db.outcomes.AddTrack(id)
+}
+
+func newDoorRecordingOutcomes(t *testing.T, sources downloadtest.SourceOrder) (*door, *memory.OutcomeRepo) {
+	t.Helper()
+	d := unopenedDoor()
+	outcomes := memory.NewOutcomeRepo(clock.Now)
+	deps := d.deps(download.Settings{}, sources)
+	deps.Database = databaseWithOutcomes{Database: d.db, outcomes: outcomes}
+	d.start(t, deps)
+	return d, outcomes
+}
+
+func TestJourney_EveryFinishedJobRecordsOneOutcomeNamingTheSourceHostOnlyWhenAFileWasKept(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		source.failFinds(errors.New("yt-dlp search: output parsed to nothing"))
+		d, outcomes := newDoorRecordingOutcomes(t, only(source))
+		failed, kept := d.seedTitled("Broken Song"), d.seed(core.TrackPending)
+
+		d.schedule(t, failed)
+		synctest.Wait()
+		d.schedule(t, kept)
+		synctest.Wait()
+
+		type outcome struct {
+			state download.JobRecord
+			host  string
+		}
+		for id, want := range map[ids.TrackId]outcome{
+			failed: {download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Run: 1}, ""},
+			kept:   {download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1}, "fixture.invalid"},
+		} {
+			recorded := outcomes.Recorded(id)
+			if len(recorded) != 1 {
+				t.Errorf("recorded %d outcomes for a track, want one", len(recorded))
+				continue
+			}
+			got := outcome{download.JobRecord{State: recorded[0].Outcome, Kind: recorded[0].Kind, Run: recorded[0].Run}, recorded[0].SourceHost}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("recorded outcome %+v, want %+v", got, want)
+			}
+		}
+	})
+}
+
+func TestJourney_AFailingOutcomeStoreChangesNothingForTheTrack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, outcomes := newDoorRecordingOutcomes(t, fixtureTiers())
+		outcomes.FailWith(errors.New("outcome table is gone"))
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Errorf("track = %s, want ready whatever the outcome store says", got.Status)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 1})
+	})
 }
