@@ -3,7 +3,7 @@ import type { ServerFrame } from '@features/download/core/frames';
 import type { DownloadEntry, LifecycleEvent } from '@features/download/core/lifecycle';
 import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import type { RetryOutcome } from '@features/download/core/retry';
-import { signalOf } from '@features/download/core/signals';
+import { saysEventsWereLost, signalOf } from '@features/download/core/signals';
 import type { Outcome } from '@features/download/core/statusReport';
 import { expectedPhase, outcomeOf } from '@features/download/core/statusReport';
 import type {
@@ -36,11 +36,11 @@ export interface DownloadsServiceDeps {
 
 interface Session {
   readonly retrying: Map<string, Promise<RetryOutcome>>;
-  readonly checking: Set<string>;
+  readonly checking: Map<string, Promise<void>>;
 }
 
 function newSession(): Session {
-  return { retrying: new Map(), checking: new Set() };
+  return { retrying: new Map(), checking: new Map() };
 }
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
@@ -103,13 +103,16 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     if (note !== null) store.noteReason(note.trackId, note.reason);
     const claimed = deps.onLibraryFrame(frame);
     if (signal.libraryChanged && !claimed) refreshLibrary();
+    if (saysEventsWereLost(frame)) {
+      running().forEach((entry) => {
+        void checkAfresh(entry.trackId);
+      });
+    }
   }
 
-  async function checkStatus(asked: DownloadEntry): Promise<void> {
+  async function settleFromStatus(asked: DownloadEntry): Promise<void> {
     const { trackId } = asked;
     const mine = session;
-    if (mine.checking.has(trackId)) return;
-    mine.checking.add(trackId);
     try {
       const report = await deps.acquisition.status(trackId);
       if (mine !== session || store.getState().lifecycle.entries[trackId] !== asked) return;
@@ -118,20 +121,38 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
     } catch (error) {
       deps.log.warn('[download] polling the track status failed', error);
-    } finally {
-      mine.checking.delete(trackId);
     }
+  }
+
+  function running(): readonly DownloadEntry[] {
+    return Object.values(store.getState().lifecycle.entries).filter((entry) =>
+      IN_FLIGHT_PHASES.some((phase) => phase === entry.phase),
+    );
+  }
+
+  function checkStatus(entry: DownloadEntry): void {
+    const { checking } = session;
+    if (checking.has(entry.trackId)) return;
+    const check = settleFromStatus(entry).finally(() => {
+      checking.delete(entry.trackId);
+    });
+    checking.set(entry.trackId, check);
+  }
+
+  async function checkAfresh(trackId: string): Promise<void> {
+    const mine = session;
+    await mine.checking.get(trackId);
+    if (mine !== session) return;
+    running()
+      .filter((entry) => entry.trackId === trackId)
+      .forEach(checkStatus);
   }
 
   function pollWhileDown(): void {
     if (cancelPoll !== null) return;
     cancelPoll = deps.scheduler.after(POLL_DOWN_MS, () => {
       cancelPoll = null;
-      Object.values(store.getState().lifecycle.entries)
-        .filter((entry) => IN_FLIGHT_PHASES.some((phase) => phase === entry.phase))
-        .forEach((entry) => {
-          void checkStatus(entry);
-        });
+      running().forEach(checkStatus);
       pollWhileDown();
     });
   }

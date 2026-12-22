@@ -12,6 +12,8 @@ const UNKNOWN: Signal = { recognised: false, lifecycle: null, libraryChanged: fa
 const IGNORED: Signal = { recognised: true, lifecycle: null, libraryChanged: false };
 const LIBRARY_ONLY: Signal = { recognised: true, lifecycle: null, libraryChanged: true };
 
+const RESYNC = 'resync';
+
 const LIBRARY_EVENTS: readonly string[] = [
   'track_added_to_library',
   'track_added_to_playlist',
@@ -22,7 +24,7 @@ const LIBRARY_EVENTS: readonly string[] = [
   'playlist_deleted',
   'playlist_renamed',
   'playlist_reordered',
-  'resync',
+  RESYNC,
 ];
 
 const ACQUISITION_EVENTS: readonly string[] = [
@@ -72,6 +74,10 @@ function progressSignal(frame: ServerFrame, trackId: string): Signal {
     lifecycle: { type: 'progressed', trackId, phase, meta: metaOf(frame) },
     libraryChanged: false,
   };
+}
+
+export function saysEventsWereLost(frame: ServerFrame): boolean {
+  return frame.event === RESYNC;
 }
 
 export function signalOf(frame: ServerFrame): Signal {

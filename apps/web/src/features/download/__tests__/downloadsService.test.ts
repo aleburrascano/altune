@@ -26,6 +26,7 @@ const POLL_DOWN_MS = 10_000;
 const SECOND_MS = 1_000;
 const ONE_CALL = 1;
 const NO_CALLS = 0;
+const FIRST_AND_SECOND = 2;
 
 const READY_REPORT: TrackStatusReport = {
   status: 'ready',
@@ -376,7 +377,6 @@ describe('DownloadsService while the stream is down', () => {
 describe('DownloadsService and a status answer that comes late', () => {
   const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
   const BACK_AFTER_MS = 15_000;
-  const FIRST_AND_SECOND = 2;
 
   async function askedThenBackLive(outcomes: readonly RetryAnswer[] = []) {
     const answer = deferred<TrackStatusReport>();
@@ -415,6 +415,46 @@ describe('DownloadsService and a status answer that comes late', () => {
     await flushPromises();
 
     expect(phases(service)).toEqual({ 'track-1': 'finding' });
+  });
+
+  it('asks again after a resync when the older answer may come from before the gap', async () => {
+    const { service, script, receive, answer } = await askedThenBackLive();
+    script.reports.push(READY_REPORT);
+    await receive(resyncFrameFactory.build());
+    expect(script.statusAsked).toEqual(['track-1']);
+
+    answer.resolve(PENDING_REPORT);
+    await flushPromises();
+
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+  });
+});
+
+describe('DownloadsService after a gap the server cannot replay', () => {
+  it('settles every running track from its status, leaves the settled ones, and refreshes the library', async () => {
+    const { service, clock, script, refreshes, receive } = connected();
+    const second = { track_id: 'track-2', title: 'Second', artist: 'Ada Artist' };
+    const third = { track_id: 'track-3', title: 'Third', artist: 'Ada Artist' };
+    await receive(
+      acquisitionStartedFrameFactory.build(),
+      acquisitionStartedFrameFactory.build({ id: 'evt-8', data: second }),
+      acquisitionStartedFrameFactory.build({ id: 'evt-9', data: third }),
+      acquisitionFailedFrameFactory.build(),
+    );
+    clock.advance(REFRESH_MS);
+    script.statusAsked.length = 0;
+    script.reports.push(READY_REPORT, PENDING_REPORT);
+
+    await receive(resyncFrameFactory.build());
+    clock.advance(REFRESH_MS);
+
+    expect(script.statusAsked.slice(0, FIRST_AND_SECOND)).toEqual(['track-2', 'track-3']);
+    expect(phases(service)).toEqual({
+      'track-1': 'failed',
+      'track-2': 'finishing',
+      'track-3': 'finding',
+    });
+    expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
   });
 });
 
