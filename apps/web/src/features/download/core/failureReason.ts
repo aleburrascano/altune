@@ -1,7 +1,10 @@
 import type { ServerFrame } from '@features/download/core/frames';
 import { strings } from '@generated/strings';
+import type { ACQUIRE_FINISHED_FAILURE_REASON } from '@shared/telemetry';
 
 const DETAIL_SEPARATOR = ': ';
+
+type EventReason = (typeof ACQUIRE_FINISHED_FAILURE_REASON)[number];
 
 export interface FailureNote {
   readonly trackId: string;
@@ -18,9 +21,28 @@ export function failureNoteOf(frame: ServerFrame): FailureNote | null {
   return { trackId, reason: typeof reason === 'string' ? reason : '' };
 }
 
-export function failureText(reason: string): string {
+function codeOf(reason: string): string {
   const [code = ''] = reason.split(DETAIL_SEPARATOR, 1);
-  switch (code) {
+  return code;
+}
+
+export function eventReasonOf(reason: string | null): EventReason {
+  switch (codeOf(reason ?? '')) {
+    case 'no_match_found':
+      return 'no_source';
+    case 'no_confident_match':
+      return 'rejected_all_candidates';
+    case 'source_unavailable':
+      return 'source_blocked';
+    case 'storage_failed':
+      return 'store_error';
+    default:
+      return 'other';
+  }
+}
+
+export function failureText(reason: string): string {
+  switch (codeOf(reason)) {
     case 'no_match_found':
     case 'no_confident_match':
       return strings.download.failure.noMatch.status;

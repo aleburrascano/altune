@@ -559,10 +559,10 @@ describe('DownloadsService telemetry', () => {
     });
   });
 
-  it('sends acquire_finished as failed with a mapped reason and no track_playable', async () => {
+  it('sends acquire_finished as failed with the reason in the words of the event, and no track_playable', async () => {
     const { receive, script, recorded } = connected();
     recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-    script.reports.push({ status: 'failed', failureReason: 'no_source', facts: null });
+    script.reports.push({ status: 'failed', failureReason: 'no_match_found', facts: null });
 
     await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
 

@@ -1,3 +1,4 @@
+import { eventReasonOf } from '@features/download/core/failureReason';
 import type {
   AcquisitionFacts,
   Outcome,
@@ -5,13 +6,11 @@ import type {
 } from '@features/download/core/statusReport';
 import type { Journey, StartedJourney, Telemetry } from '@shared/telemetry';
 import {
-  ACQUIRE_FINISHED_FAILURE_REASON,
   beginServerStateChanged,
   endAcquireFinished,
   endDownloadBarShowsTrackName,
   endStatusShown,
   endTrackPlayable,
-  enumOf,
   recordEnded,
   saveSubject,
 } from '@shared/telemetry';
@@ -52,9 +51,7 @@ export function createAcquisitionReporter(telemetry: Telemetry): AcquisitionRepo
       endAcquireFinished(journey, {
         playable: !failed,
         failed,
-        failure_reason: failed
-          ? (enumOf(ACQUIRE_FINISHED_FAILURE_REASON, report?.failureReason) ?? 'other')
-          : null,
+        failure_reason: failed ? eventReasonOf(report?.failureReason ?? null) : null,
         queue_wait_ms: report?.facts?.queueWaitMs ?? null,
       }),
     );

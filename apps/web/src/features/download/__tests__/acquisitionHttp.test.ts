@@ -62,14 +62,14 @@ describe('createHttpAcquisitionPort status', () => {
   it('reads a failed track with its reason and no timings', async () => {
     const body = trackStatusFactory.build({
       acquisition_status: 'failed',
-      failure_reason: 'no_source',
+      failure_reason: 'no_match_found',
     });
     const bare = Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'server_facts'));
     const wire = scriptedFetch([jsonReply(OK, bare)]);
 
     expect(await portOver(wire.fetch).status('track-1')).toEqual({
       status: 'failed',
-      failureReason: 'no_source',
+      failureReason: 'no_match_found',
       facts: null,
     });
   });
