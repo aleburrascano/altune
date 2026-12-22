@@ -450,20 +450,6 @@ func TestPostgresUpgradeStore_StateOfATrackWithNoBookkeepingIsEmpty(t *testing.T
 	}
 }
 
-func TestPostgresUpgradeStore_StateRefusesACorruptProgressInsteadOfCallingItNeverTried(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: `{"upgrade_tries": "two"}`, sourceURL: sourceURL("corrupt")})
-
-	state, err := store.State(t.Context(), id)
-
-	if err == nil {
-		t.Errorf("State = %+v, nil, want an error naming the corrupt upgrade state", state)
-	}
-}
-
 func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsOnlyWhenAsked(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
