@@ -6,7 +6,6 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -18,19 +17,11 @@ func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac
 		slog.WarnContext(ctx, "acquisition.identity_resolve_failed",
 			logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
 	}
-	identity = withCatalogPin(identity, ac.Track.CatalogMBID)
+	identity = identity.PinnedTo(ac.Track.CatalogMBID)
 	if identity.IsZero() {
 		return
 	}
 	ac.Identity = identity
-}
-
-func withCatalogPin(identity core.ResolvedRecording, pin core.MBID) core.ResolvedRecording {
-	if pin == "" || identity.MBID != "" {
-		return identity
-	}
-	identity.MBID = pin
-	return identity
 }
 
 var ErrInPlaceUnavailable = errors.New("the stored file cannot be checked in place: no stored-audio reader or identifier is wired")
@@ -80,11 +71,6 @@ func storedEvidenceOf(ctx context.Context, codec ports.EvidenceCodec, track *cor
 	return stored
 }
 
-func storedSourceOf(ctx context.Context, codec ports.EvidenceCodec, track *core.TrackSnapshot) judgedSource {
-	stored := storedEvidenceOf(ctx, codec, track)
-	kind := cmp.Or(stored.SourceKind, core.FanUpload)
-	if track.AudioSourceURL == nil || *track.AudioSourceURL == "" {
-		kind = core.UserUpload
-	}
-	return judgedSource{kind: kind, title: stored.SourceTitle}
+func storedSourceOf(ctx context.Context, codec ports.EvidenceCodec, track *core.TrackSnapshot) matching.JudgedSource {
+	return matching.StoredSourceOf(track, storedEvidenceOf(ctx, codec, track))
 }
