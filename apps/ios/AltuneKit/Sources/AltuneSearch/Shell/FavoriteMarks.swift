@@ -88,9 +88,14 @@ final class FavoriteMarks {
 
     @discardableResult
     func read<Outcome: SkippedRead>(
+        fileID: String = #fileID,
+        line: Int = #line,
+        column: Int = #column,
         _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
     ) async -> Outcome {
-        await reads.run { asked in await readOnce(asked, use) }
+        await reads.run(fileID: fileID, line: line, column: column) { asked in
+            await readOnce(asked, use)
+        }
     }
 
     private func readOnce<Outcome>(

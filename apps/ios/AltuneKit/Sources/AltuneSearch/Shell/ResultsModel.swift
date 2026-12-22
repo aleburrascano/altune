@@ -190,7 +190,7 @@ public final class ResultsModel {
     package func refresh(after hit: Hit) async -> RequestFailure? {
         let key = hit.saveKey
         async let released = unreleased.refresh()
-        let pagesFailure = await refreshPages { $0.shows(key) }
+        let pagesFailure = await refreshPages(about: key) { $0.shows(key) }
         let failure = FailureMessage.chosen([pagesFailure, await released])
         followAcquisitions()
         return failure
@@ -269,8 +269,12 @@ public final class ResultsModel {
 
 extension ResultsModel {
     @discardableResult
-    private func refreshPages(where wanted: (SearchPage) -> Bool) async -> RequestFailure? {
-        await reads.run { asked in await readPages(where: wanted, asked: asked) }
+    private func refreshPages(
+        about subject: AnyHashable? = nil, where wanted: (SearchPage) -> Bool
+    ) async -> RequestFailure? {
+        await reads.run(about: subject) { asked in
+            await readPages(where: wanted, asked: asked)
+        }
     }
 
     private func readPages(

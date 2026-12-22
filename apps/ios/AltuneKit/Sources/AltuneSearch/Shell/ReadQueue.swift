@@ -1,9 +1,14 @@
+private struct ReadSite: Hashable {
+    let fileID: String
+    let line: Int
+    let column: Int
+    let subject: AnyHashable?
+}
+
 @MainActor
 package final class ReadQueue {
-    private var isReading = false
-    private var line: [Int] = []
+    private var waitingLine = ReadLine<ReadSite>()
     private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
-    private var issued = 0
     private let readClock: ReadClock
 
     package nonisolated init(readClock: ReadClock) {
@@ -11,43 +16,45 @@ package final class ReadQueue {
     }
 
     @discardableResult
-    package func run<Result: SkippedRead>(_ read: (ReadAsked) async -> Result) async -> Result {
-        guard await turn() else { return .skipped }
-        defer { pass() }
-        return await readClock.read(read)
+    package func run<Result: SkippedRead>(
+        about subject: AnyHashable? = nil,
+        fileID: String = #fileID,
+        line: Int = #line,
+        column: Int = #column,
+        _ read: (ReadAsked) async -> Result
+    ) async -> Result {
+        let site = ReadSite(fileID: fileID, line: line, column: column, subject: subject)
+        if case .waits(let member) = waitingLine.ask(at: site), await !turn(of: member) {
+            return .skipped
+        }
+        let result = await readClock.read(read)
+        pass(cancelled: Task.isCancelled)
+        return result
     }
 
-    private func turn() async -> Bool {
-        guard isReading else {
-            isReading = true
-            return true
-        }
-        issued += 1
-        let place = issued
-        return await withTaskCancellationHandler {
+    private func turn(of member: Int) async -> Bool {
+        await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                line.append(place)
-                waiters[place] = continuation
-                if Task.isCancelled { leave(place) }
+                waiters[member] = continuation
+                if Task.isCancelled { leave(member) }
             }
         } onCancel: {
-            Task { @MainActor [weak self] in self?.leave(place) }
+            Task { @MainActor [weak self] in self?.leave(member) }
         }
     }
 
-    private func leave(_ place: Int) {
-        waiters.removeValue(forKey: place)?.resume(returning: false)
+    private func leave(_ member: Int) {
+        waitingLine.leave(member)
+        waiters.removeValue(forKey: member)?.resume(returning: false)
     }
 
-    private func pass() {
-        while let next = line.first {
-            line.removeFirst()
-            if let waiter = waiters.removeValue(forKey: next) {
-                waiter.resume(returning: true)
-                return
-            }
+    private func pass(cancelled: Bool) {
+        let handOff = waitingLine.endRead(cancelled: cancelled)
+        for member in handOff.ending {
+            waiters.removeValue(forKey: member)?.resume(returning: false)
         }
-        isReading = false
+        guard let next = handOff.next else { return }
+        waiters.removeValue(forKey: next)?.resume(returning: true)
     }
 }
 

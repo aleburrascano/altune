@@ -59,7 +59,7 @@ struct ListReadOrderTests {
         await ended(last)
 
         #expect(sentWhileSecondHeld == 2)
-        #expect(await rig.favorites.log.count(matching: { $0 == .list }) == 3)
+        #expect(await rig.favorites.log.count(matching: { $0 == .list }) == 2)
     }
 
     @Test("save all stays saving until the album is read again, so a second press sends nothing")

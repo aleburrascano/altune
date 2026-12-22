@@ -59,6 +59,16 @@ final class Clean {
         }
     }
 
+    func favourites(fileID: String = #fileID, line: Int = #line, column: Int = #column) async {
+        await reads.run(fileID: fileID, line: line, column: column) { asked in
+            _ = try? await favorites.list()
+        }
+    }
+
+    func saved(_ key: SaveKey) async {
+        await reads.run(about: key) { asked in _ = try? await search.search(request) }
+    }
+
     func typed(_ query: String) {
         task = Task { [weak self] in await self?.suggest(query) }
     }

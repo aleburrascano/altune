@@ -44,7 +44,7 @@ FNR == NR {
 }
 {
   line = $0
-  opens = (line ~ /[A-Za-z]*[Rr]eads[.]run[ ]*[{]/ || line ~ /(^|[^A-Za-z0-9_])Loader[ ]*[(]/)
+  opens = (line ~ /[A-Za-z]*[Rr]eads[.]run[ ]*([(][^()]*[)][ ]*)?[{]/ || line ~ /(^|[^A-Za-z0-9_])Loader[ ]*[(]/)
   if (match(line, /[A-Za-z_][A-Za-z0-9_]*[.]run[ ]*[{(]/)) {
     r = substr(line, RSTART, RLENGTH)
     sub(/[.]run.*$/, "", r)
