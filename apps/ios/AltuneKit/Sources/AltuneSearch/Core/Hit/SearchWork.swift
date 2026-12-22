@@ -1,4 +1,4 @@
-package enum SearchWork: String, Equatable, Sendable {
+public enum SearchWork: String, Equatable, Sendable {
     case recordSearch = "record_search"
     case readHistory = "read_history"
     case refreshResults = "refresh_results"
@@ -15,7 +15,7 @@ package enum SearchWork: String, Equatable, Sendable {
     case readGuests = "read_guests"
     case saveAllTrack = "save_all_track"
 
-    package var isWrite: Bool {
+    public var isWrite: Bool {
         self == .recordSearch || self == .saveAllTrack
     }
 }

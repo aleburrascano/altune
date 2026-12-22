@@ -1,9 +1,9 @@
-package struct ShownResult: Equatable, Sendable {
-    package let resultSignature: ResultSignature?
+public struct ShownResult: Equatable, Sendable {
+    public let resultSignature: ResultSignature?
     public let provider: String?
-    package let confidence: String?
-    package let externalID: ExternalID?
-    package let isTop: Bool
+    public let confidence: String?
+    public let externalID: ExternalID?
+    public let isTop: Bool
 
     package init(
         resultSignature: ResultSignature?,

@@ -1,4 +1,4 @@
-package enum Confidence: Equatable, Sendable {
+public enum Confidence: Equatable, Sendable {
     case low
     case medium
     case high

@@ -7,7 +7,7 @@ public struct Hit: Equatable, Sendable {
     public let imageURL: URL?
     public let identityKey: IdentityKey?
     package let favoriteKey: FavoriteKey?
-    package let sources: [HitSource]
+    public let sources: [HitSource]
     public let year: Int?
     public let durationSeconds: Int?
     package let explicit: Bool?
@@ -22,8 +22,8 @@ public struct Hit: Equatable, Sendable {
     package let recordType: RecordType
     package let ownership: Ownership?
     package let ownedCount: Int?
-    package let resultSignature: ResultSignature?
-    package let confidence: Confidence?
+    public let resultSignature: ResultSignature?
+    public let confidence: Confidence?
 
     package init(
         kind: HitKind,

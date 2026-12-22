@@ -1,5 +1,5 @@
-package enum EventSpelling {
-    package static func kind(_ kind: HitKind) -> String {
+public enum EventSpelling {
+    public static func kind(_ kind: HitKind) -> String {
         switch kind {
         case .track:
             return "track"
@@ -14,7 +14,7 @@ package enum EventSpelling {
         }
     }
 
-    package static func confidence(_ confidence: Confidence) -> String {
+    public static func confidence(_ confidence: Confidence) -> String {
         switch confidence {
         case .low:
             return "low"

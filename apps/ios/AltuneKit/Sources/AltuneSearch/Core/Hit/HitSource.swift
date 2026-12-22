@@ -8,7 +8,7 @@ public struct Provider: Equatable, Hashable, Sendable {
 
 public struct HitSource: Equatable, Hashable, Sendable {
     public let provider: Provider
-    package let externalID: ExternalID
+    public let externalID: ExternalID
 
     package init(provider: Provider, externalID: ExternalID) {
         self.provider = provider

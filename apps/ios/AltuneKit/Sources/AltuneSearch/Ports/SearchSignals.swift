@@ -1,8 +1,8 @@
 import AltuneShared
 
-package typealias SignalFinish = @MainActor @Sendable () -> Void
+public typealias SignalFinish = @MainActor @Sendable () -> Void
 
-package typealias FailureSignal =
+public typealias FailureSignal =
     @MainActor @Sendable (_ work: SearchWork, _ about: String?, _ failure: RequestFailure) -> Void
 
 public struct SearchSignals: Sendable {
@@ -25,7 +25,7 @@ public struct SearchSignals: Sendable {
     package var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: SearchID) -> Void
     package var failed: FailureSignal
 
-    package init(
+    public init(
         resultsShown: @escaping @MainActor @Sendable (SearchID, [ShownResult]) -> Void = { _, _ in
         },
         trackCreated: @escaping @MainActor @Sendable (SaveKey, TrackID) -> Void = { _, _ in },

@@ -1,6 +1,6 @@
 import AltuneShared
 
-package enum AddFailure: Equatable, Sendable {
+public enum AddFailure: Equatable, Sendable {
     case network
     case server
     case rejected

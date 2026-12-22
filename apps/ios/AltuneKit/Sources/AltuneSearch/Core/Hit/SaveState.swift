@@ -70,7 +70,7 @@ extension Hit {
         }
     }
 
-    package var saveKey: SaveKey {
+    public var saveKey: SaveKey {
         SaveKey(identityKey?.value ?? favoriteKey?.value ?? "")
     }
 

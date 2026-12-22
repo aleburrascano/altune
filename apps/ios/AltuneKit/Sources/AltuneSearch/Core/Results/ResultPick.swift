@@ -1,7 +1,7 @@
 public struct ResultPick: Equatable, Sendable {
     public let hit: Hit
     public let position: Int
-    package let wasTopResult: Bool
+    public let wasTopResult: Bool
     public let searchID: SearchID?
     public let among: [Hit]
 
