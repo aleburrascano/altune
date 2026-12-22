@@ -239,14 +239,14 @@ export const acquisitionFailedFrameFactory = Factory.define<Schemas['TrackAcquis
   () => ({
     id: 'evt-4',
     event: 'track_acquisition_failed',
-    data: { track_id: 'track-1', reason: 'no_match' },
+    data: { track_id: 'track-1', reason: 'no_match_found' },
   }),
 );
 
 export const replaceFailedFrameFactory = Factory.define<Schemas['TrackReplaceFailedFrame']>(() => ({
   id: 'evt-5',
   event: 'track_replace_failed',
-  data: { track_id: 'track-1', reason: 'store_failed' },
+  data: { track_id: 'track-1', reason: 'storage_failed' },
 }));
 
 export const trackDeletedFrameFactory = Factory.define<Schemas['TrackDeletedFrame']>(() => ({

@@ -1,5 +1,11 @@
-import type { DownloadsService, StreamOpener, StreamRequest } from '@features/download';
+import type {
+  AcquisitionPort,
+  DownloadsService,
+  StreamOpener,
+  StreamRequest,
+} from '@features/download';
 import type { ServerFrame } from '@features/download/core/frames';
+import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 
 export interface WireFrame {
@@ -147,7 +153,7 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
         if (step.kind === 'hangs') {
           return new Promise((_settle, fail) => {
             request.signal.addEventListener('abort', () => {
-              fail(new Error('the request was aborted'));
+              fail(new DOMException('aborted', 'AbortError'));
             });
           });
         }
@@ -166,8 +172,38 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
   };
 }
 
-export function unknownStatus(): Promise<TrackStatusReport> {
-  return Promise.resolve({ status: 'unknown', failureReason: null, facts: null });
+type RetryAnswer = RetryOutcome | Promise<RetryOutcome>;
+type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
+
+export interface FakeAcquisition {
+  readonly port: AcquisitionPort;
+  readonly asked: string[];
+  readonly reports: StatusAnswer[];
+  readonly statusAsked: string[];
+}
+
+export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquisition {
+  const answers = [...outcomes];
+  const asked: string[] = [];
+  const reports: StatusAnswer[] = [];
+  const statusAsked: string[] = [];
+  return {
+    asked,
+    reports,
+    statusAsked,
+    port: {
+      retry: (trackId) => {
+        asked.push(trackId);
+        return Promise.resolve(answers.shift() ?? { kind: 'refused', refusal: 'unknown' });
+      },
+      status: (trackId) => {
+        statusAsked.push(trackId);
+        const report = reports.shift();
+        if (report instanceof Error) return Promise.reject(report);
+        return Promise.resolve(report ?? { status: 'unknown', failureReason: null, facts: null });
+      },
+    },
+  };
 }
 
 export function fakeDownloadsService(): DownloadsService {

@@ -1,10 +1,9 @@
-import type { AcquisitionPort } from '@features/download';
 import { createDownloadsService } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import { holdSaveRequested } from '@shared/telemetry';
 import type { WireFrame } from '@testing/downloadFakes';
-import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
+import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -26,40 +25,17 @@ const POLL_DOWN_MS = 10_000;
 const ONE_CALL = 1;
 const NO_CALLS = 0;
 
-interface RetryScript {
-  readonly outcomes: RetryOutcome[];
-  readonly asked: string[];
-  readonly reports: (TrackStatusReport | Error)[];
-  readonly statusAsked: string[];
-}
-
-function acquisitionOf(script: RetryScript): AcquisitionPort {
-  return {
-    retry: (trackId) => {
-      script.asked.push(trackId);
-      const outcome = script.outcomes.shift();
-      return Promise.resolve(outcome ?? { kind: 'refused', refusal: 'unknown' });
-    },
-    status: (trackId) => {
-      script.statusAsked.push(trackId);
-      const report = script.reports.shift();
-      if (report instanceof Error) return Promise.reject(report);
-      return Promise.resolve(report ?? { status: 'unknown', failureReason: null, facts: null });
-    },
-  };
-}
-
-function connected(outcomes: RetryOutcome[] = []) {
+function connected(outcomes: readonly RetryOutcome[] = []) {
   const clock = fakeScheduler();
   const wire = fakeOpener({ kind: 'live' });
   const recorded = recordingTelemetry();
-  const script: RetryScript = { outcomes, asked: [], reports: [], statusAsked: [] };
+  const script = fakeAcquisition(...outcomes);
   const frames: string[] = [];
   const refreshes = { count: 0, fail: false, frames, claim: new Set<string>() };
   const service = createDownloadsService({
     opener: wire.opener,
     scheduler: clock.scheduler,
-    acquisition: acquisitionOf(script),
+    acquisition: script.port,
     telemetry: recorded.telemetry,
     random: () => 0,
     now: () => 0,

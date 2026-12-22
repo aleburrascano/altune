@@ -1,4 +1,3 @@
-import type { AcquisitionPort } from '@features/download';
 import {
   createDownloadsService,
   DownloadsCard,
@@ -10,8 +9,8 @@ import type { RetryOutcome } from '@features/download/core/retry';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
-import type { WireFrame } from '@testing/downloadFakes';
-import { fakeOpener, fakeScheduler, sseText, unknownStatus } from '@testing/downloadFakes';
+import type { FakeAcquisition, WireFrame } from '@testing/downloadFakes';
+import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -34,29 +33,9 @@ const FIRST_LIGHT_HEADING = 'Downloading "First Light"';
 const MAX_ROWS = 3;
 const FOUR_SONGS = 4;
 
-interface RetryPort {
-  readonly port: AcquisitionPort;
-  readonly asked: string[];
-}
-
-function retryPort(...outcomes: readonly (RetryOutcome | Promise<RetryOutcome>)[]): RetryPort {
-  const queue = [...outcomes];
-  const asked: string[] = [];
-  return {
-    asked,
-    port: {
-      retry: (trackId) => {
-        asked.push(trackId);
-        return Promise.resolve(queue.shift() ?? { kind: 'refused', refusal: 'unknown' });
-      },
-      status: unknownStatus,
-    },
-  };
-}
-
 type Part = 'card' | 'strip';
 
-function setup(retry: RetryPort = retryPort(), part: Part = 'card') {
+function setup(retry: FakeAcquisition = fakeAcquisition(), part: Part = 'card') {
   const clock = fakeScheduler();
   const recorded = recordingTelemetry();
   const wire = fakeOpener({ kind: 'live' });
@@ -246,14 +225,14 @@ describe('DownloadsCard', () => {
 
 describe('DownloadsStrip', () => {
   it('a11y: the phone strip has no axe violations', async () => {
-    const { receive } = setup(retryPort(), 'strip');
+    const { receive } = setup(fakeAcquisition(), 'strip');
     await receive(acquisitionStartedFrameFactory.build());
 
     await expectAccessible();
   });
 
   it('ends the summary before the instruction to open the list', async () => {
-    const { receive } = setup(retryPort(), 'strip');
+    const { receive } = setup(fakeAcquisition(), 'strip');
 
     await receive(acquisitionStartedFrameFactory.build());
 
@@ -263,7 +242,7 @@ describe('DownloadsStrip', () => {
   });
 
   it('[acquisition.list.open] opens the list, and shows nothing without downloads', async () => {
-    const { receive, user } = setup(retryPort(), 'strip');
+    const { receive, user } = setup(fakeAcquisition(), 'strip');
     await act(flushPromises);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
 
@@ -277,7 +256,7 @@ describe('DownloadsStrip', () => {
 describe('DownloadsCard retry', () => {
   const FAILED = acquisitionFailedFrameFactory.build();
 
-  async function failedCard(retry: RetryPort) {
+  async function failedCard(retry: FakeAcquisition) {
     const harness = setup(retry);
     await harness.receive(acquisitionStartedFrameFactory.build(), FAILED);
     return harness;
@@ -296,7 +275,7 @@ describe('DownloadsCard retry', () => {
   });
 
   it('retries a failed track and shows it finding a source again', async () => {
-    const retry = retryPort({ kind: 'started' });
+    const retry = fakeAcquisition({ kind: 'started' });
     const { user } = await failedCard(retry);
 
     await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
@@ -316,7 +295,7 @@ describe('DownloadsCard retry', () => {
   ])(
     'says honestly why a retry was refused (%o) and lets the person try again',
     async (outcome, words) => {
-      const retry = retryPort(outcome, { kind: 'started' });
+      const retry = fakeAcquisition(outcome, { kind: 'started' });
       const { user } = await failedCard(retry);
       const button = screen.getByRole('button', { name: 'Retry downloading First Light' });
 
@@ -331,15 +310,8 @@ describe('DownloadsCard retry', () => {
 
   it('disables the button while the retry runs, so it cannot be sent twice', async () => {
     const answer = deferred<RetryOutcome>();
-    const asked: string[] = [];
-    const port: AcquisitionPort = {
-      retry: (trackId) => {
-        asked.push(trackId);
-        return answer.promise;
-      },
-      status: unknownStatus,
-    };
-    const { user } = await failedCard({ port, asked });
+    const retry = fakeAcquisition(answer.promise);
+    const { user } = await failedCard(retry);
     const button = screen.getByRole('button', { name: 'Retry downloading First Light' });
 
     await user.click(button);
@@ -347,7 +319,7 @@ describe('DownloadsCard retry', () => {
 
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent('Retrying…');
-    expect(asked).toEqual(['track-1']);
+    expect(retry.asked).toEqual(['track-1']);
     await act(async () => {
       answer.resolve({ kind: 'started' });
       await flushPromises();
@@ -389,10 +361,10 @@ describe('DownloadsDock failure reasons', () => {
   });
 
   it('drops the reason when the retry starts the track again', async () => {
-    const { receive, user } = setup(retryPort({ kind: 'started' }));
+    const { receive, user } = setup(fakeAcquisition({ kind: 'started' }));
     await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
     await user.click(await screen.findByRole('button', { name: 'See all' }));
-    expect(screen.getByText("Couldn't get this song")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't find this song")).toBeInTheDocument();
 
     await user.click(
       within(screen.getByRole('dialog', { name: 'Downloads' })).getByRole('button', {
@@ -400,6 +372,6 @@ describe('DownloadsDock failure reasons', () => {
       }),
     );
 
-    expect(screen.queryByText("Couldn't get this song")).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't find this song")).not.toBeInTheDocument();
   });
 });
