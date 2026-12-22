@@ -2,8 +2,8 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
 	"altune/api/shared/logging"
 	"context"
 	"errors"
@@ -108,8 +108,8 @@ const AcquireTimeout = 10 * time.Minute
 func (s *AcquireTrackAudioService) Execute(ctx context.Context, job core.AcquisitionJob) error {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
-	track, found, err := s.loadTrack(ctx, job.UserID, job.TrackID)
-	if err != nil || !found {
+	track, err := s.loadTrack(ctx, job.UserID, job.TrackID)
+	if err != nil {
 		return err
 	}
 	proceed, err := s.reacquire.reconcile(ctx, track)

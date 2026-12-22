@@ -2,7 +2,7 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"

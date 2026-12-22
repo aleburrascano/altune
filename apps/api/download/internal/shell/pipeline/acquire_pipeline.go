@@ -48,16 +48,16 @@ func (s *pipeline) acquireBudget(ctx context.Context, job core.AcquisitionJob) (
 	return s.timeout(ctx, s.acquireTimeout, errAcquireBudgetSpent)
 }
 
-func (s *pipeline) loadTrack(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (*core.TrackSnapshot, bool, error) {
+func (s *pipeline) loadTrack(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (*core.TrackSnapshot, error) {
 	track, err := s.ledger.Get(ctx, trackId, userId)
 	if errors.Is(err, core.ErrTrackNotFound) {
 		slog.WarnContext(ctx, "acquire_track_not_found", logging.KeyTrackID, trackId.String())
-		return nil, false, nil
+		return nil, errDeletedBeforeTheRun
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("get track: %w", err)
+		return nil, fmt.Errorf("get track: %w", err)
 	}
-	return track, true, nil
+	return track, nil
 }
 
 func (s *pipeline) startAcquisition(ctx context.Context, job core.AcquisitionJob, track *core.TrackSnapshot, kind core.JobKind) *AcquisitionContext {

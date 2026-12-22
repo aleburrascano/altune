@@ -17,6 +17,7 @@ var (
 	ErrNoConfidentMatch     = errors.New("no candidate met the confidence floor")
 	ErrReplaceFactMissing   = errors.New("replace: no fact identifies the current file")
 	ErrAcquisitionTimedOut  = errors.New("acquisition exhausted its own time budget")
+	errDeletedBeforeTheRun  = fmt.Errorf("the track was deleted before its run read it: %w", core.ErrLeaseLost)
 )
 
 func isTransientError(err error) bool {

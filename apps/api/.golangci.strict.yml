@@ -94,6 +94,7 @@ linters:
         - altune/api/*/internal/core/ports
         - altune/api/*/internal/ports
         - altune/api/*/internal/core
+        - altune/api/*/internal/core/*
         - altune/api/shared/apierror
         - altune/api/shared/errtest
       ignore-sig-regexps:

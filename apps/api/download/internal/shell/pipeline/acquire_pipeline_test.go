@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -41,21 +42,6 @@ func TestExecuteReplace_LogsCarryTheUserTheAcquisitionIsFor(t *testing.T) {
 		if attrs[logging.KeyUserID] != userId.String() {
 			t.Errorf("%s user_id = %q, want %q", msg, attrs[logging.KeyUserID], userId.String())
 		}
-	}
-}
-
-func TestAcquireTrackAudioService_Execute_TrackNotFound(t *testing.T) {
-	ledger := memory.NewLedger()
-	searcher := &downloadtest.FakeAudioSearcher{}
-	store := newFakeAudioStore()
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	userId := ids.NewUserId(ids.Real())
-	trackId := ids.NewTrackId()
-
-	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId})
-	if err != nil {
-		t.Fatalf("expected nil for track-not-found (silent no-op), got %v", err)
 	}
 }
 
@@ -223,5 +209,24 @@ func TestExecute_TheSourceIsAskedWithTheCatalogFacts(t *testing.T) {
 	}
 	if req.CatalogExplicit == nil || !*req.CatalogExplicit {
 		t.Errorf("request CatalogExplicit = %v, want true", req.CatalogExplicit)
+	}
+}
+
+func TestExecuteAndReplace_ATrackDeletedBeforeTheRunReadsItEndsAsALostLeaseAndPublishesNothing(t *testing.T) {
+	runs := map[string]func(*downloadtest.AcquisitionServices, context.Context, core.AcquisitionJob) error{
+		"acquire": (*downloadtest.AcquisitionServices).Execute,
+		"replace": (*downloadtest.AcquisitionServices).ExecuteReplace,
+	}
+	for kind, run := range runs {
+		t.Run(kind, func(t *testing.T) {
+			published, searcher := downloadtest.NewRecordingPublisher(), &downloadtest.FakeAudioSearcher{}
+			svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: fakeRegistry(searcher), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
+
+			err := run(svc, t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: ids.NewTrackId()})
+
+			if !errors.Is(err, core.ErrLeaseLost) || searcher.Searched || len(published.ByType) != 0 {
+				t.Errorf("run = %v after %d searches and events %v, want ErrLeaseLost and nothing done for a deleted track", err, len(searcher.Requests), published.ByType)
+			}
+		})
 	}
 }

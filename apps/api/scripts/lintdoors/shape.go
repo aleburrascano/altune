@@ -300,7 +300,7 @@ func (s *shapeScan) checkLayers(internal, module string) error {
 			if err := s.checkAdapterDirs(path, module); err != nil {
 				return err
 			}
-		case e.Name() == "shell" && module != appModule:
+		case sliceLayers[e.Name()] && module != appModule:
 			if err := s.checkSliceDirs(path); err != nil {
 				return err
 			}
@@ -334,8 +334,8 @@ func (s *shapeScan) checkAdapterDirs(adapters, module string) error {
 	return nil
 }
 
-func (s *shapeScan) checkSliceDirs(shell string) error {
-	entries, err := listDir(shell)
+func (s *shapeScan) checkSliceDirs(layer string) error {
+	entries, err := listDir(layer)
 	if err != nil {
 		return err
 	}
@@ -343,7 +343,7 @@ func (s *shapeScan) checkSliceDirs(shell string) error {
 		if !e.IsDir() || e.Name() == "testdata" {
 			continue
 		}
-		if err := s.checkNoNesting(filepath.Join(shell, e.Name())); err != nil {
+		if err := s.checkNoNesting(filepath.Join(layer, e.Name())); err != nil {
 			return err
 		}
 	}
@@ -649,6 +649,8 @@ func (s *shapeScan) checkFile(path string, segs []string, fset *token.FileSet, f
 }
 
 var insideLayers = map[string]bool{"core": true, "shell": true, "ports": true}
+
+var sliceLayers = map[string]bool{"core": true, "shell": true}
 
 type fileZone struct {
 	inAdapter, inHandler, inCore bool

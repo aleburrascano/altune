@@ -451,6 +451,7 @@ func (s *stubAcquirer) entryPointsRun() []string {
 
 type burstLedger struct {
 	emptyLedger
+	tracks  *memory.Ledger
 	started chan struct{}
 	release chan struct{}
 	once    sync.Once
@@ -465,6 +466,9 @@ func (r *burstLedger) enter() {
 
 func (r *burstLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	r.enter()
+	if r.tracks != nil {
+		return errtest.SurfaceValue(r.tracks.Get(ctx, id, userId))
+	}
 	return r.emptyLedger.Get(ctx, id, userId)
 }
 
@@ -571,6 +575,14 @@ func readyBlindingLights(userId ids.UserId, audioRef core.AudioRef) memory.Ledge
 	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
 	track.AudioSourceURL = &sourceURL
 	return track
+}
+
+const keptRef core.AudioRef = "u/the weeknd/after hours/blinding lights.mp3"
+
+func keptTrack(ledger *memory.Ledger, userId ids.UserId) ids.TrackId {
+	track := readyBlindingLights(userId, keptRef)
+	ledger.Seed(track)
+	return track.ID
 }
 
 func storeHolding(t *testing.T, audioRef core.AudioRef) *memory.AudioStore {

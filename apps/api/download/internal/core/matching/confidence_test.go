@@ -6,7 +6,7 @@ import (
 	"altune/api/download/internal/adapters/youtubemusic"
 	"altune/api/download/internal/adapters/ytmsearch"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"context"
 	"testing"
 

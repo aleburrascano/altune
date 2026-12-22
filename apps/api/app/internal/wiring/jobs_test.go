@@ -274,7 +274,7 @@ func startJobRig(t *testing.T, f jwksFixture, pool *pgxpool.Pool, redis *goredis
 	startedAt := clock.Now()
 	assembly, err := wiring.Assemble(ctx, f.cfg, wiring.Handles{
 		Pool: pool, Redis: redis, Transport: transport, Tracker: testTracker(t),
-		Election: alwaysLeading{}, NewTicker: tickers.newTicker, Now: func() time.Time { return startedAt },
+		Election: alwaysLeading{}, NewTicker: tickers.newTicker, RefusalNow: func() time.Time { return startedAt },
 	})
 	if err != nil {
 		cancel()

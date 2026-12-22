@@ -7,7 +7,7 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
@@ -338,7 +338,7 @@ func TestRunner_AUserUploadIsNeverReplaced(t *testing.T) {
 	}
 }
 
-func TestRunner_ATrackThatIsGoneOrNotTheCallersIsSkippedWithoutError(t *testing.T) {
+func TestRunner_ATrackThatIsGoneOrNotTheCallersEndsAsALostLease(t *testing.T) {
 	cases := map[string]func(w *world) (ids.UserId, ids.TrackId){
 		"an unknown track":     func(w *world) (ids.UserId, ids.TrackId) { return w.userId, ids.NewTrackId() },
 		"another user's track": func(w *world) (ids.UserId, ids.TrackId) { return ids.NewUserId(ids.Real()), w.trackId },
@@ -348,8 +348,8 @@ func TestRunner_ATrackThatIsGoneOrNotTheCallersIsSkippedWithoutError(t *testing.
 			w := seed(t, core.GradeF)
 			userId, trackId := pick(w)
 
-			if err := w.runner(pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
-				t.Fatalf("ExecuteUpgrade = %v, want nil: a missing track is skipped, not a failure", err)
+			if err := w.runner(pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId}); !errors.Is(err, core.ErrLeaseLost) {
+				t.Fatalf("ExecuteUpgrade = %v, want ErrLeaseLost: the claim went with the track", err)
 			}
 
 			if w.source.finds != 0 || len(w.upgrades.Attempts()) != 0 || len(w.upgrades.GaveUp()) != 0 {

@@ -2,6 +2,7 @@ package jobs_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
@@ -250,20 +251,21 @@ func TestBackgroundScheduler_ResumeClaimsWithoutWaitingAPollInterval(t *testing.
 
 func TestBackgroundScheduler_PauseLeavesInflightRunning(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ledger := &burstLedger{started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
+		tracks := memory.NewLedger()
+		ledger := &burstLedger{tracks: tracks, started: make(chan struct{}), release: make(chan struct{})}
+		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), storingIn(storeHolding(t, keptRef)))
 		scheduler := newTestScheduler(t, svc, withTestPollInterval(10*time.Millisecond))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		user := ids.NewUserId(ids.Real())
-		running := ids.NewTrackId()
+		running := keptTrack(tracks, user)
 		if outcome, err := scheduler.Schedule(t.Context(), user, running); err != nil || outcome != core.ScheduleAccepted {
 			t.Fatalf("schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		<-ledger.started
 
 		scheduler.Pause()
-		queued := ids.NewTrackId()
+		queued := keptTrack(tracks, user)
 		if outcome, err := scheduler.Schedule(t.Context(), user, queued); err != nil || outcome != core.SchedulePaused {
 			t.Fatalf("schedule while paused = %v, %v, want SchedulePaused", outcome, err)
 		}

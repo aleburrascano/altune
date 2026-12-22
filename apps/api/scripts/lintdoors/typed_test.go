@@ -41,6 +41,11 @@ func TestShapeRefusesAnUntypedValueInATypedModule(t *testing.T) {
 			"package core\n\ntype T struct{ Extra any }\n",
 			"any carries no type",
 		},
+		"any in a slice of core": {
+			"library/internal/core/track/t.go",
+			"package track\n\nfunc F(args ...any) {}\n",
+			"any carries no type",
+		},
 		"interface{} in a core function": {
 			"library/internal/core/f.go",
 			"package core\n\nfunc F(v interface{}) {}\n",
