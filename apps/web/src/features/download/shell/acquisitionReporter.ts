@@ -69,12 +69,9 @@ export function createAcquisitionReporter(telemetry: Telemetry): AcquisitionRepo
   }
 
   return {
-    stateChanged: (source) => {
-      const changed = beginServerStateChanged(telemetry.journeyEnv, { source });
-      telemetry.record(changed.event);
-      return changed;
-    },
+    stateChanged: (source) => beginServerStateChanged(telemetry.journeyEnv, { source }),
     stateShown: (changed, matches) => {
+      telemetry.record(changed.event);
       recordEnded(telemetry, endStatusShown(changed.journey, { shown_matches_server: matches }));
     },
     barNamed: (trackId) => {

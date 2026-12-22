@@ -810,6 +810,32 @@ describe('DownloadsService telemetry', () => {
       .map((event) => event.payload?.source);
   }
 
+  it.each([
+    ['a late start', acquisitionStartedFrameFactory.build({ id: 'evt-again' })],
+    ['a repeated completion', acquisitionCompletedFrameFactory.build({ id: 'evt-again' })],
+  ])('sends nothing and asks nothing for %s of a finished song', async (_what, again) => {
+    const { clock, script, receive, recorded } = connected();
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+    clock.advance(DWELL_MS);
+    clock.advance(DONE_HOLD_MS);
+    const recordedBefore = typesOf(recorded.events);
+    expect(script.statusAsked).toEqual(['track-1']);
+
+    await receive(again);
+
+    expect(typesOf(recorded.events)).toEqual(recordedBefore);
+    expect(script.statusAsked).toEqual(['track-1']);
+  });
+
+  it('still counts and checks a first completion of a song it had no row for', async () => {
+    const { script, receive, recorded } = connected();
+
+    await receive(acquisitionCompletedFrameFactory.build());
+
+    expect(typesOf(recorded.events)).toEqual(['server_state_changed', 'status_shown']);
+    expect(script.statusAsked).toEqual(['track-1']);
+  });
+
   it('says that a live change came from the stream and a checked one from a poll', async () => {
     const { clock, wire, receive, script, recorded } = connected();
     await receive(acquisitionStartedFrameFactory.build());

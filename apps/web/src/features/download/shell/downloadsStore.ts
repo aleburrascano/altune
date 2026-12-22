@@ -7,7 +7,7 @@ import type { DownloadsState, Scheduler } from '@features/download/ports/downloa
 export interface DownloadsStore {
   getState(): DownloadsState;
   subscribe(listener: () => void): () => void;
-  send(event: LifecycleEvent): void;
+  send(event: LifecycleEvent): boolean;
   noteReason(trackId: string, reason: string): void;
   setStream(stream: StreamState): void;
   reset(): void;
@@ -68,15 +68,16 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
     }
   }
 
-  function send(event: LifecycleEvent): void {
+  function send(event: LifecycleEvent): boolean {
     const step = nextLifecycle(state.lifecycle, event);
-    if (step === null) return;
+    if (step === null) return false;
     step.commands.forEach(run);
     publish({
       ...state,
       lifecycle: step.state,
       reasons: stillFailed(state.reasons, step.state),
     });
+    return true;
   }
 
   function noteReason(trackId: string, reason: string): void {

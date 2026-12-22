@@ -83,7 +83,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       event.type === 'started' || event.type === 'completed' || event.type === 'failed'
         ? reporter.stateChanged(source)
         : null;
-    store.send(event);
+    if (!store.send(event)) return;
     if (changed !== null && 'trackId' in event) {
       const shown = store.getState().lifecycle.entries[event.trackId]?.phase;
       reporter.stateShown(changed, confirms(shown, expectedPhase(event)));
