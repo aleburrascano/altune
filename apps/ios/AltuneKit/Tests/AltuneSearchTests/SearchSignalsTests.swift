@@ -262,6 +262,20 @@ struct SearchSignalsTests {
         #expect(seen.history == ["0/true"])
     }
 
+    @Test("[discover.recent.clear] a clear the server refused tells the port no read after a clear")
+    func noHistoryReadAfterRefusedClear() async {
+        let model = feature.makeSearchModel()
+        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
+        await model.appear()
+        await rig.search.onClear { .failure(.timedOut) }
+
+        await model.recent.clear()
+
+        #expect(model.recent.clearFailure != nil)
+        #expect(model.recent.entries == .loaded([HistoryEntry(query: "daft punk")]))
+        #expect(!seen.history.contains { $0.hasSuffix("/true") })
+    }
+
     @Test("[acquisition.track.retry] a retry of a failed track is told as a retry, not as an add")
     func retryIsNotAnAdd() async {
         let rows = feature.makeSearchModel().rows
