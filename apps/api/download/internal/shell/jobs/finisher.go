@@ -59,7 +59,10 @@ func (f *jobFinisher) settleWithin(ctx context.Context, job core.Job) error {
 type jobEnd struct {
 	err      error
 	shutdown bool
+	lastRun  bool
 }
+
+func isLastRun(job core.Job) bool { return job.Run >= pipeline.MaxAcquisitionAttempts }
 
 const LeaseLostReason = "lease_lost"
 
@@ -97,6 +100,9 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 		return jobCompletion{state: core.JobKept}
 	case errors.Is(err, core.ErrLeaseLost):
 		return leaseLost
+	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.lastRun:
+		reason := redact.LogError(err)
+		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up after its last run", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrAcquisitionRetryable):
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobRetrying, reason: reason, level: slog.LevelInfo, message: "background acquisition will retry", attrs: []any{"reason", reason}}
@@ -151,19 +157,15 @@ func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
 		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, 0))
 		return
 	}
-	if errors.Is(end.err, errJobPanicked) {
-		f.releasePanickedJob(ctx, job)
-		return
-	}
-	if errors.Is(end.err, pipeline.ErrAcquisitionRetryable) {
-		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit)))
+	if errors.Is(end.err, errJobPanicked) || errors.Is(end.err, pipeline.ErrAcquisitionRetryable) {
+		f.releaseOrRefuse(ctx, job)
 		return
 	}
 	f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
 }
 
-func (f *jobFinisher) releasePanickedJob(ctx context.Context, job core.Job) {
-	if job.Run >= pipeline.MaxAcquisitionAttempts && f.refusalWritten(ctx, job) {
+func (f *jobFinisher) releaseOrRefuse(ctx context.Context, job core.Job) {
+	if isLastRun(job) && f.refusalWritten(ctx, job) {
 		f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
 		return
 	}

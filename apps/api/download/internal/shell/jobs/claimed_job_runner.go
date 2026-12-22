@@ -62,7 +62,7 @@ func (r *jobRunner) runClaimedJob(ctx context.Context, job core.Job) {
 	if jobErr != nil && !errors.Is(jobErr, errJobPanicked) {
 		slog.WarnContext(jobCtx, "acquisition.job_ended_with_error", logging.KeyTrackID, job.TrackID.String(), "kind", string(job.Kind), logging.KeyError, redact.LogError(jobErr))
 	}
-	end := jobEnd{err: jobErr, shutdown: ctx.Err() != nil}
+	end := jobEnd{err: jobErr, shutdown: ctx.Err() != nil, lastRun: isLastRun(job)}
 	r.finisher.completeClaimedJob(jobCtx, keyOf(job), end)
 	r.stopClaimedJob(cancelJob, heartbeatDone)
 

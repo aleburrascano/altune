@@ -2179,6 +2179,64 @@ func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *test
 	})
 }
 
+type libraryThatCannotRead struct {
+	download.TrackLibrary
+	mu    sync.Mutex
+	reads int
+}
+
+func (l *libraryThatCannotRead) Get(context.Context, ids.TrackId, ids.UserId) (*core.TrackSnapshot, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.reads++
+	return nil, errors.New("connection reset")
+}
+
+func (l *libraryThatCannotRead) count() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.reads
+}
+
+func TestJourney_ATrackTheLibraryNeverReadsIsRefusedAfterItsLastRunOnceTheRefusalIsWritten(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		reads := &libraryThatCannotRead{TrackLibrary: d.library}
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = reads
+		d.start(t, deps)
+		id := d.seed(core.TrackPending)
+		d.library.FailWrites(errors.New("connection reset"))
+
+		d.schedule(t, id)
+		time.Sleep(afterThreePanickedRuns)
+
+		if got := reads.count(); got != 3 {
+			t.Errorf("the track was read by %d runs, want 3 before a refusal the library could not write sends it to wait", got)
+		}
+		if got := d.track(t, id); got.Status != core.TrackPending {
+			t.Errorf("track = %s, want it left pending while its refusal cannot be written", got.Status)
+		}
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none while the refusal is not written", told)
+		}
+		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire}
+		gaveUp := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(gaveUp, 3))
+
+		d.library.FailWrites(nil)
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackFailed || got.FailureReason != string(music.FailureAcquisitionRefused) {
+			t.Errorf("track = %s (%q) once the library takes writes again, want failed as %q", got.Status, got.FailureReason, music.FailureAcquisitionRefused)
+		}
+		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
+			t.Errorf("the user was told of failures %q, want the refusal once", told)
+		}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(gaveUp, 3), runOf(gaveUp, 4))
+	})
+}
+
 type libraryPanickingOnReads struct {
 	download.TrackLibrary
 	mu         sync.Mutex
