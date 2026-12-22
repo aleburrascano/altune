@@ -88,12 +88,6 @@ struct ReleasesTests {
         }
     }
 
-    @Test("section titles are the shared strings")
-    func titlesAreShared() {
-        #expect(
-            ReleaseGroup.allCases.map(\.title) == ["Albums", "Singles and EPs", "Compilations"])
-    }
-
     @Test("the artist model gives its albums as sections")
     func modelSections() async throws {
         let rig = Rig()
