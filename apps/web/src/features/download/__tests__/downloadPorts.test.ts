@@ -284,6 +284,7 @@ describe.each(CLOCKS)('a scheduler: $name', ({ create }) => {
     advance(WAIT_MS - 1);
     expect(ran).toEqual([]);
     advance(1);
+    expect(ran).toEqual(['ran']);
     advance(WAIT_MS);
 
     expect(ran).toEqual(['ran']);

@@ -102,10 +102,16 @@ describe('startEventStream', () => {
     harness.clock.advance(1);
     await flushPromises();
     expect(harness.wire.requests).toHaveLength(TWO);
-    harness.clock.advance(SECOND_DELAY_MS);
+    harness.clock.advance(SECOND_DELAY_MS - 1);
+    await flushPromises();
+    expect(harness.wire.requests).toHaveLength(TWO);
+    harness.clock.advance(1);
     await flushPromises();
     expect(harness.wire.requests).toHaveLength(THREE);
-    harness.clock.advance(THIRD_DELAY_MS);
+    harness.clock.advance(THIRD_DELAY_MS - 1);
+    await flushPromises();
+    expect(harness.wire.requests).toHaveLength(THREE);
+    harness.clock.advance(1);
     await flushPromises();
 
     expect(harness.wire.requests).toHaveLength(FOUR);
@@ -179,6 +185,7 @@ describe('startEventStream', () => {
     await flushPromises();
 
     expect(harness.wire.requests).toHaveLength(TWO);
+    expect(harness.wire.requests[1]?.signal.aborted).toBe(false);
   });
 
   it('reconnects when the server accepts the connection and never sends headers', async () => {
@@ -201,12 +208,24 @@ describe('startEventStream', () => {
 
     harness.stop();
     await flushPromises();
+    expect(harness.clock.pending()).toBe(0);
     harness.clock.advance(SILENCE_MS + SILENCE_MS);
     await flushPromises();
 
     expect(harness.wire.requests[0]?.signal.aborted).toBe(true);
     expect(harness.wire.requests).toHaveLength(ONE);
-    expect(harness.clock.pending()).toBe(0);
+  });
+
+  it('does not deliver a frame it had not read yet when it was stopped', async () => {
+    const harness = start({ kind: 'live' });
+    await flushPromises();
+
+    harness.wire.streams[0]?.push(sseText(acquisitionStartedFrameFactory.build()));
+    harness.stop();
+    await flushPromises();
+
+    expect(harness.frames).toEqual([]);
+    expect(harness.states).toEqual(['connecting']);
   });
 
   it('does not deliver a frame that arrives after it was stopped', async () => {

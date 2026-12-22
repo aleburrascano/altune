@@ -181,6 +181,34 @@ describe('DownloadsService events', () => {
     expect(phases(service)).toEqual({});
   });
 
+  it('does not end a new download with the timer of the one that was deleted', async () => {
+    const { service, clock, receive } = connected();
+    const storing = { track_id: 'track-1', title: null, artist: null, stage: 'store' } as const;
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+
+    await receive(trackDeletedFrameFactory.build(), acquisitionStartedFrameFactory.build(), {
+      ...acquisitionProgressFrameFactory.build(),
+      data: storing,
+    });
+    clock.advance(DWELL_MS);
+
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+  });
+
+  it('tells a listener of each change until it leaves', async () => {
+    const { service, receive } = connected();
+    const heard: string[] = [];
+    const leave = service.subscribe(() => heard.push('change'));
+    await receive(acquisitionStartedFrameFactory.build());
+    const heardBefore = heard.length;
+    expect(heardBefore).toBeGreaterThan(NO_CALLS);
+
+    leave();
+    await receive(acquisitionCompletedFrameFactory.build());
+
+    expect(heard).toHaveLength(heardBefore);
+  });
+
   it('ignores a frame type it does not know and a progress stage it does not know', async () => {
     const { service, receive } = connected();
     await receive(
@@ -410,9 +438,9 @@ describe('DownloadsService sign-out', () => {
   it('asks nothing for the next account about a check the old one waited for', async () => {
     const answer = deferred<TrackStatusReport>();
     const { service, script, stop, receive } = connected([], { kind: 'live' });
-    const wait = [resyncFrameFactory.build(), resyncFrameFactory.build()];
     script.reports.push(answer.promise);
-    await receive(acquisitionStartedFrameFactory.build(), ...wait);
+    await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
+    await receive(resyncFrameFactory.build());
     stop();
     service.connect();
     await receive(acquisitionStartedFrameFactory.build());
@@ -560,6 +588,14 @@ describe('DownloadsService while the stream is down', () => {
     expect(refreshes.count).toBe(ONE_CALL);
   });
 
+  it('leaves no timer behind when the person signs out meanwhile', async () => {
+    const { clock, stop } = await cutOff();
+
+    stop();
+
+    expect(clock.pending()).toBe(NO_CALLS);
+  });
+
   it('stops asking once the stream is live again', async () => {
     const { service, script, receive, pass } = await cutOff([{ kind: 'live' }]);
     await pass(SECOND_MS);
@@ -704,14 +740,17 @@ describe('DownloadsService retry', () => {
   it('restarts a failed entry when the server accepts the retry, and refreshes the library', async () => {
     const { service, clock, refreshes, script, receive } = connected([{ kind: 'started' }]);
     await receive(acquisitionStartedFrameFactory.build(), failedTrack);
+    clock.advance(REFRESH_MS);
+    expect(service.getState().reasons).toEqual({ 'track-1': 'no_match_found' });
 
     const outcome = await service.retry('track-1');
 
     expect(outcome).toEqual({ kind: 'started' });
     expect(script.asked).toEqual(['track-1']);
     expect(phases(service)).toEqual({ 'track-1': 'finding' });
+    expect(service.getState().reasons).toEqual({});
     clock.advance(REFRESH_MS);
-    expect(refreshes.count).toBe(ONE_CALL);
+    expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
   });
 
   it('keeps the failed entry for another hold when the server refuses', async () => {

@@ -318,9 +318,7 @@ describe('nextLifecycle: sign-out and bounds', () => {
 });
 
 describe('nextLifecycle: any order of events', () => {
-  const A_FEW_RUNS = 20;
   const MORE_TRACKS = 600;
-  const MANY_EVENTS = 400;
 
   function eventsAbout(trackId: fc.Arbitrary<string>): fc.Arbitrary<LifecycleEvent> {
     const meta = fc.constant(NO_META);
@@ -373,14 +371,19 @@ describe('nextLifecycle: any order of events', () => {
 
   it('never remembers more than 256 statuses', () => {
     const manyTracks = eventsAbout(fc.nat({ max: MORE_TRACKS }).map(String));
+    const full: LifecycleState = {
+      entries: {},
+      statuses: Object.fromEntries(
+        Array.from({ length: STATUS_LIMIT }, (_unused, index) => [String(index), 'ready']),
+      ),
+    };
 
     fc.assert(
-      fc.property(fc.array(manyTracks, { minLength: MANY_EVENTS }), (events) => {
-        const { statuses } = events.reduce(apply, EMPTY_LIFECYCLE);
+      fc.property(fc.array(manyTracks), (events) => {
+        const { statuses } = events.reduce(apply, full);
 
         expect(Object.keys(statuses).length).toBeLessThanOrEqual(STATUS_LIMIT);
       }),
-      { numRuns: A_FEW_RUNS },
     );
   });
 });
