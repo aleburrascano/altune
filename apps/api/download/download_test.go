@@ -2277,16 +2277,17 @@ func TestJourney_ASecondScheduleWhileTheTrackRunsIsAcceptedAndRunsNothingMoreOnc
 	})
 }
 
-func TestJourney_NoMoreTracksRunAtOnceThanThereAreWorkersAndTheRestWait(t *testing.T) {
+func TestJourney_ABurstStartsATrackOnEveryIdleWorkerAtOnceAndTheRestWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
-		d := newDoor(t, download.Settings{AcquisitionConcurrency: 2}, only(source))
+		d := newDoor(t, download.Settings{AcquisitionConcurrency: 4}, only(source))
 		var releases []func()
 		var tracks []ids.TrackId
-		for _, title := range []string{"One", "Two", "Three"} {
+		for _, title := range []string{"One", "Two", "Three", "Four", "Five"} {
 			releases = append(releases, source.holdFind(title))
 			tracks = append(tracks, d.seedTitled(title))
 		}
+		synctest.Wait()
 
 		for _, id := range tracks {
 			d.schedule(t, id)
@@ -2294,8 +2295,8 @@ func TestJourney_NoMoreTracksRunAtOnceThanThereAreWorkersAndTheRestWait(t *testi
 		synctest.Wait()
 
 		status := d.module.Status(t.Context())
-		if len(source.askedFor()) != 2 || status.InFlight != 2 || status.QueueDepth != 1 {
-			t.Errorf("searches %v, %d in flight and a queue of %d, want two running and one waiting", source.askedFor(), status.InFlight, status.QueueDepth)
+		if len(source.askedFor()) != 4 || status.InFlight != 4 || status.QueueDepth != 1 {
+			t.Errorf("searches %v, %d in flight and a queue of %d, want four running at once and one waiting", source.askedFor(), status.InFlight, status.QueueDepth)
 		}
 		for _, release := range releases {
 			release()
