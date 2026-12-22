@@ -55,4 +55,15 @@ struct WriteOrderRuleTests {
         #expect(order.shown(listed: ["b", "c"], over: ["a"], asked: moments[0]) == ["a", "c"])
         #expect(order.shown(listed: ["c"], over: ["a"], asked: moments[3]) == ["c"])
     }
+
+    @Test("a write of several keys marks every key as being written, not only the first")
+    func beginMarksEveryKey() {
+        let clock = ReadClock()
+        var order = WriteOrder<String>()
+
+        _ = clock.begin(["a", "b", "c"], in: &order)
+        let read = clock.now()
+
+        #expect(order.answered(by: read, among: ["a", "b", "c", "d"]) == ["d"])
+    }
 }

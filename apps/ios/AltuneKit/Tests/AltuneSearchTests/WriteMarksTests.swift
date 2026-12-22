@@ -78,6 +78,32 @@ struct WriteMarksTests {
         #expect(seen.keys == ["k"])
     }
 
+    @Test("a read that lands while a write of several keys runs answers for none of them")
+    func readLandingDuringWriteOfSeveral() async throws {
+        let readClock = ReadClock()
+        let queue = ReadQueue(readClock: readClock)
+        let marks = WriteMarks<String>(readClock: readClock)
+        let steps = CallLog<Int>()
+        let sent = Gate()
+        let seen = WriteSeen()
+
+        let writing = Task {
+            await marks.writeAll(["a", "b", "c"]) { _ in
+                await steps.record(1)
+                await sent.pass()
+            }
+        }
+        try await steps.waitForCalls(1)
+        await queue.run { asked in
+            seen.keys = marks.answered(by: asked, among: ["a", "b", "c", "d"])
+            return ReadEnded.read
+        }
+        await sent.open()
+        await ended(writing)
+
+        #expect(seen.keys == ["d"])
+    }
+
     @Test("a read that waits in line while a write lands answers for it, as its turn starts after")
     func readWaitingThroughWrite() async throws {
         let readClock = ReadClock()
