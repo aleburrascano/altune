@@ -4,7 +4,12 @@ import Observation
 @MainActor
 @Observable
 public final class TrackDetailModel {
-    public let rows: RowActions
+    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
+        feature: feature,
+        list: RowList(
+            originID: { [searchID = resolution.target.searchID] in searchID },
+            isShown: { true },
+            readAfterChange: { [weak self] _ in await self?.refresh() }))
     public let resolution: HitResolution
     public let related: Loader<HitList>
     public let enrichment: EnrichmentModel
@@ -12,11 +17,12 @@ public final class TrackDetailModel {
     public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private let feature: SearchFeature
 
     init(target: DetailTarget, feature: SearchFeature) {
         let detail = feature.servers.detail
         let source = target.source
-        rows = feature.makeRowActions(searchID: target.searchID)
+        self.feature = feature
         resolution = HitResolution(target: target, feature: feature)
         related = Loader(
             signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
@@ -33,10 +39,6 @@ public final class TrackDetailModel {
         poll = AcquisitionPoll(clock: feature.clock)
         resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
         related.onRead = { [rows] list, asked in rows.rowsRead(list.items, asked: asked) }
-        rows.onLibraryChange = { [weak self] _ in
-            guard let self else { return nil }
-            return await refresh()
-        }
     }
 
     public var relatedView: ListView {

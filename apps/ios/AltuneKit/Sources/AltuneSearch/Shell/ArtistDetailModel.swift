@@ -4,7 +4,12 @@ import Observation
 @MainActor
 @Observable
 public final class ArtistDetailModel {
-    public let rows: RowActions
+    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
+        feature: feature,
+        list: RowList(
+            originID: { [searchID = resolution.target.searchID] in searchID },
+            isShown: { true },
+            readAfterChange: { [weak self] _ in await self?.refresh() }))
     public let resolution: HitResolution
     public let content: Loader<ArtistContent>
     public private(set) var unreleased: Loader<UnreleasedList>?
@@ -15,6 +20,7 @@ public final class ArtistDetailModel {
     @ObservationIgnored private let source: HitSource
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let readClock: ReadClock
+    @ObservationIgnored private let feature: SearchFeature
 
     init(target: DetailTarget, feature: SearchFeature) {
         let detail = feature.servers.detail
@@ -23,7 +29,7 @@ public final class ArtistDetailModel {
         self.source = source
         signals = feature.signals
         readClock = feature.readClock
-        rows = feature.makeRowActions(searchID: target.searchID)
+        self.feature = feature
         resolution = HitResolution(target: target, feature: feature)
         content = Loader(
             signals: feature.signals, readClock: feature.readClock, work: .refreshArtistContent,
@@ -33,10 +39,6 @@ public final class ArtistDetailModel {
         }
         resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
         content.onRead = { [rows] found, asked in rows.rowsRead(found.hits, asked: asked) }
-        rows.onLibraryChange = { [weak self] _ in
-            guard let self else { return nil }
-            return await refresh()
-        }
     }
 
     public var topTracks: ListView {

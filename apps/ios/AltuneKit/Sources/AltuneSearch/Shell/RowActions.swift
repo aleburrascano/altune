@@ -6,10 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class RowActions {
-    @ObservationIgnored var onLibraryChange:
-        (@MainActor @Sendable (_ changed: Hit) async -> RequestFailure?)?
-    @ObservationIgnored var originID: @MainActor () -> SearchID?
-    @ObservationIgnored var showsList: @MainActor () -> Bool = { true }
+    @ObservationIgnored private let list: RowList
     @ObservationIgnored private let signals: SearchSignals
 
     private var errors = RowErrors()
@@ -23,20 +20,13 @@ public final class RowActions {
     private var awaitingRead: Set<SaveKey> = []
     @ObservationIgnored private let saves: WriteMarks<SaveKey>
 
-    init(
-        marks: FavoriteMarks,
-        library: any LibraryServer,
-        playback: any PlaybackPort,
-        signals: SearchSignals,
-        readClock: ReadClock,
-        originID: @escaping @MainActor () -> SearchID?
-    ) {
-        saves = WriteMarks(readClock: readClock)
-        self.marks = marks
-        self.library = library
-        self.playback = playback
-        self.signals = signals
-        self.originID = originID
+    init(feature: SearchFeature, list: RowList) {
+        saves = WriteMarks(readClock: feature.readClock)
+        marks = feature.marks
+        library = feature.servers.library
+        playback = feature.playback
+        signals = feature.signals
+        self.list = list
     }
 
     package var failure: String? {
@@ -55,7 +45,7 @@ public final class RowActions {
         ResultRowValue(
             hit: hit, at: index, saveState: saveState(of: hit),
             favorite: FavoriteMark(isOn: isFavorite(hit), isBusy: marks.isBusy(hit.favoriteKey)),
-            detail: DetailTarget(hit: hit, searchID: originID()), error: error(for: hit))
+            detail: DetailTarget(hit: hit, searchID: list.originID()), error: error(for: hit))
     }
 
     package func isFavorite(_ hit: Hit) -> Bool {
@@ -110,12 +100,9 @@ public final class RowActions {
         if SaveGuard.showsBusy(hit) { signals.rowShowsBusy(key) }
         errors.set(.save(key), nil)
         let sent = await saves.write(key) { writing in await send(hit, key: key, writing) }
-        var unread: RequestFailure?
-        if let onLibraryChange {
-            if SaveGuard.guardsAdded(sent.added, showsList: showsList()) { unreadSaves.insert(key) }
-            if sent.wrote { awaitingRead.insert(key) }
-            unread = await onLibraryChange(hit)
-        }
+        if SaveGuard.guardsAdded(sent.added, showsList: list.isShown()) { unreadSaves.insert(key) }
+        if sent.wrote { awaitingRead.insert(key) }
+        let unread = await list.readAfterChange(hit)
         busySaves.remove(key)
         let rowUnread = awaitingRead.remove(key) != nil
         let hasMessage = errors.message(for: .save(key)) != nil
@@ -135,7 +122,7 @@ public final class RowActions {
             }
             let saved = try await addTrack(hit, key: key, writing)
             signals.trackCreated(key, saved.id)
-            if let searchID = originID() { signals.resultAdded(hit, searchID) }
+            if let searchID = list.originID() { signals.resultAdded(hit, searchID) }
             return SaveSent(added: true, wrote: true)
         } catch {
             errors.set(.save(key), hit.saveFailure(error))
@@ -160,7 +147,7 @@ public final class RowActions {
 
     package func saveAll(_ hits: [Hit], _ send: (Writing) async -> [Hit]) async -> [Hit] {
         let added = await saves.writeAll(hits.map(\.saveKey), send)
-        for key in SaveGuard.guarded(added, showsList: showsList()) { unreadSaves.insert(key) }
+        for key in SaveGuard.guarded(added, showsList: list.isShown()) { unreadSaves.insert(key) }
         return added
     }
 
@@ -181,21 +168,27 @@ public final class RowActions {
     }
 
     public var originSearchID: SearchID? {
-        originID()
+        list.originID()
     }
 
     public func play(_ hit: Hit) {
-        play(PlayRequest.hit(hit, from: originID()))
+        play(PlayRequest.hit(hit, from: list.originID()))
     }
 
     public func play(_ tracks: [PlayTrack]) {
-        play(PlayRequest.tracks(tracks, from: originID()))
+        play(PlayRequest.tracks(tracks, from: list.originID()))
     }
 
     private func play(_ request: PlayRequest?) {
         guard let request else { return }
         notice = playback.play(request).notice
     }
+}
+
+struct RowList {
+    let originID: @MainActor () -> SearchID?
+    let isShown: @MainActor () -> Bool
+    let readAfterChange: @MainActor @Sendable (_ changed: Hit) async -> RequestFailure?
 }
 
 private struct SaveSent {

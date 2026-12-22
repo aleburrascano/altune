@@ -47,18 +47,6 @@ public struct SearchFeature: Sendable {
     }
 
     @MainActor
-    func makeRowActions(searchID: SearchID? = nil) -> RowActions {
-        RowActions(
-            marks: marks,
-            library: servers.library,
-            playback: playback,
-            signals: signals,
-            readClock: readClock,
-            originID: { searchID }
-        )
-    }
-
-    @MainActor
     public func makeSearchModel() -> SearchModel {
         SearchModel(feature: self)
     }

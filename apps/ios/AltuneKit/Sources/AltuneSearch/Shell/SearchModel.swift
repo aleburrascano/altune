@@ -11,7 +11,14 @@ public final class SearchModel {
     package private(set) var committed = ""
     public private(set) var results: ResultsModel?
     public let recent: RecentSearchesModel
-    public let rows: RowActions
+    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
+        feature: feature,
+        list: RowList(
+            originID: { [weak self] in self?.results?.firstPage?.searchID },
+            isShown: { [weak self] in self?.results != nil },
+            readAfterChange: { [weak self] hit in await self?.results?.refresh(after: hit) }))
+
+    @ObservationIgnored private let feature: SearchFeature
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let clock: any WallClock
@@ -25,6 +32,7 @@ public final class SearchModel {
     private var fetchedSuggestions: [Suggestion] = []
 
     init(feature: SearchFeature) {
+        self.feature = feature
         search = feature.servers.search
         clock = feature.clock
         poll = AcquisitionPoll(clock: feature.clock)
@@ -32,13 +40,6 @@ public final class SearchModel {
         readClock = feature.readClock
         recent = RecentSearchesModel(
             search: feature.servers.search, readClock: feature.readClock, signals: feature.signals)
-        rows = feature.makeRowActions()
-        rows.onLibraryChange = { [weak self] hit in
-            guard let results = self?.results else { return nil }
-            return await results.refresh(after: hit)
-        }
-        rows.originID = { [weak self] in self?.results?.firstPage?.searchID }
-        rows.showsList = { [weak self] in self?.results != nil }
     }
 
     public var typed: String {

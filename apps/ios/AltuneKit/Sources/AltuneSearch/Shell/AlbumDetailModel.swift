@@ -4,34 +4,36 @@ import Observation
 @MainActor
 @Observable
 public final class AlbumDetailModel {
-    public let rows: RowActions
+    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
+        feature: feature,
+        list: RowList(
+            originID: { [searchID = resolution.target.searchID] in searchID },
+            isShown: { true },
+            readAfterChange: { [weak self] _ in await self?.refresh() }))
     public let resolution: HitResolution
     public private(set) var tracks: Loader<HitList>?
     public private(set) var library: Loader<LibraryTrackPage>?
     public let enrichment: EnrichmentModel
-    public let saver: AlbumSaver
+    @ObservationIgnored public private(set) lazy var saver: AlbumSaver = AlbumSaver(
+        library: feature.servers.library, rows: rows, signals: feature.signals)
     public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let readClock: ReadClock
     @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private let feature: SearchFeature
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
         signals = feature.signals
         readClock = feature.readClock
-        rows = feature.makeRowActions(searchID: target.searchID)
+        self.feature = feature
         resolution = HitResolution(target: target, feature: feature)
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(
             detail: feature.servers.detail, signals: feature.signals, readClock: feature.readClock)
-        saver = AlbumSaver(library: feature.servers.library, rows: rows, signals: feature.signals)
         resolution.onFound = { [rows] hit, asked in rows.rowsRead([hit], asked: asked) }
-        rows.onLibraryChange = { [weak self] _ in
-            guard let self else { return nil }
-            return await refresh()
-        }
         saver.onFinished = { [weak self] in await self?.refresh() }
     }
 

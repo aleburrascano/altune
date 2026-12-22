@@ -7,7 +7,12 @@ import Observation
 @Observable
 public final class UnreleasedListModel {
     public let resolution: HitResolution
-    public let actions: RowActions
+    @ObservationIgnored public private(set) lazy var actions: RowActions = RowActions(
+        feature: feature,
+        list: RowList(
+            originID: { [searchID = resolution.target.searchID] in searchID },
+            isShown: { true },
+            readAfterChange: { [weak self] _ in await self?.lookAgain() }))
     public private(set) var text = ""
     public private(set) var query = ""
     private var list: UnreleasedList?
@@ -20,6 +25,7 @@ public final class UnreleasedListModel {
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let readClock: ReadClock
     @ObservationIgnored private let source: HitSource
+    @ObservationIgnored private let feature: SearchFeature
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
@@ -32,12 +38,8 @@ public final class UnreleasedListModel {
         clock = feature.clock
         readClock = feature.readClock
         source = target.source
-        actions = feature.makeRowActions(searchID: target.searchID)
+        self.feature = feature
         resolution = HitResolution(target: target, feature: feature)
-        actions.onLibraryChange = { [weak self] _ in
-            guard let self else { return nil }
-            return await lookAgain()
-        }
     }
 
     public var view: UnreleasedListView {
