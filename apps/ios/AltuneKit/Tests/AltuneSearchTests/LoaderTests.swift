@@ -124,4 +124,16 @@ struct LoaderTests {
         #expect(loader.state == .loaded("new"))
         #expect(failure == nil)
     }
+
+    @Test("a loader that has a value does not read again when it is asked to load if needed")
+    func loadIfNeededKeepsTheValue() async throws {
+        let reads = Reads(gates: [], answers: [.success("loaded"), .success("again")])
+        let loader = loader(reads)
+        await ended { await loader.loadIfNeeded() }
+
+        await ended { await loader.loadIfNeeded() }
+
+        #expect(await reads.calls.calls == [0])
+        #expect(loader.state == .loaded("loaded"))
+    }
 }
