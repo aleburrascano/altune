@@ -180,7 +180,7 @@ func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJ
 	case failLeaseLost:
 		return fmt.Errorf("the refusal found the track claimed again or deleted: %w", core.ErrLeaseLost)
 	case failAlreadySettled:
-		return nil
+		return ErrNothingToRefuse
 	case failPersisted:
 	}
 	o.events.Publish(settleCtx, job.UserID, events.TrackAcquisitionFailed{

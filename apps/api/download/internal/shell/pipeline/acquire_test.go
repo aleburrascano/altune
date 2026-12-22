@@ -384,8 +384,8 @@ func TestAcquire_StaleFailureDoesNotOverwriteReadyTrack(t *testing.T) {
 	track := seedTrackInRepo(ledger, userId, readyWith("u/a/b/good.opus"))
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
-		t.Fatalf("RefuseQueued = %v, want nil", err)
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); !errors.Is(err, pipeline.ErrNothingToRefuse) {
+		t.Fatalf("RefuseQueued = %v, want %v", err, pipeline.ErrNothingToRefuse)
 	}
 
 	got := storedTrack(t, ledger, track)
@@ -405,8 +405,8 @@ func TestAcquire_DuplicateFailureKeepsOriginalReason(t *testing.T) {
 	})
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
-		t.Fatalf("RefuseQueued = %v, want nil", err)
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); !errors.Is(err, pipeline.ErrNothingToRefuse) {
+		t.Fatalf("RefuseQueued = %v, want %v", err, pipeline.ErrNothingToRefuse)
 	}
 
 	got := storedTrack(t, ledger, track)
@@ -1631,8 +1631,8 @@ func TestAcquireTrackAudioService_RefuseQueued_AlreadySettledTrack_IsQuietNoOp(t
 	pub := downloadtest.NewRecordingPublisher()
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()}, withServiceEvents(pub))
 
-	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
-		t.Fatalf("RefuseQueued = %v, want nil", err)
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); !errors.Is(err, pipeline.ErrNothingToRefuse) {
+		t.Fatalf("RefuseQueued = %v, want %v", err, pipeline.ErrNothingToRefuse)
 	}
 
 	stored := downloadtest.CommittedTrack(t, ledger, track.ID)

@@ -2295,15 +2295,48 @@ func TestJourney_ATrackTheLibraryNeverReadsIsRefusedAfterItsLastRunOnceTheRefusa
 
 type libraryWithACorruptTrack struct {
 	download.TrackLibrary
-	mu    sync.Mutex
-	reads int
+	mu     sync.Mutex
+	passes int
+	reads  int
 }
 
-func (l *libraryWithACorruptTrack) Get(context.Context, ids.TrackId, ids.UserId) (*core.TrackSnapshot, error) {
+func (l *libraryWithACorruptTrack) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	l.reads++
+	passing := l.reads <= l.passes
+	l.mu.Unlock()
+	if passing {
+		return l.TrackLibrary.Get(ctx, id, userId)
+	}
 	return nil, fmt.Errorf("read the upgrade state: %w", core.ErrStoredStateCorrupt)
+}
+
+func TestJourney_AReacquireOfAReadyTrackWhoseStoredStateIsCorruptGivesUpAndLeavesItReady(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = &libraryWithACorruptTrack{TrackLibrary: d.library, passes: 1}
+		d.start(t, deps)
+		id := d.seedReady(t, core.GradeF)
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef != oldAudioRef {
+			t.Errorf("track = %s on %v, want ready on the old file", got.Status, *got.AudioRef)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindReplace, Run: 1})
+		gaveUp := downloadtest.FindLogRecord(t, logs, "background acquisition gave up on a track it cannot read and left it as it was: the track is not pending")
+		if gaveUp["level"] != slog.LevelError.String() {
+			t.Errorf("give-up logged at %v, want %v", gaveUp["level"], slog.LevelError)
+		}
+		if strings.Contains(logs.String(), "refused a track") {
+			t.Errorf("logs = %s, want no claim that the track was refused: nothing was written", logs.String())
+		}
+	})
 }
 
 func (l *libraryWithACorruptTrack) count() int {

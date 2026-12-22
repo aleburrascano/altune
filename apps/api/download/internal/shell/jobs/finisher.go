@@ -67,6 +67,7 @@ type refusal int
 const (
 	refusalNotDue refusal = iota
 	refusalWritten
+	refusalNotNeeded
 	refusalLeaseLost
 	refusalNotWritten
 )
@@ -113,7 +114,7 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 	switch {
 	case errors.Is(err, errJobPanicked) && end.refusal == refusalLeaseLost:
 		return leaseLost
-	case errors.Is(err, errJobPanicked) && end.refusal == refusalWritten:
+	case errors.Is(err, errJobPanicked) && (end.refusal == refusalWritten || end.refusal == refusalNotNeeded):
 		return jobCompletion{state: core.JobFailed, reason: "panic"}
 	case errors.Is(err, errJobPanicked):
 		return jobCompletion{state: core.JobRetrying, reason: "panic"}
@@ -125,12 +126,18 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 		return leaseLost
 	case end.refusal == refusalLeaseLost:
 		return leaseLost
+	case errors.Is(err, pipeline.ErrTrackUnreadable) && end.refusal == refusalNotNeeded:
+		reason := redact.LogError(err)
+		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up on a track it cannot read and left it as it was: the track is not pending", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrTrackUnreadable) && end.refusal == refusalWritten:
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition refused a track it cannot read", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrTrackUnreadable):
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobRetrying, reason: reason, level: slog.LevelWarn, message: "background acquisition released: the refusal of a track it cannot read was not written", attrs: []any{logging.KeyError, reason}}
+	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.refusal == refusalNotNeeded:
+		reason := redact.LogError(err)
+		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up after its last run and left the track as it was: the track is not pending", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.refusal == refusalWritten:
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up after its last run", attrs: []any{logging.KeyError, reason}}
@@ -210,6 +217,8 @@ func (f *jobFinisher) refuse(ctx context.Context, job core.Job) refusal {
 		return refusalWritten
 	case errors.Is(refused, core.ErrLeaseLost):
 		return refusalLeaseLost
+	case errors.Is(refused, pipeline.ErrNothingToRefuse):
+		return refusalNotNeeded
 	default:
 		return refusalNotWritten
 	}
