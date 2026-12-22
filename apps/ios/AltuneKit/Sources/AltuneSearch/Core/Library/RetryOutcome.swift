@@ -1,6 +1,6 @@
 import AltuneStrings
 
-public enum RetryOutcome: Equatable, Sendable {
+package enum RetryOutcome: Equatable, Sendable {
     case started
     case notFailed
     case gone

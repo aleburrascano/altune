@@ -52,7 +52,7 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
         }
     }
 
-    public var kind: HitKind? {
+    package var kind: HitKind? {
         switch self {
         case .track:
             return .track

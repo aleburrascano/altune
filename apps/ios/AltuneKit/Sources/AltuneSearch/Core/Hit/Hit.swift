@@ -3,22 +3,22 @@ import Foundation
 public struct Hit: Equatable, Sendable {
     public let kind: HitKind
     public let title: String
-    public let subtitle: String?
+    package let subtitle: String?
     public let imageURL: URL?
-    public let identityKey: IdentityKey?
+    package let identityKey: IdentityKey?
     package let favoriteKey: FavoriteKey?
     public let sources: [HitSource]
-    public let year: Int?
-    public let durationSeconds: Int?
+    package let year: Int?
+    package let durationSeconds: Int?
     package let explicit: Bool?
-    public let album: String?
+    package let album: String?
     package let isrc: String?
     package let genre: String?
     package let mbid: String?
     package let trackNumber: Int?
     package let previewURL: URL?
     package let featuredArtists: [String]
-    public let trackCount: Int?
+    package let trackCount: Int?
     package let recordType: RecordType
     package let ownership: Ownership?
     package let ownedCount: Int?

@@ -44,7 +44,7 @@ extension HitKind {
         }
     }
 
-    public var noneFoundText: String? {
+    package var noneFoundText: String? {
         switch self {
         case .track:
             return Strings.Search.Results.Tracks.empty

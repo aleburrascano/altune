@@ -1,20 +1,20 @@
 import Foundation
 
-public struct NewTrack: Equatable, Sendable {
+package struct NewTrack: Equatable, Sendable {
     package static let maximumSources = 16
 
     package var about: String? {
         sources.first?.reference
     }
 
-    public let title: String
-    public let artist: String
-    public let album: String?
-    public let artworkURL: URL?
-    public let durationSeconds: Int?
+    package let title: String
+    package let artist: String
+    package let album: String?
+    package let artworkURL: URL?
+    package let durationSeconds: Int?
     package let isrc: String?
     package let genre: String?
-    public let year: Int?
+    package let year: Int?
     package let trackNumber: Int?
     package let mbid: String?
     package let explicit: Bool?

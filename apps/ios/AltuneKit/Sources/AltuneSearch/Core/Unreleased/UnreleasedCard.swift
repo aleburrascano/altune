@@ -28,7 +28,9 @@ package enum UnreleasedCard {
         )
     }
 
-    public static func state(for track: UnreleasedHit, artistName: String?) -> UnreleasedCardState {
+    package static func state(
+        for track: UnreleasedHit, artistName: String?
+    ) -> UnreleasedCardState {
         if let ownership = track.ownership, ownership.status == .ready { return .play }
         if track.audioLinks.isEmpty { return fallback(for: track) }
         guard let artistName, !artistName.isEmpty else { return .disabled }

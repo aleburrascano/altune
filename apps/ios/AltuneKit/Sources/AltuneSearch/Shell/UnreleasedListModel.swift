@@ -14,7 +14,7 @@ public final class UnreleasedListModel {
             isShown: { true },
             readAfterChange: { [weak self] _ in await self?.lookAgain() }))
     public private(set) var text = ""
-    public private(set) var query = ""
+    package private(set) var query = ""
     private var list: UnreleasedList?
     private var failure: String?
     package private(set) var pendingPolls = 0

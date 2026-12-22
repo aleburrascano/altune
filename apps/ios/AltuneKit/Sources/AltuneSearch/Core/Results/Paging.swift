@@ -1,12 +1,12 @@
 package struct NextPage: Equatable, Sendable {
-    public let offset: Int
-    public let searchID: SearchID?
+    package let offset: Int
+    package let searchID: SearchID?
 
     package static let pageSize = 20
     package static let maximumPages = 25
     package static let maximumOffset = 200
 
-    public static func after(_ pages: [SearchPage]) -> NextPage? {
+    package static func after(_ pages: [SearchPage]) -> NextPage? {
         guard let last = pages.last, last.hasMore, pages.count < maximumPages,
             !last.results.isEmpty
         else { return nil }

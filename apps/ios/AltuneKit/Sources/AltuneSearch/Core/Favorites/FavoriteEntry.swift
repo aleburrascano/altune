@@ -16,8 +16,8 @@ public struct FavoriteEntry: Equatable, Sendable {
     }
 }
 
-public struct FavoriteList: Equatable, Sendable {
-    public let entries: [FavoriteEntry]
+package struct FavoriteList: Equatable, Sendable {
+    package let entries: [FavoriteEntry]
     package let total: Int
 
     package init(entries: [FavoriteEntry], total: Int) {
@@ -70,11 +70,11 @@ extension FavoritesView {
 }
 
 public struct FavoriteRef: Equatable, Sendable {
-    public let kind: HitKind
+    package let kind: HitKind
     public let title: String
     public let subtitle: String?
     public let imageURL: URL?
-    public let source: HitSource?
+    package let source: HitSource?
     public let section: FavoriteSection?
 
     package init(

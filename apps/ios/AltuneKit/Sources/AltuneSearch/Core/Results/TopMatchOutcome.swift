@@ -1,7 +1,7 @@
 import AltuneShared
 import AltuneStrings
 
-public enum TopMatchOutcome: Equatable, Sendable {
+package enum TopMatchOutcome: Equatable, Sendable {
     case found(DetailTarget)
     case noMatch(String)
     case failed(String)
@@ -33,17 +33,17 @@ public enum TopMatchOutcome: Equatable, Sendable {
         .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: name))
     }
 
-    public var match: DetailTarget? {
+    package var match: DetailTarget? {
         guard case .found(let target) = self else { return nil }
         return target
     }
 
-    public var failure: String? {
+    package var failure: String? {
         guard case .failed(let message) = self else { return nil }
         return message
     }
 
-    public var missing: String? {
+    package var missing: String? {
         guard case .noMatch(let message) = self else { return nil }
         return message
     }

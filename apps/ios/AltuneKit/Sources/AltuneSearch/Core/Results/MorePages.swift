@@ -32,7 +32,7 @@ public enum MorePages: Equatable, Sendable {
         canLoad && page?.hasMore == true
     }
 
-    public var title: String {
+    package var title: String {
         switch self {
         case .loading: Strings.Search.LoadMore.Loading.status
         case .failed: Strings.Search.LoadMore.Retry.action

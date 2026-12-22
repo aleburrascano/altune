@@ -1,10 +1,10 @@
 import AltuneStrings
 import Foundation
 
-public struct UnreleasedVersion: Equatable, Sendable {
-    public let title: String
-    public let label: String?
-    public let quality: String?
+package struct UnreleasedVersion: Equatable, Sendable {
+    package let title: String
+    package let label: String?
+    package let quality: String?
 
     package init(title: String, label: String? = nil, quality: String? = nil) {
         self.title = title
@@ -14,17 +14,17 @@ public struct UnreleasedVersion: Equatable, Sendable {
 }
 
 public struct UnreleasedHit: Equatable, Sendable {
-    public let identityKey: IdentityKey
-    public let title: String
-    public let artistName: String?
-    public let coverURL: URL?
+    package let identityKey: IdentityKey
+    package let title: String
+    package let artistName: String?
+    package let coverURL: URL?
     package let releaseDate: String?
-    public let quality: String?
-    public let versions: [UnreleasedVersion]
-    public let openURL: URL?
+    package let quality: String?
+    package let versions: [UnreleasedVersion]
+    package let openURL: URL?
     package let openHost: String?
     package let offStreaming: Bool
-    public let geniusURL: URL?
+    package let geniusURL: URL?
     package let bestVersionTitle: String?
     package let audioLinks: [HitSource]
     package let ownership: Ownership?
@@ -65,7 +65,7 @@ public struct UnreleasedHit: Equatable, Sendable {
 public struct UnreleasedList: Equatable, Sendable {
     package static let unserved = UnreleasedList(items: [], outcome: .failed)
 
-    public let items: [UnreleasedHit]
+    package let items: [UnreleasedHit]
     package let outcome: ProviderOutcome
 
     package init(items: [UnreleasedHit], outcome: ProviderOutcome = .answered) {

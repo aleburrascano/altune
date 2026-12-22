@@ -112,7 +112,7 @@ public final class ResultsModel {
         self.filter = filter
     }
 
-    public func start() async {
+    package func start() async {
         async let results: Void = loadFirstPage()
         async let released: Void = unreleased.load()
         _ = await (results, released)
@@ -157,7 +157,7 @@ public final class ResultsModel {
         }
     }
 
-    public func refresh() async {
+    package func refresh() async {
         guard !isLookingAgain else { return }
         isLookingAgain = true
         defer { isLookingAgain = false }

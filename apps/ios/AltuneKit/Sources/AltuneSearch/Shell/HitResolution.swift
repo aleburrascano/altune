@@ -5,10 +5,10 @@ import Observation
 @MainActor
 @Observable
 public final class HitResolution {
-    public typealias Phase = ResolutionPhase
+    package typealias Phase = ResolutionPhase
 
-    public let target: DetailTarget
-    public private(set) var phase = Phase.loading
+    package let target: DetailTarget
+    public private(set) var phase = ResolutionPhase.loading
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
@@ -36,12 +36,12 @@ public final class HitResolution {
         phase.hit
     }
 
-    public func loadIfNeeded() async {
+    package func loadIfNeeded() async {
         guard hit == nil else { return }
         await load()
     }
 
-    public func retry() async {
+    package func retry() async {
         let before = phase
         phase = .loading
         let ended = await reads.run { asked in
@@ -52,7 +52,7 @@ public final class HitResolution {
     }
 
     @discardableResult
-    public func load() async -> RequestFailure? {
+    package func load() async -> RequestFailure? {
         await reads.run { asked in await lookUp(asked) }
     }
 

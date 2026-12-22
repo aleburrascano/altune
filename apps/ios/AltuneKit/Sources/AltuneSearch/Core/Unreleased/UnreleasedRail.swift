@@ -9,7 +9,7 @@ public enum UnreleasedRail: Equatable, Sendable {
 }
 
 extension Load where Value == UnreleasedList {
-    public var rail: UnreleasedRail {
+    package var rail: UnreleasedRail {
         switch self {
         case .loading:
             return .checking

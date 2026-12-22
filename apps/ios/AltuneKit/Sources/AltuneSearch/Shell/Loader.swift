@@ -7,7 +7,7 @@ public final class Loader<Value: Sendable> {
     package typealias NextRead = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
     package typealias ReadSink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
 
-    public private(set) var state: Load<Value> = .loading
+    package private(set) var state: Load<Value> = .loading
     public private(set) var more = MorePages.idle
     @ObservationIgnored private let onRead: ReadSink
 
@@ -41,11 +41,11 @@ public final class Loader<Value: Sendable> {
         reads.waiting
     }
 
-    public var value: Value? {
+    package var value: Value? {
         state.value
     }
 
-    public func loadIfNeeded() async {
+    package func loadIfNeeded() async {
         guard state.value == nil else { return }
         await load()
     }
@@ -61,7 +61,7 @@ public final class Loader<Value: Sendable> {
     }
 
     @discardableResult
-    public func refresh() async -> RequestFailure? {
+    package func refresh() async -> RequestFailure? {
         await read()
     }
 

@@ -17,9 +17,9 @@ public enum DetailKind: Equatable, Hashable, Sendable {
 
 public struct DetailTarget: Equatable, Hashable, Sendable {
     public let kind: DetailKind
-    public let source: HitSource
-    public let query: String
-    public let searchID: SearchID?
+    package let source: HitSource
+    package let query: String
+    package let searchID: SearchID?
 
     public init(kind: DetailKind, source: HitSource, query: String, searchID: SearchID? = nil) {
         self.kind = kind

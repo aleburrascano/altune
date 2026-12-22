@@ -1,10 +1,10 @@
-public struct LibraryTrack: Equatable, Sendable {
+package struct LibraryTrack: Equatable, Sendable {
     public let id: TrackID
-    public let title: String
-    public let artist: String
-    public let album: String?
-    public let durationSeconds: Int?
-    public let status: OwnedStatus
+    package let title: String
+    package let artist: String
+    package let album: String?
+    package let durationSeconds: Int?
+    package let status: OwnedStatus
 
     package init(
         id: TrackID,
@@ -27,7 +27,7 @@ public struct LibraryTrackPage: Equatable, Sendable {
     package static let pageSize = 100
     package static let maximumShown = 2000
 
-    public let items: [LibraryTrack]
+    package let items: [LibraryTrack]
     package let total: Int
 
     package init(items: [LibraryTrack], total: Int) {
@@ -67,9 +67,9 @@ package struct LibraryPageRequest: Equatable, Sendable {
     }
 }
 
-public struct SavedTrack: Equatable, Sendable {
+package struct SavedTrack: Equatable, Sendable {
     public let id: TrackID
-    public let status: OwnedStatus
+    package let status: OwnedStatus
 
     package init(id: TrackID, status: OwnedStatus) {
         self.id = id
@@ -77,7 +77,7 @@ public struct SavedTrack: Equatable, Sendable {
     }
 }
 
-public enum LibraryFilter: Equatable, Hashable, Sendable {
+package enum LibraryFilter: Equatable, Hashable, Sendable {
     case album(identityKey: IdentityKey)
     case artist(identityKey: IdentityKey)
 }

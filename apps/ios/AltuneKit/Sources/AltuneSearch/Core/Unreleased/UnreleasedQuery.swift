@@ -36,7 +36,7 @@ package enum UnreleasedQuery {
         isAsking && (shownQuery != query || askedByPerson)
     }
 
-    public static func emptyText(for query: String) -> String {
+    package static func emptyText(for query: String) -> String {
         query.isEmpty
             ? Strings.Search.Unreleased.List.empty
             : Strings.Search.Unreleased.List.NoMatch.empty(query: query)

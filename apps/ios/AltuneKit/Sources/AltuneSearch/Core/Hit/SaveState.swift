@@ -8,7 +8,7 @@ public enum SaveState: Equatable, Sendable {
     case failed
     case unknown
 
-    public var text: String {
+    package var text: String {
         switch self {
         case .add:
             return Strings.Search.Save.Add.action
@@ -23,7 +23,7 @@ public enum SaveState: Equatable, Sendable {
         }
     }
 
-    public func label(for title: String) -> String {
+    package func label(for title: String) -> String {
         switch self {
         case .add:
             return Strings.Search.Save.Add.label(title: title)
@@ -40,7 +40,7 @@ public enum SaveState: Equatable, Sendable {
         self == .add || self == .failed
     }
 
-    public var explanation: String {
+    package var explanation: String {
         switch self {
         case .add:
             return Strings.Search.Ownership.Add.status

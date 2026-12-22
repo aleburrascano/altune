@@ -1,14 +1,14 @@
 import AltuneStrings
 import Foundation
 
-public enum SearchQuery {
+package enum SearchQuery {
     package static let minimumLength = 2
     package static let searchDebounceSeconds: TimeInterval = 0.3
     package static let maximumCodePoints = 200
     package static let maximumWords = 32
     package static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
 
-    public static func isSearchable(_ text: String) -> Bool {
+    package static func isSearchable(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumLength
     }
 

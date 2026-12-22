@@ -44,7 +44,7 @@ public final class ArtistDetailModel {
         content.state.map(\.topTracks).listView
     }
 
-    public var albums: ListView {
+    package var albums: ListView {
         content.state.map(\.albums).listView
     }
 

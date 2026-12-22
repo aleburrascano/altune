@@ -38,7 +38,7 @@ public struct Correction: Equatable, Sendable {
 }
 
 extension SearchView {
-    public func announcement(count: Int, isPartial: Bool) -> String {
+    package func announcement(count: Int, isPartial: Bool) -> String {
         switch self {
         case .idle, .loading:
             return ""

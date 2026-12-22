@@ -21,7 +21,7 @@ public enum FavoriteSection: CaseIterable, Equatable, Hashable, Sendable {
         }
     }
 
-    public var title: String {
+    package var title: String {
         switch self {
         case .artist:
             return Strings.Favorites.Group.Artists.title

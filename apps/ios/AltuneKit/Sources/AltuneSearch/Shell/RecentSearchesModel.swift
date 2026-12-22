@@ -30,7 +30,7 @@ public final class RecentSearchesModel {
         writes = WriteMarks(readClock: readClock)
     }
 
-    public func load() async {
+    package func load() async {
         await readInTurn()
     }
 

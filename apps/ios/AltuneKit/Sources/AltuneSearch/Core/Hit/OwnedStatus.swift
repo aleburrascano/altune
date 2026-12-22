@@ -1,4 +1,4 @@
-public enum OwnedStatus: Equatable, Sendable {
+package enum OwnedStatus: Equatable, Sendable {
     case pending
     case ready
     case failed

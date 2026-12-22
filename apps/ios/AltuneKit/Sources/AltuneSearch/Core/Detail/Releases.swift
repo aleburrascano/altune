@@ -41,7 +41,7 @@ public struct ReleaseSection: Equatable, Sendable, Identifiable {
 }
 
 extension ListView {
-    public var releaseSections: [ReleaseSection] {
+    package var releaseSections: [ReleaseSection] {
         guard case .items(let hits) = self else {
             return [ReleaseSection(group: .albums, view: self)]
         }
