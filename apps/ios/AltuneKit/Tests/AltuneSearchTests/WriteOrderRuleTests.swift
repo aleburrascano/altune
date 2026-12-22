@@ -11,7 +11,7 @@ struct WriteOrderRuleTests {
         var order = WriteOrder<String>()
         order.begin("a")
         #expect(!order.answers(moments[0], for: "a"))
-        order.land("a", at: moments[1])
+        order.land(["a"], at: moments[1], oldestOpenRead: moments[0])
         #expect(!order.answers(moments[0], for: "a"))
         #expect(order.answers(moments[0], for: "b"))
     }
@@ -21,7 +21,7 @@ struct WriteOrderRuleTests {
         let moments = await Stamps.taken(2)
         var order = WriteOrder<String>()
         order.begin("a")
-        order.land("a", at: moments[0])
+        order.land(["a"], at: moments[0], oldestOpenRead: moments[1])
         #expect(order.answers(moments[1], for: "a"))
     }
 
@@ -30,7 +30,7 @@ struct WriteOrderRuleTests {
         let moments = await Stamps.taken(2)
         var order = WriteOrder<String>()
         order.begin("a")
-        order.land("a", at: moments[1])
+        order.land(["a"], at: moments[1], oldestOpenRead: moments[0])
         #expect(!order.answers(moments[0], for: "a"))
     }
 
@@ -38,8 +38,8 @@ struct WriteOrderRuleTests {
     func answeredKeys() async {
         let moments = await Stamps.taken(3)
         var order = WriteOrder<String>()
-        order.land("a", at: moments[0])
-        order.land("b", at: moments[2])
+        order.land(["a"], at: moments[0], oldestOpenRead: moments[1])
+        order.land(["b"], at: moments[2], oldestOpenRead: moments[1])
         order.begin("c")
         #expect(order.answered(by: moments[1], among: ["a", "b", "c", "d"]) == ["a", "d"])
     }
@@ -49,9 +49,9 @@ struct WriteOrderRuleTests {
         let moments = await Stamps.taken(4)
         var order = WriteOrder<String>()
         order.begin("a")
-        order.land("a", at: moments[1])
+        order.land(["a"], at: moments[1], oldestOpenRead: moments[0])
         order.begin("b")
-        order.land("b", at: moments[2])
+        order.land(["b"], at: moments[2], oldestOpenRead: moments[0])
         #expect(order.shown(listed: ["b", "c"], over: ["a"], asked: moments[0]) == ["a", "c"])
         #expect(order.shown(listed: ["c"], over: ["a"], asked: moments[3]) == ["c"])
     }
@@ -77,6 +77,7 @@ struct WriteOrderRuleTests {
         let keys = Array(0..<4)
         var pruned = WriteOrder<Int>()
         var kept = WriteOrder<Int>()
+        let first = clock.now()
         var open: [ReadAsked] = []
 
         for _ in 0..<80 {
@@ -90,9 +91,8 @@ struct WriteOrderRuleTests {
                 _ = clock.begin([key], in: &pruned)
                 kept.begin(key)
                 let landing = clock.now()
-                pruned.land(key, at: landing)
-                kept.land(key, at: landing)
-                pruned.forgetLandings(notAfter: clock.oldestOpenRead)
+                pruned.land([key], at: landing, oldestOpenRead: clock.oldestOpenRead)
+                kept.land([key], at: landing, oldestOpenRead: first)
             }
             for read in open {
                 #expect(

@@ -4,19 +4,18 @@ package struct WriteOrder<Key: Hashable & Sendable>: Equatable, Sendable {
 
     package init() {}
 
-    package mutating func forgetLandings(notAfter oldestOpenRead: ReadAsked?) {
-        landed = landed.filter { _, landing in
-            oldestOpenRead.map { $0.number < landing.number } ?? false
-        }
-    }
-
     package mutating func begin(_ key: Key) {
         writing.insert(key)
     }
 
-    package mutating func land(_ key: Key, at landing: ReadAsked) {
-        writing.remove(key)
-        landed[key] = landing
+    package mutating func land(_ keys: [Key], at landing: ReadAsked, oldestOpenRead: ReadAsked?) {
+        for key in keys {
+            writing.remove(key)
+            landed[key] = landing
+        }
+        landed = landed.filter { _, landing in
+            oldestOpenRead.map { $0.number < landing.number } ?? false
+        }
     }
 
     package func answers(_ read: ReadAsked, for key: Key) -> Bool {
