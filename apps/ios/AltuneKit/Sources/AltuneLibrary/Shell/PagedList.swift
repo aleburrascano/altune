@@ -12,23 +12,54 @@ public struct Chunk<Item: Sendable>: Sendable {
     }
 }
 
+private enum PageWork {
+    case idle
+    case loadingMore
+    case refreshing(after: RequestFailure?)
+    case failed(RequestFailure)
+
+    init(endedWith failure: RequestFailure?) {
+        self = failure.map(Self.failed) ?? .idle
+    }
+
+    var isLoadingMore: Bool {
+        if case .loadingMore = self { true } else { false }
+    }
+
+    var isRunning: Bool {
+        switch self {
+        case .loadingMore, .refreshing: true
+        case .idle, .failed: false
+        }
+    }
+
+    var failure: RequestFailure? {
+        switch self {
+        case .failed(let failure): failure
+        case .refreshing(let failure): failure
+        case .idle, .loadingMore: nil
+        }
+    }
+}
+
 @MainActor
 @Observable
 public final class PagedList<Item: Identifiable & Equatable & Sendable> where Item.ID: Sendable {
     public private(set) var state: Load<[Item]> = .loading
     public private(set) var hasMore = false
-    public private(set) var isLoadingMore = false
-    public private(set) var moreFailure: RequestFailure?
+    private var work = PageWork.idle
 
     @ObservationIgnored public var onNextPage: NextPageSignal?
     @ObservationIgnored
     private let fetch: @Sendable (Int) async throws(RequestFailure) -> Chunk<Item>
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var isRefreshing = false
 
     public init(_ fetch: @escaping @Sendable (Int) async throws(RequestFailure) -> Chunk<Item>) {
         self.fetch = fetch
     }
+
+    public var isLoadingMore: Bool { work.isLoadingMore }
+    public var moreFailure: RequestFailure? { work.failure }
 
     public var items: [Item] {
         state.value ?? []
@@ -43,9 +74,7 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
         generation += 1
         let mine = generation
         state = .loading
-        isLoadingMore = false
-        isRefreshing = false
-        moreFailure = nil
+        work = .idle
         do throws(RequestFailure) {
             let chunk = try await fetch(0)
             guard mine == generation else { return }
@@ -63,14 +92,10 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
     }
 
     private func loadNext(reported: Bool) async {
-        guard case .loaded(let shown) = state, hasMore, !isLoadingMore, !isRefreshing else {
-            return
-        }
+        guard case .loaded(let shown) = state, hasMore, !work.isRunning else { return }
         let mine = generation
-        isLoadingMore = true
-        moreFailure = nil
+        work = .loadingMore
         let finish = reported ? onNextPage?() : nil
-        defer { if mine == generation { isLoadingMore = false } }
         do throws(RequestFailure) {
             let chunk = try await fetch(shown.count)
             guard mine == generation else { return }
@@ -78,10 +103,11 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
             let fresh = chunk.items.filter { known.insert($0.id).inserted }
             state = .loaded(shown + fresh)
             hasMore = chunk.hasMore && !fresh.isEmpty
+            work = .idle
             finish?()
         } catch {
-            guard mine == generation, error != .cancelled else { return }
-            moreFailure = error
+            guard mine == generation else { return }
+            work = error == .cancelled ? .idle : .failed(error)
         }
     }
 
@@ -97,10 +123,11 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
 
     public func refresh() async {
         guard case .loaded(let shown) = state else { return await load() }
-        guard !isLoadingMore, !isRefreshing else { return }
-        isRefreshing = true
+        guard !work.isRunning else { return }
+        let failure = work.failure
+        work = .refreshing(after: failure)
         let mine = generation
-        defer { if mine == generation { isRefreshing = false } }
+        defer { if mine == generation { work = PageWork(endedWith: failure) } }
         var items: [Item] = []
         var more = true
         do throws(RequestFailure) {

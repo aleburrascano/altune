@@ -9,8 +9,7 @@ public final class AddTracksModel {
 
     public private(set) var tracks: TrackListModel
     public private(set) var chosen: [String] = []
-    public private(set) var failure: String?
-    public private(set) var isAdding = false
+    private var adding = ActionState<String>.idle
 
     @ObservationIgnored private let feature: LibraryFeature
     @ObservationIgnored private let page: PlaylistDetailModel
@@ -21,6 +20,9 @@ public final class AddTracksModel {
         self.page = page
         tracks = feature.makeTrackList(scope: .all)
     }
+
+    public var isAdding: Bool { adding.isRunning }
+    public var failure: String? { adding.failure }
 
     public func isChosen(_ id: String) -> Bool {
         chosen.contains(id)
@@ -50,14 +52,10 @@ public final class AddTracksModel {
 
     public func add() async -> String? {
         guard !isAdding, !chosen.isEmpty else { return nil }
-        isAdding = true
-        failure = nil
-        defer { isAdding = false }
+        adding = .running
         let outcome = await page.add(chosen)
-        guard case .done(let result) = outcome else {
-            failure = outcome.failureText
-            return nil
-        }
+        adding = ActionState(endedWith: outcome.failureText)
+        guard case .done(let result) = outcome else { return nil }
         return PlaylistRules.addedText(result, playlistName: page.playlist?.name ?? "")
     }
 
