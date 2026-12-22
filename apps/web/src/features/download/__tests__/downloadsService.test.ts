@@ -23,6 +23,7 @@ const DONE_HOLD_MS = 1_200;
 const FAILED_HOLD_MS = 4_000;
 const REFRESH_MS = 300;
 const POLL_DOWN_MS = 10_000;
+const SECOND_MS = 1_000;
 const ONE_CALL = 1;
 const NO_CALLS = 0;
 
@@ -329,8 +330,6 @@ describe('DownloadsService sign-out', () => {
 const PENDING_REPORT: TrackStatusReport = { status: 'pending', failureReason: null, facts: null };
 
 describe('DownloadsService while the stream is down', () => {
-  const SECOND_MS = 1_000;
-
   async function cutOff(steps: readonly OpenStep[] = []) {
     const harness = connected([], ...steps);
     await harness.receive(acquisitionStartedFrameFactory.build());
@@ -371,6 +370,51 @@ describe('DownloadsService while the stream is down', () => {
     await pass(POLL_DOWN_MS);
 
     expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+  });
+});
+
+describe('DownloadsService and a status answer that comes late', () => {
+  const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
+  const BACK_AFTER_MS = 15_000;
+  const FIRST_AND_SECOND = 2;
+
+  async function askedThenBackLive(outcomes: readonly RetryAnswer[] = []) {
+    const answer = deferred<TrackStatusReport>();
+    const harness = connected(outcomes, LOST, LOST, LOST, { kind: 'live' });
+    await harness.receive(acquisitionStartedFrameFactory.build());
+    harness.script.reports.push(answer.promise);
+    harness.wire.streams[0]?.end();
+    await flushPromises();
+    for (let passed = 0; passed < BACK_AFTER_MS; passed += SECOND_MS) {
+      harness.clock.advance(SECOND_MS);
+      await flushPromises();
+    }
+    expect(harness.script.statusAsked).toEqual(['track-1']);
+    expect(harness.wire.streams).toHaveLength(FIRST_AND_SECOND);
+    return { ...harness, answer };
+  }
+
+  it('does not list a track again that finished live and left', async () => {
+    const { service, clock, receive, answer } = await askedThenBackLive();
+    await receive(acquisitionCompletedFrameFactory.build());
+    clock.advance(DWELL_MS);
+    clock.advance(DONE_HOLD_MS);
+
+    answer.resolve(READY_REPORT);
+    await flushPromises();
+
+    expect(phases(service)).toEqual({});
+  });
+
+  it('does not fail the retry of a track that was asked about before it', async () => {
+    const { service, receive, answer } = await askedThenBackLive([{ kind: 'started' }]);
+    await receive(acquisitionFailedFrameFactory.build());
+    await service.retry('track-1');
+
+    answer.resolve({ status: 'failed', failureReason: 'download_failed', facts: null });
+    await flushPromises();
+
+    expect(phases(service)).toEqual({ 'track-1': 'finding' });
   });
 });
 

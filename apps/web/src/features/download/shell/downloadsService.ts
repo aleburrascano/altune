@@ -1,6 +1,6 @@
 import { failureNoteOf } from '@features/download/core/failureReason';
 import type { ServerFrame } from '@features/download/core/frames';
-import type { LifecycleEvent } from '@features/download/core/lifecycle';
+import type { DownloadEntry, LifecycleEvent } from '@features/download/core/lifecycle';
 import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { signalOf } from '@features/download/core/signals';
@@ -105,13 +105,14 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     if (signal.libraryChanged && !claimed) refreshLibrary();
   }
 
-  async function pollOne(trackId: string): Promise<void> {
+  async function checkStatus(asked: DownloadEntry): Promise<void> {
+    const { trackId } = asked;
     const mine = session;
     if (mine.checking.has(trackId)) return;
     mine.checking.add(trackId);
     try {
       const report = await deps.acquisition.status(trackId);
-      if (mine !== session) return;
+      if (mine !== session || store.getState().lifecycle.entries[trackId] !== asked) return;
       if (report.status === 'ready') apply({ type: 'completed', trackId }, 'poll');
       if (report.status === 'failed') apply({ type: 'failed', trackId }, 'poll');
       if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
@@ -129,7 +130,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       Object.values(store.getState().lifecycle.entries)
         .filter((entry) => IN_FLIGHT_PHASES.some((phase) => phase === entry.phase))
         .forEach((entry) => {
-          void pollOne(entry.trackId);
+          void checkStatus(entry);
         });
       pollWhileDown();
     });
