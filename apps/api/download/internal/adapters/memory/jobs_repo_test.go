@@ -562,6 +562,17 @@ func (q contractQueue) MarkReady(_ *testing.T, trackID ids.TrackId) {
 	q.ledger.Seed(track)
 }
 
+func (q contractQueue) MarkFailed(_ *testing.T, trackID ids.TrackId) {
+	track, _ := q.ledger.Track(trackID)
+	track.Status, track.FailureReason = core.TrackFailed, "download_failed"
+	q.ledger.Seed(track)
+}
+
+func (q contractQueue) Status(_ *testing.T, trackID ids.TrackId) core.TrackStatus {
+	track, _ := q.ledger.Track(trackID)
+	return track.Status
+}
+
 func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.ledger.DeleteTrack(trackID) }
 
 func (q contractQueue) ExpireLease(*testing.T, ids.TrackId) {
