@@ -17,7 +17,7 @@ public final class UnreleasedListModel {
     private var query = ""
     private var list: UnreleasedList?
     private var failure: String?
-    package private(set) var pendingPolls = 0
+    private var pendingPolls = 0
     private var askedByPerson = false
     private var listQuery: String?
 

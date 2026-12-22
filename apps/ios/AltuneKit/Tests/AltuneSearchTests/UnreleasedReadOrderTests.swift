@@ -81,7 +81,7 @@ struct UnreleasedReadOrderTests {
     }
 
     @Test(
-        "the pending poll waits for a save's read again, so the saved song shows even if the poll fails"
+        "the last pending poll waits for a save's read again, so the saved song shows even if it fails"
     )
     func pollWaitsForTheSavesRead() async throws {
         let plain = UnreleasedHit(
@@ -92,6 +92,11 @@ struct UnreleasedReadOrderTests {
             audioLinks: [Fixture.source("leak")], ownership: Fixture.owned(.pending))
         let model = try await model(first: UnreleasedList(items: [plain], isPending: true))
         await model.load()
+        for poll in 1...17 {
+            try await rig.clock.waitForSleepers(1)
+            rig.clock.advance(by: 10)
+            try await rig.detail.log.waitForCalls(1 + poll, matching: isUnreleased)
+        }
         try await rig.clock.waitForSleepers(1)
         let answers = Answers([
             .success(UnreleasedList(items: [owned], isPending: false)), .failure(.timedOut),
@@ -100,11 +105,12 @@ struct UnreleasedReadOrderTests {
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "", behind: gate)
 
-        let saving = Task { await model.actions.save(model.actions.unreleasedRow(plain).saveHit) }
-        try await rig.detail.log.waitForCalls(2, matching: isUnreleased)
+        let row = try #require(model.view.rows.first)
+        let saving = Task { await model.actions.save(row.saveHit) }
+        try await rig.detail.log.waitForCalls(19, matching: isUnreleased)
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
         rig.clock.advance(by: 10)
-        try await eventually { model.pendingPolls == 1 }
+        try await eventually { model.view.isBudgetSpent }
         await gate.open()
         await saving.finished()
         await ended { await model.readsEnded() }
