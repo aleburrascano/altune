@@ -69,9 +69,14 @@ function latestId(blocks: readonly ParsedBlock[], fallback: string): string {
   return latest;
 }
 
+function keepingHalfOfCrlf(remainder: string, text: string): string {
+  return remainder !== '' && text.endsWith('\r') ? `${remainder.slice(0, -1)}\r` : remainder;
+}
+
 export function parseChunk(buffer: string, chunk: string, lastEventId: string): ParsedChunk {
-  const pieces = (buffer + chunk.replace(LINE_BREAKS, '\n')).split('\n\n');
-  const remainder = pieces.pop() ?? '';
+  const text = buffer + chunk;
+  const pieces = text.replace(LINE_BREAKS, '\n').split('\n\n');
+  const remainder = keepingHalfOfCrlf(pieces.pop() ?? '', text);
   const blocks: ParsedBlock[] = [];
   for (const raw of pieces) {
     const block = parseBlock(raw);
