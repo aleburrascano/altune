@@ -112,6 +112,21 @@ struct UnreleasedReadOrderTests {
         #expect(model.view.rows == [model.actions.unreleasedRow(owned)])
         #expect(model.view.failure == nil)
     }
+
+    @Test("a read that works after one that failed leaves no failure for a save's read again")
+    func workingReadClearsTheFailure() async throws {
+        let model = try await model(first: UnreleasedList(items: [leak("a")], isPending: false))
+        await rig.detail.set(unreleased: .failure(.offline))
+        await ended { await model.load() }
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a")])))
+        await ended { await model.retry() }
+        let target = UnreleasedRowValue(leak("b")).saveHit
+
+        await ended { await model.actions.save(target) }
+
+        #expect(model.actions.error(for: target) == nil)
+        model.stop()
+    }
 }
 
 @Sendable private func isUnreleased(_ call: FakeDetailServer.Call) -> Bool {
