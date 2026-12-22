@@ -65,7 +65,7 @@ func (r *jobRunner) runClaimedJob(ctx context.Context, job core.Job) {
 	finishCtx, cancelFinish := background.DetachCancelable(jobCtx)
 	defer cancelFinish()
 	end := jobEnd{err: jobErr, shutdown: ctx.Err() != nil}
-	end.refused = r.finisher.refuseOnLastRun(finishCtx, job, end)
+	end.refused = r.finisher.refuseWhenDue(finishCtx, job, end)
 	r.finisher.completeClaimedJob(jobCtx, keyOf(job), end)
 	r.stopClaimedJob(cancelJob, heartbeatDone)
 

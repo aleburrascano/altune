@@ -55,6 +55,7 @@ func everyDomainError() map[string]kindedCase {
 		"ErrClaimNumberMissing":  {core.ErrClaimNumberMissing, core.KindInvalid},
 		"ErrLibraryRowRefused":   {core.ErrLibraryRowRefused, core.KindInvalid},
 		"ErrRowRefused":          {core.ErrRowRefused, core.KindInvalid},
+		"ErrStoredStateCorrupt":  {core.ErrStoredStateCorrupt, core.KindInvalid},
 		"ErrNoAudioIdentifier":   {core.ErrNoAudioIdentifier, core.KindUnavailable},
 		"ErrNoAudioProber":       {core.ErrNoAudioProber, core.KindUnavailable},
 		"ErrNoStoredAudioReader": {core.ErrNoStoredAudioReader, core.KindUnavailable},

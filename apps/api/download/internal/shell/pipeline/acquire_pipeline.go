@@ -53,6 +53,9 @@ func (s *pipeline) loadTrack(ctx context.Context, userId ids.UserId, trackId ids
 		slog.InfoContext(ctx, "acquire_track_not_found", logging.KeyTrackID, trackId.String())
 		return nil, errDeletedBeforeTheRun
 	}
+	if errors.Is(err, core.ErrStoredStateCorrupt) {
+		return nil, fmt.Errorf("%w: %w", ErrTrackUnreadable, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w: %w", ErrAcquisitionRetryable, ErrLibraryUnavailable, err)
 	}

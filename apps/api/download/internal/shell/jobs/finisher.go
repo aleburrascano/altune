@@ -63,11 +63,12 @@ type jobEnd struct {
 }
 
 func (e jobEnd) releasedForRetry() bool {
-	return errors.Is(e.err, errJobPanicked) || errors.Is(e.err, pipeline.ErrAcquisitionRetryable)
+	return errors.Is(e.err, errJobPanicked) || errors.Is(e.err, pipeline.ErrAcquisitionRetryable) || errors.Is(e.err, pipeline.ErrTrackUnreadable)
 }
 
-func (f *jobFinisher) refuseOnLastRun(ctx context.Context, job core.Job, end jobEnd) bool {
-	if end.shutdown || !end.releasedForRetry() || job.Run < pipeline.MaxAcquisitionAttempts {
+func (f *jobFinisher) refuseWhenDue(ctx context.Context, job core.Job, end jobEnd) bool {
+	due := job.Run >= pipeline.MaxAcquisitionAttempts || errors.Is(end.err, pipeline.ErrTrackUnreadable)
+	if end.shutdown || !end.releasedForRetry() || !due {
 		return false
 	}
 	return f.refusalWritten(ctx, job)
@@ -111,6 +112,12 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 		return jobCompletion{state: core.JobKept}
 	case errors.Is(err, core.ErrLeaseLost):
 		return leaseLost
+	case errors.Is(err, pipeline.ErrTrackUnreadable) && end.refused:
+		reason := redact.LogError(err)
+		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition refused a track it cannot read", attrs: []any{logging.KeyError, reason}}
+	case errors.Is(err, pipeline.ErrTrackUnreadable):
+		reason := redact.LogError(err)
+		return jobCompletion{state: core.JobRetrying, reason: reason, level: slog.LevelWarn, message: "background acquisition released: the refusal of a track it cannot read was not written", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.refused:
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up after its last run", attrs: []any{logging.KeyError, reason}}

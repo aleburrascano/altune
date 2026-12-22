@@ -15,6 +15,7 @@ const (
 var (
 	ErrAcquisitionRetryable = errors.New("acquisition failed transiently, job released for retry")
 	ErrLibraryUnavailable   = errors.New("the library could not read or write the track")
+	ErrTrackUnreadable      = errors.New("a stored value of the track cannot be read, so retrying cannot help")
 	ErrNoConfidentMatch     = errors.New("no candidate met the confidence floor")
 	ErrReplaceFactMissing   = errors.New("replace: no fact identifies the current file")
 	ErrAcquisitionTimedOut  = errors.New("acquisition exhausted its own time budget")
