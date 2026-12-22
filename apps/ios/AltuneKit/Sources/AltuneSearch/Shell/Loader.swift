@@ -4,10 +4,10 @@ import Observation
 @MainActor
 @Observable
 public final class Loader<Value: Sendable> {
-    package typealias NextRead = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
-    package typealias ReadSink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
+    typealias NextRead = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
+    typealias ReadSink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
 
-    package private(set) var state: Load<Value> = .loading
+    private(set) var state: Load<Value> = .loading
     public private(set) var more = MorePages.idle
     @ObservationIgnored private let onRead: ReadSink
     @ObservationIgnored private let hasNextPage: (Value) -> Bool
@@ -20,7 +20,7 @@ public final class Loader<Value: Sendable> {
     @ObservationIgnored private let about: String?
     @ObservationIgnored private let reads: ReadQueue
 
-    package init(
+    init(
         signals: SearchSignals,
         readClock: ReadClock,
         work: SearchWork,
@@ -40,7 +40,7 @@ public final class Loader<Value: Sendable> {
         self.fetch = fetch
     }
 
-    package var value: Value? {
+    var value: Value? {
         state.value
     }
 
@@ -141,7 +141,7 @@ extension Loader where Value == LibraryTrackPage {
         LibraryTracksView(state)
     }
 
-    package var hasMore: Bool {
+    private var hasMore: Bool {
         value?.hasMore == true
     }
 
