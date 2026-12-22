@@ -19,7 +19,6 @@ type pipeline struct {
 	events          events.Publisher
 	recordings      ports.RecordingResolver
 	rerecordings    ports.RerecordingFinder
-	evidence        ports.EvidenceCodec
 	sourceKeys      ports.SourceKeyer
 	workspace       ports.ScratchFolder
 	contextObserver func(*AcquisitionContext)

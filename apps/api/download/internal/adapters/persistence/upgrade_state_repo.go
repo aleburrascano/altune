@@ -1,6 +1,7 @@
 package persistence
 
 import (
+	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/database"
@@ -216,17 +217,19 @@ func (s *PostgresUpgradeStore) State(ctx context.Context, trackID ids.TrackId) (
 	defer cancel()
 
 	var snapshot core.UpgradeStateSnapshot
-	var evidence []byte
+	var stored []byte
 	err := s.pool.QueryRow(ctx,
 		`SELECT evidence, rejected_source_keys FROM download_upgrade_state WHERE track_id = $1`,
-		trackID.UUID()).Scan(&evidence, &snapshot.RejectedSourceKeys)
+		trackID.UUID()).Scan(&stored, &snapshot.RejectedSourceKeys)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.UpgradeStateSnapshot{}, nil
 	}
 	if err != nil {
 		return core.UpgradeStateSnapshot{}, storeError("read upgrade state", err)
 	}
-	snapshot.Evidence = evidence
+	if snapshot.Progress, err = evidence.ReadUpgradeProgress(stored); err != nil {
+		return core.UpgradeStateSnapshot{}, fmt.Errorf("read the upgrade state of track %s: %w", trackID, err)
+	}
 	return snapshot, nil
 }
 

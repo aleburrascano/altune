@@ -8,7 +8,6 @@ import (
 	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/music"
-	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -86,13 +85,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 		t.Fatalf("completions = %d, want 1", len(ledger.completed))
 	}
 	done := ledger.completed[0]
-	var stored struct {
-		SourceFormatID string `json:"source_format_id"`
-		SourceKbps     int    `json:"source_kbps"`
-	}
-	if err := json.Unmarshal(done.Evidence, &stored); err != nil {
-		t.Fatalf("evidence %s: %v", done.Evidence, err)
-	}
+	stored := *done.Evidence
 	if stored.SourceFormatID != "140" || stored.SourceKbps != 130 {
 		t.Errorf("evidence = %+v, want the fetched format 140 at 130 kbps", stored)
 	}

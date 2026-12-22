@@ -8,18 +8,22 @@ import (
 	"time"
 )
 
-func TestStoredEvidenceWithProgress_IsReadBackByTheRealCodec(t *testing.T) {
-	acquired := core.AcquisitionEvidence{Grade: core.GradeB, SourceKind: core.OfficialAudio, SourceFormatID: "18", SourceKbps: 96}
-	progress := downloadtest.UpgradeProgress{Tries: 2, TriedAt: time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC), LastOutcome: "no_better_source", InPlaceGeneration: 4}
+func TestStoredUpgradeProgress_IsReadBackByTheRealReader(t *testing.T) {
+	progress := core.UpgradeProgress{Tries: 2, TriedAt: time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC), LastOutcome: "no_better_source", InPlaceGeneration: 4}
 
-	raw := downloadtest.StoredEvidenceWithProgress(acquired, progress)
+	got, err := evidence.ReadUpgradeProgress(downloadtest.StoredUpgradeProgress(progress))
 
-	inPlace, err := evidence.NewCodec().DecodeInPlace(raw)
-	if want := (core.InPlaceEvidence{Grade: core.GradeB, SourceKind: core.OfficialAudio, InPlaceGeneration: 4, SourceFormatID: "18", SourceKbps: 96}); err != nil || inPlace != want {
-		t.Errorf("DecodeInPlace = %+v, %v, want %+v", inPlace, err, want)
+	if err != nil || got != progress {
+		t.Errorf("ReadUpgradeProgress = %+v, %v, want %+v", got, err, progress)
 	}
-	history, err := evidence.NewCodec().UpgradeHistory(raw)
-	if want := (core.UpgradeHistory{Tried: true, Tries: 2, LastOutcome: "no_better_source"}); err != nil || history != want {
-		t.Errorf("UpgradeHistory = %+v, %v, want %+v", history, err, want)
+}
+
+func TestStoredEvidence_IsReadBackByTheRealReader(t *testing.T) {
+	acquired := core.AcquisitionEvidence{Grade: core.GradeB, SourceKind: core.OfficialAudio, SourceFormatID: "18", SourceKbps: 96}
+
+	got := evidence.Read(downloadtest.StoredEvidence(acquired))
+
+	if got.Unreadable != nil || got.Acquisition.Grade != acquired.Grade || got.Acquisition.SourceKbps != acquired.SourceKbps {
+		t.Errorf("Read = %+v, want %+v", got, acquired)
 	}
 }

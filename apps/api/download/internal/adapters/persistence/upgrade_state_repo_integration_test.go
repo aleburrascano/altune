@@ -2,7 +2,6 @@ package persistence_test
 
 import (
 	"altune/api/download/downloadtest"
-	evidencecodec "altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
@@ -10,13 +9,12 @@ import (
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/timingtest"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +26,7 @@ import (
 
 type readyTrackSpec struct {
 	evidence  string
+	state     string
 	sourceURL *string
 }
 
@@ -36,8 +35,7 @@ func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool
 	id := sharedids.TrackIdFromUUID(sharedids.Real())
 	var evidence, state any
 	if spec.evidence != "" {
-		trackKeys, stateKeys := splitEvidence(t, spec.evidence)
-		evidence, state = trackKeys, stateKeys
+		evidence, state = spec.evidence, cmp.Or(spec.state, "{}")
 	}
 	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
@@ -58,40 +56,6 @@ func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool
 		t.Fatalf("insert upgrade state: %v", err)
 	}
 	return id
-}
-
-func upgradeStateOwns(t *testing.T, key string) bool {
-	t.Helper()
-	merged, err := evidencecodec.NewCodec().MergeUpgradeState(json.RawMessage("{"+strconv.Quote(key)+":0}"), nil)
-	if err != nil {
-		t.Fatalf("merge a lone %s: %v", key, err)
-	}
-	return string(merged) == "{}"
-}
-
-func splitEvidence(t *testing.T, raw string) (track, state string) {
-	t.Helper()
-	var all map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &all); err != nil {
-		t.Fatalf("evidence %q is not a JSON object: %v", raw, err)
-	}
-	trackKeys, stateKeys := map[string]json.RawMessage{}, map[string]json.RawMessage{}
-	for key, value := range all {
-		owner := trackKeys
-		if upgradeStateOwns(t, key) {
-			owner = stateKeys
-		}
-		owner[key] = value
-	}
-	trackJSON, err := json.Marshal(trackKeys)
-	if err != nil {
-		t.Fatalf("encode track evidence: %v", err)
-	}
-	stateJSON, err := json.Marshal(stateKeys)
-	if err != nil {
-		t.Fatalf("encode state evidence: %v", err)
-	}
-	return string(trackJSON), string(stateJSON)
 }
 
 func sourceURL(id string) *string {
@@ -197,7 +161,7 @@ func TestPostgresUpgradeStore_UnverifiedUserUploadsAreCandidatesOnlyWhenAsked(t 
 	store := persistence.NewPostgresUpgradeStore(pool)
 
 	unverified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D")})
-	verified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("D", core.PipelineGeneration)})
+	verified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), state: inPlaceStateOf(core.PipelineGeneration)})
 	graded := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A_user")})
 
 	if got := among(candidatesOf(t, store, selectionOf(10)), unverified, verified, graded); len(got) != 0 {
@@ -386,8 +350,8 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 	}
 }
 
-func judgedEvidenceOf(g core.Grade, inPlaceGeneration int) string {
-	return string(downloadtest.StoredEvidenceWithProgress(core.AcquisitionEvidence{Grade: g}, downloadtest.UpgradeProgress{InPlaceGeneration: inPlaceGeneration}))
+func inPlaceStateOf(inPlaceGeneration int) string {
+	return string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration}))
 }
 
 func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *testing.T) {
@@ -397,7 +361,7 @@ func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *test
 	store := persistence.NewPostgresUpgradeStore(pool)
 
 	bestAvailable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("best_available"), sourceURL: sourceURL("leak")})
-	unchecked := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("best_available", 0), sourceURL: sourceURL("leak2")})
+	unchecked := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("best_available"), state: inPlaceStateOf(0), sourceURL: sourceURL("leak2")})
 	worst := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("ffff")})
 
 	for name, selection := range map[string]core.UpgradeSelection{"plain": selectionOf(10), "with unverified": uploadsIncluded()} {
@@ -414,9 +378,9 @@ func TestPostgresUpgradeStore_AGradeATrackIsACandidateOnlyWhenNotYetJudgedThisGe
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	unjudged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", 0), sourceURL: sourceURL("old")})
-	staleJudgement := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", core.PipelineGeneration-1), sourceURL: sourceURL("stale")})
-	judged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", core.PipelineGeneration), sourceURL: sourceURL("fresh")})
+	unjudged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A"), state: inPlaceStateOf(0), sourceURL: sourceURL("old")})
+	staleJudgement := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A"), state: inPlaceStateOf(core.PipelineGeneration - 1), sourceURL: sourceURL("stale")})
+	judged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A"), state: inPlaceStateOf(core.PipelineGeneration), sourceURL: sourceURL("fresh")})
 
 	if got := among(candidatesOf(t, store, selectionOf(10)), unjudged, staleJudgement, judged); len(got) != 0 {
 		t.Errorf("candidates = %v, want no grade A unless the in-place check is asked for", got)
@@ -460,8 +424,22 @@ func TestPostgresUpgradeStore_StateOfATrackWithNoBookkeepingIsEmpty(t *testing.T
 
 	state, err := store.State(t.Context(), id)
 
-	if err != nil || len(state.Evidence) != 0 || len(state.RejectedSourceKeys) != 0 {
+	if err != nil || state.Progress != (core.UpgradeProgress{}) || len(state.RejectedSourceKeys) != 0 {
 		t.Errorf("State = %+v, %v, want empty", state, err)
+	}
+}
+
+func TestPostgresUpgradeStore_StateRefusesACorruptProgressInsteadOfCallingItNeverTried(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresUpgradeStore(pool)
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: `{"upgrade_tries": "two"}`, sourceURL: sourceURL("corrupt")})
+
+	state, err := store.State(t.Context(), id)
+
+	if err == nil {
+		t.Errorf("State = %+v, nil, want an error naming the corrupt upgrade state", state)
 	}
 }
 
@@ -471,7 +449,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: string(downloadtest.StoredEvidenceWithProgress(core.AcquisitionEvidence{Grade: core.GradeC}, downloadtest.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("settle")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("settle")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a", "yt:a", "", "yt:b"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
@@ -480,8 +458,8 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	if err != nil {
 		t.Fatalf("State: %v", err)
 	}
-	if !slices.Equal(state.RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b"}) || !strings.Contains(string(state.Evidence), "upgrade_tries") {
-		t.Errorf("state = %s %v, want each key once and the evidence kept", state.Evidence, state.RejectedSourceKeys)
+	if !slices.Equal(state.RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b"}) || state.Progress.Tries != 3 {
+		t.Errorf("state = %+v %v, want each key once and the progress kept", state.Progress, state.RejectedSourceKeys)
 	}
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:b", "yt:c"}, Evidence: core.ResetEvidence}); err != nil {
@@ -491,8 +469,8 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	if err != nil {
 		t.Fatalf("State: %v", err)
 	}
-	if !slices.Equal(state.RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b", "yt:c"}) || string(state.Evidence) != "{}" {
-		t.Errorf("state = %s %v, want the keys kept and the upgrade evidence reset", state.Evidence, state.RejectedSourceKeys)
+	if !slices.Equal(state.RejectedSourceKeys, []core.SourceKey{"yt:a", "yt:b", "yt:c"}) || state.Progress != (core.UpgradeProgress{}) {
+		t.Errorf("state = %+v %v, want the keys kept and the upgrade progress reset", state.Progress, state.RejectedSourceKeys)
 	}
 }
 
@@ -502,15 +480,15 @@ func TestPostgresUpgradeStore_SettleAcquisitionWithNoRejectedKeysStillResetsTheE
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: string(downloadtest.StoredEvidenceWithProgress(core.AcquisitionEvidence{Grade: core.GradeC}, downloadtest.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("nokeys")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: string(downloadtest.StoredUpgradeProgress(core.UpgradeProgress{Tries: 3})), sourceURL: sourceURL("nokeys")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{Evidence: core.ResetEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition with no keys: %v", err)
 	}
 
 	state, err := store.State(ctx, id)
-	if err != nil || len(state.RejectedSourceKeys) != 0 || string(state.Evidence) != "{}" {
-		t.Errorf("state = %s %v, %v, want no keys and the evidence reset", state.Evidence, state.RejectedSourceKeys, err)
+	if err != nil || len(state.RejectedSourceKeys) != 0 || state.Progress != (core.UpgradeProgress{}) {
+		t.Errorf("state = %+v %v, %v, want no keys and the progress reset", state.Progress, state.RejectedSourceKeys, err)
 	}
 }
 

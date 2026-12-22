@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"testing"
 	"time"
@@ -200,7 +201,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	isrc, year, number := "USRC17607839", 1997, 7
 	albumArtist, genre, audioRef, sourceURL := "Bran Van 3000", "Trip hop", "ref-1", "https://example.test/a"
 	downloadISRC, downloadRef := download.ISRC(isrc), download.AudioRef(audioRef)
-	evidence := json.RawMessage(`{"k":1}`)
+	evidence := json.RawMessage(`{"grade": "B", "verdict": "hard", "source_kbps": 96}`)
 	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}}
 	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
@@ -220,7 +221,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 		CatalogDuration: music.KnownTrackLength(catalogLength), CatalogMBID: &downloadMBID, CatalogExplicit: &explicit,
 		CatalogSources: []download.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
 		ISRC:           &downloadISRC, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
-		AudioRef: &downloadRef, AudioSourceURL: &sourceURL, StoredDuration: music.KnownTrackLength(storedLength), Evidence: evidence,
+		AudioRef: &downloadRef, AudioSourceURL: &sourceURL, StoredDuration: music.KnownTrackLength(storedLength), Evidence: download.ReadEvidence(evidence),
 		Status: music.AcquisitionReady, Streamable: true, Version: 9,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -260,7 +261,7 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 		Provenance: music.ProvenanceVerified,
 		SourceURL:  "https://example.test/a",
 		Confidence: 0.9,
-		Evidence:   json.RawMessage(`{"k":1}`),
+		Evidence:   &download.AcquisitionEvidence{Grade: "A", Verdict: "hard"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -281,7 +282,7 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 	if got.AudioSourceURL() == nil || *got.AudioSourceURL() != "https://example.test/a" {
 		t.Fatalf("source url not set: %v", got.AudioSourceURL())
 	}
-	if got.ConfidenceScore() == nil || *got.ConfidenceScore() != 0.9 || string(got.EvidenceJSON()) != `{"k":1}` {
+	if got.ConfidenceScore() == nil || *got.ConfidenceScore() != 0.9 || string(got.EvidenceJSON()) != `{"verdict":"hard","acoustid_score":0,"duration_delta_seconds":null,"channel":"","qualifiers":null,"resolved":false,"source_title":"","isrc_source":"","source_kind":"","pipeline_generation":0,"grade":"A"}` {
 		t.Fatalf("confidence not set: %v %s", got.ConfidenceScore(), got.EvidenceJSON())
 	}
 }
@@ -1201,12 +1202,12 @@ func TestEvidenceAcceptedFollowsTheTracksRuleForConfidenceAndEvidence(t *testing
 	cases := []struct {
 		name       string
 		confidence float64
-		evidence   json.RawMessage
+		evidence   *download.AcquisitionEvidence
 		want       bool
 	}{
-		{"valid evidence", 0.5, json.RawMessage(`{"k":1}`), true},
-		{"confidence out of range", 1.5, json.RawMessage(`{"k":1}`), false},
-		{"evidence that is not JSON", 0.5, json.RawMessage(`{`), false},
+		{"valid evidence", 0.5, &download.AcquisitionEvidence{Grade: "A"}, true},
+		{"confidence out of range", 1.5, &download.AcquisitionEvidence{Grade: "A"}, false},
+		{"evidence that cannot be written", 0.5, &download.AcquisitionEvidence{FingerprintScore: math.NaN()}, false},
 		{"no evidence", 0.5, nil, false},
 	}
 	ledger := newLibraryTracks(newFakeStore())

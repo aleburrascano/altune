@@ -5,25 +5,17 @@ import (
 	"altune/api/download/internal/core"
 	"encoding/json"
 	"fmt"
-	"time"
 )
 
-type UpgradeProgress struct {
-	Tries             int
-	TriedAt           time.Time
-	LastOutcome       string
-	InPlaceGeneration int
-}
-
 func StoredEvidence(acquired core.AcquisitionEvidence) json.RawMessage {
-	raw, err := evidence.NewCodec().Encode(acquired)
+	raw, err := evidence.Write(acquired)
 	if err != nil {
 		panic(fmt.Sprintf("encode the stored evidence: %v", err))
 	}
 	return raw
 }
 
-func StoredUpgradeProgress(progress UpgradeProgress) json.RawMessage {
+func StoredUpgradeProgress(progress core.UpgradeProgress) json.RawMessage {
 	stored := map[string]any{"in_place_generation": progress.InPlaceGeneration}
 	if progress.Tries != 0 {
 		stored["upgrade_tries"] = progress.Tries
@@ -39,12 +31,4 @@ func StoredUpgradeProgress(progress UpgradeProgress) json.RawMessage {
 		panic(fmt.Sprintf("encode the stored upgrade progress: %v", err))
 	}
 	return raw
-}
-
-func StoredEvidenceWithProgress(acquired core.AcquisitionEvidence, progress UpgradeProgress) json.RawMessage {
-	merged, err := evidence.NewCodec().MergeUpgradeState(StoredEvidence(acquired), StoredUpgradeProgress(progress))
-	if err != nil {
-		panic(fmt.Sprintf("merge the upgrade progress into the evidence: %v", err))
-	}
-	return merged
 }

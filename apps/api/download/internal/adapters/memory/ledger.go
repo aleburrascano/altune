@@ -1,13 +1,13 @@
 package memory
 
 import (
+	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -269,8 +269,8 @@ func recordCompletion(track *LedgerTrack, c core.Completion) {
 		url := c.SourceURL
 		track.AudioSourceURL = &url
 	}
-	if c.Evidence != nil && validConfidence(c.Confidence, c.Evidence) {
-		track.Confidence, track.Evidence = c.Confidence, slices.Clone(c.Evidence)
+	if acceptsEvidence(c) {
+		track.Confidence, track.Evidence = c.Confidence, core.StoredEvidence{Acquisition: c.Evidence.Clone()}
 	}
 }
 
@@ -284,9 +284,13 @@ func withRejected(stored, rejected []core.SourceKey) []core.SourceKey {
 	return stored
 }
 
-func validConfidence(confidence float64, evidence json.RawMessage) bool {
-	inRange := confidence >= 0 && confidence <= 1
-	return inRange && (len(evidence) == 0 || json.Valid(evidence))
+func acceptsEvidence(c core.Completion) bool {
+	inRange := c.Confidence >= 0 && c.Confidence <= 1
+	if c.Evidence == nil || !inRange {
+		return false
+	}
+	_, err := evidence.Write(*c.Evidence)
+	return err == nil
 }
 
 func adoptISRC(track *LedgerTrack, isrc core.ISRC) {
@@ -342,7 +346,7 @@ func (e illegalTransitionError) Unwrap() error { return core.ErrIllegalTransitio
 func copyTrack(track LedgerTrack) LedgerTrack {
 	track.CatalogSources = slices.Clone(track.CatalogSources)
 	track.RejectedSourceKeys = slices.Clone(track.RejectedSourceKeys)
-	track.Evidence = slices.Clone(track.Evidence)
+	track.Evidence.Acquisition = track.Evidence.Acquisition.Clone()
 	track.CatalogMBID = clonePointer(track.CatalogMBID)
 	track.CatalogExplicit = clonePointer(track.CatalogExplicit)
 	track.ISRC = clonePointer(track.ISRC)

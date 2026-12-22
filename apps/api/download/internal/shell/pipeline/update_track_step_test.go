@@ -2,7 +2,6 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/sourcekey"
@@ -88,13 +87,10 @@ func acquireStoringVerified(t *testing.T, candidate core.AudioCandidate, wiring 
 	requireReady(t, downloadtest.CommittedTrack(t, ledger, track.ID), err)
 	got, _ := ledger.Track(track.ID)
 	stored := storedAcquisition{track: got}
-	decoded, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil {
-		t.Fatalf("evidence not stored as JSON: %v (%q)", err, got.Evidence)
-	}
-	stored.evidence = decoded
-	if err := json.Unmarshal(got.Evidence, &stored.keys); err != nil {
-		t.Fatalf("evidence not a JSON object: %v (%q)", err, got.Evidence)
+	stored.evidence = got.Evidence.Acquisition
+	written := downloadtest.StoredEvidence(stored.evidence)
+	if err := json.Unmarshal(written, &stored.keys); err != nil {
+		t.Fatalf("evidence not written as a JSON object: %v (%q)", err, written)
 	}
 	return stored
 }
@@ -221,7 +217,7 @@ func TestExecute_StoredEvidenceHasNoUnsetISRCHit(t *testing.T) {
 	stored := acquireStoring(t, blindingLightsBy("The Weeknd - Topic", core.KindUpload))
 
 	if _, present := stored.keys["isrc_set_hit"]; present {
-		t.Errorf("stored evidence carries isrc_set_hit: %s", stored.track.Evidence)
+		t.Errorf("stored evidence carries isrc_set_hit: %v", stored.keys)
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -45,18 +44,6 @@ func (u upgradeTrack) settle(t *testing.T, settlement core.UpgradeSettlement) {
 	if err := u.repo.SettleAcquisition(context.Background(), u.id, core.NoClaim, settlement); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
 	}
-}
-
-func upgradeEvidenceKeys(t *testing.T, snapshot core.UpgradeStateSnapshot) map[string]json.RawMessage {
-	t.Helper()
-	keys := map[string]json.RawMessage{}
-	if len(snapshot.Evidence) == 0 {
-		return keys
-	}
-	if err := json.Unmarshal(snapshot.Evidence, &keys); err != nil {
-		t.Fatalf("evidence %s is not a JSON object: %v", snapshot.Evidence, err)
-	}
-	return keys
 }
 
 func (u upgradeTrack) noteAttempt(t *testing.T, attempt core.UpgradeAttempt) int {
@@ -116,8 +103,8 @@ func UpgradeStateRepoContract(t *testing.T, newRepo func(t *testing.T) UpgradeSt
 func contractAnUnsettledTrackHasNoState(t *testing.T, repo UpgradeStateRepoUnderTest) {
 	got := newUpgradeTrack(t, repo).state(t)
 
-	if len(got.RejectedSourceKeys) != 0 || len(upgradeEvidenceKeys(t, got)) != 0 {
-		t.Errorf("State = %+v, want no rejected keys and no evidence", got)
+	if len(got.RejectedSourceKeys) != 0 || got.Progress != (core.UpgradeProgress{}) {
+		t.Errorf("State = %+v, want no rejected keys and no progress", got)
 	}
 }
 
@@ -153,8 +140,8 @@ func contractSettlingWithEvidenceKeptLeavesItAlone(t *testing.T, repo UpgradeSta
 
 	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.KeepEvidence})
 
-	if keys := upgradeEvidenceKeys(t, track.state(t)); string(keys["upgrade_tries"]) != "2" {
-		t.Errorf("evidence = %v, want upgrade_tries kept at 2", keys)
+	if progress := track.state(t).Progress; progress.Tries != 2 {
+		t.Errorf("progress = %+v, want the tries kept at 2", progress)
 	}
 }
 
@@ -166,8 +153,8 @@ func contractSettlingWithEvidenceResetEmptiesItAndKeepsRejectedKeys(t *testing.T
 	track.settle(t, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a"}, Evidence: core.ResetEvidence})
 
 	got := track.state(t)
-	if len(upgradeEvidenceKeys(t, got)) != 0 || !reflect.DeepEqual(got.RejectedSourceKeys, []core.SourceKey{"yt:a"}) {
-		t.Errorf("State = %+v, want no evidence and the rejected key kept", got)
+	if got.Progress != (core.UpgradeProgress{}) || !reflect.DeepEqual(got.RejectedSourceKeys, []core.SourceKey{"yt:a"}) {
+		t.Errorf("State = %+v, want no progress and the rejected key kept", got)
 	}
 }
 
@@ -181,9 +168,9 @@ func contractAnAttemptThatCountsRaisesTheTries(t *testing.T, repo UpgradeStateRe
 	if first != 1 || uncounted != 1 || second != 2 {
 		t.Errorf("tries = %d, %d, %d, want 1, 1, 2: only an attempt that counts raises them", first, uncounted, second)
 	}
-	keys := upgradeEvidenceKeys(t, track.state(t))
-	if string(keys["upgrade_tries"]) != "2" || len(keys["upgrade_tried_at"]) == 0 {
-		t.Errorf("evidence = %v, want upgrade_tries 2 and an upgrade_tried_at", keys)
+	progress := track.state(t).Progress
+	if progress.Tries != 2 || progress.TriedAt.IsZero() {
+		t.Errorf("progress = %+v, want 2 tries and when it was tried", progress)
 	}
 }
 
@@ -207,10 +194,10 @@ func contractGivingUpWritesGenerationAndReasonAndResetsTries(t *testing.T, repo 
 		t.Fatalf("GiveUp: %v", err)
 	}
 
-	keys := upgradeEvidenceKeys(t, track.state(t))
-	if string(keys["best_available_generation"]) != "3" || string(keys["best_available_reason"]) != `"no source graded above D after 3 tries"` ||
-		len(keys["best_available_at"]) == 0 || string(keys["upgrade_tries"]) != "0" {
-		t.Errorf("evidence = %v, want the best-available generation, reason and time and no tries", keys)
+	progress := track.state(t).Progress
+	if progress.BestAvailableGeneration != 3 || progress.BestAvailableReason != "no source graded above D after 3 tries" ||
+		progress.BestAvailableAt.IsZero() || progress.Tries != 0 {
+		t.Errorf("progress = %+v, want the best-available generation, reason and time and no tries", progress)
 	}
 }
 
@@ -220,13 +207,13 @@ func contractAnInPlaceStateKeepsItsFactsAndClearsErrors(t *testing.T, repo Upgra
 
 	track.recordInPlaceState(t, core.InPlaceRecord{Generation: 2, Basis: "acoustid", BitErrorRate: 0.06})
 
-	keys := upgradeEvidenceKeys(t, track.state(t))
-	if string(keys["in_place_generation"]) != "2" || string(keys["in_place_basis"]) != `"acoustid"` ||
-		string(keys["in_place_bit_error_rate"]) != "0.06" || len(keys["in_place_at"]) == 0 {
-		t.Errorf("evidence = %v, want the in-place generation, basis, bit error rate and time", keys)
+	progress := track.state(t).Progress
+	if progress.InPlaceGeneration != 2 || progress.InPlaceBasis != "acoustid" ||
+		progress.InPlaceBitErrorRate != 0.06 || progress.InPlaceAt.IsZero() {
+		t.Errorf("progress = %+v, want the in-place generation, basis, bit error rate and time", progress)
 	}
-	if _, failing := keys["in_place_failures"]; failing {
-		t.Errorf("evidence = %v, want the in-place failures cleared", keys)
+	if progress.InPlaceFailures != 0 {
+		t.Errorf("progress = %+v, want the in-place failures cleared", progress)
 	}
 }
 
@@ -235,12 +222,8 @@ func contractAnInPlaceStateWithoutBasisLeavesItOut(t *testing.T, repo UpgradeSta
 
 	track.recordInPlaceState(t, core.InPlaceRecord{Generation: 2})
 
-	keys := upgradeEvidenceKeys(t, track.state(t))
-	if _, ok := keys["in_place_basis"]; ok {
-		t.Errorf("evidence = %v, want no in_place_basis", keys)
-	}
-	if _, ok := keys["in_place_bit_error_rate"]; ok {
-		t.Errorf("evidence = %v, want no in_place_bit_error_rate", keys)
+	if progress := track.state(t).Progress; progress.InPlaceBasis != "" || progress.InPlaceBitErrorRate != 0 {
+		t.Errorf("progress = %+v, want no in-place basis and no bit error rate", progress)
 	}
 }
 
@@ -253,8 +236,8 @@ func contractInPlaceErrorsAreCountedAndStamped(t *testing.T, repo UpgradeStateRe
 	if first != 1 || second != 2 {
 		t.Errorf("failures = %d, %d, want 1, 2", first, second)
 	}
-	if keys := upgradeEvidenceKeys(t, track.state(t)); string(keys["in_place_failures"]) != "2" || len(keys["upgrade_tried_at"]) == 0 {
-		t.Errorf("evidence = %v, want in_place_failures 2 and an upgrade_tried_at", keys)
+	if progress := track.state(t).Progress; progress.InPlaceFailures != 2 || progress.TriedAt.IsZero() {
+		t.Errorf("progress = %+v, want 2 in-place failures and when it was tried", progress)
 	}
 }
 
@@ -288,7 +271,7 @@ func (u upgradeTrack) wantEveryAnsweringWriteRefused(t *testing.T) {
 
 func (u upgradeTrack) wantNoState(t *testing.T) {
 	t.Helper()
-	if got := u.state(t); len(got.RejectedSourceKeys) != 0 || len(upgradeEvidenceKeys(t, got)) != 0 {
+	if got := u.state(t); len(got.RejectedSourceKeys) != 0 || got.Progress != (core.UpgradeProgress{}) {
 		t.Errorf("State = %+v, want none kept for a track that does not exist", got)
 	}
 }

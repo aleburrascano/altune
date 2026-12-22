@@ -1,9 +1,6 @@
 package core
 
-import (
-	"altune/api/shared/music"
-	"encoding/json"
-)
+import "altune/api/shared/music"
 
 type Completion struct {
 	AudioRef           AudioRef
@@ -14,7 +11,7 @@ type Completion struct {
 	RejectedSourceKeys []SourceKey
 	SourceURL          string
 	Confidence         float64
-	Evidence           json.RawMessage
+	Evidence           *AcquisitionEvidence
 	Relabel            *TrackLabel
 	Events             []PipelineEvent
 }

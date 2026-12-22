@@ -2,12 +2,10 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -37,7 +35,7 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 	}
 	library := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: snapshot})
 	state := memory.NewUpgradeState(downloadtest.FixedNow, snapshot.ID)
-	ledger, err := pipeline.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state, evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,21 +44,17 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 
 func TestGetOverlaysTheUpgradeStateOnTheTrackEvidence(t *testing.T) {
 	f := newLedgerFixture(t, true, func(s *core.TrackSnapshot) {
-		s.Evidence = downloadtest.StoredEvidenceWithProgress(core.AcquisitionEvidence{Grade: core.GradeB}, downloadtest.UpgradeProgress{Tries: 9})
+		s.Evidence = core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: core.GradeB}, Upgrade: core.UpgradeProgress{Tries: 9}}
 	})
-	f.state.Seed(f.id, core.UpgradeStateSnapshot{Evidence: downloadtest.StoredUpgradeProgress(downloadtest.UpgradeProgress{Tries: 2}), RejectedSourceKeys: []core.SourceKey{"bad"}})
+	f.state.Seed(f.id, core.UpgradeStateSnapshot{Progress: core.UpgradeProgress{Tries: 2}, RejectedSourceKeys: []core.SourceKey{"bad"}})
 
 	snap, err := f.ledger.Get(t.Context(), f.id, f.user)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var got map[string]any
-	if err := json.Unmarshal(snap.Evidence, &got); err != nil {
-		t.Fatalf("evidence = %s: %v", snap.Evidence, err)
-	}
-	if got["grade"] != "B" || got["upgrade_tries"] != float64(2) {
-		t.Errorf("evidence = %v, want the track's grade and the state's upgrade_tries", got)
+	if got := snap.Evidence; got.Acquisition.Grade != core.GradeB || got.Upgrade.Tries != 2 {
+		t.Errorf("evidence = %+v, want the track's grade and the state's tries", got)
 	}
 	if len(snap.RejectedSourceKeys) != 1 || snap.RejectedSourceKeys[0] != "bad" {
 		t.Errorf("rejected keys = %v, want the state's", snap.RejectedSourceKeys)
@@ -121,7 +115,7 @@ func TestCompleteReturnsTheStateErrorAndLeavesTheTrackUntouchedSoTheSchedulerRet
 
 func TestCompleteThatFailsAfterTheStateWriteIsRetriedWithTheSameStateWrite(t *testing.T) {
 	f := newLedgerFixture(t, true, nil)
-	completion := core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}, Confidence: 0.5, Evidence: json.RawMessage(`{"k":1}`)}
+	completion := core.Completion{AudioRef: "ref-1", RejectedSourceKeys: []core.SourceKey{"bad"}, Confidence: 0.5, Evidence: &core.AcquisitionEvidence{Grade: core.GradeA}}
 	f.library.FailWrites(errors.New("library down"))
 
 	if err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim}, completion); err == nil {
@@ -198,10 +192,10 @@ func TestNewTrackLedgerRefusesAMissingLibraryHalfOrUpgradeState(t *testing.T) {
 	library := libraryHalf{Ledger: memory.NewLedger()}
 	cases := map[string]func() (*pipeline.TrackLedger, error){
 		"no library half": func() (*pipeline.TrackLedger, error) {
-			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(downloadtest.FixedNow), evidence.NewCodec())
+			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(downloadtest.FixedNow))
 		},
 		"no upgrade state": func() (*pipeline.TrackLedger, error) {
-			return pipeline.NewTrackLedger(library, nil, evidence.NewCodec())
+			return pipeline.NewTrackLedger(library, nil)
 		},
 	}
 	for name, build := range cases {
@@ -217,7 +211,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 	user := ids.NewUserId(ids.Real())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: id, UserId: user, Status: core.TrackPending}}), accepts: true}
-	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(downloadtest.FixedNow, id), evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(downloadtest.FixedNow, id))
 	if err != nil {
 		t.Fatal(err)
 	}

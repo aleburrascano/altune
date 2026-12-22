@@ -6,8 +6,6 @@ import (
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/ids"
-	"altune/api/shared/timingtest"
-	"encoding/json"
 	"testing"
 )
 
@@ -37,33 +35,23 @@ func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t
 	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"a"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := state.State(ctx, id); len(got.RejectedSourceKeys) != 1 || got.Evidence != nil {
-		t.Fatalf("State after a keep = %+v, want the key and no evidence", got)
+	if got, _ := state.State(ctx, id); len(got.RejectedSourceKeys) != 1 || got.Progress != (core.UpgradeProgress{}) {
+		t.Fatalf("State after a keep = %+v, want the key and no progress", got)
 	}
 	if err := state.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"b"}, Evidence: core.ResetEvidence}); err != nil {
 		t.Fatal(err)
 	}
 
 	got, _ := state.State(ctx, id)
-	if len(got.RejectedSourceKeys) != 2 || string(got.Evidence) != "{}" {
-		t.Errorf("State after a reset = %+v, want both keys and empty evidence", got)
+	if len(got.RejectedSourceKeys) != 2 || got.Progress != (core.UpgradeProgress{}) {
+		t.Errorf("State after a reset = %+v, want both keys and no progress", got)
 	}
-}
-
-func TestUpgradeState_ACorruptTryCountPanicsInsteadOfCountingZero(t *testing.T) {
-	state := memory.NewUpgradeState(downloadtest.FixedNow)
-	id := ids.NewTrackId()
-	state.Seed(id, core.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":"many"}`)})
-
-	timingtest.ExpectPanic(t, "NoteAttempt on a corrupt try count returned instead of failing loudly", func() {
-		_, _ = state.NoteAttempt(t.Context(), id, core.UpgradeAttempt{CountsAsTry: true})
-	})
 }
 
 func TestUpgradeState_AnUnknownTrackHasNoState(t *testing.T) {
 	got, err := memory.NewUpgradeState(downloadtest.FixedNow).State(t.Context(), ids.NewTrackId())
 
-	if err != nil || len(got.RejectedSourceKeys) != 0 || got.Evidence != nil {
+	if err != nil || len(got.RejectedSourceKeys) != 0 || got.Progress != (core.UpgradeProgress{}) {
 		t.Errorf("State = %+v, %v, want empty", got, err)
 	}
 }

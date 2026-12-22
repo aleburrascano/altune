@@ -2,7 +2,6 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/sourcekey"
@@ -17,7 +16,6 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/random"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -109,7 +107,7 @@ func seed(t *testing.T, stored core.Grade) *world {
 			ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 			Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",
 			Status: core.TrackReady, Streamable: true, AudioRef: &ref, AudioSourceURL: &sourceURL, ISRC: &isrc,
-			Evidence: downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: stored, PipelineGeneration: 1}),
+			Evidence: core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: stored, PipelineGeneration: 1}},
 		},
 		Confidence: 0.5,
 	}
@@ -178,7 +176,7 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 	stages := replaceNoStages(w.audio)
 	stages.Events = pub
 	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: stages}, pipeline.DefaultAcquireSettings())
-	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades, Evidence: evidence.NewCodec(), InPlace: inPlace(svc), Timeout: clock.NewTimeout}, cfg)
+	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades, InPlace: inPlace(svc), Timeout: clock.NewTimeout}, cfg)
 	if err != nil {
 		w.t.Fatalf("NewUpgradeRunner: %v", err)
 	}
@@ -187,7 +185,7 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 
 func newRunner(t testing.TB, wired pipeline.RunnerPorts, cfg pipeline.RunnerConfig) *pipeline.Runner {
 	t.Helper()
-	wired.Evidence, wired.InPlace, wired.Timeout = evidence.NewCodec(), pipeline.NoInPlaceCheck(), clock.NewTimeout
+	wired.InPlace, wired.Timeout = pipeline.NoInPlaceCheck(), clock.NewTimeout
 	runner, err := pipeline.NewRunner(wired, cfg)
 	if err != nil {
 		t.Fatalf("NewUpgradeRunner: %v", err)
@@ -201,12 +199,11 @@ func TestNewUpgradeRunner_RefusesEachMissingPort(t *testing.T) {
 		"ledger":         func(p *pipeline.RunnerPorts) { p.Ledger = nil },
 		"replacer":       func(p *pipeline.RunnerPorts) { p.Replacer = nil },
 		"store":          func(p *pipeline.RunnerPorts) { p.Store = nil },
-		"evidence":       func(p *pipeline.RunnerPorts) { p.Evidence = nil },
 		"in-place check": func(p *pipeline.RunnerPorts) { p.InPlace = pipeline.InPlace{} },
 		"timeout clock":  func(p *pipeline.RunnerPorts) { p.Timeout = nil },
 	}
 	for name, remove := range cases {
-		wired := pipeline.RunnerPorts{Ledger: w.tracks, Replacer: &replaceGateRecorder{}, Store: w.upgrades, Evidence: evidence.NewCodec(), InPlace: pipeline.NoInPlaceCheck(), Timeout: clock.NewTimeout}
+		wired := pipeline.RunnerPorts{Ledger: w.tracks, Replacer: &replaceGateRecorder{}, Store: w.upgrades, InPlace: pipeline.NoInPlaceCheck(), Timeout: clock.NewTimeout}
 		remove(&wired)
 		runner, err := pipeline.NewRunner(wired, pipeline.RunnerConfig{})
 
@@ -229,7 +226,6 @@ func replaceNoStages(store replaceAudioDeleter) pipeline.StagePorts {
 		StoredAudio:   memory.NoopStoredAudioReader(),
 		Orphans:       pipeline.MustDirectDeleteOrphans(store),
 		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
 		Events:        events.NoopPublisher(),
 		DownloadLimit: pipeline.Unlimited(),
 		Observer:      pipeline.NoObserver(),
@@ -257,13 +253,7 @@ func (w *world) committed() memory.LedgerTrack {
 
 func (w *world) committedGrade(t *testing.T) core.Grade {
 	t.Helper()
-	var stored struct {
-		Grade core.Grade `json:"grade"`
-	}
-	if err := json.Unmarshal(w.committed().Evidence, &stored); err != nil {
-		t.Fatalf("committed evidence: %v", err)
-	}
-	return stored.Grade
+	return w.committed().Evidence.Acquisition.Grade
 }
 
 func TestRunner_ALowerGradeTrackGetsTheBetterFile(t *testing.T) {
@@ -486,10 +476,11 @@ func requireOneGateCarryingFormat18(t *testing.T, gates []matching.ReplacementGa
 	}
 }
 
-func judgedGradeAStoredAs(format core.SourceFormat) json.RawMessage {
-	return downloadtest.StoredEvidenceWithProgress(
-		core.AcquisitionEvidence{Grade: core.GradeA, SourceFormatID: format.ID, SourceKbps: format.Kbps},
-		downloadtest.UpgradeProgress{InPlaceGeneration: core.PipelineGeneration})
+func judgedGradeAStoredAs(format core.SourceFormat) core.StoredEvidence {
+	return core.StoredEvidence{
+		Acquisition: core.AcquisitionEvidence{Grade: core.GradeA, SourceFormatID: format.ID, SourceKbps: format.Kbps},
+		Upgrade:     core.UpgradeProgress{InPlaceGeneration: core.PipelineGeneration},
+	}
 }
 
 func TestRunner_ALowBitrateFileAtAIsNotSettled(t *testing.T) {

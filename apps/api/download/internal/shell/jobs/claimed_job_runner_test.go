@@ -2,7 +2,6 @@ package jobs_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
@@ -176,7 +175,7 @@ func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverC
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
 		acq := &committingUpgrader{
-			step:      pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Ledger: ledger, Evidence: evidence.NewCodec(), Now: clock.Now}, userId, track.ID),
+			step:      pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Ledger: ledger, Now: clock.Now}, userId, track.ID),
 			started:   make(chan struct{}),
 			proceed:   make(chan struct{}),
 			commitErr: make(chan error, 1),

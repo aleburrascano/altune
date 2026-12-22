@@ -7,20 +7,11 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
-	"encoding/json"
 	"time"
 )
 
 type SourceKeyer interface {
 	SourceKey(url string) core.SourceKey
-}
-
-type EvidenceCodec interface {
-	Encode(evidence core.AcquisitionEvidence) (json.RawMessage, error)
-	Decode(raw json.RawMessage) (core.AcquisitionEvidence, error)
-	DecodeInPlace(raw json.RawMessage) (core.InPlaceEvidence, error)
-	UpgradeHistory(raw json.RawMessage) (core.UpgradeHistory, error)
-	MergeUpgradeState(trackEvidence, state json.RawMessage) (json.RawMessage, error)
 }
 
 type CooldownStore interface {

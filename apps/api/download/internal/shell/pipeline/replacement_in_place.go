@@ -10,7 +10,6 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/redact"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,14 +22,13 @@ type InPlaceProbe interface {
 }
 
 type inPlaceRechecker struct {
-	ledger   ports.LibraryTracks
-	evidence ports.EvidenceCodec
-	inPlace  InPlace
+	ledger  ports.LibraryTracks
+	inPlace InPlace
 }
 
-func (r *inPlaceRechecker) inPlaceEvidenceOf(raw json.RawMessage) core.InPlaceEvidence {
-	stored, err := r.evidence.DecodeInPlace(raw)
-	if err != nil || (!stored.Grade.IsKnown() && !stored.Grade.IsBestAvailable()) {
+func (r *inPlaceRechecker) inPlaceEvidenceOf(evidence core.StoredEvidence) core.InPlaceEvidence {
+	stored := evidence.InPlace()
+	if !stored.Grade.IsKnown() && !stored.Grade.IsBestAvailable() {
 		stored.Grade = core.Ungraded
 	}
 	return stored

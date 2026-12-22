@@ -2,7 +2,6 @@ package wiring
 
 import (
 	"altune/api/download/internal/adapters/chromaprint"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/ffmpegtag"
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/adapters/id3"
@@ -397,7 +396,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
-	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades, evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades)
 	if err != nil {
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}
@@ -425,7 +424,6 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 			StoredAudio:   storedAudio,
 			Orphans:       d.Orphans,
 			Skips:         skips,
-			Evidence:      evidence.NewCodec(),
 			SourceKeys:    sourcekey.Keyer{},
 			Events:        d.Events,
 			DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
@@ -550,7 +548,6 @@ func upgradeLane(d Deps, ledger ports.LibraryTracks, svc *pipeline.AcquireTrackA
 			Ledger:   ledger,
 			Replacer: pipeline.NewReplaceService(svc),
 			Store:    store,
-			Evidence: evidence.NewCodec(),
 			InPlace:  inPlace,
 			Timeout:  d.NewTimeout,
 		},
