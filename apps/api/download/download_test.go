@@ -2093,7 +2093,7 @@ func TestJourney_ATrackDeletedBeforeItsCommitEndsCancelledAndItsFileIsNotLeftSer
 	})
 }
 
-func TestJourney_ACommitTheLibraryRefusesLeavesNoStoredFileAndIsReportedAsFailed(t *testing.T) {
+func TestJourney_ATrackTheLibraryCannotWriteKeepsNoFileAndIsRetriedLaterWithoutAFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDoor(t, download.Settings{}, fixtureTiers())
 		id := d.seed(core.TrackPending)
@@ -2108,10 +2108,20 @@ func TestJourney_ACommitTheLibraryRefusesLeavesNoStoredFileAndIsReportedAsFailed
 		if got := d.track(t, id); got.Status != core.TrackPending || got.AudioRef != nil {
 			t.Errorf("track = %s on %v, want it left pending with no file", got.Status, got.AudioRef)
 		}
-		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Run: 1})
-		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionFailed)}) {
-			t.Errorf("the user was told of failures %q, want %s once", told, music.FailureAcquisitionFailed)
+		d.endedAs(t, id, download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1})
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none while the track waits for its next run", told)
 		}
+
+		d.library.FailWrites(nil)
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackReady || got.AudioRef == nil {
+			t.Errorf("track = %s on %v once the library takes writes again, want ready on the fetched file", got.Status, got.AudioRef)
+		}
+		d.endedAs(t, id,
+			download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1},
+			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 2})
 	})
 }
 

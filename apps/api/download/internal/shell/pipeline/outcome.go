@@ -94,8 +94,12 @@ func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if o.failTrack(settleCtx, ac.Job, reason) == failLeaseLost {
+	switch o.failTrack(settleCtx, ac.Job, reason) {
+	case failLeaseLost:
 		return errors.Join(err, core.ErrLeaseLost)
+	case failNotPersisted:
+		return fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
+	case failPersisted, failAlreadySettled:
 	}
 	o.events.Publish(settleCtx, userId, events.TrackAcquisitionFailed{
 		TrackID: trackId.String(),
