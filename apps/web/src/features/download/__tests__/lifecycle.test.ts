@@ -7,7 +7,9 @@ import {
 } from '@features/download/__tests__/sharedCases';
 import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
+import { IN_FLIGHT_PHASES, phaseRank } from '@features/download/core/phase';
 import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 const STATUS_LIMIT = 256;
@@ -312,5 +314,73 @@ describe('nextLifecycle: sign-out and bounds', () => {
     expect(Object.keys(state.statuses)).toHaveLength(STATUS_LIMIT);
     expect(state.statuses.t0).toBeUndefined();
     expect(state.statuses.t299).toBe('ready');
+  });
+});
+
+describe('nextLifecycle: any order of events', () => {
+  const A_FEW_RUNS = 20;
+  const MORE_TRACKS = 600;
+  const MANY_EVENTS = 400;
+
+  function eventsAbout(trackId: fc.Arbitrary<string>): fc.Arbitrary<LifecycleEvent> {
+    const meta = fc.constant(NO_META);
+    return fc.oneof(
+      fc.record({ type: fc.constant('started' as const), trackId, meta }),
+      fc.record({
+        type: fc.constant('progressed' as const),
+        trackId,
+        phase: fc.constantFrom(...IN_FLIGHT_PHASES),
+        meta,
+      }),
+      fc.record({
+        type: fc.constantFrom(
+          'completed' as const,
+          'failed' as const,
+          'replaceFailed' as const,
+          'deleted' as const,
+          'retrySent' as const,
+          'retried' as const,
+          'retryRefused' as const,
+        ),
+        trackId,
+      }),
+      fc.record({
+        type: fc.constant('timer' as const),
+        trackId,
+        timer: fc.constantFrom('dwell' as const, 'hold' as const),
+      }),
+    );
+  }
+
+  it('moves a row to an earlier step only while its retry waits, or when its result comes in', () => {
+    const oneTrack = eventsAbout(fc.constant('t1'));
+
+    fc.assert(
+      fc.property(fc.array(oneTrack), (events) => {
+        events.reduce<LifecycleState>((state, event) => {
+          const next = apply(state, event);
+          const before = state.entries.t1?.phase;
+          const after = next.entries.t1?.phase;
+          const mayGoBack = before === 'retrying' || event.type === 'completed';
+          if (before !== undefined && after !== undefined && !mayGoBack) {
+            expect(phaseRank(after)).toBeGreaterThanOrEqual(phaseRank(before));
+          }
+          return next;
+        }, EMPTY_LIFECYCLE);
+      }),
+    );
+  });
+
+  it('never remembers more than 256 statuses', () => {
+    const manyTracks = eventsAbout(fc.nat({ max: MORE_TRACKS }).map(String));
+
+    fc.assert(
+      fc.property(fc.array(manyTracks, { minLength: MANY_EVENTS }), (events) => {
+        const { statuses } = events.reduce(apply, EMPTY_LIFECYCLE);
+
+        expect(Object.keys(statuses).length).toBeLessThanOrEqual(STATUS_LIMIT);
+      }),
+      { numRuns: A_FEW_RUNS },
+    );
   });
 });

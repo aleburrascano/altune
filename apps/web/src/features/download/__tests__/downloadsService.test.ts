@@ -378,6 +378,22 @@ describe('DownloadsService sign-out', () => {
     expect(recorded.events).toHaveLength(recordedBefore);
   });
 
+  it('follows the stream and refreshes the library for the next account', async () => {
+    const { service, clock, wire, refreshes, stop, receive } = connected([], { kind: 'live' });
+    await receive(acquisitionStartedFrameFactory.build());
+    stop();
+
+    service.connect();
+    await flushPromises();
+    expect(wire.requests.map((request) => request.lastEventId)).toEqual(['', '']);
+    wire.streams[1]?.push(sseText(acquisitionStartedFrameFactory.build()));
+    await flushPromises();
+    clock.advance(REFRESH_MS);
+
+    expect(phases(service)).toEqual({ 'track-1': 'finding' });
+    expect(refreshes.count).toBe(ONE_CALL);
+  });
+
   it('sends the next account its own retry while the old one still waits', async () => {
     const [old, next] = [deferred<RetryOutcome>(), deferred<RetryOutcome>()];
     const { service, script, stop, receive } = connected([old.promise, next.promise], {

@@ -4,7 +4,11 @@ It follows acquisition progress from the server event stream and retries a faile
 
 Retry is `POST /v1/tracks/{trackId}/retry`: it restarts a failed track. While the request runs the entry is `retrying`: a person sees it as failed, no timer removes it, and a reply that comes after a live event moved it changes nothing. `/reacquire` is not used because it replaces the audio of a track that already has some and answers 409 `reacquire_not_ready` for a failed one. Each documented refusal (409 in flight or not failed, 429 cooldown or throttled, 503 paused, shutting down or unavailable, 404, no answer) has its own words in `core/retry.ts`.
 
+While the stream is down, `shell/downloadsService.ts` asks for the status of each running track every 10 seconds, one request per track at a time. After a `resync` it asks once for each. The answer settles the row as a live frame would, with its reason when the download failed; `missing` (a 404) lets the row go. An answer counts only while the entry it asked about is unchanged and the same session runs: `connect`'s stop starts a new session, so nothing that arrives after sign-out reaches the next account.
+
 The frame parser, the lifecycle table, the frame-to-signal table, the bar heading and the reconnect arithmetic are held to `spec/cases/download/*.json` (the `frames`, `lifecycle`, `signals`, `barDisplay` and `stream` tests, loading through `__tests__/sharedCases.ts`), which the Swift app runs too; change a rule there first.
+
+`shell/acquisitionReporter.ts` sends the usage events: a change learned from the stream or a poll, whether the row then matches the server, and the end of a save or a retry with the server's timings. A frame the lifecycle table drops sends none of them and asks for no status.
 
 A frame the module does not know is ignored and logged; a progress stage it does not know is ignored; a playlist frame is offered first to the `onLibraryFrame` callback that `src/web` fills from `library`, which answers whether it applied the frame in place; only an unclaimed library frame refreshes the library queries through `onLibraryChanged`, never by importing `library`. The `reason` of a failed or replace-failed frame is kept beside the lifecycle (`reasons`, only while the entry is failed or `retrying`), and the list shows it in words (`core/failureReason.ts`: a known code gets its sentence, anything else the generic one, and the detail after the code is never shown).
 
@@ -16,4 +20,4 @@ A frame the module does not know is ignored and logged; a progress stage it does
 - Import another feature: the library refresh goes out through `onLibraryChanged` and `onLibraryFrame`.
 - Show a failed download as done, or drop it while another is running: it lingers for a few seconds.
 - Send one retry twice: the service shares the running call for the same track and the button is disabled while it runs.
-- Not ported: the audio-cache invalidation listener, telemetry, artwork (the events carry none), the offline downloads (`offline`).
+- Not ported: the audio-cache invalidation listener, artwork (the events carry none), the offline downloads (`offline`).
