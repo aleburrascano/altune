@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
@@ -12,6 +13,7 @@ import (
 	"altune/api/shared/music"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync/atomic"
@@ -160,4 +162,36 @@ func TestRefuseQueued_ATrackThatIsGoneIsLoggedAtInfoAndPublishesNothing(t *testi
 	if got := published.Count(events.TypeTrackAcquisitionFailed); got != 0 {
 		t.Errorf("published %d failure events, want none for a track that is gone", got)
 	}
+}
+
+type ledgerHonouringItsContext struct{ *memory.Ledger }
+
+func (l ledgerHonouringItsContext) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("get track: %w", err)
+	}
+	return errtest.SurfaceValue(l.Ledger.Get(ctx, id, userId))
+}
+
+func TestExecute_ATrackDeletedDuringARunThatSpentItsOwnTimeBudgetEndsAsALostLease(t *testing.T) {
+	logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
+	userId := ids.NewUserId(ids.Real())
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
+	ledger := memory.NewLedger(track)
+	manual := clocktest.NewManual(downloadtest.FixedNow())
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledgerHonouringItsContext{ledger}, Sources: pipeline.NewSourceRegistry(stalledSource{}), AudioStore: newFakeAudioStore()}, withServiceEvents(published), withServiceTimeout(manual.Timeout()))
+	done := make(chan error, 1)
+
+	go func() {
+		done <- svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: 1, Claim: 1, SchedulerOwned: true})
+	}()
+	manual.BlockUntil(t, 1)
+	ledger.DeleteTrack(track.ID)
+	manual.Advance(pipeline.AcquireTimeout)
+	err := <-done
+
+	if !errors.Is(err, core.ErrLeaseLost) || errors.Is(err, pipeline.ErrAcquisitionRetryable) || published.Count(events.TypeTrackAcquisitionFailed) != 0 {
+		t.Errorf("Execute = %v with %d failure events, want ErrLeaseLost, no retry and no failure event: the track was looked up after the spent budget", err, published.Count(events.TypeTrackAcquisitionFailed))
+	}
+	wantTrackMissingAtInfo(t, logs.String(), track.ID)
 }
