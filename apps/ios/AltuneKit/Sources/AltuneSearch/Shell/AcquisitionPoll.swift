@@ -40,6 +40,6 @@ final class AcquisitionPoll {
     }
 
     func finished() async {
-        await task?.value
+        await task?.finished()
     }
 }
