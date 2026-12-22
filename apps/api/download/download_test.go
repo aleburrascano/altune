@@ -1960,7 +1960,7 @@ func TestJourney_ASourceTheUserRejectedIsPassedOverForTheNextOne(t *testing.T) {
 	})
 }
 
-func TestJourney_AScheduleOfAReadyTrackWithItsFileAsksNoSourceAndLeavesItUntouched(t *testing.T) {
+func TestJourney_AScheduleOfAReadyTrackWithItsFileRunsNoJobAndLeavesItUntouched(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		d := newDoor(t, download.Settings{}, only(source))
@@ -1970,6 +1970,9 @@ func TestJourney_AScheduleOfAReadyTrackWithItsFileAsksNoSourceAndLeavesItUntouch
 		d.schedule(t, id)
 		synctest.Wait()
 
+		if ends := d.ends(t, id); len(ends) != 0 {
+			t.Errorf("the track's jobs ended as %+v, want no job run for a track that plays", ends)
+		}
 		if asked := source.askedFor(); len(asked) != 0 {
 			t.Errorf("the source was asked for %v, want no search for a track that plays", asked)
 		}
