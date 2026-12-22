@@ -88,7 +88,6 @@ public final class Loader<Value: Sendable> {
             onRead?(value, asked)
             more = .idle
         } catch {
-            if state.reports(error) { signals.report(work, about: about, error) }
             more = more.after(error)
         }
     }

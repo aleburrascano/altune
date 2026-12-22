@@ -82,6 +82,31 @@ struct LibraryPagingTests {
         #expect(!page.hasMore)
     }
 
+    @Test("a next library page that fails says why under the rows, and is not also reported")
+    func failedNextPageIsShownOnly() async throws {
+        let seen = Seen()
+        let album = Fixture.album("a1")
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(
+            library: .success(LibraryTrackPage(items: Self.tracks(150), total: 150)))
+        let feature = SearchFeature(
+            servers: SearchServers(
+                search: rig.search, detail: rig.detail, favorites: rig.favorites,
+                library: rig.library),
+            playback: rig.playback, clock: rig.clock, signals: seen.signals,
+            makeEventID: { Rig.eventID })
+        let model = feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        await model.load()
+        let library = try #require(model.library)
+        await rig.detail.set(library: .failure(.offline))
+
+        await library.loadMore()
+
+        #expect(library.more.failure != nil)
+        #expect(library.value?.items.count == 100)
+        #expect(seen.reports.isEmpty)
+    }
+
     private static func tracks(_ count: Int) -> [LibraryTrack] {
         (0..<count).map {
             LibraryTrack(
