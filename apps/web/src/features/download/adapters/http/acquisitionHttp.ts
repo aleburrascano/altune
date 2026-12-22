@@ -1,10 +1,16 @@
 import { refusalOf } from '@features/download/core/retry';
-import type { AcquisitionFacts, ReportedStatus } from '@features/download/core/statusReport';
+import type {
+  AcquisitionFacts,
+  ReportedStatus,
+  TrackStatusReport,
+} from '@features/download/core/statusReport';
 import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
 import type { ApiClient } from '@shared/apiClient';
 import { fieldsOf, numberOrNull, oneOf, route, textOrNull } from '@shared/apiClient';
+import { failureKindOf } from '@shared/failure';
 
 const STATUSES: readonly ReportedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
+const MISSING: TrackStatusReport = { status: 'missing', failureReason: null, facts: null };
 
 function parseFacts(value: unknown): AcquisitionFacts | null {
   if (value === undefined || value === null) return null;
@@ -25,6 +31,15 @@ function parseFacts(value: unknown): AcquisitionFacts | null {
   };
 }
 
+function parseReport(body: unknown): TrackStatusReport {
+  const fields = fieldsOf(body, 'status');
+  return {
+    status: oneOf(fields.acquisition_status, STATUSES, 'unknown'),
+    failureReason: textOrNull(fields.failure_reason, 'status.failure_reason'),
+    facts: parseFacts(fields.server_facts),
+  };
+}
+
 export function createHttpAcquisitionPort(client: ApiClient): AcquisitionPort {
   return {
     retry: async (trackId) => {
@@ -36,15 +51,12 @@ export function createHttpAcquisitionPort(client: ApiClient): AcquisitionPort {
       }
     },
     status: async (trackId) => {
-      const fields = fieldsOf(
-        await client.get(route('/v1/tracks/{trackId}/status', { trackId }), {}),
-        'status',
-      );
-      return {
-        status: oneOf(fields.acquisition_status, STATUSES, 'unknown'),
-        failureReason: textOrNull(fields.failure_reason, 'status.failure_reason'),
-        facts: parseFacts(fields.server_facts),
-      };
+      try {
+        return parseReport(await client.get(route('/v1/tracks/{trackId}/status', { trackId }), {}));
+      } catch (error) {
+        if (failureKindOf(error) === 'not-found') return MISSING;
+        throw error;
+      }
     },
   };
 }

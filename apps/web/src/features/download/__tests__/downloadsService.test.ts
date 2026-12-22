@@ -3,7 +3,13 @@ import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import { beginRetryTapped, holdSaveRequested, holdStarted } from '@shared/telemetry';
 import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
-import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
+import {
+  fakeAcquisition,
+  fakeOpener,
+  fakeScheduler,
+  MISSING_TRACK,
+  sseText,
+} from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -371,6 +377,20 @@ describe('DownloadsService while the stream is down', () => {
 
     expect(phases(service)).toEqual({ 'track-1': 'failed' });
     expect(service.getState().reasons).toEqual({ 'track-1': kept });
+  });
+
+  it('lets a track go that the server no longer knows, as a live delete does', async () => {
+    const { service, clock, script, refreshes, warnings, pass } = await cutOff();
+    clock.advance(REFRESH_MS);
+    script.reports.push(MISSING_TRACK);
+
+    await pass(POLL_DOWN_MS);
+    await pass(POLL_DOWN_MS);
+
+    expect(service.getState().lifecycle).toEqual({ entries: {}, statuses: {} });
+    expect(script.statusAsked).toEqual(['track-1']);
+    expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
+    expect(warnings.filter((warning) => warning.includes('status'))).toEqual([]);
   });
 
   it('does not ask again for a track whose last status request still waits', async () => {

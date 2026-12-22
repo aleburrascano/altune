@@ -4,7 +4,7 @@ import type { DownloadEntry, LifecycleEvent } from '@features/download/core/life
 import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { saysEventsWereLost, signalOf } from '@features/download/core/signals';
-import type { Outcome } from '@features/download/core/statusReport';
+import type { Outcome, TrackStatusReport } from '@features/download/core/statusReport';
 import { confirms, expectedPhase, outcomeOf } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
@@ -112,18 +112,32 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     }
   }
 
+  function settleAs(trackId: string, report: TrackStatusReport): void {
+    switch (report.status) {
+      case 'ready':
+        apply({ type: 'completed', trackId }, 'poll');
+        break;
+      case 'failed':
+        apply({ type: 'failed', trackId }, 'poll');
+        store.noteReason(trackId, report.failureReason ?? '');
+        break;
+      case 'missing':
+        apply({ type: 'deleted', trackId }, 'poll');
+        break;
+      case 'pending':
+      case 'unknown':
+        return;
+    }
+    refreshLibrary();
+  }
+
   async function settleFromStatus(asked: DownloadEntry): Promise<void> {
     const { trackId } = asked;
     const mine = session;
     try {
       const report = await deps.acquisition.status(trackId);
       if (mine !== session || store.getState().lifecycle.entries[trackId] !== asked) return;
-      if (report.status === 'ready') apply({ type: 'completed', trackId }, 'poll');
-      if (report.status === 'failed') {
-        apply({ type: 'failed', trackId }, 'poll');
-        store.noteReason(trackId, report.failureReason ?? '');
-      }
-      if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
+      settleAs(trackId, report);
     } catch (error) {
       deps.log.warn('[download] polling the track status failed', error);
     }

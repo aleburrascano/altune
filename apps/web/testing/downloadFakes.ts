@@ -172,6 +172,12 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
   };
 }
 
+export const MISSING_TRACK: TrackStatusReport = {
+  status: 'missing',
+  failureReason: null,
+  facts: null,
+};
+
 export type RetryAnswer = RetryOutcome | Promise<RetryOutcome>;
 type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
 

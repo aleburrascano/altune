@@ -8,7 +8,7 @@ import type { ApiClient } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
 import { isAbort, NetworkFailure } from '@shared/failure';
 import type { FakeAcquisition } from '@testing/downloadFakes';
-import { fakeAcquisition, fakeOpener, fakeScheduler } from '@testing/downloadFakes';
+import { fakeAcquisition, fakeOpener, fakeScheduler, MISSING_TRACK } from '@testing/downloadFakes';
 import { trackStatusFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import {
@@ -21,6 +21,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const OK = 200;
+const NOT_FOUND = 404;
 const CONFLICT = 409;
 const SERVER_ERROR = 500;
 const UNAVAILABLE = 503;
@@ -167,6 +168,7 @@ interface AcquisitionSubject {
   readonly grants: () => AcquisitionPort;
   readonly refuses: () => AcquisitionPort;
   readonly reportsFailed: () => AcquisitionPort;
+  readonly knowsNoTrack: () => AcquisitionPort;
   readonly breaks: () => AcquisitionPort;
 }
 
@@ -192,6 +194,7 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
     refuses: () => fakeAcquisition({ kind: 'refused', refusal: 'already-running' }).port,
     reportsFailed: () =>
       fakeReporting({ status: 'failed', failureReason: 'storage_failed: disk full', facts: null }),
+    knowsNoTrack: () => fakeReporting(MISSING_TRACK),
     breaks: () => fakeReporting(new Error('status down')),
   },
   {
@@ -202,6 +205,10 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
         jsonReply(CONFLICT, { detail: 'refused', code: 'acquisition.job_in_flight' }),
       ),
     reportsFailed: () => httpAcquisition(jsonReply(OK, FAILED_STATUS)),
+    knowsNoTrack: () =>
+      httpAcquisition(
+        jsonReply(NOT_FOUND, { detail: 'track not found', code: 'catalog.track_not_found' }),
+      ),
     breaks: () => httpAcquisition(jsonReply(SERVER_ERROR, { detail: 'broken' })),
   },
 ];
@@ -222,6 +229,14 @@ describe.each(ACQUISITIONS)('an acquisition port: $name', (subject) => {
     expect(await subject.reportsFailed().status('track-1')).toMatchObject({
       status: 'failed',
       failureReason: 'storage_failed: disk full',
+    });
+  });
+
+  it('answers missing for a track the server no longer knows, and does not throw', async () => {
+    expect(await subject.knowsNoTrack().status('track-1')).toEqual({
+      status: 'missing',
+      failureReason: null,
+      facts: null,
     });
   });
 

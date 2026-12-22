@@ -2,7 +2,7 @@ import type { LifecycleEvent } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
 import { phaseRank } from '@features/download/core/phase';
 
-export type ReportedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
+export type ReportedStatus = 'pending' | 'ready' | 'failed' | 'missing' | 'unknown';
 
 export interface AcquisitionFacts {
   readonly queueWaitMs: number | null;

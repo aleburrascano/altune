@@ -78,7 +78,7 @@ describe('createHttpAcquisitionPort status', () => {
     const odd = scriptedFetch([
       jsonReply(OK, { ...trackStatusFactory.build(), acquisition_status: 'paused' }),
     ]);
-    const refused = scriptedFetch([problem(NOT_FOUND)]);
+    const refused = scriptedFetch([problem(SERVER_ERROR)]);
 
     expect(await portOver(odd.fetch).status('track-1')).toMatchObject({ status: 'unknown' });
     await expect(portOver(refused.fetch).status('track-1')).rejects.toBeInstanceOf(Error);
