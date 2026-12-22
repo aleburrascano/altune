@@ -56,7 +56,7 @@ struct SearchFeatureTests {
         await list.load()
         list.edit("b")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         await list.settled()
 
         #expect(page.releaseSections.map(\.group) == [.albums, .singles])

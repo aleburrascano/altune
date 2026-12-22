@@ -34,6 +34,6 @@ struct SaveFailureTests {
         #expect(SaveGuard.guarded(hits, showsList: false).isEmpty)
         #expect(SaveGuard.showsBusy(Fixture.track("t1")))
         let failed = Fixture.track("t2", owned: Fixture.owned(.failed))
-        #expect(SaveGuard.showsBusy(failed) == !failed.isRetry)
+        #expect(!SaveGuard.showsBusy(failed))
     }
 }

@@ -61,7 +61,7 @@ struct ScreenFixturesTests {
         let sleeping = clock.pendingDeadlines.count
         model.edit("studio")
         try await clock.waitForSleepers(sleeping + 1)
-        clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        clock.advance(by: 0.25)
         await model.settled()
 
         #expect(model.view.rows.map(\.title) == ["Studio Sketch"])

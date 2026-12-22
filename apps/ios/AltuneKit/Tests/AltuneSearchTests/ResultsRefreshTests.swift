@@ -63,7 +63,7 @@ struct ResultsRefreshTests {
         waiting.cancel()
         let returned: Void? = await ended(waiting)
         let pausesLeft = rig.clock.pendingDeadlines
-        rig.clock.advance(by: AcquisitionBudget.intervalSeconds)
+        rig.clock.advance(by: 5)
         await ended { await model.waitForPollingToEnd() }
 
         #expect(returned != nil)

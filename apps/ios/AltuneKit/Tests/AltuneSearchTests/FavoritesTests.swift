@@ -308,7 +308,7 @@ extension FavoritesTests {
         }
         #expect(
             view.groups.map(\.section)
-                == FavoriteSection.allCases.filter { section in
+                == [FavoriteSection.artist, .album, .track, .playlist].filter { section in
                     entries.contains { $0.section == section }
                 })
     }

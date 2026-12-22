@@ -23,7 +23,7 @@ struct SearchModelTests {
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
         #expect(model.committed == "")
-        rig.clock.advance(by: SearchQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.3)
         await model.settled()
 
         #expect(model.committed == "daft")
@@ -40,7 +40,7 @@ struct SearchModelTests {
 
         model.edit("daft   punk ")
         try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.3)
         await model.settled()
 
         #expect(model.text == "daft   punk ")
@@ -53,7 +53,7 @@ struct SearchModelTests {
 
         model.edit("d")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: SearchQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.3)
         await model.settled()
 
         #expect(model.hint == "Type at least 2 characters to search.")
@@ -70,7 +70,7 @@ struct SearchModelTests {
 
         model.edit("")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: SearchQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.3)
         await model.settled()
 
         #expect(model.committed == "")
@@ -87,12 +87,12 @@ struct SearchModelTests {
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
+        rig.clock.advance(by: 0.12)
         await model.suggestionsSettled()
         #expect(model.suggestions == found)
         #expect(await rig.search.log.calls.contains(.suggest("daf")))
 
-        rig.clock.advance(by: SearchQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.3)
         await model.settled()
         #expect(model.suggestions.isEmpty)
     }
@@ -105,7 +105,7 @@ struct SearchModelTests {
         model.edit("daf")
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
+        rig.clock.advance(by: 0.12)
         await model.suggestionsSettled()
 
         let suggested = await rig.search.log.calls.filter(\.isSuggest)
@@ -119,7 +119,7 @@ struct SearchModelTests {
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
+        rig.clock.advance(by: 0.12)
         await model.suggestionsSettled()
 
         #expect(model.suggestions.isEmpty)

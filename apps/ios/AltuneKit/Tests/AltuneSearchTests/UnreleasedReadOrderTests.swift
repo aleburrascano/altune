@@ -63,11 +63,11 @@ struct UnreleasedReadOrderTests {
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
         model.edit("x")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         try await rig.detail.log.waitForCalls(2, matching: isUnreleased)
         model.edit("")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         await model.settled()
         await gate.open()
         await loading.finished()
@@ -102,7 +102,7 @@ struct UnreleasedReadOrderTests {
         let saving = Task { await model.actions.save(model.actions.unreleasedRow(plain).saveHit) }
         try await rig.detail.log.waitForCalls(2, matching: isUnreleased)
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+        rig.clock.advance(by: 10)
         try await eventually { model.pendingPolls == 1 }
         await gate.open()
         await saving.finished()

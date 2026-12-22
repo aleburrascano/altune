@@ -90,7 +90,7 @@ struct UnreleasedListModelTests {
         model.edit("  b ")
         #expect(model.view.rows.count == 2)
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         await model.settled()
 
         #expect(model.query == "b")
@@ -109,7 +109,7 @@ struct UnreleasedListModelTests {
         model.edit("le")
         model.edit("lea")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         await model.settled()
 
         #expect(await unreleasedCalls() == [asked(""), asked("lea")])
@@ -128,7 +128,7 @@ struct UnreleasedListModelTests {
 
         model.edit("b")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("b") })
 
         #expect(model.view.isLoading)
@@ -148,7 +148,7 @@ struct UnreleasedListModelTests {
         await rig.detail.holdUnreleased(matching: "", behind: gate)
 
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+        rig.clock.advance(by: 10)
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
 
         #expect(!model.view.isLoading)
@@ -224,11 +224,11 @@ struct UnreleasedListModelTests {
 
         model.edit("x")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("x") })
         model.edit("")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         await model.settled()
         await gate.open()
         await ended { await model.readsEnded() }

@@ -95,7 +95,7 @@ struct SearchSignalsTests {
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
         #expect(seen.typed == 0)
-        rig.clock.advance(by: SearchQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.3)
         await model.settled()
 
         #expect(seen.typed == 1)
@@ -186,7 +186,7 @@ struct SearchSignalsTests {
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
+        rig.clock.advance(by: 0.12)
         await model.suggestionsSettled()
         model.suggestionPicked(at: 0)
 
@@ -203,7 +203,7 @@ struct SearchSignalsTests {
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
+        rig.clock.advance(by: 0.12)
         await model.suggestionsSettled()
 
         #expect(seen.suggestRequests == 1)

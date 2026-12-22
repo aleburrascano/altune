@@ -1,7 +1,6 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
-import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -163,11 +162,24 @@ extension AlbumSaverTests {
 
         #expect(await added().count == batch.size)
         #expect(await rig.library.concurrency.highest <= 4)
-        let saved = batch.size - batch.failing.count
-        let message =
-            batch.failing.isEmpty
-            ? Strings.Search.Album.Saved.status(count: saved)
-            : Strings.Search.Album.SaveAll.failed(saved: saved, failed: batch.failing.count)
+    }
+
+    @Test(
+        "save all says how many saved and how many failed",
+        arguments: [
+            (size: 1, failing: [], message: "Saved 1 to your library."),
+            (size: 7, failing: [], message: "Saved 7 to your library."),
+            (size: 5, failing: [2, 5], message: "Saved 3, but 2 could not be saved. Try again."),
+            (size: 9, failing: [9], message: "Saved 8, but 1 could not be saved. Try again."),
+        ] as [(size: Int, failing: Set<Int>, message: String)]
+    )
+    func saveAllMessage(size: Int, failing: Set<Int>, message: String) async throws {
+        let tracks = (1...size).map { Fixture.track("t\($0)") }
+        let model = try await page(tracks)
+        await rig.library.failAdding(titles: Set(failing.map { "Song t\($0)" }))
+
+        await model.saveAll()
+
         #expect(model.saver.message == message)
     }
 

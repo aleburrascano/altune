@@ -182,7 +182,7 @@ struct ListReadOrderTests {
         await model.load()
         try await rig.clock.waitForSleepers(1)
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a"), leak("b")])))
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
+        rig.clock.advance(by: 10)
         try await eventually { model.view.rows.count == 2 }
         model.stop()
 
