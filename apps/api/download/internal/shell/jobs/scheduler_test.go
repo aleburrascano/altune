@@ -109,8 +109,9 @@ func (a *panickingAcquirer) ExecuteReplace(ctx context.Context, job core.Acquisi
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *panickingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {
+func (a *panickingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error {
 	a.refused.Add(1)
+	return nil
 }
 
 type panickingUpgrader struct{}

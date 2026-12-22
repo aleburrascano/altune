@@ -137,10 +137,6 @@ func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, track
 	})
 }
 
-func (o outcomeReporter) markFailed(ctx context.Context, job core.AcquisitionJob, reason string) bool {
-	return o.failTrack(ctx, job, reason) == failPersisted
-}
-
 type failResult int
 
 const (
@@ -173,14 +169,19 @@ func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob,
 	return failNotPersisted
 }
 
-func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJob) {
+func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJob) error {
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if !o.markFailed(settleCtx, job, string(music.FailureAcquisitionRefused)) {
-		return
+	switch o.failTrack(settleCtx, job, string(music.FailureAcquisitionRefused)) {
+	case failNotPersisted:
+		return fmt.Errorf("%w: the refusal was not written", ErrAcquisitionRetryable)
+	case failAlreadySettled, failLeaseLost:
+		return nil
+	case failPersisted:
 	}
 	o.events.Publish(settleCtx, job.UserID, events.TrackAcquisitionFailed{
 		TrackID: job.TrackID.String(),
 		Reason:  string(music.FailureAcquisitionRefused),
 	})
+	return nil
 }

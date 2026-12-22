@@ -29,7 +29,7 @@ const (
 type acquirer interface {
 	Execute(ctx context.Context, job core.AcquisitionJob) error
 	ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error
-	RefuseQueued(ctx context.Context, job core.AcquisitionJob)
+	RefuseQueued(ctx context.Context, job core.AcquisitionJob) error
 }
 
 type BackgroundAcquisitionScheduler struct {

@@ -157,7 +157,9 @@ func TestRefuseQueued_ATrackThatIsGoneIsLoggedAtInfoAndPublishesNothing(t *testi
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
 	gone := ids.NewTrackId()
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: gone})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: gone}); err != nil {
+		t.Fatalf("RefuseQueued = %v, want nil", err)
+	}
 
 	wantTrackMissingAtInfo(t, logs.String(), gone)
 	if got := published.Count(events.TypeTrackAcquisitionFailed); got != 0 {

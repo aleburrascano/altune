@@ -13,6 +13,7 @@ import (
 	"altune/api/shared/resilience"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"time"
@@ -31,7 +32,7 @@ func retryBackoff(attempts int, unit random.Unit) time.Duration {
 }
 
 type queueRefuser interface {
-	RefuseQueued(ctx context.Context, job core.AcquisitionJob)
+	RefuseQueued(ctx context.Context, job core.AcquisitionJob) error
 }
 
 type jobFinisher struct {
@@ -163,17 +164,19 @@ func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
 }
 
 func (f *jobFinisher) releasePanickedJob(ctx context.Context, job core.Job) {
-	if job.Run >= pipeline.MaxAcquisitionAttempts {
-		f.refuseQueuedRecovering(ctx, job)
+	if job.Run >= pipeline.MaxAcquisitionAttempts && f.refuseQueuedRecovering(ctx, job) == nil {
 		f.logQueueOutcome(ctx, "settle", job.TrackID, f.settleWithin(ctx, job))
 		return
 	}
 	f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, retryBackoff(job.Run, f.unit)))
 }
 
-func (f *jobFinisher) refuseQueuedRecovering(ctx context.Context, job core.Job) {
+func (f *jobFinisher) refuseQueuedRecovering(ctx context.Context, job core.Job) (err error) {
 	defer background.RecoverContext(ctx, "acquisition_panic_fail_track", logging.KeyTrackID, job.TrackID.String())
-	f.refuser.RefuseQueued(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID, Claim: job.ClaimNumber, SchedulerOwned: true})
+	if err := f.refuser.RefuseQueued(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID, Claim: job.ClaimNumber, SchedulerOwned: true}); err != nil {
+		return fmt.Errorf("refuse track after its panics: %w", err)
+	}
+	return nil
 }
 
 func (f *jobFinisher) logQueueOutcome(ctx context.Context, op string, trackID ids.TrackId, err error) {
