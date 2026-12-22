@@ -50,7 +50,6 @@ var (
 	ErrTrackVersionConflict            = core.ErrTrackVersionConflict
 	ErrTrackFenceSuperseded            = core.ErrTrackFenceSuperseded
 	ClaimableStatuses                  = core.ClaimableStatuses
-	RetryableStatuses                  = core.RetryableStatuses
 	UpgradableStatuses                 = core.UpgradableStatuses
 	Transition                         = core.Transition
 	NewYear                            = core.NewYear

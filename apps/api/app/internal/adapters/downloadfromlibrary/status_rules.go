@@ -20,6 +20,4 @@ func (Rules) Next(from download.TrackStatus, event download.TrackEvent) (downloa
 
 func (Rules) Claimable() []download.TrackStatus { return library.ClaimableStatuses() }
 
-func (Rules) Retryable() []download.TrackStatus { return library.RetryableStatuses() }
-
 func (Rules) Upgradable() []download.TrackStatus { return library.UpgradableStatuses() }

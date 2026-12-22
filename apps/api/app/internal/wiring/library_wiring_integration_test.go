@@ -200,7 +200,7 @@ func countAcquisitionOutcomeRows(t *testing.T, pool *pgxpool.Pool, trackID strin
 	t.Helper()
 	var count int
 	err := pool.QueryRow(t.Context(),
-		`SELECT count(*) FROM download_outcomes WHERE track_id = $1`, trackID).Scan(&count)
+		`SELECT count(*) FROM download_outcomes WHERE track_uuid = $1::uuid`, trackID).Scan(&count)
 	if err != nil {
 		t.Fatalf("count download_outcomes: %v", err)
 	}

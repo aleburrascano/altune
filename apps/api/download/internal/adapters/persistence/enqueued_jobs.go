@@ -22,8 +22,6 @@ type jobEnqueuer struct {
 	requeuer ports.RequeueRules
 }
 
-const ensureJobRowsSQL = `INSERT INTO download_jobs (track_id) SELECT id FROM library_track_acquisition WHERE id = ANY($1) ORDER BY id FOR UPDATE ON CONFLICT (track_id) DO NOTHING`
-
 const enqueueJobsSQL = `
 UPDATE download_jobs j
 SET job_kind = $2,
@@ -40,14 +38,13 @@ SET job_kind = $2,
 			ELSE 0
 		END,
 	run_attempts = 0,
-	correlation_id = NULLIF($4, ''),
-	needs_pending = (t.acquisition_status = ANY($6))
+	correlation_id = NULLIF($4, '')
 FROM (SELECT id, acquisition_status FROM library_track_acquisition WHERE id = ANY($1) ORDER BY id FOR UPDATE) t
 WHERE j.track_id = t.id
-	AND NOT ($2 = 'acquire' AND t.acquisition_status = ANY($7))
+	AND NOT ($2 = 'acquire' AND t.acquisition_status = ANY($6))
 	AND (
 		$2 <> 'upgrade'
-		OR (t.acquisition_status = ANY($7) AND (j.available_at IS NULL OR j.job_kind = 'upgrade'))
+		OR (t.acquisition_status = ANY($6) AND (j.available_at IS NULL OR j.job_kind = 'upgrade'))
 	)
 	AND (
 		(j.job_kind = 'upgrade' AND $2 <> 'upgrade')
@@ -122,7 +119,7 @@ func (q *jobEnqueuer) applyEnqueue(ctx context.Context, trackIDs []ids.TrackId, 
 			return storeError("ensure the job rows", err)
 		}
 		rows, err := tx.Query(ctx, enqueueJobsSQL, trackUUIDs(trackIDs), string(request.kind), request.delay.Seconds(), logging.CorrelationIDFromContext(ctx).String(),
-			core.StatusWires(q.requeuer.Claimable()), core.StatusWires(q.requeuer.Retryable()), core.StatusWires(q.requeuer.Upgradable()))
+			core.StatusWires(q.requeuer.Claimable()), core.StatusWires(q.requeuer.Upgradable()))
 		if err != nil {
 			return storeError("claim the job rows", err)
 		}

@@ -64,7 +64,6 @@ type TrackLibrary interface {
 type StatusRules interface {
 	Next(from core.TrackStatus, event core.TrackEvent) (core.TrackStatus, error)
 	Claimable() []core.TrackStatus
-	Retryable() []core.TrackStatus
 	Upgradable() []core.TrackStatus
 }
 

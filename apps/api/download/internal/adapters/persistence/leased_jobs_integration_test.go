@@ -4,13 +4,11 @@ import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
-	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -727,44 +725,5 @@ func TestPostgresJobQueue_SettledReplaceLeavesNoJobKindBehind(t *testing.T) {
 	}
 	if kind != string(core.JobKindAcquire) {
 		t.Errorf("job kind after a settled replace = %q, want %q", kind, core.JobKindAcquire)
-	}
-}
-
-type requeuerThatFailsFor struct {
-	tracksRequeuer
-	trackID ids.TrackId
-}
-
-func (r requeuerThatFailsFor) RequeueStep(trackIDs []ids.TrackId) database.Step {
-	if slices.Contains(trackIDs, r.trackID) {
-		return database.StepOf(func(context.Context, pgx.Tx) error { return errors.New("status flip refused") })
-	}
-	return r.tracksRequeuer.RequeueStep(trackIDs)
-}
-
-func TestPostgresJobQueue_AJobWhoseStatusFlipKeepsFailingDoesNotBlockTheOneBehindIt(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	ctx := t.Context()
-	stuck := insertFailedTrackForUser(t, pool, ids.NewUserId(ids.Real()))
-	if _, err := pool.Exec(ctx,
-		`UPDATE download_jobs SET available_at = now() - interval '1 hour', needs_pending = true WHERE track_id = $1`, stuck.UUID()); err != nil {
-		t.Fatalf("queue a job whose track still needs its flip: %v", err)
-	}
-	behind := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
-	queue := persistence.MustNewPostgresJobQueue(pool, requeuerThatFailsFor{tracksRequeuer{pool: pool}, stuck})
-
-	before := databaseClock(t, pool)
-	if _, err := queue.Claim(ctx, time.Minute); err == nil || errors.Is(err, core.ErrNoJobAvailable) {
-		t.Fatalf("Claim with a failing status flip = %v, want the flip error", err)
-	}
-	after := databaseClock(t, pool)
-
-	if job, err := queue.Claim(ctx, time.Minute); err != nil || job.TrackID != behind.ID {
-		t.Errorf("the next Claim = %+v, %v, want the job behind the stuck one, %s", job, err, behind.ID)
-	}
-	if at := availableAt(t, pool, stuck); at.Before(before.Add(5*time.Second)) || at.After(after.Add(5*time.Second)) {
-		t.Errorf("the stuck job is available at %v, want five seconds after its failed claim, within [%v, %v]", at, before.Add(5*time.Second), after.Add(5*time.Second))
 	}
 }

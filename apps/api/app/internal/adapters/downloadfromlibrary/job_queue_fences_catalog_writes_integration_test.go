@@ -532,52 +532,6 @@ func jobIsQueued(t *testing.T, pool *pgxpool.Pool, id ids.TrackId) bool {
 	return queued
 }
 
-func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsTakesNoLease(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	ledger := download.TrackLibrary(newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())))
-	requeuer := &flakyRequeuer{inner: ledger}
-	queue := downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), requeuer)
-	ctx := t.Context()
-
-	snap := insertFailedTrack(ctx, t, pool)
-	if _, err := pool.Exec(ctx,
-		`UPDATE download_jobs SET available_at = now() - interval '1 second', needs_pending = true WHERE track_id = $1`, snap.ID.UUID()); err != nil {
-		t.Fatalf("queue a job whose track still needs its flip: %v", err)
-	}
-	requeuer.fail.Store(true)
-	if _, err := queue.Claim(ctx, time.Minute); err == nil || errors.Is(err, downloadtest.ErrNoJobAvailable) {
-		t.Fatalf("Claim with a failing status flip = %v, want the flip error", err)
-	}
-	var leased bool
-	if err := pool.QueryRow(ctx, `SELECT lease_until IS NOT NULL FROM download_jobs WHERE track_id = $1`, snap.ID.UUID()).Scan(&leased); err != nil {
-		t.Fatalf("read lease: %v", err)
-	}
-	if leased {
-		t.Error("the job is leased after the failed claim, want the claim rolled back with the flip")
-	}
-
-	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, downloadtest.ErrNoJobAvailable) {
-		t.Errorf("Claim right after the failed one = %v, want ErrNoJobAvailable: the job waits before it is tried again", err)
-	}
-
-	requeuer.fail.Store(false)
-	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET available_at = now() WHERE track_id = $1`, snap.ID.UUID()); err != nil {
-		t.Fatalf("let the delay pass: %v", err)
-	}
-	job, err := queue.Claim(ctx, time.Minute)
-	if err != nil {
-		t.Fatalf("Claim after the outage = %v, want the job", err)
-	}
-	if job.Run != 1 {
-		t.Errorf("Run = %d after a claim that rolled back, want 1 (the retry cap counts only real runs)", job.Run)
-	}
-	if got := acquisitionStatus(t, pool, snap.ID); got != "pending" {
-		t.Errorf("status after the claim = %q, want pending", got)
-	}
-}
-
 func TestPostgresJobQueue_EnqueueClearsALeftoverFailureReasonThroughTheLedger(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
