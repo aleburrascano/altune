@@ -2,7 +2,7 @@ import AltuneSearch
 import AltuneSearchTesting
 import Testing
 
-@Suite("A row's errors keep one message per action, and the latest shows")
+@Suite("A row's errors keep one message per action, and the latest shows", .timeLimit(.minutes(1)))
 struct RowErrorsTests {
     @Test("a message is kept for its action until that action clears it")
     func messagePerAction() {

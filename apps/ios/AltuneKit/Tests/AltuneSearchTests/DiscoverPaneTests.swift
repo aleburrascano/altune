@@ -1,7 +1,9 @@
 import AltuneSearch
 import Testing
 
-@Suite("The search screen shows suggestions first, then results, then recent searches")
+@Suite(
+    "The search screen shows suggestions first, then results, then recent searches",
+    .timeLimit(.minutes(1)))
 struct DiscoverPaneTests {
     @Test(
         "suggestions win over results, and results over recent searches",

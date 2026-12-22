@@ -2,7 +2,7 @@ import AltuneSearch
 import AltuneShared
 import Testing
 
-@Suite("A top match is the first hit, or says why there is none")
+@Suite("A top match is the first hit, or says why there is none", .timeLimit(.minutes(1)))
 struct TopMatchOutcomeTests {
     @Test("the first hit is the match, and an empty page is no match for the name")
     func fromPage() {

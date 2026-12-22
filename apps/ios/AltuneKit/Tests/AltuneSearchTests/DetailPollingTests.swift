@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("A detail page polls while its hit or a row is being found")
+@Suite("A detail page polls while its hit or a row is being found", .timeLimit(.minutes(1)))
 struct DetailPollingTests {
     private let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
 

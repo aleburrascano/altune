@@ -3,7 +3,8 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("A saved row says it could not be shown only when its own read failed")
+@Suite(
+    "A saved row says it could not be shown only when its own read failed", .timeLimit(.minutes(1)))
 struct RowReadFailureTests {
     @Test("a failed read shows on a row that is still unread and has no message")
     func shown() {

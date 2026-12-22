@@ -1,7 +1,9 @@
 import AltuneSearch
 import Testing
 
-@Suite("A version row shows the version's label, or its title when it has none")
+@Suite(
+    "A version row shows the version's label, or its title when it has none",
+    .timeLimit(.minutes(1)))
 struct VersionRowValueTests {
     @Test("a version with a label shows the label, one without shows its title")
     func text() {

@@ -3,7 +3,9 @@ import AltuneSearchTesting
 import AltuneShared
 import Testing
 
-@Suite("A favourites list shows the entries still favourited, with the adds that landed")
+@Suite(
+    "A favourites list shows the entries still favourited, with the adds that landed",
+    .timeLimit(.minutes(1)))
 struct FavoriteListShownTests {
     @Test(
         "a favourites list keeps the shown keys, adds the landed adds it did not list, and counts both"

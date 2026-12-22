@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("Only the newest read for the text shown is applied")
+@Suite("Only the newest read for the text shown is applied", .timeLimit(.minutes(1)))
 struct ReadTicketsTests {
     @Test("an older read is not the newest")
     func olderIsNot() {

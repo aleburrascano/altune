@@ -1,7 +1,9 @@
 import AltuneSearch
 import Testing
 
-@Suite("Suggestions show for the newest read of new typed text, and are announced")
+@Suite(
+    "Suggestions show for the newest read of new typed text, and are announced",
+    .timeLimit(.minutes(1)))
 struct SuggestionsShownTests {
     @Test("suggestions show for typed text that is not the committed search")
     func suggestions() {

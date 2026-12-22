@@ -3,7 +3,7 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("One rule says what a failed or cancelled read leaves on screen")
+@Suite("One rule says what a failed or cancelled read leaves on screen", .timeLimit(.minutes(1)))
 struct FailedReadRuleTests {
     private let shown = Load<[Int]>.loaded([1])
 

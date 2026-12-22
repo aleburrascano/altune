@@ -2,7 +2,7 @@ import AltuneSearch
 import AltuneShared
 import Testing
 
-@Suite("A row being saved shows saving over its own state")
+@Suite("A row being saved shows saving over its own state", .timeLimit(.minutes(1)))
 struct ShownSaveStateTests {
     @Test("a row being saved shows saving, else its own state")
     func state() {

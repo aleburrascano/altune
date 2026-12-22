@@ -2,7 +2,7 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite("A result row says what can be done with its hit")
+@Suite("A result row says what can be done with its hit", .timeLimit(.minutes(1)))
 struct ResultRowValueTests {
     private func row(
         _ hit: Hit, saveState: SaveState = .add, isOn: Bool = false, isBusy: Bool = false

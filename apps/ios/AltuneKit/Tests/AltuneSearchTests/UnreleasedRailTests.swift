@@ -3,7 +3,8 @@ import AltuneShared
 import Testing
 
 @Suite(
-    "An artist's unreleased rail shows checking, a failure, still checking, nothing or its songs")
+    "An artist's unreleased rail shows checking, a failure, still checking, nothing or its songs",
+    .timeLimit(.minutes(1)))
 struct UnreleasedRailTests {
     private static let leak = UnreleasedHit(identityKey: "leak", title: "Leak")
 

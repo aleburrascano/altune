@@ -3,7 +3,7 @@ import AltuneSearchTesting
 import Testing
 
 @MainActor
-@Suite("Which reads may undo a write")
+@Suite("Which reads may undo a write", .timeLimit(.minutes(1)))
 struct WriteOrderRuleTests {
     @Test("a read asked before a write lands does not answer for it")
     func earlierReadDoesNotAnswer() async {

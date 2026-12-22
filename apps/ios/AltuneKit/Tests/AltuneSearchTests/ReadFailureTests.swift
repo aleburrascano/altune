@@ -2,7 +2,8 @@ import AltuneSearch
 import AltuneShared
 import Testing
 
-@Suite("A failed read keeps a shown value and reports, or shows the failure")
+@Suite(
+    "A failed read keeps a shown value and reports, or shows the failure", .timeLimit(.minutes(1)))
 struct ReadFailureTests {
     @Test("a failed read is reported over a shown value and shown over none")
     func reportedOrShown() {

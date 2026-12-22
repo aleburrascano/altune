@@ -2,7 +2,7 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite("An event id is made from a UUID's text")
+@Suite("An event id is made from a UUID's text", .timeLimit(.minutes(1)))
 struct IDsTests {
     @Test("an event id from a UUID holds its text")
     func eventFromUUID() throws {

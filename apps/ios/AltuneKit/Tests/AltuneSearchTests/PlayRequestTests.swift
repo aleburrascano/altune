@@ -1,7 +1,8 @@
 import AltuneSearch
 import Testing
 
-@Suite("A ready track plays from the library, else its preview, else nothing")
+@Suite(
+    "A ready track plays from the library, else its preview, else nothing", .timeLimit(.minutes(1)))
 struct PlayRequestTests {
     @Test("a ready track plays from the library, else its preview, else nothing")
     func playback() throws {

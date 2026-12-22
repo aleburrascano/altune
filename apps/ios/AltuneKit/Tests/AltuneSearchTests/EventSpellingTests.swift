@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("The events name each kind and confidence as the event schema does")
+@Suite("The events name each kind and confidence as the event schema does", .timeLimit(.minutes(1)))
 struct EventSpellingTests {
     @Test(
         "each kind is named as the event schema names it",

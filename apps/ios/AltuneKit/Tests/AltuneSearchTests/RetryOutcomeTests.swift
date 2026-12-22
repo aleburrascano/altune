@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("A retry that did not start says why")
+@Suite("A retry that did not start says why", .timeLimit(.minutes(1)))
 struct RetryOutcomeTests {
     @Test(
         "a started retry says nothing, and one that did not start says why and what to do",

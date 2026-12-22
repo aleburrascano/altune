@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("A failed save says whether it was a retry, and an added row is guarded on a list")
+@Suite(
+    "A failed save says whether it was a retry, and an added row is guarded on a list",
+    .timeLimit(.minutes(1)))
 struct SaveFailureTests {
     @Test("a retried download's failure says the retry failed")
     func retryFailed() {

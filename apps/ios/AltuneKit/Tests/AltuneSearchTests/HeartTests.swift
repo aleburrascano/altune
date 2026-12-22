@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("A heart shows on or off as its add or remove lands")
+@Suite("A heart shows on or off as its add or remove lands", .timeLimit(.minutes(1)))
 struct HeartTests {
     @Test("a heart shown on or off adds or drops its key, and one shown neither changes nothing")
     func heartKeys() {

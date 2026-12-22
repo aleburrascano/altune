@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("Results are reported shown once per search, when they have rows")
+@Suite("Results are reported shown once per search, when they have rows", .timeLimit(.minutes(1)))
 struct ShownReportTests {
     private let first = Fixture.page([Fixture.track("t1")], searchID: "s1")
 

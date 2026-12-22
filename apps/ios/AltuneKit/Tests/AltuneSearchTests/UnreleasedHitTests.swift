@@ -1,7 +1,9 @@
 import AltuneSearch
 import Testing
 
-@Suite("An unreleased list says whether it is pending and whether it was served")
+@Suite(
+    "An unreleased list says whether it is pending and whether it was served",
+    .timeLimit(.minutes(1)))
 struct UnreleasedHitTests {
     @Test(
         "only a pending list is pending, and only a failed one is not served",

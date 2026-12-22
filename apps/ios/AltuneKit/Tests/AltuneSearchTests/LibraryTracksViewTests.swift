@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("The library section says it is loading, failed or empty, or counts its tracks")
+@Suite(
+    "The library section says it is loading, failed or empty, or counts its tracks",
+    .timeLimit(.minutes(1)))
 struct LibraryTracksViewTests {
     @Test("a loading section says the library is loading, and a failed one says why it failed")
     func loadingAndFailure() {

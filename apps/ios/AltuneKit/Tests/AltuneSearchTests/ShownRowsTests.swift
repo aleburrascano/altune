@@ -2,7 +2,7 @@ import AltuneSearch
 import AltuneShared
 import Testing
 
-@Suite("A page holds every row it shows, sections included")
+@Suite("A page holds every row it shows, sections included", .timeLimit(.minutes(1)))
 struct ShownRowsTests {
     private let saved = Fixture.track("t2", owned: Fixture.owned(.pending))
 

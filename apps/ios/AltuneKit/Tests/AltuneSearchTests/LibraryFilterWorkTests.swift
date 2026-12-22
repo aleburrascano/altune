@@ -2,7 +2,7 @@ import AltuneSearch
 import AltuneShared
 import Testing
 
-@Suite("A library read is reported as its own work about its own key")
+@Suite("A library read is reported as its own work about its own key", .timeLimit(.minutes(1)))
 struct LibraryFilterWorkTests {
     @Test("an album's and an artist's library reads are told apart")
     func work() {

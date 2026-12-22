@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("A refresh shows its real failure, and a cancelled one leaves the message as it was")
+@Suite(
+    "A refresh shows its real failure, and a cancelled one leaves the message as it was",
+    .timeLimit(.minutes(1)))
 struct RefreshFailureTests {
     @Test("a real failure is chosen over a cancelled one")
     func realOverCancelled() {

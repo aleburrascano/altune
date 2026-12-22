@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("A pending unreleased list is followed until its budget is spent")
+@Suite("A pending unreleased list is followed until its budget is spent", .timeLimit(.minutes(1)))
 struct PendingFollowTests {
     @Test("a list that is not pending is done, whatever the polls")
     func notPending() {

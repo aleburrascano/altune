@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("Save all offers the unsaved tracks not already being saved")
+@Suite("Save all offers the unsaved tracks not already being saved", .timeLimit(.minutes(1)))
 struct SaveAllOfferTests {
     @Test("a saved track and one being saved are not offered")
     func offered() {

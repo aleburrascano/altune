@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("A filter picks its kind's rows, says when it has none, and offers unreleased when found")
+@Suite(
+    "A filter picks its kind's rows, says when it has none, and offers unreleased when found",
+    .timeLimit(.minutes(1)))
 struct ResultsFilterRulesTests {
     private let hits = [Fixture.track("t1"), Fixture.album("a1"), Fixture.track("t2")]
 

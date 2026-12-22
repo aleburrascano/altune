@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("Each held page is read again with the request that first read it")
+@Suite("Each held page is read again with the request that first read it", .timeLimit(.minutes(1)))
 struct PageRequestTests {
     @Test("the first page is asked fresh, a later one continues from the pages before it")
     func requestForPage() {

@@ -1,7 +1,9 @@
 import AltuneSearch
 import Testing
 
-@Suite("A picked result knows its place, whether it was the top one, and its search")
+@Suite(
+    "A picked result knows its place, whether it was the top one, and its search",
+    .timeLimit(.minutes(1)))
 struct ResultPickTests {
     @Test("a pick takes its place among the hits, the top flag and the page's search id")
     func pick() {

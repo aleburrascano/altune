@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("The load more button says what it will do")
+@Suite("The load more button says what it will do", .timeLimit(.minutes(1)))
 struct MorePagesTests {
     @Test(
         "load more says load more, loading or retry",

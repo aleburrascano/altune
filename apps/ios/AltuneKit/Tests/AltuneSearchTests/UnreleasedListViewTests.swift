@@ -1,7 +1,9 @@
 import AltuneSearch
 import Testing
 
-@Suite("An artist's unreleased list shows loading, a failure, nothing, or its songs and count")
+@Suite(
+    "An artist's unreleased list shows loading, a failure, nothing, or its songs and count",
+    .timeLimit(.minutes(1)))
 struct UnreleasedListViewTests {
     private static let leak = UnreleasedRowValue(UnreleasedHit(identityKey: "leak", title: "Leak"))
 

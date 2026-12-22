@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("A wrong album report is offered for a track with an album and thanks once sent")
+@Suite(
+    "A wrong album report is offered for a track with an album and thanks once sent",
+    .timeLimit(.minutes(1)))
 struct WrongAlbumStateTests {
     @Test("only an idle report can be sent, and a sent one says thanks")
     func states() {

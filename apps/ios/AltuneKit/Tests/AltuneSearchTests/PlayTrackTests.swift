@@ -1,7 +1,7 @@
 import AltuneSearch
 import Testing
 
-@Suite("A track played from search keeps the search it was found in")
+@Suite("A track played from search keeps the search it was found in", .timeLimit(.minutes(1)))
 struct PlayTrackTests {
     private func track(searchID: SearchID?) -> PlayTrack {
         PlayTrack(

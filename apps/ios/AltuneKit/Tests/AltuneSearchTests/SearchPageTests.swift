@@ -1,7 +1,9 @@
 import AltuneSearch
 import Testing
 
-@Suite("A page without sections or a top result shows its results as a plain list")
+@Suite(
+    "A page without sections or a top result shows its results as a plain list",
+    .timeLimit(.minutes(1)))
 struct SearchPageTests {
     @Test("only a page with no sections and no top result shows plain results")
     func plainResults() {

@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("The unreleased results say looking, unavailable or empty, or show a preview or all")
+@Suite(
+    "The unreleased results say looking, unavailable or empty, or show a preview or all",
+    .timeLimit(.minutes(1)))
 struct UnreleasedResultsContentTests {
     private let songs = (1...4).map {
         UnreleasedHit(identityKey: IdentityKey("u\($0)"), title: "U\($0)")

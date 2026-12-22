@@ -2,7 +2,7 @@ import AltuneSearch
 import AltuneShared
 import Testing
 
-@Suite("A failed add is sorted into what the add event reports")
+@Suite("A failed add is sorted into what the add event reports", .timeLimit(.minutes(1)))
 struct AddFailureTests {
     @Test(
         "each request failure becomes network, rejected, cancelled or server",

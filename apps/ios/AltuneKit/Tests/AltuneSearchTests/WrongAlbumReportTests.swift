@@ -2,7 +2,7 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite("A wrong album report names the hit's first source")
+@Suite("A wrong album report names the hit's first source", .timeLimit(.minutes(1)))
 struct WrongAlbumReportTests {
     @Test("a report takes the kind, the first source and the signature of the hit")
     func fromHit() {

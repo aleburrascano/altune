@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("A failure is worded with its reason, and a cancelled one says nothing")
+@Suite(
+    "A failure is worded with its reason, and a cancelled one says nothing", .timeLimit(.minutes(1))
+)
 struct FailureMessageTests {
     @Test("a failure is worded with its reason")
     func worded() {

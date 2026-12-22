@@ -2,7 +2,8 @@ import AltuneSearch
 import AltuneStrings
 import Testing
 
-@Suite("The album buttons say what they do, and offer only what can be done")
+@Suite(
+    "The album buttons say what they do, and offer only what can be done", .timeLimit(.minutes(1)))
 struct AlbumButtonsTests {
     @Test("an album with playable tracks plays them all, one without says to save first")
     func play() {

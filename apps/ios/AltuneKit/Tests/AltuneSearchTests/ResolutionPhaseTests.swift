@@ -3,7 +3,7 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("A detail page's hit is looked up, found, missing or failed")
+@Suite("A detail page's hit is looked up, found, missing or failed", .timeLimit(.minutes(1)))
 struct ResolutionPhaseTests {
     private let track = Fixture.track("t1")
 

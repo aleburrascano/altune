@@ -3,7 +3,9 @@ import AltuneShared
 import AltuneStrings
 import Testing
 
-@Suite("Recent searches say loading, failed or how to start, or list the searches")
+@Suite(
+    "Recent searches say loading, failed or how to start, or list the searches",
+    .timeLimit(.minutes(1)))
 struct RecentListTests {
     @Test("loading and a failure are worded, no searches invite a first one")
     func states() {
