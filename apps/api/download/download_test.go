@@ -2478,26 +2478,23 @@ func TestJourney_AReacquireOfAReadyTrackTheLibraryNeverReadsGivesUpAfterItsLastR
 	})
 }
 
-type libraryLosingTheFirstRefusal struct {
+type libraryDeletingTheTrackItRefuses struct {
 	libraryThatCannotRead
-	lost bool
+	deleteTrack func(ids.TrackId)
 }
 
-func (l *libraryLosingTheFirstRefusal) Refuse(ctx context.Context, claim core.TrackClaim) error {
-	l.mu.Lock()
-	first := !l.lost
-	l.lost = true
-	l.mu.Unlock()
-	if first {
-		return fmt.Errorf("a newer claim holds the track: %w", core.ErrLeaseLost)
+func (l *libraryDeletingTheTrackItRefuses) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	l.deleteTrack(claim.TrackID)
+	if err := l.TrackLibrary.Refuse(ctx, claim); err != nil {
+		return fmt.Errorf("refuse a track deleted under the claim: %w", err)
 	}
-	return l.TrackLibrary.Refuse(ctx, claim)
+	return nil
 }
 
 func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := unopenedDoor()
-		library := &libraryLosingTheFirstRefusal{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}}
+		library := &libraryDeletingTheTrackItRefuses{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}, deleteTrack: d.library.DeleteTrack}
 		deps := d.deps(download.Settings{}, fixtureTiers())
 		deps.Library = library
 		d.start(t, deps)
@@ -2509,10 +2506,12 @@ func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGive
 
 		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire}
 		lost := download.JobRecord{State: core.JobCancelled, Kind: core.JobKindAcquire, Reason: "lease_lost"}
-		gaveUp := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire}
-		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(lost, 3), runOf(retrying, 4), runOf(retrying, 5), runOf(gaveUp, 6))
-		if n := strings.Count(logs.String(), `"msg":"background acquisition gave up after its last run"`); n != 1 {
-			t.Errorf("logged giving up %d times, want once, for the run whose refusal was written", n)
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(lost, 3))
+		if n := strings.Count(logs.String(), "background acquisition gave up"); n != 0 {
+			t.Errorf("logged giving up %d times, want none: the refusal found the track gone, so nothing was given up", n)
+		}
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none for a track deleted under the run", told)
 		}
 	})
 }
