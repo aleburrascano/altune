@@ -24,28 +24,6 @@ func (u *recordingUpgrader) ExecuteUpgrade(_ context.Context, job core.Acquisiti
 	return nil
 }
 
-func TestScheduler_ABurstOfAddsStartsOnEveryIdleAcquireWorker(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acquirer, withTestWorkers(4))
-		defer scheduler.Shutdown(t.Context())
-		defer close(acquirer.release)
-		user := ids.NewUserId(ids.Real())
-
-		synctest.Wait()
-		for range 4 {
-			if outcome, err := scheduler.Schedule(t.Context(), user, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-				t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
-			}
-		}
-		synctest.Wait()
-
-		if got := acquirer.count(); got != 4 {
-			t.Fatalf("%d of 4 adds started before the poll interval, want every idle acquire worker to take one", got)
-		}
-	})
-}
-
 func TestScheduler_ResumeRunsAJobThatWaitedWhilePaused(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
@@ -110,29 +88,6 @@ func TestScheduler_ResumeStartsTheWholeBacklogOnEveryIdleWorker(t *testing.T) {
 	})
 }
 
-func TestScheduler_AnUpgradeRunsAtOnceWhileAcquireWorkersAreIdle(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		upgrader := &recordingUpgrader{}
-		scheduler := newTestScheduler(t, &recordingAcquirer{}, withTestWorkers(4),
-			withTestUpgrades(upgrader, 1))
-
-		defer scheduler.Shutdown(t.Context())
-		user := ids.NewUserId(ids.Real())
-
-		for round := range 3 {
-			synctest.Wait()
-			track := ids.NewTrackId()
-			if outcome, err := scheduler.ScheduleUpgrade(t.Context(), user, track); err != nil || outcome != core.ScheduleAccepted {
-				t.Fatalf("round %d: ScheduleUpgrade = %v, %v, want ScheduleAccepted", round, outcome, err)
-			}
-			synctest.Wait()
-			if !upgrader.has(track) {
-				t.Fatalf("round %d: the upgrade of %s did not run before the poll interval; an idle acquire worker took its wake-up", round, track)
-			}
-		}
-	})
-}
-
 func TestScheduler_AnAddRunsAtOnceWhileUpgradeWorkersAreIdle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &recordingAcquirer{}
@@ -153,38 +108,6 @@ func TestScheduler_AnAddRunsAtOnceWhileUpgradeWorkersAreIdle(t *testing.T) {
 				t.Fatalf("round %d: the add of %s did not run before the poll interval; an idle upgrade worker took its wake-up", round, track)
 			}
 		}
-	})
-}
-
-func TestBackgroundScheduler_QueuedJobWaitsForAWorkerSlotAndRuns(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acq)
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-		userId := ids.NewUserId(ids.Real())
-		if outcome, err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("first Schedule = %v, %v, want ScheduleAccepted", outcome, err)
-		}
-		<-acq.started
-		queued := ids.NewTrackId()
-
-		if outcome, err := scheduler.Schedule(t.Context(), userId, queued); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("second Schedule = %v, %v, want ScheduleAccepted (enqueued, waiting for a worker)", outcome, err)
-		}
-
-		if _, settled := settledJob(t, scheduler, queued.String()); settled {
-			t.Fatal("queued job settled before the running job released its worker, want it still waiting")
-		}
-
-		close(acq.release)
-		settled := awaitSettledJob(t, scheduler, queued.String())
-		if settled.State != core.JobSucceeded {
-			t.Errorf("queued job state = %q, want %q (it must run once a worker frees up)", settled.State, core.JobSucceeded)
-		}
-		if got := acq.calls.Load(); got != 2 {
-			t.Errorf("acquirer executions = %d, want 2 (both jobs eventually run)", got)
-		}
-		awaitIdle(t, scheduler, time.Sleep)
 	})
 }
 

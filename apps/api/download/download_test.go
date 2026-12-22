@@ -1777,7 +1777,12 @@ func TestJourney_AnAcquiredTrackTellsTheUserItStartedEachStageInOrderAndThatItCo
 				told = append(told, string(payload.EventType()))
 			}
 		}
-		want := []string{"track_acquisition_started", "search", "select", "download", "tag", "store", "update_track", "track_acquisition_completed"}
+		want := []string{
+			"track_acquisition_started",
+			string(events.StageSearch), string(events.StageSelect), string(events.StageDownload),
+			string(events.StageTag), string(events.StageStore), string(events.StageUpdateTrack),
+			"track_acquisition_completed",
+		}
 		if !slices.Equal(told, want) {
 			t.Errorf("the user was told %v, want %v", told, want)
 		}
@@ -2277,16 +2282,17 @@ func TestJourney_ASecondScheduleWhileTheTrackRunsIsAcceptedAndRunsNothingMoreOnc
 	})
 }
 
-func TestJourney_NoMoreTracksRunAtOnceThanThereAreWorkersAndTheRestWait(t *testing.T) {
+func TestJourney_ABurstStartsATrackOnEveryIdleWorkerAtOnceAndTheRestWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
-		d := newDoor(t, download.Settings{AcquisitionConcurrency: 2}, only(source))
+		d := newDoor(t, download.Settings{AcquisitionConcurrency: 4}, only(source))
 		var releases []func()
 		var tracks []ids.TrackId
-		for _, title := range []string{"One", "Two", "Three"} {
+		for _, title := range []string{"One", "Two", "Three", "Four", "Five"} {
 			releases = append(releases, source.holdFind(title))
 			tracks = append(tracks, d.seedTitled(title))
 		}
+		synctest.Wait()
 
 		for _, id := range tracks {
 			d.schedule(t, id)
@@ -2294,8 +2300,8 @@ func TestJourney_NoMoreTracksRunAtOnceThanThereAreWorkersAndTheRestWait(t *testi
 		synctest.Wait()
 
 		status := d.module.Status(t.Context())
-		if len(source.askedFor()) != 2 || status.InFlight != 2 || status.QueueDepth != 1 {
-			t.Errorf("searches %v, %d in flight and a queue of %d, want two running and one waiting", source.askedFor(), status.InFlight, status.QueueDepth)
+		if len(source.askedFor()) != 4 || status.InFlight != 4 || status.QueueDepth != 1 {
+			t.Errorf("searches %v, %d in flight and a queue of %d, want four running at once and one waiting", source.askedFor(), status.InFlight, status.QueueDepth)
 		}
 		for _, release := range releases {
 			release()
@@ -2409,10 +2415,21 @@ func newDoorRecordingOutcomes(t *testing.T, cfg download.Settings, sources downl
 	return d, outcomes
 }
 
+type fetchBrokenFor struct {
+	downloadtest.AudioSource
+	title string
+}
+
+func (s fetchBrokenFor) Fetch(ctx context.Context, candidate downloadtest.AudioCandidate, outDir string) (downloadtest.FetchedAudio, error) {
+	if candidate.Title == s.title {
+		return downloadtest.FetchedAudio{}, errors.New("fetch failed")
+	}
+	return s.AudioSource.Fetch(ctx, candidate, outDir)
+}
+
 func TestJourney_EveryFinishedJobRecordsOneOutcomeNamingTheSourceHostOnlyWhenAFileWasKept(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		source := newHeldSource()
-		source.failFinds(errors.New("yt-dlp search: output parsed to nothing"))
+		source := fetchBrokenFor{AudioSource: downloadtest.NewArtTrackSource(downloadtest.Clip), title: "Broken Song"}
 		d, outcomes := newDoorRecordingOutcomes(t, download.Settings{}, only(source))
 		failed, kept := d.seedTitled("Broken Song"), d.seed(core.TrackPending)
 

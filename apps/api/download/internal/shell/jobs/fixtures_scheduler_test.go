@@ -183,10 +183,6 @@ func withTestToolsPresent(v core.Verification) schedulerPortsOption {
 	return func(wiring *jobs.SchedulerPorts) { wiring.Verification = v }
 }
 
-func withTestTimeout(timeout clock.TimeoutFunc) schedulerPortsOption {
-	return func(wiring *jobs.SchedulerPorts) { wiring.Timeout = timeout }
-}
-
 func withTestUnit(unit random.Unit) schedulerPortsOption {
 	return func(wiring *jobs.SchedulerPorts) { wiring.Unit = unit }
 }
