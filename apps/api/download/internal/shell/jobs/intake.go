@@ -125,6 +125,7 @@ func (s *intake) rememberUser(trackId ids.TrackId, userId ids.UserId) {
 }
 
 func (s *intake) finishEnqueue(ctx context.Context, trackId ids.TrackId, kind core.JobKind) {
+	s.pending.accepted(trackId.String(), kind)
 	if s.gate.closed.Load() {
 		s.pending.untrack(trackId.String())
 	}

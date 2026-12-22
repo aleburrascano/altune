@@ -2549,6 +2549,37 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 	})
 }
 
+func TestJourney_AReplaceWaitingForAWorkerStaysPendingAfterTheUpgradeItTookOverEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		releaseBlocker := source.holdFind("Blocker")
+		releaseUpgrade := source.holdFetch("Fixture Song")
+		cfg := upgradesOn()
+		cfg.AcquisitionConcurrency, cfg.AcquisitionDownloadConcurrency = 1, 3
+		d := newDoor(t, cfg, only(source))
+		blocker := d.seedTitled("Blocker")
+		id := d.seedReady(t, core.GradeF)
+		d.schedule(t, blocker)
+		synctest.Wait()
+		d.pickForUpgrade(t, id, core.GradeF)
+		synctest.Wait()
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire during an upgrade = %d, want %d", code, http.StatusAccepted)
+		}
+		releaseUpgrade()
+		synctest.Wait()
+		d.wantPending(t, 2, "after the upgrade ended with the blocker running and the replace queued")
+		releaseBlocker()
+		synctest.Wait()
+
+		d.wantPending(t, 0, "after the blocker and the replace ended")
+		d.endedAs(t, id,
+			download.JobRecord{State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindUpgrade, Run: 1},
+			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindReplace, Run: 1})
+	})
+}
+
 func bothFirst() downloadtest.SourceOrder {
 	return downloadtest.SourceOrder{First: []downloadtest.AudioSource{downloadtest.NewArtTrackSource(downloadtest.Clip), downloadtest.NewUploadSource(downloadtest.Clip)}}
 }
