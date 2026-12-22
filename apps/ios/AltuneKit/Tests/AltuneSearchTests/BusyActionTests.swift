@@ -16,6 +16,12 @@ private func isUnreleased(_ call: FakeDetailServer.Call) -> Bool {
     return false
 }
 
+@Sendable private func isFavoriteChange(_ call: FakeFavoritesServer.Call) -> Bool {
+    if case .add = call { return true }
+    if case .remove = call { return true }
+    return false
+}
+
 @MainActor
 @Suite(
     "An action is busy while its write and read run, and a second press sends nothing",
@@ -82,5 +88,69 @@ struct BusyActionTests {
 
         #expect(loading)
         #expect(await rig.detail.log.count(matching: isUnreleased) == 3)
+    }
+
+    @Test("a second heart tap while the first one's write is sent sends nothing")
+    func heartTapOnce() async throws {
+        let rows = rig.rowActions()
+        let hit = Fixture.track("t1")
+        await ended { await rows.loadFavorites() }
+        let gate = Gate()
+        await rig.favorites.holdChanges(behind: gate)
+
+        let first = Task { await rows.toggleFavorite(hit) }
+        try await rig.favorites.log.waitForCalls(1, matching: isFavoriteChange)
+        let done = Done()
+        let second = Task {
+            await rows.toggleFavorite(hit)
+            done.isSet = true
+        }
+        var returnedAtOnce = true
+        do {
+            try await eventually { done.isSet }
+        } catch {
+            returnedAtOnce = false
+        }
+        await gate.open()
+        await first.finished()
+        await second.finished()
+
+        #expect(returnedAtOnce)
+        #expect(await rig.favorites.log.count(matching: isFavoriteChange) == 1)
+    }
+
+    @Test("a second removal of a favourite while the first is sent sends nothing")
+    func removalOnce() async throws {
+        await rig.favorites.holding([
+            FakeFavoritesServer.entry(
+                FavoriteRef(
+                    kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil,
+                    section: .track))
+        ])
+        let model = rig.feature.makeFavoritesModel()
+        await model.load()
+        let listed = try #require(model.state.value?.groups.flatMap(\.entries).first)
+        let gate = Gate()
+        await rig.favorites.holdChanges(behind: gate)
+
+        let first = Task { await model.remove(listed) }
+        try await rig.favorites.log.waitForCalls(1, matching: isFavoriteChange)
+        let done = Done()
+        let second = Task {
+            await model.remove(listed)
+            done.isSet = true
+        }
+        var returnedAtOnce = true
+        do {
+            try await eventually { done.isSet }
+        } catch {
+            returnedAtOnce = false
+        }
+        await gate.open()
+        await first.finished()
+        await second.finished()
+
+        #expect(returnedAtOnce)
+        #expect(await rig.favorites.log.count(matching: isFavoriteChange) == 1)
     }
 }
