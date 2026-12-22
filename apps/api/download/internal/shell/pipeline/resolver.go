@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/recording"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -9,9 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
-	"slices"
-	"strings"
 )
 
 const resolveLimit = 10
@@ -102,17 +100,9 @@ func (r *IdentityResolver) pinnedIdentity(ctx context.Context, pin core.MBID) co
 	if !found {
 		return core.ResolvedRecording{MBID: pin, MBIDs: []core.MBID{pin}}
 	}
-	identity := pinned(pin, facts)
+	identity := recording.Pinned(pin, facts)
 	if identity.ISRC != "" {
-		identity.MBIDs = referenceSet(pin, r.isrcRecordings(ctx, identity.ISRC))
-	}
-	return identity
-}
-
-func pinned(pin core.MBID, facts core.RecordingFacts) core.ResolvedRecording {
-	identity := core.ResolvedRecording{MBID: pin, MBIDs: []core.MBID{pin}, Duration: facts.Duration}
-	if len(facts.ISRCs) == 1 {
-		identity.ISRC = facts.ISRCs[0]
+		identity.MBIDs = recording.ReferenceSet(pin, r.isrcRecordings(ctx, identity.ISRC))
 	}
 	return identity
 }
@@ -132,77 +122,22 @@ func (r *IdentityResolver) pinnedFacts(ctx context.Context, pin core.MBID) (core
 func (r *IdentityResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, searched core.ResolvedRecording) core.ResolvedRecording {
 	isrc := core.ISRC(q.ISRC)
 	registered := r.isrcRecordings(ctx, isrc)
-	anchored := anchor(isrcFacts{Searched: searched, CatalogLength: music.KnownTrackLength(q.DurationSeconds), ISRC: isrc, Registered: registered})
+	anchored := recording.Anchor(recording.ISRCFacts{Searched: searched, CatalogLength: music.KnownTrackLength(q.DurationSeconds), ISRC: isrc, Registered: registered})
 	switch anchored.Outcome {
-	case anchorConfirmed:
+	case recording.AnchorConfirmed:
 		if anchored.CatalogLengthConflict {
 			slog.InfoContext(ctx, "acquisition.catalog_length_conflict",
 				"isrc", q.ISRC, "mbid", searched.MBID,
 				"catalog_seconds", q.DurationSeconds, "reference_seconds", searched.Duration.Seconds())
 		}
-	case anchorAmbiguous:
+	case recording.AnchorAmbiguous:
 		slog.InfoContext(ctx, "acquisition.isrc_anchor_ambiguous",
 			"isrc", q.ISRC, "search_mbid", searched.MBID, "isrc_recordings", len(registered))
-	case anchorAdopted:
+	case recording.AnchorAdopted:
 		logAnchoredToISRC(ctx, isrc, searched.MBID, anchored.Identity.MBID)
-	case anchorNoRecordings:
+	case recording.AnchorNoRecordings:
 	}
 	return anchored.Identity
-}
-
-type isrcFacts struct {
-	Searched      core.ResolvedRecording
-	CatalogLength music.TrackLength
-	ISRC          core.ISRC
-	Registered    []core.ISRCRecording
-}
-
-type anchorOutcome int
-
-const (
-	anchorNoRecordings anchorOutcome = iota
-	anchorConfirmed
-	anchorAmbiguous
-	anchorAdopted
-)
-
-type anchoring struct {
-	Identity              core.ResolvedRecording
-	Outcome               anchorOutcome
-	CatalogLengthConflict bool
-}
-
-func anchor(f isrcFacts) anchoring {
-	identity := f.Searched
-	lengthDisagrees := durationDisagrees(f.CatalogLength, identity.Duration)
-	identity.ReferenceDoubted = lengthDisagrees
-	if len(f.Registered) == 0 {
-		return anchoring{Identity: withReferenceSet(identity, identity.MBID, nil), Outcome: anchorNoRecordings}
-	}
-	if !isrcRegistersMBID(f.Registered, identity.MBID) {
-		return anchorToMismatchedISRC(f, identity)
-	}
-	identity.ReferenceDoubted = false
-	return anchoring{Identity: withReferenceSet(identity, identity.MBID, f.Registered), Outcome: anchorConfirmed, CatalogLengthConflict: lengthDisagrees}
-}
-
-func anchorToMismatchedISRC(f isrcFacts, identity core.ResolvedRecording) anchoring {
-	identity.ReferenceDoubted = identity.ReferenceDoubted || identity.MBID != ""
-	chosen, ok := closestRecording(f.Registered, expectedLength(f.CatalogLength, identity.Duration))
-	if !ok {
-		return anchoring{Identity: withReferenceSet(identity, identity.MBID, f.Registered), Outcome: anchorAmbiguous}
-	}
-	anchored := adoptRecording(identity, f.ISRC, chosen)
-	return anchoring{Identity: withReferenceSet(anchored, anchored.MBID, f.Registered), Outcome: anchorAdopted}
-}
-
-func isrcRegistersMBID(recordings []core.ISRCRecording, mbid core.MBID) bool {
-	for _, rec := range recordings {
-		if rec.MBID == mbid {
-			return true
-		}
-	}
-	return false
 }
 
 func logAnchoredToISRC(ctx context.Context, isrc core.ISRC, searchMBID, isrcMBID core.MBID) {
@@ -212,39 +147,6 @@ func logAnchoredToISRC(ctx context.Context, isrc core.ISRC, searchMBID, isrcMBID
 		slog.InfoContext(ctx, "acquisition.reference_doubted",
 			"search_mbid", searchMBID, "anchored_mbid", isrcMBID, "isrc", isrc)
 	}
-}
-
-func withReferenceSet(identity core.ResolvedRecording, mbid core.MBID, recordings []core.ISRCRecording) core.ResolvedRecording {
-	identity.MBIDs = referenceSet(mbid, recordings)
-	return identity
-}
-
-func expectedLength(queried, searched music.TrackLength) music.TrackLength {
-	if queried.Known() {
-		return queried
-	}
-	return searched
-}
-
-func durationDisagrees(want, got music.TrackLength) bool {
-	return want.Known() && got.Known() && !want.SameRecording(got)
-}
-
-func referenceSet(mbid core.MBID, recordings []core.ISRCRecording) []core.MBID {
-	seen := make(map[core.MBID]bool, len(recordings)+1)
-	var set []core.MBID
-	add := func(id core.MBID) {
-		if id == "" || seen[id] {
-			return
-		}
-		seen[id] = true
-		set = append(set, id)
-	}
-	add(mbid)
-	for _, rec := range recordings {
-		add(rec.MBID)
-	}
-	return set
 }
 
 func (r *IdentityResolver) isrcRecordings(ctx context.Context, isrc core.ISRC) []core.ISRCRecording {
@@ -259,37 +161,6 @@ func (r *IdentityResolver) isrcRecordings(ctx context.Context, isrc core.ISRC) [
 	return recordings
 }
 
-func adoptRecording(identity core.ResolvedRecording, isrc core.ISRC, chosen core.ISRCRecording) core.ResolvedRecording {
-	identity.MBID = chosen.MBID
-	if identity.ISRC == "" {
-		identity.ISRC = isrc
-	}
-	if chosen.Duration.Known() {
-		identity.Duration = chosen.Duration
-	}
-	return identity
-}
-
-func closestRecording(recordings []core.ISRCRecording, want music.TrackLength) (core.ISRCRecording, bool) {
-	if len(recordings) == 1 {
-		return recordings[0], true
-	}
-	if !want.Known() {
-		return core.ISRCRecording{}, false
-	}
-	var best core.ISRCRecording
-	bestGap := math.Inf(1)
-	for _, rec := range recordings {
-		if !rec.Duration.Known() {
-			continue
-		}
-		if gap := math.Abs(rec.Duration.Seconds() - want.Seconds()); gap < bestGap {
-			best, bestGap = rec, gap
-		}
-	}
-	return best, best.MBID != ""
-}
-
 func (r *IdentityResolver) resolveFromSearch(ctx context.Context, q music.RecordingIdentity) (core.ResolvedRecording, error) {
 	if q.Title == "" || q.Artist == "" {
 		return core.ResolvedRecording{}, nil
@@ -298,15 +169,7 @@ func (r *IdentityResolver) resolveFromSearch(ctx context.Context, q music.Record
 	if err != nil || len(results) == 0 {
 		return core.ResolvedRecording{}, err
 	}
-	return fromSearch(results, q), nil
-}
-
-func fromSearch(results []music.RecordingIdentity, q music.RecordingIdentity) core.ResolvedRecording {
-	best, ok := pickRecording(results, q)
-	if !ok {
-		return core.ResolvedRecording{}
-	}
-	return toIdentity(best)
+	return recording.FromSearch(results, q), nil
 }
 
 func (r *IdentityResolver) searchTracks(ctx context.Context, q music.RecordingIdentity) ([]music.RecordingIdentity, error) {
@@ -315,72 +178,4 @@ func (r *IdentityResolver) searchTracks(ctx context.Context, q music.RecordingId
 		return nil, fmt.Errorf("resolve recording: %w", err)
 	}
 	return results, nil
-}
-
-func pickByISRC(results []music.RecordingIdentity, isrc core.ISRC) (music.RecordingIdentity, bool) {
-	if isrc == "" {
-		return music.RecordingIdentity{}, false
-	}
-	for _, res := range results {
-		if strings.EqualFold(res.ISRC, string(isrc)) {
-			return res, true
-		}
-	}
-	return music.RecordingIdentity{}, false
-}
-
-func pickRecording(results []music.RecordingIdentity, q music.RecordingIdentity) (music.RecordingIdentity, bool) {
-	if res, ok := pickByISRC(results, core.ISRC(q.ISRC)); ok {
-		return res, true
-	}
-	wantTitle := music.NormalizeForMatch(q.Title)
-	wantArtist := music.NormalizeForMatch(q.Artist)
-	wantLabels := music.RecordingLabels(q.Title)
-	var best music.RecordingIdentity
-	bestAgreement := -1
-	for _, res := range results {
-		if music.NormalizeForMatch(res.Title) != wantTitle || !slices.Equal(music.RecordingLabels(res.Title), wantLabels) {
-			continue
-		}
-		if wantArtist != "" && music.NormalizeForMatch(res.Artist) != wantArtist {
-			continue
-		}
-		if agreed := agreement(res, q); agreed > bestAgreement {
-			best, bestAgreement = res, agreed
-		}
-	}
-	return best, bestAgreement >= 0
-}
-
-func agreement(res, q music.RecordingIdentity) int {
-	score := 0
-	if album := music.NormalizeForMatch(q.Album); album != "" && music.NormalizeForMatch(res.Album) == album {
-		score += 4
-	}
-	if q.Explicit != nil && res.Explicit != nil && *q.Explicit == *res.Explicit {
-		score += 2
-	}
-	if q.Year != 0 && res.Year == q.Year {
-		score++
-	}
-	if q.Position.Track != 0 && res.Position.Track == q.Position.Track {
-		score++
-	}
-	return score
-}
-
-func toIdentity(res music.RecordingIdentity) core.ResolvedRecording {
-	identity := core.ResolvedRecording{
-		ISRC:     core.ISRC(res.ISRC),
-		MBID:     core.MBID(res.RecordingMBID),
-		Duration: music.KnownTrackLength(res.DurationSeconds),
-	}
-	for _, src := range res.Sources {
-		if src.ExternalID != "" {
-			identity.Sources = append(identity.Sources, core.ProviderRef{
-				Provider: core.RecordingProvider(src.Provider), ExternalID: core.ExternalID(src.ExternalID), URL: src.URL,
-			})
-		}
-	}
-	return identity
 }
