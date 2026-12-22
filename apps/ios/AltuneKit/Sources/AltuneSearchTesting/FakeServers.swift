@@ -141,6 +141,7 @@ package actor FakeDetailServer: DetailServer {
     private var unreleasedWhenAsked: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
     private var wrongAlbumGate: Gate?
     private var albumTracksGate: Gate?
+    private var libraryGate: Gate?
     private var unreleasedGate: (query: String, gate: Gate)?
     private var unreleasedHoldsCancelled = false
 
@@ -157,6 +158,7 @@ package actor FakeDetailServer: DetailServer {
     package func holdWrongAlbum(behind gate: Gate) { wrongAlbumGate = gate }
 
     package func holdAlbumTracks(behind gate: Gate) { albumTracksGate = gate }
+    package func holdLibrary(behind gate: Gate) { libraryGate = gate }
 
     package func holdUnreleased(
         matching query: String, behind gate: Gate, evenIfCancelled: Bool = false
@@ -254,6 +256,7 @@ package actor FakeDetailServer: DetailServer {
         _ page: LibraryPageRequest
     ) async throws(RequestFailure) -> LibraryTrackPage {
         await log.record(.library(filter))
+        await libraryGate?.pass()
         let library = try libraryReply.get()
         let start = min(page.offset, library.items.count)
         let end = min(start + page.limit, library.items.count)

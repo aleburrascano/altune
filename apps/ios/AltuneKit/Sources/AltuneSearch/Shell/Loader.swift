@@ -81,15 +81,20 @@ public final class Loader<Value: Sendable> {
     }
 
     private func readMore(_ asked: ReadAsked) async {
-        guard let shown = state.value else { return }
         do throws(RequestFailure) {
-            guard let value = try await fetchMore(shown) else { return }
+            let value = try await nextPage()
+            more = .idle
+            guard let value else { return }
             state = .loaded(value)
             onRead?(value, asked)
-            more = .idle
         } catch {
             more = more.after(error)
         }
+    }
+
+    private func nextPage() async throws(RequestFailure) -> Value? {
+        guard let shown = state.value else { return nil }
+        return try await fetchMore(shown)
     }
 }
 

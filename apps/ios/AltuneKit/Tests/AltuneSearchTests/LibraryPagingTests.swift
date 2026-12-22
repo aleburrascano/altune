@@ -107,6 +107,34 @@ struct LibraryPagingTests {
         #expect(seen.reports.isEmpty)
     }
 
+    @Test("load more asked behind a look again that leaves no next page ends idle, not loading")
+    func loadMoreAfterLastPage() async throws {
+        let album = Fixture.album("a1")
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(
+            library: .success(LibraryTrackPage(items: Self.tracks(150), total: 150)))
+        let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        await model.load()
+        let library = try #require(model.library)
+        let gate = Gate()
+        await rig.detail.holdLibrary(behind: gate)
+        await rig.detail.set(
+            library: .success(LibraryTrackPage(items: Self.tracks(100), total: 100)))
+        let asked = await rig.detail.log.calls.count
+
+        let looking = Task { await library.refresh() }
+        try await rig.detail.log.waitForCalls(asked + 1)
+        let loading = Task { await library.loadMore() }
+        try await eventually { library.waitingReads == 1 }
+        await gate.open()
+        await ended(looking)
+        await ended(loading)
+
+        #expect(library.more == .idle)
+        #expect(!library.showsLoadMore)
+        #expect(library.value?.items.count == 100)
+    }
+
     private static func tracks(_ count: Int) -> [LibraryTrack] {
         (0..<count).map {
             LibraryTrack(
