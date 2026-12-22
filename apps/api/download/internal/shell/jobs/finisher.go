@@ -103,6 +103,9 @@ func (f *jobFinisher) classifyJob(ctx context.Context, end jobEnd) jobCompletion
 	case errors.Is(err, pipeline.ErrAcquisitionRetryable) && end.lastRun:
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobFailed, reason: reason, level: slog.LevelError, message: "background acquisition gave up after its last run", attrs: []any{logging.KeyError, reason}}
+	case errors.Is(err, pipeline.ErrLibraryUnavailable):
+		reason := redact.LogError(err)
+		return jobCompletion{state: core.JobRetrying, reason: reason, level: slog.LevelWarn, message: "background acquisition released: the library could not read or write the track", attrs: []any{logging.KeyError, reason}}
 	case errors.Is(err, pipeline.ErrAcquisitionRetryable):
 		reason := redact.LogError(err)
 		return jobCompletion{state: core.JobRetrying, reason: reason, level: slog.LevelInfo, message: "background acquisition will retry", attrs: []any{"reason", reason}}

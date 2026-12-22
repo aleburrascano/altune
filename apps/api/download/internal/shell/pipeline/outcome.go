@@ -98,7 +98,7 @@ func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *
 	case failLeaseLost:
 		return errors.Join(err, core.ErrLeaseLost)
 	case failNotPersisted:
-		return fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
+		return fmt.Errorf("%w: %w: %w", ErrAcquisitionRetryable, ErrLibraryUnavailable, err)
 	case failPersisted, failAlreadySettled:
 	}
 	o.events.Publish(settleCtx, userId, events.TrackAcquisitionFailed{
@@ -174,7 +174,7 @@ func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJ
 	defer cancel()
 	switch o.failTrack(settleCtx, job, string(music.FailureAcquisitionRefused)) {
 	case failNotPersisted:
-		return fmt.Errorf("%w: the refusal was not written", ErrAcquisitionRetryable)
+		return fmt.Errorf("%w: %w: the refusal was not written", ErrAcquisitionRetryable, ErrLibraryUnavailable)
 	case failAlreadySettled, failLeaseLost:
 		return nil
 	case failPersisted:

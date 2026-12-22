@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -2153,9 +2154,18 @@ func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *test
 		deps.Library = &libraryFailingAReadOnce{TrackLibrary: d.library}
 		d.start(t, deps)
 		id := d.seed(core.TrackPending)
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
 
 		d.schedule(t, id)
 		synctest.Wait()
+
+		released := downloadtest.FindLogRecord(t, logs, "background acquisition released: the library could not read or write the track")
+		if released["level"] != slog.LevelWarn.String() {
+			t.Errorf("release logged at %v, want %v so an operator sees the library failing", released["level"], slog.LevelWarn)
+		}
+		if strings.Contains(logs.String(), `"level":"ERROR"`) {
+			t.Errorf("logs = %s, want no error line for a run that will be retried", logs.String())
+		}
 
 		if got := d.track(t, id); got.Status != core.TrackPending {
 			t.Errorf("track = %s, want it left pending until its next run", got.Status)
