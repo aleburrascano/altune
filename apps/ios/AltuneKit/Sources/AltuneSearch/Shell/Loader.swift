@@ -10,6 +10,7 @@ public final class Loader<Value: Sendable> {
     package private(set) var state: Load<Value> = .loading
     public private(set) var more = MorePages.idle
     @ObservationIgnored private let onRead: ReadSink
+    @ObservationIgnored private let hasNextPage: (Value) -> Bool
 
     @ObservationIgnored private let fetch:
         @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value
@@ -25,10 +26,12 @@ public final class Loader<Value: Sendable> {
         work: SearchWork,
         about: String?,
         onRead: @escaping ReadSink = { _, _ in },
+        hasNextPage: @escaping (Value) -> Bool = { _ in false },
         _ fetch: @escaping @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value,
         more fetchMore: @escaping NextRead = { _ in nil }
     ) {
         self.onRead = onRead
+        self.hasNextPage = hasNextPage
         self.signals = signals
         reads = ReadQueue(readClock: readClock)
         self.work = work
@@ -74,6 +77,7 @@ public final class Loader<Value: Sendable> {
         do throws(RequestFailure) {
             let value = try await fetch(state.value)
             state = .loaded(value)
+            more = more.after(reread: hasNextPage(value))
             onRead(value, asked)
             return nil
         } catch {
@@ -127,7 +131,7 @@ extension Loader where Value == LibraryTrackPage {
     ) -> Loader<LibraryTrackPage> {
         Loader(
             signals: signals, readClock: readClock, work: filter.refreshWork,
-            about: filter.subject
+            about: filter.subject, hasNextPage: \.hasMore
         ) { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
             try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))
         } more: { (shown: LibraryTrackPage) async throws(RequestFailure) -> LibraryTrackPage? in
