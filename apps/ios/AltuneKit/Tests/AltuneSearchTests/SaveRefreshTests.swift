@@ -53,7 +53,7 @@ struct SaveRefreshTests {
         try await rig.library.log.waitForCalls(1)
         await gate.open()
         await looking.finished()
-        await saving.value
+        await saving.finished()
         results.stopPolling()
 
         #expect(await offsets == [0, 0, 0])

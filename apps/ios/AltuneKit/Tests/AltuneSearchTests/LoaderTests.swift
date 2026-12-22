@@ -59,8 +59,8 @@ struct LoaderTests {
         let again = Task { await loader.refresh() }
         try await eventually { loader.waitingReads == 1 }
         loading.cancel()
-        await loading.value
-        let failure = await again.value
+        await loading.finished()
+        let failure = await again.finished()
 
         #expect(loader.state == .loaded("new"))
         #expect(failure == nil)
@@ -100,7 +100,7 @@ struct LoaderTests {
         let newer = Task { await loader.refresh() }
         await second.open()
         await first.open()
-        let failures = [await older.value, await newer.value]
+        let failures = [await older.finished(), await newer.finished()]
 
         #expect(loader.value == "new")
         #expect(failures == [nil, nil])
@@ -118,8 +118,8 @@ struct LoaderTests {
         try await reads.calls.waitForCalls(1)
         let again = Task { await loader.refresh() }
         await first.open()
-        await loading.value
-        let failure = await again.value
+        await loading.finished()
+        let failure = await again.finished()
 
         #expect(loader.state == .loaded("new"))
         #expect(failure == nil)

@@ -43,9 +43,9 @@ struct BusyActionTests {
         try await eventually { model.recent.waitingReads == 2 || model.recent.isClearing }
         await rig.search.onHistory { [] }
         await gate.open()
-        await reading.value
-        await first.value
-        await second.value
+        await reading.finished()
+        await first.finished()
+        await second.finished()
 
         #expect(busy)
         #expect(await rig.search.log.count(matching: { $0 == .clearHistory }) == 1)
@@ -76,8 +76,8 @@ struct BusyActionTests {
         let loading = model.view.isLoading
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
         await gate.open()
-        await background.value
-        await checking.value
+        await background.finished()
+        await checking.finished()
         model.stop()
 
         #expect(loading)

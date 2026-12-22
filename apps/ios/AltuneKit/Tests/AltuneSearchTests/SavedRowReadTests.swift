@@ -58,7 +58,7 @@ struct SavedRowReadTests {
         let during = try #require(model.rows.row(for: hit, at: 0).save)
         let couldSaveAgain = model.rows.canSave(hit)
         await gate.open()
-        await saving.value
+        await saving.finished()
         results.stopPolling()
 
         #expect(during.state == .saving)
@@ -118,7 +118,7 @@ struct SavedRowReadTests {
         let saving = Task { await model.rows.save(plain) }
         try await rig.library.log.waitForCalls(1)
         await gate.open()
-        await saving.value
+        await saving.finished()
         results.stopPolling()
 
         #expect(results.hits == [pending, saved])
@@ -142,7 +142,7 @@ struct SavedRowReadTests {
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let refreshing = Task { await results.refresh() }
         await gate.open()
-        await refreshing.value
+        await refreshing.finished()
         results.stopPolling()
 
         #expect(results.hits == [ready])
@@ -247,8 +247,8 @@ struct SavedRowReadTests {
         let saving = Task { await model.actions.save(model.actions.unreleasedRow(plain).saveHit) }
         try await rig.library.log.waitForCalls(1)
         await gate.open()
-        await checking.value
-        await saving.value
+        await checking.finished()
+        await saving.finished()
         model.stop()
 
         #expect(model.view.rows == [model.actions.unreleasedRow(owned)])

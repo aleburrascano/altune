@@ -50,8 +50,8 @@ struct ListReadOrderTests {
         try await eventually { model.rows.isSaving(tracks[0]) || !model.saver.isSaving }
         let second = Task { await model.saveAll() }
         await gate.open()
-        await first.value
-        await second.value
+        await first.finished()
+        await second.finished()
         model.stopPolling()
 
         #expect(await rig.library.log.calls.count == 2)
@@ -108,8 +108,8 @@ struct ListReadOrderTests {
         }
         try await eventually { model.resolution.waitingReads == 1 || done.isSet }
         await gate.open()
-        await pulling.value
-        await saving.value
+        await pulling.finished()
+        await saving.finished()
         model.stopPolling()
 
         #expect(model.resolution.hit == owned)
@@ -141,8 +141,8 @@ struct ListReadOrderTests {
         }
         try await eventually { model.recent.waitingReads == 1 || done.isSet }
         await gate.open()
-        await reading.value
-        await clearing.value
+        await reading.finished()
+        await clearing.finished()
 
         #expect(model.recent.entries == .loaded([]))
     }

@@ -63,8 +63,8 @@ struct ReadSweepTests {
         }
         try await eventually { model.waitingReads == 1 || done.isSet }
         await gate.open()
-        await pulling.value
-        await removing.value
+        await pulling.finished()
+        await removing.finished()
 
         #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["B"])
     }
@@ -117,8 +117,8 @@ struct ReadSweepTests {
                 return false
             })
         pulling.cancel()
-        await pulling.value
-        await saving.value
+        await pulling.finished()
+        await saving.finished()
         results.stopPolling()
 
         #expect(!model.rows.isSaving(track))

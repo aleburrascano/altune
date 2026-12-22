@@ -70,8 +70,8 @@ struct UnreleasedReadOrderTests {
         rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
         await model.settled()
         await gate.open()
-        await loading.value
-        await model.readsEnded()
+        await loading.finished()
+        await ended { await model.readsEnded() }
         model.stop()
 
         #expect(await unreleasedCalls() == 3)
@@ -105,8 +105,8 @@ struct UnreleasedReadOrderTests {
         rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
         try await eventually { model.pendingPolls == 1 }
         await gate.open()
-        await saving.value
-        await model.readsEnded()
+        await saving.finished()
+        await ended { await model.readsEnded() }
         model.stop()
 
         #expect(model.view.rows == [model.actions.unreleasedRow(owned)])

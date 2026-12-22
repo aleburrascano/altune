@@ -231,7 +231,7 @@ struct UnreleasedListModelTests {
         rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
         await model.settled()
         await gate.open()
-        await model.readsEnded()
+        await ended { await model.readsEnded() }
 
         #expect(model.query == "")
         #expect(model.view.rows.map(\.id) == ["all"])

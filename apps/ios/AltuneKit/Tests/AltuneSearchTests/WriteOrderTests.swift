@@ -43,8 +43,8 @@ struct WriteOrderTests {
         let saving = Task { await model.rows.save(track) }
         try await rig.library.log.waitForCalls(1)
         await gate.open()
-        await pulling.value
-        await saving.value
+        await pulling.finished()
+        await saving.finished()
         results.stopPolling()
 
         #expect(!model.rows.canSave(track))
@@ -70,8 +70,8 @@ struct WriteOrderTests {
                 return false
             })
         await gate.open()
-        await reading.value
-        await toggling.value
+        await reading.finished()
+        await toggling.finished()
 
         #expect(rows.isFavorite(hit))
     }
