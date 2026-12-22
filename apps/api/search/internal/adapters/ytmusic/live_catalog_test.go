@@ -1,0 +1,156 @@
+package ytmusic_test
+
+import (
+	"altune/api/search/internal/adapters/memory"
+	"altune/api/search/internal/adapters/ytmusic"
+	"altune/api/search/internal/contracttest"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/ports"
+	"altune/api/shared/clock"
+	"altune/api/shared/errtest"
+	"altune/api/shared/random"
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+)
+
+func liveCatalog(t *testing.T, transport http.RoundTripper) *ytmusic.LiveCatalog {
+	t.Helper()
+	catalog, err := ytmusic.NewLiveCatalog(transport, clock.Sleep, random.Real)
+	if err != nil {
+		t.Fatalf("NewLiveCatalog: %v", err)
+	}
+	return catalog
+}
+
+func askCatalog(t *testing.T, catalog *ytmusic.LiveCatalog, text string) (find.Answer, error) {
+	t.Helper()
+	query, err := find.NewQuery(text)
+	if err != nil {
+		t.Fatalf("NewQuery: %v", err)
+	}
+	return errtest.SurfaceValue(catalog.Search(t.Context(), query))
+}
+
+func sombrCatalog(t *testing.T) *ytmusic.LiveCatalog {
+	t.Helper()
+	srv := serveYTMFixture(t, "ytmusic_search_sombr.json")
+	t.Cleanup(srv.Close)
+	return liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL})
+}
+
+func itemWithID(answer find.Answer, id core.ProviderExternalID) (find.Item, bool) {
+	for _, item := range answer.Items {
+		if item.Source.ExternalID == id {
+			return item, true
+		}
+	}
+	return find.Item{}, false
+}
+
+func TestLiveCatalog_KeepsTheLiveCatalogContract(t *testing.T) {
+	contracttest.LiveCatalogContract(t, func(t *testing.T) ports.LiveCatalog { return sombrCatalog(t) })
+}
+
+func TestMemoryLiveCatalog_KeepsTheLiveCatalogContract(t *testing.T) {
+	contracttest.LiveCatalogContract(t, func(*testing.T) ports.LiveCatalog {
+		return &memory.LiveCatalog{Items: []find.Item{{Kind: find.KindArtist, Title: "sombr", Source: core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: "UCyI0V6RmULLsRxegMTCmkWQ"}}}}
+	})
+}
+
+func TestLiveCatalog_MapsTheSongsVideosAlbumsAndArtistsOfAYouTubeMusicAnswer(t *testing.T) {
+	answer, err := askCatalog(t, sombrCatalog(t), "sombr")
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+
+	counts := map[find.Kind]int{}
+	for _, item := range answer.Items {
+		counts[item.Kind]++
+	}
+	if counts[find.KindArtist] != 2 || counts[find.KindTrack] != 11 || counts[find.KindAlbum] != 3 {
+		t.Errorf("kinds = %v, want 2 artists, 11 tracks (8 songs and 3 videos) and 3 albums; playlists, profiles and podcasts are left out", counts)
+	}
+	song, ok := itemWithID(answer, "c-8abSPAPOU")
+	if !ok || song.Kind != find.KindTrack || song.Title != "back to friends" || len(song.Artists) != 1 || song.Artists[0] != "sombr" || song.Length.WholeSeconds() != 200 {
+		t.Errorf("song c-8abSPAPOU = %+v, want back to friends by sombr, 200 s", song)
+	}
+	lp, ok := itemWithID(answer, "MPREb_DSMZfj7a1m6")
+	if !ok || lp.Kind != find.KindAlbum || lp.Title != "in another life" || lp.Release != core.RecordTypeEP || lp.Year != 2023 {
+		t.Errorf("album MPREb_DSMZfj7a1m6 = %+v, want the EP in another life of 2023", lp)
+	}
+	who, ok := itemWithID(answer, "UCyI0V6RmULLsRxegMTCmkWQ")
+	if !ok || who.Kind != find.KindArtist || who.Title != "sombr" || who.Source.Provider != core.ProviderYouTube {
+		t.Errorf("artist UCyI0V6RmULLsRxegMTCmkWQ = %+v, want sombr from YouTube", who)
+	}
+}
+
+func TestLiveCatalog_ALengthWhereTheArtistShouldBeIsTheLengthNotAnArtist(t *testing.T) {
+	byline := []any{ytmRun("Song"), ytmRun(" • "), ytmRun("3:02")}
+	srv := servePage(t, ytmShelfPage(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Halo", "v1", byline, nil)))
+
+	answer, err := askCatalog(t, liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL}), "halo")
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+
+	if len(answer.Items) != 1 {
+		t.Fatalf("items = %d, want 1", len(answer.Items))
+	}
+	got := answer.Items[0]
+	if len(got.Artists) != 0 || got.Length.WholeSeconds() != 182 {
+		t.Errorf("item = artists %v, length %d; want no artist and 182 s", got.Artists, got.Length.WholeSeconds())
+	}
+}
+
+func TestLiveCatalog_ARefusedRequestIsASourceRefusedError(t *testing.T) {
+	transport := &cannedRoundTripper{status: http.StatusTooManyRequests, body: `{"error":{"code":429}}`}
+
+	_, err := askCatalog(t, liveCatalog(t, alreadyRetrying{transport}), "sombr")
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceRefused {
+		t.Errorf("Search error = %v, want a SourceError for a refusal", err)
+	}
+}
+
+func TestLiveCatalog_AServerErrorIsASourceFailedError(t *testing.T) {
+	transport := &cannedRoundTripper{status: http.StatusInternalServerError, body: `{}`}
+
+	_, err := askCatalog(t, liveCatalog(t, alreadyRetrying{transport}), "sombr")
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceFailed {
+		t.Errorf("Search error = %v, want a SourceError for a failure", err)
+	}
+}
+
+type deadlineTransport struct{}
+
+func (deadlineTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, context.DeadlineExceeded
+}
+
+func (deadlineTransport) RetriesRequests() bool { return true }
+
+func TestLiveCatalog_ARequestPastItsDeadlineIsASourceTimedOutError(t *testing.T) {
+	_, err := askCatalog(t, liveCatalog(t, deadlineTransport{}), "sombr")
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceTimedOut {
+		t.Errorf("Search error = %v, want a SourceError for a timeout", err)
+	}
+}
+
+func TestLiveCatalog_AnAnswerOfAnotherShapeIsASourceFailedErrorNotAnEmptyAnswer(t *testing.T) {
+	srv := servePage(t, []byte(`["not","an","object"]`))
+
+	_, err := askCatalog(t, liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL}), "sombr")
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceFailed {
+		t.Errorf("Search error = %v, want a SourceError for a failure", err)
+	}
+}

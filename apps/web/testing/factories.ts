@@ -84,6 +84,27 @@ export const discoverySearchResponseFactory = Factory.define<Schemas['DiscoveryS
   }),
 );
 
+export const foundItemFactory = Factory.define<Schemas['FoundItemDTO']>(() => ({
+  artists: ['Ada Artist'],
+  explicit: false,
+  kind: 'track',
+  sources: [
+    { provider: 'youtube', external_id: 'v1', url: 'https://music.youtube.com/watch?v=v1' },
+  ],
+  title: 'First Light',
+}));
+
+export const findSectionFactory = Factory.define<Schemas['FindSectionDTO']>(() => ({
+  has_more: false,
+  items: [],
+  kind: 'track',
+}));
+
+export const findResponseFactory = Factory.define<Schemas['FindResponse']>(() => ({
+  query: 'first light',
+  sections: [],
+}));
+
 export const trackDtoFactory = Factory.define<Schemas['TrackDTO']>(() => ({
   acquisition_status: 'ready',
   added_at: LONG_AGO,

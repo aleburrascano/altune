@@ -37,7 +37,12 @@
   ],
   "routes": [
     {
-      "id": "GET /v1/discovery/search"
+      "id": "GET /v1/search",
+      "absent": {"ios": "iOS moves to /v1/search in a later slice of #4481"}
+    },
+    {
+      "id": "GET /v1/discovery/search",
+      "absent": {"web": "the web asks /v1/search; this route goes with the old search in a later slice of #4481"}
     },
     {
       "id": "GET /v1/discovery/suggest"

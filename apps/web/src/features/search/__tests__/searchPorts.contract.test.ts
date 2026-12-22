@@ -10,14 +10,14 @@ import {
   artistContentFactory,
   contentFetchFactory,
   deezerEnrichmentFactory,
-  discoverySearchResponseFactory,
   enrichmentFactory,
   errorBodyFactory,
   favoriteDtoFactory,
   favoritesResponseFactory,
+  findResponseFactory,
+  foundItemFactory,
   listTracksResponseFactory,
   searchHistoryResponseFactory,
-  searchResultFactory,
   suggestResponseFactory,
   trackDtoFactory,
   unreleasedResponseFactory,
@@ -90,10 +90,12 @@ const NEW_TRACK = {
   sources: [SOURCE],
 } as const;
 const DOWN = new Error('down');
-const PLAIN_HIT = hitOf({
-  resultSignature: 'sig-1',
-  confidence: 'high',
-  links: [{ provider: 'deezer', url: 'https://example.com/100' }],
+const FOUND_HIT = hitOf({
+  identityKey: null,
+  favoriteKey: '',
+  explicit: false,
+  sources: [{ provider: 'youtube', externalId: 'v1' }],
+  links: [{ provider: 'youtube', url: 'https://music.youtube.com/watch?v=v1' }],
 });
 
 function fakePorts(patch: FakePatch = {}): Ports {
@@ -112,29 +114,28 @@ function rejecting(): Promise<never> {
 
 const CASES: readonly ContractCase[] = [
   {
-    name: 'an empty search is a page with nothing in it, no more, and the id of the search',
-    wire: [jsonReply(STATUS_OK, discoverySearchResponseFactory.build())],
+    name: 'an empty search is a page with nothing in it, no more, and no search id',
+    wire: [jsonReply(STATUS_OK, findResponseFactory.build())],
+    fake: {
+      search: {
+        search: () => Promise.resolve(pageOf({ searchId: null })),
+      },
+    },
     act: (ports) => ports.search.search(REQUEST),
-    expected: pageOf(),
+    expected: pageOf({ searchId: null }),
   },
   {
-    name: 'a plain search result reads as the hit the fakes build',
+    name: 'a found result reads as the hit the fakes build',
     wire: [
-      jsonReply(
-        STATUS_OK,
-        discoverySearchResponseFactory.build({
-          results: [searchResultFactory.build({ identity_key: 'track-key-1' })],
-          total: 1,
-        }),
-      ),
+      jsonReply(STATUS_OK, findResponseFactory.build({ top_result: foundItemFactory.build() })),
     ],
     fake: {
       search: {
-        search: () => Promise.resolve(pageOf({ results: [PLAIN_HIT] })),
+        search: () => Promise.resolve(pageOf({ results: [FOUND_HIT] })),
       },
     },
     act: async (ports) => (await ports.search.search(REQUEST)).results,
-    expected: [PLAIN_HIT],
+    expected: [FOUND_HIT],
   },
   {
     name: 'no suggestions is an empty list',
