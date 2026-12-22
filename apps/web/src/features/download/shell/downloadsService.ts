@@ -36,10 +36,11 @@ export interface DownloadsServiceDeps {
 
 interface Session {
   readonly retrying: Map<string, Promise<RetryOutcome>>;
+  readonly checking: Set<string>;
 }
 
 function newSession(): Session {
-  return { retrying: new Map() };
+  return { retrying: new Map(), checking: new Set() };
 }
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
@@ -106,6 +107,8 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
 
   async function pollOne(trackId: string): Promise<void> {
     const mine = session;
+    if (mine.checking.has(trackId)) return;
+    mine.checking.add(trackId);
     try {
       const report = await deps.acquisition.status(trackId);
       if (mine !== session) return;
@@ -114,16 +117,16 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
     } catch (error) {
       deps.log.warn('[download] polling the track status failed', error);
+    } finally {
+      mine.checking.delete(trackId);
     }
   }
 
   function pollWhileDown(): void {
-    stopPolling();
+    if (cancelPoll !== null) return;
     cancelPoll = deps.scheduler.after(POLL_DOWN_MS, () => {
       cancelPoll = null;
-      const state = store.getState();
-      if (state.stream !== 'down') return;
-      Object.values(state.lifecycle.entries)
+      Object.values(store.getState().lifecycle.entries)
         .filter((entry) => IN_FLIGHT_PHASES.some((phase) => phase === entry.phase))
         .forEach((entry) => {
           void pollOne(entry.trackId);

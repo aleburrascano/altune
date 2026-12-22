@@ -326,6 +326,54 @@ describe('DownloadsService sign-out', () => {
   });
 });
 
+const PENDING_REPORT: TrackStatusReport = { status: 'pending', failureReason: null, facts: null };
+
+describe('DownloadsService while the stream is down', () => {
+  const SECOND_MS = 1_000;
+
+  async function cutOff(steps: readonly OpenStep[] = []) {
+    const harness = connected([], ...steps);
+    await harness.receive(acquisitionStartedFrameFactory.build());
+    harness.wire.streams[0]?.end();
+    await flushPromises();
+    async function pass(ms: number): Promise<void> {
+      for (let passed = 0; passed < ms; passed += SECOND_MS) {
+        harness.clock.advance(SECOND_MS);
+        await flushPromises();
+      }
+    }
+    return { ...harness, pass };
+  }
+
+  it('asks for the status 10 s after it went down and then every 10 s, however many reconnects fail', async () => {
+    const { script, wire, pass } = await cutOff();
+
+    await pass(POLL_DOWN_MS - SECOND_MS);
+    expect(script.statusAsked).toEqual([]);
+    await pass(SECOND_MS);
+    expect(script.statusAsked).toEqual(['track-1']);
+    await pass(POLL_DOWN_MS - SECOND_MS);
+    expect(script.statusAsked).toEqual(['track-1']);
+    await pass(SECOND_MS);
+
+    expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+    expect(wire.requests.length).toBeGreaterThan(1);
+  });
+
+  it('does not ask again for a track whose last status request still waits', async () => {
+    const answer = deferred<TrackStatusReport>();
+    const { script, pass } = await cutOff();
+    script.reports.push(answer.promise);
+
+    await pass(POLL_DOWN_MS + POLL_DOWN_MS);
+    expect(script.statusAsked).toEqual(['track-1']);
+    answer.resolve(PENDING_REPORT);
+    await pass(POLL_DOWN_MS);
+
+    expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+  });
+});
+
 describe('DownloadsService retry', () => {
   const failedTrack = acquisitionFailedFrameFactory.build();
 
