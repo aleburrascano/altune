@@ -16,8 +16,7 @@ import (
 )
 
 const (
-	MaxDownloadAttempts = 8
-	previewSeconds      = 130
+	previewSeconds = 130
 
 	DefaultCandidateTimeout = 3 * time.Minute
 )

@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
 	"altune/api/shared/background"
 	"altune/api/shared/logging"
 	"altune/api/shared/parallel"
@@ -57,7 +58,7 @@ func (s *attemptWindows) nextWindow(
 	used int,
 ) (window, rest []core.AudioCandidate) {
 	ac := s.ac
-	limit := min(s.step.width, MaxDownloadAttempts-used)
+	limit := min(s.step.width, attempts.MaxDownloads-used)
 	for i, candidate := range pending {
 		if len(window) == limit {
 			return window, remainingAfter(ac, pending[i:], used+len(window))
@@ -90,7 +91,7 @@ func recordWindow(ac *AcquisitionContext, window []core.AudioCandidate, index in
 }
 
 func remainingAfter(ac *AcquisitionContext, rest []core.AudioCandidate, started int) []core.AudioCandidate {
-	if started < MaxDownloadAttempts {
+	if started < attempts.MaxDownloads {
 		return rest
 	}
 	recordNotAttempted(ac, rest)

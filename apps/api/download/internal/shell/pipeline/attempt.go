@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
 	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
@@ -212,7 +213,7 @@ func (f *downloadErrors) earlierErrors() string {
 func recordNotAttempted(ac *AcquisitionContext, untried []core.AudioCandidate) {
 	for _, c := range untried {
 		ac.recordRejection(c, RejectNotAttempted,
-			fmt.Sprintf("skipped after %d download attempts", MaxDownloadAttempts))
+			fmt.Sprintf("skipped after %d download attempts", attempts.MaxDownloads))
 	}
 }
 
@@ -252,18 +253,6 @@ func (a attempt) keep(ctx context.Context, ac *AcquisitionContext) afterDownload
 	return afterDownload{Kept: a.candidate}
 }
 
-const (
-	RejectOtherVersionLengthUnknown = "other version, length unknown"
-	RejectOtherVersionOffLengthFmt  = "other version %.0fs off the expected length"
-)
-
-func otherVersionLengthReason(evidence core.AcquisitionEvidence) string {
-	if evidence.DurationDeltaSeconds == nil {
-		return RejectOtherVersionLengthUnknown
-	}
-	return fmt.Sprintf(RejectOtherVersionOffLengthFmt, *evidence.DurationDeltaSeconds)
-}
-
 func judgeAttempt(t trial, filePath string, verified verificationResult) attempt {
 	evidence := t.ac.buildEvidence(t.candidate, verified)
 	result := attempt{
@@ -274,7 +263,7 @@ func judgeAttempt(t trial, filePath string, verified verificationResult) attempt
 		otherVersion: len(evidence.Qualifiers) > 0,
 	}
 	if result.otherVersion && !t.ac.ExpectedLength().SameRecording(verified.probed) {
-		result.rejection = &downloadRejection{stage: RejectDuration, reason: otherVersionLengthReason(evidence)}
+		result.rejection = &downloadRejection{stage: RejectDuration, reason: attempts.OtherVersionLengthReason(evidence)}
 		return result
 	}
 	result.status = attemptAccepted
