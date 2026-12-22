@@ -562,7 +562,7 @@ func scheduledAvailableAt(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId)
 	return at
 }
 
-func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testing.T) {
+func TestPostgresJobQueue_APanickingReplaceOnItsThirdFaultInARowIsNotClaimedAgain(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -572,8 +572,8 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 	if err := queue.Enqueue(ctx, track.ID, core.JobKindReplace, 0); err != nil {
 		t.Fatalf("Enqueue = %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET run_attempts = 2 WHERE track_id = $1`, track.ID.UUID()); err != nil {
-		t.Fatalf("set run attempts: %v", err)
+	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET run_attempts = 2, fault_streak = 2 WHERE track_id = $1`, track.ID.UUID()); err != nil {
+		t.Fatalf("set two earlier faults: %v", err)
 	}
 	acq := &panickingAcquirer{}
 	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, integrationSchedulerPorts(queue),
@@ -582,15 +582,15 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
 
-	timingtest.Until(t, 5*time.Second, "the capped panic to take the job out of the queue", func() bool {
+	timingtest.Until(t, 5*time.Second, "the third panic in a row to take the job out of the queue", func() bool {
 		return scheduledAvailableAt(t, pool, track.ID) == nil
 	})
 
 	if at := scheduledAvailableAt(t, pool, track.ID); at != nil {
-		t.Errorf("available_at = %v after the panic at the run cap, want NULL: the job must leave the queue", at)
+		t.Errorf("available_at = %v after the third panic in a row, want NULL: the job must leave the queue", at)
 	}
 	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
-		t.Errorf("Claim after the capped panic = %v, want ErrNoJobAvailable", err)
+		t.Errorf("Claim after the third panic in a row = %v, want ErrNoJobAvailable", err)
 	}
 	if got := acq.runs.Load(); got != 1 {
 		t.Errorf("runs = %d, want 1", got)

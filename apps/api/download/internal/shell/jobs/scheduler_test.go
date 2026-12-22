@@ -826,7 +826,9 @@ func TestBackgroundScheduler_APanickedJobAtOrPastTheRunCapLeavesTheQueueWhatever
 		for _, r := range runs {
 			run := r.run
 			t.Run(string(kind)+"/"+r.name, func(t *testing.T) {
-				synctest.Test(t, func(t *testing.T) { wantPanickedJobSettledAndRefused(t, core.Job{Kind: kind, Run: run}) })
+				synctest.Test(t, func(t *testing.T) {
+					wantPanickedJobSettledAndRefused(t, core.Job{Kind: kind, Run: run, FaultStreak: run - 1})
+				})
 			})
 		}
 	}
@@ -864,23 +866,34 @@ func TestBackgroundScheduler_APanickedJobBelowTheRunCapIsRetriedAfterItsBackoff(
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				acq, queue := panickedJobOutcome(t, core.Job{Kind: tc.kind, Run: tc.run})
-
-				if got := queue.releaseDelays(); len(got) != 1 || got[0] != tc.want {
-					t.Errorf("release delays = %v, want exactly [%v]", got, tc.want)
-				}
-				if got := queue.releaseCauses(); !slices.Equal(got, []core.ReleaseCause{core.ReleaseAfterFault}) {
-					t.Errorf("release causes = %q, want one %q: a panic is a fault", got, core.ReleaseAfterFault)
-				}
-				if got := queue.settled.Load(); got != 0 {
-					t.Errorf("settled %d times, want 0: below the cap the job keeps its retry", got)
-				}
-				if got := acq.refused.Load(); got != 0 {
-					t.Errorf("refused %d times, want 0", got)
-				}
+				wantPanickedJobReleasedAsAFault(t, core.Job{Kind: tc.kind, Run: tc.run, FaultStreak: tc.run - 1}, tc.want)
 			})
 		})
 	}
+}
+
+func wantPanickedJobReleasedAsAFault(t *testing.T, job core.Job, delay time.Duration) {
+	t.Helper()
+	acq, queue := panickedJobOutcome(t, job)
+
+	if got := queue.releaseDelays(); len(got) != 1 || got[0] != delay {
+		t.Errorf("release delays = %v, want exactly [%v]", got, delay)
+	}
+	if got := queue.releaseCauses(); !slices.Equal(got, []core.ReleaseCause{core.ReleaseAfterFault}) {
+		t.Errorf("release causes = %q, want one %q: a panic is a fault", got, core.ReleaseAfterFault)
+	}
+	if got := queue.settled.Load(); got != 0 {
+		t.Errorf("settled %d times, want 0: below the cap the job keeps its retry", got)
+	}
+	if got := acq.refused.Load(); got != 0 {
+		t.Errorf("refused %d times, want 0", got)
+	}
+}
+
+func TestBackgroundScheduler_APanickedJobPastTheRunCapWhoseEarlierRunsDidNotFaultIsRetried(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		wantPanickedJobReleasedAsAFault(t, core.Job{Kind: core.JobKindAcquire, Run: pipeline.MaxAcquisitionAttempts + 2}, 8*time.Minute)
+	})
 }
 
 func TestBackgroundScheduler_APanickedJobsRetryDelayIsSpreadByTheInjectedUnit(t *testing.T) {
@@ -1148,7 +1161,7 @@ func panicThroughTheLedger(t *testing.T, store ports.LibraryTracks, job core.Job
 func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsTheTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger, track := claimedPendingTrack(t, 7)
-		job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts}
+		job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts, FaultStreak: pipeline.MaxAcquisitionAttempts - 1}
 
 		_, pub := panicThroughTheLedger(t, ledger, job)
 
@@ -1164,7 +1177,7 @@ func TestBackgroundScheduler_APanickedJobAtTheRunCapThatStillHoldsItsLeaseFailsT
 func TestBackgroundScheduler_APanickedJobOneClaimBehindDoesNotFailTheTrackOrAnnounceIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger, track := claimedPendingTrack(t, 7)
-		job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 6, Run: pipeline.MaxAcquisitionAttempts}
+		job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 6, Run: pipeline.MaxAcquisitionAttempts, FaultStreak: pipeline.MaxAcquisitionAttempts - 1}
 
 		_, pub := panicThroughTheLedger(t, ledger, job)
 
@@ -1184,7 +1197,7 @@ func TestBackgroundScheduler_APanickedJobOneClaimBehindDoesNotFailTheTrackOrAnno
 func TestBackgroundScheduler_APanickedJobWithNoClaimNumberNeverFailsTheTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ledger, track := claimedPendingTrack(t, 1000)
-		job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 0, Run: pipeline.MaxAcquisitionAttempts}
+		job := core.Job{TrackID: track.ID, UserID: track.UserId, ClaimNumber: 0, Run: pipeline.MaxAcquisitionAttempts, FaultStreak: pipeline.MaxAcquisitionAttempts - 1}
 
 		panicThroughTheLedger(t, ledger, job)
 
@@ -1196,7 +1209,7 @@ func TestBackgroundScheduler_APanickedJobWithNoClaimNumberNeverFailsTheTrack(t *
 
 func TestBackgroundScheduler_APanickedJobAtTheRunCapSurvivesARefusalThatPanicsAndIsReleasedForALaterRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts}
+		job := core.Job{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts, FaultStreak: pipeline.MaxAcquisitionAttempts - 1}
 
 		var queue *scriptedClaimQueue
 		if err := background.Try("scheduler", func() {
@@ -1219,7 +1232,7 @@ func TestBackgroundScheduler_APanickedReplaceOrUpgradeThatLostItsLeaseLeavesTheT
 		t.Run(string(kind), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ledger, track := claimedPendingTrack(t, 1000)
-				job := core.Job{TrackID: track.ID, UserID: track.UserId, Kind: kind, ClaimNumber: 1, Run: pipeline.MaxAcquisitionAttempts}
+				job := core.Job{TrackID: track.ID, UserID: track.UserId, Kind: kind, ClaimNumber: 1, Run: pipeline.MaxAcquisitionAttempts, FaultStreak: pipeline.MaxAcquisitionAttempts - 1}
 
 				panicThroughTheLedger(t, ledger, job)
 
@@ -1239,7 +1252,7 @@ func TestBackgroundScheduler_APanickedUpgradeAtTheRunCapThatHoldsItsLeaseLeavesA
 		downloadtest.MakeReady(&track, "audio/ref.mp3")
 		track.ClaimNumber = 7
 		ledger.Seed(track)
-		job := core.Job{TrackID: track.ID, UserID: userId, Kind: core.JobKindUpgrade, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts}
+		job := core.Job{TrackID: track.ID, UserID: userId, Kind: core.JobKindUpgrade, ClaimNumber: 7, Run: pipeline.MaxAcquisitionAttempts, FaultStreak: pipeline.MaxAcquisitionAttempts - 1}
 
 		panicThroughTheLedger(t, ledger, job)
 
