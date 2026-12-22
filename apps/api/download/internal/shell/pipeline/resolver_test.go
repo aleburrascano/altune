@@ -201,6 +201,31 @@ func TestResolve_ReferenceDoubtedLogCarriesSearchAnchoredAndISRC(t *testing.T) {
 	}
 }
 
+func TestResolve_AnAmbiguousISRCAnchorLogsTheSearchMBIDAndHowManyRecordingsTheISRCHas(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelDebug)
+	authority := &stubISRCLookup{recordings: []core.ISRCRecording{{MBID: "x"}, {MBID: "y"}}}
+	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
+
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if identity.MBID != "remix-mbid" {
+		t.Errorf("MBID = %q, want the search identity kept", identity.MBID)
+	}
+	var line string
+	for _, l := range strings.Split(logs.String(), "\n") {
+		if strings.Contains(l, "acquisition.isrc_anchor_ambiguous") {
+			line = l
+		}
+	}
+	for _, want := range []string{"isrc=CAA509814003", "search_mbid=remix-mbid", "isrc_recordings=2"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("isrc_anchor_ambiguous log %q lacks %q", line, want)
+		}
+	}
+}
+
 func TestResolve_ISRCAnchoredAfterSearchFailureReferencesTheISRCRecording(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []core.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}}
 	resolver := newResolver(t, failingSearcher{}, lookups{isrc: authority})
