@@ -27,7 +27,7 @@ type attempt struct {
 	format    core.SourceFormat
 }
 
-func (a attempt) muxed() bool { return a.format.ID == core.MuxedFallbackFormatID }
+func (a attempt) stream() attempts.Stream { return attempts.StreamOf(a.format) }
 
 type heldAttempt struct {
 	attempt attempt
@@ -59,17 +59,24 @@ func (h *heldAttempts) takeMuxed() (attempt, bool) {
 }
 
 func (h *heldAttempts) resolveAccepted(ctx context.Context, ac *AcquisitionContext, result attempt) (afterDownload, bool) {
-	switch {
-	case !result.muxed() && !h.muxed.held:
+	switch attempts.MoveFor(result.stream(), h.fallback()) {
+	case attempts.KeepNow:
 		return result.keep(ctx, ac), true
-	case !result.muxed():
+	case attempts.WeighAgainstFallback:
 		return h.chooseAgainstMuxed(ctx, ac, result), true
-	case !h.muxed.held:
+	case attempts.HoldAsFallback:
 		h.muxed = holding(result)
-	default:
+	case attempts.DropFile:
 		removeScratch(ctx, h.ws, result.tmpDir)
 	}
 	return afterDownload{}, false
+}
+
+func (h *heldAttempts) fallback() attempts.Fallback {
+	if h.muxed.held {
+		return attempts.FallbackHeld
+	}
+	return attempts.NoFallback
 }
 
 func (h *heldAttempts) chooseAgainstMuxed(ctx context.Context, ac *AcquisitionContext, audioOnly attempt) afterDownload {

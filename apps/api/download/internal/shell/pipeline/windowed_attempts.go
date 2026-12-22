@@ -89,7 +89,7 @@ func (s *attemptWindows) runWindow(ctx context.Context, window []core.AudioCandi
 			defer cancel()
 			cutoff.enter(rank, cancel)
 			results[rank] = s.guardedWindowAttempt(slotCtx, window[rank])
-			if results[rank].status == attempts.Accepted && !results[rank].muxed() {
+			if results[rank].status == attempts.Accepted && results[rank].stream() == attempts.AudioOnly {
 				cutoff.cancelAfter(rank)
 			}
 		})
