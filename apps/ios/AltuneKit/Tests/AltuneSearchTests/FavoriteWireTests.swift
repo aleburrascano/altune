@@ -65,4 +65,17 @@ struct FavoriteWireTests {
         let entry = try #require(list.entries.first)
         #expect((entry.imageURL != nil) == link.isWebLink)
     }
+
+    @Test("a listed favourite with an empty subtitle has none")
+    func emptySubtitleIsNone() async throws {
+        let transport = StubTransport(
+            wire: WireBody.favorites([
+                WireBody.favorite(key: "fav-1", title: "Song", subtitle: ""),
+                WireBody.favorite(key: "fav-2", title: "Other", subtitle: "Daft Punk"),
+            ]))
+
+        let list = try await servers(transport).favorites.list()
+
+        #expect(list.entries.map(\.subtitle) == [nil, "Daft Punk"])
+    }
 }

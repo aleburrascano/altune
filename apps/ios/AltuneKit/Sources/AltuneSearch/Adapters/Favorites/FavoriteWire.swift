@@ -8,7 +8,7 @@ extension WireMapping {
             ref: FavoriteRef(
                 kind: kind(wire.kind),
                 title: wire.title,
-                subtitle: wire.subtitle,
+                subtitle: nonEmpty(wire.subtitle),
                 imageURL: webURL(wire.imageUrl),
                 source: favoriteSource(wire),
                 section: section(wire.kind))
