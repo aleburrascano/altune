@@ -88,7 +88,7 @@ struct AuthModelTests {
         let expected = "That email and password don't match. Check them and try again."
         #expect(model.phase == .signedOut)
         #expect(model.draft == SignInDraft(email: "listener@altune.test", password: "wrong"))
-        #expect(model.submission == .failed(message: expected))
+        #expect(model.submission == .failed(expected))
     }
 
     @Test("an unreachable server says so and allows another try")
@@ -102,7 +102,7 @@ struct AuthModelTests {
         await server.replyToSignIn(with: .success(session))
         await model.signIn()
 
-        #expect(afterFailure == .failed(message: AuthFailure.unreachable(message: "").userMessage))
+        #expect(afterFailure == .failed(AuthFailure.unreachable(message: "").userMessage))
         #expect(model.phase == .signedIn(user))
     }
 

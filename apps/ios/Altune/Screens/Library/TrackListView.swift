@@ -13,7 +13,7 @@ struct TrackListView: View {
 
     @State private var removing: LibraryEntry?
     @State private var adding: [String] = []
-    @State private var isAdding = false
+    @State private var showsAddToPlaylist = false
     @State private var numbering: LibraryEntry?
     @State private var numberText = ""
     @State private var detailing: LibraryEntry?
@@ -72,7 +72,7 @@ struct TrackListView: View {
         .sheet(item: $detailing) { track in
             TrackDetailsSheet(model: tracks.actions.details(of: track))
         }
-        .sheet(isPresented: $isAdding) {
+        .sheet(isPresented: $showsAddToPlaylist) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
                 onNotice(text)
             }
@@ -106,7 +106,7 @@ struct TrackListView: View {
                     onSelect: { selection.toggle(track.id) },
                     onAddToPlaylist: {
                         adding = [track.id]
-                        isAdding = true
+                        showsAddToPlaylist = true
                     },
                     onSetTrackNumber: {
                         numberText = ""

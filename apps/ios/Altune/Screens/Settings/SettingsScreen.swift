@@ -12,27 +12,29 @@ struct SettingsScreen: View {
     let maintenance: MaintenanceModel
     let onSignOut: @MainActor @Sendable () -> Void
 
+    enum Dialog {
+        case signOut
+        case clearHistory
+        case removeDownloads
+    }
+
     @Environment(\.palette) private var palette
     @Environment(\.offline) private var offline
     @Environment(\.telemetry) private var telemetry
-    @State private var isConfirmingSignOut = false
-    @State private var isConfirmingClear: Bool
-    @State private var isConfirmingRemoveDownloads: Bool
+    @State private var dialog: Dialog?
 
     init(
         email: String?,
         signOutMessage: String?,
         maintenance: MaintenanceModel,
-        isConfirmingClear: Bool = false,
-        isConfirmingRemoveDownloads: Bool = false,
+        dialog: Dialog? = nil,
         onSignOut: @escaping @MainActor @Sendable () -> Void
     ) {
         self.email = email
         self.signOutMessage = signOutMessage
         self.maintenance = maintenance
         self.onSignOut = onSignOut
-        _isConfirmingClear = State(initialValue: isConfirmingClear)
-        _isConfirmingRemoveDownloads = State(initialValue: isConfirmingRemoveDownloads)
+        _dialog = State(initialValue: dialog)
     }
 
     private var versionLabel: String {
@@ -69,7 +71,7 @@ struct SettingsScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .confirmationDialog(
-                Strings.Account.SignOut.confirm, isPresented: $isConfirmingSignOut,
+                Strings.Account.SignOut.confirm, isPresented: $dialog.shows(.signOut),
                 titleVisibility: .visible
             ) {
                 ActionButton(
@@ -78,7 +80,7 @@ struct SettingsScreen: View {
             }
         }
         .confirmationDialog(
-            Strings.Settings.ClearHistory.Sheet.title, isPresented: $isConfirmingClear,
+            Strings.Settings.ClearHistory.Sheet.title, isPresented: $dialog.shows(.clearHistory),
             titleVisibility: .visible
         ) {
             JourneyActionButton(
@@ -100,7 +102,7 @@ struct SettingsScreen: View {
         }
         .confirmationDialog(
             Strings.Settings.Offline.RemoveAll.Confirm.title,
-            isPresented: $isConfirmingRemoveDownloads,
+            isPresented: $dialog.shows(.removeDownloads),
             titleVisibility: .visible
         ) {
             JourneyActionButton(
@@ -122,7 +124,7 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var removeDownloadsRow: some View {
         if let offline, offline.stats.usage != .none {
-            RemoveDownloadsRow(offline: offline) { isConfirmingRemoveDownloads = true }
+            RemoveDownloadsRow(offline: offline) { dialog = .removeDownloads }
             SettingsDivider()
         }
     }
@@ -168,7 +170,7 @@ struct SettingsScreen: View {
             SettingsCard(label: Strings.Settings.Danger.title) {
                 removeDownloadsRow
                 ActionButton(.settingsClearHistoryOpen) {
-                    isConfirmingClear = true
+                    dialog = .clearHistory
                 } label: {
                     SettingsRow(
                         icon: Icon.erase,
@@ -185,7 +187,7 @@ struct SettingsScreen: View {
                 .accessibilityIdentifier("settings-clear-history")
                 SettingsDivider()
                 ActionButton(.settingsSignOutOpen, role: .destructive) {
-                    isConfirmingSignOut = true
+                    dialog = .signOut
                 } label: {
                     SettingsRow(
                         icon: Icon.signOut,

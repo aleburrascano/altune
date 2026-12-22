@@ -4,14 +4,19 @@ import AltuneShared
 final class QueueSaver {
     static let delayMs = 1_500
 
+    private enum Saving {
+        case idle
+        case running
+        case runningThenAgain
+    }
+
     var provider: @MainActor () -> QueueToSave? = { nil }
     var onResult: @MainActor (RequestFailure?) -> Void = { _ in }
 
     private let server: any QueueStateServer
     private let timers: any Timers
     private var cancelTimer: (@MainActor () -> Void)?
-    private var running = false
-    private var again = false
+    private var saving = Saving.idle
     private var lastSaved: QueueToSave?
     private var generation = 0
     private var task: Task<Void, Never>?
@@ -30,11 +35,11 @@ final class QueueSaver {
 
     func flush() {
         stopTimer()
-        guard !running else {
-            again = true
+        guard saving == .idle else {
+            saving = .runningThenAgain
             return
         }
-        running = true
+        saving = .running
         let owned = generation
         task = Task { [weak self] in
             await self?.drain(owned: owned)
@@ -51,8 +56,7 @@ final class QueueSaver {
         generation += 1
         task?.cancel()
         task = nil
-        running = false
-        again = false
+        saving = .idle
         lastSaved = nil
     }
 
@@ -63,11 +67,11 @@ final class QueueSaver {
 
     private func drain(owned: Int) async {
         repeat {
-            again = false
+            if owned == generation { saving = .running }
             await saveOnce(owned: owned)
             guard owned == generation else { return }
-        } while again
-        running = false
+        } while saving == .runningThenAgain
+        saving = .idle
     }
 
     private func saveOnce(owned: Int) async {

@@ -81,7 +81,7 @@ struct LibraryScreen: View {
 
     @State private var text = ""
     @State private var notice: String?
-    @State private var isCreating = false
+    @State private var showsNewPlaylist = false
     @State private var opened: Journey<LibraryOpenedStart>?
 
     @Environment(\.palette) private var palette
@@ -116,7 +116,7 @@ struct LibraryScreen: View {
             if let tracks = model.tracks, tracks.selection.isSelecting {
                 SelectionBar(
                     tracks: tracks, playlists: model.playlistsModel, onNotice: { notice = $0 },
-                    isConfirming: confirmingDelete)
+                    dialog: confirmingDelete ? .delete : nil)
             }
         }
         .onAppear { opened = telemetry.begin { ClientEvent.beginLibraryOpened(env: $0) } }
@@ -130,7 +130,7 @@ struct LibraryScreen: View {
         .task(id: text) { await search() }
         .reloadsOnLibraryChange { await model.refresh() }
         .onDisappear { model.stopPolling() }
-        .sheet(isPresented: $isCreating) {
+        .sheet(isPresented: $showsNewPlaylist) {
             NameSheet(
                 title: Strings.Library.Playlist.New.title, initial: "",
                 submitLabel: Strings.Library.Name.Create.action, action: .playlistsCreate
@@ -148,7 +148,7 @@ struct LibraryScreen: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             ActionButton(.playlistsNewOpen) {
-                isCreating = true
+                showsNewPlaylist = true
             } label: {
                 Label(Strings.Library.Playlist.New.action, systemImage: Icon.add.systemName)
             }

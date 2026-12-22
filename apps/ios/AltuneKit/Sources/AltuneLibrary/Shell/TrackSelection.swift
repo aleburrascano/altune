@@ -6,8 +6,7 @@ import Observation
 @Observable
 public final class TrackSelection {
     public private(set) var selected: Set<String> = []
-    public private(set) var isDeleting = false
-    public private(set) var failure: String?
+    private var deleting = ActionState<String>.idle
 
     @ObservationIgnored public var onDeleted: (@MainActor (Set<String>) -> Void)?
 
@@ -23,6 +22,8 @@ public final class TrackSelection {
         self.signals = signals
     }
 
+    public var isDeleting: Bool { deleting.isRunning }
+    public var failure: String? { deleting.failure }
     public var count: Int { selected.count }
     public var isSelecting: Bool { !selected.isEmpty }
 
@@ -49,7 +50,7 @@ public final class TrackSelection {
     public func clear() {
         guard !isDeleting else { return }
         selected = []
-        failure = nil
+        deleting = .idle
     }
 
     public func keep(only trackIDs: Set<String>) {
@@ -59,16 +60,14 @@ public final class TrackSelection {
 
     public func deleteSelected() async {
         guard isSelecting, !isDeleting else { return }
-        isDeleting = true
-        failure = nil
-        defer { isDeleting = false }
+        deleting = .running
         let requested = selected.sorted()
         let finish = signals.selectionDelete(requested.count)
         let result = await bulk.run(requested)
         let gone = Set(result.deletedIDs)
         finish(gone.count, requested.count - gone.count)
         selected.subtract(gone)
-        failure = LibraryDisplay.bulkDeleteFailure(result)
         if !gone.isEmpty { onDeleted?(gone) }
+        deleting = ActionState(endedWith: LibraryDisplay.bulkDeleteFailure(result))
     }
 }

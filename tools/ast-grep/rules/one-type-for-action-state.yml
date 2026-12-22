@@ -1,0 +1,48 @@
+id: one-type-for-action-state-swift
+language: swift
+severity: error
+message: A stored busy flag sits beside a stored failure or a second busy flag here, so states that contradict each other can happen, such as "busy and failed". Keep them in one type. ActionState from AltuneShared is idle, running or failed. Write an enum when there are more states. When a flag means that a dialog is open, name it for that, such as showsRename.
+files:
+  - apps/ios/Altune/**/*.swift
+  - apps/ios/AltuneKit/Sources/**/*.swift
+ignores:
+  - apps/ios/AltuneKit/Sources/AltuneSearch/**
+utils:
+  stored-var:
+    kind: property_declaration
+    has:
+      kind: value_binding_pattern
+      regex: ^var$
+    not:
+      has:
+        kind: computed_property
+  busy-flag:
+    all:
+      - matches: stored-var
+      - has:
+          field: name
+          regex: ^(is[A-Z][A-Za-z]*ing([A-Z]\w*)?|isBusy|busy|(loading|submitting|saving|sending|deleting|working|running))$
+          not:
+            regex: ^is(String|Missing)$
+      - any:
+          - has: { kind: boolean_literal }
+          - has:
+              kind: type_annotation
+              regex: ^:\s*Bool$
+  failure:
+    all:
+      - matches: stored-var
+      - has:
+          field: name
+          regex: ([Ff]ailure|[Ee]rror)(Message|Text)?$
+      - has:
+          kind: type_annotation
+          regex: \?$
+rule:
+  all:
+    - matches: busy-flag
+    - any:
+        - follows: { stopBy: end, matches: failure }
+        - precedes: { stopBy: end, matches: failure }
+        - follows: { stopBy: end, matches: busy-flag }
+        - precedes: { stopBy: end, matches: busy-flag }
