@@ -69,8 +69,8 @@ struct ReaderStampTests {
         await ended(saving)
         results.stopPolling()
 
-        #expect(!model.rows.canSave(target))
-        #expect(model.rows.error(for: target) != nil)
+        #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
+        #expect(model.rows.row(for: target, at: 0).error != nil)
     }
 
     @Test("a download look asked before an add keeps the add guarded when the add's own read fails")
@@ -99,8 +99,8 @@ struct ReaderStampTests {
         await ended(saving)
         results.stopPolling()
 
-        #expect(!model.rows.canSave(target))
-        #expect(model.rows.error(for: target) != nil)
+        #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
+        #expect(model.rows.row(for: target, at: 0).error != nil)
     }
 
     @Test("another save's read asked before an add keeps the add guarded when its own read fails")
@@ -129,8 +129,8 @@ struct ReaderStampTests {
         await ended(saving)
         results.stopPolling()
 
-        #expect(!model.rows.canSave(target))
-        #expect(model.rows.error(for: target) != nil)
+        #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
+        #expect(model.rows.row(for: target, at: 0).error != nil)
     }
 
     @Test(
@@ -163,8 +163,8 @@ struct ReaderStampTests {
         await ended(saving)
         model.stop()
 
-        #expect(!model.actions.canSave(target))
-        #expect(model.actions.error(for: target) != nil)
+        #expect(model.view.rows.map(\.card) == [.saving])
+        #expect(model.view.rows.first?.error != nil)
     }
 
     @Test("a favourites list asked before a remove does not bring the removed one back")
@@ -238,8 +238,8 @@ struct ReaderStampTests {
         await answering.open()
         try await rig.detail.log.waitForCalls(3, matching: isAlbumTracks)
 
-        #expect(!model.rows.canSave(tracks[0]))
-        #expect(!model.rows.canSave(tracks[1]))
+        #expect(model.rows.row(for: tracks[0], at: 0).save?.state == .saving)
+        #expect(model.rows.row(for: tracks[1], at: 0).save?.state == .saving)
         await later.open()
         await ended(pulling)
         await ended(saving)

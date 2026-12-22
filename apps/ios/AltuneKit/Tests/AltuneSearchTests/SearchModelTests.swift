@@ -326,6 +326,6 @@ struct SearchModelTests {
 
         await model.appear()
 
-        #expect(model.rows.isFavorite(hit))
+        #expect(model.rows.row(for: hit, at: 0).favorite.isOn)
     }
 }

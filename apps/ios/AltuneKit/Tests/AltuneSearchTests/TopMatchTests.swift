@@ -19,9 +19,11 @@ struct TopMatchTests {
         await rig.search.onSearch { _ in Fixture.page([first, Fixture.track("t2")]) }
         let model = rig.feature.makeTopMatch()
 
-        let outcome = await model.find("Daft Punk")
+        model.explore("Daft Punk")
+        try await eventually { model.match != nil }
 
-        #expect(outcome == .found(songT1Page))
+        #expect(model.match == songT1Page)
+        #expect(model.missing == nil)
         #expect(model.failure == nil)
         #expect(!model.isSearching)
         let searches = await rig.search.log.calls.filter(\.isSearch)
@@ -32,13 +34,13 @@ struct TopMatchTests {
     }
 
     @Test("no hit says so as the web does, which is not a failure, and opens nothing")
-    func nothingFound() async {
+    func nothingFound() async throws {
         await rig.search.onSearch { _ in Fixture.page([]) }
         let model = rig.feature.makeTopMatch()
 
-        let outcome = await model.find("Nobody")
+        model.explore("Nobody")
+        try await eventually { model.missing != nil }
 
-        #expect(outcome == .noMatch("Nothing found for Nobody."))
         #expect(model.match == nil)
         #expect(model.missing == "Nothing found for Nobody.")
         #expect(model.failure == nil)
@@ -108,28 +110,31 @@ struct TopMatchTests {
     func searchFails() async throws {
         await rig.search.onSearch { _ in .failure(.offline) }
         let model = rig.feature.makeTopMatch()
-        let failed = await model.find("Ann")
+        model.explore("Ann")
+        try await eventually { model.failure != nil }
         let offline = Strings.Search.TopMatch.failed(
             name: "Ann", reason: Strings.Error.Kind.Offline.body)
         #expect(model.failure == offline)
-        #expect(failed == .failed(offline))
+        #expect(model.match == nil)
 
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
-        let retried = await model.find("Ann")
+        model.explore("Ann")
+        try await eventually { model.match != nil }
 
-        #expect(retried == .found(songT1Page))
+        #expect(model.match == songT1Page)
         #expect(model.failure == nil)
     }
 }
 
 extension TopMatchTests {
     @Test("the name is sent as a committed query, trimmed and single spaced like every lookup")
-    func sendsACommittedQuery() async {
+    func sendsACommittedQuery() async throws {
         await rig.search.onSearch { _ in Fixture.page([]) }
         let model = rig.feature.makeTopMatch()
 
-        _ = await model.find("  Daft   Punk ")
+        model.explore("  Daft   Punk ")
+        try await eventually { model.missing != nil }
 
         let queries = await rig.search.log.calls.compactMap { call -> String? in
             if case .search(let request) = call { return request.query }
@@ -139,12 +144,13 @@ extension TopMatchTests {
     }
 
     @Test("a name too short to search finds nothing and sends nothing")
-    func shortNameSendsNothing() async {
+    func shortNameSendsNothing() async throws {
         let model = rig.feature.makeTopMatch()
 
-        let outcome = await model.find(" A ")
+        model.explore(" A ")
+        try await eventually { model.missing != nil }
 
-        #expect(outcome == .noMatch("Nothing found for A."))
+        #expect(model.missing == "Nothing found for A.")
         #expect(await !rig.search.log.calls.contains(where: \.isSearch))
     }
 }

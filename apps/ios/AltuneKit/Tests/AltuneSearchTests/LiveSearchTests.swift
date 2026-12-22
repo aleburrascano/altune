@@ -18,7 +18,8 @@ struct LiveSearchTests {
             signals: .silent)
 
         let model = feature.makeTopMatch()
-        _ = await model.find("Daft Punk")
+        model.explore("Daft Punk")
+        try await eventually { model.match != nil }
 
         #expect(model.match?.source == HitSource(provider: "deezer", externalID: "7"))
         let sent = try #require(transport.requests.first)

@@ -56,14 +56,12 @@ struct SavedRowReadTests {
         let saving = Task { await model.rows.save(hit) }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let during = try #require(model.rows.row(for: hit, at: 0).save)
-        let couldSaveAgain = model.rows.canSave(hit)
         await gate.open()
         await saving.finished()
         results.stopPolling()
 
         #expect(during.state == .saving)
         #expect(!during.isEnabled)
-        #expect(!couldSaveAgain)
         #expect(results.hits == [saved])
     }
 
@@ -77,7 +75,7 @@ struct SavedRowReadTests {
         results.stopPolling()
 
         #expect(
-            model.rows.error(for: hit)
+            model.rows.row(for: hit, at: 0).error
                 == "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh.")
     }
 
@@ -94,9 +92,8 @@ struct SavedRowReadTests {
         await model.rows.save(row.saveHit)
         results.stopPolling()
 
-        #expect(model.rows.unreleasedRow(leak).error != nil)
         #expect(
-            model.rows.error(for: row.saveHit)?.hasPrefix("Saved. Couldn't show it yet.") == true)
+            model.rows.unreleasedRow(leak).error?.hasPrefix("Saved. Couldn't show it yet.") == true)
     }
 
     @Test("a look while a download runs that fails keeps the save's read queued behind it")
@@ -122,7 +119,7 @@ struct SavedRowReadTests {
         results.stopPolling()
 
         #expect(results.hits == [pending, saved])
-        #expect(model.rows.error(for: plain) == nil)
+        #expect(model.rows.row(for: plain, at: 0).error == nil)
     }
 
     @Test("pulling to refresh while a queued read runs looks again once it ends")
@@ -174,7 +171,7 @@ struct SavedRowReadTests {
         await results.refresh()
         results.stopPolling()
 
-        #expect(model.rows.error(for: hit) == nil)
+        #expect(model.rows.row(for: hit, at: 0).error == nil)
         #expect(results.hits == [saved])
     }
 
@@ -216,8 +213,8 @@ struct SavedRowReadTests {
         results.stopPolling()
 
         #expect(results.hits == [savedFirst, second])
-        #expect(!model.rows.canSave(second))
-        #expect(model.rows.error(for: second) != nil)
+        #expect(model.rows.row(for: second, at: 0).save?.state == .saving)
+        #expect(model.rows.row(for: second, at: 0).error != nil)
         #expect(await rig.library.log.calls.count == 2)
     }
 
@@ -251,8 +248,9 @@ struct SavedRowReadTests {
         await saving.finished()
         model.stop()
 
-        #expect(model.view.rows == [model.actions.unreleasedRow(owned)])
-        #expect(model.view.rows.first?.card == .saving)
+        #expect(model.view.rows.map(\.id) == ["leak"])
+        #expect(model.view.rows.map(\.card) == [.saving])
+        #expect(model.view.rows.map(\.error) == [nil])
     }
 }
 

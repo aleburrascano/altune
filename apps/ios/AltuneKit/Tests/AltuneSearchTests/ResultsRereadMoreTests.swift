@@ -40,7 +40,6 @@ struct ResultsRereadMoreTests {
         results.stopPolling()
 
         #expect(failedBefore)
-        #expect(results.hasMorePages == nextPageLeft)
         #expect((results.morePages.failure != nil) == nextPageLeft)
         #expect(results.showsLoadMore == nextPageLeft)
     }

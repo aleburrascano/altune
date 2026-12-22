@@ -20,14 +20,13 @@ struct SearchFeatureTests {
         let row = search.rows.row(for: results.hits[0], at: 0)
         let page = rig.feature.makeTrackDetail(try #require(row.detail))
         await page.load()
-        let hit = try #require(page.resolution.hit)
-        await page.rows.save(hit)
+        await page.rows.save(song)
         page.stopPolling()
 
         #expect(results.view == .results)
-        #expect(hit == song)
+        #expect(page.resolution.phase == .ready(song))
         #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
-        #expect(page.rows.failure == nil)
+        #expect(page.rows.row(for: song, at: 0).error == nil)
     }
 
     @Test("a person opens an artist, sees the releases, then searches the unreleased songs")
@@ -95,7 +94,7 @@ struct SearchFeatureTests {
         if case .search(let query) = openings.first { await search.submit(query) }
 
         #expect(groups.map(\.section) == [.album, .track])
-        #expect(page.resolution.hit == song)
+        #expect(page.resolution.phase == .ready(song))
         #expect(openings.first == .search("Homework Daft Punk"))
         #expect(search.results?.query == "Homework Daft Punk")
         #expect(search.results?.view == .results)

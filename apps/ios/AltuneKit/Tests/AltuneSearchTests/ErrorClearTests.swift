@@ -36,14 +36,14 @@ struct ErrorClearTests {
         let hit = Fixture.track("t1")
         await rig.favorites.failChanges(with: .refused(.server))
         await ended { await rows.toggleFavorite(hit) }
-        let failed = rows.error(for: hit)
+        let failed = rows.row(for: hit, at: 0).error
         await rig.favorites.failChanges(with: nil)
         let gate = Gate()
         await rig.favorites.holdChanges(behind: gate)
 
         let toggling = Task { await rows.toggleFavorite(hit) }
         try await rig.favorites.log.waitForCalls(2, matching: isFavoriteAdd)
-        let during = rows.error(for: hit)
+        let during = rows.row(for: hit, at: 0).error
         await gate.open()
         await toggling.finished()
 
@@ -57,14 +57,14 @@ struct ErrorClearTests {
         let hit = Fixture.track("t1")
         await rig.library.fail(with: .refused(.server))
         await ended { await rows.save(hit) }
-        let failed = rows.error(for: hit)
+        let failed = rows.row(for: hit, at: 0).error
         await rig.library.fail(with: nil)
         let gate = Gate()
         await rig.library.hold(behind: gate)
 
         let saving = Task { await rows.save(hit) }
         try await rig.library.log.waitForCalls(2)
-        let during = rows.error(for: hit)
+        let during = rows.row(for: hit, at: 0).error
         await gate.open()
         await saving.finished()
 
@@ -104,15 +104,14 @@ struct ErrorClearTests {
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         let page = rig.feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
         await ended { await page.load() }
-        let shown = try #require(page.resolution.hit)
         await rig.detail.set(wrongAlbum: .failure(.offline))
-        await ended { await page.wrongAlbum.report(shown) }
+        await ended { await page.wrongAlbum.report(hit) }
         let failed = page.wrongAlbum.failure
         await rig.detail.set(wrongAlbum: .success(()))
         let gate = Gate()
         await rig.detail.holdWrongAlbum(behind: gate)
 
-        let sending = Task { await page.wrongAlbum.report(shown) }
+        let sending = Task { await page.wrongAlbum.report(hit) }
         try await rig.detail.log.waitForCalls(2, matching: isWrongAlbum)
         let during = page.wrongAlbum.failure
         await gate.open()

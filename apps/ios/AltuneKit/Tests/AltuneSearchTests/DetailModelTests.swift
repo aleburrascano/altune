@@ -123,7 +123,7 @@ struct DetailModelTests {
 
         await model.load()
 
-        #expect(model.resolution.hit == wanted)
+        #expect(model.resolution.phase == .ready(wanted))
         #expect(model.relatedView == .error("Couldn't load. The server had a problem. Try again."))
     }
 
@@ -160,8 +160,7 @@ struct DetailModelTests {
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         await ended { await model.waitForPollingToEnd() }
 
-        #expect(model.resolution.hit == ready)
-        #expect(model.resolution.hit?.saveState == .ready)
+        #expect(model.resolution.phase == .ready(ready))
     }
 
     @Test("saving from the track page asks the server and then reads the hit again")
@@ -176,7 +175,7 @@ struct DetailModelTests {
         await model.rows.save(hit)
 
         #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
-        #expect(model.resolution.hit == saved)
+        #expect(model.resolution.phase == .ready(saved))
         model.stopPolling()
     }
 
@@ -284,7 +283,7 @@ extension DetailModelTests {
 
         model.playAll()
 
-        #expect(model.playable.isEmpty)
+        #expect(!model.buttons.canPlay)
         #expect(rig.playback.requests.isEmpty)
     }
 
@@ -326,7 +325,7 @@ extension DetailModelTests {
         await model.load()
 
         #expect(model.topTracks == .items(top))
-        #expect(model.albums == .items(albums))
+        #expect(model.releaseSections == [ReleaseSection(group: .albums, view: .items(albums))])
         #expect(artist.libraryCountText == "3 in your library")
     }
 
@@ -341,8 +340,8 @@ extension DetailModelTests {
 
         let text = "Couldn't load. The server took too long to answer. Try again."
         #expect(model.topTracks == .error(text))
-        #expect(model.albums == .error(text))
-        #expect(model.resolution.hit == artist)
+        #expect(model.releaseSections == [ReleaseSection(group: .albums, view: .error(text))])
+        #expect(model.resolution.phase == .ready(artist))
     }
 
     @Test(
@@ -374,7 +373,7 @@ extension DetailModelTests {
         await model.load()
 
         #expect(model.unreleased?.state == .failed(.refused(.server)))
-        #expect(model.resolution.hit == artist)
+        #expect(model.resolution.phase == .ready(artist))
     }
 
     @Test("an artist page reads its content again after a save")

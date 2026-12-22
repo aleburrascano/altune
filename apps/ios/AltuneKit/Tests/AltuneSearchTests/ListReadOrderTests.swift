@@ -102,7 +102,7 @@ struct ListReadOrderTests {
         model.stopPolling()
 
         #expect(await rig.library.log.calls.count == 2)
-        #expect(!model.rows.canSave(tracks[0]))
+        #expect(model.rows.row(for: tracks[0], at: 0).save?.state == .saving)
     }
 
     @Test("a track page's older read that lands last does not undo a newer one")
@@ -140,8 +140,8 @@ struct ListReadOrderTests {
         await saving.finished()
         model.stopPolling()
 
-        #expect(model.resolution.hit == owned)
-        #expect(!model.rows.canSave(owned))
+        #expect(model.resolution.phase == .ready(owned))
+        #expect(model.rows.row(for: owned, at: 0).save?.state == .saving)
     }
 
     @Test("a read of recent searches started before a clear does not bring the history back")

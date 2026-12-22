@@ -119,7 +119,7 @@ struct EnrichmentModelTests {
         await model.load()
 
         #expect(model.enrichment.enrichment == .none)
-        #expect(model.resolution.hit == hit)
+        #expect(model.resolution.phase == .ready(hit))
         #expect(model.relatedView == .items(related))
     }
 
@@ -159,7 +159,7 @@ struct WrongAlbumModelTests {
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         let model = rig.feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
         await model.load()
-        return (model, try #require(model.resolution.hit))
+        return (model, hit)
     }
 
     private func reports() async -> [WrongAlbumReport] {
@@ -188,7 +188,6 @@ struct WrongAlbumModelTests {
 
         let sending = Task { await model.wrongAlbum.report(hit) }
         try await rig.detail.log.waitForCalls(1, matching: { $0.isWrongAlbum })
-        #expect(model.wrongAlbum.state == .sending)
         #expect(model.wrongAlbum.isSending)
         #expect(!model.wrongAlbum.canReport)
         await ended { await model.wrongAlbum.report(hit) }
@@ -196,7 +195,6 @@ struct WrongAlbumModelTests {
         await sending.finished()
         await model.wrongAlbum.report(hit)
 
-        #expect(model.wrongAlbum.state == .reported)
         #expect(model.wrongAlbum.actionText == "Thanks, noted")
         #expect(!model.wrongAlbum.canReport)
         #expect(model.wrongAlbum.failure == nil)
@@ -216,14 +214,16 @@ struct WrongAlbumModelTests {
 
         await model.wrongAlbum.report(hit)
 
-        #expect(model.wrongAlbum.state == .idle)
+        #expect(model.wrongAlbum.canReport)
+        #expect(model.wrongAlbum.actionText == "Wrong album?")
         #expect(
             model.wrongAlbum.failure == "Couldn't send that. You seem to be offline. Try again.")
 
         await rig.detail.set(wrongAlbum: .success(()))
         await model.wrongAlbum.report(hit)
 
-        #expect(model.wrongAlbum.state == .reported)
+        #expect(!model.wrongAlbum.canReport)
+        #expect(model.wrongAlbum.actionText == "Thanks, noted")
         #expect(model.wrongAlbum.failure == nil)
         #expect(await reports().map(\.eventID) == [Rig.eventID, Rig.eventID])
     }
@@ -235,7 +235,8 @@ struct WrongAlbumModelTests {
 
         await model.wrongAlbum.report(hit)
 
-        #expect(model.wrongAlbum.state == .idle)
+        #expect(model.wrongAlbum.canReport)
+        #expect(model.wrongAlbum.actionText == "Wrong album?")
         #expect(model.wrongAlbum.failure == nil)
     }
 }

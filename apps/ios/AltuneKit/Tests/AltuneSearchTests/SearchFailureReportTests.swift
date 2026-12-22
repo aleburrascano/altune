@@ -67,7 +67,7 @@ struct SearchFailureReportTests {
 
         await rows.loadFavorites()
 
-        #expect(rows.failure?.hasPrefix("Couldn't load your favourites.") == true)
+        #expect(rows.listFailure?.hasPrefix("Couldn't load your favourites.") == true)
     }
 
     @Test("each track save all could not save is reported once as a write")
@@ -98,7 +98,7 @@ struct SearchFailureReportTests {
 
         #expect(seen.reports == [.readYear])
         #expect(seen.reportedAbout == ["deezer:t1"])
-        #expect(model.resolution.hit == hit)
+        #expect(model.resolution.phase == .ready(hit))
         #expect(model.enrichment.enrichment == .none)
     }
 

@@ -10,18 +10,23 @@ struct RowFailureTests {
     @Test("a save that works again clears its own failure and leaves another row's")
     func eachRowKeepsItsOwnFailure() async {
         let rows = rig.rowActions()
+        let saved = Fixture.track("t1")
+        let favourited = Fixture.track("t2")
         await rig.favorites.failChanges(with: .refused(.server))
-        await rows.toggleFavorite(Fixture.track("t2"))
-        let favouriteFailure = rows.failure
+        await rows.toggleFavorite(favourited)
         await rig.library.failAdding(titles: ["Song t1"])
-        await rows.save(Fixture.track("t1"))
-        #expect(rows.failure != favouriteFailure)
+        await rows.save(saved)
+        #expect(
+            rows.row(for: saved, at: 0).error
+                == "Couldn't save. The server had a problem. Try again.")
 
         await rig.library.failAdding(titles: [])
-        await rows.save(Fixture.track("t1"))
+        await rows.save(saved)
 
-        #expect(favouriteFailure != nil)
-        #expect(rows.failure == favouriteFailure)
+        #expect(rows.row(for: saved, at: 0).error == nil)
+        #expect(
+            rows.row(for: favourited, at: 1).error
+                == "Couldn't favourite Song t2. The server had a problem. Try again.")
     }
 
     @Test("two failed saves each show their own error on their own row, not on the page")
@@ -84,9 +89,11 @@ struct RowFailureTests {
         let rows = rig.rowActions()
         await rig.library.answerRetries(with: outcome)
 
-        await rows.save(Fixture.track("t1", owned: Fixture.owned(.failed)))
+        let hit = Fixture.track("t1", owned: Fixture.owned(.failed))
 
-        #expect(rows.failure == words)
+        await rows.save(hit)
+
+        #expect(rows.row(for: hit, at: 0).error == words)
     }
 
     @Test("a favourite that does not fit goes back and says the favourites are full")
@@ -98,7 +105,9 @@ struct RowFailureTests {
 
         await rows.toggleFavorite(hit)
 
-        #expect(!rows.isFavorite(hit))
-        #expect(rows.failure == "Your favourites are full. Remove one to add another.")
+        #expect(!rows.row(for: hit, at: 0).favorite.isOn)
+        #expect(
+            rows.row(for: hit, at: 0).error
+                == "Your favourites are full. Remove one to add another.")
     }
 }

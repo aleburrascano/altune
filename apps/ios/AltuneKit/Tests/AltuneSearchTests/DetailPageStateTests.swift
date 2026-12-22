@@ -102,7 +102,7 @@ struct DetailPageStateTests {
         await model.load()
 
         #expect(model.tracksView == view)
-        #expect(model.resolution.hit == album)
+        #expect(model.resolution.phase == .ready(album))
     }
 
     @Test(

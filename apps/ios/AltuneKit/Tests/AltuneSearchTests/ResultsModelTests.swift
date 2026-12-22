@@ -53,7 +53,7 @@ struct ResultsModelTests {
 
         #expect(model?.view == .empty)
         #expect(model?.hits.isEmpty == true)
-        #expect(model?.hasMorePages == false)
+        #expect(model?.showsLoadMore == false)
     }
 
     @Test("one result is shown and there is no next page")
@@ -64,7 +64,7 @@ struct ResultsModelTests {
 
         #expect(model?.view == .results)
         #expect(model?.hits == [Fixture.track("t1")])
-        #expect(model?.hasMorePages == false)
+        #expect(model?.showsLoadMore == false)
     }
 
     @Test(
@@ -109,12 +109,12 @@ struct ResultsModelTests {
         let second = Fixture.page([Fixture.track("t3")], offset: 2, hasMore: false, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = await results()
-        #expect(model?.hasMorePages == true)
+        #expect(model?.showsLoadMore == true)
 
         await model?.loadMore()
 
         #expect(model?.hits.map(\.title) == ["Song t1", "Song t2", "Song t3"])
-        #expect(model?.hasMorePages == false)
+        #expect(model?.showsLoadMore == false)
         let requests = await rig.search.log.calls.filter(\.isSearch)
         #expect(
             requests.last
@@ -328,9 +328,13 @@ extension ResultsModelTests {
         let fresh = Fixture.track("t1", title: "Read again")
         await rig.search.onSearch { _ in Fixture.page([fresh]) }
 
-        await model.rows.save(Fixture.track("t1"))
+        let hit = Fixture.track("t1")
+
+        await model.rows.save(hit)
 
         #expect(model.results?.hits == [fresh])
-        #expect(model.rows.failure != nil)
+        #expect(
+            model.rows.row(for: hit, at: 0).error
+                == "Couldn't save. The server had a problem. Try again.")
     }
 }

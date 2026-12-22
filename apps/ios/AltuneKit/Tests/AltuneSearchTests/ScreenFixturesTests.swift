@@ -42,7 +42,7 @@ struct ScreenFixturesTests {
             let target = try #require(DetailTarget(hit: hit))
             let resolution = HitResolution.resolved(by: feature, target: target)
             await resolution.load()
-            #expect(resolution.hit == hit, "\(hit.title) did not resolve")
+            #expect(resolution.phase == .ready(hit), "\(hit.title) did not resolve")
         }
     }
 

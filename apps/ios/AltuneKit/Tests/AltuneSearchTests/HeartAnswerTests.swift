@@ -24,7 +24,7 @@ struct HeartAnswerTests {
         await rig.favorites.holdNextList(behind: gate)
         let acting = Task { await act() }
         try await rig.favorites.log.waitForCalls(before + 1, matching: { $0 == .list })
-        let shown = rows.isFavorite(hit)
+        let shown = rows.row(for: hit, at: 0).favorite.isOn
         await gate.open()
         await acting.finished()
         return shown
@@ -45,12 +45,12 @@ struct HeartAnswerTests {
                 return true
             })
         await rows.loadFavorites()
-        let during = rows.isFavorite(hit)
+        let during = rows.row(for: hit, at: 0).favorite.isOn
         await gate.open()
         await adding.finished()
 
         #expect(during)
-        #expect(rows.isFavorite(hit))
+        #expect(rows.row(for: hit, at: 0).favorite.isOn)
     }
 
     @Test("an add the server answers full shows the heart off before the read after it")

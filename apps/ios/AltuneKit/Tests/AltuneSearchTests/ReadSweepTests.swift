@@ -66,12 +66,11 @@ struct ReadSweepTests {
         let model = rig.feature.makeTrackDetail(try target(track))
         await model.load()
         model.stopPolling()
-        let hit = try #require(model.resolution.hit)
         await rig.detail.set(releaseYear: .success(1999))
 
-        await model.enrichment.load(for: hit)
+        await model.enrichment.load(for: track)
 
-        #expect(model.enrichment.enrichment.year(of: hit) == 1999)
+        #expect(model.enrichment.enrichment.year(of: track) == 1999)
     }
 
     @Test("a save's read waiting behind a pull still runs when the pull is cancelled")

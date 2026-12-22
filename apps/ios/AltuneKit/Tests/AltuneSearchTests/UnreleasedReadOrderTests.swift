@@ -75,7 +75,8 @@ struct UnreleasedReadOrderTests {
         model.stop()
 
         #expect(await unreleasedCalls() == 3)
-        #expect(model.view.rows == newest.items.map(model.actions.unreleasedRow))
+        #expect(model.view.rows.map(\.id) == ["a", "b"])
+        #expect(model.view.rows.map(\.error) == [nil, nil])
         #expect(model.view.failure == nil)
     }
 
@@ -109,7 +110,9 @@ struct UnreleasedReadOrderTests {
         await ended { await model.readsEnded() }
         model.stop()
 
-        #expect(model.view.rows == [model.actions.unreleasedRow(owned)])
+        #expect(model.view.rows.map(\.id) == ["leak"])
+        #expect(model.view.rows.map(\.card) == [.saving])
+        #expect(model.view.rows.map(\.error) == [nil])
         #expect(model.view.failure == nil)
     }
 
@@ -120,11 +123,11 @@ struct UnreleasedReadOrderTests {
         await ended { await model.load() }
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a")])))
         await ended { await model.retry() }
-        let target = UnreleasedRowValue(leak("b")).saveHit
+        let target = UnreleasedRowValue(leak("a")).saveHit
 
         await ended { await model.actions.save(target) }
 
-        #expect(model.actions.error(for: target) == nil)
+        #expect(model.view.rows.map(\.error) == [nil])
         model.stop()
     }
 }

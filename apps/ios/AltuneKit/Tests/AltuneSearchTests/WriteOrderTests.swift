@@ -47,7 +47,7 @@ struct WriteOrderTests {
         await saving.finished()
         results.stopPolling()
 
-        #expect(!model.rows.canSave(track))
+        #expect(model.rows.row(for: track, at: 0).save?.state == .saving)
         #expect(model.rows.row(for: track, at: 0).error != nil)
     }
 
@@ -73,6 +73,6 @@ struct WriteOrderTests {
         await reading.finished()
         await toggling.finished()
 
-        #expect(rows.isFavorite(hit))
+        #expect(rows.row(for: hit, at: 0).favorite.isOn)
     }
 }

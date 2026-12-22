@@ -26,7 +26,7 @@ struct DetailRowReadTests {
         model.stopPolling()
 
         #expect(savingBefore)
-        #expect(model.resolution.hit == saved)
+        #expect(model.resolution.phase == .ready(saved))
         #expect(!model.rows.isSaving(hit))
     }
 }

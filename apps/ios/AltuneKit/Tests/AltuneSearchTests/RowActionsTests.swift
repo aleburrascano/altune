@@ -18,7 +18,7 @@ struct RowActionsTests {
         await rows.save(hit)
 
         #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
-        #expect(rows.failure == nil)
+        #expect(rows.row(for: hit, at: 0).error == nil)
     }
 
     @Test("a second save of the same track while the first is in flight sends nothing")
@@ -47,11 +47,13 @@ struct RowActionsTests {
 
         await rows.save(hit)
 
-        #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
+        #expect(
+            rows.row(for: hit, at: 0).error
+                == "Couldn't save. The server had a problem. Try again.")
         #expect(!rows.isSaving(hit))
         await rig.library.fail(with: nil)
         await rows.save(hit)
-        #expect(rows.failure == nil)
+        #expect(rows.row(for: hit, at: 0).error == nil)
         #expect(await rig.library.log.calls.count == 2)
     }
 
@@ -76,21 +78,23 @@ struct RowActionsTests {
     )
     func saveFailureWords(failure: RequestFailure, text: String) async {
         let rows = rig.rowActions()
+        let hit = Fixture.track("t1")
         await rig.library.fail(with: failure)
 
-        await rows.save(Fixture.track("t1"))
+        await rows.save(hit)
 
-        #expect(rows.failure == text)
+        #expect(rows.row(for: hit, at: 0).error == text)
     }
 
     @Test("a save the person walked away from shows no failure")
     func cancelledSaveIsSilent() async {
         let rows = rig.rowActions()
+        let hit = Fixture.track("t1")
         await rig.library.fail(with: .cancelled)
 
-        await rows.save(Fixture.track("t1"))
+        await rows.save(hit)
 
-        #expect(rows.failure == nil)
+        #expect(rows.row(for: hit, at: 0).error == nil)
     }
 
     @Test("a failed download is retried by track id, not added again")
@@ -106,11 +110,14 @@ struct RowActionsTests {
     @Test("a failed retry says retry, not save")
     func retryFailureWords() async {
         let rows = rig.rowActions()
+        let hit = Fixture.track("t1", owned: Fixture.owned(.failed))
         await rig.library.fail(with: .refused(.conflict))
 
-        await rows.save(Fixture.track("t1", owned: Fixture.owned(.failed)))
+        await rows.save(hit)
 
-        #expect(rows.failure == "Couldn't retry. That is not allowed right now. Try again.")
+        #expect(
+            rows.row(for: hit, at: 0).error
+                == "Couldn't retry. That is not allowed right now. Try again.")
     }
 
     @Test(
@@ -130,13 +137,13 @@ struct RowActionsTests {
         let rows = rig.rowActions()
         let hit = Fixture.track("t1")
         await rows.loadFavorites()
-        #expect(!rows.isFavorite(hit))
+        #expect(!rows.row(for: hit, at: 0).favorite.isOn)
         let gate = Gate()
         await rig.favorites.holdChanges(behind: gate)
 
         let toggle = Task { await rows.toggleFavorite(hit) }
         try await rig.favorites.log.waitForCalls(2)
-        #expect(rows.isFavorite(hit))
+        #expect(rows.row(for: hit, at: 0).favorite.isOn)
         #expect(rows.row(for: hit, at: 0).favorite.isEnabled == false)
         #expect(rows.row(for: hit, at: 0).favorite.isWorking)
         await gate.open()
@@ -147,7 +154,7 @@ struct RowActionsTests {
             kind: .track, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
             source: Fixture.source("t1"))
         #expect(await rig.favorites.log.calls.contains(.add(ref)))
-        #expect(rows.failure == nil)
+        #expect(rows.row(for: hit, at: 0).error == nil)
     }
 
     @Test("a favourite is sent with the hit's first source")
@@ -195,9 +202,10 @@ struct RowActionsTests {
 
         await rows.toggleFavorite(hit)
 
-        #expect(!rows.isFavorite(hit))
+        #expect(!rows.row(for: hit, at: 0).favorite.isOn)
         #expect(
-            rows.failure == "Couldn't favourite \(hit.title). The server had a problem. Try again.")
+            rows.row(for: hit, at: 0).error
+                == "Couldn't favourite \(hit.title). The server had a problem. Try again.")
         #expect(rows.row(for: hit, at: 0).favorite.isEnabled)
     }
 
@@ -213,7 +221,7 @@ struct RowActionsTests {
                     imageURL: nil))
         ])
         await rows.loadFavorites()
-        #expect(rows.isFavorite(hit))
+        #expect(rows.row(for: hit, at: 0).favorite.isOn)
 
         await rows.toggleFavorite(hit)
 
@@ -282,7 +290,7 @@ extension RowActionsTests {
         await rows.loadFavorites()
 
         await rows.toggleFavorite(hit)
-        let afterAdd = rows.isFavorite(hit)
+        let afterAdd = rows.row(for: hit, at: 0).favorite.isOn
         await rows.toggleFavorite(hit)
 
         let sent = await rig.favorites.log.calls.compactMap { call -> FavoriteRef? in
@@ -292,7 +300,7 @@ extension RowActionsTests {
             }
         }
         #expect(afterAdd)
-        #expect(!rows.isFavorite(hit))
+        #expect(!rows.row(for: hit, at: 0).favorite.isOn)
         #expect(sent.map(\.kind) == [.playlist, .playlist])
         #expect(sent.map(\.section) == [.playlist, .playlist])
     }
@@ -302,13 +310,17 @@ extension RowActionsTests {
     @Test("a save of another track keeps the failure of the save before it")
     func secondSaveKeepsFirstFailure() async {
         let rows = rig.rowActions()
+        let failed = Fixture.track("t1")
+        let saved = Fixture.track("t2")
         await rig.library.failAdding(titles: ["Song t1"])
-        await rows.save(Fixture.track("t1"))
-        #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
+        await rows.save(failed)
 
-        await rows.save(Fixture.track("t2"))
+        await rows.save(saved)
 
-        #expect(rows.failure == "Couldn't save. The server had a problem. Try again.")
+        #expect(
+            rows.row(for: failed, at: 0).error
+                == "Couldn't save. The server had a problem. Try again.")
+        #expect(rows.row(for: saved, at: 1).error == nil)
     }
 
     @Test("favourites reads land in the order asked, so an older answer never undoes a newer one")
@@ -336,8 +348,8 @@ extension RowActionsTests {
         await firstToggle.finished()
         await secondToggle.finished()
 
-        #expect(rows.isFavorite(first))
-        #expect(rows.isFavorite(second))
+        #expect(rows.row(for: first, at: 0).favorite.isOn)
+        #expect(rows.row(for: second, at: 0).favorite.isOn)
     }
 }
 
@@ -354,7 +366,7 @@ extension RowActionsTests {
         let toggle = Task { await rows.toggleFavorite(hit) }
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
 
-        #expect(!rows.isFavorite(hit))
+        #expect(!rows.row(for: hit, at: 0).favorite.isOn)
         await reload.open()
         await toggle.finished()
     }
@@ -371,7 +383,7 @@ extension RowActionsTests {
         try await rig.library.log.waitForCalls(1)
 
         #expect(!rows.isSaving(second))
-        #expect(rows.canSave(second))
+        #expect(rows.row(for: second, at: 0).save?.state == .add)
         await gate.open()
         await saving.finished()
     }

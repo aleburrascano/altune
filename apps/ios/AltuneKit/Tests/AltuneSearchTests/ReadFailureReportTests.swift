@@ -61,7 +61,9 @@ struct ReadFailureReportTests {
 
         await ended { await model.load() }
 
-        #expect(model.resolution.hit == nil)
+        #expect(
+            model.resolution.phase
+                == .failed("Couldn't load. You seem to be offline. Try again."))
         #expect(count(.refreshHit) == 0)
     }
 
@@ -75,7 +77,7 @@ struct ReadFailureReportTests {
 
         await ended { await model.refresh() }
 
-        #expect(model.resolution.hit == hit)
+        #expect(model.resolution.phase == .ready(hit))
         #expect(count(.refreshHit) == 1)
     }
 

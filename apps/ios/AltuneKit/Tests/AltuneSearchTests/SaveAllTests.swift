@@ -85,7 +85,7 @@ struct AlbumSaverTests {
         let tracks = (1...6).map { Fixture.track("t\($0)") }
         let owned = Fixture.track("t9", owned: Fixture.owned(.ready, id: "u9"))
         let model = try await page(tracks + [owned])
-        #expect(model.unsavedTracks.count == 6)
+        #expect(model.buttons.saveAllTitle == "Save 6")
         let gate = Gate()
         await rig.library.hold(behind: gate)
 
