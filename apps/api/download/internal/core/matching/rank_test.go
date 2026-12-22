@@ -1921,3 +1921,54 @@ func TestRank_IsOfficialFollowsTheChannelClass(t *testing.T) {
 		}
 	}
 }
+
+func TestRank_ASymbolOnlyArtistDoesNotRescueAnUnrelatedCandidate(t *testing.T) {
+	cooking := downloadtest.Candidate(
+		"yt:cooking",
+		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
+		downloadtest.WithChannel("CookingChannel"),
+	)
+
+	ranked, refused := rank(song("Must Be the Moon", "!!!", 253), cooking)
+
+	if len(ranked) != 0 || len(refused) != 1 || refused[0].Stage != matching.StageIdentity || refused[0].Candidate.URL != "yt:cooking" {
+		t.Fatalf("ranked = %v refused = %+v, want one identity refusal: an artist of symbols only matches no channel", urls(ranked), refused)
+	}
+}
+
+func TestRank_TheArtistsOwnChannelRescuesATitleBelowTheIdentityGate(t *testing.T) {
+	master := downloadtest.Candidate(
+		"https://www.youtube.com/watch?v=masterAAAAA",
+		downloadtest.WithTitle("I've Been In Love Before HQ Stereo Remaster Full Length Version 1986 Special"),
+		downloadtest.WithChannel("Cutting Crew - Topic"),
+	)
+	track := song("I've Been in Love Before", "Cutting Crew", 253)
+
+	ranked, refused := rank(track, master)
+
+	if got := number(t, evaluation(t, track, master), "identity_score"); got >= 60 {
+		t.Fatalf("identity_score = %v, want it below the 60 gate for this case to mean anything", got)
+	}
+	if len(ranked) != 1 || ranked[0].URL != master.URL || len(refused) != 0 {
+		t.Fatalf("ranked = %v refused = %+v, want the artist's own upload kept", urls(ranked), refused)
+	}
+}
+
+func TestRank_PrefersTheTopicUploadOverTheVideoCoversAndUnrelatedVideos(t *testing.T) {
+	candidates := []core.AudioCandidate{
+		downloadtest.Candidate("yt:official", downloadtest.WithTitle("The Weeknd - Blinding Lights (Official Video)"), downloadtest.WithChannel("TheWeekndVEVO"),
+			downloadtest.WithDuration(203), downloadtest.WithCategories([]string{"Music"}), downloadtest.WithViewCount(3_000_000_000)),
+		downloadtest.Candidate("yt:topic", downloadtest.WithTitle("Blinding Lights"), downloadtest.WithChannel("The Weeknd - Topic"),
+			downloadtest.WithDuration(200), downloadtest.WithCategories([]string{"Music"}), downloadtest.WithViewCount(50_000_000)),
+		downloadtest.Candidate("yt:cover", downloadtest.WithTitle("Blinding Lights (Piano Cover)"), downloadtest.WithChannel("Piano Tutorials"),
+			downloadtest.WithDuration(195), downloadtest.WithCategories([]string{"Music"}), downloadtest.WithViewCount(5_000_000)),
+		downloadtest.Candidate("yt:podcast", downloadtest.WithTitle("Random Podcast Episode"), downloadtest.WithChannel("PodcastGuy"),
+			downloadtest.WithDuration(3600), downloadtest.WithCategories([]string{"Education"}), downloadtest.WithViewCount(100_000)),
+	}
+
+	ranked, _ := rank(song("Blinding Lights", "The Weeknd", 200), candidates...)
+
+	if len(ranked) == 0 || ranked[0].URL != "yt:topic" {
+		t.Fatalf("ranked = %v, want the Topic channel upload first", urls(ranked))
+	}
+}
