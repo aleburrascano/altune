@@ -40,6 +40,7 @@ function start(...steps: readonly OpenStep[]): Harness {
   const stop = startEventStream({
     opener: wire.opener,
     scheduler: clock.scheduler,
+    log: { warn: () => undefined },
     random: () => 0,
     now: () => 0,
     onFrame: (frame) => {

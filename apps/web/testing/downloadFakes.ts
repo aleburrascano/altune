@@ -172,7 +172,7 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
   };
 }
 
-type RetryAnswer = RetryOutcome | Promise<RetryOutcome>;
+export type RetryAnswer = RetryOutcome | Promise<RetryOutcome>;
 type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
 
 export interface FakeAcquisition {

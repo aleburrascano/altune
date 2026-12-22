@@ -44,6 +44,7 @@ function setup(retry: FakeAcquisition = fakeAcquisition(), part: Part = 'card') 
     scheduler: clock.scheduler,
     acquisition: retry.port,
     telemetry: recorded.telemetry,
+    log: { warn: () => undefined },
     random: () => 0,
     now: () => 0,
     onLibraryChanged: () => undefined,

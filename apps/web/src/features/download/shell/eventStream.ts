@@ -2,8 +2,7 @@ import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
 import { parseChunk } from '@features/download/core/frames';
 import type { StreamState } from '@features/download/core/stream';
 import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
-import type { Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
-import { warn } from '@shared/log';
+import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
 
 const SILENCE_LIMIT_MS = 60_000;
 
@@ -12,6 +11,7 @@ export interface EventStreamDeps {
   readonly scheduler: Scheduler;
   readonly random: () => number;
   readonly now: () => number;
+  readonly log: DownloadLog;
   readonly onFrame: (frame: ServerFrame) => void;
   readonly onState: (state: StreamState) => void;
 }
@@ -33,7 +33,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
 
   function deliver(block: ParsedBlock): void {
     if (block.kind === 'malformed') {
-      warn(
+      deps.log.warn(
         `[download] dropped a frame with an unreadable payload (${block.event}, ${String(block.length)} chars)`,
         block,
       );
@@ -42,12 +42,12 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     try {
       deps.onFrame(block.frame);
     } catch (error) {
-      warn(`[download] handling the ${block.frame.event} frame failed`, error);
+      deps.log.warn(`[download] handling the ${block.frame.event} frame failed`, error);
     }
   }
 
   function goneQuiet(): void {
-    warn('[download] the event stream went quiet; reconnecting', attempt);
+    deps.log.warn('[download] the event stream went quiet; reconnecting', attempt);
     controller.abort();
   }
 
@@ -88,12 +88,15 @@ export function startEventStream(deps: EventStreamDeps): () => void {
       const opening = await deps.opener.open({ lastEventId, signal });
       if (opening.kind === 'refused') {
         minimumMs = retryAfterMs(opening.retryAfter, deps.now());
-        warn(`[download] the event stream was refused (status ${String(opening.status)})`, opening);
+        deps.log.warn(
+          `[download] the event stream was refused (status ${String(opening.status)})`,
+          opening,
+        );
       } else {
         await read(opening.chunks);
       }
     } catch (error) {
-      if (!stopped && !signal.aborted) warn('[download] the event stream failed', error);
+      if (!stopped && !signal.aborted) deps.log.warn('[download] the event stream failed', error);
     }
     reconnectAfter(minimumMs);
   }

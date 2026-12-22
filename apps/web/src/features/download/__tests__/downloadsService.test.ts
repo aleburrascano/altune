@@ -1,8 +1,7 @@
 import { createDownloadsService } from '@features/download';
-import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import { holdSaveRequested } from '@shared/telemetry';
-import type { WireFrame } from '@testing/downloadFakes';
+import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
@@ -25,10 +24,11 @@ const POLL_DOWN_MS = 10_000;
 const ONE_CALL = 1;
 const NO_CALLS = 0;
 
-function connected(outcomes: readonly RetryOutcome[] = []) {
+function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly OpenStep[]) {
   const clock = fakeScheduler();
-  const wire = fakeOpener({ kind: 'live' });
+  const wire = fakeOpener({ kind: 'live' }, ...steps);
   const recorded = recordingTelemetry();
+  const warnings: string[] = [];
   const script = fakeAcquisition(...outcomes);
   const frames: string[] = [];
   const refreshes = { count: 0, fail: false, frames, claim: new Set<string>() };
@@ -37,6 +37,7 @@ function connected(outcomes: readonly RetryOutcome[] = []) {
     scheduler: clock.scheduler,
     acquisition: script.port,
     telemetry: recorded.telemetry,
+    log: { warn: (message) => warnings.push(message) },
     random: () => 0,
     now: () => 0,
     onLibraryFrame: (frame) => {
@@ -51,10 +52,10 @@ function connected(outcomes: readonly RetryOutcome[] = []) {
   const stop = service.connect();
   async function receive(...frames: readonly WireFrame[]) {
     await flushPromises();
-    wire.streams[0]?.push(frames.map(sseText).join(''));
+    wire.streams.at(-1)?.push(frames.map(sseText).join(''));
     await flushPromises();
   }
-  return { service, clock, wire, script, refreshes, stop, receive, recorded };
+  return { service, clock, wire, script, refreshes, stop, receive, recorded, warnings };
 }
 
 function phases(service: ReturnType<typeof connected>['service']): Record<string, string> {
@@ -137,6 +138,14 @@ describe('DownloadsService events', () => {
     );
 
     expect(phases(service)).toEqual({ 'track-1': 'finding' });
+  });
+
+  it('says in the log which frame type it did not know', async () => {
+    const { receive, warnings } = connected();
+
+    await receive({ id: 'x1', event: 'track_teleported', data: { track_id: 'track-1' } });
+
+    expect(warnings).toEqual(['[download] ignored an unknown track_teleported frame']);
   });
 
   it('shows the stream as live once bytes arrive and as down when it drops', async () => {

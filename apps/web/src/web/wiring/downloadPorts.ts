@@ -7,6 +7,7 @@ import {
 } from '@features/download';
 import { createHttpPlaylistsPort, createPlaylistEvents } from '@features/library';
 import type { ApiClient } from '@shared/apiClient';
+import { warn } from '@shared/log';
 import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 import type { QueryClient } from '@tanstack/react-query';
@@ -31,6 +32,7 @@ export function createAppDownloads({
     scheduler: createBrowserScheduler(),
     acquisition: createHttpAcquisitionPort(client),
     telemetry,
+    log: { warn },
     random: () => Math.random(),
     now: wallNow,
     onLibraryFrame: (frame) => playlistEvents.handle(frame),

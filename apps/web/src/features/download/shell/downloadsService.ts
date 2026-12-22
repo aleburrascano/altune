@@ -8,6 +8,7 @@ import type { Outcome } from '@features/download/core/statusReport';
 import { expectedPhase, outcomeOf } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
+  DownloadLog,
   DownloadsService,
   Scheduler,
   StreamOpener,
@@ -16,7 +17,6 @@ import type { StateSource } from '@features/download/shell/acquisitionReporter';
 import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
-import { warn } from '@shared/log';
 import type { Telemetry } from '@shared/telemetry';
 
 const LIBRARY_REFRESH_DELAY_MS = 300;
@@ -31,6 +31,7 @@ export interface DownloadsServiceDeps {
   readonly onLibraryChanged: () => void;
   readonly onLibraryFrame: (frame: ServerFrame) => boolean;
   readonly telemetry: Telemetry;
+  readonly log: DownloadLog;
 }
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
@@ -47,7 +48,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       try {
         deps.onLibraryChanged();
       } catch (error) {
-        warn('[download] refreshing the library failed', error);
+        deps.log.warn('[download] refreshing the library failed', error);
       }
     });
   }
@@ -58,7 +59,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       const outcome = outcomeOf(report, announced);
       if (outcome !== null) reporter.settled(trackId, outcome, report);
     } catch (error) {
-      warn('[download] reading the track status failed', error);
+      deps.log.warn('[download] reading the track status failed', error);
       reporter.settled(trackId, announced, null);
     }
   }
@@ -83,7 +84,8 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
 
   function handle(frame: ServerFrame): void {
     const signal = signalOf(frame);
-    if (!signal.recognised) warn(`[download] ignored an unknown ${frame.event} frame`, frame.id);
+    if (!signal.recognised)
+      deps.log.warn(`[download] ignored an unknown ${frame.event} frame`, frame.id);
     if (signal.lifecycle !== null) apply(signal.lifecycle, 'sse');
     const note = failureNoteOf(frame);
     if (note !== null) store.noteReason(note.trackId, note.reason);
@@ -98,7 +100,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       if (report.status === 'failed') apply({ type: 'failed', trackId }, 'poll');
       if (report.status === 'ready' || report.status === 'failed') refreshLibrary();
     } catch (error) {
-      warn('[download] polling the track status failed', error);
+      deps.log.warn('[download] polling the track status failed', error);
     }
   }
 
@@ -128,6 +130,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       scheduler: deps.scheduler,
       random: deps.random,
       now: deps.now,
+      log: deps.log,
       onFrame: handle,
       onState: (state) => {
         store.setStream(state);

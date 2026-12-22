@@ -20,6 +20,10 @@ export interface Scheduler {
   after(ms: number, run: () => void): () => void;
 }
 
+export interface DownloadLog {
+  warn(message: string, ...details: readonly unknown[]): void;
+}
+
 export interface AcquisitionPort {
   retry(trackId: string): Promise<RetryOutcome>;
   status(trackId: string): Promise<TrackStatusReport>;
