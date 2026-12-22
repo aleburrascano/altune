@@ -148,7 +148,7 @@ func (f *jobFinisher) recordOutcome(ctx context.Context, record core.JobRecord) 
 }
 
 func (f *jobFinisher) finishJob(ctx context.Context, job core.Job, end jobEnd) {
-	defer f.pending.untrack(job.TrackID.String())
+	defer f.pending.untrackClaim(job.TrackID.String(), job.ClaimNumber)
 
 	if end.shutdown {
 		f.logQueueOutcome(ctx, "release", job.TrackID, f.releaseWithin(ctx, job, 0))

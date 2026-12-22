@@ -1679,6 +1679,13 @@ func (d *door) track(t *testing.T, id ids.TrackId) memory.LedgerTrack {
 	return track
 }
 
+func (d *door) wantPending(t *testing.T, want int, when string) {
+	t.Helper()
+	if pending := d.module.Status(t.Context()).Pending; pending != want {
+		t.Errorf("Status().Pending %s = %d, want %d", when, pending, want)
+	}
+}
+
 func (d *door) ends(t *testing.T, id ids.TrackId) []download.JobRecord {
 	t.Helper()
 	var ends []download.JobRecord
@@ -2482,14 +2489,19 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 		d.pickForUpgrade(t, id, core.GradeF)
 		synctest.Wait()
 
+		releaseReplace := source.holdFetch("Fixture Song")
 		code := d.post(t, id, "reacquire")
 		synctest.Wait()
 		releaseUpgrade()
+		synctest.Wait()
+		d.wantPending(t, 1, "after the upgrade ended with the replace still running")
+		releaseReplace()
 		synctest.Wait()
 
 		if code != http.StatusAccepted {
 			t.Fatalf("POST reacquire during an upgrade = %d, want %d: the user's replace takes over", code, http.StatusAccepted)
 		}
+		d.wantPending(t, 0, "after both jobs ended")
 		want := map[core.JobKind]download.JobRecord{
 			core.JobKindUpgrade: {State: core.JobCancelled, Reason: "lease_lost", Kind: core.JobKindUpgrade, Run: 1},
 			core.JobKindReplace: {State: core.JobSucceeded, Kind: core.JobKindReplace, Run: 1},

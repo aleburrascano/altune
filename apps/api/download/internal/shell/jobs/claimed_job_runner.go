@@ -21,6 +21,7 @@ type jobRunner struct {
 	queue             ports.DownloadQueue
 	log               *jobLog
 	finisher          *jobFinisher
+	pending           *pendingTracker
 	upgrades          UpgradeLane
 	ticker            clock.TickerFunc
 	timeout           clock.TimeoutFunc
@@ -74,6 +75,7 @@ func (r *jobRunner) runClaimedJob(ctx context.Context, job core.Job) {
 func (r *jobRunner) startClaimedJob(job core.Job) core.AcquisitionJob {
 	key := keyOf(job)
 	r.inflightCount.Add(1)
+	r.pending.claim(job.TrackID.String(), job.ClaimNumber)
 	r.log.register(key, "")
 	r.log.markRunning(key)
 	r.log.update(key, func(rec *core.JobRecord) {

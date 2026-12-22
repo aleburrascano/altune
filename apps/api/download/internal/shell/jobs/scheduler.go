@@ -168,6 +168,7 @@ func newSchedulerParts(svc acquirer, given SchedulerPorts, settings SchedulerSet
 		queue:             p.queue,
 		log:               p.log,
 		finisher:          p.finisher,
+		pending:           p.pending,
 		upgrades:          given.Upgrades,
 		ticker:            given.Ticker,
 		timeout:           given.Timeout,
