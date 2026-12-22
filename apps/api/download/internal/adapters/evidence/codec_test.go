@@ -3,168 +3,76 @@ package evidence_test
 import (
 	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/core"
-	"cmp"
 	"encoding/json"
+	"math"
 	"reflect"
 	"testing"
 	"time"
 )
 
-func TestCodec_EncodeKeepsTheStoredJSONBytes(t *testing.T) {
-	delta := 1.5
-	full := core.AcquisitionEvidence{
-		Verdict:              "hard",
-		FingerprintScore:     0.93,
-		DurationDeltaSeconds: &delta,
-		Channel:              "Artist - Topic",
-		Qualifiers:           []string{"live"},
-		Resolved:             true,
-		SourceTitle:          "Song",
-		ISRCSource:           core.ProofCatalog,
-		SourceKind:           core.OfficialAudio,
-		PipelineGeneration:   3,
-		Grade:                core.GradeA,
-		SourceFormatID:       "251",
-		SourceKbps:           128,
-	}
-	cases := map[string]struct {
-		in   core.AcquisitionEvidence
-		want string
-	}{
-		"every key":                        {full, `{"verdict":"hard","acoustid_score":0.93,"duration_delta_seconds":1.5,"channel":"Artist - Topic","qualifiers":["live"],"resolved":true,"source_title":"Song","isrc_source":"catalog","source_kind":"art_track","pipeline_generation":3,"grade":"A","source_format_id":"251","source_kbps":128}`},
-		"zero value omits the format keys": {core.AcquisitionEvidence{}, `{"verdict":"","acoustid_score":0,"duration_delta_seconds":null,"channel":"","qualifiers":null,"resolved":false,"source_title":"","isrc_source":"","source_kind":"","pipeline_generation":0,"grade":""}`},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			raw, err := evidence.NewCodec().Encode(tc.in)
-			if err != nil {
-				t.Fatalf("Encode: %v", err)
-			}
-			if string(raw) != tc.want {
-				t.Fatalf("stored bytes changed\n got %s\nwant %s", raw, tc.want)
-			}
-		})
-	}
-}
-
-func TestCodec_DecodeReturnsWhatEncodeStored(t *testing.T) {
-	delta := 2.0
-	in := core.AcquisitionEvidence{Verdict: "soft", DurationDeltaSeconds: &delta, Qualifiers: []string{"remix"}, Grade: core.GradeB, SourceKbps: 96}
-	codec := evidence.NewCodec()
-	raw, err := codec.Encode(in)
-	if err != nil {
-		t.Fatalf("Encode: %v", err)
-	}
-	got, err := codec.Decode(raw)
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
-	}
-	if !reflect.DeepEqual(in, got) {
-		t.Fatalf("round trip changed the evidence: got %+v want %+v", got, in)
-	}
-}
-
-func TestCodec_DecodeRefusesBadJSON(t *testing.T) {
-	if _, err := evidence.NewCodec().Decode(json.RawMessage(`{"verdict":`)); err == nil {
-		t.Fatal("Decode accepted truncated JSON")
-	}
-}
-
-func TestCodec_DecodeInPlaceReadsTheStoredKeys(t *testing.T) {
-	raw := json.RawMessage(`{"grade":"B","source_kind":"art_track","in_place_generation":2,"source_format_id":"139","source_kbps":48,"verdict":"ignored"}`)
-	got, err := evidence.NewCodec().DecodeInPlace(raw)
-	if err != nil {
-		t.Fatalf("DecodeInPlace: %v", err)
-	}
-	want := core.InPlaceEvidence{Grade: core.GradeB, SourceKind: core.OfficialAudio, InPlaceGeneration: 2, SourceFormatID: "139", SourceKbps: 48}
-	if got != want {
-		t.Fatalf("got %+v want %+v", got, want)
-	}
-	if format := got.Format(); format.ID != "139" || format.Kbps != 48 {
-		t.Fatalf("Format() = %+v", format)
-	}
-}
-
-func TestCodec_DecodeInPlaceRefusesBadJSON(t *testing.T) {
-	if _, err := evidence.NewCodec().DecodeInPlace(json.RawMessage(`nope`)); err == nil {
-		t.Fatal("DecodeInPlace accepted bad JSON")
-	}
-}
-
-var historyNow = time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
-
-func TestCodec_UpgradeHistoryRefusesCorruptEvidenceInsteadOfCallingItNeverTried(t *testing.T) {
-	cases := map[string]json.RawMessage{
-		"not an object":         json.RawMessage(`[]`),
-		"not json":              json.RawMessage(`{"upgrade_tried_at":`),
-		"tries is not a number": upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": historyNow, "upgrade_tries": "two"}),
-		"outcome is not text":   upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": historyNow, "upgrade_last_outcome": 7}),
+func TestRead_EvidenceThatIsNoAcquisitionRecordIsUnreadableAndReadsAsNothing(t *testing.T) {
+	cases := map[string]string{
+		"truncated JSON":           `{"verdict":`,
+		"an array":                 `[]`,
+		"a grade that is a number": `{"grade":5,"verdict":"hard"}`,
 	}
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
-			if history, err := evidence.NewCodec().UpgradeHistory(raw); err == nil {
-				t.Errorf("UpgradeHistory(%s) = %+v, nil, want an error", raw, history)
+			got := evidence.Read([]byte(raw))
+			if got.Unreadable == nil || !reflect.DeepEqual(got.Acquisition, core.AcquisitionEvidence{}) {
+				t.Errorf("Read(%s) = %+v, want it unreadable with no evidence", raw, got)
 			}
 		})
 	}
 }
 
-func TestCodec_UpgradeHistoryReadsTheTriesAndTheLastOutcome(t *testing.T) {
-	got, err := evidence.NewCodec().UpgradeHistory(upgradeHistoryEvidence(t, map[string]any{"upgrade_tried_at": historyNow, "upgrade_tries": 2, "upgrade_last_outcome": "failed"}))
-	if err != nil {
-		t.Fatalf("UpgradeHistory: %v", err)
-	}
-
-	if want := (core.UpgradeHistory{Tries: 2, Tried: true, LastOutcome: "failed"}); got != want {
-		t.Errorf("UpgradeHistory = %+v, want %+v", got, want)
+func TestWrite_RefusesAScoreThatIsNotANumber(t *testing.T) {
+	if raw, err := evidence.Write(core.AcquisitionEvidence{FingerprintScore: math.NaN()}); err == nil {
+		t.Errorf("Write = %s, nil, want an error", raw)
 	}
 }
 
-func TestCodec_MergeUpgradeStateStateOwnsTheUpgradeKeysAndTheTrackOwnsTheRest(t *testing.T) {
-	t.Parallel()
+func TestReadUpgradeProgress_ReadsEveryKeyTheUpgradeStoreWrites(t *testing.T) {
+	stored := `{"upgrade_tries": 2, "upgrade_tried_at": "2026-12-02T08:15:30.123456+00:00", "upgrade_last_outcome": "kept_current", "best_available_generation": 3, "best_available_reason": "nothing better", "best_available_at": "2026-12-03T00:00:00+00:00", "in_place_generation": 3, "in_place_at": "2026-12-01T09:00:00.123456+00:00", "in_place_basis": "acoustid", "in_place_bit_error_rate": 0.06, "in_place_failures": 1}`
 
-	track := json.RawMessage(`{"grade":"B","verdict":"match","upgrade_tries":7,"in_place_failures":2}`)
-	state := json.RawMessage(`{"upgrade_tries":1}`)
+	got, err := evidence.ReadUpgradeProgress([]byte(stored))
 
-	merged, err := evidence.NewCodec().MergeUpgradeState(track, state)
-	if err != nil {
-		t.Fatalf("MergeUpgradeState = %v", err)
+	want := core.UpgradeProgress{
+		TriedAt: time.Date(2026, 12, 2, 8, 15, 30, 123_456_000, time.UTC), Tries: 2, LastOutcome: "kept_current",
+		BestAvailableGeneration: 3, BestAvailableReason: "nothing better", BestAvailableAt: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC),
+		InPlaceGeneration: 3, InPlaceAt: time.Date(2026, 12, 1, 9, 0, 0, 123_456_000, time.UTC), InPlaceBasis: "acoustid",
+		InPlaceBitErrorRate: 0.06, InPlaceFailures: 1,
 	}
-	var got map[string]any
-	if err := json.Unmarshal(merged, &got); err != nil {
-		t.Fatalf("merged evidence is not JSON: %v", err)
-	}
-	want := map[string]any{"grade": "B", "verdict": "match", "upgrade_tries": float64(1)}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("merged = %v, want %v (a stale upgrade key on the track must not leak through)", got, want)
+	if err != nil || !sameProgress(got, want) {
+		t.Errorf("ReadUpgradeProgress = %+v, %v, want %+v", got, err, want)
 	}
 }
 
-func TestCodec_MergeUpgradeStateNoEvidenceStaysNone(t *testing.T) {
-	t.Parallel()
-
-	merged, err := evidence.NewCodec().MergeUpgradeState(nil, nil)
-	if err != nil || len(merged) != 0 {
-		t.Errorf("MergeUpgradeState(nil, nil) = %q, %v, want empty and nil", merged, err)
+func sameProgress(got, want core.UpgradeProgress) bool {
+	times := [][2]time.Time{{got.TriedAt, want.TriedAt}, {got.BestAvailableAt, want.BestAvailableAt}, {got.InPlaceAt, want.InPlaceAt}}
+	for _, pair := range times {
+		if !pair[0].Equal(pair[1]) {
+			return false
+		}
 	}
+	got.TriedAt, got.BestAvailableAt, got.InPlaceAt = want.TriedAt, want.BestAvailableAt, want.InPlaceAt
+	return got == want
 }
 
-func TestCodec_MergeUpgradeStateANullTrackEvidenceTakesTheStateKeysWithoutPanicking(t *testing.T) {
-	t.Parallel()
-
-	merged, err := evidence.NewCodec().MergeUpgradeState(json.RawMessage(`null`), json.RawMessage(`{"upgrade_tries":1}`))
-	if err != nil || string(merged) != `{"upgrade_tries":1}` {
-		t.Errorf("MergeUpgradeState = %s, %v, want the state keys", merged, err)
+func TestReadUpgradeProgress_RefusesCorruptProgressInsteadOfCallingItNeverTried(t *testing.T) {
+	cases := map[string]string{
+		"not an object":         `[]`,
+		"not JSON":              `{"upgrade_tried_at":`,
+		"tries is not a number": `{"upgrade_tried_at": "2026-01-10T12:00:00Z", "upgrade_tries": "two"}`,
+		"outcome is not text":   `{"upgrade_tried_at": "2026-01-10T12:00:00Z", "upgrade_last_outcome": 7}`,
 	}
-}
-
-func upgradeHistoryEvidence(t *testing.T, fields map[string]any) json.RawMessage {
-	t.Helper()
-	raw, err := json.Marshal(fields)
-	if err != nil {
-		t.Fatalf("marshal evidence: %v", err)
+	for name, raw := range cases {
+		t.Run(name, func(t *testing.T) {
+			if progress, err := evidence.ReadUpgradeProgress([]byte(raw)); err == nil {
+				t.Errorf("ReadUpgradeProgress(%s) = %+v, nil, want an error", raw, progress)
+			}
+		})
 	}
-	return raw
 }
 
 const (
@@ -274,37 +182,28 @@ func TestStoredShapes_RewritingWhatWasReadStoresTheBytesStoredToday(t *testing.T
 
 func readStored(t *testing.T, track, state string) storedRead {
 	t.Helper()
-	codec := evidence.NewCodec()
-	merged, err := codec.MergeUpgradeState(rawOrNil(track), rawOrNil(state))
+	stored := evidence.Read(rawOrNil(track))
+	progress, err := evidence.ReadUpgradeProgress(rawOrNil(state))
 	if err != nil {
-		t.Fatalf("MergeUpgradeState: %v", err)
+		t.Fatalf("ReadUpgradeProgress: %v", err)
 	}
-	var read storedRead
-	if len(merged) > 0 {
-		acquisition, err := codec.Decode(merged)
-		read.acquisition, read.unreadable = acquisition, err != nil
-	}
-	inPlace, err := codec.DecodeInPlace(merged)
-	if err != nil || (!inPlace.Grade.IsKnown() && !inPlace.Grade.IsBestAvailable()) {
+	stored.Upgrade = progress
+	inPlace := stored.InPlace()
+	if !inPlace.Grade.IsKnown() && !inPlace.Grade.IsBestAvailable() {
 		inPlace.Grade = core.Ungraded
 	}
-	read.inPlace = inPlace
-	if read.history, err = codec.UpgradeHistory(merged); err != nil {
-		t.Fatalf("UpgradeHistory: %v", err)
-	}
-	return read
+	return storedRead{acquisition: stored.Acquisition, unreadable: stored.Unreadable != nil, inPlace: inPlace, history: stored.Upgrade.History()}
 }
 
 func rewrite(t *testing.T, track string) string {
 	t.Helper()
-	codec := evidence.NewCodec()
-	read, err := codec.Decode(json.RawMessage(cmp.Or(track, "{}")))
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
+	read := evidence.Read(rawOrNil(track))
+	if read.Unreadable != nil {
+		t.Fatalf("Read: %v", read.Unreadable)
 	}
-	raw, err := codec.Encode(read)
+	raw, err := evidence.Write(read.Acquisition)
 	if err != nil {
-		t.Fatalf("Encode: %v", err)
+		t.Fatalf("Write: %v", err)
 	}
 	return string(raw)
 }

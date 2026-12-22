@@ -3,7 +3,6 @@ package core
 import (
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
-	"encoding/json"
 )
 
 type TrackEvent = music.AcquisitionEvent
@@ -52,7 +51,7 @@ type TrackSnapshot struct {
 	AudioSourceURL     *string
 	StoredDuration     music.TrackLength
 	RejectedSourceKeys []SourceKey
-	Evidence           json.RawMessage
+	Evidence           StoredEvidence
 	Status             TrackStatus
 	Streamable         bool
 	Version            int

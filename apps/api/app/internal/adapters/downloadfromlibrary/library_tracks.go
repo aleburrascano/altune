@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/redact"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -98,7 +99,7 @@ func snapshotOf(track *library.Track) *download.TrackSnapshot {
 	snapshot.AudioRef = textAs[download.AudioRef](track.AudioRef())
 	snapshot.AudioSourceURL = track.AudioSourceURL()
 	snapshot.StoredDuration = track.Duration()
-	snapshot.Evidence = track.AcquisitionEvidence()
+	snapshot.Evidence = download.ReadEvidence(track.AcquisitionEvidence())
 	snapshot.Status = track.DownloadStatus()
 	snapshot.Streamable = track.IsStreamable()
 	snapshot.Version = track.Version()
@@ -150,15 +151,31 @@ func (l *LibraryTracks) Complete(ctx context.Context, claim download.TrackClaim,
 }
 
 func (l *LibraryTracks) EvidenceAccepted(c download.Completion) bool {
-	return c.Evidence != nil && (&library.Track{}).SetAcquisitionConfidence(c.Confidence, c.Evidence) == nil
+	stored, err := storedEvidenceOf(c.Evidence)
+	return err == nil && stored != nil && (&library.Track{}).SetAcquisitionConfidence(c.Confidence, stored) == nil
+}
+
+func storedEvidenceOf(evidence *download.AcquisitionEvidence) (json.RawMessage, error) {
+	if evidence == nil {
+		return nil, nil
+	}
+	stored, err := download.WriteEvidence(*evidence)
+	if err != nil {
+		return nil, fmt.Errorf("store the acquisition evidence: %w", err)
+	}
+	return stored, nil
 }
 
 func (l *LibraryTracks) complete(ctx context.Context, track *library.Track, c download.Completion) error {
+	evidence, err := storedEvidenceOf(c.Evidence)
+	if err != nil {
+		return err
+	}
 	if err := settleAudio(track, c, l.source); err != nil {
 		return err
 	}
 	track.SetDuration(c.Duration)
-	recordMetadata(ctx, track, c)
+	recordMetadata(ctx, track, c, evidence)
 	if err := relabel(ctx, track, c.Relabel, l.now); err != nil {
 		return err
 	}
@@ -216,15 +233,15 @@ func settleAudio(track *library.Track, c download.Completion, source ids.Source)
 	return nil
 }
 
-func recordMetadata(ctx context.Context, track *library.Track, c download.Completion) {
+func recordMetadata(ctx context.Context, track *library.Track, c download.Completion, evidence json.RawMessage) {
 	track.SetDownloadProvenance(c.Provenance)
 	if c.SourceURL != "" {
 		track.SetAudioSource(c.SourceURL)
 	}
-	if c.Evidence == nil {
+	if evidence == nil {
 		return
 	}
-	if err := track.SetAcquisitionConfidence(c.Confidence, c.Evidence); err != nil {
+	if err := track.SetAcquisitionConfidence(c.Confidence, evidence); err != nil {
 		slog.WarnContext(ctx, "acquisition.confidence_rejected",
 			logging.KeyTrackID, track.ID().String(), "confidence", c.Confidence, logging.KeyError, redact.LogError(err))
 	}

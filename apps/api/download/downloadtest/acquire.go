@@ -1,7 +1,6 @@
 package downloadtest
 
 import (
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/previewcheck"
 	"altune/api/download/internal/adapters/scratchfiles"
@@ -75,7 +74,6 @@ func StagePorts() pipeline.StagePorts {
 		StoredAudio:   memory.NoopStoredAudioReader(),
 		Orphans:       pipeline.MustDirectDeleteOrphans(memory.NewAudioStore()),
 		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
 		SourceKeys:    sourcekey.Keyer{},
 		Events:        events.NoopPublisher(),
 		DownloadLimit: pipeline.Unlimited(),

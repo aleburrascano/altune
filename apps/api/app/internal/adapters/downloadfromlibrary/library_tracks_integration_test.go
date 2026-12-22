@@ -13,9 +13,9 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -240,6 +240,11 @@ func TestLibraryTracks_OnPostgresACompletionStoresTheEvidenceBytesStoredToday(t 
 	}
 }
 
-func completedEvidence() json.RawMessage {
-	return json.RawMessage(storedEvidenceBytes)
+func completedEvidence() *download.AcquisitionEvidence {
+	delta := 1.5
+	return &download.AcquisitionEvidence{
+		Verdict: "hard", FingerprintScore: 0.93, DurationDeltaSeconds: &delta, Channel: "Artist - Topic", Qualifiers: []string{"live"},
+		Resolved: true, SourceTitle: "Song", ISRCSource: "catalog", SourceKind: "art_track", PipelineGeneration: 3,
+		Grade: "A", SourceFormatID: "251", SourceKbps: 128, CompletedAt: time.Date(2026, 12, 1, 10, 0, 0, 500_000_000, time.UTC),
+	}
 }

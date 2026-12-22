@@ -21,7 +21,6 @@ type InPlaceChecker struct {
 	identifier      ports.AudioIdentifier
 	previews        ports.PreviewMatcher
 	recordingLookup ports.RecordingLookup
-	evidence        ports.EvidenceCodec
 	now             clock.Func
 	timeout         clock.TimeoutFunc
 	cuts            matching.Cuts
@@ -58,7 +57,7 @@ func (c *InPlaceChecker) checkStoredFile(ctx context.Context, track *core.TrackS
 }
 
 func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContext, track *core.TrackSnapshot, path string) (matching.Finding, error) {
-	input := judgedTrackOf(ac).Input(matching.AudioEvidence{LengthSeconds: track.StoredDuration.Seconds()}, storedSourceOf(ctx, c.evidence, track))
+	input := judgedTrackOf(ac).Input(matching.AudioEvidence{LengthSeconds: track.StoredDuration.Seconds()}, storedSourceOf(ctx, track))
 	score, err := c.fingerprintInto(ctx, ac, &input, path)
 	if err != nil {
 		return matching.Finding{}, err

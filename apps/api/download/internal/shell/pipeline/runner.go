@@ -35,7 +35,6 @@ type RunnerPorts struct {
 	Ledger   ports.LibraryTracks
 	Replacer Replacer
 	Store    ports.UpgradeStore
-	Evidence ports.EvidenceCodec
 	InPlace  InPlace
 	Timeout  clock.TimeoutFunc
 }
@@ -59,7 +58,6 @@ func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 		{"ledger", p.Ledger == nil},
 		{"replacer", p.Replacer == nil},
 		{"store", p.Store == nil},
-		{"evidence", p.Evidence == nil},
 		{"in-place check", !p.InPlace.chosen},
 		{"timeout clock", p.Timeout == nil},
 	}
@@ -68,7 +66,7 @@ func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 			return nil, fmt.Errorf("%w: %s", ErrMissingRunnerPort, port.name)
 		}
 	}
-	return &Runner{ledger: p.Ledger, replacer: p.Replacer, store: p.Store, timeout: p.Timeout, cfg: cfg, recheck: inPlaceRechecker{ledger: p.Ledger, evidence: p.Evidence, inPlace: p.InPlace}}, nil
+	return &Runner{ledger: p.Ledger, replacer: p.Replacer, store: p.Store, timeout: p.Timeout, cfg: cfg, recheck: inPlaceRechecker{ledger: p.Ledger, inPlace: p.InPlace}}, nil
 }
 
 func MustNewRunner(p RunnerPorts, cfg RunnerConfig) *Runner {

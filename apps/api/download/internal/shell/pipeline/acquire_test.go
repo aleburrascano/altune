@@ -2,7 +2,6 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/savedlink"
 	"altune/api/download/internal/adapters/sourcekey"
@@ -1609,10 +1608,7 @@ func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
 func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) (string, core.AcquisitionEvidence) {
 	t.Helper()
 	got, _ := ledger.Track(id)
-	stored, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil {
-		t.Fatalf("evidence not stored as JSON: %v (%q)", err, got.Evidence)
-	}
+	stored := got.Evidence.Acquisition
 	if got.ISRC == nil {
 		return "", stored
 	}

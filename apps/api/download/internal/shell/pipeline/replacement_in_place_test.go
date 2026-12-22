@@ -11,7 +11,6 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -65,7 +64,7 @@ var (
 	looseHit         = matching.Finding{Verdict: "preview", Fingerprint: core.FingerprintApproximates, Basis: "preview", BitErrorRate: 0.15}
 )
 
-func (w *world) storedEvidence(evidence json.RawMessage) {
+func (w *world) storedEvidence(evidence core.StoredEvidence) {
 	w.edit(func(track *memory.LedgerTrack) { track.Evidence = evidence })
 }
 
@@ -108,8 +107,8 @@ func TestInPlaceCheckOf_RefusesAMissingCheckerOrRecorder(t *testing.T) {
 	}
 }
 
-func evidenceFor(g core.Grade, kind core.SourceKind) json.RawMessage {
-	return downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: g, SourceKind: kind, PipelineGeneration: 1})
+func evidenceFor(g core.Grade, kind core.SourceKind) core.StoredEvidence {
+	return core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: g, SourceKind: kind, PipelineGeneration: 1}}
 }
 
 func TestRunner_AnArtTrackGradedCWithAMatchingFingerprintBecomesAWithNoDownload(t *testing.T) {
@@ -339,10 +338,11 @@ func TestRunner_APreviewMatchAboveTheOfficialCutGradesBAndStillLooksForABetterSo
 	}
 }
 
-func judgedEvidence(g core.Grade, inPlaceGeneration int) json.RawMessage {
-	return downloadtest.StoredEvidenceWithProgress(
-		core.AcquisitionEvidence{Grade: g, SourceKind: core.OfficialAudio},
-		downloadtest.UpgradeProgress{InPlaceGeneration: inPlaceGeneration})
+func judgedEvidence(g core.Grade, inPlaceGeneration int) core.StoredEvidence {
+	return core.StoredEvidence{
+		Acquisition: core.AcquisitionEvidence{Grade: g, SourceKind: core.OfficialAudio},
+		Upgrade:     core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration},
+	}
 }
 
 func TestRunner_ATrackGradedBestAvailableIsNeitherCheckedNorReplaced(t *testing.T) {

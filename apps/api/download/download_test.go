@@ -3,7 +3,6 @@ package download_test
 import (
 	"altune/api/download"
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/fakesources"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/savedlink"
@@ -820,8 +819,8 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 		if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
 			t.Errorf("audio store has %s = %v, %v, want the file the track points at", *got.AudioRef, stored, err)
 		}
-		if !got.Streamable || len(got.Evidence) == 0 {
-			t.Errorf("ready track streamable = %v, evidence = %s, want a streamable track with its evidence", got.Streamable, got.Evidence)
+		if !got.Streamable || got.Evidence.Acquisition.Grade == "" {
+			t.Errorf("ready track streamable = %v, evidence = %+v, want a streamable track with its evidence", got.Streamable, got.Evidence)
 		}
 	})
 }
@@ -867,10 +866,7 @@ const oldAudioRef = "fixture/old.mp3"
 
 func (j *journey) seedReady(t *testing.T, grade core.Grade) ids.TrackId {
 	t.Helper()
-	graded, err := evidence.NewCodec().Encode(core.AcquisitionEvidence{Grade: grade, PipelineGeneration: 1})
-	if err != nil {
-		t.Fatalf("encode evidence: %v", err)
-	}
+	graded := core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: grade, PipelineGeneration: 1}}
 	ref, source := core.AudioRef(oldAudioRef), "https://fixture.invalid/old.mp3"
 	track := memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
@@ -945,9 +941,8 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 			t.Errorf("Upgrade interval = %v with 6 upgrades an hour, want 10m", every)
 		}
 		got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file")
-		stored, err := evidence.NewCodec().Decode(got.Evidence)
-		if err != nil || !stored.Grade.Beats(core.GradeF) {
-			t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
+		if stored := got.Evidence.Acquisition; !stored.Grade.Beats(core.GradeF) {
+			t.Errorf("upgraded grade = %q, want one above F", stored.Grade)
 		}
 	})
 }
@@ -965,9 +960,8 @@ func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInP
 		}
 
 		got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file with no in-place check")
-		stored, err := evidence.NewCodec().Decode(got.Evidence)
-		if err != nil || !stored.Grade.Beats(core.GradeF) {
-			t.Errorf("upgraded grade = %q, %v, want one above F", stored.Grade, err)
+		if stored := got.Evidence.Acquisition; !stored.Grade.Beats(core.GradeF) {
+			t.Errorf("upgraded grade = %q, want one above F", stored.Grade)
 		}
 	})
 }
@@ -2653,11 +2647,7 @@ func upgradesOn() download.Settings {
 
 func gradeOf(t *testing.T, track memory.LedgerTrack) core.Grade {
 	t.Helper()
-	stored, err := evidence.NewCodec().Decode(track.Evidence)
-	if err != nil {
-		t.Fatalf("decode the stored evidence: %v", err)
-	}
-	return stored.Grade
+	return track.Evidence.Acquisition.Grade
 }
 
 func TestJourney_AnUpgradeSwapsInABetterFileWithoutTellingTheUser(t *testing.T) {

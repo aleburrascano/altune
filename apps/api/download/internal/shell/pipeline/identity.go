@@ -26,19 +26,14 @@ func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac
 
 var ErrInPlaceUnavailable = errors.New("the stored file cannot be checked in place: no stored-audio reader or identifier is wired")
 
-func storedEvidenceOf(ctx context.Context, codec ports.EvidenceCodec, track *core.TrackSnapshot) core.AcquisitionEvidence {
-	if len(track.Evidence) == 0 {
-		return core.AcquisitionEvidence{}
-	}
-	stored, err := codec.Decode(track.Evidence)
-	if err != nil {
+func storedEvidenceOf(ctx context.Context, track *core.TrackSnapshot) core.AcquisitionEvidence {
+	if err := track.Evidence.Unreadable; err != nil {
 		slog.ErrorContext(ctx, "acquisition.stored_evidence_unreadable",
 			logging.KeyTrackID, track.ID.String(), logging.KeyError, redact.LogError(err))
-		return core.AcquisitionEvidence{}
 	}
-	return stored
+	return track.Evidence.Acquisition
 }
 
-func storedSourceOf(ctx context.Context, codec ports.EvidenceCodec, track *core.TrackSnapshot) matching.JudgedSource {
-	return matching.StoredSourceOf(track, storedEvidenceOf(ctx, codec, track))
+func storedSourceOf(ctx context.Context, track *core.TrackSnapshot) matching.JudgedSource {
+	return matching.StoredSourceOf(track, storedEvidenceOf(ctx, track))
 }

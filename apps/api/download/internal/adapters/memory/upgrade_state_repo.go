@@ -6,12 +6,9 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
-	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"sync"
-	"time"
 )
 
 const neverClaimed core.ClaimNumber = 0
@@ -23,7 +20,7 @@ type SettleCall struct {
 }
 
 type upgradeRow struct {
-	evidence map[string]json.RawMessage
+	progress core.UpgradeProgress
 	rejected []core.SourceKey
 }
 
@@ -74,14 +71,8 @@ func (s *UpgradeState) FailWith(err error) {
 func (s *UpgradeState) Seed(trackID ids.TrackId, snapshot core.UpgradeStateSnapshot) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	row := &upgradeRow{rejected: slices.Clone(snapshot.RejectedSourceKeys)}
-	s.tracks[trackID], s.rows[trackID] = true, row
-	if len(snapshot.Evidence) == 0 {
-		return
-	}
-	if err := json.Unmarshal(snapshot.Evidence, &row.evidence); err != nil {
-		panic(fmt.Sprintf("memory.UpgradeState.Seed: evidence %s is not a JSON object: %v", snapshot.Evidence, err))
-	}
+	s.tracks[trackID] = true
+	s.rows[trackID] = &upgradeRow{progress: snapshot.Progress, rejected: slices.Clone(snapshot.RejectedSourceKeys)}
 }
 
 func (s *UpgradeState) PickCandidates(picks []core.UpgradeCandidate, err error) {
@@ -129,31 +120,6 @@ func (s *UpgradeState) row(trackID ids.TrackId) *upgradeRow {
 	return r
 }
 
-func (r *upgradeRow) set(key string, value any) {
-	if r.evidence == nil {
-		r.evidence = map[string]json.RawMessage{}
-	}
-	raw, err := json.Marshal(value)
-	if err != nil {
-		panic(fmt.Sprintf("memory.UpgradeState: marshal %s: %v", key, err))
-	}
-	r.evidence[key] = raw
-}
-
-func (r *upgradeRow) count(key string) int {
-	var n int
-	raw, ok := r.evidence[key]
-	if !ok {
-		return n
-	}
-	if err := json.Unmarshal(raw, &n); err != nil {
-		panic(fmt.Sprintf("memory.UpgradeState: unmarshal %s: %v", key, err))
-	}
-	return n
-}
-
-func (s *UpgradeState) stamp() string { return s.now().UTC().Format(time.RFC3339Nano) }
-
 func (s *UpgradeState) Candidates(_ context.Context, selection core.UpgradeSelection) ([]core.UpgradeCandidate, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -172,17 +138,14 @@ func (s *UpgradeState) NoteAttempt(_ context.Context, trackID ids.TrackId, attem
 		return 0, fmt.Errorf("note upgrade attempt: %w", core.ErrTrackMissing)
 	}
 	r := s.row(trackID)
-	tries := r.count("upgrade_tries")
 	if attempt.CountsAsTry {
-		tries++
+		r.progress.Tries++
 	}
-	r.set("upgrade_tried_at", s.stamp())
-	r.set("upgrade_tries", tries)
-	r.set("upgrade_last_outcome", attempt.Outcome)
+	r.progress.TriedAt, r.progress.LastOutcome = s.now().UTC(), attempt.Outcome
 	if attempt.RejectedSourceKey != "" {
 		r.rejected = core.AppendRejectedSourceKeys(r.rejected, []core.SourceKey{attempt.RejectedSourceKey})
 	}
-	return tries, nil
+	return r.progress.Tries, nil
 }
 
 func (s *UpgradeState) GiveUp(_ context.Context, trackID ids.TrackId, generation int, reason string) error {
@@ -195,11 +158,8 @@ func (s *UpgradeState) GiveUp(_ context.Context, trackID ids.TrackId, generation
 	if !s.tracks[trackID] {
 		return nil
 	}
-	r := s.row(trackID)
-	r.set("best_available_generation", generation)
-	r.set("best_available_reason", reason)
-	r.set("best_available_at", s.stamp())
-	r.set("upgrade_tries", 0)
+	p := &s.row(trackID).progress
+	p.BestAvailableGeneration, p.BestAvailableReason, p.BestAvailableAt, p.Tries = generation, reason, s.now().UTC(), 0
 	return nil
 }
 
@@ -213,15 +173,13 @@ func (s *UpgradeState) RecordInPlaceState(_ context.Context, trackID ids.TrackId
 	if !s.tracks[trackID] {
 		return nil
 	}
-	r := s.row(trackID)
-	delete(r.evidence, "in_place_failures")
-	r.set("in_place_generation", record.Generation)
-	r.set("in_place_at", s.stamp())
+	p := &s.row(trackID).progress
+	p.InPlaceFailures, p.InPlaceGeneration, p.InPlaceAt = 0, record.Generation, s.now().UTC()
 	if record.Basis != "" {
-		r.set("in_place_basis", record.Basis)
+		p.InPlaceBasis = record.Basis
 	}
 	if record.BitErrorRate != 0 {
-		r.set("in_place_bit_error_rate", record.BitErrorRate)
+		p.InPlaceBitErrorRate = record.BitErrorRate
 	}
 	return nil
 }
@@ -235,11 +193,9 @@ func (s *UpgradeState) NoteInPlaceError(_ context.Context, trackID ids.TrackId) 
 	if !s.tracks[trackID] {
 		return 0, fmt.Errorf("note in-place failure: %w", core.ErrTrackMissing)
 	}
-	r := s.row(trackID)
-	errCount := r.count("in_place_failures") + 1
-	r.set("upgrade_tried_at", s.stamp())
-	r.set("in_place_failures", errCount)
-	return errCount, nil
+	p := &s.row(trackID).progress
+	p.TriedAt, p.InPlaceFailures = s.now().UTC(), p.InPlaceFailures+1
+	return p.InPlaceFailures, nil
 }
 
 func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (core.UpgradeStateSnapshot, error) {
@@ -252,16 +208,7 @@ func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (core.Upgra
 	if !ok {
 		return core.UpgradeStateSnapshot{}, nil
 	}
-	snapshot := core.UpgradeStateSnapshot{RejectedSourceKeys: slices.Clone(r.rejected)}
-	if r.evidence == nil {
-		return snapshot, nil
-	}
-	raw, err := json.Marshal(maps.Clone(r.evidence))
-	if err != nil {
-		return core.UpgradeStateSnapshot{}, fmt.Errorf("marshal upgrade evidence: %w", err)
-	}
-	snapshot.Evidence = raw
-	return snapshot, nil
+	return core.UpgradeStateSnapshot{Progress: r.progress, RejectedSourceKeys: slices.Clone(r.rejected)}, nil
 }
 
 func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, settlement core.UpgradeSettlement) error {
@@ -280,7 +227,7 @@ func (s *UpgradeState) SettleAcquisition(_ context.Context, trackID ids.TrackId,
 	r := s.row(trackID)
 	r.rejected = core.AppendRejectedSourceKeys(r.rejected, settlement.RejectedSourceKeys)
 	if settlement.Evidence == core.ResetEvidence {
-		r.evidence = map[string]json.RawMessage{}
+		r.progress = core.UpgradeProgress{}
 	}
 	return nil
 }

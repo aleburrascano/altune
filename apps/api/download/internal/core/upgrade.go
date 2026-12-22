@@ -2,7 +2,6 @@ package core
 
 import (
 	"altune/api/shared/ids"
-	"encoding/json"
 	"slices"
 	"time"
 )
@@ -84,6 +83,24 @@ type UpgradeAttempt struct {
 	Outcome           string
 }
 
+type UpgradeProgress struct {
+	TriedAt                 time.Time
+	Tries                   int
+	LastOutcome             string
+	BestAvailableGeneration int
+	BestAvailableReason     string
+	BestAvailableAt         time.Time
+	InPlaceGeneration       int
+	InPlaceAt               time.Time
+	InPlaceBasis            string
+	InPlaceBitErrorRate     float64
+	InPlaceFailures         int
+}
+
+func (p UpgradeProgress) History() UpgradeHistory {
+	return UpgradeHistory{Tries: p.Tries, Tried: !p.TriedAt.IsZero(), LastOutcome: p.LastOutcome}
+}
+
 type UpgradeHistory struct {
 	Tries       int
 	Tried       bool
@@ -105,7 +122,7 @@ func (h UpgradeHistory) CooldownReason() string {
 const MaxRejectedSourceKeys = 25
 
 type UpgradeStateSnapshot struct {
-	Evidence           json.RawMessage
+	Progress           UpgradeProgress
 	RejectedSourceKeys []SourceKey
 }
 
