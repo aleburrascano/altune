@@ -177,7 +177,9 @@ func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJ
 	switch failResultOf(settleCtx, job.TrackID, o.ledger.Refuse(settleCtx, job.TrackClaim())) {
 	case failNotPersisted:
 		return fmt.Errorf("%w: %w: the refusal was not written", ErrAcquisitionRetryable, ErrLibraryUnavailable)
-	case failAlreadySettled, failLeaseLost:
+	case failLeaseLost:
+		return fmt.Errorf("the refusal found the track claimed again or deleted: %w", core.ErrLeaseLost)
+	case failAlreadySettled:
 		return nil
 	case failPersisted:
 	}

@@ -2312,6 +2312,45 @@ func (l *libraryWithACorruptTrack) count() int {
 	return l.reads
 }
 
+type libraryLosingTheFirstRefusal struct {
+	libraryThatCannotRead
+	lost bool
+}
+
+func (l *libraryLosingTheFirstRefusal) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	l.mu.Lock()
+	first := !l.lost
+	l.lost = true
+	l.mu.Unlock()
+	if first {
+		return fmt.Errorf("a newer claim holds the track: %w", core.ErrLeaseLost)
+	}
+	return l.TrackLibrary.Refuse(ctx, claim)
+}
+
+func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		library := &libraryLosingTheFirstRefusal{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}}
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = library
+		d.start(t, deps)
+		id := d.seed(core.TrackPending)
+		logs := logging.CaptureJSON(t, slog.LevelInfo)
+
+		d.schedule(t, id)
+		time.Sleep(afterThreePanickedRuns)
+
+		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire}
+		lost := download.JobRecord{State: core.JobCancelled, Kind: core.JobKindAcquire, Reason: "lease_lost"}
+		gaveUp := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire}
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(lost, 3), runOf(gaveUp, 4))
+		if n := strings.Count(logs.String(), `"msg":"background acquisition gave up after its last run"`); n != 1 {
+			t.Errorf("logged giving up %d times, want once, for the run whose refusal was written", n)
+		}
+	})
+}
+
 func TestJourney_ATrackWhoseStoredStateIsCorruptIsRefusedOnItsFirstRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := unopenedDoor()
