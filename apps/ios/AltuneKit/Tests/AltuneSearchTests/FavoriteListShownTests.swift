@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneSearchTesting
+import AltuneShared
 import Testing
 
 @Suite("A favourites list shows the entries still favourited, with the adds that landed")
@@ -88,5 +89,27 @@ struct FavoriteListShownTests {
         #expect(
             list.shown(keys: [first.key, second.key, kept.key], adds: adds)
                 == FavoriteList(entries: [second, first, kept], total: 5))
+    }
+
+    @Test(
+        "the favourites screen shows the newest list read, or the one it asked for when none is newer"
+    )
+    func newestListShown() {
+        func entry(_ key: String) -> FavoriteEntry {
+            FavoriteEntry(
+                key: FavoriteKey(key),
+                ref: FavoriteRef(
+                    kind: .other, title: key, subtitle: nil, imageURL: nil, source: nil,
+                    section: .track))
+        }
+        let own = FavoriteList(entries: [entry("a")], total: 1)
+        let newest = FavoriteList(entries: [entry("b"), entry("c")], total: 2)
+
+        #expect(
+            FavoritesView.state(.loaded(own), newest: newest, keys: nil, adds: FavoriteAdds())
+                == .loaded(FavoritesView(list: newest)))
+        #expect(
+            FavoritesView.state(.loaded(own), newest: nil, keys: nil, adds: FavoriteAdds())
+                == .loaded(FavoritesView(list: own)))
     }
 }
