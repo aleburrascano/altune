@@ -42,11 +42,16 @@ func vetoed(tokens []string) bool {
 	return slices.ContainsFunc(music.MatchVersionPhrases(tokens), func(e music.VersionPhrase) bool { return e.Veto })
 }
 
-func ReleasedLaterOfficially(original, candidate core.RecordingDetail) bool {
-	if candidate.FirstReleaseDate <= original.FirstReleaseDate {
+type RerecordingCandidate struct {
+	Original  core.RecordingDetail
+	Candidate core.RecordingDetail
+}
+
+func (c RerecordingCandidate) ReleasedLaterOfficially() bool {
+	if c.Candidate.FirstReleaseDate <= c.Original.FirstReleaseDate {
 		return false
 	}
-	_, official := earliestOfficialRelease(candidate.Releases)
+	_, official := earliestOfficialRelease(c.Candidate.Releases)
 	return official
 }
 
