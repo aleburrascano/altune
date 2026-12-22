@@ -2133,15 +2133,16 @@ func TestJourney_ATrackTheLibraryCannotWriteKeepsNoFileAndIsRetriedLaterWithoutA
 type libraryFailingAReadOnce struct {
 	download.TrackLibrary
 	mu     sync.Mutex
-	failed bool
+	passes int
+	reads  int
 }
 
 func (l *libraryFailingAReadOnce) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	l.mu.Lock()
-	first := !l.failed
-	l.failed = true
+	l.reads++
+	failing := l.reads == l.passes+1
 	l.mu.Unlock()
-	if first {
+	if failing {
 		return nil, errors.New("connection reset")
 	}
 	return l.TrackLibrary.Get(ctx, id, userId)
@@ -2186,6 +2187,38 @@ func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *test
 		d.endedAs(t, id,
 			download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1},
 			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindAcquire, Run: 2})
+	})
+}
+
+func TestJourney_AReacquireWhoseTrackTheLibraryCannotReadKeepsTheOldFileAndIsRetriedLater(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = &libraryFailingAReadOnce{TrackLibrary: d.library, passes: 1}
+		d.start(t, deps)
+		id := d.seedReady(t, core.GradeF)
+
+		if code := d.post(t, id, "reacquire"); code != http.StatusAccepted {
+			t.Fatalf("POST reacquire = %d, want %d", code, http.StatusAccepted)
+		}
+		synctest.Wait()
+
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef != oldAudioRef {
+			t.Errorf("track = %s on %v, want ready on the old file until its next run", got.Status, *got.AudioRef)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobRetrying, Kind: core.JobKindReplace, Run: 1})
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none while the reacquire waits for its next run", told)
+		}
+
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackReady || *got.AudioRef == oldAudioRef {
+			t.Errorf("track = %s on %v once the library reads again, want ready on a new file", got.Status, *got.AudioRef)
+		}
+		d.endedAs(t, id,
+			download.JobRecord{State: core.JobRetrying, Kind: core.JobKindReplace, Run: 1},
+			download.JobRecord{State: core.JobSucceeded, Kind: core.JobKindReplace, Run: 2})
 	})
 }
 
