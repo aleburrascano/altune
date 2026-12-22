@@ -75,15 +75,17 @@ struct TopMatchTests {
         model.cancel()
         model.explore("Daft Punk")
         _ = await rig.search.log.calls
-        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t2")]) }
+        await rig.search.onSearch { request in
+            Fixture.page([Fixture.track(request.query == "Air" ? "t3" : "t2")])
+        }
         await gate.open()
         try await eventually { !model.isSearching }
         model.explore("Air")
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        try await eventually { !model.isSearching }
+        try await eventually { model.match != nil }
 
         #expect(await rig.search.log.count(matching: { $0.isSearch }) == 2)
-        #expect(model.match?.source == Fixture.source("t2"))
+        #expect(model.match?.source == Fixture.source("t3"))
     }
 
     @Test("a search that is not cancelled opens the match")
