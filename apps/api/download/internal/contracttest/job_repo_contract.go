@@ -218,6 +218,19 @@ func contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore(t
 	wantNothingToClaim(t, q, "after the owner settled a track that is ready")
 }
 
+func contractSettleOfAJobWhoseTrackIsStillPendingLeavesItClaimable(t *testing.T, q JobQueueUnderTest) {
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+	owner := claim(t, q)
+
+	if err := q.Settle(context.Background(), trackID, owner.ClaimNumber); err != nil {
+		t.Fatalf("owner Settle = %v, want nil", err)
+	}
+
+	if next := claim(t, q); next.TrackID != trackID || next.Run != owner.Run+1 || next.ClaimNumber == owner.ClaimNumber {
+		t.Errorf("Claim after settling a pending track = %+v, want track %s again as run %d under a new claim", next, trackID, owner.Run+1)
+	}
+}
+
 func contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
@@ -479,6 +492,7 @@ var contractCases = []struct {
 	{"an enqueue over a live lease keeps the owner's lease and claim", contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndClaim},
 	{"settle after an enqueue over a live lease leaves the job claimable", contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable},
 	{"settle after an enqueue over a live lease of a track now ready runs nothing more", contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore},
+	{"settle of a job whose track is still pending leaves it claimable", contractSettleOfAJobWhoseTrackIsStillPendingLeavesItClaimable},
 	{"an enqueue of another kind over a live lease conflicts", contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts},
 	{"an enqueue over a lapsed lease shuts out the stale worker and keeps the new job", contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob},
 	{"a stale settle after prior claims and a re-enqueue is lease lost", contractAStaleSettleAfterPriorClaimsAndAReenqueueIsLeaseLost},

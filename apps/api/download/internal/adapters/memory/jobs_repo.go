@@ -353,21 +353,24 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.
 	if j.claimNumber != claimNumber {
 		return core.ErrLeaseLost
 	}
-	if j.reenqueued && q.claimableTrack(trackID) {
-		j.leased = false
-		j.reenqueued = false
+	if !q.runsAgainAfterSettle(j, trackID) {
+		delete(q.jobs, trackID)
 		return nil
 	}
-	delete(q.jobs, trackID)
+	if !j.reenqueued {
+		j.availableAt = q.now()
+	}
+	j.leased = false
+	j.reenqueued = false
 	return nil
 }
 
-func (q *Queue) claimableTrack(trackID ids.TrackId) bool {
+func (q *Queue) runsAgainAfterSettle(j *job, trackID ids.TrackId) bool {
 	if q.statuses == nil {
-		return true
+		return j.reenqueued
 	}
-	track, known := q.statuses.Track(trackID)
-	return !known || slices.Contains(q.statuses.Claimable(), track.Status)
+	track, _ := q.statuses.Track(trackID)
+	return slices.Contains(q.statuses.Claimable(), track.Status)
 }
 
 type pendingTrack struct {
