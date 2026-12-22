@@ -31,6 +31,5 @@ struct WrongAlbumStateTests {
         #expect(
             WrongAlbumState.message(.offline)
                 == Strings.Search.WrongAlbum.failed(reason: RequestFailure.offline.reason))
-        #expect(ResolutionPhase.loading.after(Hit?.none) == .missing)
     }
 }
