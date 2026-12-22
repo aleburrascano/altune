@@ -70,11 +70,13 @@ struct LibraryPagingTests {
         let reread = LibraryPageRequest.rereading(page)
         #expect(reread.offset == 0)
         #expect(reread.limit == min(2000, max(100, shown)))
-        while let next = page.nextPage {
+        var pagesRead = 0
+        while let next = page.nextPage, pagesRead < Self.mostPagesToTheCap {
+            pagesRead += 1
             #expect(next.offset == page.items.count)
             #expect(next.limit > 0)
             #expect(next.offset + next.limit <= 2000)
-            let count = min(next.limit, total - next.offset)
+            let count = max(0, min(next.limit, total - next.offset))
             page = page.adding(
                 LibraryTrackPage(
                     items: Array(Self.tracks(next.offset + count)[next.offset...]), total: total))
@@ -137,6 +139,9 @@ struct LibraryPagingTests {
         #expect(library.value?.items == Self.tracks(100))
         #expect(await rig.detail.log.calls.count == asked + 1)
     }
+
+    private static let mostPagesToTheCap =
+        LibraryTrackPage.maximumShown / LibraryTrackPage.pageSize + 1
 
     fileprivate static func tracks(_ count: Int) -> [LibraryTrack] {
         (0..<count).map {

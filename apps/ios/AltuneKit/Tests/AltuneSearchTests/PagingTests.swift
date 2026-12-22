@@ -58,8 +58,8 @@ struct PagingTests {
     func nextPageProperties(total: Int) {
         var pages: [SearchPage] = []
         var request = NextPage.firstRequest(query: "daft")
-        while true {
-            let count = min(request.limit, max(0, total - request.offset))
+        for _ in 0...NextPage.maximumPages {
+            let count = max(0, min(request.limit, total - request.offset))
             let results = (0..<count).map { Fixture.track("t\(request.offset + $0)") }
             pages.append(
                 Fixture.page(
@@ -69,6 +69,7 @@ struct PagingTests {
         }
 
         let offsets = pages.map(\.offset)
+        #expect(NextPage.after(pages) == nil)
         #expect(offsets == offsets.indices.map { $0 * NextPage.pageSize })
         #expect(pages.count <= NextPage.maximumPages)
         #expect((offsets.last ?? 0) <= NextPage.maximumOffset)
