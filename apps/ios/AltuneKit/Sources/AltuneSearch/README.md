@@ -15,3 +15,7 @@ It hides the server's search API: its paths, its wire shapes and the fallbacks f
 - Record a search in the recent searches unless the person submitted it or picked a recent search. Typing alone would fill the history with half-typed queries.
 - Drop a failure the screen does not show, or report it with the query. It goes to the `failed` signal once, without the query text, because a query is private.
 - Send a query the server rejects. `SearchQuery` owns the minimum length and the word and code point caps, and every commit, detail lookup and top match goes through it. A rejected query shows the person an error for a limit they cannot see.
+
+## Not tested
+
+- That a favourites read drops the pending adds it answers (`FavoriteMarks`). A stale add changes no row and no total, because the list shows only an add whose key it holds and has not listed, so the one effect is a set of pending adds that grows over a session. `FavoriteMarks` is internal, and no test can see that set without a new seam.
