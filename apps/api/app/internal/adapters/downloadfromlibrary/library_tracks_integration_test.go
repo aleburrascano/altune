@@ -13,6 +13,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -216,4 +217,29 @@ func TestTrackLedger_OnPostgresMeetsTheLedgerContract(t *testing.T) {
 	downloadtest.LedgerContract(t, func(*testing.T) downloadtest.LedgerUnderTest {
 		return postgresLedger{LibraryTracks: newLibraryTracks(store), store: store}
 	})
+}
+
+const storedEvidenceBytes = `{"verdict":"hard","acoustid_score":0.93,"duration_delta_seconds":1.5,"channel":"Artist - Topic","qualifiers":["live"],"resolved":true,"source_title":"Song","isrc_source":"catalog","source_kind":"art_track","pipeline_generation":3,"grade":"A","source_format_id":"251","source_kbps":128,"completed_at":"2026-12-01T10:00:00.5Z"}`
+
+func TestLibraryTracks_OnPostgresACompletionStoresTheEvidenceBytesStoredToday(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ledger := newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()))
+	track := insertUnqueuedTrack(t, pool)
+	claim := download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: reclaimTrack(t.Context(), t, pool, track.ID())}
+
+	if err := ledger.Complete(t.Context(), claim, download.Completion{AudioRef: "evidence-ref", Confidence: 0.9, Evidence: completedEvidence()}); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+
+	var stored, want string
+	if err := pool.QueryRow(t.Context(), `SELECT acquisition_evidence::text, $2::jsonb::text FROM tracks WHERE id = $1`, track.ID().UUID(), storedEvidenceBytes).Scan(&stored, &want); err != nil {
+		t.Fatalf("read the stored evidence: %v", err)
+	}
+	if stored != want {
+		t.Errorf("tracks.acquisition_evidence\n got %s\nwant %s", stored, want)
+	}
+}
+
+func completedEvidence() json.RawMessage {
+	return json.RawMessage(storedEvidenceBytes)
 }
