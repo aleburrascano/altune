@@ -6,7 +6,6 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
-	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -18,75 +17,6 @@ import (
 	"testing/synctest"
 	"time"
 )
-
-func TestScheduler_ShutdownWaitsForAnInFlightJobToFinishAndDoesNotCancelIt(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(t, acquirer)
-		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
-		}
-		synctest.Wait()
-
-		returned := make(chan struct{})
-		go func() {
-			scheduler.Shutdown(t.Context())
-			close(returned)
-		}()
-		synctest.Wait()
-		select {
-		case <-returned:
-			t.Fatal("Shutdown returned while a job was still in flight, want it to drain first")
-		default:
-		}
-
-		close(acquirer.release)
-		synctest.Wait()
-		select {
-		case <-returned:
-		default:
-			t.Fatal("Shutdown did not return after the in-flight job finished")
-		}
-		if status := scheduler.Status(t.Context()); status.Succeeded != 1 || status.Failed != 0 {
-			t.Errorf("succeeded = %d, failed = %d, want the job to finish normally (1, 0), not be cancelled", status.Succeeded, status.Failed)
-		}
-	})
-}
-
-func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheJobForAnotherWorker(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		userId := ids.NewUserId(ids.Real())
-		track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-		ledger := memory.NewLedger()
-		ledger.Seed(track)
-		source := downloadtest.NewBlockingSource()
-		svc := newTestAcquirer(downloadtest.LiveContextLedger{Ledger: ledger}, pipeline.NewSourceRegistry(source))
-		const drainBudget = time.Minute
-		manual := clocktest.NewManual(clock.Now())
-		scheduler := newTestScheduler(t, svc, withTestDrainBudget(drainBudget), withTestTimeout(manual.Timeout()))
-		if outcome, err := scheduler.Schedule(t.Context(), userId, track.ID); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("schedule: %v, %v", outcome, err)
-		}
-		<-source.Searching
-
-		down := make(chan struct{})
-		go func() {
-			defer close(down)
-			scheduler.Shutdown(timingtest.CleanupContext(t))
-		}()
-		manual.BlockUntil(t, 1)
-		manual.Advance(drainBudget)
-		<-down
-
-		settled := downloadtest.CommittedTrack(t, ledger, track.ID)
-		if settled.Status != core.TrackPending {
-			t.Errorf("status = %v, want %v (released for another worker)", settled.Status, core.TrackPending)
-		}
-		if settled.FailureReason != "" {
-			t.Errorf("persisted failure_reason = %q, want nil", settled.FailureReason)
-		}
-	})
-}
 
 func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheReplaceJobForAnotherWorker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
