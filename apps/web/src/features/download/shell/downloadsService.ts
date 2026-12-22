@@ -64,15 +64,17 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
 
   async function settle(trackId: string, announced: Outcome): Promise<void> {
     const mine = session;
+    const settling = reporter.settling(trackId);
     try {
       const report = await deps.acquisition.status(trackId);
       if (mine !== session) return;
       const outcome = outcomeOf(report, announced);
-      if (outcome !== null) reporter.settled(trackId, outcome, report);
+      if (outcome === null) settling.stillRunning();
+      else settling.ended(outcome, report);
     } catch (error) {
       if (mine !== session) return;
       deps.log.warn('[download] reading the track status failed', error);
-      reporter.settled(trackId, announced, null);
+      settling.ended(announced, null);
     }
   }
 

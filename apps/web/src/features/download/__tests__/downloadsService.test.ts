@@ -1,7 +1,7 @@
 import { createDownloadsService } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
-import { holdSaveRequested } from '@shared/telemetry';
+import { beginRetryTapped, holdSaveRequested, holdStarted } from '@shared/telemetry';
 import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
@@ -584,6 +584,45 @@ describe('DownloadsService telemetry', () => {
     expect(recorded.events.find((event) => event.type === 'acquire_finished')).toMatchObject({
       payload: { failed: true, playable: false, failure_reason: 'no_source' },
     });
+  });
+
+  function tapRetry(recorded: ReturnType<typeof connected>['recorded']): void {
+    const { telemetry } = recorded;
+    telemetry.record(holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), 'track-1'));
+  }
+
+  function finishesOf(recorded: ReturnType<typeof connected>['recorded']) {
+    return recorded.events.filter((event) => event.type === 'acquire_finished');
+  }
+
+  it('does not end a retry with a slow answer about the failure before it', async () => {
+    const answer = deferred<TrackStatusReport>();
+    const { service, receive, script, recorded } = connected([{ kind: 'started' }]);
+    script.reports.push(answer.promise, READY_REPORT);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    tapRetry(recorded);
+    await service.retry('track-1');
+
+    answer.resolve({ status: 'failed', failureReason: 'download_failed', facts: null });
+    await flushPromises();
+    expect(finishesOf(recorded)).toEqual([]);
+    await receive(acquisitionCompletedFrameFactory.build());
+
+    expect(finishesOf(recorded)).toMatchObject([{ payload: { playable: true, failed: false } }]);
+  });
+
+  it('ends a retry at its next event when the server says it still runs', async () => {
+    const { service, receive, script, recorded } = connected([{ kind: 'started' }]);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    tapRetry(recorded);
+    await service.retry('track-1');
+    script.reports.push(PENDING_REPORT, READY_REPORT);
+
+    await receive(acquisitionFailedFrameFactory.build());
+    expect(finishesOf(recorded)).toEqual([]);
+    await receive(acquisitionCompletedFrameFactory.build());
+
+    expect(finishesOf(recorded)).toMatchObject([{ payload: { playable: true, failed: false } }]);
   });
 
   it('still reports the finish from the frame when the status call fails', async () => {
