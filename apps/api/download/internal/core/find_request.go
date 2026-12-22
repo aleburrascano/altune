@@ -18,6 +18,14 @@ type FindRequest struct {
 	Tier SourceTier
 }
 
+type SearchPass int
+
+const (
+	PassAllTiers SearchPass = iota
+	PassFallbackSkipped
+	PassFallbackOnly
+)
+
 type SourceTier int
 
 const (

@@ -102,28 +102,20 @@ func searchHintISRC(ac *AcquisitionContext) core.ISRC {
 	return ac.Identity.ISRC
 }
 
-type SearchPass int
-
-const (
-	PassAllTiers SearchPass = iota
-	PassFallbackSkipped
-	PassFallbackOnly
-)
-
-func tierOf(pass SearchPass) core.SourceTier {
-	if pass == PassFallbackOnly {
+func tierOf(pass core.SearchPass) core.SourceTier {
+	if pass == core.PassFallbackOnly {
 		return core.TierFallbackOnly
 	}
 	return core.TierFirstThenFallback
 }
 
-func passAfterSearch(pass SearchPass, res FindResult) SearchPass {
+func passAfterSearch(pass core.SearchPass, res FindResult) core.SearchPass {
 	switch {
-	case pass == PassFallbackOnly:
-		return PassFallbackOnly
+	case pass == core.PassFallbackOnly:
+		return core.PassFallbackOnly
 	case res.FallbackSkipped:
-		return PassFallbackSkipped
+		return core.PassFallbackSkipped
 	default:
-		return PassAllTiers
+		return core.PassAllTiers
 	}
 }
