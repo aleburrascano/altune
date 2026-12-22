@@ -69,11 +69,14 @@ struct PagingTests {
         }
 
         let offsets = pages.map(\.offset)
-        #expect(NextPage.after(pages) == nil)
+        let nextAfterLast = NextPage.after(pages)
+        let pageCount = pages.count
+        let resultCount = pages.allResults.count
+        #expect(nextAfterLast == nil)
         #expect(offsets == offsets.indices.map { $0 * NextPage.pageSize })
-        #expect(pages.count <= NextPage.maximumPages)
+        #expect(pageCount <= NextPage.maximumPages)
         #expect((offsets.last ?? 0) <= NextPage.maximumOffset)
-        #expect(pages.allResults.count == min(total, NextPage.maximumOffset + NextPage.pageSize))
+        #expect(resultCount == min(total, NextPage.maximumOffset + NextPage.pageSize))
     }
 
     @Test(

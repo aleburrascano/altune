@@ -73,7 +73,8 @@ struct LibraryPagingTests {
         var pagesRead = 0
         while let next = page.nextPage, pagesRead < Self.mostPagesToTheCap {
             pagesRead += 1
-            #expect(next.offset == page.items.count)
+            let shownCount = page.items.count
+            #expect(next.offset == shownCount)
             #expect(next.limit > 0)
             #expect(next.offset + next.limit <= 2000)
             let count = max(0, min(next.limit, total - next.offset))
@@ -82,8 +83,10 @@ struct LibraryPagingTests {
                     items: Array(Self.tracks(next.offset + count)[next.offset...]), total: total))
         }
 
-        #expect(page.items.count == min(total, 2000))
-        #expect(!page.hasMore)
+        let shownCount = page.items.count
+        let hasMore = page.hasMore
+        #expect(shownCount == min(total, 2000))
+        #expect(!hasMore)
     }
 
     @Test("a next library page that fails says why under the rows, and is not also reported")
@@ -105,9 +108,10 @@ struct LibraryPagingTests {
         await rig.detail.set(library: .failure(.offline))
 
         await library.loadMore()
+        let shownCount = library.value?.items.count
 
         #expect(library.more.failure != nil)
-        #expect(library.value?.items.count == 100)
+        #expect(shownCount == 100)
         #expect(seen.reports.isEmpty)
     }
 
