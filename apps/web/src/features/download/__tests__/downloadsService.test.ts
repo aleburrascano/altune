@@ -559,6 +559,20 @@ describe('DownloadsService telemetry', () => {
     });
   });
 
+  it.each([
+    ['start', []],
+    ['completion', [acquisitionCompletedFrameFactory.build()]],
+    ['failure', [acquisitionFailedFrameFactory.build()]],
+  ])('says that what it shows after a %s matches the server', async (_name, more) => {
+    const { receive, recorded } = connected();
+
+    await receive(acquisitionStartedFrameFactory.build(), ...more);
+
+    const shown = recorded.events.filter((event) => event.type === 'status_shown');
+    expect(shown).toHaveLength(more.length + 1);
+    expect(shown.at(-1)).toMatchObject({ payload: { shown_matches_server: true } });
+  });
+
   it('sends acquire_finished as failed with the reason in the words of the event, and no track_playable', async () => {
     const { receive, script, recorded } = connected();
     recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));

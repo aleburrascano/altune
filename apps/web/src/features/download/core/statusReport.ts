@@ -1,5 +1,6 @@
 import type { LifecycleEvent } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
+import { phaseRank } from '@features/download/core/phase';
 
 export type ReportedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
 
@@ -28,6 +29,12 @@ export function outcomeOf(report: TrackStatusReport, announced: Outcome): Outcom
   return report.status === 'pending' ? null : announced;
 }
 
+export function confirms(shown: Phase | undefined, expected: Phase | null): boolean {
+  if (shown === undefined || expected === null) return false;
+  if (shown === 'failed' || expected === 'failed') return shown === expected;
+  return phaseRank(shown) >= phaseRank(expected);
+}
+
 export function expectedPhase(event: LifecycleEvent): Phase | null {
   switch (event.type) {
     case 'started':
@@ -35,7 +42,7 @@ export function expectedPhase(event: LifecycleEvent): Phase | null {
     case 'progressed':
       return event.phase;
     case 'completed':
-      return 'done';
+      return 'finishing';
     case 'failed':
       return 'failed';
     case 'deleted':

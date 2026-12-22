@@ -5,7 +5,7 @@ import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { saysEventsWereLost, signalOf } from '@features/download/core/signals';
 import type { Outcome } from '@features/download/core/statusReport';
-import { expectedPhase, outcomeOf } from '@features/download/core/statusReport';
+import { confirms, expectedPhase, outcomeOf } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
   DownloadLog,
@@ -84,7 +84,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     store.send(event);
     if (changed !== null && 'trackId' in event) {
       const shown = store.getState().lifecycle.entries[event.trackId]?.phase;
-      reporter.stateShown(changed, shown === expectedPhase(event));
+      reporter.stateShown(changed, confirms(shown, expectedPhase(event)));
     }
     if (event.type === 'started' || event.type === 'progressed') {
       if (event.meta.title !== null) reporter.barNamed(event.trackId);
