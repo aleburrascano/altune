@@ -32,6 +32,7 @@ const CODE_REFUSALS: Readonly<Record<string, RetryRefusal>> = {
   [API_ERROR.acquisitionPaused]: 'paused',
   [API_ERROR.downloadPaused]: 'paused',
   [API_ERROR.authUnavailable]: 'unavailable',
+  [API_ERROR.serviceUnavailable]: 'unavailable',
 };
 
 function refusalOfKind(error: unknown): RetryRefusal {
