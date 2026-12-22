@@ -9,12 +9,16 @@ import (
 
 type Routes struct {
 	discovery *DiscoveryHandler
+	find      *FindHandler
 }
 
-func NewRoutes(discovery *DiscoveryHandler) Routes { return Routes{discovery: discovery} }
+func NewRoutes(discovery *DiscoveryHandler, find *FindHandler) Routes {
+	return Routes{discovery: discovery, find: find}
+}
 
 func (rt Routes) Bounded(r chi.Router) {
 	r.Mount("/discovery", rt.discovery.Routes())
+	rt.find.Mount(r)
 }
 
 func (rt Routes) LongLived(chi.Router) {}

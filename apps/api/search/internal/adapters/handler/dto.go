@@ -552,3 +552,32 @@ type FavoritesResponse httpserver.List[FavoriteDTO]
 type RecordSearchHistoryRequest struct {
 	Query string `json:"query"`
 }
+
+type FindQuery struct {
+	Q string `query:"q" required:"true" maxLength:"200" maxWords:"32"`
+}
+
+type FindResponse struct {
+	Query     string           `json:"query"`
+	TopResult *FoundItemDTO    `json:"top_result,omitempty"`
+	Sections  []FindSectionDTO `json:"sections"`
+}
+
+type FindSectionDTO struct {
+	Kind    ResultKindName `json:"kind"`
+	Items   []FoundItemDTO `json:"items"`
+	HasMore bool           `json:"has_more"`
+}
+
+type FoundItemDTO struct {
+	Kind            ResultKindName  `json:"kind"`
+	Title           string          `json:"title"`
+	Artists         []string        `json:"artists"`
+	Album           string          `json:"album,omitempty"`
+	DurationSeconds int             `json:"duration_seconds,omitempty"`
+	Year            int             `json:"year,omitempty"`
+	RecordType      core.RecordType `json:"record_type,omitempty"`
+	Explicit        bool            `json:"explicit"`
+	ImageURL        string          `json:"image_url,omitempty"`
+	Sources         []ProviderLink  `json:"sources"`
+}

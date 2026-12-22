@@ -193,6 +193,7 @@ type Module struct {
 	collector       *learning.Collector
 	models          *shell.ModelHolder
 	handler         *handler.DiscoveryHandler
+	find            *handler.FindHandler
 	Search          *shell.SearchService
 	FeaturedArtists *shell.FeaturedArtistResolver
 	Recordings      recordingAuthority
@@ -289,6 +290,10 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	findHandler, err := newFindHandler(d)
+	if err != nil {
+		return nil, err
+	}
 	if w.loader != nil {
 		w.loader.start(ctx, d.Tracker, d.Shutdown, d.Search.ModelReload)
 	}
@@ -305,6 +310,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		collector:       collector,
 		models:          w.models,
 		handler:         discoveryHandler,
+		find:            findHandler,
 		Search:          services.Search,
 		FeaturedArtists: featuredArtists,
 		Recordings:      t.named(rowMusicBrainz).recordings,
@@ -366,7 +372,7 @@ func (m *Module) RankingOnlySearch() *shell.SearchService {
 	return m.rankingOnly
 }
 
-func (m *Module) Routes() handler.Routes { return handler.NewRoutes(m.handler) }
+func (m *Module) Routes() handler.Routes { return handler.NewRoutes(m.handler, m.find) }
 
 func (m *Module) PublicRoutes(r chi.Router) {
 	m.handler.PublicRoutes(r, handler.DefaultAuthFailureLimit)

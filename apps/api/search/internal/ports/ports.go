@@ -2,6 +2,7 @@ package ports
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -11,6 +12,10 @@ import (
 
 func IsUnverifiedArtworkMiss(url string, err error) bool {
 	return url == "" && err != nil
+}
+
+type LiveCatalog interface {
+	Search(ctx context.Context, query find.Query) (find.Answer, error)
 }
 
 type ArtworkLookup interface {
