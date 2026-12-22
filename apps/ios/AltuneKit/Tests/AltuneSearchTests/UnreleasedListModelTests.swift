@@ -93,7 +93,6 @@ struct UnreleasedListModelTests {
         rig.clock.advance(by: 0.25)
         await model.settled()
 
-        #expect(model.query == "b")
         #expect(model.view.rows.isEmpty)
         #expect(await unreleasedCalls() == [asked(""), asked("b")])
         #expect(model.view.emptyText == "No matches for “b”.")
@@ -108,14 +107,12 @@ struct UnreleasedListModelTests {
 
         rig.clock.advance(by: 0.249)
         let waitingAt249 = rig.clock.pendingDeadlines.count
-        let queryAt249 = model.query
         rig.clock.advance(by: 0.001)
         let waitingAt250 = rig.clock.pendingDeadlines.count
         rig.clock.advance(by: 1)
         await model.settled()
 
         #expect(waitingAt249 == 1)
-        #expect(queryAt249 == "")
         #expect(waitingAt250 == 0)
         #expect(await unreleasedCalls() == [asked(""), asked("lea")])
     }
@@ -254,7 +251,7 @@ struct UnreleasedListModelTests {
         await gate.open()
         await ended { await model.readsEnded() }
 
-        #expect(model.query == "")
+        #expect(await unreleasedCalls() == [asked(""), asked("x"), asked("")])
         #expect(model.view.rows.map(\.id) == ["all"])
     }
 

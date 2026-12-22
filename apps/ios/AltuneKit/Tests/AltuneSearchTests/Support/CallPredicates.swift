@@ -6,6 +6,11 @@ extension FakeSearchServer.Call {
         return false
     }
 
+    var searched: String? {
+        guard case .search(let request) = self else { return nil }
+        return request.query
+    }
+
     var isSuggest: Bool {
         if case .suggest = self { return true }
         return false

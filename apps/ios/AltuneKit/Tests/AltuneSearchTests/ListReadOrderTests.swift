@@ -20,6 +20,11 @@ private final class Done {
     var isSet = false
 }
 
+private func isUnreleased(_ call: FakeDetailServer.Call) -> Bool {
+    if case .artistUnreleased = call { return true }
+    return false
+}
+
 private func leak(_ id: String) -> UnreleasedHit {
     UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)")
 }
@@ -183,7 +188,12 @@ struct ListReadOrderTests {
         await model.settled()
         model.stop()
 
-        #expect(model.query == "x")
+        #expect(
+            await rig.detail.log.calls.filter(isUnreleased)
+                == [
+                    .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: ""),
+                    .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "x"),
+                ])
         #expect(model.view.rows.map(\.id) == ["match"])
     }
 

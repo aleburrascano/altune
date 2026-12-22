@@ -97,7 +97,7 @@ struct SearchFeatureTests {
         #expect(groups.map(\.section) == [.album, .track])
         #expect(page.resolution.hit == song)
         #expect(openings.first == .search("Homework Daft Punk"))
-        #expect(search.committed == "Homework Daft Punk")
+        #expect(search.results?.query == "Homework Daft Punk")
         #expect(search.results?.view == .results)
     }
 }

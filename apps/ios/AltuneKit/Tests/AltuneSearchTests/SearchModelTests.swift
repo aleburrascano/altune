@@ -13,6 +13,10 @@ struct SearchModelTests {
         await rig.search.onSearch { request in Fixture.page(hits, query: request.query) }
     }
 
+    private func searched() async -> [String] {
+        await rig.search.log.calls.compactMap(\.searched)
+    }
+
     @Test("typing commits once, after the pause, and does not put the search in the history")
     func typingCommitsAfterThePause() async throws {
         let model = rig.searchModel()
@@ -22,11 +26,11 @@ struct SearchModelTests {
         model.edit("daf")
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
-        #expect(model.committed == "")
+        #expect(model.results == nil)
         rig.clock.advance(by: 0.3)
         await model.settled()
 
-        #expect(model.committed == "daft")
+        #expect(await searched() == ["daft"])
         #expect(model.results?.hits == [Fixture.track("t1")])
         let calls = await rig.search.log.calls
         #expect(calls.filter(\.isSearch).count == 1)
@@ -42,16 +46,16 @@ struct SearchModelTests {
 
         rig.clock.advance(by: 0.299)
         let waitingAt299 = rig.clock.pendingDeadlines.count
-        let committedAt299 = model.committed
+        let resultsAt299 = model.results
         rig.clock.advance(by: 0.001)
         let waitingAt300 = rig.clock.pendingDeadlines.count
         rig.clock.advance(by: 1)
         await model.settled()
 
         #expect(waitingAt299 == 1)
-        #expect(committedAt299 == "")
+        #expect(resultsAt299 == nil)
         #expect(waitingAt300 == 0)
-        #expect(model.committed == "daft")
+        #expect(await searched() == ["daft"])
     }
 
     @Test("typed text is not rewritten while the person types")
@@ -65,7 +69,7 @@ struct SearchModelTests {
         await model.settled()
 
         #expect(model.text == "daft   punk ")
-        #expect(model.committed == "daft punk")
+        #expect(await searched() == ["daft punk"])
     }
 
     @Test("one character is too short: the person is told and nothing is sent")
@@ -78,7 +82,6 @@ struct SearchModelTests {
         await model.settled()
 
         #expect(model.hint == "Type at least 2 characters to search.")
-        #expect(model.committed == "")
         #expect(model.results == nil)
         #expect(await rig.search.log.calls.isEmpty)
     }
@@ -94,7 +97,6 @@ struct SearchModelTests {
         rig.clock.advance(by: 0.3)
         await model.settled()
 
-        #expect(model.committed == "")
         #expect(model.results == nil)
         #expect(model.hint == nil)
     }
@@ -155,7 +157,7 @@ struct SearchModelTests {
         await model.submit("  daft   punk ")
 
         #expect(model.text == "daft punk")
-        #expect(model.committed == "daft punk")
+        #expect(await searched() == ["daft punk"])
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(
             model.recent.entries
@@ -169,7 +171,6 @@ struct SearchModelTests {
 
         await model.submit(" a ")
 
-        #expect(model.committed == "")
         #expect(await rig.search.log.calls.isEmpty)
     }
 
@@ -191,7 +192,7 @@ struct SearchModelTests {
 
         await model.searchInstead(for: "dafft")
 
-        #expect(model.committed == "dafft")
+        #expect(await searched() == ["dafft"])
         #expect(await !rig.search.log.calls.contains(.record("dafft")))
     }
 
@@ -204,7 +205,6 @@ struct SearchModelTests {
         model.clear()
 
         #expect(model.text == "")
-        #expect(model.committed == "")
         #expect(model.results == nil)
     }
 
@@ -223,7 +223,7 @@ struct SearchModelTests {
         await gate.open()
         await first.finished()
 
-        #expect(model.committed == "second")
+        #expect(model.results?.query == "second")
         #expect(model.results?.hits == [Fixture.track("second")])
     }
 
