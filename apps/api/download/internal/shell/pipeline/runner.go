@@ -2,8 +2,8 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"

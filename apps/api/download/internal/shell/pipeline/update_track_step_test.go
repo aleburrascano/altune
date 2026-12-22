@@ -7,7 +7,7 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"

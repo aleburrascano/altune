@@ -1,7 +1,7 @@
 package pipeline
 
 import (
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/shared/ids"
 	"errors"
 	"fmt"

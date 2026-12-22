@@ -3,7 +3,7 @@ package matching_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"testing"
 )
 
