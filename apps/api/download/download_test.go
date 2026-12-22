@@ -2132,9 +2132,26 @@ func TestJourney_ATrackTheLibraryCannotWriteKeepsNoFileAndIsRetriedLaterWithoutA
 
 type libraryPanickingOnReads struct {
 	download.TrackLibrary
-	mu     sync.Mutex
-	reads  int
-	panics int
+	mu         sync.Mutex
+	reads      int
+	panics     int
+	failsPanic bool
+}
+
+func (l *libraryPanickingOnReads) Fail(ctx context.Context, claim core.TrackClaim, reason string) error {
+	l.mu.Lock()
+	panicking := l.failsPanic
+	l.mu.Unlock()
+	if panicking {
+		panic("library write broke")
+	}
+	return l.TrackLibrary.Fail(ctx, claim, reason)
+}
+
+func (l *libraryPanickingOnReads) panicOnFail(panics bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.failsPanic = panics
 }
 
 func (l *libraryPanickingOnReads) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
@@ -2186,6 +2203,44 @@ func TestJourney_ATrackWhoseRunsKeepPanickingIsRefusedOnlyOnceTheLibraryCanWrite
 
 		if got := d.track(t, id); got.Status != core.TrackFailed || got.FailureReason != string(music.FailureAcquisitionRefused) {
 			t.Errorf("track = %s (%q) once the library takes writes again, want failed as %q", got.Status, got.FailureReason, music.FailureAcquisitionRefused)
+		}
+		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
+			t.Errorf("the user was told of failures %q, want the refusal once", told)
+		}
+		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3), runOf(panicked, 4))
+	})
+}
+
+func TestJourney_ATrackWhoseRefusalPanicsAfterItsRunsPanickedIsRefusedOnlyOnceTheRefusalIsWritten(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		library := &libraryPanickingOnReads{TrackLibrary: d.library, panics: 10}
+		library.panicOnFail(true)
+		deps := d.deps(download.Settings{}, fixtureTiers())
+		deps.Library = library
+		d.start(t, deps)
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		time.Sleep(afterThreePanickedRuns)
+
+		if got := library.count(); got != 3 {
+			t.Errorf("the track was read by %d runs, want 3 before a refusal that panicked sends it to wait", got)
+		}
+		if got := d.track(t, id); got.Status != core.TrackPending {
+			t.Errorf("track = %s, want it left pending while its refusal panics", got.Status)
+		}
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none while the refusal is not written", told)
+		}
+		panicked := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Reason: "panic"}
+		d.endedAs(t, id, runOf(panicked, 1), runOf(panicked, 2), runOf(panicked, 3))
+
+		library.panicOnFail(false)
+		time.Sleep(afterEveryRetry)
+
+		if got := d.track(t, id); got.Status != core.TrackFailed || got.FailureReason != string(music.FailureAcquisitionRefused) {
+			t.Errorf("track = %s (%q) once the refusal no longer panics, want failed as %q", got.Status, got.FailureReason, music.FailureAcquisitionRefused)
 		}
 		if told := d.heard.failures(); !slices.Equal(told, []string{string(music.FailureAcquisitionRefused)}) {
 			t.Errorf("the user was told of failures %q, want the refusal once", told)
