@@ -235,8 +235,8 @@ func (s *DownloadStep) probeDuration(
 		s.recordSkip(core.SkipProbeFailed)
 		return false, music.TrackLength{}, nil
 	}
-	if acceptable, held := judge.Judge(probed); !acceptable {
-		return false, music.TrackLength{}, durationRejection(ctx, t, probed, held)
+	if length := judge.Judge(probed); !length.Fits {
+		return false, music.TrackLength{}, durationRejection(ctx, t, length)
 	}
 	return true, probed, nil
 }

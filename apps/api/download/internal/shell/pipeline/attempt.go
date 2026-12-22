@@ -292,22 +292,21 @@ func (r *downloadRejection) record(ac *AcquisitionContext, candidate core.AudioC
 func durationRejection(
 	ctx context.Context,
 	t trial,
-	actual music.TrackLength,
-	held music.TrackLength,
+	length matching.FileLength,
 ) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_rejected_duration",
 		logging.KeyTrackID, t.ac.Track.ID.String(),
 		logging.KeyURL, t.candidate.URL,
 		logging.KeySource, t.candidate.Source,
-		"actual_duration", actual.Seconds(),
-		"expected_duration", held.Seconds(),
+		"actual_duration", length.Probed.Seconds(),
+		"expected_duration", length.HeldAgainst.Seconds(),
 		"authoritative", t.ac.lengths().Resolved().Known(),
 	)
 	return &downloadRejection{
 		stage:  RejectDuration,
-		reason: fmt.Sprintf("duration %.0fs vs expected %.0fs", actual.Seconds(), held.Seconds()),
+		reason: length.Reason(),
 		err: fmt.Errorf("candidate %q duration %.0fs != expected %.0fs",
-			t.candidate.URL, actual.Seconds(), held.Seconds()),
+			t.candidate.URL, length.Probed.Seconds(), length.HeldAgainst.Seconds()),
 	}
 }
 
