@@ -134,6 +134,27 @@ struct ResultsRefreshTests {
         #expect(model.refreshFailure == nil)
     }
 
+    @Test("a look while a download runs that fails says so, and the next look that works clears it")
+    func failedPollSaysSo() async throws {
+        let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
+        await rig.search.onSearch { _ in Fixture.page([pending]) }
+        let model = try #require(await results())
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 5)
+        try await eventually { model.refreshFailure != nil }
+        let failed = model.refreshFailure
+        await rig.search.onSearch { _ in Fixture.page([pending]) }
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 5)
+        try await eventually { model.refreshFailure == nil }
+        model.stopPolling()
+
+        #expect(
+            failed == "Couldn't refresh. The server had a problem. Pull down to try again.")
+    }
+
     @Test("a pull before any search reads the recent searches again")
     func pullWithoutResultsReadsRecent() async {
         let model = rig.searchModel()

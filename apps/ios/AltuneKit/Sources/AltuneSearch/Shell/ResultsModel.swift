@@ -200,7 +200,8 @@ public final class ResultsModel {
     }
 
     private func refreshDownloadingPages() async {
-        await refreshPages { $0.isAcquiring }
+        let failure = await refreshPages { $0.isAcquiring }
+        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
     package func resumePolling() {
