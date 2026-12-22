@@ -54,7 +54,7 @@ func (s *pipeline) loadTrack(ctx context.Context, userId ids.UserId, trackId ids
 		return nil, errDeletedBeforeTheRun
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: get track: %w", ErrAcquisitionRetryable, err)
+		return nil, fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
 	}
 	return track, nil
 }

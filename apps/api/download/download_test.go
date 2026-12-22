@@ -2161,6 +2161,9 @@ func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *test
 			t.Errorf("track = %s, want it left pending until its next run", got.Status)
 		}
 		d.endedAs(t, id, download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire, Run: 1})
+		if ends := d.ends(t, id); len(ends) == 1 && strings.Count(ends[0].Reason, "get track") != 1 {
+			t.Errorf("retry reason = %q, want the failed read named once", ends[0].Reason)
+		}
 		if told := d.heard.failures(); len(told) != 0 {
 			t.Errorf("the user was told of failures %q, want none while the track waits for its next run", told)
 		}
