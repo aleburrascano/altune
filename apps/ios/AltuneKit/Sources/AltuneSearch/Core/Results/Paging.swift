@@ -23,7 +23,7 @@ package struct NextPage: Equatable, Sendable {
         SearchRequest(query: query, limit: 1, kinds: [.artist, .track])
     }
 
-    public func request(query: String) -> SearchRequest {
+    package func request(query: String) -> SearchRequest {
         SearchRequest(query: query, offset: offset, limit: Self.pageSize, searchID: searchID)
     }
 

@@ -2,10 +2,10 @@ import AltuneShared
 import Foundation
 
 public struct SearchServers: Sendable {
-    public let search: any SearchServer
-    public let detail: any DetailServer
-    public let favorites: any FavoritesServer
-    public let library: any LibraryServer
+    package let search: any SearchServer
+    package let detail: any DetailServer
+    package let favorites: any FavoritesServer
+    package let library: any LibraryServer
 
     package init(
         search: any SearchServer,

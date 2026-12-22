@@ -1,8 +1,8 @@
 import AltuneShared
 
-public struct AlbumHint: Equatable, Sendable {
-    public let title: String
-    public let artist: String?
+package struct AlbumHint: Equatable, Sendable {
+    package let title: String
+    package let artist: String?
 
     package init(title: String, artist: String?) {
         self.title = title
@@ -10,12 +10,12 @@ public struct AlbumHint: Equatable, Sendable {
     }
 }
 
-public enum FavoriteAddOutcome: Equatable, Sendable {
+package enum FavoriteAddOutcome: Equatable, Sendable {
     case added
     case full
 }
 
-public protocol SearchServer: Sendable {
+package protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
     func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion]
     func history() async throws(RequestFailure) -> [HistoryEntry]
@@ -24,7 +24,7 @@ public protocol SearchServer: Sendable {
     func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit]
 }
 
-public protocol DetailServer: Sendable {
+package protocol DetailServer: Sendable {
     func albumTracks(
         of source: HitSource,
         hint: AlbumHint
@@ -43,14 +43,14 @@ public protocol DetailServer: Sendable {
         async throws(RequestFailure)
 }
 
-public protocol FavoritesServer: Sendable {
+package protocol FavoritesServer: Sendable {
     func list() async throws(RequestFailure) -> FavoriteList
     func add(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure)
         -> FavoriteAddOutcome
     func remove(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure)
 }
 
-public protocol LibraryServer: Sendable {
+package protocol LibraryServer: Sendable {
     func addTrack(_ track: NewTrack, _ writing: Writing) async throws(RequestFailure) -> SavedTrack
     func retryDownload(trackID: TrackID, _ writing: Writing) async throws(RequestFailure)
         -> RetryOutcome

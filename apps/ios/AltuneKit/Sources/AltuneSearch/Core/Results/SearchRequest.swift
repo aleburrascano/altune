@@ -1,8 +1,8 @@
-public struct SearchRequest: Equatable, Sendable {
-    public let query: String
-    public let offset: Int
+package struct SearchRequest: Equatable, Sendable {
+    package let query: String
+    package let offset: Int
     package let limit: Int
-    public let searchID: SearchID?
+    package let searchID: SearchID?
     package let kinds: [HitKind]
 
     package init(

@@ -1,4 +1,4 @@
-public enum PendingFollow: Equatable, Sendable {
+package enum PendingFollow: Equatable, Sendable {
     case done
     case finding
     case budgetSpent
