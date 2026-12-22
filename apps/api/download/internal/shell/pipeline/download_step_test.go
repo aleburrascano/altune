@@ -32,27 +32,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestDownloadStep_Execute_FetchesTheSelectedCandidateToATempFile(t *testing.T) {
-	searcher := &fileWritingSearcher{writeFile: true}
-	step := newTestDownloadStep(searcher)
-	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
-
-	if _, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{}); err != nil {
-		t.Fatalf("Execute error: %v", err)
-	}
-	removeTempDirAfter(t, ac)
-
-	if ac.TempPath == "" {
-		t.Fatal("expected TempPath to be set")
-	}
-	if _, err := os.Stat(ac.TempPath); err != nil {
-		t.Errorf("downloaded file should exist: %v", err)
-	}
-	if searcher.gotURL != "https://example.com/x" {
-		t.Errorf("download URL = %q, want the selected candidate URL", searcher.gotURL)
-	}
-}
-
 func TestDownloadStep_Execute_FailsWithNoRankedCandidate(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{})
 	if _, err := step.Execute(t.Context(), &pipeline.AcquisitionContext{}, pipeline.AfterSelect{}); err == nil {

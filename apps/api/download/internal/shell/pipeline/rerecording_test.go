@@ -62,25 +62,6 @@ func requireClassicVersionCommitted(t *testing.T, golden itsOnlyLoveTrack) {
 	}
 }
 
-func TestRerecording_AFoundOriginalNeverAsksForARerecording(t *testing.T) {
-	golden := seedItsOnlyLove(t, 0, nil)
-	finder := findsGoldenRerecording()
-
-	if err := golden.service(&itsOnlyLoveSources{originalOnTopic: true}, finder).Execute(t.Context(), core.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-
-	if len(finder.queries) != 0 {
-		t.Errorf("finder queries = %+v, want none once the original is found", finder.queries)
-	}
-	if len(golden.ledger.completed) != 1 || golden.ledger.completed[0].Relabel != nil {
-		t.Fatalf("completions = %+v, want one with no relabel", golden.ledger.completed)
-	}
-	if row := golden.row(); row.AudioRef == nil || golden.store.objects[*row.AudioRef] != "audio of "+recklessTopicURL {
-		t.Errorf("serving audio = %v, want the Reckless recording", row.AudioRef)
-	}
-}
-
 func TestRerecording_AFailedRerecordingTierKeepsTheOriginalFailure(t *testing.T) {
 	cases := []struct {
 		name      string

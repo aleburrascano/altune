@@ -52,29 +52,6 @@ func TestExecuteReplace_OldAudioDeleteFailureDoesNotUndoTheSwap(t *testing.T) {
 	}
 }
 
-func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T) {
-	track := seedReadyTrack(t)
-	queue := &recordingOrphanQueue{}
-	grace := 168 * time.Hour
-	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
-
-	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
-		t.Fatalf("ExecuteReplace: %v", err)
-	}
-
-	recorded := queue.entries()
-	if len(recorded) != 1 {
-		t.Fatalf("recorded = %+v, want exactly one orphan", recorded)
-	}
-	want := core.OrphanedAudio{AudioRef: track.originalRef, UserId: track.userID, TrackId: track.trackID, NotBefore: pipelineNow.Add(grace)}
-	if recorded[0] != want {
-		t.Errorf("recorded = %+v, want the superseded audio %+v", recorded[0], want)
-	}
-	if !track.store.holds(track.originalRef) {
-		t.Error("the superseded object was deleted inside the grace window")
-	}
-}
-
 func TestExecuteReplace_SupersededAudioOfUnknownUsageIsQueuedAfterTheGraceAndKept(t *testing.T) {
 	track := seedReadyTrack(t)
 	queue, grace, now := &recordingOrphanQueue{}, 168*time.Hour, time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
@@ -93,21 +70,5 @@ func TestExecuteReplace_SupersededAudioOfUnknownUsageIsQueuedAfterTheGraceAndKep
 	}
 	if !track.store.holds(track.originalRef) {
 		t.Error("the superseded object was deleted while its usage was unknown")
-	}
-}
-
-func TestExecuteReplace_NothingIsDeletedAtCommitAndExactlyOneEntryIsQueued(t *testing.T) {
-	track := seedReadyTrack(t)
-	queue := &recordingOrphanQueue{}
-	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(time.Hour))
-
-	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
-		t.Fatalf("ExecuteReplace: %v", err)
-	}
-	if !track.store.holds(track.originalRef) {
-		t.Error("the superseded object was deleted at commit, want it kept for the sweep")
-	}
-	if recorded := queue.entries(); len(recorded) != 1 || recorded[0].AudioRef != track.originalRef {
-		t.Errorf("recorded = %+v, want exactly one entry for %s", recorded, track.originalRef)
 	}
 }

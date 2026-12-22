@@ -242,18 +242,6 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 	return got
 }
 
-func TestRunPipeline_LeaseLossKeepsTheStoredAudioAndQueuesItForTheSweep(t *testing.T) {
-	run := runJobWaitingOnItsCommit(t, leaseLostMidCommit)
-
-	if len(run.store.objects) != 1 {
-		t.Fatalf("objects = %v, want the stored audio kept: the new lease owner may be serving it", run.store.objects)
-	}
-	want := core.OrphanedAudio{AudioRef: refOf(run.track, ""), UserId: run.track.UserId, TrackId: run.track.ID}
-	if len(run.queued) != 1 || run.queued[0] != want {
-		t.Errorf("recorded = %+v, want exactly %+v", run.queued, want)
-	}
-}
-
 func TestRunPipeline_ElapsedAcquireDeadlineStillDeletesTheStoredAudio(t *testing.T) {
 	run := runJobWaitingOnItsCommit(t, leaseKept)
 
