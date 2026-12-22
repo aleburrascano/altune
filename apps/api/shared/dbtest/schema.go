@@ -3,6 +3,7 @@ package dbtest
 import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,7 +78,7 @@ func findOrCreateSchema(ctx context.Context, conn *pgx.Conn, id string) (string,
 	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+building); err != nil {
 		return "", fmt.Errorf("create schema %s: %w", name, err)
 	}
-	if err := migrateSchema(ctx, conn, building); err != nil {
+	if err := migrateSchema(ctx, conn, building, ""); err != nil {
 		dropCtx, cancel := background.Detach(ctx, schemaDropTimeout)
 		defer cancel()
 		_, _ = conn.Exec(dropCtx, "DROP SCHEMA IF EXISTS "+building+" CASCADE")
@@ -88,11 +90,11 @@ func findOrCreateSchema(ctx context.Context, conn *pgx.Conn, id string) (string,
 	return name, nil
 }
 
-func migrateSchema(ctx context.Context, conn *pgx.Conn, quoted string) error {
+func migrateSchema(ctx context.Context, conn *pgx.Conn, quoted, through string) error {
 	if _, err := conn.Exec(ctx, "SET search_path TO "+quoted+", public, extensions"); err != nil {
 		return fmt.Errorf("select it: %w", err)
 	}
-	if err := applyMigrations(ctx, conn); err != nil {
+	if err := applyMigrations(ctx, conn, through); err != nil {
 		return fmt.Errorf("migrate it: %w", err)
 	}
 	return nil
@@ -109,7 +111,7 @@ func withSearchPath(base, schema string) (string, error) {
 	return parsed.String(), nil
 }
 
-func applyMigrations(ctx context.Context, conn *pgx.Conn) error {
+func applyMigrations(ctx context.Context, conn *pgx.Conn, through string) error {
 	dir, err := migrationsDir()
 	if err != nil {
 		return err
@@ -119,6 +121,10 @@ func applyMigrations(ctx context.Context, conn *pgx.Conn) error {
 		return fmt.Errorf("list migrations: %w", err)
 	}
 	sort.Strings(files)
+	files, err = migrationsThrough(files, dir, through)
+	if err != nil {
+		return err
+	}
 	for _, file := range files {
 		if filepath.Base(file) == grantsMigration {
 			continue
@@ -133,6 +139,61 @@ func applyMigrations(ctx context.Context, conn *pgx.Conn) error {
 		}
 	}
 	return nil
+}
+
+func migrationsThrough(sorted []string, dir, last string) ([]string, error) {
+	if last == "" {
+		return sorted, nil
+	}
+	at := slices.Index(sorted, filepath.Join(dir, last))
+	if at < 0 {
+		return nil, fmt.Errorf("no migration named %s", last)
+	}
+	return sorted[:at+1], nil
+}
+
+func PoolMigratedThrough(t testing.TB, last string) *pgxpool.Pool {
+	t.Helper()
+	base := databaseURLWithoutSchema(t)
+	conn, err := pgx.Connect(t.Context(), base)
+	if err != nil {
+		t.Fatalf("connect to create a schema migrated through %s: %v", last, err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	sum := sha256.Sum256([]byte(packageSchemaID() + "\x00" + t.Name()))
+	name := fmt.Sprintf("%s%d_through_%s", schemaPrefix, clock.Now().Unix(), hex.EncodeToString(sum[:8]))
+	quoted := pgx.Identifier{name}.Sanitize()
+	if _, err := conn.Exec(t.Context(), "CREATE SCHEMA "+quoted); err != nil {
+		t.Fatalf("create schema %s: %v", name, err)
+	}
+	t.Cleanup(func() { dropSchema(t, base, quoted) })
+	if err := migrateSchema(t.Context(), conn, quoted, last); err != nil {
+		t.Fatalf("prepare schema %s: %v", name, err)
+	}
+	scoped, err := withSearchPath(base, name)
+	if err != nil {
+		t.Fatalf("scope the pool to %s: %v", name, err)
+	}
+	pool, err := database.NewPool(t.Context(), scoped, 0)
+	if err != nil {
+		t.Fatalf("connect to %s: %v", name, err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func dropSchema(t testing.TB, base, quoted string) {
+	ctx, cancel := background.Detach(t.Context(), schemaDropTimeout)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Errorf("connect to drop schema %s: %v", quoted, err)
+		return
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	if _, err := conn.Exec(ctx, "DROP SCHEMA IF EXISTS "+quoted+" CASCADE"); err != nil {
+		t.Errorf("drop schema %s: %v", quoted, err)
+	}
 }
 
 func RunMigration(t testing.TB, pool *pgxpool.Pool, name string) {

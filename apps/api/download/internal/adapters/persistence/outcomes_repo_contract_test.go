@@ -18,15 +18,15 @@ type readableOutcomes struct {
 }
 
 const readOutcomesSQL = `
-SELECT track_id, outcome, reason, elapsed_ms, stage_ms,
+SELECT track_uuid::text, outcome, reason, elapsed_ms, stage_ms,
 	source_host, source_format_id, source_codec, COALESCE(source_kbps, 0), COALESCE(stored_bytes, 0), stored_codec,
 	job_kind, COALESCE(run, 0), provenance, COALESCE(confidence, 0), source_key,
 	COALESCE(target_seconds, 0), COALESCE(measured_seconds, 0)
-FROM download_outcomes WHERE track_id = $1 ORDER BY id`
+FROM download_outcomes WHERE track_uuid = $1 ORDER BY id`
 
 func (r readableOutcomes) Recorded(t *testing.T, trackID ids.TrackId) []core.AcquisitionOutcome {
 	t.Helper()
-	rows, err := r.pool.Query(t.Context(), readOutcomesSQL, trackID.String())
+	rows, err := r.pool.Query(t.Context(), readOutcomesSQL, trackID.UUID())
 	if err != nil {
 		t.Fatalf("query download_outcomes: %v", err)
 	}

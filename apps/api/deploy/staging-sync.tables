@@ -10,7 +10,7 @@ search_favorites user
 playlist_tracks child playlists playlist_id
 track_featured_artists child tracks track_id
 download_cooldowns child tracks track_id
-download_rejections child tracks track_id
+download_rejections child tracks track_uuid
 orphaned_audio reset
 download_jobs skip queue rows belong to the tier that runs them; a synced track gets its row at its next enqueue
 download_upgrade_state skip upgrade bookkeeping starts fresh on staging; a synced track gets its row at its first upgrade step

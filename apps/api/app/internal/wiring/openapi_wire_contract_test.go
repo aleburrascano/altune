@@ -322,7 +322,7 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	catalog := w.mine(`SELECT row_to_json(t)::text FROM tracks t WHERE t.user_id = $1 ORDER BY t.id`)
 	jobQueue := w.mine(`SELECT row_to_json(j)::text FROM download_jobs j JOIN tracks t ON t.id = j.track_id WHERE t.user_id = $1 ORDER BY 1`)
 	admissions := w.mine(`SELECT row_to_json(c)::text FROM download_cooldowns c JOIN tracks t ON t.id = c.track_id WHERE t.user_id = $1 ORDER BY 1`)
-	outcomes := w.mine(`SELECT row_to_json(o)::text FROM download_outcomes o JOIN tracks t ON t.id::text = o.track_id::text WHERE t.user_id = $1 ORDER BY 1`)
+	outcomes := w.mine(`SELECT row_to_json(o)::text FROM download_outcomes o JOIN tracks t ON t.id = o.track_uuid WHERE t.user_id = $1 ORDER BY 1`)
 	featured := w.mine(`SELECT row_to_json(x)::text FROM (SELECT f.track_id, a.* FROM track_featured_artists f JOIN featured_artists a ON a.id = f.featured_artist_id JOIN tracks t ON t.id = f.track_id WHERE t.user_id = $1) x ORDER BY 1`)
 	catalogAndJobs := func() string {
 		return strings.Join([]string{catalog(), jobQueue(), admissions(), outcomes(), featured()}, "\n--\n")

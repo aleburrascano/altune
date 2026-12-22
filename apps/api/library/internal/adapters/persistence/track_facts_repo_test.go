@@ -20,8 +20,8 @@ func TestPostgresTrackFactsRepo_ReadsTheLatestSucceededOutcome(t *testing.T) {
 		t.Fatalf("a track with no outcome = (found %v, err %v), want none", found, err)
 	}
 
-	insert := `INSERT INTO download_outcomes (track_id, track_uuid, outcome, elapsed_ms, stage_ms, source_codec, source_kbps, target_seconds, measured_seconds, stored_bytes, completed_at)
-		VALUES ($1::text, $1::text::uuid, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10::timestamptz)`
+	insert := `INSERT INTO download_outcomes (track_uuid, outcome, elapsed_ms, stage_ms, source_codec, source_kbps, target_seconds, measured_seconds, stored_bytes, completed_at)
+		VALUES ($1::uuid, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10::timestamptz)`
 	rows := []struct {
 		outcome string
 		elapsed int64

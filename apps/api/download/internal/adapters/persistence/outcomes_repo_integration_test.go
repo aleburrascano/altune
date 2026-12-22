@@ -27,7 +27,7 @@ type outcomeRow struct {
 func queryOutcomeRows(t *testing.T, pool *pgxpool.Pool, trackID string) []outcomeRow {
 	t.Helper()
 	rows, err := pool.Query(t.Context(),
-		`SELECT outcome, reason, elapsed_ms, completed_at FROM download_outcomes WHERE track_id = $1 ORDER BY id`,
+		`SELECT outcome, reason, elapsed_ms, completed_at FROM download_outcomes WHERE track_uuid = $1::uuid ORDER BY id`,
 		trackID)
 	if err != nil {
 		t.Fatalf("query download_outcomes: %v", err)
@@ -275,7 +275,7 @@ func TestPostgresOutcomeStore_PruneDeletesOutcomesOlderThanRetentionAndKeepsNewe
 		age     string
 	}{{oldTrack, "91 days"}, {newTrack, "89 days"}} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, $3::timestamptz - $2::interval)`,
+			`INSERT INTO download_outcomes (track_uuid, outcome, reason, elapsed_ms, completed_at) VALUES ($1::uuid, 'failed', 'no_match', 10, $3::timestamptz - $2::interval)`,
 			seed.trackID, seed.age, downloadtest.FixedNow()); err != nil {
 			t.Fatalf("seed outcome: %v", err)
 		}
@@ -317,7 +317,7 @@ func TestPostgresOutcomeStore_RecordsStageTimesAndFileFacts(t *testing.T) {
 	var bytes int64
 	err = pool.QueryRow(t.Context(), `
 		SELECT stage_ms, source_host, source_format_id, source_codec, source_kbps, stored_bytes, stored_codec
-		FROM download_outcomes WHERE track_id = $1`, trackID).
+		FROM download_outcomes WHERE track_uuid = $1::uuid`, trackID).
 		Scan(&stageMs, &host, &formatID, &sourceCodec, &kbps, &bytes, &storedCodec)
 	if err != nil {
 		t.Fatal(err)
@@ -354,7 +354,7 @@ func TestPostgresOutcomeStore_RecordsJobKindRunProvenanceAndLengths(t *testing.T
 	}
 
 	const q = `SELECT job_kind, run, provenance, confidence, source_key, target_seconds, measured_seconds
-		FROM download_outcomes WHERE track_id = $1`
+		FROM download_outcomes WHERE track_uuid = $1::uuid`
 	var kind, provenance, sourceKey string
 	var run *int
 	var confidence, target, measured *float64

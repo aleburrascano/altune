@@ -282,8 +282,8 @@ test_manifest_with_comments_blank_lines_and_tabs_syncs() {
 test_skip_tables_are_never_touched() {
     reset_databases
     write_env
-    sql prod -c "INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms) VALUES ('$T1', 'succeeded', 'from-prod', 1)"
-    sql staging -c "INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms) VALUES ('$T_STALE', 'failed', 'from-staging', 2)"
+    sql prod -c "INSERT INTO download_outcomes (track_uuid, outcome, reason, elapsed_ms) VALUES ('$T1', 'succeeded', 'from-prod', 1)"
+    sql staging -c "INSERT INTO download_outcomes (track_uuid, outcome, reason, elapsed_ms) VALUES ('$T_SMOKE', 'failed', 'from-staging', 2)"
     run_sync
     check "a sync with skip tables exits 0" 0 "$?"
     check "skipped outcomes keep only staging's rows" "from-staging" "$(staging_value "SELECT string_agg(reason, ',') FROM download_outcomes")"
@@ -292,7 +292,7 @@ test_skip_tables_are_never_touched() {
 test_a_skipped_outcome_linked_to_a_track_goes_only_with_that_track() {
     reset_databases
     write_env
-    sql staging -c "INSERT INTO download_outcomes (track_id, track_uuid, outcome, reason, elapsed_ms) VALUES ('$T_STALE', '$T_STALE', 'failed', 'matched-account', 1), ('$T_SMOKE', '$T_SMOKE', 'failed', 'staging-only-account', 1)"
+    sql staging -c "INSERT INTO download_outcomes (track_uuid, outcome, reason, elapsed_ms) VALUES ('$T_STALE', 'failed', 'matched-account', 1), ('$T_SMOKE', 'failed', 'staging-only-account', 1)"
     run_sync
     check "a sync with linked outcomes exits 0" 0 "$?"
     check "only the outcome of a replaced track is gone" "staging-only-account" "$(staging_value "SELECT string_agg(reason, ',') FROM download_outcomes")"
@@ -348,19 +348,19 @@ test_a_copy_made_before_the_flag_existed_is_replaced_not_duplicated() {
 test_sync_copies_rejections_of_synced_tracks() {
     reset_databases
     write_env
-    sql prod -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES ('$T1', 'prod-src', 'from-prod'), ('$T2', 'unmatched-src', 'unmatched')"
-    sql staging -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES ('$T_STALE', 'stale-src', 'from-staging'), ('$T_SMOKE', 'smoke-src', 'smoke')"
+    sql prod -c "INSERT INTO download_rejections (track_uuid, source_key, reason) VALUES ('$T1', 'prod-src', 'from-prod'), ('$T2', 'unmatched-src', 'unmatched')"
+    sql staging -c "INSERT INTO download_rejections (track_uuid, source_key, reason) VALUES ('$T_STALE', 'stale-src', 'from-staging'), ('$T_SMOKE', 'smoke-src', 'smoke')"
     run_sync
     check "a sync with rejections exits 0" 0 "$?"
-    check "prod's rejections for the synced track come across" "prod-src" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_id = '$T1'")"
-    check "staging's stale rejections for synced users are cleared" 0 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_id = '$T_STALE'")"
-    check "an unmatched account's rejections never cross" 0 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_id = '$T2'")"
-    check "a staging-only account keeps its rejections" 1 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_id = '$T_SMOKE'")"
+    check "prod's rejections for the synced track come across" "prod-src" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_uuid = '$T1'")"
+    check "staging's stale rejections for synced users are cleared" 0 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_uuid = '$T_STALE'")"
+    check "an unmatched account's rejections never cross" 0 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_uuid = '$T2'")"
+    check "a staging-only account keeps its rejections" 1 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_uuid = '$T_SMOKE'")"
 
-    sql prod -c "UPDATE download_rejections SET source_key = 'prod-src-2' WHERE track_id = '$T1'"
+    sql prod -c "UPDATE download_rejections SET source_key = 'prod-src-2' WHERE track_uuid = '$T1'"
     run_sync
     check "a second sync exits 0" 0 "$?"
-    check "a second sync replaces the rows instead of colliding" "prod-src-2" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_id = '$T1'")"
+    check "a second sync replaces the rows instead of colliding" "prod-src-2" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_uuid = '$T1'")"
 }
 
 test_reset_clears_only_matched_users_orphaned_audio() {
@@ -636,37 +636,35 @@ test_a_long_table_list_does_not_abort_a_ruled_table() {
 test_sync_keeps_rejection_timestamps_and_detail_from_prod() {
     reset_databases
     write_env
-    sql prod -c "INSERT INTO download_rejections (track_id, source_key, reason, detail, rejected_at, expected_seconds, reference_mbid) VALUES ('$T1', 'old-src', 'duration', 'too long', '2026-09-20 12:00:00+00', 201.5, 'mb-ref')"
+    sql prod -c "INSERT INTO download_rejections (track_uuid, source_key, reason, detail, rejected_at, expected_seconds, reference_mbid) VALUES ('$T1', 'old-src', 'duration', 'too long', '2026-09-20 12:00:00+00', 201.5, 'mb-ref')"
     run_sync
     check "a sync with a dated rejection exits 0" 0 "$?"
-    check "a copied rejection keeps prod's rejected_at so the 30-day window matches" "2026-09-20 12:00:00" "$(staging_value "SELECT to_char(rejected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') FROM download_rejections WHERE track_id = '$T1'")"
-    check "a copied rejection keeps reason, detail and basis" "duration|too long|201.5|mb-ref" "$(staging_value "SELECT reason || '|' || detail || '|' || expected_seconds || '|' || reference_mbid FROM download_rejections WHERE track_id = '$T1'")"
+    check "a copied rejection keeps prod's rejected_at so the 30-day window matches" "2026-09-20 12:00:00" "$(staging_value "SELECT to_char(rejected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') FROM download_rejections WHERE track_uuid = '$T1'")"
+    check "a copied rejection keeps reason, detail and basis" "duration|too long|201.5|mb-ref" "$(staging_value "SELECT reason || '|' || detail || '|' || expected_seconds || '|' || reference_mbid FROM download_rejections WHERE track_uuid = '$T1'")"
 }
 
 test_rejections_of_unsynced_tracks_stay_on_staging() {
     reset_databases
     write_env
-    local orphan=70000000-0000-0000-0000-000000000007
-    sql staging -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES ('$orphan', 'orphan-src', 'orphan'), ('$T_SMOKE', 'smoke-src', 'smoke')"
+    sql staging -c "INSERT INTO download_rejections (track_uuid, source_key, reason) VALUES ('$T_SMOKE', 'smoke-src', 'smoke')"
     run_sync
     check "a sync with unsynced rejections exits 0" 0 "$?"
-    check "a rejection for a track on no tier stays on staging" "orphan" "$(staging_value "SELECT string_agg(reason, ',') FROM download_rejections WHERE track_id = '$orphan'")"
     run_sync
-    check "a staging-only account's rejection survives two syncs" "smoke" "$(staging_value "SELECT string_agg(reason, ',') FROM download_rejections WHERE track_id = '$T_SMOKE'")"
+    check "a staging-only account's rejection survives two syncs" "smoke" "$(staging_value "SELECT string_agg(reason, ',') FROM download_rejections WHERE track_uuid = '$T_SMOKE'")"
 }
 
 test_track_deleted_on_prod_drops_its_rejections_from_staging() {
     reset_databases
     write_env
-    sql prod -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES ('$T1', 'prod-src', 'from-prod')"
+    sql prod -c "INSERT INTO download_rejections (track_uuid, source_key, reason) VALUES ('$T1', 'prod-src', 'from-prod')"
     run_sync
     check "the first sync before a prod delete exits 0" 0 "$?"
-    check "the rejection crosses before the prod delete" 1 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_id = '$T1'")"
+    check "the rejection crosses before the prod delete" 1 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_uuid = '$T1'")"
     sql prod -c "DELETE FROM tracks WHERE id = '$T1'"
     run_sync
     check "a sync after a prod track delete exits 0" 0 "$?"
     check "a track deleted on prod leaves staging" 0 "$(staging_value "SELECT count(*) FROM tracks WHERE id = '$T1'")"
-    check "a track deleted on prod takes its staging rejections with it" 0 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_id = '$T1'")"
+    check "a track deleted on prod takes its staging rejections with it" 0 "$(staging_value "SELECT count(*) FROM download_rejections WHERE track_uuid = '$T1'")"
     check "a track deleted on prod takes its staging cooldowns with it" 0 "$(staging_value "SELECT count(*) FROM download_cooldowns WHERE track_id = '$T1'")"
 }
 
@@ -704,13 +702,13 @@ test_foreign_keyed_children_of_replaced_parents_are_cleared() {
 test_track_deleted_on_staging_between_syncs_resyncs_its_rejections() {
     reset_databases
     write_env
-    sql prod -c "INSERT INTO download_rejections (track_id, source_key, reason) VALUES ('$T1', 'prod-src', 'from-prod')"
+    sql prod -c "INSERT INTO download_rejections (track_uuid, source_key, reason) VALUES ('$T1', 'prod-src', 'from-prod')"
     run_sync
     check "the first sync before a staging delete exits 0" 0 "$?"
     sql staging -c "DELETE FROM tracks WHERE id = '$T1'"
     run_sync
     check "a sync after a staging track delete exits 0" 0 "$?"
-    check "a re-synced track carries prod's rejection exactly once" "prod-src" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_id = '$T1'")"
+    check "a re-synced track carries prod's rejection exactly once" "prod-src" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_uuid = '$T1'")"
 }
 
 test_two_syncs_leave_identical_rejections() {
@@ -718,15 +716,15 @@ test_two_syncs_leave_identical_rejections() {
     write_env
     local t3=b0000000-0000-0000-0000-00000000000b
     sql prod -c "INSERT INTO tracks (id, user_id, title, artist, dedup_key, audio_ref) VALUES ('$t3', '$P1', 'Second', 'A', 'k3', 'a/second.mp3')" \
-        -c "INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ('$T1', 'src-a', 'r', '2026-10-01 00:00:00+00'), ('$T1', 'src-b', 'r', '2026-10-02 00:00:00+00'), ('$t3', 'src-a', 'r', '2026-10-03 00:00:00+00')"
+        -c "INSERT INTO download_rejections (track_uuid, source_key, reason, rejected_at) VALUES ('$T1', 'src-a', 'r', '2026-10-01 00:00:00+00'), ('$T1', 'src-b', 'r', '2026-10-02 00:00:00+00'), ('$t3', 'src-a', 'r', '2026-10-03 00:00:00+00')"
     run_sync
     check "the first of two syncs exits 0" 0 "$?"
-    check "every rejection of every synced track crosses" "$T1/src-a,$T1/src-b,$t3/src-a" "$(staging_value "SELECT string_agg(track_id || '/' || source_key, ',' ORDER BY track_id, source_key) FROM download_rejections")"
+    check "every rejection of every synced track crosses" "$T1/src-a,$T1/src-b,$t3/src-a" "$(staging_value "SELECT string_agg(track_uuid || '/' || source_key, ',' ORDER BY track_uuid, source_key) FROM download_rejections")"
     local first
-    first=$(staging_value "SELECT string_agg(track_id || '/' || source_key || '/' || rejected_at, ',' ORDER BY track_id, source_key) FROM download_rejections")
+    first=$(staging_value "SELECT string_agg(track_uuid || '/' || source_key || '/' || rejected_at, ',' ORDER BY track_uuid, source_key) FROM download_rejections")
     run_sync
     check "the second of two syncs exits 0" 0 "$?"
-    check "a second unchanged sync leaves the same rejections" "$first" "$(staging_value "SELECT string_agg(track_id || '/' || source_key || '/' || rejected_at, ',' ORDER BY track_id, source_key) FROM download_rejections")"
+    check "a second unchanged sync leaves the same rejections" "$first" "$(staging_value "SELECT string_agg(track_uuid || '/' || source_key || '/' || rejected_at, ',' ORDER BY track_uuid, source_key) FROM download_rejections")"
 }
 
 start_postgres
