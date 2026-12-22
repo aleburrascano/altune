@@ -134,8 +134,8 @@ func gather(in VerdictInput, cuts Cuts) evidence {
 	return ev
 }
 
-func (ev *evidence) note(format string, args ...any) {
-	ev.reasons = append(ev.reasons, fmt.Sprintf(format, args...))
+func (ev *evidence) note(reason string) {
+	ev.reasons = append(ev.reasons, reason)
 }
 
 func (ev evidence) isFor() bool {
@@ -201,8 +201,8 @@ func (ev evidence) provenance() music.DownloadProvenance {
 	return music.ProvenanceBestEffort
 }
 
-func (ev *evidence) noteLink(format string, args ...any) {
-	ev.note("acoustid: "+format, args...)
+func (ev *evidence) noteLink(reason string) {
+	ev.note("acoustid: " + reason)
 }
 
 func (ev *evidence) judgeLinks(in VerdictInput) {
@@ -214,17 +214,17 @@ func (ev *evidence) judgeLinks(in VerdictInput) {
 	}
 	if i := slices.IndexFunc(survivors, func(r core.LinkedRecording) bool { return in.Audio.isBound(in.Identity, r) }); i >= 0 {
 		ev.link = linkBound
-		ev.noteLink("links the bound recording %s", survivors[i].MBID)
+		ev.noteLink(fmt.Sprintf("links the bound recording %s", survivors[i].MBID))
 		return
 	}
 	sameTitle := sameTitleLinks(in.Identity, survivors)
 	if i := slices.IndexFunc(sameTitle, func(r core.LinkedRecording) bool { return in.Audio.isDuplicate(in.Identity, r) }); i >= 0 && !mostTitlesDiffer(in.Identity, survivors) {
 		ev.link = linkDuplicate
-		ev.noteLink("links %s, a same-title duplicate of the bound recording", sameTitle[i].MBID)
+		ev.noteLink(fmt.Sprintf("links %s, a same-title duplicate of the bound recording", sameTitle[i].MBID))
 		return
 	}
 	if unverified := slices.IndexFunc(sameTitle, func(r core.LinkedRecording) bool { return in.Audio.cannotVerifyVersionOf(r) }); unverified >= 0 {
-		ev.noteLink("links %s, a same-title recording whose version could not be verified", sameTitle[unverified].MBID)
+		ev.noteLink(fmt.Sprintf("links %s, a same-title recording whose version could not be verified", sameTitle[unverified].MBID))
 		return
 	}
 	named := slices.IndexFunc(survivors, func(r core.LinkedRecording) bool { return music.NormalizeForMatch(r.Title) != "" })
@@ -233,7 +233,7 @@ func (ev *evidence) judgeLinks(in VerdictInput) {
 		return
 	}
 	ev.link = linkOther
-	ev.noteLink("names another recording %q (%s)", survivors[named].Title, survivors[named].MBID)
+	ev.noteLink(fmt.Sprintf("names another recording %q (%s)", survivors[named].Title, survivors[named].MBID))
 }
 
 func (a AudioEvidence) isBound(identity IdentityEvidence, recording core.LinkedRecording) bool {
@@ -338,7 +338,7 @@ func (ev *evidence) judgePreview(preview *PreviewEvidence, cuts Cuts) {
 		return
 	}
 	if preview.OverlapSeconds < cuts.MinOverlapSecs {
-		ev.note("preview: overlap %.0fs is under the %.0fs needed", preview.OverlapSeconds, cuts.MinOverlapSecs)
+		ev.note(fmt.Sprintf("preview: overlap %.0fs is under the %.0fs needed", preview.OverlapSeconds, cuts.MinOverlapSecs))
 		return
 	}
 	rate := preview.BitErrorRate
@@ -350,7 +350,7 @@ func (ev *evidence) judgePreview(preview *PreviewEvidence, cuts Cuts) {
 	case rate >= cuts.AbsentMin:
 		ev.preview = previewAbsent
 	}
-	ev.note("preview: bit error rate %.2f", rate)
+	ev.note(fmt.Sprintf("preview: bit error rate %.2f", rate))
 }
 
 func (ev *evidence) judgeTags(in VerdictInput) {
@@ -360,7 +360,7 @@ func (ev *evidence) judgeTags(in VerdictInput) {
 	identity, candidate := music.ParseTags(in.Identity.Title), music.ParseTags(in.CandidateTitle)
 	ev.tagsDiffer = !identity.Equal(candidate)
 	if ev.tagsDiffer {
-		ev.note("version tags differ: bound %+v, candidate %+v", identity, candidate)
+		ev.note(fmt.Sprintf("version tags differ: bound %+v, candidate %+v", identity, candidate))
 	}
 }
 
@@ -378,6 +378,6 @@ func (ev *evidence) judgeLength(in VerdictInput) {
 	ev.lengthFits = slices.ContainsFunc(known, func(catalog float64) bool { return sameRecordingSeconds(catalog, measured) })
 	ev.lengthOutside = !ev.lengthFits
 	if ev.lengthOutside {
-		ev.note("length %.0fs is outside every catalog length %v", measured, known)
+		ev.note(fmt.Sprintf("length %.0fs is outside every catalog length %v", measured, known))
 	}
 }
