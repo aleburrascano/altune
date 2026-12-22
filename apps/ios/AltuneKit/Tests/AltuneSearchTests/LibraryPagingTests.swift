@@ -220,20 +220,18 @@ extension LibraryPagingTests {
     }
 
     @Test(
-        "a look again clears a failed next page when no next page is left, and keeps it while one is",
-        arguments: [(total: 100, nextPageLeft: false), (total: 250, nextPageLeft: true)])
-    func lookAgainSettlesAFailedNextPage(total: Int, nextPageLeft: Bool) async throws {
+        "a failed next page keeps load more shown with why, after a look again leaves no next page")
+    func failedNextPageStaysShown() async throws {
         let library = try await shownLibrary(Self.page(250))
         await rig.detail.set(library: .failure(.offline))
         await ended { await library.loadMore() }
-        await rig.detail.set(library: .success(Self.page(total)))
+        await rig.detail.set(library: .success(Self.page(100)))
 
         await ended { await library.refresh() }
 
-        #expect(library.hasMore == nextPageLeft)
-        #expect((library.more.failure != nil) == nextPageLeft)
-        #expect(library.showsLoadMore == nextPageLeft)
-        #expect(library.more.canLoad(after: library.value) == nextPageLeft)
+        #expect(!library.hasMore)
+        #expect(library.more.failure != nil)
+        #expect(library.showsLoadMore)
     }
 
     @Test("a library load more cancelled while it waits for its turn leaves load more as it was")

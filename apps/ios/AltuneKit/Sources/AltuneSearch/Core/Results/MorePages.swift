@@ -20,11 +20,6 @@ public enum MorePages: Equatable, Sendable {
             ? .idle : .failed(Strings.Search.LoadMore.failed(reason: failure.reason))
     }
 
-    package func after(reread hasMorePages: Bool) -> MorePages {
-        guard case .failed = self, !hasMorePages else { return self }
-        return .idle
-    }
-
     public var canLoad: Bool {
         self != .loading
     }

@@ -46,18 +46,6 @@ struct FailedReadRuleTests {
                 == .failed(Strings.Search.LoadMore.failed(reason: RequestFailure.offline.reason)))
     }
 
-    @Test("a read again drops a failed next page once no next page is left, and nothing else")
-    func morePagesAfterReread() {
-        let failed = MorePages.failed("offline")
-
-        #expect(failed.after(reread: false) == .idle)
-        #expect(failed.after(reread: true) == failed)
-        #expect(MorePages.loading.after(reread: false) == .loading)
-        #expect(MorePages.loading.after(reread: true) == .loading)
-        #expect(MorePages.idle.after(reread: false) == .idle)
-        #expect(MorePages.idle.after(reread: true) == .idle)
-    }
-
     @Test("an enrichment read with a cancelled half is not kept, so it is asked again")
     func enrichment() {
         #expect(Enrichment.read(year: .failure(.cancelled), guests: .success(["A"])) == nil)
