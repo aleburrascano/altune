@@ -37,7 +37,7 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 
 	_, err = svc.ReplaceGated(t.Context(), core.AcquisitionJob{UserID: served.userID}, snapshot, gate)
 
-	if !errors.Is(err, matching.ErrNotAnUpgrade) {
+	if !errors.Is(err, core.ErrNotAnUpgrade) {
 		t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade: the source's claimed 285 s was never measured", err)
 	}
 	if !source.tried("https://www.youtube.com/watch?v=fanUploadAA") {
@@ -142,7 +142,7 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 				t.Fatalf("load track: %v %v", track, err)
 			}
 
-			if _, err := svc.ReplaceGated(t.Context(), core.AcquisitionJob{UserID: userId}, track, tc.gate); !errors.Is(err, matching.ErrNotAnUpgrade) {
+			if _, err := svc.ReplaceGated(t.Context(), core.AcquisitionJob{UserID: userId}, track, tc.gate); !errors.Is(err, core.ErrNotAnUpgrade) {
 				t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade for the same-grade 285 s file", err)
 			}
 

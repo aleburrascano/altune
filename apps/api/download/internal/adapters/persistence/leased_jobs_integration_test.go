@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -52,6 +53,42 @@ func TestPostgresJobQueue_ClaimSkipsUnavailableAndLeasedRows(t *testing.T) {
 
 	if _, err := queue.Claim(ctx, 2*time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
 		t.Errorf("second Claim = %v, want ErrNoJobAvailable (track is leased, future one is not yet due)", err)
+	}
+}
+
+func TestPostgresJobQueue_AClaimedJobRunsForTheUserWhoOwnsItsTrack(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
+	ctx := t.Context()
+	older := insertPendingTrack(t, pool, clock.Now().Add(-2*time.Second))
+	newer := insertPendingTrack(t, pool, clock.Now().Add(-time.Second))
+	owners := map[ids.TrackId]ids.UserId{older.ID: older.UserId, newer.ID: newer.UserId}
+	upgrading := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("up")})
+	if err := queue.Enqueue(ctx, upgrading, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade = %v", err)
+	}
+	var upgradeOwner uuid.UUID
+	if err := pool.QueryRow(ctx, `SELECT user_id FROM tracks WHERE id = $1`, upgrading.UUID()).Scan(&upgradeOwner); err != nil {
+		t.Fatalf("read the upgraded track's owner: %v", err)
+	}
+
+	for range owners {
+		job, err := queue.Claim(ctx, time.Minute)
+		if err != nil {
+			t.Fatalf("Claim = %v, want a job", err)
+		}
+		if want, ok := owners[job.TrackID]; !ok || job.UserID != want {
+			t.Errorf("claimed track %s for user %s, want its owner %s", job.TrackID, job.UserID, want)
+		}
+	}
+	upgrade, err := queue.ClaimUpgrade(ctx, time.Minute)
+	if err != nil {
+		t.Fatalf("ClaimUpgrade = %v, want the upgrade", err)
+	}
+	if upgrade.TrackID != upgrading || upgrade.UserID.UUID() != upgradeOwner {
+		t.Errorf("claimed upgrade of %s for user %s, want %s for its owner %s", upgrade.TrackID, upgrade.UserID, upgrading, upgradeOwner)
 	}
 }
 

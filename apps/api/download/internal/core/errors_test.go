@@ -58,6 +58,7 @@ func everyDomainError() map[string]kindedCase {
 		"ErrNoAudioIdentifier":   {core.ErrNoAudioIdentifier, core.KindUnavailable},
 		"ErrNoAudioProber":       {core.ErrNoAudioProber, core.KindUnavailable},
 		"ErrNoStoredAudioReader": {core.ErrNoStoredAudioReader, core.KindUnavailable},
+		"ErrNotAnUpgrade":        {core.ErrNotAnUpgrade, core.KindConflict},
 		"SourceUnavailableError": {&core.SourceUnavailableError{Source: "ytdlp", Err: errors.New("http error 429")}, core.KindUnavailable},
 	}
 }

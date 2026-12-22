@@ -34,3 +34,28 @@ func TestAudioVerdictOf_ScoreIgnoresANaNResultScore(t *testing.T) {
 		t.Errorf("Score = %v, want 0.93 (a NaN score must not poison the top score)", verdict.Score)
 	}
 }
+
+func TestAudioVerdict_TheStoredVerdictDecidesWhetherTheFingerprintProvesPassesOrRefusesTheFile(t *testing.T) {
+	cases := map[matching.StoredVerdict]matching.IdentityStanding{
+		matching.VerdictHard:          matching.IdentityProven,
+		matching.VerdictSoft:          matching.IdentityPlausible,
+		matching.VerdictContradicted:  matching.IdentityRefused,
+		matching.VerdictOtherVersion:  matching.IdentityUnproven,
+		matching.VerdictDifferentSong: matching.IdentityUnproven,
+		matching.VerdictUnknown:       matching.IdentityUnproven,
+		"":                            matching.IdentityUnproven,
+	}
+	for kind, want := range cases {
+		if got := (matching.AudioVerdict{Kind: kind}).Standing(); got != want {
+			t.Errorf("AudioVerdict{Kind: %q}.Standing() = %v, want %v", kind, got, want)
+		}
+	}
+}
+
+func TestAudioVerdict_ARefusalNamesEveryReasonTheJudgeGave(t *testing.T) {
+	verdict := matching.AudioVerdict{Kind: matching.VerdictContradicted, Judged: matching.Verdict{Reasons: []string{"links another recording", "the title names a live take"}}}
+
+	if got, want := verdict.RefusalReason(), "contradicted: links another recording; the title names a live take"; got != want {
+		t.Errorf("RefusalReason() = %q, want %q", got, want)
+	}
+}

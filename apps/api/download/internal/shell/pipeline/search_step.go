@@ -29,7 +29,7 @@ func (s *SearchStep) Execute(ctx context.Context, ac *AcquisitionContext, _ Pipe
 	}
 	outage := res.Outage
 
-	ac.Pass = passAfterSearch(ac.Pass, res)
+	ac.Pass = ac.Pass.AfterSearch(res.FallbackSkipped)
 	kept, skipped := filterCandidates(ctx, ac, res.Candidates)
 	if len(kept) == 0 && len(skipped) > 0 {
 		slog.InfoContext(ctx, "acquisition.prior_rejections_exhausted",
@@ -82,7 +82,7 @@ func findRequestFor(ac *AcquisitionContext) core.FindRequest {
 		Title:    ac.Track.Title,
 		Artist:   ac.Track.Artist,
 		Album:    ac.Track.Album,
-		ISRC:     searchHintISRC(ac),
+		ISRC:     core.PreferredISRC(ac.Track.ISRC, ac.Identity),
 		Duration: ac.ExpectedLength(),
 		Identity: ac.Identity,
 
@@ -91,39 +91,6 @@ func findRequestFor(ac *AcquisitionContext) core.FindRequest {
 
 		KnownSourceURL: ac.Track.AudioSourceURL,
 
-		Tier: tierOf(ac.Pass),
-	}
-}
-
-func searchHintISRC(ac *AcquisitionContext) core.ISRC {
-	if ac.Track.ISRC != "" {
-		return ac.Track.ISRC
-	}
-	return ac.Identity.ISRC
-}
-
-type SearchPass int
-
-const (
-	PassAllTiers SearchPass = iota
-	PassFallbackSkipped
-	PassFallbackOnly
-)
-
-func tierOf(pass SearchPass) core.SourceTier {
-	if pass == PassFallbackOnly {
-		return core.TierFallbackOnly
-	}
-	return core.TierFirstThenFallback
-}
-
-func passAfterSearch(pass SearchPass, res FindResult) SearchPass {
-	switch {
-	case pass == PassFallbackOnly:
-		return PassFallbackOnly
-	case res.FallbackSkipped:
-		return PassFallbackSkipped
-	default:
-		return PassAllTiers
+		Tier: ac.Pass.Tier(),
 	}
 }

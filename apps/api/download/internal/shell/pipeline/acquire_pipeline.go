@@ -51,7 +51,7 @@ func (s *pipeline) acquireBudget(ctx context.Context, job core.AcquisitionJob) (
 func (s *pipeline) loadTrack(ctx context.Context, userId ids.UserId, trackId ids.TrackId) (*core.TrackSnapshot, error) {
 	track, err := s.ledger.Get(ctx, trackId, userId)
 	if errors.Is(err, core.ErrTrackNotFound) {
-		slog.WarnContext(ctx, "acquire_track_not_found", logging.KeyTrackID, trackId.String())
+		slog.InfoContext(ctx, "acquire_track_not_found", logging.KeyTrackID, trackId.String())
 		return nil, errDeletedBeforeTheRun
 	}
 	if err != nil {

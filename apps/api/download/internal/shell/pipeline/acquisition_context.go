@@ -40,7 +40,7 @@ type AcquisitionContext struct {
 
 	Replace ReplaceState
 
-	Pass SearchPass
+	Pass core.SearchPass
 
 	PriorRejections []core.PriorRejection
 
@@ -214,7 +214,7 @@ func (ac *AcquisitionContext) clearCandidates() {
 
 func (ac *AcquisitionContext) retargetTo(label core.TrackLabel) {
 	ac.clearCandidates()
-	ac.Pass = PassAllTiers
+	ac.Pass = core.PassAllTiers
 	ac.Identity = core.ResolvedRecording{}
 	ac.Track.Title, ac.Track.Album, ac.Track.Year = label.Title, label.Album, label.Year
 	ac.Track.ISRC, ac.Track.CatalogMBID, ac.Track.CatalogDuration = label.ISRC, label.MBID, label.Duration

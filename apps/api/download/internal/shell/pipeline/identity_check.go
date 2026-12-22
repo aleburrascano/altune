@@ -10,12 +10,10 @@ import (
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/redact"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -206,50 +204,29 @@ func (s *identityCheck) identify(
 	return judgeVerdict(ctx, t, match, result)
 }
 
-type judgedSource struct {
-	kind  core.SourceKind
-	title string
-}
-
-func sourceOf(t trial) judgedSource {
-	return judgedSource{kind: matching.SourceKindOf(t.candidate, matching.ChannelClassOf(t.ac.Track.Artist, t.candidate)), title: t.candidate.Title}
+func sourceOf(t trial) matching.JudgedSource {
+	return matching.CandidateSourceOf(t.ac.Track.Artist, t.candidate)
 }
 
 func (s *identityCheck) classifyMatch(ctx context.Context, t trial, match core.RecordingMatch, probedSeconds float64) matching.AudioVerdict {
-	input := judgeInput(t.ac, matching.AudioEvidence{FingerprintHits: match.Results, LengthSeconds: probedSeconds}, sourceOf(t))
+	input := judgedTrackOf(t.ac).Input(matching.AudioEvidence{FingerprintHits: match.Results, LengthSeconds: probedSeconds}, sourceOf(t))
 	input.Audio.RecordingFacts = versionFactsOf(ctx, s.factsCache, s.recordingLookup, input)
 	return matching.AudioVerdictOf(matching.Judge(input, s.cuts), match.Results)
 }
 
 func (s *identityCheck) judgeUnfingerprinted(t trial, probedSeconds float64) matching.Verdict {
-	return matching.Judge(judgeInput(t.ac, matching.AudioEvidence{LengthSeconds: probedSeconds}, sourceOf(t)), s.cuts)
+	return matching.Judge(judgedTrackOf(t.ac).Input(matching.AudioEvidence{LengthSeconds: probedSeconds}, sourceOf(t)), s.cuts)
 }
 
-func judgeInput(ac *AcquisitionContext, audio matching.AudioEvidence, source judgedSource) matching.VerdictInput {
-	audio.RequireVersionFacts = true
-	return matching.VerdictInput{
-		Identity:       judgeIdentity(ac),
-		Audio:          audio,
-		Source:         matching.SourceEvidence{Kind: source.kind},
-		CandidateTitle: source.title,
+func judgedTrackOf(ac *AcquisitionContext) matching.JudgedTrack {
+	return matching.JudgedTrack{
+		Title:           ac.Track.Title,
+		Artist:          ac.Track.Artist,
+		ISRC:            ac.Track.ISRC,
+		CatalogLength:   ac.Track.CatalogDuration,
+		RecordingLength: ac.lengths().Resolved(),
+		Identity:        ac.Identity,
 	}
-}
-
-func judgeIdentity(ac *AcquisitionContext) matching.IdentityEvidence {
-	return matching.IdentityEvidence{
-		Version:        identityVersionOf(ac),
-		ISRC:           cmp.Or(ac.Track.ISRC, ac.Identity.ISRC),
-		MBID:           ac.Identity.MBID,
-		MergedMBIDs:    ac.Identity.MBIDs,
-		Doubted:        ac.Identity.ReferenceDoubted,
-		CatalogSeconds: map[string]float64{"catalog": ac.Track.CatalogDuration.Seconds(), "recording": ac.lengths().Resolved().Seconds()},
-		Title:          ac.Track.Title,
-		Artist:         ac.Track.Artist,
-	}
-}
-
-func identityVersionOf(ac *AcquisitionContext) matching.IdentityVersion {
-	return matching.IdentityVersion(fmt.Sprintf("mbid=%s;isrc=%s;doubted=%t", ac.Identity.MBID, cmp.Or(ac.Track.ISRC, ac.Identity.ISRC), ac.Identity.ReferenceDoubted))
 }
 
 const (
@@ -313,15 +290,15 @@ func judgeVerdict(
 	match core.RecordingMatch,
 	result *verificationResult,
 ) *downloadRejection {
-	switch result.verdict.Kind {
-	case matching.VerdictHard:
+	switch result.verdict.Standing() {
+	case matching.IdentityProven:
 		result.identityVerified = true
 		return nil
-	case matching.VerdictSoft:
+	case matching.IdentityPlausible:
 		return nil
-	case matching.VerdictContradicted:
-		return fingerprintRejection(t.candidate, "contradicted: "+strings.Join(result.verdict.Judged.Reasons, "; "))
-	case matching.VerdictOtherVersion, matching.VerdictDifferentSong, matching.VerdictUnknown:
+	case matching.IdentityRefused:
+		return fingerprintRejection(t.candidate, result.verdict.RefusalReason())
+	case matching.IdentityUnproven:
 		logUnproven(ctx, t, match)
 		return nil
 	}

@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -17,20 +18,8 @@ import (
 	"time"
 )
 
-type Finding struct {
-	Verdict     string
-	Fingerprint core.FingerprintResult
-	Basis       string
-	Score       float64
-	Lowers      bool
-
-	BitErrorRate float64
-}
-
-func (f Finding) Answered() bool { return f.Fingerprint != core.FingerprintSilent }
-
 type InPlaceProbe interface {
-	CheckInPlace(ctx context.Context, track *core.TrackSnapshot) (Finding, error)
+	CheckInPlace(ctx context.Context, track *core.TrackSnapshot) (matching.Finding, error)
 }
 
 type inPlaceRechecker struct {
@@ -78,7 +67,7 @@ type inPlaceCheck struct {
 
 func (c *inPlaceCheck) waitForSlot(ctx context.Context) error { return c.pacer.wait(ctx) }
 
-func (c *inPlaceCheck) check(ctx context.Context, track *core.TrackSnapshot) (Finding, error) {
+func (c *inPlaceCheck) check(ctx context.Context, track *core.TrackSnapshot) (matching.Finding, error) {
 	r0, err := c.checker.CheckInPlace(ctx, track)
 	if err != nil {
 		return r0, fmt.Errorf("check in place: %w", err)
@@ -171,12 +160,12 @@ func (r *inPlaceRechecker) failedCheck(ctx context.Context, track *core.TrackSna
 	case errCount >= maxInPlaceErrors:
 		slog.WarnContext(ctx, "acquisition.upgrade_in_place_given_up",
 			logging.KeyTrackID, track.ID.String(), "failures", errCount, logging.KeyError, redact.LogError(checkErr))
-		return r.settleFinding(ctx, track, stored, Finding{})
+		return r.settleFinding(ctx, track, stored, matching.Finding{})
 	}
 	return inPlaceOutcome{}, fmt.Errorf("check track %s in place: %w", track.ID, checkErr)
 }
 
-func (r *inPlaceRechecker) settleFinding(ctx context.Context, track *core.TrackSnapshot, stored core.InPlaceEvidence, finding Finding) (inPlaceOutcome, error) {
+func (r *inPlaceRechecker) settleFinding(ctx context.Context, track *core.TrackSnapshot, stored core.InPlaceEvidence, finding matching.Finding) (inPlaceOutcome, error) {
 	record := inPlaceVerdictOf(track, stored, finding)
 	slog.InfoContext(ctx, "acquisition.upgrade_in_place",
 		logging.KeyTrackID, track.ID.String(), "from", string(stored.Grade), "to", record.Grade,
@@ -189,7 +178,7 @@ func (r *inPlaceRechecker) settleFinding(ctx context.Context, track *core.TrackS
 	return inPlaceOutcome{grade: after, settled: isUserUpload(track) || after.IsTop()}, nil
 }
 
-func inPlaceVerdictOf(track *core.TrackSnapshot, stored core.InPlaceEvidence, finding Finding) core.InPlaceRecord {
+func inPlaceVerdictOf(track *core.TrackSnapshot, stored core.InPlaceEvidence, finding matching.Finding) core.InPlaceRecord {
 	record := core.InPlaceRecord{
 		AudioRef: *track.AudioRef, Generation: core.PipelineGeneration,
 		Verdict: finding.Verdict, Basis: finding.Basis, Score: finding.Score, BitErrorRate: finding.BitErrorRate,
@@ -209,7 +198,7 @@ func inPlaceVerdictOf(track *core.TrackSnapshot, stored core.InPlaceEvidence, fi
 	return record
 }
 
-func userUploadVerdict(record core.InPlaceRecord, finding Finding) core.InPlaceRecord {
+func userUploadVerdict(record core.InPlaceRecord, finding matching.Finding) core.InPlaceRecord {
 	switch finding.Fingerprint {
 	case core.FingerprintMatches:
 		record.Grade = string(core.GradeAUser)

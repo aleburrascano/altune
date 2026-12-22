@@ -246,14 +246,14 @@ func TestSearchStep_TheRequestHintsTheResolvedISRCWhenTheTrackHasNone(t *testing
 func TestSearchStep_AFallbackOnlyPassStaysAFallbackOnlyPass(t *testing.T) {
 	first := &searchSource{name: "first", found: []core.AudioCandidate{downloadtest.Candidate("u1", downloadtest.WithTitle("Blinding Lights"))}}
 	fallback := &searchSource{name: "fallback", found: []core.AudioCandidate{downloadtest.Candidate("u2", downloadtest.WithTitle("Blinding Lights"))}}
-	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Song Title", Artist: "Artist"}, Pass: pipeline.PassFallbackOnly}
+	ac := &pipeline.AcquisitionContext{Track: pipeline.TrackRef{Title: "Song Title", Artist: "Artist"}, Pass: core.PassFallbackOnly}
 
 	_ = runPipeline(t.Context(), pipeline.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
 
 	if got := len(first.seen()); got != 0 {
 		t.Errorf("first tier finds = %d, want 0: a fallback-only pass skips the first tier", got)
 	}
-	if ac.Pass != pipeline.PassFallbackOnly {
+	if ac.Pass != core.PassFallbackOnly {
 		t.Errorf("Pass = %v, want the fallback-only pass kept after its search", ac.Pass)
 	}
 }
@@ -275,7 +275,7 @@ func TestSearchStep_AResolvedFallbackHitDoesNotMarkTheFallbackSkipped(t *testing
 	if got := len(fallback.seen()); got != 1 {
 		t.Fatalf("fallback finds = %d, want 1: the fallback tier ran", got)
 	}
-	if ac.Pass == pipeline.PassFallbackSkipped {
+	if ac.Pass == core.PassFallbackSkipped {
 		t.Error("Pass = fallback skipped, want not: the fallback ran, only its candidate is resolved")
 	}
 }

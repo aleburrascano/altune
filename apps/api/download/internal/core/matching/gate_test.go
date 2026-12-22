@@ -20,10 +20,10 @@ func TestGate_AdmitsAnAudioOnlyStreamOverAMuxedFileOnlyAtTheSameGradeAndTheFloor
 		wantErr error
 	}{
 		{"a muxed file at A takes a same-grade audio-only stream", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor}, core.GradeA, audioOnly, nil},
-		{"a muxed file at A refuses a lower-grade audio-only stream", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor}, core.GradeB, audioOnly, matching.ErrNotAnUpgrade},
-		{"a muxed file at A refuses a same-grade muxed stream", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor}, core.GradeA, muxed, matching.ErrNotAnUpgrade},
-		{"a muxed file at A refuses an audio-only stream under the floor", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor}, core.GradeA, core.SourceFormat{ID: "139", Kbps: 48}, matching.ErrNotAnUpgrade},
-		{"an audio-only file at A takes no same-grade stream", matching.ReplacementGate{Current: core.GradeA}, core.GradeA, audioOnly, matching.ErrNotAnUpgrade},
+		{"a muxed file at A refuses a lower-grade audio-only stream", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor}, core.GradeB, audioOnly, core.ErrNotAnUpgrade},
+		{"a muxed file at A refuses a same-grade muxed stream", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor}, core.GradeA, muxed, core.ErrNotAnUpgrade},
+		{"a muxed file at A refuses an audio-only stream under the floor", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor}, core.GradeA, core.SourceFormat{ID: "139", Kbps: 48}, core.ErrNotAnUpgrade},
+		{"an audio-only file at A takes no same-grade stream", matching.ReplacementGate{Current: core.GradeA}, core.GradeA, audioOnly, core.ErrNotAnUpgrade},
 		{"a muxed file at B still takes a higher grade", matching.ReplacementGate{Current: core.GradeB, Stored: muxed, FloorKbps: floor}, core.GradeA, muxed, nil},
 	}
 	for _, tc := range cases {
@@ -46,15 +46,15 @@ func TestGate_AdmitsTheSameGradeOnlyWhenItsLengthFitsAndTheStoredOneDoesNot(t *t
 		wantErr error
 	}{
 		{"a file fitting the catalog replaces a missing stored edit", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 285, nil},
-		{"a fitting stored file keeps the tie, fetched fitting", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}, core.GradeB, 285, matching.ErrNotAnUpgrade},
-		{"a fitting stored file keeps the tie, fetched missing", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}, core.GradeB, 231, matching.ErrNotAnUpgrade},
-		{"a fetched file that also misses is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 231, matching.ErrNotAnUpgrade},
-		{"a lower grade is refused", matching.ReplacementGate{Current: core.GradeA, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 285, matching.ErrNotAnUpgrade},
-		{"an unknown catalog length is refused", matching.ReplacementGate{Current: core.GradeB, StoredLength: music.KnownTrackLength(231)}, core.GradeB, 285, matching.ErrNotAnUpgrade},
-		{"an unknown stored length is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285)}, core.GradeB, 285, matching.ErrNotAnUpgrade},
-		{"an unknown fetched length is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 0, matching.ErrNotAnUpgrade},
-		{"a zero catalog length is refused even beside a tiny fetched length", matching.ReplacementGate{Current: core.GradeB, StoredLength: music.KnownTrackLength(231)}, core.GradeB, 3, matching.ErrNotAnUpgrade},
-		{"a zero fetched length is refused even beside a tiny catalog length", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(4), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 0, matching.ErrNotAnUpgrade},
+		{"a fitting stored file keeps the tie, fetched fitting", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}, core.GradeB, 285, core.ErrNotAnUpgrade},
+		{"a fitting stored file keeps the tie, fetched missing", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}, core.GradeB, 231, core.ErrNotAnUpgrade},
+		{"a fetched file that also misses is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 231, core.ErrNotAnUpgrade},
+		{"a lower grade is refused", matching.ReplacementGate{Current: core.GradeA, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 285, core.ErrNotAnUpgrade},
+		{"an unknown catalog length is refused", matching.ReplacementGate{Current: core.GradeB, StoredLength: music.KnownTrackLength(231)}, core.GradeB, 285, core.ErrNotAnUpgrade},
+		{"an unknown stored length is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285)}, core.GradeB, 285, core.ErrNotAnUpgrade},
+		{"an unknown fetched length is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 0, core.ErrNotAnUpgrade},
+		{"a zero catalog length is refused even beside a tiny fetched length", matching.ReplacementGate{Current: core.GradeB, StoredLength: music.KnownTrackLength(231)}, core.GradeB, 3, core.ErrNotAnUpgrade},
+		{"a zero fetched length is refused even beside a tiny catalog length", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(4), StoredLength: music.KnownTrackLength(231)}, core.GradeB, 0, core.ErrNotAnUpgrade},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -89,14 +89,14 @@ func TestGate_AdmitFetchedByCatalogLengthAtTheToleranceEdges(t *testing.T) {
 	}{
 		{"a fetched file exactly 12 s long fits and is admitted", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(300)}, 412, nil},
 		{"a fetched file exactly 12 s short fits and is admitted", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(300)}, 388, nil},
-		{"a fetched file just over 12 s long misses and is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(300)}, 412.1, matching.ErrNotAnUpgrade},
-		{"a fetched file just over 12 s short misses and is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(300)}, 387.9, matching.ErrNotAnUpgrade},
-		{"a stored file exactly 12 s long fits and keeps the tie", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(412)}, 400, matching.ErrNotAnUpgrade},
-		{"a stored file exactly 12 s short fits and keeps the tie", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(388)}, 400, matching.ErrNotAnUpgrade},
+		{"a fetched file just over 12 s long misses and is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(300)}, 412.1, core.ErrNotAnUpgrade},
+		{"a fetched file just over 12 s short misses and is refused", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(300)}, 387.9, core.ErrNotAnUpgrade},
+		{"a stored file exactly 12 s long fits and keeps the tie", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(412)}, 400, core.ErrNotAnUpgrade},
+		{"a stored file exactly 12 s short fits and keeps the tie", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(388)}, 400, core.ErrNotAnUpgrade},
 		{"a stored file just over 12 s long misses and is replaced", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(412.1)}, 400, nil},
 		{"a stored file just over 12 s short misses and is replaced", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(400), StoredLength: music.KnownTrackLength(387.9)}, 400, nil},
 		{"at a short catalog the 5 s floor applies to the fetched file", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(100), StoredLength: music.KnownTrackLength(80)}, 105, nil},
-		{"at a short catalog just past the 5 s floor the fetched file misses", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(100), StoredLength: music.KnownTrackLength(80)}, 105.1, matching.ErrNotAnUpgrade},
+		{"at a short catalog just past the 5 s floor the fetched file misses", matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(100), StoredLength: music.KnownTrackLength(80)}, 105.1, core.ErrNotAnUpgrade},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -114,7 +114,7 @@ func TestGate_AdmitFetchedReplacesAStoredFileLongerThanTheCatalog(t *testing.T) 
 	if err := gate.AdmitFetched(core.GradeB, fmt140, music.KnownTrackLength(195)); err != nil {
 		t.Errorf("fitting fetched file: AdmitFetched = %v, want nil", err)
 	}
-	if err := gate.AdmitFetched(core.GradeB, fmt140, music.KnownTrackLength(292)); !errors.Is(err, matching.ErrNotAnUpgrade) {
+	if err := gate.AdmitFetched(core.GradeB, fmt140, music.KnownTrackLength(292)); !errors.Is(err, core.ErrNotAnUpgrade) {
 		t.Errorf("fetched file as long as the stored one: AdmitFetched = %v, want ErrNotAnUpgrade", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestGate_AdmitFetchedReplacesAStoredFileLongerThanTheCatalog(t *testing.T) 
 func TestGate_AdmitFetchedRefusesAFetchedFileLongerThanTheCatalog(t *testing.T) {
 	fmt140 := core.SourceFormat{ID: "140", Kbps: 130}
 	gate := matching.ReplacementGate{Current: core.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
-	if err := gate.AdmitFetched(core.GradeB, fmt140, music.KnownTrackLength(340)); !errors.Is(err, matching.ErrNotAnUpgrade) {
+	if err := gate.AdmitFetched(core.GradeB, fmt140, music.KnownTrackLength(340)); !errors.Is(err, core.ErrNotAnUpgrade) {
 		t.Errorf("AdmitFetched = %v, want ErrNotAnUpgrade", err)
 	}
 }
@@ -148,7 +148,7 @@ func TestGate_AdmitFetchedLengthRescueAlongsideTheLowBitrateRescue(t *testing.T)
 	}{
 		{"a muxed stored edit takes a same-grade muxed file that fits the catalog", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}, muxed, 285, nil},
 		{"a muxed stored file still takes a better stream that misses the catalog", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}, audioOnly, 231, nil},
-		{"a muxed fitting stored file refuses a same-grade muxed file", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}, muxed, 285, matching.ErrNotAnUpgrade},
+		{"a muxed fitting stored file refuses a same-grade muxed file", matching.ReplacementGate{Current: core.GradeA, Stored: muxed, FloorKbps: floor, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}, muxed, 285, core.ErrNotAnUpgrade},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -178,7 +178,7 @@ func TestGate_AdmitFetchedLengthRescueIgnoresNegativeAndNaNLengths(t *testing.T)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.gate.AdmitFetched(core.GradeB, fmt140, music.KnownTrackLength(tc.seconds)); !errors.Is(err, matching.ErrNotAnUpgrade) {
+			if err := tc.gate.AdmitFetched(core.GradeB, fmt140, music.KnownTrackLength(tc.seconds)); !errors.Is(err, core.ErrNotAnUpgrade) {
 				t.Errorf("AdmitFetched = %v, want ErrNotAnUpgrade", err)
 			}
 		})

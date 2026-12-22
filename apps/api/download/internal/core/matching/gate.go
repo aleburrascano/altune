@@ -3,11 +3,8 @@ package matching
 import (
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
-	"errors"
 	"fmt"
 )
-
-var ErrNotAnUpgrade = errors.New("the new file does not grade strictly above the current one")
 
 type ReplacementGate struct {
 	Current core.Grade
@@ -24,7 +21,7 @@ func (g ReplacementGate) Admit(candidate core.Grade) error {
 		return nil
 	}
 	if !candidate.Beats(g.Current) {
-		return fmt.Errorf("%w: %s against %s", ErrNotAnUpgrade, candidate, g.Current)
+		return fmt.Errorf("%w: %s against %s", core.ErrNotAnUpgrade, candidate, g.Current)
 	}
 	return nil
 }

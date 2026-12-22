@@ -92,7 +92,7 @@ func outcomeOf(attempt ReplaceAttempt, err error) outcome {
 	switch {
 	case err == nil:
 		return upgraded
-	case errors.Is(err, matching.ErrNotAnUpgrade):
+	case errors.Is(err, core.ErrNotAnUpgrade):
 		return keptCurrent
 	case attempt.NoSource:
 		return noBetterSource
@@ -106,7 +106,7 @@ func (o outcome) countsAsTry() bool { return o == keptCurrent || o == noBetterSo
 func (r *Runner) ExecuteUpgrade(ctx context.Context, job core.AcquisitionJob) error {
 	track, err := r.ledger.Get(ctx, job.TrackID, job.UserID)
 	if errors.Is(err, core.ErrTrackNotFound) {
-		slog.WarnContext(ctx, "acquisition.upgrade_track_not_found", logging.KeyTrackID, job.TrackID.String())
+		slog.InfoContext(ctx, "acquisition.upgrade_track_not_found", logging.KeyTrackID, job.TrackID.String())
 		return errDeletedBeforeTheRun
 	}
 	if err != nil {

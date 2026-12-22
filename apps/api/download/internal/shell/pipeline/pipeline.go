@@ -165,12 +165,12 @@ func keepFirstTierOutage(fallbackErr, firstTierErr error) error {
 func searchAndDownloadAnyTier(ctx context.Context, run *pipelineRun, p Pipeline) (afterDownload, error) {
 	ac := run.ac
 	downloaded, err := searchAndDownload(ctx, run, p)
-	if err == nil || ac.Pass != PassFallbackSkipped || ctx.Err() != nil {
+	if err == nil || ac.Pass != core.PassFallbackSkipped || ctx.Err() != nil {
 		return downloaded, err
 	}
 	slog.InfoContext(ctx, "acquisition.first_tier_failed_trying_fallback",
 		logging.KeyTrackID, ac.Track.ID.String(), logging.KeyError, redact.LogError(err))
-	ac.Pass = PassFallbackOnly
+	ac.Pass = core.PassFallbackOnly
 	ac.clearCandidates()
 	run.completed = nil
 	downloaded, fallbackErr := searchAndDownload(ctx, run, p)
