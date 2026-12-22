@@ -98,15 +98,21 @@ func (r *IdentityResolver) resolvePinned(ctx context.Context, q music.RecordingI
 }
 
 func (r *IdentityResolver) pinnedIdentity(ctx context.Context, pin core.MBID) core.ResolvedRecording {
-	identity := core.ResolvedRecording{MBID: pin, MBIDs: []core.MBID{pin}}
 	facts, found := r.pinnedFacts(ctx, pin)
 	if !found {
-		return identity
+		return core.ResolvedRecording{MBID: pin, MBIDs: []core.MBID{pin}}
 	}
-	identity.Duration = facts.Duration
+	identity := pinned(pin, facts)
+	if identity.ISRC != "" {
+		identity.MBIDs = referenceSet(pin, r.isrcRecordings(ctx, identity.ISRC))
+	}
+	return identity
+}
+
+func pinned(pin core.MBID, facts core.RecordingFacts) core.ResolvedRecording {
+	identity := core.ResolvedRecording{MBID: pin, MBIDs: []core.MBID{pin}, Duration: facts.Duration}
 	if len(facts.ISRCs) == 1 {
 		identity.ISRC = facts.ISRCs[0]
-		identity.MBIDs = referenceSet(pin, r.isrcRecordings(ctx, identity.ISRC))
 	}
 	return identity
 }
@@ -123,38 +129,71 @@ func (r *IdentityResolver) pinnedFacts(ctx context.Context, pin core.MBID) (core
 	return facts, found
 }
 
-func (r *IdentityResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, identity core.ResolvedRecording) core.ResolvedRecording {
-	queried := music.KnownTrackLength(q.DurationSeconds)
-	lengthDisagrees := durationDisagrees(queried, identity.Duration)
-	identity.ReferenceDoubted = lengthDisagrees
-	recordings := r.isrcRecordings(ctx, core.ISRC(q.ISRC))
-	if len(recordings) == 0 {
-		return withReferenceSet(identity, identity.MBID, nil)
+func (r *IdentityResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, searched core.ResolvedRecording) core.ResolvedRecording {
+	isrc := core.ISRC(q.ISRC)
+	registered := r.isrcRecordings(ctx, isrc)
+	anchored := anchor(isrcFacts{Searched: searched, CatalogLength: music.KnownTrackLength(q.DurationSeconds), ISRC: isrc, Registered: registered})
+	switch anchored.Outcome {
+	case anchorConfirmed:
+		if anchored.CatalogLengthConflict {
+			slog.InfoContext(ctx, "acquisition.catalog_length_conflict",
+				"isrc", q.ISRC, "mbid", searched.MBID,
+				"catalog_seconds", q.DurationSeconds, "reference_seconds", searched.Duration.Seconds())
+		}
+	case anchorAmbiguous:
+		slog.InfoContext(ctx, "acquisition.isrc_anchor_ambiguous",
+			"isrc", q.ISRC, "search_mbid", searched.MBID, "isrc_recordings", len(registered))
+	case anchorAdopted:
+		logAnchoredToISRC(ctx, isrc, searched.MBID, anchored.Identity.MBID)
+	case anchorNoRecordings:
 	}
-	if !isrcRegistersMBID(recordings, identity.MBID) {
-		return r.anchorToMismatchedISRC(ctx, q, identity, recordings)
-	}
-	identity.ReferenceDoubted = false
-	if lengthDisagrees {
-		slog.InfoContext(ctx, "acquisition.catalog_length_conflict",
-			"isrc", q.ISRC, "mbid", identity.MBID,
-			"catalog_seconds", q.DurationSeconds, "reference_seconds", identity.Duration.Seconds())
-	}
-	return withReferenceSet(identity, identity.MBID, recordings)
+	return anchored.Identity
 }
 
-func (r *IdentityResolver) anchorToMismatchedISRC(ctx context.Context, q music.RecordingIdentity, identity core.ResolvedRecording, recordings []core.ISRCRecording) core.ResolvedRecording {
-	identity.ReferenceDoubted = identity.ReferenceDoubted || identity.MBID != ""
+type isrcFacts struct {
+	Searched      core.ResolvedRecording
+	CatalogLength music.TrackLength
+	ISRC          core.ISRC
+	Registered    []core.ISRCRecording
+}
 
-	chosen, ok := closestRecording(recordings, expectedLength(music.KnownTrackLength(q.DurationSeconds), identity.Duration))
-	if !ok {
-		slog.InfoContext(ctx, "acquisition.isrc_anchor_ambiguous",
-			"isrc", q.ISRC, "search_mbid", identity.MBID, "isrc_recordings", len(recordings))
-		return withReferenceSet(identity, identity.MBID, recordings)
+type anchorOutcome int
+
+const (
+	anchorNoRecordings anchorOutcome = iota
+	anchorConfirmed
+	anchorAmbiguous
+	anchorAdopted
+)
+
+type anchoring struct {
+	Identity              core.ResolvedRecording
+	Outcome               anchorOutcome
+	CatalogLengthConflict bool
+}
+
+func anchor(f isrcFacts) anchoring {
+	identity := f.Searched
+	lengthDisagrees := durationDisagrees(f.CatalogLength, identity.Duration)
+	identity.ReferenceDoubted = lengthDisagrees
+	if len(f.Registered) == 0 {
+		return anchoring{Identity: withReferenceSet(identity, identity.MBID, nil), Outcome: anchorNoRecordings}
 	}
-	logAnchoredToISRC(ctx, core.ISRC(q.ISRC), identity.MBID, chosen.MBID)
-	anchored := adoptRecording(identity, core.ISRC(q.ISRC), chosen)
-	return withReferenceSet(anchored, anchored.MBID, recordings)
+	if !isrcRegistersMBID(f.Registered, identity.MBID) {
+		return anchorToMismatchedISRC(f, identity)
+	}
+	identity.ReferenceDoubted = false
+	return anchoring{Identity: withReferenceSet(identity, identity.MBID, f.Registered), Outcome: anchorConfirmed, CatalogLengthConflict: lengthDisagrees}
+}
+
+func anchorToMismatchedISRC(f isrcFacts, identity core.ResolvedRecording) anchoring {
+	identity.ReferenceDoubted = identity.ReferenceDoubted || identity.MBID != ""
+	chosen, ok := closestRecording(f.Registered, expectedLength(f.CatalogLength, identity.Duration))
+	if !ok {
+		return anchoring{Identity: withReferenceSet(identity, identity.MBID, f.Registered), Outcome: anchorAmbiguous}
+	}
+	anchored := adoptRecording(identity, f.ISRC, chosen)
+	return anchoring{Identity: withReferenceSet(anchored, anchored.MBID, f.Registered), Outcome: anchorAdopted}
 }
 
 func isrcRegistersMBID(recordings []core.ISRCRecording, mbid core.MBID) bool {
@@ -259,11 +298,15 @@ func (r *IdentityResolver) resolveFromSearch(ctx context.Context, q music.Record
 	if err != nil || len(results) == 0 {
 		return core.ResolvedRecording{}, err
 	}
+	return fromSearch(results, q), nil
+}
+
+func fromSearch(results []music.RecordingIdentity, q music.RecordingIdentity) core.ResolvedRecording {
 	best, ok := pickRecording(results, q)
 	if !ok {
-		return core.ResolvedRecording{}, nil
+		return core.ResolvedRecording{}
 	}
-	return toIdentity(best), nil
+	return toIdentity(best)
 }
 
 func (r *IdentityResolver) searchTracks(ctx context.Context, q music.RecordingIdentity) ([]music.RecordingIdentity, error) {

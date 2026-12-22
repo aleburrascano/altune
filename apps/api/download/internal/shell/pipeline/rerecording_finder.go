@@ -42,14 +42,21 @@ func (r *rerecordingFinder) rerecordingOf(ctx context.Context, original core.Rec
 	if err != nil {
 		return core.TrackLabel{}, false, err
 	}
-	if len(details) == 0 {
+	label, found := chooseRerecording(details)
+	if !found {
 		slog.InfoContext(ctx, "acquisition.rerecording_none", "original_mbid", original.MBID, "candidates", len(candidates))
 		return core.TrackLabel{}, false, nil
 	}
-	chosen := preferredRerecording(details)
 	slog.InfoContext(ctx, "acquisition.rerecording_found",
-		"original_mbid", original.MBID, "rerecording_mbid", chosen.MBID, "candidates", len(candidates))
-	return rerecordingLabel(chosen), true, nil
+		"original_mbid", original.MBID, "rerecording_mbid", label.MBID, "candidates", len(candidates))
+	return label, true, nil
+}
+
+func chooseRerecording(details []core.RecordingDetail) (core.TrackLabel, bool) {
+	if len(details) == 0 {
+		return core.TrackLabel{}, false
+	}
+	return rerecordingLabel(preferredRerecording(details)), true
 }
 
 func labelledRerecordings(original core.RecordingDetail, work []core.WorkRecording) []core.WorkRecording {
@@ -93,14 +100,19 @@ func (r *rerecordingFinder) releasedAfter(ctx context.Context, original core.Rec
 		if err != nil {
 			return nil, fmt.Errorf("rerecording candidate %s: %w", rec.MBID, err)
 		}
-		if !found || detail.FirstReleaseDate <= original.FirstReleaseDate {
-			continue
-		}
-		if _, official := earliestOfficialRelease(detail.Releases); official {
+		if found && releasedLaterOfficially(original, detail) {
 			kept = append(kept, detail)
 		}
 	}
 	return kept, nil
+}
+
+func releasedLaterOfficially(original, candidate core.RecordingDetail) bool {
+	if candidate.FirstReleaseDate <= original.FirstReleaseDate {
+		return false
+	}
+	_, official := earliestOfficialRelease(candidate.Releases)
+	return official
 }
 
 func earliestOfficialRelease(releases []core.RecordingRelease) (core.RecordingRelease, bool) {
