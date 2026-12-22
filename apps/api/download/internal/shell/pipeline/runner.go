@@ -92,7 +92,7 @@ func outcomeOf(attempt ReplaceAttempt, err error) outcome {
 	switch {
 	case err == nil:
 		return upgraded
-	case errors.Is(err, matching.ErrNotAnUpgrade):
+	case errors.Is(err, core.ErrNotAnUpgrade):
 		return keptCurrent
 	case attempt.NoSource:
 		return noBetterSource
