@@ -31,8 +31,7 @@ func fileAccepted(t *testing.T, p matching.LengthPolicy, actual float64) bool {
 	if !known {
 		t.Fatalf("FileJudge gave no judge for %+v, want one: a length is known", p)
 	}
-	acceptable, _ := judge.Judge(music.KnownTrackLength(actual))
-	return acceptable
+	return judge.Judge(music.KnownTrackLength(actual)).Fits
 }
 
 func TestPolicy_ADisagreementFallsBackToTheLooseWindow(t *testing.T) {
@@ -270,11 +269,47 @@ func TestPolicy_AResolvedCandidatesFileIsHeldToItsOwnLengthFirst(t *testing.T) {
 			if !known {
 				t.Fatalf("FileJudge(%+v) gave no judge, want one", tt.candidate)
 			}
-			acceptable, held := judge.Judge(music.KnownTrackLength(tt.actual))
-			if acceptable != tt.acceptable || held != music.KnownTrackLength(tt.held) {
-				t.Errorf("Judge(%v) for %+v = %v, %v, want %v, %v", tt.actual, tt.candidate, acceptable, held, tt.acceptable, tt.held)
+			got := judge.Judge(music.KnownTrackLength(tt.actual))
+			want := matching.FileLength{Probed: music.KnownTrackLength(tt.actual), HeldAgainst: music.KnownTrackLength(tt.held), Fits: tt.acceptable}
+			if got != want {
+				t.Errorf("Judge(%v) for %+v = %+v, want %+v", tt.actual, tt.candidate, got, want)
 			}
 		})
+	}
+}
+
+func TestFileJudge_AnOfficialTrackIsHeldToItsOwnLengthAndTheTarget(t *testing.T) {
+	tests := []struct {
+		name                   string
+		target, byline, actual float64
+		want                   matching.FileLength
+	}{
+		{"file matches the official length and the target", 168, 168, 168, matching.FileLength{Probed: music.KnownTrackLength(168), HeldAgainst: music.KnownTrackLength(168), Fits: true}},
+		{"file is shorter than the official length", 168, 168, 122, matching.FileLength{Probed: music.KnownTrackLength(122), HeldAgainst: music.KnownTrackLength(168)}},
+		{"file matches the official length but is off the target", 122, 168, 168, matching.FileLength{Probed: music.KnownTrackLength(168), HeldAgainst: music.KnownTrackLength(122)}},
+		{"file matches its byline but is 30 s off the catalog", 264, 294, 294, matching.FileLength{Probed: music.KnownTrackLength(294), HeldAgainst: music.KnownTrackLength(264)}},
+		{"file matches its byline and the catalog", 264, 264, 264, matching.FileLength{Probed: music.KnownTrackLength(264), HeldAgainst: music.KnownTrackLength(264), Fits: true}},
+		{"byline within tolerance of the target but the file is not", 264, 275, 283, matching.FileLength{Probed: music.KnownTrackLength(283), HeldAgainst: music.KnownTrackLength(264)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			judge, known := newPolicy(tt.target, 0).FileJudge(lengthArtTrack(tt.byline))
+			if !known {
+				t.Fatal("FileJudge gave no judge, want one")
+			}
+
+			if got := judge.Judge(music.KnownTrackLength(tt.actual)); got != tt.want {
+				t.Errorf("Judge(%v) = %+v, want %+v", tt.actual, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFileLength_TheReasonNamesTheProbedAndTheHeldLengthInWholeSeconds(t *testing.T) {
+	length := matching.FileLength{Probed: music.KnownTrackLength(283.4), HeldAgainst: music.KnownTrackLength(263.6)}
+
+	if got, want := length.Reason(), "duration 283s vs expected 264s"; got != want {
+		t.Errorf("Reason = %q, want %q", got, want)
 	}
 }
 
@@ -295,7 +330,7 @@ func TestFileJudge_ANonFiniteFileLengthIsNeverAcceptable(t *testing.T) {
 			t.Fatalf("%s: FileJudge gave no judge, want one", j.name)
 		}
 		for _, actual := range []float64{math.Inf(1), math.Inf(-1), math.NaN()} {
-			if acceptable, _ := judge.Judge(music.KnownTrackLength(actual)); acceptable {
+			if judge.Judge(music.KnownTrackLength(actual)).Fits {
 				t.Errorf("%s: Judge(%v) = acceptable, want refused: a probe that measured no finite length must never reach the stored length", j.name, actual)
 			}
 		}
@@ -318,7 +353,7 @@ func TestFileJudge_AFileWithNoMeasuredLengthIsNotTheSameRecordingAsAShortTrack(t
 		if !known {
 			t.Fatalf("%s: FileJudge gave no judge, want one", j.name)
 		}
-		if acceptable, _ := judge.Judge(music.TrackLength{}); acceptable {
+		if judge.Judge(music.TrackLength{}).Fits {
 			t.Errorf("%s: Judge(0) = acceptable, want refused: an unknown measurement is never a match", j.name)
 		}
 	}

@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -364,9 +365,9 @@ func TestDownloadStep_AnOtherVersionIsStoredOrRejectedByItsProbedLength(t *testi
 		{"on length is stored", 203, false, ""},
 		{"exactly the 6s allowance long is stored", 206, false, ""},
 		{"exactly the 6s allowance short is stored", 194, false, ""},
-		{"just past the allowance long is rejected as an other version", 206.5, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, 6.5)},
-		{"just past the allowance short is rejected as an other version", 193.5, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, -6.5)},
-		{"inside the loose window but past the allowance is rejected as an other version", 214, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, 14.0)},
+		{"just past the allowance long is rejected as an other version", 206.5, true, fmt.Sprintf(attempts.OtherVersionOffLengthFmt, 6.5)},
+		{"just past the allowance short is rejected as an other version", 193.5, true, fmt.Sprintf(attempts.OtherVersionOffLengthFmt, -6.5)},
+		{"inside the loose window but past the allowance is rejected as an other version", 214, true, fmt.Sprintf(attempts.OtherVersionOffLengthFmt, 14.0)},
 		{"30s off is rejected", 230, true, ""},
 		{"no probed length is rejected", 0, true, ""},
 	}

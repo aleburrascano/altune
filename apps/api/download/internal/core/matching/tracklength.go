@@ -3,6 +3,7 @@ package matching
 import (
 	"altune/api/download/internal/core"
 	"altune/api/shared/music"
+	"fmt"
 )
 
 type LengthPolicy struct {
@@ -55,15 +56,25 @@ func (p LengthPolicy) FileJudge(candidate core.AudioCandidate) (FileJudge, bool)
 	return FileJudge{policy: p, candidate: candidate}, true
 }
 
-func (j FileJudge) Judge(actual music.TrackLength) (acceptable bool, heldAgainst music.TrackLength) {
+type FileLength struct {
+	Probed      music.TrackLength
+	HeldAgainst music.TrackLength
+	Fits        bool
+}
+
+func (f FileLength) Reason() string {
+	return fmt.Sprintf("duration %.0fs vs expected %.0fs", f.Probed.Seconds(), f.HeldAgainst.Seconds())
+}
+
+func (j FileJudge) Judge(actual music.TrackLength) FileLength {
 	p, candidate := j.policy, j.candidate
 	if !ownLength(candidate) {
-		return p.accepts(actual), p.Expected()
+		return FileLength{Probed: actual, HeldAgainst: p.Expected(), Fits: p.accepts(actual)}
 	}
 	if !candidate.Duration.SameRecording(actual) {
-		return false, candidate.Duration
+		return FileLength{Probed: actual, HeldAgainst: candidate.Duration}
 	}
-	return !p.Expected().Known() || p.accepts(actual), p.Expected()
+	return FileLength{Probed: actual, HeldAgainst: p.Expected(), Fits: !p.Expected().Known() || p.accepts(actual)}
 }
 
 func ownLength(candidate core.AudioCandidate) bool {

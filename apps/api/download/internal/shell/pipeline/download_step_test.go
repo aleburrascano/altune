@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
 	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
@@ -351,8 +352,8 @@ func TestDownloadStep_AResolvedCandidateFarFromTheTargetLength_IsSkippedBeforeFe
 }
 
 func TestDownloadStep_SkippedCandidatesDoNotSpendTheAttemptBudget(t *testing.T) {
-	ranked := make([]core.AudioCandidate, 0, pipeline.MaxDownloadAttempts+1)
-	for i := 0; i < pipeline.MaxDownloadAttempts; i++ {
+	ranked := make([]core.AudioCandidate, 0, attempts.MaxDownloads+1)
+	for i := 0; i < attempts.MaxDownloads; i++ {
 		ranked = append(ranked, downloadtest.Candidate("https://example.com/mix", downloadtest.WithDuration(10800)))
 	}
 	ranked = append(ranked, downloadtest.Candidate("https://example.com/track", downloadtest.WithDuration(200)))
@@ -367,7 +368,7 @@ func TestDownloadStep_SkippedCandidatesDoNotSpendTheAttemptBudget(t *testing.T) 
 	removeTempDirAfter(t, ac)
 
 	if searcher.gotURL != "https://example.com/track" {
-		t.Errorf("fetched %q, want the candidate past %d skipped ones", searcher.gotURL, pipeline.MaxDownloadAttempts)
+		t.Errorf("fetched %q, want the candidate past %d skipped ones", searcher.gotURL, attempts.MaxDownloads)
 	}
 }
 
