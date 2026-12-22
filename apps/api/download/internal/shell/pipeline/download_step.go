@@ -85,18 +85,20 @@ func (s *DownloadStep) Execute(ctx context.Context, ac *AcquisitionContext, _ Af
 }
 
 func (s *DownloadStep) acceptHeld(ctx context.Context, ac *AcquisitionContext, holds *heldAttempts, errs *downloadErrors) (afterDownload, error) {
-	if muxed, ok := holds.takeMuxed(); ok {
+	switch holds.final().Final(s.floor) {
+	case attempts.KeepFallback:
+		muxed, _ := holds.takeMuxed()
 		return muxed.keep(ctx, ac), nil
-	}
-	held, ok := holds.take()
-	if !ok {
+	case attempts.NoneAccepted:
 		return afterDownload{}, errs.noneAccepted(ctx)
-	}
-	if !held.standing.Clears(s.floor) {
+	case attempts.BelowFloor:
+		held, _ := holds.take()
 		removeScratch(ctx, holds.ws, held.tmpDir)
 		return afterDownload{}, fmt.Errorf("best candidate confidence %.2f is below the floor %.2f: %w",
 			held.standing.Confidence, s.floor, ErrNoConfidentMatch)
+	case attempts.KeepBestHold:
 	}
+	held, _ := holds.take()
 	held.status = attempts.Accepted
 	downloaded := held.keep(ctx, ac)
 	ac.BestEffort = true

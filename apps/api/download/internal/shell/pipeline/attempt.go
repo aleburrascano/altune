@@ -37,19 +37,18 @@ type heldAttempt struct {
 func holding(a attempt) heldAttempt { return heldAttempt{attempt: a, held: true} }
 
 type heldAttempts struct {
-	ws         ports.ScratchFolder
-	best       heldAttempt
-	muxed      heldAttempt
-	retryGiven bool
+	ws      ports.ScratchFolder
+	best    heldAttempt
+	muxed   heldAttempt
+	windows attempts.FallbackWindows
 }
 
 func (h *heldAttempts) muxedRetrySpent() bool {
-	if !h.muxed.held {
-		return false
-	}
-	spent := h.retryGiven
-	h.retryGiven = true
-	return spent
+	return h.windows.Spent(h.fallback())
+}
+
+func (h *heldAttempts) final() attempts.Holds {
+	return attempts.Holds{Fallback: h.fallback(), Best: h.best.attempt.standing, BestHeld: h.best.held}
 }
 
 func (h *heldAttempts) takeMuxed() (attempt, bool) {
