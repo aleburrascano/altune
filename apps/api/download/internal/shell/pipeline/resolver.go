@@ -136,6 +136,10 @@ func (r *IdentityResolver) anchorToISRC(ctx context.Context, q music.RecordingId
 	case recording.AnchorAdopted:
 		logAnchoredToISRC(ctx, isrc, searched.MBID, anchored.Identity.MBID)
 	case recording.AnchorNoRecordings:
+	case recording.AnchorUnknown:
+		panic(fmt.Sprintf("anchoring ISRC %s gave no outcome", q.ISRC))
+	default:
+		panic(fmt.Sprintf("unknown anchor outcome %d", anchored.Outcome))
 	}
 	return anchored.Identity
 }
