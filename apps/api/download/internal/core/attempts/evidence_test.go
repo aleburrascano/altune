@@ -21,12 +21,12 @@ func measured(candidate core.AudioCandidate, expected, probed float64) attempts.
 }
 
 func TestEvidenceOf_CarriesTheVerdictTheSourceAndTheSignedLengthGap(t *testing.T) {
-	candidate := downloadtest.Candidate("pin", downloadtest.WithTitle("Sunglasses at Night"), downloadtest.WithKind(core.KindCatalogPin))
+	candidate := downloadtest.Candidate("pin", downloadtest.WithTitle("Corey Hart - Sunglasses at Night"), downloadtest.WithKind(core.KindCatalogPin))
 
 	got := attempts.EvidenceOf(measured(candidate, 236, 230.5))
 
 	if got.Verdict != string(matching.VerdictSoft) || got.FingerprintScore != 0.91 || got.Channel != matching.ChannelOfficial ||
-		got.SourceTitle != "Sunglasses at Night" || got.Resolved != candidate.IsResolved() || len(got.Qualifiers) != 0 {
+		got.SourceTitle != "Corey Hart - Sunglasses at Night" || got.Resolved != candidate.IsResolved() || len(got.Qualifiers) != 0 {
 		t.Errorf("EvidenceOf = %+v, want the soft verdict at 0.91, the official channel, the source title and no qualifiers", got)
 	}
 	if got.DurationDeltaSeconds == nil || *got.DurationDeltaSeconds != -5.5 {
@@ -41,6 +41,16 @@ func TestEvidenceOf_AnUploadFromAStrangerIsNeitherResolvedNorOfficial(t *testing
 
 	if got.Channel != matching.ChannelOther || got.Resolved {
 		t.Errorf("EvidenceOf = channel %q, resolved %v; want %q and not resolved", got.Channel, got.Resolved, matching.ChannelOther)
+	}
+}
+
+func TestEvidenceOf_TheChannelIsClassedByTheTracksArtist(t *testing.T) {
+	candidate := downloadtest.Candidate("upload", downloadtest.WithTitle("Sunglasses at Night"), downloadtest.WithChannel("Corey Hart"), downloadtest.WithKind(core.KindUpload))
+
+	got := attempts.EvidenceOf(measured(candidate, 236, 236))
+
+	if got.Channel != matching.ChannelArtist {
+		t.Errorf("Channel = %q, want %q: the channel carries the track's artist", got.Channel, matching.ChannelArtist)
 	}
 }
 
