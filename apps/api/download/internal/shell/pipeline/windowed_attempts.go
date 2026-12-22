@@ -108,7 +108,7 @@ func (s *attemptWindows) runWindow(ctx context.Context, window []core.AudioCandi
 			defer cancel()
 			cutoff.enter(rank, cancel)
 			results[rank] = s.guardedWindowAttempt(slotCtx, window[rank])
-			if results[rank].status == attemptAccepted && !results[rank].muxed() {
+			if results[rank].status == attempts.Accepted && !results[rank].muxed() {
 				cutoff.cancelAfter(rank)
 			}
 		})
@@ -172,11 +172,11 @@ func (s *attemptWindows) mergeWindow(ctx context.Context, results []attempt) (af
 	var downloaded afterDownload
 	won := false
 	for _, result := range results {
-		if won && result.status != attemptRejected {
+		if won && result.status != attempts.Refused {
 			removeScratch(ctx, s.step.workspace, result.tmpDir)
 			continue
 		}
-		if result.status == attemptAccepted {
+		if result.status == attempts.Accepted {
 			downloaded, won = s.holds.resolveAccepted(ctx, s.ac, result)
 			continue
 		}

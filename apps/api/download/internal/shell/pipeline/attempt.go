@@ -15,25 +15,16 @@ import (
 	"strings"
 )
 
-type attemptStatus int
-
-const (
-	attemptRejected attemptStatus = iota
-	attemptHeld
-	attemptAccepted
-)
-
 type attempt struct {
-	candidate    core.AudioCandidate
-	filePath     string
-	tmpDir       string
-	verified     verificationResult
-	rejection    *downloadRejection
-	status       attemptStatus
-	otherVersion bool
-	evidence     core.AcquisitionEvidence
-	confidence   float64
-	format       core.SourceFormat
+	candidate core.AudioCandidate
+	filePath  string
+	tmpDir    string
+	verified  verificationResult
+	rejection *downloadRejection
+	status    attempts.Status
+	standing  attempts.Standing
+	evidence  core.AcquisitionEvidence
+	format    core.SourceFormat
 }
 
 func (a attempt) muxed() bool { return a.format.ID == core.MuxedFallbackFormatID }
@@ -98,10 +89,10 @@ func gradeOf(ctx context.Context, ac *AcquisitionContext, a attempt) core.Grade 
 }
 
 func (h *heldAttempts) offer(ctx context.Context, candidate attempt) {
-	if candidate.status != attemptHeld {
+	if candidate.status != attempts.Held {
 		return
 	}
-	if h.best.held && !candidate.beats(h.best.attempt) {
+	if h.best.held && !candidate.standing.Beats(h.best.attempt.standing) {
 		removeScratch(ctx, h.ws, candidate.tmpDir)
 		return
 	}
@@ -124,13 +115,6 @@ func (h *heldAttempts) discard(ctx context.Context) {
 		removeScratch(ctx, h.ws, h.best.attempt.tmpDir)
 		h.best = heldAttempt{}
 	}
-}
-
-func (a attempt) beats(other attempt) bool {
-	if a.otherVersion != other.otherVersion {
-		return !a.otherVersion
-	}
-	return a.confidence > other.confidence
 }
 
 type downloadErrors struct {
@@ -233,7 +217,7 @@ func (a attempt) err() error { return a.rejection.asError() }
 
 func (a attempt) applyTo(ctx context.Context, ac *AcquisitionContext) {
 	a.rejection.record(ac, a.candidate)
-	if a.status != attemptAccepted {
+	if a.status != attempts.Accepted {
 		return
 	}
 	sel := a.candidate
@@ -245,7 +229,7 @@ func (a attempt) applyTo(ctx context.Context, ac *AcquisitionContext) {
 	ac.IdentityVerified = a.verified.identityVerified
 	ac.ProbedDuration = a.verified.probed
 	ac.Verdict = a.verified.verdict
-	ac.adopt(ctx, a.evidence, a.confidence)
+	ac.adopt(ctx, a.evidence, a.standing.Confidence)
 }
 
 func (a attempt) keep(ctx context.Context, ac *AcquisitionContext) afterDownload {
@@ -255,20 +239,10 @@ func (a attempt) keep(ctx context.Context, ac *AcquisitionContext) afterDownload
 
 func judgeAttempt(t trial, filePath string, verified verificationResult) attempt {
 	evidence := t.ac.buildEvidence(t.candidate, verified)
-	result := attempt{
-		filePath:     filePath,
-		verified:     verified,
-		evidence:     evidence,
-		confidence:   matching.ScoreConfidence(evidence, t.ac.ExpectedLength().Seconds()),
-		otherVersion: len(evidence.Qualifiers) > 0,
-	}
-	if result.otherVersion && !t.ac.ExpectedLength().SameRecording(verified.probed) {
-		result.rejection = &downloadRejection{stage: RejectDuration, reason: attempts.OtherVersionLengthReason(evidence)}
-		return result
-	}
-	result.status = attemptAccepted
-	if result.otherVersion || verified.verdict.Kind == matching.VerdictUnknown {
-		result.status = attemptHeld
+	judged := attempts.Judge(attempts.FetchedFile{Evidence: evidence, Expected: t.ac.ExpectedLength(), Probed: verified.probed})
+	result := attempt{filePath: filePath, verified: verified, evidence: evidence, status: judged.Status, standing: judged.Standing}
+	if judged.Status == attempts.Refused {
+		result.rejection = &downloadRejection{stage: RejectDuration, reason: judged.Refusal}
 	}
 	return result
 }

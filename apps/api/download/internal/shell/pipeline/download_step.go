@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
 	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
@@ -91,12 +92,12 @@ func (s *DownloadStep) acceptHeld(ctx context.Context, ac *AcquisitionContext, h
 	if !ok {
 		return afterDownload{}, errs.noneAccepted(ctx)
 	}
-	if held.confidence < s.floor {
+	if !held.standing.Clears(s.floor) {
 		removeScratch(ctx, holds.ws, held.tmpDir)
 		return afterDownload{}, fmt.Errorf("best candidate confidence %.2f is below the floor %.2f: %w",
-			held.confidence, s.floor, ErrNoConfidentMatch)
+			held.standing.Confidence, s.floor, ErrNoConfidentMatch)
 	}
-	held.status = attemptAccepted
+	held.status = attempts.Accepted
 	downloaded := held.keep(ctx, ac)
 	ac.BestEffort = true
 	return downloaded, nil
@@ -108,7 +109,7 @@ func (s *DownloadStep) runAttempt(
 	tmpDir string,
 ) (result attempt) {
 	defer func() {
-		if result.status == attemptRejected {
+		if result.status == attempts.Refused {
 			removeScratch(ctx, s.workspace, tmpDir)
 		}
 	}()
