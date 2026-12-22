@@ -26,6 +26,31 @@ const (
 	PassFallbackOnly
 )
 
+func (p SearchPass) Tier() SourceTier {
+	if p == PassFallbackOnly {
+		return TierFallbackOnly
+	}
+	return TierFirstThenFallback
+}
+
+func (p SearchPass) AfterSearch(fallbackSkipped bool) SearchPass {
+	switch {
+	case p == PassFallbackOnly:
+		return PassFallbackOnly
+	case fallbackSkipped:
+		return PassFallbackSkipped
+	default:
+		return PassAllTiers
+	}
+}
+
+func PreferredISRC(own ISRC, resolved ResolvedRecording) ISRC {
+	if own != "" {
+		return own
+	}
+	return resolved.ISRC
+}
+
 type SourceTier int
 
 const (
