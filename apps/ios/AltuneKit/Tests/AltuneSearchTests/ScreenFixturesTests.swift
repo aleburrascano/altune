@@ -11,7 +11,7 @@ struct ScreenFixturesTests {
 
     private var feature: SearchFeature {
         SearchFeature(
-            servers: ScreenFixtures.servers(), playback: PlayerComingSoon(), clock: clock,
+            servers: ScreenFixtures.servers(), playback: RecordingPlayback(), clock: clock,
             signals: .silent, makeEventID: { Rig.eventID })
     }
 

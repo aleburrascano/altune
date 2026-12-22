@@ -270,13 +270,6 @@ struct RowActionsTests {
         #expect(rig.playback.requests.isEmpty)
         #expect(rows.notice == nil)
     }
-
-    @Test("the stub player says it is coming")
-    func stubPlayer() {
-        let outcome = PlayerComingSoon().play(.library(tracks: []))
-
-        #expect(outcome == PlayOutcome(started: false, notice: "The player is coming soon."))
-    }
 }
 
 extension RowActionsTests {
