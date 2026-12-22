@@ -9,6 +9,11 @@ import Testing
 struct WaitingReadBoundTests {
     let rig = Rig()
 
+    private let isUnreleased: @Sendable (FakeSearchServer.Call) -> Bool = {
+        if case .unreleased = $0 { return true }
+        return false
+    }
+
     @Test("many reloads while a read is held send exactly one more read, and every reload ends")
     func manyReloadsSendOneRead() async throws {
         let entry = HistoryEntry(query: "daft")
@@ -82,5 +87,72 @@ struct WaitingReadBoundTests {
 
         #expect(await rig.search.log.count(matching: { $0 == .history }) == 3)
         #expect(model.recent.entries == .loaded([new]))
+    }
+
+    @Test("two saves on different pages while a pull is held each read their own page")
+    func savesOfDifferentRowsKeepTheirOwnReads() async throws {
+        let first = Fixture.track("t1")
+        let second = Fixture.track("t2")
+        let firstSaved = Fixture.track("t1", owned: Fixture.owned(.pending))
+        let secondSaved = Fixture.track("t2", owned: Fixture.owned(.pending))
+        await rig.search.onSearch {
+            $0.offset == 0
+                ? Fixture.page([first], hasMore: true) : Fixture.page([second], offset: 1)
+        }
+        let model = rig.searchModel()
+        await model.submit("daft")
+        let results = try #require(model.results)
+        await results.loadMore()
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([first], hasMore: true)
+        }
+        let unreleasedBefore = await rig.search.log.count(matching: isUnreleased)
+        let pulling = Task { await results.refresh() }
+        try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
+        try await rig.search.log.waitForCalls(unreleasedBefore + 1, matching: isUnreleased)
+        await rig.search.onSearch {
+            $0.offset == 0
+                ? Fixture.page([firstSaved], hasMore: true)
+                : Fixture.page([secondSaved], offset: 1)
+        }
+
+        let savingFirst = Task { await model.rows.save(first) }
+        try await rig.search.log.waitForCalls(unreleasedBefore + 2, matching: isUnreleased)
+        let savingSecond = Task { await model.rows.save(second) }
+        try await rig.search.log.waitForCalls(unreleasedBefore + 3, matching: isUnreleased)
+        await gate.open()
+        await ended(pulling)
+        await ended(savingFirst)
+        await ended(savingSecond)
+        results.stopPolling()
+
+        #expect(results.hits == [firstSaved, secondSaved])
+    }
+
+    @Test("a hearts read waiting with a favourites page load behind it still clears its failure")
+    func heartsReadKeepsItsOwnPlace() async throws {
+        let feature = rig.feature
+        let favourites = feature.makeFavoritesModel()
+        let rows = feature.makeSearchModel().rows
+        await rig.favorites.failList(with: .refused(.server))
+        await rows.loadFavorites()
+        let failedFirst = rows.listFailure
+        await rig.favorites.failList(with: nil)
+        let gate = Gate()
+        await rig.favorites.holdNextList(behind: gate)
+        let held = Task { await favourites.load() }
+        try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
+
+        let hearts = started { await rows.loadFavorites() }
+        let page = started { await favourites.load() }
+        await gate.open()
+        await ended(held)
+        await ended(hearts)
+        await ended(page)
+
+        #expect(failedFirst != nil)
+        #expect(rows.listFailure == nil)
     }
 }
