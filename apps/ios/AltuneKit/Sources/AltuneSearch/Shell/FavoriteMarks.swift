@@ -86,10 +86,6 @@ final class FavoriteMarks {
         FavoritesView.state(asked, newest: list, keys: keys, adds: adds)
     }
 
-    var waitingReads: Int {
-        reads.waiting
-    }
-
     @discardableResult
     func read<Outcome: SkippedRead>(
         _ use: (Result<FavoriteList, RequestFailure>) -> Outcome

@@ -19,10 +19,6 @@ public final class RecentSearchesModel {
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let writes: WriteMarks<HistoryWrite>
 
-    package var waitingReads: Int {
-        reads.waiting
-    }
-
     init(search: any SearchServer, readClock: ReadClock, signals: SearchSignals = .silent) {
         self.search = search
         self.signals = signals

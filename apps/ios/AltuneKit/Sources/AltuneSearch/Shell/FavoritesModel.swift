@@ -48,10 +48,6 @@ public final class FavoritesModel {
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
-    package var waitingReads: Int {
-        marks.waitingReads
-    }
-
     public func isRemoving(_ entry: FavoriteEntry) -> Bool {
         marks.isBusy(entry.key)
     }

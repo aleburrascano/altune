@@ -40,10 +40,6 @@ public final class Loader<Value: Sendable> {
         self.fetch = fetch
     }
 
-    package var waitingReads: Int {
-        reads.waiting
-    }
-
     package var value: Value? {
         state.value
     }

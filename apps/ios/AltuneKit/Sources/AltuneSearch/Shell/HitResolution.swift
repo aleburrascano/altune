@@ -28,10 +28,6 @@ public final class HitResolution {
 
     @ObservationIgnored private let reads: ReadQueue
 
-    package var waitingReads: Int {
-        reads.waiting
-    }
-
     package var hit: Hit? {
         phase.hit
     }

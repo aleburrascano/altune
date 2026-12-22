@@ -1,15 +1,10 @@
-import Observation
-
 @MainActor
-@Observable
 package final class ReadQueue {
-    package private(set) var waiting = 0
-
-    @ObservationIgnored private var isReading = false
-    @ObservationIgnored private var line: [Int] = []
-    @ObservationIgnored private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
-    @ObservationIgnored private var issued = 0
-    @ObservationIgnored private let readClock: ReadClock
+    private var isReading = false
+    private var line: [Int] = []
+    private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
+    private var issued = 0
+    private let readClock: ReadClock
 
     package nonisolated init(readClock: ReadClock) {
         self.readClock = readClock
@@ -31,8 +26,6 @@ package final class ReadQueue {
         }
         issued += 1
         let place = issued
-        waiting += 1
-        defer { waiting -= 1 }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 line.append(place)
