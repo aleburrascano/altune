@@ -149,22 +149,22 @@ func (a *Module) Run(ctx context.Context) error {
 }
 
 type handles struct {
-	Pool      *pgxpool.Pool
-	Redis     *goredis.Client
-	Transport http.RoundTripper
-	Tracker   *background.Tracker
-	LogRing   *logging.RingBuffer
-	Metrics   *telemetry.Registry
-	Election  jobs.Election
-	NewTicker clock.TickerFunc
-	Now       clock.Func
+	Pool       *pgxpool.Pool
+	Redis      *goredis.Client
+	Transport  http.RoundTripper
+	Tracker    *background.Tracker
+	LogRing    *logging.RingBuffer
+	Metrics    *telemetry.Registry
+	Election   jobs.Election
+	NewTicker  clock.TickerFunc
+	RefusalNow clock.Func
 }
 
-func (h handles) now() clock.Func {
-	if h.Now == nil {
+func (h handles) refusalNow() clock.Func {
+	if h.RefusalNow == nil {
 		return clock.Now
 	}
-	return h.Now
+	return h.RefusalNow
 }
 
 func NewTracker(cfg *config.Config) (*background.Tracker, error) {
@@ -212,7 +212,7 @@ func (a *Module) attach(ctx context.Context, h handles) {
 	a.clientEvents = monitoring.NewPostgresClientEventStore(h.Pool)
 	a.openEvents = monitoring.NewPostgresOpenClientEventStore(h.Pool)
 	a.refusalStore = monitoring.NewPostgresRefusalStore(h.Pool)
-	a.refusals = monitoring.NewRefusalCounter(h.now())
+	a.refusals = monitoring.NewRefusalCounter(h.refusalNow())
 	a.probes.DB = h.Pool.Ping
 	a.redisClient = h.Redis
 	if h.Redis != nil {
