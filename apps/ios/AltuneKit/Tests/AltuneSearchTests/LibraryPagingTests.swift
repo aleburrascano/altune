@@ -39,7 +39,7 @@ struct LibraryPagingTests {
         "a look again rereads as many rows as are shown, at least 100 and at most 2000",
         arguments: [
             (shown: nil, limit: 100), (shown: 40, limit: 100), (shown: 150, limit: 150),
-            (shown: 2000, limit: 2000),
+            (shown: 2000, limit: 2000), (shown: 2100, limit: 2000),
         ] as [(shown: Int?, limit: Int)]
     )
     func rereadSize(shown: Int?, limit: Int) {
@@ -87,6 +87,30 @@ struct LibraryPagingTests {
         let hasMore = page.hasMore
         #expect(shownCount == min(total, 2000))
         #expect(!hasMore)
+    }
+
+    @Test(
+        "a next page's total replaces the shown one, so a library that grew or shrank pages by it",
+        arguments: [
+            NextTotal(first: 200, next: 350, nextPage: LibraryPageRequest(offset: 200, limit: 100)),
+            NextTotal(first: 250, next: 200, nextPage: nil),
+        ]
+    )
+    func nextPageTotalWins(_ totals: NextTotal) {
+        let first = LibraryTrackPage(items: Self.tracks(100), total: totals.first)
+        let second = LibraryTrackPage(
+            items: Array(Self.tracks(200)[100...]), total: totals.next)
+
+        let page = first.adding(second)
+        let shownCount = page.items.count
+        let total = page.total
+        let hasMore = page.hasMore
+        let nextPage = page.nextPage
+
+        #expect(shownCount == 200)
+        #expect(total == totals.next)
+        #expect(hasMore == (totals.nextPage != nil))
+        #expect(nextPage == totals.nextPage)
     }
 
     @Test("a next library page that fails says why under the rows, and is not also reported")
@@ -339,4 +363,14 @@ private final class Tap {
 @Sendable private func isLibrary(_ call: FakeDetailServer.Call) -> Bool {
     guard case .library = call else { return false }
     return true
+}
+
+struct NextTotal: Sendable, CustomTestStringConvertible {
+    let first: Int
+    let next: Int
+    let nextPage: LibraryPageRequest?
+
+    var testDescription: String {
+        "total \(first) then \(next)"
+    }
 }
