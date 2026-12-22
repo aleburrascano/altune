@@ -3,6 +3,7 @@ package matching_test
 import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/core/matching"
+	"altune/api/shared/timingtest"
 	"math"
 	"testing"
 )
@@ -43,13 +44,18 @@ func TestAudioVerdict_TheStoredVerdictDecidesWhetherTheFingerprintProvesPassesOr
 		matching.VerdictOtherVersion:  matching.IdentityUnproven,
 		matching.VerdictDifferentSong: matching.IdentityUnproven,
 		matching.VerdictUnknown:       matching.IdentityUnproven,
-		"":                            matching.IdentityUnproven,
 	}
 	for kind, want := range cases {
 		if got := (matching.AudioVerdict{Kind: kind}).Standing(); got != want {
 			t.Errorf("AudioVerdict{Kind: %q}.Standing() = %v, want %v", kind, got, want)
 		}
 	}
+}
+
+func TestAudioVerdict_AVerdictOfNoKnownKindHasNoStanding(t *testing.T) {
+	timingtest.ExpectPanicContaining(t, `unknown stored verdict "mixed"`, func() {
+		_ = matching.AudioVerdict{Kind: "mixed"}.Standing()
+	})
 }
 
 func TestAudioVerdict_ARefusalNamesEveryReasonTheJudgeGave(t *testing.T) {

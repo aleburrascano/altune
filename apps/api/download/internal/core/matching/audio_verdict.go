@@ -2,6 +2,7 @@ package matching
 
 import (
 	"altune/api/download/internal/core"
+	"fmt"
 	"math"
 	"strings"
 )
@@ -43,8 +44,9 @@ func (v AudioVerdict) Standing() IdentityStanding {
 		return IdentityRefused
 	case VerdictOtherVersion, VerdictDifferentSong, VerdictUnknown:
 		return IdentityUnproven
+	default:
+		panic(fmt.Sprintf("unknown stored verdict %q", v.Kind))
 	}
-	return IdentityUnproven
 }
 
 func (v AudioVerdict) RefusalReason() string {

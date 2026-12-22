@@ -290,7 +290,7 @@ func judgeVerdict(
 	match core.RecordingMatch,
 	result *verificationResult,
 ) *downloadRejection {
-	switch result.verdict.Standing() {
+	switch standing := result.verdict.Standing(); standing {
 	case matching.IdentityProven:
 		result.identityVerified = true
 		return nil
@@ -301,9 +301,9 @@ func judgeVerdict(
 	case matching.IdentityUnproven:
 		logUnproven(ctx, t, match)
 		return nil
+	default:
+		panic(fmt.Sprintf("unknown identity standing %d", standing))
 	}
-	logUnproven(ctx, t, match)
-	return nil
 }
 
 func logUnproven(
