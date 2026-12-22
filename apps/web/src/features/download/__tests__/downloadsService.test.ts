@@ -201,6 +201,29 @@ describe('DownloadsService library refresh', () => {
     expect(refreshes.count).toBe(ONE_CALL);
   });
 
+  it('refreshes 300 ms after the first frame of a burst, not after the last', async () => {
+    const { clock, refreshes, receive } = connected();
+    await receive(acquisitionStartedFrameFactory.build());
+    clock.advance(REFRESH_MS - 1);
+    await receive(acquisitionCompletedFrameFactory.build());
+    expect(refreshes.count).toBe(NO_CALLS);
+
+    clock.advance(1);
+
+    expect(refreshes.count).toBe(ONE_CALL);
+  });
+
+  it('refreshes again for a frame after the burst', async () => {
+    const { clock, refreshes, receive } = connected();
+    await receive(acquisitionStartedFrameFactory.build());
+    clock.advance(REFRESH_MS);
+
+    await receive(acquisitionCompletedFrameFactory.build());
+    clock.advance(REFRESH_MS);
+
+    expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
+  });
+
   it('hands a playlist frame to the library and skips the refresh when the library claims it', async () => {
     const { clock, refreshes, receive } = connected();
     refreshes.claim.add('playlist_renamed');
@@ -288,6 +311,31 @@ describe('DownloadsService sign-out', () => {
     expect(recorded.events).toHaveLength(recordedBefore);
   });
 
+  it('records nothing when that status cannot be read after sign-out', async () => {
+    const answer = deferred<Error>();
+    const { script, recorded, stop, receive } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push(answer.promise.then((error) => Promise.reject(error)));
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+    stop();
+    const recordedBefore = recorded.events.length;
+
+    answer.resolve(new Error('signed out'));
+    await flushPromises();
+
+    expect(recorded.events).toHaveLength(recordedBefore);
+  });
+
+  it('refreshes no library after sign-out for a frame that came before it', async () => {
+    const { clock, refreshes, stop, receive } = connected();
+    await receive(acquisitionStartedFrameFactory.build());
+
+    stop();
+    clock.advance(REFRESH_MS);
+
+    expect(refreshes.count).toBe(NO_CALLS);
+  });
+
   it('changes nothing when the answer to a poll arrives after sign-out', async () => {
     const answer = deferred<TrackStatusReport>();
     const { service, clock, wire, script, refreshes, recorded, stop, receive } = connected();
@@ -336,6 +384,44 @@ describe('DownloadsService sign-out', () => {
 
 const PENDING_REPORT: TrackStatusReport = { status: 'pending', failureReason: null, facts: null };
 
+describe('DownloadsService and a quiet or cut stream', () => {
+  const SILENCE_MS = 60_000;
+
+  it('drops the connection after 60 s of silence, counted from the last bytes', async () => {
+    const { service, clock, wire } = connected();
+    await flushPromises();
+    wire.streams[0]?.push(': hello\n\n');
+    await flushPromises();
+    clock.advance(SILENCE_MS - 1);
+    wire.streams[0]?.push(': hello\n\n');
+    await flushPromises();
+
+    clock.advance(SILENCE_MS - 1);
+    await flushPromises();
+    expect(service.getState().stream).toBe('live');
+    clock.advance(1);
+    await flushPromises();
+
+    expect(service.getState().stream).toBe('down');
+    expect(wire.requests[0]?.signal.aborted).toBe(true);
+  });
+
+  it('shows a track whose frame came in two chunks', async () => {
+    const { service, wire } = connected();
+    await flushPromises();
+    const text = sseText(acquisitionStartedFrameFactory.build());
+    const middle = text.indexOf('track_id');
+
+    wire.streams[0]?.push(text.slice(0, middle));
+    await flushPromises();
+    expect(phases(service)).toEqual({});
+    wire.streams[0]?.push(text.slice(middle));
+    await flushPromises();
+
+    expect(phases(service)).toEqual({ 'track-1': 'finding' });
+  });
+});
+
 describe('DownloadsService while the stream is down', () => {
   async function cutOff(steps: readonly OpenStep[] = []) {
     const harness = connected([], ...steps);
@@ -377,6 +463,61 @@ describe('DownloadsService while the stream is down', () => {
 
     expect(phases(service)).toEqual({ 'track-1': 'failed' });
     expect(service.getState().reasons).toEqual({ 'track-1': kept });
+  });
+
+  it('finishes a track the server says is ready, and refreshes the library', async () => {
+    const { service, clock, script, refreshes, pass } = await cutOff();
+    clock.advance(REFRESH_MS);
+    script.reports.push(READY_REPORT);
+
+    await pass(POLL_DOWN_MS);
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+    await pass(SECOND_MS);
+
+    expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
+  });
+
+  it.each<[string, TrackStatusReport | Error]>([
+    ['still pending', PENDING_REPORT],
+    ['a status it does not know', { status: 'unknown', failureReason: null, facts: null }],
+    ['no answer', new Error('status down')],
+  ])('leaves a track as it is on %s, and asks again', async (_what, answer) => {
+    const { service, clock, script, refreshes, pass } = await cutOff();
+    clock.advance(REFRESH_MS);
+    script.reports.push(answer);
+
+    await pass(POLL_DOWN_MS);
+    expect(phases(service)).toEqual({ 'track-1': 'finding' });
+    await pass(POLL_DOWN_MS);
+
+    expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+    expect(refreshes.count).toBe(ONE_CALL);
+  });
+
+  it('stops asking once the stream is live again', async () => {
+    const { service, script, receive, pass } = await cutOff([{ kind: 'live' }]);
+    await pass(SECOND_MS);
+    await receive(acquisitionProgressFrameFactory.build());
+    expect(service.getState().stream).toBe('live');
+
+    await pass(POLL_DOWN_MS + POLL_DOWN_MS);
+
+    expect(script.statusAsked).toEqual([]);
+  });
+
+  it('starts a new 10 s wait when it goes down again', async () => {
+    const { script, wire, receive, pass } = await cutOff([{ kind: 'live' }]);
+    await pass(SECOND_MS);
+    await receive(acquisitionProgressFrameFactory.build());
+    await pass(POLL_DOWN_MS);
+    wire.streams.at(-1)?.end();
+    await flushPromises();
+
+    await pass(POLL_DOWN_MS - SECOND_MS);
+    expect(script.statusAsked).toEqual([]);
+    await pass(SECOND_MS);
+
+    expect(script.statusAsked).toEqual(['track-1']);
   });
 
   it('lets a track go that the server no longer knows, as a live delete does', async () => {
@@ -603,6 +744,55 @@ describe('DownloadsService telemetry', () => {
     expect(typesOf(recorded.events)).not.toContain('track_playable');
     expect(recorded.events.find((event) => event.type === 'acquire_finished')).toMatchObject({
       payload: { failed: true, playable: false, failure_reason: 'no_source' },
+    });
+  });
+
+  function sourcesOf(recorded: ReturnType<typeof connected>['recorded']): unknown[] {
+    return recorded.events
+      .filter((event) => event.type === 'server_state_changed')
+      .map((event) => event.payload?.source);
+  }
+
+  it('says that a live change came from the stream and a checked one from a poll', async () => {
+    const { clock, wire, receive, script, recorded } = connected();
+    await receive(acquisitionStartedFrameFactory.build());
+    expect(sourcesOf(recorded)).toEqual(['sse']);
+    script.reports.push(READY_REPORT);
+    wire.streams[0]?.end();
+    await flushPromises();
+
+    clock.advance(POLL_DOWN_MS);
+    await flushPromises();
+
+    expect(sourcesOf(recorded)).toEqual(['sse', 'poll']);
+  });
+
+  it('reports the name, the playable song and the finish once per save, with every server timing', async () => {
+    const { receive, script, recorded } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push(READY_REPORT);
+
+    await receive(
+      acquisitionStartedFrameFactory.build(),
+      acquisitionProgressFrameFactory.build(),
+      acquisitionCompletedFrameFactory.build(),
+      acquisitionCompletedFrameFactory.build({ id: 'evt-again' }),
+    );
+
+    const once = ['download_bar_shows_track_name', 'track_playable', 'acquire_finished'];
+    const sent = recorded.events.filter((event) => once.includes(event.type));
+    expect(typesOf(sent)).toEqual(once);
+    expect(sent[1]).toMatchObject({
+      payload: {
+        queue_wait_ms: 11,
+        search_ms: 12,
+        select_ms: 13,
+        download_ms: 14,
+        verify_ms: 15,
+        tag_ms: 16,
+        store_ms: 17,
+        update_track_ms: 18,
+      },
     });
   });
 
