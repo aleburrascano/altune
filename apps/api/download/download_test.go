@@ -2410,10 +2410,21 @@ func newDoorRecordingOutcomes(t *testing.T, cfg download.Settings, sources downl
 	return d, outcomes
 }
 
+type fetchBrokenFor struct {
+	downloadtest.AudioSource
+	title string
+}
+
+func (s fetchBrokenFor) Fetch(ctx context.Context, candidate downloadtest.AudioCandidate, outDir string) (downloadtest.FetchedAudio, error) {
+	if candidate.Title == s.title {
+		return downloadtest.FetchedAudio{}, errors.New("fetch failed")
+	}
+	return s.AudioSource.Fetch(ctx, candidate, outDir)
+}
+
 func TestJourney_EveryFinishedJobRecordsOneOutcomeNamingTheSourceHostOnlyWhenAFileWasKept(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		source := newHeldSource()
-		source.failFinds(errors.New("yt-dlp search: output parsed to nothing"))
+		source := fetchBrokenFor{AudioSource: downloadtest.NewArtTrackSource(downloadtest.Clip), title: "Broken Song"}
 		d, outcomes := newDoorRecordingOutcomes(t, download.Settings{}, only(source))
 		failed, kept := d.seedTitled("Broken Song"), d.seed(core.TrackPending)
 
