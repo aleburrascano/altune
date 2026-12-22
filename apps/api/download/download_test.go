@@ -2573,7 +2573,7 @@ func TestJourney_AUserReacquireTakesOverARunningUpgradeWhichNeverCommits(t *test
 	})
 }
 
-func TestJourney_AReplaceWaitingForAWorkerRunsAfterTheUpgradeItTookOverEnds(t *testing.T) {
+func TestJourney_AReplaceThatTookOverAnUpgradeWaitsForAFreeWorkerAndThenRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
 		releaseBlocker := source.holdFind("Blocker")
