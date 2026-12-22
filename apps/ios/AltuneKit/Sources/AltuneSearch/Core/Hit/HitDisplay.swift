@@ -70,7 +70,7 @@ extension Hit {
     func line(guests: [String], year: Int?) -> String {
         var parts = [kind.singularTitle]
         if kind == .artist { return DetailLine.joining(parts) }
-        if let subtitle, !subtitle.isEmpty {
+        if let subtitle {
             parts.append(kind == .track ? Self.featuring(subtitle, guests: guests) : subtitle)
         }
         if kind == .album, let year { parts.append(String(year)) }

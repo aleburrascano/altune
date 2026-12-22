@@ -123,6 +123,22 @@ struct WireMappingTests {
         #expect(DetailTarget(hit: hit)?.source == HitSource(provider: "itunes", externalID: "i9"))
     }
 
+    @Test("empty text the server sends is no text: a corrected or original query, or a subtitle")
+    func emptyTextIsNone() async throws {
+        var wire = WireBody.page([WireBody.hit(id: "1")])
+        wire.correctedQuery = "daft punk"
+        wire.originalQuery = ""
+        wire.results[0].subtitle = ""
+        let transport = StubTransport(wire: wire)
+
+        let page = try await firstPage(transport)
+
+        #expect(page.correctedQuery == "daft punk")
+        #expect(page.originalQuery == nil)
+        #expect(page.results.first?.subtitle == nil)
+        #expect(Correction(page: page) == nil)
+    }
+
     @Test("an owned hit with a status the app does not know reads as in the library")
     func unknownAcquisitionStatus() async throws {
         let extras = Schema.ExtrasDTO(ownedAcquisitionStatus: .ready, ownedTrackId: "u1")

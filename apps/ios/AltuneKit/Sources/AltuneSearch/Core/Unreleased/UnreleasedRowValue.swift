@@ -29,8 +29,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
                 hit.quality,
                 hit.offStreaming ? Strings.Search.Unreleased.OffStreaming.status : nil,
             ]
-            .compactMap { $0 }
-            .filter { !$0.isEmpty })
+            .compactMap { $0 })
         coverURL = hit.coverURL
         openURL = hit.openURL
         openLabel = Self.openLabel(for: hit)

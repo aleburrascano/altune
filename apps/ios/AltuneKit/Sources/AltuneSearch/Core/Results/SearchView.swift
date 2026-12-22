@@ -29,9 +29,9 @@ public struct Correction: Equatable, Sendable {
     public let original: String
 
     package init?(page: SearchPage?) {
-        guard let corrected = page?.correctedQuery, !corrected.isEmpty,
-            let original = page?.originalQuery, !original.isEmpty
-        else { return nil }
+        guard let corrected = page?.correctedQuery, let original = page?.originalQuery else {
+            return nil
+        }
         self.corrected = corrected
         self.original = original
     }

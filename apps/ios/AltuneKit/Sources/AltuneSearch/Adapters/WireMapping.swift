@@ -11,8 +11,8 @@ enum WireMapping {
             hasMore: wire.hasMore,
             isPartial: wire.partial,
             searchID: id(wire.searchId),
-            correctedQuery: wire.correctedQuery,
-            originalQuery: wire.originalQuery,
+            correctedQuery: nonEmpty(wire.correctedQuery),
+            originalQuery: nonEmpty(wire.originalQuery),
             topResult: wire.topResult.map(hit),
             sections: wire.sections.map(section),
             results: wire.results.map(hit)
@@ -28,7 +28,7 @@ enum WireMapping {
         return Hit(
             kind: kind(wire.kind),
             title: wire.title,
-            subtitle: wire.subtitle,
+            subtitle: nonEmpty(wire.subtitle),
             imageURL: webURL(wire.imageUrl),
             identityKey: id(wire.identityKey),
             favoriteKey: id(wire.favoriteKey),

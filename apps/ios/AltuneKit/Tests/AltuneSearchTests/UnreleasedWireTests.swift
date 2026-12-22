@@ -49,6 +49,28 @@ struct UnreleasedWireTests {
         #expect(UnreleasedCard.state(for: hit, artistName: "Ada Artist") == .saving)
     }
 
+    @Test("an unreleased hit with an empty release date or artist name has none")
+    func emptyTextIsNone() async throws {
+        let item = Schema.UnreleasedSearchItemDTO(
+            artist: .init(externalId: "7", name: "", provider: .genius),
+            audioLinks: [],
+            bestVersionTitle: "",
+            extras: Schema.ExtrasDTO(),
+            identityKey: "u-1",
+            offStreaming: false,
+            qualityRank: 0,
+            releaseDate: "",
+            title: "Lost Demo",
+            versions: [])
+        let transport = StubTransport(wire: WireBody.unreleasedSearch([item]))
+
+        let hit = try #require(
+            try await servers(transport).search.unreleased(matching: "ada").first)
+
+        #expect(hit.releaseDate == nil)
+        #expect(hit.artistName == nil)
+    }
+
     @Test("an unreleased hit nobody owns has no ownership and no links")
     func withoutOwner() async throws {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))

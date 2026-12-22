@@ -22,10 +22,6 @@ struct SearchViewTests {
     func correction() {
         #expect(Correction(page: nil) == nil)
         #expect(Correction(page: SearchPage(query: "a", correctedQuery: "x")) == nil)
-        #expect(
-            Correction(page: SearchPage(query: "a", correctedQuery: "", originalQuery: "y")) == nil)
-        #expect(
-            Correction(page: SearchPage(query: "a", correctedQuery: "x", originalQuery: "")) == nil)
         let corrected = SearchPage(query: "a", correctedQuery: "x", originalQuery: "y")
         let correction = Correction(page: corrected)
         #expect(correction?.corrected == "x")

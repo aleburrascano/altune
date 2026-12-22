@@ -6,7 +6,7 @@ extension WireMapping {
     }
 
     static func unreleased(_ wire: Wire.UnreleasedSearchItemDTO) -> UnreleasedHit {
-        unreleased(wire, artistName: wire.artist.name)
+        unreleased(wire, artistName: nonEmpty(wire.artist.name))
     }
 
     static func unreleased(
@@ -17,7 +17,7 @@ extension WireMapping {
             title: wire.title,
             artistName: artistName,
             coverURL: webURL(wire.coverUrl),
-            releaseDate: wire.releaseDate,
+            releaseDate: nonEmpty(wire.releaseDate),
             quality: nonEmpty(wire.quality),
             versions: (wire.versions ?? []).map(version),
             openURL: webURL(wire.openUrl),
