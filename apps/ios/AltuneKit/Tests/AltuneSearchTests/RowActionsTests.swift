@@ -31,7 +31,7 @@ struct RowActionsTests {
         let first = Task { await rows.save(hit) }
         try await rig.library.log.waitForCalls(1)
         #expect(rows.isSaving(hit))
-        await rows.save(hit)
+        await ended { await rows.save(hit) }
         await gate.open()
         await first.finished()
 

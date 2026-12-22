@@ -92,7 +92,7 @@ struct AlbumSaverTests {
         let saving = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(SaveAll.maximumInFlight)
         #expect(model.saver.isSaving)
-        await model.saveAll()
+        await ended { await model.saveAll() }
         #expect(await added().count == SaveAll.maximumInFlight)
         await gate.open()
         await saving.finished()

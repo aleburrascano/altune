@@ -191,7 +191,7 @@ struct WrongAlbumModelTests {
         #expect(model.wrongAlbum.state == .sending)
         #expect(model.wrongAlbum.isSending)
         #expect(!model.wrongAlbum.canReport)
-        await model.wrongAlbum.report(hit)
+        await ended { await model.wrongAlbum.report(hit) }
         await gate.open()
         await sending.finished()
         await model.wrongAlbum.report(hit)

@@ -167,7 +167,7 @@ struct UnreleasedListModelTests {
 
         let first = Task { await model.retry() }
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
-        await model.retry()
+        await ended { await model.retry() }
         await gate.open()
         await first.finished()
 

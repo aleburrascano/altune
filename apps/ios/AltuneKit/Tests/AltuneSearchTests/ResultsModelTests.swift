@@ -157,7 +157,7 @@ struct ResultsModelTests {
 
         let loading = Task { await model?.loadMore() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        await model?.loadMore()
+        await ended { await model?.loadMore() }
         await gate.open()
         await loading.finished()
 

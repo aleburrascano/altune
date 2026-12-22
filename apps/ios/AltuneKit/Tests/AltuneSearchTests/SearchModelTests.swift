@@ -198,7 +198,7 @@ struct SearchModelTests {
 
         let first = Task { await model.submit("first") }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
-        await model.submit("second")
+        await ended { await model.submit("second") }
         await gate.open()
         await first.finished()
 
@@ -284,7 +284,7 @@ struct SearchModelTests {
 
         let first = Task { await model.recent.clear() }
         try await rig.search.log.waitForCalls(1, matching: { $0 == .clearHistory })
-        await model.recent.clear()
+        await ended { await model.recent.clear() }
         await gate.open()
         await first.finished()
 
