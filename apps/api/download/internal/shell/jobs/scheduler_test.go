@@ -283,12 +283,13 @@ func TestBackgroundScheduler_RecordsOutcome_OnJobCompletion(t *testing.T) {
 
 func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
-	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
+	ledger, userId := memory.NewLedger(), ids.NewUserId(ids.Real())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), storingIn(storeHolding(t, keptRef)))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
-	trackId := ids.NewTrackId()
+	trackId := keptTrack(ledger, userId)
 
-	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
+	if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
 		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 
@@ -421,12 +422,13 @@ func TestBackgroundScheduler_OutcomeRecorderFailure_DoesNotAffectTheJob(t *testi
 func anErroringRecorderLeavesTheJobSucceeded(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("outcome store unavailable"))
-	svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
+	ledger, userId := memory.NewLedger(), ids.NewUserId(ids.Real())
+	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), storingIn(storeHolding(t, keptRef)))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
-	trackId := ids.NewTrackId()
+	trackId := keptTrack(ledger, userId)
 
-	if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackId); err != nil || outcome != core.ScheduleAccepted {
+	if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
 		t.Fatalf("schedule: %v, %v", outcome, err)
 	}
 	awaitOutcome(t, recorder.Calls())
@@ -1075,6 +1077,30 @@ func TestBackgroundScheduler_ALedgerRefusalForAStaleClaimRecordsCancelledNotFail
 			t.Errorf("outcome = %q/%q, want %q/%q", outcome.Outcome, outcome.Reason, core.JobCancelled, jobs.LeaseLostReason)
 		}
 		if want := `level=WARN msg="background acquisition cancelled after lease loss" track_id=` + track.ID.String(); !strings.Contains(logs.String(), want) {
+			t.Errorf("logged %s\nwant %q", logs.String(), want)
+		}
+	})
+}
+
+func TestBackgroundScheduler_ATrackDeletedBeforeItsRunReadsItRecordsCancelledAndWarns(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelDebug)
+	synctest.Test(t, func(t *testing.T) {
+		recorder := memory.NewOutcomeRepo(clock.Now)
+		svc := newTestAcquirer(memory.NewLedger(), pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
+		scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+		gone := ids.NewTrackId()
+
+		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), gone); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
+		}
+
+		outcome := assertExactlyOneOutcome(t, recorder.Calls())
+		awaitIdle(t, scheduler, time.Sleep)
+		if outcome.Outcome != core.JobCancelled || outcome.Reason != jobs.LeaseLostReason {
+			t.Errorf("outcome = %q/%q, want %q/%q", outcome.Outcome, outcome.Reason, core.JobCancelled, jobs.LeaseLostReason)
+		}
+		if want := `level=WARN msg="background acquisition cancelled after lease loss" track_id=` + gone.String(); !strings.Contains(logs.String(), want) {
 			t.Errorf("logged %s\nwant %q", logs.String(), want)
 		}
 	})

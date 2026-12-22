@@ -37,8 +37,8 @@ func NewReplaceService(acquire *AcquireTrackAudioService) *ReplaceService {
 func (s *ReplaceService) ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
-	track, found, err := s.loadTrack(ctx, job.UserID, job.TrackID)
-	if err != nil || !found {
+	track, err := s.loadTrack(ctx, job.UserID, job.TrackID)
+	if err != nil {
 		return err
 	}
 	_, err = s.replaceLoaded(ctx, job, replaceOnRequest(track))

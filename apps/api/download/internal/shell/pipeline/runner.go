@@ -107,7 +107,7 @@ func (r *Runner) ExecuteUpgrade(ctx context.Context, job core.AcquisitionJob) er
 	track, err := r.ledger.Get(ctx, job.TrackID, job.UserID)
 	if errors.Is(err, core.ErrTrackNotFound) {
 		slog.WarnContext(ctx, "acquisition.upgrade_track_not_found", logging.KeyTrackID, job.TrackID.String())
-		return nil
+		return errDeletedBeforeTheRun
 	}
 	if err != nil {
 		return fmt.Errorf("get track: %w", err)
