@@ -234,6 +234,28 @@ extension LibraryPagingTests {
         #expect(library.showsLoadMore)
     }
 
+    @Test("a library load more cancelled while it waits for its turn leaves load more as it was")
+    func cancelledLoadMoreLeavesItIdle() async throws {
+        let library = try await shownLibrary(Self.page(250))
+        let gate = Gate()
+        await rig.detail.holdLibrary(behind: gate)
+        let asked = await libraryReads()
+
+        let looking = Task { await library.refresh() }
+        try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
+        let paging = Task { await library.loadMore() }
+        try await eventually { library.waitingReads == 1 }
+        paging.cancel()
+        await ended(paging)
+        let more = library.more
+        await gate.open()
+        await ended(looking)
+
+        #expect(more == .idle)
+        #expect(library.showsLoadMore)
+        #expect(library.more.canLoad(after: library.value))
+    }
+
     private func shownLibrary(_ page: LibraryTrackPage) async throws -> Loader<LibraryTrackPage> {
         let album = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([album]) }
