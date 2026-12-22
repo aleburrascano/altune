@@ -75,4 +75,29 @@ struct PageOrderTests {
         await ended(pulling)
         results.stopPolling()
     }
+
+    @Test("a saved row whose read failed stops saving once a later next page shows it")
+    func nextPageReadsTheSavedRow() async throws {
+        let first = Fixture.track("t1")
+        let second = Fixture.track("t2")
+        let savedSecond = Fixture.track("t2", owned: Fixture.owned(.pending))
+        await rig.search.onSearch { _ in Fixture.page([first], hasMore: true) }
+        let model = rig.searchModel()
+        await ended { await model.submit("daft") }
+        let results = try #require(model.results)
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+        await ended { await model.rows.save(second) }
+        let savingBefore = model.rows.isSaving(second)
+        await rig.search.onSearch { request in
+            request.offset == 0
+                ? Fixture.page([first], hasMore: true) : Fixture.page([savedSecond], offset: 1)
+        }
+
+        await ended { await results.loadMore() }
+        results.stopPolling()
+
+        #expect(savingBefore)
+        #expect(results.hits == [first, savedSecond])
+        #expect(!model.rows.isSaving(second))
+    }
 }
