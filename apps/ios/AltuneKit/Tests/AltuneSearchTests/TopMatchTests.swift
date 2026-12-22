@@ -61,6 +61,31 @@ struct TopMatchTests {
         #expect(model.failure == nil)
     }
 
+    @Test("exploring again after leaving, while the left search still runs, sends no second search")
+    func exploreAgainWhileTheLeftSearchRuns() async throws {
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.passEvenIfCancelled()
+            return Fixture.page([Fixture.track("t1")])
+        }
+        let model = rig.feature.makeTopMatch()
+
+        model.explore("Daft Punk")
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+        model.cancel()
+        model.explore("Daft Punk")
+        _ = await rig.search.log.calls
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t2")]) }
+        await gate.open()
+        try await eventually { !model.isSearching }
+        model.explore("Air")
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
+        try await eventually { !model.isSearching }
+
+        #expect(await rig.search.log.count(matching: { $0.isSearch }) == 2)
+        #expect(model.match?.source == Fixture.source("t2"))
+    }
+
     @Test("a search that is not cancelled opens the match")
     func exploreOpensTheMatch() async throws {
         let first = Fixture.track("t1")
