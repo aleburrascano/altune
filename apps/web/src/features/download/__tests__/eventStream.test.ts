@@ -183,7 +183,7 @@ describe('keeping the stream of download events open', () => {
     });
 
     it('is not read any more once the person left, even when it had already come', async () => {
-      const { service, wire, stop } = connected();
+      const { service, clock, wire, stop } = connected();
       await flushPromises();
 
       wire.streams[0]?.push(sseText(acquisitionStartedFrameFactory.build()));
@@ -191,6 +191,7 @@ describe('keeping the stream of download events open', () => {
       await flushPromises();
 
       expect(service.getState().items).toEqual([]);
+      expect(clock.pending()).toBe(0);
     });
   });
 
