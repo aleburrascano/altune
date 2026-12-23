@@ -19,11 +19,10 @@ public final class SearchModel {
     @ObservationIgnored private let access: SearchAccess
     @ObservationIgnored private let rowParts: RowParts
     @ObservationIgnored private let search: any SearchServer
-    @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private var commitTask: Task<Void, Never>?
-    @ObservationIgnored private var suggestionTask: Task<Void, Never>?
+    @ObservationIgnored private let commits: Debounce
+    @ObservationIgnored private let suggestionWait: Debounce
     @ObservationIgnored private var suggestionTickets = ReadTickets()
     @ObservationIgnored private var resultsTask: Task<Void, Never>?
     private var fetchedSuggestions: [Suggestion] = []
@@ -32,8 +31,9 @@ public final class SearchModel {
         self.access = access
         rowParts = rows
         search = access.search
-        self.clock = clock
         poll = AcquisitionPoll(clock: clock)
+        commits = Debounce(clock: clock, seconds: SearchQuery.searchDebounceSeconds)
+        suggestionWait = Debounce(clock: clock, seconds: SearchQuery.suggestionDebounceSeconds)
         signals = access.setup.signals
         recent = RecentSearchesModel(search: access)
     }
@@ -106,19 +106,19 @@ public final class SearchModel {
     }
 
     package func suggestionsSettled() async {
-        await suggestionTask?.value
+        await suggestionWait.settled()
     }
 
     package func settled() async {
-        await commitTask?.finished()
-        await suggestionTask?.finished()
+        await commits.settled()
+        await suggestionWait.settled()
         await resultsTask?.finished()
     }
 
     private func commit(_ query: String) {
         leaveResults()
-        commitTask?.cancel()
-        suggestionTask?.cancel()
+        commits.cancel()
+        suggestionWait.cancel()
         resultsTask?.cancel()
         poll.stop()
         text = query
@@ -136,11 +136,7 @@ public final class SearchModel {
     }
 
     private func scheduleCommit() {
-        commitTask?.cancel()
-        commitTask = Task { [weak self, clock] in
-            guard await clock.pause(seconds: SearchQuery.searchDebounceSeconds) else { return }
-            self?.commitTypedText()
-        }
+        commits.run { [weak self] in self?.commitTypedText() }
     }
 
     private func commitTypedText() {
@@ -153,18 +149,17 @@ public final class SearchModel {
     }
 
     private func scheduleSuggestions() {
-        suggestionTask?.cancel()
-        suggestionTask = nil
+        suggestionWait.cancel()
         let query = typed
-        guard SearchQuery.isSearchable(query) else {
-            fetchedSuggestions = []
-            return
-        }
-        suggestionTask = Task { [weak self] in await self?.suggest(query) }
+        guard SearchQuery.isSearchable(query) else { return clearSuggestions() }
+        suggestionWait.run { [weak self] in await self?.suggest(query) }
+    }
+
+    private func clearSuggestions() {
+        fetchedSuggestions = []
     }
 
     private func suggest(_ query: String) async {
-        guard await clock.pause(seconds: SearchQuery.suggestionDebounceSeconds) else { return }
         signals.suggestRequested()
         let ticket = suggestionTickets.issue(for: query)
         let found = (try? await search.suggest(query)) ?? []

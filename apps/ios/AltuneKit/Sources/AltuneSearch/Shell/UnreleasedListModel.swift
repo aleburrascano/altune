@@ -19,7 +19,7 @@ public final class UnreleasedListModel: DetailPageModel {
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let source: HitSource
-    @ObservationIgnored private var debounceTask: Task<Void, Never>?
+    @ObservationIgnored private let edits: Debounce
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
@@ -30,6 +30,7 @@ public final class UnreleasedListModel: DetailPageModel {
         self.frame = frame
         detail = access.detail
         self.clock = clock
+        edits = Debounce(clock: clock, seconds: UnreleasedQuery.searchDebounceSeconds)
         readCounter = access.setup.counter
         source = frame.source
         frame.serve(self)
@@ -84,11 +85,7 @@ public final class UnreleasedListModel: DetailPageModel {
 
     public func edit(_ newText: String) {
         text = newText
-        debounceTask?.cancel()
-        debounceTask = Task { [weak self, clock] in
-            guard await clock.pause(seconds: UnreleasedQuery.searchDebounceSeconds) else { return }
-            self?.commit(UnreleasedQuery.normalized(newText))
-        }
+        edits.run { [weak self] in self?.commit(UnreleasedQuery.normalized(newText)) }
     }
 
     public func retry() async {
@@ -120,16 +117,15 @@ public final class UnreleasedListModel: DetailPageModel {
     }
 
     public func stop() {
-        debounceTask?.cancel()
+        edits.cancel()
         fetchTask?.cancel()
         pollTask?.cancel()
-        debounceTask = nil
         fetchTask = nil
         pollTask = nil
     }
 
     package func settled() async {
-        await debounceTask?.finished()
+        await edits.settled()
         await fetchTask?.finished()
     }
 
