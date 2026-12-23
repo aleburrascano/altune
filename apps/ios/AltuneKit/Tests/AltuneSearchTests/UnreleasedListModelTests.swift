@@ -20,6 +20,19 @@ private func asked(_ query: String) -> FakeDetailServer.Call {
     .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: query)
 }
 
+private final class NumberedAnswers: @unchecked Sendable {
+    private let lock = NSLock()
+    private var asked = 0
+
+    func next() -> Result<UnreleasedList, RequestFailure> {
+        let number = lock.withLock {
+            asked += 1
+            return asked
+        }
+        return .success(found([leak("\(number)")], pending: true))
+    }
+}
+
 @MainActor
 @Suite(
     "An artist's unreleased songs are searched and followed while pending", .timeLimit(.minutes(1)))
@@ -30,6 +43,13 @@ struct UnreleasedListModelTests {
     private func makeModel() async throws -> UnreleasedListModel {
         await rig.search.onSearch { _ in Fixture.page([Fixture.artist("r1")]) }
         return rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
+    }
+
+    private func cancelledReads() async -> [String] {
+        await rig.detail.log.calls.compactMap {
+            if case .unreleasedCancelled(let query) = $0 { return query }
+            return nil
+        }
     }
 
     private func unreleasedCalls() async -> [FakeDetailServer.Call] {
@@ -309,6 +329,157 @@ struct UnreleasedListModelTests {
         rig.clock.advance(by: 5)
 
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        model.stop()
+    }
+
+    @Test("leaving the list puts away the wait to look again and the wait for typed text")
+    func stopEndsTheWaits() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        model.edit("lea")
+        try await rig.clock.waitForSleepers(2)
+
+        model.stop()
+
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+    }
+
+    @Test("leaving the list while a typed text is asked cancels that read")
+    func stopCancelsTheRead() async throws {
+        let model = try await makeModel()
+        await model.load()
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "x", behind: gate)
+        model.edit("x")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 0.25)
+        try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("x") })
+
+        model.stop()
+        await gate.open()
+        await ended { await model.refresh() }
+
+        #expect(await cancelledReads() == ["x"])
+        model.stop()
+    }
+
+    @Test("a new text cancels the read of the text it replaced")
+    func newTextCancelsTheOldRead() async throws {
+        let model = try await makeModel()
+        await model.load()
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "x", behind: gate)
+        model.edit("x")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 0.25)
+        try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("x") })
+
+        model.edit("y")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 0.25)
+        try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("y") })
+        await gate.open()
+        await ended { await model.refresh() }
+
+        #expect(await cancelledReads() == ["x"])
+        model.stop()
+    }
+
+    @Test("a new text puts away the wait to look again at the pending list it replaced")
+    func newTextEndsThePendingWait() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "x", behind: gate)
+
+        model.edit("x")
+        try await rig.clock.waitForSleepers(2)
+        rig.clock.advance(by: 0.25)
+        try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("x") })
+
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+        await gate.open()
+        model.stop()
+    }
+
+    @Test("a new text's pending list gets its own 3 minutes, after the old text's ran out")
+    func newTextStartsTheBudgetOver() async throws {
+        let model = try await makeModel()
+        await rig.detail.onUnreleased { query in
+            .success(found([leak(query.isEmpty ? "a" : "x")], pending: true))
+        }
+        await model.load()
+        for round in 1...18 {
+            try await rig.clock.waitForSleepers(1)
+            rig.clock.advance(by: 10)
+            try await rig.detail.log.waitForCalls(round + 1, matching: { $0 == asked("") })
+        }
+        try await eventually { model.view.isBudgetSpent }
+
+        model.edit("x")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 0.25)
+        try await eventually { model.view.rows.map(\.id) == ["x"] }
+
+        #expect(model.view.isStillFinding)
+        #expect(!model.view.isBudgetSpent)
+        model.stop()
+    }
+
+    @Test("a refresh while a pending list waits to look again does not use up one of its 18 looks")
+    func refreshKeepsTheLooks() async throws {
+        let model = try await makeModel()
+        let answers = NumberedAnswers()
+        await rig.detail.onUnreleasedAsked { _ in answers.next() }
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        await model.refresh()
+
+        for look in 1...17 {
+            try await rig.clock.waitForSleepers(1)
+            rig.clock.advance(by: 10)
+            let shown = IdentityKey("\(look + 2)")
+            try await eventually { model.view.rows.map(\.id) == [shown] }
+        }
+
+        #expect(model.view.isStillFinding)
+        #expect(!model.view.isBudgetSpent)
+        model.stop()
+    }
+
+    @Test("a retry while two reads run waits for both, so the newer one's answer shows first")
+    func retryWaitsForEveryRead() async throws {
+        let model = try await makeModel()
+        await rig.detail.onUnreleased { query in
+            .success(found([leak(query.isEmpty ? "a" : "x")]))
+        }
+        await model.load()
+        let older = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: older)
+        let refreshing = Task { await model.refresh() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        let newer = Gate()
+        await rig.detail.holdUnreleased(matching: "x", behind: newer)
+        model.edit("x")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 0.25)
+        try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("x") })
+        let retried = Gate()
+        await rig.detail.holdUnreleased(matching: "x", behind: retried)
+
+        let retrying = started { await model.retry() }
+        await older.open()
+        await ended(refreshing)
+        await newer.open()
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("x") })
+
+        #expect(model.view.rows.map(\.id) == ["x"])
+        await retried.open()
+        await ended(retrying)
         model.stop()
     }
 
