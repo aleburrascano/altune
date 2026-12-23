@@ -2,6 +2,7 @@ package ports
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/shared/ids"
@@ -17,6 +18,10 @@ func IsUnverifiedArtworkMiss(url string, err error) bool {
 
 type LiveCatalog interface {
 	Search(ctx context.Context, query find.Query) (find.Answer, error)
+}
+
+type ArtistCatalog interface {
+	ArtistPage(ctx context.Context, channel artist.Channel) (artist.Page, error)
 }
 
 type Catalog interface {
@@ -54,6 +59,7 @@ type StoreQueue interface {
 
 type StoreFacts interface {
 	Recall(ctx context.Context, keys []store.Key) (map[store.Key]store.Recalled, error)
+	ArtistFacts(ctx context.Context, channel core.ProviderExternalID) (store.ArtistFacts, error)
 	Stored(ctx context.Context, key store.Key) (store.Stored, error)
 	SaveLink(ctx context.Context, key store.Key, link store.Link, now time.Time) error
 	SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error

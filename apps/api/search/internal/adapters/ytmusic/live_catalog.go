@@ -2,6 +2,7 @@ package ytmusic
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -55,6 +56,10 @@ func (c *LiveCatalog) Search(ctx context.Context, query find.Query) (find.Answer
 	}
 	c.fillLengths(ctx, result)
 	return find.Answer{Query: query, Items: itemsOf(result)}, nil
+}
+
+func (c *LiveCatalog) ArtistPage(ctx context.Context, channel artist.Channel) (artist.Page, error) {
+	return artist.Page{}, nil
 }
 
 func (c *LiveCatalog) fillLengths(ctx context.Context, result *ytmResult) {

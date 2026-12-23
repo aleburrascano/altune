@@ -42,10 +42,20 @@ type ReleaseGroup struct {
 	MusicBrainz core.MusicBrainzID
 	Title       string
 	Release     core.RecordType
+	Live        bool
 	Year        int
 	Rating      Rating
 	Tags        []Tag
 	Credits     []Credit
+}
+
+type ArtistFacts struct {
+	Link        StoredLink
+	Found       bool
+	MusicBrainz core.MusicBrainzID
+	Area        string
+	Genres      []string
+	Rating      Rating
 }
 
 type Release struct {

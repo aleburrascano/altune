@@ -10,15 +10,17 @@ import (
 type Routes struct {
 	discovery *DiscoveryHandler
 	find      *FindHandler
+	artist    *ArtistHandler
 }
 
-func NewRoutes(discovery *DiscoveryHandler, find *FindHandler) Routes {
-	return Routes{discovery: discovery, find: find}
+func NewRoutes(discovery *DiscoveryHandler, find *FindHandler, artist *ArtistHandler) Routes {
+	return Routes{discovery: discovery, find: find, artist: artist}
 }
 
 func (rt Routes) Bounded(r chi.Router) {
 	r.Mount("/discovery", rt.discovery.Routes())
 	rt.find.Mount(r)
+	rt.artist.Mount(r)
 }
 
 func (rt Routes) LongLived(chi.Router) {}

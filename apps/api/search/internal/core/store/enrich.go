@@ -12,6 +12,7 @@ type Member struct {
 	MusicBrainz core.MusicBrainzID
 	Year        int
 	Release     core.RecordType
+	Live        bool
 	Cover       string
 	ISRCs       []string
 	Composers   []string
@@ -21,6 +22,7 @@ type Fact struct {
 	MusicBrainz core.MusicBrainzID
 	Year        int
 	Release     core.RecordType
+	Live        bool
 	Cover       string
 	ISRCs       []string
 	Composers   []string
@@ -102,6 +104,10 @@ func Enrich(copies find.Copies, recalled map[Key]Recalled, now time.Time) find.C
 	return copies
 }
 
+func EnrichOne(result find.Result, recalled map[Key]Recalled, now time.Time) (find.Result, Fact) {
+	return result, Fact{}
+}
+
 func enriched(result find.Result, members []Member) find.Result {
 	result.Stored = true
 	fact, ok := Merge(members)
@@ -134,6 +140,10 @@ func WantedOf(slate find.Slate) []Wanted {
 		wanted = append(wanted, wantedOf(key, result))
 	}
 	return wanted
+}
+
+func WantedOfResults(results []find.Result) []Wanted {
+	return nil
 }
 
 func wantedOf(key Key, result find.Result) Wanted {

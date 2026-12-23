@@ -582,3 +582,33 @@ type FoundItemDTO struct {
 	Sources         []ProviderLink     `json:"sources"`
 	MusicBrainzID   core.MusicBrainzID `json:"musicbrainz_id,omitempty"`
 }
+
+type ArtistPageResponse struct {
+	Artist   ArtistAboutDTO      `json:"artist"`
+	Sections []ArtistSectionDTO  `json:"sections"`
+	Partial  []ArtistSectionKind `json:"partial"`
+}
+
+type ArtistAboutDTO struct {
+	Name          string             `json:"name"`
+	ImageURL      string             `json:"image_url,omitempty"`
+	Description   string             `json:"description,omitempty"`
+	Audience      string             `json:"audience,omitempty"`
+	Views         int64              `json:"views,omitempty"`
+	Sources       []ProviderLink     `json:"sources"`
+	MusicBrainzID core.MusicBrainzID `json:"musicbrainz_id,omitempty"`
+	Area          string             `json:"area,omitempty"`
+	Genres        []string           `json:"genres"`
+	Rating        *ArtistRatingDTO   `json:"rating,omitempty"`
+}
+
+type ArtistRatingDTO struct {
+	Value float64 `json:"value"`
+	Votes int     `json:"votes"`
+}
+
+type ArtistSectionDTO struct {
+	Kind    ArtistSectionKind `json:"kind"`
+	Items   []FoundItemDTO    `json:"items"`
+	HasMore bool              `json:"has_more"`
+}

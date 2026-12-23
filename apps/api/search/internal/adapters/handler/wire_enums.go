@@ -18,6 +18,18 @@ func resultKindToWire(kind core.ResultKind) ResultKindName {
 	return ResultKindName(kind.String())
 }
 
+type ArtistSectionKind string
+
+const (
+	ArtistSectionKindTopSongs     ArtistSectionKind = "top_songs"
+	ArtistSectionKindAlbums       ArtistSectionKind = "albums"
+	ArtistSectionKindEPs          ArtistSectionKind = "eps"
+	ArtistSectionKindSingles      ArtistSectionKind = "singles"
+	ArtistSectionKindLive         ArtistSectionKind = "live"
+	ArtistSectionKindCompilations ArtistSectionKind = "compilations"
+	ArtistSectionKindFansAlsoLike ArtistSectionKind = "fans_also_like"
+)
+
 type ConfidenceName string
 
 const (

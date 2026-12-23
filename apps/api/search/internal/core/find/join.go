@@ -16,7 +16,7 @@ func Join(answer Answer) Copies {
 	for _, item := range answer.Items {
 		copyOf := slices.IndexFunc(results, func(result Result) bool { return sameMusic(result, item) })
 		if copyOf < 0 {
-			results = append(results, resultOf(item))
+			results = append(results, ResultOf(item))
 			continue
 		}
 		results[copyOf] = merged(results[copyOf], item)
@@ -24,7 +24,7 @@ func Join(answer Answer) Copies {
 	return Copies{Query: answer.Query, Results: results}
 }
 
-func resultOf(item Item) Result {
+func ResultOf(item Item) Result {
 	return Result{
 		Kind:     item.Kind,
 		Title:    item.Title,

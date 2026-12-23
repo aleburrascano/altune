@@ -8,7 +8,6 @@ import (
 	"altune/api/search/internal/adapters/musicbrainz"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/shell/find"
 	"altune/api/shared/clock"
 	"altune/api/shared/random"
 	"context"
@@ -24,7 +23,7 @@ const storeFillCallTimeout = 10 * time.Second
 var _ ports.FillLane = BackgroundLane{}
 
 type storeParts struct {
-	memory find.Memory
+	memory storeMemory
 	filler *shellstore.Filler
 }
 

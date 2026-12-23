@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	artistcore "altune/api/search/internal/core/artist"
 	findcore "altune/api/search/internal/core/find"
 	storecore "altune/api/search/internal/core/store"
 )
@@ -90,7 +91,23 @@ func (m *Memory) Remember(ctx context.Context, slate findcore.Slate) (findcore.S
 	return slate, nil
 }
 
+func (m *Memory) RecallArtist(ctx context.Context, page artistcore.Page) (artistcore.Known, error) {
+	return artistcore.Known{Page: page}, nil
+}
+
+func (m *Memory) RememberArtist(ctx context.Context, view artistcore.View) (artistcore.View, error) {
+	return view, nil
+}
+
 type NoMemory struct{}
+
+func (NoMemory) RecallArtist(_ context.Context, page artistcore.Page) (artistcore.Known, error) {
+	return artistcore.Known{Page: page}, nil
+}
+
+func (NoMemory) RememberArtist(_ context.Context, view artistcore.View) (artistcore.View, error) {
+	return view, nil
+}
 
 func (NoMemory) Recall(_ context.Context, copies findcore.Copies) (findcore.Copies, error) {
 	return copies, nil

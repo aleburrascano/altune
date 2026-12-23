@@ -158,6 +158,10 @@ func (r *PostgresStoreFacts) Recall(ctx context.Context, keys []store.Key) (map[
 	return recalled, nil
 }
 
+func (r *PostgresStoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExternalID) (store.ArtistFacts, error) {
+	return store.ArtistFacts{}, nil
+}
+
 const storedLinkSQL = `
 	SELECT l.outcome, l.rule_version, l.linked_at, COALESCE(array_agg(m.musicbrainz_id::text ORDER BY m.musicbrainz_id) FILTER (WHERE m.musicbrainz_id IS NOT NULL), '{}')
 	FROM search_youtube_links l

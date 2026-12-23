@@ -92,6 +92,10 @@ func (f *StoreFacts) memberOf(kind find.Kind, id core.MusicBrainzID) store.Membe
 	return member
 }
 
+func (f *StoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExternalID) (store.ArtistFacts, error) {
+	return store.ArtistFacts{}, nil
+}
+
 func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
