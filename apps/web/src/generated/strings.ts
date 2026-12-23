@@ -40,6 +40,22 @@ interface DownloadRetryLabelArgs {
   readonly title: string;
 }
 
+interface DownloadRetryWaitCoolingDownFailedArgs {
+  readonly wait: string;
+}
+
+interface DownloadRetryWaitMinutesCountArgs {
+  readonly count: number;
+}
+
+interface DownloadRetryWaitRateLimitedFailedArgs {
+  readonly wait: string;
+}
+
+interface DownloadRetryWaitSecondsCountArgs {
+  readonly count: number;
+}
+
 interface FavoritesCountLabelArgs {
   readonly count: number;
 }
@@ -998,6 +1014,24 @@ export const strings = {
       },
       untitled: {
         label: 'Retry downloading this song',
+      },
+      wait: {
+        coolingDown: {
+          failed: (a: DownloadRetryWaitCoolingDownFailedArgs) =>
+            `This song was tried a moment ago. Retry in ${a.wait}.`,
+        },
+        minutes: {
+          count: (a: DownloadRetryWaitMinutesCountArgs) =>
+            a.count === 1 ? `${a.count} minute` : `${a.count} minutes`,
+        },
+        rateLimited: {
+          failed: (a: DownloadRetryWaitRateLimitedFailedArgs) =>
+            `Too many retries just now. Retry in ${a.wait}.`,
+        },
+        seconds: {
+          count: (a: DownloadRetryWaitSecondsCountArgs) =>
+            a.count === 1 ? `${a.count} second` : `${a.count} seconds`,
+        },
       },
     },
   },

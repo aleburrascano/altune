@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://altune.test';
 const OK = 200;
+const TOO_MANY = 429;
 const UNAVAILABLE = 503;
 const BAD_GATEWAY = 502;
 const API_TIMEOUT_MS = 15_000;
@@ -225,6 +226,23 @@ describe('asking the server to retry a song', () => {
       url: `${ORIGIN}/v1/tracks/track%2F1/retry`,
       method: 'POST',
     });
+  });
+
+  it('refuses with the wait in ms that the server sends in seconds, and names the refusal in the log', async () => {
+    const cooling = problemFactory.build({ status: TOO_MANY, code: 'download.cooldown_active' });
+    const reply = new Response(JSON.stringify(cooling), {
+      status: TOO_MANY,
+      headers: { 'Retry-After': '45' },
+    });
+    const { port, logged } = loggingPortOver(scriptedFetch([reply]).fetch);
+
+    const outcome = await port.retry('track-1');
+
+    expect(outcome).toEqual({
+      kind: 'refused',
+      refusal: { kind: 'cooling-down', waitMs: 45_000 },
+    });
+    expect(logged[0]?.message).toContain('(cooling-down)');
   });
 
   it('refuses as offline when the network is down', async () => {

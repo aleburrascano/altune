@@ -2,7 +2,7 @@ import { strings } from '@generated/strings';
 import type { NetworkFailure } from '@shared/failure';
 import { API_ERROR, ApiError, failureKindOf } from '@shared/failure';
 
-export type RetryRefusal =
+type RefusalKind =
   | 'already-running'
   | 'not-failed'
   | 'cooling-down'
@@ -16,11 +16,24 @@ export type RetryRefusal =
   | 'server'
   | 'unknown';
 
+type WaitingKind = 'cooling-down' | 'rate-limited';
+
+interface WaitingRefusal {
+  readonly kind: WaitingKind;
+  readonly waitMs: number;
+}
+
+export type RetryRefusal = RefusalKind | WaitingRefusal;
+
 export type RetryOutcome =
   | { readonly kind: 'started' }
   | { readonly kind: 'refused'; readonly refusal: RetryRefusal };
 
-const CODE_REFUSALS: Readonly<Record<string, RetryRefusal>> = {
+const MS_PER_SECOND = 1_000;
+const SECONDS_PER_MINUTE = 60;
+const MAX_SPOKEN_SECONDS = 90;
+
+const CODE_REFUSALS: Readonly<Record<string, RefusalKind>> = {
   [API_ERROR.acquisitionJobInFlight]: 'already-running',
   [API_ERROR.downloadJobInFlight]: 'already-running',
   [API_ERROR.acquisitionRetryNotFailed]: 'not-failed',
@@ -38,7 +51,7 @@ const CODE_REFUSALS: Readonly<Record<string, RetryRefusal>> = {
 
 type RefusedCall = ApiError | NetworkFailure;
 
-function refusalOfKind(error: RefusedCall): RetryRefusal {
+function kindOfFailure(error: RefusedCall): RefusalKind {
   switch (failureKindOf(error)) {
     case 'offline':
       return 'offline';
@@ -59,14 +72,47 @@ function refusalOfKind(error: RefusedCall): RetryRefusal {
   }
 }
 
+function endsByWaiting(kind: RefusalKind): kind is WaitingKind {
+  return kind === 'cooling-down' || kind === 'rate-limited';
+}
+
 export function refusalOf(error: RefusedCall): RetryRefusal {
-  const byCode =
-    error instanceof ApiError && error.code !== undefined ? CODE_REFUSALS[error.code] : undefined;
-  return byCode ?? refusalOfKind(error);
+  if (!(error instanceof ApiError)) return kindOfFailure(error);
+  const byCode = error.code === undefined ? undefined : CODE_REFUSALS[error.code];
+  const kind = byCode ?? kindOfFailure(error);
+  const { waitMs = 0 } = error;
+  return endsByWaiting(kind) && waitMs > 0 ? { kind, waitMs } : kind;
+}
+
+export function refusalName(refusal: RetryRefusal): string {
+  return typeof refusal === 'string' ? refusal : refusal.kind;
+}
+
+function waitText(waitMs: number): string {
+  const seconds = Math.ceil(waitMs / MS_PER_SECOND);
+  return seconds <= MAX_SPOKEN_SECONDS
+    ? strings.download.retry.wait.seconds.count({ count: seconds })
+    : strings.download.retry.wait.minutes.count({
+        count: Math.ceil(seconds / SECONDS_PER_MINUTE),
+      });
+}
+
+function waitingText({ kind, waitMs }: WaitingRefusal): string {
+  const wait = waitText(waitMs);
+  switch (kind) {
+    case 'cooling-down':
+      return strings.download.retry.wait.coolingDown.failed({ wait });
+    case 'rate-limited':
+      return strings.download.retry.wait.rateLimited.failed({ wait });
+  }
 }
 
 export function refusalText(refusal: RetryRefusal): string {
-  switch (refusal) {
+  return typeof refusal === 'string' ? kindText(refusal) : waitingText(refusal);
+}
+
+function kindText(kind: RefusalKind): string {
+  switch (kind) {
     case 'already-running':
       return strings.download.retry.alreadyRunning.failed;
     case 'not-failed':

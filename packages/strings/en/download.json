@@ -24,6 +24,40 @@
     }
   },
   "download.retry.untitled.label": "Retry downloading this song",
+  "download.retry.wait.seconds.count": {
+    "one": "{count} second",
+    "other": "{count} seconds",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "iOS does not read how long the server asks to wait"
+  },
+  "download.retry.wait.minutes.count": {
+    "one": "{count} minute",
+    "other": "{count} minutes",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "iOS does not read how long the server asks to wait"
+  },
+  "download.retry.wait.coolingDown.failed": {
+    "text": "This song was tried a moment ago. Retry in {wait}.",
+    "args": {
+      "wait": "string"
+    },
+    "platforms": ["web"],
+    "why": "iOS does not read how long the server asks to wait"
+  },
+  "download.retry.wait.rateLimited.failed": {
+    "text": "Too many retries just now. Retry in {wait}.",
+    "args": {
+      "wait": "string"
+    },
+    "platforms": ["web"],
+    "why": "iOS does not read how long the server asks to wait"
+  },
   "download.bar.interrupted.status": "Live download updates are interrupted. Reconnecting…",
   "download.bar.summary.label": {
     "text": "{heading}. {phase}",

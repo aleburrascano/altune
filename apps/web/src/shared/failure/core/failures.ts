@@ -3,18 +3,24 @@ import { API_ERROR_CODES } from '@shared/failure/core/apiErrorCodes';
 import type { FailureKind } from '@shared/failure/core/failureKind';
 import { kindOfCode, kindOfStatus } from '@shared/failure/core/failureKind';
 
+interface RefusalFacts {
+  readonly title?: string | undefined;
+  readonly waitMs?: number | undefined;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
   readonly correlationId: string | undefined;
   readonly title: string | undefined;
+  readonly waitMs: number | undefined;
 
   constructor(
     status: number,
     message: string,
     code: string | undefined,
     correlationId?: string,
-    title?: string,
+    { title, waitMs }: RefusalFacts = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -22,6 +28,7 @@ export class ApiError extends Error {
     this.code = code;
     this.correlationId = correlationId;
     this.title = title;
+    this.waitMs = waitMs;
   }
 }
 

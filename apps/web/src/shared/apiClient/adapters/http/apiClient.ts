@@ -12,9 +12,15 @@ import type {
   ApiQuery,
   ApiWriteMethod,
 } from '@shared/apiClient/ports/apiClient';
-import { ApiError, ContractError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
+import {
+  ApiError,
+  ContractError,
+  HTTP_UNAUTHORIZED,
+  NetworkFailure,
+  waitMsOf,
+} from '@shared/failure';
 import type { Deadline } from '@shared/timing';
-import { startDeadline } from '@shared/timing';
+import { startDeadline, wallNow } from '@shared/timing';
 
 const API_TIMEOUT_MS = 15_000;
 const HTTP_NO_CONTENT = 204;
@@ -52,15 +58,16 @@ async function readJson(response: Response): Promise<unknown> {
 
 export async function refusalOfReply(response: Response): Promise<ApiError> {
   const correlationId = correlationIdOfReply(response);
+  const waitMs = waitMsOf(response.headers.get('Retry-After'), wallNow());
   try {
     const fields = fieldsOf(await readJson(response), 'problem');
     const detail = textOrNull(fields.detail, 'detail') ?? response.statusText;
     const code = textOrNull(fields.code, 'code') ?? undefined;
     const title = textOrNull(fields.title, 'title') ?? undefined;
-    return new ApiError(response.status, detail, code, correlationId, title);
+    return new ApiError(response.status, detail, code, correlationId, { title, waitMs });
   } catch (cause) {
     if (cause instanceof ApiError) throw cause;
-    return new ApiError(response.status, response.statusText, undefined, correlationId);
+    return new ApiError(response.status, response.statusText, undefined, correlationId, { waitMs });
   }
 }
 

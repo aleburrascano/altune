@@ -1,5 +1,5 @@
 import { errorReasonOf } from '@features/download/core/errorReason';
-import { refusalOf } from '@features/download/core/retry';
+import { refusalName, refusalOf } from '@features/download/core/retry';
 import type { AcquisitionFacts, TrackStatusReport } from '@features/download/core/statusReport';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { components } from '@generated/wire.generated';
@@ -76,7 +76,10 @@ export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig
       } catch (error) {
         if (!(error instanceof ApiError || error instanceof NetworkFailure)) throw error;
         const refusal = refusalOf(error);
-        log.warn(`[download] the retry of track ${trackId} was refused (${refusal})`, error);
+        log.warn(
+          `[download] the retry of track ${trackId} was refused (${refusalName(refusal)})`,
+          error,
+        );
         return { kind: 'refused', refusal };
       }
     },
