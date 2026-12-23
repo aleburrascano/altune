@@ -245,8 +245,9 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
         try await rig.clock.waitForSleepers(1)
         await rig.detail.set(unreleased: .failure(.offline))
         rig.clock.advance(by: 10)
-        try await eventually { model.view.failure != nil }
-        model.stop()
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        await ended { await model.readsEnded() }
+        try #require(model.view.failure != nil)
         await rig.detail.set(unreleased: .success(found([leak("b")], pending: true)))
 
         await model.load()
