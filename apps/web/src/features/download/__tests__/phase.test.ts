@@ -1,5 +1,12 @@
 import type { Phase } from '@features/download/core/phase';
-import { isFailed, isRunning, isSettled, phaseOfStage } from '@features/download/core/phase';
+import {
+  IN_FLIGHT_PHASES,
+  isFailed,
+  isRunning,
+  isSettled,
+  phaseOfStage,
+  stepFill,
+} from '@features/download/core/phase';
 import { describe, expect, it } from 'vitest';
 
 describe('the step a download is at', () => {
@@ -22,4 +29,19 @@ describe('the step a download is at', () => {
       expect(phaseOfStage(stage)).toBeNull();
     },
   );
+});
+
+describe('how full each of the three steps is drawn, in percent', () => {
+  it.each<[Phase, string]>([
+    ['finding', '40 0 0'],
+    ['downloading', '100 50 0'],
+    ['finishing', '100 100 50'],
+    ['done', '100 100 100'],
+    ['failed', '100 100 100'],
+    ['retrying', '100 100 100'],
+  ])('%s', (phase, fills) => {
+    const drawn = IN_FLIGHT_PHASES.map((step) => stepFill(step, phase));
+
+    expect(drawn.join(' ')).toBe(fills);
+  });
 });

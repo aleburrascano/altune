@@ -45,6 +45,20 @@ export function phaseRank(phase: Phase): number {
   return PHASE_RANK[phase];
 }
 
+type StepFill = 0 | 40 | 50 | typeof FULL;
+
+const FULL = 100;
+const PARTLY_FILLED: Readonly<Record<InFlightPhase, StepFill>> = {
+  finding: 40,
+  downloading: 50,
+  finishing: 50,
+};
+
+export function stepFill(step: InFlightPhase, phase: Phase): StepFill {
+  if (step === phase) return PARTLY_FILLED[step];
+  return phaseRank(step) < phaseRank(phase) ? FULL : 0;
+}
+
 export function phaseLabel(phase: Phase): string {
   return PHASE_LABEL[phase];
 }

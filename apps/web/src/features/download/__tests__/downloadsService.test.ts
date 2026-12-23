@@ -10,7 +10,7 @@ import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import { ApiError } from '@shared/failure';
 import { beginRetryTapped, holdSaveRequested, holdStarted } from '@shared/telemetry';
-import type { OpenStep, RetryAnswer } from '@testing/downloadFakes';
+import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
 import { MISSING_TRACK, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
@@ -38,6 +38,18 @@ const NO_CALLS = 0;
 const FIRST_AND_SECOND = 2;
 const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
 const BACK_AFTER_MS = 15_000;
+
+async function savedAndEnded(
+  report: TrackStatusReport | Promise<TrackStatusReport> | Error,
+  ...ends: readonly WireFrame[]
+): Promise<Connected> {
+  const harness = connected();
+  const { recorded, script, receive } = harness;
+  recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+  script.reports.push(report);
+  await receive(acquisitionStartedFrameFactory.build(), ...ends);
+  return harness;
+}
 
 describe('following the downloads of the person who is signed in', () => {
   describe('a song moves along as its events come', () => {
@@ -295,12 +307,18 @@ describe('following the downloads of the person who is signed in', () => {
       expect(clock.pending()).toBe(NO_CALLS);
     });
 
-    it('changes nothing when the answer to a retry arrives after sign-out', async () => {
-      const answer = deferred<RetryOutcome>();
-      const { service, clock, refreshes, recorded, stop, receive } = connected([answer.promise]);
+    async function retrying(answer: Promise<RetryOutcome>) {
+      const harness = connected([answer]);
+      const { service, receive } = harness;
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
       const sent = service.retry('track-1');
       expect(phases(service)).toEqual({ 'track-1': 'retrying' });
+      return { ...harness, sent };
+    }
+
+    it('changes nothing when the answer to a retry arrives after sign-out', async () => {
+      const answer = deferred<RetryOutcome>();
+      const { service, clock, refreshes, recorded, stop, sent } = await retrying(answer.promise);
       stop();
       const recordedBefore = recorded.events.length;
 
@@ -315,12 +333,8 @@ describe('following the downloads of the person who is signed in', () => {
 
     it('logs nothing when a retry breaks after sign-out, and its caller still gets an answer', async () => {
       const reply = deferred<Error>();
-      const { service, receive, stop, warnings } = connected([
-        reply.promise.then((error) => Promise.reject(error)),
-      ]);
-      await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
-      const sent = service.retry('track-1');
-      expect(phases(service)).toEqual({ 'track-1': 'retrying' });
+      const broken = reply.promise.then((error) => Promise.reject<RetryOutcome>(error));
+      const { stop, warnings, sent } = await retrying(broken);
 
       stop();
       reply.resolve(new Error('the session is gone'));
@@ -329,43 +343,32 @@ describe('following the downloads of the person who is signed in', () => {
       expect(warnings).toEqual([]);
     });
 
-    it('records nothing when the status of a finished track arrives after sign-out', async () => {
-      const answer = deferred<TrackStatusReport>();
-      const { script, recorded, stop, receive } = connected();
-      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push(answer.promise);
-      await receive(
-        acquisitionStartedFrameFactory.build(),
-        acquisitionCompletedFrameFactory.build(),
-      );
-      expect(script.statusAsked).toEqual(['track-1']);
-      stop();
-      const recordedBefore = recorded.events.length;
+    it.each<[string, () => TrackStatusReport]>([
+      ['arrives', () => READY_REPORT],
+      [
+        'cannot be read',
+        () => {
+          throw new Error('signed out');
+        },
+      ],
+    ])(
+      'records nothing when the status of a finished track %s after sign-out',
+      async (_how, read) => {
+        const answered = deferred<null>();
+        const { script, recorded, stop } = await savedAndEnded(
+          answered.promise.then(read),
+          acquisitionCompletedFrameFactory.build(),
+        );
+        expect(script.statusAsked).toEqual(['track-1']);
+        stop();
+        const recordedBefore = recorded.events.length;
 
-      answer.resolve(READY_REPORT);
-      await flushPromises();
+        answered.resolve(null);
+        await flushPromises();
 
-      expect(recorded.events).toHaveLength(recordedBefore);
-    });
-
-    it('records nothing when the status of a finished track cannot be read after sign-out', async () => {
-      const answer = deferred<Error>();
-      const { script, recorded, stop, receive } = connected();
-      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push(answer.promise.then((error) => Promise.reject(error)));
-      await receive(
-        acquisitionStartedFrameFactory.build(),
-        acquisitionCompletedFrameFactory.build(),
-      );
-      expect(script.statusAsked).toEqual(['track-1']);
-      stop();
-      const recordedBefore = recorded.events.length;
-
-      answer.resolve(new Error('signed out'));
-      await flushPromises();
-
-      expect(recorded.events).toHaveLength(recordedBefore);
-    });
+        expect(recorded.events).toHaveLength(recordedBefore);
+      },
+    );
 
     it('refreshes no library after sign-out for a frame that came before it', async () => {
       const { service, clock, refreshes, stop, receive } = connected();
@@ -478,16 +481,19 @@ describe('following the downloads of the person who is signed in', () => {
           await flushPromises();
         }
       }
-      return { ...harness, pass };
+      async function isAskedAfter10s(): Promise<void> {
+        await pass(POLL_DOWN_MS - SECOND_MS);
+        expect(harness.script.statusAsked).toEqual([]);
+        await pass(SECOND_MS);
+        expect(harness.script.statusAsked).toEqual(['track-1']);
+      }
+      return { ...harness, pass, isAskedAfter10s };
     }
 
     it('asks for the status 10 s after it went down and then every 10 s, however many reconnects fail', async () => {
-      const { script, wire, pass } = await cutOff();
+      const { script, wire, pass, isAskedAfter10s } = await cutOff();
 
-      await pass(POLL_DOWN_MS - SECOND_MS);
-      expect(script.statusAsked).toEqual([]);
-      await pass(SECOND_MS);
-      expect(script.statusAsked).toEqual(['track-1']);
+      await isAskedAfter10s();
       await pass(POLL_DOWN_MS - SECOND_MS);
       expect(script.statusAsked).toEqual(['track-1']);
       await pass(SECOND_MS);
@@ -573,18 +579,14 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('starts a new 10 s wait when it goes down again', async () => {
-      const { script, wire, receive, pass } = await cutOff([{ kind: 'live' }]);
+      const { wire, receive, pass, isAskedAfter10s } = await cutOff([{ kind: 'live' }]);
       await pass(SECOND_MS);
       await receive(acquisitionProgressFrameFactory.build());
       await pass(POLL_DOWN_MS);
       wire.streams.at(-1)?.end();
       await flushPromises();
 
-      await pass(POLL_DOWN_MS - SECOND_MS);
-      expect(script.statusAsked).toEqual([]);
-      await pass(SECOND_MS);
-
-      expect(script.statusAsked).toEqual(['track-1']);
+      await isAskedAfter10s();
     });
 
     it('lets a track go that the server no longer knows, as a live delete does, and logs no failure', async () => {
@@ -915,12 +917,8 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('reports the name, the playable song and the finish once per save, with every server timing', async () => {
-      const { receive, script, recorded } = connected();
-      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push(READY_REPORT);
-
-      await receive(
-        acquisitionStartedFrameFactory.build(),
+      const { recorded } = await savedAndEnded(
+        READY_REPORT,
         acquisitionProgressFrameFactory.build(),
         acquisitionCompletedFrameFactory.build(),
         acquisitionCompletedFrameFactory.build({ id: 'evt-again' }),
@@ -944,12 +942,8 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('says how long the song waited in the queue when it reports the finish', async () => {
-      const { receive, script, recorded } = connected();
-      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push(READY_REPORT);
-
-      await receive(
-        acquisitionStartedFrameFactory.build(),
+      const { recorded } = await savedAndEnded(
+        READY_REPORT,
         acquisitionCompletedFrameFactory.build(),
       );
 
@@ -973,52 +967,52 @@ describe('following the downloads of the person who is signed in', () => {
       telemetry.record(holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), 'track-1'));
     }
 
+    async function retriedAfterAFailure({ service, receive, recorded }: Connected): Promise<void> {
+      await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+      tapRetry(recorded);
+      await service.retry('track-1');
+    }
+
     function finishesOf(recorded: Connected['recorded']) {
       return recorded.events.filter((event) => event.type === 'acquire_finished');
     }
 
+    async function expectOnlyTheNextEndCounts({ receive, recorded }: Connected): Promise<void> {
+      expect(finishesOf(recorded)).toEqual([]);
+      await receive(acquisitionCompletedFrameFactory.build());
+      expect(finishesOf(recorded)).toMatchObject([{ payload: { playable: true, failed: false } }]);
+    }
+
     it('does not end a retry with a slow answer about the failure before it', async () => {
       const answer = deferred<TrackStatusReport>();
-      const { service, receive, script, recorded } = connected([{ kind: 'started' }]);
+      const harness = connected([{ kind: 'started' }]);
+      const { service, script } = harness;
       script.reports.push(answer.promise, READY_REPORT);
-      await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
-      tapRetry(recorded);
-      await service.retry('track-1');
+      await retriedAfterAFailure(harness);
       expect(phases(service)).toEqual({ 'track-1': 'finding' });
       expect(script.statusAsked).toEqual(['track-1']);
 
       answer.resolve({ status: 'failed', reason: 'download_failed', facts: null });
       await flushPromises();
-      expect(finishesOf(recorded)).toEqual([]);
-      await receive(acquisitionCompletedFrameFactory.build());
-
-      expect(finishesOf(recorded)).toMatchObject([{ payload: { playable: true, failed: false } }]);
+      await expectOnlyTheNextEndCounts(harness);
     });
 
     it('ends a retry at its next event when the server says it still runs', async () => {
-      const { service, receive, script, recorded } = connected([{ kind: 'started' }]);
-      await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
-      tapRetry(recorded);
-      await service.retry('track-1');
+      const harness = connected([{ kind: 'started' }]);
+      const { service, receive, script } = harness;
+      await retriedAfterAFailure(harness);
       expect(phases(service)).toEqual({ 'track-1': 'finding' });
       script.reports.push(PENDING_REPORT, READY_REPORT);
 
       await receive(acquisitionFailedFrameFactory.build());
-      expect(finishesOf(recorded)).toEqual([]);
-      await receive(acquisitionCompletedFrameFactory.build());
-
-      expect(finishesOf(recorded)).toMatchObject([{ payload: { playable: true, failed: false } }]);
+      await expectOnlyTheNextEndCounts(harness);
     });
 
     it('ends the newest retry, not an older one that a slow answer says is still running', async () => {
       const slow = deferred<TrackStatusReport>();
-      const { service, receive, script, recorded } = connected([
-        { kind: 'started' },
-        { kind: 'started' },
-      ]);
-      await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
-      tapRetry(recorded);
-      await service.retry('track-1');
+      const harness = connected([{ kind: 'started' }, { kind: 'started' }]);
+      const { service, receive, script, recorded } = harness;
+      await retriedAfterAFailure(harness);
       script.reports.push(slow.promise, READY_REPORT);
       await receive(acquisitionFailedFrameFactory.build());
       tapRetry(recorded);
@@ -1038,12 +1032,8 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('still reports the finish from the frame when the status call fails', async () => {
-      const { receive, script, recorded, about } = connected();
-      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push(new Error('status down'));
-
-      await receive(
-        acquisitionStartedFrameFactory.build(),
+      const { recorded, about } = await savedAndEnded(
+        new Error('status down'),
         acquisitionCompletedFrameFactory.build(),
       );
 
@@ -1054,23 +1044,18 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('reports the reason of the live failure when the status call fails', async () => {
-      const { receive, script, recorded, about } = connected();
-      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push(new Error('status down'));
-
-      await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+      const { recorded, about } = await savedAndEnded(
+        new Error('status down'),
+        acquisitionFailedFrameFactory.build(),
+      );
 
       expect(about('track-1')).toHaveLength(ONE_CALL);
       expect(finishesOf(recorded)).toMatchObject([{ payload: { failure_reason: 'no_source' } }]);
     });
 
     it('reports no playable song and no finish while the status says the track is still pending', async () => {
-      const { receive, script, recorded } = connected();
-      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push(PENDING_REPORT);
-
-      await receive(
-        acquisitionStartedFrameFactory.build(),
+      const { script, recorded } = await savedAndEnded(
+        PENDING_REPORT,
         acquisitionCompletedFrameFactory.build(),
       );
 

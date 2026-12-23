@@ -86,12 +86,17 @@ describe('the wait the server asks for: the cases shared with the Swift app', ()
   });
 });
 
-describe('events that nobody can send again', () => {
+describe('whether events were lost for good', () => {
   it.each<[string, Connection, string, boolean]>([
-    ['a break with no event to resume from', { phase: 'opening', errors: 1 }, '', true],
-    ['a break with an event to resume from', { phase: 'opening', errors: 1 }, 'evt-1', false],
-    ['the first connection', FIRST_CONNECTION, '', false],
-  ])('after %s', (_what, opened, lastEventId, lost) => {
+    ['yes after a break with no event to resume from', { phase: 'opening', errors: 1 }, '', true],
+    [
+      'no after a break with an event to resume from',
+      { phase: 'opening', errors: 1 },
+      'evt-1',
+      false,
+    ],
+    ['no on the first connection', FIRST_CONNECTION, '', false],
+  ])('%s', (_what, opened, lastEventId, lost) => {
     expect(hasLostEvents(opened, lastEventId)).toBe(lost);
   });
 });

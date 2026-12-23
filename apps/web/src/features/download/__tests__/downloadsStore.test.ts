@@ -80,32 +80,33 @@ describe('a screen that breaks when it is told of a change', () => {
     expect(harness.warnings).toEqual([]);
   });
 
-  it('does not keep the next account from its own stream', async () => {
+  async function signedOutBeforeABrokenScreen(): Promise<Connected> {
     const harness = connected([], { kind: 'live' });
     await harness.receive(acquisitionStartedFrameFactory.build());
     const broke = breakAlways(harness);
     harness.stop();
     expect(broke.times).toBeGreaterThan(NO_CALLS);
-    expect(phases(harness.service)).toEqual({});
+    return harness;
+  }
 
-    harness.service.connect();
-    await harness.receive(acquisitionProgressFrameFactory.build());
+  it('does not keep the next account from its own stream', async () => {
+    const { service, receive } = await signedOutBeforeABrokenScreen();
+    expect(phases(service)).toEqual({});
 
-    expect(phases(harness.service)).toEqual({ 'track-1': 'downloading' });
+    service.connect();
+    await receive(acquisitionProgressFrameFactory.build());
+
+    expect(phases(service)).toEqual({ 'track-1': 'downloading' });
   });
 
   it('is logged for the next account again, once that account hears of a change', async () => {
-    const harness = connected([], { kind: 'live' });
-    await harness.receive(acquisitionStartedFrameFactory.build());
-    const broke = breakAlways(harness);
-    harness.stop();
-    expect(broke.times).toBeGreaterThan(NO_CALLS);
-    expect(harness.warnings).toHaveLength(NO_CALLS);
+    const { service, warnings, receive } = await signedOutBeforeABrokenScreen();
+    expect(warnings).toHaveLength(NO_CALLS);
 
-    harness.service.connect();
-    await harness.receive(acquisitionStartedFrameFactory.build());
+    service.connect();
+    await receive(acquisitionStartedFrameFactory.build());
 
-    expect(harness.warnings).toHaveLength(ONE_CALL);
+    expect(warnings).toHaveLength(ONE_CALL);
   });
 
   it('does not keep another screen from being told', async () => {

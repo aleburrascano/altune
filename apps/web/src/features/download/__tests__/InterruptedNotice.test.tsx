@@ -87,17 +87,20 @@ function noticeInCard(): HTMLElement {
   return within(screen.getByRole('region')).getByText(NOTICE);
 }
 
+async function expectNoticeAfter3s(pass: (ms: number) => Promise<void>): Promise<void> {
+  await pass(NOTICE_AFTER_MS - 1);
+  expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  await pass(1);
+  expect(noticeInCard()).toBeVisible();
+}
+
 describe('the notice that live updates are interrupted', () => {
   it('shows after 3 s without a connection, and not a moment before', async () => {
     const { receive, cutOff, pass } = setup(LOST, LOST, LOST);
     await receive(acquisitionStartedFrameFactory.build());
     await cutOff();
 
-    await pass(NOTICE_AFTER_MS - 1);
-    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
-    await pass(1);
-
-    expect(noticeInCard()).toBeVisible();
+    await expectNoticeAfter3s(pass);
   });
 
   it('stays away when the stream is back within 3 s, and counts afresh the next time', async () => {
@@ -111,11 +114,7 @@ describe('the notice that live updates are interrupted', () => {
     await pass(NOTICE_AFTER_MS);
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
     await cutOff();
-    await pass(NOTICE_AFTER_MS - 1);
-    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
-    await pass(1);
-
-    expect(noticeInCard()).toBeVisible();
+    await expectNoticeAfter3s(pass);
   });
 
   it('leaves once the stream is back', async () => {

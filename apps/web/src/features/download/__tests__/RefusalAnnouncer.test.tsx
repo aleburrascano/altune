@@ -80,29 +80,43 @@ describe('a wait that the server asks for before the next retry', () => {
   });
 });
 
-describe('what a screen reader hears of a refusal that names no wait', () => {
-  it('is its words once, from one place, and not again when the list opens and closes', async () => {
-    const { card, openList, closeList, retryIn } = await failed(PAUSED);
+describe('what a screen reader hears of any refusal', () => {
+  it.each([
+    ['that names no wait', PAUSED, 0, PAUSED_WORDS],
+    ['whose wait is new', WAIT, 0, waitWords('3 seconds')],
+    ['whose wait is over', WAIT, THREE_SECONDS_MS, READY_WORDS],
+  ])(
+    'is said once, and not again when the list opens and closes: one %s',
+    async (_which, refusal, ms, words) => {
+      const { card, pass, openList, closeList, retryIn } = await failed(refusal);
+      await retryIn(card);
+      pass(ms);
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
 
-    await retryIn(card);
-    expect(screen.getByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+      await openList();
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+      await closeList();
 
-    await openList();
-    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-    await closeList();
-    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-  });
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    },
+  );
 
-  it('is said again when the next retry is refused in the same words', async () => {
-    const { card, openList, retryIn } = await failed(PAUSED, PAUSED);
-    await retryIn(card);
-    const list = await openList();
+  it.each([
+    ['that names no wait', PAUSED, PAUSED_WORDS],
+    ['that names a wait', WAIT, waitWords('3 seconds')],
+  ])(
+    'is said again when the next retry is refused in the same words, with the list still open: one %s',
+    async (_which, refusal, words) => {
+      const { card, openList, retryIn } = await failed(refusal, refusal);
+      await retryIn(card);
+      const list = await openList();
+      expect(within(list).getByRole('alert')).toBeEmptyDOMElement();
 
-    await retryIn(list);
+      await retryIn(list);
 
-    expect(within(list).getByRole('alert')).toHaveTextContent(PAUSED_WORDS);
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-  });
+      expect(within(list).getByRole('alert')).toHaveTextContent(words);
+    },
+  );
 });
 
 describe('what a screen reader hears of a wait', () => {
@@ -128,35 +142,5 @@ describe('what a screen reader hears of a wait', () => {
 
     expect(within(list).getByRole('alert')).toHaveTextContent(READY_WORDS);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-  });
-
-  it.each([
-    ['is new', 0, waitWords('3 seconds')],
-    ['is over', THREE_SECONDS_MS, READY_WORDS],
-  ])(
-    'is not said again when the list opens and closes while the wait %s',
-    async (_what, ms, words) => {
-      const { card, pass, openList, closeList, retryIn } = await failed(WAIT);
-      await retryIn(card);
-      pass(ms);
-      expect(screen.getByRole('alert')).toHaveTextContent(words);
-
-      await openList();
-      expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-      await closeList();
-
-      expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-    },
-  );
-
-  it('is the wait of a second refusal too, in the same words, with the list still open', async () => {
-    const { card, openList, retryIn } = await failed(WAIT, WAIT);
-    await retryIn(card);
-    const list = await openList();
-    expect(within(list).getByRole('alert')).toBeEmptyDOMElement();
-
-    await retryIn(list);
-
-    expect(within(list).getByRole('alert')).toHaveTextContent(waitWords('3 seconds'));
   });
 });

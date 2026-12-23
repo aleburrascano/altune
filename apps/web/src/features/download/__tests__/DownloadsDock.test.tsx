@@ -22,6 +22,7 @@ import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import { performedActions } from '@testing/telemetryFakes';
 import { act, render, screen, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 const STRIP_NAME = /First Light/;
@@ -79,6 +80,11 @@ function overHttp(replies: readonly ScriptedReply[]) {
   return { ports, requests: wire.requests };
 }
 
+async function openedList(user: UserEvent): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: 'See all' }));
+  return screen.getByRole('dialog', { name: 'Downloads' });
+}
+
 describe('watching the downloads on the screen', () => {
   describe('saving a song and following its download to the end', () => {
     const REASON = 'storage_failed: disk full';
@@ -107,8 +113,7 @@ describe('watching the downloads on the screen', () => {
       await stream.send(
         acquisitionFailedFrameFactory.build({ data: { track_id: 'track-1', reason: REASON } }),
       );
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-      const list = screen.getByRole('dialog', { name: 'Downloads' });
+      const list = await openedList(user);
       expect(within(list).getByText("Couldn't save this song. Try again.")).toBeVisible();
 
       await user.click(within(list).getByRole('button', { name: 'Retry downloading First Light' }));
@@ -242,9 +247,7 @@ describe('watching the downloads on the screen', () => {
       const { receive, user } = setup();
       await receive(...Array.from({ length: FOUR_SONGS }, (_, index) => startedTrack(index + 1)));
 
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-
-      const dialog = screen.getByRole('dialog', { name: 'Downloads' });
+      const dialog = await openedList(user);
       expect(within(dialog).getAllByRole('listitem')).toHaveLength(FOUR_SONGS);
     });
 
@@ -268,9 +271,7 @@ describe('watching the downloads on the screen', () => {
         clock.advance(DWELL_MS);
       });
 
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-
-      const dialog = screen.getByRole('dialog', { name: 'Downloads' });
+      const dialog = await openedList(user);
       expect(within(dialog).getByText('Song 1')).toBeInTheDocument();
       expect(within(dialog).getByText('Done')).toBeInTheDocument();
     });
@@ -286,38 +287,13 @@ describe('watching the downloads on the screen', () => {
       expect([...row.querySelectorAll('svg, img')]).toEqual([mark]);
     });
 
-    it.each([
-      [
-        'half of the second step while it downloads',
-        acquisitionProgressFrameFactory.build(),
-        ['f100', 'f50', 'f0'],
-      ],
-      [
-        'every step once the song is done',
-        acquisitionCompletedFrameFactory.build(),
-        ['f100', 'f100', 'f100'],
-      ],
-    ])('fills %s', async (_what, frame, fills) => {
-      const { receive, clock } = setup();
-      await receive(acquisitionStartedFrameFactory.build(), frame);
-      act(() => {
-        clock.advance(DWELL_MS);
-      });
-
-      const steps = screen.getByRole('region').querySelectorAll('.steps > i');
-
-      expect([...steps].map((step) => step.className)).toEqual(fills);
-    });
-
     it('names a song the server sent no title for', async () => {
       const { receive, user } = setup();
       await receive(acquisitionFailedFrameFactory.build());
 
       expect(screen.getByRole('button', { name: 'Retry downloading this song' })).toBeVisible();
       expect(screen.getByText('Song')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-
-      const dialog = screen.getByRole('dialog', { name: 'Downloads' });
+      const dialog = await openedList(user);
       expect(within(dialog).getByText('Song')).toBeInTheDocument();
     });
 
@@ -342,9 +318,7 @@ describe('watching the downloads on the screen', () => {
       const { receive, user } = setup();
       await receive(acquisitionStartedFrameFactory.build());
 
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-
-      const dialog = screen.getByRole('dialog', { name: 'Downloads' });
+      const dialog = await openedList(user);
       expect(within(dialog).getByText('First Light')).toBeInTheDocument();
       expect(within(dialog).getByText('Ada Artist')).toBeInTheDocument();
     });
@@ -358,8 +332,7 @@ describe('watching the downloads on the screen', () => {
         const { receive, user } = setup();
         await receive(acquisitionStartedFrameFactory.build());
 
-        await user.click(screen.getByRole('button', { name: 'See all' }));
-        const list = screen.getByRole('dialog', { name: 'Downloads' });
+        const list = await openedList(user);
         expect(list).toHaveFocus();
         await user.tab({ shift });
 
@@ -663,8 +636,7 @@ describe('watching the downloads on the screen', () => {
       const { receive, user } = await failedCard(
         fakeAcquisition({ kind: 'refused', refusal: 'paused' }),
       );
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-      const list = screen.getByRole('dialog', { name: 'Downloads' });
+      const list = await openedList(user);
       expect(within(list).getByText(FIRST_REASON)).toBeVisible();
 
       await user.click(within(list).getByRole('button', { name: RETRY_NAME }));
@@ -775,38 +747,30 @@ describe('watching the downloads on the screen', () => {
       },
     );
 
-    it.each([
-      ['Tab', false],
-      ['Shift+Tab', true],
-    ])(
-      'keeps %s inside the open list after a retry from the keyboard, where Escape still closes it',
-      async (_key, shift) => {
-        const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
-        await user.click(screen.getByRole('button', { name: 'See all' }));
-        const list = screen.getByRole('dialog');
-        act(() => {
-          within(list).getByRole('button', { name: RETRY_NAME }).focus();
-        });
-        await user.keyboard('{Enter}');
-        expect(await within(list).findByText('Finding source…')).toBeVisible();
-
-        await user.tab({ shift });
-        expect(within(list).getByRole('button', { name: 'Close' })).toHaveFocus();
-        await user.keyboard('{Escape}');
-
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      },
-    );
-
-    it('closes the list with Escape after a retry from the keyboard', async () => {
+    async function retriedInTheList() {
       const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-      const list = screen.getByRole('dialog');
+      const list = await openedList(user);
       act(() => {
         within(list).getByRole('button', { name: RETRY_NAME }).focus();
       });
       await user.keyboard('{Enter}');
       expect(await within(list).findByText('Finding source…')).toBeVisible();
+      return { user, list };
+    }
+
+    it.each([
+      ['Tab', false],
+      ['Shift+Tab', true],
+    ])('keeps %s inside the open list after a retry from the keyboard', async (_key, shift) => {
+      const { user, list } = await retriedInTheList();
+
+      await user.tab({ shift });
+
+      expect(within(list).getByRole('button', { name: 'Close' })).toHaveFocus();
+    });
+
+    it('closes the list with Escape after a retry from the keyboard', async () => {
+      const { user } = await retriedInTheList();
 
       await user.keyboard('{Escape}');
 
