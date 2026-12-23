@@ -55,7 +55,8 @@ export function cardRows(items: readonly ShownDownload[]): readonly ShownDownloa
   const unfinished = items.filter((item) => item.phase !== 'done');
   const running = unfinished.filter((item) => item.error === null);
   const failed = unfinished.filter((item) => item.error !== null);
-  return [...failed, ...running].slice(0, MAX_CARD_ROWS);
+  const rows = unfinished.length === 0 ? items : [...failed, ...running];
+  return rows.slice(0, MAX_CARD_ROWS);
 }
 
 export function errorText(error: ShownError): string {

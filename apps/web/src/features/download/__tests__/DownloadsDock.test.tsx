@@ -387,7 +387,7 @@ describe('watching the downloads on the screen', () => {
       expect(screen.getByRole('dialog', { name: 'Downloads' })).toBeInTheDocument();
     });
 
-    it('is headed Done, with no row, once every song has finished', async () => {
+    it('is headed Done and names the song once every song has finished', async () => {
       const { receive, clock } = setup();
       await receive(startedTrack(1), completedTrack(1));
 
@@ -396,7 +396,9 @@ describe('watching the downloads on the screen', () => {
       });
 
       const card = screen.getByRole('region', { name: 'Done' });
-      expect(within(card).queryAllByRole('listitem')).toHaveLength(0);
+      const row = within(card).getByRole('listitem');
+      expect(within(row).getByText('Song 1 · Ada Artist')).toBeVisible();
+      expect(within(row).getByText('Done')).toBeVisible();
       expect(screen.getByRole('status')).toHaveTextContent('Done');
     });
 

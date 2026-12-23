@@ -39,9 +39,21 @@ describe('the rows of the downloads card', () => {
     expect(rowsFor('failed', 'failed', 'failed', 'failed')).toHaveLength(CARD_ROWS);
   });
 
-  it('leaves finished songs out', () => {
-    expect(rowsFor('done', 'finding')).toEqual(['finding-1']);
-    expect(rowsFor('done')).toEqual([]);
+  it.each<Phase>(['finding', 'downloading', 'finishing', 'failed', 'retrying'])(
+    'leaves finished songs out while another song is %s',
+    (phase) => {
+      expect(rowsFor('done', phase)).toEqual([`${phase}-1`]);
+    },
+  );
+
+  it('names up to three songs once every song has finished', () => {
+    expect(rowsFor('done')).toEqual(['done-0']);
+    expect(rowsFor('done', 'done', 'done')).toEqual(['done-0', 'done-1', 'done-2']);
+    expect(rowsFor('done', 'done', 'done', 'done')).toEqual(['done-0', 'done-1', 'done-2']);
+  });
+
+  it('holds no row when there is no song', () => {
+    expect(rowsFor()).toEqual([]);
   });
 });
 
