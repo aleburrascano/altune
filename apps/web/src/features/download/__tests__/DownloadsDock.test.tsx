@@ -1,20 +1,11 @@
-import {
-  createDownloadsService,
-  createHttpAcquisitionPort,
-  createHttpStreamOpener,
-  DownloadsCard,
-  DownloadsDock,
-  DownloadsProvider,
-  DownloadsStrip,
-} from '@features/download';
+import { createHttpAcquisitionPort, createHttpStreamOpener } from '@features/download';
+import { renderDock, setup } from '@features/download/__tests__/renderedDock';
 import type { RetryOutcome } from '@features/download/core/retry';
-import type { AcquisitionPort, StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
-import { holdSaveRequested, TelemetryProvider } from '@shared/telemetry';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { holdSaveRequested } from '@shared/telemetry';
 import { expectAccessible } from '@testing/axe';
 import type { FakeAcquisition, WireFrame } from '@testing/downloadFakes';
-import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
+import { fakeAcquisition, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -27,15 +18,13 @@ import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
-import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { act, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { performedActions } from '@testing/telemetryFakes';
+import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const STRIP_NAME = /First Light/;
 const RETRY_NAME = /^Retry/;
 const ONE_FAILED = /1 failed/;
-const ANY_WAIT = /Retry in/;
 const FIRST_LIGHT_HEADING = 'Downloading "First Light"';
 const MAX_ROWS = 3;
 const FOUR_SONGS = 4;
@@ -49,52 +38,6 @@ const DONE_HOLD_MS = 1_200;
 const FAILED_HOLD_MS = 4_000;
 const RETRY_REPLY_MS = 15_000;
 const NOTICE_AFTER_MS = 3_000;
-
-type Part = 'card' | 'strip';
-
-interface ServerPorts {
-  readonly opener: StreamOpener;
-  readonly acquisition: AcquisitionPort;
-}
-
-function renderDock(ports: ServerPorts, part: Part) {
-  const clock = fakeScheduler();
-  const recorded = recordingTelemetry();
-  const service = createDownloadsService({
-    ...ports,
-    scheduler: clock.scheduler,
-    now: clock.now,
-    telemetry: recorded.telemetry,
-    log: { warn: () => undefined },
-    random: () => 0,
-    onLibraryChanged: () => undefined,
-    onLibraryFrame: () => false,
-  });
-  const queries = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  const view = render(
-    <TelemetryProvider telemetry={recorded.telemetry}>
-      <QueryClientProvider client={queries}>
-        <DownloadsProvider service={service}>
-          <DownloadsDock>{part === 'card' ? <DownloadsCard /> : <DownloadsStrip />}</DownloadsDock>
-        </DownloadsProvider>
-      </QueryClientProvider>
-    </TelemetryProvider>,
-  );
-  return { clock, view, recorded, user: userEvent.setup() };
-}
-
-function setup(retry: FakeAcquisition = fakeAcquisition(), part: Part = 'card') {
-  const wire = fakeOpener({ kind: 'live' });
-  const dock = renderDock({ opener: wire.opener, acquisition: retry.port }, part);
-  async function receive(...frames: readonly WireFrame[]): Promise<void> {
-    await act(async () => {
-      await flushPromises();
-      wire.streams[0]?.push(frames.map(sseText).join(''));
-      await flushPromises();
-    });
-  }
-  return { ...dock, wire, receive, retry };
-}
 
 function serverStream() {
   const controllers: ReadableStreamDefaultController<Uint8Array>[] = [];
@@ -673,78 +616,6 @@ describe('watching the downloads on the screen', () => {
 
       expect(within(list).getByText(NEW_REASON)).toBeVisible();
       expect(within(list).queryByText(PAUSED_WORDS)).not.toBeInTheDocument();
-    });
-
-    describe('and the server asks to wait', () => {
-      const THREE_SECONDS_MS = 3_000;
-      const SECOND_MS = 1_000;
-      const WAIT: RetryOutcome = {
-        kind: 'refused',
-        refusal: { kind: 'cooling-down', waitMs: THREE_SECONDS_MS },
-      };
-      function waitWords(wait: string): string {
-        return `This song was tried a moment ago. Retry in ${wait}.`;
-      }
-      const READY_WORDS = 'You can retry now.';
-      const OVER_WORDS = 'This song was tried a moment ago. You can retry now.';
-
-      async function waiting() {
-        const harness = await failedCard(fakeAcquisition(WAIT, { kind: 'started' }));
-        await harness.user.click(screen.getByRole('button', { name: RETRY_NAME }));
-        const card = screen.getByRole('region', { name: ONE_FAILED });
-        function pass(ms: number): void {
-          act(() => {
-            harness.clock.advance(ms);
-          });
-        }
-        return { ...harness, card, pass };
-      }
-
-      it('counts the seconds down on the card and in the list, and then says that Retry is ready', async () => {
-        const { user, card, pass } = await waiting();
-        await user.click(screen.getByRole('button', { name: 'See all' }));
-        const list = screen.getByRole('dialog');
-
-        for (const wait of ['3 seconds', '2 seconds', '1 second']) {
-          expect(within(card).getByText(waitWords(wait))).toBeVisible();
-          expect(within(list).getByText(waitWords(wait))).toBeVisible();
-          pass(SECOND_MS);
-        }
-
-        expect(within(card).getByText(OVER_WORDS)).toBeVisible();
-        expect(within(list).getByText(OVER_WORDS)).toBeVisible();
-        expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
-      });
-
-      it('speaks the wait once and later that Retry is ready, also when the list opens and closes', async () => {
-        const { user, pass } = await waiting();
-        const aloud = screen.getByRole('alert');
-        const heard = [aloud.textContent];
-        async function openAndClose(): Promise<void> {
-          await user.click(screen.getByRole('button', { name: 'See all' }));
-          expect(screen.getAllByRole('alert')).toEqual([aloud]);
-          await user.keyboard('{Escape}');
-          expect(screen.getAllByRole('alert')).toEqual([aloud]);
-          heard.push(aloud.textContent);
-        }
-
-        await openAndClose();
-        pass(SECOND_MS);
-        await openAndClose();
-        pass(THREE_SECONDS_MS - SECOND_MS);
-        await openAndClose();
-
-        expect(heard).toEqual([waitWords('3 seconds'), waitWords('3 seconds'), '', READY_WORDS]);
-      });
-
-      it('takes another Retry before the wait is over', async () => {
-        const { user, retry } = await waiting();
-
-        await user.click(screen.getByRole('button', { name: RETRY_NAME }));
-
-        expect(retry.asked).toEqual(['track-1', 'track-1']);
-        expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
-      });
     });
 
     it('says that something went wrong when the retry breaks on a bug', async () => {

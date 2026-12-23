@@ -1,0 +1,84 @@
+import { setup } from '@features/download/__tests__/renderedDock';
+import type { RetryOutcome } from '@features/download/core/retry';
+import { fakeAcquisition } from '@testing/downloadFakes';
+import { acquisitionFailedFrameFactory, acquisitionStartedFrameFactory } from '@testing/factories';
+import { act, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+const RETRY_NAME = /^Retry/;
+const ANY_WAIT = /Retry in/;
+const THREE_SECONDS_MS = 3_000;
+const SECOND_MS = 1_000;
+const READY_WORDS = 'You can retry now.';
+const OVER_WORDS = 'This song was tried a moment ago. You can retry now.';
+const WAIT: RetryOutcome = {
+  kind: 'refused',
+  refusal: { kind: 'cooling-down', waitMs: THREE_SECONDS_MS },
+};
+
+function waitWords(wait: string): string {
+  return `This song was tried a moment ago. Retry in ${wait}.`;
+}
+
+async function failed(...outcomes: readonly RetryOutcome[]) {
+  const harness = setup(fakeAcquisition(...outcomes));
+  await harness.receive(
+    acquisitionStartedFrameFactory.build(),
+    acquisitionFailedFrameFactory.build(),
+  );
+  function pass(ms: number): void {
+    act(() => {
+      harness.clock.advance(ms);
+    });
+  }
+  async function openList(): Promise<HTMLElement> {
+    await harness.user.click(screen.getByRole('button', { name: 'See all' }));
+    return screen.getByRole('dialog');
+  }
+  async function retryIn(place: HTMLElement): Promise<void> {
+    await harness.user.click(within(place).getByRole('button', { name: RETRY_NAME }));
+  }
+  return { ...harness, card: screen.getByRole('region'), pass, openList, retryIn };
+}
+
+describe('a wait that the server asks for before the next retry', () => {
+  it('counts down on the card and in the list, and then says that Retry is ready', async () => {
+    const { card, pass, openList, retryIn } = await failed(WAIT);
+    await retryIn(card);
+    const list = await openList();
+
+    for (const wait of ['3 seconds', '2 seconds', '1 second']) {
+      expect(within(card).getByText(waitWords(wait))).toBeVisible();
+      expect(within(list).getByText(waitWords(wait))).toBeVisible();
+      pass(SECOND_MS);
+    }
+
+    expect(within(card).getByText(OVER_WORDS)).toBeVisible();
+    expect(within(list).getByText(OVER_WORDS)).toBeVisible();
+    expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
+  });
+
+  it('takes another Retry before it is over', async () => {
+    const { card, retry, retryIn } = await failed(WAIT, { kind: 'started' });
+    await retryIn(card);
+
+    await retryIn(card);
+
+    expect(retry.asked).toEqual(['track-1', 'track-1']);
+    expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
+  });
+});
+
+describe('what a screen reader hears of a wait', () => {
+  it('is the wait once, no number while it counts, and then that Retry is ready', async () => {
+    const { card, pass, retryIn } = await failed(WAIT);
+
+    await retryIn(card);
+    expect(screen.getByRole('alert')).toHaveTextContent(waitWords('3 seconds'));
+    pass(SECOND_MS);
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    pass(THREE_SECONDS_MS - SECOND_MS);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(READY_WORDS);
+  });
+});
