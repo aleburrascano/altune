@@ -11,11 +11,13 @@ export type ParsedBlock =
       readonly id: string;
       readonly event: string;
       readonly length: number;
-    };
+    }
+  | { readonly kind: 'tooLong'; readonly limit: number };
 
 export interface HeldText {
   readonly text: string;
   readonly lineBreak: '' | '\n' | '\r';
+  readonly isDropping: boolean;
 }
 
 export interface ReadChunk {
@@ -29,10 +31,11 @@ interface Field {
 }
 
 const LINE_BREAKS = /\r\n|\r/g;
+const HELD_LIMIT = 1_000_000;
 const BLANK_LINE = '\n\n';
 const DEFAULT_EVENT = 'message';
 
-export const NOTHING_HELD: HeldText = { text: '', lineBreak: '' };
+export const NOTHING_HELD: HeldText = { text: '', lineBreak: '', isDropping: false };
 
 function fieldOf(line: string): Field {
   const colon = line.indexOf(':');
@@ -78,17 +81,25 @@ export function latestId(blocks: readonly ParsedBlock[], fallback: string): stri
 
 function hold(text: string, fresh: string, lastBreak: '\n' | '\r'): HeldText {
   if (text === '' && fresh === '') return NOTHING_HELD;
-  if (!fresh.endsWith('\n')) return { text: text + fresh, lineBreak: '' };
-  return { text: text + fresh.slice(0, -1), lineBreak: lastBreak };
+  if (!fresh.endsWith('\n')) return { text: text + fresh, lineBreak: '', isDropping: false };
+  return { text: text + fresh.slice(0, -1), lineBreak: lastBreak, isDropping: false };
+}
+
+function bounded(before: HeldText, held: HeldText): ReadChunk {
+  const dropping: HeldText = { ...held, text: '', isDropping: true };
+  if (before.isDropping) return { blocks: [], held: dropping };
+  if (held.text.length < HELD_LIMIT) return { blocks: [], held };
+  return { blocks: [{ kind: 'tooLong', limit: HELD_LIMIT }], held: dropping };
 }
 
 export function readChunk(held: HeldText, chunk: string): ReadChunk {
   const added = held.lineBreak + chunk;
   const fresh = added.replace(LINE_BREAKS, '\n');
   const lastBreak = added.endsWith('\r') ? '\r' : '\n';
-  if (!fresh.includes(BLANK_LINE)) return { blocks: [], held: hold(held.text, fresh, lastBreak) };
+  if (!fresh.includes(BLANK_LINE)) return bounded(held, hold(held.text, fresh, lastBreak));
   const end = fresh.lastIndexOf(BLANK_LINE) + BLANK_LINE.length;
-  const pieces = (held.text + fresh.slice(0, end)).split(BLANK_LINE);
+  const whole = (held.text + fresh.slice(0, end)).split(BLANK_LINE);
+  const pieces = held.isDropping ? whole.slice(1) : whole;
   return {
     blocks: pieces.map(parseBlock).filter((block) => block !== null),
     held: hold('', fresh.slice(end), lastBreak),

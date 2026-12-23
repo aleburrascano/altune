@@ -28,6 +28,7 @@ interface Harness {
   readonly stop: () => void;
   readonly onFrameFails: { fail: boolean };
   readonly warnings: string[];
+  readonly lost: { readonly count: number };
 }
 
 function start(...steps: readonly OpenStep[]): Harness {
@@ -37,6 +38,7 @@ function start(...steps: readonly OpenStep[]): Harness {
   const wire = fakeOpener(...steps);
   const onFrameFails = { fail: false };
   const warnings: string[] = [];
+  const lost = { count: 0 };
   const stop = startEventStream({
     opener: wire.opener,
     scheduler: clock.scheduler,
@@ -48,9 +50,11 @@ function start(...steps: readonly OpenStep[]): Harness {
     },
     onLive: () => states.push('live'),
     onDown: () => states.push('down'),
-    onEventsLost: () => undefined,
+    onEventsLost: () => {
+      lost.count += 1;
+    },
   });
-  return { frames, states, clock, wire, stop, onFrameFails, warnings };
+  return { frames, states, clock, wire, stop, onFrameFails, warnings, lost };
 }
 
 async function pushed(harness: Harness, index: number, text: string): Promise<void> {
@@ -159,6 +163,47 @@ describe('startEventStream', () => {
 
     expect(harness.frames).toEqual([frame]);
     expect(harness.states.at(-1)).toBe('live');
+  });
+
+  describe('a frame that never seems to end', () => {
+    const LIMIT = 1_000_000;
+    const START = 'id: evt-9\nevent: x\ndata: "';
+    const HALF = 'y'.repeat(LIMIT / TWO);
+
+    it('is dropped once a million characters are held, with one line in the log', async () => {
+      const harness = start({ kind: 'live' });
+
+      await pushed(harness, 0, START + HALF);
+      expect(harness.lost.count).toBe(0);
+      await pushed(harness, 0, HALF);
+      await pushed(harness, 0, HALF + HALF);
+
+      expect(harness.lost.count).toBe(ONE);
+      expect(harness.warnings).toEqual([
+        '[download] dropped a frame longer than 1000000 characters',
+      ]);
+    });
+
+    it('takes no part of itself into the next frame, which is read', async () => {
+      const harness = start({ kind: 'live' });
+      const frame = acquisitionStartedFrameFactory.build();
+      await pushed(harness, 0, START + HALF + HALF);
+
+      await pushed(harness, 0, `id: evt-10\n\n${sseText(frame)}`);
+
+      expect(harness.frames).toEqual([frame]);
+      expect(harness.lost.count).toBe(ONE);
+    });
+
+    it('is read when it stays under that length', async () => {
+      const harness = start({ kind: 'live' });
+
+      await pushed(harness, 0, `event: x\ndata: {"a":"${HALF}`);
+      await pushed(harness, 0, `"}\n\n`);
+
+      expect(harness.frames).toHaveLength(ONE);
+      expect(harness.lost.count).toBe(0);
+    });
   });
 
   it('keeps reading when the handler throws on a frame', async () => {

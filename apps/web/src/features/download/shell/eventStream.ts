@@ -24,7 +24,12 @@ export interface EventStreamDeps {
   readonly onEventsLost: () => void;
 }
 
-function deliver({ onFrame, log }: EventStreamDeps, block: ParsedBlock): void {
+function deliver({ onFrame, onEventsLost, log }: EventStreamDeps, block: ParsedBlock): void {
+  if (block.kind === 'tooLong') {
+    log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`);
+    onEventsLost();
+    return;
+  }
   if (block.kind === 'malformed') {
     const { event, length } = block;
     log.warn(
