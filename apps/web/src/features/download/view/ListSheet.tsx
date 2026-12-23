@@ -47,8 +47,8 @@ function DownloadRow({ item, focusHome }: DownloadRowProps) {
   return (
     <li className="dl-item">
       <div className="dl-words">
-        <span className="name ellipsis">{trackWords(item.title).title}</span>
-        <span className="sub ellipsis">{item.artist ?? ''}</span>
+        <span className="name two-lines">{trackWords(item.title).title}</span>
+        <span className="sub two-lines">{item.artist ?? ''}</span>
       </div>
       <span className={`pill ${look.tone}`}>
         <Icon name={look.icon} size={PILL_ICON_PX} />

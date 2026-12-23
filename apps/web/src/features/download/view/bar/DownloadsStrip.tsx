@@ -28,7 +28,7 @@ function Strip({ display }: StripProps) {
         onAct={openList}
       >
         <Icon name={display.phase === 'failed' ? 'errorCircle' : 'download'} size={SMALL_ICON_PX} />
-        <span>{display.heading}</span>
+        <span className="two-lines">{display.heading}</span>
         <Steps phase={display.phase} />
       </ActionButton>
     </div>

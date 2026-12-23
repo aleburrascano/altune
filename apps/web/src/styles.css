@@ -194,6 +194,15 @@ label {
   white-space: nowrap;
 }
 
+.two-lines {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .stack {
   display: grid;
   gap: var(--gap, var(--spacing-lg));
@@ -1437,11 +1446,6 @@ kbd {
   gap: var(--spacing-sm);
 }
 
-.downloads header h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .downloads ul {
   display: grid;
   gap: var(--spacing-sm);
@@ -1469,13 +1473,6 @@ kbd {
   font:
     var(--text-style-caption-font-size) / var(--text-style-caption-line-height)
     var(--ff-body-medium);
-}
-
-.dl-row > :first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dl-row > :last-child {
@@ -2085,12 +2082,8 @@ kbd {
     flex: 0 0 64px;
   }
 
-  .mini-dl > span:first-of-type {
+  .mini-dl .two-lines {
     flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .tabbar {
@@ -3614,13 +3607,11 @@ button.back-link {
 }
 
 .dl-item .name {
-  display: block;
   font:
     var(--text-style-label-font-size) / var(--text-style-label-line-height) var(--ff-body-medium);
 }
 
 .dl-item .sub {
-  display: block;
   color: var(--color-text-secondary);
   font:
     var(--text-style-caption-font-size) / var(--text-style-caption-line-height)

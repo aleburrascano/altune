@@ -43,7 +43,7 @@ function CardRow({ item, focusHome }: CardRowProps) {
   return (
     <li className="dl">
       <div className="dl-row">
-        <span>{titleAndArtist(item)}</span>
+        <span className="two-lines">{titleAndArtist(item)}</span>
         {item.error !== null ? (
           <span className="bad">
             <Icon name="errorCircle" size={SMALL_ICON_PX} />
@@ -71,7 +71,7 @@ function Card({ heading }: CardProps) {
   return (
     <section ref={card} tabIndex={-1} className="downloads" aria-labelledby={headingId}>
       <header>
-        <h2 className="label" id={headingId}>
+        <h2 className="label two-lines" id={headingId}>
           {heading}
         </h2>
         <ActionButton action="acquisition.list.open" className="link" onAct={openList}>
