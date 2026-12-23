@@ -23,7 +23,7 @@ public final class HitResolution {
         self.onFound = onFound
         search = feature.servers.search
         signals = feature.signals
-        reads = ReadQueue(readClock: feature.readClock)
+        reads = ReadQueue(readCounter: feature.readCounter)
     }
 
     @ObservationIgnored private let reads: ReadQueue

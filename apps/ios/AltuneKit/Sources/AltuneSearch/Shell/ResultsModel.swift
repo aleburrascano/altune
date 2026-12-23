@@ -30,19 +30,19 @@ public final class ResultsModel {
         query: String,
         search: any SearchServer,
         poll: AcquisitionPoll,
-        readClock: ReadClock,
+        readCounter: ReadCounter,
         signals: SearchSignals = .silent,
         onRowsRead: @escaping @MainActor ([Hit], ReadAsked) -> Void = { _, _ in },
         onUnreleasedRead: @escaping @MainActor ([UnreleasedHit], ReadAsked) -> Void = { _, _ in }
     ) {
         self.query = query
         self.onRowsRead = onRowsRead
-        reads = ReadQueue(readClock: readClock)
+        reads = ReadQueue(readCounter: readCounter)
         self.search = search
         self.poll = poll
         self.signals = signals
         unreleased = Loader(
-            signals: signals, readClock: readClock, work: .refreshResultsUnreleased, about: nil,
+            signals: signals, readCounter: readCounter, work: .refreshResultsUnreleased, about: nil,
             onRead: onUnreleasedRead
         ) { (_: [UnreleasedHit]?) async throws(RequestFailure) -> [UnreleasedHit] in
             try await search.unreleased(matching: query)

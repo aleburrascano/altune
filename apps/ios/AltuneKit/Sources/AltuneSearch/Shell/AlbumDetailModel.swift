@@ -22,7 +22,7 @@ public final class AlbumDetailModel {
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private let readClock: ReadClock
+    @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let feature: SearchFeature
     @ObservationIgnored private let target: DetailTarget
@@ -30,12 +30,12 @@ public final class AlbumDetailModel {
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
         signals = feature.signals
-        readClock = feature.readClock
+        readCounter = feature.readCounter
         self.feature = feature
         self.target = target
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(
-            detail: feature.servers.detail, signals: feature.signals, readClock: feature.readClock)
+            detail: feature.servers.detail, signals: feature.signals, readCounter: feature.readCounter)
     }
 
     private var unsavedTracks: [Hit] {
@@ -112,7 +112,7 @@ public final class AlbumDetailModel {
         if library == nil, let identityKey = hit.identityKey {
             library = LibraryTracks(
                 .album(identityKey: identityKey), from: detail, signals: signals,
-                readClock: readClock)
+                readCounter: readCounter)
         }
         async let list: Void = tracks?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()

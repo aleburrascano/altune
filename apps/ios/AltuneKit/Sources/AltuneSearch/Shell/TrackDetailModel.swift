@@ -13,7 +13,7 @@ public final class TrackDetailModel {
     @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
         target: target, feature: feature, onFound: rows.rowsRead)
     @ObservationIgnored private lazy var related: Loader<HitList> = Loader(
-        signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
+        signals: feature.signals, readCounter: feature.readCounter, work: .refreshRelated,
         about: target.source.reference, onRead: rows.rowsRead
     ) { [detail, source = target.source] (_: HitList?) async throws(RequestFailure) -> HitList in
         try await detail.relatedTracks(of: source)
@@ -33,9 +33,9 @@ public final class TrackDetailModel {
         self.feature = feature
         self.target = target
         enrichment = EnrichmentModel(
-            detail: detail, signals: feature.signals, readClock: feature.readClock)
+            detail: detail, signals: feature.signals, readCounter: feature.readCounter)
         wrongAlbum = WrongAlbumModel(
-            detail: detail, clock: feature.clock, readClock: feature.readClock,
+            detail: detail, clock: feature.clock, readCounter: feature.readCounter,
             eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
     }

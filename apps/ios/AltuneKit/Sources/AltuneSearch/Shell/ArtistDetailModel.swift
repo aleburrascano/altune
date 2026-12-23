@@ -13,7 +13,7 @@ public final class ArtistDetailModel {
     @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
         target: target, feature: feature, onFound: rows.rowsRead)
     @ObservationIgnored private lazy var content: Loader<ArtistContent> = Loader(
-        signals: signals, readClock: readClock, work: .refreshArtistContent,
+        signals: signals, readCounter: readCounter, work: .refreshArtistContent,
         about: source.reference, onRead: rows.rowsRead
     ) { [detail, source] (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
         try await detail.artistContent(of: source)
@@ -25,7 +25,7 @@ public final class ArtistDetailModel {
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let source: HitSource
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private let readClock: ReadClock
+    @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let feature: SearchFeature
     @ObservationIgnored private let target: DetailTarget
 
@@ -35,7 +35,7 @@ public final class ArtistDetailModel {
         self.detail = detail
         self.source = source
         signals = feature.signals
-        readClock = feature.readClock
+        readCounter = feature.readCounter
         self.feature = feature
         self.target = target
     }
@@ -106,7 +106,7 @@ public final class ArtistDetailModel {
         let name = hit.title
         if unreleased == nil {
             unreleased = Loader(
-                signals: signals, readClock: readClock, work: .refreshArtistUnreleased,
+                signals: signals, readCounter: readCounter, work: .refreshArtistUnreleased,
                 about: source.reference, onRead: rows.rowsRead
             ) { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
@@ -115,7 +115,7 @@ public final class ArtistDetailModel {
         if library == nil, let identityKey = hit.identityKey {
             library = LibraryTracks(
                 .artist(identityKey: identityKey), from: detail, signals: signals,
-                readClock: readClock)
+                readCounter: readCounter)
         }
         async let released: Void = unreleased?.loadIfNeeded() ?? ()
         async let owned: Void = library?.loadIfNeeded() ?? ()

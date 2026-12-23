@@ -21,11 +21,11 @@ public final class RecentSearchesModel {
     @ObservationIgnored private let clears = ReadSite<ReadEnded>()
     @ObservationIgnored private let writes: WriteMarks<HistoryWrite>
 
-    init(search: any SearchServer, readClock: ReadClock, signals: SearchSignals = .silent) {
+    init(search: any SearchServer, readCounter: ReadCounter, signals: SearchSignals = .silent) {
         self.search = search
         self.signals = signals
-        reads = ReadQueue(readClock: readClock)
-        writes = WriteMarks(readClock: readClock)
+        reads = ReadQueue(readCounter: readCounter)
+        writes = WriteMarks(readCounter: readCounter)
     }
 
     func load() async {

@@ -49,11 +49,11 @@ struct WriteOrderRuleTests {
 
     @Test("a write of several keys marks every key as being written, not only the first")
     func beginMarksEveryKey() {
-        let clock = ReadClock()
+        let counter = ReadCounter()
         var order = WriteOrder<String>()
 
-        _ = clock.begin(["a", "b", "c"], in: &order)
-        let read = clock.now()
+        _ = counter.begin(["a", "b", "c"], in: &order)
+        let read = counter.next()
 
         #expect(order.answered(by: read, among: ["a", "b", "c", "d"]) == ["d"])
     }
@@ -64,25 +64,25 @@ struct WriteOrderRuleTests {
     )
     func forgettingKeepsAnswers(seed: Int) {
         var random = Seeded(seed: UInt64(seed))
-        let clock = ReadClock()
+        let counter = ReadCounter()
         let keys = Array(0..<4)
         var pruned = WriteOrder<Int>()
         var kept = WriteOrder<Int>()
-        let first = clock.now()
+        let first = counter.next()
         var open: [ReadAsked] = []
 
         for _ in 0..<80 {
             switch Int.random(in: 0..<3, using: &random) {
             case 0:
-                open.append(clock.ask())
+                open.append(counter.ask())
             case 1 where !open.isEmpty:
-                clock.settle(open.remove(at: Int.random(in: open.indices, using: &random)))
+                counter.settle(open.remove(at: Int.random(in: open.indices, using: &random)))
             default:
                 let key = keys.randomElement(using: &random) ?? 0
-                _ = clock.begin([key], in: &pruned)
+                _ = counter.begin([key], in: &pruned)
                 kept.begin(key)
-                let landing = clock.now()
-                pruned.land([key], at: landing, oldestOpenRead: clock.oldestOpenRead)
+                let landing = counter.next()
+                pruned.land([key], at: landing, oldestOpenRead: counter.oldestOpenRead)
                 kept.land([key], at: landing, oldestOpenRead: first)
             }
             for read in open {
@@ -90,7 +90,7 @@ struct WriteOrderRuleTests {
                     pruned.answered(by: read, among: keys) == kept.answered(by: read, among: keys))
             }
         }
-        let later = clock.now()
+        let later = counter.next()
 
         #expect(pruned.answered(by: later, among: keys) == kept.answered(by: later, among: keys))
     }
@@ -103,11 +103,11 @@ struct WriteOrderRuleTests {
 struct WriteOrderBoundTests {
     @Test("an order whose writes all landed with no read open holds nothing")
     func landingWithNoReadOpenKeepsNothing() {
-        let clock = ReadClock()
+        let counter = ReadCounter()
         var order = WriteOrder<String>()
-        _ = clock.begin(["a", "b"], in: &order)
+        _ = counter.begin(["a", "b"], in: &order)
 
-        clock.land(["a", "b"], in: &order)
+        counter.land(["a", "b"], in: &order)
 
         #expect(order == WriteOrder())
     }
@@ -128,12 +128,12 @@ struct WriteOrderBoundTests {
         #expect(landedBoth == landedOnlyB)
     }
 
-    @Test("a clock whose reads have all ended has no oldest open read")
+    @Test("a counter whose reads have all ended has no oldest open read")
     func endedReadsLeaveNoneOpen() async {
-        let clock = ReadClock()
+        let counter = ReadCounter()
 
-        await clock.read { _ in await clock.read { _ in } }
+        await counter.read { _ in await counter.read { _ in } }
 
-        #expect(clock.oldestOpenRead == nil)
+        #expect(counter.oldestOpenRead == nil)
     }
 }

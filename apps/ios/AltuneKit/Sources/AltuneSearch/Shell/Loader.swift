@@ -26,7 +26,7 @@ final class Loader<Value: Sendable> {
 
     init(
         signals: SearchSignals,
-        readClock: ReadClock,
+        readCounter: ReadCounter,
         work: SearchWork,
         about: String?,
         onRead: @escaping ReadSink = { _, _ in },
@@ -37,7 +37,7 @@ final class Loader<Value: Sendable> {
         self.onRead = onRead
         self.hasNextPage = hasNextPage
         self.signals = signals
-        reads = ReadQueue(readClock: readClock)
+        reads = ReadQueue(readCounter: readCounter)
         self.work = work
         self.about = about
         self.fetchMore = fetchMore
@@ -113,7 +113,7 @@ extension Loader where Value == HitList {
     ) -> Loader<HitList> {
         let detail = feature.servers.detail
         return Loader(
-            signals: feature.signals, readClock: feature.readClock, work: .refreshAlbumTracks,
+            signals: feature.signals, readCounter: feature.readCounter, work: .refreshAlbumTracks,
             about: source.reference, onRead: onRead
         ) { (_: HitList?) async throws(RequestFailure) -> HitList in
             try await detail.albumTracks(of: source, hint: hint)
@@ -126,10 +126,10 @@ extension Loader where Value == LibraryTrackPage {
         _ filter: LibraryFilter,
         from detail: any DetailServer,
         signals: SearchSignals,
-        readClock: ReadClock
+        readCounter: ReadCounter
     ) -> Loader<LibraryTrackPage> {
         Loader(
-            signals: signals, readClock: readClock, work: filter.refreshWork,
+            signals: signals, readCounter: readCounter, work: filter.refreshWork,
             about: filter.subject, hasNextPage: \.hasMore
         ) { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
             try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))

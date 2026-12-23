@@ -8,9 +8,9 @@ public final class LibraryTracks {
         _ filter: LibraryFilter,
         from detail: any DetailServer,
         signals: SearchSignals,
-        readClock: ReadClock
+        readCounter: ReadCounter
     ) {
-        loader = .libraryTracks(filter, from: detail, signals: signals, readClock: readClock)
+        loader = .libraryTracks(filter, from: detail, signals: signals, readCounter: readCounter)
     }
 
     public var view: LibraryTracksView {

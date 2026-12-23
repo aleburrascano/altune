@@ -15,10 +15,10 @@ final class FavoriteMarks {
     @ObservationIgnored private let fetches = ReadSite<RequestFailure?>()
     @ObservationIgnored private let writes: WriteMarks<FavoriteKey>
 
-    nonisolated init(favorites: any FavoritesServer, readClock: ReadClock) {
+    nonisolated init(favorites: any FavoritesServer, readCounter: ReadCounter) {
         self.favorites = favorites
-        reads = ReadQueue(readClock: readClock)
-        writes = WriteMarks(readClock: readClock)
+        reads = ReadQueue(readCounter: readCounter)
+        writes = WriteMarks(readCounter: readCounter)
     }
 
     func isOn(_ key: FavoriteKey?) -> Bool {

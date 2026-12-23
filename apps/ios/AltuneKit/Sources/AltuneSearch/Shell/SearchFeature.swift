@@ -27,7 +27,7 @@ public struct SearchFeature: Sendable {
     let makeEventID: @Sendable () -> EventID
     let signals: SearchSignals
     let marks: FavoriteMarks
-    let readClock: ReadClock
+    let readCounter: ReadCounter
 
     public init(
         servers: SearchServers,
@@ -41,9 +41,9 @@ public struct SearchFeature: Sendable {
         self.clock = clock
         self.signals = signals
         self.makeEventID = makeEventID
-        let readClock = ReadClock()
-        self.readClock = readClock
-        marks = FavoriteMarks(favorites: servers.favorites, readClock: readClock)
+        let readCounter = ReadCounter()
+        self.readCounter = readCounter
+        marks = FavoriteMarks(favorites: servers.favorites, readCounter: readCounter)
     }
 
     @MainActor
@@ -58,7 +58,7 @@ public struct SearchFeature: Sendable {
 
     @MainActor
     public func makeTopMatch() -> TopMatchModel {
-        TopMatchModel(search: servers.search, readClock: readClock)
+        TopMatchModel(search: servers.search, readCounter: readCounter)
     }
 
     @MainActor

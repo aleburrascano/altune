@@ -12,10 +12,10 @@ public final class EnrichmentModel {
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let loads = ReadSite<ReadEnded>()
 
-    init(detail: any DetailServer, signals: SearchSignals, readClock: ReadClock) {
+    init(detail: any DetailServer, signals: SearchSignals, readCounter: ReadCounter) {
         self.detail = detail
         self.signals = signals
-        reads = ReadQueue(readClock: readClock)
+        reads = ReadQueue(readCounter: readCounter)
     }
 
     func load(for hit: Hit) async {

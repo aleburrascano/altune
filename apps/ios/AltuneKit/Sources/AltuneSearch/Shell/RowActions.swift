@@ -21,7 +21,7 @@ public final class RowActions {
     @ObservationIgnored private let saves: WriteMarks<SaveKey>
 
     init(feature: SearchFeature, list: RowList) {
-        saves = WriteMarks(readClock: feature.readClock)
+        saves = WriteMarks(readCounter: feature.readCounter)
         marks = feature.marks
         library = feature.servers.library
         playback = feature.playback

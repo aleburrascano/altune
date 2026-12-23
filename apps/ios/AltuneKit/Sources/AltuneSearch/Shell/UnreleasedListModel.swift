@@ -23,7 +23,7 @@ public final class UnreleasedListModel {
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
-    @ObservationIgnored private let readClock: ReadClock
+    @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let source: HitSource
     @ObservationIgnored private let feature: SearchFeature
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
@@ -36,7 +36,7 @@ public final class UnreleasedListModel {
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
         clock = feature.clock
-        readClock = feature.readClock
+        readCounter = feature.readCounter
         source = target.source
         self.feature = feature
         resolution = HitResolution(target: target, feature: feature)
@@ -164,7 +164,7 @@ public final class UnreleasedListModel {
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
         let ticket = tickets.issue(for: query)
-        return await readClock.read { asked in await answer(hit, ticket: ticket, asked: asked) }
+        return await readCounter.read { asked in await answer(hit, ticket: ticket, asked: asked) }
     }
 
     private func answer(_ hit: Hit, ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {
