@@ -50,17 +50,24 @@ const NEXT: Readonly<Record<Asking, Readonly<Partial<Record<Move, Asking | 'noth
   sentOwingNothing: { gap: 'sentBeforeGap', answered: 'nothing', errored: 'nothing' },
 };
 
+function waitsForTurn(asking: Asking): boolean {
+  return asking === 'due' || asking === 'dueWhileDown';
+}
+
 function moved(
   owed: OwedAnswers,
   move: Move,
   isMoved: (trackId: string) => boolean = () => true,
 ): OwedAnswers {
-  const askings = new Map<string, Asking>();
+  const kept: [string, Asking][] = [];
+  const dueAgain: [string, Asking][] = [];
   owed.askings.forEach((asking, trackId) => {
     const next = isMoved(trackId) ? (NEXT[asking][move] ?? asking) : asking;
-    if (next !== 'nothing') askings.set(trackId, next);
+    if (next === 'nothing') return;
+    const list = waitsForTurn(next) && !waitsForTurn(asking) ? dueAgain : kept;
+    list.push([trackId, next]);
   });
-  return { ...owed, askings };
+  return { ...owed, askings: new Map([...kept, ...dueAgain]) };
 }
 
 function withNew(owed: OwedAnswers, asking: Asking, trackIds: readonly string[]): OwedAnswers {
@@ -118,8 +125,7 @@ export function nextOwed(
 export function nextQuestion(owed: OwedAnswers, tracks: LifecycleState): AskedRow | null {
   for (const [trackId, asking] of owed.askings) {
     const row = rowOf(tracks, trackId);
-    const isDue = asking === 'due' || asking === 'dueWhileDown';
-    if (isDue && row !== undefined && isRunningRow(row)) return { trackId, row };
+    if (waitsForTurn(asking) && row !== undefined && isRunningRow(row)) return { trackId, row };
   }
   return null;
 }

@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 const TRACKS = ['t0', 't1', 't2'];
 const RUNS = 2_000;
 const LONGEST = 80;
+const NOBODY: readonly string[] = [];
 const NO_NAMES = { title: null, artist: null };
 
 const ROW_EVENTS = {
@@ -43,15 +44,39 @@ interface Sent {
   isFromBeforeGap: boolean;
 }
 
+function waitingFor({ owed, tracks }: World): readonly string[] {
+  const waiting: string[] = [];
+  let rest = owed;
+  for (let next = nextQuestion(rest, tracks); next !== null; next = nextQuestion(rest, tracks)) {
+    waiting.push(next.trackId);
+    rest = nextOwed(rest, { type: 'asked', trackId: next.trackId }, tracks);
+  }
+  return waiting;
+}
+
 class World {
   owed: OwedAnswers = EMPTY_OWED;
   tracks: LifecycleState = EMPTY_LIFECYCLE;
   isDown = false;
   readonly debts = new Set<string>();
   readonly sent: Sent[] = [];
+  readonly unfair: string[] = [];
+  private askedMeanwhile = new Map<string, readonly string[]>();
 
   private tell(event: OwedEvent): void {
     this.owed = nextOwed(this.owed, event, this.tracks);
+    const before = this.askedMeanwhile;
+    this.askedMeanwhile = new Map(
+      waitingFor(this).map((trackId) => [trackId, before.get(trackId) ?? NOBODY]),
+    );
+  }
+
+  private countForThoseThatWait(asked: string): void {
+    this.askedMeanwhile.delete(asked);
+    this.askedMeanwhile.forEach((others, trackId) => {
+      if (others.includes(asked)) this.unfair.push(`${trackId} waits, ${asked} is asked again`);
+      this.askedMeanwhile.set(trackId, [...others, asked]);
+    });
   }
 
   row(event: LifecycleEvent): void {
@@ -79,6 +104,7 @@ class World {
     expect(isRunningRow(row)).toBe(true);
     expect(this.sent.map((sent) => sent.trackId)).not.toContain(trackId);
     expect(this.debts.has(trackId) || this.isDown).toBe(true);
+    this.countForThoseThatWait(trackId);
     this.sent.push({ trackId, isFromBeforeGap: false });
     this.tell({ type: 'asked', trackId });
     return trackId;
@@ -150,6 +176,15 @@ describe('a track whose events were lost, over any order of events', () => {
         expect(asked.sort()).toEqual(owing);
         expect(askUntilQuiet(world)).toEqual([]);
         expect(needsRound(world.owed)).toBe(false);
+      }),
+      { numRuns: RUNS },
+    );
+  });
+
+  it('is asked about before any other track is asked about twice, once it waits for its turn', () => {
+    fc.assert(
+      fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
+        expect(worldAfter(steps).unfair).toEqual([]);
       }),
       { numRuns: RUNS },
     );
