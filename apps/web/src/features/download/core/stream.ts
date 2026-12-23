@@ -1,4 +1,28 @@
-export type StreamState = 'connecting' | 'live' | 'down';
+export type Connection =
+  | { readonly phase: 'opening' | 'waiting'; readonly failures: number }
+  | { readonly phase: 'live' | 'stopped' };
+
+export type ConnectionEvent = 'heard' | 'broke' | 'due' | 'stopped';
+
+export const FIRST_CONNECTION: Connection = { phase: 'opening', failures: 0 };
+
+export function failuresOf(connection: Connection): number {
+  return 'failures' in connection ? connection.failures : 0;
+}
+
+export function nextConnection(connection: Connection, event: ConnectionEvent): Connection {
+  if (connection.phase === 'stopped') return connection;
+  switch (event) {
+    case 'heard':
+      return { phase: 'live' };
+    case 'broke':
+      return { phase: 'waiting', failures: failuresOf(connection) + 1 };
+    case 'due':
+      return { phase: 'opening', failures: failuresOf(connection) };
+    case 'stopped':
+      return { phase: 'stopped' };
+  }
+}
 
 const BASE_RECONNECT_MS = 1_000;
 const MAX_RECONNECT_MS = 30_000;

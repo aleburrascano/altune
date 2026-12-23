@@ -1,8 +1,13 @@
 import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
 import { parseChunk } from '@features/download/core/frames';
 import { frameName } from '@features/download/core/signals';
-import type { StreamState } from '@features/download/core/stream';
-import { reconnectDelayMs } from '@features/download/core/stream';
+import type { Connection } from '@features/download/core/stream';
+import {
+  FIRST_CONNECTION,
+  failuresOf,
+  nextConnection,
+  reconnectDelayMs,
+} from '@features/download/core/stream';
 import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
 import { failureKindOf } from '@shared/failure';
 
@@ -14,107 +19,107 @@ export interface EventStreamDeps {
   readonly random: () => number;
   readonly log: DownloadLog;
   readonly onFrame: (frame: ServerFrame) => void;
-  readonly onState: (state: StreamState) => void;
+  readonly onLive: () => void;
+  readonly onDown: () => void;
   readonly onEventsLost: () => void;
 }
 
-function nothing(): void {}
+function deliver({ onFrame, log }: EventStreamDeps, block: ParsedBlock): void {
+  if (block.kind === 'malformed') {
+    const { event, length } = block;
+    log.warn(
+      `[download] dropped a frame with an unreadable payload (${event}, ${String(length)} chars)`,
+      block,
+    );
+    return;
+  }
+  try {
+    onFrame(block.frame);
+  } catch (error) {
+    log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
+  }
+}
 
 export function startEventStream(deps: EventStreamDeps): () => void {
-  let stopped = false;
-  let attempt = 0;
+  const { opener, scheduler, log } = deps;
+  let connection: Connection = FIRST_CONNECTION;
   let lastEventId = '';
-  let live = false;
-  let hasDropped = false;
-  let cancelTimer = nothing;
-  let controller = new AbortController();
+  let cancelTimer: (() => void) | null = null;
+  let leave: (() => void) | null = null;
 
   function arm(ms: number, run: () => void): void {
-    cancelTimer();
-    cancelTimer = deps.scheduler.after(ms, run);
-  }
-
-  function deliver(block: ParsedBlock): void {
-    if (block.kind === 'malformed') {
-      deps.log.warn(
-        `[download] dropped a frame with an unreadable payload (${block.event}, ${String(block.length)} chars)`,
-        block,
-      );
-      return;
-    }
-    try {
-      deps.onFrame(block.frame);
-    } catch (error) {
-      deps.log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
-    }
+    cancelTimer?.();
+    cancelTimer = scheduler.after(ms, run);
   }
 
   function goneQuiet(): void {
-    const name = `attempt ${String(attempt + 1)}`;
-    deps.log.warn(`[download] the event stream went quiet; reconnecting (${name})`);
-    controller.abort();
+    const name = `attempt ${String(failuresOf(connection) + 1)}`;
+    log.warn(`[download] the event stream went quiet; reconnecting (${name})`);
+    leave?.();
   }
 
-  function goLive(): void {
-    live = true;
-    deps.onState('live');
-    if (hasDropped && lastEventId === '') deps.onEventsLost();
+  function heard(): void {
+    arm(SILENCE_LIMIT_MS, goneQuiet);
+    if (connection.phase === 'live') return;
+    const wasBroken = failuresOf(connection) > 0;
+    connection = nextConnection(connection, 'heard');
+    deps.onLive();
+    if (wasBroken && lastEventId === '') deps.onEventsLost();
   }
 
-  async function read(chunks: AsyncIterable<string>): Promise<void> {
+  async function read(chunks: AsyncIterable<string>, signal: AbortSignal): Promise<void> {
     let buffer = '';
     for await (const chunk of chunks) {
-      if (stopped) return;
-      attempt = 0;
-      if (!live) goLive();
-      arm(SILENCE_LIMIT_MS, goneQuiet);
+      if (signal.aborted) return;
+      heard();
       const parsed = parseChunk(buffer, chunk, lastEventId);
       buffer = parsed.remainder;
       lastEventId = parsed.lastEventId;
-      parsed.blocks.forEach(deliver);
+      for (const block of parsed.blocks) deliver(deps, block);
+    }
+  }
+
+  async function openAndRead(signal: AbortSignal): Promise<number> {
+    try {
+      const opening = await opener.open({ lastEventId, signal });
+      if (opening.kind === 'open') {
+        await read(opening.chunks, signal);
+        return 0;
+      }
+      const { error, waitMs } = opening;
+      log.warn(`[download] the event stream was refused (${failureKindOf(error)})`, error);
+      return waitMs;
+    } catch (error) {
+      if (!signal.aborted) log.warn('[download] the event stream failed', error);
+      return 0;
     }
   }
 
   function reconnectAfter(minimumMs: number): void {
-    if (stopped) return;
-    live = false;
-    hasDropped = true;
-    deps.onState('down');
-    const delay = reconnectDelayMs(attempt, minimumMs, deps.random());
-    attempt += 1;
+    const delay = reconnectDelayMs(failuresOf(connection), minimumMs, deps.random());
+    connection = nextConnection(connection, 'broke');
+    deps.onDown();
     arm(delay, () => {
-      void run();
+      connection = nextConnection(connection, 'due');
+      void connect();
     });
   }
 
-  async function run(): Promise<void> {
-    controller = new AbortController();
-    const { signal } = controller;
-    let minimumMs = 0;
-    try {
-      arm(SILENCE_LIMIT_MS, goneQuiet);
-      const opening = await deps.opener.open({ lastEventId, signal });
-      if (opening.kind === 'refused') {
-        minimumMs = opening.waitMs;
-        deps.log.warn(
-          `[download] the event stream was refused (${failureKindOf(opening.error)})`,
-          opening.error,
-        );
-      } else {
-        await read(opening.chunks);
-      }
-    } catch (error) {
-      if (!stopped && !signal.aborted) deps.log.warn('[download] the event stream failed', error);
-    }
-    reconnectAfter(minimumMs);
+  async function connect(): Promise<void> {
+    const controller = new AbortController();
+    leave = () => {
+      controller.abort();
+    };
+    arm(SILENCE_LIMIT_MS, goneQuiet);
+    const minimumMs = await openAndRead(controller.signal);
+    if (connection.phase !== 'stopped') reconnectAfter(minimumMs);
   }
 
-  deps.onState('connecting');
-  void run();
+  void connect();
 
   return () => {
-    stopped = true;
-    cancelTimer();
-    controller.abort();
+    connection = nextConnection(connection, 'stopped');
+    cancelTimer?.();
+    leave?.();
   };
 }

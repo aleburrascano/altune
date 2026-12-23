@@ -1,5 +1,4 @@
 import type { ServerFrame } from '@features/download/core/frames';
-import type { StreamState } from '@features/download/core/stream';
 import { startEventStream } from '@features/download/shell/eventStream';
 import type { OpenStep } from '@testing/downloadFakes';
 import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
@@ -23,7 +22,7 @@ const HTTP_UNAVAILABLE = 503;
 
 interface Harness {
   readonly frames: ServerFrame[];
-  readonly states: StreamState[];
+  readonly states: ('live' | 'down')[];
   readonly clock: ReturnType<typeof fakeScheduler>;
   readonly wire: ReturnType<typeof fakeOpener>;
   readonly stop: () => void;
@@ -33,7 +32,7 @@ interface Harness {
 
 function start(...steps: readonly OpenStep[]): Harness {
   const frames: ServerFrame[] = [];
-  const states: StreamState[] = [];
+  const states: ('live' | 'down')[] = [];
   const clock = fakeScheduler();
   const wire = fakeOpener(...steps);
   const onFrameFails = { fail: false };
@@ -47,9 +46,8 @@ function start(...steps: readonly OpenStep[]): Harness {
       if (onFrameFails.fail) throw new Error('handler broke');
       frames.push(frame);
     },
-    onState: (state) => {
-      states.push(state);
-    },
+    onLive: () => states.push('live'),
+    onDown: () => states.push('down'),
     onEventsLost: () => undefined,
   });
   return { frames, states, clock, wire, stop, onFrameFails, warnings };
@@ -64,12 +62,12 @@ describe('startEventStream', () => {
   it('connects, goes live on the first bytes and hands over each frame', async () => {
     const harness = start({ kind: 'live' });
     await flushPromises();
-    expect(harness.states).toEqual(['connecting']);
+    expect(harness.states).toEqual([]);
 
     const frame = acquisitionStartedFrameFactory.build();
     await pushed(harness, 0, sseText(frame));
 
-    expect(harness.states).toEqual(['connecting', 'live']);
+    expect(harness.states).toEqual(['live']);
     expect(harness.frames).toEqual([frame]);
     expect(harness.wire.requests[0]?.lastEventId).toBe('');
   });
@@ -258,7 +256,7 @@ describe('startEventStream', () => {
     await flushPromises();
 
     expect(harness.frames).toEqual([]);
-    expect(harness.states).toEqual(['connecting']);
+    expect(harness.states).toEqual([]);
   });
 
   it('does not deliver a frame that arrives after it was stopped', async () => {

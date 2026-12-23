@@ -42,13 +42,13 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       ...deps,
       onFrame: session.frameArrived,
       onEventsLost: session.eventsLost,
-      onState: (state) => {
-        const isDown = state === 'down';
-        const parts = [session, store];
-        parts.forEach((part) => {
-          if (isDown) part.streamDown();
-          else part.streamLive();
-        });
+      onLive: () => {
+        session.streamLive();
+        store.streamLive();
+      },
+      onDown: () => {
+        session.streamDown();
+        store.streamDown();
       },
     });
     return () => {

@@ -1,5 +1,11 @@
 import { namedCases } from '@features/download/__tests__/sharedCases';
-import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
+import type { Connection, ConnectionEvent } from '@features/download/core/stream';
+import {
+  FIRST_CONNECTION,
+  nextConnection,
+  reconnectDelayMs,
+  retryAfterMs,
+} from '@features/download/core/stream';
 import { numberOf, textOrNull } from '@shared/apiClient';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -70,5 +76,21 @@ describe('retryAfterMs: the cases shared with the Swift app', () => {
     expect(retryAfterMs(textOrNull(test.header, 'header'), numberOf(test.nowMs, 'nowMs'))).toBe(
       numberOf(test.expectMs, 'expectMs'),
     );
+  });
+});
+
+describe('the state of the connection', () => {
+  it.each<[string, readonly ConnectionEvent[], Connection]>([
+    ['is live at the first bytes', ['heard'], { phase: 'live' }],
+    ['counts each failure in a row', ['broke', 'due', 'broke'], { phase: 'waiting', failures: 2 }],
+    ['opens again with that count', ['broke', 'due'], { phase: 'opening', failures: 1 }],
+    [
+      'counts afresh once it was live',
+      ['broke', 'due', 'heard', 'broke'],
+      { phase: 'waiting', failures: 1 },
+    ],
+    ['stays stopped whatever comes', ['stopped', 'heard', 'broke', 'due'], { phase: 'stopped' }],
+  ])('%s', (_what, events, expected) => {
+    expect(events.reduce(nextConnection, FIRST_CONNECTION)).toEqual(expected);
   });
 });
