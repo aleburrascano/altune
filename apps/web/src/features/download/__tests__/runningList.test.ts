@@ -4,6 +4,7 @@ import { holdSaveRequested } from '@shared/telemetry';
 import type { OpenStep } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
+  acquisitionFailedFrameFactory,
   acquisitionProgressFrameFactory,
   trackDeletedFrameFactory,
 } from '@testing/factories';
@@ -29,7 +30,19 @@ function reloaded(...steps: readonly OpenStep[]) {
     harness.wire.streams.at(-1)?.push(':ok\n\n');
     await flushPromises();
   }
-  return { ...harness, streamSpeaks };
+  async function comesBack(): Promise<void> {
+    harness.wire.streams.at(-1)?.end();
+    await flushPromises();
+    await pass(harness, RECONNECT_MS);
+    await streamSpeaks();
+  }
+  return { ...harness, streamSpeaks, comesBack };
+}
+
+function failureOf(trackId: string) {
+  return acquisitionFailedFrameFactory.build({
+    data: { track_id: trackId, reason: 'no_match_found' },
+  });
 }
 
 describe('the songs that already run when the stream opens', () => {
@@ -104,6 +117,48 @@ describe('the songs that already run when the stream opens', () => {
     await flushPromises();
 
     expect(phases(service)).toEqual({ 'track-2': 'finding' });
+  });
+
+  it('clears the failure of a song that was retried on another device', async () => {
+    const { service, script, receive, comesBack } = reloaded(LIVE);
+    await receive(failureOf('track-1'));
+    expect(phases(service)).toEqual({ 'track-1': 'failed' });
+    script.lists.push([FIRST_LIGHT]);
+
+    await comesBack();
+
+    expect(service.getState().items).toEqual([
+      {
+        trackId: 'track-1',
+        phase: 'finding',
+        title: 'First Light',
+        artist: 'Ada Artist',
+        error: null,
+      },
+    ]);
+  });
+
+  it('does not bring back a song that was dismissed', async () => {
+    const { service, script, receive, comesBack } = reloaded(LIVE);
+    await receive(failureOf('track-1'), failureOf('track-2'));
+    service.dismiss('track-1');
+    script.lists.push([FIRST_LIGHT, { ...FIRST_LIGHT, trackId: 'track-2' }]);
+
+    await comesBack();
+
+    expect(phases(service)).toEqual({ 'track-2': 'finding' });
+  });
+
+  it('keeps a failure that comes while the list is being read', async () => {
+    const answer = deferred<readonly ListedTrack[]>();
+    const { service, script, receive } = connected();
+    script.lists.push(answer.promise);
+    await receive(failureOf('track-1'));
+
+    answer.resolve([FIRST_LIGHT]);
+    await flushPromises();
+
+    expect(phases(service)).toEqual({ 'track-1': 'failed' });
   });
 
   it('takes no answer to an earlier question once it has asked again', async () => {

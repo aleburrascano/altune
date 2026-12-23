@@ -100,9 +100,14 @@ describe('where each song stands: the cases shared with the Swift app', () => {
 describe('a song the server lists as running', () => {
   const NAMES = { title: 'First Light', artist: 'Ada Artist' };
 
-  function listedAt(phase: InFlightPhase, state: LifecycleState): LifecycleState | null {
+  function listedAt(
+    phase: InFlightPhase,
+    state: LifecycleState,
+    shownWhenAsked = state,
+  ): LifecycleState | null {
     const tracks = [{ trackId: 't1', phase, names: NAMES }];
-    return nextLifecycle(state, { type: 'listed', tracks })?.state ?? null;
+    const event = { type: 'listed', tracks, shownWhenAsked } as const;
+    return nextLifecycle(state, event)?.state ?? null;
   }
 
   function shownAt(phase: Phase, names: TrackNames = NO_META, status?: 'ready'): LifecycleState {
@@ -139,11 +144,22 @@ describe('a song the server lists as running', () => {
     });
   });
 
+  it.each(IN_FLIGHT_PHASES)('runs at its step, %s, when its failure was shown before', (phase) => {
+    expect(rowIn(listedAt(phase, shownAt('failed')))).toEqual({ phase, ...NAMES });
+  });
+
+  it.each<[string, LifecycleState]>([
+    ['running', shownAt('finding')],
+    ['an earlier failure', shownAt('failed')],
+    ['not there', EMPTY_LIFECYCLE],
+  ])('stays failed when it was %s at the question', (_what, shownWhenAsked) => {
+    expect(listedAt('downloading', shownAt('failed'), shownWhenAsked)).toBeNull();
+  });
+
   it.each<[string, LifecycleState]>([
     ['further along, with its title', shownAt('finishing', NAMES)],
     ['completed', shownAt('finishing', NAMES, 'ready')],
     ['done', shownAt('done')],
-    ['failed', shownAt('failed')],
     ['waiting for its retry', shownAt('retrying')],
     ['ready and gone from the list', sharedState({ entries: {}, statuses: { t1: 'ready' } })],
     ['failed and gone from the list', sharedState({ entries: {}, statuses: { t1: 'failed' } })],
