@@ -71,8 +71,9 @@ struct LibraryPagingTests {
     @Test(
         "a look again rereads as many rows as are shown, at least 100 and at most 2000",
         arguments: [
-            (shown: nil, limit: 100), (shown: 40, limit: 100), (shown: 150, limit: 150),
-            (shown: 2000, limit: 2000), (shown: 2100, limit: 2000),
+            (shown: nil, limit: 100), (shown: 40, limit: 100), (shown: 99, limit: 100),
+            (shown: 100, limit: 100), (shown: 101, limit: 101), (shown: 150, limit: 150),
+            (shown: 2000, limit: 2000), (shown: 2001, limit: 2000), (shown: 2100, limit: 2000),
         ] as [(shown: Int?, limit: Int)]
     )
     func rereadSize(shown: Int?, limit: Int) {
@@ -81,13 +82,14 @@ struct LibraryPagingTests {
         #expect(LibraryPageRequest.rereading(page) == LibraryPageRequest(offset: 0, limit: limit))
     }
 
-    @Test("a library section shows at most 2000 rows, whatever the total")
-    func shownRowsAreBounded() {
-        let below = LibraryTrackPage(items: Self.tracks(1999), total: 5000)
-        let atBound = LibraryTrackPage(items: Self.tracks(2000), total: 5000)
+    @Test(
+        "the next page asks for 100 rows, then only what is left below 2000, and none at 2000",
+        arguments: [(1900, 100), (1901, 99), (1999, 1), (2000, nil)] as [(shown: Int, limit: Int?)]
+    )
+    func nextPageNearTheBound(shown: Int, limit: Int?) {
+        let page = LibraryTrackPage(items: Self.tracks(shown), total: 5000)
 
-        #expect(below.nextPage == LibraryPageRequest(offset: 1999, limit: 1))
-        #expect(atBound.nextPage == nil)
+        #expect(page.nextPage == limit.map { LibraryPageRequest(offset: shown, limit: $0) })
     }
 
     @Test(

@@ -294,6 +294,27 @@ struct UnreleasedListModelTests {
         #expect(rig.clock.pendingDeadlines.isEmpty)
     }
 
+    @Test("a pending list is asked again after exactly 10 seconds, not at 9.999")
+    func pendingPollIsTenSeconds() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+
+        rig.clock.advance(by: 9.999)
+        let waitingAt9999 = rig.clock.pendingDeadlines.count
+        let askedAt9999 = await unreleasedCalls()
+        rig.clock.advance(by: 0.001)
+        let waitingAt10 = rig.clock.pendingDeadlines.count
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        model.stop()
+
+        #expect(waitingAt9999 == 1)
+        #expect(askedAt9999 == [asked("")])
+        #expect(waitingAt10 == 0)
+        #expect(await unreleasedCalls() == [asked(""), asked("")])
+    }
+
     @Test("after 3 minutes of pending the person can check again, which starts the 3 minutes over")
     func pollBudget() async throws {
         let model = try await makeModel()
