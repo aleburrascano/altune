@@ -143,14 +143,31 @@ public struct CannedSearchServer: SearchServer {
             ? everything : everything.filter { request.kinds.contains($0.kind) }
         let start = min(request.offset, wanted.count)
         let end = min(start + request.limit, wanted.count)
+        let shown = Array(wanted[start..<end])
         return SearchPage(query: request.query.text) {
             $0.offset = start
             $0.hasMore = end < wanted.count
-            $0.topResult = request.kinds.isEmpty ? ScreenFixtures.artist : nil
-            $0.sections = request.kinds.isEmpty ? Self.sections : []
-            $0.results = Array(wanted[start..<end])
+            $0.results = shown
+            guard start == 0 else { return }
+            $0.topResult = request.kinds.isEmpty ? ScreenFixtures.artist : shown.first
+            $0.sections =
+                request.kinds.isEmpty ? Self.sections : Self.blended(wanted, top: shown.first)
         }
     }
+
+    private static func blended(_ wanted: [Hit], top: Hit?) -> [HitSection] {
+        let rest = wanted.filter { $0.identityKey != top?.identityKey }
+        let kinds = rest.map(\.kind).reduce(into: [HitKind]()) { kinds, kind in
+            if !kinds.contains(kind) { kinds.append(kind) }
+        }
+        return kinds.map { kind in
+            let items = rest.filter { $0.kind == kind }
+            let shown = Array(items.prefix(sectionCap))
+            return HitSection(kind: kind, hasMore: items.count > sectionCap, items: shown)
+        }
+    }
+
+    private static let sectionCap = 10
 
     package func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
         [

@@ -202,6 +202,27 @@ struct CannedSceneTests {
         #expect(page.sections.map(\.kind) == [.album, .track, .artist])
     }
 
+    @Test("a first page of chosen kinds has its first result on top and the rest in sections")
+    func firstPageOfKinds() async throws {
+        let page = try await ScreenFixtures.servers().search.search(
+            SearchRequest(query: "daft punk", limit: 20) { $0.kinds = [.album, .artist] })
+
+        #expect(page.topResult?.title == "Discovery")
+        #expect(page.sections.map(\.kind) == [.album, .artist])
+        #expect(
+            page.sections.map { $0.previewItems.map(\.title) }
+                == [["Random Access Memories"], ["Daft Punk"]])
+    }
+
+    @Test("a later page of the canned search has no top result and no sections")
+    func laterPage() async throws {
+        let page = try await ScreenFixtures.servers().search.search(
+            SearchRequest(query: "daft punk", limit: 2) { $0.offset = 2 })
+
+        #expect(page.topResult == nil)
+        #expect(page.sections.isEmpty)
+    }
+
     @Test("the paged album library shows the rest of its 150 songs once its 100th row appears")
     func pagedLibrary() async throws {
         let library = try await albumLibrary(.paged)
