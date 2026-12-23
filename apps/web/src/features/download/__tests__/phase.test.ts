@@ -39,7 +39,7 @@ describe('how full each of the three steps is drawn, in percent', () => {
     ['done', '100 100 100'],
     ['failed', '100 100 100'],
     ['retrying', '100 100 100'],
-  ])('%s', (phase, fills) => {
+  ])('%s is drawn as %s', (phase, fills) => {
     const drawn = IN_FLIGHT_PHASES.map((step) => stepFill(step, phase));
 
     expect(drawn.join(' ')).toBe(fills);
