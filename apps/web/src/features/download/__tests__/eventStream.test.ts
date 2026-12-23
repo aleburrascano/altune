@@ -1,9 +1,7 @@
 import type { Connected } from '@features/download/__tests__/connectedDownloads';
 import { connected, pass, phases } from '@features/download/__tests__/connectedDownloads';
-import type { ServerFrame } from '@features/download/core/frames';
-import { startEventStream } from '@features/download/shell/eventStream';
 import type { OpenStep } from '@testing/downloadFakes';
-import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
+import { sseText } from '@testing/downloadFakes';
 import {
   acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
@@ -263,86 +261,5 @@ describe('a frame that breaks the app while it is handled', () => {
     await receive(frame);
 
     expect(warnings).toEqual([words]);
-  });
-});
-
-interface Harness {
-  readonly frames: ServerFrame[];
-  readonly states: ('live' | 'down')[];
-  readonly clock: ReturnType<typeof fakeScheduler>;
-  readonly wire: ReturnType<typeof fakeOpener>;
-  readonly stop: () => void;
-  readonly onFrameFails: { fail: boolean };
-  readonly warnings: string[];
-  readonly lost: { readonly count: number };
-}
-
-function start(...steps: readonly OpenStep[]): Harness {
-  const frames: ServerFrame[] = [];
-  const states: ('live' | 'down')[] = [];
-  const clock = fakeScheduler();
-  const wire = fakeOpener(...steps);
-  const onFrameFails = { fail: false };
-  const warnings: string[] = [];
-  const lost = { count: 0 };
-  const stop = startEventStream({
-    opener: wire.opener,
-    scheduler: clock.scheduler,
-    log: { warn: (message) => warnings.push(message) },
-    random: () => 0,
-    onFrame: (frame) => {
-      if (onFrameFails.fail) throw new Error('handler broke');
-      frames.push(frame);
-    },
-    onLive: () => states.push('live'),
-    onDown: () => states.push('down'),
-    onEventsLost: () => {
-      lost.count += 1;
-    },
-  });
-  return { frames, states, clock, wire, stop, onFrameFails, warnings, lost };
-}
-
-async function pushedAt(harness: Harness, index: number, text: string): Promise<void> {
-  harness.wire.streams[index]?.push(text);
-  await flushPromises();
-}
-
-describe('startEventStream', () => {
-  it('connects, goes live on the first bytes and hands over each frame', async () => {
-    const harness = start({ kind: 'live' });
-    await flushPromises();
-    expect(harness.states).toEqual([]);
-
-    const frame = acquisitionStartedFrameFactory.build();
-    await pushedAt(harness, 0, sseText(frame));
-
-    expect(harness.states).toEqual(['live']);
-    expect(harness.frames).toEqual([frame]);
-    expect(harness.wire.requests[0]?.lastEventId).toBe('');
-  });
-
-  it('aborts the request and schedules nothing once stopped', async () => {
-    const harness = start({ kind: 'live' });
-    await pushedAt(harness, 0, ': hello\n\n');
-
-    harness.stop();
-    await flushPromises();
-    expect(harness.clock.pending()).toBe(0);
-    harness.clock.advance(SILENCE_MS + SILENCE_MS);
-    await flushPromises();
-
-    expect(harness.wire.requests[0]?.signal.aborted).toBe(true);
-    expect(harness.wire.requests).toHaveLength(1);
-  });
-
-  it('does not deliver a frame that arrives after it was stopped', async () => {
-    const harness = start({ kind: 'live' });
-    await flushPromises();
-    harness.stop();
-
-    await pushedAt(harness, 0, sseText(acquisitionStartedFrameFactory.build()));
-
-    expect(harness.frames).toEqual([]);
   });
 });

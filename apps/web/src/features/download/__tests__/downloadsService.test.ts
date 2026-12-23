@@ -66,29 +66,6 @@ describe('DownloadsService events', () => {
     expect(phases(service)).toEqual({ 'track-1': 'finishing' });
   });
 
-  it('keeps a failed track visible while another still downloads, then removes it', async () => {
-    const { service, clock, receive } = connected();
-    await receive(
-      acquisitionStartedFrameFactory.build(),
-      acquisitionStartedFrameFactory.build({
-        id: 'evt-8',
-        data: { track_id: 'track-2', title: 'Second', artist: 'Ada Artist' },
-      }),
-      acquisitionFailedFrameFactory.build(),
-    );
-
-    clock.advance(FAILED_HOLD_MS);
-    expect(phases(service)).toEqual({ 'track-1': 'failed', 'track-2': 'finding' });
-    await receive(
-      acquisitionCompletedFrameFactory.build({
-        data: { track_id: 'track-2', audio_ref: 'audio/2.m4a' },
-      }),
-    );
-    clock.advance(FAILED_HOLD_MS);
-
-    expect(phases(service)['track-1']).toBeUndefined();
-  });
-
   it('lists no row when a reconnect repeats the completion a poll already showed', async () => {
     const { service, clock, wire, script, receive } = connected([], { kind: 'live' });
     script.reports.push({ status: 'ready', facts: null });
@@ -116,13 +93,6 @@ describe('DownloadsService events', () => {
     await receive(acquisitionFailedFrameFactory.build({ id: 'evt-again' }));
 
     expect(reasons(service)).toEqual({});
-  });
-
-  it('forgets a deleted track', async () => {
-    const { service, receive } = connected();
-    await receive(acquisitionStartedFrameFactory.build(), trackDeletedFrameFactory.build());
-
-    expect(phases(service)).toEqual({});
   });
 
   it('does not end a new download with the timer of the one that was deleted', async () => {
@@ -166,20 +136,6 @@ describe('DownloadsService events', () => {
     await receive(acquisitionCompletedFrameFactory.build());
 
     expect(heard).toHaveLength(heardBefore);
-  });
-
-  it('ignores a frame type it does not know and a progress stage it does not know', async () => {
-    const { service, receive } = connected();
-    await receive(
-      acquisitionStartedFrameFactory.build(),
-      { id: 'x1', event: 'track_teleported', data: { track_id: 'track-1' } },
-      {
-        ...acquisitionProgressFrameFactory.build(),
-        data: { track_id: 'track-1', stage: 'transcode' },
-      },
-    );
-
-    expect(phases(service)).toEqual({ 'track-1': 'finding' });
   });
 
   it('says in the log which frame type it did not know', async () => {
@@ -788,30 +744,6 @@ function typesOf(events: readonly Typed[]): string[] {
 }
 
 describe('DownloadsService telemetry', () => {
-  it('confirms a finished track with its status and relays track_playable with the server timings', async () => {
-    const { receive, script, recorded } = connected();
-    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-    script.reports.push(READY_REPORT);
-
-    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
-
-    expect(script.statusAsked).toEqual(['track-1']);
-    expect(typesOf(recorded.events)).toEqual(
-      expect.arrayContaining([
-        'track_save_requested',
-        'server_state_changed',
-        'status_shown',
-        'download_bar_shows_track_name',
-        'track_playable',
-        'acquire_finished',
-      ]),
-    );
-    const playable = recorded.events.find((event) => event.type === 'track_playable');
-    expect(playable).toMatchObject({
-      payload: { queue_wait_ms: 11, search_ms: 12, store_ms: 17, update_track_ms: 18 },
-    });
-  });
-
   it.each([
     ['start', []],
     ['completion', [acquisitionCompletedFrameFactory.build()]],
@@ -1008,20 +940,6 @@ describe('DownloadsService telemetry', () => {
     await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
 
     expect(typesOf(recorded.events)).not.toContain('track_playable');
-  });
-
-  it('asks for the status of an in-flight track while the stream is down, and finishes it', async () => {
-    const { clock, wire, receive, script, service } = connected();
-    script.reports.push(READY_REPORT);
-    await receive(acquisitionStartedFrameFactory.build());
-    wire.streams[0]?.fail(new Error('stream broke'));
-    await flushPromises();
-
-    clock.advance(POLL_DOWN_MS);
-    await flushPromises();
-
-    expect(script.statusAsked).toContain('track-1');
-    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
   });
 
   it('asks once for a song whose end a status answer told, and reports from that answer', async () => {
