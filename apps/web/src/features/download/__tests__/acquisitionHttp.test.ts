@@ -2,7 +2,7 @@ import { createHttpAcquisitionPort } from '@features/download';
 import type { RetryRefusal } from '@features/download/core/retry';
 import type { ApiFetch } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
-import { ContractError } from '@shared/failure';
+import { ContractError, failureKindOf } from '@shared/failure';
 import { trackStatusFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
@@ -255,6 +255,17 @@ describe('createHttpAcquisitionPort retry', () => {
     const outcome = await portOver(wire.fetch).retry('track-1');
 
     expect(outcome).toEqual({ kind: 'refused', refusal: 'offline' });
+  });
+
+  it('rejects a status request the server never answers, so the song can be asked about again', async () => {
+    vi.useFakeTimers();
+    const answer = portOver(silentFetch)
+      .status('track-1')
+      .catch((error: unknown) => failureKindOf(error));
+
+    await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
+
+    expect(await answer).toBe('timeout');
   });
 
   it('refuses as timeout when the server never answers, and can be asked again', async () => {

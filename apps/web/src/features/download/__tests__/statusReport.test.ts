@@ -27,6 +27,8 @@ describe('how a download ended, from its status and the event that announced it'
     ['unknown', 'failed', 'failed'],
     ['pending', 'completed', null],
     ['pending', 'failed', null],
+    ['missing', 'completed', 'completed'],
+    ['missing', 'failed', 'failed'],
   ])('the status %s after the event %s means %s', (status, announced, outcome) => {
     expect(outcomeOf({ status, failureReason: null, facts: null }, announced)).toBe(outcome);
   });

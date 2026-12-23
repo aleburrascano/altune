@@ -750,6 +750,42 @@ describe('DownloadsService retry', () => {
     expect(results[0]).toBe(results[1]);
   });
 
+  it('gives each of two waiting retries its own answer when the first is refused', async () => {
+    const [first, second] = [deferred<RetryOutcome>(), deferred<RetryOutcome>()];
+    const { service, receive } = connected([first.promise, second.promise]);
+    await receive(
+      failedTrack,
+      acquisitionFailedFrameFactory.build({
+        id: 'evt-2',
+        data: { track_id: 'track-2', reason: 'no_match_found' },
+      }),
+    );
+
+    const refused = service.retry('track-1');
+    const accepted = service.retry('track-2');
+    first.resolve({ kind: 'refused', refusal: 'server' });
+    await refused;
+    expect(phases(service)).toEqual({ 'track-1': 'failed', 'track-2': 'retrying' });
+    second.resolve({ kind: 'started' });
+    await accepted;
+
+    expect(phases(service)).toEqual({ 'track-1': 'failed', 'track-2': 'finding' });
+  });
+
+  it('does not refresh the library when the server refuses', async () => {
+    const { service, clock, refreshes, receive } = connected([
+      { kind: 'refused', refusal: 'cooling-down' },
+    ]);
+    await receive(acquisitionStartedFrameFactory.build(), failedTrack);
+    clock.advance(REFRESH_MS);
+    expect(refreshes.count).toBe(ONE_CALL);
+
+    await service.retry('track-1');
+    clock.advance(REFRESH_MS);
+
+    expect(refreshes.count).toBe(ONE_CALL);
+  });
+
   it('can retry again after a refusal', async () => {
     const { service, script, receive } = connected([
       { kind: 'refused', refusal: 'rate-limited' },
@@ -939,6 +975,31 @@ describe('DownloadsService telemetry', () => {
     expect(finishesOf(recorded)).toMatchObject([{ payload: { playable: true, failed: false } }]);
   });
 
+  it('ends the newest retry when an older one is still running by a slow answer', async () => {
+    const slow = deferred<TrackStatusReport>();
+    const { service, receive, script, recorded } = connected([
+      { kind: 'started' },
+      { kind: 'started' },
+    ]);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    tapRetry(recorded);
+    await service.retry('track-1');
+    script.reports.push(slow.promise, READY_REPORT);
+    await receive(acquisitionFailedFrameFactory.build());
+    tapRetry(recorded);
+    await service.retry('track-1');
+    const taps = recorded.events.filter((event) => event.type === 'retry_tapped');
+
+    slow.resolve(PENDING_REPORT);
+    await flushPromises();
+    await receive(acquisitionCompletedFrameFactory.build());
+
+    expect(taps).toHaveLength(FIRST_AND_SECOND);
+    expect(finishesOf(recorded).map((event) => event.correlation_id)).toEqual([
+      taps.at(-1)?.correlation_id,
+    ]);
+  });
+
   it('still reports the finish from the frame when the status call fails', async () => {
     const { receive, script, recorded } = connected();
     recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
@@ -1012,19 +1073,26 @@ describe('a retry that breaks on a bug', () => {
     expect(service.getState().items).toMatchObject([{ phase: 'finding' }]);
   });
 
-  it('changes nothing for the next account when it breaks after sign-out', async () => {
-    const reply = deferred<Error>();
-    const { service, stop, receive } = connected([
-      reply.promise.then((error) => Promise.reject(error)),
-    ]);
+  it('leaves the retry of the next account waiting when the one before breaks after sign-out', async () => {
+    const [old, next] = [deferred<Error>(), deferred<RetryOutcome>()];
+    const { service, stop, receive } = connected(
+      [old.promise.then((error) => Promise.reject(error)), next.promise],
+      { kind: 'live' },
+    );
     await receive(...FAILED_DOWNLOAD);
     const sent = service.retry('track-1');
     stop();
+    service.connect();
+    await receive(...FAILED_DOWNLOAD);
+    const waiting = service.retry('track-1');
 
-    reply.resolve(new RangeError('a bug'));
+    old.resolve(new RangeError('a bug'));
     await sent;
 
-    expect(service.getState().items).toEqual([]);
+    expect(phases(service)).toEqual({ 'track-1': 'retrying' });
+    next.resolve({ kind: 'started' });
+    await waiting;
+    expect(phases(service)).toEqual({ 'track-1': 'finding' });
   });
 });
 
