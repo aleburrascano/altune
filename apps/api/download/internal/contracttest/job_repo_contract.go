@@ -667,6 +667,33 @@ func contractAnUpgradeClaimReadsTheStreak(t *testing.T, q JobQueueUnderTest) {
 	wantFaultStreak(t, again, 1, "an upgrade counts its faults too")
 }
 
+func pendingDepth(t *testing.T, q JobQueueUnderTest) int {
+	t.Helper()
+	pending, _, err := q.PendingDepth(context.Background())
+	if err != nil {
+		t.Fatalf("PendingDepth: %v", err)
+	}
+	return pending
+}
+
+func contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	before := pendingDepth(t, q)
+	failed, ready := enqueued(t, q, contractIDs.NewUserId()), enqueued(t, q, contractIDs.NewUserId())
+	replacing := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, replacing)
+	if err := q.Enqueue(ctx, replacing, core.JobKindReplace, 0); err != nil {
+		t.Fatalf("Enqueue replace: %v", err)
+	}
+
+	q.MarkFailed(t, failed)
+	q.MarkReady(t, ready)
+
+	if got := pendingDepth(t, q) - before; got != 1 {
+		t.Errorf("PendingDepth grew by %d, want 1: only the replace can be claimed, not the acquires of a failed and a ready track", got)
+	}
+}
+
 var contractCases = []struct {
 	name string
 	run  func(t *testing.T, q JobQueueUnderTest)
@@ -717,6 +744,7 @@ var contractCases = []struct {
 	{"a release for an unknown cause is refused and leaves the streak alone", contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone},
 	{"a release for an unknown cause under a lost claim is refused for its cause", contractAReleaseForAnUnknownCauseUnderALostClaimIsRefusedForItsCause},
 	{"an upgrade claim reads the streak", contractAnUpgradeClaimReadsTheStreak},
+	{"pending depth counts only the jobs a worker could claim", contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim},
 }
 
 func JobQueueContract(t *testing.T, newQueue func(t *testing.T) JobQueueUnderTest) {

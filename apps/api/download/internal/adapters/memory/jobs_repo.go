@@ -284,8 +284,8 @@ func (q *Queue) PendingDepth(_ context.Context) (int, time.Duration, error) {
 	now := q.now()
 	pending := 0
 	var oldest time.Time
-	for _, j := range q.jobs {
-		if j.kind == core.JobKindUpgrade || (j.leased && now.Before(j.leaseUntil)) {
+	for trackID, j := range q.jobs {
+		if !q.isClaimableUserJob(trackID, j) || q.leaseIsLive(j) {
 			continue
 		}
 		pending++
