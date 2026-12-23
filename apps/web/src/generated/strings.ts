@@ -978,7 +978,9 @@ export const strings = {
       },
       more: {
         status: (a: DownloadListMoreStatusArgs) =>
-          `Showing ${a.count} downloads. The rest appear as these finish.`,
+          a.count === 1
+            ? `Showing ${a.count} download. The rest appear as it finishes.`
+            : `Showing ${a.count} downloads. The rest appear as these finish.`,
       },
       title: 'Downloads',
     },

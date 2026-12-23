@@ -1,4 +1,5 @@
 import type { LifecycleState, ListedTrack } from '@features/download/core/lifecycle';
+import { afterEnd, partListOf } from '@features/download/core/partList';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 
@@ -13,47 +14,44 @@ interface RunningListDeps {
 interface RunningList {
   readonly ask: () => void;
   readonly trackDeleted: (trackId: string) => void;
-  readonly trackEnded: () => void;
+  readonly trackEnding: () => void;
 }
 
 interface Question {
+  readonly shownWhenAsked: LifecycleState;
   readonly deleted: Set<string>;
-  hasMissedAnEnd: boolean;
+  endedSince: number;
 }
 
 export function createRunningList(deps: RunningListDeps): RunningList {
   const { store, acquisition, log, isOver, onListed } = deps;
   let open: Question | null = null;
-  let hasMore = false;
+
+  function askSince(shownWhenAsked: LifecycleState): void {
+    open = { shownWhenAsked, deleted: new Set(), endedSince: 0 };
+    void read(open);
+  }
 
   function ask(): void {
-    open = { deleted: new Set(), hasMissedAnEnd: false };
-    void read(open);
+    askSince(store.getState());
   }
 
   async function read(question: Question): Promise<void> {
     function isOutdated(): boolean {
       return isOver() || question !== open;
     }
-    const shownWhenAsked = store.getState();
     try {
-      const answer = await acquisition.running();
+      const { tracks, hasMore } = await acquisition.running();
       if (isOutdated()) return;
-      hasMore = answer.hasMore;
-      const kept = answer.tracks.filter(({ trackId }) => !question.deleted.has(trackId));
-      onListed(kept, shownWhenAsked);
-      store.setHasMore(hasMore);
+      const kept = tracks.filter(({ trackId }) => !question.deleted.has(trackId));
+      onListed(kept, question.shownWhenAsked);
+      store.setPartList(hasMore ? partListOf(tracks.length, question.endedSince) : null);
     } catch (error) {
       if (!isOutdated()) log.warn('[download] reading the running downloads failed', error);
     }
     if (isOutdated()) return;
     open = null;
-    if (question.hasMissedAnEnd) trackEnded();
-  }
-
-  function trackEnded(): void {
-    if (open !== null) open.hasMissedAnEnd = true;
-    else if (hasMore) ask();
+    if (question.endedSince > 0 && store.getPartList() !== null) askSince(question.shownWhenAsked);
   }
 
   return {
@@ -61,6 +59,11 @@ export function createRunningList(deps: RunningListDeps): RunningList {
     trackDeleted: (trackId) => {
       open?.deleted.add(trackId);
     },
-    trackEnded,
+    trackEnding: () => {
+      const part = store.getPartList();
+      store.setPartList(afterEnd(part));
+      if (open !== null) open.endedSince += 1;
+      else if (part !== null) ask();
+    },
   };
 }

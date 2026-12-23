@@ -1,6 +1,7 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { LifecycleState, Row, TrackNames } from '@features/download/core/lifecycle';
 import { rowsOf } from '@features/download/core/lifecycle';
+import type { Unlisted } from '@features/download/core/partList';
 import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { isRunning } from '@features/download/core/phase';
 import type { RowRefusal } from '@features/download/core/retry';
@@ -78,14 +79,14 @@ export function shownState(
   items: readonly ShownDownload[],
   isCutOff: boolean,
   now: number,
-  hasMore = false,
+  unlisted: Unlisted = 'none',
 ): DownloadsState {
   const isAnyRunning = items.some((item) => isRunning(item.phase));
   return {
     items,
     interrupted: isCutOff && isAnyRunning,
-    hasMore: hasMore && isAnyRunning,
-    hasUnshown: hasMore && isAnyRunning,
+    hasMore: unlisted !== 'none' && isAnyRunning,
+    hasUnshown: unlisted === 'unshown' && isAnyRunning,
     now,
   };
 }

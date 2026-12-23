@@ -5,6 +5,8 @@ import type {
   TimerCommand,
 } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, holdMs, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
+import type { PartList } from '@features/download/core/partList';
+import { unlistedOf } from '@features/download/core/partList';
 import type { DownloadsState, ShownDownload } from '@features/download/core/shownDownloads';
 import { shownDownloads, shownState } from '@features/download/core/shownDownloads';
 import type { DownloadLog } from '@features/download/ports/downloadPorts';
@@ -19,7 +21,8 @@ export interface DownloadsStore {
   readonly subscribe: (listener: () => void) => () => void;
   readonly send: (event: LifecycleEvent) => boolean;
   readonly setCutOff: (isCutOff: boolean) => void;
-  readonly setHasMore: (hasMore: boolean) => void;
+  readonly getPartList: () => PartList | null;
+  readonly setPartList: (part: PartList | null) => void;
   readonly signOut: () => void;
 }
 
@@ -32,7 +35,7 @@ interface DownloadsStoreDeps {
 export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps): DownloadsStore {
   let state = EMPTY_LIFECYCLE;
   let isCutOff = false;
-  let hasMore = false;
+  let partList: PartList | null = null;
   let shown = shownState([], isCutOff, now());
   const listeners = createListeners(log);
   const life = startLifetime(scheduler);
@@ -44,7 +47,7 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
   });
 
   function publish(items: readonly ShownDownload[]): void {
-    shown = shownState(items, isCutOff, now(), hasMore);
+    shown = shownState(items, isCutOff, now(), unlistedOf(state, partList));
     countdown.follow(shown);
     listeners.tellAll();
   }
@@ -86,9 +89,9 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
     publish(shown.items);
   }
 
-  function setHasMore(next: boolean): void {
-    if (next === hasMore) return;
-    hasMore = next;
+  function setPartList(next: PartList | null): void {
+    if (next === partList) return;
+    partList = next;
     publish(shown.items);
   }
 
@@ -98,11 +101,12 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
     subscribe: listeners.subscribe,
     send,
     setCutOff,
-    setHasMore,
+    getPartList: () => partList,
+    setPartList,
     signOut: () => {
       listeners.whileSigningOut(() => {
         isCutOff = false;
-        hasMore = false;
+        partList = null;
         send({ type: 'signedOut' });
       });
     },

@@ -16,7 +16,8 @@
     "why": "The web downloads list shows its title and the rows alone"
   },
   "download.list.more.status": {
-    "text": "Showing {count} downloads. The rest appear as these finish.",
+    "one": "Showing {count} download. The rest appear as it finishes.",
+    "other": "Showing {count} downloads. The rest appear as these finish.",
     "args": {
       "count": "int"
     },
