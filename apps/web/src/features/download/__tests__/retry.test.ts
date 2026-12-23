@@ -9,6 +9,7 @@ const UNAUTHORIZED = 401;
 const CONFLICT = 409;
 const TEAPOT = 418;
 const TOO_MANY = 429;
+const SERVER_ERROR = 500;
 const UNAVAILABLE = 503;
 
 describe('why the server refused a retry', () => {
@@ -19,6 +20,7 @@ describe('why the server refused a retry', () => {
     [CONFLICT, 'acquisition.job_in_flight', 'already-running'],
     [TOO_MANY, 'acquisition.cooldown_active', 'cooling-down'],
     [TOO_MANY, 'acquisition.rate_limited', 'rate-limited'],
+    [TOO_MANY, 'download.rate_limited', 'rate-limited'],
     [UNAVAILABLE, 'acquisition.shutting_down', 'paused'],
     [UNAVAILABLE, 'acquisition.paused', 'paused'],
     [UNAVAILABLE, 'service.unavailable', 'unavailable'],
@@ -26,23 +28,23 @@ describe('why the server refused a retry', () => {
     expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
   });
 
-  it.each<[number, string, RetryRefusal]>([
-    [CONFLICT, 'download.retry_not_failed', 'not-failed'],
-    [CONFLICT, 'download.job_in_flight', 'already-running'],
-    [CONFLICT, 'download.cooldown_active', 'cooling-down'],
-    [TOO_MANY, 'download.rate_limited', 'rate-limited'],
-    [CONFLICT, 'auth.throttled', 'rate-limited'],
-    [CONFLICT, 'download.shutting_down', 'paused'],
-    [CONFLICT, 'download.paused', 'paused'],
-    [CONFLICT, 'auth.unavailable', 'unavailable'],
-  ])('reads %i %s, which another route sends, as %s', (status, code, refusal) => {
-    expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
+  it.each<[string, RetryRefusal]>([
+    ['download.retry_not_failed', 'not-failed'],
+    ['download.job_in_flight', 'already-running'],
+    ['download.cooldown_active', 'cooling-down'],
+    ['auth.throttled', 'rate-limited'],
+    ['download.shutting_down', 'paused'],
+    ['download.paused', 'paused'],
+    ['auth.unavailable', 'unavailable'],
+  ])('reads the code %s as %s, whatever the status is', (code, refusal) => {
+    expect(refusalOf(new ApiError(TEAPOT, 'x', code))).toBe(refusal);
   });
 
   it.each<[number, RetryRefusal]>([
     [UNAUTHORIZED, 'signed-out'],
     [NOT_FOUND, 'not-found'],
     [TOO_MANY, 'rate-limited'],
+    [SERVER_ERROR, 'server'],
     [UNAVAILABLE, 'server'],
     [TEAPOT, 'server'],
   ])('reads a bare %i, with no code, as %s', (status, refusal) => {
