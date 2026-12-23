@@ -729,6 +729,21 @@ func contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady
 	}
 }
 
+func contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	earlier := enqueued(t, q, userID)
+	owner := claim(t, q)
+	later := enqueued(t, q, userID)
+
+	if err := q.Settle(context.Background(), earlier, owner.ClaimNumber); err != nil {
+		t.Fatalf("Settle: %v", err)
+	}
+
+	if next := claim(t, q); next.TrackID != earlier {
+		t.Errorf("Claim after the settle = track %s, want the earlier job %s ahead of the later %s", next.TrackID, earlier, later)
+	}
+}
+
 var contractCases = []struct {
 	name string
 	run  func(t *testing.T, q JobQueueUnderTest)
@@ -782,6 +797,7 @@ var contractCases = []struct {
 	{"pending depth counts only the jobs a worker could claim", contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim},
 	{"an upgrade of a track that is not ready is refused and changes nothing", contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing},
 	{"an upgrade already queued is accepted again after its track stopped being ready", contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady},
+	{"a settled job of a track still pending keeps its place ahead of later jobs", contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs},
 }
 
 func JobQueueContract(t *testing.T, newQueue func(t *testing.T) JobQueueUnderTest) {

@@ -415,9 +415,6 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.
 		delete(q.jobs, trackID)
 		return nil
 	}
-	if !j.reenqueued {
-		j.availableAt = q.now()
-	}
 	j.leased = false
 	j.reenqueued = false
 	j.faultStreak = 0
