@@ -22,10 +22,6 @@ public final class WrongAlbumModel {
         self.eventID = eventID
     }
 
-    public func isOffered(for hit: Hit) -> Bool {
-        WrongAlbumReport.isOffered(for: hit)
-    }
-
     public var isSending: Bool {
         state.isSending
     }

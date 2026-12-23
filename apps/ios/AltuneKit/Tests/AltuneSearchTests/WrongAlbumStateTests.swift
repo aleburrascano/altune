@@ -18,8 +18,8 @@ struct WrongAlbumStateTests {
 
     @Test("a report is offered for a hit with an album, not one without")
     func offered() {
-        #expect(WrongAlbumReport.isOffered(for: Fixture.track("t1")))
-        #expect(!WrongAlbumReport.isOffered(for: Fixture.artist("r1")))
+        #expect(Fixture.track("t1").offersWrongAlbumReport)
+        #expect(!Fixture.artist("r1").offersWrongAlbumReport)
     }
 
     @Test(

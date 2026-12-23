@@ -176,8 +176,8 @@ struct WrongAlbumModelTests {
         let (model, hit) = try await page()
         let single = Hit(kind: .track, title: "Single", sources: [Fixture.source("s1")])
 
-        #expect(model.wrongAlbum.isOffered(for: hit))
-        #expect(!model.wrongAlbum.isOffered(for: single))
+        #expect(hit.offersWrongAlbumReport)
+        #expect(!single.offersWrongAlbumReport)
         #expect(model.wrongAlbum.actionText == "Wrong album?")
         #expect(model.wrongAlbum.canReport)
     }

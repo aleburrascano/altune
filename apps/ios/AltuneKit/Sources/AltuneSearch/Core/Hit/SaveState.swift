@@ -114,7 +114,7 @@ extension Sequence where Element == Hit {
 }
 
 extension Hit {
-    package var isRetry: Bool {
+    public var isRetry: Bool {
         saveState == .failed && ownership != nil
     }
 }

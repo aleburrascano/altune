@@ -11,7 +11,7 @@ struct AddHitButton<Label: View>: View {
     @Environment(\.searchEvents) private var searchEvents
 
     var body: some View {
-        if actions.isRetry(hit) {
+        if hit.isRetry {
             ActionButton(.discoverResultRetry) {
                 SaveTaps.retry(hit, actions: actions)
             } label: {

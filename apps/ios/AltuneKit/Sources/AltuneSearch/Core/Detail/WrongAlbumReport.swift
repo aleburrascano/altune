@@ -8,10 +8,6 @@ package struct WrongAlbumReport: Equatable, Sendable {
     package let externalID: ExternalID?
     package let resultSignature: ResultSignature?
 
-    package static func isOffered(for hit: Hit) -> Bool {
-        hit.album != nil
-    }
-
     package init(eventID: EventID, occurredAt: Date, hit: Hit) {
         self.eventID = eventID
         self.occurredAt = occurredAt
@@ -19,5 +15,11 @@ package struct WrongAlbumReport: Equatable, Sendable {
         provider = hit.sources.first?.provider.name
         externalID = hit.sources.first?.externalID
         resultSignature = hit.resultSignature
+    }
+}
+
+extension Hit {
+    public var offersWrongAlbumReport: Bool {
+        album != nil
     }
 }

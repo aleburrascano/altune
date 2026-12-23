@@ -265,6 +265,5 @@ struct SearchSignalsTests {
         #expect(seen.retried == ["u9"])
         #expect(seen.created.isEmpty)
         #expect(seen.rowsShown.isEmpty)
-        #expect(rows.isRetry(hit))
     }
 }

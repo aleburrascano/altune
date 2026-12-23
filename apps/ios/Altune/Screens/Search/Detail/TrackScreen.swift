@@ -72,7 +72,7 @@ private struct TrackBody: View {
                 actions: model.rows,
                 retryAction: .trackDetailListRetry,
                 settles: .relatedTracks,
-                onRetry: { Task { await model.related.load() } }
+                onRetry: { Task { await model.retryRelated() } }
             )
         }
     }
@@ -83,7 +83,7 @@ private struct WrongAlbumButton: View {
     let model: WrongAlbumModel
 
     var body: some View {
-        if model.isOffered(for: hit) {
+        if hit.offersWrongAlbumReport {
             VStack(spacing: Tokens.Spacing.sm) {
                 ActionButton(.artistDetailWrongAlbumReport) {
                     Task { await model.report(hit) }

@@ -109,7 +109,7 @@ public final class RowActions {
 
     private func send(_ hit: Hit, key: SaveKey, _ writing: Writing) async -> SaveSent {
         do throws(RequestFailure) {
-            if isRetry(hit), let ownership = hit.ownership {
+            if hit.isRetry, let ownership = hit.ownership {
                 signals.retryRequested(ownership.trackID)
                 errors.set(
                     .save(key),
@@ -173,10 +173,6 @@ public final class RowActions {
 
     func rowsRead(_ list: UnreleasedList, asked: ReadAsked) {
         rowsRead(unreleased: list.items, asked: asked)
-    }
-
-    public func isRetry(_ hit: Hit) -> Bool {
-        hit.isRetry
     }
 
     public var originSearchID: SearchID? {
