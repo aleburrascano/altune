@@ -98,28 +98,30 @@ func TestJudge_AnOtherVersionWithNoLengthToHoldItToIsRefused(t *testing.T) {
 	}
 }
 
-func TestJudge_TheStandingCarriesTheScoredConfidence(t *testing.T) {
-	file := fetchedFile(matching.VerdictUnknown, radioEdit, 200, 201)
-	file.Evidence.Channel = matching.ChannelOfficial
+func TestJudge_AFileFromAnOfficialChannelStandsAboveTheSameFileFromAnyOther(t *testing.T) {
+	official := fetchedFile(matching.VerdictUnknown, radioEdit, 200, 201)
+	official.Evidence.Channel = matching.ChannelOfficial
+	other := fetchedFile(matching.VerdictUnknown, radioEdit, 200, 201)
 
-	got := attempts.Judge(file)
+	fromOfficial, fromOther := attempts.Judge(official).Standing, attempts.Judge(other).Standing
 
-	if want := matching.ScoreConfidence(file.Evidence, 200); got.Standing.Confidence != want {
-		t.Errorf("confidence = %v, want the scored %v", got.Standing.Confidence, want)
+	if !fromOfficial.Beats(fromOther) || fromOfficial.Confidence <= fromOther.Confidence {
+		t.Errorf("official channel stands at %+v, any other at %+v, want the official one higher", fromOfficial, fromOther)
 	}
 }
 
 func TestJudge_TheLengthBonusIsMeasuredAgainstTheExpectedLengthNotTheProbedOne(t *testing.T) {
-	file := fetchedFile(matching.VerdictUnknown, nil, 300, 322)
+	twentyTwoOff := fetchedFile(matching.VerdictUnknown, nil, 300, 322)
+	farOff := fetchedFile(matching.VerdictUnknown, nil, 300, 400)
+	withinSevenPercent := fetchedFile(matching.VerdictUnknown, nil, 300, 321)
 
-	got := attempts.Judge(file)
+	got, none, bonus := attempts.Judge(twentyTwoOff).Standing, attempts.Judge(farOff).Standing, attempts.Judge(withinSevenPercent).Standing
 
-	expected, probed := matching.ScoreConfidence(file.Evidence, 300), matching.ScoreConfidence(file.Evidence, 322)
-	if expected == probed {
-		t.Fatalf("the scores against 300 s and 322 s are both %v, so the test cannot tell them apart", expected)
+	if got.Confidence != none.Confidence {
+		t.Errorf("22 s off a 300 s song scores %v, want %v as a file 100 s off: 7%% of the expected 300 s is 21 s, while 7%% of the probed 322 s would let it in", got.Confidence, none.Confidence)
 	}
-	if got.Standing.Confidence != expected {
-		t.Errorf("confidence = %v, want %v scored against the expected 300 s, not %v against the probed 322 s", got.Standing.Confidence, expected, probed)
+	if bonus.Confidence <= none.Confidence {
+		t.Errorf("21 s off a 300 s song scores %v, want above the %v of a file 100 s off: it is within 7%% of 300 s", bonus.Confidence, none.Confidence)
 	}
 }
 

@@ -474,6 +474,9 @@ func (r *burstLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId
 
 func (r *burstLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	r.enter()
+	if r.tracks != nil {
+		return errtest.Surface(r.tracks.Complete(ctx, claim, c))
+	}
 	return r.emptyLedger.Complete(ctx, claim, c)
 }
 
@@ -585,12 +588,22 @@ func readyBlindingLights(userId ids.UserId, audioRef core.AudioRef) memory.Ledge
 	return track
 }
 
-const keptRef core.AudioRef = "u/the weeknd/after hours/blinding lights.mp3"
-
-func keptTrack(ledger *memory.Ledger, userId ids.UserId) ids.TrackId {
-	track := readyBlindingLights(userId, keptRef)
+func fetchableTrack(ledger *memory.Ledger, userId ids.UserId) ids.TrackId {
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Fell In Love", Artist: "Lil Tecca"})
+	track.CatalogDuration = music.KnownTrackLength(215)
 	ledger.Seed(track)
 	return track.ID
+}
+
+func fetchingSource(t *testing.T) *pipeline.SourceRegistry {
+	t.Helper()
+	audio := filepath.Join(t.TempDir(), "song.mp3")
+	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
+		t.Fatalf("write the fetched audio: %v", err)
+	}
+	found := downloadtest.Candidate("https://youtube.com/watch?v=abcdefghijk",
+		downloadtest.WithTitle("Lil Tecca - Fell In Love"), downloadtest.WithSource("fake"), downloadtest.WithDuration(214))
+	return pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{found}, DownloadPath: audio})
 }
 
 func storeHolding(t *testing.T, audioRef core.AudioRef) *memory.AudioStore {

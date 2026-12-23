@@ -70,14 +70,12 @@ func TestExecute_PublishesStartedEvent(t *testing.T) {
 }
 
 func TestExecute_ExcludesTheUsersRejectedSources(t *testing.T) {
-	missingFile := readyWith("lucki/watch-my-back/over.mp3")
 	tests := []struct {
 		name   string
 		settle func(*ledgerTrack)
 	}{
 		{"first acquisition", func(*ledgerTrack) {}},
 		{"retry after a failure", func(track *ledgerTrack) { makeFailed(track, "no match") }},
-		{"reacquire of a missing file", missingFile},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

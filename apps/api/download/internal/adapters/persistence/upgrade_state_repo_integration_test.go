@@ -450,6 +450,44 @@ func TestPostgresUpgradeStore_StateOfATrackWithNoBookkeepingIsEmpty(t *testing.T
 	}
 }
 
+const setProgressColumnsSQL = `
+SELECT num_nonnulls(upgrade_tried_at, upgrade_tries, upgrade_last_outcome, best_available_generation, best_available_reason,
+	best_available_at, in_place_generation, in_place_at, in_place_basis, in_place_bit_error_rate, in_place_failures)
+FROM download_upgrade_state WHERE track_id = $1`
+
+func TestPostgresUpgradeStore_AProgressColumnIsNullUntilWrittenAndAfterAResetAndReadsAsZero(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresUpgradeStore(pool)
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("never-written")})
+	keep := core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:never"}, Evidence: core.KeepEvidence}
+	reset := core.UpgradeSettlement{Evidence: core.ResetEvidence}
+
+	for _, step := range []struct {
+		name  string
+		write func() error
+	}{
+		{"a settle that writes no progress", func() error { return store.SettleAcquisition(t.Context(), id, core.NoClaim, keep) }},
+		{"a reset after a give-up", func() error {
+			if err := store.GiveUp(t.Context(), id, 3, "nothing better"); err != nil {
+				return errtest.Surface(err)
+			}
+			return store.SettleAcquisition(t.Context(), id, core.NoClaim, reset)
+		}},
+	} {
+		if err := step.write(); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		var set int
+		if err := pool.QueryRow(t.Context(), setProgressColumnsSQL, id.UUID()).Scan(&set); err != nil || set != 0 {
+			t.Errorf("after %s, %d progress columns are set (%v), want every one NULL", step.name, set, err)
+		}
+		if state, err := store.State(t.Context(), id); err != nil || state.Progress != (core.UpgradeProgress{}) {
+			t.Errorf("after %s, State = %+v, %v, want the zero progress of a track never tried", step.name, state.Progress, err)
+		}
+	}
+}
+
 func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsOnlyWhenAsked(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)

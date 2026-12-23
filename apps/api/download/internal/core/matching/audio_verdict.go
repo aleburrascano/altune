@@ -67,8 +67,9 @@ func StoredVerdictOf(kind Ruling) StoredVerdict {
 		return VerdictContradicted
 	case RulingUnknown:
 		return VerdictUnknown
+	default:
+		panic(fmt.Sprintf("unknown ruling %q", kind))
 	}
-	return VerdictUnknown
 }
 
 func TopScore(results []core.FingerprintHit) float64 {

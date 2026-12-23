@@ -18,6 +18,7 @@ import (
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/correlation"
 	"altune/api/shared/dbtest"
+	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -1844,6 +1845,43 @@ func TestJourney_ATrackNoSourceFindsFailsAsNoMatchAndTheUserIsToldWhy(t *testing
 	})
 }
 
+type libraryFailingTheTrackOnceItIsClaimed struct {
+	download.TrackLibrary
+	tracks *memory.Library
+	once   sync.Once
+}
+
+func (l *libraryFailingTheTrackOnceItIsClaimed) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	l.once.Do(func() {
+		track, _ := l.tracks.Track(id)
+		track.Status, track.FailureReason, track.Version = core.TrackFailed, string(music.FailureAcquisitionRefused), track.Version+1
+		l.tracks.Seed(track)
+	})
+	return errtest.SurfaceValue(l.TrackLibrary.Get(ctx, id, userId))
+}
+
+func TestJourney_ATrackTheLibraryFailsAfterItsJobIsClaimedRunsAgainFromPendingAndEndsWithThisRunsOutcome(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := unopenedDoor()
+		deps := d.deps(download.Settings{}, nothingFound())
+		deps.Library = &libraryFailingTheTrackOnceItIsClaimed{TrackLibrary: d.library, tracks: d.library}
+		d.start(t, deps)
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		synctest.Wait()
+
+		got := d.track(t, id)
+		if got.Status != core.TrackFailed || reasonCode(got.FailureReason) != music.FailureNoMatchFound {
+			t.Errorf("track = %s with reason %q, want failed as %s: the run that found the track failed after its claim set it pending and ran", got.Status, got.FailureReason, music.FailureNoMatchFound)
+		}
+		if told := d.heard.failures(); len(told) != 1 || told[0] != got.FailureReason {
+			t.Errorf("the user was told of failures %q, want once, with this run's reason %q", told, got.FailureReason)
+		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Run: 1})
+	})
+}
+
 func TestJourney_AnOutageIsRetriedLaterWhileTheTrackStaysPendingAndTheUserIsToldNoFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := newHeldSource()
@@ -2491,7 +2529,7 @@ func (l *libraryDeletingTheTrackItRefuses) Refuse(ctx context.Context, claim cor
 	return nil
 }
 
-func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
+func TestJourney_ARunWhoseRefusalFindsItsTrackDeletedIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := unopenedDoor()
 		library := &libraryDeletingTheTrackItRefuses{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}, deleteTrack: d.library.DeleteTrack}
