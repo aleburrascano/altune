@@ -12,7 +12,7 @@ interface DownloadsDockProps {
 
 export function DownloadsDock({ children }: DownloadsDockProps) {
   const service = useDownloadsService();
-  const { items, stream } = useDownloads();
+  const { items, interrupted } = useDownloads();
   const [open, setOpen] = useState(false);
   const hasItems = items.length > 0;
   const control = useMemo(
@@ -30,18 +30,16 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
   }, [hasItems]);
 
   const display = deriveBarDisplay(items);
+  const summary = strings.download.bar.summary.label({
+    heading: display.heading,
+    phase: display.label,
+  });
+  const interruption = interrupted ? ` ${strings.download.bar.interrupted.status}` : '';
   return (
     <ListControlContext.Provider value={control}>
       <p role="status" className="sr-only">
-        {hasItems
-          ? strings.download.bar.summary.label({ heading: display.heading, phase: display.label })
-          : ''}
+        {hasItems ? summary + interruption : ''}
       </p>
-      {stream === 'down' && (
-        <p role="status" className="downloads-notice">
-          {strings.download.bar.interrupted.status}
-        </p>
-      )}
       {children}
       {open && hasItems && (
         <DownloadsSheet

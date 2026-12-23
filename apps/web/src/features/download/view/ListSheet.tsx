@@ -2,7 +2,7 @@ import { failureText } from '@features/download/core/failureReason';
 import type { Phase } from '@features/download/core/phase';
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
-import { useDownloads } from '@features/download/view/DownloadsProvider';
+import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
 import { strings } from '@generated/strings';
@@ -60,15 +60,10 @@ function DownloadRow({ entry }: DownloadRowProps) {
 }
 
 export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
-  const { stream } = useDownloads();
   return (
     <Dialog title={strings.download.list.title} onClose={onClose}>
-      {stream === 'down' && (
-        <p role="status" className="notice">
-          {strings.download.bar.interrupted.status}
-        </p>
-      )}
-      <ul className="dl-list" aria-live="polite">
+      <InterruptedNotice />
+      <ul className="dl-list">
         {items.map((entry) => (
           <DownloadRow key={entry.trackId} entry={entry} />
         ))}

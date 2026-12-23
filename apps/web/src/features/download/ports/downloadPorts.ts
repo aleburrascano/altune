@@ -1,7 +1,6 @@
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
-import type { StreamState } from '@features/download/core/stream';
 
 export interface StreamRequest {
   readonly lastEventId: string;
@@ -31,7 +30,7 @@ export interface AcquisitionPort {
 
 export interface DownloadsState {
   readonly items: readonly ShownDownload[];
-  readonly stream: StreamState;
+  readonly interrupted: boolean;
 }
 
 export interface DownloadsService {

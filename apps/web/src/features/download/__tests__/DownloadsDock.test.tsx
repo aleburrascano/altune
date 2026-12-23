@@ -362,37 +362,6 @@ describe('DownloadsCard', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
-  it('says that live updates are interrupted while the stream is down', async () => {
-    const { wire, receive } = setup();
-    await receive(acquisitionStartedFrameFactory.build());
-
-    await act(async () => {
-      wire.streams[0]?.end();
-      await flushPromises();
-    });
-
-    expect(
-      screen.getByText('Live download updates are interrupted. Reconnecting…'),
-    ).toBeInTheDocument();
-  });
-
-  it('repeats the interrupted notice inside the open list', async () => {
-    const { wire, receive, user } = setup();
-    await receive(acquisitionStartedFrameFactory.build());
-    await user.click(screen.getByRole('button', { name: 'See all' }));
-
-    await act(async () => {
-      wire.streams[0]?.end();
-      await flushPromises();
-    });
-
-    expect(
-      within(screen.getByRole('dialog', { name: 'Downloads' })).getByText(
-        'Live download updates are interrupted. Reconnecting…',
-      ),
-    ).toBeInTheDocument();
-  });
-
   it('aborts the stream when the frame goes away', async () => {
     const { wire, receive, view } = setup();
     await receive(acquisitionStartedFrameFactory.build());

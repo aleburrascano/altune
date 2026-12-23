@@ -1,5 +1,6 @@
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
+import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { useDownloadsList } from '@features/download/view/ListControl';
 import { Steps } from '@features/download/view/Steps';
 import { strings } from '@generated/strings';
@@ -18,16 +19,19 @@ export function DownloadsStrip() {
     phase: display.label,
   });
   return (
-    <ActionButton
-      action="acquisition.list.open"
-      className="mini-dl"
-      aria-haspopup="dialog"
-      aria-label={`${summary}. ${strings.download.bar.open.hint}`}
-      onAct={openList}
-    >
-      <Icon name={display.phase === 'failed' ? 'errorCircle' : 'download'} size={SMALL_ICON_PX} />
-      <span>{display.heading}</span>
-      <Steps phase={display.phase} />
-    </ActionButton>
+    <div className="mini-dl-area">
+      <InterruptedNotice />
+      <ActionButton
+        action="acquisition.list.open"
+        className="mini-dl"
+        aria-haspopup="dialog"
+        aria-label={`${summary}. ${strings.download.bar.open.hint}`}
+        onAct={openList}
+      >
+        <Icon name={display.phase === 'failed' ? 'errorCircle' : 'download'} size={SMALL_ICON_PX} />
+        <span>{display.heading}</span>
+        <Steps phase={display.phase} />
+      </ActionButton>
+    </div>
   );
 }

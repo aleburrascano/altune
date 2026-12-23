@@ -3,11 +3,10 @@ import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycl
 import { isFailed } from '@features/download/core/phase';
 import type { FollowedDownloads } from '@features/download/core/shownDownloads';
 import { shownDownloads } from '@features/download/core/shownDownloads';
-import type { StreamState } from '@features/download/core/stream';
 import type { DownloadsState, Scheduler } from '@features/download/ports/downloadPorts';
 
 interface FollowedState extends FollowedDownloads {
-  readonly stream: StreamState;
+  readonly interrupted: boolean;
 }
 
 export interface DownloadsStore {
@@ -16,11 +15,12 @@ export interface DownloadsStore {
   subscribe(listener: () => void): () => void;
   send(event: LifecycleEvent): boolean;
   noteReason(trackId: string, reason: string): void;
-  setStream(stream: StreamState): void;
+  interrupted(): void;
+  reconnected(): void;
   reset(): void;
 }
 
-const INITIAL: FollowedState = { lifecycle: EMPTY_LIFECYCLE, reasons: {}, stream: 'connecting' };
+const INITIAL: FollowedState = { lifecycle: EMPTY_LIFECYCLE, reasons: {}, interrupted: false };
 
 function stillFailed(
   reasons: FollowedState['reasons'],
@@ -33,7 +33,8 @@ function stillFailed(
 }
 
 function shownOf(state: FollowedState): DownloadsState {
-  return { items: shownDownloads(state), stream: state.stream };
+  const items = shownDownloads(state);
+  return { items, interrupted: state.interrupted && items.length > 0 };
 }
 
 export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
@@ -110,8 +111,11 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
     },
     send,
     noteReason,
-    setStream: (stream) => {
-      if (stream !== state.stream) publish({ ...state, stream });
+    interrupted: () => {
+      publish({ ...state, interrupted: true });
+    },
+    reconnected: () => {
+      if (state.interrupted) publish({ ...state, interrupted: false });
     },
     reset: () => {
       send({ type: 'signedOut' });

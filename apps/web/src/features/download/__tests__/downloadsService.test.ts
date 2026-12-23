@@ -163,7 +163,7 @@ describe('DownloadsService events', () => {
     wire.streams[1]?.push(sseText(acquisitionCompletedFrameFactory.build()));
     await flushPromises();
 
-    expect(service.getState().stream).toBe('live');
+    expect(wire.streams).toHaveLength(FIRST_AND_SECOND);
     expect(phases(service)).toEqual({});
   });
 
@@ -232,18 +232,6 @@ describe('DownloadsService events', () => {
     await receive({ id: 'x1', event: 'track_teleported', data: { track_id: 'track-1' } });
 
     expect(warnings).toEqual(['[download] ignored an unknown track_teleported frame']);
-  });
-
-  it('shows the stream as live once bytes arrive and as down when it drops', async () => {
-    const { service, wire, receive } = connected();
-    expect(service.getState().stream).toBe('connecting');
-    await receive(acquisitionStartedFrameFactory.build());
-    expect(service.getState().stream).toBe('live');
-
-    wire.streams[0]?.end();
-    await flushPromises();
-
-    expect(service.getState().stream).toBe('down');
   });
 });
 
@@ -335,7 +323,7 @@ describe('DownloadsService sign-out', () => {
     await flushPromises();
 
     expect(wire.requests[0]?.signal.aborted).toBe(true);
-    expect(service.getState()).toEqual({ items: [], stream: 'connecting' });
+    expect(service.getState()).toEqual({ items: [], interrupted: false });
     expect(clock.pending()).toBe(NO_CALLS);
   });
 
@@ -481,7 +469,7 @@ describe('DownloadsService and a quiet or cut stream', () => {
   const SILENCE_MS = 60_000;
 
   it('drops the connection after 60 s of silence, counted from the last bytes', async () => {
-    const { service, clock, wire } = connected();
+    const { clock, wire } = connected();
     await flushPromises();
     wire.streams[0]?.push(': hello\n\n');
     await flushPromises();
@@ -491,11 +479,10 @@ describe('DownloadsService and a quiet or cut stream', () => {
 
     clock.advance(SILENCE_MS - 1);
     await flushPromises();
-    expect(service.getState().stream).toBe('live');
+    expect(wire.requests[0]?.signal.aborted).toBe(false);
     clock.advance(1);
     await flushPromises();
 
-    expect(service.getState().stream).toBe('down');
     expect(wire.requests[0]?.signal.aborted).toBe(true);
   });
 
@@ -596,10 +583,9 @@ describe('DownloadsService while the stream is down', () => {
   });
 
   it('stops asking once the stream is live again', async () => {
-    const { service, script, receive, pass } = await cutOff([{ kind: 'live' }]);
+    const { script, receive, pass } = await cutOff([{ kind: 'live' }]);
     await pass(SECOND_MS);
     await receive(acquisitionProgressFrameFactory.build());
-    expect(service.getState().stream).toBe('live');
 
     await pass(POLL_DOWN_MS + POLL_DOWN_MS);
 

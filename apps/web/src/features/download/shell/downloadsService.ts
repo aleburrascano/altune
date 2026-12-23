@@ -21,6 +21,7 @@ import type { Telemetry } from '@shared/telemetry';
 
 const LIBRARY_REFRESH_DELAY_MS = 300;
 const POLL_DOWN_MS = 10_000;
+const NOTICE_AFTER_MS = 3_000;
 
 export interface DownloadsServiceDeps {
   readonly opener: StreamOpener;
@@ -49,6 +50,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   const reporter = createAcquisitionReporter(deps.telemetry);
   let cancelRefresh: (() => void) | null = null;
   let cancelPoll: (() => void) | null = null;
+  let cancelNotice: (() => void) | null = null;
 
   function refreshLibrary(): void {
     if (cancelRefresh !== null) return;
@@ -180,6 +182,20 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     cancelPoll = null;
   }
 
+  function streamLost(): void {
+    pollWhileDown();
+    cancelNotice ??= deps.scheduler.after(NOTICE_AFTER_MS, () => {
+      store.interrupted();
+    });
+  }
+
+  function streamBack(): void {
+    stopPolling();
+    cancelNotice?.();
+    cancelNotice = null;
+    store.reconnected();
+  }
+
   function connect(): () => void {
     const stopStream = startEventStream({
       opener: deps.opener,
@@ -189,14 +205,13 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       log: deps.log,
       onFrame: handle,
       onState: (state) => {
-        store.setStream(state);
-        if (state === 'down') pollWhileDown();
-        else stopPolling();
+        if (state === 'down') streamLost();
+        else streamBack();
       },
     });
     return () => {
       stopStream();
-      stopPolling();
+      streamBack();
       cancelRefresh?.();
       cancelRefresh = null;
       session = newSession();

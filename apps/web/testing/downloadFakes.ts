@@ -213,7 +213,7 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
 }
 
 export function fakeDownloadsService(): DownloadsService {
-  const state = { items: [], stream: 'live' } as const;
+  const state = { items: [], interrupted: false } as const;
   return {
     getState: () => state,
     subscribe: () => () => undefined,

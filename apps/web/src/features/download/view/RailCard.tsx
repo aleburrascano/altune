@@ -4,6 +4,7 @@ import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { cardRows } from '@features/download/core/shownDownloads';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
+import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
@@ -65,6 +66,7 @@ export function DownloadsCard() {
           {strings.download.card.seeAll.action}
         </ActionButton>
       </header>
+      <InterruptedNotice />
       <ul className="grid gap-2">
         {cardRows(items).map((entry) => (
           <CardRow key={entry.trackId} entry={entry} />
