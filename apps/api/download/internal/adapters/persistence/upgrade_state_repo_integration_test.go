@@ -884,3 +884,39 @@ func TestPostgresUpgradeStore_CandidatesFollowTheGradeOrderOfTheGradeList(t *tes
 		t.Errorf("candidates = %v, want the eligible grades in the list's worst-first order %v", got, want)
 	}
 }
+
+func overwriteEvidenceRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId, grade, formatID string, kbps int) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(),
+		`UPDATE download_acquisition_evidence SET grade = NULLIF($2, ''), source_format_id = $3, source_kbps = $4 WHERE track_id = $1`,
+		id.UUID(), grade, formatID, kbps); err != nil {
+		t.Fatalf("write download's own evidence row: %v", err)
+	}
+}
+
+func TestPostgresUpgradeStore_CandidatesReadTheGradeAndFormatFromDownloadsOwnEvidence(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresUpgradeStore(pool)
+	weakInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeAUser), sourceURL: sourceURL("table-f")})
+	overwriteEvidenceRow(t, pool, weakInTable, string(core.GradeF), "", 0)
+	settledInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeF), sourceURL: sourceURL("table-a-user")})
+	overwriteEvidenceRow(t, pool, settledInTable, string(core.GradeAUser), "", 0)
+	muxedInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeA), sourceURL: sourceURL("table-muxed")})
+	overwriteEvidenceRow(t, pool, muxedInTable, string(core.GradeA), core.LowBitrateSourceFormatID, 0)
+	thinInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeA), sourceURL: sourceURL("table-thin")})
+	overwriteEvidenceRow(t, pool, thinInTable, string(core.GradeA), "140", 64)
+	selection := selectionOf(10)
+	selection.LowBitrateFloorKbps = 128
+
+	got := among(candidatesOf(t, store, selection), weakInTable, settledInTable, muxedInTable, thinInTable)
+
+	want := []sharedids.TrackId{weakInTable}
+	if !slices.Contains(got, weakInTable) || slices.Contains(got, settledInTable) || !slices.Contains(got, muxedInTable) || !slices.Contains(got, thinInTable) {
+		t.Errorf("candidates = %v, want %v graded F, the muxed %v and the thin %v as the table says, and never %v settled in the table", got, want, muxedInTable, thinInTable, settledInTable)
+	}
+	if len(got) == 0 || got[0] != weakInTable {
+		t.Errorf("first candidate of %v, want %v, graded F in the table", got, weakInTable)
+	}
+}
