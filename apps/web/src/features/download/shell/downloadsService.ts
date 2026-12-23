@@ -26,7 +26,7 @@ export interface DownloadsServiceDeps {
 }
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
-  const store = createDownloadsStore(deps.scheduler);
+  const store = createDownloadsStore(deps);
   const cutOff = createCutOff({ scheduler: deps.scheduler, onChange: store.setCutOff });
   const refresh = createLibraryRefresh(deps);
   const callers = new Set<symbol>();
@@ -59,8 +59,8 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       session.stop();
       refresh.cancel();
       session = newSession();
+      store.signOut();
       cutOff.streamLive();
-      store.reset();
     };
   }
 

@@ -101,6 +101,7 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
     receive,
     recorded,
     warnings,
+    logged,
     about,
   };
 }

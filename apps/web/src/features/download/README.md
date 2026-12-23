@@ -44,6 +44,7 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
 - At most 256 finished songs are kept, and the oldest goes first. A running or failed song is never dropped, so those have no limit.
 - At most six status requests are open at once, as many as a browser opens to one server over HTTP/1.1. A saved album would otherwise send 250. Which song is next is chosen when a place is free. A song that is due again goes behind those that wait, and a song that has just ended goes first, because its usage event waits for the answer.
 - A frame longer than a million characters is dropped. The longest real one, a playlist of 2,000 songs put in a new order, has about 80,000.
+- A screen that breaks when it is told of a change stops nothing here: the store catches its error, so the other screens hear the change, and a retry or a sign-out goes on. The log names only the kind of the error, because its words can hold a song title.
 - The server's reason for a failure holds a code and then a detail for us. A person never sees the detail.
 - `spec/cases/download/` holds the rules that the Swift app runs too. Change a rule there first.
 

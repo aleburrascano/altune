@@ -7,7 +7,7 @@ import type {
 import { EMPTY_LIFECYCLE, holdMs, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
 import type { DownloadsState, ShownDownload } from '@features/download/core/shownDownloads';
 import { shownDownloads, shownState } from '@features/download/core/shownDownloads';
-import type { Scheduler } from '@features/download/ports/downloadPorts';
+import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPorts';
 
 export interface DownloadsStore {
   readonly getState: () => LifecycleState;
@@ -15,21 +15,45 @@ export interface DownloadsStore {
   readonly subscribe: (listener: () => void) => () => void;
   readonly send: (event: LifecycleEvent) => boolean;
   readonly setCutOff: (isCutOff: boolean) => void;
-  readonly reset: () => void;
+  readonly signOut: () => void;
 }
 
-export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
+export interface DownloadsStoreDeps {
+  readonly scheduler: Scheduler;
+  readonly log: DownloadLog;
+}
+
+interface Account {
+  hasLeft: boolean;
+}
+
+function kindOf(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
+export function createDownloadsStore({ scheduler, log }: DownloadsStoreDeps): DownloadsStore {
   let state = EMPTY_LIFECYCLE;
   let isCutOff = false;
+  let account: Account = { hasLeft: false };
   let shown = shownState([], isCutOff);
   const listeners = new Set<() => void>();
   const timers = new Map<string, () => void>();
 
   function publish(items: readonly ShownDownload[]): void {
     shown = shownState(items, isCutOff);
+    const toldFor = account;
     listeners.forEach((listener) => {
-      listener();
+      tell(listener, toldFor);
     });
+  }
+
+  function tell(listener: () => void, toldFor: Account): void {
+    try {
+      listener();
+    } catch (error) {
+      if (toldFor.hasLeft) return;
+      log.warn(`[download] a screen broke when it was told of a change (${kindOf(error)})`);
+    }
   }
 
   function stop(trackId: string): void {
@@ -86,8 +110,11 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
     },
     send,
     setCutOff,
-    reset: () => {
+    signOut: () => {
+      account.hasLeft = true;
+      isCutOff = false;
       send({ type: 'signedOut' });
+      account = { hasLeft: false };
     },
   };
 }

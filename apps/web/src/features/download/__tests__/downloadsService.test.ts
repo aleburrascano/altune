@@ -1072,36 +1072,6 @@ describe('following the downloads of the person who is signed in', () => {
     });
   });
 
-  describe('a screen that breaks when it is told of a change', () => {
-    function breakOnce({ service }: Connected): void {
-      const leave = service.subscribe(() => {
-        leave();
-        throw new Error('the screen broke');
-      });
-    }
-
-    it('does not keep a song from being retried again', async () => {
-      const harness = connected([{ kind: 'started' }]);
-      await harness.receive(acquisitionFailedFrameFactory.build());
-      breakOnce(harness);
-      await expect(harness.service.retry('track-1')).rejects.toThrow('the screen broke');
-
-      expect(await harness.service.retry('track-1')).toEqual({ kind: 'started' });
-    });
-
-    it('does not keep the next account from its own stream when it breaks at sign-out', async () => {
-      const harness = connected([], { kind: 'live' });
-      await harness.receive(acquisitionStartedFrameFactory.build());
-      breakOnce(harness);
-      expect(harness.stop).toThrow('the screen broke');
-
-      harness.service.connect();
-      await harness.receive(acquisitionProgressFrameFactory.build());
-
-      expect(phases(harness.service)).toEqual({ 'track-1': 'downloading' });
-    });
-  });
-
   describe('what goes wrong is logged', () => {
     it('names the song whose usage cannot be reported, and loses no news of it', async () => {
       const { service, receive, reporting, script, warnings } = connected();

@@ -15,8 +15,8 @@ import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
-  acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
+  playlistRenamedFrameFactory,
   resyncFrameFactory,
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
@@ -163,12 +163,9 @@ describe('asking the server what became of a song', () => {
     it('is a gap when handling it breaks, so the song is asked about and the library reloads', async () => {
       const harness = connected();
       await readyByNow(harness);
-      const leave = harness.service.subscribe(() => {
-        leave();
-        throw new Error('the screen broke');
-      });
+      harness.refreshes.fail = true;
 
-      await harness.receive(acquisitionProgressFrameFactory.build());
+      await harness.receive(playlistRenamedFrameFactory.build());
       await pass(harness, REFRESH_MS);
 
       expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
@@ -463,10 +460,11 @@ describe('asking the server what became of a song', () => {
       return harness;
     }
 
-    it('are logged as answers that could not be taken in, not as questions that failed', async () => {
-      const { warnings } = await brokenByTheScreen();
+    it('are taken in when the screen breaks on them, and only the screen is logged', async () => {
+      const { service, warnings } = await brokenByTheScreen();
 
-      expect(warnings).toEqual(['[download] taking in the status of track track-1 failed']);
+      expect(phases(service)).toEqual({ 'track-1': 'failed' });
+      expect(warnings).toEqual(['[download] a screen broke when it was told of a change (Error)']);
     });
 
     it('count as answered, so the song can be asked about again after its retry', async () => {
