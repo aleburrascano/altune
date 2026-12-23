@@ -1,6 +1,5 @@
 import AltuneSearch
 import AltuneSearchTesting
-import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -103,9 +102,7 @@ struct TopMatchTests {
         let model = rig.feature.makeTopMatch()
         model.explore("Ann")
         try await eventually { model.failure != nil }
-        let offline = Strings.Search.TopMatch.failed(
-            name: "Ann", reason: Strings.Error.Kind.Offline.body)
-        try #require(model.failure == offline)
+        try #require(model.failure == "Couldn't search for Ann. You seem to be offline. Try again.")
         try #require(model.match == nil)
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
