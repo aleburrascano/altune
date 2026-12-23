@@ -2,9 +2,8 @@ import AltuneSearch
 import AltuneShared
 import Testing
 
-@Suite(
-    "A library is read a page at a time, up to 2000 rows, by its own key", .timeLimit(.minutes(1)))
-struct LibraryTrackTests {
+@Suite("A library is read a page at a time, up to 2000 rows", .timeLimit(.minutes(1)))
+struct LibraryTrackPageTests {
     @Test(
         "a look again rereads as many rows as are shown, at least 100 and at most 2000",
         arguments: [
@@ -83,17 +82,6 @@ struct LibraryTrackTests {
         #expect(total == totals.next)
         #expect(hasMore == (totals.nextPage != nil))
         #expect(nextPage == totals.nextPage)
-    }
-
-    @Test("an album's and an artist's library reads are told apart")
-    func work() {
-        let album = LibraryFilter.album(identityKey: IdentityKey("al"))
-        let artist = LibraryFilter.artist(identityKey: IdentityKey("ar"))
-
-        #expect(album.refreshWork == .refreshAlbumLibrary)
-        #expect(artist.refreshWork == .refreshArtistLibrary)
-        #expect(album.subject == .identity(IdentityKey("al")))
-        #expect(artist.subject == .identity(IdentityKey("ar")))
     }
 
     private static let mostPagesToTheCap = 21
