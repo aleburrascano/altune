@@ -7,6 +7,7 @@ import type { RowRefusal } from '@features/download/core/retry';
 import { strings } from '@generated/strings';
 
 const MAX_CARD_ROWS = 3;
+const CLEAR_FAILED_FROM = 2;
 
 export type ShownError =
   | {
@@ -90,6 +91,10 @@ export function cardRows(items: readonly ShownDownload[]): readonly ShownDownloa
   const failed = unfinished.filter((item) => item.error !== null);
   const rows = unfinished.length === 0 ? items : [...failed, ...running];
   return rows.slice(0, MAX_CARD_ROWS);
+}
+
+export function offersClearFailed(items: readonly ShownDownload[]): boolean {
+  return items.filter(({ phase }) => phase === 'failed').length >= CLEAR_FAILED_FROM;
 }
 
 export function showsReason({ phase, error }: Pick<ShownDownload, 'phase' | 'error'>): boolean {

@@ -13,6 +13,18 @@ final class DownloadsCaptureTests: CaptureTestCase {
         }
     }
 
+    func testCapturesFailedSongsThatCanBeDismissed() async throws {
+        for (screen, scene) in [
+            ("downloads-list-one-failed", "failed"),
+            ("downloads-list-three-failed", "threeFailed"),
+        ] {
+            try await capture(screen) { _ in
+                let services = CaptureFixtures.services(downloads: scene)
+                return Shot(DownloadsSheet(service: services.downloads).appEnvironment(services))
+            }
+        }
+    }
+
     func testCapturesARefusedRetry() async throws {
         try await capture("downloads-list-retry-refused") { _ in
             let services = CaptureFixtures.services(downloads: "mixed")

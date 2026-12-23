@@ -34,6 +34,10 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
 - A retry that is tapped in the library or in the search results comes here too: `src/web` fills their ports with this service. So one song has one retry at a time, its row follows it from the tap, and each refusal has one set of words. Those screens show a wait as it was at the refusal, because only the rows here count it down. Lint refuses a second place that sends the request.
 - A retry is `POST /v1/tracks/{trackId}/retry`, not `/reacquire`. That one replaces the audio of a song that already has some, and the server refuses it for a failed song.
 - A live start always brings a failed row back, because a retry that timed out here may have started on the server. An old start that comes twice does so too, until its old failure follows.
+- A failed song has no timer. It used to leave after four seconds, often before anyone saw it. It stays until its retry starts, its song is deleted or the person dismisses it. A reload forgets it.
+- At most 256 failed songs stay, so one failed album of 250 songs fits. One more takes away the one that is longest in the list.
+- A dismissed song is remembered as one that ended, so the late answer to its retry and a repeated failure do not bring it back. A live start does, because the song then downloads. A failed replace that is sent twice comes back too, because it looks the same as a new one.
+- After a Dismiss the focus goes to the next row, not to its Dismiss button. A second Enter would otherwise dismiss a song the person has not read.
 - A refusal that names a wait is counted down. Each row keeps the time its wait ends, so a tab that slept shows the right number. The service reads a clock that never goes back, or a computer whose clock is set back would show the first number for an hour. A screen reader hears a refusal once, and not each second, because a number that counts would talk over everything else.
 - A failed replace is not a failed song. Its old audio still plays, so the server would refuse a retry and the row offers none.
 - The server sends no artwork with its events, so no row has a cover.
@@ -54,7 +58,7 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
 - Let an answer that arrives after sign-out change anything for the next account.
 - Let a view import the network layer or touch timers: views get a `DownloadsService`.
 - Import another feature: news for the library goes out through `onLibraryChanged` and `onLibraryFrame`.
-- Show a failed download as done, or drop it while another is running.
+- Show a failed download as done, or give its row a timer that takes it off the list.
 - Send one retry twice: calls for the same song share the running one. Once the song has failed again, a Retry is a new one, and only its own answer counts.
 - Send a usage event, or ask for a status, for a frame the lifecycle table drops.
 - Pin songs for offline use: a browser cannot.

@@ -71,6 +71,12 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     getState: store.getShown,
     subscribe: store.subscribe,
     retry: (trackId) => session.retry(trackId),
+    dismiss: (trackId) => {
+      store.send({ type: 'dismissed', trackId });
+    },
+    clearFailed: () => {
+      store.send({ type: 'failedCleared' });
+    },
     connect: () => {
       const caller = Symbol('caller');
       callers.add(caller);

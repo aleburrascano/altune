@@ -54,6 +54,7 @@ describe('where each song stands: the cases shared with the Swift app', () => {
     ['dropped'],
     ['state', 'commands'],
     ['statusCount', 'statusesInclude', 'statusesAbsent'],
+    ['entryCount', 'entriesInclude', 'entriesAbsent'],
   ];
 
   it.each(namedCases('lifecycle.json', { shapes }))('%s', (_name, test) => {
@@ -70,6 +71,18 @@ describe('where each song stands: the cases shared with the Swift app', () => {
       expect(run.commands).toEqual(commandsWhereAStartStops(expected.commands, 'expect.commands'));
       return;
     }
+    if ('entryCount' in expected) {
+      const listed = Object.entries(run.state.entries).map(
+        ([id, { phase }]) => [id, phase] as const,
+      );
+      const phases: Fields = Object.fromEntries(listed);
+      expect(listed).toHaveLength(numberOf(expected.entryCount, 'entryCount'));
+      expect(phases).toMatchObject(fieldsOf(expected.entriesInclude, 'include'));
+      listOf(expected.entriesAbsent, 'absent', textOf).forEach((id) => {
+        expect(phases).not.toHaveProperty(id);
+      });
+      return;
+    }
     expect(Object.keys(run.state.statuses)).toHaveLength(
       numberOf(expected.statusCount, 'statusCount'),
     );
@@ -83,11 +96,11 @@ describe('where each song stands: the cases shared with the Swift app', () => {
 describe('how many songs are remembered', () => {
   const COMPLETIONS = Array.from(
     { length: 300 },
-    (_unused, index): CaseEvent => ({ type: 'completed', trackId: `t${String(index)}` }),
+    (_unused, index) => ({ type: 'completed', trackId: `t${String(index)}` }) as const,
   );
 
   it('lists at most 256 finished songs, and the oldest leaves with its timer', () => {
-    const full = COMPLETIONS.slice(0, STATUS_LIMIT).reduce(apply, EMPTY_CASE);
+    const full = COMPLETIONS.slice(0, STATUS_LIMIT).reduce<CaseState>(apply, EMPTY_CASE);
 
     const oneMore: CaseEvent = { type: 'completed', trackId: 'one-more' };
 
@@ -105,10 +118,27 @@ describe('how many songs are remembered', () => {
       { type: 'failed', trackId: 'failed' },
     ];
 
-    const { entries } = [...waiting, ...COMPLETIONS].reduce(apply, EMPTY_CASE);
+    const { entries } = [...waiting, ...COMPLETIONS].reduce<CaseState>(apply, EMPTY_CASE);
 
     expect(entries.running?.phase).toBe('finding');
     expect(entries.failed?.phase).toBe('failed');
+  });
+
+  it('counts a song whose retry was refused as failed again, and keeps that one', () => {
+    const failures = COMPLETIONS.slice(0, STATUS_LIMIT).map(
+      ({ trackId }): CaseEvent => ({ type: 'failed', trackId }),
+    );
+    const refusedOnceFull: readonly CaseEvent[] = [
+      { type: 'retrySent', trackId: 't0' },
+      { type: 'failed', trackId: 'one-more' },
+      { type: 'retryRefused', trackId: 't0' },
+    ];
+
+    const { entries } = [...failures, ...refusedOnceFull].reduce(apply, EMPTY_CASE);
+
+    expect(Object.keys(entries)).toHaveLength(STATUS_LIMIT);
+    expect(entries.t0?.phase).toBe('failed');
+    expect(entries).not.toHaveProperty('t1');
   });
 });
 
@@ -131,6 +161,7 @@ describe('where each song stands, in any order of events', () => {
           'failed' as const,
           'replaceFailed' as const,
           'deleted' as const,
+          'dismissed' as const,
           'retrySent' as const,
           'retried' as const,
           'retryRefused' as const,
@@ -159,6 +190,26 @@ describe('where each song stands, in any order of events', () => {
           if (before !== undefined && after !== undefined && !mayGoBack) {
             expect(phaseRank(after)).toBeGreaterThanOrEqual(phaseRank(before));
           }
+          return next;
+        }, EMPTY_CASE);
+      }),
+    );
+  });
+
+  it('takes a failed song off the list only when it is dismissed, cleared or deleted', () => {
+    const ends = ['dismissed', 'failedCleared', 'deleted'];
+    const cleared = fc.constant<CaseEvent>({ type: 'failedCleared' });
+    const oneTrack = fc.oneof(
+      { weight: 8, arbitrary: eventsAbout(fc.constant('t1')) },
+      { weight: 1, arbitrary: cleared },
+    );
+
+    fc.assert(
+      fc.property(fc.array(oneTrack), (events) => {
+        events.reduce<CaseState>((state, event) => {
+          const next = apply(state, event);
+          const isGone = state.entries.t1?.phase === 'failed' && next.entries.t1 === undefined;
+          if (isGone) expect(ends).toContain(event.type);
           return next;
         }, EMPTY_CASE);
       }),

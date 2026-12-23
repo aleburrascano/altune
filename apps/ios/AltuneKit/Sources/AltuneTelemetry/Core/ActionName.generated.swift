@@ -1,6 +1,8 @@
 public enum ActionName: String, CaseIterable, EventValue, Sendable {
+    case acquisitionListClearFailed = "acquisition.list.clear-failed"
     case acquisitionListClose = "acquisition.list.close"
     case acquisitionListOpen = "acquisition.list.open"
+    case acquisitionTrackDismiss = "acquisition.track.dismiss"
     case acquisitionTrackRetry = "acquisition.track.retry"
     case albumDetailListRetry = "album-detail.list.retry"
     case albumDetailLoadRetry = "album-detail.load.retry"

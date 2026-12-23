@@ -6,4 +6,6 @@ export interface DownloadsService {
   readonly subscribe: (listener: () => void) => () => void;
   connect(): () => void;
   retry(trackId: string): Promise<RetryOutcome>;
+  dismiss(trackId: string): void;
+  clearFailed(): void;
 }

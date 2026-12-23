@@ -17,6 +17,7 @@
   "circle": { "ios": "circle", "svg": "circle.svg" },
   "cloudDownload": { "ios": "icloud.and.arrow.down", "svg": "cloud-download.svg" },
   "delete": { "ios": "trash", "svg": "trash.svg" },
+  "dismiss": { "ios": "xmark", "svg": "x.svg" },
   "discover": { "ios": "safari", "svg": "compass.svg" },
   "download": { "ios": "arrow.down.circle", "svg": "circle-arrow-down.svg" },
   "erase": { "ios": "eraser", "svg": "eraser.svg" },

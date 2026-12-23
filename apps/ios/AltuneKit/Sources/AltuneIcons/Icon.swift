@@ -18,6 +18,7 @@ public enum Icon: String, CaseIterable, Sendable {
     case cloudDownload
     case delete
     case discover
+    case dismiss
     case download
     case erase
     case errorCircle
@@ -76,6 +77,7 @@ public enum Icon: String, CaseIterable, Sendable {
         case .cloudDownload: "icloud.and.arrow.down"
         case .delete: "trash"
         case .discover: "safari"
+        case .dismiss: "xmark"
         case .download: "arrow.down.circle"
         case .erase: "eraser"
         case .errorCircle: "exclamationmark.circle"

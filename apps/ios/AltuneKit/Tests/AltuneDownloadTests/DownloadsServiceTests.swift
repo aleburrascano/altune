@@ -189,15 +189,20 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("a failed track stays for four seconds")
+    @Test("a failed track stays until it is dismissed, and its old failure does not bring it back")
     func failureLingers() async {
         await connected()
         opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#))
         await eventually { phase == .failed }
 
-        clock.advance(3_999)
+        clock.advance(50_000)
         #expect(phase == .failed)
-        clock.advance(1)
+        service.dismiss(trackID: "t1")
+        #expect(phase == nil)
+        #expect(service.store.state.lifecycle.statuses["t1"] == .failed)
+        opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#, id: "2"))
+        opener.push(frame("track_acquisition_failed", #"{"track_id":"t2"}"#, id: "3"))
+        await eventually { service.store.state.lifecycle.entries["t2"]?.phase == .failed }
         #expect(phase == nil)
         service.disconnect()
     }
@@ -232,19 +237,18 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("a retry the server refuses keeps the failed entry for another hold")
+    @Test("a retry the server refuses keeps the failed entry, a minute later too")
     func retryRefused() async {
         await connected()
         opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#))
         await eventually { phase == .failed }
-        clock.advance(3_000)
 
         let outcome = Task { await service.retry(trackID: "t1") }
         await eventually { acquisition.isWaiting }
         acquisition.answer(.refused(.coolingDown))
 
         #expect(await outcome.value == .refused(.coolingDown))
-        clock.advance(3_999)
+        clock.advance(60_000)
         #expect(phase == .failed)
         #expect(libraryRefreshes.values.count == 1)
         service.disconnect()

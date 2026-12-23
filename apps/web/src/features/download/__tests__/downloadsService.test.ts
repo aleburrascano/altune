@@ -27,7 +27,8 @@ import { describe, expect, it } from 'vitest';
 
 const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
-const FAILED_HOLD_MS = 4_000;
+const MINUTE_MS = 60_000;
+const TEN_SECONDS_MS = 10_000;
 const REFRESH_MS = 300;
 const POLL_DOWN_MS = 10_000;
 const SECOND_MS = 1_000;
@@ -115,22 +116,23 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('keeps no reason for a repeated failure of a song that has left the list', async () => {
-      const { service, clock, receive } = connected();
+      const { service, receive } = connected();
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
-      clock.advance(FAILED_HOLD_MS);
+      service.dismiss('track-1');
+      expect(phases(service)).toEqual({});
 
       await receive(acquisitionFailedFrameFactory.build({ id: 'evt-again' }));
 
       expect(reasons(service)).toEqual({});
     });
 
-    it('leaves no timer behind when a failed song is deleted', async () => {
+    it('leaves no timer behind when a finished song is deleted', async () => {
       const { service, clock, receive } = connected();
       await receive(acquisitionStartedFrameFactory.build());
       clock.advance(REFRESH_MS);
       const timersBefore = clock.pending();
-      await receive(acquisitionFailedFrameFactory.build());
-      expect(phases(service)).toEqual({ 'track-1': 'failed' });
+      await receive(acquisitionCompletedFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
       expect(clock.pending()).toBeGreaterThan(timersBefore);
 
       await receive(trackDeletedFrameFactory.build());
@@ -717,17 +719,29 @@ describe('following the downloads of the person who is signed in', () => {
       expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
     });
 
-    it('keeps the failed entry for another hold when the server refuses', async () => {
+    it('stays when the server refuses, a minute later too', async () => {
       const { service, clock, receive } = connected([{ kind: 'refused', refusal: 'cooling-down' }]);
       await receive(acquisitionStartedFrameFactory.build(), failedTrack);
-      clock.advance(FAILED_HOLD_MS - DWELL_MS);
 
       const outcome = await service.retry('track-1');
-      clock.advance(DWELL_MS + DWELL_MS);
+      clock.advance(MINUTE_MS);
 
       expect(outcome).toEqual({ kind: 'refused', refusal: 'cooling-down' });
       expect(phases(service)).toEqual({ 'track-1': 'failed' });
-      clock.advance(FAILED_HOLD_MS);
+    });
+
+    it('leaves by itself once an accepted retry finishes', async () => {
+      const { service, clock, receive } = connected([{ kind: 'started' }]);
+      await receive(acquisitionStartedFrameFactory.build(), failedTrack);
+      clock.advance(TEN_SECONDS_MS);
+      expect(phases(service)).toEqual({ 'track-1': 'failed' });
+
+      await service.retry('track-1');
+      await receive(acquisitionCompletedFrameFactory.build());
+      clock.advance(DWELL_MS);
+      expect(phases(service)).toEqual({ 'track-1': 'done' });
+      clock.advance(DONE_HOLD_MS);
+
       expect(phases(service)).toEqual({});
     });
 
@@ -751,22 +765,19 @@ describe('following the downloads of the person who is signed in', () => {
       },
     );
 
-    it('keeps the row while its retry waits, then for one more hold after a late refusal', async () => {
+    it('keeps the row while its retry waits, and after a late refusal', async () => {
       const reply = deferred<RetryOutcome>();
       const { service, clock, receive } = connected([reply.promise]);
       await receive(acquisitionStartedFrameFactory.build(), failedTrack);
-      clock.advance(FAILED_HOLD_MS - 1);
 
       const outcome = service.retry('track-1');
       clock.advance(RETRY_REPLY_MS);
+      expect(phases(service)).toEqual({ 'track-1': 'retrying' });
       reply.resolve({ kind: 'refused', refusal: 'timeout' });
       await outcome;
+      clock.advance(MINUTE_MS);
 
       expect(phases(service)).toEqual({ 'track-1': 'failed' });
-      clock.advance(FAILED_HOLD_MS - 1);
-      expect(phases(service)).toEqual({ 'track-1': 'failed' });
-      clock.advance(1);
-      expect(phases(service)).toEqual({});
     });
 
     it('sends one request when asked twice for the same track at once', async () => {
@@ -1085,23 +1096,19 @@ describe('following the downloads of the person who is signed in', () => {
       acquisitionFailedFrameFactory.build(),
     ];
 
-    it('puts the row back to failed for one more hold each time', async () => {
+    it('puts the row back to failed each time, and it stays', async () => {
       const { service, clock, receive } = connected([
         new RangeError('a bug'),
         new RangeError('again'),
       ]);
       await receive(...FAILED_DOWNLOAD);
-      clock.advance(FAILED_HOLD_MS - 1);
 
       await service.retry('track-1');
       expect(service.getState().items).toMatchObject([{ phase: 'failed' }]);
-      clock.advance(FAILED_HOLD_MS - 1);
       await service.retry('track-1');
-      clock.advance(FAILED_HOLD_MS - 1);
+      clock.advance(MINUTE_MS);
 
       expect(service.getState().items).toMatchObject([{ phase: 'failed' }]);
-      clock.advance(1);
-      expect(service.getState().items).toEqual([]);
     });
 
     it('is started by the server when it is sent again', async () => {
