@@ -6,10 +6,13 @@ import (
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
+	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
 	"errors"
+	"log/slog"
 	"sync/atomic"
 	"testing"
 )
@@ -87,6 +90,30 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 			requireReconciledTrack(t, got, memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{Status: tt.wantStatus, Version: tt.wantVersion}, FailureReason: tt.wantReason})
 		})
 	}
+}
+
+type ledgerDeletingTheTrackItReads struct{ *memory.Ledger }
+
+func (l ledgerDeletingTheTrackItReads) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	track, err := l.Ledger.Get(ctx, id, userId)
+	l.DeleteTrack(id)
+	return track, errtest.Surface(err)
+}
+
+func TestExecute_AFailedTrackDeletedBeforeItIsPutBackToPendingEndsAsALostLeaseAndPublishesNothing(t *testing.T) {
+	logs, published := logging.CaptureText(t, slog.LevelInfo), &publisher{}
+	track := memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
+		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()), Title: "Song", Artist: "Artist", Status: core.TrackFailed,
+	}, FailureReason: "download_failed"}
+	ledger, source := memory.NewLedger(track), &reacquireSource{}
+	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledgerDeletingTheTrackItReads{ledger}, Sources: pipeline.NewSourceRegistry(source), AudioStore: reacquireStore{}}, withServiceEvents(published))
+
+	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+
+	if !errors.Is(err, core.ErrLeaseLost) || source.finds.Load() != 0 || published.published != 0 {
+		t.Errorf("Execute = %v after %d searches and %d events, want ErrLeaseLost and nothing done for a deleted track", err, source.finds.Load(), published.published)
+	}
+	wantTrackMissingAtInfo(t, logs.String(), track.ID)
 }
 
 func requireReconciledTrack(t *testing.T, got, want memory.LedgerTrack) {
