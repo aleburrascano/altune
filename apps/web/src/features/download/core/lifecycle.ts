@@ -1,6 +1,6 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { InFlightPhase } from '@features/download/core/phase';
-import { isFailed, isSettled, phaseRank } from '@features/download/core/phase';
+import { isFailed, isRunning, isSettled, phaseRank } from '@features/download/core/phase';
 import type { RetryRefusal } from '@features/download/core/retry';
 
 export interface TrackNames {
@@ -125,7 +125,7 @@ function isFinished(track: Track): boolean {
 }
 
 export function isRunningRow(row: Row): row is RunningRow {
-  return row.phase === 'finding' || row.phase === 'downloading' || row.phase === 'finishing';
+  return isRunning(row.phase);
 }
 
 export function isUnended(row: Row): boolean {
@@ -138,7 +138,7 @@ function rankOf(row: Row): number {
 
 function isBehind(row: Row | undefined, next: InFlightPhase): boolean {
   if (row === undefined || row.phase === 'retrying') return false;
-  return isSettled(row.phase) || phaseRank(next) < rankOf(row);
+  return phaseRank(next) < rankOf(row);
 }
 
 function hasAudio(track: Track | undefined): boolean {
