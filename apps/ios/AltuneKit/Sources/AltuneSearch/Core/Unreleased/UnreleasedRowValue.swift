@@ -16,7 +16,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
 
     static let minimumGroupedVersions = 2
 
-    package init(_ hit: UnreleasedHit) {
+    public init(_ hit: UnreleasedHit) {
         card = UnreleasedCard.state(for: hit, artistName: hit.artistName)
         saveHit = UnreleasedCard.asHit(hit, artistName: hit.artistName)
         geniusURL = hit.geniusURL
