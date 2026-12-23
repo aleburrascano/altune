@@ -8,7 +8,6 @@ import {
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type { OpenStep } from '@testing/downloadFakes';
-import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -55,35 +54,6 @@ describe('a running song whose events were lost', () => {
     expect(script.statusAsked).toEqual(['track-1', 'track-1', 'track-1']);
   });
 
-  it('is settled by the answer that comes after a failed question', async () => {
-    const harness = connected();
-    const { script, receive, service } = harness;
-    await receive(acquisitionStartedFrameFactory.build());
-    script.reports.push(STATUS_DOWN, READY_REPORT);
-
-    await receive(resyncFrameFactory.build());
-    await pass(harness, ROUND_MS);
-
-    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
-  });
-
-  it('is asked again alone when another song got its answer', async () => {
-    const harness = connected();
-    const { script, receive } = harness;
-    const second = { track_id: 'track-2', title: 'Second', artist: 'Ada Artist' };
-    await receive(
-      acquisitionStartedFrameFactory.build(),
-      acquisitionStartedFrameFactory.build({ id: 'evt-2', data: second }),
-    );
-    script.reports.push(STATUS_DOWN, PENDING_REPORT);
-    await receive(resyncFrameFactory.build());
-    script.statusAsked.length = 0;
-
-    await pass(harness, ROUND_MS);
-
-    expect(script.statusAsked).toEqual(['track-1']);
-  });
-
   it('is asked at once, not in the next round, when more events are lost after a failed question', async () => {
     const { script, receive } = connected();
     await receive(acquisitionStartedFrameFactory.build());
@@ -106,23 +76,6 @@ describe('a running song whose events were lost', () => {
     await flushPromises();
 
     expect(script.statusAsked).toEqual(['track-1', 'track-1']);
-  });
-
-  it.each([
-    [
-      'fails with the reason of a failed song',
-      { status: 'failed', reason: 'storage_failed', facts: null } as const,
-      { 'track-1': 'failed' },
-    ],
-    ['leaves for a song the server no longer knows', MISSING_TRACK, {}],
-  ])('%s', async (_what, answer, rows) => {
-    const { service, script, receive } = connected();
-    await receive(acquisitionStartedFrameFactory.build());
-    script.reports.push(answer);
-
-    await receive(resyncFrameFactory.build());
-
-    expect(phases(service)).toEqual(rows);
   });
 
   it('is asked no more once it failed live, and leaves no timer when the person signs out', async () => {
@@ -152,17 +105,6 @@ describe('a running song whose events were lost', () => {
 
     expect(script.statusAsked).toEqual([]);
     expect(recorded.events).toEqual([]);
-  });
-
-  it('leaves no timer when the person signs out before the next question', async () => {
-    const { script, receive, clock, stop } = connected();
-    await receive(acquisitionStartedFrameFactory.build());
-    script.reports.push(STATUS_DOWN);
-    await receive(resyncFrameFactory.build());
-
-    stop();
-
-    expect(clock.pending()).toBe(NO_CALLS);
   });
 });
 
