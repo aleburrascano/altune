@@ -176,19 +176,19 @@ func TestBackgroundScheduler_PauseLeavesInflightRunning(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		tracks := memory.NewLedger()
 		ledger := &burstLedger{tracks: tracks, started: make(chan struct{}), release: make(chan struct{})}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), storingIn(storeHolding(t, keptRef)))
+		svc := newTestAcquirer(ledger, fetchingSource(t))
 		scheduler := newTestScheduler(t, svc, withTestPollInterval(10*time.Millisecond))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
 		user := ids.NewUserId(ids.Real())
-		running := keptTrack(tracks, user)
+		running := fetchableTrack(tracks, user)
 		if outcome, err := scheduler.Schedule(t.Context(), user, running); err != nil || outcome != core.ScheduleAccepted {
 			t.Fatalf("schedule = %v, %v, want ScheduleAccepted", outcome, err)
 		}
 		<-ledger.started
 
 		scheduler.Pause()
-		queued := keptTrack(tracks, user)
+		queued := fetchableTrack(tracks, user)
 		if outcome, err := scheduler.Schedule(t.Context(), user, queued); err != nil || outcome != core.SchedulePaused {
 			t.Fatalf("schedule while paused = %v, %v, want SchedulePaused", outcome, err)
 		}

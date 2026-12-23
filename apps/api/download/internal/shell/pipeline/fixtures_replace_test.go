@@ -82,6 +82,15 @@ func seedReadyTrack(t *testing.T) servedTrack {
 	return servedTrack{ledger: ledger, store: store, userID: userID, trackID: trackID, originalRef: originalRef}
 }
 
+func seedPendingTrack(t *testing.T) servedTrack {
+	t.Helper()
+	served := seedReadyTrack(t)
+	track, _ := served.ledger.Track(served.trackID)
+	track.Status, track.AudioRef, track.Streamable = core.TrackPending, nil, false
+	served.ledger.Seed(track)
+	return served
+}
+
 func (r servedTrack) service(opts ...acquireTweak) *downloadtest.AcquisitionServices {
 	return r.serviceStaged(noStages(deletingFrom(r.store)), opts...)
 }

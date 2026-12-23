@@ -76,7 +76,7 @@ func NewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) (*Acqu
 			storedFiles: storedFileFingerprinter{workspace: d.Workspace, reader: stages.StoredAudio, identifier: verification.Identifier},
 			superseded:  supersededAudio{ledger: d.Ledger, orphans: orphanQueue{recorder: stages.Orphans, timeout: stages.Timeout}, grace: settings.SupersededAudioGrace, now: stages.Now, timeout: stages.Timeout},
 		},
-		reacquire: reacquirePolicy{ledger: d.Ledger, audioStore: d.AudioStore},
+		reacquire: reacquirePolicy{ledger: d.Ledger},
 		inPlace: &InPlaceChecker{
 			workspace:       d.Workspace,
 			storedAudio:     stages.StoredAudio,

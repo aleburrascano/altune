@@ -119,9 +119,12 @@ func TestExecuteReplace_AFailureIsStillPublishedWhenTheTrackCannotBeLookedUp(t *
 }
 
 func TestATransientFailureIsRetriedUnlessItsTrackWasDeleted(t *testing.T) {
-	runs := map[string]func(*downloadtest.AcquisitionServices, context.Context, core.AcquisitionJob) error{
-		"acquire": (*downloadtest.AcquisitionServices).Execute,
-		"replace": (*downloadtest.AcquisitionServices).ExecuteReplace,
+	runs := map[string]struct {
+		seed func(*testing.T) servedTrack
+		run  func(*downloadtest.AcquisitionServices, context.Context, core.AcquisitionJob) error
+	}{
+		"acquire": {seedPendingTrack, (*downloadtest.AcquisitionServices).Execute},
+		"replace": {seedReadyTrack, (*downloadtest.AcquisitionServices).ExecuteReplace},
 	}
 	endings := map[string]struct {
 		meanwhile func(*ledgerGoingDown, ids.TrackId)
@@ -133,16 +136,16 @@ func TestATransientFailureIsRetriedUnlessItsTrackWasDeleted(t *testing.T) {
 		"the track cannot be looked up":    {func(l *ledgerGoingDown, _ ids.TrackId) { l.down.Store(true) }, pipeline.ErrAcquisitionRetryable, core.ErrLeaseLost, ""},
 		"the track was deleted mid-search": {func(l *ledgerGoingDown, id ids.TrackId) { l.DeleteTrack(id) }, core.ErrLeaseLost, pipeline.ErrAcquisitionRetryable, "level=INFO msg=acquisition.track_missing"},
 	}
-	for kind, run := range runs {
+	for kind, kindRun := range runs {
 		for name, ending := range endings {
 			t.Run(kind+"/"+name, func(t *testing.T) {
 				logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
-				track := seedReadyTrack(t)
+				track := kindRun.seed(t)
 				ledger := &ledgerGoingDown{Ledger: track.ledger}
 				outage := &searchSource{name: "outage", err: &core.SourceUnavailableError{Source: "outage", Err: errors.New("http error 503")}, onFind: func() { ending.meanwhile(ledger, track.trackID) }}
 				svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(outage), AudioStore: &objectStore{objects: map[core.AudioRef]string{}}}, withServiceEvents(published))
 
-				err := run(svc, t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID, Attempt: 1})
+				err := kindRun.run(svc, t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID, Attempt: 1})
 
 				if !errors.Is(err, ending.want) || errors.Is(err, ending.notWant) {
 					t.Errorf("run = %v, want %v and not %v", err, ending.want, ending.notWant)
@@ -156,18 +159,47 @@ func TestATransientFailureIsRetriedUnlessItsTrackWasDeleted(t *testing.T) {
 	}
 }
 
-func TestRefuseQueued_ATrackThatIsGoneIsLoggedAtInfoAndPublishesNothing(t *testing.T) {
-	logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
-	gone := ids.NewTrackId()
-
-	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: gone}); !errors.Is(err, core.ErrLeaseLost) {
-		t.Fatalf("RefuseQueued = %v, want %v: nothing was written", err, core.ErrLeaseLost)
+func TestRefuseQueued_ATrackThatIsGoneOrClaimedAgainIsALostLeaseThatWritesAndPublishesNothing(t *testing.T) {
+	endings := map[string]struct {
+		claimedSince core.ClaimNumber
+		gone         bool
+		wantLog      string
+	}{
+		"the track is gone":                           {gone: true, wantLog: "level=INFO msg=acquisition.track_missing"},
+		"the track still exists but is claimed again": {claimedSince: 2, wantLog: "level=INFO msg=\"mark_failed: lease lost, failure not persisted\""},
 	}
+	for name, ending := range endings {
+		t.Run(name, func(t *testing.T) {
+			logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
+			userId := ids.NewUserId(ids.Real())
+			track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist"})
+			track.ClaimNumber = ending.claimedSince
+			ledger := memory.NewLedger()
+			if !ending.gone {
+				ledger.Seed(track)
+			}
+			svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
 
-	wantTrackMissingAtInfo(t, logs.String(), gone)
+			err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: 1})
+
+			if !errors.Is(err, core.ErrLeaseLost) {
+				t.Fatalf("RefuseQueued = %v, want %v: nothing was written", err, core.ErrLeaseLost)
+			}
+			if errorsBesidesTheStep(logs.String()) != "" || !strings.Contains(logs.String(), ending.wantLog) {
+				t.Errorf("logged %q, want %q and no error", logs.String(), ending.wantLog)
+			}
+			wantNothingWrittenOrPublished(t, ledger, track, published)
+		})
+	}
+}
+
+func wantNothingWrittenOrPublished(t *testing.T, ledger *memory.Ledger, track ledgerTrack, published *downloadtest.RecordingPublisher) {
+	t.Helper()
 	if got := published.Count(events.TypeTrackAcquisitionFailed); got != 0 {
-		t.Errorf("published %d failure events, want none for a track that is gone", got)
+		t.Errorf("published %d failure events, want none", got)
+	}
+	if stored, ok := ledger.Track(track.ID); ok && (stored.Status != core.TrackPending || stored.Version != track.Version) {
+		t.Errorf("track = %s at version %d, want it left pending at version %d", stored.Status, stored.Version, track.Version)
 	}
 }
 

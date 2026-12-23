@@ -11,44 +11,23 @@ import (
 )
 
 type reacquirePolicy struct {
-	ledger     ports.LibraryTracks
-	audioStore ports.AudioWriter
+	ledger ports.LibraryTracks
 }
 
 func (p reacquirePolicy) reconcile(ctx context.Context, track *core.TrackSnapshot) (proceed bool, err error) {
 	switch track.Status {
-	case core.TrackReady:
-		if proceed, err := p.reconcileReady(ctx, track); !proceed {
-			return false, err
-		}
-		if err := p.revertToPending(ctx, track); err != nil {
-			return false, err
-		}
 	case core.TrackPending:
+		return true, nil
 	case core.TrackFailed:
 		slog.InfoContext(ctx, "acquire_retrying_failed", logging.KeyTrackID, track.ID.String())
 		if err := p.revertToPending(ctx, track); err != nil {
 			return false, err
 		}
-	}
-	return true, nil
-}
-
-func (p reacquirePolicy) reconcileReady(ctx context.Context, track *core.TrackSnapshot) (proceed bool, err error) {
-	if track.AudioRef == nil {
 		return true, nil
-	}
-	exists, existsErr := p.audioStore.Exists(ctx, *track.AudioRef)
-	switch {
-	case existsErr != nil:
-		return false, fmt.Errorf("reconcile exists check of track %s audio %q: %w", track.ID, *track.AudioRef, existsErr)
-	case exists:
-		slog.InfoContext(ctx, "acquire_skip_already_ready", logging.KeyTrackID, track.ID.String())
-		return false, nil
+	case core.TrackReady:
+		return false, fmt.Errorf("track %s is ready, so a newer claim settled it: %w", track.ID, core.ErrLeaseLost)
 	default:
-		slog.InfoContext(ctx, "acquire_reacquire_missing_file",
-			logging.KeyTrackID, track.ID.String(), "audio_ref", *track.AudioRef)
-		return true, nil
+		panic(fmt.Sprintf("track %s has unknown status %d", track.ID, track.Status))
 	}
 }
 
