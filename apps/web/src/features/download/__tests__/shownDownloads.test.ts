@@ -1,6 +1,12 @@
 import { sharedState } from '@features/download/__tests__/sharedCases';
+import { errorReasonOf } from '@features/download/core/errorReason';
 import type { Phase } from '@features/download/core/phase';
-import { cardRows, shownDownloads, shownState } from '@features/download/core/shownDownloads';
+import {
+  cardRows,
+  errorText,
+  shownDownloads,
+  shownState,
+} from '@features/download/core/shownDownloads';
 import { describe, expect, it } from 'vitest';
 
 const CARD_ROWS = 3;
@@ -51,5 +57,25 @@ describe('the notice that updates are interrupted', () => {
     ['does not show with no song at all', [], true, false],
   ])('%s', (_what, phases, isCutOff, isInterrupted) => {
     expect(shownState(phases.map(inPhase), isCutOff).interrupted).toBe(isInterrupted);
+  });
+});
+
+describe('why a download failed, in words', () => {
+  it.each([
+    ['no_match_found', "Couldn't find this song. Try another version of it."],
+    ['no_confident_match', "Couldn't find this song. Try another version of it."],
+    ['source_unavailable', "Couldn't reach the music source. Try again."],
+    ['download_failed', 'The download failed. Try again.'],
+    ['storage_failed', "Couldn't save this song. Try again."],
+    ['acquisition_cancelled', 'The download was cancelled. Try again to get it.'],
+    ['acquisition_failed', "Couldn't get this song. Try again."],
+    ['acquisition_refused', 'Too busy to get this song. Try again.'],
+    ['a_code_from_next_year', "Couldn't get this song. Try again."],
+    ['', "Couldn't get this song. Try again."],
+  ])('words the reason "%s" as "%s", with or without a detail after it', (code, words) => {
+    for (const sent of [code, `${code}: ytdlp: exit 1`]) {
+      const reason = errorReasonOf(sent);
+      expect(errorText({ kind: 'download', reason, refusal: null })).toBe(words);
+    }
   });
 });
