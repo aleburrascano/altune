@@ -154,3 +154,26 @@ func TestLiveCatalog_AnAnswerOfAnotherShapeIsASourceFailedErrorNotAnEmptyAnswer(
 		t.Errorf("Search error = %v, want a SourceError for a failure", err)
 	}
 }
+
+const ytmNoResultsPage = `{"contents":{"tabbedSearchResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[{"messageRenderer":{"text":{"runs":[{"text":"No results found"}]}}}]}}]}}}}]}}}`
+
+func TestLiveCatalog_APageWithoutSearchResultsIsASourceFailedErrorNotAnEmptyAnswer(t *testing.T) {
+	srv := servePage(t, []byte(`{"responseContext":{"visitorData":"x"}}`))
+
+	_, err := askCatalog(t, liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL}), "sombr")
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceFailed {
+		t.Errorf("Search error = %v, want a SourceError for a failure", err)
+	}
+}
+
+func TestLiveCatalog_APageThatFoundNothingIsAnEmptyAnswer(t *testing.T) {
+	srv := servePage(t, []byte(ytmNoResultsPage))
+
+	answer, err := askCatalog(t, liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL}), "zzqx")
+
+	if err != nil || len(answer.Items) != 0 || answer.Query.Text() != "zzqx" {
+		t.Errorf("Search = %d items for %q, error %v; want an empty answer for zzqx and no error", len(answer.Items), answer.Query.Text(), err)
+	}
+}

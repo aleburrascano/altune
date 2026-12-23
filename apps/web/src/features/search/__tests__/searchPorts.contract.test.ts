@@ -91,7 +91,7 @@ const NEW_TRACK = {
 } as const;
 const DOWN = new Error('down');
 const FOUND_HIT = hitOf({
-  identityKey: null,
+  identityKey: 'youtube:v1',
   favoriteKey: '',
   explicit: false,
   sources: [{ provider: 'youtube', externalId: 'v1' }],
