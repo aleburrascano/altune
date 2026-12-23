@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ServerFrame } from '@features/download/core/frames';
+import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frames';
 import type {
   LifecycleEvent,
   LifecycleState,
@@ -294,6 +295,15 @@ export function eventOf(value: unknown, at: string): CaseEvent {
     default:
       throw new Error(`${at}: unknown event type ${type}`);
   }
+}
+
+export function parseChunk(buffer: string, chunk: string, lastEventId: string) {
+  const { blocks, held } = readChunk(readChunk(NOTHING_HELD, buffer).held, chunk);
+  return {
+    blocks,
+    remainder: held.text + held.lineBreak,
+    lastEventId: latestId(blocks, lastEventId),
+  };
 }
 
 export function frameOf(value: unknown, at: string): ServerFrame {

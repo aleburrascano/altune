@@ -1,6 +1,6 @@
-import { namedCases } from '@features/download/__tests__/sharedCases';
+import { namedCases, parseChunk } from '@features/download/__tests__/sharedCases';
 import type { ParsedBlock } from '@features/download/core/frames';
-import { parseChunk } from '@features/download/core/frames';
+import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frames';
 import { fieldsOf, textOf } from '@shared/apiClient';
 import { sseText } from '@testing/downloadFakes';
 import { acquisitionStartedFrameFactory, resyncFrameFactory } from '@testing/factories';
@@ -22,15 +22,13 @@ describe('parseChunk: the cases shared with the Swift app', () => {
 describe('a stream cut into chunks', () => {
   function readAll(chunks: readonly string[]) {
     const blocks: ParsedBlock[] = [];
-    let buffer = '';
-    let lastEventId = '';
+    let held = NOTHING_HELD;
     for (const chunk of chunks) {
-      const parsed = parseChunk(buffer, chunk, lastEventId);
-      blocks.push(...parsed.blocks);
-      buffer = parsed.remainder;
-      lastEventId = parsed.lastEventId;
+      const read = readChunk(held, chunk);
+      blocks.push(...read.blocks);
+      held = read.held;
     }
-    return { blocks, lastEventId };
+    return { blocks, lastEventId: latestId(blocks, '') };
   }
 
   function cutAt(text: string, cuts: readonly number[]): string[] {

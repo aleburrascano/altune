@@ -1,5 +1,5 @@
 import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
-import { parseChunk } from '@features/download/core/frames';
+import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frames';
 import { frameName } from '@features/download/core/signals';
 import type { Connection } from '@features/download/core/stream';
 import {
@@ -68,14 +68,14 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   }
 
   async function read(chunks: AsyncIterable<string>, signal: AbortSignal): Promise<void> {
-    let buffer = '';
+    let held = NOTHING_HELD;
     for await (const chunk of chunks) {
       if (signal.aborted) return;
       heard();
-      const parsed = parseChunk(buffer, chunk, lastEventId);
-      buffer = parsed.remainder;
-      lastEventId = parsed.lastEventId;
-      for (const block of parsed.blocks) deliver(deps, block);
+      const read = readChunk(held, chunk);
+      held = read.held;
+      lastEventId = latestId(read.blocks, lastEventId);
+      for (const block of read.blocks) deliver(deps, block);
     }
   }
 

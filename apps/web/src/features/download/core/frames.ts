@@ -13,10 +13,14 @@ export type ParsedBlock =
       readonly length: number;
     };
 
-export interface ParsedChunk {
+export interface HeldText {
+  readonly text: string;
+  readonly lineBreak: '' | '\n' | '\r';
+}
+
+export interface ReadChunk {
   readonly blocks: readonly ParsedBlock[];
-  readonly remainder: string;
-  readonly lastEventId: string;
+  readonly held: HeldText;
 }
 
 interface Field {
@@ -25,7 +29,10 @@ interface Field {
 }
 
 const LINE_BREAKS = /\r\n|\r/g;
+const BLANK_LINE = '\n\n';
 const DEFAULT_EVENT = 'message';
+
+export const NOTHING_HELD: HeldText = { text: '', lineBreak: '' };
 
 function fieldOf(line: string): Field {
   const colon = line.indexOf(':');
@@ -61,7 +68,7 @@ function parseBlock(raw: string): ParsedBlock | null {
   return { kind: 'frame', frame: { id, event, data: payload } };
 }
 
-function latestId(blocks: readonly ParsedBlock[], fallback: string): string {
+export function latestId(blocks: readonly ParsedBlock[], fallback: string): string {
   let latest = fallback;
   for (const block of blocks) {
     if (block.kind === 'frame' && block.frame.id !== '') latest = block.frame.id;
@@ -69,18 +76,21 @@ function latestId(blocks: readonly ParsedBlock[], fallback: string): string {
   return latest;
 }
 
-function keepingHalfOfCrlf(remainder: string, text: string): string {
-  return remainder !== '' && text.endsWith('\r') ? `${remainder.slice(0, -1)}\r` : remainder;
+function hold(text: string, fresh: string, lastBreak: '\n' | '\r'): HeldText {
+  if (text === '' && fresh === '') return NOTHING_HELD;
+  if (!fresh.endsWith('\n')) return { text: text + fresh, lineBreak: '' };
+  return { text: text + fresh.slice(0, -1), lineBreak: lastBreak };
 }
 
-export function parseChunk(buffer: string, chunk: string, lastEventId: string): ParsedChunk {
-  const text = buffer + chunk;
-  const pieces = text.replace(LINE_BREAKS, '\n').split('\n\n');
-  const remainder = keepingHalfOfCrlf(pieces.pop() ?? '', text);
-  const blocks: ParsedBlock[] = [];
-  for (const raw of pieces) {
-    const block = parseBlock(raw);
-    if (block !== null) blocks.push(block);
-  }
-  return { blocks, remainder, lastEventId: latestId(blocks, lastEventId) };
+export function readChunk(held: HeldText, chunk: string): ReadChunk {
+  const added = held.lineBreak + chunk;
+  const fresh = added.replace(LINE_BREAKS, '\n');
+  const lastBreak = added.endsWith('\r') ? '\r' : '\n';
+  if (!fresh.includes(BLANK_LINE)) return { blocks: [], held: hold(held.text, fresh, lastBreak) };
+  const end = fresh.lastIndexOf(BLANK_LINE) + BLANK_LINE.length;
+  const pieces = (held.text + fresh.slice(0, end)).split(BLANK_LINE);
+  return {
+    blocks: pieces.map(parseBlock).filter((block) => block !== null),
+    held: hold('', fresh.slice(end), lastBreak),
+  };
 }
