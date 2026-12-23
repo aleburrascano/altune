@@ -48,6 +48,7 @@ const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
 const FAILED_HOLD_MS = 4_000;
 const RETRY_REPLY_MS = 15_000;
+const NOTICE_AFTER_MS = 3_000;
 
 type Part = 'card' | 'strip';
 
@@ -356,6 +357,19 @@ describe('DownloadsCard', () => {
     expect(screen.getByRole('dialog', { name: 'Downloads' })).toBeInTheDocument();
   });
 
+  it('is headed Done, with no row, once every song has finished', async () => {
+    const { receive, clock } = setup();
+    await receive(startedTrack(1), completedTrack(1));
+
+    act(() => {
+      clock.advance(DWELL_MS);
+    });
+
+    const card = screen.getByRole('region', { name: 'Done' });
+    expect(within(card).queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByRole('status')).toHaveTextContent('Done');
+  });
+
   it('shows the finished heading and then lets the card go', async () => {
     const { receive, clock } = setup();
     await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
@@ -393,6 +407,46 @@ describe('DownloadsStrip', () => {
 
     expect(screen.getByRole('button', { name: STRIP_NAME })).toHaveAccessibleName(
       SUMMARY_THEN_INSTRUCTION,
+    );
+  });
+
+  it.each([
+    [
+      'several songs',
+      [startedTrack(1), startedTrack(SECOND_SONG)],
+      'Downloading 2 songs. Finding source…',
+    ],
+    ['a finished song', [startedTrack(1), completedTrack(1)], 'Done'],
+    [
+      'a failed song',
+      [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()],
+      '1 failed',
+    ],
+  ])('says what happens for %s', async (_what, frames, summary) => {
+    const { receive, clock } = setup(fakeAcquisition(), 'strip');
+
+    await receive(...frames);
+    act(() => {
+      clock.advance(DWELL_MS);
+    });
+
+    expect(screen.getByRole('button')).toHaveAccessibleName(`${summary}. Open the downloads list.`);
+  });
+
+  it('says that live updates are interrupted, above the button', async () => {
+    const { receive, clock, wire } = setup(fakeAcquisition(), 'strip');
+    await receive(acquisitionStartedFrameFactory.build());
+    wire.streams[0]?.end();
+    await act(flushPromises);
+
+    act(() => {
+      clock.advance(NOTICE_AFTER_MS);
+    });
+
+    const notice = screen.getByText('Live download updates are interrupted. Reconnecting…');
+    expect(notice).toBeVisible();
+    expect(screen.getByRole('button').compareDocumentPosition(notice)).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
     );
   });
 
