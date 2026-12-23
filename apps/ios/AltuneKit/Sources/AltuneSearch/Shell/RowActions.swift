@@ -83,7 +83,7 @@ public final class RowActions {
             $0.source = hit.favoriteSource
         }
         if isFavorite(hit) {
-            let failure = await marks.remove(ref, key: key, .remove(showsFirst: true))
+            let failure = await marks.remove(ref, key: key, .removeFromRow)
             errors.set(.favorite(key), hit.favoriteMessage(removed: failure))
         } else {
             let answer = await marks.add(ref, key: key)

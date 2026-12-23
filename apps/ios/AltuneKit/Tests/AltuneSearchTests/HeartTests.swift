@@ -19,17 +19,17 @@ struct HeartTests {
     }
 
     @Test(
-        "a heart add shows on first, then on unless full, off on failure; a remove shows off first only when asked"
+        "a heart add shows on first, then on unless full, off on failure; a remove from a row shows off first, one from the list does not"
     )
     func heartWrites() {
         #expect(HeartWrite.add.shownFirst == true)
         #expect(HeartWrite.add.shown(after: .added))
         #expect(!HeartWrite.add.shown(after: .full))
         #expect(HeartWrite.add.shownOnFailure == false)
-        #expect(HeartWrite.remove(showsFirst: true).shownFirst == false)
-        #expect(HeartWrite.remove(showsFirst: true).shownOnFailure == true)
-        #expect(HeartWrite.remove(showsFirst: false).shownFirst == nil)
-        #expect(HeartWrite.remove(showsFirst: false).shownOnFailure == nil)
-        #expect(!HeartWrite.remove(showsFirst: false).shown(after: nil))
+        #expect(HeartWrite.removeFromRow.shownFirst == false)
+        #expect(HeartWrite.removeFromRow.shownOnFailure == true)
+        #expect(HeartWrite.removeFromList.shownFirst == nil)
+        #expect(HeartWrite.removeFromList.shownOnFailure == nil)
+        #expect(!HeartWrite.removeFromList.shown(after: nil))
     }
 }

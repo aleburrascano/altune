@@ -127,26 +127,29 @@ package enum FavoriteShown {
 
 package enum HeartWrite: Equatable, Sendable {
     case add
-    case remove(showsFirst: Bool)
+    case removeFromRow
+    case removeFromList
 
     package var shownFirst: Bool? {
         switch self {
         case .add: true
-        case .remove(let showsFirst): showsFirst ? false : nil
+        case .removeFromRow: false
+        case .removeFromList: nil
         }
     }
 
     package func shown(after outcome: FavoriteAddOutcome?) -> Bool {
         switch self {
         case .add: outcome?.keepsEntry ?? true
-        case .remove: false
+        case .removeFromRow, .removeFromList: false
         }
     }
 
     package var shownOnFailure: Bool? {
         switch self {
         case .add: false
-        case .remove(let showsFirst): showsFirst ? true : nil
+        case .removeFromRow: true
+        case .removeFromList: nil
         }
     }
 }
