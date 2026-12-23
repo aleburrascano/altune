@@ -8,6 +8,7 @@ import {
   trackDeletedFrameFactory,
 } from '@testing/factories';
 import { flushPromises } from '@testing/flushPromises';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 const WAIT_MS = 45_000;
@@ -23,11 +24,17 @@ const NO_TIMER = 0;
 const LIVE: OpenStep = { kind: 'live' };
 const OVER_WORDS = 'This song was tried a moment ago. You can retry now.';
 
+type Move = 'advance' | 'sleep' | 'setBack';
+
 function words({ service }: Connected, wanted = 'track-1'): string | null {
   const { items, now } = service.getState();
   const error = items.find(({ trackId }) => trackId === wanted)?.error;
   if (error?.kind !== 'download' || error.refusal === null) return null;
   return refusalText(error.refusal, now);
+}
+
+function secondsShown(harness: Connected): number {
+  return Number.parseInt(words(harness)?.split('Retry in ')[1] ?? '0', 10);
 }
 
 function cooling(wait: string): string {
@@ -72,7 +79,7 @@ describe('a wait that the server asks for before the next retry', () => {
     expect(words(harness)).toBe('This song was tried a moment ago. You can retry now.');
   });
 
-  it('is told to the screen once a second, and never again once it is over', async () => {
+  it('is told to the screen once a second until it is over', async () => {
     const harness = await waiting();
     const heard: (string | null)[] = [];
     harness.service.subscribe(() => heard.push(words(harness)));
@@ -90,7 +97,30 @@ describe('a wait that the server asks for before the next retry', () => {
     expect(heard).toHaveLength(WAIT_MS / SECOND_MS);
   });
 
-  it('goes on when the clock of the computer is set back, and loses a second at most', async () => {
+  it('never counts up and always ends, however time passes, the tab sleeps or the clock is set back', async () => {
+    const step = fc.record({
+      move: fc.constantFrom<Move[]>('advance', 'sleep', 'setBack'),
+      ms: fc.integer({ min: 0, max: TWO_SECONDS_MS }),
+    });
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { maxLength: 5 }), async (steps) => {
+        const harness = await waiting();
+        let shown = secondsShown(harness);
+
+        for (const { move, ms } of steps) {
+          harness.clock[move](move === 'setBack' ? ms * HOUR_MS : ms);
+          harness.clock.advance(0);
+          expect(secondsShown(harness)).toBeLessThanOrEqual(shown);
+          shown = secondsShown(harness);
+        }
+        harness.clock.advance(WAIT_MS + SECOND_MS);
+
+        expect(words(harness)).toBe(OVER_WORDS);
+      }),
+    );
+  });
+
+  it('goes on when the clock of the computer is set back', async () => {
     const harness = await waiting();
     harness.clock.advance(TWENTY_SECONDS_MS);
     expect(words(harness)).toContain('25 seconds');

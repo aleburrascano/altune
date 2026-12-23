@@ -155,7 +155,7 @@ describe('a wait as time passes', () => {
     expect(spokenWait(waiting, NOW + after)).toBe(words);
   });
 
-  it('changes its words once a second at most, and only then, for any wait at any moment', () => {
+  it('changes its words once a second at most, and only then, for any wait up to 90 s', () => {
     const moments = fc
       .integer({ min: 1, max: 90_000 })
       .chain((waitMs) => fc.tuple(fc.constant(waitMs), fc.integer({ min: 0, max: waitMs - 1 })));
