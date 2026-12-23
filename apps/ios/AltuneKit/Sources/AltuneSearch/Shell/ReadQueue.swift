@@ -78,7 +78,12 @@ final class ReadQueue {
     }
 
     private func pass<Answer>(cancelled: Bool, answer: Answer, at site: ReadSite<Answer>) {
-        let handOff = waitingLine.endRead(cancelled: cancelled)
+        let handOff: ReadHandOff
+        if cancelled {
+            handOff = waitingLine.cancelRead()
+        } else {
+            handOff = waitingLine.endRead()
+        }
         for member in handOff.ending {
             waiting[member] = nil
             site.answer(rider(member), answer)

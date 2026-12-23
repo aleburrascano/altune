@@ -141,7 +141,7 @@ struct ReaderStampTests {
         let model = rig.feature.makeUnreleasedList(
             try #require(DetailTarget(hit: Fixture.artist("r1"))))
         let song = UnreleasedHit(identityKey: IdentityKey("a"), title: "Leak a", versions: [])
-        let list = UnreleasedList(items: [song], isPending: false)
+        let list = UnreleasedList(items: [song])
         await rig.detail.set(unreleased: .success(list))
         await ended { await model.load() }
         let target = try #require(model.view.rows.first?.saveHit)

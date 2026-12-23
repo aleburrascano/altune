@@ -85,7 +85,7 @@ struct OpenAPIDetailServer: DetailServer {
         }
         return UnreleasedList(
             items: wire.items.map { WireMapping.unreleased($0) },
-            isPending: wire.pending
+            outcome: wire.pending ? .pending : .answered
         )
     }
 

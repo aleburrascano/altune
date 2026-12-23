@@ -24,7 +24,7 @@ struct DetailPageStateTests {
         let track = Fixture.track("t1")
         let leak = UnreleasedHit(identityKey: "leak", title: "Leak")
         await rig.detail.set(albumTracks: .success(HitList(items: [track])))
-        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak], isPending: false)))
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak])))
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
         let albumPage = rig.feature.makeAlbumDetail(try target(album))
         let artistPage = rig.feature.makeArtistDetail(try target(artist))
@@ -118,7 +118,7 @@ struct DetailPageStateTests {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
         let leaks = (0..<sent).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
-        await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks, isPending: false)))
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks)))
         let model = rig.feature.makeArtistDetail(try target(artist))
 
         await model.load()

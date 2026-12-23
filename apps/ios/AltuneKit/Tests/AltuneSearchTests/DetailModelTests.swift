@@ -351,7 +351,7 @@ extension DetailModelTests {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
         let leak = UnreleasedHit(identityKey: "leak-1", title: "Leak")
-        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak], isPending: false)))
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak])))
         let model = rig.feature.makeArtistDetail(try target(artist))
 
         await model.load()

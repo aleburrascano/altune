@@ -129,7 +129,7 @@ package actor FakeDetailServer: DetailServer {
         ArtistContent(topTracks: HitList(items: []), albums: HitList(items: []))
     )
     package var unreleasedReply: Result<UnreleasedList, RequestFailure> = .success(
-        UnreleasedList(items: [], isPending: false)
+        UnreleasedList(items: [])
     )
     package var libraryReply: Result<LibraryTrackPage, RequestFailure> = .success(
         LibraryTrackPage(items: [], total: 0)

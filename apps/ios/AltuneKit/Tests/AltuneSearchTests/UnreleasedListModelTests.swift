@@ -13,7 +13,7 @@ private func leak(_ id: String, versions: Int = 0) -> UnreleasedHit {
 }
 
 private func found(_ items: [UnreleasedHit], pending: Bool = false) -> UnreleasedList {
-    UnreleasedList(items: items, isPending: pending)
+    UnreleasedList(items: items, outcome: pending ? .pending : .answered)
 }
 
 private func asked(_ query: String) -> FakeDetailServer.Call {

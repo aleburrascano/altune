@@ -71,7 +71,7 @@ public final class RowActions {
         errors.set(.favorite(key), nil)
         defer { marks.end(key) }
         if !marks.isLoaded, let failure = await marks.fetch() {
-            errors.set(.favorite(key), hit.favoriteFailure(failure, adding: true))
+            errors.set(.favorite(key), hit.favoriteAddFailure(failure))
             return
         }
         let ref = FavoriteRef(

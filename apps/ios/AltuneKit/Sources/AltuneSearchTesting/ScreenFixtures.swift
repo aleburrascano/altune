@@ -186,7 +186,7 @@ struct CannedDetailServer: DetailServer {
         let kept = ScreenFixtures.unreleased.filter {
             query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
         }
-        return UnreleasedList(items: kept, isPending: false)
+        return UnreleasedList(items: kept)
     }
 
     func libraryTracks(

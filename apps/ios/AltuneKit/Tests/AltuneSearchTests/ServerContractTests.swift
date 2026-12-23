@@ -270,7 +270,7 @@ struct ServerContractTests {
         #expect(album == empty)
         #expect(related == empty)
         #expect(content == ArtistContent(topTracks: empty, albums: empty))
-        #expect(unreleased == UnreleasedList(items: [], isPending: false))
+        #expect(unreleased == UnreleasedList(items: []))
         #expect(library == LibraryTrackPage(items: [], total: 0))
         #expect(try await servers.detail.releaseYear(of: lookup) == nil)
         #expect(try await servers.detail.guestArtists(of: lookup).isEmpty)

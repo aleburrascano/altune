@@ -63,7 +63,7 @@ struct BusyActionTests {
             unreleased: .success(
                 UnreleasedList(
                     items: [UnreleasedHit(identityKey: IdentityKey("a"), title: "Leak a")],
-                    isPending: true)))
+                    outcome: .pending)))
         let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
         await model.load()
         let gate = Gate()

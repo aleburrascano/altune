@@ -17,8 +17,8 @@ struct ReadLineTests {
         _ = line.ask(at: "reload")
         _ = line.ask(at: "reload")
 
-        let first = line.endRead(cancelled: false)
-        let second = line.endRead(cancelled: false)
+        let first = line.endRead()
+        let second = line.endRead()
 
         #expect(first == ReadHandOff(ending: [], next: 1))
         #expect(second == ReadHandOff(ending: [], next: nil))
@@ -33,8 +33,8 @@ struct ReadLineTests {
         _ = line.ask(at: "reload")
         _ = line.ask(at: "reload")
 
-        let first = line.endRead(cancelled: false)
-        let second = line.endRead(cancelled: false)
+        let first = line.endRead()
+        let second = line.endRead()
 
         #expect(first == ReadHandOff(ending: [], next: 3))
         #expect(second == ReadHandOff(ending: [1, 2], next: nil))
@@ -48,7 +48,7 @@ struct ReadLineTests {
         _ = line.ask(at: "clear")
         _ = line.ask(at: "save")
 
-        let turns = (0..<3).map { _ in line.endRead(cancelled: false) }
+        let turns = (0..<3).map { _ in line.endRead() }
 
         #expect(
             turns == [
@@ -66,7 +66,7 @@ struct ReadLineTests {
 
         line.leave(1)
 
-        #expect(line.endRead(cancelled: false) == ReadHandOff(ending: [], next: nil))
+        #expect(line.endRead() == ReadHandOff(ending: [], next: nil))
     }
 
     @Test("the newest of a waiting read leaving hands the read to the one before it")
@@ -78,8 +78,8 @@ struct ReadLineTests {
 
         line.leave(2)
 
-        #expect(line.endRead(cancelled: false) == ReadHandOff(ending: [], next: 1))
-        #expect(line.endRead(cancelled: false) == ReadHandOff(ending: [], next: nil))
+        #expect(line.endRead() == ReadHandOff(ending: [], next: 1))
+        #expect(line.endRead() == ReadHandOff(ending: [], next: nil))
     }
 
     @Test("a joined read that leaves while the read it joined runs is not ended twice")
@@ -88,11 +88,11 @@ struct ReadLineTests {
         _ = line.ask(at: "reload")
         _ = line.ask(at: "reload")
         _ = line.ask(at: "reload")
-        _ = line.endRead(cancelled: false)
+        _ = line.endRead()
 
         line.leave(1)
 
-        #expect(line.endRead(cancelled: false) == ReadHandOff(ending: [], next: nil))
+        #expect(line.endRead() == ReadHandOff(ending: [], next: nil))
     }
 
     @Test(
@@ -103,16 +103,16 @@ struct ReadLineTests {
         _ = line.ask(at: "reload")
         _ = line.ask(at: "reload")
         _ = line.ask(at: "reload")
-        _ = line.endRead(cancelled: false)
+        _ = line.endRead()
         _ = line.ask(at: "save")
         _ = line.ask(at: "reload")
 
-        let afterCancel = line.endRead(cancelled: true)
-        let afterRejoined = line.endRead(cancelled: false)
+        let afterCancel = line.cancelRead()
+        let afterRejoined = line.endRead()
 
         #expect(afterCancel == ReadHandOff(ending: [], next: 4))
         #expect(afterRejoined == ReadHandOff(ending: [1], next: 3))
-        #expect(line.endRead(cancelled: false) == ReadHandOff(ending: [], next: nil))
+        #expect(line.endRead() == ReadHandOff(ending: [], next: nil))
     }
 
     @Test(
@@ -134,7 +134,7 @@ struct ReadLineTests {
         var reads = 0
         var answered: [Int] = []
         while true {
-            let handOff = line.endRead(cancelled: false)
+            let handOff = line.endRead()
             answered += handOff.ending
             guard let next = handOff.next else { break }
             reads += 1

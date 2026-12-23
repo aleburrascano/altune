@@ -235,11 +235,11 @@ struct SavedRowReadTests {
         let artist = Fixture.artist("r1")
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
-        await rig.detail.set(unreleased: .success(UnreleasedList(items: [plain], isPending: false)))
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: [plain])))
         await model.load()
         let answers = Answers([
-            UnreleasedList(items: [plain], isPending: false),
-            UnreleasedList(items: [owned], isPending: false),
+            UnreleasedList(items: [plain]),
+            UnreleasedList(items: [owned]),
         ])
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "", behind: gate)

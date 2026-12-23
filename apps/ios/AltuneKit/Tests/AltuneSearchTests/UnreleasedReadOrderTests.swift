@@ -47,12 +47,12 @@ struct UnreleasedReadOrderTests {
         "an older read of the same text that answers or fails last does not replace the newest",
         arguments: [
             Result<UnreleasedList, RequestFailure>.success(
-                UnreleasedList(items: [leak("a")], isPending: false)),
+                UnreleasedList(items: [leak("a")])),
             .failure(.timedOut),
         ])
     func newestReadWins(older: Result<UnreleasedList, RequestFailure>) async throws {
-        let model = try await model(first: UnreleasedList(items: [], isPending: false))
-        let newest = UnreleasedList(items: [leak("a"), leak("b")], isPending: false)
+        let model = try await model(first: UnreleasedList(items: []))
+        let newest = UnreleasedList(items: [leak("a"), leak("b")])
         let answers = Answers([older, .success(UnreleasedList(items: [])), .success(newest)])
         await rig.detail.onUnreleasedAsked { _ in answers.next() }
         let gate = Gate()
@@ -90,7 +90,7 @@ struct UnreleasedReadOrderTests {
         let owned = UnreleasedHit(
             identityKey: "leak", title: "Leak", artistName: "Artist r1",
             audioLinks: [Fixture.source("leak")], ownership: Fixture.owned(.pending))
-        let model = try await model(first: UnreleasedList(items: [plain], isPending: true))
+        let model = try await model(first: UnreleasedList(items: [plain], outcome: .pending))
         await model.load()
         for poll in 1...17 {
             try await rig.clock.waitForSleepers(1)
@@ -99,7 +99,7 @@ struct UnreleasedReadOrderTests {
         }
         try await rig.clock.waitForSleepers(1)
         let answers = Answers([
-            .success(UnreleasedList(items: [owned], isPending: false)), .failure(.timedOut),
+            .success(UnreleasedList(items: [owned])), .failure(.timedOut),
         ])
         await rig.detail.onUnreleasedAsked { _ in answers.next() }
         let gate = Gate()
@@ -124,7 +124,7 @@ struct UnreleasedReadOrderTests {
 
     @Test("a read that works after one that failed leaves no failure for a save's read again")
     func workingReadClearsTheFailure() async throws {
-        let model = try await model(first: UnreleasedList(items: [leak("a")], isPending: false))
+        let model = try await model(first: UnreleasedList(items: [leak("a")]))
         await rig.detail.set(unreleased: .failure(.offline))
         await ended { await model.load() }
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a")])))

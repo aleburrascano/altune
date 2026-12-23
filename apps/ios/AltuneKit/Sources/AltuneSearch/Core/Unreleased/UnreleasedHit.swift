@@ -73,10 +73,6 @@ public struct UnreleasedList: Equatable, Sendable {
         self.outcome = outcome
     }
 
-    package init(items: [UnreleasedHit], isPending: Bool) {
-        self.init(items: items, outcome: isPending ? .pending : .answered)
-    }
-
     package var isPending: Bool {
         outcome == .pending
     }

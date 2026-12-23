@@ -48,8 +48,16 @@ package struct ReadLine<Site: Hashable>: Equatable {
         riders?.members.removeAll { $0 == member }
     }
 
-    package mutating func endRead(cancelled: Bool) -> ReadHandOff {
-        let ending = cancelled ? rejoinRiders() : riders?.members ?? []
+    package mutating func endRead() -> ReadHandOff {
+        handOff(ending: riders?.members ?? [])
+    }
+
+    package mutating func cancelRead() -> ReadHandOff {
+        rejoinRiders()
+        return handOff(ending: [])
+    }
+
+    private mutating func handOff(ending: [Int]) -> ReadHandOff {
         riders = nil
         guard !waiting.isEmpty else {
             isReading = false
@@ -61,13 +69,12 @@ package struct ReadLine<Site: Hashable>: Equatable {
         return ReadHandOff(ending: ending, next: next)
     }
 
-    private mutating func rejoinRiders() -> [Int] {
-        guard let riders, !riders.members.isEmpty else { return [] }
+    private mutating func rejoinRiders() {
+        guard let riders, !riders.members.isEmpty else { return }
         var front = riders
         if let index = waiting.firstIndex(where: { $0.site == riders.site }) {
             front.members += waiting.remove(at: index).members
         }
         waiting.insert(front, at: 0)
-        return []
     }
 }
