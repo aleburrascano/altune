@@ -182,8 +182,17 @@ describe('asking the server which songs run', () => {
     ]);
   });
 
-  it('rejects an answer that is not a list, instead of calling it empty', async () => {
-    const wire = scriptedFetch([jsonReply(OK, { has_more: false })]);
+  it.each([true, false])('says whether the server runs more than it lists: %s', async (hasMore) => {
+    const wire = scriptedFetch([jsonReply(OK, { items: [], has_more: hasMore })]);
+
+    expect(await portOver(wire.fetch).running()).toEqual({ tracks: [], hasMore });
+  });
+
+  it.each([
+    ['is not a list', { has_more: false }],
+    ['does not say whether there are more', { items: [] }],
+  ])('rejects an answer that %s, instead of guessing', async (_what, body) => {
+    const wire = scriptedFetch([jsonReply(OK, body)]);
 
     await expect(portOver(wire.fetch).running()).rejects.toBeInstanceOf(ContractError);
   });
