@@ -537,8 +537,9 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('leaves no timer behind when the person signs out before the notice shows', async () => {
-      const { service, clock, stop, pass } = await cutOff();
+      const { service, clock, wire, stop, pass } = await cutOff();
       await pass(SECOND_MS);
+      expect(wire.requests).toHaveLength(FIRST_AND_SECOND);
       expect(service.getState().interrupted).toBe(false);
       expect(clock.pending()).toBeGreaterThan(NO_CALLS);
 
