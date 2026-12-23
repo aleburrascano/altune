@@ -14,8 +14,11 @@ type Asking =
   | 'dueWhileDown'
   | 'sentOwingNothing';
 
+type Gap = 'none' | 'taken' | 'waitsForRound';
+
 export interface OwedAnswers {
   readonly isDown: boolean;
+  readonly gap: Gap;
   readonly askings: ReadonlyMap<string, Asking>;
 }
 
@@ -34,7 +37,11 @@ export type OwedEvent =
         | 'signedOut';
     };
 
-export const EMPTY_OWED: OwedAnswers = { isDown: false, askings: new Map<string, Asking>() };
+export const EMPTY_OWED: OwedAnswers = {
+  isDown: false,
+  gap: 'none',
+  askings: new Map<string, Asking>(),
+};
 
 const NEXT: Readonly<Record<Asking, Readonly<Partial<Record<Move, Asking | 'nothing'>>>>> = {
   due: { ended: 'nothing', asked: 'sent' },
@@ -88,6 +95,16 @@ function isUnendedIn(tracks: LifecycleState, trackId: string): boolean {
   return row !== undefined && isUnended(row);
 }
 
+function withGapTaken(owed: OwedAnswers, tracks: LifecycleState): OwedAnswers {
+  const again = moved(owed, 'gap', (trackId) => isUnendedIn(tracks, trackId));
+  return { ...withNew(again, 'due', idsOf(tracks, isUnended)), gap: 'taken' };
+}
+
+function withRoundTaken(owed: OwedAnswers, tracks: LifecycleState): OwedAnswers {
+  const again = moved(owed, 'round');
+  return owed.gap === 'waitsForRound' ? withGapTaken(again, tracks) : { ...again, gap: 'none' };
+}
+
 export function nextOwed(
   before: OwedAnswers,
   event: OwedEvent,
@@ -95,20 +112,14 @@ export function nextOwed(
 ): OwedAnswers {
   const owed = moved(before, 'ended', (trackId) => !isUnendedIn(tracks, trackId));
   switch (event.type) {
-    case 'eventsLost': {
-      const unended = idsOf(tracks, isUnended);
-      return withNew(
-        moved(owed, 'gap', (trackId) => isUnendedIn(tracks, trackId)),
-        'due',
-        unended,
-      );
-    }
+    case 'eventsLost':
+      return owed.gap === 'none' ? withGapTaken(owed, tracks) : { ...owed, gap: 'waitsForRound' };
     case 'streamDown':
       return { ...owed, isDown: true };
     case 'streamLive':
       return { ...moved(owed, 'live'), isDown: false };
     case 'roundDue': {
-      const again = moved(owed, 'round');
+      const again = withRoundTaken(owed, tracks);
       return owed.isDown ? withNew(again, 'dueWhileDown', idsOf(tracks, isRunningRow)) : again;
     }
     case 'asked':
@@ -130,8 +141,12 @@ export function nextQuestion(owed: OwedAnswers, tracks: LifecycleState): AskedRo
   return null;
 }
 
-export function needsRound({ isDown, askings }: OwedAnswers): boolean {
-  return isDown || [...askings.values()].includes('waitsForRound');
+export function needsRound({ isDown, gap, askings }: OwedAnswers): boolean {
+  return isDown || gap !== 'none' || [...askings.values()].includes('waitsForRound');
+}
+
+export function isGapTaken(before: OwedAnswers, after: OwedAnswers): boolean {
+  return before.gap !== 'taken' && after.gap === 'taken';
 }
 
 export function isStillAbout({ trackId, row }: AskedRow, tracks: LifecycleState): boolean {

@@ -55,26 +55,32 @@ describe('asking the server what became of a song', () => {
       expect(script.statusAsked).toEqual(['track-1', 'track-1', 'track-1']);
     });
 
-    it('is asked at once, not in the next round, when more events are lost after a failed question', async () => {
-      const { script, receive } = connected();
+    it('is asked in the next round, not at once, when more events are lost after a failed question', async () => {
+      const harness = connected();
+      const { script, receive } = harness;
       await receive(acquisitionStartedFrameFactory.build());
       script.reports.push(STATUS_DOWN, PENDING_REPORT);
       await receive(resyncFrameFactory.build());
 
       await receive(resyncFrameFactory.build());
+      await pass(harness, ROUND_MS - 1);
+      expect(script.statusAsked).toEqual(['track-1']);
+      await pass(harness, 1);
 
       expect(script.statusAsked).toEqual(['track-1', 'track-1']);
     });
 
-    it('is asked once more, not twice, after two gaps while an older question waits', async () => {
+    it('is asked once more, not twice, after two more gaps while an older question waits', async () => {
       const answer = deferred<TrackStatusReport>();
-      const { script, receive } = connected();
+      const harness = connected();
+      const { script, receive } = harness;
       script.reports.push(answer.promise, PENDING_REPORT, PENDING_REPORT);
       await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
       await receive(resyncFrameFactory.build(), resyncFrameFactory.build());
 
       answer.resolve(PENDING_REPORT);
-      await flushPromises();
+      await pass(harness, ROUND_MS);
+      await pass(harness, ROUND_MS);
 
       expect(script.statusAsked).toEqual(['track-1', 'track-1']);
     });
@@ -166,6 +172,71 @@ describe('asking the server what became of a song', () => {
 
       expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
       expect(harness.refreshes.count).toBe(ONE_CALL);
+    });
+  });
+
+  describe('events that are lost over and over', () => {
+    const SONGS = 50;
+    const GAPS = 50;
+    const UNREADABLE = 'event: x\ndata: {"a\n\n';
+
+    async function lose(harness: Connected): Promise<void> {
+      harness.wire.streams.at(-1)?.push(UNREADABLE);
+      await flushPromises();
+    }
+
+    it('ask about each running song at once for the first loss, and once more in the next round for the rest', async () => {
+      const harness = connected();
+      const { statusAsked } = harness.script;
+      const starts = Array.from({ length: SONGS }, (_unused, index) => {
+        const data = { track_id: `track-${String(index)}`, title: 'Song', artist: 'Ada Artist' };
+        return acquisitionStartedFrameFactory.build({ data });
+      });
+      await harness.receive(...starts);
+
+      for (let gap = 0; gap < GAPS; gap += 1) await lose(harness);
+      expect(statusAsked).toHaveLength(SONGS);
+      await pass(harness, ROUND_MS);
+      expect(statusAsked).toHaveLength(SONGS + SONGS);
+      await pass(harness, ROUND_MS);
+
+      expect(statusAsked).toHaveLength(SONGS + SONGS);
+      expect(new Set(statusAsked).size).toBe(SONGS);
+    });
+
+    it('reload the library once for the first loss, and once more after the next round for the rest', async () => {
+      const harness = connected();
+      await lose(harness);
+      await pass(harness, REFRESH_MS);
+      expect(harness.refreshes.count).toBe(ONE_CALL);
+
+      for (let gone = REFRESH_MS; gone < ROUND_MS; gone += REFRESH_MS + REFRESH_MS) {
+        await lose(harness);
+        await pass(harness, REFRESH_MS + REFRESH_MS);
+      }
+      await pass(harness, REFRESH_MS);
+      expect(harness.refreshes.count).toBe(ONE_CALL + ONE_CALL);
+      await pass(harness, ROUND_MS);
+
+      expect(harness.refreshes.count).toBe(ONE_CALL + ONE_CALL);
+    });
+
+    it('are asked about in the next round also when the stream drops and comes back before it', async () => {
+      const harness = connected([], LIVE);
+      await harness.receive(acquisitionStartedFrameFactory.build({ id: 'evt-41' }));
+      await lose(harness);
+      await lose(harness);
+      harness.script.reports.push(READY_REPORT);
+
+      harness.wire.streams.at(-1)?.end();
+      await flushPromises();
+      await pass(harness, RECONNECT_MS);
+      harness.wire.streams.at(-1)?.push(HEARTBEAT);
+      await flushPromises();
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finding' });
+      await pass(harness, ROUND_MS - RECONNECT_MS);
+
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
     });
   });
 

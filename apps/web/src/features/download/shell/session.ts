@@ -48,6 +48,7 @@ export function createSession(deps: SessionDeps): Session {
   });
   const checks = createStatusChecks({
     ...deps,
+    refreshLibrary: refresh.ask,
     onDue: requests.sendNext,
     onAnswer: changes.checked,
   });
@@ -63,11 +64,6 @@ export function createSession(deps: SessionDeps): Session {
     return isSignedOut;
   }
 
-  function eventsLost(): void {
-    refresh.ask();
-    checks.eventsLost();
-  }
-
   function frameArrived(frame: ServerFrame): void {
     const signal = signalOf(frame);
     switch (signal.kind) {
@@ -77,7 +73,7 @@ export function createSession(deps: SessionDeps): Session {
       case 'ignored':
         return;
       case 'eventsLost':
-        eventsLost();
+        checks.eventsLost();
         return;
       case 'library':
         if (!deps.onLibraryFrame(signal.frame)) refresh.ask();
@@ -90,7 +86,7 @@ export function createSession(deps: SessionDeps): Session {
 
   return {
     frameArrived,
-    eventsLost,
+    eventsLost: checks.eventsLost,
     streamDown: checks.streamDown,
     streamLive: checks.streamLive,
     rowsChanged: checks.rowsChanged,
