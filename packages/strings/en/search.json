@@ -456,7 +456,7 @@
   "search.results.announcement.failed": {
     "text": "Search failed",
     "platforms": ["web"],
-    "why": "iOS announces the error notice's own words, which say what to do next"
+    "why": "On iOS the error notice announces its own words, so a failed search adds no results announcement"
   },
   "search.results.partial.failed": "Some results may be missing. A music source did not answer in time. Search again in a moment.",
   "search.unreleased.list.failed": {

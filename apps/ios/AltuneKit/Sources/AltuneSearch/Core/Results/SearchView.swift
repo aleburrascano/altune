@@ -23,10 +23,8 @@ public enum SearchView: Equatable, Sendable {
 extension SearchView {
     package func announcement(count: Int, isPartial: Bool) -> String {
         switch self {
-        case .idle, .loading:
+        case .idle, .loading, .error:
             return ""
-        case .error(let message):
-            return message
         case .empty:
             return Strings.Search.Results.None.status
         case .results:
