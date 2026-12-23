@@ -1,5 +1,5 @@
 import type { TrackStatusReport } from '@features/download/core/statusReport';
-import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
+import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 
 const AT_ONCE = 6;
 
@@ -11,6 +11,7 @@ export interface StatusQuestion {
 
 export interface StatusRequestsDeps {
   readonly acquisition: AcquisitionPort;
+  readonly log: DownloadLog;
   readonly isOver: () => boolean;
   readonly nextCheck: () => StatusQuestion | null;
 }
@@ -21,19 +22,34 @@ export interface StatusRequests {
 }
 
 export function createStatusRequests(deps: StatusRequestsDeps): StatusRequests {
-  const { acquisition, isOver, nextCheck } = deps;
+  const { acquisition, log, isOver, nextCheck } = deps;
   const first: StatusQuestion[] = [];
   let sent = 0;
 
-  async function send({ trackId, onAnswer, onError }: StatusQuestion): Promise<void> {
+  async function replyTo({ trackId, onAnswer, onError }: StatusQuestion): Promise<() => void> {
     try {
       const report = await acquisition.status(trackId);
-      if (!isOver()) onAnswer(report);
+      return () => {
+        onAnswer(report);
+      };
     } catch (error) {
-      if (!isOver()) onError(error);
+      return () => {
+        onError(error);
+      };
     }
+  }
+
+  async function send(question: StatusQuestion): Promise<void> {
+    const takeIn = await replyTo(question);
     sent -= 1;
-    sendNext();
+    try {
+      if (!isOver()) takeIn();
+    } catch (error) {
+      if (!isOver())
+        log.warn(`[download] taking in the status of track ${question.trackId} failed`, error);
+    } finally {
+      sendNext();
+    }
   }
 
   function sendNext(): void {

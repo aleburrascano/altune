@@ -1,5 +1,6 @@
 import { createDownloadsService } from '@features/download';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import type { Telemetry } from '@shared/telemetry';
 import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import { flushPromises } from '@testing/flushPromises';
@@ -28,6 +29,26 @@ interface Logged {
   readonly details: readonly unknown[];
 }
 
+interface Reporting {
+  isBroken: boolean;
+}
+
+function breakableTelemetry(telemetry: Telemetry, reporting: Reporting): Telemetry {
+  function whole(): Telemetry {
+    if (reporting.isBroken) throw new Error('reporting usage broke');
+    return telemetry;
+  }
+  return {
+    ...telemetry,
+    get journeyEnv() {
+      return whole().journeyEnv;
+    },
+    record: (event) => {
+      whole().record(event);
+    },
+  };
+}
+
 export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly OpenStep[]) {
   const clock = fakeScheduler();
   const wire = fakeOpener({ kind: 'live' }, ...steps);
@@ -35,13 +56,14 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
   const warnings: string[] = [];
   const logged: Logged[] = [];
   const script = fakeAcquisition(...outcomes);
+  const reporting: Reporting = { isBroken: false };
   const frames: string[] = [];
   const refreshes = { count: 0, fail: false, frames, claim: new Set<string>() };
   const service = createDownloadsService({
     opener: wire.opener,
     scheduler: clock.scheduler,
     acquisition: script.port,
-    telemetry: recorded.telemetry,
+    telemetry: breakableTelemetry(recorded.telemetry, reporting),
     log: {
       warn: (message, ...details) => {
         warnings.push(message);
@@ -68,7 +90,19 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
   function about(trackId: string): readonly Logged[] {
     return logged.filter(({ message }) => message.includes(trackId));
   }
-  return { service, clock, wire, script, refreshes, stop, receive, recorded, warnings, about };
+  return {
+    service,
+    clock,
+    wire,
+    script,
+    refreshes,
+    reporting,
+    stop,
+    receive,
+    recorded,
+    warnings,
+    about,
+  };
 }
 
 export type Connected = ReturnType<typeof connected>;

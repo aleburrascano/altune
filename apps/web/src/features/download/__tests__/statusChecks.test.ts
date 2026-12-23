@@ -9,6 +9,7 @@ import {
 } from '@features/download/__tests__/connectedDownloads';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import { holdSaveRequested } from '@shared/telemetry';
 import type { OpenStep } from '@testing/downloadFakes';
 import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
@@ -350,6 +351,61 @@ describe('asking the server what became of a song', () => {
       await flushPromises();
 
       expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
+    });
+  });
+
+  describe('answers that break the app while they are taken in', () => {
+    it('leave their places to the next questions', async () => {
+      const harness = connected();
+      const { script, receive, recorded, reporting } = harness;
+      const ends = Array.from({ length: AT_ONCE }, (_unused, index) => {
+        const trackId = `track-${String(index)}`;
+        recorded.telemetry.record(holdSaveRequested(recorded.telemetry, trackId));
+        return acquisitionCompletedFrameFactory.build({ data: { track_id: trackId } });
+      });
+      const answers = ends.map(() => deferred<TrackStatusReport>());
+      script.reports.push(...answers.map(({ promise }) => promise));
+      await receive(...ends);
+
+      reporting.isBroken = true;
+      answers.forEach(({ resolve }) => {
+        resolve(READY_REPORT);
+      });
+      await flushPromises();
+      reporting.isBroken = false;
+      const data = { track_id: 'track-new', title: 'Song', artist: 'Ada Artist' };
+      await receive(acquisitionStartedFrameFactory.build({ data }), resyncFrameFactory.build());
+
+      expect(script.statusAsked.slice(AT_ONCE)).toEqual(['track-new']);
+    });
+
+    async function brokenByTheScreen(): Promise<Connected> {
+      const harness = connected([{ kind: 'started' }]);
+      await harness.receive(acquisitionStartedFrameFactory.build());
+      harness.script.reports.push({ status: 'failed', reason: 'storage_failed', facts: null });
+      const leave = harness.service.subscribe(() => {
+        leave();
+        throw new Error('the screen broke');
+      });
+      await harness.receive(resyncFrameFactory.build());
+      return harness;
+    }
+
+    it('are logged as answers that could not be taken in, not as questions that failed', async () => {
+      const { warnings } = await brokenByTheScreen();
+
+      expect(warnings).toEqual(['[download] taking in the status of track track-1 failed']);
+    });
+
+    it('count as answered, so the song can be asked about again after its retry', async () => {
+      const harness = await brokenByTheScreen();
+      await harness.service.retry('track-1');
+      await pass(harness, ROUND_MS);
+      harness.script.statusAsked.length = 0;
+
+      await harness.receive(resyncFrameFactory.build());
+
+      expect(harness.script.statusAsked).toEqual(['track-1']);
     });
   });
 
