@@ -283,6 +283,24 @@ expect_out "Bad.swift:12: a read stamp or write token made outside the read queu
 grep -q "Bad.swift:2:" <<<"$OUT" && failed "the first stored WriteMarks should pass: $OUT"
 rm "$DIR/Bad.swift"
 
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func fetch() async -> RequestFailure? {
+        let asked = readCounter.ask()
+        readCounter.settle(asked)
+        readCounter.land([key], in: &order)
+        return await readCounter.read { asked in await answer(asked) }
+    }
+}
+SWIFT
+run
+expect 1 "a read stamp asked, settled or landed outside the queue fails"
+expect_out "Bad.swift:3: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:4: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:5: a read stamp or write token made outside the read queue"
+grep -q "Bad.swift:6:" <<<"$OUT" && failed "a read through the counter's own read should pass: $OUT"
+rm "$DIR/Bad.swift"
+
 cat >"$DIR/SearchFeature.swift" <<'SWIFT'
 struct SearchFeature {
     init() {
