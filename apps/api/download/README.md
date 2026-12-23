@@ -5,6 +5,7 @@ It hides where the audio comes from and how it is reached (yt-dlp, InnerTube, fi
 ## Must not
 
 - Decide a track's status in `library`: the library half of the track ledger comes in through `Deps.Library` and `download` joins its own upgrade state to it, so the two never disagree about a track.
+- Let `library` grade a track: `download` grades an in-place verdict from its own `download_acquisition_evidence` and hands `library` the grade to mirror into the old JSON, so one rule decides it.
 - Keep state without a database: `Deps.Database` and `Deps.InPlaceVerdicts` are required, so production never falls back to memory state.
 - Send a pipeline event to `monitoring` from the download path: events leave in `Completion.Events`, are written to `download_event_outbox` in the transaction that completes the track, and the relay job hands them on later, so a crash between the two loses none.
 - Give NULL in the 11 progress columns of `download_upgrade_state` a meaning of its own: NULL is never set, or reset, and reads as zero, so no write must tell an unset value from a cleared one.

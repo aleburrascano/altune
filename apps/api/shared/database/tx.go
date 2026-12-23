@@ -2,11 +2,14 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var ErrRowChanged = errors.New("the row a step guards changed or is gone, so the step wrote nothing")
 
 type TxWork func(ctx context.Context, tx pgx.Tx) error
 

@@ -541,7 +541,7 @@ func upgradeLane(d Deps, ledger ports.LibraryTracks, svc *pipeline.AcquireTrackA
 		return jobs.NoUpgradeLane(), nil
 	}
 	store := d.Database.Upgrades()
-	recorder, err := pipeline.NewInPlaceRecorder(d.InPlaceVerdicts, store)
+	recorder, err := pipeline.NewInPlaceRecorder(d.InPlaceVerdicts, d.Database.AcquisitionEvidence(), store)
 	if err != nil {
 		return jobs.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
 	}

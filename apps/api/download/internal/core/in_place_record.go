@@ -11,3 +11,7 @@ type InPlaceRecord struct {
 	UserUploadMismatch bool
 	MayLower           bool
 }
+
+const previewVerdict = "preview"
+
+func (r InPlaceRecord) DropsScore() bool { return r.Verdict == previewVerdict }

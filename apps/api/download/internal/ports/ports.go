@@ -228,6 +228,7 @@ type PipelineEventRecorder interface {
 type AcquisitionEvidence interface {
 	Evidence(ctx context.Context, trackID ids.TrackId) (core.AcquisitionEvidence, error)
 	Stage(trackID ids.TrackId, evidence core.AcquisitionEvidence) database.Step
+	RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord, library InPlaceVerdicts) (recorded bool, err error)
 }
 
 type EventOutbox interface {
@@ -259,7 +260,8 @@ type InPlaceStore interface {
 }
 
 type InPlaceVerdicts interface {
-	RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) (recorded bool, err error)
+	LockCheckedFile(trackID ids.TrackId, audioRef core.AudioRef) database.Step
+	MirrorInPlaceVerdict(trackID ids.TrackId, record core.InPlaceRecord, grade core.Grade) database.Step
 }
 
 type InPlaceState interface {

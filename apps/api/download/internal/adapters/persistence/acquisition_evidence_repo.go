@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -87,4 +88,51 @@ func (s *PostgresAcquisitionEvidence) Stage(trackID ids.TrackId, evidence core.A
 		}
 		return nil
 	})
+}
+
+var errLibraryStep = errors.New("library's step of the in-place verdict failed")
+
+const storedGradeForInPlaceSQL = `SELECT COALESCE(grade, '') FROM download_acquisition_evidence WHERE track_id = $1`
+
+const recordInPlaceVerdictSQL = `
+INSERT INTO download_acquisition_evidence AS e (track_id, verdict, fingerprint_score, grade, user_upload_mismatch)
+VALUES ($1, $2, $3, NULLIF($4::text, ''), $5)
+ON CONFLICT (track_id) DO UPDATE SET
+	verdict = CASE WHEN $2::text = '' THEN e.verdict ELSE $2::text END,
+	fingerprint_score = CASE WHEN $3::float8 <> 0 THEN $3::float8 WHEN $6::boolean THEN 0 ELSE e.fingerprint_score END,
+	grade = COALESCE(NULLIF($4::text, ''), e.grade),
+	user_upload_mismatch = e.user_upload_mismatch OR $5::boolean`
+
+func (s *PostgresAcquisitionEvidence) RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord, library ports.InPlaceVerdicts) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
+	defer cancel()
+
+	err := database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := library.LockCheckedFile(trackID, record.AudioRef).Run(ctx, tx); err != nil {
+			return fmt.Errorf("%w: lock the checked file: %w", errLibraryStep, err)
+		}
+		var stored string
+		err := tx.QueryRow(ctx, storedGradeForInPlaceSQL, trackID.UUID()).Scan(&stored)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read the stored grade: %w", err)
+		}
+		grade, _ := core.GradeWrittenInPlace(core.Grade(stored), record)
+		if err := library.MirrorInPlaceVerdict(trackID, record, grade).Run(ctx, tx); err != nil {
+			return fmt.Errorf("%w: mirror the verdict: %w", errLibraryStep, err)
+		}
+		if _, err := tx.Exec(ctx, recordInPlaceVerdictSQL, trackID.UUID(), record.Verdict, record.Score, string(grade),
+			record.UserUploadMismatch, record.DropsScore()); err != nil {
+			return fmt.Errorf("write the in-place verdict: %w", err)
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, database.ErrRowChanged):
+		return false, nil
+	case errors.Is(err, errLibraryStep):
+		return false, fmt.Errorf("record the in-place verdict: %w", err)
+	case err != nil:
+		return false, storeError("record the in-place verdict", err)
+	}
+	return true, nil
 }

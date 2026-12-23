@@ -197,7 +197,6 @@ type InPlaceVerdict struct {
 	Score              float64
 	Grade              string
 	UserUploadMismatch bool
-	MayLower           bool
 	DropScore          bool
 }
 

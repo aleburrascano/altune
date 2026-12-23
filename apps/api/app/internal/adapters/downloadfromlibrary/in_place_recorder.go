@@ -3,13 +3,13 @@ package downloadfromlibrary
 import (
 	"altune/api/download"
 	"altune/api/library"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
-	"context"
-	"fmt"
 )
 
 type VerdictStore interface {
-	RecordInPlaceVerdict(ctx context.Context, id ids.TrackId, audioRef string, v library.InPlaceVerdict) (bool, error)
+	LockCheckedFile(id ids.TrackId, audioRef string) database.Step
+	InPlaceVerdictStep(id ids.TrackId, audioRef string, v library.InPlaceVerdict) database.Step
 }
 
 type InPlaceVerdicts struct {
@@ -22,17 +22,16 @@ func NewInPlaceVerdicts(verdicts VerdictStore) *InPlaceVerdicts {
 	return &InPlaceVerdicts{verdicts: verdicts}
 }
 
-func (r *InPlaceVerdicts) RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record download.InPlaceRecord) (bool, error) {
-	recorded, err := r.verdicts.RecordInPlaceVerdict(ctx, trackID, string(record.AudioRef), library.InPlaceVerdict{
+func (r *InPlaceVerdicts) LockCheckedFile(trackID ids.TrackId, audioRef download.AudioRef) database.Step {
+	return r.verdicts.LockCheckedFile(trackID, string(audioRef))
+}
+
+func (r *InPlaceVerdicts) MirrorInPlaceVerdict(trackID ids.TrackId, record download.InPlaceRecord, grade download.Grade) database.Step {
+	return r.verdicts.InPlaceVerdictStep(trackID, string(record.AudioRef), library.InPlaceVerdict{
 		Verdict:            record.Verdict,
 		Score:              record.Score,
-		Grade:              record.Grade,
+		Grade:              string(grade),
 		UserUploadMismatch: record.UserUploadMismatch,
-		MayLower:           record.MayLower,
-		DropScore:          record.Verdict == "preview",
+		DropScore:          record.DropsScore(),
 	})
-	if err != nil {
-		return false, fmt.Errorf("record in-place verdict: %w", err)
-	}
-	return recorded, nil
 }

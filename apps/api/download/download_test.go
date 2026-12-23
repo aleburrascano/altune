@@ -65,8 +65,12 @@ func (orphanSink) RecordOrphanedAudio(context.Context, core.OrphanedAudio) error
 
 type verdictSink struct{}
 
-func (verdictSink) RecordInPlaceVerdict(context.Context, ids.TrackId, core.InPlaceRecord) (bool, error) {
-	return true, nil
+func (verdictSink) LockCheckedFile(ids.TrackId, core.AudioRef) database.Step {
+	return database.StepOf(database.NoTxWork)
+}
+
+func (verdictSink) MirrorInPlaceVerdict(ids.TrackId, core.InPlaceRecord, core.Grade) database.Step {
+	return database.StepOf(database.NoTxWork)
 }
 
 func newClient(_ string, policy outbound.Policy, transport http.RoundTripper) *http.Client {
