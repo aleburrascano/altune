@@ -32,14 +32,15 @@ struct UnreleasedQueryTests {
         #expect(UnreleasedQuery.emptyText(for: query) == text)
     }
 
-    @Test("the artist rail holds the first 20 songs")
-    func rail() {
-        let songs = (1...25).map {
+    @Test("the artist rail holds all of 20 songs, and the first 20 of 21", arguments: [20, 21])
+    func railEdges(count: Int) {
+        let songs = (1...count).map {
             UnreleasedHit(identityKey: IdentityKey("u\($0)"), title: "U\($0)")
         }
 
-        #expect(UnreleasedQuery.rail(songs) == Array(songs.prefix(20)))
-        #expect(UnreleasedQuery.rail(Array(songs.prefix(3))).count == 3)
+        let rail = UnreleasedQuery.rail(songs)
+
+        #expect(rail.map(\.title) == (1...20).map { "U\($0)" })
     }
 
     @Test("the list says loading only for a new query or a person's ask")
