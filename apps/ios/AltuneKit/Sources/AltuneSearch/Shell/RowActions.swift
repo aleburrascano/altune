@@ -78,7 +78,7 @@ public final class RowActions {
             kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
             source: hit.favoriteSource)
         if isFavorite(hit) {
-            let failure = await marks.remove(ref, key: key, showsFirst: true)
+            let failure = await marks.remove(ref, key: key, .remove(showsFirst: true))
             errors.set(.favorite(key), hit.favoriteMessage(removed: failure))
         } else {
             let answer = await marks.add(ref, key: key)

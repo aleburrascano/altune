@@ -58,9 +58,10 @@ final class FavoriteMarks {
         }
     }
 
-    func remove(_ ref: FavoriteRef, key: FavoriteKey, showsFirst: Bool) async -> RequestFailure? {
+    func remove(
+        _ ref: FavoriteRef, key: FavoriteKey, _ heart: HeartWrite
+    ) async -> RequestFailure? {
         await writes.write(key) { writing in
-            let heart = HeartWrite.remove(showsFirst: showsFirst)
             show(key, isOn: heart.shownFirst)
             do throws(RequestFailure) {
                 try await favorites.remove(ref, writing)
