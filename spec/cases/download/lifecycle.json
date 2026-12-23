@@ -121,7 +121,7 @@
       }
     },
     {
-      "name": "a track first seen in progress is listed at that phase with no status",
+      "name": "a track first seen in progress is listed at that phase, and has not ended",
       "state": { "entries": {}, "statuses": {} },
       "events": [{ "type": "progressed", "trackId": "t9", "phase": "finishing", "meta": { "title": null, "artist": null } }],
       "expect": {

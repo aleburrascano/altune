@@ -12,9 +12,9 @@
   ],
   "retryAfter": [
     { "name": "no header means no minimum", "header": null, "nowMs": 0, "expectMs": 0 },
-    { "name": "whole seconds", "header": "10", "nowMs": 0, "expectMs": 10000 },
-    { "name": "seconds with spaces around them", "header": " 7 ", "nowMs": 0, "expectMs": 7000 },
-    { "name": "zero seconds", "header": "0", "nowMs": 0, "expectMs": 0 },
+    { "name": "whole seconds are read as a wait in ms", "header": "10", "nowMs": 0, "expectMs": 10000 },
+    { "name": "seconds with spaces around them are read without the spaces", "header": " 7 ", "nowMs": 0, "expectMs": 7000 },
+    { "name": "zero seconds is no minimum", "header": "0", "nowMs": 0, "expectMs": 0 },
     { "name": "seconds are capped at five minutes", "header": "9999", "nowMs": 0, "expectMs": 300000 },
     { "name": "an HTTP date counts from now", "header": "Wed, 21 Oct 2015 07:28:30 GMT", "nowMs": 1445412480000, "expectMs": 30000 },
     { "name": "an HTTP date in the past is no minimum", "header": "Wed, 21 Oct 2015 07:27:00 GMT", "nowMs": 1445412480000, "expectMs": 0 },

@@ -101,7 +101,7 @@
       }
     },
     {
-      "name": "a replace failure becomes a replaceFailed event",
+      "name": "a replace failure becomes a replaceFailed event and refreshes the library",
       "frame": { "id": "3", "event": "track_replace_failed", "data": { "track_id": "track-1" } },
       "expect": {
         "recognised": true,
@@ -110,7 +110,7 @@
       }
     },
     {
-      "name": "a deleted track becomes a deleted event",
+      "name": "a deleted track becomes a deleted event and refreshes the library",
       "frame": { "id": "3", "event": "track_deleted", "data": { "track_id": "track-1" } },
       "expect": {
         "recognised": true,
@@ -129,7 +129,7 @@
       "expect": { "recognised": true, "lifecycle": null, "libraryChanged": false }
     },
     {
-      "name": "a resync only refreshes the library",
+      "name": "a resync refreshes the library and is no lifecycle event",
       "frame": { "id": "5", "event": "resync", "data": {} },
       "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
     },
@@ -179,7 +179,7 @@
       "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
     },
     {
-      "name": "an event type that is new is not recognised, with or without a track id",
+      "name": "an event type that is new is not recognised, even with a track id",
       "frame": { "id": "9", "event": "track_teleported", "data": { "track_id": "track-1" } },
       "expect": { "recognised": false, "lifecycle": null, "libraryChanged": false }
     },
