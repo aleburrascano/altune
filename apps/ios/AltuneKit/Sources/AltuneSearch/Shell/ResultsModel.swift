@@ -14,7 +14,7 @@ public final class ResultsModel {
     public let unreleased: Loader<[UnreleasedHit]>
 
     @ObservationIgnored private let search: any SearchServer
-    @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private let poll: Poll
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isLookingAgain = false
     @ObservationIgnored private let reads: ReadQueue
@@ -267,7 +267,7 @@ public final class ResultsModel {
 extension ResultsModel {
     struct Parts {
         let search: SearchAccess
-        let poll: AcquisitionPoll
+        let poll: Poll
     }
 
     @discardableResult

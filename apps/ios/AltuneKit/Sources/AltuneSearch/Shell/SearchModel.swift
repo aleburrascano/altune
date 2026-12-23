@@ -19,7 +19,7 @@ public final class SearchModel {
     @ObservationIgnored private let access: SearchAccess
     @ObservationIgnored private let rowParts: RowParts
     @ObservationIgnored private let search: any SearchServer
-    @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private let poll: Poll
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let commits: Debounce
     @ObservationIgnored private let suggestionWait: Debounce
@@ -31,7 +31,7 @@ public final class SearchModel {
         self.access = access
         rowParts = rows
         search = access.search
-        poll = AcquisitionPoll(clock: clock)
+        poll = Poll(clock: clock, budget: .acquisition)
         commits = Debounce(clock: clock, seconds: SearchQuery.searchDebounceSeconds)
         suggestionWait = Debounce(clock: clock, seconds: SearchQuery.suggestionDebounceSeconds)
         signals = access.setup.signals

@@ -623,13 +623,13 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Unreleased/VersionRowValue.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/PlaybackPort.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/Servers.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AcquisitionPoll.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumDetailModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumSaver.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ArtistDetailModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/EnrichmentModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/HitResolution.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Loader.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Poll.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RecentSearchesModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ResultsModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RowActions.swift

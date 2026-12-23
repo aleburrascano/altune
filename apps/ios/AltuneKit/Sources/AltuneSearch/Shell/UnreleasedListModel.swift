@@ -16,12 +16,11 @@ public final class UnreleasedListModel: DetailPageModel {
     private var listQuery: String?
 
     @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let source: HitSource
     @ObservationIgnored private let edits: Debounce
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private let pendingLook: Poll
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
     private var tickets = ReadTickets()
     @ObservationIgnored private var newestFailure: RequestFailure?
@@ -29,7 +28,7 @@ public final class UnreleasedListModel: DetailPageModel {
     init(frame: DetailFrame, detail access: DetailAccess, clock: any WallClock) {
         self.frame = frame
         detail = access.detail
-        self.clock = clock
+        pendingLook = Poll(clock: clock, budget: .pendingUnreleased)
         edits = Debounce(clock: clock, seconds: UnreleasedQuery.searchDebounceSeconds)
         readCounter = access.setup.counter
         source = frame.source
@@ -80,7 +79,7 @@ public final class UnreleasedListModel: DetailPageModel {
         if UnreleasedQuery.needsRead(isReading: fetchTask != nil, shown: listQuery, query: query) {
             await fetch()
         }
-        if pollTask == nil { followPending() }
+        lookWhilePending()
     }
 
     public func edit(_ newText: String) {
@@ -119,9 +118,8 @@ public final class UnreleasedListModel: DetailPageModel {
     public func stop() {
         edits.cancel()
         fetchTask?.cancel()
-        pollTask?.cancel()
+        pendingLook.stop()
         fetchTask = nil
-        pollTask = nil
     }
 
     package func settled() async {
@@ -135,7 +133,7 @@ public final class UnreleasedListModel: DetailPageModel {
         }
         query = wanted
         pendingPolls = 0
-        pollTask?.cancel()
+        pendingLook.stop()
         fetchTask?.cancel()
         fetchTask = Task { [weak self] in await self?.fetch() }
     }
@@ -192,16 +190,20 @@ public final class UnreleasedListModel: DetailPageModel {
     }
 
     private func followPending() {
-        pollTask?.cancel()
-        pollTask = nil
-        guard isStillFinding else { return }
-        pollTask = Task { [weak self, clock] in
-            guard await clock.pause(seconds: UnreleasedQuery.pendingPollSeconds) else { return }
-            guard let self else { return }
-            pendingPolls += 1
-            await readsEnded()
-            guard !Task.isCancelled else { return }
-            await fetch()
-        }
+        pendingLook.stop()
+        lookWhilePending()
+    }
+
+    private func lookWhilePending() {
+        pendingLook.start(
+            while: { [weak self] in self?.isStillFinding == true },
+            refresh: { [weak self] in await self?.lookAgain() })
+    }
+
+    private func lookAgain() async {
+        pendingPolls += 1
+        await readsEnded()
+        guard !Task.isCancelled else { return }
+        await fetch()
     }
 }

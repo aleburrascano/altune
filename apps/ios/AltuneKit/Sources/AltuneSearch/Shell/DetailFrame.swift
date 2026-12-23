@@ -50,13 +50,13 @@ public final class DetailFrame {
     private let target: DetailTarget
     private let search: SearchAccess
     private let parts: Parts
-    private let poll: AcquisitionPoll
+    private let poll: Poll
 
     init(target: DetailTarget, search: SearchAccess, parts: Parts) {
         self.target = target
         self.search = search
         self.parts = parts
-        poll = AcquisitionPoll(clock: parts.clock)
+        poll = Poll(clock: parts.clock, budget: .acquisition)
     }
 
     var source: HitSource {
