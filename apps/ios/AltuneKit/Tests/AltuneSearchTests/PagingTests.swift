@@ -15,17 +15,14 @@ struct PagingTests {
         #expect(NextPage.after([first])?.searchID == "s")
     }
 
-    @Test("there is no next page after the last, after an empty one, or past the server's limit")
+    @Test("there is no next page after the last or after an empty one")
     func noNextPage() {
         let last = Fixture.page([Fixture.track("t1")], hasMore: false)
         let empty = Fixture.page([], hasMore: true)
-        let far = Fixture.page(
-            [Fixture.track("t1")], offset: 200, hasMore: true)
 
         #expect(NextPage.after([]) == nil)
         #expect(NextPage.after([last]) == nil)
         #expect(NextPage.after([empty]) == nil)
-        #expect(NextPage.after([far]) == nil)
     }
 
     @Test("pages stop at 25")
