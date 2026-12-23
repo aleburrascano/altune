@@ -1,7 +1,6 @@
 import { failureNoteOf } from '@features/download/core/failureReason';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { DownloadEntry, LifecycleEvent } from '@features/download/core/lifecycle';
-import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { Signal } from '@features/download/core/signals';
 import { saysEventsWereLost, signalOf } from '@features/download/core/signals';
@@ -133,17 +132,15 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     settleAs(asked.trackId, report);
   }
 
-  function running(): readonly DownloadEntry[] {
-    return Object.values(store.getState().lifecycle.entries).filter((entry) =>
-      IN_FLIGHT_PHASES.some((phase) => phase === entry.phase),
-    );
+  function rows(): readonly DownloadEntry[] {
+    return Object.values(store.getState().lifecycle.entries);
   }
 
   function newSession(): Session {
     const { acquisition, scheduler, log } = deps;
     return {
       retrying: new Map(),
-      checks: createStatusChecks({ acquisition, scheduler, log, running, onAnswer: answered }),
+      checks: createStatusChecks({ acquisition, scheduler, log, rows, onAnswer: answered }),
     };
   }
 
@@ -203,6 +200,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       if (mine !== session) return outcome;
       if (outcome.kind === 'started') {
         store.send({ type: 'retried', trackId });
+        mine.checks.retryAccepted(trackId);
         refreshLibrary();
       } else if (store.send({ type: 'retryRefused', trackId })) {
         store.noteRefusal(trackId, outcome.refusal);

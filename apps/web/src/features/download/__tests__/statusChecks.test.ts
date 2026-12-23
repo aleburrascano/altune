@@ -5,6 +5,7 @@ import {
   phases,
   READY_REPORT,
 } from '@features/download/__tests__/connectedDownloads';
+import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import {
   acquisitionFailedFrameFactory,
@@ -112,5 +113,42 @@ describe('a running song whose events were lost', () => {
     stop();
 
     expect(clock.pending()).toBe(NO_CALLS);
+  });
+});
+
+describe('a retry that waits while events are lost', () => {
+  const FAILED = [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()];
+
+  it('is asked about once the server has accepted it, so the end of its run is not missed', async () => {
+    const reply = deferred<RetryOutcome>();
+    const { service, script, receive } = connected([reply.promise]);
+    await receive(...FAILED);
+    script.statusAsked.length = 0;
+    script.reports.push(READY_REPORT);
+
+    const sent = service.retry('track-1');
+    await receive(resyncFrameFactory.build());
+    expect(script.statusAsked).toEqual([]);
+    reply.resolve({ kind: 'started' });
+    await sent;
+    await flushPromises();
+
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+  });
+
+  it('is not asked about when the server refuses it', async () => {
+    const reply = deferred<RetryOutcome>();
+    const harness = connected([reply.promise]);
+    const { service, script, receive } = harness;
+    await receive(...FAILED);
+    script.statusAsked.length = 0;
+
+    const sent = service.retry('track-1');
+    await receive(resyncFrameFactory.build());
+    reply.resolve({ kind: 'refused', refusal: 'timeout' });
+    await sent;
+    await pass(harness, ROUND_MS);
+
+    expect(script.statusAsked).toEqual([]);
   });
 });

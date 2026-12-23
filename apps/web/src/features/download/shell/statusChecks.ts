@@ -1,4 +1,5 @@
 import type { DownloadEntry } from '@features/download/core/lifecycle';
+import { isRunning } from '@features/download/core/phase';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
@@ -12,12 +13,13 @@ export interface StatusChecksDeps {
   readonly acquisition: AcquisitionPort;
   readonly scheduler: Scheduler;
   readonly log: DownloadLog;
-  readonly running: () => readonly DownloadEntry[];
+  readonly rows: () => readonly DownloadEntry[];
   readonly onAnswer: (asked: DownloadEntry, report: TrackStatusReport) => void;
 }
 
 export interface StatusChecks {
   eventsLost(): void;
+  retryAccepted(trackId: string): void;
   streamDown(): void;
   streamLive(): void;
   stop(): void;
@@ -30,10 +32,21 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   let isStopped = false;
   let cancelRound: (() => void) | null = null;
 
+  function running(): readonly DownloadEntry[] {
+    return deps.rows().filter((entry) => isRunning(entry.phase));
+  }
+
+  function unended(): readonly string[] {
+    return deps
+      .rows()
+      .filter((entry) => isRunning(entry.phase) || entry.phase === 'retrying')
+      .map((entry) => entry.trackId);
+  }
+
   function forgetEnded(): void {
-    const running = new Set(deps.running().map((entry) => entry.trackId));
+    const kept = new Set(unended());
     owed.forEach((trackId) => {
-      if (!running.has(trackId)) owed.delete(trackId);
+      if (!kept.has(trackId)) owed.delete(trackId);
     });
   }
 
@@ -69,7 +82,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   }
 
   function owedRows(): readonly DownloadEntry[] {
-    return deps.running().filter((entry) => owed.has(entry.trackId));
+    return running().filter((entry) => owed.has(entry.trackId));
   }
 
   function askOwed(trackId: string): void {
@@ -81,7 +94,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
     if (cancelRound !== null || !(isDown || owed.size > 0)) return;
     cancelRound = deps.scheduler.after(ROUND_MS, () => {
       cancelRound = null;
-      askEach(isDown ? deps.running() : owedRows());
+      askEach(isDown ? running() : owedRows());
       planRound();
     });
   }
@@ -93,9 +106,10 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
 
   return {
     eventsLost: () => {
-      for (const entry of deps.running()) owed.add(entry.trackId);
+      for (const trackId of unended()) owed.add(trackId);
       askEach(owedRows());
     },
+    retryAccepted: askOwed,
     streamDown: () => {
       isDown = true;
       planRound();
