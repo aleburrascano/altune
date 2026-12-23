@@ -27,13 +27,13 @@ func TestPostgresStoreFacts_KeepsTheStoreFactsContract(t *testing.T) {
 }
 
 const (
-	ruleRecording = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
-	ruleGroup     = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
-	ruleArtist    = "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+	ruleRecording = "0e7a51c2-4b1d-4c8e-9f3a-5d6b7c8e9f01"
+	ruleGroup     = "0e7a51c2-4b1d-4c8e-9f3a-5d6b7c8e9f02"
+	ruleArtist    = "0e7a51c2-4b1d-4c8e-9f3a-5d6b7c8e9f03"
 
-	addRuleRecording = `INSERT INTO musicbrainz_recordings (musicbrainz_id, title, fetched_at) VALUES ('a74b1b7f-71a5-4011-9441-d0b5e4122711', 't', now())`
-	addRuleWanted    = `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', 'yt1', 't', 'a', '', now(), now())`
-	addRuleLink      = `INSERT INTO search_youtube_links (kind, youtube_id, outcome, rule_version, linked_at) VALUES ('track', 'yt1', 'none', 1, now())`
+	addRuleRecording = `INSERT INTO musicbrainz_recordings (musicbrainz_id, title, fetched_at) VALUES ('0e7a51c2-4b1d-4c8e-9f3a-5d6b7c8e9f01', 't', now())`
+	addRuleWanted    = `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', 'rule-yt', 't', 'a', '', now(), now())`
+	addRuleLink      = `INSERT INTO search_youtube_links (kind, youtube_id, outcome, rule_version, linked_at) VALUES ('track', 'rule-yt', 'none', 1, now())`
 )
 
 var ruleNow = time.Date(2026, time.December, 1, 12, 0, 0, 0, time.UTC)
@@ -69,13 +69,13 @@ func TestStoreTables_RefuseRowsThatBreakTheirRules(t *testing.T) {
 	pool := dbtest.Pool(t)
 
 	checkRefused(t, pool, []refusedRow{
-		{name: "an unknown kind is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('song', 'yt1', 't', 'a', '', now(), now())`, code: "23514"},
+		{name: "an unknown kind is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('song', 'rule-yt', 't', 'a', '', now(), now())`, code: "23514"},
 		{name: "an empty YouTube id is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', '', 't', 'a', '', now(), now())`, code: "23514"},
-		{name: "an empty title is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', 'yt1', '', 'a', '', now(), now())`, code: "23514"},
-		{name: "a wanted length is not positive", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, length_ms, release_type, wanted_at, next_try_at) VALUES ('track', 'yt1', 't', 'a', 0, '', now(), now())`, code: "23514"},
+		{name: "an empty title is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', 'rule-yt', '', 'a', '', now(), now())`, code: "23514"},
+		{name: "a wanted length is not positive", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, length_ms, release_type, wanted_at, next_try_at) VALUES ('track', 'rule-yt', 't', 'a', 0, '', now(), now())`, code: "23514"},
 		{name: "an item is wanted twice", setup: []string{addRuleWanted}, bad: addRuleWanted, code: "23505"},
-		{name: "a link has an unknown outcome", bad: `INSERT INTO search_youtube_links (kind, youtube_id, outcome, rule_version, linked_at) VALUES ('track', 'yt1', 'maybe', 1, now())`, code: "23514"},
-		{name: "a member has no link", bad: `INSERT INTO search_youtube_link_members (kind, youtube_id, musicbrainz_id) VALUES ('track', 'yt1', 'a74b1b7f-71a5-4011-9441-d0b5e4122711')`, code: "23503"},
+		{name: "a link has an unknown outcome", bad: `INSERT INTO search_youtube_links (kind, youtube_id, outcome, rule_version, linked_at) VALUES ('track', 'rule-yt', 'maybe', 1, now())`, code: "23514"},
+		{name: "a member has no link", bad: `INSERT INTO search_youtube_link_members (kind, youtube_id, musicbrainz_id) VALUES ('track', 'rule-yt', '0e7a51c2-4b1d-4c8e-9f3a-5d6b7c8e9f01')`, code: "23503"},
 		{name: "a link is stored twice", setup: []string{addRuleLink}, bad: addRuleLink, code: "23505"},
 		{name: "an ISRC is malformed", setup: []string{addRuleRecording}, bad: `INSERT INTO musicbrainz_isrcs (recording_id, isrc) VALUES ('` + ruleRecording + `', 'usrc12345678')`, code: "23514"},
 		{name: "an ISRC has no recording", bad: `INSERT INTO musicbrainz_isrcs (recording_id, isrc) VALUES ('` + ruleRecording + `', 'USRC12345678')`, code: "23503"},
