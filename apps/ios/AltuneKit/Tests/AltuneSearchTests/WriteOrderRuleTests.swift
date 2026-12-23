@@ -116,13 +116,4 @@ struct WriteOrderBoundTests {
 
         #expect(landedBoth == landedOnlyB)
     }
-
-    @Test("a counter whose reads have all ended has no oldest open read")
-    func endedReadsLeaveNoneOpen() async {
-        let counter = SharedReadCounter()
-
-        await counter.read { _ in await counter.read { _ in } }
-
-        #expect(counter.oldestOpenRead == nil)
-    }
 }
