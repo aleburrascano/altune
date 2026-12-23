@@ -2,6 +2,7 @@ import type { CaseEvent, CaseState, Fields } from '@features/download/__tests__/
 import {
   EMPTY_CASE,
   eventOf,
+  exactly,
   generatedEvents,
   namedCases,
   sameMeaning,
@@ -54,28 +55,37 @@ function eventsOf(test: Fields): CaseEvent[] {
 }
 
 describe('nextLifecycle: the cases shared with the Swift app', () => {
-  it.each(namedCases('lifecycle.json'))('%s', (_name, test) => {
+  const shapes = ['events', 'generate'].flatMap((given) => [
+    ['name', given, 'expect'],
+    ['name', 'state', given, 'expect'],
+  ]);
+  const answers = [
+    ['dropped'],
+    ['state', 'commands'],
+    ['statusCount', 'statusesInclude', 'statusesAbsent'],
+  ];
+
+  it.each(namedCases('lifecycle.json', { shapes }))('%s', (_name, test) => {
     const initial = test.state === undefined ? EMPTY_CASE : stateOf(test.state, 'state');
     const run = runAll(initial, eventsOf(test));
-    const expected = fieldsOf(test.expect, 'expect');
+    const expected = exactly(test.expect, 'expect', ...answers);
 
-    if (expected.dropped === true) {
-      expect(run.commands).toBeNull();
+    if ('dropped' in expected) {
+      expect(run.commands === null).toBe(expected.dropped);
       return;
     }
-    if (expected.state !== undefined) {
+    if ('state' in expected) {
       expect(run.state).toEqual(sameMeaning(stateOf(expected.state, 'expect.state')));
       expect(run.commands).toEqual(expected.commands);
+      return;
     }
-    if (expected.statusCount !== undefined) {
-      expect(Object.keys(run.state.statuses)).toHaveLength(
-        numberOf(expected.statusCount, 'statusCount'),
-      );
-      expect(run.state.statuses).toMatchObject(fieldsOf(expected.statusesInclude, 'include'));
-      listOf(expected.statusesAbsent, 'absent', textOf).forEach((id) => {
-        expect(run.state.statuses[id]).toBeUndefined();
-      });
-    }
+    expect(Object.keys(run.state.statuses)).toHaveLength(
+      numberOf(expected.statusCount, 'statusCount'),
+    );
+    expect(run.state.statuses).toMatchObject(fieldsOf(expected.statusesInclude, 'include'));
+    listOf(expected.statusesAbsent, 'absent', textOf).forEach((id) => {
+      expect(run.state.statuses).not.toHaveProperty(id);
+    });
   });
 });
 

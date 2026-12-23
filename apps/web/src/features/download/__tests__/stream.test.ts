@@ -11,7 +11,9 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 describe('reconnectDelayMs: the cases shared with the Swift app', () => {
-  it.each(namedCases('stream.json', 'reconnectDelay'))('%s', (_name, test) => {
+  const shapes = [['name', 'attempt', 'minimumMs', 'random', 'expectMs']];
+
+  it.each(namedCases('stream.json', { key: 'reconnectDelay', shapes }))('%s', (_name, test) => {
     expect(
       reconnectDelayMs(
         numberOf(test.attempt, 'attempt'),
@@ -72,7 +74,9 @@ describe('the wait before a reconnect, over every input', () => {
 });
 
 describe('retryAfterMs: the cases shared with the Swift app', () => {
-  it.each(namedCases('stream.json', 'retryAfter'))('%s', (_name, test) => {
+  const shapes = [['name', 'header', 'nowMs', 'expectMs']];
+
+  it.each(namedCases('stream.json', { key: 'retryAfter', shapes }))('%s', (_name, test) => {
     expect(retryAfterMs(textOrNull(test.header, 'header'), numberOf(test.nowMs, 'nowMs'))).toBe(
       numberOf(test.expectMs, 'expectMs'),
     );

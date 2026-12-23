@@ -1,11 +1,11 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { barEntryOf, namedCases } from '@features/download/__tests__/sharedCases';
+import { barEntryOf, exactly, namedCases } from '@features/download/__tests__/sharedCases';
 import type { BarDisplay } from '@features/download/core/barDisplay';
 import { barDisplayOf, spokenSummary } from '@features/download/core/barDisplay';
 import type { Phase } from '@features/download/core/phase';
 import { phaseLabel, phaseRank } from '@features/download/core/phase';
-import { fieldsOf, listOf } from '@shared/apiClient';
+import { listOf } from '@shared/apiClient';
 import { describe, expect, it } from 'vitest';
 
 describe('the shared download case files', () => {
@@ -35,10 +35,13 @@ function caseDisplay(items: Parameters<typeof barDisplayOf>[0]) {
 }
 
 describe('barDisplayOf: the cases shared with the Swift app, whose count the heading says', () => {
-  it.each(namedCases('bar-display.json'))('%s', (_name, test) => {
+  const shapes = [['name', 'entries', 'expect']];
+  const answer = ['phase', 'activeIndex', 'count', 'heading', 'label'];
+
+  it.each(namedCases('bar-display.json', { shapes }))('%s', (_name, test) => {
     const items = listOf(test.entries, 'entries', barEntryOf);
 
-    expect(fieldsOf(test.expect, 'expect')).toMatchObject(caseDisplay(items));
+    expect(exactly(test.expect, 'expect', answer)).toMatchObject(caseDisplay(items));
   });
 });
 

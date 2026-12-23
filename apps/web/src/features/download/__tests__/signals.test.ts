@@ -27,9 +27,12 @@ function signalOf(frame: ServerFrame) {
 }
 
 describe('signalOf: the cases shared with the Swift app', () => {
-  it.each(namedCases('signals.json'))('%s', (_name, test) => {
-    expect(signalOf(frameOf(test.frame, 'frame'))).toEqual(fieldsOf(test.expect, 'expect'));
-  });
+  it.each(namedCases('signals.json', { shapes: [['name', 'frame', 'expect']] }))(
+    '%s',
+    (_name, test) => {
+      expect(signalOf(frameOf(test.frame, 'frame'))).toEqual(fieldsOf(test.expect, 'expect'));
+    },
+  );
 });
 
 describe('signalOf', () => {

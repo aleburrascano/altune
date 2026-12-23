@@ -18,17 +18,33 @@ const CASES_DIRECTORY = `${resolve(process.cwd(), '../../spec/cases/download')}/
 
 export type Fields = Readonly<Record<string, unknown>>;
 
+export function exactly(
+  value: unknown,
+  at: string,
+  ...shapes: readonly (readonly string[])[]
+): Fields {
+  const fields = fieldsOf(value, at);
+  const keys = Object.keys(fields);
+  const fits = shapes.some(
+    (shape) => shape.length === keys.length && shape.every((key) => keys.includes(key)),
+  );
+  if (!fits) throw new Error(`${at}: no case has exactly the keys ${keys.join(', ')}`);
+  return fields;
+}
+
 export function load(file: string): Fields {
   const parsed: unknown = JSON.parse(readFileSync(`${CASES_DIRECTORY}${file}`, 'utf8'));
   return fieldsOf(parsed, file);
 }
 
-export function casesOf(file: string, key = 'cases'): Fields[] {
-  return listOf(load(file)[key], `${file}.${key}`, fieldsOf);
+interface CaseList {
+  readonly key?: string;
+  readonly shapes: readonly (readonly string[])[];
 }
 
-export function namedCases(file: string, key = 'cases'): (readonly [string, Fields])[] {
-  return casesOf(file, key).map((row) => [textOf(row.name, 'name'), row] as const);
+export function namedCases(file: string, { key = 'cases', shapes }: CaseList) {
+  const rows = listOf(load(file)[key], `${file}.${key}`, (row, at) => exactly(row, at, ...shapes));
+  return rows.map((row) => [textOf(row.name, 'name'), row] as const);
 }
 
 function choice<T extends string>(value: unknown, allowed: readonly T[], at: string): T {
@@ -224,8 +240,7 @@ export function caseEventOf(event: LifecycleEvent): CaseEvent {
   }
 }
 
-function namesOf(value: unknown, at: string): TrackNames {
-  const fields = fieldsOf(value, at);
+function namesOf(fields: Fields, at: string): TrackNames {
   return {
     title: textOrNull(fields.title, `${at}.title`),
     artist: textOrNull(fields.artist, `${at}.artist`),
@@ -233,7 +248,7 @@ function namesOf(value: unknown, at: string): TrackNames {
 }
 
 function entryOf(value: unknown, at: string): CaseEntry {
-  const fields = fieldsOf(value, at);
+  const fields = exactly(value, at, ['trackId', 'phase', 'title', 'artist']);
   return {
     trackId: textOf(fields.trackId, `${at}.trackId`),
     phase: choice(fields.phase, PHASES, `${at}.phase`),
@@ -247,7 +262,7 @@ export function barEntryOf(value: unknown, at: string): CaseEntry {
 }
 
 export function stateOf(value: unknown, at: string): CaseState {
-  const fields = fieldsOf(value, at);
+  const fields = exactly(value, at, ['entries', 'statuses']);
   const entries = fieldsOf(fields.entries, `${at}.entries`);
   const statuses = fieldsOf(fields.statuses, `${at}.statuses`);
   return {
@@ -267,20 +282,32 @@ export function stateOf(value: unknown, at: string): CaseState {
   };
 }
 
+const EVENT_SHAPES = [
+  ['type'],
+  ['type', 'trackId'],
+  ['type', 'trackId', 'timer'],
+  ['type', 'trackId', 'meta'],
+  ['type', 'trackId', 'phase', 'meta'],
+];
+
+function metaOf(value: unknown, at: string): TrackNames {
+  return namesOf(exactly(value, at, ['title', 'artist']), at);
+}
+
 export function eventOf(value: unknown, at: string): CaseEvent {
-  const fields = fieldsOf(value, at);
+  const fields = exactly(value, at, ...EVENT_SHAPES);
   const type = textOf(fields.type, `${at}.type`);
   if (type === 'signedOut') return { type };
   const trackId = textOf(fields.trackId, `${at}.trackId`);
   switch (type) {
     case 'started':
-      return { type, trackId, meta: namesOf(fields.meta, `${at}.meta`) };
+      return { type, trackId, meta: metaOf(fields.meta, `${at}.meta`) };
     case 'progressed':
       return {
         type,
         trackId,
         phase: choice(fields.phase, IN_FLIGHT, `${at}.phase`),
-        meta: namesOf(fields.meta, `${at}.meta`),
+        meta: metaOf(fields.meta, `${at}.meta`),
       };
     case 'timer':
       return { type, trackId, timer: choice(fields.timer, TIMERS, `${at}.timer`) };
@@ -307,7 +334,7 @@ export function parseChunk(buffer: string, chunk: string, lastEventId: string) {
 }
 
 export function frameOf(value: unknown, at: string): ServerFrame {
-  const fields = fieldsOf(value, at);
+  const fields = exactly(value, at, ['id', 'event', 'data']);
   return {
     id: textOf(fields.id, `${at}.id`),
     event: textOf(fields.event, `${at}.event`),
@@ -316,7 +343,7 @@ export function frameOf(value: unknown, at: string): ServerFrame {
 }
 
 export function generatedEvents(spec: unknown, at: string): CaseEvent[] {
-  const fields = fieldsOf(spec, at);
+  const fields = exactly(spec, at, ['type', 'prefix', 'count']);
   const prefix = textOf(fields.prefix, `${at}.prefix`);
   const count = numberOf(fields.count, `${at}.count`);
   return Array.from({ length: count }, (_unused, index) =>
