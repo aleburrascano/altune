@@ -2,7 +2,7 @@ package core
 
 import "altune/api/shared/ids"
 
-const RunningDownloadsLimit = 100
+const RunningDownloadsLimit = 500
 
 type RunningJob struct {
 	TrackID     ids.TrackId
