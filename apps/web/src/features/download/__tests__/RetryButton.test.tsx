@@ -1,7 +1,10 @@
 import { setup } from '@features/download/__tests__/renderedDock';
+import type { RetryOutcome } from '@features/download/core/retry';
 import type { WireFrame } from '@testing/downloadFakes';
 import { fakeAcquisition } from '@testing/downloadFakes';
 import { acquisitionFailedFrameFactory, acquisitionStartedFrameFactory } from '@testing/factories';
+import { deferred } from '@testing/fakeAuthSource';
+import { flushPromises } from '@testing/flushPromises';
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -63,4 +66,26 @@ describe.each(PLACES)('a retry of a song that is no longer in the library, in th
     expect(within(home).getByRole('button', { name: RETRY })).toBeVisible();
     expect(within(home).queryByText(GONE_WORDS)).not.toBeInTheDocument();
   });
+});
+
+it('a song that is gone comes into view only once its Retry is gone', async () => {
+  const answer = deferred<RetryOutcome>();
+  const { user, receive } = setup(fakeAcquisition(answer.promise));
+  await receive(started('evt-1'), failed('evt-2'));
+  await user.click(screen.getByRole('button', { name: 'See all' }));
+  const list = screen.getByRole('dialog');
+  const row = within(list).getByRole('listitem');
+  await user.click(within(list).getByRole('button', { name: RETRY }));
+  const retriesWhenShown: number[] = [];
+  row.scrollIntoView = () => {
+    retriesWhenShown.push(within(list).queryAllByRole('button', { name: RETRY }).length);
+  };
+
+  await act(async () => {
+    answer.resolve({ kind: 'refused', refusal: 'not-found' });
+    await flushPromises();
+  });
+
+  expect(retriesWhenShown).toEqual([0]);
+  expect(row).toHaveFocus();
 });

@@ -12,8 +12,16 @@ export function useFocusHome<T extends HTMLElement>(focusHome: (leaving: T) => v
   return leaving;
 }
 
+function focusThenShow(row: HTMLElement): void {
+  row.focus({ preventScroll: true });
+  void Promise.resolve().then(() => {
+    row.scrollIntoView({ block: 'nearest' });
+  });
+}
+
 function focusRowOf(leaving: HTMLElement): void {
-  leaving.closest('li')?.focus();
+  const row = leaving.closest('li');
+  if (row !== null) focusThenShow(row);
 }
 
 export function useFocusRow<T extends HTMLElement>(): RefObject<T> {
@@ -24,8 +32,8 @@ export function useFocusNext<T extends HTMLElement>(focusHome: () => void): RefO
   const focusNext = useCallback(
     (leaving: T) => {
       const next = leaving.nextElementSibling;
-      if (next instanceof HTMLElement) next.focus();
-      else focusHome();
+      if (next instanceof HTMLElement) focusThenShow(next);
+      if (document.activeElement !== next) focusHome();
     },
     [focusHome],
   );

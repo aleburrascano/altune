@@ -14,6 +14,8 @@ import { useFocusHome, useFocusNext } from '@features/download/view/useFocusHome
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
+import type { RowPlace } from '@shared/longList';
+import { LongList } from '@shared/longList';
 import { Dialog } from '@shared/ui';
 import { useCallback } from 'react';
 
@@ -25,15 +27,16 @@ interface ListSheetProps {
 
 interface DownloadRowProps {
   item: ShownDownload;
+  place: RowPlace;
   focusHome: () => void;
 }
 
-function DownloadRow({ item, focusHome }: DownloadRowProps) {
+function DownloadRow({ item, place, focusHome }: DownloadRowProps) {
   const look = PHASE_LOOK[item.phase];
   const { error } = item;
   const row = useFocusNext<HTMLLIElement>(focusHome);
   return (
-    <li ref={row} tabIndex={-1} className="dl-item">
+    <li {...place} ref={row} tabIndex={-1} className="dl-item">
       <div className="dl-words">
         <span className="name two-lines">{trackWords(item.title).title}</span>
         <span className="sub two-lines">{item.artist ?? ''}</span>
@@ -48,21 +51,33 @@ function DownloadRow({ item, focusHome }: DownloadRowProps) {
   );
 }
 
+function trackIdOf({ trackId }: ShownDownload): string {
+  return trackId;
+}
+
+function hasControls({ error }: ShownDownload): boolean {
+  return error !== null;
+}
+
 export function ListSheet({ onClose }: ListSheetProps) {
   const { items } = useDownloads();
   const { focusHome } = useDock();
   const panel = useFocusHome<HTMLDivElement>(focusHome);
-  const focusPanel = useCallback(() => panel.current?.focus(), [panel]);
+  const focusPanel = useCallback(() => panel.current?.focus({ preventScroll: true }), [panel]);
 
   return (
     <Dialog title={strings.download.list.title} startsOn="panel" panelRef={panel} onClose={onClose}>
       <RefusalAnnouncer />
       <InterruptedNotice />
-      <ul className="dl-list">
-        {items.map((item) => (
-          <DownloadRow key={item.trackId} item={item} focusHome={focusPanel} />
-        ))}
-      </ul>
+      <LongList
+        className="dl-list"
+        rows={items}
+        rowId={trackIdOf}
+        hasControls={hasControls}
+        scroller={panel}
+      >
+        {(item, place) => <DownloadRow item={item} place={place} focusHome={focusPanel} />}
+      </LongList>
       <div className="dialog-actions">
         {offersClearFailed(items) && <ClearFailedButton focusHome={focusPanel} />}
         <ActionButton action="acquisition.list.close" className="btn" onAct={onClose}>

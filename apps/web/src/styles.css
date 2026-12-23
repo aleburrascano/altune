@@ -3648,6 +3648,10 @@ button.back-link {
   list-style: none;
 }
 
+.skipped-rows {
+  overflow-anchor: none;
+}
+
 .dl-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
