@@ -36,6 +36,8 @@ const ONE_CALL = 1;
 const SERVER_ERROR = 500;
 const NO_CALLS = 0;
 const FIRST_AND_SECOND = 2;
+const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
+const BACK_AFTER_MS = 15_000;
 
 describe('following the downloads of the person who is signed in', () => {
   describe('a song moves along as its events come', () => {
@@ -136,8 +138,11 @@ describe('following the downloads of the person who is signed in', () => {
       const heard: string[] = [];
       const leave = service.subscribe(() => heard.push('change'));
       await receive(acquisitionStartedFrameFactory.build());
+      const heardOfTheStart = heard.length;
+      expect(heardOfTheStart).toBeGreaterThan(NO_CALLS);
+      await receive(acquisitionProgressFrameFactory.build());
       const heardBefore = heard.length;
-      expect(heardBefore).toBeGreaterThan(NO_CALLS);
+      expect(heardBefore).toBeGreaterThan(heardOfTheStart);
 
       leave();
       await receive(acquisitionCompletedFrameFactory.build());
@@ -505,13 +510,15 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('stops asking once the stream is live again', async () => {
-      const { script, receive, pass } = await cutOff([{ kind: 'live' }]);
-      await pass(SECOND_MS);
+      const { script, receive, pass } = await cutOff([LOST, LOST, LOST, { kind: 'live' }]);
+      await pass(POLL_DOWN_MS);
+      expect(script.statusAsked).toEqual(['track-1']);
+      await pass(BACK_AFTER_MS - POLL_DOWN_MS);
       await receive(acquisitionProgressFrameFactory.build());
 
       await pass(POLL_DOWN_MS + POLL_DOWN_MS);
 
-      expect(script.statusAsked).toEqual([]);
+      expect(script.statusAsked).toEqual(['track-1']);
     });
 
     it('starts a new 10 s wait when it goes down again', async () => {
@@ -558,9 +565,6 @@ describe('following the downloads of the person who is signed in', () => {
   });
 
   describe('a late status answer changes nothing that moved on', () => {
-    const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
-    const BACK_AFTER_MS = 15_000;
-
     async function askedThenBackLive(outcomes: readonly RetryAnswer[] = []) {
       const answer = deferred<TrackStatusReport>();
       const harness = connected(outcomes, LOST, LOST, LOST, { kind: 'live' });
@@ -986,6 +990,7 @@ describe('following the downloads of the person who is signed in', () => {
       );
 
       expect(typesOf(recorded.events)).not.toContain('track_playable');
+      expect(finishesOf(recorded)).toEqual([]);
     });
 
     it('asks once for a song whose end a status answer told, and reports from that answer', async () => {

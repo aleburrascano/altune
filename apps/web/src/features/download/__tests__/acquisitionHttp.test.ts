@@ -102,6 +102,19 @@ describe('asking the server for the status of a song', () => {
     });
   });
 
+  it('reads a failed track as failed for an unknown reason when the server gives none', async () => {
+    const body = trackStatusFactory.build({ acquisition_status: 'failed' });
+    const bare = Object.fromEntries(
+      Object.entries(body).filter(([key]) => key !== 'failure_reason'),
+    );
+    const wire = scriptedFetch([jsonReply(OK, bare)]);
+
+    expect(await portOver(wire.fetch).status('track-1')).toMatchObject({
+      status: 'failed',
+      reason: 'unknown',
+    });
+  });
+
   it('reads a status it does not know as unknown', async () => {
     const odd = scriptedFetch([
       jsonReply(OK, { ...trackStatusFactory.build(), acquisition_status: 'paused' }),

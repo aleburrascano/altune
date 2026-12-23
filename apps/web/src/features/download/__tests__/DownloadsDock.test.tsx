@@ -582,6 +582,7 @@ describe('watching the downloads on the screen', () => {
         reply.resolve({ kind: 'refused', refusal: 'timeout' });
         await flushPromises();
       });
+      expect(within(card).getByText('Failed')).toBeVisible();
       expect(within(card).getByRole('alert')).toHaveTextContent('may or may not have started');
     });
 

@@ -5,6 +5,7 @@ import {
   pass,
   phases,
   READY_REPORT,
+  reasons,
 } from '@features/download/__tests__/connectedDownloads';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
@@ -82,9 +83,10 @@ describe('asking the server what became of a song', () => {
         'fails with the reason of a failed song',
         { status: 'failed', reason: 'storage_failed', facts: null } as const,
         { 'track-1': 'failed' },
+        { 'track-1': 'storage_failed' },
       ],
-      ['leaves for a song the server no longer knows', MISSING_TRACK, {}],
-    ])('%s', async (_what, answer, rows) => {
+      ['leaves for a song the server no longer knows', MISSING_TRACK, {}, {}],
+    ])('%s', async (_what, answer, rows, rowReasons) => {
       const { service, script, receive } = connected();
       await receive(acquisitionStartedFrameFactory.build());
       script.reports.push(answer);
@@ -92,6 +94,7 @@ describe('asking the server what became of a song', () => {
       await receive(resyncFrameFactory.build());
 
       expect(phases(service)).toEqual(rows);
+      expect(reasons(service)).toEqual(rowReasons);
     });
 
     it('is asked no more once it failed live, and leaves no timer when the person signs out', async () => {

@@ -11,6 +11,7 @@ const TEAPOT = 418;
 const TOO_MANY = 429;
 const SERVER_ERROR = 500;
 const UNAVAILABLE = 503;
+const STATUSES = [UNAUTHORIZED, NOT_FOUND, TEAPOT, TOO_MANY, SERVER_ERROR, UNAVAILABLE];
 
 describe('why the server refused a retry', () => {
   it.each<[number, string, RetryRefusal]>([
@@ -37,7 +38,9 @@ describe('why the server refused a retry', () => {
     ['download.paused', 'paused'],
     ['auth.unavailable', 'unavailable'],
   ])('reads the code %s as %s, whatever the status is', (code, refusal) => {
-    expect(refusalOf(new ApiError(TEAPOT, 'x', code))).toBe(refusal);
+    for (const status of STATUSES) {
+      expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
+    }
   });
 
   it.each<[number, RetryRefusal]>([
@@ -53,6 +56,7 @@ describe('why the server refused a retry', () => {
 
   it('falls back to the status kind for a code it does not know', () => {
     expect(refusalOf(new ApiError(UNAVAILABLE, 'x', 'brand.new_code'))).toBe('server');
+    expect(refusalOf(new ApiError(NOT_FOUND, 'x', 'brand.new_code'))).toBe('not-found');
   });
 
   it('tells a dropped network from a slow server', () => {

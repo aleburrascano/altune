@@ -178,6 +178,7 @@ describe('the notice that live updates are interrupted', () => {
 
     expect(screen.getAllByRole('status')).toEqual([region]);
     expect(region).toHaveTextContent(NOTICE);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows inside the open list too', async () => {
@@ -190,6 +191,7 @@ describe('the notice that live updates are interrupted', () => {
 
     const list = screen.getByRole('dialog', { name: 'Downloads' });
     expect(within(list).getByText(NOTICE)).toBeVisible();
+    expect(noticeInCard()).toBeVisible();
   });
 
   it('leaves no timer behind when the frame goes away after a failed reconnect', async () => {

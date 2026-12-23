@@ -76,7 +76,9 @@ describe('keeping the stream of download events open', () => {
       const sent = requests.length;
 
       await ended(harness);
-      await pass(harness, FIRST_WAIT_MS);
+      await pass(harness, FIRST_WAIT_MS - 1);
+      expect(requests).toHaveLength(sent);
+      await pass(harness, 1);
 
       expect(requests).toHaveLength(sent + 1);
     });
@@ -121,6 +123,7 @@ describe('keeping the stream of download events open', () => {
       await pass(harness, FIRST_WAIT_MS);
 
       expect(harness.wire.requests).toHaveLength(sent + 1);
+      await pass(harness, SILENCE_MS - 1);
       expect(isAborted(harness, 1)).toBe(false);
     });
 
