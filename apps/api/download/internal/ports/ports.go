@@ -217,6 +217,11 @@ type PipelineEventRecorder interface {
 	Record(ctx context.Context, events ...core.PipelineEvent) error
 }
 
+type AcquisitionEvidence interface {
+	Evidence(ctx context.Context, trackID ids.TrackId) (core.AcquisitionEvidence, error)
+	Stage(trackID ids.TrackId, evidence core.AcquisitionEvidence) database.Step
+}
+
 type EventOutbox interface {
 	RetentionPruner
 	Stage(events []core.PipelineEvent) database.Step
