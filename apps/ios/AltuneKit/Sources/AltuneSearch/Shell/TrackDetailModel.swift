@@ -19,15 +19,9 @@ public final class TrackDetailModel: DetailPageModel {
         resolution = frame.resolution
         self.wrongAlbum = wrongAlbum
         enrichment = EnrichmentModel(detail: detail)
-        let server = detail.detail
-        let source = frame.source
-        related = Loader(
-            detail.setup,
-            report: ReadReport(
-                .refreshRelated, about: .source(source), onRead: frame.rows.rowsRead),
-            fetch: Fetch { (_: HitList?) async throws(RequestFailure) -> HitList in
-                try await server.relatedTracks(of: source)
-            })
+        related = frame.loader(.refreshRelated) { server, source throws(RequestFailure) in
+            try await server.relatedTracks(of: source)
+        }
         frame.serve(self)
     }
 
@@ -62,10 +56,6 @@ public final class TrackDetailModel: DetailPageModel {
     }
 
     private func followAcquisitions() {
-        frame.start(while: { [weak self] in self?.isAcquiring == true })
-    }
-
-    private var isAcquiring: Bool {
-        DetailPolling.keepsPolling(hit: resolution.hit, rows: related.value?.items)
+        frame.start(following: { [weak self] in self?.related.value?.items })
     }
 }

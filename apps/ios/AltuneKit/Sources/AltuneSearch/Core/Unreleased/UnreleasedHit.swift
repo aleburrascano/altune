@@ -36,7 +36,7 @@ public struct UnreleasedHit: Equatable, Sendable {
     }
 }
 
-public struct UnreleasedList: Equatable, Sendable {
+public struct UnreleasedList: Equatable, ListedHits {
     package static let unserved = UnreleasedList(items: [], outcome: .failed)
 
     let items: [UnreleasedHit]
@@ -49,6 +49,10 @@ public struct UnreleasedList: Equatable, Sendable {
 
     package var isPending: Bool {
         outcome == .pending
+    }
+
+    package var hits: [Hit] {
+        items.map(\.saveHit)
     }
 
     package var unservedText: String? {

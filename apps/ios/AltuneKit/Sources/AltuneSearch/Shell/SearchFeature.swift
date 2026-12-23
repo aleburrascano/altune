@@ -56,7 +56,8 @@ public struct SearchFeature: Sendable {
     private func frame(_ target: DetailTarget) -> DetailFrame {
         DetailFrame(
             target: target, search: searchAccess,
-            parts: DetailFrame.Parts(rows: rowParts, clock: device.clock))
+            parts: DetailFrame.Parts(
+                rows: rowParts, detail: servers.catalog.detail, clock: device.clock))
     }
 
     @MainActor

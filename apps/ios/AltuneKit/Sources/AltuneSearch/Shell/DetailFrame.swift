@@ -16,8 +16,13 @@ extension DetailPageModel {
 
 @MainActor
 final class DetailFrame {
+    typealias Read<Value> =
+        @Sendable (_ server: any DetailServer, _ source: HitSource) async throws(RequestFailure)
+        -> Value
+
     struct Parts {
         let rows: RowParts
+        let detail: any DetailServer
         let clock: any WallClock
     }
 
@@ -51,10 +56,30 @@ final class DetailFrame {
         self.owner = owner
     }
 
-    func start(while isAcquiring: @escaping @MainActor @Sendable () -> Bool) {
+    func loader<Value: ListedHits>(
+        _ work: SearchWork, read: @escaping Read<Value>
+    ) -> Loader<Value> {
+        let server = parts.detail
+        let source = target.source
+        let rows = rows
+        return Loader(
+            search.setup,
+            report: ReadReport(
+                work, about: .source(source),
+                onRead: { value, asked in rows.rowsRead(value.hits, asked: asked) }),
+            fetch: Fetch { (_: Value?) async throws(RequestFailure) -> Value in
+                try await read(server, source)
+            })
+    }
+
+    func start(following listed: @escaping @MainActor @Sendable () -> [Hit]?) {
         poll.start(
-            while: isAcquiring,
+            while: { [weak self] in self?.isAcquiring(listed()) == true },
             refresh: { [weak self] in _ = await self?.owner?.refresh() }
         )
+    }
+
+    private func isAcquiring(_ listed: [Hit]?) -> Bool {
+        DetailPolling.keepsPolling(hit: resolution.hit, rows: listed)
     }
 }

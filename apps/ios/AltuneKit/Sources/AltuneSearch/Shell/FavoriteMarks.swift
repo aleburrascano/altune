@@ -42,36 +42,39 @@ final class FavoriteMarks {
     }
 
     func add(_ ref: FavoriteRef, key: FavoriteKey) async -> FavoriteAdded {
-        await writes.write(key) { writing in
-            let heart = HeartWrite.add
-            show(key, isOn: heart.shownFirst)
-            do throws(RequestFailure) {
-                let outcome = try await favorites.add(ref, writing)
-                show(key, isOn: heart.shown(after: outcome))
-                removeFailures.keepFavorites(after: .wrote(key))
-                adds = adds.after(outcome, adding: FavoriteEntry(key: key, ref: ref))
-                return .success(outcome)
-            } catch {
-                show(key, isOn: heart.shownOnFailure)
-                return .failure(error)
-            }
+        let heart = HeartWrite.add
+        return await writeHeart(key, heart) { writing throws(RequestFailure) in
+            let outcome = try await favorites.add(ref, writing)
+            show(key, isOn: heart.shown(after: outcome))
+            adds = adds.after(outcome, adding: FavoriteEntry(key: key, ref: ref))
+            return outcome
         }
     }
 
     func remove(
         _ ref: FavoriteRef, key: FavoriteKey, _ heart: HeartWrite
     ) async -> RequestFailure? {
+        await writeHeart(key, heart) { writing throws(RequestFailure) in
+            try await favorites.remove(ref, writing)
+            show(key, isOn: heart.shown(after: nil))
+            adds = adds.dropping([key])
+        }.failure
+    }
+
+    private func writeHeart<Outcome>(
+        _ key: FavoriteKey,
+        _ heart: HeartWrite,
+        send: (Writing) async throws(RequestFailure) -> Outcome
+    ) async -> Result<Outcome, RequestFailure> {
         await writes.write(key) { writing in
             show(key, isOn: heart.shownFirst)
             do throws(RequestFailure) {
-                try await favorites.remove(ref, writing)
-                show(key, isOn: heart.shown(after: nil))
+                let outcome = try await send(writing)
                 removeFailures.keepFavorites(after: .wrote(key))
-                adds = adds.dropping([key])
-                return nil
+                return .success(outcome)
             } catch {
                 show(key, isOn: heart.shownOnFailure)
-                return error
+                return .failure(error)
             }
         }
     }

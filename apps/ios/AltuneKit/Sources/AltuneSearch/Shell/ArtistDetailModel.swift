@@ -12,23 +12,15 @@ public final class ArtistDetailModel: DetailPageModel {
     public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let frame: DetailFrame
-    @ObservationIgnored private let detail: DetailAccess
 
     init(frame: DetailFrame, detail: DetailAccess) {
         self.frame = frame
         rows = frame.rows
         resolution = frame.resolution
-        self.detail = detail
         library = LibrarySection(detail: detail)
-        let server = detail.detail
-        let source = frame.source
-        content = Loader(
-            detail.setup,
-            report: ReadReport(
-                .refreshArtistContent, about: .source(source), onRead: frame.rows.rowsRead),
-            fetch: Fetch { (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
-                try await server.artistContent(of: source)
-            })
+        content = frame.loader(.refreshArtistContent) { server, source throws(RequestFailure) in
+            try await server.artistContent(of: source)
+        }
         frame.serve(self)
     }
 
@@ -89,14 +81,8 @@ public final class ArtistDetailModel: DetailPageModel {
     }
 
     private func unreleasedLoader(name: String) -> Loader<UnreleasedList> {
-        let server = detail.detail
-        let source = frame.source
-        return Loader(
-            detail.setup,
-            report: ReadReport(
-                .refreshArtistUnreleased, about: .source(source), onRead: rows.rowsRead),
-            fetch: Fetch { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
-                try await server.artistUnreleased(of: source, artistName: name, matching: "")
-            })
+        frame.loader(.refreshArtistUnreleased) { server, source throws(RequestFailure) in
+            try await server.artistUnreleased(of: source, artistName: name, matching: "")
+        }
     }
 }
