@@ -9,7 +9,6 @@ public final class ResultsModel {
     private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
     @ObservationIgnored private let rows: RowActions
-    private var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
     public let unreleased: Loader<[UnreleasedHit]>
@@ -45,6 +44,10 @@ public final class ResultsModel {
 
     public var view: SearchView {
         SearchView(query: query, pages: pages)
+    }
+
+    private var hits: [Hit] {
+        loadedPages.allResults
     }
 
     var loadedPages: [SearchPage] {
@@ -119,12 +122,12 @@ public final class ResultsModel {
 
     public func reload() async {
         let before = pages
-        show(.loading)
+        pages = .loading
         let ended = await reads.run(at: reloads) { asked in
             await readFirstPage(asked)
             return ReadEnded.read
         }
-        show(ended.shown(pages, before: before))
+        pages = ended.shown(pages, before: before)
     }
 
     public func loadMore() async {
@@ -146,7 +149,7 @@ public final class ResultsModel {
         let finish = signals.pageRequested(firstPage?.searchID)
         do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
-            show(.loaded(loadedPages.adding(page)))
+            pages = .loaded(loadedPages.adding(page))
             rows.rowsRead(page.shownHits, asked: asked)
             listLoaded()
             morePages = .idle
@@ -168,7 +171,7 @@ public final class ResultsModel {
 
     private func lookAgain(_ asked: ReadAsked) async -> RequestFailure? {
         guard let current = pages.refreshable else {
-            show(.loading)
+            pages = .loading
             return await readFirstPage(asked)
         }
         var fresh: [SearchPage] = []
@@ -208,13 +211,8 @@ public final class ResultsModel {
         await poll.finished()
     }
 
-    private func show(_ shown: Load<[SearchPage]>) {
-        pages = shown
-        hits = loadedPages.allResults
-    }
-
     private func showRead(_ read: [SearchPage]) {
-        show(.loaded(read))
+        pages = .loaded(read)
         morePages = morePages.after(reread: hasMorePages)
     }
 
@@ -235,7 +233,7 @@ public final class ResultsModel {
             if pages.reports(error) {
                 signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
             }
-            show(pages.after(error))
+            pages = pages.after(error)
             return error
         }
     }
