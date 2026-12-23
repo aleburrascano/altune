@@ -1,6 +1,7 @@
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
-import type { DownloadEntry } from '@features/download/core/lifecycle';
+import { failureText } from '@features/download/core/failureReason';
 import { isFailed, phaseLabel } from '@features/download/core/phase';
+import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
@@ -13,29 +14,35 @@ import { useId } from 'react';
 const MAX_ROWS = 3;
 const SMALL_ICON_PX = 16;
 
-function rowsOf(items: readonly DownloadEntry[]): readonly DownloadEntry[] {
+function rowsOf(items: readonly ShownDownload[]): readonly ShownDownload[] {
   const live = items.filter((entry) => entry.phase !== 'done');
   const running = live.filter((entry) => !isFailed(entry.phase));
   const failed = live.filter((entry) => isFailed(entry.phase));
   return [...running, ...failed].slice(0, MAX_ROWS);
 }
 
-function nameOf(entry: DownloadEntry): string {
+function nameOf(entry: ShownDownload): string {
   const title = entry.title ?? strings.download.entry.untitled.title;
   return entry.artist === null ? title : `${title} · ${entry.artist}`;
 }
 
 interface CardRowProps {
-  entry: DownloadEntry;
+  entry: ShownDownload;
+}
+
+function CardRowFoot({ entry }: CardRowProps) {
+  const { failure } = entry;
+  if (failure === null) return <Steps phase={entry.phase} />;
+  if (failure.kind === 'replace') return <p className="dl-reason">{failureText(failure)}</p>;
+  return <RetryButton entry={entry} />;
 }
 
 function CardRow({ entry }: CardRowProps) {
-  const failed = isFailed(entry.phase);
   return (
     <li className="dl">
       <div className="dl-row">
         <span>{nameOf(entry)}</span>
-        {failed ? (
+        {entry.failure !== null ? (
           <span className="bad">
             <Icon name="errorCircle" size={SMALL_ICON_PX} />
             {phaseLabel(entry.phase)}
@@ -44,7 +51,7 @@ function CardRow({ entry }: CardRowProps) {
           <span>{phaseLabel(entry.phase)}</span>
         )}
       </div>
-      {failed ? <RetryButton entry={entry} /> : <Steps phase={entry.phase} />}
+      <CardRowFoot entry={entry} />
     </li>
   );
 }

@@ -554,12 +554,17 @@ describe('DownloadsDock failure reasons', () => {
     expect(within(dialog).getByText(text)).toBeInTheDocument();
   });
 
-  it('shows why a replace failed live', async () => {
+  it('says that the old audio still plays after a failed replace, and offers no Retry', async () => {
+    const REPLACE_WORDS = "Couldn't replace the audio. The old audio still plays.";
+
     const dialog = await failedList(
       replaceFailedFrameFactory.build({ data: { track_id: 'track-1', reason: 'storage_failed' } }),
     );
 
-    expect(within(dialog).getByText("Couldn't save this song")).toBeInTheDocument();
+    const card = screen.getByRole('region', { name: ONE_FAILED });
+    expect(within(card).getByText(REPLACE_WORDS)).toBeVisible();
+    expect(within(dialog).getByText(REPLACE_WORDS)).toBeVisible();
+    expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
   });
 
   it('drops the reason when the retry starts the track again', async () => {

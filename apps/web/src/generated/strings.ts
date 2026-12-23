@@ -921,6 +921,9 @@ export const strings = {
       refused: {
         status: 'Too busy to get this song. Try again.',
       },
+      replace: {
+        status: "Couldn't replace the audio. The old audio still plays.",
+      },
       sourceUnavailable: {
         status: "Couldn't reach the music source. Try again.",
       },

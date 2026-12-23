@@ -91,7 +91,7 @@ function phases(service: ReturnType<typeof connected>['service']): Record<string
 function reasons(service: ReturnType<typeof connected>['service']): Record<string, string> {
   const found: Record<string, string> = {};
   for (const { trackId, failure } of service.getState().items) {
-    if (failure !== null) found[trackId] = failure.reason;
+    if (failure?.kind === 'download') found[trackId] = failure.reason;
   }
   return found;
 }

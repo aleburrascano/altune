@@ -1478,6 +1478,14 @@ kbd {
   color: var(--color-danger);
 }
 
+.dl-reason {
+  color: var(--color-text-secondary);
+  font:
+    var(--text-style-caption-font-size) / var(--text-style-caption-line-height)
+    var(--ff-body-medium);
+  overflow-wrap: anywhere;
+}
+
 .downloads-notice {
   color: var(--color-text-secondary);
   font-size: var(--text-style-caption-font-size);

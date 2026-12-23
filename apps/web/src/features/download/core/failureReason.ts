@@ -1,4 +1,5 @@
 import type { ServerFrame } from '@features/download/core/frames';
+import type { ShownFailure } from '@features/download/core/shownDownloads';
 import { strings } from '@generated/strings';
 import type { ACQUIRE_FINISHED_FAILURE_REASON } from '@shared/telemetry';
 
@@ -41,7 +42,13 @@ export function eventReasonOf(reason: string | null): EventReason {
   }
 }
 
-export function failureText(reason: string): string {
+export function failureText(failure: ShownFailure): string {
+  return failure.kind === 'replace'
+    ? strings.download.failure.replace.status
+    : reasonText(failure.reason);
+}
+
+function reasonText(reason: string): string {
   switch (codeOf(reason)) {
     case 'no_match_found':
     case 'no_confident_match':

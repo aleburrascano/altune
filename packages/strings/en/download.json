@@ -118,6 +118,11 @@
     "platforms": ["web"],
     "why": "iOS shows that a download failed, not why"
   },
+  "download.failure.replace.status": {
+    "text": "Couldn't replace the audio. The old audio still plays.",
+    "platforms": ["web"],
+    "why": "iOS shows that a download failed, not why"
+  },
   "download.retry.failed": {
     "text": "Couldn't retry the download. {reason} Try again.",
     "args": {

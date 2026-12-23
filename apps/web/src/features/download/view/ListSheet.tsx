@@ -47,14 +47,14 @@ function DownloadRow({ entry }: DownloadRowProps) {
           {entry.title ?? strings.download.entry.untitled.title}
         </span>
         <span className="sub ellipsis">{entry.artist ?? ''}</span>
-        {failure !== null && <span className="sub">{failureText(failure.reason)}</span>}
+        {failure !== null && <span className="sub">{failureText(failure)}</span>}
       </div>
       <span className={`pill ${look.tone}`}>
         <Icon name={look.icon} size={PILL_ICON_PX} />
         {phaseLabel(entry.phase)}
       </span>
       <Steps phase={entry.phase} />
-      {failure !== null && <RetryButton entry={entry} />}
+      {failure?.kind === 'download' && <RetryButton entry={entry} />}
     </li>
   );
 }
