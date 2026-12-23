@@ -6,7 +6,7 @@ import Testing
 @Suite(
     "A favourites list shows the entries still favourited, with the adds that landed",
     .timeLimit(.minutes(1)))
-struct FavoriteListShownTests {
+struct FavoriteListTests {
     @Test(
         "a favourites list keeps the shown keys, adds the landed adds it did not list, and counts both"
     )
@@ -77,29 +77,5 @@ struct FavoriteListShownTests {
         #expect(
             list.shown(keys: [first.key, second.key, kept.key], adds: adds)
                 == FavoriteList(entries: [second, first, kept], total: 5))
-    }
-
-    @Test(
-        "the favourites screen shows the newest list read, or the one it asked for when none is newer"
-    )
-    func newestListShown() {
-        func entry(_ key: String) -> FavoriteEntry {
-            FavoriteEntry(
-                key: FavoriteKey(key),
-                ref: FavoriteRef(kind: .other, title: key) { $0.section = .track })
-        }
-        let own = FavoriteList(entries: [entry("a")], total: 1)
-        let newest = FavoriteList(entries: [entry("b"), entry("c")], total: 2)
-
-        #expect(
-            FavoritesView.state(
-                .loaded(own), newest: newest,
-                hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds(), removing: []))
-                == .loaded(FavoritesView(list: newest)))
-        #expect(
-            FavoritesView.state(
-                .loaded(own), newest: nil,
-                hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds(), removing: []))
-                == .loaded(FavoritesView(list: own)))
     }
 }

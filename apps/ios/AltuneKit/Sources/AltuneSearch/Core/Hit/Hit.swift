@@ -116,3 +116,9 @@ extension Hit {
                 ? Strings.Search.Save.Retry.failed(reason:) : Strings.Search.Save.failed(reason:))
     }
 }
+
+extension Hit {
+    var favoriteSource: HitSource? {
+        sources.first
+    }
+}

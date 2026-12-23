@@ -1,3 +1,4 @@
+import AltuneShared
 import AltuneStrings
 
 public enum FavoriteSection: CaseIterable, Equatable, Hashable, Sendable {
@@ -88,33 +89,26 @@ public struct FavoritesView: Equatable, Sendable {
     }
 }
 
-public enum FavoriteOpening: Equatable, Sendable {
-    case detail(DetailTarget)
-    case search(String)
+package struct FavoriteHearts: Equatable, Sendable {
+    let keys: Set<FavoriteKey>?
+    let adds: FavoriteAdds
+    let removing: Set<FavoriteKey>
 
-    public func discoverPath<Route>(from current: [Route]) -> [Route] {
-        switch self {
-        case .detail:
-            return current
-        case .search:
-            return []
-        }
+    package init(keys: Set<FavoriteKey>?, adds: FavoriteAdds, removing: Set<FavoriteKey>) {
+        self.keys = keys
+        self.adds = adds
+        self.removing = removing
     }
 }
 
-extension FavoriteRef {
-    public var opening: FavoriteOpening {
-        let named = "\(title) \(subtitle ?? "")"
-        guard let kind = section?.detailKind, let source, let query = SearchQuery.query(named)
-        else {
-            return .search(SearchQuery.committable(named))
+extension FavoritesView {
+    package static func state(
+        _ asked: Load<FavoriteList>, newest: FavoriteList?, hearts: FavoriteHearts
+    ) -> Load<FavoritesView> {
+        asked.map { own in
+            FavoritesView(
+                list: (newest ?? own).shown(keys: hearts.keys, adds: hearts.adds),
+                removing: hearts.removing)
         }
-        return .detail(DetailTarget(kind: kind, source: source, query: query))
-    }
-}
-
-extension Hit {
-    var favoriteSource: HitSource? {
-        sources.first
     }
 }

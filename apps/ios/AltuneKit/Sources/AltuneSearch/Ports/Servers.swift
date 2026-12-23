@@ -10,11 +10,6 @@ package struct AlbumHint: Equatable, Sendable {
     }
 }
 
-package enum FavoriteAddOutcome: Equatable, Sendable {
-    case added
-    case full
-}
-
 package protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
     func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion]

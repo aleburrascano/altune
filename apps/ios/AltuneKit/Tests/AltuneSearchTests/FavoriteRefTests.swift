@@ -4,7 +4,7 @@ import Testing
 @Suite(
     "A favourite falls in the section of its kind unless the server names one",
     .timeLimit(.minutes(1)))
-struct FavoriteEntryTests {
+struct FavoriteRefTests {
     @Test("a favourite with no section takes its kind's section, and other kinds have none")
     func section() {
         let track = FavoriteRef(kind: .track, title: "Song")
