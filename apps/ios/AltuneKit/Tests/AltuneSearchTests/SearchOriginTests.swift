@@ -16,7 +16,7 @@ struct SearchOriginTests {
     func playFromResults() async {
         let model = rig.searchModel()
         let hit = Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1"))
-        await rig.search.onSearch { _ in Fixture.page([hit], searchID: "search-7") }
+        await rig.search.onSearch { _ in Fixture.page([hit]) { $0.searchID = "search-7" } }
         await model.submit("daft")
 
         model.rows.play(hit)

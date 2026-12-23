@@ -19,9 +19,10 @@ struct FavoriteRefTests {
 
     @Test("a favourite with a source opens its detail screen")
     func opensDetail() {
-        let opening = FavoriteFixtures.entry(
-            "Discovery", .album, subtitle: "Daft Punk", source: FavoriteFixtures.source
-        )
+        let opening = FavoriteFixtures.entry("Discovery", .album) {
+            $0.subtitle = "Daft Punk"
+            $0.source = FavoriteFixtures.source
+        }
         .opening
 
         #expect(
@@ -38,8 +39,10 @@ struct FavoriteRefTests {
             (FavoriteSection.artist, DetailKind.artist), (.album, .album), (.track, .track),
         ]
         for (section, detail) in kinds {
-            let opening = FavoriteFixtures.entry("Name", section, source: FavoriteFixtures.source)
-                .opening
+            let opening = FavoriteFixtures.entry("Name", section) {
+                $0.source = FavoriteFixtures.source
+            }
+            .opening
             guard case .detail(let target) = opening else {
                 Issue.record("\(section) did not open a detail")
                 continue
@@ -50,7 +53,8 @@ struct FavoriteRefTests {
 
     @Test("a favourite saved with no source opens a search for its title and subtitle")
     func opensSearchWithoutSource() {
-        let opening = FavoriteFixtures.entry("Discovery", .album, subtitle: "Daft Punk").opening
+        let opening = FavoriteFixtures.entry("Discovery", .album) { $0.subtitle = "Daft Punk" }
+            .opening
 
         #expect(opening == .search("Discovery Daft Punk"))
     }
@@ -62,9 +66,10 @@ struct FavoriteRefTests {
 
     @Test("a playlist opens a search even when it has a source")
     func playlistOpensSearch() {
-        let opening = FavoriteFixtures.entry(
-            "Mix", .playlist, subtitle: "Me", source: FavoriteFixtures.source
-        ).opening
+        let opening = FavoriteFixtures.entry("Mix", .playlist) {
+            $0.subtitle = "Me"
+            $0.source = FavoriteFixtures.source
+        }.opening
 
         #expect(opening == .search("Mix Me"))
     }
@@ -80,7 +85,8 @@ struct FavoriteRefTests {
 
     @Test("a favourite with a source but a name too short to find again opens a search")
     func shortNameOpensSearch() {
-        let opening = FavoriteFixtures.entry("A", .album, source: FavoriteFixtures.source).opening
+        let opening = FavoriteFixtures.entry("A", .album) { $0.source = FavoriteFixtures.source }
+            .opening
 
         #expect(opening == .search("A"))
     }

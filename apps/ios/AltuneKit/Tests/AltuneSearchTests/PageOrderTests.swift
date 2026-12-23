@@ -10,14 +10,23 @@ struct PageOrderTests {
 
     @Test("a next page asked before a pull that shortened the list is not added after it")
     func nextPageWaitsForThePull() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { _ in first }
         let model = rig.searchModel()
         await model.submit("daft")
         let results = try #require(model.results)
         let gate = Gate()
-        let last = Fixture.page([Fixture.track("t1")], hasMore: false, searchID: "s-1")
-        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+        let last = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = false
+            $0.searchID = "s-1"
+        }
+        let second = Fixture.page([Fixture.track("t2")]) {
+            $0.offset = 1
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { request in
             guard request.offset == 0 else {
                 await gate.pass()
@@ -40,14 +49,19 @@ struct PageOrderTests {
 
     @Test("a load more cancelled while it waits for its turn leaves load more as it was")
     func cancelledLoadMoreLeavesItIdle() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { _ in first }
         let model = rig.searchModel()
         await ended { await model.submit("daft") }
         let results = try #require(model.results)
         let gate = Gate()
         await rig.search.onSearch { request in
-            guard request.offset == 0 else { return Fixture.page([Fixture.track("t2")], offset: 1) }
+            guard request.offset == 0 else {
+                return Fixture.page([Fixture.track("t2")]) { $0.offset = 1 }
+            }
             await gate.pass()
             return first
         }
@@ -70,7 +84,7 @@ struct PageOrderTests {
         let first = Fixture.track("t1")
         let second = Fixture.track("t2")
         let savedSecond = Fixture.track("t2", owned: Fixture.owned(.pending))
-        await rig.search.onSearch { _ in Fixture.page([first], hasMore: true) }
+        await rig.search.onSearch { _ in Fixture.page([first]) { $0.hasMore = true } }
         let model = rig.searchModel()
         await ended { await model.submit("daft") }
         let results = try #require(model.results)
@@ -79,7 +93,8 @@ struct PageOrderTests {
         let savingBefore = model.rows.isSaving(second)
         await rig.search.onSearch { request in
             request.offset == 0
-                ? Fixture.page([first], hasMore: true) : Fixture.page([savedSecond], offset: 1)
+                ? Fixture.page([first]) { $0.hasMore = true }
+                : Fixture.page([savedSecond]) { $0.offset = 1 }
         }
 
         await ended { await results.loadMore() }

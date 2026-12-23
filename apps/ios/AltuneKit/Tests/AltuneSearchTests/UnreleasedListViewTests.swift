@@ -10,28 +10,24 @@ struct UnreleasedListViewTests {
     private func view(
         _ list: UnreleasedList?,
         rows: [UnreleasedRowValue] = [],
-        failure: String? = nil,
-        isAsking: Bool = false,
-        follow: PendingFollow = .done
+        _ fill: (inout UnreleasedListView.Reading) -> Void = { _ in }
     ) -> UnreleasedListView {
         UnreleasedListView(list: list, rows: rows) { reading in
-            reading.failure = failure
-            reading.isAsking = isAsking
             reading.emptyText = "None."
-            reading.follow = follow
+            fill(&reading)
         }
     }
 
     @Test("before any list, it loads, unless the first read failed")
     func beforeAList() {
         #expect(view(nil).isLoading)
-        #expect(!view(nil, failure: "Couldn't load.").isLoading)
+        #expect(!view(nil) { $0.failure = "Couldn't load." }.isLoading)
         #expect(view(nil).count == nil)
     }
 
     @Test("an unserved list shows its failure with no count, no empty text and no songs")
     func unserved() {
-        let shown = view(.unserved, failure: "Unavailable.")
+        let shown = view(.unserved) { $0.failure = "Unavailable." }
 
         #expect(shown.failure == "Unavailable.")
         #expect(shown.count == nil)
@@ -51,16 +47,15 @@ struct UnreleasedListViewTests {
     func pending() {
         let pending = UnreleasedList(items: [], outcome: .pending)
 
-        #expect(view(pending, follow: .finding).isStillFinding)
-        #expect(view(pending, follow: .finding).emptyText == nil)
-        #expect(view(pending, follow: .budgetSpent).isBudgetSpent)
-        #expect(!view(pending, follow: .budgetSpent).isStillFinding)
+        #expect(view(pending) { $0.follow = .finding }.isStillFinding)
+        #expect(view(pending) { $0.follow = .finding }.emptyText == nil)
+        #expect(view(pending) { $0.follow = .budgetSpent }.isBudgetSpent)
+        #expect(!view(pending) { $0.follow = .budgetSpent }.isStillFinding)
     }
 
     @Test("a list with songs shows them, counts them, and shows loading while asked again")
     func withSongs() {
-        let shown = view(
-            UnreleasedList(items: []), rows: [Self.leak], isAsking: true)
+        let shown = view(UnreleasedList(items: []), rows: [Self.leak]) { $0.isAsking = true }
 
         #expect(shown.rows == [Self.leak])
         #expect(shown.count == "1 song")

@@ -10,8 +10,9 @@ struct LibraryWireTests {
     func libraryUnknownStatus() async throws {
         let body = WireBody.encoded(WireBody.tracks([WireBody.track(status: .ready)]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing(
-                "acquisition_status", "ready", with: "quarantined", in: body))
+            json: UnknownWireValue(
+                field: "acquisition_status", known: "ready", unknown: "quarantined"
+            ).swapped(in: body))
 
         let page = try await Rig.liveServers(transport).catalog.detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))

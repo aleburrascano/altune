@@ -9,8 +9,9 @@ struct SearchPageTests {
     func plainResults() {
         let hit = Fixture.track("t1")
         let plain = Fixture.page([hit])
-        let sectioned = Fixture.page(
-            [hit], sections: [HitSection(kind: .track, hasMore: false, items: [hit])])
+        let sectioned = Fixture.page([hit]) {
+            $0.sections = [HitSection(kind: .track, hasMore: false, items: [hit])]
+        }
         let topped = SearchPage(query: "daft") {
             $0.topResult = hit
             $0.results = [hit]
@@ -24,7 +25,7 @@ struct SearchPageTests {
     @Test("only a partial page says some results may be missing")
     func partialNotice() {
         #expect(
-            Fixture.page([], partial: true).partialNotice
+            Fixture.page([]) { $0.isPartial = true }.partialNotice
                 == "Some results may be missing. A music source did not answer in time. "
                 + "Search again in a moment.")
         #expect(Fixture.page([]).partialNotice == nil)
@@ -70,11 +71,13 @@ extension SearchPageTests {
     )
     func refreshed() {
         let old = [
-            Fixture.page([Fixture.track("t1")]), Fixture.page([Fixture.track("t2")], offset: 1),
+            Fixture.page([Fixture.track("t1")]),
+            Fixture.page([Fixture.track("t2")]) { $0.offset = 1 },
         ]
-        let meanwhile = old + [Fixture.page([Fixture.track("t3")], offset: 2)]
+        let meanwhile = old + [Fixture.page([Fixture.track("t3")]) { $0.offset = 2 }]
         let fresh = [
-            Fixture.page([Fixture.track("n1")]), Fixture.page([Fixture.track("n2")], offset: 1),
+            Fixture.page([Fixture.track("n1")]),
+            Fixture.page([Fixture.track("n2")]) { $0.offset = 1 },
         ]
 
         #expect(meanwhile.refreshed(with: fresh, asked: 2) == fresh + [meanwhile[2]])
@@ -83,8 +86,14 @@ extension SearchPageTests {
 
     @Test("a next page goes after the pages already loaded")
     func pageAdded() {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
-        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
+        let second = Fixture.page([Fixture.track("t2")]) {
+            $0.offset = 1
+            $0.searchID = "s-1"
+        }
 
         #expect([first].adding(second) == [first, second])
     }

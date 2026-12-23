@@ -16,9 +16,15 @@ struct ReaderStampTests {
 
     @Test("a load more asked before an add keeps the add guarded when the add's own read fails")
     func loadMoreStamp() async throws {
-        let first = Fixture.page([Fixture.track("t0")], hasMore: true, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t0")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
         let target = Fixture.track("t1")
-        let second = Fixture.page([target], offset: 1, searchID: "s-1")
+        let second = Fixture.page([target]) {
+            $0.offset = 1
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { _ in first }
         let model = rig.searchModel()
         await ended { await model.submit("daft") }

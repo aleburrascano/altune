@@ -14,7 +14,8 @@ struct SearchAPITests {
         let body = WireBody.encoded(WireBody.problem(status: 429))
         let transport = StubTransport(
             status: 429,
-            json: UnknownWireValue.replacing("code", "internal", with: "brand.new_code", in: body))
+            json: UnknownWireValue(field: "code", known: "internal", unknown: "brand.new_code")
+                .swapped(in: body))
 
         let result = await #expect(throws: RequestFailure.self) {
             try await Rig.readFirstPage(transport)

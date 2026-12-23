@@ -19,12 +19,19 @@ struct Rig {
     static func feature(
         servers: SearchServers,
         playback: any PlaybackPort = RecordingPlayback(),
-        clock: any WallClock = ManualWallClock(start: start),
-        signals: SearchSignals = .silent
+        clock: any WallClock = ManualWallClock(start: start)
+    ) -> SearchFeature {
+        feature(
+            servers: servers, device: SearchDevice(playback: playback, clock: clock),
+            signals: .silent)
+    }
+
+    private static func feature(
+        servers: SearchServers, device: SearchDevice, signals: SearchSignals
     ) -> SearchFeature {
         SearchFeature(
             servers: servers,
-            device: SearchDevice(playback: playback, clock: clock),
+            device: device,
             reporting: SearchReporting(signals: signals, makeEventID: { eventID }))
     }
 
@@ -44,7 +51,9 @@ struct Rig {
 
     func feature(signals: SearchSignals, clock: (any WallClock)? = nil) -> SearchFeature {
         Self.feature(
-            servers: servers, playback: playback, clock: clock ?? self.clock, signals: signals)
+            servers: servers,
+            device: SearchDevice(playback: playback, clock: clock ?? self.clock),
+            signals: signals)
     }
 
     @MainActor

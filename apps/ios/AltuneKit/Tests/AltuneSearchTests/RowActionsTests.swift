@@ -269,7 +269,7 @@ struct RowActionsTests {
     @Test("a track that is not owned plays its preview")
     func playsPreview() throws {
         let rows = rig.rowActions()
-        let hit = Fixture.track("t1", preview: true)
+        let hit = Fixture.track("t1") { $0.preview = true }
 
         rows.play(hit)
 
@@ -357,8 +357,8 @@ extension RowActionsTests {
     @Test("two tracks with the same name are saved apart by their identity")
     func savesApartByIdentity() async throws {
         let rows = rig.rowActions()
-        let first = Fixture.track("t1", title: "Same")
-        let second = Fixture.track("t2", title: "Same")
+        let first = Fixture.track("t1") { $0.title = "Same" }
+        let second = Fixture.track("t2") { $0.title = "Same" }
         let gate = Gate()
         await rig.library.hold(behind: gate)
 

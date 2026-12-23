@@ -36,7 +36,7 @@ struct OpenAPIFavoritesServerTests {
     @Test("a favourite sends its provider and external id, and one with no source sends neither")
     func favouriteSendsSource() async throws {
         let transport = StubTransport { _ in
-            .wire(200, WireBody.favorite(kind: .album, key: "k", title: "A"))
+            .wire(200, WireBody.favorite(key: "k", title: "A") { $0.kind = .album })
         }
         let known = FavoriteRef(kind: .album, title: "A") {
             $0.source = HitSource(provider: "deezer", externalID: "42")
@@ -59,7 +59,7 @@ struct OpenAPIFavoritesServerTests {
     @Test("a playlist hit is sent as kind playlist when favourited")
     func playlistHitAdd() async throws {
         let transport = StubTransport { _ in
-            .wire(200, WireBody.favorite(kind: .playlist, key: "k", title: "Mix"))
+            .wire(200, WireBody.favorite(key: "k", title: "Mix") { $0.kind = .playlist })
         }
         let ref = FavoriteRef(kind: .playlist, title: "Mix")
 

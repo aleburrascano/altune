@@ -25,7 +25,9 @@ struct DetailWireTests {
         let body = WireBody.encoded(WireBody.content(status: known ?? .ok, items: []))
         let transport = StubTransport(
             json: known != nil
-                ? body : UnknownWireValue.replacing("status", "ok", with: "something_new", in: body)
+                ? body
+                : UnknownWireValue(field: "status", known: "ok", unknown: "something_new").swapped(
+                    in: body)
         )
 
         let list = try await Rig.liveServers(transport).catalog.detail.relatedTracks(of: source)

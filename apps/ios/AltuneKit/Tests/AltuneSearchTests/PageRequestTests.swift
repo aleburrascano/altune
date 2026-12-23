@@ -5,9 +5,14 @@ import Testing
 struct PageRequestTests {
     @Test("the first page is asked fresh, a later one continues from the pages before it")
     func requestForPage() {
-        let first = Fixture.page(
-            [Fixture.track("t1"), Fixture.track("t2")], hasMore: true, searchID: "s")
-        let second = Fixture.page([Fixture.track("t3")], offset: 2, searchID: "s")
+        let first = Fixture.page([Fixture.track("t1"), Fixture.track("t2")]) {
+            $0.hasMore = true
+            $0.searchID = "s"
+        }
+        let second = Fixture.page([Fixture.track("t3")]) {
+            $0.offset = 2
+            $0.searchID = "s"
+        }
         let pages = [first, second]
 
         #expect(
@@ -30,7 +35,7 @@ struct PageRequestTests {
 
     @Test("a page after the last one has no request")
     func noRequestAfterTheLast() {
-        let only = Fixture.page([Fixture.track("t1")], hasMore: false)
+        let only = Fixture.page([Fixture.track("t1")]) { $0.hasMore = false }
 
         #expect(NextPage.request(forPageAt: 1, of: [only, only], query: "daft") == nil)
     }
@@ -38,9 +43,14 @@ struct PageRequestTests {
     @Test("a look reads again only the pages it wants, in page order")
     func pagePositions() {
         let pages = [
-            Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1"),
-            Fixture.page(
-                [Fixture.track("t2", owned: Fixture.owned(.pending))], offset: 1, searchID: "s-1"),
+            Fixture.page([Fixture.track("t1")]) {
+                $0.hasMore = true
+                $0.searchID = "s-1"
+            },
+            Fixture.page([Fixture.track("t2", owned: Fixture.owned(.pending))]) {
+                $0.offset = 1
+                $0.searchID = "s-1"
+            },
         ]
 
         #expect(pages.positions(where: \.isAcquiring) == [1])

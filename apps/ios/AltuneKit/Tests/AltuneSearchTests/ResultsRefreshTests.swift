@@ -67,8 +67,14 @@ struct ResultsRefreshTests {
 
     @Test("a look again reads as many pages as were shown, in order")
     func refreshReadsEveryShownPage() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
-        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
+        let second = Fixture.page([Fixture.track("t2")]) {
+            $0.offset = 1
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let (screen, model) = try await results()
         await ended { await model.loadMore() }
@@ -91,8 +97,14 @@ struct ResultsRefreshTests {
 
     @Test("a page loaded while a look again is running is kept when the look ends")
     func refreshKeepsAPageLoadedMeanwhile() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
-        let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
+        let second = Fixture.page([Fixture.track("t2")]) {
+            $0.offset = 1
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let (screen, model) = try await results()
         let gate = Gate()
@@ -116,9 +128,15 @@ struct ResultsRefreshTests {
 
     @Test("a look while a download runs asks again only for the pages that hold it")
     func pollAsksOnlyDownloadingPages() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
         let pending = Fixture.track("t2", owned: Fixture.owned(.pending))
-        let second = Fixture.page([pending], offset: 1, searchID: "s-1")
+        let second = Fixture.page([pending]) {
+            $0.offset = 1
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let (screen, model) = try await results()
         await ended { await model.loadMore() }

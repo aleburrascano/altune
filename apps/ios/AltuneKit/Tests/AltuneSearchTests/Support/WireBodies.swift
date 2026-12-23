@@ -14,48 +14,44 @@ enum WireBody {
 
     static func hit(
         kind: Schema.ResultKindName = .track,
-        title: String = "One More Time",
-        provider: Schema.Provider = .deezer,
         id: String = "9",
-        extras: Schema.ExtrasDTO = .init(),
-        confidence: Schema.ConfidenceName = .high
+        _ fill: (inout Schema.SearchResultDTO) -> Void = { _ in }
     ) -> Schema.SearchResultDTO {
-        Schema.SearchResultDTO(
-            confidence: confidence,
-            extras: extras,
+        var hit = Schema.SearchResultDTO(
+            confidence: .high,
+            extras: .init(),
             favoriteKey: "fav-\(id)",
             identityKey: "identity-\(id)",
             imageUrl: "https://img.altune.test/\(id).jpg",
             kind: kind,
             resultSignature: "sig",
-            sources: [.init(externalId: id, provider: provider, url: "https://x.test/\(id)")],
+            sources: [.init(externalId: id, provider: .deezer, url: "https://x.test/\(id)")],
             subtitle: "Daft Punk",
-            title: title
+            title: "One More Time"
         )
+        fill(&hit)
+        return hit
     }
 
     static func page(
         _ results: [Schema.SearchResultDTO],
-        sections: [Schema.ResultSectionDTO] = [],
-        top: Schema.SearchResultDTO? = nil,
-        hasMore: Bool = false,
-        offset: Int = 0,
-        searchID: String = "s1"
+        _ fill: (inout Schema.DiscoverySearchResponse) -> Void = { _ in }
     ) -> Schema.DiscoverySearchResponse {
-        Schema.DiscoverySearchResponse(
+        var page = Schema.DiscoverySearchResponse(
             cache: .init(hit: false),
-            hasMore: hasMore,
-            offset: offset,
+            hasMore: false,
+            offset: 0,
             partial: false,
             providers: [],
             query: "daft",
             queryNorm: "daft",
             results: results,
-            searchId: searchID,
-            sections: sections,
-            topResult: top,
+            searchId: "s1",
+            sections: [],
             total: results.count
         )
+        fill(&page)
+        return page
     }
 
     static func section(
@@ -192,17 +188,13 @@ enum WireBody {
     }
 
     static func favorite(
-        kind: Schema.ResultKindName = .track,
         key: String,
         title: String,
-        subtitle: String? = nil,
-        imageURL: String? = nil,
-        provider: Schema.Provider? = nil,
-        externalID: String? = nil
+        _ fill: (inout Schema.FavoriteDTO) -> Void = { _ in }
     ) -> Schema.FavoriteDTO {
-        Schema.FavoriteDTO(
-            externalId: externalID, imageUrl: imageURL, key: key, kind: kind, provider: provider,
-            subtitle: subtitle, title: title)
+        var favorite = Schema.FavoriteDTO(key: key, kind: .track, title: title)
+        fill(&favorite)
+        return favorite
     }
 
     static func favorites(_ items: [Schema.FavoriteDTO]) -> Schema.FavoritesResponse {
@@ -221,13 +213,12 @@ enum WireBody {
     }
 }
 
-enum UnknownWireValue {
-    static func replacing(
-        _ field: String,
-        _ known: String,
-        with unknown: String,
-        in body: String
-    ) -> String {
+struct UnknownWireValue {
+    let field: String
+    let known: String
+    let unknown: String
+
+    func swapped(in body: String) -> String {
         body.replacingOccurrences(
             of: "\"\(field)\":\"\(known)\"", with: "\"\(field)\":\"\(unknown)\"")
     }

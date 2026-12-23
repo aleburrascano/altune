@@ -126,7 +126,8 @@ struct WaitingReadBoundTests {
         let secondSaved = Fixture.track("t2", owned: Fixture.owned(.pending))
         await rig.search.onSearch {
             $0.offset == 0
-                ? Fixture.page([first], hasMore: true) : Fixture.page([second], offset: 1)
+                ? Fixture.page([first]) { $0.hasMore = true }
+                : Fixture.page([second]) { $0.offset = 1 }
         }
         let model = rig.searchModel()
         await model.submit("daft")
@@ -135,7 +136,7 @@ struct WaitingReadBoundTests {
         let gate = Gate()
         await rig.search.onSearch { _ in
             await gate.pass()
-            return Fixture.page([first], hasMore: true)
+            return Fixture.page([first]) { $0.hasMore = true }
         }
         let unreleasedBefore = await rig.search.log.count(matching: { $0.isUnreleased })
         let pulling = Task { await model.refresh() }
@@ -143,8 +144,8 @@ struct WaitingReadBoundTests {
         try await rig.search.log.waitForCalls(unreleasedBefore + 1, matching: { $0.isUnreleased })
         await rig.search.onSearch {
             $0.offset == 0
-                ? Fixture.page([firstSaved], hasMore: true)
-                : Fixture.page([secondSaved], offset: 1)
+                ? Fixture.page([firstSaved]) { $0.hasMore = true }
+                : Fixture.page([secondSaved]) { $0.offset = 1 }
         }
 
         let savingFirst = Task { await model.rows.save(first) }

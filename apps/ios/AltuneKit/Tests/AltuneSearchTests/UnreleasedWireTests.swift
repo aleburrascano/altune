@@ -30,8 +30,8 @@ struct UnreleasedWireTests {
             versions: [])
         let body = WireBody.encoded(WireBody.unreleasedSearch([item]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing(
-                "provider", "soundcloud", with: "somenewsite", in: body))
+            json: UnknownWireValue(field: "provider", known: "soundcloud", unknown: "somenewsite")
+                .swapped(in: body))
 
         let hit = try #require(
             try await Rig.liveServers(transport).catalog.search.unreleased(matching: "ada").first)

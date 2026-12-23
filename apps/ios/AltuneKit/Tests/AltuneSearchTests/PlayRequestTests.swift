@@ -8,7 +8,7 @@ struct PlayRequestTests {
     @Test("a ready track plays from the library, else its preview, else nothing")
     func playback() throws {
         let ready = Fixture.track("t1", owned: Fixture.owned(.ready))
-        let preview = Fixture.track("t2", preview: true)
+        let preview = Fixture.track("t2") { $0.preview = true }
         let track = PlayTrack(trackID: "u1", title: "Song t1") {
             $0.artist = "Daft Punk"
             $0.artworkURL = URL(string: "https://img.altune.test/t1.jpg")

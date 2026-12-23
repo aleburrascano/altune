@@ -166,9 +166,10 @@ extension OpenAPIDetailServerTests {
     @Test("artist albums carry their record type, and a missing or empty one reads unknown")
     func artistAlbumRecordTypes() async throws {
         let types: [Schema.RecordType?] = [.single, .ep, .compilation, .album, ._empty_, nil]
-        let albums = types.enumerated().map {
-            WireBody.hit(
-                kind: .album, id: "\($0.offset)", extras: Schema.ExtrasDTO(recordType: $0.element))
+        let albums = types.enumerated().map { album in
+            WireBody.hit(kind: .album, id: "\(album.offset)") {
+                $0.extras = Schema.ExtrasDTO(recordType: album.element)
+            }
         }
         let transport = StubTransport(
             wire: WireBody.artistContent(

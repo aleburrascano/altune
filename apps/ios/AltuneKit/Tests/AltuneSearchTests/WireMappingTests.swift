@@ -10,16 +10,17 @@ struct WireMappingTests {
 
     @Test("a result carries what the server said about ownership, and nothing else")
     func ownership() async throws {
-        let owned = WireBody.hit(
-            id: "1",
-            extras: Schema.ExtrasDTO(
+        let owned = WireBody.hit(id: "1") {
+            $0.extras = Schema.ExtrasDTO(
                 album: "Discovery", duration: 245, explicit: false,
                 featuredArtists: [.init(name: "Romanthony", role: .featured)],
                 ownedAcquisitionStatus: .ready, ownedTrackId: "u1",
-                previewUrl: "https://preview.altune.test/1.mp3", trackNumber: 3, year: 2001))
+                previewUrl: "https://preview.altune.test/1.mp3", trackNumber: 3, year: 2001)
+        }
         let plain = WireBody.hit(id: "2")
-        let album = WireBody.hit(
-            kind: .album, id: "3", extras: Schema.ExtrasDTO(ownedCount: 4, trackCount: 14))
+        let album = WireBody.hit(kind: .album, id: "3") {
+            $0.extras = Schema.ExtrasDTO(ownedCount: 4, trackCount: 14)
+        }
         let transport = StubTransport(wire: WireBody.page([owned, plain, album]))
 
         let page = try await Rig.readFirstPage(transport)
@@ -67,7 +68,8 @@ struct WireMappingTests {
                 WireBody.hit(kind: .unknown, id: "3"),
             ]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
+            json: UnknownWireValue(field: "kind", known: "artist", unknown: "podcast").swapped(
+                in: body))
 
         let page = try await Rig.readFirstPage(transport)
 
@@ -76,9 +78,11 @@ struct WireMappingTests {
 
     @Test("a source from a provider the app does not know is dropped")
     func unknownProvider() async throws {
-        let body = WireBody.encoded(WireBody.page([WireBody.hit(provider: .deezer, id: "1")]))
+        let body = WireBody.encoded(
+            WireBody.page([WireBody.hit(id: "1") { $0.sources[0].provider = .deezer }]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing("provider", "deezer", with: "napster2", in: body))
+            json: UnknownWireValue(field: "provider", known: "deezer", unknown: "napster2").swapped(
+                in: body))
 
         let page = try await Rig.readFirstPage(transport)
 
@@ -100,10 +104,11 @@ struct WireMappingTests {
     @Test("an owned hit with a status the app does not know reads as in the library")
     func unknownAcquisitionStatus() async throws {
         let extras = Schema.ExtrasDTO(ownedAcquisitionStatus: .ready, ownedTrackId: "u1")
-        let body = WireBody.encoded(WireBody.page([WireBody.hit(extras: extras)]))
+        let body = WireBody.encoded(WireBody.page([WireBody.hit { $0.extras = extras }]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing(
-                "owned_acquisition_status", "ready", with: "archived", in: body))
+            json: UnknownWireValue(
+                field: "owned_acquisition_status", known: "ready", unknown: "archived"
+            ).swapped(in: body))
 
         let page = try await Rig.readFirstPage(transport)
 
@@ -127,13 +132,13 @@ struct WireMappingTests {
         let extras = Schema.ExtrasDTO(
             artworkPath: .provider, featuredArtists: [.init(name: "X", role: .featured)],
             recordType: .single, resolutionTier: .isrc, source: .library)
-        var body = WireBody.encoded(WireBody.page([WireBody.hit(extras: extras)]))
+        var body = WireBody.encoded(WireBody.page([WireBody.hit { $0.extras = extras }]))
         for (field, known, unknown) in [
             ("artwork_path", "provider", "holographic"), ("record_type", "single", "mixtape"),
             ("resolution_tier", "isrc", "vibes"), ("source", "library", "cloud"),
             ("role", "featured", "remixer"), ("confidence", "high", "certain"),
         ] {
-            body = UnknownWireValue.replacing(field, known, with: unknown, in: body)
+            body = UnknownWireValue(field: field, known: known, unknown: unknown).swapped(in: body)
         }
         let transport = StubTransport(json: body)
 

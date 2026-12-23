@@ -223,8 +223,15 @@ struct SearchSignalsTests {
 
     @Test("[discover.more.load] loading the next page tells the port when it starts and ends")
     func nextPage() async {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
-        let second = Fixture.page([Fixture.track("t2")], offset: 1, hasMore: false, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
+        let second = Fixture.page([Fixture.track("t2")]) {
+            $0.offset = 1
+            $0.hasMore = false
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = rig.feature(signals: seen.signals).makeSearchModel()
         await model.submit("daft")

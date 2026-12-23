@@ -32,7 +32,7 @@ struct HitTests {
     @Test("a track can be played when owned or when it has a preview")
     func canPlay() {
         #expect(Fixture.track("t1", owned: Fixture.owned(.ready)).canPlay)
-        #expect(Fixture.track("t1", preview: true).canPlay)
+        #expect(Fixture.track("t1") { $0.preview = true }.canPlay)
         #expect(!Fixture.track("t1").canPlay)
         #expect(!Fixture.album("a1").canPlay)
         let preview = URL(string: "https://p.test/a.mp3")
@@ -44,11 +44,19 @@ struct HitTests {
         "an album or artist shows the server's owned count, with the track count when known",
         arguments: [
             (
-                Fixture.album("a1", ownedCount: 3, trackCount: 12),
+                Fixture.album("a1") {
+                    $0.ownedCount = 3
+                    $0.trackCount = 12
+                },
                 "3 of 12 in your library" as String?
             ),
-            (Fixture.album("a1", ownedCount: 3), "3 in your library"),
-            (Fixture.album("a1", ownedCount: 0, trackCount: 12), nil),
+            (Fixture.album("a1") { $0.ownedCount = 3 }, "3 in your library"),
+            (
+                Fixture.album("a1") {
+                    $0.ownedCount = 0
+                    $0.trackCount = 12
+                }, nil
+            ),
             (Fixture.album("a1"), nil),
             (Fixture.artist("r1", ownedCount: 1), "1 in your library"),
             (Fixture.track("t1"), nil),

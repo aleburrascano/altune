@@ -44,9 +44,9 @@ struct SearchResultAddedTests {
         let model = rig.feature(signals: seen.signals).makeSearchModel()
         let issued = IssuedIDs()
         await rig.search.onSearch { request in
-            Fixture.page(
-                [Fixture.track("t1"), Fixture.track("t2")], query: request.query.text,
-                searchID: issued.next())
+            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query.text) {
+                $0.searchID = issued.next()
+            }
         }
         await model.submit("daft")
 
@@ -66,9 +66,9 @@ struct SearchResultAddedTests {
         let model = rig.feature(signals: seen.signals).makeSearchModel()
         let issued = IssuedIDs()
         await rig.search.onSearch { request in
-            Fixture.page(
-                [Fixture.track("t1"), Fixture.track("t2")], query: request.query.text,
-                searchID: issued.next())
+            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query.text) {
+                $0.searchID = issued.next()
+            }
         }
         await model.submit("daft")
         await model.rows.save(Fixture.track("t1"))
@@ -87,8 +87,8 @@ struct SearchResultAddedTests {
         let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSearch { request in
             request.offset == 0
-                ? Fixture.page([Fixture.track("t1"), Fixture.track("t2")], hasMore: true)
-                : Fixture.page([Fixture.track("t3")], offset: 2)
+                ? Fixture.page([Fixture.track("t1"), Fixture.track("t2")]) { $0.hasMore = true }
+                : Fixture.page([Fixture.track("t3")]) { $0.offset = 2 }
         }
         await model.submit("daft")
         try #require(seen.listed.map(\.count) == [2])

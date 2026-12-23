@@ -11,7 +11,9 @@ struct WireSpellingTests {
         let kinds: [Schema.ResultKindName] = [.artist, .album, .track, .playlist, .unknown]
         let transport = StubTransport(
             wire: WireBody.favorites(
-                kinds.enumerated().map { WireBody.favorite(kind: $1, key: "k\($0)", title: "T") }))
+                kinds.enumerated().map { index, kind in
+                    WireBody.favorite(key: "k\(index)", title: "T") { $0.kind = kind }
+                }))
 
         let list = try await Rig.liveServers(transport).collection.favorites.list()
 
@@ -65,9 +67,9 @@ struct WireSpellingTests {
     func confidenceIn() async throws {
         let transport = StubTransport(
             wire: WireBody.page([
-                WireBody.hit(id: "1", confidence: .low),
-                WireBody.hit(id: "2", confidence: .medium),
-                WireBody.hit(id: "3", confidence: .high),
+                WireBody.hit(id: "1") { $0.confidence = .low },
+                WireBody.hit(id: "2") { $0.confidence = .medium },
+                WireBody.hit(id: "3") { $0.confidence = .high },
             ]))
 
         let page = try await Rig.liveServers(transport).catalog.search.search(

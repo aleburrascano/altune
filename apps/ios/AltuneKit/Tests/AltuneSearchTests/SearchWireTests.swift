@@ -13,13 +13,13 @@ struct SearchWireTests {
         let tracks = [WireBody.hit(id: "1"), WireBody.hit(id: "2")]
         let albums = [WireBody.hit(kind: .album, id: "3")]
         let transport = StubTransport(
-            wire: WireBody.page(
-                tracks + albums,
-                sections: [
+            wire: WireBody.page(tracks + albums) {
+                $0.sections = [
                     WireBody.section(kind: .album, items: albums, hasMore: true),
                     WireBody.section(kind: .track, items: tracks),
-                ],
-                top: WireBody.hit(kind: .album, id: "3")))
+                ]
+                $0.topResult = WireBody.hit(kind: .album, id: "3")
+            })
 
         let page = try await Rig.readFirstPage(transport)
 
@@ -38,9 +38,11 @@ struct SearchWireTests {
     func unknownSectionKind() async throws {
         let item = WireBody.hit(kind: .artist, id: "1")
         let body = WireBody.encoded(
-            WireBody.page([item], sections: [WireBody.section(kind: .artist, items: [item])]))
+            WireBody.page([item]) { $0.sections = [WireBody.section(kind: .artist, items: [item])] }
+        )
         let transport = StubTransport(
-            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
+            json: UnknownWireValue(field: "kind", known: "artist", unknown: "podcast").swapped(
+                in: body))
 
         let page = try await Rig.readFirstPage(transport)
 
@@ -95,7 +97,8 @@ struct SearchWireTests {
 
     @Test("an empty search id from the server is no search id")
     func emptySearchID() async throws {
-        let page = try await Rig.readFirstPage(StubTransport(wire: WireBody.page([], searchID: "")))
+        let page = try await Rig.readFirstPage(
+            StubTransport(wire: WireBody.page([]) { $0.searchId = "" }))
 
         #expect(page.searchID == nil)
     }
@@ -108,7 +111,8 @@ struct SearchWireTests {
                 .init(kind: .album, popularity: 1, text: "daft club"),
             ]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing("kind", "album", with: "event", in: body))
+            json: UnknownWireValue(field: "kind", known: "album", unknown: "event").swapped(
+                in: body))
 
         let found = try await Rig.liveServers(transport).catalog.search.suggest("daf")
 

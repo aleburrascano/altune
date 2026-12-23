@@ -109,9 +109,9 @@ struct SearchModelTests: SearchModelSuite {
                 guard !Task.isCancelled else { return .failure(.cancelled) }
             }
             return .success(
-                Fixture.page(
-                    [Fixture.track(request.query.text)], query: request.query.text,
-                    searchID: SearchID("\(request.query.text)-id")))
+                Fixture.page([Fixture.track(request.query.text)], query: request.query.text) {
+                    $0.searchID = SearchID("\(request.query.text)-id")
+                })
         }
         await rig.search.onSearch(answer)
 

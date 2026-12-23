@@ -6,9 +6,15 @@ import Testing
 struct PagingTests {
     @Test("the next page continues from the last one")
     func nextPage() {
-        let first = Fixture.page(
-            [Fixture.track("t1"), Fixture.track("t2")], hasMore: true, searchID: "s")
-        let second = Fixture.page([Fixture.track("t3")], offset: 2, hasMore: true, searchID: "s")
+        let first = Fixture.page([Fixture.track("t1"), Fixture.track("t2")]) {
+            $0.hasMore = true
+            $0.searchID = "s"
+        }
+        let second = Fixture.page([Fixture.track("t3")]) {
+            $0.offset = 2
+            $0.hasMore = true
+            $0.searchID = "s"
+        }
 
         #expect(NextPage.after([first])?.offset == 2)
         #expect(NextPage.after([first, second])?.offset == 3)
@@ -17,8 +23,8 @@ struct PagingTests {
 
     @Test("there is no next page after the last or after an empty one")
     func noNextPage() {
-        let last = Fixture.page([Fixture.track("t1")], hasMore: false)
-        let empty = Fixture.page([], hasMore: true)
+        let last = Fixture.page([Fixture.track("t1")]) { $0.hasMore = false }
+        let empty = Fixture.page([]) { $0.hasMore = true }
 
         #expect(NextPage.after([]) == nil)
         #expect(NextPage.after([last]) == nil)
@@ -27,8 +33,11 @@ struct PagingTests {
 
     @Test("pages stop at 25")
     func pageCap() {
-        let pages = (0..<25).map {
-            Fixture.page([Fixture.track("t\($0)")], offset: $0, hasMore: true)
+        let pages = (0..<25).map { index in
+            Fixture.page([Fixture.track("t\(index)")]) {
+                $0.offset = index
+                $0.hasMore = true
+            }
         }
 
         #expect(NextPage.after(pages) == nil)
@@ -43,7 +52,10 @@ struct PagingTests {
         ]
     )
     func nextPageOffsetEdge(lastOffset: Int, next: Int?) {
-        let page = Fixture.page([Fixture.track("t1")], offset: lastOffset, hasMore: true)
+        let page = Fixture.page([Fixture.track("t1")]) {
+            $0.offset = lastOffset
+            $0.hasMore = true
+        }
 
         #expect(NextPage.after([page])?.offset == next)
     }
@@ -61,8 +73,10 @@ struct PagingTests {
             let count = max(0, min(request.limit, total - request.offset))
             let results = (0..<count).map { Fixture.track("t\(request.offset + $0)") }
             pages.append(
-                Fixture.page(
-                    results, offset: request.offset, hasMore: request.offset + count < total))
+                Fixture.page(results) {
+                    $0.offset = request.offset
+                    $0.hasMore = request.offset + count < total
+                })
             guard let next = NextPage.after(pages) else { break }
             request = next.request(query: "daft")
         }
@@ -79,8 +93,18 @@ struct PagingTests {
 
     @Test("load more reads only when no page is loading and there is a next page")
     func loadMoreReads() {
-        let more = [Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")]
-        let last = [Fixture.page([Fixture.track("t1")], hasMore: false, searchID: "s-1")]
+        let more = [
+            Fixture.page([Fixture.track("t1")]) {
+                $0.hasMore = true
+                $0.searchID = "s-1"
+            }
+        ]
+        let last = [
+            Fixture.page([Fixture.track("t1")]) {
+                $0.hasMore = false
+                $0.searchID = "s-1"
+            }
+        ]
 
         #expect(MorePages.idle.canLoad(after: more))
         #expect(!MorePages.loading.canLoad(after: more))

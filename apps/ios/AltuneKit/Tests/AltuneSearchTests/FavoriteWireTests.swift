@@ -10,12 +10,13 @@ struct FavoriteWireTests {
     func favouritesList() async throws {
         let body = WireBody.encoded(
             WireBody.favorites([
-                WireBody.favorite(key: "fav-1", title: "Song", subtitle: "Daft Punk"),
-                WireBody.favorite(kind: .artist, key: "fav-2", title: "Show"),
-                WireBody.favorite(kind: .album, key: "", title: "No key"),
+                WireBody.favorite(key: "fav-1", title: "Song") { $0.subtitle = "Daft Punk" },
+                WireBody.favorite(key: "fav-2", title: "Show") { $0.kind = .artist },
+                WireBody.favorite(key: "", title: "No key") { $0.kind = .album },
             ]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
+            json: UnknownWireValue(field: "kind", known: "artist", unknown: "podcast").swapped(
+                in: body))
 
         let list = try await Rig.liveServers(transport).collection.favorites.list()
 
@@ -39,14 +40,21 @@ struct FavoriteWireTests {
     func favouritesListSources() async throws {
         let body = WireBody.encoded(
             WireBody.favorites([
-                WireBody.favorite(
-                    kind: .album, key: "k1", title: "A", provider: .deezer, externalID: "42"),
-                WireBody.favorite(kind: .playlist, key: "k2", title: "P"),
-                WireBody.favorite(
-                    kind: .track, key: "k3", title: "T", provider: .itunes, externalID: "7"),
+                WireBody.favorite(key: "k1", title: "A") {
+                    $0.kind = .album
+                    $0.provider = .deezer
+                    $0.externalId = "42"
+                },
+                WireBody.favorite(key: "k2", title: "P") { $0.kind = .playlist },
+                WireBody.favorite(key: "k3", title: "T") {
+                    $0.kind = .track
+                    $0.provider = .itunes
+                    $0.externalId = "7"
+                },
             ]))
         let transport = StubTransport(
-            json: UnknownWireValue.replacing("provider", "itunes", with: "zzz", in: body))
+            json: UnknownWireValue(field: "provider", known: "itunes", unknown: "zzz").swapped(
+                in: body))
 
         let list = try await Rig.liveServers(transport).collection.favorites.list()
 
@@ -74,10 +82,16 @@ struct FavoriteWireTests {
     func emptyExternalIDHasNoSource() async throws {
         let transport = StubTransport(
             wire: WireBody.favorites([
-                WireBody.favorite(
-                    kind: .album, key: "k1", title: "A", provider: .deezer, externalID: ""),
-                WireBody.favorite(
-                    kind: .album, key: "k2", title: "B", provider: .deezer, externalID: "42"),
+                WireBody.favorite(key: "k1", title: "A") {
+                    $0.kind = .album
+                    $0.provider = .deezer
+                    $0.externalId = ""
+                },
+                WireBody.favorite(key: "k2", title: "B") {
+                    $0.kind = .album
+                    $0.provider = .deezer
+                    $0.externalId = "42"
+                },
             ]))
 
         let list = try await Rig.liveServers(transport).collection.favorites.list()
@@ -104,7 +118,10 @@ struct FavoriteWireTests {
     func onlyWebLinksAreKept(link: Link) async throws {
         let transport = StubTransport(
             wire: WireBody.favorites([
-                WireBody.favorite(kind: .album, key: "k", title: "A", imageURL: link.text)
+                WireBody.favorite(key: "k", title: "A") {
+                    $0.kind = .album
+                    $0.imageUrl = link.text
+                }
             ]))
 
         let list = try await Rig.liveServers(transport).collection.favorites.list()
@@ -124,8 +141,8 @@ struct FavoriteWireTests {
     func emptySubtitleIsNone() async throws {
         let transport = StubTransport(
             wire: WireBody.favorites([
-                WireBody.favorite(key: "fav-1", title: "Song", subtitle: ""),
-                WireBody.favorite(key: "fav-2", title: "Other", subtitle: "Daft Punk"),
+                WireBody.favorite(key: "fav-1", title: "Song") { $0.subtitle = "" },
+                WireBody.favorite(key: "fav-2", title: "Other") { $0.subtitle = "Daft Punk" },
             ]))
 
         let list = try await Rig.liveServers(transport).collection.favorites.list()

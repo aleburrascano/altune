@@ -83,13 +83,12 @@ struct ServerContractTests {
     private static func ref(
         _ kind: HitKind = .track,
         _ title: String = "Song",
-        by subtitle: String? = "Ada",
-        image: String? = nil
+        _ fill: (inout FavoriteRef) -> Void = { _ in }
     ) -> FavoriteRef {
         FavoriteRef(kind: kind, title: title) {
-            $0.subtitle = subtitle
-            $0.imageURL = image.flatMap(URL.init)
+            $0.subtitle = "Ada"
             $0.source = source
+            fill(&$0)
         }
     }
 
@@ -147,11 +146,15 @@ struct ServerContractTests {
     )
     func removalByKey(kind: ServerKind) async throws {
         let favorites = ServerWorld.make(kind).servers.collection.favorites
-        _ = try await favorites.add(Self.ref(.track, "Song", by: "Ada"))
-        _ = try await favorites.add(Self.ref(.track, "Song", by: "Bo"))
-        _ = try await favorites.add(Self.ref(.album, "Song", by: "Ada"))
+        _ = try await favorites.add(Self.ref(.track, "Song") { $0.subtitle = "Ada" })
+        _ = try await favorites.add(Self.ref(.track, "Song") { $0.subtitle = "Bo" })
+        _ = try await favorites.add(Self.ref(.album, "Song") { $0.subtitle = "Ada" })
 
-        try await favorites.remove(Self.ref(.track, "song", by: "ADA", image: "https://i.test/1"))
+        try await favorites.remove(
+            Self.ref(.track, "song") {
+                $0.subtitle = "ADA"
+                $0.imageURL = URL(string: "https://i.test/1")
+            })
 
         let left = try await favorites.list().entries
         #expect(left.map(\.kind) == [.album, .track])

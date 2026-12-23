@@ -180,15 +180,16 @@ struct SavedRowReadTests {
         let first = Fixture.track("t1")
         let second = Fixture.track("t2")
         let savedFirst = Fixture.track("t1", owned: Fixture.owned(.pending))
-        let (model, results) = try await submitted(Fixture.page([first], hasMore: true))
+        let (model, results) = try await submitted(Fixture.page([first]) { $0.hasMore = true })
         await rig.search.onSearch { request in
             request.offset == 0
-                ? Fixture.page([first], hasMore: true) : Fixture.page([second], offset: 1)
+                ? Fixture.page([first]) { $0.hasMore = true }
+                : Fixture.page([second]) { $0.offset = 1 }
         }
         await results.loadMore()
         await rig.search.onSearch { request in
             request.offset == 0
-                ? .success(Fixture.page([savedFirst], hasMore: true))
+                ? .success(Fixture.page([savedFirst]) { $0.hasMore = true })
                 : .failure(.refused(.server))
         }
 

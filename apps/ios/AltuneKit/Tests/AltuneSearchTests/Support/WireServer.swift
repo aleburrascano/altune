@@ -26,8 +26,10 @@ final class WireServer: @unchecked Sendable {
 
     func stockSearch(_ hits: [(kind: Schema.ResultKindName, title: String)]) {
         lock.withLock {
-            searchHits = hits.enumerated().map {
-                WireBody.hit(kind: $0.element.kind, title: $0.element.title, id: "h\($0.offset)")
+            searchHits = hits.enumerated().map { hit in
+                WireBody.hit(kind: hit.element.kind, id: "h\(hit.offset)") {
+                    $0.title = hit.element.title
+                }
             }
         }
     }
@@ -88,8 +90,10 @@ final class WireServer: @unchecked Sendable {
         let offset = min(Int(query["offset"] ?? "") ?? 0, wanted.count)
         let limit = Int(query["limit"] ?? "") ?? 20
         let end = min(offset + limit, wanted.count)
-        return WireBody.page(
-            Array(wanted[offset..<end]), hasMore: end < wanted.count, offset: offset)
+        return WireBody.page(Array(wanted[offset..<end])) {
+            $0.hasMore = end < wanted.count
+            $0.offset = offset
+        }
     }
 
     private func unreleased(matching query: String) -> Schema.UnreleasedResponseDTO {

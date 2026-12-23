@@ -72,10 +72,12 @@ struct ResultsModelTests {
 
     @Test("a page with sections or a top result lists none of its results as plain results")
     func noPlainResultsBesideSectionsOrTop() async {
-        let sectioned = Fixture.page(
-            [Fixture.track("t1")], query: "daft",
-            sections: [HitSection(kind: .track, hasMore: false, items: [Fixture.track("t2")])])
-        let topped = Fixture.page([Fixture.track("t1")], query: "punk", top: Fixture.artist("r1"))
+        let sectioned = Fixture.page([Fixture.track("t1")], query: "daft") {
+            $0.sections = [HitSection(kind: .track, hasMore: false, items: [Fixture.track("t2")])]
+        }
+        let topped = Fixture.page([Fixture.track("t1")], query: "punk") {
+            $0.topResult = Fixture.artist("r1")
+        }
         await rig.search.onSearch { $0.query == "daft" ? sectioned : topped }
 
         let withSections = await results(for: "daft")
@@ -118,9 +120,15 @@ struct ResultsModelTests {
 
     @Test("a first page with more behind it offers the next one, which continues the same search")
     func loadsMore() async throws {
-        let first = Fixture.page(
-            [Fixture.track("t1"), Fixture.track("t2")], hasMore: true, searchID: "s-1")
-        let second = Fixture.page([Fixture.track("t3")], offset: 2, hasMore: false, searchID: "s-1")
+        let first = Fixture.page([Fixture.track("t1"), Fixture.track("t2")]) {
+            $0.hasMore = true
+            $0.searchID = "s-1"
+        }
+        let second = Fixture.page([Fixture.track("t3")]) {
+            $0.offset = 2
+            $0.hasMore = false
+            $0.searchID = "s-1"
+        }
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = await results()
         try #require(model?.showsLoadMore == true)
@@ -142,8 +150,8 @@ struct ResultsModelTests {
 
     @Test("a page that cannot be loaded keeps the results and can be loaded again")
     func loadMoreFails() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true)
-        let second = Fixture.page([Fixture.track("t2")], offset: 1)
+        let first = Fixture.page([Fixture.track("t1")]) { $0.hasMore = true }
+        let second = Fixture.page([Fixture.track("t2")]) { $0.offset = 1 }
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = await results()
         await rig.search.onSearch { request in
@@ -168,13 +176,13 @@ struct ResultsModelTests {
 
     @Test("a second load of the next page while one is running sends nothing")
     func loadMoreOnce() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true)
+        let first = Fixture.page([Fixture.track("t1")]) { $0.hasMore = true }
         await rig.search.onSearch { _ in first }
         let model = await results()
         let gate = Gate()
         await rig.search.onSearch { request in
             if request.offset > 0 { await gate.pass() }
-            return Fixture.page([Fixture.track("t2")], offset: 1)
+            return Fixture.page([Fixture.track("t2")]) { $0.offset = 1 }
         }
 
         let loading = Task { await model?.loadMore() }
@@ -252,7 +260,8 @@ extension ResultsModelTests {
 
     @Test("a partial answer is announced as possibly missing results")
     func partial() async {
-        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")], partial: true) }
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) { $0.isPartial = true }
+        }
 
         let model = await results()
 
@@ -358,7 +367,7 @@ extension ResultsModelTests {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
         await model.submit("daft")
         await rig.library.fail(with: .refused(.server))
-        let fresh = Fixture.track("t1", title: "Read again")
+        let fresh = Fixture.track("t1") { $0.title = "Read again" }
         await rig.search.onSearch { _ in Fixture.page([fresh]) }
 
         let hit = Fixture.track("t1")

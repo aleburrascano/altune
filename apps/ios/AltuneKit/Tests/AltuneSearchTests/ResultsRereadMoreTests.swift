@@ -20,13 +20,22 @@ struct ResultsRereadMoreTests {
         arguments: ResultsReread.allCases, [false, true])
     func readAgainSettlesAFailedNextPage(_ reread: ResultsReread, nextPageLeft: Bool) async throws {
         let hit = Fixture.track("t1")
-        await rig.search.onSearch { _ in Fixture.page([hit], hasMore: true, searchID: "s-1") }
+        await rig.search.onSearch { _ in
+            Fixture.page([hit]) {
+                $0.hasMore = true
+                $0.searchID = "s-1"
+            }
+        }
         let model = rig.searchModel()
         await ended { await model.submit("daft") }
         let results = try #require(model.results)
         await rig.search.onSearch { request in
             guard request.offset == 0 else { return .failure(.offline) }
-            return .success(Fixture.page([hit], hasMore: nextPageLeft, searchID: "s-1"))
+            return .success(
+                Fixture.page([hit]) {
+                    $0.hasMore = nextPageLeft
+                    $0.searchID = "s-1"
+                })
         }
         await ended { await results.loadMore() }
         let failedBefore = results.morePages.failure != nil

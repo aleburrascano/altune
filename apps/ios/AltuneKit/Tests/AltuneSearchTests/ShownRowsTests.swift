@@ -7,9 +7,9 @@ struct ShownRowsTests {
     private let saved = Fixture.track("t2", owned: Fixture.owned(.pending))
 
     private func page(section row: Hit) -> SearchPage {
-        Fixture.page(
-            [Fixture.track("t1")],
-            sections: [HitSection(kind: .track, hasMore: false, items: [row])])
+        Fixture.page([Fixture.track("t1")]) {
+            $0.sections = [HitSection(kind: .track, hasMore: false, items: [row])]
+        }
     }
 
     @Test("a row shown only in a section is on the page")

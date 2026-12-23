@@ -17,8 +17,8 @@ struct SaveRefreshTests {
 
     @Test("a save asks again only for the results page that holds the saved hit")
     func saveRefreshesItsPage() async throws {
-        let first = Fixture.page([Fixture.track("t1")], hasMore: true)
-        let second = Fixture.page([Fixture.track("t2")], offset: 1)
+        let first = Fixture.page([Fixture.track("t1")]) { $0.hasMore = true }
+        let second = Fixture.page([Fixture.track("t2")]) { $0.offset = 1 }
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = rig.searchModel()
         await model.submit("daft")
@@ -108,10 +108,12 @@ struct SaveRefreshTests {
         let first = Fixture.track("t1")
         let second = Fixture.track("t2")
         let saved = Fixture.track("t2", owned: Fixture.owned(.pending))
-        let before = Fixture.page(
-            [first], sections: [HitSection(kind: .track, hasMore: false, items: [second])])
-        let after = Fixture.page(
-            [first], sections: [HitSection(kind: .track, hasMore: false, items: [saved])])
+        let before = Fixture.page([first]) {
+            $0.sections = [HitSection(kind: .track, hasMore: false, items: [second])]
+        }
+        let after = Fixture.page([first]) {
+            $0.sections = [HitSection(kind: .track, hasMore: false, items: [saved])]
+        }
         await rig.search.onSearch { _ in before }
         let model = rig.searchModel()
         await model.submit("daft")
