@@ -37,7 +37,7 @@ func (r *RunningJobs) FindRunning(_ context.Context, userID ids.UserId, limit in
 	for _, job := range running[:min(limit, len(running))] {
 		found = append(found, job.RunningJob)
 	}
-	return found, 0, nil
+	return found, len(running), nil
 }
 
 func (j runningJob) turn() int {

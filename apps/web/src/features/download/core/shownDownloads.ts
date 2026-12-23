@@ -1,7 +1,6 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { LifecycleState, Row, TrackNames } from '@features/download/core/lifecycle';
 import { rowsOf } from '@features/download/core/lifecycle';
-import type { Unlisted } from '@features/download/core/partList';
 import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { isRunning } from '@features/download/core/phase';
 import type { RowRefusal } from '@features/download/core/retry';
@@ -41,7 +40,6 @@ export interface DownloadsState {
   readonly items: readonly ShownDownload[];
   readonly interrupted: boolean;
   readonly hasMore: boolean;
-  readonly hasUnshown: boolean;
   readonly now: number;
 }
 
@@ -75,18 +73,21 @@ export function shownDownloads(state: LifecycleState): readonly ShownDownload[] 
   return rowsOf(state).map(([trackId, row]) => shownDownload(trackId, row));
 }
 
+export function runningCount(state: LifecycleState): number {
+  return rowsOf(state).filter(([, { phase }]) => isRunning(phase)).length;
+}
+
 export function shownState(
   items: readonly ShownDownload[],
   isCutOff: boolean,
   now: number,
-  unlisted: Unlisted = 'none',
+  hasMore = false,
 ): DownloadsState {
   const isAnyRunning = items.some((item) => isRunning(item.phase));
   return {
     items,
     interrupted: isCutOff && isAnyRunning,
-    hasMore: unlisted !== 'none' && isAnyRunning,
-    hasUnshown: unlisted === 'unshown' && isAnyRunning,
+    hasMore: hasMore && isAnyRunning,
     now,
   };
 }

@@ -1,5 +1,5 @@
 import type { LifecycleState, ListedTrack } from '@features/download/core/lifecycle';
-import { afterEnd, partListOf } from '@features/download/core/partList';
+import { runningCount } from '@features/download/core/shownDownloads';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 
@@ -20,7 +20,7 @@ interface RunningList {
 interface Question {
   readonly shownWhenAsked: LifecycleState;
   readonly deleted: Set<string>;
-  endedSince: number;
+  hasMissedAnEnd: boolean;
 }
 
 export function createRunningList(deps: RunningListDeps): RunningList {
@@ -28,7 +28,7 @@ export function createRunningList(deps: RunningListDeps): RunningList {
   let open: Question | null = null;
 
   function askSince(shownWhenAsked: LifecycleState): void {
-    open = { shownWhenAsked, deleted: new Set(), endedSince: 0 };
+    open = { shownWhenAsked, deleted: new Set(), hasMissedAnEnd: false };
     void read(open);
   }
 
@@ -41,17 +41,17 @@ export function createRunningList(deps: RunningListDeps): RunningList {
       return isOver() || question !== open;
     }
     try {
-      const { tracks, hasMore } = await acquisition.running();
+      const { tracks, hasMore, total } = await acquisition.running();
       if (isOutdated()) return;
       const kept = tracks.filter(({ trackId }) => !question.deleted.has(trackId));
       onListed(kept, question.shownWhenAsked);
-      store.setPartList(hasMore ? partListOf(tracks.length, question.endedSince) : null);
+      store.setHasMore(hasMore && total !== null && runningCount(store.getState()) < total);
     } catch (error) {
       if (!isOutdated()) log.warn('[download] reading the running downloads failed', error);
     }
     if (isOutdated()) return;
     open = null;
-    if (question.endedSince > 0 && store.getPartList() !== null) askSince(question.shownWhenAsked);
+    if (question.hasMissedAnEnd && store.getShown().hasMore) askSince(question.shownWhenAsked);
   }
 
   return {
@@ -60,10 +60,8 @@ export function createRunningList(deps: RunningListDeps): RunningList {
       open?.deleted.add(trackId);
     },
     trackEnding: () => {
-      const part = store.getPartList();
-      store.setPartList(afterEnd(part));
-      if (open !== null) open.endedSince += 1;
-      else if (part !== null) ask();
+      if (open !== null) open.hasMissedAnEnd = true;
+      else if (store.getShown().hasMore) ask();
     },
   };
 }

@@ -123,6 +123,7 @@ export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig
       return {
         tracks: listOf(fields.items, 'downloads.items', parseRunning),
         hasMore: flagOf(fields.has_more, 'downloads.has_more'),
+        total: numberOrNull(fields.total, 'downloads.total'),
       };
     },
   };

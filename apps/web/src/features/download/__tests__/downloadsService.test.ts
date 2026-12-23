@@ -309,7 +309,6 @@ describe('following the downloads of the person who is signed in', () => {
         items: [],
         interrupted: false,
         hasMore: false,
-        hasUnshown: false,
         now: 0,
       });
       expect(clock.pending()).toBe(NO_CALLS);

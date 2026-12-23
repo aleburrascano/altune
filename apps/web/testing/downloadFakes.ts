@@ -191,10 +191,10 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
 
 type RunningGiven = readonly ListedTrack[] | RunningTracks;
 
-const NOTHING_RUNNING: RunningTracks = { tracks: [], hasMore: false };
+const NOTHING_RUNNING: RunningTracks = { tracks: [], hasMore: false, total: 0 };
 
 function runningTracks(given: RunningGiven): RunningTracks {
-  return 'tracks' in given ? given : { tracks: given, hasMore: false };
+  return 'tracks' in given ? given : { tracks: given, hasMore: false, total: given.length };
 }
 
 export const MISSING_TRACK: TrackStatusReport = { status: 'missing' };

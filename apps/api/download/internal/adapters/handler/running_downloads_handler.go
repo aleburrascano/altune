@@ -39,5 +39,5 @@ func runningDownloadsToDTO(running core.RunningDownloads) RunningDownloadsRespon
 			Stage:   events.AcquisitionStage(song.Stage),
 		}
 	}
-	return RunningDownloadsResponse{Items: items, HasMore: running.HasMore}
+	return RunningDownloadsResponse{Items: items, HasMore: running.HasMore, Total: running.Total}
 }

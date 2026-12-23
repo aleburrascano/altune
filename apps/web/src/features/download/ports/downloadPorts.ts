@@ -37,7 +37,7 @@ export interface DownloadLog {
 export interface RunningTracks {
   readonly tracks: readonly ListedTrack[];
   readonly hasMore: boolean;
-  readonly total?: number | null;
+  readonly total: number | null;
 }
 
 export interface AcquisitionPort {
