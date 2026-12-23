@@ -1,9 +1,9 @@
 @MainActor
 package final class WriteMarks<Key: Hashable & Sendable> {
     private var order: WriteOrder<Key>
-    private let readCounter: SharedReadCounter
+    private let readCounter: ReadCounter
 
-    package nonisolated init(readCounter: SharedReadCounter) {
+    package nonisolated init(readCounter: ReadCounter) {
         order = WriteOrder()
         self.readCounter = readCounter
     }

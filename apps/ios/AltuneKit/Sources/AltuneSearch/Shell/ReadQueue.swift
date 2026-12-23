@@ -39,9 +39,9 @@ extension ReadSite: ReadWaiters {
 final class ReadQueue {
     private var waitingLine = ReadLine<SiteKey>()
     private var waiting: [ReadMember: any ReadWaiters] = [:]
-    private let readCounter: SharedReadCounter
+    private let readCounter: ReadCounter
 
-    nonisolated init(readCounter: SharedReadCounter) {
+    nonisolated init(readCounter: ReadCounter) {
         self.readCounter = readCounter
     }
 

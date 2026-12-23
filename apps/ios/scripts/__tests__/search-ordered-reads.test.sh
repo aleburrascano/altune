@@ -247,7 +247,7 @@ cat >"$DIR/Owner.swift" <<'SWIFT'
 final class Owner {
     private let marks: WriteMarks<FavoriteKey>
 
-    init(readCounter: SharedReadCounter) {
+    init(readCounter: ReadCounter) {
         marks = WriteMarks(readCounter: readCounter)
     }
 }
@@ -260,22 +260,13 @@ SWIFT
 cat >"$DIR/SearchFeature.swift" <<'SWIFT'
 struct SearchFeature {
     init() {
-        let readCounter = SharedReadCounter()
-    }
-}
-SWIFT
-cat >"$DIR/SharedReadCounter.swift" <<'SWIFT'
-final class SharedReadCounter {
-    private var counter = ReadCounter()
-
-    func next() -> ReadAsked {
-        counter.next()
+        let readCounter = ReadCounter()
     }
 }
 SWIFT
 run
 expect 0 "one stored WriteMarks per type, built where it is declared or in an init, and the feature's one clock pass"
-rm "$DIR/Owner.swift" "$DIR/Kept.swift" "$DIR/SearchFeature.swift" "$DIR/SharedReadCounter.swift"
+rm "$DIR/Owner.swift" "$DIR/Kept.swift" "$DIR/SearchFeature.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
@@ -290,8 +281,8 @@ final class Bad {
         var order = WriteOrder<Int>()
         let stamp = readCounter.next()
         let token = readCounter.begin([key], in: &order)
-        let shared = SharedReadCounter()
-        let sharedStamp = SharedReadCounter.next()
+        let shared = AltuneSearch.ReadCounter()
+        let sharedStamp = AltuneSearch.ReadCounter.next()
     }
 }
 SWIFT
@@ -353,8 +344,8 @@ rm "$DIR/Bad.swift"
 cat >"$DIR/SearchFeature.swift" <<'SWIFT'
 struct SearchFeature {
     init() {
-        let readCounter = SharedReadCounter()
-        let rows = RowActions(readCounter: SharedReadCounter())
+        let readCounter = ReadCounter()
+        let rows = RowActions(readCounter: ReadCounter())
         var counter = ReadCounter()
     }
 }
@@ -372,7 +363,7 @@ final class Bad {
 
     func add() async {
         let results = ResultsModel(poll: poll, readCounter: .init(), signals: signals)
-        let other: SharedReadCounter = .init()
+        let other: ReadCounter = .init()
         let fresh: WriteMarks<SaveKey> = .init(readCounter: readCounter)
         let built = WriteMarks<SaveKey>.init(readCounter: readCounter)
     }

@@ -6,7 +6,7 @@ private enum TestWrites {
     static func run<Answer: Sendable>(
         _ body: @Sendable (Writing) async throws(RequestFailure) -> Answer
     ) async throws(RequestFailure) -> Answer {
-        let marks = WriteMarks<Int>(readCounter: SharedReadCounter())
+        let marks = WriteMarks<Int>(readCounter: ReadCounter())
         let answer: Result<Answer, RequestFailure> = await marks.write(0) { writing in
             do throws(RequestFailure) {
                 return .success(try await body(writing))
