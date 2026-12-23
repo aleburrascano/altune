@@ -17,9 +17,3 @@ package struct WrongAlbumReport: Equatable, Sendable {
         resultSignature = hit.resultSignature
     }
 }
-
-extension Hit {
-    public var offersWrongAlbumReport: Bool {
-        album != nil
-    }
-}

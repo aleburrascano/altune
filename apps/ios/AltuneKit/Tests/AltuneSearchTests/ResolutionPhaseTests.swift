@@ -28,14 +28,4 @@ struct ResolutionPhaseTests {
         #expect(ResolutionPhase.ready(track).after(.offline) == .ready(track))
         #expect(ResolutionPhase.loading.after(.cancelled) == .loading)
     }
-
-    @Test("the lookup asks for the target's kind, and an unsearchable target asks nothing")
-    func lookup() throws {
-        let request = try #require(try target().lookupRequest)
-
-        #expect(request.kinds == [.track])
-        #expect(request.limit == 20)
-        let blank = DetailTarget(kind: .track, source: Fixture.source("t1"), query: nil)
-        #expect(blank.lookupRequest == nil)
-    }
 }

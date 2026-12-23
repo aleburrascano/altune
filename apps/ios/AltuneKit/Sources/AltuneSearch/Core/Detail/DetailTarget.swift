@@ -55,3 +55,17 @@ public struct DetailTarget: Equatable, Hashable, Sendable {
         hit.kind == kind.hitKind && hit.sources.contains(source)
     }
 }
+
+extension DetailTarget {
+    static let lookupLimit = 20
+
+    package func found(in page: SearchPage) -> Hit? {
+        page.results.first(where: matches)
+    }
+
+    package var lookupRequest: SearchRequest? {
+        query.map {
+            SearchRequest(query: $0, limit: Self.lookupLimit) { $0.kinds = [kind.hitKind] }
+        }
+    }
+}

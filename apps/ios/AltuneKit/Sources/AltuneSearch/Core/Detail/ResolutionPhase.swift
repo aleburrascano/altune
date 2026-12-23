@@ -27,20 +27,6 @@ public enum ResolutionPhase: Equatable, Sendable {
     }
 }
 
-extension DetailTarget {
-    static let lookupLimit = 20
-
-    package func found(in page: SearchPage) -> Hit? {
-        page.results.first(where: matches)
-    }
-
-    package var lookupRequest: SearchRequest? {
-        query.map {
-            SearchRequest(query: $0, limit: Self.lookupLimit) { $0.kinds = [kind.hitKind] }
-        }
-    }
-}
-
 extension ResolutionPhase: ShowsLoading {
     package var showsLoading: Bool {
         self == .loading

@@ -107,6 +107,12 @@ extension Sequence where Element == Hit {
 }
 
 extension Hit {
+    public var offersWrongAlbumReport: Bool {
+        album != nil
+    }
+}
+
+extension Hit {
     public var isRetry: Bool {
         saveState == .failed && ownership != nil
     }
