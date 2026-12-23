@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 @MainActor
@@ -8,7 +9,7 @@ public final class Loader<Value: Sendable> {
     typealias ReadSink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
 
     private(set) var state: Load<Value> = .loading
-    public private(set) var more = MorePages.idle
+    private var more = MorePages.idle
     @ObservationIgnored private let onRead: ReadSink
     @ObservationIgnored private let hasNextPage: (Value) -> Bool
 
@@ -90,7 +91,7 @@ public final class Loader<Value: Sendable> {
             guard let value else { return }
             state = .loaded(value)
         } catch {
-            more = more.after(error)
+            more = more.after(error, saying: Strings.Library.LoadMore.failed(reason:))
         }
     }
 
@@ -138,18 +139,19 @@ extension Loader where Value == LibraryTrackPage {
 
 extension Loader where Value == LibraryTrackPage {
     public var view: LibraryTracksView {
-        LibraryTracksView(state)
+        LibraryTracksView(state, more: more)
     }
 
-    private var hasMore: Bool {
-        value?.hasMore == true
+    public func rowAppeared(_ id: TrackID) async {
+        guard more.asksNextPage(when: id, appearsIn: value) else { return }
+        await loadMore()
     }
 
-    public var showsLoadMore: Bool {
-        more.showsButton(hasMorePages: hasMore)
+    public func retry() async {
+        await loadMore()
     }
 
-    public func loadMore() async {
+    private func loadMore() async {
         guard more.canLoad(after: value) else { return }
         let before = more
         more = .loading

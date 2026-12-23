@@ -9,9 +9,10 @@ import Testing
 struct LibraryTracksViewTests {
     @Test("a loading section says the library is loading, and a failed one says why it failed")
     func loadingAndFailure() {
-        #expect(LibraryTracksView(.loading) == .loading(Strings.Library.Loading.status))
         #expect(
-            LibraryTracksView(.failed(.offline))
+            LibraryTracksView(.loading, more: .idle) == .loading(Strings.Library.Loading.status))
+        #expect(
+            LibraryTracksView(.failed(.offline), more: .idle)
                 == .failed(Strings.Search.Load.failed(reason: RequestFailure.offline.reason)))
     }
 
@@ -22,10 +23,12 @@ struct LibraryTracksViewTests {
             durationSeconds: 65, status: .failed)
 
         #expect(
-            LibraryTracksView(.loaded(LibraryTrackPage(items: [], total: 0)))
+            LibraryTracksView(.loaded(LibraryTrackPage(items: [], total: 0)), more: .idle)
                 == .empty(Strings.Search.Library.empty))
         #expect(
-            LibraryTracksView(.loaded(LibraryTrackPage(items: [track], total: 9)))
-                == .rows(count: Strings.Search.Library.count(count: 9), [LibraryRowValue(track)]))
+            LibraryTracksView(.loaded(LibraryTrackPage(items: [track], total: 9)), more: .idle)
+                == .rows(
+                    count: Strings.Search.Library.count(count: 9), [LibraryRowValue(track)],
+                    end: .nothing))
     }
 }

@@ -2,13 +2,18 @@ import AltuneSearch
 
 extension LibraryTracksView {
     var shownCount: String? {
-        guard case .rows(let count, _) = self else { return nil }
+        guard case .rows(let count, _, _) = self else { return nil }
         return count
     }
 
     var shownIDs: [TrackID]? {
-        guard case .rows(_, let rows) = self else { return nil }
+        guard case .rows(_, let rows, _) = self else { return nil }
         return rows.map(\.id)
+    }
+
+    var shownEnd: LibraryListEnd? {
+        guard case .rows(_, _, let end) = self else { return nil }
+        return end
     }
 }
 

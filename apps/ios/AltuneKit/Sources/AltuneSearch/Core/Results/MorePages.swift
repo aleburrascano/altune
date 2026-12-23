@@ -16,8 +16,14 @@ public enum MorePages: Equatable, Sendable {
     }
 
     package func after(_ failure: RequestFailure) -> MorePages {
-        failure == .cancelled
-            ? .idle : .failed(Strings.Search.LoadMore.failed(reason: failure.reason))
+        after(failure, saying: Strings.Search.LoadMore.failed(reason:))
+    }
+
+    package func after(
+        _ failure: RequestFailure,
+        saying sentence: (_ reason: String) -> String
+    ) -> MorePages {
+        failure == .cancelled ? .idle : .failed(sentence(failure.reason))
     }
 
     package func after(reread hasMorePages: Bool) -> MorePages {
@@ -35,6 +41,10 @@ public enum MorePages: Equatable, Sendable {
 
     func canLoad(after page: LibraryTrackPage?) -> Bool {
         canLoad && page?.hasMore == true
+    }
+
+    package func asksNextPage(when row: TrackID, appearsIn page: LibraryTrackPage?) -> Bool {
+        self == .idle && page?.items.last?.id == row
     }
 
     package var title: String {

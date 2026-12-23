@@ -22,21 +22,46 @@ struct LibraryTracksSection: View {
                     )
                 case .empty(let text):
                     MutedText(text)
-                case .rows(let count, let rows):
-                    loaded(count: count, rows: rows)
+                case .rows(let count, let rows, let end):
+                    loaded(loader, count: count, rows: rows, end: end)
                 }
             }
         }
     }
 
-    @ViewBuilder private func loaded(count: String, rows: [LibraryRowValue]) -> some View {
+    @ViewBuilder private func loaded(
+        _ loader: Loader<LibraryTrackPage>,
+        count: String,
+        rows: [LibraryRowValue],
+        end: LibraryListEnd
+    ) -> some View {
         Text(count)
             .textStyle(.label)
             .foregroundStyle(palette.textSecondary)
         LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             ForEach(rows) { row in
                 libraryRow(row)
+                    .onAppear { Task { await loader.rowAppeared(row.id) } }
             }
+            listEnd(end, of: loader)
+        }
+    }
+
+    @ViewBuilder private func listEnd(
+        _ end: LibraryListEnd,
+        of loader: Loader<LibraryTrackPage>
+    ) -> some View {
+        switch end {
+        case .nothing:
+            EmptyView()
+        case .loading(let label):
+            LoadingRow(label: label)
+        case .retry(let message):
+            ErrorNotice(
+                message: message,
+                onRetry: { Task { await loader.retry() } },
+                retryAction: .discoverLibraryRetry
+            )
         }
     }
 

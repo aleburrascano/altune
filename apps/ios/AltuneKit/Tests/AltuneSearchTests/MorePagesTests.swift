@@ -28,4 +28,26 @@ struct MorePagesTests {
         #expect(MorePages.loading.showsButton(hasMorePages: false))
         #expect(MorePages.failed("x").showsButton(hasMorePages: false))
     }
+
+    @Test("the last library row asks for the next page while no page loads or failed")
+    func lastRowAsks() {
+        #expect(MorePages.idle.asksNextPage(when: "u2", appearsIn: Self.twoRows))
+    }
+
+    @Test(
+        "a row that is not last, or a last row while a page loads or failed, asks for nothing",
+        arguments: [
+            (MorePages.idle, "u1"), (.loading, "u2"), (.failed("Couldn't load more."), "u2"),
+        ] as [(MorePages, TrackID)])
+    func otherRowsAskNothing(pages: MorePages, row: TrackID) {
+        #expect(!pages.asksNextPage(when: row, appearsIn: Self.twoRows))
+        #expect(!pages.asksNextPage(when: row, appearsIn: nil))
+    }
+
+    private static let twoRows = LibraryTrackPage(
+        items: ["u1", "u2"].map {
+            LibraryTrack(
+                id: TrackID($0), title: "Song", artist: "Daft Punk", album: nil,
+                durationSeconds: nil, status: .ready)
+        }, total: 5)
 }
