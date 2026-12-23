@@ -39,6 +39,8 @@ extension ReadSite: ReadWaiters {
 final class ReadQueue {
     private var waitingLine = ReadLine<SiteKey>()
     private var waiting: [ReadMember: any ReadWaiters] = [:]
+    private var watchLine = ReadWatches<SiteKey>()
+    private var watchers: [ReadWatch: CheckedContinuation<Void, Never>] = [:]
     private let readCounter: ReadCounter
 
     nonisolated init(readCounter: ReadCounter) {
@@ -52,6 +54,7 @@ final class ReadQueue {
         _ read: (ReadAsked) async -> Answer
     ) async -> Answer {
         let place = waitingLine.ask(at: SiteKey(site: ObjectIdentifier(site), subject: subject))
+        wakeWatches()
         if case .waits(let member) = place, let ended = await turn(of: member, at: site).ended {
             return ended
         }
@@ -92,6 +95,22 @@ final class ReadQueue {
         }
         guard let next = handOff.next else { return }
         waiting.removeValue(forKey: next)?.letRead(rider(next))
+    }
+
+    func waitUntil<Answer>(
+        _ count: Int, waitAt site: ReadSite<Answer>, about subject: AnyHashable? = nil
+    ) async {
+        let key = SiteKey(site: ObjectIdentifier(site), subject: subject)
+        let waiters = waitingLine.waiting(at: key)
+        guard let watch = watchLine.watch(for: count, at: key, waiting: waiters) else { return }
+        await withCheckedContinuation { watchers[watch] = $0 }
+    }
+
+    private func wakeWatches() {
+        let line = waitingLine
+        for watch in watchLine.met(line.waiting(at:)) {
+            watchers.removeValue(forKey: watch)?.resume()
+        }
     }
 
     private func rider(_ member: ReadMember) -> Rider {

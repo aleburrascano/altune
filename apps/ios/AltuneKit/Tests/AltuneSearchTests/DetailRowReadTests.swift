@@ -50,7 +50,7 @@ struct DetailRowReadTests {
         await rig.detail.set(albumTracks: .failure(.refused(.server)))
         let second = Task { await model.rows.save(tracks[1]) }
         let third = Task { await model.rows.save(tracks[2]) }
-        try await rig.detail.log.waitForCalls(4, matching: { $0.isLibrary })
+        try await #require(model.tracks).waitForRefreshesWaiting(2)
         await held.open()
         await ended(first)
         await ended(second)

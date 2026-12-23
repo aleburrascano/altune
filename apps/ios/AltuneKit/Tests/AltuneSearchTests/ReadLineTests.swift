@@ -145,4 +145,37 @@ struct ReadLineTests {
         #expect(answered.count == waiting.count)
         #expect(Set(answered) == Set(waiting))
     }
+
+    @Test("a place counts the asks that wait there, riders too, but never the read that runs")
+    func countsWhoWaitsAtAPlace() {
+        var line = ReadLine<String>()
+        _ = line.ask(at: "reload")
+        let whileOneReads = line.waiting(at: "reload")
+        _ = line.ask(at: "reload")
+        _ = line.ask(at: "reload")
+        _ = line.ask(at: "save")
+        let beforeHandOff = [line.waiting(at: "reload"), line.waiting(at: "save")]
+
+        _ = line.endRead()
+        let withRiders = [line.waiting(at: "reload"), line.waiting(at: "save")]
+        _ = line.endRead()
+        let afterRiders = [line.waiting(at: "reload"), line.waiting(at: "save")]
+
+        #expect(whileOneReads == 0)
+        #expect(beforeHandOff == [2, 1])
+        #expect(withRiders == [1, 1])
+        #expect(afterRiders == [0, 0])
+    }
+
+    @Test("an ask that leaves the line is no longer counted at its place")
+    func leaverIsNotCounted() {
+        var line = ReadLine<String>()
+        _ = line.ask(at: "reload")
+        _ = line.ask(at: "reload")
+        _ = line.ask(at: "reload")
+
+        line.leave(2)
+
+        #expect(line.waiting(at: "reload") == 1)
+    }
 }

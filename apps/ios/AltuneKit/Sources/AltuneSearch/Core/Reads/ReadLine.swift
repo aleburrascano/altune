@@ -57,6 +57,12 @@ package struct ReadLine<Site: Hashable>: Equatable {
         riders?.members.removeAll { $0 == member }
     }
 
+    package func waiting(at site: Site) -> Int {
+        let places = waiting.filter { $0.site == site }
+        let riding = riders.map { $0.site == site ? $0.members.count : 0 } ?? 0
+        return places.reduce(riding) { $0 + $1.members.count }
+    }
+
     package mutating func endRead() -> ReadHandOff {
         handOff(ending: riders?.members ?? [])
     }

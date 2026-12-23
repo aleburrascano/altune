@@ -88,6 +88,10 @@ public final class Loader<Value: Sendable> {
         await reads.run(at: refreshes) { asked in await readOnce(asked) }
     }
 
+    package func waitForRefreshesWaiting(_ count: Int) async {
+        await reads.waitUntil(count, waitAt: refreshes)
+    }
+
     @discardableResult
     private func readOnce(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
