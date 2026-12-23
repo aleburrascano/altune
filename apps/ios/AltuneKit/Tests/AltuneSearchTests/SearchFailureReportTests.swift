@@ -57,6 +57,7 @@ struct SearchFailureReportTests {
 
         await model.refresh()
 
+        #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
         #expect(seen.reports.isEmpty)
     }
 
