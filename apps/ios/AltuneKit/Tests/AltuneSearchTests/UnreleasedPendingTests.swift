@@ -218,6 +218,26 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
         model.stop()
     }
 
+    @Test("a pending list whose look again failed is followed again on the next load")
+    func loadAfterAFailedLookFollowsAgain() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        await rig.detail.set(unreleased: .failure(.offline))
+        rig.clock.advance(by: 10)
+        try await eventually { model.view.failure != nil }
+        await rig.detail.set(unreleased: .success(found([leak("b")], pending: true)))
+
+        await model.load()
+        try? await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 10)
+        try? await rig.detail.log.waitForCalls(3, matching: { $0 == asked("") })
+        model.stop()
+
+        #expect(await unreleasedCalls() == [asked(""), asked(""), asked("")])
+    }
+
     @Test("a pending unreleased list left and returned to is followed again")
     func unreleasedPollsOnReturn() async throws {
         let model = try await makeModel()
