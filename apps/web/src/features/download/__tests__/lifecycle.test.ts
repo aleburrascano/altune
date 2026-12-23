@@ -145,7 +145,7 @@ describe('where each song stands, in any order of events', () => {
     );
   }
 
-  it('moves a row to an earlier step only while its retry waits, or when a completion comes in', () => {
+  it('moves a row to an earlier step only while its retry waits, when a failed song starts, or when a completion comes in', () => {
     const oneTrack = eventsAbout(fc.constant('t1'));
 
     fc.assert(
@@ -154,7 +154,8 @@ describe('where each song stands, in any order of events', () => {
           const next = apply(state, event);
           const before = state.entries.t1?.phase;
           const after = next.entries.t1?.phase;
-          const mayGoBack = before === 'retrying' || event.type === 'completed';
+          const isStartedAgain = before === 'failed' && event.type === 'started';
+          const mayGoBack = before === 'retrying' || isStartedAgain || event.type === 'completed';
           if (before !== undefined && after !== undefined && !mayGoBack) {
             expect(phaseRank(after)).toBeGreaterThanOrEqual(phaseRank(before));
           }

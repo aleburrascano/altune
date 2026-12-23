@@ -16,10 +16,88 @@
       "expect": { "dropped": true }
     },
     {
-      "name": "a start after failed is dropped",
+      "name": "a start after failed shows the track at finding and stops its hold",
       "state": {
         "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
+      "name": "a start after a failed replace shows the ready track at finding and stops its hold",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
+      "name": "an old start and its old failure, sent again, end in failed with another 4000 ms hold",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } },
+        { "type": "failed", "trackId": "t1" }
+      ],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "failed" }
+        },
+        "commands": [
+          { "kind": "clear", "trackId": "t1" },
+          { "kind": "start", "trackId": "t1", "timer": "hold", "ms": 4000 }
+        ]
+      }
+    },
+    {
+      "name": "a start after a refused retry shows the track at finding",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [
+        { "type": "retryRefused", "trackId": "t1" },
+        { "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }
+      ],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
+      "name": "progress after failed, with no start before it, is dropped",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": null, "artist": null } }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a start for a ready track shown as done is dropped",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "done", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
       },
       "events": [{ "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } }],
       "expect": { "dropped": true }

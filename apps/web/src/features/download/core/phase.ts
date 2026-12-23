@@ -49,7 +49,7 @@ export function phaseLabel(phase: Phase): string {
   return PHASE_LABEL[phase];
 }
 
-export function isFailed(phase: Phase | undefined): boolean {
+export function isFailed(phase: Phase | 'completed' | undefined): boolean {
   return phase === 'failed' || phase === 'retrying';
 }
 

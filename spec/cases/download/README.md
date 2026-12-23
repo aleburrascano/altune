@@ -14,6 +14,8 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 
 The phase `retrying` is a failed entry whose retry waits for the server. `retrySent` starts it, `retried` (accepted) or `retryRefused` ends it, and a reply that finds any other phase is dropped. It counts as settled, not running, and a person sees it as failed.
 
+A `started` always brings a `failed` or `retrying` entry back to `finding`, also when its status is `ready` after a failed replace. Any other `started` for a `ready` track is dropped, and so is a `progressed` for a `failed` entry.
+
 ## `signals.json`
 
 `{ cases }`, each `{ name, frame, expect: { recognised, lifecycle, libraryChanged } }`: what one frame means. `lifecycle` is a lifecycle event or `null`.

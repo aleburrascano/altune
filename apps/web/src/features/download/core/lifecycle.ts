@@ -1,6 +1,6 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { InFlightPhase } from '@features/download/core/phase';
-import { isSettled, phaseRank } from '@features/download/core/phase';
+import { isFailed, isSettled, phaseRank } from '@features/download/core/phase';
 import type { RetryRefusal } from '@features/download/core/retry';
 
 export interface TrackNames {
@@ -184,7 +184,7 @@ function started(state: LifecycleState, event: StartedEvent): LifecycleStep | nu
   const { trackId } = event;
   const row = rowOf(state, trackId);
   const isStale = hasAudio(state.get(trackId)) || isBehind(row, 'finding');
-  if (isStale && row?.phase !== 'retrying') return null;
+  if (isStale && !isFailed(row?.phase)) return null;
   const next: Row = { ...named(row, event.names), phase: 'finding', hasAudio: false };
   return step(withRow(state, trackId, next), { kind: 'stop', trackId });
 }
