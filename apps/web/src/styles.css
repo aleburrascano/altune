@@ -1430,10 +1430,10 @@ kbd {
 
 .downloads {
   display: grid;
-  gap: 10px;
+  gap: var(--spacing-sm);
   min-width: 0;
   margin-top: auto;
-  padding: 14px var(--spacing-md);
+  padding: var(--spacing-md);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface2);
@@ -1460,7 +1460,7 @@ kbd {
 .dl {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: var(--spacing-xs);
   min-width: 0;
 }
 
@@ -1497,7 +1497,7 @@ kbd {
 .steps {
   display: grid;
   grid-template-columns: 1fr 3fr 1fr;
-  gap: 3px;
+  gap: var(--spacing-2xs);
 }
 
 .steps i {
@@ -2056,14 +2056,14 @@ kbd {
   .mini-dl-area {
     grid-area: dl;
     display: grid;
-    gap: 6px;
-    padding: 0 var(--spacing-sm) 6px;
+    gap: var(--spacing-xs);
+    padding: 0 var(--spacing-sm) var(--spacing-xs);
   }
 
   .mini-dl {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--spacing-sm);
     min-height: var(--touch);
     min-width: 0;
     padding: var(--spacing-sm) var(--spacing-md);
@@ -2079,7 +2079,7 @@ kbd {
   }
 
   .mini-dl .steps {
-    flex: 0 0 64px;
+    flex: 0 0 var(--spacing-5xl);
   }
 
   .mini-dl .two-lines {
