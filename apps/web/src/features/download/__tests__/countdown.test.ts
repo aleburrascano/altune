@@ -170,8 +170,34 @@ describe('a wait that the server asks for before the next retry', () => {
     expect(seen).toEqual(eachHalfSecond);
   });
 
+  it('keeps its row for all of the wait and after it, with nothing else in the list', async () => {
+    const harness = connected([
+      { kind: 'refused', refusal: { kind: 'cooling-down', waitMs: WAIT_MS } },
+    ]);
+    await harness.receive(acquisitionFailedFrameFactory.build());
+    await harness.service.retry('track-1');
+
+    harness.clock.advance(WAIT_MS - SECOND_MS);
+    expect(words(harness)).toBe(cooling('1 second'));
+    harness.clock.advance(TWENTY_SECONDS_MS);
+
+    expect(words(harness)).toBe(OVER_WORDS);
+  });
+
   it.each([
     ['its song is retried', (harness: Connected) => harness.service.retry('track-1')],
+    [
+      'its song is dismissed',
+      (harness: Connected) => {
+        harness.service.dismiss('track-1');
+      },
+    ],
+    [
+      'the failed songs are cleared',
+      (harness: Connected) => {
+        harness.service.clearFailed();
+      },
+    ],
     [
       'its song is deleted',
       (harness: Connected) => harness.receive(trackDeletedFrameFactory.build()),

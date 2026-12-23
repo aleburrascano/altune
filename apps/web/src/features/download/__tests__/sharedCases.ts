@@ -212,7 +212,7 @@ function caseCommandOf(command: TimerCommand, state: LifecycleState): unknown {
   const { trackId } = command;
   const phase = rowOf(state, trackId)?.phase;
   if (command.kind === 'stop') return { kind: 'clear', trackId };
-  if (phase !== 'completed' && phase !== 'done' && phase !== 'failed')
+  if (phase !== 'completed' && phase !== 'done')
     throw new Error(`a timer was started for a row that is ${phase ?? 'gone'}`);
   const timer = phase === 'completed' ? 'dwell' : 'hold';
   return { kind: 'start', trackId, timer, ms: holdMs(phase) };

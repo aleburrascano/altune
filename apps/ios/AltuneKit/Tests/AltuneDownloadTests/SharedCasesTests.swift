@@ -66,6 +66,15 @@ struct SharedCasesTests {
                 #expect(state.statuses[id] == nil, "\(test.name) \(id)")
             }
         }
+        if let count = expect.entryCount {
+            #expect(state.entries.count == count, "\(test.name)")
+            for (id, phase) in expect.entriesInclude ?? [:] {
+                #expect(state.entries[id]?.phase.rawValue == phase, "\(test.name) \(id)")
+            }
+            for id in expect.entriesAbsent ?? [] {
+                #expect(state.entries[id] == nil, "\(test.name) \(id)")
+            }
+        }
     }
 
     private func events(of test: LifecycleCase) -> [LifecycleEvent] {

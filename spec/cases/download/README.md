@@ -10,11 +10,14 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 
 - `{ dropped: true }`: the last event is stale and changes nothing;
 - `{ state, commands }`: the state after the last event, and the timer commands it returned (`start` with `timer` and `ms`, `clear`, `clearAll`);
-- `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses.
+- `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses;
+- `{ entryCount, entriesInclude, entriesAbsent }`: only for the bound on failed entries. `entriesInclude` maps a track to its phase.
 
 The phase `retrying` is a failed entry whose retry waits for the server. `retrySent` starts it, `retried` (accepted) or `retryRefused` ends it, and a reply that finds any other phase is dropped. It counts as settled, not running, and a person sees it as failed.
 
 A `started` always brings a `failed` or `retrying` entry back to `finding`, also when its status is `ready` after a failed replace. Any other `started` for a `ready` track is dropped, and so is a `progressed` for a `failed` entry.
+
+A `failed` entry has no timer. It leaves when its retry starts, when its track is deleted, or when the person removes it: `dismissed` takes away one `failed` or `retrying` entry, and `failedCleared` takes away every `failed` one. At most 256 entries are `failed`: one more takes away the one that is longest in the list, never a running or a `retrying` one. The status stays, so a late reply or a repeated failure does not bring the entry back, and a `started` does.
 
 ## `signals.json`
 

@@ -7,6 +7,16 @@ struct SearchActionEventsTests {
         ActionEventAssert.recorded("acquisition.list.close")
     }
 
+    @Test("[acquisition.track.dismiss] the control records its catalog id")
+    func acquisitionTrackDismiss() {
+        ActionEventAssert.recorded("acquisition.track.dismiss")
+    }
+
+    @Test("[acquisition.list.clear-failed] the control records its catalog id")
+    func acquisitionListClearFailed() {
+        ActionEventAssert.recorded("acquisition.list.clear-failed")
+    }
+
     @Test("[album-detail.tracks.play-all] the control records its catalog id")
     func albumDetailTracksPlayAll() {
         ActionEventAssert.recorded("album-detail.tracks.play-all")

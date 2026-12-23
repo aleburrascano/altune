@@ -40,7 +40,6 @@ const TIMEOUT_WORDS =
 const OK = 200;
 const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
-const FAILED_HOLD_MS = 4_000;
 const RETRY_REPLY_MS = 15_000;
 const NOTICE_AFTER_MS = 3_000;
 
@@ -700,9 +699,6 @@ describe('watching the downloads on the screen', () => {
     it('still shows the row as failed, and why, when the retry is refused after a long wait', async () => {
       const reply = deferred<RetryOutcome>();
       const { user, clock } = await failedCard(fakeAcquisition(reply.promise));
-      act(() => {
-        clock.advance(FAILED_HOLD_MS - 1);
-      });
 
       await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
       act(() => {

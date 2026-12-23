@@ -71,3 +71,23 @@ describe('a second Retry of a song', () => {
     expect(script.asked).toEqual(['track-1', 'track-1']);
   });
 });
+
+describe('a song that is dismissed while its retry waits', () => {
+  it.each<[string, RetryOutcome]>([
+    ['accepted', { kind: 'started' }],
+    ['refused', { kind: 'refused', refusal: 'timeout' }],
+  ])('does not come back when the retry is %s later', async (_what, answer) => {
+    const reply = deferred<RetryOutcome>();
+    const { service, receive } = connected([reply.promise]);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    const outcome = service.retry('track-1');
+    expect(phases(service)).toEqual({ 'track-1': 'retrying' });
+
+    service.dismiss('track-1');
+    expect(phases(service)).toEqual({});
+    reply.resolve(answer);
+
+    expect(await outcome).toEqual(answer);
+    expect(phases(service)).toEqual({});
+  });
+});
