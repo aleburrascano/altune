@@ -7,7 +7,10 @@ import Observation
 public final class ResultsModel {
     public let query: String
     @ObservationIgnored private let searched: Query
-    private(set) var pages: Load<[SearchPage]> = .loading
+    private(set) var pages: Load<[SearchPage]> {
+        didSet { hits = loadedPages.allResults }
+    }
+    private var hits: [Hit] = []
     public private(set) var refreshFailure: String?
     @ObservationIgnored private let rows: RowActions
     public private(set) var morePages = MorePages.idle
@@ -30,6 +33,7 @@ public final class ResultsModel {
         let search = parts.search.search
         self.query = query.text
         searched = query
+        pages = .loading
         self.rows = rows
         reads = ReadQueue(readCounter: parts.search.setup.counter)
         self.search = search
@@ -46,10 +50,6 @@ public final class ResultsModel {
 
     public var view: SearchView {
         SearchView(pages: pages)
-    }
-
-    private var hits: [Hit] {
-        loadedPages.allResults
     }
 
     var loadedPages: [SearchPage] {
