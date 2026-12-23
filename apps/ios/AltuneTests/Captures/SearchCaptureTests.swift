@@ -22,7 +22,7 @@ final class SearchCaptureTests: CaptureTestCase {
     ) throws -> DetailTarget {
         let results = try XCTUnwrap(model.results, "searching found no results")
         let hit = try XCTUnwrap(
-            results.hits.first { $0.kind == kind && $0.title == title },
+            results.firstPage?.results.first { $0.kind == kind && $0.title == title },
             "no \(kind) named \(title) in the results")
         return try XCTUnwrap(DetailTarget(hit: hit), "\(title) cannot be opened")
     }
