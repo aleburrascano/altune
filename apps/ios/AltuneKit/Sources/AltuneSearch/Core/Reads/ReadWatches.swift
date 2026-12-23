@@ -22,7 +22,7 @@ package struct ReadWatches<Site: Hashable> {
         return id
     }
 
-    package mutating func met(_ waiting: (Site) -> Int) -> [ReadWatch] {
+    package mutating func removeMet(_ waiting: (Site) -> Int) -> [ReadWatch] {
         let isMet = { (watch: Watch) in waiting(watch.site) >= watch.count }
         let met = watches.filter(isMet)
         watches.removeAll(where: isMet)

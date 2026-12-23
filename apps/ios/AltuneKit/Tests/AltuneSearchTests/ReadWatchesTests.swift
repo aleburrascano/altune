@@ -8,7 +8,7 @@ struct ReadWatchesTests {
         var watches = ReadWatches<String>()
 
         let watch = watches.watch(for: 2, at: "reload", waiting: 2)
-        let met = watches.met { _ in 2 }
+        let met = watches.removeMet { _ in 2 }
 
         #expect(watch == nil)
         #expect(met == [])
@@ -20,9 +20,9 @@ struct ReadWatchesTests {
         let asked = watches.watch(for: 2, at: "reload", waiting: 1)
         let watch = try #require(asked)
 
-        let short = watches.met { _ in 1 }
-        let reached = watches.met { _ in 2 }
-        let again = watches.met { _ in 3 }
+        let short = watches.removeMet { _ in 1 }
+        let reached = watches.removeMet { _ in 2 }
+        let again = watches.removeMet { _ in 3 }
 
         #expect(short == [])
         #expect(reached == [watch])
@@ -37,8 +37,8 @@ struct ReadWatchesTests {
         let reload = try #require(reloadAsked)
         let save = try #require(saveAsked)
 
-        let first = watches.met { $0 == "save" ? 2 : 0 }
-        let second = watches.met { _ in 2 }
+        let first = watches.removeMet { $0 == "save" ? 2 : 0 }
+        let second = watches.removeMet { _ in 2 }
 
         #expect(first == [save])
         #expect(second == [reload])

@@ -97,10 +97,8 @@ final class ReadQueue {
         waiting.removeValue(forKey: next)?.letRead(rider(next))
     }
 
-    func waitUntil<Answer>(
-        _ count: Int, waitAt site: ReadSite<Answer>, about subject: AnyHashable? = nil
-    ) async {
-        let key = SiteKey(site: ObjectIdentifier(site), subject: subject)
+    func waitUntil<Answer>(_ count: Int, waitAt site: ReadSite<Answer>) async {
+        let key = SiteKey(site: ObjectIdentifier(site), subject: nil)
         let waiters = waitingLine.waiting(at: key)
         guard let watch = watchLine.watch(for: count, at: key, waiting: waiters) else { return }
         await withCheckedContinuation { watchers[watch] = $0 }
@@ -108,7 +106,7 @@ final class ReadQueue {
 
     private func wakeWatches() {
         let line = waitingLine
-        for watch in watchLine.met(line.waiting(at:)) {
+        for watch in watchLine.removeMet(line.waiting(at:)) {
             watchers.removeValue(forKey: watch)?.resume()
         }
     }
