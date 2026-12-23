@@ -39,6 +39,7 @@ export type ShownDownload = ShownProgress | ShownFailed;
 export interface DownloadsState {
   readonly items: readonly ShownDownload[];
   readonly interrupted: boolean;
+  readonly hasMore: boolean;
   readonly now: number;
 }
 
@@ -77,7 +78,8 @@ export function shownState(
   isCutOff: boolean,
   now: number,
 ): DownloadsState {
-  return { items, interrupted: isCutOff && items.some((item) => isRunning(item.phase)), now };
+  const interrupted = isCutOff && items.some((item) => isRunning(item.phase));
+  return { items, interrupted, hasMore: false, now };
 }
 
 export function refusalsOf(items: readonly ShownDownload[]): readonly RowRefusal[] {

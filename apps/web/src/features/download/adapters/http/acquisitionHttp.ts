@@ -111,7 +111,8 @@ export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig
     },
     running: async () => {
       const body = await client.get(route('/v1/downloads'), {});
-      return listOf(fieldsOf(body, 'downloads').items, 'downloads.items', parseRunning);
+      const { items } = fieldsOf(body, 'downloads');
+      return { tracks: listOf(items, 'downloads.items', parseRunning), hasMore: false };
     },
   };
 }

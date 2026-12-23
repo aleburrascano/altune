@@ -175,7 +175,7 @@ describe('asking the server which songs run', () => {
 
     expect(wire.requests[0]).toMatchObject({ url: `${ORIGIN}/v1/downloads`, method: 'GET' });
     const names = { title: 'First Light', artist: 'Ada Artist' };
-    expect(found).toEqual([
+    expect(found.tracks).toEqual([
       { trackId: 'track-1', phase: 'downloading', names },
       { trackId: 'track-2', phase: 'finding', names: { ...names, title: 'Second Wind' } },
       { trackId: 'track-3', phase: 'finding', names },

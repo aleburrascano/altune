@@ -34,10 +34,15 @@ export interface DownloadLog {
   warn(message: string, ...details: readonly unknown[]): void;
 }
 
+export interface RunningTracks {
+  readonly tracks: readonly ListedTrack[];
+  readonly hasMore: boolean;
+}
+
 export interface AcquisitionPort {
   retry(trackId: string, isOver: () => boolean): Promise<RetryOutcome>;
   status(trackId: string, isOver: () => boolean): Promise<TrackStatusReport>;
-  running(): Promise<readonly ListedTrack[]>;
+  running(): Promise<RunningTracks>;
 }
 
 export interface LibraryFrame {

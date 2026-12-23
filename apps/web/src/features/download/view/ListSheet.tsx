@@ -7,6 +7,7 @@ import { DownloadError } from '@features/download/view/DownloadError';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
+import { MoreNotice } from '@features/download/view/MoreNotice';
 import { PHASE_LOOK } from '@features/download/view/phaseLook';
 import { RefusalAnnouncer } from '@features/download/view/RefusalAnnouncer';
 import { Steps } from '@features/download/view/Steps';
@@ -69,6 +70,7 @@ export function ListSheet({ onClose }: ListSheetProps) {
     <Dialog title={strings.download.list.title} startsOn="panel" panelRef={panel} onClose={onClose}>
       <RefusalAnnouncer />
       <InterruptedNotice />
+      <MoreNotice />
       <LongList
         className="dl-list"
         rows={items}

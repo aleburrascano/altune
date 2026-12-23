@@ -25,7 +25,7 @@ export function createRunningList(deps: RunningListDeps): RunningList {
     }
     const shownWhenAsked = store.getState();
     try {
-      const tracks = await acquisition.running();
+      const { tracks } = await acquisition.running();
       if (isOutdated()) return;
       const kept = tracks.filter(({ trackId }) => !deleted.has(trackId));
       onListed(kept, shownWhenAsked);

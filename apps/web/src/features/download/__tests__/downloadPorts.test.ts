@@ -264,13 +264,16 @@ describe.each(ACQUISITIONS)('an acquisition port: $name', (subject) => {
   });
 
   it('lists the songs that run, each with its names and its step', async () => {
-    expect(await subject.runsOne().running()).toEqual([
-      {
-        trackId: 'track-1',
-        phase: 'downloading',
-        names: { title: 'First Light', artist: 'Ada Artist' },
-      },
-    ]);
+    expect(await subject.runsOne().running()).toEqual({
+      tracks: [
+        {
+          trackId: 'track-1',
+          phase: 'downloading',
+          names: { title: 'First Light', artist: 'Ada Artist' },
+        },
+      ],
+      hasMore: false,
+    });
   });
 
   it('rejects when the status cannot be read', async () => {
