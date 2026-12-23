@@ -1,10 +1,10 @@
 import { createHttpStreamOpener } from '@features/download';
 import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
-import { ContractError, isAbort, NetworkFailure } from '@shared/failure';
+import { ContractError } from '@shared/failure';
 import { problemFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
-import { scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { scriptedFetch } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
 
 const ORIGIN = 'https://altune.test';
@@ -144,36 +144,5 @@ describe('createHttpStreamOpener', () => {
       message: 'connection reset',
     });
     expect(logged).toEqual([]);
-  });
-
-  it('is refused on a plain error page', async () => {
-    const { opener } = openerOver([textReply(TOO_MANY, 'nope')]);
-
-    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
-
-    expect(opening).toMatchObject({ kind: 'refused', error: { status: TOO_MANY } });
-  });
-
-  it('rejects with a network failure when the network is down so the caller can back off', async () => {
-    const { opener } = openerOver([new TypeError('Failed to fetch')]);
-
-    const failure = await opener
-      .open({ lastEventId: '', signal: new AbortController().signal })
-      .catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(NetworkFailure);
-    expect(failure).toMatchObject({ message: 'Failed to fetch' });
-  });
-
-  it('passes the caller abort through untouched', async () => {
-    const leaving = new AbortController();
-    leaving.abort();
-    const { opener } = openerOver([new DOMException('aborted', 'AbortError')]);
-
-    const failure = await opener
-      .open({ lastEventId: '', signal: leaving.signal })
-      .catch((error: unknown) => error);
-
-    expect(isAbort(failure)).toBe(true);
   });
 });

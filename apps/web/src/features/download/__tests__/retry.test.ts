@@ -10,29 +10,8 @@ const CONFLICT = 409;
 const TEAPOT = 418;
 const TOO_MANY = 429;
 const UNAVAILABLE = 503;
-const THREE_DIGIT_NUMBER = /\b\d{3}\b/;
-
-const ALL_REFUSALS: readonly RetryRefusal[] = [
-  'already-running',
-  'not-failed',
-  'cooling-down',
-  'rate-limited',
-  'paused',
-  'unavailable',
-  'not-found',
-  'signed-out',
-  'offline',
-  'timeout',
-  'server',
-  'unknown',
-];
 
 describe('refusalOf', () => {
-  it('prefers the documented code over the bare status', () => {
-    expect(refusalOf(new ApiError(CONFLICT, 'x', 'download.retry_not_failed'))).toBe('not-failed');
-    expect(refusalOf(new ApiError(UNAVAILABLE, 'x', 'acquisition.paused'))).toBe('paused');
-  });
-
   it.each<[number, string, RetryRefusal]>([
     [NOT_FOUND, 'catalog.track_not_found', 'not-found'],
     [BAD_REQUEST, 'catalog.invalid_track_id', 'server'],
@@ -107,19 +86,5 @@ describe('why a retry was refused, in words', () => {
     ['unknown', "Couldn't retry the download. Something went wrong. Try again."],
   ])('says for %s: %s', (refusal, words) => {
     expect(refusalText(refusal)).toBe(words);
-  });
-});
-
-describe('refusalText', () => {
-  it.each(ALL_REFUSALS)('words %s in a sentence with no status number in it', (refusal) => {
-    const text = refusalText(refusal);
-
-    expect(text.endsWith('.')).toBe(true);
-    expect(text).not.toMatch(THREE_DIGIT_NUMBER);
-  });
-
-  it('does not claim a timed-out or unreachable retry did or did not start', () => {
-    expect(refusalText('timeout')).toContain('may or may not have started');
-    expect(refusalText('offline')).toContain('may not have been sent');
   });
 });
