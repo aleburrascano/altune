@@ -69,6 +69,20 @@ describe('following the downloads of the person who is signed in', () => {
       expect(phases(service)).toEqual({ 'track-1': 'finishing' });
     });
 
+    it('still shows a finished song as done when a late progress came after its end', async () => {
+      const { service, clock, receive } = connected();
+      const { data, ...head } = acquisitionProgressFrameFactory.build();
+      await receive(
+        acquisitionStartedFrameFactory.build(),
+        acquisitionCompletedFrameFactory.build(),
+        { ...head, data: { ...data, stage: 'store' } },
+      );
+
+      clock.advance(DWELL_MS);
+
+      expect(phases(service)).toEqual({ 'track-1': 'done' });
+    });
+
     it('lists no row when a reconnect repeats the completion a poll already showed', async () => {
       const { service, clock, wire, script, receive } = connected([], { kind: 'live' });
       script.reports.push({ status: 'ready', facts: null });
@@ -927,6 +941,31 @@ describe('following the downloads of the person who is signed in', () => {
           update_track_ms: 18,
         },
       });
+    });
+
+    it('says how long the song waited in the queue when it reports the finish', async () => {
+      const { receive, script, recorded } = connected();
+      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+      script.reports.push(READY_REPORT);
+
+      await receive(
+        acquisitionStartedFrameFactory.build(),
+        acquisitionCompletedFrameFactory.build(),
+      );
+
+      expect(finishesOf(recorded)).toMatchObject([{ payload: { queue_wait_ms: 11 } }]);
+    });
+
+    it('does not report a name in the bar for a song that came with no title', async () => {
+      const { receive, service, recorded } = connected();
+      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+      const { data, ...head } = acquisitionStartedFrameFactory.build();
+
+      await receive({ ...head, data: { ...data, title: null } });
+
+      expect(service.getState().items).toMatchObject([{ trackId: 'track-1', title: null }]);
+      expect(typesOf(recorded.events)).toContain('status_shown');
+      expect(typesOf(recorded.events)).not.toContain('download_bar_shows_track_name');
     });
 
     function tapRetry(recorded: Connected['recorded']): void {

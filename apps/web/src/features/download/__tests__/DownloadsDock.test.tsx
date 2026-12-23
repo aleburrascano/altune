@@ -2,6 +2,8 @@ import { createHttpAcquisitionPort, createHttpStreamOpener } from '@features/dow
 import { renderDock, setup } from '@features/download/__tests__/renderedDock';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { createApiClient } from '@shared/apiClient';
+import type { IconName } from '@shared/icons';
+import { Icon } from '@shared/icons';
 import { holdSaveRequested } from '@shared/telemetry';
 import { expectAccessible } from '@testing/axe';
 import type { FakeAcquisition, WireFrame } from '@testing/downloadFakes';
@@ -19,7 +21,7 @@ import { flushPromises } from '@testing/flushPromises';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import { performedActions } from '@testing/telemetryFakes';
-import { act, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const STRIP_NAME = /First Light/;
@@ -283,6 +285,29 @@ describe('watching the downloads on the screen', () => {
       expect([...row.querySelectorAll('svg, img')]).toEqual([mark]);
     });
 
+    it.each([
+      [
+        'half of the second step while it downloads',
+        acquisitionProgressFrameFactory.build(),
+        ['f100', 'f50', 'f0'],
+      ],
+      [
+        'every step once the song is done',
+        acquisitionCompletedFrameFactory.build(),
+        ['f100', 'f100', 'f100'],
+      ],
+    ])('fills %s', async (_what, frame, fills) => {
+      const { receive, clock } = setup();
+      await receive(acquisitionStartedFrameFactory.build(), frame);
+      act(() => {
+        clock.advance(DWELL_MS);
+      });
+
+      const steps = screen.getByRole('region').querySelectorAll('.steps > i');
+
+      expect([...steps].map((step) => step.className)).toEqual(fills);
+    });
+
     it('names a song the server sent no title for', async () => {
       const { receive, user } = setup();
       await receive(acquisitionFailedFrameFactory.build());
@@ -477,41 +502,22 @@ describe('watching the downloads on the screen', () => {
       expect(strip.querySelector('svg')?.innerHTML).toBe(mark?.innerHTML);
     });
 
-    it.each([
-      ['a finished song', completedTrack(1)],
-      ['a failed song', FAILED_TRACK],
-    ])('draws another mark for %s than for a running one', async (_what, end) => {
+    it.each<[string, IconName, readonly WireFrame[]]>([
+      ['an arrow for a running song', 'download', []],
+      ['a check for a finished song', 'checkCircle', [completedTrack(1)]],
+      ['a warning for a failed song', 'errorCircle', [FAILED_TRACK]],
+    ])('draws %s', async (_what, icon, end) => {
       const { receive, clock } = setup(fakeAcquisition(), 'strip');
-      await receive(startedTrack(1));
-      const strip = screen.getByRole('button');
-      const running = strip.querySelector('svg')?.innerHTML;
-      expect(running).toBeDefined();
-
-      await receive(end);
+      await receive(startedTrack(1), ...end);
       act(() => {
         clock.advance(DWELL_MS);
       });
 
-      expect(strip.querySelector('svg')?.innerHTML).toBeDefined();
-      expect(strip.querySelector('svg')?.innerHTML).not.toBe(running);
-    });
+      const mark = screen.getByRole('button').querySelector('svg');
 
-    it('draws another mark for a failed song than for a finished one', async () => {
-      const { receive, clock } = setup(fakeAcquisition(), 'strip');
-      await receive(startedTrack(SECOND_SONG), completedTrack(SECOND_SONG));
-      act(() => {
-        clock.advance(DWELL_MS);
-      });
-      const strip = screen.getByRole('button');
-      expect(strip).toHaveTextContent('Done');
-      const finished = strip.querySelector('svg')?.innerHTML;
-      expect(finished).toBeDefined();
-
-      await receive(startedTrack(1), FAILED_TRACK);
-
-      expect(strip).toHaveTextContent('failed');
-      expect(strip.querySelector('svg')?.innerHTML).toBeDefined();
-      expect(strip.querySelector('svg')?.innerHTML).not.toBe(finished);
+      const wanted = render(<Icon name={icon} />).container.querySelector('svg');
+      expect(wanted).not.toBeNull();
+      expect(mark?.innerHTML).toBe(wanted?.innerHTML);
     });
 
     it('says that live updates are interrupted, above the button', async () => {

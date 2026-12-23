@@ -105,6 +105,13 @@ describe('asking the server for the status of a song', () => {
     expect(report).toEqual(READY_REPORT);
   });
 
+  it('reads a track that is still on its way as pending', async () => {
+    const body = trackStatusFactory.build({ acquisition_status: 'pending' });
+    const wire = scriptedFetch([jsonReply(OK, body)]);
+
+    expect(await portOver(wire.fetch).status('track-1')).toEqual({ status: 'pending' });
+  });
+
   it('reads a failed track with its reason and no timings', async () => {
     const body = trackStatusFactory.build({
       acquisition_status: 'failed',

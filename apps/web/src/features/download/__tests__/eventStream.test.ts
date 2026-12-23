@@ -92,6 +92,21 @@ describe('keeping the stream of download events open', () => {
       }
     });
 
+    it('is tried again up to a quarter later, so that not every app comes back at once', async () => {
+      const LATEST_FIRST_WAIT_MS = 1_250;
+      const harness = connected([], LIVE);
+      const { requests } = harness.wire;
+      harness.chance.value = 1;
+      await ended(harness);
+      const sent = requests.length;
+
+      await pass(harness, LATEST_FIRST_WAIT_MS - 1);
+      expect(requests).toHaveLength(sent);
+      await pass(harness, 1);
+
+      expect(requests).toHaveLength(sent + 1);
+    });
+
     it('is tried again after 1 s once bytes have come, however often it failed before', async () => {
       const harness = connected([], LOST, LIVE, LIVE);
       const { requests } = harness.wire;

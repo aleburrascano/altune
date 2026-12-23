@@ -58,6 +58,7 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
   const script = fakeAcquisition(...outcomes);
   const reporting: Reporting = { isBroken: false };
   const frames: string[] = [];
+  const chance = { value: 0 };
   const refreshes = { count: 0, fail: false, frames, claim: new Set<string>() };
   const service = createDownloadsService({
     opener: wire.opener,
@@ -71,7 +72,7 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
         logged.push({ message, details });
       },
     },
-    random: () => 0,
+    random: () => chance.value,
     onLibraryFrame: (frame) => {
       if (refreshes.fail) throw new Error('taking the library frame broke');
       refreshes.frames.push(frame.event);
@@ -97,6 +98,7 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
     wire,
     script,
     refreshes,
+    chance,
     reporting,
     stop,
     receive,
