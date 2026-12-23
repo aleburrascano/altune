@@ -1,16 +1,17 @@
-import { createDownloadsService } from '@features/download';
+import type { Connected } from '@features/download/__tests__/connectedDownloads';
+import {
+  connected,
+  PENDING_REPORT,
+  phases,
+  READY_REPORT,
+  reasons,
+} from '@features/download/__tests__/connectedDownloads';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import { ApiError } from '@shared/failure';
 import { beginRetryTapped, holdSaveRequested, holdStarted } from '@shared/telemetry';
-import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
-import {
-  fakeAcquisition,
-  fakeOpener,
-  fakeScheduler,
-  MISSING_TRACK,
-  sseText,
-} from '@testing/downloadFakes';
+import type { OpenStep, RetryAnswer } from '@testing/downloadFakes';
+import { MISSING_TRACK, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -22,7 +23,6 @@ import {
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { recordingTelemetry } from '@testing/telemetryFakes';
 import { describe, expect, it } from 'vitest';
 
 const DWELL_MS = 500;
@@ -36,80 +36,6 @@ const ONE_CALL = 1;
 const SERVER_ERROR = 500;
 const NO_CALLS = 0;
 const FIRST_AND_SECOND = 2;
-
-const READY_REPORT: TrackStatusReport = {
-  status: 'ready',
-  failureReason: null,
-  facts: {
-    queueWaitMs: 11,
-    searchMs: 12,
-    selectMs: 13,
-    downloadMs: 14,
-    verifyMs: 15,
-    tagMs: 16,
-    storeMs: 17,
-    updateTrackMs: 18,
-  },
-};
-
-interface Logged {
-  readonly message: string;
-  readonly details: readonly unknown[];
-}
-
-function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly OpenStep[]) {
-  const clock = fakeScheduler();
-  const wire = fakeOpener({ kind: 'live' }, ...steps);
-  const recorded = recordingTelemetry();
-  const warnings: string[] = [];
-  const logged: Logged[] = [];
-  const script = fakeAcquisition(...outcomes);
-  const frames: string[] = [];
-  const refreshes = { count: 0, fail: false, frames, claim: new Set<string>() };
-  const service = createDownloadsService({
-    opener: wire.opener,
-    scheduler: clock.scheduler,
-    acquisition: script.port,
-    telemetry: recorded.telemetry,
-    log: {
-      warn: (message, ...details) => {
-        warnings.push(message);
-        logged.push({ message, details });
-      },
-    },
-    random: () => 0,
-    onLibraryFrame: (frame) => {
-      refreshes.frames.push(frame.event);
-      return refreshes.claim.has(frame.event);
-    },
-    onLibraryChanged: () => {
-      refreshes.count += 1;
-      if (refreshes.fail) throw new Error('library refresh broke');
-    },
-  });
-  const stop = service.connect();
-  async function receive(...frames: readonly WireFrame[]) {
-    await flushPromises();
-    wire.streams.at(-1)?.push(frames.map(sseText).join(''));
-    await flushPromises();
-  }
-  function about(trackId: string): readonly Logged[] {
-    return logged.filter(({ message }) => message.includes(trackId));
-  }
-  return { service, clock, wire, script, refreshes, stop, receive, recorded, warnings, about };
-}
-
-function phases(service: ReturnType<typeof connected>['service']): Record<string, string> {
-  return Object.fromEntries(service.getState().items.map((item) => [item.trackId, item.phase]));
-}
-
-function reasons(service: ReturnType<typeof connected>['service']): Record<string, string> {
-  const found: Record<string, string> = {};
-  for (const { trackId, failure } of service.getState().items) {
-    if (failure?.kind === 'download') found[trackId] = failure.reason;
-  }
-  return found;
-}
 
 describe('DownloadsService events', () => {
   it('follows a track from start to progress to completion and then lets it go', async () => {
@@ -489,8 +415,6 @@ describe('DownloadsService sign-out', () => {
     expect(phases(service)).toEqual({ 'track-1': 'finding' });
   });
 });
-
-const PENDING_REPORT: TrackStatusReport = { status: 'pending', failureReason: null, facts: null };
 
 describe('DownloadsService and a quiet or cut stream', () => {
   const SILENCE_MS = 60_000;
@@ -901,7 +825,7 @@ describe('DownloadsService telemetry', () => {
     });
   });
 
-  function sourcesOf(recorded: ReturnType<typeof connected>['recorded']): unknown[] {
+  function sourcesOf(recorded: Connected['recorded']): unknown[] {
     return recorded.events
       .filter((event) => event.type === 'server_state_changed')
       .map((event) => event.payload?.source);
@@ -976,12 +900,12 @@ describe('DownloadsService telemetry', () => {
     });
   });
 
-  function tapRetry(recorded: ReturnType<typeof connected>['recorded']): void {
+  function tapRetry(recorded: Connected['recorded']): void {
     const { telemetry } = recorded;
     telemetry.record(holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), 'track-1'));
   }
 
-  function finishesOf(recorded: ReturnType<typeof connected>['recorded']) {
+  function finishesOf(recorded: Connected['recorded']) {
     return recorded.events.filter((event) => event.type === 'acquire_finished');
   }
 
