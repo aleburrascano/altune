@@ -306,11 +306,38 @@ describe('nextLifecycle: sign-out and bounds', () => {
     expect(step?.commands).toEqual([{ kind: 'clearAll' }]);
   });
 
+  const COMPLETIONS = Array.from(
+    { length: 300 },
+    (_unused, index): CaseEvent => ({ type: 'completed', trackId: `t${String(index)}` }),
+  );
+
+  it('lists at most 256 finished songs, and the oldest leaves with its timer', () => {
+    const full = COMPLETIONS.slice(0, STATUS_LIMIT).reduce(apply, EMPTY_CASE);
+
+    const oneMore: CaseEvent = { type: 'completed', trackId: 'one-more' };
+
+    const { entries } = apply(full, oneMore);
+
+    expect(Object.keys(entries)).toHaveLength(STATUS_LIMIT);
+    expect(entries).not.toHaveProperty('t0');
+    expect(entries).toHaveProperty('one-more');
+    expect(stepCase(full, oneMore)?.commands).toContainEqual({ kind: 'clear', trackId: 't0' });
+  });
+
+  it('keeps every running and failed song listed, however many finish after it', () => {
+    const waiting: readonly CaseEvent[] = [
+      { type: 'started', trackId: 'running', meta: META },
+      { type: 'failed', trackId: 'failed' },
+    ];
+
+    const { entries } = [...waiting, ...COMPLETIONS].reduce(apply, EMPTY_CASE);
+
+    expect(entries.running?.phase).toBe('finding');
+    expect(entries.failed?.phase).toBe('failed');
+  });
+
   it('remembers at most 256 statuses, dropping the oldest', () => {
-    const state = Array.from({ length: 300 }, (_unused, index) => `t${String(index)}`).reduce(
-      (current, trackId) => apply(current, { type: 'completed', trackId }),
-      EMPTY_CASE,
-    );
+    const state = COMPLETIONS.reduce(apply, EMPTY_CASE);
 
     expect(Object.keys(state.statuses)).toHaveLength(STATUS_LIMIT);
     expect(state.statuses.t0).toBeUndefined();
