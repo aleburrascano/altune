@@ -1,13 +1,23 @@
-import { sharedState } from '@features/download/__tests__/sharedCases';
+import {
+  eventOf,
+  lifecycleEventOf,
+  namedCases,
+  sharedState,
+} from '@features/download/__tests__/sharedCases';
 import { errorReasonOf } from '@features/download/core/errorReason';
+import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
+import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
+import type { RetryRefusal } from '@features/download/core/retry';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import {
   cardRows,
   errorText,
+  offersRetry,
   shownDownloads,
   shownState,
 } from '@features/download/core/shownDownloads';
+import { listOf } from '@shared/apiClient';
 import { describe, expect, it } from 'vitest';
 
 const CARD_ROWS = 3;
@@ -70,6 +80,49 @@ describe('the notice that updates are interrupted', () => {
     ['does not show with no song at all', [], true, false],
   ])('%s', (_what, phases, isCutOff, isInterrupted) => {
     expect(shownState(shownIn(...phases), isCutOff, 0).interrupted).toBe(isInterrupted);
+  });
+});
+
+describe('whether a failed song offers Retry: the cases shared with the Swift app', () => {
+  const REFUSALS = [
+    'already-running',
+    'not-failed',
+    'cooling-down',
+    'rate-limited',
+    'paused',
+    'unavailable',
+    'not-found',
+    'signed-out',
+    'offline',
+    'timeout',
+    'server',
+    'unknown',
+  ] as const satisfies readonly RetryRefusal[];
+  const cases = namedCases('refusal.json', {
+    shapes: [['name', 'refusal', 'events', 'offersRetry']],
+  });
+
+  function apply(state: LifecycleState, event: LifecycleEvent): LifecycleState {
+    return nextLifecycle(state, event)?.state ?? state;
+  }
+
+  it('has a case for every refusal', () => {
+    expect(new Set(cases.map(([, test]) => test.refusal))).toEqual(new Set(REFUSALS));
+  });
+
+  it.each(cases)('%s', (_name, test) => {
+    const trackId = 't1';
+    const refusal = REFUSALS.find((known) => known === test.refusal) ?? 'unknown';
+    const refused: readonly LifecycleEvent[] = [
+      { type: 'failed', trackId, reason: 'unknown' },
+      { type: 'retrySent', trackId },
+      { type: 'retryRefused', trackId, refusal },
+    ];
+    const later = listOf(test.events, 'events', eventOf).map(lifecycleEventOf);
+
+    const state = [...refused, ...later].reduce(apply, EMPTY_LIFECYCLE);
+
+    expect(shownDownloads(state).map(offersRetry)).toEqual([test.offersRetry]);
   });
 });
 

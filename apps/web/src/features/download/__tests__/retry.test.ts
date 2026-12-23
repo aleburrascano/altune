@@ -191,7 +191,7 @@ describe('why a retry was refused, in words', () => {
     ['rate-limited', 'Too many retries just now. Wait a moment, then retry.'],
     ['paused', 'Downloads are paused right now. Retry later.'],
     ['unavailable', 'The service is unavailable right now. Retry in a moment.'],
-    ['not-found', 'This song is no longer in your library.'],
+    ['not-found', 'This song is no longer in your library. Save it again to get it.'],
     ['signed-out', 'Your session has ended. Sign in again, then retry.'],
     [
       'offline',

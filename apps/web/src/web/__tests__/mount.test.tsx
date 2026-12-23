@@ -4,9 +4,11 @@ import {
   acquisitionStartedFrameFactory,
   discoverySearchResponseFactory,
   errorBodyFactory,
+  favoritesResponseFactory,
   listTracksResponseFactory,
   problemFactory,
   resultSectionFactory,
+  searchHistoryResponseFactory,
   searchResultFactory,
   tokenBodyFactory,
   trackDtoFactory,
@@ -25,6 +27,7 @@ const STATUS_BAD_REQUEST = 400;
 const NOT_FOUND = 404;
 const UNAVAILABLE = 503;
 const TITLE = 'First Light';
+const ANY_RETRY = /^Retry/;
 const RETRY_PATH = '/v1/tracks/track-1/retry';
 
 function containerInDocument(): HTMLElement {
@@ -62,28 +65,32 @@ describe('mount', () => {
 });
 
 const FAILED_SONG = trackDtoFactory.build({ acquisition_status: 'failed', title: TITLE });
+const ONE_FAILED_SONG = listTracksResponseFactory.build({ items: [FAILED_SONG], total: 1 });
 const FAILED_HIT = searchResultFactory.build({
   title: TITLE,
   extras: { owned_track_id: 'track-1', owned_acquisition_status: 'failed' },
 });
+const UNSAVED_HIT = searchResultFactory.build({ title: TITLE });
 
-function replyFor(path: string): Response {
+function replyFor(path: string, isSaved: boolean): Response {
+  const hit = isSaved ? FAILED_HIT : UNSAVED_HIT;
   switch (path) {
     case '/auth/v1/token':
       return jsonReply(STATUS_OK, tokenBodyFactory.build());
     case '/v1/tracks':
-      return jsonReply(
-        STATUS_OK,
-        listTracksResponseFactory.build({ items: [FAILED_SONG], total: 1 }),
-      );
+      return jsonReply(STATUS_OK, isSaved ? ONE_FAILED_SONG : listTracksResponseFactory.build());
     case '/v1/playlists':
       return jsonReply(STATUS_OK, listTracksResponseFactory.build());
+    case '/v1/discovery/favorites':
+      return jsonReply(STATUS_OK, favoritesResponseFactory.build());
+    case '/v1/discovery/search-history':
+      return jsonReply(STATUS_OK, searchHistoryResponseFactory.build());
     case '/v1/discovery/search':
       return jsonReply(
         STATUS_OK,
         discoverySearchResponseFactory.build({
-          results: [FAILED_HIT],
-          sections: [resultSectionFactory.build({ items: [FAILED_HIT] })],
+          results: [hit],
+          sections: [resultSectionFactory.build({ items: [hit] })],
           total: 1,
         }),
       );
@@ -97,6 +104,7 @@ function openAt(path: string) {
   const answer = deferred<Response>();
   const encoder = new TextEncoder();
   let events: ReadableStreamDefaultController<Uint8Array> | null = null;
+  let isSaved = true;
 
   function stream(): Response {
     const body = new ReadableStream<Uint8Array>({
@@ -118,7 +126,7 @@ function openAt(path: string) {
     fetch: (url) => {
       const { pathname } = new URL(url);
       if (pathname === '/v1/events') return Promise.resolve(stream());
-      if (pathname !== RETRY_PATH) return Promise.resolve(replyFor(pathname));
+      if (pathname !== RETRY_PATH) return Promise.resolve(replyFor(pathname, isSaved));
       retries.push(pathname);
       return answer.promise;
     },
@@ -128,6 +136,11 @@ function openAt(path: string) {
     retries,
     answer,
     user: userEvent.setup(),
+    songWasDeleted: () => {
+      isSaved = false;
+      const gone = problemFactory.build({ status: NOT_FOUND, code: 'catalog.track_not_found' });
+      answer.resolve(jsonReply(NOT_FOUND, gone));
+    },
     downloadFails: async () => {
       await screen.findByRole('complementary', { name: 'Main' });
       await waitFor(() => {
@@ -239,4 +252,32 @@ describe('a retry, wherever it is tapped', () => {
     expect(await screen.findByText(`${TITLE}: ${words}`)).toBeInTheDocument();
     expect(await within(downloads).findByText(words)).toBeInTheDocument();
   });
+
+  it.each([
+    ['the library', retryInLibrary, 'No songs yet'],
+    [
+      'the search results',
+      async (app: App) => {
+        await searchForSong(app);
+        await retryInSearch(app);
+      },
+      'Save',
+    ],
+  ])(
+    'leaves no Retry in %s or the downloads for a song that is gone',
+    async (_place, retry, after) => {
+      const words = 'This song is no longer in your library. Save it again to get it.';
+      const app = openAt('/library?view=tracks');
+      await app.downloadFails();
+      const downloads = await findDownloads();
+
+      await retry(app);
+      app.songWasDeleted();
+
+      expect(await screen.findByText(`${TITLE}: ${words}`)).toBeInTheDocument();
+      expect(await within(downloads).findByText(words)).toBeInTheDocument();
+      expect(await within(screen.getByRole('main')).findByText(after)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: ANY_RETRY })).not.toBeInTheDocument();
+    },
+  );
 });

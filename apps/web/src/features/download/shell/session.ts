@@ -56,7 +56,7 @@ export function createSession(deps: SessionDeps): Session {
   const retries = createRetries({
     ...deps,
     isOver,
-    onAccepted: refreshLibrary,
+    refreshLibrary,
   });
 
   function isOver(): boolean {

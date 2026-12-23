@@ -8,24 +8,25 @@ struct DownloadsServiceLateReplyTests {
     private let opener = FakeOpener()
     private let clock = ManualScheduler()
     private let acquisition = FakeAcquisition()
+    private let libraryRefreshes = Recorder<Int>()
     private let service: DownloadsService
 
     init() {
+        let libraryRefreshes = libraryRefreshes
         service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
                     opener: opener, scheduler: clock, random: { 0 },
                     now: { Date(timeIntervalSince1970: 0) }),
                 acquisition: acquisition,
-                onLibraryChanged: {},
+                onLibraryChanged: { libraryRefreshes.add(1) },
                 onAudioReplaced: { _ in }
             )
         )
     }
 
-    private var phase: Phase? {
-        service.store.state.lifecycle.entries["t1"]?.phase
-    }
+    private var entry: DownloadEntry? { service.store.state.lifecycle.entries["t1"] }
+    private var phase: Phase? { entry?.phase }
 
     private func failed() async {
         service.connect()
@@ -88,6 +89,42 @@ struct DownloadsServiceLateReplyTests {
 
         #expect(await outcome.value == answer)
         #expect(phase == nil)
+        service.disconnect()
+    }
+
+    @Test("a refusal stays with its row until the song fails again")
+    func refusalUntilNextFailure() async {
+        await failed()
+        let outcome = Task { await service.retry(trackID: "t1") }
+        await eventually { acquisition.isWaiting }
+        acquisition.answer(.refused(.notFound))
+        _ = await outcome.value
+        #expect(entry?.refusal == .notFound)
+        #expect(entry?.offersRetry == false)
+
+        opener.push(
+            frameText(id: "2", event: "track_acquisition_failed", json: #"{"track_id":"t1"}"#))
+        await eventually { entry?.refusal == nil }
+
+        #expect(entry?.offersRetry == true)
+        service.disconnect()
+    }
+
+    @Test(
+        "the library is read again after a refusal only when the song is no longer in it",
+        arguments: [(RetryRefusal.notFound, 1), (.paused, 0)])
+    func libraryAfterRefusal(refusal: RetryRefusal, reads: Int) async {
+        await failed()
+        clock.advance(300)
+        let before = libraryRefreshes.values.count
+        let outcome = Task { await service.retry(trackID: "t1") }
+        await eventually { acquisition.isWaiting }
+
+        acquisition.answer(.refused(refusal))
+        _ = await outcome.value
+        clock.advance(300)
+
+        #expect(libraryRefreshes.values.count - before == reads)
         service.disconnect()
     }
 

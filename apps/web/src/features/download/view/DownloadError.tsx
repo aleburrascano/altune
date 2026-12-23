@@ -1,5 +1,5 @@
 import type { ShownDownload, ShownError } from '@features/download/core/shownDownloads';
-import { errorText, showsReason } from '@features/download/core/shownDownloads';
+import { errorText, offersRetry, showsReason } from '@features/download/core/shownDownloads';
 import { DismissButton } from '@features/download/view/DismissButton';
 import { RefusalWords } from '@features/download/view/RefusalWords';
 import { RetryButton } from '@features/download/view/RetryButton';
@@ -18,7 +18,7 @@ export function DownloadError({ item, error, focusHome }: DownloadErrorProps) {
     <>
       {showsReason(item) && <p className="dl-reason">{errorText(error)}</p>}
       <div ref={controls} className="hit-controls">
-        {error.kind === 'download' && <RetryButton item={item} />}
+        {offersRetry(item) && <RetryButton item={item} />}
         <DismissButton item={item} />
         {refusal !== null && <RefusalWords refusal={refusal} />}
       </div>

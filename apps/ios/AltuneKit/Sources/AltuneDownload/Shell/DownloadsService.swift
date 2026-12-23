@@ -102,8 +102,9 @@ public final class DownloadsService {
         case .started:
             store.send(.retried(trackID: trackID))
             refreshLibrary()
-        case .refused:
-            store.send(.retryRefused(trackID: trackID))
+        case .refused(let refusal):
+            store.send(.retryRefused(trackID: trackID, refusal: refusal))
+            if refusal.isSongGone { refreshLibrary() }
         }
         return outcome
     }

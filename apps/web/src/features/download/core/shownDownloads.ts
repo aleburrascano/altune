@@ -4,6 +4,7 @@ import { rowsOf } from '@features/download/core/lifecycle';
 import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { isRunning } from '@features/download/core/phase';
 import type { RowRefusal } from '@features/download/core/retry';
+import { isSongGone } from '@features/download/core/retry';
 import { strings } from '@generated/strings';
 
 const MAX_CARD_ROWS = 3;
@@ -95,6 +96,11 @@ export function cardRows(items: readonly ShownDownload[]): readonly ShownDownloa
 
 export function offersClearFailed(items: readonly ShownDownload[]): boolean {
   return items.filter(({ phase }) => phase === 'failed').length >= CLEAR_FAILED_FROM;
+}
+
+export function offersRetry({ error }: Pick<ShownDownload, 'error'>): boolean {
+  if (error?.kind !== 'download') return false;
+  return error.refusal === null || !isSongGone(error.refusal);
 }
 
 export function showsReason({ phase, error }: Pick<ShownDownload, 'phase' | 'error'>): boolean {

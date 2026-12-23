@@ -5,12 +5,12 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {
-    @Test("the download case directory holds the five case files")
+    @Test("the download case directory holds the six case files")
     func files() throws {
         #expect(
             try TestCases.jsonPaths(in: "download") == [
                 "download/bar-display.json", "download/frames.json", "download/lifecycle.json",
-                "download/signals.json", "download/stream.json",
+                "download/refusal.json", "download/signals.json", "download/stream.json",
             ])
     }
 
@@ -36,6 +36,25 @@ struct SharedCasesTests {
         }
     }
 
+    @Test("every shared refusal case offers Retry the same, and every refusal has one")
+    func refusal() throws {
+        let file = try TestCases.decode(CaseFile<RefusalCase>.self, at: "download/refusal.json")
+        for test in file.cases {
+            let refused: [LifecycleEvent] = [
+                .failed(trackID: "t1"),
+                .retrySent(trackID: "t1"),
+                .retryRefused(trackID: "t1", refusal: test.parsedRefusal),
+            ]
+            let state = (refused + test.events.map(\.parsed)).reduce(LifecycleState.empty) {
+                Lifecycle.next($0, $1)?.state ?? $0
+            }
+            #expect(state.items.map(\.offersRetry) == [test.offersRetry], "\(test.name)")
+        }
+        for refusal in RetryRefusal.allCases {
+            #expect(file.cases.contains { $0.parsedRefusal == refusal })
+        }
+    }
+
     private func check(_ test: LifecycleCase) throws {
         var state = test.state?.parsed ?? .empty
         var commands: [TimerCommand]? = []
@@ -53,7 +72,7 @@ struct SharedCasesTests {
         }
         if let expected = expect.state {
             let want = expected.parsed
-            #expect(state.entries == want.entries, "\(test.name)")
+            #expect(state.entries.mapValues(\.withoutRefusal) == want.entries, "\(test.name)")
             #expect(state.statuses == want.statuses, "\(test.name)")
             #expect(commands == expect.commands?.map(\.parsed), "\(test.name)")
         }

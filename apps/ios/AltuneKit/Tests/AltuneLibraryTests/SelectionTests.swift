@@ -250,6 +250,28 @@ struct SelectionTests {
         #expect(
             actions.failure == "Couldn't retry Song b. That is not allowed right now. Try again.")
         #expect(retried.value == ["a"])
+
+        await rig.library.onRetry { _ in .failure(.refused(.notFound)) }
+        await actions.retry(Fixture.track("c", status: .failed))
+        #expect(
+            actions.failure
+                == "Song c: This song is no longer in your library. Save it again to get it.")
+        #expect(retried.value == ["c"])
+    }
+
+    @Test("a retry of a song that is no longer in the library takes it off the list")
+    func retryGone() async throws {
+        await rig.library.onTracks { _, _ in
+            .success(Fixture.page([Fixture.track("a", status: .failed)]))
+        }
+        await rig.library.onRetry { _ in .failure(.refused(.notFound)) }
+        let tracks = rig.feature.makeTrackList(scope: .album(identityKey: "i1"))
+        await tracks.load()
+        await rig.library.onTracks { _, _ in .success(Fixture.page([])) }
+
+        await tracks.actions.retry(Fixture.track("a", status: .failed))
+
+        #expect(tracks.list.items.isEmpty)
     }
 }
 

@@ -94,7 +94,7 @@ export interface PlaybackPort {
 
 export type RetryAnswer =
   | { readonly kind: 'started' }
-  | { readonly kind: 'refused'; readonly why: string };
+  | { readonly kind: 'refused'; readonly why: string; readonly isGone: boolean };
 
 export interface DownloadsPort {
   retry(trackId: string): Promise<RetryAnswer>;

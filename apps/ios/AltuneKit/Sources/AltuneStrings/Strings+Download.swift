@@ -148,6 +148,7 @@ extension Strings.Download.Retry {
     public enum AlreadyRunning {}
     public enum CoolingDown {}
     public enum Gone {}
+    public enum Named {}
     public enum NotFailed {}
     public enum Offline {}
     public enum Paused {}
@@ -174,7 +175,13 @@ extension Strings.Download.Retry.CoolingDown {
 }
 
 extension Strings.Download.Retry.Gone {
-    public static let failed = "This song is no longer in your library."
+    public static let failed = "This song is no longer in your library. Save it again to get it."
+}
+
+extension Strings.Download.Retry.Named {
+    public static func failed(title: String, reason: String) -> String {
+        "\(title): \(reason)"
+    }
 }
 
 extension Strings.Download.Retry.NotFailed {

@@ -3,6 +3,7 @@ import {
   createDownloadsService,
   createHttpAcquisitionPort,
   createHttpStreamOpener,
+  isSongGone,
   refusalWords,
 } from '@features/download';
 import type { LibraryPorts } from '@features/library';
@@ -51,7 +52,8 @@ export function createRetryPort(
     retry: async (trackId) => {
       const outcome = await downloads.retry(trackId);
       if (outcome.kind === 'started') return outcome;
-      return { kind: 'refused', why: refusalWords(outcome.refusal) };
+      const { refusal } = outcome;
+      return { kind: 'refused', why: refusalWords(refusal), isGone: isSongGone(refusal) };
     },
   };
 }

@@ -201,7 +201,12 @@ describe('a retry that is refused', () => {
             Promise.resolve(trackPageOf([trackOf({ title: 'Broken', status: 'failed' })])),
         },
         downloads: {
-          retry: () => Promise.resolve({ kind: 'refused', why: 'Downloads are paused right now.' }),
+          retry: () =>
+            Promise.resolve({
+              kind: 'refused',
+              why: 'Downloads are paused right now.',
+              isGone: false,
+            }),
         },
       }),
       TRACKS,
@@ -244,9 +249,9 @@ describe('a retry that is refused', () => {
     await chooseRowAction(user, 'Alpha', 'Retry download');
     await chooseRowAction(user, 'Beta', 'Retry download');
 
-    answers.a.resolve({ kind: 'refused', why: 'Paused.' });
+    answers.a.resolve({ kind: 'refused', why: 'Paused.', isGone: false });
     expect(await screen.findByText('Alpha: Paused.')).toBeInTheDocument();
-    answers.b.resolve({ kind: 'refused', why: 'Too many retries.' });
+    answers.b.resolve({ kind: 'refused', why: 'Too many retries.', isGone: false });
     expect(await screen.findByText('Beta: Too many retries.')).toBeInTheDocument();
     expect(screen.getByText('Alpha: Paused.')).toBeInTheDocument();
 
@@ -257,5 +262,33 @@ describe('a retry that is refused', () => {
     });
     expect(screen.getByText('Beta: Too many retries.')).toBeInTheDocument();
     expect(taps).toEqual(['a', 'b', 'a']);
+  });
+
+  it('takes Retry away from a song that is no longer in the library, before the list is read again too', async () => {
+    const why = 'This song is no longer in your library. Save it again to get it.';
+    const nextRead = deferred<ReturnType<typeof trackPageOf>>();
+    const reads = [
+      Promise.resolve(trackPageOf([trackOf({ title: 'Broken', status: 'failed' })])),
+      nextRead.promise,
+    ];
+    const user = renderLibrary(
+      portsWith({
+        library: { tracks: () => reads.shift() ?? nextRead.promise },
+        downloads: { retry: () => Promise.resolve({ kind: 'refused', why, isGone: true }) },
+      }),
+      TRACKS,
+    );
+
+    await chooseRowAction(user, 'Broken', 'Retry download');
+
+    expect(await screen.findByText(`Broken: ${why}`)).toBeInTheDocument();
+    await openRowMenu(user, 'Broken');
+    expect(screen.queryByRole('button', { name: 'Retry download' })).not.toBeInTheDocument();
+    nextRead.resolve(trackPageOf([]));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Broken')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(`Broken: ${why}`)).toBeInTheDocument();
   });
 });

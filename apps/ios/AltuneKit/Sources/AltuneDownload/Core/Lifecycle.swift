@@ -21,12 +21,24 @@ public struct DownloadEntry: Equatable, Sendable {
     public let phase: Phase
     public let title: String?
     public let artist: String?
+    public let refusal: RetryRefusal?
 
-    public init(trackID: String, phase: Phase, title: String?, artist: String?) {
+    public init(
+        trackID: String,
+        phase: Phase,
+        title: String?,
+        artist: String?,
+        refusal: RetryRefusal? = nil
+    ) {
         self.trackID = trackID
         self.phase = phase
         self.title = title
         self.artist = artist
+        self.refusal = refusal
+    }
+
+    public var offersRetry: Bool {
+        phase.isFailed && refusal?.isSongGone != true
     }
 }
 
@@ -44,7 +56,7 @@ public enum LifecycleEvent: Equatable, Sendable {
     case deleted(trackID: String)
     case retrySent(trackID: String)
     case retried(trackID: String)
-    case retryRefused(trackID: String)
+    case retryRefused(trackID: String, refusal: RetryRefusal)
     case dismissed(trackID: String)
     case failedCleared
     case timer(trackID: String, kind: TimerKind)
@@ -152,7 +164,7 @@ public enum Lifecycle {
         switch event {
         case .retrySent(let trackID): retrySent(state, trackID)
         case .retried(let trackID): retried(state, trackID)
-        case .retryRefused(let trackID): refused(state, trackID)
+        case .retryRefused(let trackID, let refusal): refused(state, trackID, refusal)
         default: nil
         }
     }
@@ -183,9 +195,11 @@ public enum Lifecycle {
         return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
     }
 
-    private static func refused(_ state: LifecycleState, _ trackID: String) -> LifecycleStep? {
+    private static func refused(
+        _ state: LifecycleState, _ trackID: String, _ refusal: RetryRefusal
+    ) -> LifecycleStep? {
         guard state.entries[trackID]?.phase == .retrying else { return nil }
-        return listedAsFailed(state, trackID, status: nil)
+        return listedAsFailed(state, trackID, status: nil, refusal: refusal)
     }
 
     private static func started(
@@ -228,9 +242,12 @@ public enum Lifecycle {
     }
 
     private static func listedAsFailed(
-        _ state: LifecycleState, _ trackID: String, status: TrackStatus?
+        _ state: LifecycleState,
+        _ trackID: String,
+        status: TrackStatus?,
+        refusal: RetryRefusal? = nil
     ) -> LifecycleStep {
-        let next = upsert(state, trackID, .failed, .none, status: status)
+        let next = upsert(state, trackID, .failed, .none, status: status, refusal: refusal)
         let others = next.failedIDs.filter { $0 != trackID }
         let surplus = max(others.count + 1 - LifecycleState.failedLimit, 0)
         let kept = removed(next, Array(others.prefix(surplus)))
@@ -264,7 +281,8 @@ public enum Lifecycle {
         _ trackID: String,
         _ phase: Phase,
         _ meta: Meta,
-        status: TrackStatus?
+        status: TrackStatus?,
+        refusal: RetryRefusal? = nil
     ) -> LifecycleState {
         let prior = state.entries[trackID]
         var next = state
@@ -273,7 +291,8 @@ public enum Lifecycle {
                 trackID: trackID,
                 phase: phase,
                 title: meta.title ?? prior?.title,
-                artist: meta.artist ?? prior?.artist
+                artist: meta.artist ?? prior?.artist,
+                refusal: refusal
             ),
             for: trackID
         )

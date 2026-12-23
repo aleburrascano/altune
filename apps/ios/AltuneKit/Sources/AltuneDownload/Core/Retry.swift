@@ -66,6 +66,8 @@ extension RetryRefusal {
         }
     }
 
+    public var isSongGone: Bool { self == .notFound }
+
     public var message: String {
         switch self {
         case .alreadyRunning: Strings.Download.Retry.AlreadyRunning.failed

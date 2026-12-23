@@ -994,7 +994,7 @@ export const strings = {
       },
       failed: (a: DownloadRetryFailedArgs) => `Couldn't retry the download. ${a.reason} Try again.`,
       gone: {
-        failed: 'This song is no longer in your library.',
+        failed: 'This song is no longer in your library. Save it again to get it.',
       },
       label: (a: DownloadRetryLabelArgs) => `Retry downloading ${a.title}`,
       named: {
