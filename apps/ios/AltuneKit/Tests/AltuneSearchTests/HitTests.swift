@@ -85,3 +85,20 @@ struct HitTests {
         #expect(failed.saveFailure(.cancelled) == nil)
     }
 }
+
+@Suite("A detail page polls while its hit or a row is being found", .timeLimit(.minutes(1)))
+struct HitPollingTests {
+    private let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
+
+    @Test("the page polls while the hit or a row is acquiring")
+    func polls() {
+        #expect([Hit].keepsPolling(hit: pending, rows: nil))
+        #expect([Hit].keepsPolling(hit: nil, rows: [Fixture.track("t2"), pending]))
+    }
+
+    @Test("the page stops when nothing is acquiring")
+    func stops() {
+        #expect(![Hit].keepsPolling(hit: Fixture.track("t1"), rows: [Fixture.track("t2")]))
+        #expect(![Hit].keepsPolling(hit: nil, rows: nil))
+    }
+}

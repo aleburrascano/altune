@@ -80,6 +80,6 @@ final class DetailFrame {
     }
 
     private func isAcquiring(_ listed: [Hit]?) -> Bool {
-        DetailPolling.keepsPolling(hit: resolution.hit, rows: listed)
+        [Hit].keepsPolling(hit: resolution.hit, rows: listed)
     }
 }

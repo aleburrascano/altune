@@ -97,6 +97,10 @@ extension Sequence where Element == Hit {
         contains { $0.isAcquiring }
     }
 
+    package static func keepsPolling(hit: Hit?, rows: [Hit]?) -> Bool {
+        (hit.map { [$0] } ?? []).anyAcquiring || (rows ?? []).anyAcquiring
+    }
+
     var playableTracks: [PlayTrack] {
         compactMap(\.playableTrack)
     }
