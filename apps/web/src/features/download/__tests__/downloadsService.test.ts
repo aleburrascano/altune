@@ -1098,6 +1098,17 @@ describe('following the downloads of the person who is signed in', () => {
   });
 
   describe('what goes wrong is logged', () => {
+    it('names the song whose usage cannot be reported, and loses no news of it', async () => {
+      const { service, receive, reporting, script, warnings } = connected();
+      reporting.isBroken = true;
+
+      await receive(acquisitionStartedFrameFactory.build());
+
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
+      expect(script.statusAsked).toEqual([]);
+      expect(warnings).toEqual(['[download] reporting the usage of track track-1 failed']);
+    });
+
     it('logs a retry that breaks on a bug once, and answers with a refusal the screen can word', async () => {
       const bug = new RangeError('a bug in the client');
       const { service, receive, about } = connected([bug]);

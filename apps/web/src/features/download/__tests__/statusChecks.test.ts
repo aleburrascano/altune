@@ -409,6 +409,45 @@ describe('asking the server what became of a song', () => {
     });
   });
 
+  describe('a song that is ready while the stream is down', () => {
+    async function readyWhileDown(): Promise<Connected> {
+      const harness = connected();
+      await harness.receive(acquisitionStartedFrameFactory.build());
+      await pass(harness, REFRESH_MS);
+      harness.wire.streams.at(-1)?.end();
+      await flushPromises();
+      harness.refreshes.count = 0;
+      harness.script.reports.push(READY_REPORT, READY_REPORT);
+      return harness;
+    }
+
+    it('is finished, asked about once and reloads the library, also when reporting usage breaks', async () => {
+      const harness = await readyWhileDown();
+      harness.reporting.isBroken = true;
+
+      await pass(harness, ROUND_MS);
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
+      await pass(harness, ROUND_MS);
+
+      expect(harness.script.statusAsked).toEqual(['track-1']);
+      expect(harness.refreshes.count).toBe(ONE_CALL);
+    });
+
+    it('reloads the library also when the screen breaks as the answer is taken in', async () => {
+      const harness = await readyWhileDown();
+      const leave = harness.service.subscribe(() => {
+        if (phases(harness.service)['track-1'] !== 'finishing') return;
+        leave();
+        throw new Error('the screen broke');
+      });
+
+      await pass(harness, ROUND_MS);
+      await pass(harness, REFRESH_MS);
+
+      expect(harness.refreshes.count).toBe(ONE_CALL);
+    });
+  });
+
   describe('a retry that waits while events are lost or the stream is down', () => {
     const FAILED = [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()];
 

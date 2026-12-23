@@ -1,6 +1,7 @@
 import type { LifecycleEvent } from '@features/download/core/lifecycle';
 import { rowOf } from '@features/download/core/lifecycle';
 import { shownPhase } from '@features/download/core/shownDownloads';
+import { changesLibrary } from '@features/download/core/signals';
 import type { EndEvent, TrackStatusReport } from '@features/download/core/statusReport';
 import {
   announcedEnd,
@@ -22,25 +23,27 @@ export interface TrackChangesDeps {
   readonly store: DownloadsStore;
   readonly reporter: AcquisitionReporter;
   readonly askFirst: (question: StatusQuestion) => void;
+  readonly refreshLibrary: () => void;
   readonly log: DownloadLog;
 }
 
 export interface TrackChanges {
-  live(event: LifecycleEvent): void;
-  checked(trackId: string, report: TrackStatusReport): boolean;
+  readonly live: (event: LifecycleEvent) => void;
+  readonly checked: (trackId: string, report: TrackStatusReport) => void;
 }
 
 export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
-  const { store, reporter, askFirst, log } = deps;
+  const { store, reporter, askFirst, refreshLibrary, log } = deps;
 
   function apply(event: LifecycleEvent, source: StateSource): boolean {
+    if (changesLibrary(event)) refreshLibrary();
     const expected = reportedPhase(event);
     if (expected === null || event.type === 'signedOut') return store.send(event);
-    const changed = reporter.stateChanged(source);
+    const reportShown = reporter.stateChanged(event.trackId, source);
     if (!store.send(event)) return false;
     const row = rowOf(store.getState(), event.trackId);
     const shown = row === undefined ? undefined : shownPhase(row);
-    reporter.stateShown(changed, confirms(shown, expected));
+    reportShown(confirms(shown, expected));
     return true;
   }
 
@@ -74,11 +77,9 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
     },
     checked: (trackId, report) => {
       const event = checkedEvent(trackId, report);
-      if (event === null) return false;
-      if (!apply(event, 'poll')) return true;
+      if (event === null || !apply(event, 'poll')) return;
       if (report.status === 'ready' || report.status === 'failed')
         reporter.settling(trackId).ended(report);
-      return true;
     },
   };
 }

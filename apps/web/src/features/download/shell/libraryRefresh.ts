@@ -9,8 +9,8 @@ export interface LibraryRefreshDeps {
 }
 
 export interface LibraryRefresh {
-  ask(): void;
-  cancel(): void;
+  readonly ask: () => void;
+  readonly cancel: () => void;
 }
 
 export function createLibraryRefresh(deps: LibraryRefreshDeps): LibraryRefresh {

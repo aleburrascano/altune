@@ -1,6 +1,7 @@
 import { eventReasonOf } from '@features/download/core/errorReason';
 import type { AcquisitionFacts, EndReport } from '@features/download/core/statusReport';
-import type { Journey, StartedJourney, Telemetry } from '@shared/telemetry';
+import type { DownloadLog } from '@features/download/ports/downloadPorts';
+import type { Journey, Telemetry } from '@shared/telemetry';
 import {
   beginServerStateChanged,
   endAcquireFinished,
@@ -18,9 +19,14 @@ interface Settling {
   stillRunning(): void;
 }
 
+export interface AcquisitionReporterDeps {
+  readonly telemetry: Telemetry;
+  readonly log: DownloadLog;
+  readonly isOver: () => boolean;
+}
+
 export interface AcquisitionReporter {
-  stateChanged(source: StateSource): StartedJourney<'server_state_changed'>;
-  stateShown(changed: StartedJourney<'server_state_changed'>, matches: boolean): void;
+  stateChanged(trackId: string, source: StateSource): (matches: boolean) => void;
   barNamed(trackId: string): void;
   settling(trackId: string): Settling;
 }
@@ -39,7 +45,20 @@ function timingsOf(facts: AcquisitionFacts | null) {
   };
 }
 
-export function createAcquisitionReporter(telemetry: Telemetry): AcquisitionReporter {
+export function createAcquisitionReporter(deps: AcquisitionReporterDeps): AcquisitionReporter {
+  const { telemetry, log, isOver } = deps;
+  const { journeys } = telemetry;
+
+  function report<T>(trackId: string, send: () => T): T | undefined {
+    if (isOver()) return undefined;
+    try {
+      return send();
+    } catch (error) {
+      log.warn(`[download] reporting the usage of track ${trackId} failed`, error);
+      return undefined;
+    }
+  }
+
   function finish(
     journey: Journey<'track_save_requested' | 'retry_tapped'> | undefined,
     end: EndReport,
@@ -58,34 +77,48 @@ export function createAcquisitionReporter(telemetry: Telemetry): AcquisitionRepo
   }
 
   function playable(trackId: string, facts: AcquisitionFacts | null): void {
-    const saved = telemetry.journeys.take('track_save_requested', saveSubject(trackId, 'playable'));
+    const saved = journeys.take('track_save_requested', saveSubject(trackId, 'playable'));
     if (saved === undefined) return;
     recordEnded(telemetry, endTrackPlayable(saved, timingsOf(facts)));
   }
 
   return {
-    stateChanged: (source) => beginServerStateChanged(telemetry.journeyEnv, { source }),
-    stateShown: (changed, matches) => {
-      telemetry.record(changed.event);
-      recordEnded(telemetry, endStatusShown(changed.journey, { shown_matches_server: matches }));
+    stateChanged: (trackId, source) => {
+      const changed = report(trackId, () =>
+        beginServerStateChanged(telemetry.journeyEnv, { source }),
+      );
+      return (matches) => {
+        if (changed === undefined) return;
+        report(trackId, () => {
+          telemetry.record(changed.event);
+          recordEnded(
+            telemetry,
+            endStatusShown(changed.journey, { shown_matches_server: matches }),
+          );
+        });
+      };
     },
     barNamed: (trackId) => {
-      const saved = telemetry.journeys.take('track_save_requested', saveSubject(trackId, 'bar'));
-      if (saved !== undefined) recordEnded(telemetry, endDownloadBarShowsTrackName(saved));
+      report(trackId, () => {
+        const saved = journeys.take('track_save_requested', saveSubject(trackId, 'bar'));
+        if (saved !== undefined) recordEnded(telemetry, endDownloadBarShowsTrackName(saved));
+      });
     },
     settling: (trackId) => {
-      const { journeys } = telemetry;
       const retried = journeys.take('retry_tapped', trackId);
       return {
         ended: (end) => {
-          if (end.status === 'ready') playable(trackId, end.facts);
-          const saved = journeys.take('track_save_requested', saveSubject(trackId, 'finished'));
-          finish(saved, end);
-          finish(retried, end);
+          report(trackId, () => {
+            if (end.status === 'ready') playable(trackId, end.facts);
+            finish(journeys.take('track_save_requested', saveSubject(trackId, 'finished')), end);
+            finish(retried, end);
+          });
         },
         stillRunning: () => {
-          const latest = journeys.take('retry_tapped', trackId) ?? retried;
-          if (latest !== undefined) journeys.hold(latest, trackId);
+          report(trackId, () => {
+            const latest = journeys.take('retry_tapped', trackId) ?? retried;
+            if (latest !== undefined) journeys.hold(latest, trackId);
+          });
         },
       };
     },
