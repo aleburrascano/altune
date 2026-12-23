@@ -154,11 +154,11 @@ describe('saving a song and following its download to the end', () => {
     );
     await user.click(screen.getByRole('button', { name: 'See all' }));
     const list = screen.getByRole('dialog', { name: 'Downloads' });
-    expect(within(list).getByText("Couldn't save this song")).toBeVisible();
+    expect(within(list).getByText("Couldn't save this song. Try again.")).toBeVisible();
 
     await user.click(within(list).getByRole('button', { name: 'Retry downloading First Light' }));
     expect(await within(list).findByText('Finding source…')).toBeVisible();
-    expect(within(list).queryByText("Couldn't save this song")).not.toBeInTheDocument();
+    expect(within(list).queryByText("Couldn't save this song. Try again.")).not.toBeInTheDocument();
 
     await stream.send(acquisitionCompletedFrameFactory.build());
     expect(within(list).getByText('Finishing up…')).toBeVisible();
@@ -507,14 +507,17 @@ describe('DownloadsDock failure reasons', () => {
   }
 
   it.each([
-    ['no_match_found', "Couldn't find this song"],
-    ['no_confident_match: all 3 candidates rejected', "Couldn't find this song"],
+    ['no_match_found', "Couldn't find this song. Try another version of it."],
+    [
+      'no_confident_match: all 3 candidates rejected',
+      "Couldn't find this song. Try another version of it.",
+    ],
     ['source_unavailable', "Couldn't reach the music source. Try again."],
-    ['download_failed', 'The download failed'],
-    ['storage_failed', "Couldn't save this song"],
-    ['acquisition_cancelled', 'The download was cancelled'],
+    ['download_failed', 'The download failed. Try again.'],
+    ['storage_failed', "Couldn't save this song. Try again."],
+    ['acquisition_cancelled', 'The download was cancelled. Try again to get it.'],
     ['acquisition_refused', 'Too busy to get this song. Try again.'],
-    ['ytdlp_error', "Couldn't get this song"],
+    ['ytdlp_error', "Couldn't get this song. Try again."],
   ])('shows why a download failed live: %s', async (reason, text) => {
     const dialog = await failedList(
       acquisitionFailedFrameFactory.build({ data: { track_id: 'track-1', reason } }),
@@ -540,7 +543,9 @@ describe('DownloadsDock failure reasons', () => {
     const { receive, user } = setup(fakeAcquisition({ kind: 'started' }));
     await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
     await user.click(await screen.findByRole('button', { name: 'See all' }));
-    expect(screen.getByText("Couldn't find this song")).toBeInTheDocument();
+    expect(
+      screen.getByText("Couldn't find this song. Try another version of it."),
+    ).toBeInTheDocument();
 
     await user.click(
       within(screen.getByRole('dialog', { name: 'Downloads' })).getByRole('button', {
@@ -548,6 +553,8 @@ describe('DownloadsDock failure reasons', () => {
       }),
     );
 
-    expect(screen.queryByText("Couldn't find this song")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Couldn't find this song. Try another version of it."),
+    ).not.toBeInTheDocument();
   });
 });

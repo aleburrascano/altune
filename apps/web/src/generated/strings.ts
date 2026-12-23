@@ -907,16 +907,16 @@ export const strings = {
     },
     failure: {
       cancelled: {
-        status: 'The download was cancelled',
+        status: 'The download was cancelled. Try again to get it.',
       },
       downloadFailed: {
-        status: 'The download failed',
+        status: 'The download failed. Try again.',
       },
       generic: {
-        status: "Couldn't get this song",
+        status: "Couldn't get this song. Try again.",
       },
       noMatch: {
-        status: "Couldn't find this song",
+        status: "Couldn't find this song. Try another version of it.",
       },
       refused: {
         status: 'Too busy to get this song. Try again.',
@@ -928,7 +928,7 @@ export const strings = {
         status: "Couldn't reach the music source. Try again.",
       },
       storageFailed: {
-        status: "Couldn't save this song",
+        status: "Couldn't save this song. Try again.",
       },
     },
     list: {
