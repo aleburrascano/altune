@@ -5,7 +5,7 @@ private struct SiteKey: Hashable {
 
 private struct Rider: Hashable {
     let queue: ObjectIdentifier
-    let member: Int
+    let member: ReadMember
 }
 
 @MainActor
@@ -38,7 +38,7 @@ extension ReadSite: ReadWaiters {
 @MainActor
 final class ReadQueue {
     private var waitingLine = ReadLine<SiteKey>()
-    private var waiting: [Int: any ReadWaiters] = [:]
+    private var waiting: [ReadMember: any ReadWaiters] = [:]
     private let readClock: ReadClock
 
     nonisolated init(readClock: ReadClock) {
@@ -60,7 +60,7 @@ final class ReadQueue {
         return result
     }
 
-    private func turn<Answer>(of member: Int, at site: ReadSite<Answer>) async -> ReadTurn<Answer> {
+    private func turn<Answer>(of member: ReadMember, at site: ReadSite<Answer>) async -> ReadTurn<Answer> {
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 site.riders[rider(member)] = continuation
@@ -72,7 +72,7 @@ final class ReadQueue {
         }
     }
 
-    private func leave(_ member: Int) {
+    private func leave(_ member: ReadMember) {
         waitingLine.leave(member)
         waiting.removeValue(forKey: member)?.letGo(rider(member))
     }
@@ -92,7 +92,7 @@ final class ReadQueue {
         waiting.removeValue(forKey: next)?.letRead(rider(next))
     }
 
-    private func rider(_ member: Int) -> Rider {
+    private func rider(_ member: ReadMember) -> Rider {
         Rider(queue: ObjectIdentifier(self), member: member)
     }
 }

@@ -14,7 +14,7 @@ public final class ArtistDetailModel {
         target: target, feature: feature, onFound: rows.rowsRead)
     @ObservationIgnored private lazy var content: Loader<ArtistContent> = Loader(
         signals: signals, readClock: readClock, work: .refreshArtistContent,
-        about: source.reference, onRead: rows.rowsRead
+        about: .source(source), onRead: rows.rowsRead
     ) { [detail, source] (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
         try await detail.artistContent(of: source)
     }
@@ -107,7 +107,7 @@ public final class ArtistDetailModel {
         if unreleased == nil {
             unreleased = Loader(
                 signals: signals, readClock: readClock, work: .refreshArtistUnreleased,
-                about: source.reference, onRead: rows.rowsRead
+                about: .source(source), onRead: rows.rowsRead
             ) { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }

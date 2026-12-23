@@ -4,7 +4,7 @@ package struct WrongAlbumReport: Equatable, Sendable {
     package let eventID: EventID
     package let occurredAt: Date
     package let kind: HitKind
-    package let provider: String?
+    package let provider: Provider?
     package let externalID: ExternalID?
     package let resultSignature: ResultSignature?
 
@@ -12,7 +12,7 @@ package struct WrongAlbumReport: Equatable, Sendable {
         self.eventID = eventID
         self.occurredAt = occurredAt
         kind = hit.kind
-        provider = hit.sources.first?.provider.name
+        provider = hit.sources.first?.provider
         externalID = hit.sources.first?.externalID
         resultSignature = hit.resultSignature
     }

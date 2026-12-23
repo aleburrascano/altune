@@ -90,9 +90,9 @@ extension LibraryFilter {
         }
     }
 
-    package var subject: String {
+    package var subject: FailureSubject {
         switch self {
-        case .album(let identityKey), .artist(let identityKey): identityKey.value
+        case .album(let identityKey), .artist(let identityKey): .identity(identityKey)
         }
     }
 }

@@ -47,8 +47,8 @@ struct OpenAPILibraryServer: LibraryServer {
             explicit: track.explicit,
             featuredArtists: track.featuredArtists.map { .init(name: $0) },
             genre: track.genre,
-            isrc: track.isrc,
-            mbid: track.mbid,
+            isrc: track.isrc?.value,
+            mbid: track.mbid?.value,
             sources: track.sources.map {
                 .init(externalId: $0.externalID.value, provider: $0.provider.name)
             },

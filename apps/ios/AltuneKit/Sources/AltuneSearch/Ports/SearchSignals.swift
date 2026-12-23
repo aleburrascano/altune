@@ -3,7 +3,7 @@ import AltuneShared
 public typealias SignalFinish = @MainActor @Sendable () -> Void
 
 public typealias FailureSignal =
-    @MainActor @Sendable (_ work: SearchWork, _ about: String?, _ failure: RequestFailure) -> Void
+    @MainActor @Sendable (_ work: SearchWork, _ about: FailureSubject?, _ failure: RequestFailure) -> Void
 
 public struct SearchSignals: Sendable {
     package var resultsShown:

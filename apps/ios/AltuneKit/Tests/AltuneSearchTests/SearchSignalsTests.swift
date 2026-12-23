@@ -67,7 +67,7 @@ final class Seen {
             resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID.value)") },
             failed: { [self] work, about, _ in
                 reports.append(work)
-                reportedAbout.append(about)
+                reportedAbout.append(about?.text)
             })
     }
 }

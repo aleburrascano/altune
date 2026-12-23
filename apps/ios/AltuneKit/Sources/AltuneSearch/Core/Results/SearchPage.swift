@@ -38,6 +38,10 @@ public struct SearchPage: Equatable, Sendable {
 }
 
 extension SearchPage {
+    package var failureSubject: FailureSubject? {
+        searchID.map(FailureSubject.search)
+    }
+
     public var partialNotice: String? {
         isPartial ? Strings.Search.Results.Partial.failed : nil
     }

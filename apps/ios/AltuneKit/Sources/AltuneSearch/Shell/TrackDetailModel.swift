@@ -14,7 +14,7 @@ public final class TrackDetailModel {
         target: target, feature: feature, onFound: rows.rowsRead)
     @ObservationIgnored private lazy var related: Loader<HitList> = Loader(
         signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
-        about: target.source.reference, onRead: rows.rowsRead
+        about: .source(target.source), onRead: rows.rowsRead
     ) { [detail, source = target.source] (_: HitList?) async throws(RequestFailure) -> HitList in
         try await detail.relatedTracks(of: source)
     }

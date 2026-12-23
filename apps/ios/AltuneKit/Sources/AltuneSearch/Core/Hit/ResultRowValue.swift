@@ -23,7 +23,7 @@ public struct ResultRowValue: Equatable, Sendable, Identifiable {
         public let isWorking: Bool
     }
 
-    public let id: String
+    public let id: RowID
     public let hit: Hit
     public let title: String
     public let line: String

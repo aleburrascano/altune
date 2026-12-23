@@ -51,6 +51,6 @@ struct NewTrackTests {
     func about() {
         let track = NewTrack(hit: Fixture.track("t1"))
 
-        #expect(track.about == "deezer:t1")
+        #expect(track.about?.text == "deezer:t1")
     }
 }

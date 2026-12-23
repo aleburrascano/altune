@@ -12,9 +12,9 @@ public struct Hit: Equatable, Sendable {
     let durationSeconds: Int?
     let explicit: Bool?
     let album: String?
-    let isrc: String?
+    let isrc: ISRC?
     let genre: String?
-    let mbid: String?
+    let mbid: MBID?
     let trackNumber: Int?
     let previewURL: URL?
     let featuredArtists: [String]
@@ -37,9 +37,9 @@ public struct Hit: Equatable, Sendable {
         durationSeconds: Int? = nil,
         explicit: Bool? = nil,
         album: String? = nil,
-        isrc: String? = nil,
+        isrc: ISRC? = nil,
         genre: String? = nil,
-        mbid: String? = nil,
+        mbid: MBID? = nil,
         trackNumber: Int? = nil,
         previewURL: URL? = nil,
         featuredArtists: [String] = [],

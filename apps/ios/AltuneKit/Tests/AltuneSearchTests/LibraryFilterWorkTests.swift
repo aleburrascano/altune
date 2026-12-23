@@ -11,7 +11,7 @@ struct LibraryFilterWorkTests {
 
         #expect(album.refreshWork == .refreshAlbumLibrary)
         #expect(artist.refreshWork == .refreshArtistLibrary)
-        #expect(album.subject == "al")
-        #expect(artist.subject == "ar")
+        #expect(album.subject == .identity(IdentityKey("al")))
+        #expect(artist.subject == .identity(IdentityKey("ar")))
     }
 }

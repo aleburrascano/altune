@@ -184,7 +184,7 @@ public final class ResultsModel {
             do throws(RequestFailure) {
                 fresh.append(try await search.search(request))
             } catch {
-                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
                 return error
             }
         }
@@ -243,7 +243,7 @@ public final class ResultsModel {
             return nil
         } catch {
             if pages.reports(error) {
-                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
             }
             show(pages.after(error))
             return error
@@ -299,7 +299,7 @@ extension ResultsModel {
                 updated[index] = try await search.search(request)
                 read.append(contentsOf: updated[index].shownHits)
             } catch {
-                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
                 return error
             }
         }

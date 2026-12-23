@@ -88,9 +88,9 @@ extension Hit {
         return DetailLine.joining([line, DurationText.minutesAndSeconds(durationSeconds)])
     }
 
-    package func listID(at index: Int) -> String {
+    package func listID(at index: Int) -> RowID {
         let source = sources.first
         let identity = source?.externalID.value ?? "\(title)-\(index)"
-        return "\(kind)-\(source?.provider.name ?? "none")-\(identity)-\(index)"
+        return RowID("\(kind)-\(source?.provider.name ?? "none")-\(identity)-\(index)")
     }
 }

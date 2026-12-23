@@ -112,7 +112,7 @@ struct OpenAPIDetailServer: DetailServer {
         let input = Operations.GetV1DiscoveryEnrichment.Input(
             query: .init(
                 kind: WireMapping.name(lookup.kind).rawValue,
-                mbid: lookup.mbid,
+                mbid: lookup.mbid?.value,
                 subtitle: lookup.subtitle,
                 title: lookup.title
             )
@@ -158,7 +158,7 @@ struct OpenAPIDetailServer: DetailServer {
     ) throws(RequestFailure) -> OpenAPIObjectContainer {
         let fields: [String: String?] = [
             "kind": WireMapping.name(report.kind).rawValue,
-            "provider": report.provider,
+            "provider": report.provider?.name,
             "external_id": report.externalID?.value,
         ]
         do {

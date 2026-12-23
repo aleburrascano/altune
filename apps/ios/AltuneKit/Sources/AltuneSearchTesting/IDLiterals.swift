@@ -11,3 +11,9 @@ extension Provider: ExpressibleByStringLiteral {
         self.init(value)
     }
 }
+
+extension ReadMember: ExpressibleByIntegerLiteral {
+    package init(integerLiteral value: Int) {
+        self.init(value)
+    }
+}

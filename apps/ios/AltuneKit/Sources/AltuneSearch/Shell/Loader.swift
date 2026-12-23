@@ -18,7 +18,7 @@ final class Loader<Value: Sendable> {
     @ObservationIgnored private let fetchMore: NextRead
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let work: SearchWork
-    @ObservationIgnored private let about: String?
+    @ObservationIgnored private let about: FailureSubject?
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let loads = ReadSite<ReadEnded>()
     @ObservationIgnored private let refreshes = ReadSite<RequestFailure?>()
@@ -28,7 +28,7 @@ final class Loader<Value: Sendable> {
         signals: SearchSignals,
         readClock: ReadClock,
         work: SearchWork,
-        about: String?,
+        about: FailureSubject?,
         onRead: @escaping ReadSink = { _, _ in },
         hasNextPage: @escaping (Value) -> Bool = { _ in false },
         _ fetch: @escaping @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value,
@@ -114,7 +114,7 @@ extension Loader where Value == HitList {
         let detail = feature.servers.detail
         return Loader(
             signals: feature.signals, readClock: feature.readClock, work: .refreshAlbumTracks,
-            about: source.reference, onRead: onRead
+            about: .source(source), onRead: onRead
         ) { (_: HitList?) async throws(RequestFailure) -> HitList in
             try await detail.albumTracks(of: source, hint: hint)
         }

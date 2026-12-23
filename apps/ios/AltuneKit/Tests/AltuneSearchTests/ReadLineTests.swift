@@ -124,7 +124,7 @@ struct ReadLineTests {
         let places = ["reload", "save", "clear"]
         var line = ReadLine<String>()
         _ = line.ask(at: "reload")
-        var waiting: [Int] = []
+        var waiting: [ReadMember] = []
         for _ in 0..<Int.random(in: 1...60, using: &random) {
             if case .waits(let member) = line.ask(at: places.randomElement(using: &random) ?? "") {
                 waiting.append(member)
@@ -132,7 +132,7 @@ struct ReadLineTests {
         }
 
         var reads = 0
-        var answered: [Int] = []
+        var answered: [ReadMember] = []
         while true {
             let handOff = line.endRead()
             answered += handOff.ending
@@ -142,6 +142,7 @@ struct ReadLineTests {
         }
 
         #expect(reads <= places.count)
-        #expect(answered.sorted() == waiting)
+        #expect(answered.count == waiting.count)
+        #expect(Set(answered) == Set(waiting))
     }
 }

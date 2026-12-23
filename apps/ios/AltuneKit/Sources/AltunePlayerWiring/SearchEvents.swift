@@ -122,7 +122,7 @@ public final class SearchEvents {
         if let signature = shown.resultSignature, signature == hit.resultSignature { return true }
         guard let externalID = shown.externalID else { return false }
         return hit.sources.contains {
-            $0.provider.name == shown.provider && $0.externalID == externalID
+            $0.provider == shown.provider && $0.externalID == externalID
         }
     }
 
@@ -170,7 +170,7 @@ public final class SearchEvents {
             resultsListed: { [self] searchID, results in resultsListed(searchID.value, results) },
             resultAdded: { [self] hit, searchID in resultAdded(hit, searchID.value) },
             failed: { [reportError] work, about, failure in
-                let place = about.map { " for \($0)" } ?? ""
+                let place = about.map { " for \($0.text)" } ?? ""
                 reportError(
                     ErrorFacts(message: "search \(work.rawValue) failed\(place): \(failure)"),
                     work.isWrite ? .mutation : .query)
@@ -184,7 +184,7 @@ public final class SearchEvents {
                 journey: journey, searchID: searchID,
                 hits: results.map {
                     ImpressionHit(
-                        resultSignature: $0.resultSignature?.value, provider: $0.provider,
+                        resultSignature: $0.resultSignature?.value, provider: $0.provider?.name,
                         confidence: $0.confidence)
                 }))
         let open = recorder.companion(of: journey) { ClientEvent.beginResultsShown(env: $0) }

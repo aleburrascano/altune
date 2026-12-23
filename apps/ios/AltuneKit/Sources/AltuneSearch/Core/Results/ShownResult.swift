@@ -1,13 +1,13 @@
 public struct ShownResult: Equatable, Sendable {
     public let resultSignature: ResultSignature?
-    public let provider: String?
+    public let provider: Provider?
     public let confidence: String?
     public let externalID: ExternalID?
     public let isTop: Bool
 
     package init(
         resultSignature: ResultSignature?,
-        provider: String?,
+        provider: Provider?,
         confidence: String?,
         externalID: ExternalID? = nil,
         isTop: Bool = false
@@ -21,7 +21,7 @@ public struct ShownResult: Equatable, Sendable {
 
     package init(hit: Hit, isTop: Bool) {
         self.init(
-            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider.name,
+            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
             confidence: hit.confidence.map(EventSpelling.confidence),
             externalID: hit.sources.first?.externalID, isTop: isTop)
     }

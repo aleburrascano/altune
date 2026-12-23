@@ -3,8 +3,8 @@ import Foundation
 package struct NewTrack: Equatable, Sendable {
     static let maximumSources = 16
 
-    package var about: String? {
-        sources.first?.reference
+    package var about: FailureSubject? {
+        sources.first.map(FailureSubject.source)
     }
 
     package let title: String
@@ -12,11 +12,11 @@ package struct NewTrack: Equatable, Sendable {
     package let album: String?
     package let artworkURL: URL?
     package let durationSeconds: Int?
-    package let isrc: String?
+    package let isrc: ISRC?
     package let genre: String?
     package let year: Int?
     package let trackNumber: Int?
-    package let mbid: String?
+    package let mbid: MBID?
     package let explicit: Bool?
     package let featuredArtists: [String]
     package let sources: [HitSource]

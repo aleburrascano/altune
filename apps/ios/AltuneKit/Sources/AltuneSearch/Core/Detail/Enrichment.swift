@@ -5,9 +5,9 @@ package struct EnrichmentLookup: Equatable, Sendable {
     let kind: HitKind
     package let title: String
     let subtitle: String?
-    let mbid: String?
+    let mbid: MBID?
 
-    package init(kind: HitKind, title: String, subtitle: String?, mbid: String?) {
+    package init(kind: HitKind, title: String, subtitle: String?, mbid: MBID?) {
         self.kind = kind
         self.title = title
         self.subtitle = subtitle

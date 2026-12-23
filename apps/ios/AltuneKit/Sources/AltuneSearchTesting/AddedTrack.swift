@@ -39,8 +39,8 @@ public struct AddedTrack: Equatable, Hashable, Sendable {
     init(_ track: NewTrack) {
         self.init(
             title: track.title, artist: track.artist, album: track.album,
-            artworkURL: track.artworkURL, durationSeconds: track.durationSeconds, isrc: track.isrc,
-            genre: track.genre, year: track.year, trackNumber: track.trackNumber, mbid: track.mbid,
+            artworkURL: track.artworkURL, durationSeconds: track.durationSeconds, isrc: track.isrc?.value,
+            genre: track.genre, year: track.year, trackNumber: track.trackNumber, mbid: track.mbid?.value,
             explicit: track.explicit, featuredArtists: track.featuredArtists,
             sources: track.sources)
     }
