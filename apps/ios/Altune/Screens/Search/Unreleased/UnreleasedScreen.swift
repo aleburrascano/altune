@@ -50,7 +50,8 @@ private struct UnreleasedBody: View {
                 prompt: Strings.Search.Unreleased.Search.title,
                 text: Binding(get: { model.text }, set: { model.edit($0) }),
                 onSubmit: {},
-                onClear: { model.edit("") }
+                onClear: { model.edit("") },
+                clearAction: .discoverQueryClear
             )
             ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
             content

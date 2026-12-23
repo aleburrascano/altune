@@ -243,6 +243,11 @@
       "ios": "iOS maps a search page without its related groups"
     }
   },
+  "DiscoverySearchResponse.total": {
+    "absent": {
+      "ios": "iOS pages search results by has_more and offset and shows no result count"
+    }
+  },
   "EnrichmentResponseDTO.artwork_url": {
     "absent": {
       "ios": "iOS reads only the year of an enrichment"
@@ -587,6 +592,11 @@
   "SearchFeaturedArtistDTO.role": {
     "pending": {
       "ios": "#4436"
+    }
+  },
+  "SearchHistoryItemDTO.executed_at": {
+    "absent": {
+      "ios": "iOS lists recent searches by their words alone, in the server's order, with no time"
     }
   },
   "SearchHistoryItemDTO.query_norm": {

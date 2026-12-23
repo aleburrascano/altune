@@ -8,7 +8,7 @@ struct SearchBox: View {
     @Binding var text: String
     let onSubmit: () -> Void
     let onClear: @MainActor () -> Void
-    var clearAction = ActionName.discoverQueryClear
+    let clearAction: ActionName
 
     @Environment(\.palette) private var palette
     @FocusState private var isFocused: Bool

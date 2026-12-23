@@ -2,6 +2,7 @@ import AltuneLibrary
 import AltunePlayerWiring
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct DiscoverTab: View {
@@ -48,7 +49,8 @@ struct DiscoverScreen: View {
                         prompt: Strings.Search.Query.placeholder,
                         text: Binding(get: { model.text }, set: { model.edit($0) }),
                         onSubmit: { submit(model.text) },
-                        onClear: { model.clear() }
+                        onClear: { model.clear() },
+                        clearAction: .discoverQueryClear
                     )
                     if let hint = model.hint {
                         MutedText(hint)

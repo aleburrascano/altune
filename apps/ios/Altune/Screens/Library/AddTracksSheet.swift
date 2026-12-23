@@ -31,7 +31,8 @@ struct AddTracksSheet: View {
                         prompt: Strings.Library.Search.placeholder,
                         text: $text,
                         onSubmit: {},
-                        onClear: { text = "" }
+                        onClear: { text = "" },
+                        clearAction: .discoverQueryClear
                     )
                     PagedBody(
                         list: model.tracks.list,

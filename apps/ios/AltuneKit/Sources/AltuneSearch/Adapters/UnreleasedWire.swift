@@ -7,16 +7,14 @@ extension WireMapping {
     }
 
     static func unreleased(_ wire: Wire.UnreleasedItemDTO) -> UnreleasedHit {
-        unreleased(wire, artistName: nil)
+        unreleased(UnreleasedWire(wire), artistName: nil)
     }
 
     static func unreleased(_ wire: Wire.UnreleasedSearchItemDTO) -> UnreleasedHit {
-        unreleased(wire, artistName: nonEmpty(wire.artist.name))
+        unreleased(UnreleasedWire(wire), artistName: nonEmpty(wire.artist.name))
     }
 
-    static func unreleased(
-        _ wire: some UnreleasedWire, artistName: String?
-    ) -> UnreleasedHit {
+    static func unreleased(_ wire: UnreleasedWire, artistName: String?) -> UnreleasedHit {
         UnreleasedHit(identityKey: IdentityKey(wire.identityKey), title: wire.title) {
             $0.artistName = artistName
             $0.coverURL = webURL(wire.coverUrl)
@@ -42,22 +40,50 @@ extension WireMapping {
     }
 }
 
-protocol UnreleasedWire {
-    var identityKey: String { get }
-    var title: String { get }
-    var coverUrl: String? { get }
-    var releaseDate: String? { get }
-    var quality: String? { get }
-    var versions: [Wire.UnreleasedVersionDTO]? { get }
-    var openUrl: String? { get }
-    var openHost: String? { get }
-    var offStreaming: Bool { get }
-    var geniusUrl: String? { get }
-    var bestVersionTitle: String { get }
-    var audioLinks: [Wire.AudioLinkDTO] { get }
-    var extras: Wire.ExtrasDTO { get }
+struct UnreleasedWire {
+    let identityKey: String
+    let title: String
+    let coverUrl: String?
+    let releaseDate: String?
+    let quality: String?
+    let versions: [Wire.UnreleasedVersionDTO]?
+    let openUrl: String?
+    let openHost: String?
+    let offStreaming: Bool
+    let geniusUrl: String?
+    let bestVersionTitle: String
+    let audioLinks: [Wire.AudioLinkDTO]
+    let extras: Wire.ExtrasDTO
+
+    init(_ wire: Wire.UnreleasedItemDTO) {
+        identityKey = wire.identityKey
+        title = wire.title
+        coverUrl = wire.coverUrl
+        releaseDate = wire.releaseDate
+        quality = wire.quality
+        versions = wire.versions
+        openUrl = wire.openUrl
+        openHost = wire.openHost
+        offStreaming = wire.offStreaming
+        geniusUrl = wire.geniusUrl
+        bestVersionTitle = wire.bestVersionTitle
+        audioLinks = wire.audioLinks
+        extras = wire.extras
+    }
+
+    init(_ wire: Wire.UnreleasedSearchItemDTO) {
+        identityKey = wire.identityKey
+        title = wire.title
+        coverUrl = wire.coverUrl
+        releaseDate = wire.releaseDate
+        quality = wire.quality
+        versions = wire.versions
+        openUrl = wire.openUrl
+        openHost = wire.openHost
+        offStreaming = wire.offStreaming
+        geniusUrl = wire.geniusUrl
+        bestVersionTitle = wire.bestVersionTitle
+        audioLinks = wire.audioLinks
+        extras = wire.extras
+    }
 }
-
-extension Wire.UnreleasedItemDTO: UnreleasedWire {}
-
-extension Wire.UnreleasedSearchItemDTO: UnreleasedWire {}
