@@ -36,7 +36,7 @@ async function* textChunks(
     if (tail !== '') yield tail;
   } finally {
     await reader.cancel().catch((error: unknown) => {
-      if (error === brokenBy || isAbort(error)) return;
+      if (signal.aborted || error === brokenBy || isAbort(error)) return;
       log.warn('[download] closing the event stream failed', error);
     });
   }

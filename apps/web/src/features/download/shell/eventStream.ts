@@ -101,7 +101,8 @@ export function startEventStream(deps: EventStreamDeps): () => void {
         return 0;
       }
       const { error, waitMs } = opening;
-      log.warn(`[download] the event stream was refused (${failureKindOf(error)})`, error);
+      if (!hasLeft(signal))
+        log.warn(`[download] the event stream was refused (${failureKindOf(error)})`, error);
       return waitMs;
     } catch (error) {
       if (!hasLeft(signal)) log.warn('[download] the event stream failed', error);

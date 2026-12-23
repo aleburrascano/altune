@@ -1,9 +1,20 @@
+import { createDownloadsService, createHttpAcquisitionPort } from '@features/download';
 import type { Connected } from '@features/download/__tests__/connectedDownloads';
 import { connected, pass, phases } from '@features/download/__tests__/connectedDownloads';
-import type { OpenStep } from '@testing/downloadFakes';
-import { sseText } from '@testing/downloadFakes';
-import { acquisitionFailedFrameFactory, acquisitionStartedFrameFactory } from '@testing/factories';
+import { createApiClient } from '@shared/apiClient';
+import type { OpenStep, WireFrame } from '@testing/downloadFakes';
+import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
+import {
+  acquisitionFailedFrameFactory,
+  acquisitionStartedFrameFactory,
+  problemFactory,
+  resyncFrameFactory,
+  trackStatusFactory,
+} from '@testing/factories';
+import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import { jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { describe, expect, it } from 'vitest';
 
 const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
@@ -11,6 +22,8 @@ const FIRST_RECONNECT_MS = 1_000;
 const NOTICE_AFTER_MS = 3_000;
 const FIRST_AND_SECOND = 2;
 const NO_CALLS = 0;
+const OK = 200;
+const UNAVAILABLE = 503;
 
 describe('signing out while a change is being shown', () => {
   const UNREADABLE = 'event: x\ndata: {"a\n\n';
@@ -83,5 +96,64 @@ describe('signing out while a change is being shown', () => {
     await harness.service.retry('track-1');
 
     expectNothingLeft(harness);
+  });
+});
+
+describe('a reply that comes after sign-out', () => {
+  function overHttp(reply: Promise<Response>) {
+    const wire = fakeOpener({ kind: 'live' });
+    const warnings: string[] = [];
+    const log = { warn: (message: string) => warnings.push(message) };
+    const client = createApiClient(
+      { baseUrl: 'https://altune.test' },
+      {
+        fetch: scriptedFetch([() => reply]).fetch,
+        accessToken: () => Promise.resolve('access-1'),
+        newCorrelationId: () => 'corr-1',
+      },
+    );
+    const service = createDownloadsService({
+      opener: wire.opener,
+      acquisition: createHttpAcquisitionPort({ client, log }),
+      scheduler: fakeScheduler().scheduler,
+      telemetry: recordingTelemetry().telemetry,
+      log,
+      random: () => 0,
+      onLibraryFrame: () => false,
+      onLibraryChanged: () => undefined,
+    });
+    async function receive(frame: WireFrame): Promise<void> {
+      await flushPromises();
+      wire.streams[0]?.push(sseText(frame));
+      await flushPromises();
+    }
+    return { service, stop: service.connect(), receive, warnings };
+  }
+
+  it('is not logged when it holds a status that the app does not know', async () => {
+    const reply = deferred<Response>();
+    const { stop, receive, warnings } = overHttp(reply.promise);
+    await receive(acquisitionStartedFrameFactory.build());
+    await receive(resyncFrameFactory.build());
+
+    stop();
+    reply.resolve(jsonReply(OK, { ...trackStatusFactory.build(), acquisition_status: 'paused' }));
+    await flushPromises();
+
+    expect(warnings).toEqual([]);
+  });
+
+  it('is not logged when it refuses a retry, and the caller still gets the refusal', async () => {
+    const reply = deferred<Response>();
+    const { service, stop, receive, warnings } = overHttp(reply.promise);
+    await receive(acquisitionStartedFrameFactory.build());
+    const sent = service.retry('track-1');
+
+    stop();
+    const paused = problemFactory.build({ status: UNAVAILABLE, code: 'download.paused' });
+    reply.resolve(jsonReply(UNAVAILABLE, paused));
+
+    expect(await sent).toEqual({ kind: 'refused', refusal: 'paused' });
+    expect(warnings).toEqual([]);
   });
 });

@@ -28,7 +28,7 @@ export function createStatusRequests(deps: StatusRequestsDeps): StatusRequests {
 
   async function replyTo({ trackId, onAnswer, onError }: StatusQuestion): Promise<() => void> {
     try {
-      const report = await acquisition.status(trackId);
+      const report = await acquisition.status(trackId, isOver);
       return () => {
         onAnswer(report);
       };

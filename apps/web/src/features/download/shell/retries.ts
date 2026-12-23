@@ -20,7 +20,7 @@ export function createRetries(deps: RetriesDeps): Retries {
 
   async function ask(trackId: string): Promise<RetryOutcome> {
     try {
-      return await acquisition.retry(trackId);
+      return await acquisition.retry(trackId, isOver);
     } catch (error) {
       if (!isOver()) log.warn(`[download] retrying track ${trackId} broke`, error);
       return { kind: 'refused', refusal: 'unknown' };

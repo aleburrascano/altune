@@ -1,14 +1,19 @@
+import { createDownloadsService } from '@features/download';
 import type { Connected } from '@features/download/__tests__/connectedDownloads';
 import { connected, pass, phases } from '@features/download/__tests__/connectedDownloads';
+import type { StreamOpening } from '@features/download/ports/downloadPorts';
+import { ApiError } from '@shared/failure';
 import type { OpenStep } from '@testing/downloadFakes';
-import { sseText } from '@testing/downloadFakes';
+import { fakeAcquisition, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
   acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
   playlistRenamedFrameFactory,
   trackAddedToPlaylistFrameFactory,
 } from '@testing/factories';
+import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { describe, expect, it } from 'vitest';
 
 const HEARTBEAT = ': hello\n\n';
@@ -186,6 +191,31 @@ describe('keeping the stream of download events open', () => {
       await flushPromises();
 
       expect(service.getState().items).toEqual([]);
+    });
+  });
+
+  describe('a refusal that comes after the person left', () => {
+    it('is not logged', async () => {
+      const opening = deferred<StreamOpening>();
+      const warnings: string[] = [];
+      const service = createDownloadsService({
+        opener: { open: () => opening.promise },
+        scheduler: fakeScheduler().scheduler,
+        acquisition: fakeAcquisition().port,
+        telemetry: recordingTelemetry().telemetry,
+        log: { warn: (message) => warnings.push(message) },
+        random: () => 0,
+        onLibraryFrame: () => false,
+        onLibraryChanged: () => undefined,
+      });
+      const stop = service.connect();
+
+      stop();
+      const error = new ApiError(HTTP_UNAVAILABLE, 'refused', undefined);
+      opening.resolve({ kind: 'refused', error, waitMs: 0 });
+      await flushPromises();
+
+      expect(warnings).toEqual([]);
     });
   });
 

@@ -38,8 +38,8 @@ export interface DownloadLog {
 }
 
 export interface AcquisitionPort {
-  retry(trackId: string): Promise<RetryOutcome>;
-  status(trackId: string): Promise<TrackStatusReport>;
+  retry(trackId: string, isOver: () => boolean): Promise<RetryOutcome>;
+  status(trackId: string, isOver: () => boolean): Promise<TrackStatusReport>;
 }
 
 export interface LibraryFrame {
