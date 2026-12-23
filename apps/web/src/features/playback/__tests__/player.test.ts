@@ -1,5 +1,6 @@
 import type { Harness } from '@features/playback/__tests__/playerHarness';
 import { harnessOf, trackOf } from '@features/playback/__tests__/playerHarness';
+import { deferred } from '@testing/fakeAuthSource';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PROGRESS_STEP_MS = 1000;
@@ -15,6 +16,7 @@ const NOT_OFFERED = 9;
 const QUIET = 0.4;
 const TOO_LOUD = 7;
 const TOO_QUIET = -1;
+const QUEUE_SAVE_URL_REFRESH_AND_PLAY_START = 3;
 
 async function settle(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
@@ -393,6 +395,25 @@ describe('saving and restoring the queue', () => {
     expect(harness.saved.at(-1)).toMatchObject({ trackIds: ['a', 'b'], currentIndex: 1 });
   });
 
+  it('saves the same queue again for the next account when the last save ends after sign out', async () => {
+    const harness = harnessOf();
+    const lateReply = deferred<void>();
+    harness.saving.reply = lateReply.promise;
+    harness.player.playTracks([trackOf('a')], 0);
+    harness.player.flush();
+
+    harness.player.reset();
+    lateReply.resolve();
+    await settle();
+    expect(harness.saved).toMatchObject([{ trackIds: ['a'] }]);
+
+    harness.player.playTracks([trackOf('a')], 0);
+    harness.player.flush();
+    await settle();
+
+    expect(harness.saved).toMatchObject([{ trackIds: ['a'] }, { trackIds: ['a'] }]);
+  });
+
   it('restores a saved queue paused at its position, without playing', async () => {
     const harness = harnessOf();
     harness.restore.from = {
@@ -532,6 +553,22 @@ describe('saving and restoring the queue', () => {
 
     expect(harness.player.getSnapshot()).toMatchObject({ current: null, phase: 'idle', queue: [] });
     expect(harness.cached.size).toBe(0);
+  });
+
+  it.each([
+    ['while a song loads', false],
+    ['before a song has moved', true],
+  ])('leaves no timer waiting after a sign out %s', async (_when, isAudible) => {
+    const harness = harnessOf();
+    harness.player.warm(['a']);
+    harness.player.playTracks([trackOf('a')], 0);
+    await settle();
+    if (isAudible) harness.engine.emit({ type: 'playing' });
+    expect(vi.getTimerCount()).toBe(QUEUE_SAVE_URL_REFRESH_AND_PLAY_START);
+
+    harness.player.reset();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('puts speed and volume back to normal and full for the next person', () => {

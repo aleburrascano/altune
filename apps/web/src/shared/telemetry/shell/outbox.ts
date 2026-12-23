@@ -1,3 +1,5 @@
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 import type { BuiltEvent } from '@shared/telemetry/core/events';
 import { toWire } from '@shared/telemetry/core/events';
 import type { OutboxEntry } from '@shared/telemetry/core/outbox';
@@ -19,14 +21,13 @@ import { backoffMs, failureOf, flushAllowed, outcomeOfFailure } from '@shared/te
 import type {
   EventSender,
   OutboxStore,
-  Scheduler,
   TelemetryClock,
   TelemetryLog,
 } from '@shared/telemetry/ports/telemetry';
 
 interface OutboxDeps {
   readonly clock: TelemetryClock;
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly sender: EventSender;
   readonly store: OutboxStore;
   readonly log: TelemetryLog;
@@ -42,7 +43,8 @@ export interface Outbox {
 }
 
 export function createOutbox(deps: OutboxDeps): Outbox {
-  const { clock, scheduler, sender, store, log } = deps;
+  const { clock, sender, store, log } = deps;
+  const life = startLifetime<'save' | 'flush' | 'retry'>(deps.scheduler);
   let queue: readonly OutboxEntry[] = [];
   let restored = false;
   let flushing: Promise<void> | null = null;
@@ -51,9 +53,6 @@ export function createOutbox(deps: OutboxDeps): Outbox {
   let failedPasses = 0;
   let retryAtMs = 0;
   let droppedAtCap = 0;
-  let cancelRetry: (() => void) | null = null;
-  let cancelDelay: (() => void) | null = null;
-  let cancelSave: (() => void) | null = null;
   let unsaved = false;
 
   function capped(entries: readonly OutboxEntry[]): OutboxEntry[] {
@@ -73,8 +72,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
   }
 
   function persist(): void {
-    cancelSave?.();
-    cancelSave = null;
+    life.stop('save');
     if (!unsaved) return;
     unsaved = false;
     store.save(queue);
@@ -83,28 +81,14 @@ export function createOutbox(deps: OutboxDeps): Outbox {
   function commit(next: readonly OutboxEntry[]): void {
     queue = next;
     unsaved = true;
-    if (cancelSave !== null) return;
-    cancelSave = scheduler.after(SAVE_DELAY_MS, () => {
-      cancelSave = null;
-      persist();
-    });
-  }
-
-  function stopTimers(): void {
-    cancelRetry?.();
-    cancelDelay?.();
-    cancelRetry = null;
-    cancelDelay = null;
-    retryAtMs = 0;
+    if (!life.has('save')) life.after('save', SAVE_DELAY_MS, persist);
   }
 
   function scheduleRetry(): void {
-    cancelRetry?.();
     failedPasses += 1;
     const delay = backoffMs(failedPasses, clock.random());
     retryAtMs = clock.now() + delay;
-    cancelRetry = scheduler.after(delay, () => {
-      cancelRetry = null;
+    life.after('retry', delay, () => {
       retryAtMs = 0;
       void flush();
     });
@@ -156,8 +140,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
 
   function flush(): Promise<void> {
     restore();
-    cancelDelay?.();
-    cancelDelay = null;
+    life.stop('flush');
     if (disposed || flushing !== null || queue.length === 0) return flushing ?? Promise.resolve();
     if (!flushAllowed(retryAtMs, clock.now())) return Promise.resolve();
     flushing = pass().finally(() => {
@@ -178,9 +161,8 @@ export function createOutbox(deps: OutboxDeps): Outbox {
       open,
     };
     commit(capped(dedupeById([...queue, entry])));
-    if (cancelDelay === null && cancelRetry === null) {
-      cancelDelay = scheduler.after(FLUSH_DELAY_MS, () => {
-        cancelDelay = null;
+    if (!life.has('flush') && !life.has('retry')) {
+      life.after('flush', FLUSH_DELAY_MS, () => {
         void flush();
       });
     }
@@ -195,7 +177,8 @@ export function createOutbox(deps: OutboxDeps): Outbox {
 
   function clear(): void {
     restored = true;
-    stopTimers();
+    life.end();
+    retryAtMs = 0;
     failedPasses = 0;
     commit(keepOpen(queue));
     persist();
@@ -203,7 +186,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
 
   function dispose(): void {
     disposed = true;
-    stopTimers();
+    life.end();
     persist();
   }
 

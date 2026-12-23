@@ -1,4 +1,6 @@
 import { buildClientError } from '@generated/events.generated';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
 import {
   clientErrorPayload,
@@ -11,11 +13,11 @@ import {
   MAX_TRACKED_ERRORS,
 } from '@shared/telemetry/core/clientErrors';
 import type { BuiltEvent, ClientErrorFields } from '@shared/telemetry/core/events';
-import type { Scheduler, TelemetryClock } from '@shared/telemetry/ports/telemetry';
+import type { TelemetryClock } from '@shared/telemetry/ports/telemetry';
 
 interface ReporterDeps {
   readonly clock: TelemetryClock;
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly appVersion: string;
   readonly enqueue: (event: BuiltEvent) => void;
 }
@@ -24,7 +26,6 @@ interface Seen {
   readonly windowStartMs: number;
   readonly payload: ClientErrorFields;
   suppressed: number;
-  cancel: (() => void) | null;
 }
 
 export interface ClientErrorReporter {
@@ -33,7 +34,8 @@ export interface ClientErrorReporter {
 }
 
 export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReporter {
-  const { clock, scheduler, appVersion, enqueue } = deps;
+  const { clock, appVersion, enqueue } = deps;
+  const life = startLifetime<string>(deps.scheduler);
   const seenErrors = new Map<string, Seen>();
 
   function emit(payload: ClientErrorFields, suppressedRepeats: number): void {
@@ -42,13 +44,13 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
     enqueue(buildClientError(body));
   }
 
-  function forget(key: string, seen: Seen): void {
-    seen.cancel?.();
+  function forget(key: string): void {
+    life.stop(key);
     seenErrors.delete(key);
   }
 
   function flushRepeats(key: string, seen: Seen): void {
-    forget(key, seen);
+    forget(key);
     if (seen.suppressed > 0) emit(seen.payload, seen.suppressed);
   }
 
@@ -69,9 +71,9 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
 
   function countRepeat(key: string, seen: Seen, nowMs: number): void {
     seen.suppressed += 1;
-    if (seen.cancel !== null) return;
+    if (life.has(key)) return;
     const remaining = seen.windowStartMs + DEDUPE_WINDOW_MS - nowMs;
-    seen.cancel = scheduler.after(remaining, () => {
+    life.after(key, remaining, () => {
       flushRepeats(key, seen);
     });
   }
@@ -83,10 +85,10 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
     nowMs: number,
   ): void {
     const carried = previous?.suppressed ?? 0;
-    if (previous !== undefined) forget(key, previous);
+    if (previous !== undefined) forget(key);
     flushExpired(nowMs);
     if (previous === undefined) makeRoom();
-    seenErrors.set(key, { windowStartMs: nowMs, payload, suppressed: 0, cancel: null });
+    seenErrors.set(key, { windowStartMs: nowMs, payload, suppressed: 0 });
     emit(payload, carried);
   }
 
@@ -105,7 +107,7 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
   }
 
   function dispose(): void {
-    for (const seen of seenErrors.values()) seen.cancel?.();
+    life.end();
     seenErrors.clear();
   }
 

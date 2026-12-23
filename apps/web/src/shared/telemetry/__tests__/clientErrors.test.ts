@@ -149,6 +149,27 @@ describe('the dedupe of repeated errors: the cases shared with the Swift app', (
   });
 });
 
+describe('the end of the reporter', () => {
+  it('drops the count of repeats that still waited for the window to close', async () => {
+    const time = manualTime();
+    const queued: ClientEvent[] = [];
+    const reporter = createClientErrorReporter({
+      clock: time.clock,
+      scheduler: time.scheduler,
+      appVersion: 'test',
+      enqueue: (event) => queued.push(event),
+    });
+    const repeated = new Error('boom');
+    reporter.report(repeated, 'query');
+    reporter.report(repeated, 'query');
+
+    reporter.dispose();
+    await time.advanceBy(DEDUPE_WINDOW_MS);
+
+    expect(queued).toHaveLength(1);
+  });
+});
+
 describe('the number of tracked errors', () => {
   it('stays bounded: the oldest quiet error leaves when a new one needs room', async () => {
     const time = manualTime();

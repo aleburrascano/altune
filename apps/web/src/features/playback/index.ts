@@ -2,7 +2,6 @@ export { createHtmlAudioEngine } from '@features/playback/adapters/audio/htmlAud
 export { createPreconnectWarmer } from '@features/playback/adapters/browser/connectionWarmer';
 export type { MediaSessionLike } from '@features/playback/adapters/browser/mediaSession';
 export { bindMediaSession } from '@features/playback/adapters/browser/mediaSession';
-export { createBrowserTimers } from '@features/playback/adapters/browser/timers';
 export {
   createHttpAudioFetch,
   createHttpAudioRecoveryPort,

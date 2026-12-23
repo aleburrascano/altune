@@ -2,7 +2,6 @@ import type { AudioCacheStorage, JourneyPort, Player } from '@features/playback'
 import {
   bindMediaSession,
   createAudioStore,
-  createBrowserTimers,
   createHtmlAudioEngine,
   createHttpAudioFetch,
   createHttpAudioRecoveryPort,
@@ -69,7 +68,6 @@ export function createAppPlayer(host: PlayerHost, client: ApiClient): Player {
       isSessionRenewing: () => false,
       isOnline: () => scope.navigator.onLine,
     },
-    timers: createBrowserTimers(),
     journeys,
   });
   if ('mediaSession' in scope.navigator) {
