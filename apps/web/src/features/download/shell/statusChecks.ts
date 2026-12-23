@@ -1,11 +1,8 @@
 import type { Row } from '@features/download/core/lifecycle';
 import { isRunningRow, isUnended } from '@features/download/core/lifecycle';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
-import type {
-  AcquisitionPort,
-  DownloadLog,
-  Scheduler,
-} from '@features/download/ports/downloadPorts';
+import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPorts';
+import type { ReadStatus } from '@features/download/shell/statusRequests';
 
 const ROUND_MS = 10_000;
 
@@ -15,7 +12,7 @@ export interface AskedRow {
 }
 
 export interface StatusChecksDeps {
-  readonly acquisition: AcquisitionPort;
+  readonly status: ReadStatus;
   readonly scheduler: Scheduler;
   readonly log: DownloadLog;
   readonly rows: () => readonly AskedRow[];
@@ -57,7 +54,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
 
   async function isAnswered(entry: AskedRow): Promise<boolean> {
     try {
-      const report = await deps.acquisition.status(entry.trackId);
+      const report = await deps.status(entry.trackId);
       if (!isStopped) deps.onAnswer(entry, report);
       return true;
     } catch (error) {

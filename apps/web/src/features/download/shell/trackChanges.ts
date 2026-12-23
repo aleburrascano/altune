@@ -10,17 +10,18 @@ import {
   isEnd,
   reportedPhase,
 } from '@features/download/core/statusReport';
-import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
+import type { DownloadLog } from '@features/download/ports/downloadPorts';
 import type {
   AcquisitionReporter,
   StateSource,
 } from '@features/download/shell/acquisitionReporter';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
+import type { ReadStatus } from '@features/download/shell/statusRequests';
 
 export interface TrackChangesDeps {
   readonly store: DownloadsStore;
   readonly reporter: AcquisitionReporter;
-  readonly acquisition: AcquisitionPort;
+  readonly status: ReadStatus;
   readonly log: DownloadLog;
 }
 
@@ -31,7 +32,7 @@ export interface TrackChanges {
 }
 
 export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
-  const { store, reporter, acquisition, log } = deps;
+  const { store, reporter, status, log } = deps;
   let isStopped = false;
 
   function apply(event: LifecycleEvent, source: StateSource): boolean {
@@ -53,7 +54,7 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
   async function confirmEnd(event: EndEvent): Promise<void> {
     const settling = reporter.settling(event.trackId);
     try {
-      const end = endOf(await acquisition.status(event.trackId), event);
+      const end = endOf(await status(event.trackId), event);
       if (isStopped) return;
       if (end === null) settling.stillRunning();
       else settling.ended(end);

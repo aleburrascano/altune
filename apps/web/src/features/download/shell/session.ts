@@ -13,6 +13,7 @@ import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 import type { LibraryRefresh } from '@features/download/shell/libraryRefresh';
 import { createRetries } from '@features/download/shell/retries';
 import { createStatusChecks } from '@features/download/shell/statusChecks';
+import { createStatusRequests } from '@features/download/shell/statusRequests';
 import { createTrackChanges } from '@features/download/shell/trackChanges';
 
 export interface SessionDeps {
@@ -36,9 +37,12 @@ export interface Session {
 
 export function createSession(deps: SessionDeps): Session {
   const { store, refresh, log } = deps;
-  const changes = createTrackChanges(deps);
+  const requests = createStatusRequests(deps.acquisition);
+  const { status } = requests;
+  const changes = createTrackChanges({ ...deps, status });
   const checks = createStatusChecks({
     ...deps,
+    status,
     rows: () => rowsOf(store.getState()).map(([trackId, row]) => ({ trackId, row })),
     onAnswer: ({ trackId, row }, report) => {
       const isStale = rowOf(store.getState(), trackId) !== row;
@@ -89,6 +93,7 @@ export function createSession(deps: SessionDeps): Session {
       changes.stop();
       checks.stop();
       retries.stop();
+      requests.stop();
     },
   };
 }

@@ -154,6 +154,68 @@ describe('a running song whose events were lost', () => {
   });
 });
 
+describe('many songs to ask about at once', () => {
+  const ALBUM = 250;
+  const AT_ONCE = 6;
+  const BROKEN = 1;
+
+  async function askedAboutAlbum(harness: Connected) {
+    const answers = Array.from({ length: ALBUM }, () => deferred<TrackStatusReport>());
+    await harness.receive(
+      ...answers.map((_answer, index) =>
+        acquisitionStartedFrameFactory.build({
+          id: `evt-${String(index)}`,
+          data: { track_id: `track-${String(index)}`, title: 'Song', artist: 'Ada Artist' },
+        }),
+      ),
+    );
+    harness.script.reports.push(
+      ...answers.map(({ promise }, index) =>
+        index === BROKEN ? promise.then(() => Promise.reject(STATUS_DOWN)) : promise,
+      ),
+    );
+    await harness.receive(resyncFrameFactory.build());
+    return answers;
+  }
+
+  it('sends six requests at once, and the next one as each is answered', async () => {
+    const harness = connected();
+    const answers = await askedAboutAlbum(harness);
+    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+
+    answers[0]?.resolve(PENDING_REPORT);
+    await flushPromises();
+    expect(harness.script.statusAsked).toHaveLength(AT_ONCE + 1);
+    answers[BROKEN]?.resolve(PENDING_REPORT);
+    await flushPromises();
+
+    expect(harness.script.statusAsked).toHaveLength(AT_ONCE + 1 + 1);
+  });
+
+  it('asks about every song of an album in the end', async () => {
+    const harness = connected();
+    const answers = await askedAboutAlbum(harness);
+
+    for (const answer of answers) {
+      answer.resolve(PENDING_REPORT);
+      await flushPromises();
+    }
+
+    expect(new Set(harness.script.statusAsked).size).toBe(ALBUM);
+  });
+
+  it('sends none of the waiting requests after sign-out', async () => {
+    const harness = connected();
+    const answers = await askedAboutAlbum(harness);
+
+    harness.stop();
+    answers[0]?.resolve(PENDING_REPORT);
+    await flushPromises();
+
+    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+  });
+});
+
 describe('a retry that waits while events are lost', () => {
   const FAILED = [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()];
 
