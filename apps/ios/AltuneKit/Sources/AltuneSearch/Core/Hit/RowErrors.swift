@@ -10,10 +10,6 @@ package struct RowErrors: Equatable, Sendable {
 
     package init() {}
 
-    package var latest: String? {
-        shown.last?.message
-    }
-
     package func latest(listed view: FavoritesView?) -> String? {
         let listed = Set((view?.groups ?? []).flatMap(\.entries).map(\.key))
         return shown.last { shown in

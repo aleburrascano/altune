@@ -30,15 +30,20 @@ struct RowErrorsTests {
 
     @Test("the latest message shows, and setting an action again makes it the latest")
     func latestShows() {
+        let first = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "First", subtitle: nil, imageURL: nil))
+        let second = FakeFavoritesServer.entry(
+            FavoriteRef(kind: .track, title: "Second", subtitle: nil, imageURL: nil))
+        let both = FavoritesView(list: FavoriteList(entries: [first, second], total: 2))
         var errors = RowErrors()
 
-        errors.set(.save("s1"), "first")
-        errors.set(.favoriteList, "second")
-        #expect(errors.latest == "second")
-        errors.set(.save("s1"), "again")
+        errors.set(.favorite(first.key), "first")
+        errors.set(.favorite(second.key), "second")
+        #expect(errors.latest(listed: both) == "second")
+        errors.set(.favorite(first.key), "again")
 
-        #expect(errors.latest == "again")
-        #expect(errors.message(for: .favoriteList) == "second")
+        #expect(errors.latest(listed: both) == "again")
+        #expect(errors.message(for: .favorite(second.key)) == "second")
     }
 
     @Test("two sets of errors are equal when they hold the same messages in the same order")
