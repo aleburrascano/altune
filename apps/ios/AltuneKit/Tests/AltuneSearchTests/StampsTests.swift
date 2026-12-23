@@ -6,7 +6,7 @@ import Testing
 struct StampsTests {
     @Test("a write of several keys marks every key as being written, not only the first")
     func beginMarksEveryKey() {
-        let counter = SharedReadCounter()
+        var counter = ReadCounter()
         var order = WriteOrder<String>()
 
         _ = counter.begin(["a", "b", "c"], in: &order)

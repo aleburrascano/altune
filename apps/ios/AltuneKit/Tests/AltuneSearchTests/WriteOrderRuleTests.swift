@@ -6,8 +6,8 @@ import Testing
 @Suite("Which reads may undo a write", .timeLimit(.minutes(1)))
 struct WriteOrderRuleTests {
     @Test("a read asked before a write lands does not answer for it")
-    func earlierReadDoesNotAnswer() async throws {
-        let moments = await Stamps.taken(2)
+    func earlierReadDoesNotAnswer() throws {
+        let moments = Stamps.taken(2)
         var order = WriteOrder<String>()
         order.begin("a")
         try #require(!order.answers(moments[0], for: "a"))
@@ -17,8 +17,8 @@ struct WriteOrderRuleTests {
     }
 
     @Test("a read asked after a write lands answers for it")
-    func laterReadAnswers() async {
-        let moments = await Stamps.taken(2)
+    func laterReadAnswers() {
+        let moments = Stamps.taken(2)
         var order = WriteOrder<String>()
         order.begin("a")
         order.land(["a"], at: moments[0], oldestOpenRead: moments[1])
@@ -26,8 +26,8 @@ struct WriteOrderRuleTests {
     }
 
     @Test("a read answers only for the keys whose writes landed before it was asked")
-    func answeredKeys() async {
-        let moments = await Stamps.taken(3)
+    func answeredKeys() {
+        let moments = Stamps.taken(3)
         var order = WriteOrder<String>()
         order.land(["a"], at: moments[0], oldestOpenRead: moments[1])
         order.land(["b"], at: moments[2], oldestOpenRead: moments[1])
@@ -36,8 +36,8 @@ struct WriteOrderRuleTests {
     }
 
     @Test("a stale list keeps the marks of writes it did not see")
-    func staleListKeepsMarks() async {
-        let moments = await Stamps.taken(4)
+    func staleListKeepsMarks() {
+        let moments = Stamps.taken(4)
         var order = WriteOrder<String>()
         order.begin("a")
         order.land(["a"], at: moments[1], oldestOpenRead: moments[0])
@@ -53,7 +53,7 @@ struct WriteOrderRuleTests {
     )
     func forgettingKeepsAnswers(seed: Int) {
         var random = Seeded(seed: UInt64(seed))
-        let counter = SharedReadCounter()
+        var counter = ReadCounter()
         let keys = Array(0..<4)
         var pruned = WriteOrder<Int>()
         var kept = WriteOrder<Int>()
@@ -92,7 +92,7 @@ struct WriteOrderRuleTests {
 struct WriteOrderBoundTests {
     @Test("an order whose writes all landed with no read open holds nothing")
     func landingWithNoReadOpenKeepsNothing() {
-        let counter = SharedReadCounter()
+        var counter = ReadCounter()
         var order = WriteOrder<String>()
         _ = counter.begin(["a", "b"], in: &order)
 
@@ -102,8 +102,8 @@ struct WriteOrderBoundTests {
     }
 
     @Test("a landing is forgotten once every open read was asked after it")
-    func landingOlderThanEveryOpenReadIsForgotten() async {
-        let moments = await Stamps.taken(4)
+    func landingOlderThanEveryOpenReadIsForgotten() {
+        let moments = Stamps.taken(4)
         var landedBoth = WriteOrder<String>()
         landedBoth.begin("a")
         landedBoth.land(["a"], at: moments[1], oldestOpenRead: moments[0])
