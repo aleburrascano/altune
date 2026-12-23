@@ -139,6 +139,19 @@ describe('DownloadsService events', () => {
     expect(phases(service)).toEqual({ 'track-1': 'finishing' });
   });
 
+  it('waits the whole dwell again after a repeated completion', async () => {
+    const { service, clock, receive } = connected();
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+    clock.advance(DWELL_MS - 1);
+
+    await receive(acquisitionCompletedFrameFactory.build({ id: 'evt-again' }));
+    clock.advance(DWELL_MS - 1);
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+    clock.advance(1);
+
+    expect(phases(service)).toEqual({ 'track-1': 'done' });
+  });
+
   it('tells a listener of each change until it leaves', async () => {
     const { service, receive } = connected();
     const heard: string[] = [];
