@@ -123,3 +123,27 @@ func TestTextTrackIDDrop_KeepsEveryRowAndTheRejectionKeyStillRefusesADuplicate(t
 		t.Errorf("a second rejection of the same track and source = %v, want a violation of download_rejections_pkey", err)
 	}
 }
+
+func TestTextTrackIDDrop_RunsTwiceAndEndsWithTheSameKey(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.PoolMigratedThrough(t, lastMigrationBeforeTheTextTrackIDDrop)
+	track := insertFailedTrack(t, pool).ID
+	if err := persistence.NewPostgresRejectionStore(pool).Record(t.Context(), []core.CandidateRejectionRecord{{TrackID: track, SourceKey: "source-a", Reason: "no_match"}}); err != nil {
+		t.Fatalf("record a rejection before the drop: %v", err)
+	}
+
+	dbtest.RunMigration(t, pool, textTrackIDDrop)
+	dbtest.RunMigration(t, pool, textTrackIDDrop)
+
+	if name, columns := primaryKeyColumns(t, pool, "download_rejections"); name != "download_rejections_pkey" || !slices.Equal(columns, []string{"track_uuid", "source_key"}) {
+		t.Errorf("after a second run the primary key = %s %v, want download_rejections_pkey (track_uuid, source_key)", name, columns)
+	}
+	var indexes, rows int
+	if err := pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM pg_index WHERE indrelid = to_regclass('download_rejections') AND indisunique),
+		(SELECT count(*) FROM download_rejections WHERE track_uuid = $1)`, track.UUID()).Scan(&indexes, &rows); err != nil {
+		t.Fatalf("count the unique indexes and rows: %v", err)
+	}
+	if indexes != 1 || rows != 1 {
+		t.Errorf("unique indexes, rows = %d, %d, want 1, 1: the second run leaves no spare index and loses no row", indexes, rows)
+	}
+}

@@ -6,9 +6,12 @@ DROP TRIGGER IF EXISTS download_rejections_fill_text_track_id ON download_reject
 -- squawk-ignore ban-drop-function
 DROP FUNCTION IF EXISTS download_fill_text_track_id();
 
+-- squawk-ignore ban-drop-constraint
+ALTER TABLE download_rejections DROP CONSTRAINT IF EXISTS download_rejections_pkey;
+-- squawk-ignore require-concurrent-index-creation
+CREATE UNIQUE INDEX IF NOT EXISTS download_rejections_track_uuid_source_key_key
+    ON download_rejections (track_uuid, source_key);
 ALTER TABLE download_rejections
-    -- squawk-ignore ban-drop-constraint
-    DROP CONSTRAINT download_rejections_pkey,
     ADD CONSTRAINT download_rejections_pkey PRIMARY KEY USING INDEX download_rejections_track_uuid_source_key_key;
 
 -- squawk-ignore ban-drop-column
