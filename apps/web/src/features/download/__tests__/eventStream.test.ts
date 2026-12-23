@@ -28,6 +28,7 @@ interface Harness {
   readonly wire: ReturnType<typeof fakeOpener>;
   readonly stop: () => void;
   readonly onFrameFails: { fail: boolean };
+  readonly warnings: string[];
 }
 
 function start(...steps: readonly OpenStep[]): Harness {
@@ -36,10 +37,11 @@ function start(...steps: readonly OpenStep[]): Harness {
   const clock = fakeScheduler();
   const wire = fakeOpener(...steps);
   const onFrameFails = { fail: false };
+  const warnings: string[] = [];
   const stop = startEventStream({
     opener: wire.opener,
     scheduler: clock.scheduler,
-    log: { warn: () => undefined },
+    log: { warn: (message) => warnings.push(message) },
     random: () => 0,
     onFrame: (frame) => {
       if (onFrameFails.fail) throw new Error('handler broke');
@@ -49,7 +51,7 @@ function start(...steps: readonly OpenStep[]): Harness {
       states.push(state);
     },
   });
-  return { frames, states, clock, wire, stop, onFrameFails };
+  return { frames, states, clock, wire, stop, onFrameFails, warnings };
 }
 
 async function pushed(harness: Harness, index: number, text: string): Promise<void> {
@@ -169,6 +171,18 @@ describe('startEventStream', () => {
     await pushed(harness, 0, sseText(acquisitionStartedFrameFactory.build({ id: 'b' })));
 
     expect(harness.frames.map((seen) => seen.id)).toEqual(['b']);
+  });
+
+  it('says in the log which connection attempt went quiet', async () => {
+    const harness = start({ kind: 'live' }, { kind: 'live' });
+    await flushPromises();
+
+    harness.clock.advance(SILENCE_MS);
+
+    expect(harness.warnings).toEqual([
+      '[download] the event stream went quiet; reconnecting (attempt 1)',
+    ]);
+    harness.stop();
   });
 
   it('treats a minute of silence as a dead connection and reconnects', async () => {

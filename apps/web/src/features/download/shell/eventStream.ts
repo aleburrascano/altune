@@ -47,7 +47,8 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   }
 
   function goneQuiet(): void {
-    deps.log.warn('[download] the event stream went quiet; reconnecting', attempt);
+    const name = `attempt ${String(attempt + 1)}`;
+    deps.log.warn(`[download] the event stream went quiet; reconnecting (${name})`);
     controller.abort();
   }
 
