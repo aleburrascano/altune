@@ -58,7 +58,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 		wantReason  string
 		wantVersion int
 	}{
-		{name: "ready is refused untouched, as no acquire job claims it", status: core.TrackReady, audioRef: &ref, streamable: true, wantErrIs: pipeline.ErrAcquireOfANonPendingTrack, wantStatus: core.TrackReady},
+		{name: "ready is left untouched as a lease a newer claim settled", status: core.TrackReady, audioRef: &ref, streamable: true, wantErrIs: core.ErrLeaseLost, wantStatus: core.TrackReady},
 		{name: "failed retries", status: core.TrackFailed, wantSearch: true, wantStatus: core.TrackFailed, wantReason: noMatch, wantVersion: 2},
 		{name: "failed revert fails", status: core.TrackFailed, writeErr: writeErr, wantErrIs: writeErr, wantStatus: core.TrackFailed, wantReason: "download_failed"},
 		{name: "pending proceeds untouched", status: core.TrackPending, wantSearch: true, wantStatus: core.TrackFailed, wantReason: noMatch, wantVersion: 1},

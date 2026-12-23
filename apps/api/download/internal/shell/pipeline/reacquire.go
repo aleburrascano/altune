@@ -10,8 +10,6 @@ import (
 	"log/slog"
 )
 
-var ErrAcquireOfANonPendingTrack = errors.New("an acquire job runs only on a track it claimed while pending")
-
 type reacquirePolicy struct {
 	ledger ports.LibraryTracks
 }
@@ -27,9 +25,9 @@ func (p reacquirePolicy) reconcile(ctx context.Context, track *core.TrackSnapsho
 		}
 		return true, nil
 	case core.TrackReady:
-		return false, fmt.Errorf("track %s is ready: %w", track.ID, ErrAcquireOfANonPendingTrack)
+		return false, fmt.Errorf("track %s is ready, so a newer claim settled it: %w", track.ID, core.ErrLeaseLost)
 	default:
-		return false, fmt.Errorf("track %s has status %d: %w", track.ID, track.Status, ErrAcquireOfANonPendingTrack)
+		panic(fmt.Sprintf("track %s has unknown status %d", track.ID, track.Status))
 	}
 }
 

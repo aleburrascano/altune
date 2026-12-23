@@ -983,6 +983,32 @@ func TestBackgroundScheduler_ALeaseLostJobRecordsCancelled(t *testing.T) {
 	})
 }
 
+func TestBackgroundScheduler_ARunThatFindsItsTrackSettledByANewerClaimEndsAsALostLeaseNotAFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logs, recorder := logging.CaptureText(t, slog.LevelInfo), memory.NewOutcomeRepo(clock.Now)
+		ledger := memory.NewLedger()
+		track := readyBlindingLights(ids.NewUserId(ids.Real()), "u/settled.mp3")
+		ledger.Seed(track)
+		scheduler := newTestScheduler(t, newTestAcquirer(ledger, fetchingSource(t)), withTestOutcomes(recorder))
+		defer scheduler.Shutdown(timingtest.CleanupContext(t))
+
+		if outcome, err := scheduler.Schedule(t.Context(), track.UserId, track.ID); err != nil || outcome != core.ScheduleAccepted {
+			t.Fatalf("schedule: %v, %v", outcome, err)
+		}
+
+		got := assertExactlyOneOutcome(t, recorder.Calls())
+		if got.Outcome != core.JobCancelled || got.Reason != jobs.LeaseLostReason {
+			t.Errorf("outcome = %q reason %q, want %q reason %q", got.Outcome, got.Reason, core.JobCancelled, jobs.LeaseLostReason)
+		}
+		if failed := scheduler.Status(t.Context()).Failed; failed != 0 || strings.Contains(logs.String(), "level=ERROR") {
+			t.Errorf("failed = %d, logs = %s, want no failure and no error for a track another claim settled", failed, logs.String())
+		}
+		if stored, _ := ledger.Track(track.ID); stored.Status != core.TrackReady || stored.AudioRef == nil || *stored.AudioRef != "u/settled.mp3" {
+			t.Errorf("track = %s with %v, want it left ready with the file the newer claim stored", stored.Status, stored.AudioRef)
+		}
+	})
+}
+
 func TestScheduler_OutcomeCarriesJobKindAndRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recorder := memory.NewOutcomeRepo(clock.Now)
