@@ -165,16 +165,16 @@ extension AlbumSaverTests {
     @Test(
         "save all says how many saved and how many failed",
         arguments: [
-            (size: 1, failing: [], message: "Saved 1 to your library."),
-            (size: 7, failing: [], message: "Saved 7 to your library."),
-            (size: 5, failing: [2, 5], message: "Saved 3, but 2 could not be saved. Try again."),
-            (size: 9, failing: [9], message: "Saved 8, but 1 could not be saved. Try again."),
-        ] as [(size: Int, failing: Set<Int>, message: String)]
+            (SaveBatch(size: 1, failing: []), "Saved 1 to your library."),
+            (SaveBatch(size: 7, failing: []), "Saved 7 to your library."),
+            (SaveBatch(size: 5, failing: [2, 5]), "Saved 3, but 2 could not be saved. Try again."),
+            (SaveBatch(size: 9, failing: [9]), "Saved 8, but 1 could not be saved. Try again."),
+        ] as [(SaveBatch, String)]
     )
-    func saveAllMessage(size: Int, failing: Set<Int>, message: String) async throws {
-        let tracks = (1...size).map { Fixture.track("t\($0)") }
+    func saveAllMessage(batch: SaveBatch, message: String) async throws {
+        let tracks = (1...batch.size).map { Fixture.track("t\($0)") }
         let model = try await page(tracks)
-        await rig.library.failAdding(titles: Set(failing.map { "Song t\($0)" }))
+        await rig.library.failAdding(titles: Set(batch.failing.map { "Song t\($0)" }))
 
         await model.saveAll()
 

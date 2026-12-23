@@ -145,7 +145,7 @@ struct EnrichmentModelTests {
 
         await model.load()
 
-        #expect(await rig.detail.log.calls.filter(\.isEnrichment).isEmpty)
+        #expect(await !rig.detail.log.calls.contains(where: \.isEnrichment))
     }
 }
 

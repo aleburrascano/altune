@@ -4,16 +4,18 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
+typealias LeakRead = Result<[UnreleasedHit], RequestFailure>
+
 private actor Reads {
     let calls = CallLog<Int>()
     private let gates: [Gate?]
-    private let answers: [Result<[UnreleasedHit], RequestFailure>]
+    private let answers: [LeakRead]
     private let stopsWhenCancelled: Bool
     private var made = 0
 
     init(
         gates: [Gate?],
-        answers: [Result<[UnreleasedHit], RequestFailure>],
+        answers: [LeakRead],
         stopsWhenCancelled: Bool = false
     ) {
         self.gates = gates
@@ -21,7 +23,7 @@ private actor Reads {
         self.stopsWhenCancelled = stopsWhenCancelled
     }
 
-    func next() async -> Result<[UnreleasedHit], RequestFailure> {
+    func next() async -> LeakRead {
         let index = made
         made += 1
         await calls.record(index)
@@ -122,11 +124,9 @@ struct LoaderTests {
     @Test(
         "a read again while the first load runs waits for it, even when that load answers or fails last",
         arguments: [
-            Result<[UnreleasedHit], RequestFailure>.success([leak("old")]), .failure(.timedOut),
+            LeakRead.success([leak("old")]), .failure(.timedOut),
         ])
-    func readAgainDuringTheFirstLoad(first answer: Result<[UnreleasedHit], RequestFailure>)
-        async throws
-    {
+    func readAgainDuringTheFirstLoad(first answer: LeakRead) async throws {
         let first = Gate()
         let reads = Reads(gates: [first], answers: [answer, .success([leak("new")])])
         let model = await search(reads)

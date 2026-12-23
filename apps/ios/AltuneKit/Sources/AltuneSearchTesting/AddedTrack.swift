@@ -17,9 +17,19 @@ public struct AddedTrack: Equatable, Hashable, Sendable {
     public let sources: [HitSource]
 
     public init(
-        title: String, artist: String, album: String?, artworkURL: URL?, durationSeconds: Int?,
-        isrc: String?, genre: String?, year: Int?, trackNumber: Int?, mbid: String?,
-        explicit: Bool?, featuredArtists: [String], sources: [HitSource]
+        title: String,
+        artist: String,
+        album: String?,
+        artworkURL: URL?,
+        durationSeconds: Int?,
+        isrc: String?,
+        genre: String?,
+        year: Int?,
+        trackNumber: Int?,
+        mbid: String?,
+        explicit: Bool?,
+        featuredArtists: [String],
+        sources: [HitSource]
     ) {
         self.title = title
         self.artist = artist
