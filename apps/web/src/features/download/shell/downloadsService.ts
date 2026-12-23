@@ -19,10 +19,11 @@ import type { StateSource } from '@features/download/shell/acquisitionReporter';
 import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
+import type { StatusChecks } from '@features/download/shell/statusChecks';
+import { createStatusChecks } from '@features/download/shell/statusChecks';
 import type { Telemetry } from '@shared/telemetry';
 
 const LIBRARY_REFRESH_DELAY_MS = 300;
-const POLL_DOWN_MS = 10_000;
 const NOTICE_AFTER_MS = 3_000;
 
 export interface DownloadsServiceDeps {
@@ -38,19 +39,13 @@ export interface DownloadsServiceDeps {
 
 interface Session {
   readonly retrying: Map<string, Promise<RetryOutcome>>;
-  readonly checking: Map<string, Promise<void>>;
-}
-
-function newSession(): Session {
-  return { retrying: new Map(), checking: new Map() };
+  readonly checks: StatusChecks;
 }
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
   const store = createDownloadsStore(deps.scheduler);
-  let session = newSession();
   const reporter = createAcquisitionReporter(deps.telemetry);
   let cancelRefresh: (() => void) | null = null;
-  let cancelPoll: (() => void) | null = null;
   let cancelNotice: (() => void) | null = null;
 
   function refreshLibrary(): void {
@@ -111,11 +106,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     const note = failureNoteOf(frame);
     if (note !== null) store.noteReason(note.trackId, note.reason);
     if (signal.libraryChanged && !isAppliedByLibrary(frame, signal)) refreshLibrary();
-    if (saysEventsWereLost(frame)) {
-      running().forEach((entry) => {
-        void checkAfresh(entry.trackId);
-      });
-    }
+    if (saysEventsWereLost(frame)) session.checks.eventsLost();
   }
 
   function settleAs(trackId: string, report: TrackStatusReport): void {
@@ -137,15 +128,9 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     refreshLibrary();
   }
 
-  async function settleFromStatus(asked: DownloadEntry): Promise<void> {
-    const { trackId } = asked;
-    try {
-      const report = await deps.acquisition.status(trackId);
-      if (store.getState().lifecycle.entries[trackId] !== asked) return;
-      settleAs(trackId, report);
-    } catch (error) {
-      deps.log.warn(`[download] polling the status of track ${trackId} failed`, error);
-    }
+  function answered(asked: DownloadEntry, report: TrackStatusReport): void {
+    if (store.getState().lifecycle.entries[asked.trackId] !== asked) return;
+    settleAs(asked.trackId, report);
   }
 
   function running(): readonly DownloadEntry[] {
@@ -154,47 +139,25 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     );
   }
 
-  function checkStatus(entry: DownloadEntry): void {
-    const { checking } = session;
-    if (checking.has(entry.trackId)) return;
-    const check = settleFromStatus(entry).finally(() => {
-      checking.delete(entry.trackId);
-    });
-    checking.set(entry.trackId, check);
+  function newSession(): Session {
+    const { acquisition, scheduler, log } = deps;
+    return {
+      retrying: new Map(),
+      checks: createStatusChecks({ acquisition, scheduler, log, running, onAnswer: answered }),
+    };
   }
 
-  async function checkAfresh(trackId: string): Promise<void> {
-    const mine = session;
-    await mine.checking.get(trackId);
-    if (mine !== session) return;
-    running()
-      .filter((entry) => entry.trackId === trackId)
-      .forEach(checkStatus);
-  }
-
-  function pollWhileDown(): void {
-    if (cancelPoll !== null) return;
-    cancelPoll = deps.scheduler.after(POLL_DOWN_MS, () => {
-      cancelPoll = null;
-      running().forEach(checkStatus);
-      pollWhileDown();
-    });
-  }
-
-  function stopPolling(): void {
-    cancelPoll?.();
-    cancelPoll = null;
-  }
+  let session = newSession();
 
   function streamLost(): void {
-    pollWhileDown();
+    session.checks.streamDown();
     cancelNotice ??= deps.scheduler.after(NOTICE_AFTER_MS, () => {
       store.interrupted();
     });
   }
 
   function streamBack(): void {
-    stopPolling();
+    session.checks.streamLive();
     cancelNotice?.();
     cancelNotice = null;
     store.reconnected();
@@ -214,6 +177,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     });
     return () => {
       stopStream();
+      session.checks.stop();
       streamBack();
       cancelRefresh?.();
       cancelRefresh = null;
