@@ -1,16 +1,23 @@
 import { createHttpAcquisitionPort } from '@features/download';
 import { READY_REPORT } from '@features/download/__tests__/connectedDownloads';
+import type { RetryRefusal } from '@features/download/core/retry';
 import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
 import type { ApiFetch } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
 import { ContractError, failureKindOf } from '@shared/failure';
 import { problemFactory, trackStatusFactory } from '@testing/factories';
+import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://altune.test';
 const OK = 200;
+const UNAUTHORIZED = 401;
+const NOT_FOUND = 404;
+const CONFLICT = 409;
+const TEAPOT = 418;
 const TOO_MANY = 429;
+const SERVER_ERROR = 500;
 const UNAVAILABLE = 503;
 const BAD_GATEWAY = 502;
 const API_TIMEOUT_MS = 15_000;
@@ -48,6 +55,11 @@ function loggingPortOver(fetch: ApiFetch) {
 
 function portOver(fetch: ApiFetch) {
   return loggingPortOver(fetch).port;
+}
+
+function refusal(status: number, code?: string): ScriptedReply {
+  if (code === undefined) return textReply(status, 'refused');
+  return jsonReply(status, { ...problemFactory.build({ status }), code });
 }
 
 function silentFetch(_url: string, init?: RequestInit): Promise<Response> {
@@ -235,6 +247,32 @@ describe('what is logged when a status or a retry goes wrong', () => {
 });
 
 describe('asking the server to retry a song', () => {
+  it.each<[number, string | undefined, RetryRefusal]>([
+    [CONFLICT, 'acquisition.job_in_flight', 'already-running'],
+    [CONFLICT, 'download.job_in_flight', 'already-running'],
+    [CONFLICT, 'acquisition.retry_not_failed', 'not-failed'],
+    [CONFLICT, 'download.retry_not_failed', 'not-failed'],
+    [TOO_MANY, 'acquisition.cooldown_active', 'cooling-down'],
+    [TOO_MANY, 'download.cooldown_active', 'cooling-down'],
+    [TOO_MANY, 'auth.throttled', 'rate-limited'],
+    [TOO_MANY, undefined, 'rate-limited'],
+    [UNAVAILABLE, 'acquisition.paused', 'paused'],
+    [UNAVAILABLE, 'download.paused', 'paused'],
+    [UNAVAILABLE, 'download.shutting_down', 'paused'],
+    [UNAVAILABLE, 'auth.unavailable', 'unavailable'],
+    [UNAVAILABLE, undefined, 'server'],
+    [NOT_FOUND, undefined, 'not-found'],
+    [UNAUTHORIZED, undefined, 'signed-out'],
+    [SERVER_ERROR, undefined, 'server'],
+    [TEAPOT, undefined, 'server'],
+  ])('is refused on %i %s as %s and does not throw', async (status, code, kind) => {
+    const wire = scriptedFetch([refusal(status, code)]);
+
+    const outcome = await portOver(wire.fetch).retry('track-1');
+
+    expect(outcome).toEqual({ kind: 'refused', refusal: kind });
+  });
+
   it('lets a bug through, unlogged, instead of calling it a refusal', async () => {
     const { port, logged } = loggingPortOver(() => Promise.reject(new ContractError('x', 'bug')));
 

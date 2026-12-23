@@ -148,6 +148,20 @@ describe('following the downloads of the person who is signed in', () => {
       expect(heard).toHaveLength(heardBefore);
     });
 
+    it('keeps its rows on a frame type and on a progress stage it does not know', async () => {
+      const { service, receive } = connected();
+      await receive(
+        acquisitionStartedFrameFactory.build(),
+        { id: 'x1', event: 'track_teleported', data: { track_id: 'track-1' } },
+        {
+          ...acquisitionProgressFrameFactory.build(),
+          data: { track_id: 'track-1', stage: 'transcode' },
+        },
+      );
+
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
+    });
+
     it('says in the log which frame type it did not know', async () => {
       const { receive, warnings } = connected();
 
@@ -885,6 +899,33 @@ describe('following the downloads of the person who is signed in', () => {
       await flushPromises();
 
       expect(sourcesOf(recorded)).toEqual(['sse', 'poll']);
+    });
+
+    it('confirms a finished track with its status, and reports it playable with the server timings', async () => {
+      const { receive, script, recorded } = connected();
+      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+      script.reports.push(READY_REPORT);
+
+      await receive(
+        acquisitionStartedFrameFactory.build(),
+        acquisitionCompletedFrameFactory.build(),
+      );
+
+      expect(script.statusAsked).toEqual(['track-1']);
+      expect(typesOf(recorded.events)).toEqual(
+        expect.arrayContaining([
+          'track_save_requested',
+          'server_state_changed',
+          'status_shown',
+          'download_bar_shows_track_name',
+          'track_playable',
+          'acquire_finished',
+        ]),
+      );
+      const playable = recorded.events.find((event) => event.type === 'track_playable');
+      expect(playable).toMatchObject({
+        payload: { queue_wait_ms: 11, search_ms: 12, store_ms: 17, update_track_ms: 18 },
+      });
     });
 
     it('reports the name, the playable song and the finish once per save, with every server timing', async () => {

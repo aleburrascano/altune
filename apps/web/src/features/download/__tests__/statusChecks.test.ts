@@ -108,6 +108,50 @@ describe('asking the server what became of a song', () => {
       expect(reasons(service)).toEqual(rowReasons);
     });
 
+    it('is settled by the answer that comes after a failed question', async () => {
+      const harness = connected();
+      const { script, receive, service } = harness;
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push(STATUS_DOWN, READY_REPORT);
+
+      await receive(resyncFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
+      await pass(harness, ROUND_MS);
+
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+    });
+
+    it('is asked about again alone when another song got its answer', async () => {
+      const harness = connected();
+      const { script, receive } = harness;
+      const second = { track_id: 'track-2', title: 'Second', artist: 'Ada Artist' };
+      await receive(
+        acquisitionStartedFrameFactory.build(),
+        acquisitionStartedFrameFactory.build({ id: 'evt-2', data: second }),
+      );
+      script.reports.push(STATUS_DOWN, PENDING_REPORT);
+      await receive(resyncFrameFactory.build());
+      expect(script.statusAsked).toEqual(['track-1', 'track-2']);
+      script.statusAsked.length = 0;
+
+      await pass(harness, ROUND_MS);
+
+      expect(script.statusAsked).toEqual(['track-1']);
+    });
+
+    it('leaves no timer when the person signs out before the next question', async () => {
+      const { script, receive, clock, stop } = connected();
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push(STATUS_DOWN);
+      await receive(resyncFrameFactory.build());
+      expect(script.statusAsked).toEqual(['track-1']);
+      expect(clock.pending()).toBeGreaterThan(NO_CALLS);
+
+      stop();
+
+      expect(clock.pending()).toBe(NO_CALLS);
+    });
+
     it('is asked no more once it failed live, and leaves no timer when the person signs out', async () => {
       const harness = connected();
       const { script, receive, clock, stop } = harness;

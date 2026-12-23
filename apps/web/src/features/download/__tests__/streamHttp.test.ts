@@ -1,7 +1,7 @@
 import { createHttpStreamOpener } from '@features/download';
 import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
-import { ContractError } from '@shared/failure';
+import { ContractError, isAbort, NetworkFailure } from '@shared/failure';
 import { problemFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { scriptedFetch } from '@testing/scriptedFetch';
@@ -118,6 +118,29 @@ describe('opening the stream of events over HTTP', () => {
       error: { status: TOO_MANY, code, correlationId: 'corr-9' },
       waitMs: SEVEN_SECONDS_MS,
     });
+  });
+
+  it('rejects with a network failure and its message when the network is down', async () => {
+    const { opener } = openerOver([new TypeError('Failed to fetch')]);
+
+    const failure = await opener
+      .open({ lastEventId: '', signal: new AbortController().signal })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(NetworkFailure);
+    expect(failure).toMatchObject({ message: 'Failed to fetch' });
+  });
+
+  it('rejects with an abort when the caller left before it asked', async () => {
+    const leaving = new AbortController();
+    leaving.abort();
+    const { opener } = openerOver([new DOMException('aborted', 'AbortError')]);
+
+    const failure = await opener
+      .open({ lastEventId: '', signal: leaving.signal })
+      .catch((error: unknown) => error);
+
+    expect(isAbort(failure)).toBe(true);
   });
 
   it('rejects an answer with no body as a broken reply, not as a refusal', async () => {

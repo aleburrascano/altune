@@ -25,6 +25,8 @@ const FIRST_WAIT_MS = 1_000;
 const SECOND_WAIT_MS = 2_000;
 const THIRD_WAIT_MS = 4_000;
 const SILENCE_MS = 60_000;
+const NOTICE_AFTER_MS = 3_000;
+const FIRST_AND_SECOND = 2;
 
 async function pushed({ wire }: Connected, text: string): Promise<void> {
   await flushPromises();
@@ -43,6 +45,25 @@ function isAborted({ wire }: Connected, request: number): boolean | undefined {
 }
 
 describe('keeping the stream of download events open', () => {
+  describe('a stream that opens', () => {
+    it('is live from its first bytes, not before, and hands over each frame', async () => {
+      const harness = connected([], LIVE);
+      const { service, wire, receive } = harness;
+      await receive(acquisitionStartedFrameFactory.build());
+      await ended(harness);
+      await pass(harness, FIRST_WAIT_MS);
+      await pass(harness, NOTICE_AFTER_MS);
+      expect(wire.streams).toHaveLength(FIRST_AND_SECOND);
+      expect(service.getState().interrupted).toBe(true);
+
+      await receive(acquisitionProgressFrameFactory.build());
+
+      expect(service.getState().interrupted).toBe(false);
+      expect(phases(service)).toEqual({ 'track-1': 'downloading' });
+      expect(wire.requests[0]?.lastEventId).toBe('');
+    });
+  });
+
   describe('a stream that ends or cannot be opened', () => {
     it('is asked for again from the last event that came, and followed from there', async () => {
       const harness = connected([], LIVE);
