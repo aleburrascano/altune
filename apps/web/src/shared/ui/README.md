@@ -7,4 +7,4 @@ A piece here takes plain props and knows no feature. The thumbnail draws a centr
 - Import a feature or the network layer.
 - Show a raw status or error text. `failureReason(kind)` words why a request failed, and each feature's own `failed` sentence adds what it was doing and what to do next.
 - Load an image from an address that is not `http` or `https`: `webUrlOrNull` is the one gate.
-- Let a dialog trap a person. It moves focus in, keeps Tab inside, closes on Escape and gives focus back to what opened it.
+- Let a dialog trap a person. It moves focus in (to its first control, or to itself with `startsOn="panel"`, so a long list starts at its top), keeps Tab inside, closes on Escape and gives focus back to what opened it.

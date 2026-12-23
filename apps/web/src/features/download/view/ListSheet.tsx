@@ -13,7 +13,7 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import { Dialog } from '@shared/ui';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 
 const PILL_ICON_PX = 16;
 
@@ -48,38 +48,23 @@ function DownloadRow({ item, focusHome }: DownloadRowProps) {
 export function ListSheet({ onClose }: ListSheetProps) {
   const { items } = useDownloads();
   const { focusHome } = useDock();
-  const sheet = useFocusHome<HTMLDivElement>(focusHome);
-  const dialogOf = useCallback(
-    () => sheet.current?.querySelector<HTMLElement>('[role="dialog"]') ?? null,
-    [sheet],
-  );
-  const focusDialog = useCallback(() => {
-    dialogOf()?.focus();
-  }, [dialogOf]);
-
-  useEffect(() => {
-    const dialog = dialogOf();
-    if (dialog === null) return;
-    dialog.focus();
-    dialog.scrollTop = 0;
-  }, [dialogOf]);
+  const panel = useFocusHome<HTMLDivElement>(focusHome);
+  const focusPanel = useCallback(() => panel.current?.focus(), [panel]);
 
   return (
-    <div ref={sheet} className="dl-sheet">
-      <Dialog title={strings.download.list.title} onClose={onClose}>
-        <RefusalAnnouncer />
-        <InterruptedNotice />
-        <ul className="dl-list">
-          {items.map((item) => (
-            <DownloadRow key={item.trackId} item={item} focusHome={focusDialog} />
-          ))}
-        </ul>
-        <div className="dialog-actions">
-          <ActionButton action="acquisition.list.close" className="btn" onAct={onClose}>
-            {strings.download.list.close.action}
-          </ActionButton>
-        </div>
-      </Dialog>
-    </div>
+    <Dialog title={strings.download.list.title} startsOn="panel" panelRef={panel} onClose={onClose}>
+      <RefusalAnnouncer />
+      <InterruptedNotice />
+      <ul className="dl-list">
+        {items.map((item) => (
+          <DownloadRow key={item.trackId} item={item} focusHome={focusPanel} />
+        ))}
+      </ul>
+      <div className="dialog-actions">
+        <ActionButton action="acquisition.list.close" className="btn" onAct={onClose}>
+          {strings.download.list.close.action}
+        </ActionButton>
+      </div>
+    </Dialog>
   );
 }

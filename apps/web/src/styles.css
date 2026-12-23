@@ -3633,10 +3633,6 @@ button.back-link {
   letter-spacing: -0.5px;
 }
 
-.dl-sheet {
-  display: contents;
-}
-
 .dl-list {
   display: grid;
   gap: var(--spacing-2xs);

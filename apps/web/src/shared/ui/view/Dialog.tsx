@@ -2,22 +2,34 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import type { ActionName } from '@shared/telemetry';
 import { Notice } from '@shared/ui/view/Notices';
+import type { DialogStart } from '@shared/ui/view/useDialogFocus';
 import { useDialogFocus } from '@shared/ui/view/useDialogFocus';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useId, useRef } from 'react';
 
 interface DialogProps {
   title: string;
   subtitle?: string;
   wide?: boolean;
+  startsOn?: DialogStart;
+  panelRef?: RefObject<HTMLDivElement>;
   onClose: () => void;
   children: ReactNode;
 }
 
-export function Dialog({ title, subtitle, wide = false, onClose, children }: DialogProps) {
+export function Dialog({
+  title,
+  subtitle,
+  wide = false,
+  startsOn = 'first-control',
+  panelRef,
+  onClose,
+  children,
+}: DialogProps) {
   const titleId = useId();
-  const panel = useRef<HTMLDivElement>(null);
-  useDialogFocus(panel, onClose);
+  const ownPanel = useRef<HTMLDivElement>(null);
+  const panel = panelRef ?? ownPanel;
+  useDialogFocus(panel, startsOn, onClose);
   return (
     <div className="dialog-backdrop">
       <div
