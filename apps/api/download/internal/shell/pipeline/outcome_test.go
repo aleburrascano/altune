@@ -119,9 +119,12 @@ func TestExecuteReplace_AFailureIsStillPublishedWhenTheTrackCannotBeLookedUp(t *
 }
 
 func TestATransientFailureIsRetriedUnlessItsTrackWasDeleted(t *testing.T) {
-	runs := map[string]func(*downloadtest.AcquisitionServices, context.Context, core.AcquisitionJob) error{
-		"acquire": (*downloadtest.AcquisitionServices).Execute,
-		"replace": (*downloadtest.AcquisitionServices).ExecuteReplace,
+	runs := map[string]struct {
+		seed func(*testing.T) servedTrack
+		run  func(*downloadtest.AcquisitionServices, context.Context, core.AcquisitionJob) error
+	}{
+		"acquire": {seedPendingTrack, (*downloadtest.AcquisitionServices).Execute},
+		"replace": {seedReadyTrack, (*downloadtest.AcquisitionServices).ExecuteReplace},
 	}
 	endings := map[string]struct {
 		meanwhile func(*ledgerGoingDown, ids.TrackId)
@@ -133,16 +136,16 @@ func TestATransientFailureIsRetriedUnlessItsTrackWasDeleted(t *testing.T) {
 		"the track cannot be looked up":    {func(l *ledgerGoingDown, _ ids.TrackId) { l.down.Store(true) }, pipeline.ErrAcquisitionRetryable, core.ErrLeaseLost, ""},
 		"the track was deleted mid-search": {func(l *ledgerGoingDown, id ids.TrackId) { l.DeleteTrack(id) }, core.ErrLeaseLost, pipeline.ErrAcquisitionRetryable, "level=INFO msg=acquisition.track_missing"},
 	}
-	for kind, run := range runs {
+	for kind, kindRun := range runs {
 		for name, ending := range endings {
 			t.Run(kind+"/"+name, func(t *testing.T) {
 				logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
-				track := seedReadyTrack(t)
+				track := kindRun.seed(t)
 				ledger := &ledgerGoingDown{Ledger: track.ledger}
 				outage := &searchSource{name: "outage", err: &core.SourceUnavailableError{Source: "outage", Err: errors.New("http error 503")}, onFind: func() { ending.meanwhile(ledger, track.trackID) }}
 				svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(outage), AudioStore: &objectStore{objects: map[core.AudioRef]string{}}}, withServiceEvents(published))
 
-				err := run(svc, t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID, Attempt: 1})
+				err := kindRun.run(svc, t.Context(), core.AcquisitionJob{UserID: track.userID, TrackID: track.trackID, Attempt: 1})
 
 				if !errors.Is(err, ending.want) || errors.Is(err, ending.notWant) {
 					t.Errorf("run = %v, want %v and not %v", err, ending.want, ending.notWant)

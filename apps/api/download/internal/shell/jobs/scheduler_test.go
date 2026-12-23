@@ -290,10 +290,10 @@ func TestBackgroundScheduler_RecordsOutcome_OnJobCompletion(t *testing.T) {
 func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	ledger, userId := memory.NewLedger(), ids.NewUserId(ids.Real())
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), storingIn(storeHolding(t, keptRef)))
+	svc := newTestAcquirer(ledger, fetchingSource(t))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
-	trackId := keptTrack(ledger, userId)
+	trackId := fetchableTrack(ledger, userId)
 
 	if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
 		t.Fatalf("schedule: %v, %v", outcome, err)
@@ -427,10 +427,10 @@ func anErroringRecorderLeavesTheJobSucceeded(t *testing.T, sleep func(time.Durat
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("outcome store unavailable"))
 	ledger, userId := memory.NewLedger(), ids.NewUserId(ids.Real())
-	svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}), storingIn(storeHolding(t, keptRef)))
+	svc := newTestAcquirer(ledger, fetchingSource(t))
 	scheduler := newTestScheduler(t, svc, withTestOutcomes(recorder))
 	defer scheduler.Shutdown(timingtest.CleanupContext(t))
-	trackId := keptTrack(ledger, userId)
+	trackId := fetchableTrack(ledger, userId)
 
 	if outcome, err := scheduler.Schedule(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
 		t.Fatalf("schedule: %v, %v", outcome, err)
