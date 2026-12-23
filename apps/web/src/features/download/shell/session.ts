@@ -44,24 +44,26 @@ export function createSession(deps: SessionDeps): Session {
     ...deps,
     reporter: createAcquisitionReporter({ ...deps, isOver }),
     askFirst: requests.askFirst,
-    refreshLibrary: refresh.ask,
+    refreshLibrary,
   });
   const checks = createStatusChecks({
     ...deps,
-    refreshLibrary: refresh.ask,
+    refreshLibrary,
     onDue: requests.sendNext,
     onAnswer: changes.checked,
   });
   const retries = createRetries({
     ...deps,
     isOver,
-    onAccepted: () => {
-      refresh.ask();
-    },
+    onAccepted: refreshLibrary,
   });
 
   function isOver(): boolean {
     return isSignedOut;
+  }
+
+  function refreshLibrary(): void {
+    if (!isSignedOut) refresh.ask();
   }
 
   function frameArrived(frame: ServerFrame): void {
@@ -76,7 +78,7 @@ export function createSession(deps: SessionDeps): Session {
         checks.eventsLost();
         return;
       case 'library':
-        if (!deps.onLibraryFrame(signal.frame)) refresh.ask();
+        if (!deps.onLibraryFrame(signal.frame)) refreshLibrary();
         return;
       case 'lifecycle':
         changes.live(signal.event);
