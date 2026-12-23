@@ -4,56 +4,37 @@ import Foundation
 public struct AddedTrack: Equatable, Hashable, Sendable {
     public let title: String
     public let artist: String
-    public let album: String?
-    public let artworkURL: URL?
-    public let durationSeconds: Int?
-    public let isrc: String?
-    public let genre: String?
-    public let year: Int?
-    public let trackNumber: Int?
-    public let mbid: String?
-    public let explicit: Bool?
-    public let featuredArtists: [String]
-    public let sources: [HitSource]
+    public package(set) var album: String?
+    public package(set) var artworkURL: URL?
+    public package(set) var durationSeconds: Int?
+    public package(set) var isrc: String?
+    public package(set) var genre: String?
+    public package(set) var year: Int?
+    public package(set) var trackNumber: Int?
+    public package(set) var mbid: String?
+    public package(set) var explicit: Bool?
+    public package(set) var featuredArtists: [String] = []
+    public package(set) var sources: [HitSource] = []
 
-    public init(
-        title: String,
-        artist: String,
-        album: String?,
-        artworkURL: URL?,
-        durationSeconds: Int?,
-        isrc: String?,
-        genre: String?,
-        year: Int?,
-        trackNumber: Int?,
-        mbid: String?,
-        explicit: Bool?,
-        featuredArtists: [String],
-        sources: [HitSource]
-    ) {
+    package init(title: String, artist: String, _ fill: (inout Self) -> Void = { _ in }) {
         self.title = title
         self.artist = artist
-        self.album = album
-        self.artworkURL = artworkURL
-        self.durationSeconds = durationSeconds
-        self.isrc = isrc
-        self.genre = genre
-        self.year = year
-        self.trackNumber = trackNumber
-        self.mbid = mbid
-        self.explicit = explicit
-        self.featuredArtists = featuredArtists
-        self.sources = sources
+        fill(&self)
     }
 
     init(_ track: NewTrack) {
-        self.init(
-            title: track.title, artist: track.artist, album: track.album,
-            artworkURL: track.artworkURL, durationSeconds: track.durationSeconds,
-            isrc: track.isrc?.value,
-            genre: track.genre, year: track.year, trackNumber: track.trackNumber,
-            mbid: track.mbid?.value,
-            explicit: track.explicit, featuredArtists: track.featuredArtists,
-            sources: track.sources)
+        self.init(title: track.title, artist: track.artist) {
+            $0.album = track.album
+            $0.artworkURL = track.artworkURL
+            $0.durationSeconds = track.durationSeconds
+            $0.isrc = track.isrc?.value
+            $0.genre = track.genre
+            $0.year = track.year
+            $0.trackNumber = track.trackNumber
+            $0.mbid = track.mbid?.value
+            $0.explicit = track.explicit
+            $0.featuredArtists = track.featuredArtists
+            $0.sources = track.sources
+        }
     }
 }
