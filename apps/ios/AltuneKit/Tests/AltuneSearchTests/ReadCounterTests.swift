@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 @Suite("A read is stamped when it is asked, and writes mark their keys", .timeLimit(.minutes(1)))
-struct StampsTests {
+struct ReadCounterTests {
     @Test("a write of several keys marks every key as being written, not only the first")
     func beginMarksEveryKey() async {
         let counter = ReadCounter()
@@ -48,5 +48,16 @@ struct StampsTests {
 
         #expect(openWhileReading)
         #expect(counter.oldestOpenRead == nil)
+    }
+
+    @Test("an order whose writes all landed with no read open holds nothing")
+    func landingWithNoReadOpenKeepsNothing() {
+        let counter = ReadCounter()
+        var order = WriteOrder<String>()
+        _ = counter.begin(["a", "b"], in: &order)
+
+        counter.land(["a", "b"], in: &order)
+
+        #expect(order == WriteOrder())
     }
 }

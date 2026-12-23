@@ -90,17 +90,6 @@ struct WriteOrderRuleTests {
     "A write order keeps a landing only while a read asked before it is open",
     .timeLimit(.minutes(1)))
 struct WriteOrderBoundTests {
-    @Test("an order whose writes all landed with no read open holds nothing")
-    func landingWithNoReadOpenKeepsNothing() {
-        let counter = ReadCounter()
-        var order = WriteOrder<String>()
-        _ = counter.begin(["a", "b"], in: &order)
-
-        counter.land(["a", "b"], in: &order)
-
-        #expect(order == WriteOrder())
-    }
-
     @Test("a landing is forgotten once every open read was asked after it")
     func landingOlderThanEveryOpenReadIsForgotten() async {
         let moments = await Stamps.taken(4)
