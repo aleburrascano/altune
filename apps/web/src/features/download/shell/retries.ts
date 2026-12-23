@@ -1,5 +1,5 @@
 import type { RetryOutcome } from '@features/download/core/retry';
-import { refusedAt } from '@features/download/core/retry';
+import { isSongGone, refusedAt } from '@features/download/core/retry';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 
@@ -9,7 +9,7 @@ interface RetriesDeps {
   readonly now: () => number;
   readonly log: DownloadLog;
   readonly isOver: () => boolean;
-  readonly onAccepted: () => void;
+  readonly refreshLibrary: () => void;
 }
 
 interface Retries {
@@ -17,7 +17,7 @@ interface Retries {
 }
 
 export function createRetries(deps: RetriesDeps): Retries {
-  const { store, acquisition, now, log, isOver, onAccepted } = deps;
+  const { store, acquisition, now, log, isOver, refreshLibrary } = deps;
   const latest = new Map<string, Promise<RetryOutcome>>();
 
   async function ask(trackId: string): Promise<RetryOutcome> {
@@ -43,7 +43,7 @@ export function createRetries(deps: RetriesDeps): Retries {
     if (isLatest) latest.delete(trackId);
     if (isOver()) return outcome;
     if (isLatest) show(trackId, outcome);
-    if (outcome.kind === 'started') onAccepted();
+    if (outcome.kind === 'started' || isSongGone(outcome.refusal)) refreshLibrary();
     return outcome;
   }
 

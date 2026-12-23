@@ -146,10 +146,12 @@ export function useTrackActions(
       const text = strings.download.retry.named.failed({ title, reason: answer.why });
       setRefusals((shown) => [...shown, { trackId, text }]);
     },
-    onSettled: async (_reply, _error, track) => {
+    onSettled: async (answer, _error, track) => {
+      const refreshed = refresh();
+      if (answer?.kind === 'refused' && answer.isGone) await refreshed;
       inFlight.leave(`retry:${track.id}`);
       setRetrying((ids) => ids.filter((id) => id !== track.id));
-      await refresh();
+      await refreshed;
     },
   });
 

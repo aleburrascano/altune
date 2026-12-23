@@ -19,6 +19,10 @@ A `started` always brings a `failed` or `retrying` entry back to `finding`, also
 
 A `failed` entry has no timer. It leaves when its retry starts, when its track is deleted, or when the person removes it: `dismissed` takes away one `failed` or `retrying` entry, and `failedCleared` takes away every `failed` one. At most 256 entries are `failed`: one more takes away the one that is longest in the list, never a running or a `retrying` one. The status stays, so a late reply or a repeated failure does not bring the entry back, and a `started` does.
 
+## `refusal.json`
+
+`{ cases }`, each `{ name, refusal, events, offersRetry }`. A song has failed and its retry got `refusal`. Apply `events`, then `offersRetry` says whether its row offers Retry. `not-found` means the song is no longer in the library, so a new retry could never work: the row keeps its Dismiss and says to save the song again. A new failure clears the refusal, so Retry is offered as usual. Every refusal has a case.
+
 ## `signals.json`
 
 `{ cases }`, each `{ name, frame, expect: { recognised, lifecycle, libraryChanged } }`: what one frame means. `lifecycle` is a lifecycle event or `null`.

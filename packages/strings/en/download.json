@@ -198,9 +198,7 @@
     "args": {
       "title": "string",
       "reason": "string"
-    },
-    "platforms": ["web"],
-    "why": "The web library and search say which song was refused, then the words of the downloads list. iOS has no one owner of the retry yet"
+    }
   },
   "download.retry.alreadyRunning.failed": "This song is already downloading. You can follow it in your downloads.",
   "download.retry.notFailed.failed": "This song is no longer marked as failed, so there is nothing to retry.",
@@ -208,7 +206,7 @@
   "download.retry.rateLimited.failed": "Too many retries just now. Wait a moment, then retry.",
   "download.retry.paused.failed": "Downloads are paused right now. Retry later.",
   "download.retry.unavailable.failed": "The service is unavailable right now. Retry in a moment.",
-  "download.retry.gone.failed": "This song is no longer in your library.",
+  "download.retry.gone.failed": "This song is no longer in your library. Save it again to get it.",
   "download.retry.signedOut.failed": "Your session has ended. Sign in again, then retry.",
   "download.retry.offline.failed": "You seem to be offline, so the retry may not have been sent. Check the connection, then retry.",
   "download.retry.timeout.failed": "That took too long, so the retry may or may not have started. Check your downloads before you retry again.",

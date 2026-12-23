@@ -1,7 +1,7 @@
 export { createHttpAcquisitionPort } from '@features/download/adapters/http/acquisitionHttp';
 export { createHttpStreamOpener } from '@features/download/adapters/http/streamHttp';
 export type { DownloadsService } from '@features/download/core/downloadsService';
-export { refusalWords } from '@features/download/core/retry';
+export { isSongGone, refusalWords } from '@features/download/core/retry';
 export { createDownloadsService } from '@features/download/shell/downloadsService';
 export { DownloadsCard } from '@features/download/view/bar/DownloadsCard';
 export { DownloadsStrip } from '@features/download/view/bar/DownloadsStrip';

@@ -12,6 +12,14 @@ export function useFocusHome<T extends HTMLElement>(focusHome: (leaving: T) => v
   return leaving;
 }
 
+function focusRowOf(leaving: HTMLElement): void {
+  leaving.closest('li')?.focus();
+}
+
+export function useFocusRow<T extends HTMLElement>(): RefObject<T> {
+  return useFocusHome<T>(focusRowOf);
+}
+
 export function useFocusNext<T extends HTMLElement>(focusHome: () => void): RefObject<T> {
   const focusNext = useCallback(
     (leaving: T) => {

@@ -90,6 +90,10 @@ export function refusalOf(error: RefusedCall): RetryRefusal {
   return endsByWaiting(kind) && waitMs > 0 ? { kind, waitMs } : kind;
 }
 
+export function isSongGone(refusal: RetryRefusal | RowRefusal): boolean {
+  return refusal === 'not-found';
+}
+
 export function refusalName(refusal: RetryRefusal): string {
   return typeof refusal === 'string' ? refusal : refusal.kind;
 }

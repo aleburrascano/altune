@@ -26,20 +26,20 @@ final class DownloadsCaptureTests: CaptureTestCase {
     }
 
     func testCapturesARefusedRetry() async throws {
-        try await capture("downloads-list-retry-refused") { _ in
-            let services = CaptureFixtures.services(downloads: "mixed")
-            let failed = try XCTUnwrap(
-                services.downloads.store.state.lifecycle.items.first { $0.phase == .failed },
-                "the mixed scene has no failed download")
-            let outcome = await services.downloads.retry(trackID: failed.trackID)
-            guard case .refused(let reason) = outcome else {
-                throw StageFailure(description: "the fixture should refuse a retry")
+        for (screen, refusal) in [
+            ("downloads-list-retry-refused", RetryRefusal.coolingDown),
+            ("downloads-list-retry-song-gone", .notFound),
+        ] {
+            try await capture(screen) { _ in
+                let services = CaptureFixtures.services(downloads: "mixed")
+                let store = services.downloads.store
+                let failed = try XCTUnwrap(
+                    store.state.lifecycle.items.first { $0.phase == .failed },
+                    "the mixed scene has no failed download")
+                store.send(.retrySent(trackID: failed.trackID))
+                store.send(.retryRefused(trackID: failed.trackID, refusal: refusal))
+                return Shot(DownloadsSheet(service: services.downloads).appEnvironment(services))
             }
-            return Shot(
-                DownloadsSheet(
-                    service: services.downloads, shownRefusals: [failed.trackID: reason.message]
-                )
-                .appEnvironment(services))
         }
     }
 }

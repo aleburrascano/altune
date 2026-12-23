@@ -181,7 +181,7 @@ export function sameMeaning(state: CaseState): CaseState {
   return caseStateOf(sharedState(state));
 }
 
-function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
+export function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
   switch (event.type) {
     case 'started':
       return { type: event.type, trackId: event.trackId, names: event.meta };

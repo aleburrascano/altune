@@ -6,7 +6,6 @@ import SwiftUI
 
 struct DownloadsSheet: View {
     let service: DownloadsService
-    var shownRefusals: [String: String] = [:]
 
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
@@ -34,9 +33,7 @@ struct DownloadsSheet: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(items, id: \.trackID) { entry in
-                        DownloadRow(
-                            entry: entry, service: service,
-                            refusal: shownRefusals[entry.trackID])
+                        DownloadRow(entry: entry, service: service)
                     }
                 }
             }
@@ -75,13 +72,6 @@ private struct DownloadRow: View {
     @Environment(\.palette) private var palette
     @Environment(\.acquisitions) private var acquisitions
     @State private var isRetrying = false
-    @State private var refusal: String?
-
-    init(entry: DownloadEntry, service: DownloadsService, refusal: String?) {
-        self.entry = entry
-        self.service = service
-        _refusal = State(initialValue: refusal)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
@@ -105,7 +95,7 @@ private struct DownloadRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if entry.phase.isFailed {
                     HStack(spacing: Tokens.Spacing.xs) {
-                        retryButton
+                        if entry.offersRetry { retryButton }
                         IconButton(
                             name: .acquisitionTrackDismiss, icon: Icon.dismiss,
                             label: dismissLabel
@@ -116,7 +106,7 @@ private struct DownloadRow: View {
                     }
                 }
             }
-            if let refusal, entry.phase.isFailed {
+            if let refusal = entry.refusal?.message {
                 Text(refusal)
                     .textStyle(.caption)
                     .foregroundStyle(palette.danger)
@@ -126,9 +116,6 @@ private struct DownloadRow: View {
             }
         }
         .padding(.vertical, Tokens.Spacing.md)
-        .onChange(of: entry.phase.isFailed) { _, isFailed in
-            if !isFailed { refusal = nil }
-        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("download-row-\(entry.title ?? entry.trackID)")
     }
@@ -170,14 +157,9 @@ private struct DownloadRow: View {
     private func retry() {
         guard !isRetrying else { return }
         isRetrying = true
-        refusal = nil
         Task {
-            let outcome = await service.retry(trackID: entry.trackID)
+            _ = await service.retry(trackID: entry.trackID)
             isRetrying = false
-            let phase = service.store.state.lifecycle.entries[entry.trackID]?.phase
-            if case .refused(let reason) = outcome, phase?.isFailed == true {
-                refusal = reason.message
-            }
         }
     }
 }

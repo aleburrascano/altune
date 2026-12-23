@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "name": "a song that is no longer in the library offers no Retry, which could never work",
+      "refusal": "not-found",
+      "events": [],
+      "offersRetry": false
+    },
+    {
+      "name": "a new failure of a song that was gone offers Retry again",
+      "refusal": "not-found",
+      "events": [{ "type": "failed", "trackId": "t1" }],
+      "offersRetry": true
+    },
+    {
+      "name": "a new start of a song that was gone, and then its failure, offer Retry again",
+      "refusal": "not-found",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } },
+        { "type": "failed", "trackId": "t1" }
+      ],
+      "offersRetry": true
+    },
+    { "name": "a song that is already downloading keeps Retry", "refusal": "already-running", "events": [], "offersRetry": true },
+    { "name": "a song that is not marked as failed keeps Retry", "refusal": "not-failed", "events": [], "offersRetry": true },
+    { "name": "a song that was tried a moment ago keeps Retry", "refusal": "cooling-down", "events": [], "offersRetry": true },
+    { "name": "too many retries keep Retry", "refusal": "rate-limited", "events": [], "offersRetry": true },
+    { "name": "paused downloads keep Retry", "refusal": "paused", "events": [], "offersRetry": true },
+    { "name": "an unavailable service keeps Retry", "refusal": "unavailable", "events": [], "offersRetry": true },
+    { "name": "an ended session keeps Retry", "refusal": "signed-out", "events": [], "offersRetry": true },
+    { "name": "no connection keeps Retry", "refusal": "offline", "events": [], "offersRetry": true },
+    { "name": "a slow server keeps Retry", "refusal": "timeout", "events": [], "offersRetry": true },
+    { "name": "a server error keeps Retry", "refusal": "server", "events": [], "offersRetry": true },
+    { "name": "an unknown error keeps Retry", "refusal": "unknown", "events": [], "offersRetry": true }
+  ]
+}

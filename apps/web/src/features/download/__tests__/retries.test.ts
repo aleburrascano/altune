@@ -1,5 +1,5 @@
 import { connected, phases } from '@features/download/__tests__/connectedDownloads';
-import type { RetryOutcome } from '@features/download/core/retry';
+import type { RetryOutcome, RetryRefusal } from '@features/download/core/retry';
 import { acquisitionFailedFrameFactory, acquisitionStartedFrameFactory } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
@@ -69,6 +69,20 @@ describe('a second Retry of a song', () => {
     expect(refreshes.count - reloadsBefore).toBe(reloads);
     void service.retry('track-1');
     expect(script.asked).toEqual(['track-1', 'track-1']);
+  });
+});
+
+describe('the library after a refused Retry', () => {
+  it.each<[string, RetryRefusal, number]>([
+    ['is read again when the song is no longer in it', 'not-found', 1],
+    ['is left alone when downloads are paused', 'paused', 0],
+  ])('%s', async (_what, refusal, reads) => {
+    const { service, clock, refreshes } = connected([{ kind: 'refused', refusal }]);
+
+    await service.retry('track-1');
+    clock.advance(REFRESH_MS);
+
+    expect(refreshes.count).toBe(reads);
   });
 });
 
