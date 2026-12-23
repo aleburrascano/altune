@@ -308,9 +308,9 @@ func innerTubeClient(ctx context.Context, d SourceDeps) (*http.Client, error) {
 
 func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 	cfg, transport := d.Settings, d.Transport
-	searcher := ytDlpClient(cfg, d.Now, d.Sleep)
-	tiers := ports.SourceOrder{DownloaderInstalled: searcher.Available(), SignIn: searcher}
-	probes := sourceProbes{ytDlp: searcher, ytDlpAvailable: tiers.DownloaderInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
+	ytDlp := ytDlpClient(cfg, d.Now, d.Sleep)
+	tiers := ports.SourceOrder{DownloaderInstalled: ytDlp.Available(), SignIn: ytDlp}
+	probes := sourceProbes{ytDlp: ytDlp, ytDlpAvailable: tiers.DownloaderInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
 	switch {
 	case cfg.YtMusicEnabled:
 		innerTube, err := innerTubeClient(ctx, d)
@@ -322,20 +322,20 @@ func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 			return ports.SourceOrder{}, fmt.Errorf("enable audio sources: build the ytmusic search client: %w", err)
 		}
 		probes.innerTube = songs
-		tiers.First = append(tiers.First, ytmsearch.NewSource(songs, searcher), youtubemusic.NewSource(searcher, songs))
+		tiers.First = append(tiers.First, ytmsearch.NewSource(songs, ytDlp), youtubemusic.NewSource(ytDlp, songs))
 	default:
 		slog.InfoContext(ctx, "acquisition: ytmusic source disabled via YTMUSIC_ENABLED")
 	}
 	switch {
 	case cfg.YtDLPEnabled:
-		source := ytdlp.NewSource(searcher)
+		source := ytdlp.NewSource(ytDlp)
 		tiers.Fallback = append(tiers.Fallback, source)
 		tiers.Previewing = append(tiers.Previewing, source)
 	default:
 		slog.InfoContext(ctx, "acquisition: yt-dlp source disabled via YTDLP_ENABLED")
 	}
 	if len(tiers.All()) > 0 {
-		tiers.First = append([]ports.AudioSource{savedlink.MustNewSource(searcher, savedlink.NewHTTPPageReader(transport, cfg.AcquisitionFileHostPageTimeout))}, tiers.First...)
+		tiers.First = append([]ports.AudioSource{savedlink.MustNewSource(ytDlp, savedlink.NewHTTPPageReader(transport, cfg.AcquisitionFileHostPageTimeout))}, tiers.First...)
 	}
 	tiers.Checks = sourceChecks(probes)
 	return tiers, nil
