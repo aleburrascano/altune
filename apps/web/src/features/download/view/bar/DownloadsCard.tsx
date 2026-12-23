@@ -1,11 +1,11 @@
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
-import { cardRows, errorText } from '@features/download/core/shownDownloads';
+import { cardRows } from '@features/download/core/shownDownloads';
 import { trackWords } from '@features/download/core/trackWords';
+import { DownloadError } from '@features/download/view/DownloadError';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
-import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
@@ -29,15 +29,7 @@ function CardRowFoot({ item, focusHome }: CardRowProps) {
   const { isOpen } = useDock();
   const { error } = item;
   if (error === null) return <Steps phase={item.phase} />;
-  const isRefused = error.kind === 'download' && error.refusal !== null;
-  return (
-    <>
-      {!isRefused && <p className="dl-reason">{errorText(error)}</p>}
-      {error.kind === 'download' && (
-        <RetryButton item={item} refusal={error.refusal} spoken={!isOpen} focusHome={focusHome} />
-      )}
-    </>
-  );
+  return <DownloadError item={item} error={error} spoken={!isOpen} focusHome={focusHome} />;
 }
 
 function CardRow({ item, focusHome }: CardRowProps) {

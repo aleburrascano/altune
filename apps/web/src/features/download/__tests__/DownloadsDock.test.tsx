@@ -613,6 +613,30 @@ describe('watching the downloads on the screen', () => {
       expect(within(card).queryByText(REASON_WORDS)).not.toBeInTheDocument();
     });
 
+    it('says in the list only the newer of the two: the refusal, then the reason of a new failure', async () => {
+      const FIRST_REASON = "Couldn't find this song. Try another version of it.";
+      const NEW_REASON = "Couldn't save this song. Try again.";
+      const { receive, user } = await failedCard(
+        fakeAcquisition({ kind: 'refused', refusal: 'paused' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'See all' }));
+      const list = screen.getByRole('dialog', { name: 'Downloads' });
+      expect(within(list).getByText(FIRST_REASON)).toBeVisible();
+
+      await user.click(within(list).getByRole('button', { name: RETRY_NAME }));
+      expect(await within(list).findByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+      expect(within(list).queryByText(FIRST_REASON)).not.toBeInTheDocument();
+      await receive(
+        acquisitionFailedFrameFactory.build({
+          id: 'evt-9',
+          data: { track_id: 'track-1', reason: 'storage_failed' },
+        }),
+      );
+
+      expect(within(list).getByText(NEW_REASON)).toBeVisible();
+      expect(within(list).queryByText(PAUSED_WORDS)).not.toBeInTheDocument();
+    });
+
     it('says that something went wrong when the retry breaks on a bug', async () => {
       const { user } = await failedCard(fakeAcquisition(new RangeError('a bug in the client')));
 

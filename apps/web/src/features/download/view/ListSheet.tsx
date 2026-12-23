@@ -1,12 +1,11 @@
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
-import { errorText } from '@features/download/core/shownDownloads';
 import { trackWords } from '@features/download/core/trackWords';
+import { DownloadError } from '@features/download/view/DownloadError';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { PHASE_LOOK } from '@features/download/view/phaseLook';
-import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
@@ -40,10 +39,7 @@ function DownloadRow({ item, focusHome }: DownloadRowProps) {
         {phaseLabel(item.phase)}
       </span>
       <Steps phase={item.phase} />
-      {error !== null && <p className="dl-reason">{errorText(error)}</p>}
-      {error?.kind === 'download' && (
-        <RetryButton item={item} refusal={error.refusal} spoken focusHome={focusHome} />
-      )}
+      {error !== null && <DownloadError item={item} error={error} spoken focusHome={focusHome} />}
     </li>
   );
 }
