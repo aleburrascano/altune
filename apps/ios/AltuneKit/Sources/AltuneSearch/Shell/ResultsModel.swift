@@ -19,6 +19,11 @@ public final class ResultsModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isLookingAgain = false
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let reloads = ReadSite<ReadEnded>()
+    @ObservationIgnored private let moreLoads = ReadSite<ReadEnded>()
+    @ObservationIgnored private let refreshes = ReadSite<RequestFailure?>()
+    @ObservationIgnored private let firstLoads = ReadSite<RequestFailure?>()
+    @ObservationIgnored private let pageRefreshes = ReadSite<RequestFailure?>()
     @ObservationIgnored private var shownFor: SearchID?
 
     init(
@@ -117,7 +122,7 @@ public final class ResultsModel {
     public func reload() async {
         let before = pages
         show(.loading)
-        let ended = await reads.run { asked in
+        let ended = await reads.run(at: reloads) { asked in
             await readFirstPage(asked)
             return ReadEnded.read
         }
@@ -132,7 +137,7 @@ public final class ResultsModel {
         guard morePages.canLoad(after: loadedPages) else { return }
         let before = morePages
         morePages = .loading
-        let ended = await reads.run { asked in
+        let ended = await reads.run(at: moreLoads) { asked in
             await readNextPage(asked)
             return ReadEnded.read
         }
@@ -162,7 +167,7 @@ public final class ResultsModel {
         isLookingAgain = true
         defer { isLookingAgain = false }
         async let released = unreleased.refresh()
-        let pagesFailure = await reads.run { asked in await lookAgain(asked) }
+        let pagesFailure = await reads.run(at: refreshes) { asked in await lookAgain(asked) }
         let failure = FailureMessage.chosen([pagesFailure, await released])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
@@ -224,7 +229,7 @@ public final class ResultsModel {
     }
 
     private func loadFirstPage() async {
-        _ = await reads.run { asked in await readFirstPage(asked) }
+        _ = await reads.run(at: firstLoads) { asked in await readFirstPage(asked) }
     }
 
     @discardableResult
@@ -276,7 +281,7 @@ extension ResultsModel {
     private func refreshPages(
         about subject: AnyHashable? = nil, where wanted: (SearchPage) -> Bool
     ) async -> RequestFailure? {
-        await reads.run(about: subject) { asked in
+        await reads.run(at: pageRefreshes, about: subject) { asked in
             await readPages(where: wanted, asked: asked)
         }
     }

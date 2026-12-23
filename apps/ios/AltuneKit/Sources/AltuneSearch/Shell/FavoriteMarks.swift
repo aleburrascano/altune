@@ -12,6 +12,7 @@ final class FavoriteMarks {
 
     @ObservationIgnored private let favorites: any FavoritesServer
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let fetches = ReadSite<RequestFailure?>()
     @ObservationIgnored private let writes: WriteMarks<FavoriteKey>
 
     nonisolated init(favorites: any FavoritesServer, readClock: ReadClock) {
@@ -87,15 +88,10 @@ final class FavoriteMarks {
     }
 
     @discardableResult
-    func read<Outcome: SkippedRead & Sendable>(
-        fileID: String = #fileID,
-        line: Int = #line,
-        column: Int = #column,
-        _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
+    func read<Outcome>(
+        at site: ReadSite<Outcome>, _ use: (Result<FavoriteList, RequestFailure>) -> Outcome
     ) async -> Outcome {
-        await reads.run(fileID: fileID, line: line, column: column) { asked in
-            await readOnce(asked, use)
-        }
+        await reads.run(at: site) { asked in await readOnce(asked, use) }
     }
 
     private func readOnce<Outcome>(
@@ -114,7 +110,7 @@ final class FavoriteMarks {
     }
 
     func fetch() async -> RequestFailure? {
-        await read { answer in
+        await read(at: fetches) { answer in
             guard case .failure(let failure) = answer else { return nil }
             return failure
         }

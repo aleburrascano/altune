@@ -17,6 +17,8 @@ public final class RecentSearchesModel {
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let loads = ReadSite<ReadEnded>()
+    @ObservationIgnored private let clears = ReadSite<ReadEnded>()
     @ObservationIgnored private let writes: WriteMarks<HistoryWrite>
 
     init(search: any SearchServer, readClock: ReadClock, signals: SearchSignals = .silent) {
@@ -32,7 +34,7 @@ public final class RecentSearchesModel {
 
     @discardableResult
     private func readInTurn() async -> ReadEnded {
-        await reads.run { _ in
+        await reads.run(at: loads) { _ in
             await read()
             return ReadEnded.read
         }
@@ -67,7 +69,7 @@ public final class RecentSearchesModel {
     public func clear() async {
         guard let before = entries.clearable(isClearing: isClearing) else { return }
         isClearing = true
-        await reads.run { _ in
+        await reads.run(at: clears) { _ in
             await clearThenRead(before)
             return ReadEnded.read
         }

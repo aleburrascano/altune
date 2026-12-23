@@ -11,6 +11,8 @@ public final class FavoritesModel {
     @ObservationIgnored private var removed: @MainActor @Sendable () async -> Void = {}
     @ObservationIgnored private let marks: FavoriteMarks
     @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let pulls = ReadSite<RequestFailure?>()
+    @ObservationIgnored private let fetches = ReadSite<ReadEnded>()
     init(marks: FavoriteMarks, signals: SearchSignals) {
         self.marks = marks
         self.signals = signals
@@ -65,7 +67,7 @@ public final class FavoritesModel {
     }
 
     private func pull() async -> RequestFailure? {
-        await marks.read { answer in
+        await marks.read(at: pulls) { answer in
             show(answer)
             guard case .failure(let failure) = answer else { return nil }
             return failure
@@ -74,7 +76,7 @@ public final class FavoritesModel {
 
     @discardableResult
     private func fetch() async -> ReadEnded {
-        await marks.read { answer in
+        await marks.read(at: fetches) { answer in
             show(answer)
             return ReadEnded.read
         }

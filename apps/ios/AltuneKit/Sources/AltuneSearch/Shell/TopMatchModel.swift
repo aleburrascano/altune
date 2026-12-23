@@ -11,6 +11,7 @@ public final class TopMatchModel {
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let finds = ReadSite<TopMatchOutcome>()
 
     init(search: any SearchServer, readClock: ReadClock) {
         self.search = search
@@ -47,7 +48,7 @@ public final class TopMatchModel {
         guard !isSearching else { return .busy }
         isSearching = true
         outcome = nil
-        let found = await reads.run { _ in await lookUp(name) }
+        let found = await reads.run(at: finds) { _ in await lookUp(name) }
         outcome = found
         isSearching = false
         return found

@@ -27,6 +27,8 @@ public final class HitResolution {
     }
 
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let retries = ReadSite<ReadEnded>()
+    @ObservationIgnored private let loads = ReadSite<RequestFailure?>()
 
     var hit: Hit? {
         phase.hit
@@ -40,7 +42,7 @@ public final class HitResolution {
     func retry() async {
         let before = phase
         phase = .loading
-        let ended = await reads.run { asked in
+        let ended = await reads.run(at: retries) { asked in
             await lookUp(asked)
             return ReadEnded.read
         }
@@ -49,7 +51,7 @@ public final class HitResolution {
 
     @discardableResult
     func load() async -> RequestFailure? {
-        await reads.run { asked in await lookUp(asked) }
+        await reads.run(at: loads) { asked in await lookUp(asked) }
     }
 
     @discardableResult

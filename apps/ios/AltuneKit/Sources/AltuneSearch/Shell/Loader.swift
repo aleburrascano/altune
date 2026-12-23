@@ -20,6 +20,9 @@ final class Loader<Value: Sendable> {
     @ObservationIgnored private let work: SearchWork
     @ObservationIgnored private let about: String?
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let loads = ReadSite<ReadEnded>()
+    @ObservationIgnored private let refreshes = ReadSite<RequestFailure?>()
+    @ObservationIgnored private let moreLoads = ReadSite<ReadEnded>()
 
     init(
         signals: SearchSignals,
@@ -53,7 +56,7 @@ final class Loader<Value: Sendable> {
     func load() async {
         let before = state
         state = .loading
-        let ended = await reads.run { asked in
+        let ended = await reads.run(at: loads) { asked in
             await readOnce(asked)
             return ReadEnded.read
         }
@@ -66,7 +69,7 @@ final class Loader<Value: Sendable> {
     }
 
     private func read() async -> RequestFailure? {
-        await reads.run { asked in await readOnce(asked) }
+        await reads.run(at: refreshes) { asked in await readOnce(asked) }
     }
 
     @discardableResult
@@ -155,7 +158,7 @@ extension Loader where Value == LibraryTrackPage {
         guard more.canLoad(after: value) else { return }
         let before = more
         more = .loading
-        let ended = await reads.run { _ in
+        let ended = await reads.run(at: moreLoads) { _ in
             await readMore()
             return ReadEnded.read
         }

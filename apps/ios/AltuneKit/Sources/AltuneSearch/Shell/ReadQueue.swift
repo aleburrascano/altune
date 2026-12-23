@@ -1,14 +1,44 @@
-private struct ReadSite: Hashable {
-    let fileID: String
-    let line: Int
-    let column: Int
+private struct SiteKey: Hashable {
+    let site: ObjectIdentifier
     let subject: AnyHashable?
+}
+
+private struct Rider: Hashable {
+    let queue: ObjectIdentifier
+    let member: Int
+}
+
+@MainActor
+private protocol ReadWaiters: AnyObject {
+    func letRead(_ rider: Rider)
+    func letGo(_ rider: Rider)
+}
+
+@MainActor
+final class ReadSite<Answer: SkippedRead & Sendable> {
+    fileprivate var riders: [Rider: CheckedContinuation<ReadTurn<Answer>, Never>] = [:]
+
+    nonisolated init() {}
+
+    fileprivate func answer(_ rider: Rider, _ answer: Answer) {
+        riders.removeValue(forKey: rider)?.resume(returning: .answered(answer))
+    }
+}
+
+extension ReadSite: ReadWaiters {
+    fileprivate func letRead(_ rider: Rider) {
+        riders.removeValue(forKey: rider)?.resume(returning: .reads)
+    }
+
+    fileprivate func letGo(_ rider: Rider) {
+        riders.removeValue(forKey: rider)?.resume(returning: .left)
+    }
 }
 
 @MainActor
 final class ReadQueue {
-    private var waitingLine = ReadLine<ReadSite>()
-    private var waiters: [Int: CheckedContinuation<ReadTurn, Never>] = [:]
+    private var waitingLine = ReadLine<SiteKey>()
+    private var waiting: [Int: any ReadWaiters] = [:]
     private let readClock: ReadClock
 
     nonisolated init(readClock: ReadClock) {
@@ -16,27 +46,25 @@ final class ReadQueue {
     }
 
     @discardableResult
-    func run<Result: SkippedRead & Sendable>(
+    func run<Answer>(
+        at site: ReadSite<Answer>,
         about subject: AnyHashable? = nil,
-        fileID: String = #fileID,
-        line: Int = #line,
-        column: Int = #column,
-        _ read: (ReadAsked) async -> Result
-    ) async -> Result {
-        let site = ReadSite(fileID: fileID, line: line, column: column, subject: subject)
-        let place = waitingLine.ask(at: site)
-        if case .waits(let member) = place, let ended: Result = await turn(of: member).ended() {
+        _ read: (ReadAsked) async -> Answer
+    ) async -> Answer {
+        let place = waitingLine.ask(at: SiteKey(site: ObjectIdentifier(site), subject: subject))
+        if case .waits(let member) = place, let ended = await turn(of: member, at: site).ended {
             return ended
         }
         let result = await readClock.read(read)
-        pass(cancelled: Task.isCancelled, answer: result)
+        pass(cancelled: Task.isCancelled, answer: result, at: site)
         return result
     }
 
-    private func turn(of member: Int) async -> ReadTurn {
+    private func turn<Answer>(of member: Int, at site: ReadSite<Answer>) async -> ReadTurn<Answer> {
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                waiters[member] = continuation
+                site.riders[rider(member)] = continuation
+                waiting[member] = site
                 if Task.isCancelled { leave(member) }
             }
         } onCancel: {
@@ -46,16 +74,21 @@ final class ReadQueue {
 
     private func leave(_ member: Int) {
         waitingLine.leave(member)
-        waiters.removeValue(forKey: member)?.resume(returning: .left)
+        waiting.removeValue(forKey: member)?.letGo(rider(member))
     }
 
-    private func pass(cancelled: Bool, answer: any Sendable) {
+    private func pass<Answer>(cancelled: Bool, answer: Answer, at site: ReadSite<Answer>) {
         let handOff = waitingLine.endRead(cancelled: cancelled)
         for member in handOff.ending {
-            waiters.removeValue(forKey: member)?.resume(returning: .answered(answer))
+            waiting[member] = nil
+            site.answer(rider(member), answer)
         }
         guard let next = handOff.next else { return }
-        waiters.removeValue(forKey: next)?.resume(returning: .reads)
+        waiting.removeValue(forKey: next)?.letRead(rider(next))
+    }
+
+    private func rider(_ member: Int) -> Rider {
+        Rider(queue: ObjectIdentifier(self), member: member)
     }
 }
 

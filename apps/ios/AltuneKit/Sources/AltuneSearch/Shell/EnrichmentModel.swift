@@ -10,6 +10,7 @@ public final class EnrichmentModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var loadedFor: EnrichmentLookup?
     @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let loads = ReadSite<ReadEnded>()
 
     init(detail: any DetailServer, signals: SearchSignals, readClock: ReadClock) {
         self.detail = detail
@@ -19,7 +20,7 @@ public final class EnrichmentModel {
 
     func load(for hit: Hit) async {
         guard let lookup = EnrichmentLookup(hit: hit) else { return }
-        await reads.run { _ in
+        await reads.run(at: loads) { _ in
             await read(lookup, about: hit.sources.first?.reference)
             return ReadEnded.read
         }

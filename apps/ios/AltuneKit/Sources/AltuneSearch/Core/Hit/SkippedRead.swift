@@ -4,19 +4,19 @@ protocol SkippedRead {
     static var skipped: Self { get }
 }
 
-enum ReadTurn: Sendable {
+enum ReadTurn<Answer: SkippedRead & Sendable>: Sendable {
     case reads
     case left
-    case answered(any Sendable)
+    case answered(Answer)
 
-    func ended<Result: SkippedRead>() -> Result? {
+    var ended: Answer? {
         switch self {
         case .reads:
             return nil
         case .left:
-            return Result.skipped
+            return Answer.skipped
         case .answered(let answer):
-            return (answer as? Result) ?? Result.skipped
+            return answer
         }
     }
 }
