@@ -3,7 +3,6 @@ import type {
   AcquisitionPort,
   DownloadLog,
   LibraryFrame,
-  Scheduler,
   StreamOpener,
 } from '@features/download/ports/downloadPorts';
 import { createCutOff } from '@features/download/shell/cutOff';
@@ -13,11 +12,12 @@ import { createForwardClock } from '@features/download/shell/forwardClock';
 import { createLibraryRefresh } from '@features/download/shell/libraryRefresh';
 import type { Session } from '@features/download/shell/session';
 import { createSession } from '@features/download/shell/session';
+import type { Scheduler } from '@shared/lifetime';
 import type { Telemetry } from '@shared/telemetry';
 
 interface DownloadsServiceDeps {
   readonly opener: StreamOpener;
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly acquisition: AcquisitionPort;
   readonly random: () => number;
   readonly now: () => number;

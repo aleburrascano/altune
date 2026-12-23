@@ -1,11 +1,11 @@
 import { msToNextSecond } from '@features/download/core/retry';
 import type { DownloadsState } from '@features/download/core/shownDownloads';
 import { refusalsOf } from '@features/download/core/shownDownloads';
-import type { Scheduler } from '@features/download/ports/downloadPorts';
+import type { Scheduler } from '@shared/lifetime';
 import { startLifetime } from '@shared/lifetime';
 
 interface CountdownDeps {
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly onSecond: () => void;
 }
 

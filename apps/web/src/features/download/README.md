@@ -10,7 +10,6 @@ It also runs `GET /v1/events`, the one event stream of the app, and passes the l
 const downloads = createDownloadsService({
   opener,
   acquisition,
-  scheduler,
   now,
   telemetry,
   log,

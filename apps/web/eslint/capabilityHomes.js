@@ -12,7 +12,6 @@ const PLAYER_PARTS = 'src/web/wiring/playerParts.ts';
 const LOG = 'src/shared/log/shell/log.ts';
 
 const TIMERS = [
-  'src/features/download/adapters/browser/scheduler.ts',
   'src/shared/lifetime/adapters/lifetime.ts',
   'src/shared/timing/core/deadline.ts',
   'src/shared/timing/core/settleWithin.ts',

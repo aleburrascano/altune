@@ -1,6 +1,5 @@
 import type { DownloadsService } from '@features/download';
 import {
-  createBrowserScheduler,
   createDownloadsService,
   createHttpAcquisitionPort,
   createHttpStreamOpener,
@@ -30,7 +29,6 @@ export function createAppDownloads({
   const log = { warn };
   return createDownloadsService({
     opener: createHttpStreamOpener({ client, log }),
-    scheduler: createBrowserScheduler(),
     now: wallNow,
     acquisition: createHttpAcquisitionPort({ client, log }),
     telemetry,

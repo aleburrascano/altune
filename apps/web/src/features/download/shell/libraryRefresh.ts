@@ -1,9 +1,11 @@
-import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPorts';
+import type { DownloadLog } from '@features/download/ports/downloadPorts';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 
 const REFRESH_DELAY_MS = 300;
 
 interface LibraryRefreshDeps {
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly log: DownloadLog;
   readonly onLibraryChanged: () => void;
 }
@@ -14,10 +16,9 @@ export interface LibraryRefresh {
 }
 
 export function createLibraryRefresh(deps: LibraryRefreshDeps): LibraryRefresh {
-  let cancelPlanned: (() => void) | null = null;
+  const life = startLifetime<'refresh'>(deps.scheduler);
 
   function refresh(): void {
-    cancelPlanned = null;
     try {
       deps.onLibraryChanged();
     } catch (error) {
@@ -27,11 +28,8 @@ export function createLibraryRefresh(deps: LibraryRefreshDeps): LibraryRefresh {
 
   return {
     ask: () => {
-      cancelPlanned ??= deps.scheduler.after(REFRESH_DELAY_MS, refresh);
+      if (!life.has('refresh')) life.after('refresh', REFRESH_DELAY_MS, refresh);
     },
-    cancel: () => {
-      cancelPlanned?.();
-      cancelPlanned = null;
-    },
+    cancel: life.end,
   };
 }
