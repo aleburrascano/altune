@@ -32,6 +32,7 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
 
 - Nothing here starts a download. The server starts one when a song is saved, so `library` and `search` send the save.
 - A retry is `POST /v1/tracks/{trackId}/retry`, not `/reacquire`. That one replaces the audio of a song that already has some, and the server refuses it for a failed song.
+- A live start always brings a failed row back, because a retry that timed out here may have started on the server. An old start that comes twice does so too, until its old failure follows.
 - A failed replace is not a failed song. Its old audio still plays, so the server would refuse a retry and the row offers none.
 - The server sends no artwork with its events, so no row has a cover.
 - The stream has no deadline of its own. The server sends a sign of life every 25 seconds, so 60 seconds of silence means the connection is dead.
