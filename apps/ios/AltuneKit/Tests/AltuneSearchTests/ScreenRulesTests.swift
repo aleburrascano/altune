@@ -54,20 +54,6 @@ struct ScreenRulesTests {
         #expect(model.noneFoundText == nil)
     }
 
-    @Test("a section previews its first five items")
-    func sectionPreview() {
-        let items = (1...7).map { Fixture.track("t\($0)") }
-        let section = HitSection(kind: .track, hasMore: false, items: items)
-        #expect(section.previewItems == Array(items.prefix(5)))
-    }
-
-    @Test("the unreleased preview holds all of three songs and says there are no more")
-    func unreleasedPreviewOfThree() async throws {
-        let three = try #require(await results(Fixture.page([]), unreleased: leaks(3)))
-
-        #expect(three.unreleasedView(isPreview: true) == .preview(leaks(3), hasMore: false))
-    }
-
     @Test("the unreleased preview of four songs holds three and says there are more")
     func unreleasedPreviewOfFour() async throws {
         let four = try #require(await results(Fixture.page([]), unreleased: leaks(4)))

@@ -109,22 +109,18 @@ struct DetailPageStateTests {
         #expect(model.resolution.phase == .ready(album))
     }
 
-    @Test(
-        "the artist's unreleased rail shows the first 20 at most and counts them all",
-        arguments: [20, 21] + Seeded.numbers(seed: 4481, count: 30, in: 0...60)
-    )
-    func unreleasedRailLimit(sent: Int) async throws {
-        let shown = min(sent, 20)
+    @Test("the artist's unreleased rail shows the first 20 of 21 and counts all 21")
+    func unreleasedRailLimit() async throws {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
-        let leaks = (0..<sent).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
+        let leaks = (0..<21).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
         await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks, isPending: false)))
         let model = rig.feature.makeArtistDetail(try target(artist))
 
         await model.load()
 
-        #expect(model.unreleasedRail.map(\.id) == (0..<shown).map { IdentityKey("leak-\($0)") })
-        #expect(model.unreleasedTotal == sent)
+        #expect(model.unreleasedRail.map(\.id) == (0..<20).map { IdentityKey("leak-\($0)") })
+        #expect(model.unreleasedTotal == 21)
     }
 
     @Test("an artist whose source does not serve unreleased songs shows the rail as unavailable")

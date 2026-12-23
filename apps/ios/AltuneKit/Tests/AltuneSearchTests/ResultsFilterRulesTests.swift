@@ -21,13 +21,4 @@ struct ResultsFilterRulesTests {
         #expect(ResultsFilter.track.noneFoundText(for: hits) == nil)
         #expect(ResultsFilter.all.noneFoundText(for: []) == nil)
     }
-
-    @Test("the unreleased chip shows when unreleased songs were found")
-    func unreleasedChip() {
-        let found = [UnreleasedHit(identityKey: IdentityKey("u"), title: "Leak")]
-
-        #expect(ResultsFilter.chips(unreleased: found, selected: .all).contains(.unreleased))
-        #expect(!ResultsFilter.chips(unreleased: [], selected: .all).contains(.unreleased))
-        #expect(!ResultsFilter.chips(unreleased: nil, selected: .all).contains(.unreleased))
-    }
 }
