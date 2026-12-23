@@ -241,10 +241,6 @@ func (c *code) implementers(module string) map[string][]string {
 	return out
 }
 
-func isTestSupport(rel string) bool {
-	return strings.HasSuffix(rel, "/contracttest") || strings.HasSuffix(rel, "test")
-}
-
 type callGraph struct {
 	uses map[string]map[string]bool
 }
@@ -324,9 +320,7 @@ func (c *code) testReach(module string) map[string][]string {
 		tests = append(tests, g.record(pkg, testFiles(pkg))...)
 	}
 	for _, pkg := range c.prodOf(module) {
-		if rel, _ := c.rel(pkg.PkgPath); isTestSupport(rel) {
-			g.record(pkg, productionFiles(pkg))
-		}
+		g.record(pkg, productionFiles(pkg))
 	}
 	reach := map[string][]string{}
 	for _, test := range tests {

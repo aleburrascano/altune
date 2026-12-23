@@ -85,8 +85,9 @@ func findCode(err error) *apierror.CodedError {
 	case find.SourceRefused:
 		return apierror.NewError(apierror.CodeDiscoveryProviderRateLimited, "the music source refused for now, try again later")
 	case find.SourceFailed:
+		return apierror.NewError(apierror.CodeDiscoveryProviderError, "the music source failed")
 	}
-	return apierror.NewError(apierror.CodeDiscoveryProviderError, "the music source failed")
+	return nil
 }
 
 func findResponseOf(slate find.Slate) FindResponse {

@@ -239,9 +239,7 @@
     "retire": "#4439"
   },
   "DiscoverySearchResponse.related": {
-    "absent": {
-      "ios": "iOS maps a search page without its related groups"
-    }
+    "retire": "#4481"
   },
   "DiscoverySearchResponse.total": {
     "absent": {
@@ -508,25 +506,16 @@
     "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
   "ProviderLink.external_id": {
-    "pending": {
-      "web": "#4440"
-    },
     "absent": {
       "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
     }
   },
   "ProviderLink.provider": {
-    "pending": {
-      "web": "#4440"
-    },
     "absent": {
       "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
     }
   },
   "ProviderLink.url": {
-    "pending": {
-      "web": "#4440"
-    },
     "absent": {
       "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
     }
@@ -566,9 +555,7 @@
     "retire": "#4439"
   },
   "RelatedGroupDTO.items": {
-    "absent": {
-      "ios": "iOS maps a search page without its related groups"
-    }
+    "retire": "#4481"
   },
   "RelatedGroupDTO.related_to": {
     "pending": {
