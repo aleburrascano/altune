@@ -373,6 +373,27 @@ describe('asking the server what became of a song', () => {
       expect(phases(service)).toEqual({ 'track-1': 'finishing' });
     });
 
+    it('is not asked about when it is accepted after a 10 s round went by, but in the next round', async () => {
+      const reply = deferred<RetryOutcome>();
+      const harness = connected([reply.promise]);
+      const { service, script, receive } = harness;
+      await receive(...FAILED);
+      harness.wire.streams.at(-1)?.end();
+      await flushPromises();
+      script.statusAsked.length = 0;
+
+      const sent = service.retry('track-1');
+      await pass(harness, ROUND_MS);
+      reply.resolve({ kind: 'started' });
+      await sent;
+      await flushPromises();
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
+      expect(script.statusAsked).toEqual([]);
+      await pass(harness, ROUND_MS);
+
+      expect(script.statusAsked).toEqual(['track-1']);
+    });
+
     it('is not asked about when the server refuses it', async () => {
       const reply = deferred<RetryOutcome>();
       const harness = connected([reply.promise]);
