@@ -38,6 +38,7 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 - Record a search in the history unless the person submitted it or picked a suggestion. Typing alone would fill the history with half-typed queries.
 - Send a query the server rejects. `core/searchQuery.ts` owns the minimum length and the word and character caps, and every query, typed or read from the address, goes through it once.
 - Ask for a page of results past offset 200, the last one the server accepts.
+- Send the retry of a failed download. It goes through `DownloadsPort`, which `src/web` fills from the `download` feature, so one song has one retry at a time. The answer already says why it was refused.
 - Build the player. Playback goes through `PlaybackPort`.
 - Show a raw status or error text. `failureReason` in `@shared/ui` words why a request failed, and the feature's own sentence in `packages/strings` says what it was doing and what to do next.
 - Let a save, retry or favourite send twice, or hide its error. Its button is disabled while that call is in flight; a failure names its own song or item, undoes only its own change, and can be retried.
@@ -49,5 +50,3 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 - Build an event with its own payload keys. Every discovery event is built in `@shared/telemetry`, whose cases in `spec/cases/telemetry/discovery-events.json` the Swift app runs too.
 - Pick an unreleased card's action by hand. `unreleasedCardState` decides it from the cases in `spec/cases/search/unreleased-card.json`, shared with the Swift app.
 - Accept a reply the wire marks broken. A missing required field or a malformed list is refused with its field path, never read as empty.
-
-Reviewed against vault 93b30d5 with design, testing, behaviour, screen.

@@ -2,6 +2,7 @@ import type { AudioUrl } from '@features/playback/core/audioUrls';
 import { isUsable, refreshDelayMs } from '@features/playback/core/audioUrls';
 import type { AudioUrlsPort, ConnectionWarmer } from '@features/playback/ports/playbackPorts';
 import { isAbort } from '@shared/failure';
+import { startLifetime } from '@shared/lifetime';
 import { warn } from '@shared/log';
 
 const MAX_URLS_PER_REQUEST = 25;
@@ -35,10 +36,10 @@ export interface UrlBookDeps {
 }
 
 export function createUrlBook({ urls, connection, now, onVersionChange }: UrlBookDeps): UrlBook {
+  const life = startLifetime<'refresh'>();
   const held = new Map<string, AudioUrl>();
   const inflight = new Map<string, Promise<AudioUrl>>();
   let wanted: readonly string[] = [];
-  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
   let prefetchEnabled = true;
   let generation = 0;
 
@@ -62,19 +63,15 @@ export function createUrlBook({ urls, connection, now, onVersionChange }: UrlBoo
   }
 
   function schedule(): void {
-    if (refreshTimer !== null) clearTimeout(refreshTimer);
-    refreshTimer = null;
+    life.stop('refresh');
     const expiries = wanted
       .map((id) => held.get(id)?.expiresAt)
       .filter((expiresAt) => expiresAt !== undefined);
     const delay = refreshDelayMs(expiries, now());
     if (delay === null) return;
-    refreshTimer = setTimeout(
-      () => {
-        fetchMissing(wanted);
-      },
-      Math.max(delay, MIN_REFRESH_MS),
-    );
+    life.after('refresh', Math.max(delay, MIN_REFRESH_MS), () => {
+      fetchMissing(wanted);
+    });
   }
 
   function request(trackIds: readonly string[]): void {
@@ -147,8 +144,7 @@ export function createUrlBook({ urls, connection, now, onVersionChange }: UrlBoo
       held.clear();
       inflight.clear();
       wanted = [];
-      if (refreshTimer !== null) clearTimeout(refreshTimer);
-      refreshTimer = null;
+      life.end();
     },
   };
 }

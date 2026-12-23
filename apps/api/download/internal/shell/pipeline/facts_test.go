@@ -4,11 +4,10 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
 	"context"
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -159,11 +158,11 @@ func TestPipelineEvents_AcquireAtOrAboveTheFloorIsNotBelowIt(t *testing.T) {
 	})
 }
 
-func storedLowBitrate() json.RawMessage {
-	return downloadtest.StoredEvidence(core.AcquisitionEvidence{SourceFormatID: "18", SourceKbps: 96})
+func storedLowBitrate() core.StoredEvidence {
+	return core.StoredEvidence{Acquisition: core.AcquisitionEvidence{SourceFormatID: "18", SourceKbps: 96}}
 }
 
-func seedStoredEvidence(t *testing.T, stored json.RawMessage) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId) {
+func seedStoredEvidence(t *testing.T, stored core.StoredEvidence) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
@@ -174,7 +173,7 @@ func seedStoredEvidence(t *testing.T, stored json.RawMessage) (*memory.Ledger, *
 	return memory.NewLedger(track), &bytesAudioStore{objects: map[core.AudioRef]string{ref: "original bytes"}}, userId, track.ID
 }
 
-func upgradeOnce(t *testing.T, stored json.RawMessage, format core.SourceFormat) (*memory.Ledger, ids.TrackId) {
+func upgradeOnce(t *testing.T, stored core.StoredEvidence, format core.SourceFormat) (*memory.Ledger, ids.TrackId) {
 	t.Helper()
 	ledger, store, userId, trackId := seedStoredEvidence(t, stored)
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(upgradeSource{format: format}), AudioStore: store}, pipelineServiceOptions()...)
@@ -191,9 +190,10 @@ func upgradeOnce(t *testing.T, stored json.RawMessage, format core.SourceFormat)
 
 func TestPipelineEvents_AnUpgradeOfALowBitrateFileReportsItsAttemptsAndItsTime(t *testing.T) {
 	ledger, trackId := upgradeOnce(t,
-		downloadtest.StoredEvidenceWithProgress(
-			core.AcquisitionEvidence{SourceFormatID: "18", SourceKbps: 96, CompletedAt: pipelineNow.Add(-90 * time.Second)},
-			downloadtest.UpgradeProgress{Tries: 2, TriedAt: pipelineNow.Add(-7 * 24 * time.Hour), LastOutcome: "no_better_source"}),
+		core.StoredEvidence{
+			Acquisition: core.AcquisitionEvidence{SourceFormatID: "18", SourceKbps: 96, CompletedAt: pipelineNow.Add(-90 * time.Second)},
+			Upgrade:     core.UpgradeProgress{Tries: 2, TriedAt: pipelineNow.Add(-7 * 24 * time.Hour), LastOutcome: "no_better_source"},
+		},
 		core.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 130})
 	events := byName(ledger.StagedEvents())
 

@@ -62,6 +62,8 @@ var (
 	ErrNoAudioIdentifier   = newKindedError(KindUnavailable, "no audio identifier is wired")
 	ErrNoAudioProber       = newKindedError(KindUnavailable, "no audio prober is wired")
 	ErrNoStoredAudioReader = newKindedError(KindUnavailable, "no stored-audio reader is wired")
+
+	ErrNotAnUpgrade = newKindedError(KindConflict, "the new file does not grade strictly above the current one")
 )
 
 type SourceUnavailableError struct {

@@ -4,6 +4,7 @@ import type { TrackScope } from '@features/library/ports/libraryPorts';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { PagedBody } from '@features/library/view/PagedBody';
 import { PlayControls } from '@features/library/view/PlayControls';
+import { RetryRefusals } from '@features/library/view/RetryRefusals';
 import { SelectionBar } from '@features/library/view/SelectionBar';
 import type { RowNumbering } from '@features/library/view/TrackRows';
 import { TrackRows } from '@features/library/view/TrackRows';
@@ -92,6 +93,7 @@ export function TracksSection({
           />
         </div>
       </PagedBody>
+      <RetryRefusals refusals={actions.refusals} />
       <ActionMessages
         failure={actions.failure}
         notice={playAll.notice ?? bulkNotice ?? actions.notice}

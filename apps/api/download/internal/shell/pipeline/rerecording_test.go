@@ -7,8 +7,8 @@ import (
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/adapters/youtube"
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -59,25 +59,6 @@ func requireClassicVersionCommitted(t *testing.T, golden itsOnlyLoveTrack) {
 	}
 	if row.Title != goldenRerecording().Title || row.CatalogMBID == nil || *row.CatalogMBID != goldenRerecording().MBID {
 		t.Errorf("track = %q %v, want it labelled as the classic version", row.Title, row.CatalogMBID)
-	}
-}
-
-func TestRerecording_AFoundOriginalNeverAsksForARerecording(t *testing.T) {
-	golden := seedItsOnlyLove(t, 0, nil)
-	finder := findsGoldenRerecording()
-
-	if err := golden.service(&itsOnlyLoveSources{originalOnTopic: true}, finder).Execute(t.Context(), core.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-
-	if len(finder.queries) != 0 {
-		t.Errorf("finder queries = %+v, want none once the original is found", finder.queries)
-	}
-	if len(golden.ledger.completed) != 1 || golden.ledger.completed[0].Relabel != nil {
-		t.Fatalf("completions = %+v, want one with no relabel", golden.ledger.completed)
-	}
-	if row := golden.row(); row.AudioRef == nil || golden.store.objects[*row.AudioRef] != "audio of "+recklessTopicURL {
-		t.Errorf("serving audio = %v, want the Reckless recording", row.AudioRef)
 	}
 }
 
@@ -238,7 +219,7 @@ func acquireFromAKnownSourceURL(ctx context.Context, golden itsOnlyLoveTrack, so
 func TestRerecording_AReplaceOfAGradeFFileTakesTheRerecording(t *testing.T) {
 	golden := seedItsOnlyLove(t, 195, nil)
 	row := golden.row()
-	row.Evidence = downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: core.GradeF})
+	row.Evidence = core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: core.GradeF}}
 	golden.book.Seed(row)
 
 	if err := golden.service(&itsOnlyLoveSources{}, findsGoldenRerecording()).ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {

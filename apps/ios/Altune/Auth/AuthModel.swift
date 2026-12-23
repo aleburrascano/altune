@@ -15,14 +15,8 @@ final class AuthModel {
         case unavailable(message: String)
     }
 
-    enum Submission: Equatable {
-        case idle
-        case submitting
-        case failed(message: String)
-    }
-
     private(set) var phase = Phase.restoring
-    private(set) var submission = Submission.idle
+    private(set) var submission = ActionState<String>.idle
     private(set) var signOutMessage: String?
     private(set) var recoveryPending = false {
         didSet {
@@ -79,8 +73,8 @@ final class AuthModel {
     }
 
     func signIn(journey: Journey<SigninSubmittedStart>? = nil) async {
-        guard submission != .submitting, draft.canSubmit else { return }
-        submission = .submitting
+        guard !submission.isRunning, draft.canSubmit else { return }
+        submission = .running
         do {
             guard let session = try await flows.signIn(draft, journey: journey) else {
                 submission = .idle
@@ -92,7 +86,7 @@ final class AuthModel {
         } catch .cancelled {
             submission = .idle
         } catch {
-            submission = .failed(message: error.userMessage)
+            submission = .failed(error.userMessage)
         }
     }
 

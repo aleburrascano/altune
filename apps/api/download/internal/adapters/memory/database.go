@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -19,6 +20,7 @@ type Database struct {
 	rejections *RejectionRepo
 	upgrades   *UpgradeState
 	cooldowns  *CooldownStore
+	statuses   *Ledger
 }
 
 var _ ports.Database = (*Database)(nil)
@@ -34,6 +36,14 @@ func NewDatabase(now clock.Func) *Database {
 
 func (db *Database) UnqueuedTracks() ports.UnqueuedTrackFinder { return holdsNoTracks{} }
 
+func (db *Database) RunningJobs() ports.RunningJobFinder { return NewRunningJobs(db.openQueues) }
+
+func (db *Database) openQueues() []*Queue {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	return slices.Clone(db.queues)
+}
+
 func (db *Database) Rejections() ports.RejectionStore { return db.rejections }
 
 func (db *Database) Outcomes() ports.OutcomeRecorder { return forgetsOutcomes{} }
@@ -47,8 +57,20 @@ func (db *Database) JobQueue(ports.RequeueRules) ports.QueueFactory {
 		db.mu.Lock()
 		defer db.mu.Unlock()
 		queue := NewQueue(wake, now, db.tracks...)
+		if db.statuses != nil {
+			queue.ReadStatusesFrom(db.statuses)
+		}
 		db.queues = append(db.queues, queue)
 		return queue
+	}
+}
+
+func (db *Database) ReadStatusesFrom(ledger *Ledger) {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	db.statuses = ledger
+	for _, queue := range db.queues {
+		queue.ReadStatusesFrom(ledger)
 	}
 }
 

@@ -223,8 +223,8 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
     },
     library: {
       addTrack: unscripted('library.addTrack'),
-      retryDownload: unscripted('library.retryDownload'),
     },
+    downloads: { retry: unscripted('downloads.retry') },
     playback: recordingPlayback(null).port,
     newEventId: countingEventIds(),
     watchVisibility: fakeVisibility().watch,

@@ -108,6 +108,20 @@ struct SelectionTests {
         #expect(!selection.isDeleting)
     }
 
+    @Test("clearing the selection clears the failure of the last delete")
+    func clearForgetsFailure() async {
+        await rig.library.onDelete { _ in .failure(.refused(.server)) }
+        let selection = rig.feature.makeTrackSelection()
+        selection.select(all: ["a"])
+        await selection.deleteSelected()
+        #expect(selection.failure != nil)
+
+        selection.clear()
+
+        #expect(selection.failure == nil)
+        #expect(selection.selected.isEmpty)
+    }
+
     @Test("a second delete while one runs sends nothing, and the selection is locked")
     func noDoubleSend() async throws {
         let gate = Gate()
@@ -120,7 +134,7 @@ struct SelectionTests {
 
         let run = Task { await selection.deleteSelected() }
         try await rig.library.log.waitForCalls(2)
-        #expect(selection.isDeleting)
+        try #require(selection.isDeleting)
         await selection.deleteSelected()
         selection.toggle("c")
         selection.clear()
@@ -236,6 +250,28 @@ struct SelectionTests {
         #expect(
             actions.failure == "Couldn't retry Song b. That is not allowed right now. Try again.")
         #expect(retried.value == ["a"])
+
+        await rig.library.onRetry { _ in .failure(.refused(.notFound)) }
+        await actions.retry(Fixture.track("c", status: .failed))
+        #expect(
+            actions.failure
+                == "Song c: This song is no longer in your library. Save it again to get it.")
+        #expect(retried.value == ["c"])
+    }
+
+    @Test("a retry of a song that is no longer in the library takes it off the list")
+    func retryGone() async throws {
+        await rig.library.onTracks { _, _ in
+            .success(Fixture.page([Fixture.track("a", status: .failed)]))
+        }
+        await rig.library.onRetry { _ in .failure(.refused(.notFound)) }
+        let tracks = rig.feature.makeTrackList(scope: .album(identityKey: "i1"))
+        await tracks.load()
+        await rig.library.onTracks { _, _ in .success(Fixture.page([])) }
+
+        await tracks.actions.retry(Fixture.track("a", status: .failed))
+
+        #expect(tracks.list.items.isEmpty)
     }
 }
 

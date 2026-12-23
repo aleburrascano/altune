@@ -4,6 +4,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -31,6 +32,31 @@ type AcquisitionEvidence struct {
 	SourceFormatID       SourceFormatID
 	SourceKbps           int
 	CompletedAt          time.Time
+}
+
+func (e AcquisitionEvidence) Clone() AcquisitionEvidence {
+	e.Qualifiers = slices.Clone(e.Qualifiers)
+	if e.DurationDeltaSeconds != nil {
+		delta := *e.DurationDeltaSeconds
+		e.DurationDeltaSeconds = &delta
+	}
+	return e
+}
+
+type StoredEvidence struct {
+	Acquisition AcquisitionEvidence
+	Unreadable  error
+	Upgrade     UpgradeProgress
+}
+
+func (e StoredEvidence) InPlace() InPlaceEvidence {
+	return InPlaceEvidence{
+		Grade:             e.Acquisition.Grade,
+		SourceKind:        e.Acquisition.SourceKind,
+		InPlaceGeneration: e.Upgrade.InPlaceGeneration,
+		SourceFormatID:    e.Acquisition.SourceFormatID,
+		SourceKbps:        e.Acquisition.SourceKbps,
+	}
 }
 
 type InPlaceEvidence struct {

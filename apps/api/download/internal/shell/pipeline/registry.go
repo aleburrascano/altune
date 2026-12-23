@@ -71,7 +71,7 @@ func (r *SourceRegistry) FindReportingOutage(ctx context.Context, req core.FindR
 	if len(r.fallback) == 0 {
 		return mergeSlotsReportingOutage(ctx, r.sources, slots, errs)
 	}
-	if anyResolved(slots) {
+	if core.SkipsFallback(slots) {
 		res, err := mergeSlotsReportingOutage(ctx, r.sources, slots, errs)
 		res.FallbackSkipped = true
 		return res, err
@@ -107,18 +107,7 @@ func findStamped(ctx context.Context, req core.FindRequest, source ports.AudioSo
 	if err != nil {
 		return nil, fmt.Errorf("source %s: %w", source.Name(), err)
 	}
-	return stampSource(source.Name(), candidates), nil
-}
-
-func anyResolved(slots [][]core.AudioCandidate) bool {
-	for _, slot := range slots {
-		for _, c := range slot {
-			if c.IsResolved() {
-				return true
-			}
-		}
-	}
-	return false
+	return core.StampSource(source.Name(), candidates), nil
 }
 
 func mergeSlotsReportingOutage(
@@ -151,15 +140,6 @@ func mergeSlotsReportingOutage(
 		return FindResult{Candidates: candidates, Outage: outage}, fmt.Errorf("find candidates across sources: %w", err)
 	}
 	return FindResult{Candidates: candidates, Outage: outage}, nil
-}
-
-func stampSource(name core.SourceName, candidates []core.AudioCandidate) []core.AudioCandidate {
-	out := make([]core.AudioCandidate, 0, len(candidates))
-	for _, c := range candidates {
-		c.Source = name
-		out = append(out, c)
-	}
-	return out
 }
 
 func (r *SourceRegistry) Fetch(ctx context.Context, candidate core.AudioCandidate, outDir string) (core.FetchedAudio, error) {

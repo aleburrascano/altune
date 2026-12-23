@@ -426,8 +426,10 @@ export function optionalId<K extends IdKind>(
 }
 
 export type ActionName =
+  | 'acquisition.list.clear-failed'
   | 'acquisition.list.close'
   | 'acquisition.list.open'
+  | 'acquisition.track.dismiss'
   | 'acquisition.track.retry'
   | 'album-detail.list.retry'
   | 'album-detail.load.retry'

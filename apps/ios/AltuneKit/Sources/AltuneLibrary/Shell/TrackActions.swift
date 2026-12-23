@@ -53,11 +53,15 @@ public final class TrackActions {
         do throws(RequestFailure) {
             try await library.retryDownload(trackID: track.id)
         } catch {
-            if error != .cancelled {
-                failure = Strings.Library.Track.RetryNamed.failed(
-                    title: track.title, reason: error.reason)
+            guard error.isGone else {
+                if error != .cancelled {
+                    failure = Strings.Library.Track.RetryNamed.failed(
+                        title: track.title, reason: error.reason)
+                }
+                return
             }
-            return
+            failure = Strings.Download.Retry.Named.failed(
+                title: track.title, reason: Strings.Download.Retry.Gone.failed)
         }
         await onRetried?(track.id)
     }

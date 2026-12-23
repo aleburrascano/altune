@@ -1,15 +1,21 @@
 import type { DetailPort, SearchPort } from '@features/search';
+import type { RowSource } from '@features/search/core/queries';
 import {
   albumTracksOptions,
   enrichmentOptions,
   historyOptions,
   resolveHitOptions,
   searchHistoryChanged,
+  searchKeys,
   searchResultsOptions,
+  trackChanged,
 } from '@features/search/core/queries';
 import type { SearchPage } from '@features/search/core/resultPage';
 import type { SearchRequest } from '@features/search/ports/searchPorts';
+import type { QueryKey } from '@tanstack/react-query';
 import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
+import { deferred } from '@testing/fakeAuthSource';
+import { flushPromises } from '@testing/flushPromises';
 import { fakeSearchPorts, hitListOf, hitOf, pageOf } from '@testing/searchFakes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -220,5 +226,69 @@ describe('the search history', () => {
 
     expect(client.getQueryState(options.queryKey)?.isInvalidated).toBe(true);
     expect(client.getQueryState(results.queryKey)?.isInvalidated).toBe(false);
+  });
+});
+
+const CATALOGUE: readonly QueryKey[] = [
+  searchKeys.results('results'),
+  searchKeys.resolve('track', SOURCE, 'first light'),
+  searchKeys.albumTracks(SOURCE),
+  searchKeys.related(SOURCE),
+  searchKeys.artistContent(SOURCE),
+];
+const UNRELEASED: readonly QueryKey[] = [
+  searchKeys.unreleased('results'),
+  [...searchKeys.artistUnreleased(SOURCE), 'first light'],
+];
+const OTHERS: readonly QueryKey[] = [
+  searchKeys.suggestions('results'),
+  searchKeys.history,
+  searchKeys.favorites,
+  searchKeys.library({ by: 'artist', identityKey: 'ada' }),
+];
+
+async function changeWhileReading(queryKey: QueryKey, shownIn: RowSource) {
+  const queries = new QueryClient();
+  const secondRead = deferred<string>();
+  let reads = 0;
+  const observer = new QueryObserver(queries, {
+    queryKey,
+    queryFn: () => {
+      reads += 1;
+      return reads === 1 ? 'before' : secondRead.promise;
+    },
+  });
+  observer.subscribe(() => undefined);
+  await flushPromises();
+  let isDone = false;
+  const change = trackChanged(queries, shownIn).then(() => {
+    isDone = true;
+  });
+  await flushPromises();
+  const wasDoneBeforeTheRead = isDone;
+  secondRead.resolve('after');
+  await change;
+  return { reads, wasDoneBeforeTheRead };
+}
+
+describe('a changed track', () => {
+  it.each([
+    ...CATALOGUE.map((key) => ['catalogue', key] as const),
+    ...UNRELEASED.map((key) => ['unreleased', key] as const),
+  ])('waits, for a row of the %s, until %j is read again', async (shownIn, key) => {
+    expect(await changeWhileReading(key, shownIn)).toEqual({
+      reads: 2,
+      wasDoneBeforeTheRead: false,
+    });
+  });
+
+  it.each([
+    ...[...UNRELEASED, ...OTHERS].map((key) => ['catalogue', key] as const),
+    ...[...CATALOGUE, ...OTHERS].map((key) => ['unreleased', key] as const),
+  ])('reads again without waiting, for a row of the %s, %j', async (shownIn, key) => {
+    expect(await changeWhileReading(key, shownIn)).toEqual({
+      reads: 2,
+      wasDoneBeforeTheRead: true,
+    });
   });
 });

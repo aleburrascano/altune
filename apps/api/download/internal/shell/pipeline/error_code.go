@@ -14,9 +14,12 @@ const (
 
 var (
 	ErrAcquisitionRetryable = errors.New("acquisition failed transiently, job released for retry")
+	ErrLibraryUnavailable   = errors.New("the library could not read or write the track")
+	ErrNothingToRefuse      = errors.New("the track is not pending, so the refusal left it as it was")
 	ErrNoConfidentMatch     = errors.New("no candidate met the confidence floor")
 	ErrReplaceFactMissing   = errors.New("replace: no fact identifies the current file")
 	ErrAcquisitionTimedOut  = errors.New("acquisition exhausted its own time budget")
+	errDeletedBeforeTheRun  = fmt.Errorf("the track was deleted before its run read it: %w", core.ErrLeaseLost)
 )
 
 func isTransientError(err error) bool {

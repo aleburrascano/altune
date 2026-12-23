@@ -1,4 +1,5 @@
 import { createApiClient } from '@shared/apiClient';
+import { fakeDownloadsService } from '@testing/downloadFakes';
 import { fakePlayer } from '@testing/fakePlayer';
 import { scriptedFetch } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +16,7 @@ function ports() {
       newCorrelationId: () => 'corr-1',
     },
   );
-  return createSearchPorts(client, fakePlayer());
+  return createSearchPorts(client, fakePlayer(), fakeDownloadsService());
 }
 
 describe('the search ports the app wires', () => {

@@ -11,27 +11,24 @@ import (
 )
 
 type UpdateTrackStep struct {
-	ledger   ports.LibraryTracks
-	evidence ports.EvidenceCodec
-	userId   ids.UserId
-	trackId  ids.TrackId
-	facts    pipelineFacts
+	ledger  ports.LibraryTracks
+	userId  ids.UserId
+	trackId ids.TrackId
+	facts   pipelineFacts
 }
 
 type UpdateTrackDeps struct {
 	Ledger    ports.LibraryTracks
-	Evidence  ports.EvidenceCodec
 	Now       clock.Func
 	FloorKbps int
 }
 
 func NewUpdateTrackStep(deps UpdateTrackDeps, userId ids.UserId, trackId ids.TrackId) *UpdateTrackStep {
 	return &UpdateTrackStep{
-		ledger:   deps.Ledger,
-		evidence: deps.Evidence,
-		userId:   userId,
-		trackId:  trackId,
-		facts:    pipelineFacts{now: deps.Now, floorKbps: deps.FloorKbps},
+		ledger:  deps.Ledger,
+		userId:  userId,
+		trackId: trackId,
+		facts:   pipelineFacts{now: deps.Now, floorKbps: deps.FloorKbps},
 	}
 }
 
@@ -43,26 +40,19 @@ func (s *UpdateTrackStep) Execute(ctx context.Context, ac *AcquisitionContext, s
 	if err := ac.admitFetched(evidence.Grade); err != nil {
 		return afterUpdate{}, err
 	}
-	completion, err := s.completionOf(ac, stored.Kept, evidence)
-	if err != nil {
-		return afterUpdate{}, err
-	}
+	completion := completionOf(ac, stored.Kept, evidence)
 	completion.Events = s.facts.eventsFor(ctx, ac, evidence)
 	if err := ac.Job.VerifyCommit(ctx); err != nil {
 		return afterUpdate{}, fmt.Errorf("verify the lease before completing the track: %w", err)
 	}
-	err = s.ledger.Complete(ctx, ac.Job.TrackClaim(), completion)
+	err := s.ledger.Complete(ctx, ac.Job.TrackClaim(), completion)
 	if errors.Is(err, core.ErrTrackNotFound) {
 		return afterUpdate{}, fmt.Errorf("track not found for update: %w", core.ErrLeaseLost)
 	}
 	return afterUpdate{}, err
 }
 
-func (s *UpdateTrackStep) completionOf(ac *AcquisitionContext, kept core.AudioCandidate, evidence core.AcquisitionEvidence) (core.Completion, error) {
-	raw, err := s.evidence.Encode(evidence)
-	if err != nil {
-		return core.Completion{}, fmt.Errorf("encode acquisition evidence: %w", err)
-	}
+func completionOf(ac *AcquisitionContext, kept core.AudioCandidate, evidence core.AcquisitionEvidence) core.Completion {
 	isrc, _ := ac.provenISRC()
 	return core.Completion{
 		AudioRef:           ac.AudioRef,
@@ -70,10 +60,10 @@ func (s *UpdateTrackStep) completionOf(ac *AcquisitionContext, kept core.AudioCa
 		Duration:           ac.StoredLength(),
 		SourceURL:          kept.URL,
 		Confidence:         ac.Confidence,
-		Evidence:           raw,
+		Evidence:           &evidence,
 		ISRC:               isrc,
 		Provenance:         ac.Provenance(),
 		RejectedSourceKeys: ac.Replace.ExcludeKeys,
 		Relabel:            ac.Relabel,
-	}, nil
+	}
 }

@@ -13,7 +13,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,6 +29,9 @@ const ledgerCASAttempts = 5
 type fakeStore struct {
 	tracks    map[librarydoor.TrackId]*librarydoor.Track
 	updates   []int
+	refusals  []int
+	refuseErr error
+	listErr   error
 	gets      int
 	conflicts int
 	alongside database.TxWork
@@ -109,6 +114,24 @@ func (s *fakeStore) Requeue(context.Context, librarydoor.TrackId) error {
 	return nil
 }
 
+func (s *fakeStore) RefuseAcquisition(_ context.Context, _ librarydoor.TrackId, _ ids.UserId, fence int) error {
+	s.refusals = append(s.refusals, fence)
+	return s.refuseErr
+}
+
+func (s *fakeStore) ListByIDs(_ context.Context, userId ids.UserId, trackIDs []librarydoor.TrackId) ([]*librarydoor.Track, error) {
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
+	var found []*librarydoor.Track
+	for _, id := range trackIDs {
+		if track, ok := s.tracks[id]; ok && track.UserId() == userId {
+			found = append(found, track)
+		}
+	}
+	return found, nil
+}
+
 func (s *fakeStore) RequeueStep([]librarydoor.TrackId) database.TxWork {
 	return database.NoTxWork
 }
@@ -123,6 +146,30 @@ func newTrack(t *testing.T, version int) (*librarydoor.Track, ids.UserId) {
 	track := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Title"), librarytest.WithArtist("Artist"))
 	track.RecordVersion(version)
 	return track, userId
+}
+
+func TestNamesOf_GivesTheTitleAndArtistOfThePersonsOwnTracksOnly(t *testing.T) {
+	owner, other := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
+	mine := librarytest.Track(t, librarytest.WithUser(owner), librarytest.WithTitle("First Light"), librarytest.WithArtist("Ada Artist"))
+	theirs := librarytest.Track(t, librarytest.WithUser(other), librarytest.WithTitle("Not Yours"), librarytest.WithArtist("Ada Artist"))
+
+	got, err := newLibraryTracks(newFakeStore(mine, theirs)).NamesOf(t.Context(), owner, []ids.TrackId{mine.ID(), theirs.ID()})
+
+	want := map[ids.TrackId]download.TrackName{mine.ID(): {Title: "First Light", Artist: "Ada Artist"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("NamesOf = %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestNamesOf_AStoreErrorIsReturned(t *testing.T) {
+	store := newFakeStore()
+	store.listErr = librarydoor.ErrDBTransient
+
+	got, err := newLibraryTracks(store).NamesOf(t.Context(), ids.NewUserId(ids.Real()), []ids.TrackId{ids.NewTrackId()})
+
+	if !errors.Is(err, librarydoor.ErrDBTransient) {
+		t.Errorf("NamesOf = %v, %v, want ErrDBTransient", got, err)
+	}
 }
 
 type nothingStore struct{ *fakeStore }
@@ -200,7 +247,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	isrc, year, number := "USRC17607839", 1997, 7
 	albumArtist, genre, audioRef, sourceURL := "Bran Van 3000", "Trip hop", "ref-1", "https://example.test/a"
 	downloadISRC, downloadRef := download.ISRC(isrc), download.AudioRef(audioRef)
-	evidence := json.RawMessage(`{"k":1}`)
+	evidence := json.RawMessage(`{"grade": "B", "verdict": "hard", "source_kbps": 96}`)
 	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}}
 	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
@@ -220,7 +267,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 		CatalogDuration: music.KnownTrackLength(catalogLength), CatalogMBID: &downloadMBID, CatalogExplicit: &explicit,
 		CatalogSources: []download.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
 		ISRC:           &downloadISRC, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
-		AudioRef: &downloadRef, AudioSourceURL: &sourceURL, StoredDuration: music.KnownTrackLength(storedLength), Evidence: evidence,
+		AudioRef: &downloadRef, AudioSourceURL: &sourceURL, StoredDuration: music.KnownTrackLength(storedLength), Evidence: download.ReadEvidence(evidence),
 		Status: music.AcquisitionReady, Streamable: true, Version: 9,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -260,7 +307,7 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 		Provenance: music.ProvenanceVerified,
 		SourceURL:  "https://example.test/a",
 		Confidence: 0.9,
-		Evidence:   json.RawMessage(`{"k":1}`),
+		Evidence:   &download.AcquisitionEvidence{Grade: "A", Verdict: "hard"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -281,7 +328,7 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 	if got.AudioSourceURL() == nil || *got.AudioSourceURL() != "https://example.test/a" {
 		t.Fatalf("source url not set: %v", got.AudioSourceURL())
 	}
-	if got.ConfidenceScore() == nil || *got.ConfidenceScore() != 0.9 || string(got.EvidenceJSON()) != `{"k":1}` {
+	if got.ConfidenceScore() == nil || *got.ConfidenceScore() != 0.9 || string(got.EvidenceJSON()) != `{"verdict":"hard","acoustid_score":0,"duration_delta_seconds":null,"channel":"","qualifiers":null,"resolved":false,"source_title":"","isrc_source":"","source_kind":"","pipeline_generation":0,"grade":"A"}` {
 		t.Fatalf("confidence not set: %v %s", got.ConfidenceScore(), got.EvidenceJSON())
 	}
 }
@@ -1201,12 +1248,12 @@ func TestEvidenceAcceptedFollowsTheTracksRuleForConfidenceAndEvidence(t *testing
 	cases := []struct {
 		name       string
 		confidence float64
-		evidence   json.RawMessage
+		evidence   *download.AcquisitionEvidence
 		want       bool
 	}{
-		{"valid evidence", 0.5, json.RawMessage(`{"k":1}`), true},
-		{"confidence out of range", 1.5, json.RawMessage(`{"k":1}`), false},
-		{"evidence that is not JSON", 0.5, json.RawMessage(`{`), false},
+		{"valid evidence", 0.5, &download.AcquisitionEvidence{Grade: "A"}, true},
+		{"confidence out of range", 1.5, &download.AcquisitionEvidence{Grade: "A"}, false},
+		{"evidence that cannot be written", 0.5, &download.AcquisitionEvidence{FingerprintScore: math.NaN()}, false},
 		{"no evidence", 0.5, nil, false},
 	}
 	ledger := newLibraryTracks(newFakeStore())
@@ -1268,5 +1315,34 @@ func TestCompleteByAnotherOwnerIsNotFound(t *testing.T) {
 
 	if !errors.Is(err, download.ErrTrackNotFound) {
 		t.Fatalf("Complete = %v, want ErrTrackNotFound", err)
+	}
+}
+
+type unreadableStore struct{ *fakeStore }
+
+func (unreadableStore) GetByID(context.Context, librarydoor.TrackId, ids.UserId) (*librarydoor.Track, error) {
+	return nil, errors.New("connection reset")
+}
+
+func TestTrackLedger_ARefusalIsWrittenUnderTheClaimWithoutReadingTheTrack(t *testing.T) {
+	store := unreadableStore{newFakeStore()}
+	ledger := newLibraryTracks(store)
+
+	err := ledger.Refuse(t.Context(), download.TrackClaim{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Number: 3})
+
+	if err != nil || !slices.Equal(store.refusals, []int{3}) {
+		t.Errorf("Refuse = %v with refusals %v, want nil and one refusal under claim 3", err, store.refusals)
+	}
+}
+
+func TestTrackLedger_ARefusalANewerClaimSupersedesIsLeaseLost(t *testing.T) {
+	store := newFakeStore()
+	store.refuseErr = librarydoor.ErrTrackFenceSuperseded
+	ledger := newLibraryTracks(store)
+
+	err := ledger.Refuse(t.Context(), download.TrackClaim{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real()), Number: 3})
+
+	if !errors.Is(err, download.ErrLeaseLost) {
+		t.Errorf("Refuse = %v, want ErrLeaseLost", err)
 	}
 }

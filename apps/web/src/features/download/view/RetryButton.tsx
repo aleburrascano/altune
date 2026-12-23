@@ -1,54 +1,39 @@
-import type { DownloadEntry } from '@features/download/core/lifecycle';
-import { refusalText } from '@features/download/core/retry';
+import type { ShownDownload } from '@features/download/core/shownDownloads';
+import { trackWords } from '@features/download/core/trackWords';
 import { useDownloadsService } from '@features/download/view/DownloadsProvider';
+import { useFocusRow } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
 import { ActionButton, usePerformAction } from '@shared/actions';
-import { failureKindOf } from '@shared/failure';
 import { beginRetryTapped, holdStarted, useTelemetry } from '@shared/telemetry';
-import { failureReason } from '@shared/ui';
-import { useMutation } from '@tanstack/react-query';
 
 interface RetryButtonProps {
-  entry: DownloadEntry;
+  item: ShownDownload;
 }
 
-export function RetryButton({ entry }: RetryButtonProps) {
+export function RetryButton({ item }: RetryButtonProps) {
   const service = useDownloadsService();
   const perform = usePerformAction();
   const telemetry = useTelemetry();
-  const label =
-    entry.title === null
-      ? strings.download.retry.untitled.label
-      : strings.download.retry.label({ title: entry.title });
-  const retry = useMutation({ mutationFn: () => service.retry(entry.trackId) });
-  const refused = retry.data?.kind === 'refused' ? refusalText(retry.data.refusal) : null;
-  const failed = retry.isError
-    ? strings.download.retry.failed({ reason: failureReason(failureKindOf(retry.error)) })
-    : null;
-  const message = refused ?? failed;
+  const button = useFocusRow<HTMLSpanElement>();
+  const retrying = item.phase === 'retrying';
   return (
-    <div className="hit-controls">
+    <span ref={button}>
       <ActionButton
         action="acquisition.track.retry"
         className="link"
-        aria-label={label}
-        disabled={retry.isPending}
+        aria-label={trackWords(item.title).retry}
+        aria-disabled={retrying}
         onGuardedAct={() => {
-          if (retry.isPending) return;
+          if (retrying) return;
           perform(
             'acquisition.track.retry',
-            holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), entry.trackId),
+            holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), item.trackId),
           );
-          retry.mutate();
+          void service.retry(item.trackId);
         }}
       >
-        {retry.isPending ? strings.download.retry.pending.status : strings.download.retry.action}
+        {retrying ? strings.download.retry.pending.status : strings.download.retry.action}
       </ActionButton>
-      {message !== null && (
-        <p role="alert" className="alert">
-          {message}
-        </p>
-      )}
-    </div>
+    </span>
   );
 }

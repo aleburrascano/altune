@@ -7,20 +7,11 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
-	"encoding/json"
 	"time"
 )
 
 type SourceKeyer interface {
 	SourceKey(url string) core.SourceKey
-}
-
-type EvidenceCodec interface {
-	Encode(evidence core.AcquisitionEvidence) (json.RawMessage, error)
-	Decode(raw json.RawMessage) (core.AcquisitionEvidence, error)
-	DecodeInPlace(raw json.RawMessage) (core.InPlaceEvidence, error)
-	UpgradeHistory(raw json.RawMessage) (core.UpgradeHistory, error)
-	MergeUpgradeState(trackEvidence, state json.RawMessage) (json.RawMessage, error)
 }
 
 type CooldownStore interface {
@@ -52,11 +43,17 @@ type LibraryTracks interface {
 	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error)
 	Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error
 	Fail(ctx context.Context, claim core.TrackClaim, reason string) error
+	Refuse(ctx context.Context, claim core.TrackClaim) error
 	RevertAt(ctx context.Context, track core.TrackSnapshot) error
+}
+
+type TrackNames interface {
+	NamesOf(ctx context.Context, userID ids.UserId, trackIDs []ids.TrackId) (map[ids.TrackId]core.TrackName, error)
 }
 
 type TrackLibrary interface {
 	LibraryTracks
+	TrackNames
 	TrackRequeueStep
 	EvidenceAccepted(c core.Completion) bool
 }
@@ -64,7 +61,6 @@ type TrackLibrary interface {
 type StatusRules interface {
 	Next(from core.TrackStatus, event core.TrackEvent) (core.TrackStatus, error)
 	Claimable() []core.TrackStatus
-	Retryable() []core.TrackStatus
 	Upgradable() []core.TrackStatus
 }
 
@@ -89,7 +85,7 @@ type DownloadQueue interface {
 	EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (refused map[ids.TrackId]error, err error)
 	Claim(ctx context.Context, lease time.Duration) (core.Job, error)
 	Heartbeat(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, lease time.Duration) error
-	Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error
+	Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error
 	Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error
 }
 
@@ -109,8 +105,13 @@ type UnqueuedTrackFinder interface {
 	FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]core.UnqueuedTrack, error)
 }
 
+type RunningJobFinder interface {
+	FindRunning(ctx context.Context, userID ids.UserId, limit int) ([]core.RunningJob, error)
+}
+
 type Database interface {
 	UnqueuedTracks() UnqueuedTrackFinder
+	RunningJobs() RunningJobFinder
 	Rejections() RejectionStore
 	Outcomes() OutcomeRecorder
 	Upgrades() UpgradeRecords

@@ -11,20 +11,19 @@ import (
 )
 
 type TrackLedger struct {
-	library  ports.TrackLibrary
-	state    ports.UpgradeState
-	evidence ports.EvidenceCodec
+	library ports.TrackLibrary
+	state   ports.UpgradeState
 }
 
 var _ ports.LibraryTracks = (*TrackLedger)(nil)
 
-var errLedgerPortMissing = errors.New("download: the track ledger needs the library half, the upgrade state and the evidence codec, or rejected source keys are silently dropped")
+var errLedgerPortMissing = errors.New("download: the track ledger needs the library half and the upgrade state, or rejected source keys are silently dropped")
 
-func NewTrackLedger(library ports.TrackLibrary, state ports.UpgradeState, evidence ports.EvidenceCodec) (*TrackLedger, error) {
-	if library == nil || state == nil || evidence == nil {
+func NewTrackLedger(library ports.TrackLibrary, state ports.UpgradeState) (*TrackLedger, error) {
+	if library == nil || state == nil {
 		return nil, errLedgerPortMissing
 	}
-	return &TrackLedger{library: library, state: state, evidence: evidence}, nil
+	return &TrackLedger{library: library, state: state}, nil
 }
 
 func (l *TrackLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
@@ -37,9 +36,7 @@ func (l *TrackLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId
 		return nil, fmt.Errorf("read upgrade state: %w", err)
 	}
 	snapshot.RejectedSourceKeys = state.RejectedSourceKeys
-	if snapshot.Evidence, err = l.evidence.MergeUpgradeState(snapshot.Evidence, state.Evidence); err != nil {
-		return nil, fmt.Errorf("merge upgrade evidence: %w", err)
-	}
+	snapshot.Evidence.Upgrade = state.Progress
 	return snapshot, nil
 }
 
@@ -81,6 +78,13 @@ func (l *TrackLedger) Fail(ctx context.Context, claim core.TrackClaim, reason st
 	return nil
 }
 
+func (l *TrackLedger) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	if err := l.library.Refuse(ctx, claim); err != nil {
+		return fmt.Errorf("refuse track: %w", err)
+	}
+	return nil
+}
+
 func (l *TrackLedger) RevertAt(ctx context.Context, snapshot core.TrackSnapshot) error {
 	if err := l.library.RevertAt(ctx, snapshot); err != nil {
 		return fmt.Errorf("revert track: %w", err)
@@ -105,8 +109,6 @@ func (l *TrackLedger) Next(from core.TrackStatus, event core.TrackEvent) (core.T
 }
 
 func (l *TrackLedger) Claimable() []core.TrackStatus { return l.library.Claimable() }
-
-func (l *TrackLedger) Retryable() []core.TrackStatus { return l.library.Retryable() }
 
 func (l *TrackLedger) Upgradable() []core.TrackStatus { return l.library.Upgradable() }
 

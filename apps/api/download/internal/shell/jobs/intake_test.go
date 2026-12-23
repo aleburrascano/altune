@@ -111,24 +111,6 @@ func trackHeldByJob(t *testing.T, advance func(time.Duration), hold func(*jobs.B
 	return scheduler, drain
 }
 
-func TestBackgroundScheduler_AReplaceWaitsOutAPlainJobOnTheSameTrack(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
-		scheduler, drain := trackHeldByJob(t, time.Sleep, func(s *jobs.BackgroundAcquisitionScheduler) (core.ScheduleOutcome, error) {
-			return s.Schedule(t.Context(), userId, trackId)
-		})
-
-		if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleJobInFlight {
-			t.Fatalf("replace while a plain job runs = %v, %v, want ScheduleJobInFlight", outcome, err)
-		}
-		drain()
-
-		if outcome, err := scheduler.ScheduleReplace(t.Context(), userId, trackId); err != nil || outcome != core.ScheduleAccepted {
-			t.Errorf("replace after the plain job settled = %v, %v, want ScheduleAccepted", outcome, err)
-		}
-	})
-}
-
 func TestBackgroundScheduler_ARetryWaitsOutAReplaceOnTheSameTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		userId, trackId := ids.NewUserId(ids.Real()), ids.NewTrackId()
@@ -190,27 +172,6 @@ func TestBackgroundScheduler_Schedule_LogsCarryTheUserTheTrackBelongsTo(t *testi
 		attrs := downloadtest.FindLogRecord(t, logs, "acquisition.scheduling")
 		if attrs[logging.KeyUserID] != userId.String() {
 			t.Errorf("acquisition.scheduling user_id = %q, want %q", attrs[logging.KeyUserID], userId.String())
-		}
-	})
-}
-
-func TestBackgroundScheduler_Schedule_AfterShutdownIsRefusedAndRunsNothing(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := &countingLedger{}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-		scheduler := newTestScheduler(t, svc)
-
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		scheduler.Shutdown(ctx)
-
-		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleShuttingDown {
-			t.Errorf("Schedule after shutdown = %v, %v, want ScheduleShuttingDown", outcome, err)
-		}
-		awaitIdle(t, scheduler, time.Sleep)
-
-		if got := ledger.calls.Load(); got != 0 {
-			t.Errorf("GetByID calls = %d, want 0 (schedule after shutdown must be a no-op)", got)
 		}
 	})
 }
@@ -357,15 +318,15 @@ func TestBackgroundScheduler_ScheduleAll_RunsTheAcceptedTrackAndNamesTheOneInFli
 		if err != nil || batch.Outcome != core.ScheduleAccepted || len(batch.Failed) != 0 || len(batch.Refused) != 1 || batch.Refused[inFlight.TrackID] != core.ScheduleJobInFlight {
 			t.Errorf("ScheduleAll = %+v, %v, want only %s refused as in flight", batch, err, inFlight.TrackID)
 		}
-		if got := scheduler.Status(t.Context()).Pending; got != 1 {
-			t.Errorf("pending = %d, want the one accepted track", got)
+		if got := scheduler.Status(t.Context()).QueueDepth; got != 1 {
+			t.Errorf("queue depth = %d, want the one accepted track", got)
 		}
 		close(queue.gate)
 		awaitIdle(t, scheduler, time.Sleep)
 	})
 }
 
-func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesNothingPending(t *testing.T) {
+func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndRunsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		queue := memory.NewQueueOfAnyTrack(make(chan struct{}, 1), clock.Now)
 		scheduler := startedBatchScheduler(t, withTestQueue(queue))
@@ -382,8 +343,9 @@ func TestBackgroundScheduler_ADeletedTrackIsAnOutcomeForEveryKindOfJobAndLeavesN
 				t.Errorf("%s of a deleted track = %v, %v, want ScheduleTrackMissing", kind, outcome, err)
 			}
 		}
-		if got := scheduler.Status(t.Context()); got.Pending != 0 || got.Rejected != 0 {
-			t.Errorf("status = %d pending, %d rejected, want 0 and 0: nobody was refused", got.Pending, got.Rejected)
+		synctest.Wait()
+		if got := scheduler.Status(t.Context()); got.QueueDepth != 0 || len(got.Recent) != 0 || got.Rejected != 0 {
+			t.Errorf("status = %d queued, %d ended, %d rejected, want 0, 0 and 0: no job ran and nobody was refused", got.QueueDepth, len(got.Recent), got.Rejected)
 		}
 	})
 }
@@ -428,7 +390,7 @@ func TestBackgroundScheduler_ScheduleAll_NamesTheTrackWhoseOwnEnqueueFailedWithI
 	})
 }
 
-func TestBackgroundScheduler_ScheduleAll_AFailedBatchLeavesNoTrackPending(t *testing.T) {
+func TestBackgroundScheduler_ScheduleAll_AFailedBatchRunsNoTrack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		scheduler := startedBatchScheduler(t, withTestQueue(brokenBatchQueue{newMemJobQueue(make(chan struct{}, 1))}))
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
@@ -438,8 +400,9 @@ func TestBackgroundScheduler_ScheduleAll_AFailedBatchLeavesNoTrackPending(t *tes
 		if !errors.Is(err, errBatchDown) {
 			t.Errorf("ScheduleAll = %v, want the queue's error", err)
 		}
-		if got := scheduler.Status(t.Context()).Pending; got != 0 {
-			t.Errorf("pending = %d after a failed batch, want 0", got)
+		synctest.Wait()
+		if got := scheduler.Status(t.Context()); got.InFlight != 0 || len(got.Recent) != 0 {
+			t.Errorf("after a failed batch %d jobs run and %d ended, want none", got.InFlight, len(got.Recent))
 		}
 	})
 }

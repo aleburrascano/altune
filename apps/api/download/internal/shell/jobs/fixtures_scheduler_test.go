@@ -51,9 +51,9 @@ func (q *firstOutcomeQueue) Claim(ctx context.Context, lease time.Duration) (cor
 	return job, errtest.Surface(err)
 }
 
-func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{released: true, delay: delay} })
-	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay))
+	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay, cause))
 }
 
 func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber) error {
@@ -64,7 +64,7 @@ func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, cla
 type jobRunner interface {
 	Execute(ctx context.Context, job core.AcquisitionJob) error
 	ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error
-	RefuseQueued(ctx context.Context, job core.AcquisitionJob)
+	RefuseQueued(ctx context.Context, job core.AcquisitionJob) error
 }
 
 func newTestAcquirer(ledger ports.LibraryTracks, sources *pipeline.SourceRegistry, mods ...func(*pipeline.AcquireDeps)) *downloadtest.AcquisitionServices {
@@ -183,10 +183,6 @@ func withTestToolsPresent(v core.Verification) schedulerPortsOption {
 	return func(wiring *jobs.SchedulerPorts) { wiring.Verification = v }
 }
 
-func withTestTimeout(timeout clock.TimeoutFunc) schedulerPortsOption {
-	return func(wiring *jobs.SchedulerPorts) { wiring.Timeout = timeout }
-}
-
 func withTestUnit(unit random.Unit) schedulerPortsOption {
 	return func(wiring *jobs.SchedulerPorts) { wiring.Unit = unit }
 }
@@ -252,7 +248,7 @@ func (a *recordingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob)
 	return nil
 }
 
-func (a *recordingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *recordingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func (r *ranTracks) count() int {
 	r.mu.Lock()
@@ -275,7 +271,7 @@ func (a *holdingAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) e
 	return nil
 }
 
-func (a *holdingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *holdingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 type queueCall struct {
 	corrID      string
@@ -306,13 +302,13 @@ func signal(ch chan queueCall, call queueCall) {
 	}
 }
 
-func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
 	call := callOf(ctx)
 	q.mu.Lock()
 	q.releases = append(q.releases, call)
 	q.mu.Unlock()
 	signal(q.releasedCh, call)
-	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay))
+	return errtest.Surface(q.Queue.Release(ctx, trackID, claimNumber, delay, cause))
 }
 
 func (q *callRecordingQueue) released() []queueCall {
@@ -373,6 +369,10 @@ func (emptyLedger) Fail(context.Context, core.TrackClaim, string) error {
 	return core.ErrTrackNotFound
 }
 
+func (emptyLedger) Refuse(context.Context, core.TrackClaim) error {
+	return core.ErrTrackNotFound
+}
+
 func (emptyLedger) RevertAt(context.Context, core.TrackSnapshot) error {
 	return core.ErrTrackNotFound
 }
@@ -397,7 +397,7 @@ func (a *startedAcquirer) ExecuteReplace(ctx context.Context, job core.Acquisiti
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *startedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *startedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func awaitSettledJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, trackID string) core.JobRecord {
 	t.Helper()
@@ -435,7 +435,7 @@ func (s *stubAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) erro
 	return nil
 }
 
-func (s *stubAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (s *stubAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func (s *stubAcquirer) record(entryPoint string) {
 	s.mu.Lock()
@@ -451,6 +451,7 @@ func (s *stubAcquirer) entryPointsRun() []string {
 
 type burstLedger struct {
 	emptyLedger
+	tracks  *memory.Ledger
 	started chan struct{}
 	release chan struct{}
 	once    sync.Once
@@ -465,11 +466,17 @@ func (r *burstLedger) enter() {
 
 func (r *burstLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
 	r.enter()
+	if r.tracks != nil {
+		return errtest.SurfaceValue(r.tracks.Get(ctx, id, userId))
+	}
 	return r.emptyLedger.Get(ctx, id, userId)
 }
 
 func (r *burstLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
 	r.enter()
+	if r.tracks != nil {
+		return errtest.Surface(r.tracks.Complete(ctx, claim, c))
+	}
 	return r.emptyLedger.Complete(ctx, claim, c)
 }
 
@@ -506,6 +513,7 @@ type scriptedClaimQueue struct {
 	settled  atomic.Int32
 	mu       sync.Mutex
 	delays   []time.Duration
+	causes   []core.ReleaseCause
 	outcome  chan struct{}
 }
 
@@ -535,9 +543,10 @@ func (q *scriptedClaimQueue) VerifyLease(context.Context, ids.TrackId, core.Clai
 	return nil
 }
 
-func (q *scriptedClaimQueue) Release(_ context.Context, _ ids.TrackId, _ core.ClaimNumber, delay time.Duration) error {
+func (q *scriptedClaimQueue) Release(_ context.Context, _ ids.TrackId, _ core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
 	q.mu.Lock()
 	q.delays = append(q.delays, delay)
+	q.causes = append(q.causes, cause)
 	q.mu.Unlock()
 	q.released.Add(1)
 	q.outcome <- struct{}{}
@@ -556,6 +565,12 @@ func (q *scriptedClaimQueue) releaseDelays() []time.Duration {
 	return append([]time.Duration(nil), q.delays...)
 }
 
+func (q *scriptedClaimQueue) releaseCauses() []core.ReleaseCause {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return append([]core.ReleaseCause(nil), q.causes...)
+}
+
 func (q *scriptedClaimQueue) awaitLeaving(t *testing.T) {
 	t.Helper()
 	select {
@@ -571,6 +586,24 @@ func readyBlindingLights(userId ids.UserId, audioRef core.AudioRef) memory.Ledge
 	sourceURL := "https://www.youtube.com/watch?v=currentAAAA"
 	track.AudioSourceURL = &sourceURL
 	return track
+}
+
+func fetchableTrack(ledger *memory.Ledger, userId ids.UserId) ids.TrackId {
+	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Fell In Love", Artist: "Lil Tecca"})
+	track.CatalogDuration = music.KnownTrackLength(215)
+	ledger.Seed(track)
+	return track.ID
+}
+
+func fetchingSource(t *testing.T) *pipeline.SourceRegistry {
+	t.Helper()
+	audio := filepath.Join(t.TempDir(), "song.mp3")
+	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
+		t.Fatalf("write the fetched audio: %v", err)
+	}
+	found := downloadtest.Candidate("https://youtube.com/watch?v=abcdefghijk",
+		downloadtest.WithTitle("Lil Tecca - Fell In Love"), downloadtest.WithSource("fake"), downloadtest.WithDuration(214))
+	return pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{Results: []core.AudioCandidate{found}, DownloadPath: audio})
 }
 
 func storeHolding(t *testing.T, audioRef core.AudioRef) *memory.AudioStore {
@@ -629,7 +662,7 @@ func (a outcomeAcquirer) ExecuteReplace(context.Context, core.AcquisitionJob) er
 	return a.err
 }
 
-func (outcomeAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (outcomeAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func finishOneJob(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, sleep func(time.Duration)) {
 	t.Helper()
@@ -690,7 +723,7 @@ func (a *ctxCapturingAcquirer) ExecuteReplace(ctx context.Context, job core.Acqu
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *ctxCapturingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *ctxCapturingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 type flakyHeartbeatQueue struct {
 	*memJobQueue
@@ -723,13 +756,26 @@ func mustSchedule(t *testing.T) func(core.ScheduleOutcome, error) {
 
 func awaitIdle(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance func(time.Duration)) {
 	t.Helper()
+	awaitUntil(t, advance, "the scheduler to run nothing with nothing queued", func() bool {
+		status := s.Status(t.Context())
+		return status.InFlight == 0 && status.QueueDepth == 0
+	})
+}
+
+func awaitNothingInFlight(t *testing.T, s *jobs.BackgroundAcquisitionScheduler, advance func(time.Duration)) {
+	t.Helper()
+	awaitUntil(t, advance, "the scheduler to run nothing", func() bool { return s.Status(t.Context()).InFlight == 0 })
+}
+
+func awaitUntil(t *testing.T, advance func(time.Duration), what string, done func() bool) {
+	t.Helper()
 	const rounds = 120
 	for range rounds {
 		synctest.Wait()
-		if s.Status(t.Context()).Pending == 0 {
+		if done() {
 			return
 		}
 		advance(time.Second)
 	}
-	t.Fatalf("scheduler still has %d pending jobs after %d simulated seconds, want idle", s.Status(t.Context()).Pending, rounds)
+	t.Fatalf("waited %d simulated seconds for %s", rounds, what)
 }

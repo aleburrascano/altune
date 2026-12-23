@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
 	"altune/api/shared/background"
 	"altune/api/shared/logging"
 	"altune/api/shared/parallel"
@@ -56,23 +57,12 @@ func (s *attemptWindows) nextWindow(
 	pending []core.AudioCandidate,
 	used int,
 ) (window, rest []core.AudioCandidate) {
-	ac := s.ac
-	limit := min(s.step.width, MaxDownloadAttempts-used)
-	for i, candidate := range pending {
-		if len(window) == limit {
-			return window, remainingAfter(ac, pending[i:], used+len(window))
-		}
-		if s.errs.sourceDead(candidate) {
-			recordSourceDead(ac, candidate)
-			continue
-		}
-		if !ac.lengths().Plausible(candidate) {
-			recordImplausibleDuration(ctx, ac, candidate)
-			continue
-		}
-		window = append(window, candidate)
+	planned := attempts.NextWindow(pending, used, attempts.WindowRules{Width: s.step.width, Lengths: s.ac.lengths(), DeadSources: s.errs.deadSources})
+	for _, skip := range planned.Skipped {
+		recordSkip(ctx, s.ac, skip)
 	}
-	return window, nil
+	recordNotAttempted(s.ac, planned.Untried)
+	return planned.Tried, planned.Rest
 }
 
 func nextWindowIndex(attempted []AttemptedCandidate) int {
@@ -89,14 +79,6 @@ func recordWindow(ac *AcquisitionContext, window []core.AudioCandidate, index in
 	}
 }
 
-func remainingAfter(ac *AcquisitionContext, rest []core.AudioCandidate, started int) []core.AudioCandidate {
-	if started < MaxDownloadAttempts {
-		return rest
-	}
-	recordNotAttempted(ac, rest)
-	return nil
-}
-
 func (s *attemptWindows) runWindow(ctx context.Context, window []core.AudioCandidate) []attempt {
 	results := make([]attempt, len(window))
 	cutoff := newSlotCutoff(len(window))
@@ -107,7 +89,7 @@ func (s *attemptWindows) runWindow(ctx context.Context, window []core.AudioCandi
 			defer cancel()
 			cutoff.enter(rank, cancel)
 			results[rank] = s.guardedWindowAttempt(slotCtx, window[rank])
-			if results[rank].status == attemptAccepted && !results[rank].muxed() {
+			if results[rank].status == attempts.Accepted && results[rank].stream() == attempts.AudioOnly {
 				cutoff.cancelAfter(rank)
 			}
 		})
@@ -171,11 +153,11 @@ func (s *attemptWindows) mergeWindow(ctx context.Context, results []attempt) (af
 	var downloaded afterDownload
 	won := false
 	for _, result := range results {
-		if won && result.status != attemptRejected {
+		if won && result.status != attempts.Refused {
 			removeScratch(ctx, s.step.workspace, result.tmpDir)
 			continue
 		}
-		if result.status == attemptAccepted {
+		if result.status == attempts.Accepted {
 			downloaded, won = s.holds.resolveAccepted(ctx, s.ac, result)
 			continue
 		}

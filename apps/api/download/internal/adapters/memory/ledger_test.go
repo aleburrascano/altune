@@ -1,15 +1,14 @@
 package memory_test
 
 import (
-	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -75,27 +74,31 @@ func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing
 	track.CatalogSources = []core.CatalogSource{{Provider: "deezer", ExternalID: "1"}}
 	track.Evidence = evidenceGraded(core.GradeA)
 	ledger := memory.NewLedger(track)
-	track.RejectedSourceKeys[0], track.CatalogSources[0].Provider, track.Evidence[2] = "changed", "changed", 'X'
+	track.RejectedSourceKeys[0], track.CatalogSources[0].Provider, track.Evidence.Acquisition.Qualifiers[0] = "changed", "changed", "changed"
 	overwriteOptionals(track)
 
 	got, _ := ledger.Get(t.Context(), track.ID, track.UserId)
-	got.RejectedSourceKeys[0], got.CatalogSources[0].Provider, got.Evidence[2] = "changed", "changed", 'X'
+	got.RejectedSourceKeys[0], got.CatalogSources[0].Provider, got.Evidence.Acquisition.Qualifiers[0] = "changed", "changed", "changed"
 	overwriteOptionals(memory.LedgerTrack{TrackSnapshot: *got})
 	read := committed(t, ledger, track.ID)
-	read.RejectedSourceKeys[0], read.CatalogSources[0].Provider, read.Evidence[2] = "changed", "changed", 'X'
+	read.RejectedSourceKeys[0], read.CatalogSources[0].Provider, read.Evidence.Acquisition.Qualifiers[0] = "changed", "changed", "changed"
 	overwriteOptionals(read)
 
 	again := committed(t, ledger, track.ID)
 	if fmt.Sprint(optionals(again)) != fmt.Sprint(want) {
 		t.Errorf("optionals = %v, want the seeded %v", optionals(again), want)
 	}
-	if again.RejectedSourceKeys[0] != "youtube:a" || again.CatalogSources[0].Provider != "deezer" || string(again.Evidence) != string(evidenceGraded(core.GradeA)) {
+	if again.RejectedSourceKeys[0] != "youtube:a" || again.CatalogSources[0].Provider != "deezer" || !reflect.DeepEqual(again.Evidence, evidenceGraded(core.GradeA)) {
 		t.Errorf("ledger track = %+v, want the seeded values untouched", again)
 	}
 }
 
-func evidenceGraded(g core.Grade) json.RawMessage {
-	return downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: g})
+func evidenceGraded(g core.Grade) core.StoredEvidence {
+	return core.StoredEvidence{Acquisition: *completedGraded(g)}
+}
+
+func completedGraded(g core.Grade) *core.AcquisitionEvidence {
+	return &core.AcquisitionEvidence{Grade: g, Qualifiers: []string{"live"}}
 }
 
 func everyOptional(track *memory.LedgerTrack) []any {
@@ -134,7 +137,7 @@ func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarrie
 	requireNoError(t, ledger.Complete(t.Context(), unclaimed(track), core.Completion{
 		AudioRef: servingRef, Duration: trackLength(t, 201.5), ISRC: "USUG11904206", Provenance: music.ProvenanceVerified,
 		RejectedSourceKeys: []core.SourceKey{"youtube:old", "youtube:new", ""}, SourceURL: "https://music.youtube.com/watch?v=a",
-		Confidence: 0.9, Evidence: evidenceGraded(core.GradeA),
+		Confidence: 0.9, Evidence: completedGraded(core.GradeA),
 	}))
 
 	got := committed(t, ledger, track.ID)
@@ -144,8 +147,8 @@ func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarrie
 	if got.StoredDuration.Seconds() != 201.5 || got.ISRC == nil || *got.ISRC != "USUG11904206" {
 		t.Errorf("duration, isrc = %v, %v, want 201.5 and the resolved ISRC", got.StoredDuration.Seconds(), got.ISRC)
 	}
-	if got.Provenance != music.ProvenanceVerified || got.Confidence != 0.9 || string(got.Evidence) != string(evidenceGraded(core.GradeA)) {
-		t.Errorf("provenance, confidence, evidence = %q, %v, %s", got.Provenance, got.Confidence, got.Evidence)
+	if got.Provenance != music.ProvenanceVerified || got.Confidence != 0.9 || !reflect.DeepEqual(got.Evidence, evidenceGraded(core.GradeA)) {
+		t.Errorf("provenance, confidence, evidence = %q, %v, %+v", got.Provenance, got.Confidence, got.Evidence)
 	}
 	if !slices.Equal(got.RejectedSourceKeys, []core.SourceKey{"youtube:old", "youtube:new"}) {
 		t.Errorf("rejected keys = %v, want each non-empty key once", got.RejectedSourceKeys)
@@ -168,8 +171,8 @@ func TestLedger_CompleteLeavesWhatTheCompletionDoesNotCarry(t *testing.T) {
 	if *got.ISRC != isrc || *got.AudioSourceURL != url || got.StoredDuration != stored {
 		t.Errorf("isrc, url, duration = %s, %s, %v, want the stored values kept", *got.ISRC, *got.AudioSourceURL, got.StoredDuration.Seconds())
 	}
-	if got.Provenance != music.ProvenanceCorroborated || got.Confidence != 0.4 || string(got.Evidence) != string(evidenceGraded(core.GradeB)) {
-		t.Errorf("provenance, confidence, evidence = %q, %v, %s, want the stored ones kept", got.Provenance, got.Confidence, got.Evidence)
+	if got.Provenance != music.ProvenanceCorroborated || got.Confidence != 0.4 || !reflect.DeepEqual(got.Evidence, evidenceGraded(core.GradeB)) {
+		t.Errorf("provenance, confidence, evidence = %q, %v, %+v, want the stored ones kept", got.Provenance, got.Confidence, got.Evidence)
 	}
 }
 
@@ -515,12 +518,12 @@ func TestLedger_AKeyPushedOutOfTheRejectedSourceKeysCanBeRejectedAgainInTheSameC
 	}
 }
 
-func TestLedger_ACompletionWithAConfidenceOutOfRangeOrBrokenEvidenceKeepsTheStoredOnes(t *testing.T) {
+func TestLedger_ACompletionWithAConfidenceOutOfRangeOrUnwritableEvidenceKeepsTheStoredOnes(t *testing.T) {
 	cases := map[string]core.Completion{
-		"above one":       {Confidence: 1.01, Evidence: evidenceGraded(core.GradeA)},
-		"below zero":      {Confidence: -0.01, Evidence: evidenceGraded(core.GradeA)},
-		"broken evidence": {Confidence: 0.9, Evidence: json.RawMessage(`{"grade":`)},
-		"not a number":    {Confidence: math.NaN(), Evidence: evidenceGraded(core.GradeA)},
+		"above one":           {Confidence: 1.01, Evidence: completedGraded(core.GradeA)},
+		"below zero":          {Confidence: -0.01, Evidence: completedGraded(core.GradeA)},
+		"unwritable evidence": {Confidence: 0.9, Evidence: &core.AcquisitionEvidence{FingerprintScore: math.NaN()}},
+		"not a number":        {Confidence: math.NaN(), Evidence: completedGraded(core.GradeA)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -531,18 +534,17 @@ func TestLedger_ACompletionWithAConfidenceOutOfRangeOrBrokenEvidenceKeepsTheStor
 
 			requireNoError(t, ledger.Complete(t.Context(), unclaimed(track), c))
 
-			if got := committed(t, ledger, track.ID); got.Confidence != 0.4 || string(got.Evidence) != string(evidenceGraded(core.GradeB)) {
-				t.Errorf("confidence, evidence = %v, %s, want the stored ones kept", got.Confidence, got.Evidence)
+			if got := committed(t, ledger, track.ID); got.Confidence != 0.4 || !reflect.DeepEqual(got.Evidence, evidenceGraded(core.GradeB)) {
+				t.Errorf("confidence, evidence = %v, %+v, want the stored ones kept", got.Confidence, got.Evidence)
 			}
 		})
 	}
 }
 
-func TestLedger_ACompletionAtTheConfidenceBoundsOrWithEmptyEvidenceIsStored(t *testing.T) {
+func TestLedger_ACompletionAtTheConfidenceBoundsIsStored(t *testing.T) {
 	for _, c := range []core.Completion{
-		{Confidence: 0, Evidence: evidenceGraded(core.GradeF)},
-		{Confidence: 1, Evidence: evidenceGraded(core.GradeA)},
-		{Confidence: 0.5, Evidence: json.RawMessage{}},
+		{Confidence: 0, Evidence: completedGraded(core.GradeF)},
+		{Confidence: 1, Evidence: completedGraded(core.GradeA)},
 	} {
 		track := pendingTrack()
 		track.Confidence, track.Evidence = 0.4, evidenceGraded(core.GradeB)
@@ -551,8 +553,8 @@ func TestLedger_ACompletionAtTheConfidenceBoundsOrWithEmptyEvidenceIsStored(t *t
 
 		requireNoError(t, ledger.Complete(t.Context(), unclaimed(track), c))
 
-		if got := committed(t, ledger, track.ID); got.Confidence != c.Confidence || string(got.Evidence) != string(c.Evidence) {
-			t.Errorf("confidence, evidence = %v, %s, want %v, %s", got.Confidence, got.Evidence, c.Confidence, c.Evidence)
+		if got := committed(t, ledger, track.ID); got.Confidence != c.Confidence || !reflect.DeepEqual(got.Evidence.Acquisition, *c.Evidence) {
+			t.Errorf("confidence, evidence = %v, %+v, want %v, %+v", got.Confidence, got.Evidence, c.Confidence, *c.Evidence)
 		}
 	}
 }

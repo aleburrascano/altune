@@ -1,7 +1,7 @@
+import type { ErrorReason } from '@features/download/core/errorReason';
 import type { LifecycleEvent } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
-
-export type ReportedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
+import { phaseRank } from '@features/download/core/phase';
 
 export interface AcquisitionFacts {
   readonly queueWaitMs: number | null;
@@ -14,36 +14,85 @@ export interface AcquisitionFacts {
   readonly updateTrackMs: number | null;
 }
 
-export interface TrackStatusReport {
-  readonly status: ReportedStatus;
-  readonly failureReason: string | null;
+interface ReadyReport {
+  readonly status: 'ready';
   readonly facts: AcquisitionFacts | null;
 }
 
-export type Outcome = 'completed' | 'failed';
-
-export function outcomeOf(report: TrackStatusReport, announced: Outcome): Outcome | null {
-  if (report.status === 'ready') return 'completed';
-  if (report.status === 'failed') return 'failed';
-  return report.status === 'pending' ? null : announced;
+interface FailedReport {
+  readonly status: 'failed';
+  readonly reason: ErrorReason;
+  readonly facts: AcquisitionFacts | null;
 }
 
-export function expectedPhase(event: LifecycleEvent): Phase | null {
+export type EndReport = ReadyReport | FailedReport;
+
+export type TrackStatusReport = EndReport | { readonly status: 'pending' | 'missing' | 'unknown' };
+
+export type EndEvent = Extract<LifecycleEvent, { type: 'completed' | 'failed' }>;
+
+export function isEnd(event: LifecycleEvent): event is EndEvent {
+  return event.type === 'completed' || event.type === 'failed';
+}
+
+export function announcedEnd(event: EndEvent): EndReport {
+  return event.type === 'completed'
+    ? { status: 'ready', facts: null }
+    : { status: 'failed', reason: event.reason, facts: null };
+}
+
+export function endOf(report: TrackStatusReport, announced: EndEvent): EndReport | null {
+  switch (report.status) {
+    case 'ready':
+    case 'failed':
+      return report;
+    case 'pending':
+      return null;
+    case 'missing':
+    case 'unknown':
+      return announcedEnd(announced);
+  }
+}
+
+export function checkedEvent(trackId: string, report: TrackStatusReport): LifecycleEvent | null {
+  switch (report.status) {
+    case 'ready':
+      return { type: 'completed', trackId };
+    case 'failed':
+      return { type: 'failed', trackId, reason: report.reason };
+    case 'missing':
+      return { type: 'deleted', trackId };
+    case 'pending':
+    case 'unknown':
+      return null;
+  }
+}
+
+export function reportedPhase(event: LifecycleEvent): Phase | null {
   switch (event.type) {
     case 'started':
       return 'finding';
-    case 'progressed':
-      return event.phase;
     case 'completed':
-      return 'done';
+      return 'finishing';
     case 'failed':
       return 'failed';
+    case 'listed':
+    case 'progressed':
     case 'deleted':
+    case 'dismissed':
+    case 'failedCleared':
     case 'replaceFailed':
+    case 'retrySent':
     case 'retried':
     case 'retryRefused':
     case 'signedOut':
     case 'timer':
       return null;
   }
+}
+
+export function confirms(shown: Phase | undefined, expected: Phase): boolean {
+  if (shown === undefined) return false;
+  if (shown === 'failed' || expected === 'failed') return shown === expected;
+  return phaseRank(shown) >= phaseRank(expected);
 }

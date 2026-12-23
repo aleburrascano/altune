@@ -5,7 +5,6 @@ import { createLocalPrefsStorage } from '@shared/devicePrefs';
 import { warn } from '@shared/log';
 import type { Telemetry } from '@shared/telemetry';
 import {
-  createBrowserScheduler,
   createHttpEventSender,
   createOutboxStorage,
   createPageLifecycle,
@@ -42,7 +41,6 @@ export function createClientTelemetry(
       random: () => Math.random(),
       newId: () => crypto.randomUUID(),
     },
-    scheduler: createBrowserScheduler(),
     sender: createHttpEventSender({ client, appVersion: APP_VERSION }),
     store: createOutboxStorage(createLocalPrefsStorage(), log),
     lifecycle: createPageLifecycle({ document: page.document, window: page }),

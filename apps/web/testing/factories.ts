@@ -198,6 +198,14 @@ export const errorBodyFactory = Factory.define<Schemas['ErrorBody']>(() => ({
   msg: 'the auth server refused the request',
 }));
 
+export const problemFactory = Factory.define<Schemas['Problem']>(() => ({
+  type: 'urn:altune:problem:acquisition.job_in_flight',
+  title: 'Conflict',
+  status: 409,
+  code: 'acquisition.job_in_flight',
+  detail: 'refused',
+}));
+
 export const trackStatusFactory = Factory.define<Schemas['TrackStatusResponse']>(() => ({
   id: 'track-1',
   acquisition_status: 'ready',
@@ -209,6 +217,13 @@ export const trackStatusFactory = Factory.define<Schemas['TrackStatusResponse']>
     download_ms: 14,
     store_ms: 17,
   },
+}));
+
+export const runningDownloadFactory = Factory.define<Schemas['RunningDownloadResponse']>(() => ({
+  track_id: 'track-1',
+  title: 'First Light',
+  artist: 'Ada Artist',
+  stage: 'download',
 }));
 
 export const acquisitionStartedFrameFactory = Factory.define<
@@ -239,14 +254,14 @@ export const acquisitionFailedFrameFactory = Factory.define<Schemas['TrackAcquis
   () => ({
     id: 'evt-4',
     event: 'track_acquisition_failed',
-    data: { track_id: 'track-1', reason: 'no_match' },
+    data: { track_id: 'track-1', reason: 'no_match_found' },
   }),
 );
 
 export const replaceFailedFrameFactory = Factory.define<Schemas['TrackReplaceFailedFrame']>(() => ({
   id: 'evt-5',
   event: 'track_replace_failed',
-  data: { track_id: 'track-1', reason: 'store_failed' },
+  data: { track_id: 'track-1', reason: 'storage_failed' },
 }));
 
 export const trackDeletedFrameFactory = Factory.define<Schemas['TrackDeletedFrame']>(() => ({

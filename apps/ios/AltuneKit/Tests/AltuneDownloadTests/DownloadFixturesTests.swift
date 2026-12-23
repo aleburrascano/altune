@@ -16,6 +16,7 @@ struct DownloadFixturesTests {
         #expect(bar(.finishing).phase == .finishing)
         #expect(bar(.done).heading == "Done")
         #expect(bar(.failed).heading == "1 failed")
+        #expect(bar(.threeFailed).heading == "3 failed")
         #expect(bar(.mixed).heading == "Downloading 2 songs, 1 failed")
     }
 
@@ -33,5 +34,22 @@ struct DownloadFixturesTests {
         let outcome = await service.retry(trackID: "city")
         #expect(outcome == .started)
         #expect(service.store.state.lifecycle.entries["city"]?.phase == .finding)
+    }
+
+    @Test("a failed track leaves by itself once its accepted retry finishes")
+    func retryFinished() async {
+        let service = DownloadFixtures.service(scene: .failed, retry: .started)
+        _ = await service.retry(trackID: "city")
+
+        service.store.send(.completed(trackID: "city"))
+        service.store.send(.timer(trackID: "city", kind: .dwell))
+        #expect(bar(service) == .done)
+        service.store.send(.timer(trackID: "city", kind: .hold))
+
+        #expect(service.store.state.lifecycle.items.isEmpty)
+    }
+
+    private func bar(_ service: DownloadsService) -> Phase {
+        BarDisplay(service.store.state.lifecycle.items).phase
     }
 }

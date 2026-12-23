@@ -62,25 +62,26 @@ func (r *jobRunner) runClaimedJob(ctx context.Context, job core.Job) {
 	if jobErr != nil && !errors.Is(jobErr, errJobPanicked) {
 		slog.WarnContext(jobCtx, "acquisition.job_ended_with_error", logging.KeyTrackID, job.TrackID.String(), "kind", string(job.Kind), logging.KeyError, redact.LogError(jobErr))
 	}
-	end := jobEnd{err: jobErr, shutdown: ctx.Err() != nil}
-	r.finisher.completeClaimedJob(jobCtx, job.TrackID, end)
-	r.stopClaimedJob(cancelJob, heartbeatDone)
-
 	finishCtx, cancelFinish := background.DetachCancelable(jobCtx)
 	defer cancelFinish()
+	end := jobEnd{err: jobErr, shutdown: ctx.Err() != nil}
+	end.refusal = r.finisher.refuseWhenDue(finishCtx, job, end)
+	r.finisher.completeClaimedJob(jobCtx, keyOf(job), end)
+	r.stopClaimedJob(cancelJob, heartbeatDone)
+
 	r.finisher.finishJob(finishCtx, job, end)
 }
 
 func (r *jobRunner) startClaimedJob(job core.Job) core.AcquisitionJob {
-	trackId := job.TrackID
+	key := keyOf(job)
 	r.inflightCount.Add(1)
-	r.log.register(trackId, "")
-	r.log.markRunning(trackId)
-	r.log.update(trackId, func(rec *core.JobRecord) {
+	r.log.register(key, "")
+	r.log.markRunning(key)
+	r.log.update(key, func(rec *core.JobRecord) {
 		rec.Kind = job.Kind
 		rec.Run = job.Run
 	})
-	reporter := schedulerJobReporter{log: r.log, events: r.eventsFor(job.Kind), trackID: trackId, userId: job.UserID}
+	reporter := schedulerJobReporter{log: r.log, events: r.eventsFor(job.Kind), job: key, userId: job.UserID}
 	reporter.Timing("queue", job.Waited)
 	return core.AcquisitionJob{
 		UserID:         job.UserID,

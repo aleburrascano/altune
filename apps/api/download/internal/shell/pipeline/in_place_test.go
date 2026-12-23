@@ -2,17 +2,17 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
+	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -121,18 +121,18 @@ func pinnedInPlaceTrack() *core.TrackSnapshot {
 	return track
 }
 
-func storedFrom(kind core.SourceKind, title string) json.RawMessage {
-	return downloadtest.StoredEvidence(core.AcquisitionEvidence{SourceKind: kind, SourceTitle: title})
+func storedFrom(kind core.SourceKind, title string) core.StoredEvidence {
+	return core.StoredEvidence{Acquisition: core.AcquisitionEvidence{SourceKind: kind, SourceTitle: title}}
 }
 
-func fromSource(track *core.TrackSnapshot, evidence json.RawMessage) *core.TrackSnapshot {
+func fromSource(track *core.TrackSnapshot, stored core.StoredEvidence) *core.TrackSnapshot {
 	url := "https://music.youtube.com/watch?v=artAAAAAAAA"
 	track.AudioSourceURL = &url
-	track.Evidence = evidence
+	track.Evidence = stored
 	return track
 }
 
-func checkInPlace(t *testing.T, w inPlaceWiring, track *core.TrackSnapshot) pipeline.Finding {
+func checkInPlace(t *testing.T, w inPlaceWiring, track *core.TrackSnapshot) matching.Finding {
 	t.Helper()
 	finding, err := inPlaceChecker(w).CheckInPlace(t.Context(), track)
 	if err != nil {
@@ -234,10 +234,10 @@ func TestCheckInPlace_UnreadableStoredEvidenceJudgesLikeNoEvidence(t *testing.T)
 	}
 
 	logs := logging.CaptureRing(t, "debug")
-	track := fromSource(inPlaceTrack(), json.RawMessage(`{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)","pipeline_generation":"x"}`))
+	track := fromSource(inPlaceTrack(), evidence.Read([]byte(`{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)","pipeline_generation":"x"}`)))
 
 	unreadable := checkInPlace(t, wiring(), track)
-	absent := checkInPlace(t, wiring(), fromSource(inPlaceTrack(), nil))
+	absent := checkInPlace(t, wiring(), fromSource(inPlaceTrack(), core.StoredEvidence{}))
 
 	if unreadable != absent {
 		t.Errorf("unreadable evidence gave %+v, want the same finding as absent evidence %+v: nothing it half-decoded may be used", unreadable, absent)
@@ -374,7 +374,7 @@ func TestCheckInPlace_WithoutAnIdentifierOrStoredAudioReaderItSaysSo(t *testing.
 
 func TestCheckInPlace_APreviewAtTheProvenCutGradesAOnAnOfficialSourceAndBOnAFanUpload(t *testing.T) {
 	cases := map[string]struct {
-		evidence json.RawMessage
+		evidence core.StoredEvidence
 		want     core.FingerprintResult
 	}{
 		"art track":  {storedFrom(core.OfficialAudio, ""), core.FingerprintMatches},
@@ -417,7 +417,7 @@ func TestCheckInPlace_AnAcoustIDAnswerNamingAnotherRecordingIsOneSourceAndNeverL
 func TestCheckInPlace_AContradictionNeedsASecondIndependentSource(t *testing.T) {
 	cases := map[string]struct {
 		previews ports.PreviewMatcher
-		evidence json.RawMessage
+		evidence core.StoredEvidence
 		want     bool
 	}{
 		"an absent preview":                      {judgedPreview(0.45), storedFrom(core.OfficialAudio, ""), true},

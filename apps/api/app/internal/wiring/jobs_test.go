@@ -87,7 +87,7 @@ func emptyDatabasePool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("create an empty database: %v", err)
 	}
 	t.Cleanup(func() {
-		if _, err := admin.Exec(timingtest.CleanupContext(t), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+		if _, err := admin.Exec(timingtest.CleanupContext(t), "DROP DATABASE IF EXISTS "+name); err != nil {
 			t.Errorf("drop the empty database: %v", err)
 		}
 	})
@@ -274,7 +274,7 @@ func startJobRig(t *testing.T, f jwksFixture, pool *pgxpool.Pool, redis *goredis
 	startedAt := clock.Now()
 	assembly, err := wiring.Assemble(ctx, f.cfg, wiring.Handles{
 		Pool: pool, Redis: redis, Transport: transport, Tracker: testTracker(t),
-		Election: alwaysLeading{}, NewTicker: tickers.newTicker, Now: func() time.Time { return startedAt },
+		Election: alwaysLeading{}, NewTicker: tickers.newTicker, RefusalNow: func() time.Time { return startedAt },
 	})
 	if err != nil {
 		cancel()
@@ -666,22 +666,24 @@ func (w *jobWorld) relayedEventState(t *testing.T) string {
 
 func (w *jobWorld) seedStaleAcquisitionRows(t *testing.T) {
 	t.Helper()
+	track := ids.NewTrackId()
+	w.seedTrack(t, track, w.live, "ready", "", "", "")
 	for _, row := range []struct{ age, seed string }{{"100 days", "prune-old"}, {"0 days", "prune-new"}} {
 		mustExec(t, w.pool, `INSERT INTO download_event_outbox (event_id, user_id, track_id, name, subject, correlation, fields, occurred_at, retry_at, sent_at)
 			VALUES ($1, $2, $3, 'grade_written', $4, '', '{}', now() - $5::interval, now() - $5::interval, now() - $5::interval)`,
 			ids.Derived(row.seed), w.live.UUID(), ids.NewTrackId().UUID(), row.seed, row.age)
-		mustExec(t, w.pool, `INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at)
-			VALUES ($1, 'failed', '', 1, now() - $2::interval)`, row.seed, row.age)
-		mustExec(t, w.pool, `INSERT INTO download_rejections (track_id, source_key, reason, rejected_at)
-			VALUES ($1, 'source', 'seed', now() - $2::interval)`, row.seed, row.age)
+		mustExec(t, w.pool, `INSERT INTO download_outcomes (track_uuid, outcome, reason, elapsed_ms, completed_at)
+			VALUES ($1, 'failed', $2, 1, now() - $3::interval)`, track.UUID(), row.seed, row.age)
+		mustExec(t, w.pool, `INSERT INTO download_rejections (track_uuid, source_key, reason, rejected_at)
+			VALUES ($1, $2, 'seed', now() - $3::interval)`, track.UUID(), row.seed, row.age)
 	}
 }
 
 func (w *jobWorld) staleAcquisitionState(t *testing.T) string {
 	t.Helper()
 	return fmt.Sprintf("outcomes=[%s] rejections=[%s] sent_events=[%s]",
-		rowsAsText(t, w.pool, `SELECT track_id FROM download_outcomes WHERE track_id LIKE 'prune-%' ORDER BY track_id`),
-		rowsAsText(t, w.pool, `SELECT track_id FROM download_rejections WHERE track_id LIKE 'prune-%' ORDER BY track_id`),
+		rowsAsText(t, w.pool, `SELECT reason FROM download_outcomes WHERE reason LIKE 'prune-%' ORDER BY reason`),
+		rowsAsText(t, w.pool, `SELECT source_key FROM download_rejections WHERE source_key LIKE 'prune-%' ORDER BY source_key`),
 		rowsAsText(t, w.pool, `SELECT subject FROM download_event_outbox WHERE subject LIKE 'prune-%' ORDER BY subject`))
 }
 

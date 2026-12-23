@@ -9,6 +9,8 @@
       "apps/web/src/shared/ui",
       "apps/web/src/shared/icons",
       "apps/web/src/shared/timing",
+      "apps/web/src/shared/lifetime",
+      "apps/web/src/shared/longList",
       "apps/web/src/shared/devicePrefs"
     ],
     "ios": [

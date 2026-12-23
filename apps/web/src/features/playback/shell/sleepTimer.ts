@@ -4,7 +4,8 @@ import {
   nextCheckMs,
   sleepEndsAt,
 } from '@features/playback/core/sleepTimer';
-import type { Timers } from '@features/playback/ports/playbackPorts';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 
 export interface SleepTimer {
   start(minutes: number): void;
@@ -14,22 +15,21 @@ export interface SleepTimer {
 
 export interface SleepTimerDeps {
   readonly now: () => number;
-  readonly timers: Timers;
+  readonly scheduler?: Scheduler | undefined;
   readonly onChange: () => void;
   readonly onElapsed: () => void;
 }
 
-export function createSleepTimer({ now, timers, onChange, onElapsed }: SleepTimerDeps): SleepTimer {
+export function createSleepTimer({
+  now,
+  scheduler,
+  onChange,
+  onElapsed,
+}: SleepTimerDeps): SleepTimer {
+  const life = startLifetime<'check'>(scheduler);
   let endsAt: number | null = null;
-  let stopWaiting: (() => void) | null = null;
-
-  function clearWait(): void {
-    stopWaiting?.();
-    stopWaiting = null;
-  }
 
   function check(): void {
-    stopWaiting = null;
     if (endsAt === null) return;
     if (hasElapsed(endsAt, now())) {
       endsAt = null;
@@ -38,17 +38,17 @@ export function createSleepTimer({ now, timers, onChange, onElapsed }: SleepTime
       return;
     }
     onChange();
-    stopWaiting = timers.after(nextCheckMs(endsAt, now()), check);
+    life.after('check', nextCheckMs(endsAt, now()), check);
   }
 
   return {
     start: (minutes) => {
-      clearWait();
+      life.end();
       endsAt = sleepEndsAt(now(), minutes);
       check();
     },
     cancel: () => {
-      clearWait();
+      life.end();
       if (endsAt === null) return;
       endsAt = null;
       onChange();

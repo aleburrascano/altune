@@ -798,6 +798,29 @@ export interface paths {
       };
     };
   };
+  readonly '/v1/downloads': {
+    readonly get: {
+      readonly responses: {
+        readonly '200': {
+          readonly headers: Record<string, unknown>;
+          readonly content: {
+            readonly 'application/json': components['schemas']['RunningDownloadsResponse'];
+          };
+        };
+        readonly '401': SharedShape8;
+        readonly '429': SharedShape10;
+        readonly '500': SharedShape11;
+        readonly '503': {
+          readonly headers: Record<string, unknown>;
+          readonly content: {
+            readonly 'application/problem+json': components['schemas']['Problem'] & {
+              readonly code?: 'service.unavailable' | 'auth.unavailable';
+            };
+          };
+        };
+      };
+    };
+  };
   readonly '/v1/events': {
     readonly get: {
       readonly responses: {
@@ -2612,6 +2635,16 @@ export interface components {
       readonly count: number;
       readonly status: components['schemas']['StatusClassStats'];
       readonly sum_ms: number;
+    };
+    readonly RunningDownloadResponse: {
+      readonly artist: string;
+      readonly stage?: components['schemas']['AcquisitionStage'];
+      readonly title: string;
+      readonly track_id: components['schemas']['UUID'];
+    };
+    readonly RunningDownloadsResponse: {
+      readonly has_more: boolean;
+      readonly items: readonly components['schemas']['RunningDownloadResponse'][];
     };
     readonly SLOStatusText: 'ok' | 'burning' | 'pending-events' | 'not-evaluating' | 'stale';
     readonly SLOTier: 'headline' | 'diagnostic' | 'aspirational';

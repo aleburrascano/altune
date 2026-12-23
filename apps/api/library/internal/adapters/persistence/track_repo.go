@@ -454,6 +454,62 @@ func requeueOn(ctx context.Context, db execer, trackIDs []core.TrackId) error {
 	return nil
 }
 
+const (
+	lockTrackStatusSQL = `SELECT acquisition_status FROM tracks WHERE id = $1 AND user_id = $2 FOR NO KEY UPDATE`
+	writeFailureSQL    = `UPDATE tracks SET acquisition_status = $3, failure_reason = $4, audio_ref = $5, acquisition_started_at = $6,
+	version = version + 1
+WHERE id = $1 AND user_id = $2`
+)
+
+func (r *PostgresTrackRepository) RefuseAcquisition(ctx context.Context, id core.TrackId, userId sharedids.UserId, fence int) error {
+	ctx, cancel := withDBTimeout(ctx, r.metrics)
+	defer cancel()
+	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		current, err := lockedStatusUnderClaim(ctx, tx, id, userId, fence)
+		if err != nil {
+			return err
+		}
+		failure, err := core.FailAcquisition(current, string(core.FailureAcquisitionRefused))
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, writeFailureSQL, id.UUID(), userId.UUID(), failure.Status.String(), failure.FailureReason, failure.AudioRef, failure.AcquisitionStartedAt); err != nil {
+			return fmt.Errorf("write the failure: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return classifyDBError(fmt.Errorf("refuse acquisition of track %s: %w", id.String(), err))
+	}
+	return nil
+}
+
+func lockedStatusUnderClaim(ctx context.Context, tx pgx.Tx, id core.TrackId, userId sharedids.UserId, fence int) (core.DownloadStatus, error) {
+	var (
+		status string
+		none   core.DownloadStatus
+	)
+	err := tx.QueryRow(ctx, lockTrackStatusSQL, id.UUID(), userId.UUID()).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return none, fmt.Errorf("%w: track %s", core.ErrTrackNotFound, id.String())
+	}
+	if err != nil {
+		return none, fmt.Errorf("lock the track: %w", err)
+	}
+	var held int
+	if err := tx.QueryRow(ctx, readJobFenceSQL, id.UUID()).Scan(&held); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return none, fmt.Errorf("read the claim number: %w", err)
+	}
+	if fence > 0 && held > 0 && held != fence {
+		return none, fmt.Errorf("%w: track %s held by attempt %d, caller holds %d", core.ErrTrackFenceSuperseded, id.String(), held, fence)
+	}
+	current, err := core.ParseAcquisitionStatus(status)
+	if err != nil {
+		return current, fmt.Errorf("read the track status: %w", err)
+	}
+	return current, nil
+}
+
 func (r *PostgresTrackRepository) Delete(ctx context.Context, id core.TrackId, userId sharedids.UserId) (deleted bool, audioRef *string, err error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()

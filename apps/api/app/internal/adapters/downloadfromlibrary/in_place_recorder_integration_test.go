@@ -87,9 +87,9 @@ func readEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) record
 	err := pool.QueryRow(t.Context(), `
 		SELECT COALESCE(t.acquisition_evidence->>'grade', ''),
 			COALESCE(t.acquisition_evidence->>'verdict', ''),
-			COALESCE(s.evidence->>'in_place_basis', ''),
+			COALESCE(s.in_place_basis, ''),
 			COALESCE((t.acquisition_evidence->>'acoustid_score')::float8, 0),
-			COALESCE((s.evidence->>'in_place_generation')::int, 0),
+			COALESCE(s.in_place_generation, 0),
 			COALESCE((t.acquisition_evidence->>'user_upload_mismatch')::boolean, false),
 			COALESCE(t.acquisition_evidence->>'channel', '')
 		FROM tracks t LEFT JOIN download_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).
@@ -177,7 +177,7 @@ func TestInPlaceRecorder_RecordInPlaceNeverLowersTheStoredGrade(t *testing.T) {
 		t.Fatalf("RecordInPlace A: %v", err)
 	}
 	var rate float64
-	if err := pool.QueryRow(ctx, `SELECT (evidence->>'in_place_bit_error_rate')::float8 FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rate); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT in_place_bit_error_rate FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rate); err != nil {
 		t.Fatalf("read bit error rate: %v", err)
 	}
 	if got := readEvidence(t, pool, id); got.Grade != "A" || got.Verdict != "preview" || rate != 0.06 {

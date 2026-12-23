@@ -2,7 +2,6 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/savedlink"
 	"altune/api/download/internal/adapters/sourcekey"
@@ -21,7 +20,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -100,103 +98,11 @@ func TestExecuteReplace_CompletedEventCarriesNoAudioRef(t *testing.T) {
 	}
 }
 
-func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists_IsLeftAloneWithoutASearch(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	audioRef := core.AudioRef("user/artist/album/song.mp3")
-	downloadtest.MakeReady(&track, audioRef)
-
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-
-	store := newFakeAudioStore()
-	store.stored[audioRef] = true
-
-	searcher := &downloadtest.FakeAudioSearcher{}
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	execErr := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	if execErr != nil {
-		t.Fatalf("expected nil for already-ready track with existing audio, got %v", execErr)
-	}
-
-	if searcher.Searched {
-		t.Error("a ready track whose audio exists was searched for again")
-	}
-
-	updated := storedTrack(t, ledger, track)
-	if updated.Status != core.TrackReady {
-		t.Errorf("track status = %v, want %v (should remain ready)", updated.Status, core.TrackReady)
-	}
-}
-
-func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioMissing(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	audioRef := core.AudioRef("user/artist/album/song.mp3")
-	downloadtest.MakeReady(&track, audioRef)
-
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-
-	store := newFakeAudioStore()
-
-	searcher := &downloadtest.FakeAudioSearcher{}
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	updated := storedTrack(t, ledger, track)
-	if updated.Status == core.TrackReady {
-		t.Error("track should not remain in 'ready' status when audio file is missing")
-	}
-}
-
-func TestAcquireTrackAudioService_Execute_FailedStatus_RetriesToAcquire(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	makeFailed(&track, "previous failure reason")
-
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-
-	store := newFakeAudioStore()
-	searcher := &downloadtest.FakeAudioSearcher{}
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	updated := storedTrack(t, ledger, track)
-	if updated.FailureReason == "previous failure reason" {
-		t.Error("expected failure reason to change after retry attempt, but it remained the original")
-	}
-}
-
 func queuedTrack(t *testing.T, ledger *memory.Ledger, userId ids.UserId) ledgerTrack {
 	t.Helper()
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Fell In Love", Artist: "Lil Tecca"})
 	ledger.Seed(track)
 	return track
-}
-
-func TestExecute_SearchesAndDownloadsNothingWhenNothingIsFound(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	ledger := memory.NewLedger()
-	track := queuedTrack(t, ledger, userId)
-
-	searcher := &downloadtest.FakeAudioSearcher{}
-	store := newFakeAudioStore()
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	_ = svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	if !searcher.Searched {
-		t.Error("expected the search pipeline to run")
-	}
-	if len(searcher.DownloadURLs) != 0 {
-		t.Errorf("no direct download should occur; got download URLs %v", searcher.DownloadURLs)
-	}
 }
 
 func TestExecute_FailureReasonResolvesToSpecificMessage(t *testing.T) {
@@ -237,55 +143,6 @@ func TestExecute_FailureReasonResolvesToSpecificMessage(t *testing.T) {
 
 func inPlaceMatch(recordings ...core.LinkedRecording) core.RecordingMatch {
 	return core.RecordingMatch{FingerprintID: "ac-1", Results: []core.FingerprintHit{{ID: "ac-1", Score: 0.97, Recordings: recordings}}}
-}
-
-func TestExecute_AnExistsCheckErrorOnAReadyTrackPreservesItsAudioRef(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	audioRef := core.AudioRef("user/artist/album/song.mp3")
-	downloadtest.MakeReady(&track, audioRef)
-
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-
-	store := newFakeAudioStore()
-	store.err = errors.New("transient s3 hiccup")
-
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: store})
-
-	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
-
-	if err == nil {
-		t.Fatal("expected Execute to return the exists-check error, got nil")
-	}
-	stored := downloadtest.CommittedTrack(t, ledger, track.ID)
-	if stored.Status != core.TrackReady {
-		t.Errorf("status = %v, want %v (must stay ready on transient error)", stored.Status, core.TrackReady)
-	}
-	if stored.AudioRef == nil || *stored.AudioRef != audioRef {
-		t.Errorf("AudioRef = %v, want %q preserved (a transient error is not evidence the file is gone)", stored.AudioRef, audioRef)
-	}
-}
-
-func TestExecuteReplace_FailedCommitKeepsTheOriginalAudioIntact(t *testing.T) {
-	ledger, store, userId, trackId, originalRef := seedReadyTrackWith(t)
-	ledger.FailWrites(errors.New("transient db error"))
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}), AudioStore: store})
-
-	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId}); err == nil {
-		t.Fatal("expected the replace to fail when the track update cannot commit")
-	}
-
-	if got := store.objects[originalRef]; got != "original bytes" {
-		t.Errorf("object at the serving ref = %q, want the original audio untouched", got)
-	}
-	if len(store.objects) != 1 {
-		t.Errorf("objects = %v, want the failed attempt's staged audio rolled back", store.objects)
-	}
-	row := downloadtest.CommittedTrack(t, ledger, trackId)
-	if row.Status != core.TrackReady || row.AudioRef == nil || *row.AudioRef != originalRef {
-		t.Errorf("track = %v %v, want it still ready on the original ref", row.Status, row.AudioRef)
-	}
 }
 
 func TestExecuteReplace_CommittedSwapPointsAtTheNewAudioAndDropsTheOld(t *testing.T) {
@@ -337,31 +194,6 @@ func readyTrackWithSource(ledger *memory.Ledger, userId ids.UserId, source strin
 	return track
 }
 
-func TestExecuteReplace_FailureLeavesTheTrackReady(t *testing.T) {
-	userId := ids.NewUserId(ids.Real())
-	ledger := memory.NewLedger()
-	track := readyTrackWithSource(ledger, userId, "https://youtube.com/watch?v=wrongwrong1")
-
-	store := newFakeAudioStore()
-	store.stored["u/a/b/c.mp3"] = true
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: store})
-
-	if err := svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
-		t.Fatal("expected the replace to fail with no candidates")
-	}
-
-	updated := storedTrack(t, ledger, track)
-	if updated.Status != core.TrackReady {
-		t.Errorf("status = %v, want the track left ready", updated.Status)
-	}
-	if updated.AudioRef == nil || *updated.AudioRef != "u/a/b/c.mp3" {
-		t.Errorf("audio_ref = %v, want the original preserved", updated.AudioRef)
-	}
-	if !store.stored["u/a/b/c.mp3"] {
-		t.Error("a failed replace must never delete the audio the user still has")
-	}
-}
-
 func TestExecuteReplace_LegacyTrackSkipsTopRankedInsteadOfExcluding(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
@@ -385,7 +217,9 @@ func TestAcquire_StaleFailureDoesNotOverwriteReadyTrack(t *testing.T) {
 	track := seedTrackInRepo(ledger, userId, readyWith("u/a/b/good.opus"))
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); !errors.Is(err, pipeline.ErrNothingToRefuse) {
+		t.Fatalf("RefuseQueued = %v, want %v", err, pipeline.ErrNothingToRefuse)
+	}
 
 	got := storedTrack(t, ledger, track)
 	if got.Status != core.TrackReady {
@@ -404,7 +238,9 @@ func TestAcquire_DuplicateFailureKeepsOriginalReason(t *testing.T) {
 	})
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); !errors.Is(err, pipeline.ErrNothingToRefuse) {
+		t.Fatalf("RefuseQueued = %v, want %v", err, pipeline.ErrNothingToRefuse)
+	}
 
 	got := storedTrack(t, ledger, track)
 	if got.FailureReason != string(music.FailureDownloadFailed) {
@@ -418,7 +254,9 @@ func TestAcquire_FailureOnPendingTrackStillMarksFailed(t *testing.T) {
 	track := seedTrackInRepo(ledger, userId, nil)
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()})
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
+		t.Fatalf("RefuseQueued = %v, want nil", err)
+	}
 
 	got := storedTrack(t, ledger, track)
 	if got.Status != core.TrackFailed {
@@ -478,14 +316,6 @@ func TestExecute_RetrySkipsAURLRejectedAsDRMTenDaysAgo(t *testing.T) {
 	}
 }
 
-func TestExecute_RetryAttemptsAPriorRejectionWhenItIsTheOnlyCandidate(t *testing.T) {
-	searcher, _, _, _ := retryWith(t, seeding(priorRejectionsOnTheRunsBasis(drmURL)), drmURL)
-
-	if len(searcher.DownloadURLs) != 1 || searcher.DownloadURLs[0] != drmURL {
-		t.Errorf("download attempts = %v, want the only candidate %q", searcher.DownloadURLs, drmURL)
-	}
-}
-
 func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
@@ -542,26 +372,6 @@ func priorRejectionOn(url string, basis *core.RejectionBasis) []core.PriorReject
 	return []core.PriorRejection{{SourceKey: sourcekey.Of(url), Basis: basis}}
 }
 
-func TestExecute_APriorRejectionJudgedOnAnotherLengthIsRetried(t *testing.T) {
-	prior := priorRejectionOn(drmURL, &core.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID})
-
-	searcher, _ := retryOnALength(t, prior, drmURL, otherURL)
-
-	if !slices.Contains(searcher.DownloadURLs, drmURL) {
-		t.Errorf("download attempts = %v, want %q retried: its rejection was judged on 150s, the run expects %vs", searcher.DownloadURLs, drmURL, recordedLength)
-	}
-}
-
-func TestExecute_APriorRejectionOnTheSameBasisIsSkipped(t *testing.T) {
-	prior := priorRejectionOn(drmURL, &core.RejectionBasis{ExpectedSeconds: recordedLength, ReferenceMBID: runMBID})
-
-	searcher, _ := retryOnALength(t, prior, drmURL, otherURL)
-
-	if len(searcher.DownloadURLs) != 1 || searcher.DownloadURLs[0] != otherURL {
-		t.Errorf("download attempts = %v, want only %q", searcher.DownloadURLs, otherURL)
-	}
-}
-
 func TestExecute_APriorRejectionWithNoBasisIsIgnored(t *testing.T) {
 	searcher, _ := retryOnALength(t, priorRejectionOn(drmURL, nil), drmURL, otherURL)
 
@@ -601,22 +411,6 @@ func TestExecute_RecordsTheBasisWithEachLastingRejection(t *testing.T) {
 	}
 }
 
-func TestExecute_FailingRejectionStoreNeverChangesTheOutcome(t *testing.T) {
-	failing := func(repo *memory.RejectionRepo, _ ids.TrackId) {
-		repo.FailActive(errors.New("db down"))
-		repo.FailRecord(errors.New("db down"))
-	}
-
-	searcher, ledger, trackId, _ := retryWith(t, failing, otherURL)
-
-	if len(searcher.DownloadURLs) != 1 {
-		t.Errorf("download attempts = %v, want the candidate still tried", searcher.DownloadURLs)
-	}
-	if got := downloadtest.CommittedTrack(t, ledger, trackId).Status; got != core.TrackFailed {
-		t.Errorf("status = %v, want failed from the download, not the store", got)
-	}
-}
-
 func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
@@ -647,73 +441,6 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 
 func transientSearchError() *downloadtest.FakeAudioSearcher {
 	return &downloadtest.FakeAudioSearcher{SearchErr: &core.SourceUnavailableError{Source: "fake", Err: errors.New("http error 503")}}
-}
-
-func executeOnAttempt(t *testing.T, searcher *downloadtest.FakeAudioSearcher, attempt int) (ledgerTrack, *downloadtest.RecordingPublisher, error) {
-	t.Helper()
-	userId := ids.NewUserId(ids.Real())
-	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
-	ledger := memory.NewLedger()
-	ledger.Seed(track)
-	pub := downloadtest.NewRecordingPublisher()
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: newFakeAudioStore()}, withServiceEvents(pub))
-
-	execErr := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, Claim: 1, SchedulerOwned: true})
-
-	return storedTrack(t, ledger, track), pub, execErr
-}
-
-func TestExecute_TransientFailureBelowTheAttemptCap_ReturnsRetryableAndLeavesTheTrackPending(t *testing.T) {
-	for attempt := 1; attempt < pipeline.MaxAcquisitionAttempts; attempt++ {
-		stored, pub, execErr := executeOnAttempt(t, transientSearchError(), attempt)
-		if pub == nil {
-			t.Fatal("no publisher")
-		}
-
-		if !errors.Is(execErr, pipeline.ErrAcquisitionRetryable) {
-			t.Errorf("attempt %d: err = %v, want ErrAcquisitionRetryable", attempt, execErr)
-		}
-		if stored.Status != core.TrackPending {
-			t.Errorf("attempt %d: status = %v, want pending", attempt, stored.Status)
-		}
-		if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 0 {
-			t.Errorf("attempt %d: failed publishes = %d, want 0", attempt, got)
-		}
-	}
-}
-
-func TestExecute_TransientFailureOnTheLastAttempt_SettlesFailedAsSourceUnavailable(t *testing.T) {
-	stored, pub, execErr := executeOnAttempt(t, transientSearchError(), pipeline.MaxAcquisitionAttempts)
-	if pub == nil {
-		t.Fatal("no publisher")
-	}
-
-	if errors.Is(execErr, pipeline.ErrAcquisitionRetryable) {
-		t.Errorf("err = %v, want a terminal failure", execErr)
-	}
-	if stored.Status != core.TrackFailed {
-		t.Fatalf("status = %v, want failed", stored.Status)
-	}
-	if got := stored.FailureReason; got != string(music.FailureSourceUnavailable) {
-		t.Errorf("failure reason = %q, want %q", got, music.FailureSourceUnavailable)
-	}
-	if got := pub.Count(events.TypeTrackAcquisitionFailed); got != 1 {
-		t.Errorf("failed publishes = %d, want 1", got)
-	}
-}
-
-func TestExecute_PermanentFailureOnTheFirstAttempt_SettlesFailedAsNoMatch(t *testing.T) {
-	stored, _, execErr := executeOnAttempt(t, &downloadtest.FakeAudioSearcher{}, 1)
-
-	if errors.Is(execErr, pipeline.ErrAcquisitionRetryable) {
-		t.Errorf("err = %v, want a terminal failure", execErr)
-	}
-	if stored.Status != core.TrackFailed {
-		t.Fatalf("status = %v, want failed", stored.Status)
-	}
-	if got := stored.FailureReason; !strings.HasPrefix(got, string(music.FailureNoMatchFound)) {
-		t.Errorf("failure reason = %q, want prefix %q", got, music.FailureNoMatchFound)
-	}
 }
 
 type unknownTopicSource struct{}
@@ -946,7 +673,7 @@ func (d searcherDownloads) Download(ctx context.Context, url, outDir string) (co
 	return fetchedFrom(d.searcher.Download(ctx, url, outDir))
 }
 
-func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
+func TestExecute_ATrackWhoseFileWentMissingTriesItsStoredSourceFirst(t *testing.T) {
 	const storedSource = "https://music.youtube.com/watch?v=NxTPVbk-FZQ"
 	rivals := []string{
 		"https://music.youtube.com/watch?v=aaaaaaaaaaa",
@@ -965,7 +692,8 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			userId := ids.NewUserId(ids.Real())
 			ledger := memory.NewLedger()
-			track := readyTrackWithSource(ledger, userId, storedSource)
+			track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"})
+			useSource(&track, storedSource)
 			track.RejectedSourceKeys = tt.rejected
 			ledger.Seed(track)
 			var found []core.AudioCandidate
@@ -1603,10 +1331,7 @@ func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
 func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) (string, core.AcquisitionEvidence) {
 	t.Helper()
 	got, _ := ledger.Track(id)
-	stored, err := evidence.NewCodec().Decode(got.Evidence)
-	if err != nil {
-		t.Fatalf("evidence not stored as JSON: %v (%q)", err, got.Evidence)
-	}
+	stored := got.Evidence.Acquisition
 	if got.ISRC == nil {
 		return "", stored
 	}
@@ -1629,7 +1354,9 @@ func TestAcquireTrackAudioService_RefuseQueued_AlreadySettledTrack_IsQuietNoOp(t
 	pub := downloadtest.NewRecordingPublisher()
 	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()}, withServiceEvents(pub))
 
-	svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID}); !errors.Is(err, pipeline.ErrNothingToRefuse) {
+		t.Fatalf("RefuseQueued = %v, want %v", err, pipeline.ErrNothingToRefuse)
+	}
 
 	stored := downloadtest.CommittedTrack(t, ledger, track.ID)
 	if stored.Status != core.TrackReady {

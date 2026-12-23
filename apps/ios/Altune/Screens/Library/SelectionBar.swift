@@ -10,8 +10,12 @@ struct SelectionBar: View {
     let playlists: PlaylistsModel
     let onNotice: (String?) -> Void
 
-    @State private var isConfirming: Bool
-    @State private var isAdding = false
+    enum Dialog {
+        case addToPlaylist
+        case delete
+    }
+
+    @State private var dialog: Dialog?
 
     @Environment(\.palette) private var palette
     @Environment(\.offline) private var offline
@@ -20,12 +24,12 @@ struct SelectionBar: View {
         tracks: TrackListModel,
         playlists: PlaylistsModel,
         onNotice: @escaping (String?) -> Void,
-        isConfirming: Bool = false
+        dialog: Dialog? = nil
     ) {
         self.tracks = tracks
         self.playlists = playlists
         self.onNotice = onNotice
-        _isConfirming = State(initialValue: isConfirming)
+        _dialog = State(initialValue: dialog)
     }
 
     var body: some View {
@@ -74,7 +78,7 @@ struct SelectionBar: View {
         .accessibilityElement(children: .contain)
         .confirmationDialog(
             Strings.Library.Selection.DeleteDialog.title(count: selection.count),
-            isPresented: $isConfirming,
+            isPresented: $dialog.shows(.delete),
             titleVisibility: .visible
         ) {
             ActionButton(
@@ -89,7 +93,7 @@ struct SelectionBar: View {
         } message: {
             Text(Strings.Library.Selection.DeleteDialog.body)
         }
-        .sheet(isPresented: $isAdding) {
+        .sheet(isPresented: $dialog.shows(.addToPlaylist)) {
             AddToPlaylistSheet(
                 playlists: playlists, trackIDs: tracks.selectedTracks.map(\.id)
             ) { text in
@@ -102,7 +106,7 @@ struct SelectionBar: View {
     private var actionRow: some View {
         HStack(spacing: Tokens.Spacing.sm) {
             ActionButton(.librarySelectionPlaylistAdd) {
-                isAdding = true
+                dialog = .addToPlaylist
             } label: {
                 Label(Strings.Library.AddToPlaylist.action, systemImage: Icon.addToQueue.systemName)
             }
@@ -122,7 +126,7 @@ struct SelectionBar: View {
                     .frame(minHeight: Tokens.Size.touchTarget)
             } else {
                 ActionButton(.librarySelectionDeleteOpen, role: .destructive) {
-                    isConfirming = true
+                    dialog = .delete
                 } label: {
                     Label(Strings.Library.Delete.action, systemImage: Icon.delete.systemName)
                 }

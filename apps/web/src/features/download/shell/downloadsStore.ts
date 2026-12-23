@@ -1,105 +1,100 @@
-import type { LifecycleEvent, TimerCommand } from '@features/download/core/lifecycle';
-import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
-import type { StreamState } from '@features/download/core/stream';
-import type { DownloadsState, Scheduler } from '@features/download/ports/downloadPorts';
+import type {
+  LifecycleEvent,
+  LifecycleState,
+  Row,
+  TimerCommand,
+} from '@features/download/core/lifecycle';
+import { EMPTY_LIFECYCLE, holdMs, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
+import type { DownloadsState, ShownDownload } from '@features/download/core/shownDownloads';
+import { shownDownloads, shownState } from '@features/download/core/shownDownloads';
+import type { DownloadLog } from '@features/download/ports/downloadPorts';
+import { createCountdown } from '@features/download/shell/countdown';
+import { createListeners } from '@features/download/shell/listeners';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 
 export interface DownloadsStore {
-  getState(): DownloadsState;
-  subscribe(listener: () => void): () => void;
-  send(event: LifecycleEvent): void;
-  noteReason(trackId: string, reason: string): void;
-  setStream(stream: StreamState): void;
-  reset(): void;
+  readonly getState: () => LifecycleState;
+  readonly getShown: () => DownloadsState;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly send: (event: LifecycleEvent) => boolean;
+  readonly setCutOff: (isCutOff: boolean) => void;
+  readonly signOut: () => void;
 }
 
-const INITIAL: DownloadsState = { lifecycle: EMPTY_LIFECYCLE, reasons: {}, stream: 'connecting' };
-
-function stillFailed(
-  reasons: DownloadsState['reasons'],
-  lifecycle: DownloadsState['lifecycle'],
-): DownloadsState['reasons'] {
-  const kept = Object.entries(reasons).filter(
-    ([trackId]) => lifecycle.entries[trackId]?.phase === 'failed',
-  );
-  return kept.length === Object.keys(reasons).length ? reasons : Object.fromEntries(kept);
+interface DownloadsStoreDeps {
+  readonly scheduler?: Scheduler | undefined;
+  readonly now: () => number;
+  readonly log: DownloadLog;
 }
 
-export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
-  let state = INITIAL;
-  const listeners = new Set<() => void>();
-  const timers = new Map<string, () => void>();
+export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps): DownloadsStore {
+  let state = EMPTY_LIFECYCLE;
+  let isCutOff = false;
+  let shown = shownState([], isCutOff, now());
+  const listeners = createListeners(log);
+  const life = startLifetime(scheduler);
+  const countdown = createCountdown({
+    scheduler,
+    onSecond: () => {
+      publish(shown.items);
+    },
+  });
 
-  function publish(next: DownloadsState): void {
-    state = next;
-    listeners.forEach((listener) => {
-      listener();
-    });
+  function publish(items: readonly ShownDownload[]): void {
+    shown = shownState(items, isCutOff, now());
+    countdown.follow(shown);
+    listeners.tellAll();
   }
 
-  function cancel(trackId: string): void {
-    timers.get(trackId)?.();
-    timers.delete(trackId);
+  function start(trackId: string, row: Row | undefined): void {
+    life.stop(trackId);
+    if (row?.phase !== 'completed' && row?.phase !== 'done') return;
+    life.after(trackId, holdMs(row.phase), () => {
+      send({ type: 'timer', trackId });
+    });
   }
 
   function run(command: TimerCommand): void {
     switch (command.kind) {
-      case 'clear':
-        cancel(command.trackId);
+      case 'start':
+        start(command.trackId, rowOf(state, command.trackId));
         return;
-      case 'clearAll':
-        timers.forEach((stop) => {
-          stop();
-        });
-        timers.clear();
+      case 'stop':
+        life.stop(command.trackId);
         return;
-      case 'start': {
-        cancel(command.trackId);
-        const { trackId, timer } = command;
-        timers.set(
-          trackId,
-          scheduler.after(command.ms, () => {
-            timers.delete(trackId);
-            send({ type: 'timer', trackId, timer });
-          }),
-        );
+      case 'stopAll':
+        life.end();
         return;
-      }
     }
   }
 
-  function send(event: LifecycleEvent): void {
-    const step = nextLifecycle(state.lifecycle, event);
-    if (step === null) return;
+  function send(event: LifecycleEvent): boolean {
+    const step = nextLifecycle(state, event);
+    if (step === null) return false;
+    state = step.state;
     step.commands.forEach(run);
-    publish({
-      ...state,
-      lifecycle: step.state,
-      reasons: stillFailed(state.reasons, step.state),
-    });
+    publish(shownDownloads(state));
+    return true;
   }
 
-  function noteReason(trackId: string, reason: string): void {
-    if (state.lifecycle.entries[trackId]?.phase !== 'failed') return;
-    if (state.reasons[trackId] === reason) return;
-    publish({ ...state, reasons: { ...state.reasons, [trackId]: reason } });
+  function setCutOff(next: boolean): void {
+    if (next === isCutOff) return;
+    isCutOff = next;
+    publish(shown.items);
   }
 
   return {
     getState: () => state,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    getShown: () => shown,
+    subscribe: listeners.subscribe,
     send,
-    noteReason,
-    setStream: (stream) => {
-      if (stream !== state.stream) publish({ ...state, stream });
-    },
-    reset: () => {
-      send({ type: 'signedOut' });
-      publish(INITIAL);
+    setCutOff,
+    signOut: () => {
+      listeners.whileSigningOut(() => {
+        isCutOff = false;
+        send({ type: 'signedOut' });
+      });
     },
   };
 }

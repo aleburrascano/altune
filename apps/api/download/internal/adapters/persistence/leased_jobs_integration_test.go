@@ -4,19 +4,18 @@ import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
-	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -54,6 +53,42 @@ func TestPostgresJobQueue_ClaimSkipsUnavailableAndLeasedRows(t *testing.T) {
 
 	if _, err := queue.Claim(ctx, 2*time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
 		t.Errorf("second Claim = %v, want ErrNoJobAvailable (track is leased, future one is not yet due)", err)
+	}
+}
+
+func TestPostgresJobQueue_AClaimedJobRunsForTheUserWhoOwnsItsTrack(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
+	ctx := t.Context()
+	older := insertPendingTrack(t, pool, clock.Now().Add(-2*time.Second))
+	newer := insertPendingTrack(t, pool, clock.Now().Add(-time.Second))
+	owners := map[ids.TrackId]ids.UserId{older.ID: older.UserId, newer.ID: newer.UserId}
+	upgrading := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("up")})
+	if err := queue.Enqueue(ctx, upgrading, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade = %v", err)
+	}
+	var upgradeOwner uuid.UUID
+	if err := pool.QueryRow(ctx, `SELECT user_id FROM tracks WHERE id = $1`, upgrading.UUID()).Scan(&upgradeOwner); err != nil {
+		t.Fatalf("read the upgraded track's owner: %v", err)
+	}
+
+	for range owners {
+		job, err := queue.Claim(ctx, time.Minute)
+		if err != nil {
+			t.Fatalf("Claim = %v, want a job", err)
+		}
+		if want, ok := owners[job.TrackID]; !ok || job.UserID != want {
+			t.Errorf("claimed track %s for user %s, want its owner %s", job.TrackID, job.UserID, want)
+		}
+	}
+	upgrade, err := queue.ClaimUpgrade(ctx, time.Minute)
+	if err != nil {
+		t.Fatalf("ClaimUpgrade = %v, want the upgrade", err)
+	}
+	if upgrade.TrackID != upgrading || upgrade.UserID.UUID() != upgradeOwner {
+		t.Errorf("claimed upgrade of %s for user %s, want %s for its owner %s", upgrade.TrackID, upgrade.UserID, upgrading, upgradeOwner)
 	}
 }
 
@@ -200,7 +235,7 @@ func TestPostgresJobQueue_ReleaseSchedulesRetryAtAvailableAt(t *testing.T) {
 		t.Fatalf("Claim = %v", err)
 	}
 
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v, want nil", err)
 	}
 
@@ -208,7 +243,7 @@ func TestPostgresJobQueue_ReleaseSchedulesRetryAtAvailableAt(t *testing.T) {
 		t.Errorf("Claim before the backoff elapses = %v, want ErrNoJobAvailable", err)
 	}
 
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release (immediate retry) = %v, want nil", err)
 	}
 	if _, err := queue.Claim(ctx, time.Minute); err != nil {
@@ -277,7 +312,7 @@ func TestPostgresJobQueue_ZombieHeartbeatFailsAfterReclaimAndLeavesNewOwnerAlone
 	if err := queue.Heartbeat(ctx, track.ID, zombie.ClaimNumber, time.Minute); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("zombie Heartbeat = %v, want ErrLeaseLost", err)
 	}
-	if err := queue.Release(ctx, track.ID, zombie.ClaimNumber, 0); !errors.Is(err, core.ErrLeaseLost) {
+	if err := queue.Release(ctx, track.ID, zombie.ClaimNumber, 0, core.ReleaseUnjudged); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("zombie Release = %v, want ErrLeaseLost", err)
 	}
 	if err := queue.Settle(ctx, track.ID, zombie.ClaimNumber); !errors.Is(err, core.ErrLeaseLost) {
@@ -495,7 +530,7 @@ func TestPostgresJobQueue_ReleaseDelayIsMeasuredOnTheDatabaseClock(t *testing.T)
 	}
 
 	before := databaseClock(t, pool)
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, time.Hour, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v, want nil", err)
 	}
 	after := databaseClock(t, pool)
@@ -509,7 +544,7 @@ func TestPostgresJobQueue_ReleaseDelayIsMeasuredOnTheDatabaseClock(t *testing.T)
 	}
 
 	before = databaseClock(t, pool)
-	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0); err != nil {
+	if err := queue.Release(ctx, track.ID, job.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release (no delay) = %v, want nil", err)
 	}
 	after = databaseClock(t, pool)
@@ -534,7 +569,9 @@ func TestPostgresJobQueue_ClaimedUpdatesWrapErrorsWithTheirOperation(t *testing.
 		run func(ctx context.Context) error
 	}{
 		{"heartbeat", func(ctx context.Context) error { return queue.Heartbeat(ctx, missing, 1, time.Minute) }},
-		{"release", func(ctx context.Context) error { return queue.Release(ctx, missing, 1, time.Minute) }},
+		{"release", func(ctx context.Context) error {
+			return queue.Release(ctx, missing, 1, time.Minute, core.ReleaseUnjudged)
+		}},
 		{"settle", func(ctx context.Context) error { return queue.Settle(ctx, missing, 1) }},
 	}
 	for _, tc := range cases {
@@ -727,44 +764,5 @@ func TestPostgresJobQueue_SettledReplaceLeavesNoJobKindBehind(t *testing.T) {
 	}
 	if kind != string(core.JobKindAcquire) {
 		t.Errorf("job kind after a settled replace = %q, want %q", kind, core.JobKindAcquire)
-	}
-}
-
-type requeuerThatFailsFor struct {
-	tracksRequeuer
-	trackID ids.TrackId
-}
-
-func (r requeuerThatFailsFor) RequeueStep(trackIDs []ids.TrackId) database.Step {
-	if slices.Contains(trackIDs, r.trackID) {
-		return database.StepOf(func(context.Context, pgx.Tx) error { return errors.New("status flip refused") })
-	}
-	return r.tracksRequeuer.RequeueStep(trackIDs)
-}
-
-func TestPostgresJobQueue_AJobWhoseStatusFlipKeepsFailingDoesNotBlockTheOneBehindIt(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	ctx := t.Context()
-	stuck := insertFailedTrackForUser(t, pool, ids.NewUserId(ids.Real()))
-	if _, err := pool.Exec(ctx,
-		`UPDATE download_jobs SET available_at = now() - interval '1 hour', needs_pending = true WHERE track_id = $1`, stuck.UUID()); err != nil {
-		t.Fatalf("queue a job whose track still needs its flip: %v", err)
-	}
-	behind := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
-	queue := persistence.MustNewPostgresJobQueue(pool, requeuerThatFailsFor{tracksRequeuer{pool: pool}, stuck})
-
-	before := databaseClock(t, pool)
-	if _, err := queue.Claim(ctx, time.Minute); err == nil || errors.Is(err, core.ErrNoJobAvailable) {
-		t.Fatalf("Claim with a failing status flip = %v, want the flip error", err)
-	}
-	after := databaseClock(t, pool)
-
-	if job, err := queue.Claim(ctx, time.Minute); err != nil || job.TrackID != behind.ID {
-		t.Errorf("the next Claim = %+v, %v, want the job behind the stuck one, %s", job, err, behind.ID)
-	}
-	if at := availableAt(t, pool, stuck); at.Before(before.Add(5*time.Second)) || at.After(after.Add(5*time.Second)) {
-		t.Errorf("the stuck job is available at %v, want five seconds after its failed claim, within [%v, %v]", at, before.Add(5*time.Second), after.Add(5*time.Second))
 	}
 }

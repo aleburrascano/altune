@@ -191,11 +191,12 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			},
 			"package folder service under internal/",
 		},
-		"rule 7: a package nested below core": {
+		"rule 7: a package nested below a slice of core": {
 			sectionLayers, func(t *testing.T, dir string) {
 				writeFile(t, dir, "lib/internal/core/track/track.go", "package track\n")
+				writeFile(t, dir, "lib/internal/core/track/title/title.go", "package title\n")
 			},
-			"nested below core",
+			"package folder nested below track",
 		},
 		"rule 7: a package nested below a slice of shell": {
 			sectionLayers, func(t *testing.T, dir string) {
@@ -466,6 +467,9 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 func TestShapeAcceptsWhatTheTemplateAllows(t *testing.T) {
 	cases := map[string]func(t *testing.T, dir string){
 		"a door test at the root": func(t *testing.T, dir string) { writeFile(t, dir, "lib/lib_test.go", "package lib_test\n") },
+		"a parts list at the root": func(t *testing.T, dir string) {
+			writeFile(t, dir, "lib/parts.json", "{\"core\": [\"internal/core\"]}\n")
+		},
 		"a folder of built assets inside an adapter": func(t *testing.T, dir string) {
 			writeFile(t, dir, "lib/internal/adapters/cache/dist/assets/app.js", "x")
 		},
@@ -504,6 +508,10 @@ func TestShapeAcceptsWhatTheTemplateAllows(t *testing.T) {
 		"a slice folder one level inside shell": func(t *testing.T, dir string) {
 			writeFile(t, dir, "lib/internal/shell/jobs/j.go", "package jobs\n")
 			writeFile(t, dir, "lib/internal/shell/jobs/testdata/a/b.json", "{}")
+		},
+		"a slice folder one level inside core": func(t *testing.T, dir string) {
+			writeFile(t, dir, "lib/internal/core/track/track.go", "package track\n")
+			writeFile(t, dir, "lib/internal/core/track/testdata/a/b.json", "{}")
 		},
 		"a folder with a banned name that holds no code": func(t *testing.T, dir string) {
 			writeFile(t, dir, "lib/internal/adapters/cache/testdata/util/data.json", "{}")

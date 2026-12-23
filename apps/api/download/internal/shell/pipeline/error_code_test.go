@@ -2,7 +2,6 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
@@ -57,7 +56,7 @@ func TestStepName_IsTheOneItsFailureCodeIsKeyedOn(t *testing.T) {
 		{mustNewDownloadStep(pipeline.DownloadStepDeps{Fetcher: previewingOrPlain(&fileWritingSearcher{}), Workspace: scratchfiles.New()}), "download", music.FailureDownloadFailed},
 		{mustNewTagStep(memory.NoopAudioTagger()), "tag", music.FailureAcquisitionFailed},
 		{mustNewStoreStep(pipeline.StoreStepDeps{Store: newFakeAudioStore(), Workspace: scratchfiles.New(), Orphans: pipeline.MustDirectDeleteOrphans(&objectStore{objects: map[core.AudioRef]string{}})}), "store", music.FailureStorageFailed},
-		{pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Evidence: evidence.NewCodec(), Now: downloadtest.FixedNow}, ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
+		{pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Now: downloadtest.FixedNow}, ids.UserId{}, ids.TrackId{}), "update_track", music.FailureAcquisitionFailed},
 	}
 
 	for _, tt := range tests {

@@ -320,11 +320,6 @@ const FAILURES: readonly FailureCase[] = [
     fake: { library: { addTrack: rejecting } },
     act: (ports) => ports.library.addTrack(NEW_TRACK),
   },
-  {
-    name: 'a failed retry',
-    fake: { library: { retryDownload: rejecting } },
-    act: (ports) => ports.library.retryDownload('track-1'),
-  },
 ];
 
 function serverDown(): Response {

@@ -10,7 +10,7 @@ struct AddToPlaylistSheet: View {
     let onFinished: (String) -> Void
 
     @State private var failure: String?
-    @State private var isCreating = false
+    @State private var showsNewPlaylist = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -50,7 +50,7 @@ struct AddToPlaylistSheet: View {
                 }
             }
             .task { await playlists.list.loadIfNeeded() }
-            .sheet(isPresented: $isCreating) {
+            .sheet(isPresented: $showsNewPlaylist) {
                 NameSheet(
                     title: Strings.Library.Playlist.New.title, initial: "",
                     submitLabel: Strings.Library.Name.Create.action, action: .playlistsCreate
@@ -64,7 +64,7 @@ struct AddToPlaylistSheet: View {
 
     private var newPlaylistRow: some View {
         ActionButton(.playlistsNewOpen) {
-            isCreating = true
+            showsNewPlaylist = true
         } label: {
             row(icon: Icon.addCircleFilled, title: Strings.Library.Playlist.New.action, line: nil)
         }

@@ -379,6 +379,7 @@ launch() {
 declare -A module_files=() project_files=()
 go_files=()
 js_files=()
+swift_files=()
 dashboard_files=()
 for rel in "${rels[@]}"; do
   case $rel in
@@ -388,6 +389,7 @@ for rel in "${rels[@]}"; do
       module_files[$nearest]+="$rel"$'\n'
       go_files+=("$rel")
       ;;
+    *.swift) swift_files+=("$rel") ;;
     *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs)
       js_files+=("$rel")
       case $rel in
@@ -451,8 +453,9 @@ for project in "${!project_files[@]}"; do
   [ "$tier" = edit ] || launch "eslint" "" "${project_files[$project]}" js_check eslint "$project" "$list"
   launch "biome format" "" "${project_files[$project]}" js_check prettier "$project" "$list"
 done
-if [ ${#js_files[@]} -gt 0 ] && [ -f "$root/sgconfig.yml" ]; then
-  launch "ast-grep" "" "$(printf '%s\n' "${js_files[@]}")" ast_grep_check "${js_files[@]}"
+ast_grep_files=("${js_files[@]}" "${swift_files[@]}")
+if [ ${#ast_grep_files[@]} -gt 0 ] && [ -f "$root/sgconfig.yml" ]; then
+  launch "ast-grep" "" "$(printf '%s\n' "${ast_grep_files[@]}")" ast_grep_check "${ast_grep_files[@]}"
 fi
 if [ ${#dashboard_files[@]} -gt 0 ]; then
   launch "biome lint" "" "$(printf '%s\n' "${dashboard_files[@]}")" biome_lint_check "${dashboard_files[@]}"

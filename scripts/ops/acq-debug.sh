@@ -149,7 +149,7 @@ SQL
 SELECT t.id, t.title, t.artist, t.album, t.duration_seconds, t.acquisition_status, t.failure_reason,
        t.acquisition_provenance, t.acquisition_confidence, t.acquisition_evidence, s.evidence AS upgrade_state,
        t.audio_source_url, COALESCE(cardinality(s.rejected_source_keys), 0) AS rejected_sources,
-       j.job_kind, j.available_at, j.lease_until, j.attempts, j.run_attempts, j.needs_pending,
+       j.job_kind, j.available_at, j.lease_until, j.attempts, j.run_attempts, j.fault_streak, j.needs_pending,
        t.added_at, t.acquisition_started_at, t.audio_ref IS NOT NULL AS has_audio
   FROM tracks t
   LEFT JOIN download_upgrade_state s ON s.track_id = t.id

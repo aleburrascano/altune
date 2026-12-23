@@ -69,6 +69,18 @@ describe('Dialog', () => {
   });
 });
 
+describe('Dialog that starts on itself', () => {
+  it('takes the focus as a whole, so a long list is read from its top', () => {
+    render(
+      <Dialog title="Downloads" startsOn="panel" onClose={() => undefined}>
+        <button type="button">Retry</button>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Downloads' })).toHaveFocus();
+  });
+});
+
 describe('Dialog heading and width', () => {
   it('shows what it is about under the title and widens on request', () => {
     render(

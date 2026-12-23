@@ -3,6 +3,7 @@ package jobs
 import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
 	"log/slog"
@@ -12,7 +13,6 @@ import (
 type statusReporterDeps struct {
 	Gate                *intakeGate
 	Log                 *jobLog
-	Pending             *pendingTracker
 	Runner              *jobRunner
 	Queue               ports.DownloadQueue
 	Intake              *intake
@@ -39,7 +39,6 @@ func (r *statusReporter) Status(ctx context.Context) core.SchedulerStatus {
 	verification.FingerprintVerified = d.FingerprintVerified()
 	return core.SchedulerStatus{
 		InFlight:         d.Runner.inFlight(),
-		Pending:          d.Pending.size(),
 		Succeeded:        succeeded,
 		Failed:           failed,
 		Rejected:         d.Intake.rejections(),
@@ -53,6 +52,10 @@ func (r *statusReporter) Status(ctx context.Context) core.SchedulerStatus {
 		ActiveJobs:       jobs,
 		Recent:           recent,
 	}
+}
+
+func (r *statusReporter) StageOf(trackID ids.TrackId, claimNumber core.ClaimNumber) string {
+	return r.deps.Log.stageOf(jobKey{track: trackID, claim: claimNumber})
 }
 
 func (r *statusReporter) pendingDepth(ctx context.Context) (int, time.Duration, bool) {

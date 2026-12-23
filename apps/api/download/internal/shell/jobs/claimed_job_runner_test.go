@@ -2,13 +2,10 @@ package jobs_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/jobs"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
-	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -75,7 +72,9 @@ func (a *correlationNotingAcquirer) ExecuteReplace(ctx context.Context, job core
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *correlationNotingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *correlationNotingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error {
+	return nil
+}
 
 func (a *correlationNotingAcquirer) seen() []string {
 	a.mu.Lock()
@@ -100,109 +99,6 @@ func TestScheduler_EveryRetryOfAJobRunsUnderTheRequestsCorrelationID(t *testing.
 			t.Fatalf("correlation ids seen by the runs = %q, want %q: a retry must stay tied to its request", got, want)
 		}
 	})
-}
-
-func TestBackgroundScheduler_RunsTheStubbedAcquirerEntryPoint(t *testing.T) {
-	cases := map[string]struct {
-		schedule func(*jobs.BackgroundAcquisitionScheduler, ids.UserId, ids.TrackId) (core.ScheduleOutcome, error)
-		want     string
-	}{
-		"Schedule runs Execute": {
-			schedule: func(s *jobs.BackgroundAcquisitionScheduler, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
-				return s.Schedule(t.Context(), userId, trackId)
-			},
-			want: "Execute",
-		},
-		"ScheduleReplace runs ExecuteReplace": {
-			schedule: func(s *jobs.BackgroundAcquisitionScheduler, userId ids.UserId, trackId ids.TrackId) (core.ScheduleOutcome, error) {
-				return s.ScheduleReplace(t.Context(), userId, trackId)
-			},
-			want: "ExecuteReplace",
-		},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				acq := &stubAcquirer{}
-				scheduler := newTestScheduler(t, acq)
-				defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-				mustSchedule(t)(tc.schedule(scheduler, ids.NewUserId(ids.Real()), ids.NewTrackId()))
-				awaitIdle(t, scheduler, time.Sleep)
-
-				got := acq.entryPointsRun()
-				if len(got) != 1 || got[0] != tc.want {
-					t.Errorf("entry points run = %v, want [%s]", got, tc.want)
-				}
-			})
-		})
-	}
-}
-
-func TestBackgroundScheduler_ThreadsCorrelationIDIntoJobContext(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ledger := &corrCapturingLedger{Ledger: memory.NewLedger()}
-		svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(&downloadtest.FakeAudioSearcher{}))
-		scheduler := newTestScheduler(t, svc)
-		defer scheduler.Shutdown(timingtest.CleanupContext(t))
-
-		const wantCorrID = "corr-xyz-345"
-		ctx := logging.ContextWithCorrelationID(t.Context(), wantCorrID)
-		mustSchedule(t)(scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId()))
-
-		awaitIdle(t, scheduler, time.Sleep)
-
-		ledger.mu.Lock()
-		defer ledger.mu.Unlock()
-		if !ledger.seen {
-			t.Fatal("acquisition service was never invoked by the scheduled job")
-		}
-		if ledger.corrID != wantCorrID {
-			t.Fatalf("job context lost the request correlation id: got %q, want %q", ledger.corrID, wantCorrID)
-		}
-	})
-}
-
-func TestBackgroundScheduler_DispatchesToTheMatchingServiceEntryPoint(t *testing.T) {
-	cases := []struct {
-		name       string
-		wantSearch bool
-	}{
-		{
-			name:       "Schedule runs Execute",
-			wantSearch: false,
-		},
-		{
-			name:       "ScheduleReplace runs ExecuteReplace",
-			wantSearch: true,
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				userId := ids.NewUserId(ids.Real())
-				ledger := memory.NewLedger()
-				track := readyBlindingLights(userId, "u/a/b/c.mp3")
-				ledger.Seed(track)
-				store := storeHolding(t, "u/a/b/c.mp3")
-				searcher := &downloadtest.FakeAudioSearcher{}
-				svc := newTestAcquirer(ledger, pipeline.NewSourceRegistry(searcher), storingIn(store))
-				scheduler := newTestScheduler(t, svc)
-				defer scheduler.Shutdown(timingtest.CleanupContext(t))
-				switch {
-				case tc.wantSearch:
-					mustSchedule(t)(scheduler.ScheduleReplace(t.Context(), userId, track.ID))
-				default:
-					mustSchedule(t)(scheduler.Schedule(t.Context(), userId, track.ID))
-				}
-				awaitIdle(t, scheduler, time.Sleep)
-
-				if searcher.Searched != tc.wantSearch {
-					t.Errorf("search called = %v, want %v", searcher.Searched, tc.wantSearch)
-				}
-			})
-		})
-	}
 }
 
 func TestBackgroundScheduler_HeartbeatFailuresOutlastingTheLease_CancelsTheJob(t *testing.T) {
@@ -234,50 +130,6 @@ func TestBackgroundScheduler_HeartbeatFailuresOutlastingTheLease_CancelsTheJob(t
 		case <-jobCtx.Done():
 		case <-timingtest.After(2 * time.Second):
 			t.Fatal("job context was never cancelled once heartbeat errors outlasted the lease duration")
-		}
-	})
-}
-
-type beatingQueue struct {
-	*memJobQueue
-	beats chan struct{}
-}
-
-func (q *beatingQueue) Heartbeat(context.Context, ids.TrackId, core.ClaimNumber, time.Duration) error {
-	select {
-	case q.beats <- struct{}{}:
-	default:
-	}
-	return nil
-}
-
-func TestBackgroundScheduler_TheHeartbeatBeatsOnTheInjectedTicker(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		acq := &ctxCapturingAcquirer{started: make(chan struct{}), release: make(chan struct{})}
-		queue := &beatingQueue{memJobQueue: newMemJobQueue(make(chan struct{}, 1)), beats: make(chan struct{}, 1)}
-		manual := clocktest.NewManual(time.Unix(0, 0))
-		useManualTicker := schedulerPortsOption(func(p *jobs.SchedulerPorts) { p.Ticker = manual.Ticker() })
-		scheduler := newTestScheduler(t, acq,
-			withTestQueue(queue),
-			useManualTicker,
-			withTestHeartbeatInterval(time.Hour))
-
-		t.Cleanup(func() {
-			close(acq.release)
-			scheduler.Shutdown(timingtest.CleanupContext(t))
-		})
-
-		if outcome, err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId()); err != nil || outcome != core.ScheduleAccepted {
-			t.Fatalf("schedule: %v, %v", outcome, err)
-		}
-		<-acq.started
-
-		manual.BlockUntil(t, 1)
-		manual.Advance(time.Hour)
-		select {
-		case <-queue.beats:
-		case <-timingtest.After(5 * time.Second):
-			t.Fatal("no heartbeat was sent after the injected ticker fired an hour-long interval")
 		}
 	})
 }
@@ -323,7 +175,7 @@ func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverC
 		ledger := memory.NewLedger()
 		ledger.Seed(track)
 		acq := &committingUpgrader{
-			step:      pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Ledger: ledger, Evidence: evidence.NewCodec(), Now: clock.Now}, userId, track.ID),
+			step:      pipeline.NewUpdateTrackStep(pipeline.UpdateTrackDeps{Ledger: ledger, Now: clock.Now}, userId, track.ID),
 			started:   make(chan struct{}),
 			proceed:   make(chan struct{}),
 			commitErr: make(chan error, 1),

@@ -111,6 +111,7 @@ func contractAWriteToATrackThatNeverExistedIsNotFound(t *testing.T, l LedgerUnde
 	for write, err := range map[string]error{
 		"Complete": l.Complete(ctx, claim, core.Completion{AudioRef: contractAudioRef}),
 		"Fail":     l.Fail(ctx, claim, "no_match_found"),
+		"Refuse":   l.Refuse(ctx, claim),
 		"RevertAt": l.RevertAt(ctx, unknown),
 	} {
 		if !errors.Is(err, core.ErrTrackNotFound) {
@@ -238,8 +239,8 @@ func contractTheStatusRulesAnswerTheSameTableForEveryStatusAndEvent(t *testing.T
 			}
 		}
 	}
-	for name, got := range map[string][]core.TrackStatus{"claimable": l.Claimable(), "retryable": l.Retryable(), "upgradable": l.Upgradable()} {
-		want := map[string]core.TrackStatus{"claimable": p, "retryable": f, "upgradable": r}[name]
+	for name, got := range map[string][]core.TrackStatus{"claimable": l.Claimable(), "upgradable": l.Upgradable()} {
+		want := map[string]core.TrackStatus{"claimable": p, "upgradable": r}[name]
 		if len(got) != 1 || got[0] != want {
 			t.Errorf("%s = %v, want [%s]", name, core.StatusWires(got), want)
 		}

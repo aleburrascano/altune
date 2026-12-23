@@ -18,6 +18,10 @@ type JobQueueUnderTest interface {
 	AddTrack(t *testing.T, userID ids.UserId) ids.TrackId
 	DeleteTrack(t *testing.T, trackID ids.TrackId)
 	ExpireLease(t *testing.T, trackID ids.TrackId)
+	MarkReady(t *testing.T, trackID ids.TrackId)
+	MarkFailed(t *testing.T, trackID ids.TrackId)
+	FailRequeues(t *testing.T)
+	Status(t *testing.T, trackID ids.TrackId) core.TrackStatus
 }
 
 const contractLease = time.Minute
@@ -105,7 +109,7 @@ func contractAZombiesHeartbeatReleaseAndSettleFailAndLeaveTheNewOwnerAlone(t *te
 	owner := claim(t, q)
 
 	wantLeaseLost(t, "zombie Heartbeat", q.Heartbeat(ctx, trackID, zombie.ClaimNumber, contractLease))
-	wantLeaseLost(t, "zombie Release", q.Release(ctx, trackID, zombie.ClaimNumber, 0))
+	wantLeaseLost(t, "zombie Release", q.Release(ctx, trackID, zombie.ClaimNumber, 0, core.ReleaseUnjudged))
 	wantLeaseLost(t, "zombie Settle", q.Settle(ctx, trackID, zombie.ClaimNumber))
 
 	if err := q.Heartbeat(ctx, trackID, owner.ClaimNumber, contractLease); err != nil {
@@ -162,12 +166,12 @@ func contractReleaseWithADelayHidesTheJobAndReleaseWithoutOneReturnsIt(t *testin
 	trackID := enqueued(t, q, contractIDs.NewUserId())
 	job := claim(t, q)
 
-	if err := q.Release(ctx, trackID, job.ClaimNumber, time.Hour); err != nil {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, time.Hour, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release with a delay = %v, want nil", err)
 	}
 	wantNothingToClaim(t, q, "before the release delay elapsed")
 
-	if err := q.Release(ctx, trackID, job.ClaimNumber, 0); err != nil {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release without a delay = %v, want nil", err)
 	}
 	if again := claim(t, q); again.TrackID != trackID {
@@ -203,6 +207,96 @@ func contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable(t *testing.
 	}
 }
 
+func contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+	owner := claim(t, q)
+	enqueueAcquire(t, q, trackID)
+	q.MarkReady(t, trackID)
+
+	if err := q.Settle(ctx, trackID, owner.ClaimNumber); err != nil {
+		t.Fatalf("owner Settle = %v, want nil", err)
+	}
+
+	wantNothingToClaim(t, q, "after the owner settled a track that is ready")
+}
+
+func contractSettleOfAJobWhoseTrackIsStillPendingLeavesItClaimable(t *testing.T, q JobQueueUnderTest) {
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+	owner := claim(t, q)
+
+	if err := q.Settle(context.Background(), trackID, owner.ClaimNumber); err != nil {
+		t.Fatalf("owner Settle = %v, want nil", err)
+	}
+
+	if next := claim(t, q); next.TrackID != trackID || next.Run != owner.Run+1 || next.ClaimNumber == owner.ClaimNumber {
+		t.Errorf("Claim after settling a pending track = %+v, want track %s again as run %d under a new claim", next, trackID, owner.Run+1)
+	}
+}
+
+func contractAnAcquireOfAFailedTrackMarksItPendingAndIsClaimed(t *testing.T, q JobQueueUnderTest) {
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkFailed(t, trackID)
+
+	enqueueAcquire(t, q, trackID)
+
+	if got := q.Status(t, trackID); got != core.TrackPending {
+		t.Errorf("status after an acquire was enqueued = %s, want pending", got)
+	}
+	if job := claim(t, q); job.TrackID != trackID {
+		t.Errorf("Claim = %+v, want the requeued track %s", job, trackID)
+	}
+}
+
+func contractAnAcquireOfAReadyTrackIsAcceptedAndQueuesNothing(t *testing.T, q JobQueueUnderTest) {
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+
+	enqueueAcquire(t, q, trackID)
+
+	if got := q.Status(t, trackID); got != core.TrackReady {
+		t.Errorf("status after an acquire was enqueued = %s, want ready", got)
+	}
+	wantNothingToClaim(t, q, "after an acquire of a ready track")
+}
+
+func contractAnAcquireOfATrackNoLongerPendingIsNotClaimed(t *testing.T, q JobQueueUnderTest) {
+	trackID := enqueued(t, q, contractIDs.NewUserId())
+
+	q.MarkFailed(t, trackID)
+
+	wantNothingToClaim(t, q, "after the track of a queued acquire failed")
+}
+
+func contractAReplaceOfAReadyTrackIsClaimed(t *testing.T, q JobQueueUnderTest) {
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+
+	if err := q.Enqueue(context.Background(), trackID, core.JobKindReplace, 0); err != nil {
+		t.Fatalf("Enqueue replace: %v", err)
+	}
+
+	if job := claim(t, q); job.TrackID != trackID || job.Kind != core.JobKindReplace {
+		t.Errorf("Claim = %+v, want the replace of track %s", job, trackID)
+	}
+}
+
+func contractAnAcquireOfATrackNoLongerPendingDoesNotHoldBackAnUpgrade(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	userID := contractIDs.NewUserId()
+	stale := enqueued(t, q, userID)
+	q.MarkFailed(t, stale)
+	upgraded := q.AddTrack(t, userID)
+	q.MarkReady(t, upgraded)
+	if err := q.Enqueue(ctx, upgraded, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade: %v", err)
+	}
+
+	if job, err := q.ClaimUpgrade(ctx, contractLease); err != nil || job.TrackID != upgraded {
+		t.Errorf("ClaimUpgrade = %+v, %v, want the upgrade of track %s", job, err, upgraded)
+	}
+}
+
 func contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts(t *testing.T, q JobQueueUnderTest) {
 	ctx := context.Background()
 	trackID := enqueued(t, q, contractIDs.NewUserId())
@@ -222,7 +316,7 @@ func contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob(t 
 	enqueueAcquire(t, q, trackID)
 
 	wantLeaseLost(t, "stale Heartbeat", q.Heartbeat(ctx, trackID, stale.ClaimNumber, contractLease))
-	wantLeaseLost(t, "stale Release", q.Release(ctx, trackID, stale.ClaimNumber, time.Hour))
+	wantLeaseLost(t, "stale Release", q.Release(ctx, trackID, stale.ClaimNumber, time.Hour, core.ReleaseUnjudged))
 	wantLeaseLost(t, "stale Settle", q.Settle(ctx, trackID, stale.ClaimNumber))
 	fresh := claim(t, q)
 	if fresh.TrackID != trackID || fresh.ClaimNumber == stale.ClaimNumber || fresh.Run != 1 {
@@ -331,7 +425,7 @@ func contractDeletingAClaimedTrackLosesTheLease(t *testing.T, q JobQueueUnderTes
 
 	wantLeaseLost(t, "VerifyLease", q.VerifyLease(ctx, trackID, held))
 	wantLeaseLost(t, "Heartbeat", q.Heartbeat(ctx, trackID, held, contractLease))
-	wantLeaseLost(t, "Release", q.Release(ctx, trackID, held, 0))
+	wantLeaseLost(t, "Release", q.Release(ctx, trackID, held, 0, core.ReleaseUnjudged))
 	wantLeaseLost(t, "Settle", q.Settle(ctx, trackID, held))
 	wantNothingToClaim(t, q, "after the claimed track was deleted")
 }
@@ -381,7 +475,7 @@ func contractTheEnqueuingRequestsCorrelationIDTravelsWithEveryRunOfTheJob(t *tes
 	}
 
 	first := claim(t, q)
-	if err := q.Release(context.Background(), trackID, first.ClaimNumber, 0); err != nil {
+	if err := q.Release(context.Background(), trackID, first.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release: %v", err)
 	}
 	second := claim(t, q)
@@ -437,12 +531,249 @@ func contractARefusedEnqueueLeavesTheRunningJobsCorrelationIDAlone(t *testing.T,
 	if !errors.Is(err, core.ErrJobKindConflict) {
 		t.Fatalf("Enqueue of another kind over a live lease = %v, want ErrJobKindConflict", err)
 	}
-	if err := q.Release(context.Background(), trackID, running.ClaimNumber, 0); err != nil {
+	if err := q.Release(context.Background(), trackID, running.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release: %v", err)
 	}
 
 	if got := claim(t, q).CorrelationID; got != "corr-running" {
 		t.Errorf("correlation id after a refused enqueue = %q, want the running job's %q", got, "corr-running")
+	}
+}
+
+func release(t *testing.T, q JobQueueUnderTest, job core.Job, cause core.ReleaseCause) {
+	t.Helper()
+	if err := q.Release(context.Background(), job.TrackID, job.ClaimNumber, 0, cause); err != nil {
+		t.Fatalf("Release %s: %v", cause, err)
+	}
+}
+
+func wantFaultStreak(t *testing.T, job core.Job, want int, why string) {
+	t.Helper()
+	if job.FaultStreak != want {
+		t.Errorf("claimed fault streak = %d, want %d: %s", job.FaultStreak, want, why)
+	}
+}
+
+func claimAfterReleases(t *testing.T, q JobQueueUnderTest, causes ...core.ReleaseCause) core.Job {
+	t.Helper()
+	enqueued(t, q, contractIDs.NewUserId())
+	job := claim(t, q)
+	wantFaultStreak(t, job, 0, "a new job has had no fault")
+	for _, cause := range causes {
+		release(t, q, job, cause)
+		job = claim(t, q)
+	}
+	return job
+}
+
+func contractAFaultReleaseAddsOneToTheStreakTheNextClaimReads(t *testing.T, q JobQueueUnderTest) {
+	wantFaultStreak(t, claimAfterReleases(t, q, core.ReleaseAfterFault, core.ReleaseAfterFault), 2, "two faults in a row")
+}
+
+func contractACleanReleaseEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	wantFaultStreak(t, claimAfterReleases(t, q, core.ReleaseAfterFault, core.ReleaseAfterFault, core.ReleaseClean), 0, "a clean release ends the streak")
+}
+
+func contractAnUnjudgedReleaseKeepsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	wantFaultStreak(t, claimAfterReleases(t, q, core.ReleaseAfterFault, core.ReleaseUnjudged), 1, "a shutdown says nothing about faults")
+}
+
+func contractASettleEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+	if err := q.Settle(context.Background(), job.TrackID, job.ClaimNumber); err != nil {
+		t.Fatalf("Settle: %v", err)
+	}
+
+	wantFaultStreak(t, claim(t, q), 0, "the settled job of a track still pending starts again")
+}
+
+func contractAnEnqueueEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+	if err := q.Release(context.Background(), job.TrackID, job.ClaimNumber, 0, core.ReleaseAfterFault); err != nil {
+		t.Fatalf("Release fault: %v", err)
+	}
+
+	enqueueAcquire(t, q, job.TrackID)
+
+	wantFaultStreak(t, claim(t, q), 0, "an enqueue is new work")
+}
+
+func contractAnEnqueueOverALiveLeaseEndsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+
+	enqueueAcquire(t, q, job.TrackID)
+	release(t, q, job, core.ReleaseUnjudged)
+
+	wantFaultStreak(t, claim(t, q), 0, "an enqueue while the job runs is new work")
+}
+
+func contractAReclaimAfterALapsedLeaseKeepsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+
+	q.ExpireLease(t, job.TrackID)
+
+	wantFaultStreak(t, claim(t, q), 1, "the lost run's end is unknown")
+}
+
+func contractAStaleReleaseLeavesTheStreakAlone(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	stale := claimAfterReleases(t, q, core.ReleaseAfterFault)
+	q.ExpireLease(t, stale.TrackID)
+	owner := claim(t, q)
+
+	wantLeaseLost(t, "stale Release", q.Release(ctx, stale.TrackID, stale.ClaimNumber, 0, core.ReleaseAfterFault))
+	release(t, q, owner, core.ReleaseUnjudged)
+
+	wantFaultStreak(t, claim(t, q), 1, "a release under a lost claim counts nothing")
+}
+
+func contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone(t *testing.T, q JobQueueUnderTest) {
+	job := claimAfterReleases(t, q, core.ReleaseAfterFault)
+
+	if err := q.Release(context.Background(), job.TrackID, job.ClaimNumber, 0, core.ReleaseCause("guess")); !errors.Is(err, core.ErrRowRefused) {
+		t.Errorf("Release for an unknown cause = %v, want %v", err, core.ErrRowRefused)
+	}
+	q.ExpireLease(t, job.TrackID)
+
+	wantFaultStreak(t, claim(t, q), 1, "a refused release changes nothing")
+}
+
+func contractAReleaseForAnUnknownCauseUnderALostClaimIsRefusedForItsCause(t *testing.T, q JobQueueUnderTest) {
+	stale := claimAfterReleases(t, q)
+	q.ExpireLease(t, stale.TrackID)
+	claim(t, q)
+
+	if err := q.Release(context.Background(), stale.TrackID, stale.ClaimNumber, 0, core.ReleaseCause("guess")); !errors.Is(err, core.ErrRowRefused) {
+		t.Errorf("Release for an unknown cause under a lost claim = %v, want %v: the cause is checked before the claim", err, core.ErrRowRefused)
+	}
+}
+
+func contractAnUpgradeClaimReadsTheStreak(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade: %v", err)
+	}
+	job, err := q.ClaimUpgrade(ctx, contractLease)
+	if err != nil {
+		t.Fatalf("ClaimUpgrade: %v", err)
+	}
+	release(t, q, job, core.ReleaseAfterFault)
+
+	again, err := q.ClaimUpgrade(ctx, contractLease)
+	if err != nil {
+		t.Fatalf("ClaimUpgrade again: %v", err)
+	}
+	wantFaultStreak(t, again, 1, "an upgrade counts its faults too")
+}
+
+func pendingDepth(t *testing.T, q JobQueueUnderTest) int {
+	t.Helper()
+	pending, _, err := q.PendingDepth(context.Background())
+	if err != nil {
+		t.Fatalf("PendingDepth: %v", err)
+	}
+	return pending
+}
+
+func contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	before := pendingDepth(t, q)
+	failed, ready := enqueued(t, q, contractIDs.NewUserId()), enqueued(t, q, contractIDs.NewUserId())
+	replacing := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, replacing)
+	if err := q.Enqueue(ctx, replacing, core.JobKindReplace, 0); err != nil {
+		t.Fatalf("Enqueue replace: %v", err)
+	}
+
+	q.MarkFailed(t, failed)
+	q.MarkReady(t, ready)
+
+	if got := pendingDepth(t, q) - before; got != 1 {
+		t.Errorf("PendingDepth grew by %d, want 1: only the replace can be claimed, not the acquires of a failed and a ready track", got)
+	}
+}
+
+func contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkFailed(t, trackID)
+
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); !errors.Is(err, core.ErrJobKindConflict) {
+		t.Errorf("Enqueue upgrade of a failed track = %v, want ErrJobKindConflict", err)
+	}
+
+	if got := q.Status(t, trackID); got != core.TrackFailed {
+		t.Errorf("status after a refused upgrade = %s, want failed", got)
+	}
+	if job, err := q.ClaimUpgrade(ctx, contractLease); !errors.Is(err, core.ErrNoJobAvailable) {
+		t.Errorf("ClaimUpgrade after a refused upgrade = %+v, %v, want ErrNoJobAvailable", job, err)
+	}
+}
+
+func contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade of a ready track: %v", err)
+	}
+	q.MarkFailed(t, trackID)
+
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Errorf("Enqueue upgrade again = %v, want nil: the upgrade is already queued", err)
+	}
+
+	if got := q.Status(t, trackID); got != core.TrackFailed {
+		t.Errorf("status after the upgrade was asked again = %s, want failed", got)
+	}
+}
+
+func contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	earlier := enqueued(t, q, userID)
+	owner := claim(t, q)
+	later := enqueued(t, q, userID)
+
+	if err := q.Settle(context.Background(), earlier, owner.ClaimNumber); err != nil {
+		t.Fatalf("Settle: %v", err)
+	}
+
+	if next := claim(t, q); next.TrackID != earlier {
+		t.Errorf("Claim after the settle = track %s, want the earlier job %s ahead of the later %s", next.TrackID, earlier, later)
+	}
+}
+
+func contractABatchTheLibraryCannotRequeueQueuesNoneOfIt(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	ready, failed := q.AddTrack(t, userID), q.AddTrack(t, userID)
+	q.MarkReady(t, ready)
+	q.MarkFailed(t, failed)
+	q.FailRequeues(t)
+
+	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{ready, failed}, core.JobKindReplace)
+
+	if err == nil || len(refused) != 0 {
+		t.Errorf("EnqueueAll = %v, %v, want no refusals and the library's error for the whole batch", refused, err)
+	}
+	if got := q.Status(t, failed); got != core.TrackFailed {
+		t.Errorf("status of the failed track = %s, want failed", got)
+	}
+	wantNothingToClaim(t, q, "after a batch the library could not requeue")
+}
+
+func contractEveryJobOfABatchCarriesTheOneCorrelationIDMintedForIt(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	first, second := q.AddTrack(t, userID), q.AddTrack(t, userID)
+	if refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{first, second}, core.JobKindAcquire); err != nil || len(refused) != 0 {
+		t.Fatalf("EnqueueAll = %v, %v, want both queued", refused, err)
+	}
+
+	a, b := claim(t, q).CorrelationID, claim(t, q).CorrelationID
+
+	if a.IsZero() || a != b {
+		t.Errorf("correlation ids of the batch's two jobs = %q, %q, want one minted id on both", a, b)
 	}
 }
 
@@ -463,6 +794,13 @@ var contractCases = []struct {
 	{"release with a delay hides the job and release without one returns it", contractReleaseWithADelayHidesTheJobAndReleaseWithoutOneReturnsIt},
 	{"an enqueue over a live lease keeps the owner's lease and claim", contractAnEnqueueOverALiveLeaseKeepsTheOwnersLeaseAndClaim},
 	{"settle after an enqueue over a live lease leaves the job claimable", contractSettleAfterAnEnqueueOverALiveLeaseLeavesTheJobClaimable},
+	{"settle after an enqueue over a live lease of a track now ready runs nothing more", contractSettleAfterAnEnqueueOverALiveLeaseOfATrackNowReadyRunsNothingMore},
+	{"settle of a job whose track is still pending leaves it claimable", contractSettleOfAJobWhoseTrackIsStillPendingLeavesItClaimable},
+	{"an acquire of a failed track marks it pending and is claimed", contractAnAcquireOfAFailedTrackMarksItPendingAndIsClaimed},
+	{"an acquire of a ready track is accepted and queues nothing", contractAnAcquireOfAReadyTrackIsAcceptedAndQueuesNothing},
+	{"an acquire of a track no longer pending is not claimed", contractAnAcquireOfATrackNoLongerPendingIsNotClaimed},
+	{"a replace of a ready track is claimed", contractAReplaceOfAReadyTrackIsClaimed},
+	{"an acquire of a track no longer pending does not hold back an upgrade", contractAnAcquireOfATrackNoLongerPendingDoesNotHoldBackAnUpgrade},
 	{"an enqueue of another kind over a live lease conflicts", contractAnEnqueueOfAnotherKindOverALiveLeaseConflicts},
 	{"an enqueue over a lapsed lease shuts out the stale worker and keeps the new job", contractAnEnqueueOverALapsedLeaseShutsOutTheStaleWorkerAndKeepsTheNewJob},
 	{"a stale settle after prior claims and a re-enqueue is lease lost", contractAStaleSettleAfterPriorClaimsAndAReenqueueIsLeaseLost},
@@ -478,6 +816,23 @@ var contractCases = []struct {
 	{"deleting a track takes its queued job away", contractDeletingATrackTakesItsQueuedJobAway},
 	{"a batch of nothing queues nothing", contractABatchOfNothingQueuesNothing},
 	{"a refused enqueue leaves the running job's correlation id alone", contractARefusedEnqueueLeavesTheRunningJobsCorrelationIDAlone},
+	{"a fault release adds one to the streak the next claim reads", contractAFaultReleaseAddsOneToTheStreakTheNextClaimReads},
+	{"a clean release ends the streak", contractACleanReleaseEndsTheStreak},
+	{"an unjudged release keeps the streak", contractAnUnjudgedReleaseKeepsTheStreak},
+	{"a settle ends the streak", contractASettleEndsTheStreak},
+	{"an enqueue ends the streak", contractAnEnqueueEndsTheStreak},
+	{"an enqueue over a live lease ends the streak", contractAnEnqueueOverALiveLeaseEndsTheStreak},
+	{"a reclaim after a lapsed lease keeps the streak", contractAReclaimAfterALapsedLeaseKeepsTheStreak},
+	{"a stale release leaves the streak alone", contractAStaleReleaseLeavesTheStreakAlone},
+	{"a release for an unknown cause is refused and leaves the streak alone", contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone},
+	{"a release for an unknown cause under a lost claim is refused for its cause", contractAReleaseForAnUnknownCauseUnderALostClaimIsRefusedForItsCause},
+	{"an upgrade claim reads the streak", contractAnUpgradeClaimReadsTheStreak},
+	{"pending depth counts only the jobs a worker could claim", contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim},
+	{"an upgrade of a track that is not ready is refused and changes nothing", contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing},
+	{"an upgrade already queued is accepted again after its track stopped being ready", contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady},
+	{"a settled job of a track still pending keeps its place ahead of later jobs", contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs},
+	{"a batch the library cannot requeue queues none of it", contractABatchTheLibraryCannotRequeueQueuesNoneOfIt},
+	{"every job of a batch carries the one correlation id minted for it", contractEveryJobOfABatchCarriesTheOneCorrelationIDMintedForIt},
 }
 
 func JobQueueContract(t *testing.T, newQueue func(t *testing.T) JobQueueUnderTest) {

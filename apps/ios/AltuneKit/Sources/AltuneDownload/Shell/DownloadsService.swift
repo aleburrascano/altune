@@ -90,6 +90,7 @@ public final class DownloadsService {
 
     public func retry(trackID: String) async -> RetryOutcome {
         if let running = retrying[trackID] { return await running.value }
+        store.send(.retrySent(trackID: trackID))
         let acquisition = deps.acquisition
         let task = Task { await acquisition.retry(trackID: trackID) }
         let mine = session
@@ -101,10 +102,19 @@ public final class DownloadsService {
         case .started:
             store.send(.retried(trackID: trackID))
             refreshLibrary()
-        case .refused:
-            store.send(.retryRefused(trackID: trackID))
+        case .refused(let refusal):
+            store.send(.retryRefused(trackID: trackID, refusal: refusal))
+            if refusal.isSongGone { refreshLibrary() }
         }
         return outcome
+    }
+
+    public func dismiss(trackID: String) {
+        store.send(.dismissed(trackID: trackID))
+    }
+
+    public func clearFailed() {
+        store.send(.failedCleared)
     }
 
     @discardableResult

@@ -35,3 +35,27 @@ func TestResolvedRecording_OneKnownFactIsEnoughToBeAnIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestResolvedRecording_TheCatalogPinFillsOnlyAMissingRecording(t *testing.T) {
+	cases := []struct {
+		name     string
+		resolved core.ResolvedRecording
+		pin      core.MBID
+		want     core.MBID
+	}{
+		{"the resolver knows nothing", core.ResolvedRecording{}, "mbid-pin", "mbid-pin"},
+		{"the resolver knows facts but no recording", core.ResolvedRecording{ISRC: "GBAYE0601498"}, "mbid-pin", "mbid-pin"},
+		{"the resolver's recording beats the pin", core.ResolvedRecording{MBID: "mbid-resolved"}, "mbid-pin", "mbid-resolved"},
+		{"no pin leaves the resolver's recording", core.ResolvedRecording{MBID: "mbid-resolved"}, "", "mbid-resolved"},
+		{"no pin and no recording stays empty", core.ResolvedRecording{ISRC: "GBAYE0601498"}, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.resolved.PinnedTo(tc.pin)
+
+			if got.MBID != tc.want || got.ISRC != tc.resolved.ISRC {
+				t.Errorf("PinnedTo(%q) = %+v, want MBID %q and the other facts kept", tc.pin, got, tc.want)
+			}
+		})
+	}
+}

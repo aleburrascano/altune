@@ -180,6 +180,22 @@ struct SavedQueueTests {
         #expect(await saves(rig).last?.repeatMode == .all)
     }
 
+    @Test("signing out before a save has begun leaves saving on for the next person")
+    func resetBeforeSaveBegins() async {
+        let rig = Rig()
+        let player = rig.player()
+        await rig.play(player, ["a"])
+
+        player.flush()
+        player.reset()
+        await settle()
+        await rig.play(player, ["b"])
+        rig.time.advance(byMs: 1_500)
+        await settle()
+
+        #expect(await saves(rig).last?.trackIDs == ["b"])
+    }
+
     @Test("signing out abandons a save in flight, so the next person is not shown its failure")
     func resetAbandons() async throws {
         let rig = Rig()

@@ -1,13 +1,13 @@
 package memory
 
 import (
+	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -59,8 +59,6 @@ func (l *Ledger) Next(from core.TrackStatus, event core.TrackEvent) (core.TrackS
 
 func (l *Ledger) Claimable() []core.TrackStatus { return music.ClaimableStatuses() }
 
-func (l *Ledger) Retryable() []core.TrackStatus { return music.RetryableStatuses() }
-
 func (l *Ledger) Upgradable() []core.TrackStatus { return music.UpgradableStatuses() }
 
 func (l *Ledger) Seed(track LedgerTrack) {
@@ -106,6 +104,18 @@ func (l *Ledger) Get(_ context.Context, id ids.TrackId, userId ids.UserId) (*cor
 	}
 	snapshot := copyTrack(track).TrackSnapshot
 	return &snapshot, nil
+}
+
+func (l *Ledger) NamesOf(_ context.Context, userID ids.UserId, trackIDs []ids.TrackId) (map[ids.TrackId]core.TrackName, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	names := make(map[ids.TrackId]core.TrackName, len(trackIDs))
+	for _, id := range trackIDs {
+		if track, ok := l.tracks[id]; ok && track.UserId == userID {
+			names[id] = core.TrackName{Title: track.Title, Artist: track.Artist}
+		}
+	}
+	return names, nil
 }
 
 func (l *Ledger) AudioRefInUse(_ context.Context, audioRef core.AudioRef, excludeTrackID ids.TrackId) (bool, error) {
@@ -167,6 +177,10 @@ func (l *Ledger) Fail(_ context.Context, claim core.TrackClaim, reason string) e
 	})
 }
 
+func (l *Ledger) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	return l.Fail(ctx, claim, string(music.FailureAcquisitionRefused))
+}
+
 func (l *Ledger) RevertAt(_ context.Context, snapshot core.TrackSnapshot) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -186,34 +200,53 @@ func (l *Ledger) RevertAt(_ context.Context, snapshot core.TrackSnapshot) error 
 }
 
 func (l *Ledger) RequeueStep(trackIDs []ids.TrackId) database.Step {
-	return database.StepOf(func(ctx context.Context, _ pgx.Tx) error {
-		for _, id := range trackIDs {
-			if err := l.Requeue(ctx, id); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return database.StepOf(func(ctx context.Context, _ pgx.Tx) error { return l.RequeueAll(ctx, trackIDs) })
 }
 
-func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {
+func (l *Ledger) Requeue(ctx context.Context, id ids.TrackId) error {
+	return l.RequeueAll(ctx, []ids.TrackId{id})
+}
+
+func (l *Ledger) RequeueAll(_ context.Context, trackIDs []ids.TrackId) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	var requeued []LedgerTrack
+	for _, id := range trackIDs {
+		track, changed, err := l.requeued(id)
+		if err != nil {
+			return err
+		}
+		if changed {
+			requeued = append(requeued, track)
+		}
+	}
+	if len(requeued) > 0 && l.writeErr != nil {
+		return fmt.Errorf("update track: %w", l.writeErr)
+	}
+	for _, track := range requeued {
+		if err := l.write(track); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (l *Ledger) requeued(id ids.TrackId) (track LedgerTrack, changed bool, err error) {
 	track, ok := l.tracks[id]
 	retryable := ok && slices.Contains(music.RetryableStatuses(), track.Status)
 	if !ok || (!retryable && track.FailureReason == "") {
-		return nil
+		return track, false, nil
 	}
 	track.FailureReason = ""
 	if !retryable {
-		return l.write(track)
+		return track, true, nil
 	}
 	next, err := music.Transition(track.Status, core.EventRevertToPending)
 	if err != nil {
-		return illegalTransition("revert to pending", track.Status)
+		return track, false, illegalTransition("revert to pending", track.Status)
 	}
 	track.Status = next
-	return l.write(track)
+	return track, true, nil
 }
 
 func (l *Ledger) update(claim core.TrackClaim, mutate func(*LedgerTrack) error) error {
@@ -271,8 +304,8 @@ func recordCompletion(track *LedgerTrack, c core.Completion) {
 		url := c.SourceURL
 		track.AudioSourceURL = &url
 	}
-	if c.Evidence != nil && validConfidence(c.Confidence, c.Evidence) {
-		track.Confidence, track.Evidence = c.Confidence, slices.Clone(c.Evidence)
+	if acceptsEvidence(c) {
+		track.Confidence, track.Evidence = c.Confidence, core.StoredEvidence{Acquisition: c.Evidence.Clone()}
 	}
 }
 
@@ -286,9 +319,13 @@ func withRejected(stored, rejected []core.SourceKey) []core.SourceKey {
 	return stored
 }
 
-func validConfidence(confidence float64, evidence json.RawMessage) bool {
-	inRange := confidence >= 0 && confidence <= 1
-	return inRange && (len(evidence) == 0 || json.Valid(evidence))
+func acceptsEvidence(c core.Completion) bool {
+	inRange := c.Confidence >= 0 && c.Confidence <= 1
+	if c.Evidence == nil || !inRange {
+		return false
+	}
+	_, err := evidence.Write(*c.Evidence)
+	return err == nil
 }
 
 func adoptISRC(track *LedgerTrack, isrc core.ISRC) {
@@ -344,7 +381,7 @@ func (e illegalTransitionError) Unwrap() error { return core.ErrIllegalTransitio
 func copyTrack(track LedgerTrack) LedgerTrack {
 	track.CatalogSources = slices.Clone(track.CatalogSources)
 	track.RejectedSourceKeys = slices.Clone(track.RejectedSourceKeys)
-	track.Evidence = slices.Clone(track.Evidence)
+	track.Evidence.Acquisition = track.Evidence.Acquisition.Clone()
 	track.CatalogMBID = clonePointer(track.CatalogMBID)
 	track.CatalogExplicit = clonePointer(track.CatalogExplicit)
 	track.ISRC = clonePointer(track.ISRC)

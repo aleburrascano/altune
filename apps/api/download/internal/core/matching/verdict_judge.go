@@ -1,0 +1,373 @@
+package matching
+
+import (
+	"altune/api/download/internal/core"
+	"altune/api/shared/music"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+type Ruling string
+
+const (
+	RulingProven       Ruling = "proven"
+	RulingLikely       Ruling = "likely"
+	RulingUnknown      Ruling = "unknown"
+	RulingContradicted Ruling = "contradicted"
+)
+
+type Verdict struct {
+	Kind              Ruling
+	Grade             core.Grade
+	LowersStoredGrade bool
+	Reasons           []string
+	Linked            []core.LinkedRecording
+}
+
+type IdentityEvidence struct {
+	ISRC           core.ISRC
+	MBID           core.MBID
+	MergedMBIDs    []core.MBID
+	Doubted        bool
+	CatalogSeconds map[string]float64
+	Title          string
+	Artist         string
+}
+
+func (i IdentityEvidence) hasCatalogIdentity() bool {
+	return i.MBID != "" || i.ISRC != "" || slices.ContainsFunc(slices.Collect(maps.Values(i.CatalogSeconds)), func(length float64) bool { return length > 0 })
+}
+
+type PreviewEvidence struct {
+	BitErrorRate   float64
+	OverlapSeconds float64
+}
+
+type AudioEvidence struct {
+	FingerprintHits     []core.FingerprintHit
+	Preview             *PreviewEvidence
+	LengthSeconds       float64
+	RecordingFacts      map[core.MBID]core.RecordingFacts
+	RequireVersionFacts bool
+}
+
+type SourceEvidence struct {
+	Kind core.SourceKind
+}
+
+type VerdictInput struct {
+	Identity       IdentityEvidence
+	Audio          AudioEvidence
+	Source         SourceEvidence
+	CandidateTitle string
+}
+
+type linkStance int
+
+const (
+	linkSilent linkStance = iota
+	linkBound
+	linkDuplicate
+	linkOther
+)
+
+type previewStance int
+
+const (
+	previewSilent previewStance = iota
+	previewProven
+	previewLikely
+	previewAbsent
+)
+
+type evidence struct {
+	linked        []core.LinkedRecording
+	doubted       bool
+	link          linkStance
+	preview       previewStance
+	tagsDiffer    bool
+	lengthFits    bool
+	lengthOutside bool
+	official      bool
+	reasons       []string
+}
+
+func Judge(in VerdictInput, cuts Cuts) Verdict {
+	if !in.Identity.hasCatalogIdentity() {
+		return Verdict{
+			Kind:    RulingUnknown,
+			Grade:   core.BestAvailable,
+			Reasons: []string{"no catalog identity (no MBID, ISRC or catalog length) to judge against; this is the best available"},
+		}
+	}
+	ev := gather(in, cuts)
+	kind := ev.kind()
+	return Verdict{
+		Kind:              kind,
+		Grade:             core.GradeOf(ev.fingerprint(kind), ev.provenance(), in.Source.Kind),
+		LowersStoredGrade: kind == RulingContradicted || ev.demotedByLength(),
+		Reasons:           ev.reasons,
+		Linked:            ev.linked,
+	}
+}
+
+func gather(in VerdictInput, cuts Cuts) evidence {
+	var ev evidence
+	ev.official = in.Source.Kind.IsOfficial() || in.Source.Kind == core.UserUpload
+	ev.doubted = in.Identity.Doubted
+	ev.judgeLinks(in)
+	ev.judgePreview(in.Audio.Preview, cuts)
+	ev.judgeTags(in)
+	ev.judgeLength(in)
+	return ev
+}
+
+func (ev *evidence) note(reason string) {
+	ev.reasons = append(ev.reasons, reason)
+}
+
+func (ev evidence) isFor() bool {
+	return ev.link == linkBound || ev.preview == previewProven || ev.preview == previewLikely
+}
+
+func (ev evidence) againstCount() int {
+	count := 0
+	for _, against := range []bool{ev.link == linkOther, ev.preview == previewAbsent, ev.tagsDiffer, ev.lengthOutside} {
+		if against {
+			count++
+		}
+	}
+	return count
+}
+
+func (ev evidence) isProven() bool {
+	if ev.lengthOutside || ev.doubted {
+		return false
+	}
+	return ev.link == linkBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer)
+}
+
+func (ev evidence) demotedByLength() bool {
+	return ev.lengthOutside && !ev.doubted && (ev.link == linkBound || (ev.preview == previewProven && ev.official && !ev.tagsDiffer))
+}
+
+func (ev evidence) isLikely() bool {
+	isUncontradictedDuplicate := ev.link == linkDuplicate && ev.preview != previewAbsent && !ev.lengthOutside
+	return ev.link == linkBound || ev.preview == previewProven || ev.preview == previewLikely || isUncontradictedDuplicate
+}
+
+func (ev evidence) kind() Ruling {
+	switch {
+	case ev.isProven():
+		return RulingProven
+	case !ev.isFor() && ev.againstCount() >= 2:
+		return RulingContradicted
+	case ev.isLikely():
+		return RulingLikely
+	}
+	return RulingUnknown
+}
+
+func (ev evidence) fingerprint(kind Ruling) core.FingerprintResult {
+	switch {
+	case kind == RulingContradicted:
+		return core.FingerprintContradicts
+	case kind == RulingProven:
+		return core.FingerprintMatches
+	case kind == RulingLikely:
+		return core.FingerprintApproximates
+	case ev.link == linkOther:
+		return core.FingerprintUnsupported
+	}
+	return core.FingerprintSilent
+}
+
+func (ev evidence) provenance() music.DownloadProvenance {
+	if ev.lengthFits {
+		return music.ProvenanceCorroborated
+	}
+	return music.ProvenanceBestEffort
+}
+
+func (ev *evidence) noteLink(reason string) {
+	ev.note("acoustid: " + reason)
+}
+
+func (ev *evidence) judgeLinks(in VerdictInput) {
+	survivors := recordingsMatchingLength(in.Audio.LengthSeconds, in.Audio.FingerprintHits)
+	ev.linked = survivors
+	if len(survivors) == 0 {
+		ev.noteLink("no linked recording of the file's length")
+		return
+	}
+	if i := slices.IndexFunc(survivors, func(r core.LinkedRecording) bool { return in.Audio.isBound(in.Identity, r) }); i >= 0 {
+		ev.link = linkBound
+		ev.noteLink(fmt.Sprintf("links the bound recording %s", survivors[i].MBID))
+		return
+	}
+	sameTitle := sameTitleLinks(in.Identity, survivors)
+	if i := slices.IndexFunc(sameTitle, func(r core.LinkedRecording) bool { return in.Audio.isDuplicate(in.Identity, r) }); i >= 0 && !mostTitlesDiffer(in.Identity, survivors) {
+		ev.link = linkDuplicate
+		ev.noteLink(fmt.Sprintf("links %s, a same-title duplicate of the bound recording", sameTitle[i].MBID))
+		return
+	}
+	if unverified := slices.IndexFunc(sameTitle, func(r core.LinkedRecording) bool { return in.Audio.cannotVerifyVersionOf(r) }); unverified >= 0 {
+		ev.noteLink(fmt.Sprintf("links %s, a same-title recording whose version could not be verified", sameTitle[unverified].MBID))
+		return
+	}
+	named := slices.IndexFunc(survivors, func(r core.LinkedRecording) bool { return music.NormalizeForMatch(r.Title) != "" })
+	if named < 0 {
+		ev.noteLink("links only untitled recordings, which name nothing")
+		return
+	}
+	ev.link = linkOther
+	ev.noteLink(fmt.Sprintf("names another recording %q (%s)", survivors[named].Title, survivors[named].MBID))
+}
+
+func (a AudioEvidence) isBound(identity IdentityEvidence, recording core.LinkedRecording) bool {
+	if isBoundByID(identity, recording) {
+		return true
+	}
+	facts, found := a.RecordingFacts[recording.MBID]
+	return found && identity.ISRC != "" && slices.ContainsFunc(facts.ISRCs, func(isrc core.ISRC) bool {
+		return isrc.Canonical() == identity.ISRC.Canonical()
+	})
+}
+
+func VersionLookupCandidates(in VerdictInput) []core.MBID {
+	var candidates []core.MBID
+	survivors := recordingsMatchingLength(in.Audio.LengthSeconds, in.Audio.FingerprintHits)
+	for _, recording := range slices.Concat(sameTitleLinks(in.Identity, survivors), survivors) {
+		if !isBoundByID(in.Identity, recording) && !slices.Contains(candidates, recording.MBID) {
+			candidates = append(candidates, recording.MBID)
+		}
+	}
+	return candidates
+}
+
+func isBoundByID(identity IdentityEvidence, recording core.LinkedRecording) bool {
+	return recording.MBID == identity.MBID || slices.Contains(identity.MergedMBIDs, recording.MBID)
+}
+
+func recordingsMatchingLength(audioLength float64, results []core.FingerprintHit) []core.LinkedRecording {
+	var survivors []core.LinkedRecording
+	for _, result := range results {
+		for _, recording := range result.Recordings {
+			if recording.MBID != "" && linkLengthAgrees(audioLength, recording.Duration.Seconds()) {
+				survivors = append(survivors, recording)
+			}
+		}
+	}
+	return survivors
+}
+
+func linkLengthAgrees(audioLength, linkLength float64) bool {
+	isLengthUnknown := linkLength <= 0 || audioLength <= 0
+	return isLengthUnknown || sameRecordingSeconds(audioLength, linkLength)
+}
+
+func sameTitleLinks(identity IdentityEvidence, survivors []core.LinkedRecording) []core.LinkedRecording {
+	return slices.DeleteFunc(slices.Clone(survivors), func(recording core.LinkedRecording) bool {
+		return music.NormalizeForMatch(recording.Title) != music.NormalizeForMatch(identity.Title) ||
+			!sharesArtist(identity.Artist, recording.Artists)
+	})
+}
+
+func (a AudioEvidence) cannotVerifyVersionOf(recording core.LinkedRecording) bool {
+	_, found := a.RecordingFacts[recording.MBID]
+	return a.RequireVersionFacts && !found
+}
+
+func (a AudioEvidence) isDuplicate(identity IdentityEvidence, recording core.LinkedRecording) bool {
+	facts, found := a.RecordingFacts[recording.MBID]
+	isOtherRecordingByISRC := identity.ISRC != "" && (!found || len(facts.ISRCs) != 0)
+	if a.cannotVerifyVersionOf(recording) || isOtherRecordingByISRC {
+		return false
+	}
+	title := recording.Title
+	if found {
+		title = titleWithDisambiguation(facts)
+	}
+	return music.ParseTags(title).Equal(music.ParseTags(identity.Title))
+}
+
+func titleWithDisambiguation(facts core.RecordingFacts) string {
+	if facts.Disambiguation == "" {
+		return facts.Title
+	}
+	return facts.Title + " (" + facts.Disambiguation + ")"
+}
+
+func mostTitlesDiffer(identity IdentityEvidence, survivors []core.LinkedRecording) bool {
+	titles := make(map[string]bool)
+	for _, recording := range survivors {
+		if title := music.NormalizeForMatch(recording.Title); title != "" {
+			titles[title] = true
+		}
+	}
+	differing := len(titles)
+	if titles[music.NormalizeForMatch(identity.Title)] {
+		differing--
+	}
+	return differing*2 > len(titles)
+}
+
+func sharesArtist(artist string, credits []string) bool {
+	wanted := music.NormalizeForMatch(artist)
+	return wanted != "" && slices.ContainsFunc(credits, func(credit string) bool {
+		credited := music.NormalizeForMatch(credit)
+		return credited != "" && (strings.Contains(wanted, credited) || strings.Contains(credited, wanted))
+	})
+}
+
+func (ev *evidence) judgePreview(preview *PreviewEvidence, cuts Cuts) {
+	if preview == nil {
+		ev.note("preview: none to compare")
+		return
+	}
+	if preview.OverlapSeconds < cuts.MinOverlapSecs {
+		ev.note(fmt.Sprintf("preview: overlap %.0fs is under the %.0fs needed", preview.OverlapSeconds, cuts.MinOverlapSecs))
+		return
+	}
+	rate := preview.BitErrorRate
+	switch {
+	case rate <= cuts.ProvenMax:
+		ev.preview = previewProven
+	case rate <= cuts.LikelyMax:
+		ev.preview = previewLikely
+	case rate >= cuts.AbsentMin:
+		ev.preview = previewAbsent
+	}
+	ev.note(fmt.Sprintf("preview: bit error rate %.2f", rate))
+}
+
+func (ev *evidence) judgeTags(in VerdictInput) {
+	if in.CandidateTitle == "" {
+		return
+	}
+	identity, candidate := music.ParseTags(in.Identity.Title), music.ParseTags(in.CandidateTitle)
+	ev.tagsDiffer = !identity.Equal(candidate)
+	if ev.tagsDiffer {
+		ev.note(fmt.Sprintf("version tags differ: bound %+v, candidate %+v", identity, candidate))
+	}
+}
+
+func (ev *evidence) judgeLength(in VerdictInput) {
+	measured := in.Audio.LengthSeconds
+	var known []float64
+	for _, catalog := range in.Identity.CatalogSeconds {
+		if catalog > 0 {
+			known = append(known, catalog)
+		}
+	}
+	if measured <= 0 || len(known) == 0 {
+		return
+	}
+	ev.lengthFits = slices.ContainsFunc(known, func(catalog float64) bool { return sameRecordingSeconds(catalog, measured) })
+	ev.lengthOutside = !ev.lengthFits
+	if ev.lengthOutside {
+		ev.note(fmt.Sprintf("length %.0fs is outside every catalog length %v", measured, known))
+	}
+}

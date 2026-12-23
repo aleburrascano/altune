@@ -2,7 +2,6 @@ package wiring
 
 import (
 	"altune/api/download/internal/adapters/chromaprint"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/ffmpegtag"
 	"altune/api/download/internal/adapters/handler"
 	"altune/api/download/internal/adapters/id3"
@@ -309,9 +308,9 @@ func innerTubeClient(ctx context.Context, d SourceDeps) (*http.Client, error) {
 
 func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 	cfg, transport := d.Settings, d.Transport
-	searcher := ytDlpClient(cfg, d.Now, d.Sleep)
-	tiers := ports.SourceOrder{DownloaderInstalled: searcher.Available(), SignIn: searcher}
-	probes := sourceProbes{ytDlp: searcher, ytDlpAvailable: tiers.DownloaderInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
+	ytDlp := ytDlpClient(cfg, d.Now, d.Sleep)
+	tiers := ports.SourceOrder{DownloaderInstalled: ytDlp.Available(), SignIn: ytDlp}
+	probes := sourceProbes{ytDlp: ytDlp, ytDlpAvailable: tiers.DownloaderInstalled, ytMusicEnabled: cfg.YtMusicEnabled, ytDlpEnabled: cfg.YtDLPEnabled}
 	switch {
 	case cfg.YtMusicEnabled:
 		innerTube, err := innerTubeClient(ctx, d)
@@ -323,20 +322,20 @@ func LiveSources(ctx context.Context, d SourceDeps) (ports.SourceOrder, error) {
 			return ports.SourceOrder{}, fmt.Errorf("enable audio sources: build the ytmusic search client: %w", err)
 		}
 		probes.innerTube = songs
-		tiers.First = append(tiers.First, ytmsearch.NewSource(songs, searcher), youtubemusic.NewSource(searcher, songs))
+		tiers.First = append(tiers.First, ytmsearch.NewSource(songs, ytDlp), youtubemusic.NewSource(ytDlp, songs))
 	default:
 		slog.InfoContext(ctx, "acquisition: ytmusic source disabled via YTMUSIC_ENABLED")
 	}
 	switch {
 	case cfg.YtDLPEnabled:
-		source := ytdlp.NewSource(searcher)
+		source := ytdlp.NewSource(ytDlp)
 		tiers.Fallback = append(tiers.Fallback, source)
 		tiers.Previewing = append(tiers.Previewing, source)
 	default:
 		slog.InfoContext(ctx, "acquisition: yt-dlp source disabled via YTDLP_ENABLED")
 	}
 	if len(tiers.All()) > 0 {
-		tiers.First = append([]ports.AudioSource{savedlink.MustNewSource(searcher, savedlink.NewHTTPPageReader(transport, cfg.AcquisitionFileHostPageTimeout))}, tiers.First...)
+		tiers.First = append([]ports.AudioSource{savedlink.MustNewSource(ytDlp, savedlink.NewHTTPPageReader(transport, cfg.AcquisitionFileHostPageTimeout))}, tiers.First...)
 	}
 	tiers.Checks = sourceChecks(probes)
 	return tiers, nil
@@ -397,7 +396,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
-	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades, evidence.NewCodec())
+	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades)
 	if err != nil {
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}
@@ -425,7 +424,6 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 			StoredAudio:   storedAudio,
 			Orphans:       d.Orphans,
 			Skips:         skips,
-			Evidence:      evidence.NewCodec(),
 			SourceKeys:    sourcekey.Keyer{},
 			Events:        d.Events,
 			DownloadLimit: pipeline.MustLimitedTo(cfg.AcquisitionDownloadConcurrency),
@@ -468,7 +466,13 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	}
 	m.downloads = scheduler
 	m.requeue = jobs.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
+	running, err := jobs.NewRunningDownloads(d.Database.RunningJobs(), d.Library, scheduler)
+	if err != nil {
+		scheduler.Shutdown(ctx)
+		return nil, fmt.Errorf("build the list of running downloads: %w", err)
+	}
 	m.routes = handler.NewRoutes(
+		handler.NewRunningDownloadsHandler(running),
 		handler.NewRetryHandler(ledger, scheduler, jobs.NewRetryAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		d.Now,
@@ -550,7 +554,6 @@ func upgradeLane(d Deps, ledger ports.LibraryTracks, svc *pipeline.AcquireTrackA
 			Ledger:   ledger,
 			Replacer: pipeline.NewReplaceService(svc),
 			Store:    store,
-			Evidence: evidence.NewCodec(),
 			InPlace:  inPlace,
 			Timeout:  d.NewTimeout,
 		},

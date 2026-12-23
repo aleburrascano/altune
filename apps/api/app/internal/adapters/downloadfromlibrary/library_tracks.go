@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/redact"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -19,11 +20,13 @@ const maxAttempts = 5
 
 type TrackStore interface {
 	GetByID(ctx context.Context, id library.TrackId, userId ids.UserId) (*library.Track, error)
+	ListByIDs(ctx context.Context, userId ids.UserId, trackIDs []library.TrackId) ([]*library.Track, error)
 	Update(ctx context.Context, track *library.Track, expectedVersion int) error
 	UpdateFenced(ctx context.Context, track *library.Track, guard library.WriteGuard, alongside database.TxWork) error
 	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID library.TrackId) (bool, error)
 	Requeue(ctx context.Context, id library.TrackId) error
 	RequeueStep(trackIDs []library.TrackId) database.TxWork
+	RefuseAcquisition(ctx context.Context, id library.TrackId, userId ids.UserId, fence int) error
 }
 
 type EventStager interface {
@@ -93,12 +96,24 @@ func (l *LibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.User
 	return snapshotOf(track), nil
 }
 
+func (l *LibraryTracks) NamesOf(ctx context.Context, userID ids.UserId, trackIDs []ids.TrackId) (map[ids.TrackId]download.TrackName, error) {
+	tracks, err := l.store.ListByIDs(ctx, userID, trackIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list by ids: %w", err)
+	}
+	names := make(map[ids.TrackId]download.TrackName, len(tracks))
+	for _, track := range tracks {
+		names[track.ID()] = download.TrackName{Title: track.Title(), Artist: track.Artist()}
+	}
+	return names, nil
+}
+
 func snapshotOf(track *library.Track) *download.TrackSnapshot {
 	snapshot := catalogFactsOf(track)
 	snapshot.AudioRef = textAs[download.AudioRef](track.AudioRef())
 	snapshot.AudioSourceURL = track.AudioSourceURL()
 	snapshot.StoredDuration = track.Duration()
-	snapshot.Evidence = track.AcquisitionEvidence()
+	snapshot.Evidence = download.ReadEvidence(track.AcquisitionEvidence())
 	snapshot.Status = track.DownloadStatus()
 	snapshot.Streamable = track.IsStreamable()
 	snapshot.Version = track.Version()
@@ -150,15 +165,31 @@ func (l *LibraryTracks) Complete(ctx context.Context, claim download.TrackClaim,
 }
 
 func (l *LibraryTracks) EvidenceAccepted(c download.Completion) bool {
-	return c.Evidence != nil && (&library.Track{}).SetAcquisitionConfidence(c.Confidence, c.Evidence) == nil
+	stored, err := storedEvidenceOf(c.Evidence)
+	return err == nil && stored != nil && (&library.Track{}).SetAcquisitionConfidence(c.Confidence, stored) == nil
+}
+
+func storedEvidenceOf(evidence *download.AcquisitionEvidence) (json.RawMessage, error) {
+	if evidence == nil {
+		return nil, nil
+	}
+	stored, err := download.WriteEvidence(*evidence)
+	if err != nil {
+		return nil, fmt.Errorf("store the acquisition evidence: %w", err)
+	}
+	return stored, nil
 }
 
 func (l *LibraryTracks) complete(ctx context.Context, track *library.Track, c download.Completion) error {
+	evidence, err := storedEvidenceOf(c.Evidence)
+	if err != nil {
+		return err
+	}
 	if err := settleAudio(track, c, l.source); err != nil {
 		return err
 	}
 	track.SetDuration(c.Duration)
-	recordMetadata(ctx, track, c)
+	recordMetadata(ctx, track, c, evidence)
 	if err := relabel(ctx, track, c.Relabel, l.now); err != nil {
 		return err
 	}
@@ -216,15 +247,15 @@ func settleAudio(track *library.Track, c download.Completion, source ids.Source)
 	return nil
 }
 
-func recordMetadata(ctx context.Context, track *library.Track, c download.Completion) {
+func recordMetadata(ctx context.Context, track *library.Track, c download.Completion, evidence json.RawMessage) {
 	track.SetDownloadProvenance(c.Provenance)
 	if c.SourceURL != "" {
 		track.SetAudioSource(c.SourceURL)
 	}
-	if c.Evidence == nil {
+	if evidence == nil {
 		return
 	}
-	if err := track.SetAcquisitionConfidence(c.Confidence, c.Evidence); err != nil {
+	if err := track.SetAcquisitionConfidence(c.Confidence, evidence); err != nil {
 		slog.WarnContext(ctx, "acquisition.confidence_rejected",
 			logging.KeyTrackID, track.ID().String(), "confidence", c.Confidence, logging.KeyError, redact.LogError(err))
 	}
@@ -234,6 +265,10 @@ func (l *LibraryTracks) Fail(ctx context.Context, claim download.TrackClaim, rea
 	return l.loadAndUpdate(ctx, claim, database.NoTxWork, func(track *library.Track) error {
 		return track.FailAcquisition(reason)
 	})
+}
+
+func (l *LibraryTracks) Refuse(ctx context.Context, claim download.TrackClaim) error {
+	return writeOutcome(l.store.RefuseAcquisition(ctx, claim.TrackID, claim.UserID, libraryFence(claim.Number)))
 }
 
 func (l *LibraryTracks) RevertAt(ctx context.Context, snapshot download.TrackSnapshot) error {

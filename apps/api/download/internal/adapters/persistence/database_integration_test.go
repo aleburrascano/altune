@@ -107,6 +107,24 @@ func TestDatabase_AValueThatBreaksACheckIsRefusedByNameAndKeepsTheDriverErrorIns
 	}
 }
 
+func TestDatabase_ANegativeFaultStreakIsRefusedByItsCheck(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	ctx := t.Context()
+	track := insertFailedTrack(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO download_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
+		t.Fatalf("insert the job row: %v", err)
+	}
+
+	_, err := pool.Exec(ctx, `UPDATE download_jobs SET fault_streak = -1 WHERE track_id = $1`, track.ID.UUID())
+
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" || pgErr.ConstraintName != "download_jobs_fault_streak_check" {
+		t.Errorf("UPDATE fault_streak = -1: %v, want a check violation of download_jobs_fault_streak_check", err)
+	}
+}
+
 type ruleBreakingRequeuer struct{ tracksRequeuer }
 
 func (ruleBreakingRequeuer) RequeueStep([]ids.TrackId) database.Step {

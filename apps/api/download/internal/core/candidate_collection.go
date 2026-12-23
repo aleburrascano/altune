@@ -83,3 +83,23 @@ func (f *searchErrors) note(err error) {
 func degraded(err error) error {
 	return fmt.Errorf("%w: %w", ErrSearchDegraded, err)
 }
+
+func StampSource(name SourceName, candidates []AudioCandidate) []AudioCandidate {
+	out := make([]AudioCandidate, 0, len(candidates))
+	for _, c := range candidates {
+		c.Source = name
+		out = append(out, c)
+	}
+	return out
+}
+
+func SkipsFallback(firstTier [][]AudioCandidate) bool {
+	for _, found := range firstTier {
+		for _, c := range found {
+			if c.IsResolved() {
+				return true
+			}
+		}
+	}
+	return false
+}

@@ -10,8 +10,12 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
+	"altune/api/shared/timingtest"
+	"context"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -44,21 +48,6 @@ func TestExecuteReplace_LogsCarryTheUserTheAcquisitionIsFor(t *testing.T) {
 	}
 }
 
-func TestAcquireTrackAudioService_Execute_TrackNotFound(t *testing.T) {
-	ledger := memory.NewLedger()
-	searcher := &downloadtest.FakeAudioSearcher{}
-	store := newFakeAudioStore()
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(searcher), AudioStore: store})
-
-	userId := ids.NewUserId(ids.Real())
-	trackId := ids.NewTrackId()
-
-	err := svc.Execute(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId})
-	if err != nil {
-		t.Fatalf("expected nil for track-not-found (silent no-op), got %v", err)
-	}
-}
-
 func TestExecute_PublishesStartedEvent(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"})
@@ -81,14 +70,12 @@ func TestExecute_PublishesStartedEvent(t *testing.T) {
 }
 
 func TestExecute_ExcludesTheUsersRejectedSources(t *testing.T) {
-	missingFile := readyWith("lucki/watch-my-back/over.mp3")
 	tests := []struct {
 		name   string
 		settle func(*ledgerTrack)
 	}{
 		{"first acquisition", func(*ledgerTrack) {}},
 		{"retry after a failure", func(track *ledgerTrack) { makeFailed(track, "no match") }},
-		{"reacquire of a missing file", missingFile},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -138,8 +125,13 @@ func executeAfterOwnTimeBudget(t *testing.T, attempt int) (ledgerTrack, *downloa
 	manual.BlockUntil(t, 1)
 	manual.Advance(pipeline.AcquireTimeout)
 
-	execErr := <-done
-	return storedTrack(t, ledger, track), pub, execErr
+	select {
+	case execErr := <-done:
+		return storedTrack(t, ledger, track), pub, execErr
+	case <-timingtest.After(runLimit):
+		t.Fatalf("Execute never ended within %s of its spent budget", runLimit)
+		return ledgerTrack{}, nil, nil
+	}
 }
 
 func TestExecute_AnExpiredOwnTimeBudgetIsRetried(t *testing.T) {
@@ -223,5 +215,29 @@ func TestExecute_TheSourceIsAskedWithTheCatalogFacts(t *testing.T) {
 	}
 	if req.CatalogExplicit == nil || !*req.CatalogExplicit {
 		t.Errorf("request CatalogExplicit = %v, want true", req.CatalogExplicit)
+	}
+}
+
+func TestExecuteAndReplace_ATrackDeletedBeforeTheRunReadsItEndsAsALostLeaseAndPublishesNothing(t *testing.T) {
+	runs := map[string]func(*downloadtest.AcquisitionServices, context.Context, core.AcquisitionJob) error{
+		"acquire": (*downloadtest.AcquisitionServices).Execute,
+		"replace": (*downloadtest.AcquisitionServices).ExecuteReplace,
+	}
+	for kind, run := range runs {
+		t.Run(kind, func(t *testing.T) {
+			logs := logging.CaptureText(t, slog.LevelInfo)
+			published, searcher := downloadtest.NewRecordingPublisher(), &downloadtest.FakeAudioSearcher{}
+			svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: fakeRegistry(searcher), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
+			gone := ids.NewTrackId()
+
+			err := run(svc, t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: gone})
+
+			if !errors.Is(err, core.ErrLeaseLost) || searcher.Searched || len(published.ByType) != 0 {
+				t.Errorf("run = %v after %d searches and events %v, want ErrLeaseLost and nothing done for a deleted track", err, len(searcher.Requests), published.ByType)
+			}
+			if logged := logs.String(); strings.Contains(logged, "level=WARN") || !strings.Contains(logged, "level=INFO msg=acquire_track_not_found track_id="+gone.String()) {
+				t.Errorf("logged %q, want the missing track at info: the job's end warns once for it", logged)
+			}
+		})
 	}
 }

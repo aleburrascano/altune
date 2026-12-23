@@ -106,26 +106,54 @@ func (t *audioState) AcquisitionEvidence() json.RawMessage {
 	return slices.Clone(t.evidenceJSON)
 }
 
-func (t *audioState) MarkFailed(reason string) error {
+type AcquisitionFailure struct {
+	Status               DownloadStatus
+	FailureReason        *string
+	AudioRef             *string
+	AcquisitionStartedAt *time.Time
+}
+
+func MarkFailed(from DownloadStatus, reason string) (AcquisitionFailure, error) {
 	if reason == "" {
-		return errors.New("failure_reason required for failed status")
+		return AcquisitionFailure{}, errors.New("failure_reason required for failed status")
 	}
-	next, err := Transition(t.downloadStatus, EventMarkFailed)
+	next, err := Transition(from, EventMarkFailed)
+	if err != nil {
+		return AcquisitionFailure{}, err
+	}
+	return AcquisitionFailure{Status: next, FailureReason: &reason}, nil
+}
+
+func FailAcquisition(from DownloadStatus, reason string) (AcquisitionFailure, error) {
+	if _, err := Transition(from, EventFailPending); err != nil {
+		return AcquisitionFailure{}, err
+	}
+	return MarkFailed(from, reason)
+}
+
+func (t *audioState) apply(failure AcquisitionFailure) {
+	t.downloadStatus = failure.Status
+	t.failureReason = failure.FailureReason
+	t.audioRef = failure.AudioRef
+	t.acquisitionStartedAt = failure.AcquisitionStartedAt
+}
+
+func (t *audioState) MarkFailed(reason string) error {
+	failure, err := MarkFailed(t.downloadStatus, reason)
 	if err != nil {
 		return err
 	}
-	t.downloadStatus = next
-	t.failureReason = &reason
-	t.audioRef = nil
-	t.acquisitionStartedAt = nil
+	t.apply(failure)
 	return nil
 }
 
 func (t *audioState) FailAcquisition(reason string) error {
-	if _, err := Transition(t.downloadStatus, EventFailPending); err != nil {
+	failure, err := FailAcquisition(t.downloadStatus, reason)
+	if err != nil {
 		return err
 	}
-	return t.MarkFailed(reason)
+	t.apply(failure)
+	return nil
 }
 
 func (t *audioState) RevertToPending(wallClock clock.Func) error {

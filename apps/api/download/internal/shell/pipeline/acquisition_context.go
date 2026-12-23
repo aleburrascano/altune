@@ -2,7 +2,8 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/attempts"
+	"altune/api/download/internal/core/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -40,7 +41,7 @@ type AcquisitionContext struct {
 
 	Replace ReplaceState
 
-	Pass SearchPass
+	Pass core.SearchPass
 
 	PriorRejections []core.PriorRejection
 
@@ -96,28 +97,14 @@ type TrackRef struct {
 }
 
 func (ac *AcquisitionContext) buildEvidence(candidate core.AudioCandidate, verified verificationResult) core.AcquisitionEvidence {
-	_, qualifiers := matching.UnrequestedQualifiers(ac.Track.Title, ac.Track.Artist, candidate.Title)
-	var delta *float64
-	if d, known := ac.durationDelta(candidate, verified.probed); known {
-		delta = &d
-	}
-	return core.AcquisitionEvidence{
-		Verdict:              string(verified.verdict.Kind),
-		FingerprintScore:     verified.verdict.Score,
-		DurationDeltaSeconds: delta,
-		Channel:              matching.ChannelClassOf(ac.Track.Artist, candidate),
-		Qualifiers:           qualifiers,
-		Resolved:             candidate.IsResolved(),
-		SourceTitle:          candidate.Title,
-	}
-}
-
-func (ac *AcquisitionContext) durationDelta(candidate core.AudioCandidate, probed music.TrackLength) (float64, bool) {
-	expected := ac.ExpectedLength()
-	if !probed.Known() || !expected.Known() {
-		return 0, false
-	}
-	return probed.Seconds() - expected.Seconds(), true
+	return attempts.EvidenceOf(attempts.MeasuredFile{
+		TrackTitle:  ac.Track.Title,
+		TrackArtist: ac.Track.Artist,
+		Candidate:   candidate,
+		Verdict:     verified.verdict,
+		Expected:    ac.ExpectedLength(),
+		Probed:      verified.probed,
+	})
 }
 
 func (ac *AcquisitionContext) adopt(ctx context.Context, evidence core.AcquisitionEvidence, confidence float64) {
@@ -198,8 +185,7 @@ func (ac *AcquisitionContext) Snapshot() AcquisitionContext {
 	copied.Candidates = slices.Clone(ac.Candidates)
 	copied.Ranked = slices.Clone(ac.Ranked)
 	copied.Selected = cloned(ac.Selected)
-	copied.Evidence.Qualifiers = slices.Clone(ac.Evidence.Qualifiers)
-	copied.Evidence.DurationDeltaSeconds = cloned(ac.Evidence.DurationDeltaSeconds)
+	copied.Evidence = ac.Evidence.Clone()
 	copied.Rejections = slices.Clone(ac.Rejections)
 	copied.Attempted = slices.Clone(ac.Attempted)
 	copied.Replace.ExcludeKeys = slices.Clone(ac.Replace.ExcludeKeys)
@@ -214,7 +200,7 @@ func (ac *AcquisitionContext) clearCandidates() {
 
 func (ac *AcquisitionContext) retargetTo(label core.TrackLabel) {
 	ac.clearCandidates()
-	ac.Pass = PassAllTiers
+	ac.Pass = core.PassAllTiers
 	ac.Identity = core.ResolvedRecording{}
 	ac.Track.Title, ac.Track.Album, ac.Track.Year = label.Title, label.Album, label.Year
 	ac.Track.ISRC, ac.Track.CatalogMBID, ac.Track.CatalogDuration = label.ISRC, label.MBID, label.Duration

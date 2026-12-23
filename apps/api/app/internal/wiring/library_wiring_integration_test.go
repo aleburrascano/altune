@@ -200,7 +200,7 @@ func countAcquisitionOutcomeRows(t *testing.T, pool *pgxpool.Pool, trackID strin
 	t.Helper()
 	var count int
 	err := pool.QueryRow(t.Context(),
-		`SELECT count(*) FROM download_outcomes WHERE track_id = $1`, trackID).Scan(&count)
+		`SELECT count(*) FROM download_outcomes WHERE track_uuid = $1::uuid`, trackID).Scan(&count)
 	if err != nil {
 		t.Fatalf("count download_outcomes: %v", err)
 	}
@@ -351,7 +351,7 @@ func readUpgradeJobState(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) 
 	var s upgradeJobState
 	err := pool.QueryRow(t.Context(), `
 SELECT j.job_kind, j.available_at IS NOT NULL, j.lease_until IS NOT NULL,
-	j.run_attempts, COALESCE((s.evidence->>'upgrade_tries')::int, 0)
+	j.run_attempts, COALESCE(s.upgrade_tries, 0)
 FROM download_jobs j LEFT JOIN download_upgrade_state s ON s.track_id = j.track_id
 WHERE j.track_id = $1`, trackID.UUID()).Scan(&s.Kind, &s.Queued, &s.Leased, &s.Claims, &s.UpgradeTries)
 	if err != nil {

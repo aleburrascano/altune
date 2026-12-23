@@ -135,7 +135,9 @@ describe('the featuring page', () => {
         library: {
           featuring: () =>
             Promise.reject(
-              new ApiError(BAD_REQUEST, 'bad', undefined, undefined, 'Featuring is not ready'),
+              new ApiError(BAD_REQUEST, 'bad', undefined, undefined, {
+                title: 'Featuring is not ready',
+              }),
             ),
         },
       }),
@@ -153,7 +155,9 @@ describe('the featuring page', () => {
         library: {
           featuring: () =>
             Promise.reject(
-              new ApiError(SERVER_ERROR, 'boom', undefined, undefined, 'Internal Server Error'),
+              new ApiError(SERVER_ERROR, 'boom', undefined, undefined, {
+                title: 'Internal Server Error',
+              }),
             ),
         },
       }),

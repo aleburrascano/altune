@@ -2,8 +2,9 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -16,8 +17,7 @@ import (
 )
 
 const (
-	MaxDownloadAttempts = 8
-	previewSeconds      = 130
+	previewSeconds = 130
 
 	DefaultCandidateTimeout = 3 * time.Minute
 )
@@ -85,22 +85,26 @@ func (s *DownloadStep) Execute(ctx context.Context, ac *AcquisitionContext, _ Af
 }
 
 func (s *DownloadStep) acceptHeld(ctx context.Context, ac *AcquisitionContext, holds *heldAttempts, errs *downloadErrors) (afterDownload, error) {
-	if muxed, ok := holds.takeMuxed(); ok {
+	switch pick := holds.final().Final(s.floor); pick {
+	case attempts.KeepFallback:
+		muxed, _ := holds.takeMuxed()
 		return muxed.keep(ctx, ac), nil
-	}
-	held, ok := holds.take()
-	if !ok {
+	case attempts.NoneAccepted:
 		return afterDownload{}, errs.noneAccepted(ctx)
-	}
-	if held.confidence < s.floor {
+	case attempts.BelowFloor:
+		held, _ := holds.take()
 		removeScratch(ctx, holds.ws, held.tmpDir)
 		return afterDownload{}, fmt.Errorf("best candidate confidence %.2f is below the floor %.2f: %w",
-			held.confidence, s.floor, ErrNoConfidentMatch)
+			held.standing.Confidence, s.floor, ErrNoConfidentMatch)
+	case attempts.KeepBestHold:
+		held, _ := holds.take()
+		held.status = attempts.Accepted
+		downloaded := held.keep(ctx, ac)
+		ac.BestEffort = true
+		return downloaded, nil
+	default:
+		panic(fmt.Sprintf("unknown final pick %d", pick))
 	}
-	held.status = attemptAccepted
-	downloaded := held.keep(ctx, ac)
-	ac.BestEffort = true
-	return downloaded, nil
 }
 
 func (s *DownloadStep) runAttempt(
@@ -109,7 +113,7 @@ func (s *DownloadStep) runAttempt(
 	tmpDir string,
 ) (result attempt) {
 	defer func() {
-		if result.status == attemptRejected {
+		if result.status == attempts.Refused {
 			removeScratch(ctx, s.workspace, tmpDir)
 		}
 	}()
@@ -235,8 +239,8 @@ func (s *DownloadStep) probeDuration(
 		s.recordSkip(core.SkipProbeFailed)
 		return false, music.TrackLength{}, nil
 	}
-	if acceptable, held := judge.Judge(probed); !acceptable {
-		return false, music.TrackLength{}, durationRejection(ctx, t, probed, held)
+	if length := judge.Judge(probed); !length.Fits {
+		return false, music.TrackLength{}, durationRejection(ctx, t, length)
 	}
 	return true, probed, nil
 }

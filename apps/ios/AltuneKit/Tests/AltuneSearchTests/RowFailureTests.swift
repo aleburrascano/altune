@@ -85,7 +85,7 @@ struct RowFailureTests {
                 RetryOutcome.notFailed,
                 "This song is no longer marked as failed, so there is nothing to retry."
             ),
-            (.gone, "This song is no longer in your library. Save it again to get it back."),
+            (.gone, "This song is no longer in your library. Save it again to get it."),
         ]
     )
     func retryNotNeeded(outcome: RetryOutcome, words: String) async {

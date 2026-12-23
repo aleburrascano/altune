@@ -29,7 +29,7 @@ final class OfflineCaptureTests: CaptureTestCase {
             SettingsScreen(
                 email: FixtureAuth.email, signOutMessage: nil,
                 maintenance: services.library.makeMaintenanceModel(),
-                isConfirmingRemoveDownloads: confirmingRemove, onSignOut: {}
+                dialog: confirmingRemove ? .removeDownloads : nil, onSignOut: {}
             )
             .shellChrome()
         }

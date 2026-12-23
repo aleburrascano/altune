@@ -94,8 +94,12 @@ func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if o.failTrack(settleCtx, ac.Job, reason) == failLeaseLost {
+	switch o.failTrack(settleCtx, ac.Job, reason) {
+	case failLeaseLost:
 		return errors.Join(err, core.ErrLeaseLost)
+	case failNotPersisted:
+		return fmt.Errorf("%w: %w: %w", ErrAcquisitionRetryable, ErrLibraryUnavailable, err)
+	case failPersisted, failAlreadySettled:
 	}
 	o.events.Publish(settleCtx, userId, events.TrackAcquisitionFailed{
 		TrackID: trackId.String(),
@@ -133,10 +137,6 @@ func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, track
 	})
 }
 
-func (o outcomeReporter) markFailed(ctx context.Context, job core.AcquisitionJob, reason string) bool {
-	return o.failTrack(ctx, job, reason) == failPersisted
-}
-
 type failResult int
 
 const (
@@ -147,8 +147,10 @@ const (
 )
 
 func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob, reason string) failResult {
-	trackId := job.TrackID
-	err := o.ledger.Fail(ctx, job.TrackClaim(), reason)
+	return failResultOf(ctx, job.TrackID, o.ledger.Fail(ctx, job.TrackClaim(), reason))
+}
+
+func failResultOf(ctx context.Context, trackId ids.TrackId, err error) failResult {
 	switch {
 	case err == nil:
 		return failPersisted
@@ -169,14 +171,21 @@ func (o outcomeReporter) failTrack(ctx context.Context, job core.AcquisitionJob,
 	return failNotPersisted
 }
 
-func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJob) {
+func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJob) error {
 	settleCtx, cancel := settleContext(ctx, o.timeout)
 	defer cancel()
-	if !o.markFailed(settleCtx, job, string(music.FailureAcquisitionRefused)) {
-		return
+	switch failResultOf(settleCtx, job.TrackID, o.ledger.Refuse(settleCtx, job.TrackClaim())) {
+	case failNotPersisted:
+		return fmt.Errorf("%w: %w: the refusal was not written", ErrAcquisitionRetryable, ErrLibraryUnavailable)
+	case failLeaseLost:
+		return fmt.Errorf("the refusal found the track claimed again or deleted: %w", core.ErrLeaseLost)
+	case failAlreadySettled:
+		return ErrNothingToRefuse
+	case failPersisted:
 	}
 	o.events.Publish(settleCtx, job.UserID, events.TrackAcquisitionFailed{
 		TrackID: job.TrackID.String(),
 		Reason:  string(music.FailureAcquisitionRefused),
 	})
+	return nil
 }

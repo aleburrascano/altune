@@ -14,6 +14,7 @@ const HOMES = {
   http: ['src/shared/apiClient/adapters/http.ts'],
   console: ['src/shared/log/shell/log.ts'],
   webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
+  retry: ['src/features/download/adapters/http/acquisitionHttp.ts'],
   credentials: ['src/shared/apiClient/adapters/http/apiClient.ts'],
 };
 const elsewhere = 'apps/web/src/features/library/view/Screen.tsx';
@@ -27,11 +28,16 @@ const clock = [{ messageId: 'clock' }];
 const http = [{ messageId: 'http' }];
 const consoleUse = [{ messageId: 'console' }];
 const webStorage = [{ messageId: 'webStorage' }];
+const retry = [{ messageId: 'retry' }];
 const credentials = [{ messageId: 'credentials' }];
 
 ruleTester.run('one-home-per-effect', rule, {
   valid: [
     { code: 'const at = wallNow();', ...outside },
+    { code: "route('/v1/tracks/{trackId}/retry', { trackId });", ...inHome('retry') },
+    { code: "route('/v1/tracks/{trackId}/reacquire', { trackId });", ...outside },
+    { code: "const label = 'retry';", ...outside },
+    { code: "interface Paths { '/v1/tracks/{trackId}/retry': string }", ...outside },
     { code: 'const d = new Date(1000);', ...outside },
     { code: 'const d = new Date(value);', ...outside },
     { code: 'const Date = { now: () => 1 }; Date.now();', ...outside },
@@ -95,6 +101,14 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const localStorage = 1; export { localStorage };', ...outside },
   ],
   invalid: [
+    {
+      code: "route('/v1/tracks/{trackId}/retry', { trackId });",
+      ...outside,
+      errors: retry,
+    },
+    { code: "const path = '/v1/tracks/' + id + '/retry';", ...outside, errors: retry },
+    { code: 'const path = `/v1/tracks/${id}/retry`;', ...outside, errors: retry },
+    { code: "const path = '/v1/tracks/' + id + '/retry?x=1';", ...outside, errors: retry },
     { code: 'const at = Date.now();', ...outside, errors: clock },
     { code: 'const at = new Date();', ...outside, errors: clock },
     { code: 'const stamp = new Date().toISOString();', ...outside, errors: clock },

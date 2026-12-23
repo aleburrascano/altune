@@ -3,7 +3,6 @@ package memory
 import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
-	"encoding/json"
 )
 
 type Library struct {
@@ -17,5 +16,5 @@ func NewLibrary(tracks ...LedgerTrack) *Library {
 }
 
 func (*Library) EvidenceAccepted(c core.Completion) bool {
-	return c.Evidence != nil && json.Valid(c.Evidence) && c.Confidence >= 0 && c.Confidence <= 1
+	return acceptsEvidence(c)
 }

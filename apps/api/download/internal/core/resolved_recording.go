@@ -23,6 +23,14 @@ func (r ResolvedRecording) IsZero() bool {
 	return r.ISRC == "" && r.MBID == "" && !r.Duration.Known() && len(r.Sources) == 0
 }
 
+func (r ResolvedRecording) PinnedTo(pin MBID) ResolvedRecording {
+	if pin == "" || r.MBID != "" {
+		return r
+	}
+	r.MBID = pin
+	return r
+}
+
 func (r ResolvedRecording) SourceFor(provider RecordingProvider) (ProviderRef, bool) {
 	for _, s := range r.Sources {
 		if s.Provider == provider {

@@ -1,11 +1,11 @@
 import AltuneDownload
+import AltuneIcons
 import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
 
 struct DownloadsSheet: View {
     let service: DownloadsService
-    var shownRefusals: [String: String] = [:]
 
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
@@ -33,18 +33,27 @@ struct DownloadsSheet: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(items, id: \.trackID) { entry in
-                        DownloadRow(
-                            entry: entry, service: service,
-                            refusal: shownRefusals[entry.trackID])
+                        DownloadRow(entry: entry, service: service)
                     }
                 }
             }
-            ActionButton(Strings.Download.List.Close.action, action: .acquisitionListClose) {
-                dismiss()
+            HStack(spacing: Tokens.Spacing.md) {
+                if service.store.state.lifecycle.canClearFailed {
+                    ActionButton(
+                        Strings.Download.List.ClearFailed.action,
+                        action: .acquisitionListClearFailed
+                    ) {
+                        service.clearFailed()
+                    }
+                    .accessibilityIdentifier("downloads-clear-failed")
+                }
+                ActionButton(Strings.Download.List.Close.action, action: .acquisitionListClose) {
+                    dismiss()
+                }
+                .accessibilityIdentifier("downloads-close")
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("downloads-close")
         }
         .padding(.horizontal, Tokens.Spacing.lg)
         .padding(.top, Tokens.Spacing.xl)
@@ -63,13 +72,6 @@ private struct DownloadRow: View {
     @Environment(\.palette) private var palette
     @Environment(\.acquisitions) private var acquisitions
     @State private var isRetrying = false
-    @State private var refusal: String?
-
-    init(entry: DownloadEntry, service: DownloadsService, refusal: String?) {
-        self.entry = entry
-        self.service = service
-        _refusal = State(initialValue: refusal)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
@@ -91,9 +93,20 @@ private struct DownloadRow: View {
                         .foregroundStyle(phaseColor)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if entry.phase == .failed { retryButton }
+                if entry.phase.isFailed {
+                    HStack(spacing: Tokens.Spacing.xs) {
+                        if entry.offersRetry { retryButton }
+                        IconButton(
+                            name: .acquisitionTrackDismiss, icon: Icon.dismiss,
+                            label: dismissLabel
+                        ) {
+                            service.dismiss(trackID: entry.trackID)
+                        }
+                        .accessibilityIdentifier("dismiss-button")
+                    }
+                }
             }
-            if let refusal {
+            if let refusal = entry.refusal?.message {
                 Text(refusal)
                     .textStyle(.caption)
                     .foregroundStyle(palette.danger)
@@ -112,8 +125,13 @@ private struct DownloadRow: View {
         return Strings.Download.Retry.label(title: title)
     }
 
+    private var dismissLabel: String {
+        guard let title = entry.title else { return Strings.Download.Dismiss.Untitled.label }
+        return Strings.Download.Dismiss.label(title: title)
+    }
+
     private var phaseColor: Color {
-        entry.phase == .failed ? palette.danger : palette.accentText
+        entry.phase.isFailed ? palette.danger : palette.accentText
     }
 
     private var retryButton: some View {
@@ -139,11 +157,9 @@ private struct DownloadRow: View {
     private func retry() {
         guard !isRetrying else { return }
         isRetrying = true
-        refusal = nil
         Task {
-            let outcome = await service.retry(trackID: entry.trackID)
+            _ = await service.retry(trackID: entry.trackID)
             isRetrying = false
-            if case .refused(let reason) = outcome { refusal = reason.message }
         }
     }
 }

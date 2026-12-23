@@ -91,6 +91,12 @@ struct EntryShape: Decodable {
     }
 }
 
+extension DownloadEntry {
+    var withoutRefusal: DownloadEntry {
+        DownloadEntry(trackID: trackID, phase: phase, title: title, artist: artist)
+    }
+}
+
 struct StateShape: Decodable {
     let entries: [String: EntryShape]
     let statuses: [String: String]
@@ -122,8 +128,11 @@ struct EventShape: Decodable {
         case "failed": return .failed(trackID: id)
         case "replaceFailed": return .replaceFailed(trackID: id)
         case "deleted": return .deleted(trackID: id)
+        case "retrySent": return .retrySent(trackID: id)
         case "retried": return .retried(trackID: id)
-        case "retryRefused": return .retryRefused(trackID: id)
+        case "retryRefused": return .retryRefused(trackID: id, refusal: .unknown)
+        case "dismissed": return .dismissed(trackID: id)
+        case "failedCleared": return .failedCleared
         case "timer": return .timer(trackID: id, kind: timer == "dwell" ? .dwell : .hold)
         case "signedOut": return .signedOut
         default: preconditionFailure("unknown event type \(type) in a shared case")
@@ -169,6 +178,9 @@ struct LifecycleCase: Decodable {
         let statusCount: Int?
         let statusesInclude: [String: String]?
         let statusesAbsent: [String]?
+        let entryCount: Int?
+        let entriesInclude: [String: String]?
+        let entriesAbsent: [String]?
     }
 
     let name: String
@@ -176,6 +188,31 @@ struct LifecycleCase: Decodable {
     let events: [EventShape]?
     let generate: GenerateShape?
     let expect: Expect
+}
+
+struct RefusalCase: Decodable {
+    let name: String
+    let refusal: String
+    let events: [EventShape]
+    let offersRetry: Bool
+
+    var parsedRefusal: RetryRefusal {
+        switch refusal {
+        case "already-running": return .alreadyRunning
+        case "not-failed": return .notFailed
+        case "cooling-down": return .coolingDown
+        case "rate-limited": return .rateLimited
+        case "paused": return .paused
+        case "unavailable": return .unavailable
+        case "not-found": return .notFound
+        case "signed-out": return .signedOut
+        case "offline": return .offline
+        case "timeout": return .timeout
+        case "server": return .server
+        case "unknown": return .unknown
+        default: preconditionFailure("unknown refusal \(refusal) in a shared case")
+        }
+    }
 }
 
 struct BarCase: Decodable {

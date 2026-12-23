@@ -3,7 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/music"
 	"errors"

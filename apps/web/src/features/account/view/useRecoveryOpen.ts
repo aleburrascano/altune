@@ -1,4 +1,5 @@
 import { isRecoveryOpen, recoveryRemainingMs } from '@features/account/core/recoveryWindow';
+import { startLifetime } from '@shared/lifetime';
 import { wallNow } from '@shared/timing';
 import { useEffect, useState } from 'react';
 
@@ -7,12 +8,11 @@ export function useRecoveryOpen(state: unknown): boolean {
   const remaining = recoveryRemainingMs(state, now);
   useEffect(() => {
     if (remaining <= 0) return;
-    const timer = setTimeout(() => {
+    const life = startLifetime<'close'>();
+    life.after('close', remaining, () => {
       setNow(wallNow());
-    }, remaining);
-    return () => {
-      clearTimeout(timer);
-    };
+    });
+    return life.end;
   }, [remaining]);
   return isRecoveryOpen(state, now);
 }

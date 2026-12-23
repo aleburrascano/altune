@@ -4,6 +4,7 @@ import {
   portsWith,
   renderLibrary,
 } from '@features/library/__tests__/libraryHarness';
+import type { RetryAnswer } from '@features/library/ports/libraryPorts';
 import { NetworkFailure } from '@shared/failure';
 import { deferred } from '@testing/fakeAuthSource';
 import { trackOf, trackPageOf } from '@testing/libraryFakes';
@@ -188,5 +189,106 @@ describe('setting a track number', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(calls).toBe(ATTEMPTS);
+  });
+});
+
+describe('a retry that is refused', () => {
+  it('says which song could not be retried and why, and lets the person try again', async () => {
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () =>
+            Promise.resolve(trackPageOf([trackOf({ title: 'Broken', status: 'failed' })])),
+        },
+        downloads: {
+          retry: () =>
+            Promise.resolve({
+              kind: 'refused',
+              why: 'Downloads are paused right now.',
+              isGone: false,
+            }),
+        },
+      }),
+      TRACKS,
+    );
+
+    await chooseRowAction(user, 'Broken', 'Retry download');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Broken: Downloads are paused right now.',
+    );
+    await openRowMenu(user, 'Broken');
+    expect(screen.getByRole('button', { name: 'Retry download' })).toBeEnabled();
+  });
+
+  it('stays on the page when another song is retried before the answer came, until its own next retry', async () => {
+    const answers = {
+      a: deferred<RetryAnswer>(),
+      b: deferred<RetryAnswer>(),
+      again: deferred<RetryAnswer>(),
+    };
+    const taps: string[] = [];
+    const songs = [
+      trackOf({ id: 'a', title: 'Alpha', status: 'failed' }),
+      trackOf({ id: 'b', title: 'Beta', status: 'failed' }),
+    ];
+    const user = renderLibrary(
+      portsWith({
+        library: { tracks: () => Promise.resolve(trackPageOf(songs)) },
+        downloads: {
+          retry: (trackId) => {
+            const isAgain = taps.includes(trackId);
+            taps.push(trackId);
+            if (isAgain) return answers.again.promise;
+            return trackId === 'a' ? answers.a.promise : answers.b.promise;
+          },
+        },
+      }),
+      TRACKS,
+    );
+    await chooseRowAction(user, 'Alpha', 'Retry download');
+    await chooseRowAction(user, 'Beta', 'Retry download');
+
+    answers.a.resolve({ kind: 'refused', why: 'Paused.', isGone: false });
+    expect(await screen.findByText('Alpha: Paused.')).toBeInTheDocument();
+    answers.b.resolve({ kind: 'refused', why: 'Too many retries.', isGone: false });
+    expect(await screen.findByText('Beta: Too many retries.')).toBeInTheDocument();
+    expect(screen.getByText('Alpha: Paused.')).toBeInTheDocument();
+
+    await chooseRowAction(user, 'Alpha', 'Retry download');
+
+    await waitFor(() => {
+      expect(screen.queryByText('Alpha: Paused.')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Beta: Too many retries.')).toBeInTheDocument();
+    expect(taps).toEqual(['a', 'b', 'a']);
+  });
+
+  it('takes Retry away from a song that is no longer in the library, before the list is read again too', async () => {
+    const why = 'This song is no longer in your library. Save it again to get it.';
+    const nextRead = deferred<ReturnType<typeof trackPageOf>>();
+    const reads = [
+      Promise.resolve(trackPageOf([trackOf({ title: 'Broken', status: 'failed' })])),
+      nextRead.promise,
+    ];
+    const user = renderLibrary(
+      portsWith({
+        library: { tracks: () => reads.shift() ?? nextRead.promise },
+        downloads: { retry: () => Promise.resolve({ kind: 'refused', why, isGone: true }) },
+      }),
+      TRACKS,
+    );
+
+    await chooseRowAction(user, 'Broken', 'Retry download');
+
+    expect(await screen.findByText(`Broken: ${why}`)).toBeInTheDocument();
+    await openRowMenu(user, 'Broken');
+    expect(screen.queryByRole('button', { name: 'Retry download' })).not.toBeInTheDocument();
+    nextRead.resolve(trackPageOf([]));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Broken')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(`Broken: ${why}`)).toBeInTheDocument();
   });
 });

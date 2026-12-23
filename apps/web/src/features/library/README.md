@@ -11,6 +11,7 @@ Live playlist events: `createPlaylistEvents({queries, playlists})` (`shell/playl
 - Create a playlist without an `Idempotency-Key`. The same name keeps the same key until a create succeeds, so a retry after a dropped answer makes no second playlist.
 - Report a failed delete when the track is already gone (`not-found` or `library.audio_orphaned`): the person wanted it gone.
 - Delete or remove without asking first, or let a second click send twice: the confirm button and every save are disabled while the call is in flight, and a failure keeps the dialog and what was typed so it can be retried.
+- Send the retry of a failed download. It goes through `DownloadsPort`, which `src/web` fills from the `download` feature, so one song has one retry at a time. The answer already says why it was refused.
 - Build the player. Playback goes through `PlaybackPort` (play, queue next or last, warm the visible tracks, and say which track is playing), which `src/web` fills from the `playback` feature.
 - Show a raw status or error text. `failureReason` in `@shared/ui` words why a request failed, and the feature's own `failed` sentence in `packages/strings` says what it was doing and what to do next.
 - Show an unknown acquisition status as a known one: it reads "In library".

@@ -12,14 +12,7 @@ const PLAYER_PARTS = 'src/web/wiring/playerParts.ts';
 const LOG = 'src/shared/log/shell/log.ts';
 
 const TIMERS = [
-  'src/features/account/view/useRecoveryOpen.ts',
-  'src/features/download/adapters/browser/scheduler.ts',
-  'src/features/playback/adapters/browser/timers.ts',
-  'src/features/playback/shell/playStartTracker.ts',
-  'src/features/playback/shell/queueSaver.ts',
-  'src/features/playback/shell/urlBook.ts',
-  'src/shared/auth/adapters/http/api/session.ts',
-  'src/shared/telemetry/adapters/browser/pageLifecycle.ts',
+  'src/shared/lifetime/adapters/lifetime.ts',
   'src/shared/timing/core/deadline.ts',
   'src/shared/timing/core/settleWithin.ts',
   'src/shared/ui/view/useDebouncedValue.ts',
@@ -30,6 +23,7 @@ export const EFFECT_HOMES = {
   http: [AUTH_HTTP],
   console: [LOG],
   webStorage: [AUTH_STORAGE, PREFS_STORAGE],
+  retry: ['src/features/download/adapters/http/acquisitionHttp.ts'],
   credentials: [
     'src/shared/apiClient/adapters/http/apiClient.ts',
     'src/shared/auth/adapters/http/api/wire.ts',

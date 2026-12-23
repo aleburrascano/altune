@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/ids"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -17,6 +18,33 @@ const lease = time.Minute
 func newQueue() (*memory.Queue, *clocktest.Manual) {
 	c := clocktest.NewManual(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	return memory.NewQueueOfAnyTrack(nil, c.Now), c
+}
+
+func TestRunningJobs_SongsQueuedAtTheSameMomentComeInTheOrderOfTheirIds(t *testing.T) {
+	c := clocktest.NewManual(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	ledger, userID := memory.NewLedger(), ids.NewUserId(ids.Real())
+	queue := memory.NewQueue(nil, c.Now)
+	queue.ReadStatusesFrom(ledger)
+	var want []string
+	for range 20 {
+		id := ids.NewTrackId()
+		ledger.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: id, UserId: userID, Status: core.TrackPending}})
+		queue.AddTrack(id)
+		enqueueNow(t, queue, id)
+		want = append(want, id.UUID().String())
+	}
+	slices.Sort(want)
+
+	found, err := memory.NewRunningJobs(func() []*memory.Queue { return []*memory.Queue{queue} }).FindRunning(t.Context(), userID, 20)
+	requireNoError(t, err)
+
+	var got []string
+	for _, job := range found {
+		got = append(got, job.TrackID.UUID().String())
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("FindRunning = %v, want %v", got, want)
+	}
 }
 
 func enqueueNow(t *testing.T, q *memory.Queue, trackID ids.TrackId) {
@@ -143,7 +171,7 @@ func TestQueue_ReleaseWithADelayIsClaimableOnlyOnceTheClockPassesIt(t *testing.T
 	trackID := ids.NewTrackId()
 	enqueueNow(t, q, trackID)
 	job := claim(t, q)
-	if err := q.Release(ctx, trackID, job.ClaimNumber, 10*time.Second); err != nil {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, 10*time.Second, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v", err)
 	}
 
@@ -159,7 +187,7 @@ func TestQueue_ReleaseWithADelayIsClaimableOnlyOnceTheClockPassesIt(t *testing.T
 func TestQueue_ReleaseOfATrackNeverEnqueuedIsALostLease(t *testing.T) {
 	q, _ := newQueue()
 
-	err := q.Release(t.Context(), ids.NewTrackId(), 1, 0)
+	err := q.Release(t.Context(), ids.NewTrackId(), 1, 0, core.ReleaseUnjudged)
 
 	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("Release of a track never enqueued = %v, want ErrLeaseLost", err)
@@ -173,7 +201,7 @@ func TestQueue_ReleaseWithAStaleClaimLeavesTheOwnersLeaseLive(t *testing.T) {
 	enqueueNow(t, q, trackID)
 	owner := claim(t, q)
 
-	if err := q.Release(ctx, trackID, owner.ClaimNumber+1, 0); !errors.Is(err, core.ErrLeaseLost) {
+	if err := q.Release(ctx, trackID, owner.ClaimNumber+1, 0, core.ReleaseUnjudged); !errors.Is(err, core.ErrLeaseLost) {
 		t.Fatalf("Release with a stale claim = %v, want ErrLeaseLost", err)
 	}
 
@@ -197,7 +225,7 @@ func TestQueue_SettleRemovesTheJob(t *testing.T) {
 	c.Advance(2 * lease)
 	wantNothingToClaim(t, q, "after Settle")
 	wantDepth(t, q, queueDepth{0, 0})
-	if err := q.Release(ctx, trackID, job.ClaimNumber, 0); !errors.Is(err, core.ErrLeaseLost) {
+	if err := q.Release(ctx, trackID, job.ClaimNumber, 0, core.ReleaseUnjudged); !errors.Is(err, core.ErrLeaseLost) {
 		t.Errorf("Release after Settle = %v, want ErrLeaseLost", err)
 	}
 	if err := q.Settle(ctx, trackID, job.ClaimNumber); err != nil {
@@ -327,7 +355,7 @@ func TestQueue_AReleaseClearsAReEnqueueSoTheNextSettleRemovesTheJob(t *testing.T
 	owner := claim(t, q)
 	enqueueNow(t, q, trackID)
 
-	if err := q.Release(ctx, trackID, owner.ClaimNumber, 0); err != nil {
+	if err := q.Release(ctx, trackID, owner.ClaimNumber, 0, core.ReleaseUnjudged); err != nil {
 		t.Fatalf("Release = %v", err)
 	}
 	next := claim(t, q)
@@ -544,17 +572,40 @@ func (c *tickingClock) Now() time.Time {
 
 type contractQueue struct {
 	*memory.Queue
-	clock *tickingClock
+	clock  *tickingClock
+	ledger *memory.Ledger
 }
 
 func (q contractQueue) AddTrack(_ *testing.T, userID ids.UserId) ids.TrackId {
 	trackID := ids.NewTrackId()
+	q.ledger.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: trackID, UserId: userID, Status: core.TrackPending}})
 	q.Queue.AddTrack(trackID)
 	q.RememberUser(trackID, userID)
 	return trackID
 }
 
-func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.Queue.DeleteTrack(trackID) }
+func (q contractQueue) MarkReady(_ *testing.T, trackID ids.TrackId) {
+	track, _ := q.ledger.Track(trackID)
+	track.Status = core.TrackReady
+	q.ledger.Seed(track)
+}
+
+func (q contractQueue) MarkFailed(_ *testing.T, trackID ids.TrackId) {
+	track, _ := q.ledger.Track(trackID)
+	track.Status, track.FailureReason = core.TrackFailed, "download_failed"
+	q.ledger.Seed(track)
+}
+
+func (q contractQueue) FailRequeues(*testing.T) {
+	q.ledger.FailWrites(errors.New("the library is down"))
+}
+
+func (q contractQueue) Status(_ *testing.T, trackID ids.TrackId) core.TrackStatus {
+	track, _ := q.ledger.Track(trackID)
+	return track.Status
+}
+
+func (q contractQueue) DeleteTrack(_ *testing.T, trackID ids.TrackId) { q.ledger.DeleteTrack(trackID) }
 
 func (q contractQueue) ExpireLease(*testing.T, ids.TrackId) {
 	q.clock.now = q.clock.now.Add(2 * time.Hour)
@@ -591,6 +642,9 @@ func TestUnqueuedTracks_KeepsTheUnqueuedTracksContract(t *testing.T) {
 func TestQueue_KeepsTheDownloadQueueContract(t *testing.T) {
 	contracttest.JobQueueContract(t, func(*testing.T) contracttest.JobQueueUnderTest {
 		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-		return contractQueue{Queue: memory.NewQueue(nil, c.Now), clock: c}
+		ledger := memory.NewLedger()
+		queue := memory.NewQueue(nil, c.Now)
+		queue.ReadStatusesFrom(ledger)
+		return contractQueue{Queue: queue, clock: c, ledger: ledger}
 	})
 }

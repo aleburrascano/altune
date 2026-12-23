@@ -9,6 +9,7 @@ public enum DownloadFixtures {
         case finishing
         case done
         case failed
+        case threeFailed
         case mixed
     }
 
@@ -60,6 +61,14 @@ public enum DownloadFixtures {
             ]
         case .failed:
             return [.started(trackID: "city", meta: city), .failed(trackID: "city")]
+        case .threeFailed:
+            return [
+                .started(trackID: "city", meta: city),
+                .failed(trackID: "city"),
+                .started(trackID: "lucky", meta: Meta(title: "Get Lucky", artist: "Daft Punk")),
+                .failed(trackID: "lucky"),
+                .failed(trackID: "untitled"),
+            ]
         case .mixed:
             return [
                 .started(trackID: "city", meta: city),

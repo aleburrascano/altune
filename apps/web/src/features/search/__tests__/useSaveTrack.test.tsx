@@ -20,7 +20,6 @@ describe('the events a save sends', () => {
         {
           library: {
             addTrack: () => Promise.resolve({ id: 'track-1', status: 'pending' }),
-            retryDownload: () => Promise.resolve(),
           },
         },
       ),
@@ -66,7 +65,6 @@ describe('the events a save sends', () => {
         {
           library: {
             addTrack: () => Promise.resolve({ id: 'track-1', status: 'pending' }),
-            retryDownload: () => Promise.resolve(),
           },
         },
       ),
@@ -104,7 +102,6 @@ describe('two saves in flight', () => {
                     saved.push(track.title);
                     return reply;
                   }),
-            retryDownload: () => Promise.resolve(),
           },
         },
       ),
@@ -122,5 +119,34 @@ describe('two saves in flight', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save First Light.");
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+});
+
+describe('a retry of a song whose download failed', () => {
+  it('[acquisition.track.retry] is one retry_tapped, says which song was refused and why, and can be tapped again', async () => {
+    const { telemetry, events } = recordingTelemetry();
+    const failed = hitOf({ ownedTrackId: 'track-9', ownedStatus: 'failed' });
+    const user = renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(pageOf({ results: [failed] })) },
+        {
+          downloads: {
+            retry: () =>
+              Promise.resolve({ kind: 'refused', why: 'Downloads are paused right now.' }),
+          },
+        },
+      ),
+      PATH,
+      telemetry,
+    );
+    const retry = { name: 'Retry saving First Light' };
+
+    await user.click(await screen.findByRole('button', retry));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'First Light: Downloads are paused right now.',
+    );
+    expect(await screen.findByRole('button', retry)).toBeEnabled();
+    expect(typesOf(events).filter((type) => type === 'retry_tapped')).toHaveLength(1);
   });
 });

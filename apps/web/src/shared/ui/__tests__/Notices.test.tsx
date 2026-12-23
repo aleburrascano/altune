@@ -87,7 +87,9 @@ describe('RetryNotice heading', () => {
   }
 
   it('uses the title of the problem as the heading when no specific message exists', () => {
-    renderFailure(new ApiError(STATUS_BAD_REQUEST, 'detail', undefined, undefined, 'Bad query'));
+    renderFailure(
+      new ApiError(STATUS_BAD_REQUEST, 'detail', undefined, undefined, { title: 'Bad query' }),
+    );
 
     expect(screen.getByRole('alert')).toHaveTextContent('Bad query');
     expect(screen.getByText('Bad query').tagName).toBe('STRONG');
@@ -95,7 +97,9 @@ describe('RetryNotice heading', () => {
 
   it('leaves the heading out when the kind of failure has its own message', () => {
     renderFailure(
-      new ApiError(STATUS_UNAVAILABLE, 'detail', undefined, undefined, 'Service Unavailable'),
+      new ApiError(STATUS_UNAVAILABLE, 'detail', undefined, undefined, {
+        title: 'Service Unavailable',
+      }),
     );
 
     expect(screen.queryByText('Service Unavailable')).not.toBeInTheDocument();

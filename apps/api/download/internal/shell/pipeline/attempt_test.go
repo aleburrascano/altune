@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"altune/api/download/downloadtest"
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/attempts"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
@@ -216,24 +217,6 @@ func TestDownloadStep_CleanHoldBeatsAHigherRankedOtherVersionHold(t *testing.T) 
 	}
 }
 
-func TestDownloadStep_OtherVersionOfTheWrongLengthIsNeverStored(t *testing.T) {
-	fetcher := newGatedFetcher(nil)
-	ac := heldTrackContext(downloadtest.Candidate(
-		"edit",
-		downloadtest.WithTitle("Sunglasses at Night (Radio Edit)"),
-		downloadtest.WithChannel("Corey Hart - Topic"),
-		downloadtest.WithDuration(236),
-	))
-	prober := scriptedProber{duration: 245}
-	step := newTestDownloadStep(fetcher, withTestProber(prober))
-
-	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if !errors.Is(err, pipeline.ErrNoConfidentMatch) {
-		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
-	}
-}
-
 func TestDownloadStep_EveryCandidateTimingOutIsTransient(t *testing.T) {
 	fetcher := &scriptedSourceFetcher{hangURL: "u1", calls: map[core.SourceName]int{}}
 	ac := &pipeline.AcquisitionContext{Ranked: []core.AudioCandidate{downloadtest.Candidate("u1", downloadtest.WithSource("ytmusic"))}}
@@ -317,85 +300,23 @@ func TestDownloadStep_TheErrorOfEveryFailedCandidateReachesTheStepError(t *testi
 	}
 }
 
-func TestDownloadStep_AnOtherVersionWithNoKnownLengthIsNeverStored(t *testing.T) {
-	fetcher := newGatedFetcher(nil)
+func TestDownloadStep_AnOtherVersionOffItsAllowanceIsRejectedWithTheJudgesReason(t *testing.T) {
 	ac := heldTrackContext(downloadtest.Candidate(
 		"edit",
-		downloadtest.WithTitle("Sunglasses at Night (Radio Edit)"),
-		downloadtest.WithChannel("Corey Hart - Topic"),
-		downloadtest.WithDuration(236),
+		downloadtest.WithTitle("Song (Radio Edit)"),
+		downloadtest.WithChannel("Artist - Topic"),
+		downloadtest.WithDuration(200),
 	))
-	ac.Track.CatalogDuration = music.TrackLength{}
-	step := newTestDownloadStep(fetcher, withTestProber(scriptedProber{duration: 236}))
+	ac.Track = pipeline.TrackRef{Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}
+	step := newTestDownloadStep(newGatedFetcher(nil), withTestProber(scriptedProber{duration: 193.5}), withTestStepFloor(0))
 
 	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
 
-	if !errors.Is(err, pipeline.ErrNoConfidentMatch) {
-		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
+	if err == nil {
+		t.Fatal("Execute = nil, want the other version refused")
 	}
-}
-
-func TestDownloadStep_AFingerprintedOtherVersionWithNoKnownLengthIsNeverStored(t *testing.T) {
-	fetcher := newGatedFetcher(nil)
-	identifier := &urlIdentifier{fetcher: fetcher, matches: map[string]core.RecordingMatch{"edit": hardMatch()}}
-	ac := heldTrackContext(downloadtest.Candidate(
-		"edit",
-		downloadtest.WithTitle("Sunglasses at Night (Radio Edit)"),
-		downloadtest.WithChannel("Corey Hart - Topic"),
-		downloadtest.WithDuration(236),
-	))
-	ac.Track.CatalogDuration = music.TrackLength{}
-	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier), withTestProber(scriptedProber{duration: 236}))
-
-	_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-	if !errors.Is(err, pipeline.ErrNoConfidentMatch) {
-		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
-	}
-}
-
-func TestDownloadStep_AnOtherVersionIsStoredOrRejectedByItsProbedLength(t *testing.T) {
-	tests := []struct {
-		name       string
-		probed     float64
-		rejected   bool
-		wantReason string
-	}{
-		{"on length is stored", 203, false, ""},
-		{"exactly the 6s allowance long is stored", 206, false, ""},
-		{"exactly the 6s allowance short is stored", 194, false, ""},
-		{"just past the allowance long is rejected as an other version", 206.5, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, 6.5)},
-		{"just past the allowance short is rejected as an other version", 193.5, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, -6.5)},
-		{"inside the loose window but past the allowance is rejected as an other version", 214, true, fmt.Sprintf(pipeline.RejectOtherVersionOffLengthFmt, 14.0)},
-		{"30s off is rejected", 230, true, ""},
-		{"no probed length is rejected", 0, true, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ac := heldTrackContext(downloadtest.Candidate(
-				"edit",
-				downloadtest.WithTitle("Song (Radio Edit)"),
-				downloadtest.WithChannel("Artist - Topic"),
-				downloadtest.WithDuration(200),
-			))
-			ac.Track = pipeline.TrackRef{Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}
-			step := newTestDownloadStep(newGatedFetcher(nil), withTestProber(scriptedProber{duration: tt.probed}), withTestStepFloor(0))
-
-			_, err := step.Execute(t.Context(), ac, pipeline.AfterSelect{})
-
-			switch {
-			case !tt.rejected:
-				if err != nil {
-					t.Fatalf("Execute = %v, want the other version stored", err)
-				}
-			case err == nil:
-				t.Fatal("Execute = nil, want the other version refused")
-			case tt.wantReason != "":
-				if len(ac.Rejections) != 1 || ac.Rejections[0].Reason != tt.wantReason {
-					t.Errorf("rejections = %+v, want one with reason %q", ac.Rejections, tt.wantReason)
-				}
-			}
-		})
+	if want := fmt.Sprintf(attempts.OtherVersionOffLengthFmt, -6.5); len(ac.Rejections) != 1 || ac.Rejections[0].Reason != want {
+		t.Errorf("rejections = %+v, want one with reason %q", ac.Rejections, want)
 	}
 }
 

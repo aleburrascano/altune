@@ -2,12 +2,10 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/shared/events"
 	"altune/api/shared/logging"
 	"context"
-	"fmt"
 	"log/slog"
 )
 
@@ -37,8 +35,8 @@ func NewReplaceService(acquire *AcquireTrackAudioService) *ReplaceService {
 func (s *ReplaceService) ExecuteReplace(ctx context.Context, job core.AcquisitionJob) error {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
-	track, found, err := s.loadTrack(ctx, job.UserID, job.TrackID)
-	if err != nil || !found {
+	track, err := s.loadTrack(ctx, job.UserID, job.TrackID)
+	if err != nil {
 		return err
 	}
 	_, err = s.replaceLoaded(ctx, job, replaceOnRequest(track))
@@ -80,12 +78,10 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job core.Acquisition
 	job.TrackID = trackId
 	ac := s.startAcquisition(ctx, job, track, r.kind)
 	ac.Replace.Gate = r.gate
-	ac.Replace.StoredKnownWrong = storedFileKnownWrong(s.evidence, track)
+	ac.Replace.StoredKnownWrong = storedFileKnownWrong(track)
 	defer s.observe(ac)
 	defer CleanupTemp(ctx, s.workspace, ac)
-	if err := s.noteUpgradeFacts(r.kind, track, ac); err != nil {
-		return ac, s.outcomes().settleReplace(ctx, err, r.retry, ac)
-	}
+	s.noteUpgradeFacts(r.kind, track, ac)
 	if err := s.configureExclusion(ctx, ac, track); err != nil {
 		return ac, s.outcomes().settleReplace(ctx, err, r.retry, ac)
 	}
@@ -98,30 +94,24 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job core.Acquisition
 	return ac, nil
 }
 
-func (s *ReplaceService) noteUpgradeFacts(kind core.JobKind, track *core.TrackSnapshot, ac *AcquisitionContext) error {
+func (s *ReplaceService) noteUpgradeFacts(kind core.JobKind, track *core.TrackSnapshot, ac *AcquisitionContext) {
 	if kind != core.JobKindUpgrade {
-		return nil
+		return
 	}
-	history, err := s.evidence.UpgradeHistory(track.Evidence)
-	if err != nil {
-		return fmt.Errorf("read the upgrade history of track %s: %w", track.ID, err)
+	stored := track.Evidence.Acquisition
+	ac.Upgrade = &UpgradeFacts{
+		History:           track.Evidence.Upgrade.History(),
+		ReplacedWrittenAt: stored.CompletedAt,
+		ReplacedBelow:     core.SourceFormat{ID: stored.SourceFormatID, Kbps: stored.SourceKbps}.IsLowBitrate(s.floorKbps),
 	}
-	facts := &UpgradeFacts{History: history}
-	if stored, err := s.evidence.Decode(track.Evidence); err == nil {
-		facts.ReplacedWrittenAt = stored.CompletedAt
-		facts.ReplacedBelow = core.SourceFormat{ID: stored.SourceFormatID, Kbps: stored.SourceKbps}.IsLowBitrate(s.floorKbps)
-	}
-	ac.Upgrade = facts
-	return nil
 }
 
-func storedFileKnownWrong(codec ports.EvidenceCodec, track *core.TrackSnapshot) bool {
+func storedFileKnownWrong(track *core.TrackSnapshot) bool {
 	catalog, stored := track.CatalogDuration, track.StoredDuration
 	if catalog.Known() && stored.Known() && !catalog.SameRecording(stored) {
 		return true
 	}
-	evidence, err := codec.Decode(track.Evidence)
-	return err == nil && evidence.Grade == core.GradeF
+	return track.Evidence.Acquisition.Grade == core.GradeF
 }
 
 func (s *ReplaceService) configureExclusion(ctx context.Context, ac *AcquisitionContext, track *core.TrackSnapshot) error {

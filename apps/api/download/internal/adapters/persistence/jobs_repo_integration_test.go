@@ -112,6 +112,42 @@ func TestPostgresJobQueue_EnqueueMarksPendingAndClaimable(t *testing.T) {
 	}
 }
 
+func TestPostgresJobQueue_AnAcquireRunsAgainOnlyOnceTheTrackIsMarkedFailedNotWhileItIsStillReady(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
+	ctx := t.Context()
+	track := insertFailedTrack(t, pool).ID
+	if _, err := pool.Exec(ctx, `UPDATE tracks SET acquisition_status = 'ready', audio_ref = 'audio/gone.opus', failure_reason = NULL WHERE id = $1`, track.UUID()); err != nil {
+		t.Fatalf("make the track ready on a file: %v", err)
+	}
+
+	if err := queue.Enqueue(ctx, track, core.JobKindAcquire, 0); err != nil {
+		t.Fatalf("Enqueue acquire of a ready track = %v, want nil", err)
+	}
+	if job, err := queue.Claim(ctx, time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
+		t.Errorf("Claim after an acquire of a ready track = %+v, %v, want ErrNoJobAvailable: nothing runs while the track is ready", job, err)
+	}
+	if status := acquisitionStatus(t, pool, track); status != "ready" {
+		t.Errorf("status after an acquire of a ready track = %q, want ready", status)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE tracks SET acquisition_status = 'failed', audio_ref = NULL, failure_reason = 'audio file missing from storage' WHERE id = $1`, track.UUID()); err != nil {
+		t.Fatalf("mark the track failed as the player does: %v", err)
+	}
+	if err := queue.Enqueue(ctx, track, core.JobKindAcquire, 0); err != nil {
+		t.Fatalf("Enqueue acquire of the failed track = %v, want nil", err)
+	}
+	job, err := queue.Claim(ctx, time.Minute)
+	if err != nil || job.TrackID != track || job.Kind != core.JobKindAcquire {
+		t.Fatalf("Claim after the track was marked failed = %+v, %v, want its acquire", job, err)
+	}
+	if status := acquisitionStatus(t, pool, track); status != "pending" {
+		t.Errorf("status once the acquire is queued = %q, want pending", status)
+	}
+}
+
 func TestPostgresJobQueue_EnqueueKeepsALiveLeaseSoNoSecondWorkerClaims(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -334,7 +370,7 @@ func (a *panickingAcquirer) ExecuteReplace(ctx context.Context, job core.Acquisi
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (a *panickingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (a *panickingAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func TestPostgresJobQueue_PanickedJobRowIsNotClaimableAgainImmediately(t *testing.T) {
 	dbtest.RequireIntegration(t)
@@ -526,7 +562,7 @@ func scheduledAvailableAt(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId)
 	return at
 }
 
-func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testing.T) {
+func TestPostgresJobQueue_APanickingReplaceOnItsThirdFaultInARowIsNotClaimedAgain(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -536,8 +572,8 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 	if err := queue.Enqueue(ctx, track.ID, core.JobKindReplace, 0); err != nil {
 		t.Fatalf("Enqueue = %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET run_attempts = 2 WHERE track_id = $1`, track.ID.UUID()); err != nil {
-		t.Fatalf("set run attempts: %v", err)
+	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET run_attempts = 2, fault_streak = 2 WHERE track_id = $1`, track.ID.UUID()); err != nil {
+		t.Fatalf("set two earlier faults: %v", err)
 	}
 	acq := &panickingAcquirer{}
 	scheduler := jobs.MustNewBackgroundAcquisitionScheduler(t.Context(), acq, integrationSchedulerPorts(queue),
@@ -546,15 +582,15 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 		scheduler.Shutdown(timingtest.CleanupContext(t))
 	})
 
-	timingtest.Until(t, 5*time.Second, "the capped panic to take the job out of the queue", func() bool {
+	timingtest.Until(t, 5*time.Second, "the third panic in a row to take the job out of the queue", func() bool {
 		return scheduledAvailableAt(t, pool, track.ID) == nil
 	})
 
 	if at := scheduledAvailableAt(t, pool, track.ID); at != nil {
-		t.Errorf("available_at = %v after the panic at the run cap, want NULL: the job must leave the queue", at)
+		t.Errorf("available_at = %v after the third panic in a row, want NULL: the job must leave the queue", at)
 	}
 	if _, err := queue.Claim(ctx, time.Minute); !errors.Is(err, core.ErrNoJobAvailable) {
-		t.Errorf("Claim after the capped panic = %v, want ErrNoJobAvailable", err)
+		t.Errorf("Claim after the third panic in a row = %v, want ErrNoJobAvailable", err)
 	}
 	if got := acq.runs.Load(); got != 1 {
 		t.Errorf("runs = %d, want 1", got)

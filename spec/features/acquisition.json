@@ -20,6 +20,8 @@
   "actions": [
     {"id": "acquisition.list.open", "screen": "search", "event": "action_performed"},
     {"id": "acquisition.track.retry", "screen": "search", "event": "retry_tapped"},
+    {"id": "acquisition.track.dismiss", "screen": "search", "event": "action_performed"},
+    {"id": "acquisition.list.clear-failed", "screen": "search", "event": "action_performed"},
     {"id": "acquisition.list.close", "screen": "search", "event": "action_performed"}
   ],
   "routes": [
@@ -28,6 +30,12 @@
     },
     {
       "id": "GET /v1/tracks/{trackId}/status"
+    },
+    {
+      "id": "GET /v1/downloads",
+      "absent": {
+        "ios": "the app still builds its downloads list from live events alone; it reads this route once ticket #4543 reaches iOS"
+      }
     },
     {
       "id": "POST /v1/tracks/{trackId}/retry"

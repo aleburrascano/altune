@@ -116,7 +116,7 @@ func (a gatedAcquirer) ExecuteReplace(ctx context.Context, job core.AcquisitionJ
 	return a.Execute(ctx, core.AcquisitionJob{UserID: job.UserID, TrackID: job.TrackID})
 }
 
-func (gatedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) {}
+func (gatedAcquirer) RefuseQueued(context.Context, core.AcquisitionJob) error { return nil }
 
 func TestSchedulerStatus_QueueDepthIsThePendingBacklogNotInFlight(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

@@ -36,7 +36,9 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 		}},
 		{name: "enqueue", run: func(id ids.TrackId) error { return queue.Enqueue(ctx, id, downloadtest.JobKindAcquire, 0) }},
 		{name: "heartbeat", needsLease: true, run: func(id ids.TrackId) error { return queue.Heartbeat(ctx, id, 1, time.Minute) }},
-		{name: "release", needsLease: true, run: func(id ids.TrackId) error { return queue.Release(ctx, id, 1, time.Second) }},
+		{name: "release", needsLease: true, run: func(id ids.TrackId) error {
+			return queue.Release(ctx, id, 1, time.Second, downloadtest.ReleaseUnjudged)
+		}},
 		{name: "settle", needsLease: true, run: func(id ids.TrackId) error { return queue.Settle(ctx, id, 1) }},
 	}
 	for _, op := range ops {

@@ -519,7 +519,7 @@
       "reason": "string"
     },
     "platforms": ["ios"],
-    "why": "The web page names the song in each failed retry, search.save.retry.item.failed"
+    "why": "The web page names the song and says why it was refused, download.retry.named.failed"
   },
   "search.wrongAlbum.failed": {
     "text": "Couldn't send that. {reason} Try again.",
@@ -874,15 +874,6 @@
     },
     "platforms": ["web"],
     "why": "A web page can show several failed saves at once, so each names its song; iOS words it with search.save.failed on the row"
-  },
-  "search.save.retry.item.failed": {
-    "text": "Couldn't retry {title}. {reason} Try again.",
-    "args": {
-      "title": "string",
-      "reason": "string"
-    },
-    "platforms": ["web"],
-    "why": "A web page can show several failed retries at once, so each names its song; iOS words it with search.save.retry.failed"
   },
   "search.favorite.item.failed": {
     "text": "Couldn't favourite {title}. {reason} Try again.",

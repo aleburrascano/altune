@@ -2,8 +2,8 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
 	"altune/api/shared/logging"
 	"context"
 	"errors"
@@ -44,7 +44,6 @@ func NewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) (*Acqu
 			events:          stages.Events,
 			recordings:      verification.Recordings,
 			rerecordings:    verification.Rerecordings,
-			evidence:        stages.Evidence,
 			sourceKeys:      stages.SourceKeys,
 			workspace:       d.Workspace,
 			contextObserver: stages.Observer,
@@ -62,7 +61,6 @@ func NewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) (*Acqu
 				Skips:           stages.Skips,
 				Orphans:         stages.Orphans,
 				Ledger:          d.Ledger,
-				Evidence:        stages.Evidence,
 				Workspace:       d.Workspace,
 				Limit:           stages.DownloadLimit,
 				Sleep:           stages.Sleep,
@@ -78,7 +76,7 @@ func NewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) (*Acqu
 			storedFiles: storedFileFingerprinter{workspace: d.Workspace, reader: stages.StoredAudio, identifier: verification.Identifier},
 			superseded:  supersededAudio{ledger: d.Ledger, orphans: orphanQueue{recorder: stages.Orphans, timeout: stages.Timeout}, grace: settings.SupersededAudioGrace, now: stages.Now, timeout: stages.Timeout},
 		},
-		reacquire: reacquirePolicy{ledger: d.Ledger, audioStore: d.AudioStore},
+		reacquire: reacquirePolicy{ledger: d.Ledger},
 		inPlace: &InPlaceChecker{
 			workspace:       d.Workspace,
 			storedAudio:     stages.StoredAudio,
@@ -86,7 +84,6 @@ func NewAcquireTrackAudioService(d AcquireDeps, settings AcquireSettings) (*Acqu
 			identifier:      verification.Identifier,
 			previews:        verification.Previews,
 			recordingLookup: verification.RecordingLookup,
-			evidence:        stages.Evidence,
 			now:             stages.Now,
 			timeout:         stages.Timeout,
 			cuts:            cuts,
@@ -108,8 +105,8 @@ const AcquireTimeout = 10 * time.Minute
 func (s *AcquireTrackAudioService) Execute(ctx context.Context, job core.AcquisitionJob) error {
 	ctx, cancel := s.acquireBudget(ctx, job)
 	defer cancel()
-	track, found, err := s.loadTrack(ctx, job.UserID, job.TrackID)
-	if err != nil || !found {
+	track, err := s.loadTrack(ctx, job.UserID, job.TrackID)
+	if err != nil {
 		return err
 	}
 	proceed, err := s.reacquire.reconcile(ctx, track)
@@ -126,6 +123,6 @@ func (s *AcquireTrackAudioService) Execute(ctx context.Context, job core.Acquisi
 	return nil
 }
 
-func (s *AcquireTrackAudioService) RefuseQueued(ctx context.Context, job core.AcquisitionJob) {
-	s.outcomes().refuseQueued(logging.ContextWithSubjectUser(ctx, job.UserID.String()), job)
+func (s *AcquireTrackAudioService) RefuseQueued(ctx context.Context, job core.AcquisitionJob) error {
+	return s.outcomes().refuseQueued(logging.ContextWithSubjectUser(ctx, job.UserID.String()), job)
 }

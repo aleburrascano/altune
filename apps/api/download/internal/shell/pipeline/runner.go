@@ -2,8 +2,8 @@ package pipeline
 
 import (
 	"altune/api/download/internal/core"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
-	"altune/api/download/internal/shell/matching"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -35,7 +35,6 @@ type RunnerPorts struct {
 	Ledger   ports.LibraryTracks
 	Replacer Replacer
 	Store    ports.UpgradeStore
-	Evidence ports.EvidenceCodec
 	InPlace  InPlace
 	Timeout  clock.TimeoutFunc
 }
@@ -59,7 +58,6 @@ func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 		{"ledger", p.Ledger == nil},
 		{"replacer", p.Replacer == nil},
 		{"store", p.Store == nil},
-		{"evidence", p.Evidence == nil},
 		{"in-place check", !p.InPlace.chosen},
 		{"timeout clock", p.Timeout == nil},
 	}
@@ -68,7 +66,7 @@ func NewRunner(p RunnerPorts, cfg RunnerConfig) (*Runner, error) {
 			return nil, fmt.Errorf("%w: %s", ErrMissingRunnerPort, port.name)
 		}
 	}
-	return &Runner{ledger: p.Ledger, replacer: p.Replacer, store: p.Store, timeout: p.Timeout, cfg: cfg, recheck: inPlaceRechecker{ledger: p.Ledger, evidence: p.Evidence, inPlace: p.InPlace}}, nil
+	return &Runner{ledger: p.Ledger, replacer: p.Replacer, store: p.Store, timeout: p.Timeout, cfg: cfg, recheck: inPlaceRechecker{ledger: p.Ledger, inPlace: p.InPlace}}, nil
 }
 
 func MustNewRunner(p RunnerPorts, cfg RunnerConfig) *Runner {
@@ -92,7 +90,7 @@ func outcomeOf(attempt ReplaceAttempt, err error) outcome {
 	switch {
 	case err == nil:
 		return upgraded
-	case errors.Is(err, matching.ErrNotAnUpgrade):
+	case errors.Is(err, core.ErrNotAnUpgrade):
 		return keptCurrent
 	case attempt.NoSource:
 		return noBetterSource
@@ -106,8 +104,8 @@ func (o outcome) countsAsTry() bool { return o == keptCurrent || o == noBetterSo
 func (r *Runner) ExecuteUpgrade(ctx context.Context, job core.AcquisitionJob) error {
 	track, err := r.ledger.Get(ctx, job.TrackID, job.UserID)
 	if errors.Is(err, core.ErrTrackNotFound) {
-		slog.WarnContext(ctx, "acquisition.upgrade_track_not_found", logging.KeyTrackID, job.TrackID.String())
-		return nil
+		slog.InfoContext(ctx, "acquisition.upgrade_track_not_found", logging.KeyTrackID, job.TrackID.String())
+		return errDeletedBeforeTheRun
 	}
 	if err != nil {
 		return fmt.Errorf("get track: %w", err)

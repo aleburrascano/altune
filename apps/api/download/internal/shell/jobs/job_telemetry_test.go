@@ -104,17 +104,6 @@ const (
 	storedRank2URL  = "https://www.youtube.com/watch?v=rank2AAAAAA"
 )
 
-func TestStatus_AJobReportsEveryPipelineStageInOrderAndTheSourceItStored(t *testing.T) {
-	job := scheduleAndFinish(t, downloadtest.FreshAudioSource{})
-
-	if !slices.Equal(job.stages, pipelineStages) {
-		t.Errorf("progress stages = %v, want %v", job.stages, pipelineStages)
-	}
-	if want := "https://www.youtube.com/watch?v=freshAAAAAA"; job.record.ResolvedSource != want {
-		t.Errorf("resolved source = %q, want %q, the selected candidate", job.record.ResolvedSource, want)
-	}
-}
-
 func TestStatus_AJobTimesEveryPipelineStageThatRanAndOnlyThose(t *testing.T) {
 	source := downloadtest.PerURLSource{Found: downloadtest.BlindingLightsAt(failingRank1URL), Broken: map[string]bool{failingRank1URL: true}}
 

@@ -58,17 +58,6 @@ func (s *scheduleSpy) schedule() (core.ScheduleOutcome, error) {
 	return core.ScheduleAccepted, nil
 }
 
-func TestRetryAdmission_AdmitsTheFirstRetryOfAFailedTrack(t *testing.T) {
-	spy := &scheduleSpy{}
-
-	track := failedTrack()
-	got, err := jobs.NewRetryAdmission(memory.MustNewCooldownStore(downloadtest.FixedNow, track.ID), clock.NewTimeout).Admit(t.Context(), track, spy.schedule)
-
-	if err != nil || got.Outcome != core.AdmissionGranted || spy.calls != 1 {
-		t.Fatalf("Admit = %+v, %v with %d schedules, want it granted and one schedule", got, err, spy.calls)
-	}
-}
-
 func TestRetryAdmission_RefusesASecondRetryInsideTheCooldownWithoutScheduling(t *testing.T) {
 	track := failedTrack()
 	admission := jobs.NewRetryAdmission(memory.MustNewCooldownStore(downloadtest.FixedNow, track.ID), clock.NewTimeout)
@@ -84,21 +73,6 @@ func TestRetryAdmission_RefusesASecondRetryInsideTheCooldownWithoutScheduling(t 
 	}
 	if spy.calls != 0 {
 		t.Error("schedule ran for a retry the cooldown refused")
-	}
-}
-
-func TestRetryAdmission_AdmitsAgainOnceTheOneMinuteCooldownElapsed(t *testing.T) {
-	manual := clocktest.NewManual(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-	track := failedTrack()
-	store := memory.MustNewCooldownStore(manual.Func(), track.ID)
-	admission := jobs.NewRetryAdmission(store, clock.NewTimeout)
-	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
-		t.Fatalf("first Admit = %+v, %v, want it granted", got, err)
-	}
-	manual.Advance(time.Minute + time.Second)
-
-	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
-		t.Errorf("Admit after the cooldown elapsed = %+v, %v, want it granted", got, err)
 	}
 }
 
@@ -141,31 +115,6 @@ func TestReacquireAdmission_RefusesATrackThatIsNotStreamable(t *testing.T) {
 				t.Errorf("Admit = %+v, %v with %d schedules, want AdmissionTrackHasNoAudio and none", got, err, spy.calls)
 			}
 		})
-	}
-}
-
-func TestReacquireAdmission_AdmitsAStreamableTrackOnceThenHoldsTheCooldown(t *testing.T) {
-	track := readyTrack()
-	admission := jobs.NewReacquireAdmission(memory.MustNewCooldownStore(downloadtest.FixedNow, track.ID), clock.NewTimeout)
-
-	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
-		t.Fatalf("first Admit = %+v, %v, want it granted", got, err)
-	}
-	if got, err := admission.Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionCoolingDown {
-		t.Errorf("second Admit = %+v, %v, want AdmissionCoolingDown", got, err)
-	}
-}
-
-func TestAdmission_RetryAndReacquireWindowsAreIndependent(t *testing.T) {
-	track := failedTrack()
-	store := memory.MustNewCooldownStore(downloadtest.FixedNow, track.ID)
-	if got, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
-		t.Fatalf("retry Admit = %+v, %v, want it granted", got, err)
-	}
-	track.Status, track.Streamable = core.TrackReady, true
-
-	if got, err := jobs.NewReacquireAdmission(store, clock.NewTimeout).Admit(t.Context(), track, scheduleQueued); err != nil || got.Outcome != core.AdmissionGranted {
-		t.Errorf("reacquire Admit after retry = %+v, %v, want it granted (separate kinds)", got, err)
 	}
 }
 
@@ -282,30 +231,5 @@ func TestRetryAdmission_AWaitUnderASecondIsToldAsOneSecond(t *testing.T) {
 
 	if want := (core.Admission{Outcome: core.AdmissionCoolingDown, RetryAfter: time.Second}); err != nil || got != want {
 		t.Errorf("Admit with 200ms left = %+v, %v, want %+v", got, err, want)
-	}
-}
-
-func TestRetryAdmission_ATrackDeletedBeforeEitherWriteIsAnsweredAsMissing(t *testing.T) {
-	cases := map[string]struct {
-		deleteFirst bool
-		schedule    func() (core.ScheduleOutcome, error)
-	}{
-		"before the cooldown": {true, scheduleQueued},
-		"before the job":      {false, func() (core.ScheduleOutcome, error) { return core.ScheduleTrackMissing, nil }},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			track := failedTrack()
-			store := memory.MustNewCooldownStore(downloadtest.FixedNow, track.ID)
-			if tc.deleteFirst {
-				store.DeleteTrack(track.ID)
-			}
-
-			got, err := jobs.NewRetryAdmission(store, clock.NewTimeout).Admit(t.Context(), track, tc.schedule)
-
-			if want := (core.Admission{Outcome: core.AdmissionTrackMissing}); err != nil || got != want {
-				t.Errorf("Admit = %+v, %v, want %+v and no error", got, err, want)
-			}
-		})
 	}
 }

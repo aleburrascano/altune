@@ -42,7 +42,6 @@ export interface LibraryPort {
   featuring(artist: FeaturedArtist, signal?: AbortSignal): Promise<FeaturingPage>;
   facts(trackId: string, signal?: AbortSignal): Promise<TrackFacts | null>;
   deleteTrack(trackId: string): Promise<void>;
-  retryDownload(trackId: string): Promise<void>;
   reacquire(trackId: string): Promise<void>;
   setTrackNumber(trackId: string, trackNumber: number): Promise<void>;
 }
@@ -93,8 +92,17 @@ export interface PlaybackPort {
   warm(trackIds: readonly string[]): void;
 }
 
+export type RetryAnswer =
+  | { readonly kind: 'started' }
+  | { readonly kind: 'refused'; readonly why: string; readonly isGone: boolean };
+
+export interface DownloadsPort {
+  retry(trackId: string): Promise<RetryAnswer>;
+}
+
 export interface LibraryPorts {
   readonly library: LibraryPort;
+  readonly downloads: DownloadsPort;
   readonly playlists: PlaylistsPort;
   readonly playback: PlaybackPort;
   readonly newKey: () => string;

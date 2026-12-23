@@ -1,9 +1,10 @@
-import type { StreamOpener } from '@features/download';
 import { createHttpStreamOpener } from '@features/download';
+import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
-import { isAbort, NetworkFailure } from '@shared/failure';
+import { ContractError, NetworkFailure } from '@shared/failure';
+import { problemFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
-import { scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { scriptedFetch } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
 
 const ORIGIN = 'https://altune.test';
@@ -12,6 +13,7 @@ const OK = 200;
 const UTF8_LEAD_BYTE = 195;
 const UNAUTHORIZED = 401;
 const TOO_MANY = 429;
+const SEVEN_SECONDS_MS = 7_000;
 
 function openerOver(replies: readonly ScriptedReply[], token: string | null = 'access-1') {
   const wire = scriptedFetch(replies);
@@ -23,8 +25,12 @@ function openerOver(replies: readonly ScriptedReply[], token: string | null = 'a
       newCorrelationId: () => 'minted-1',
     },
   );
-  const opener: StreamOpener = createHttpStreamOpener({ client });
-  return { wire, opener };
+  const logged: string[] = [];
+  const opener: StreamOpener = createHttpStreamOpener({
+    client,
+    log: { warn: (message) => logged.push(message) },
+  });
+  return { wire, opener, logged };
 }
 
 function bodyOf(parts: readonly Uint8Array[]): Response {
@@ -45,8 +51,8 @@ async function collected(chunks: AsyncIterable<string>): Promise<string> {
   return text;
 }
 
-describe('createHttpStreamOpener', () => {
-  it('asks with the bearer token and the event-stream type, resuming from the last event id', async () => {
+describe('opening the stream of events over HTTP', () => {
+  it('asks with the bearer token, a correlation id and the event-stream type, resuming from the last event id', async () => {
     const { wire, opener } = openerOver([bodyOf([])]);
 
     await opener.open({ lastEventId: 'evt-9', signal: new AbortController().signal });
@@ -65,6 +71,7 @@ describe('createHttpStreamOpener', () => {
 
     await opener.open({ lastEventId: '', signal: new AbortController().signal });
 
+    expect(wire.requests).toHaveLength(1);
     expect(wire.requests[0]?.headers['last-event-id']).toBeUndefined();
   });
 
@@ -86,39 +93,31 @@ describe('createHttpStreamOpener', () => {
 
     const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
 
-    expect(opening).toEqual({ kind: 'refused', status: UNAUTHORIZED, retryAfter: null });
+    expect(opening).toMatchObject({
+      kind: 'refused',
+      error: { status: UNAUTHORIZED },
+    });
     expect(wire.requests).toEqual([]);
   });
 
-  it('reports the status and Retry-After when the server refuses', async () => {
-    const refusal = new Response('slow down', {
+  it('reports the status, the code, the correlation id and the wait in ms when the server refuses', async () => {
+    const code = 'eventstream.too_many_streams';
+    const problem = problemFactory.build({ status: TOO_MANY, code });
+    const refusal = new Response(JSON.stringify(problem), {
       status: TOO_MANY,
-      headers: { 'Retry-After': '7' },
+      headers: { 'Retry-After': '7', 'X-Correlation-ID': 'corr-9' },
     });
     const { opener } = openerOver([refusal]);
 
     const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
 
-    expect(opening).toEqual({ kind: 'refused', status: TOO_MANY, retryAfter: '7' });
+    expect(opening).toMatchObject({
+      kind: 'refused',
+      error: { status: TOO_MANY, code, correlationId: 'corr-9', waitMs: SEVEN_SECONDS_MS },
+    });
   });
 
-  it('is refused when an answer has no body', async () => {
-    const { opener } = openerOver([new Response(null, { status: OK })]);
-
-    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
-
-    expect(opening.kind).toBe('refused');
-  });
-
-  it('is refused on a plain error page', async () => {
-    const { opener } = openerOver([textReply(TOO_MANY, 'nope')]);
-
-    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
-
-    expect(opening).toMatchObject({ kind: 'refused', status: TOO_MANY });
-  });
-
-  it('rejects with a network failure when the network is down so the caller can back off', async () => {
+  it('rejects with a network failure and its message when the network is down', async () => {
     const { opener } = openerOver([new TypeError('Failed to fetch')]);
 
     const failure = await opener
@@ -129,15 +128,79 @@ describe('createHttpStreamOpener', () => {
     expect(failure).toMatchObject({ message: 'Failed to fetch' });
   });
 
-  it('passes the caller abort through untouched', async () => {
+  it('rejects an answer with no body as a broken reply, not as a refusal', async () => {
+    const { opener } = openerOver([new Response(null, { status: OK })]);
+
+    const opening = opener.open({ lastEventId: '', signal: new AbortController().signal });
+
+    await expect(opening).rejects.toBeInstanceOf(ContractError);
+  });
+
+  it('closes the reply when its reader leaves before the end', async () => {
+    let isClosed = false;
+    const endless = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(new TextEncoder().encode(': hello\n\n'));
+      },
+      cancel: () => {
+        isClosed = true;
+      },
+    });
+    const { opener } = openerOver([new Response(endless, { status: OK })]);
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+    if (opening.kind !== 'open') throw new Error('the stream was refused');
+
+    const heard: string[] = [];
+    for await (const chunk of opening.chunks) {
+      heard.push(chunk);
+      break;
+    }
+
+    expect(heard).toEqual([': hello\n\n']);
+    expect(isClosed).toBe(true);
+  });
+
+  it('logs nothing when closing the reply breaks for a reader that has left', async () => {
+    let closes = 0;
     const leaving = new AbortController();
+    const stuck = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(new TextEncoder().encode(': hello\n\n'));
+      },
+      cancel: () => {
+        closes += 1;
+        return Promise.reject(new TypeError('closing broke'));
+      },
+    });
+    const { opener, logged } = openerOver([new Response(stuck, { status: OK })]);
+    const opening = await opener.open({ lastEventId: '', signal: leaving.signal });
+    if (opening.kind !== 'open') throw new Error('the stream was refused');
+
+    const reader = opening.chunks[Symbol.asyncIterator]();
+    await reader.next();
     leaving.abort();
-    const { opener } = openerOver([new DOMException('aborted', 'AbortError')]);
+    await reader.return?.();
 
-    const failure = await opener
-      .open({ lastEventId: '', signal: leaving.signal })
-      .catch((error: unknown) => error);
+    expect(closes).toBe(1);
+    expect(logged).toEqual([]);
+  });
 
-    expect(isAbort(failure)).toBe(true);
+  it('rejects with the network failure when the stream breaks, and logs nothing itself', async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        controller.error(new TypeError('connection reset'));
+      },
+    });
+    const { opener, logged } = openerOver([new Response(broken, { status: OK })]);
+
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+    const reading = opening.kind === 'open' ? collected(opening.chunks) : Promise.resolve('');
+
+    await expect(reading).rejects.toMatchObject({
+      name: 'NetworkFailure',
+      failure: 'unreachable',
+      message: 'connection reset',
+    });
+    expect(logged).toEqual([]);
   });
 });

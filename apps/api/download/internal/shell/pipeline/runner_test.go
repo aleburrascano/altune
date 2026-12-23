@@ -2,12 +2,11 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/adapters/sourcekey"
 	"altune/api/download/internal/core"
-	"altune/api/download/internal/shell/matching"
+	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
@@ -17,7 +16,6 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/random"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -109,7 +107,7 @@ func seed(t *testing.T, stored core.Grade) *world {
 			ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 			Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",
 			Status: core.TrackReady, Streamable: true, AudioRef: &ref, AudioSourceURL: &sourceURL, ISRC: &isrc,
-			Evidence: downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: stored, PipelineGeneration: 1}),
+			Evidence: core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: stored, PipelineGeneration: 1}},
 		},
 		Confidence: 0.5,
 	}
@@ -178,7 +176,7 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 	stages := replaceNoStages(w.audio)
 	stages.Events = pub
 	svc := pipeline.MustNewAcquireTrackAudioService(pipeline.AcquireDeps{Ledger: w.tracks, Sources: pipeline.NewSourceRegistry(w.source), AudioStore: w.audio, Workspace: scratchfiles.New(), Verification: replaceNoVerification(), Stages: stages}, pipeline.DefaultAcquireSettings())
-	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades, Evidence: evidence.NewCodec(), InPlace: inPlace(svc), Timeout: clock.NewTimeout}, cfg)
+	runner, err := pipeline.NewRunner(pipeline.RunnerPorts{Ledger: w.tracks, Replacer: pipeline.NewReplaceService(svc), Store: w.upgrades, InPlace: inPlace(svc), Timeout: clock.NewTimeout}, cfg)
 	if err != nil {
 		w.t.Fatalf("NewUpgradeRunner: %v", err)
 	}
@@ -187,7 +185,7 @@ func (w *world) runnerChecking(cfg pipeline.RunnerConfig, pub events.Publisher, 
 
 func newRunner(t testing.TB, wired pipeline.RunnerPorts, cfg pipeline.RunnerConfig) *pipeline.Runner {
 	t.Helper()
-	wired.Evidence, wired.InPlace, wired.Timeout = evidence.NewCodec(), pipeline.NoInPlaceCheck(), clock.NewTimeout
+	wired.InPlace, wired.Timeout = pipeline.NoInPlaceCheck(), clock.NewTimeout
 	runner, err := pipeline.NewRunner(wired, cfg)
 	if err != nil {
 		t.Fatalf("NewUpgradeRunner: %v", err)
@@ -201,12 +199,11 @@ func TestNewUpgradeRunner_RefusesEachMissingPort(t *testing.T) {
 		"ledger":         func(p *pipeline.RunnerPorts) { p.Ledger = nil },
 		"replacer":       func(p *pipeline.RunnerPorts) { p.Replacer = nil },
 		"store":          func(p *pipeline.RunnerPorts) { p.Store = nil },
-		"evidence":       func(p *pipeline.RunnerPorts) { p.Evidence = nil },
 		"in-place check": func(p *pipeline.RunnerPorts) { p.InPlace = pipeline.InPlace{} },
 		"timeout clock":  func(p *pipeline.RunnerPorts) { p.Timeout = nil },
 	}
 	for name, remove := range cases {
-		wired := pipeline.RunnerPorts{Ledger: w.tracks, Replacer: &replaceGateRecorder{}, Store: w.upgrades, Evidence: evidence.NewCodec(), InPlace: pipeline.NoInPlaceCheck(), Timeout: clock.NewTimeout}
+		wired := pipeline.RunnerPorts{Ledger: w.tracks, Replacer: &replaceGateRecorder{}, Store: w.upgrades, InPlace: pipeline.NoInPlaceCheck(), Timeout: clock.NewTimeout}
 		remove(&wired)
 		runner, err := pipeline.NewRunner(wired, pipeline.RunnerConfig{})
 
@@ -229,7 +226,6 @@ func replaceNoStages(store replaceAudioDeleter) pipeline.StagePorts {
 		StoredAudio:   memory.NoopStoredAudioReader(),
 		Orphans:       pipeline.MustDirectDeleteOrphans(store),
 		Skips:         memory.NoopVerifySkipRecorder(),
-		Evidence:      evidence.NewCodec(),
 		Events:        events.NoopPublisher(),
 		DownloadLimit: pipeline.Unlimited(),
 		Observer:      pipeline.NoObserver(),
@@ -257,13 +253,7 @@ func (w *world) committed() memory.LedgerTrack {
 
 func (w *world) committedGrade(t *testing.T) core.Grade {
 	t.Helper()
-	var stored struct {
-		Grade core.Grade `json:"grade"`
-	}
-	if err := json.Unmarshal(w.committed().Evidence, &stored); err != nil {
-		t.Fatalf("committed evidence: %v", err)
-	}
-	return stored.Grade
+	return w.committed().Evidence.Acquisition.Grade
 }
 
 func TestRunner_ALowerGradeTrackGetsTheBetterFile(t *testing.T) {
@@ -338,7 +328,7 @@ func TestRunner_AUserUploadIsNeverReplaced(t *testing.T) {
 	}
 }
 
-func TestRunner_ATrackThatIsGoneOrNotTheCallersIsSkippedWithoutError(t *testing.T) {
+func TestRunner_ATrackThatIsGoneOrNotTheCallersEndsAsALostLease(t *testing.T) {
 	cases := map[string]func(w *world) (ids.UserId, ids.TrackId){
 		"an unknown track":     func(w *world) (ids.UserId, ids.TrackId) { return w.userId, ids.NewTrackId() },
 		"another user's track": func(w *world) (ids.UserId, ids.TrackId) { return ids.NewUserId(ids.Real()), w.trackId },
@@ -348,8 +338,8 @@ func TestRunner_ATrackThatIsGoneOrNotTheCallersIsSkippedWithoutError(t *testing.
 			w := seed(t, core.GradeF)
 			userId, trackId := pick(w)
 
-			if err := w.runner(pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
-				t.Fatalf("ExecuteUpgrade = %v, want nil: a missing track is skipped, not a failure", err)
+			if err := w.runner(pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId}); !errors.Is(err, core.ErrLeaseLost) {
+				t.Fatalf("ExecuteUpgrade = %v, want ErrLeaseLost: the claim went with the track", err)
 			}
 
 			if w.source.finds != 0 || len(w.upgrades.Attempts()) != 0 || len(w.upgrades.GaveUp()) != 0 {
@@ -359,18 +349,6 @@ func TestRunner_ATrackThatIsGoneOrNotTheCallersIsSkippedWithoutError(t *testing.
 				t.Errorf("audio_ref = %v, want the seeded track untouched", row.AudioRef)
 			}
 		})
-	}
-}
-
-func TestRunner_AGradeATrackIsLeftAlone(t *testing.T) {
-	w := seed(t, core.GradeA)
-
-	if err := w.runner(pipeline.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
-		t.Fatalf("ExecuteUpgrade: %v", err)
-	}
-
-	if w.source.finds != 0 {
-		t.Errorf("sources searched %d times, want 0: nothing grades above A", w.source.finds)
 	}
 }
 
@@ -412,19 +390,6 @@ func TestRunner_ASwapThatFailsToCommitKeepsTheOldFileAndCountsNoTry(t *testing.T
 	}
 	if len(w.upgrades.GaveUp()) != 0 || fmt.Sprint(w.upgrades.Attempts()) != fmt.Sprint([]core.UpgradeAttempt{{Outcome: "failed"}}) {
 		t.Errorf("attempts = %v, give-ups = %v, want an infrastructure failure to count for nothing", w.upgrades.Attempts(), w.upgrades.GaveUp())
-	}
-}
-
-func TestRunner_PublishesNothingToTheUser(t *testing.T) {
-	w := seed(t, core.GradeF)
-	pub := &publisher{}
-
-	if err := w.runnerPublishingTo(pipeline.RunnerConfig{MaxTries: 3}, pub).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
-		t.Fatalf("ExecuteUpgrade: %v", err)
-	}
-
-	if pub.published != 0 {
-		t.Errorf("published %d events, want a background upgrade to stay silent", pub.published)
 	}
 }
 
@@ -486,10 +451,11 @@ func requireOneGateCarryingFormat18(t *testing.T, gates []matching.ReplacementGa
 	}
 }
 
-func judgedGradeAStoredAs(format core.SourceFormat) json.RawMessage {
-	return downloadtest.StoredEvidenceWithProgress(
-		core.AcquisitionEvidence{Grade: core.GradeA, SourceFormatID: format.ID, SourceKbps: format.Kbps},
-		downloadtest.UpgradeProgress{InPlaceGeneration: core.PipelineGeneration})
+func judgedGradeAStoredAs(format core.SourceFormat) core.StoredEvidence {
+	return core.StoredEvidence{
+		Acquisition: core.AcquisitionEvidence{Grade: core.GradeA, SourceFormatID: format.ID, SourceKbps: format.Kbps},
+		Upgrade:     core.UpgradeProgress{InPlaceGeneration: core.PipelineGeneration},
+	}
 }
 
 func TestRunner_ALowBitrateFileAtAIsNotSettled(t *testing.T) {
@@ -583,6 +549,21 @@ func TestRunner_ATrackDeletedBeforeItsAttemptIsNotedEndsAsALostLease(t *testing.
 		t.Errorf("ExecuteUpgrade = %v with give-ups %v, want ErrLeaseLost and no give-up", err, w.upgrades.GaveUp())
 	}
 	wantTrackMissingAtInfo(t, logs.String(), w.trackId)
+}
+
+func TestRunner_AnUpgradeOfATrackDeletedBeforeTheRunReadsItIsNotedAtInfo(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelInfo)
+	w := seed(t, core.GradeD)
+	w.tracks.DeleteTrack(w.trackId)
+
+	err := w.runner(pipeline.RunnerConfig{MaxTries: 1}).ExecuteUpgrade(t.Context(), core.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+
+	if !errors.Is(err, core.ErrLeaseLost) {
+		t.Errorf("ExecuteUpgrade = %v, want ErrLeaseLost", err)
+	}
+	if logged := logs.String(); strings.Contains(logged, "level=WARN") || !strings.Contains(logged, "level=INFO msg=acquisition.upgrade_track_not_found track_id="+w.trackId.String()) {
+		t.Errorf("logged %q, want the missing track at info: the job's end warns once for it", logged)
+	}
 }
 
 func TestRunner_ARunWithNoBetterSourceIsKeptUnlessItsTrackWasDeleted(t *testing.T) {
