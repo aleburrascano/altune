@@ -4,17 +4,21 @@ import Observation
 @MainActor
 @Observable
 public final class AlbumDetailModel: DetailPageModel {
-    public let frame: DetailFrame
+    public let rows: RowActions
+    public let resolution: HitResolution
     public private(set) var tracks: Loader<HitList>?
     public let library: LibrarySection
     public let enrichment: EnrichmentModel
     public let saver: AlbumSaver
     public private(set) var refreshFailure: String?
 
+    @ObservationIgnored private let frame: DetailFrame
     @ObservationIgnored private let detail: DetailAccess
 
     init(frame: DetailFrame, detail: DetailAccess, library: any LibraryServer) {
         self.frame = frame
+        rows = frame.rows
+        resolution = frame.resolution
         self.detail = detail
         self.library = LibrarySection(detail: detail)
         enrichment = EnrichmentModel(detail: detail)
@@ -90,6 +94,14 @@ public final class AlbumDetailModel: DetailPageModel {
             fetch: Fetch { (_: HitList?) async throws(RequestFailure) -> HitList in
                 try await server.albumTracks(of: source, hint: hint)
             })
+    }
+
+    public func stopPolling() {
+        frame.poll.stop()
+    }
+
+    package func waitForPollingToEnd() async {
+        await frame.poll.finished()
     }
 
     private func followAcquisitions() {

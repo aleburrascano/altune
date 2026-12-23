@@ -2,36 +2,20 @@ import AltuneShared
 
 @MainActor
 public protocol DetailPageModel: AnyObject {
-    var frame: DetailFrame { get }
+    var resolution: HitResolution { get }
     func load() async
     func refresh() async -> RequestFailure?
 }
 
 extension DetailPageModel {
-    public var rows: RowActions {
-        frame.rows
-    }
-
-    public var resolution: HitResolution {
-        frame.resolution
-    }
-
     public func retryLoad() async {
         await resolution.retry()
         await load()
     }
-
-    public func stopPolling() {
-        frame.stopPolling()
-    }
-
-    package func waitForPollingToEnd() async {
-        await frame.waitForPollingToEnd()
-    }
 }
 
 @MainActor
-public final class DetailFrame {
+final class DetailFrame {
     struct Parts {
         let rows: RowParts
         let clock: any WallClock
@@ -45,12 +29,12 @@ public final class DetailFrame {
             readAfterChange: { [weak self] _ in await self?.owner?.refresh() }))
     private(set) lazy var resolution: HitResolution = HitResolution(
         target: target, search: search, onFound: rows.rowsRead)
+    let poll: Poll
 
     private weak var owner: (any DetailPageModel)?
     private let target: DetailTarget
     private let search: SearchAccess
     private let parts: Parts
-    private let poll: Poll
 
     init(target: DetailTarget, search: SearchAccess, parts: Parts) {
         self.target = target
@@ -72,13 +56,5 @@ public final class DetailFrame {
             while: isAcquiring,
             refresh: { [weak self] in _ = await self?.owner?.refresh() }
         )
-    }
-
-    func stopPolling() {
-        poll.stop()
-    }
-
-    func waitForPollingToEnd() async {
-        await poll.finished()
     }
 }

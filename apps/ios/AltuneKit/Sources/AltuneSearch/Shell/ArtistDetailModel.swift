@@ -4,16 +4,20 @@ import Observation
 @MainActor
 @Observable
 public final class ArtistDetailModel: DetailPageModel {
-    public let frame: DetailFrame
+    public let rows: RowActions
+    public let resolution: HitResolution
     public let content: Loader<ArtistContent>
     public private(set) var unreleased: Loader<UnreleasedList>?
     public let library: LibrarySection
     public private(set) var refreshFailure: String?
 
+    @ObservationIgnored private let frame: DetailFrame
     @ObservationIgnored private let detail: DetailAccess
 
     init(frame: DetailFrame, detail: DetailAccess) {
         self.frame = frame
+        rows = frame.rows
+        resolution = frame.resolution
         self.detail = detail
         library = LibrarySection(detail: detail)
         let server = detail.detail

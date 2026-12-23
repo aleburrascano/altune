@@ -4,14 +4,19 @@ import Observation
 @MainActor
 @Observable
 public final class TrackDetailModel: DetailPageModel {
-    public let frame: DetailFrame
+    public let rows: RowActions
+    public let resolution: HitResolution
     public let related: Loader<HitList>
     public let enrichment: EnrichmentModel
     public let wrongAlbum: WrongAlbumModel
     public private(set) var refreshFailure: String?
 
+    @ObservationIgnored private let frame: DetailFrame
+
     init(frame: DetailFrame, detail: DetailAccess, wrongAlbum: WrongAlbumModel) {
         self.frame = frame
+        rows = frame.rows
+        resolution = frame.resolution
         self.wrongAlbum = wrongAlbum
         enrichment = EnrichmentModel(detail: detail)
         let server = detail.detail
@@ -46,6 +51,14 @@ public final class TrackDetailModel: DetailPageModel {
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         followAcquisitions()
         return failure
+    }
+
+    public func stopPolling() {
+        frame.poll.stop()
+    }
+
+    package func waitForPollingToEnd() async {
+        await frame.poll.finished()
     }
 
     private func followAcquisitions() {
