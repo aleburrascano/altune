@@ -85,12 +85,15 @@ function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly Ope
 }
 
 function phases(service: ReturnType<typeof connected>['service']): Record<string, string> {
-  return Object.fromEntries(
-    Object.values(service.getState().lifecycle.entries).map((entry) => [
-      entry.trackId,
-      entry.phase,
-    ]),
-  );
+  return Object.fromEntries(service.getState().items.map((item) => [item.trackId, item.phase]));
+}
+
+function reasons(service: ReturnType<typeof connected>['service']): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const { trackId, failure } of service.getState().items) {
+    if (failure !== null) found[trackId] = failure.reason;
+  }
+  return found;
 }
 
 describe('DownloadsService events', () => {
@@ -171,7 +174,7 @@ describe('DownloadsService events', () => {
 
     await receive(acquisitionFailedFrameFactory.build({ id: 'evt-again' }));
 
-    expect(service.getState().reasons).toEqual({});
+    expect(reasons(service)).toEqual({});
   });
 
   it('forgets a deleted track', async () => {
@@ -332,11 +335,7 @@ describe('DownloadsService sign-out', () => {
     await flushPromises();
 
     expect(wire.requests[0]?.signal.aborted).toBe(true);
-    expect(service.getState()).toEqual({
-      lifecycle: { entries: {}, statuses: {} },
-      reasons: {},
-      stream: 'connecting',
-    });
+    expect(service.getState()).toEqual({ items: [], stream: 'connecting' });
     expect(clock.pending()).toBe(NO_CALLS);
   });
 
@@ -352,7 +351,7 @@ describe('DownloadsService sign-out', () => {
     await sent;
     clock.advance(REFRESH_MS);
 
-    expect(service.getState().lifecycle).toEqual({ entries: {}, statuses: {} });
+    expect(service.getState().items).toEqual([]);
     expect(refreshes.count).toBe(NO_CALLS);
     expect(recorded.events).toHaveLength(recordedBefore);
   });
@@ -414,7 +413,7 @@ describe('DownloadsService sign-out', () => {
     clock.advance(REFRESH_MS);
 
     expect(script.statusAsked).toEqual(['track-1']);
-    expect(service.getState().lifecycle).toEqual({ entries: {}, statuses: {} });
+    expect(service.getState().items).toEqual([]);
     expect(refreshes.count).toBe(ONE_CALL);
     expect(recorded.events).toHaveLength(recordedBefore);
   });
@@ -556,7 +555,7 @@ describe('DownloadsService while the stream is down', () => {
     await pass(POLL_DOWN_MS);
 
     expect(phases(service)).toEqual({ 'track-1': 'failed' });
-    expect(service.getState().reasons).toEqual({ 'track-1': kept });
+    expect(reasons(service)).toEqual({ 'track-1': kept });
   });
 
   it('finishes a track the server says is ready, and refreshes the library', async () => {
@@ -630,7 +629,7 @@ describe('DownloadsService while the stream is down', () => {
     await pass(POLL_DOWN_MS);
     await pass(POLL_DOWN_MS);
 
-    expect(service.getState().lifecycle).toEqual({ entries: {}, statuses: {} });
+    expect(service.getState().items).toEqual([]);
     expect(script.statusAsked).toEqual(['track-1']);
     expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
     expect(warnings.filter((warning) => warning.includes('status'))).toEqual([]);
@@ -741,14 +740,14 @@ describe('DownloadsService retry', () => {
     const { service, clock, refreshes, script, receive } = connected([{ kind: 'started' }]);
     await receive(acquisitionStartedFrameFactory.build(), failedTrack);
     clock.advance(REFRESH_MS);
-    expect(service.getState().reasons).toEqual({ 'track-1': 'no_match_found' });
+    expect(reasons(service)).toEqual({ 'track-1': 'no_match_found' });
 
     const outcome = await service.retry('track-1');
 
     expect(outcome).toEqual({ kind: 'started' });
     expect(script.asked).toEqual(['track-1']);
     expect(phases(service)).toEqual({ 'track-1': 'finding' });
-    expect(service.getState().reasons).toEqual({});
+    expect(reasons(service)).toEqual({});
     clock.advance(REFRESH_MS);
     expect(refreshes.count).toBe(ONE_CALL + ONE_CALL);
   });
@@ -1036,6 +1035,6 @@ describe('DownloadsService telemetry', () => {
     await flushPromises();
 
     expect(script.statusAsked).toContain('track-1');
-    expect(Object.values(service.getState().lifecycle.entries)[0]?.phase).toBe('finishing');
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
   });
 });

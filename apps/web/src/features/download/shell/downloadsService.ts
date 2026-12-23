@@ -227,7 +227,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   }
 
   return {
-    getState: () => store.getState(),
+    getState: () => store.getShown(),
     subscribe: (listener) => store.subscribe(listener),
     connect,
     retry,

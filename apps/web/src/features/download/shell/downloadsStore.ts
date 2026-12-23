@@ -1,11 +1,18 @@
 import type { LifecycleEvent, TimerCommand } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
 import { isFailed } from '@features/download/core/phase';
+import type { FollowedDownloads } from '@features/download/core/shownDownloads';
+import { shownDownloads } from '@features/download/core/shownDownloads';
 import type { StreamState } from '@features/download/core/stream';
 import type { DownloadsState, Scheduler } from '@features/download/ports/downloadPorts';
 
+interface FollowedState extends FollowedDownloads {
+  readonly stream: StreamState;
+}
+
 export interface DownloadsStore {
-  getState(): DownloadsState;
+  getState(): FollowedState;
+  getShown(): DownloadsState;
   subscribe(listener: () => void): () => void;
   send(event: LifecycleEvent): boolean;
   noteReason(trackId: string, reason: string): void;
@@ -13,25 +20,31 @@ export interface DownloadsStore {
   reset(): void;
 }
 
-const INITIAL: DownloadsState = { lifecycle: EMPTY_LIFECYCLE, reasons: {}, stream: 'connecting' };
+const INITIAL: FollowedState = { lifecycle: EMPTY_LIFECYCLE, reasons: {}, stream: 'connecting' };
 
 function stillFailed(
-  reasons: DownloadsState['reasons'],
-  lifecycle: DownloadsState['lifecycle'],
-): DownloadsState['reasons'] {
+  reasons: FollowedState['reasons'],
+  lifecycle: FollowedState['lifecycle'],
+): FollowedState['reasons'] {
   const kept = Object.entries(reasons).filter(([trackId]) =>
     isFailed(lifecycle.entries[trackId]?.phase),
   );
   return kept.length === Object.keys(reasons).length ? reasons : Object.fromEntries(kept);
 }
 
+function shownOf(state: FollowedState): DownloadsState {
+  return { items: shownDownloads(state), stream: state.stream };
+}
+
 export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
   let state = INITIAL;
+  let shown = shownOf(INITIAL);
   const listeners = new Set<() => void>();
   const timers = new Map<string, () => void>();
 
-  function publish(next: DownloadsState): void {
+  function publish(next: FollowedState): void {
     state = next;
+    shown = shownOf(next);
     listeners.forEach((listener) => {
       listener();
     });
@@ -88,6 +101,7 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
 
   return {
     getState: () => state,
+    getShown: () => shown,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

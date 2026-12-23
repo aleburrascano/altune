@@ -1,12 +1,12 @@
-import type {
-  AcquisitionPort,
-  DownloadsService,
-  StreamOpener,
-  StreamRequest,
-} from '@features/download';
+import type { DownloadsService } from '@features/download';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import type {
+  AcquisitionPort,
+  StreamOpener,
+  StreamRequest,
+} from '@features/download/ports/downloadPorts';
 
 export interface WireFrame {
   readonly id?: string;
@@ -213,11 +213,7 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
 }
 
 export function fakeDownloadsService(): DownloadsService {
-  const state = {
-    lifecycle: { entries: {}, statuses: {} },
-    reasons: {},
-    stream: 'live',
-  } as const;
+  const state = { items: [], stream: 'live' } as const;
   return {
     getState: () => state,
     subscribe: () => () => undefined,

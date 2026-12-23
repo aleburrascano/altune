@@ -1,7 +1,7 @@
 import { failureText } from '@features/download/core/failureReason';
-import type { DownloadEntry } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
-import { isFailed, phaseLabel } from '@features/download/core/phase';
+import { phaseLabel } from '@features/download/core/phase';
+import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
@@ -28,18 +28,17 @@ const PHASE_LOOK: Readonly<Record<Phase, PhaseLook>> = {
 };
 
 interface DownloadsSheetProps {
-  items: readonly DownloadEntry[];
+  items: readonly ShownDownload[];
   onClose: () => void;
 }
 
 interface DownloadRowProps {
-  entry: DownloadEntry;
-  reason: string | undefined;
+  entry: ShownDownload;
 }
 
-function DownloadRow({ entry, reason }: DownloadRowProps) {
+function DownloadRow({ entry }: DownloadRowProps) {
   const look = PHASE_LOOK[entry.phase];
-  const failed = isFailed(entry.phase);
+  const { failure } = entry;
   return (
     <li className="dl-item">
       <Thumb url={null} round="square" />
@@ -48,20 +47,20 @@ function DownloadRow({ entry, reason }: DownloadRowProps) {
           {entry.title ?? strings.download.entry.untitled.title}
         </span>
         <span className="sub ellipsis">{entry.artist ?? ''}</span>
-        {failed && reason !== undefined && <span className="sub">{failureText(reason)}</span>}
+        {failure !== null && <span className="sub">{failureText(failure.reason)}</span>}
       </div>
       <span className={`pill ${look.tone}`}>
         <Icon name={look.icon} size={PILL_ICON_PX} />
         {phaseLabel(entry.phase)}
       </span>
       <Steps phase={entry.phase} />
-      {failed && <RetryButton entry={entry} />}
+      {failure !== null && <RetryButton entry={entry} />}
     </li>
   );
 }
 
 export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
-  const { stream, reasons } = useDownloads();
+  const { stream } = useDownloads();
   return (
     <Dialog title={strings.download.list.title} onClose={onClose}>
       {stream === 'down' && (
@@ -71,7 +70,7 @@ export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
       )}
       <ul className="dl-list" aria-live="polite">
         {items.map((entry) => (
-          <DownloadRow key={entry.trackId} entry={entry} reason={reasons[entry.trackId]} />
+          <DownloadRow key={entry.trackId} entry={entry} />
         ))}
       </ul>
       <div className="dialog-actions">

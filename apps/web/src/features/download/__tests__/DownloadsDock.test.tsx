@@ -1,4 +1,3 @@
-import type { AcquisitionPort, StreamOpener } from '@features/download';
 import {
   createDownloadsService,
   createHttpAcquisitionPort,
@@ -9,6 +8,7 @@ import {
   DownloadsStrip,
 } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
+import type { AcquisitionPort, StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
 import { holdSaveRequested, TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

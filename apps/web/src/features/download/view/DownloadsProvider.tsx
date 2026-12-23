@@ -1,8 +1,6 @@
-import type { DownloadEntry } from '@features/download/core/lifecycle';
-import type { StreamState } from '@features/download/core/stream';
-import type { DownloadsService } from '@features/download/ports/downloadPorts';
+import type { DownloadsService, DownloadsState } from '@features/download/ports/downloadPorts';
 import type { ReactNode } from 'react';
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 const DownloadsContext = createContext<DownloadsService | null>(null);
 
@@ -21,16 +19,7 @@ export function useDownloadsService(): DownloadsService {
   return service;
 }
 
-export interface DownloadsView {
-  readonly items: readonly DownloadEntry[];
-  readonly reasons: Readonly<Record<string, string>>;
-  readonly stream: StreamState;
-}
-
-export function useDownloads(): DownloadsView {
+export function useDownloads(): DownloadsState {
   const service = useDownloadsService();
-  const state = useSyncExternalStore(service.subscribe, service.getState);
-  const { entries } = state.lifecycle;
-  const items = useMemo(() => Object.values(entries), [entries]);
-  return { items, reasons: state.reasons, stream: state.stream };
+  return useSyncExternalStore(service.subscribe, service.getState);
 }

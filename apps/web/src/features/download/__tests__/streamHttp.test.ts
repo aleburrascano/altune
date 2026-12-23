@@ -1,5 +1,5 @@
-import type { StreamOpener } from '@features/download';
 import { createHttpStreamOpener } from '@features/download';
+import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
 import { isAbort, NetworkFailure } from '@shared/failure';
 import type { ScriptedReply } from '@testing/scriptedFetch';

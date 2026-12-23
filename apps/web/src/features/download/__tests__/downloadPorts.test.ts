@@ -1,9 +1,13 @@
-import type { AcquisitionPort, Scheduler, StreamOpener } from '@features/download';
 import {
   createBrowserScheduler,
   createHttpAcquisitionPort,
   createHttpStreamOpener,
 } from '@features/download';
+import type {
+  AcquisitionPort,
+  Scheduler,
+  StreamOpener,
+} from '@features/download/ports/downloadPorts';
 import type { ApiClient } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
 import { isAbort, NetworkFailure } from '@shared/failure';

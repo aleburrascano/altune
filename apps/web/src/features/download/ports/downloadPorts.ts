@@ -1,5 +1,5 @@
-import type { LifecycleState } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
+import type { ShownDownload } from '@features/download/core/shownDownloads';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type { StreamState } from '@features/download/core/stream';
 
@@ -30,8 +30,7 @@ export interface AcquisitionPort {
 }
 
 export interface DownloadsState {
-  readonly lifecycle: LifecycleState;
-  readonly reasons: Readonly<Record<string, string>>;
+  readonly items: readonly ShownDownload[];
   readonly stream: StreamState;
 }
 
