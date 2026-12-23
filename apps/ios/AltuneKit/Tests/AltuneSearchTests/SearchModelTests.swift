@@ -328,4 +328,137 @@ struct SearchModelTests {
 
         #expect(model.rows.row(for: hit, at: 0).favorite.isOn)
     }
+
+    @Test("a key typed during the pause starts the 300 ms again, so only the newest pause waits")
+    func keyRestartsThePause() async throws {
+        let model = rig.searchModel()
+        await answer(with: [Fixture.track("t1")])
+
+        model.edit("da")
+        try await rig.clock.waitForSleepers(2)
+        rig.clock.advance(by: 0.2)
+        model.edit("daft")
+        try await rig.clock.waitForSleepers(2)
+        let waiting = rig.clock.pendingDeadlines.map {
+            ($0.timeIntervalSince(Rig.start) * 1_000).rounded()
+        }
+        rig.clock.advance(by: 0.3)
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+
+        #expect(waiting == [320, 500])
+        #expect(await searched() == ["daft"])
+    }
+
+    @Test("suggestions for older text that land after a submit are not shown for newer text")
+    func lateSuggestionsAreDropped() async throws {
+        let model = rig.searchModel()
+        await answer(with: [])
+        let gate = Gate()
+        await rig.search.onSuggest { query in
+            await gate.pass()
+            return [Suggestion(text: "\(query) punk", kind: .artist)]
+        }
+
+        model.edit("daf")
+        try await rig.clock.waitForSleepers(2)
+        rig.clock.advance(by: 0.12)
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSuggest })
+        await model.submit("daft")
+        await model.suggestionsSettled()
+        model.edit("daft p")
+
+        #expect(model.suggestions == [])
+        await gate.open()
+    }
+
+    @Test("submitting stops a suggestion request that still waits for its pause")
+    func submitStopsWaitingSuggestions() async throws {
+        let model = rig.searchModel()
+        await answer(with: [])
+
+        model.edit("daf")
+        try await rig.clock.waitForSleepers(2)
+        await model.submit("daft")
+        rig.clock.advance(by: 0.12)
+        await model.suggestionsSettled()
+        model.edit("daft p")
+        try await rig.clock.waitForSleepers(2)
+        rig.clock.advance(by: 0.12)
+        await model.suggestionsSettled()
+
+        #expect(await rig.search.log.calls.filter(\.isSuggest) == [.suggest("daft p")])
+    }
+
+    @Test("a suggestion pause that a submit stops just as it ends sends no request")
+    func suggestionPauseStoppedAsItEnds() async throws {
+        let clock = HeldWakeClock(manual: rig.clock)
+        let feature = SearchFeature(
+            servers: SearchServers(
+                search: rig.search, detail: rig.detail, favorites: rig.favorites,
+                library: rig.library),
+            playback: rig.playback, clock: clock, signals: .silent,
+            makeEventID: { Rig.eventID })
+        let model = feature.makeSearchModel()
+        await answer(with: [])
+
+        model.edit("daf")
+        try await rig.clock.waitForSleepers(2)
+        rig.clock.advance(by: 0.12)
+        try await clock.woke.waitForCalls(1)
+        await model.submit("daft")
+        await clock.wakes.open()
+        await model.suggestionsSettled()
+
+        #expect(await clock.woke.calls == [Rig.start.addingTimeInterval(0.12)])
+        #expect(await rig.search.log.calls.filter(\.isSuggest) == [])
+    }
+
+    @Test("a newer search stops the older one's request, so its late answer is never listed")
+    func newerSearchStopsTheOlder() async throws {
+        let seen = Seen()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
+        let gate = Gate()
+        let answer: SearchAnswer<SearchRequest, SearchPage> = { request in
+            if request.query == "first" {
+                await gate.pass()
+                guard !Task.isCancelled else { return .failure(.cancelled) }
+            }
+            return .success(
+                Fixture.page(
+                    [Fixture.track(request.query)], query: request.query,
+                    searchID: SearchID("\(request.query)-id")))
+        }
+        await rig.search.onSearch(answer)
+
+        let first = Task { await model.searchInstead(for: "first") }
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+        await ended { await model.searchInstead(for: "second") }
+        await gate.open()
+        await ended(first)
+
+        #expect(seen.listed.map(\.searchID) == ["second-id"])
+        #expect(model.results?.hits == [Fixture.track("second")])
+    }
+
+    @Test("a newer search stops polling the older one and polls its own downloads")
+    func newerSearchPollsItsOwnDownloads() async throws {
+        let model = rig.searchModel()
+        await rig.search.onSearch { request in
+            Fixture.page(
+                [Fixture.track(request.query, owned: Fixture.owned(.pending))],
+                query: request.query)
+        }
+        await model.searchInstead(for: "first")
+        let left = try #require(model.results)
+        try await rig.clock.waitForSleepers(1)
+
+        await model.searchInstead(for: "second")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 5)
+        try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
+        model.disappear()
+
+        #expect(await searched() == ["first", "second", "second"])
+        withExtendedLifetime(left) {}
+    }
 }
