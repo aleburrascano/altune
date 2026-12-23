@@ -255,7 +255,7 @@ func completedEvidence() *download.AcquisitionEvidence {
 }
 
 func TestLibraryTracks_OnPostgresACompletionWritesDownloadsEvidenceInTheTrackWriteWithNoTriggerToHelp(t *testing.T) {
-	pool := dbtest.PoolMigratedThrough(t, "101_download_acquisition_evidence.sql")
+	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
 	ledger := newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()))
 	evidence := download.NewDatabase(pool).AcquisitionEvidence()
 	track := insertUnqueuedTrack(t, pool)

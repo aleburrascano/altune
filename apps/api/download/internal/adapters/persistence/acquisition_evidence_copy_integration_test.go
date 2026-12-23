@@ -21,13 +21,13 @@ import (
 
 const (
 	lastMigrationBeforeTheEvidenceTable = "100_download_jobs_fault_streak_check_validate.sql"
-	evidenceTableMigration              = "101_download_acquisition_evidence.sql"
+	evidenceTableMigration              = "103_download_acquisition_evidence.sql"
 )
 
 var evidenceTableMigrations = []string{
 	evidenceTableMigration,
-	"102_download_acquisition_evidence_from_tracks.sql",
-	"103_download_acquisition_evidence_backfill.sql",
+	"104_download_acquisition_evidence_from_tracks.sql",
+	"105_download_acquisition_evidence_backfill.sql",
 }
 
 type storedEvidenceShape struct {

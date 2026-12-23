@@ -117,7 +117,7 @@ func readDownloadsOwnEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.Tra
 
 func TestInPlaceRecorder_WithNoTriggerDownloadGradesFromItsOwnRowWritesItAndLibraryMirrorsTheGrade(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.PoolMigratedThrough(t, "101_download_acquisition_evidence.sql")
+	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"A","verdict":"unknown","channel":"topic"}`, sourceURL: sourceURL("art")})
 	if _, err := pool.Exec(t.Context(),
@@ -140,7 +140,7 @@ func TestInPlaceRecorder_WithNoTriggerDownloadGradesFromItsOwnRowWritesItAndLibr
 
 func TestInPlaceRecorder_AFileReplacedMeanwhileWritesNeitherHalf(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.PoolMigratedThrough(t, "101_download_acquisition_evidence.sql")
+	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("art")})
 	if _, err := pool.Exec(t.Context(), `INSERT INTO download_acquisition_evidence (track_id, grade) VALUES ($1, 'C')`, id.UUID()); err != nil {
