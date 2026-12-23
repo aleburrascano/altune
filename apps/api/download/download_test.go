@@ -111,11 +111,11 @@ func newOfflineModule(t *testing.T, cfg download.Settings, sources downloadtest.
 	return newModuleOn(t, offlineDeps(cfg, sources))
 }
 
-func knownTrack(t *testing.T, database ports.Database) ids.TrackId {
+func knownTrack(t *testing.T, db ports.Database) ids.TrackId {
 	t.Helper()
-	tracks, ok := database.(interface{ AddTrack(id ids.TrackId) })
+	tracks, ok := db.(interface{ AddTrack(id ids.TrackId) })
 	if !ok {
-		t.Fatalf("database = %T, want one that a test can tell of a track", database)
+		t.Fatalf("database = %T, want one that a test can tell of a track", db)
 	}
 	id := ids.NewTrackId()
 	tracks.AddTrack(id)
@@ -786,8 +786,8 @@ func (j *journey) start(t *testing.T, deps download.Deps) {
 
 func (j *journey) addTrack(track memory.LedgerTrack) ids.TrackId {
 	j.library.Seed(track)
-	if database, inMemory := j.database.(interface{ AddTrack(id ids.TrackId) }); inMemory {
-		database.AddTrack(track.ID)
+	if tracks, inMemory := j.database.(interface{ AddTrack(id ids.TrackId) }); inMemory {
+		tracks.AddTrack(track.ID)
 	}
 	return track.ID
 }
