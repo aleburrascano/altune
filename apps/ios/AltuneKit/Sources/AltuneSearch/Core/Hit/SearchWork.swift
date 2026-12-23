@@ -16,6 +16,13 @@ public enum SearchWork: String, Equatable, Sendable {
     case saveAllTrack = "save_all_track"
 
     public var isWrite: Bool {
-        self == .recordSearch || self == .saveAllTrack
+        switch self {
+        case .recordSearch, .saveAllTrack:
+            return true
+        case .readHistory, .refreshResults, .refreshResultsUnreleased, .refreshHit, .refreshRelated,
+            .refreshAlbumTracks, .refreshAlbumLibrary, .refreshArtistContent,
+            .refreshArtistUnreleased, .refreshArtistLibrary, .readFavorites, .readYear, .readGuests:
+            return false
+        }
     }
 }

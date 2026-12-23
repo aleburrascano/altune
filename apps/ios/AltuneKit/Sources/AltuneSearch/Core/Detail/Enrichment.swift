@@ -19,10 +19,21 @@ package struct EnrichmentLookup: Equatable, Sendable {
     }
 
     package init?(hit: Hit) {
-        guard hit.kind == .track || hit.kind == .album,
+        guard hit.kind.hasEnrichment,
             !hit.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return nil }
         self.init(kind: hit.kind, title: hit.title, subtitle: hit.subtitle, mbid: hit.mbid)
+    }
+}
+
+extension HitKind {
+    fileprivate var hasEnrichment: Bool {
+        switch self {
+        case .track, .album:
+            return true
+        case .artist, .playlist, .other:
+            return false
+        }
     }
 }
 

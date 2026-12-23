@@ -37,7 +37,12 @@ public enum SaveState: Equatable, Sendable {
     }
 
     package var isActionable: Bool {
-        self == .add || self == .failed
+        switch self {
+        case .add, .failed:
+            return true
+        case .saving, .ready, .unknown:
+            return false
+        }
     }
 
     package var explanation: String {
@@ -95,11 +100,22 @@ extension Hit {
     }
 
     public var libraryCountText: String? {
-        guard kind != .track, let owned = ownedCount, owned > 0 else { return nil }
+        guard kind.countsLibraryTracks, let owned = ownedCount, owned > 0 else { return nil }
         if let count = trackCount, count > 0 {
             return Strings.Search.Owned.Partial.body(owned: owned, total: count)
         }
         return Strings.Search.Owned.Count.body(count: owned)
+    }
+}
+
+extension HitKind {
+    fileprivate var countsLibraryTracks: Bool {
+        switch self {
+        case .album, .artist, .playlist, .other:
+            return true
+        case .track:
+            return false
+        }
     }
 }
 

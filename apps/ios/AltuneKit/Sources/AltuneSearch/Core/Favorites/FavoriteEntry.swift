@@ -45,7 +45,7 @@ package struct FavoriteAdds: Equatable, Sendable {
     }
 
     package func after(_ outcome: FavoriteAddOutcome, adding entry: FavoriteEntry) -> FavoriteAdds {
-        guard outcome == .added else { return self }
+        guard outcome.keepsEntry else { return self }
         var next = dropping([entry.key])
         next.entries.insert(entry, at: 0)
         return next
@@ -55,6 +55,17 @@ package struct FavoriteAdds: Equatable, Sendable {
         var next = self
         next.entries = entries.filter { !keys.contains($0.key) }
         return next
+    }
+}
+
+extension FavoriteAddOutcome {
+    fileprivate var keepsEntry: Bool {
+        switch self {
+        case .added:
+            return true
+        case .full:
+            return false
+        }
     }
 }
 
@@ -121,7 +132,7 @@ package enum HeartWrite: Equatable, Sendable {
 
     package func shown(after outcome: FavoriteAddOutcome?) -> Bool {
         switch self {
-        case .add: outcome != .full
+        case .add: outcome?.keepsEntry ?? true
         case .remove: false
         }
     }

@@ -86,6 +86,11 @@ public struct UnreleasedList: Equatable, Sendable {
     }
 
     package var isServed: Bool {
-        outcome != .failed
+        switch outcome {
+        case .answered, .pending:
+            return true
+        case .failed:
+            return false
+        }
     }
 }
