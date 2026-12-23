@@ -7,9 +7,11 @@ import type {
 import { EMPTY_LIFECYCLE, holdMs, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
 import type { DownloadsState, ShownDownload } from '@features/download/core/shownDownloads';
 import { shownDownloads, shownState } from '@features/download/core/shownDownloads';
-import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPorts';
+import type { DownloadLog } from '@features/download/ports/downloadPorts';
 import { createCountdown } from '@features/download/shell/countdown';
 import { createListeners } from '@features/download/shell/listeners';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 
 export interface DownloadsStore {
   readonly getState: () => LifecycleState;
@@ -21,7 +23,7 @@ export interface DownloadsStore {
 }
 
 interface DownloadsStoreDeps {
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly now: () => number;
   readonly log: DownloadLog;
 }
@@ -31,7 +33,7 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
   let isCutOff = false;
   let shown = shownState([], isCutOff, now());
   const listeners = createListeners(log);
-  const timers = new Map<string, () => void>();
+  const life = startLifetime(scheduler);
   const countdown = createCountdown({
     scheduler,
     onSecond: () => {
@@ -45,18 +47,12 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
     listeners.tellAll();
   }
 
-  function stop(trackId: string): void {
-    const cancel = timers.get(trackId);
-    if (timers.delete(trackId)) cancel?.();
-  }
-
   function start(trackId: string, row: Row | undefined): void {
-    stop(trackId);
+    life.stop(trackId);
     if (row?.phase !== 'completed' && row?.phase !== 'done' && row?.phase !== 'failed') return;
-    const cancel = scheduler.after(holdMs(row.phase), () => {
+    life.after(trackId, holdMs(row.phase), () => {
       send({ type: 'timer', trackId });
     });
-    timers.set(trackId, cancel);
   }
 
   function run(command: TimerCommand): void {
@@ -65,10 +61,10 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
         start(command.trackId, rowOf(state, command.trackId));
         return;
       case 'stop':
-        stop(command.trackId);
+        life.stop(command.trackId);
         return;
       case 'stopAll':
-        [...timers.keys()].forEach(stop);
+        life.end();
         return;
     }
   }

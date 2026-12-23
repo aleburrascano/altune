@@ -9,13 +9,15 @@ import {
   SILENCE_LIMIT_MS,
   waitAskedMs,
 } from '@features/download/core/stream';
-import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
+import type { DownloadLog, StreamOpener } from '@features/download/ports/downloadPorts';
 import { createFrameReader, hasLeft } from '@features/download/shell/frameReader';
 import { failureKindOf } from '@shared/failure';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 
 interface EventStreamDeps {
   readonly opener: StreamOpener;
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly random: () => number;
   readonly log: DownloadLog;
   readonly onFrame: (frame: ServerFrame) => void;
@@ -25,16 +27,11 @@ interface EventStreamDeps {
 }
 
 export function startEventStream(deps: EventStreamDeps): () => void {
-  const { opener, scheduler, log } = deps;
+  const { opener, log } = deps;
+  const life = startLifetime<'nextStep'>(deps.scheduler);
   let connection: Connection = FIRST_CONNECTION;
-  let cancelTimer: (() => void) | null = null;
   let leave: (() => void) | null = null;
   const frames = createFrameReader({ ...deps, onChunk: heard });
-
-  function arm(ms: number, run: () => void): void {
-    cancelTimer?.();
-    cancelTimer = scheduler.after(ms, run);
-  }
 
   function warnOfLoss(what: string, ...details: readonly unknown[]): void {
     const attempt = String(errorsOf(connection) + 1);
@@ -47,7 +44,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   }
 
   function heard(): void {
-    arm(SILENCE_LIMIT_MS, goneQuiet);
+    life.after('nextStep', SILENCE_LIMIT_MS, goneQuiet);
     if (connection.phase === 'live') return;
     const isMissingEvents = hasLostEvents(connection, frames.lastEventId());
     connection = nextConnection(connection, 'heard');
@@ -75,7 +72,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     const delay = reconnectDelayMs(errorsOf(connection), minimumMs, deps.random());
     connection = nextConnection(connection, 'broke');
     deps.onDown();
-    arm(delay, () => {
+    life.after('nextStep', delay, () => {
       connection = nextConnection(connection, 'due');
       void connect();
     });
@@ -86,7 +83,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     leave = () => {
       controller.abort();
     };
-    arm(SILENCE_LIMIT_MS, goneQuiet);
+    life.after('nextStep', SILENCE_LIMIT_MS, goneQuiet);
     const minimumMs = await openAndRead(controller.signal);
     if (connection.phase !== 'stopped') reconnectAfter(minimumMs);
   }
@@ -95,7 +92,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
 
   return () => {
     connection = nextConnection(connection, 'stopped');
-    cancelTimer?.();
+    life.end();
     leave?.();
   };
 }

@@ -5,7 +5,6 @@ import type {
   AcquisitionPort,
   DownloadLog,
   LibraryFrame,
-  Scheduler,
 } from '@features/download/ports/downloadPorts';
 import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
@@ -14,11 +13,12 @@ import { createRetries } from '@features/download/shell/retries';
 import { createStatusChecks } from '@features/download/shell/statusChecks';
 import { createStatusRequests } from '@features/download/shell/statusRequests';
 import { createTrackChanges } from '@features/download/shell/trackChanges';
+import type { Scheduler } from '@shared/lifetime';
 import type { Telemetry } from '@shared/telemetry';
 
 interface SessionDeps {
   readonly acquisition: AcquisitionPort;
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly now: () => number;
   readonly log: DownloadLog;
   readonly onLibraryFrame: (frame: LibraryFrame) => boolean;

@@ -1,4 +1,3 @@
-export { createBrowserScheduler } from '@features/download/adapters/browser/scheduler';
 export { createHttpAcquisitionPort } from '@features/download/adapters/http/acquisitionHttp';
 export { createHttpStreamOpener } from '@features/download/adapters/http/streamHttp';
 export type { DownloadsService } from '@features/download/core/downloadsService';

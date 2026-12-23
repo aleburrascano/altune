@@ -29,10 +29,6 @@ export interface StreamOpener {
   open(request: StreamRequest): Promise<StreamOpening>;
 }
 
-export interface Scheduler {
-  after(ms: number, run: () => void): () => void;
-}
-
 export interface DownloadLog {
   warn(message: string, ...details: readonly unknown[]): void;
 }

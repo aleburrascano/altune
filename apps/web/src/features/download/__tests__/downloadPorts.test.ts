@@ -1,16 +1,10 @@
-import {
-  createBrowserScheduler,
-  createHttpAcquisitionPort,
-  createHttpStreamOpener,
-} from '@features/download';
-import type {
-  AcquisitionPort,
-  Scheduler,
-  StreamOpener,
-} from '@features/download/ports/downloadPorts';
+import { createHttpAcquisitionPort, createHttpStreamOpener } from '@features/download';
+import type { AcquisitionPort, StreamOpener } from '@features/download/ports/downloadPorts';
 import type { ApiClient } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
 import { isAbort, NetworkFailure } from '@shared/failure';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 import type { FakeAcquisition } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeOpener, fakeScheduler, MISSING_TRACK } from '@testing/downloadFakes';
 import { problemFactory, trackStatusFactory } from '@testing/factories';
@@ -259,7 +253,7 @@ describe.each(ACQUISITIONS)('an acquisition port: $name', (subject) => {
 });
 
 interface Clock {
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler;
   readonly advance: (ms: number) => void;
 }
 
@@ -271,9 +265,8 @@ interface ClockSubject {
 const CLOCKS: readonly ClockSubject[] = [
   { name: 'fakeScheduler', create: fakeScheduler },
   {
-    name: 'createBrowserScheduler',
+    name: 'the timers of the browser',
     create: () => ({
-      scheduler: createBrowserScheduler(),
       advance: (ms) => {
         vi.advanceTimersByTime(ms);
       },
@@ -281,7 +274,7 @@ const CLOCKS: readonly ClockSubject[] = [
   },
 ];
 
-describe.each(CLOCKS)('a scheduler: $name', ({ create }) => {
+describe.each(CLOCKS)('a lifetime on $name', ({ create }) => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -292,7 +285,7 @@ describe.each(CLOCKS)('a scheduler: $name', ({ create }) => {
   it('runs once, when the wait is over and not before', () => {
     const { scheduler, advance } = create();
     const ran: string[] = [];
-    scheduler.after(WAIT_MS, () => ran.push('ran'));
+    startLifetime(scheduler).after('wait', WAIT_MS, () => ran.push('ran'));
 
     advance(WAIT_MS - 1);
     expect(ran).toEqual([]);
@@ -303,14 +296,15 @@ describe.each(CLOCKS)('a scheduler: $name', ({ create }) => {
     expect(ran).toEqual(['ran']);
   });
 
-  it('never runs what was cancelled, and runs the rest in time order', () => {
+  it('never runs what was stopped, and runs the rest in time order', () => {
     const { scheduler, advance } = create();
+    const life = startLifetime(scheduler);
     const ran: string[] = [];
-    scheduler.after(WAIT_MS + WAIT_MS, () => ran.push('late'));
-    const cancel = scheduler.after(WAIT_MS, () => ran.push('cancelled'));
-    scheduler.after(WAIT_MS, () => ran.push('early'));
+    life.after('late', WAIT_MS + WAIT_MS, () => ran.push('late'));
+    life.after('stopped', WAIT_MS, () => ran.push('stopped'));
+    life.after('early', WAIT_MS, () => ran.push('early'));
 
-    cancel();
+    life.stop('stopped');
     advance(WAIT_MS + WAIT_MS);
 
     expect(ran).toEqual(['early', 'late']);

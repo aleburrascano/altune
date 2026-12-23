@@ -8,15 +8,17 @@ import {
   nextQuestion,
 } from '@features/download/core/owedAnswers';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
-import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPorts';
+import type { DownloadLog } from '@features/download/ports/downloadPorts';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 import type { StatusQuestion } from '@features/download/shell/statusRequests';
+import type { Scheduler } from '@shared/lifetime';
+import { startLifetime } from '@shared/lifetime';
 
 const ROUND_MS = 10_000;
 
 interface StatusChecksDeps {
   readonly store: DownloadsStore;
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly log: DownloadLog;
   readonly refreshLibrary: () => void;
   readonly onDue: () => void;
@@ -33,18 +35,17 @@ interface StatusChecks {
 }
 
 export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
-  const { store, scheduler, log } = deps;
+  const { store, log } = deps;
+  const life = startLifetime<'round'>(deps.scheduler);
   let owed = EMPTY_OWED;
-  let cancelRound: (() => void) | null = null;
 
   function planRound(): void {
     if (!needsRound(owed)) {
-      cancelRound?.();
-      cancelRound = null;
+      life.stop('round');
       return;
     }
-    cancelRound ??= scheduler.after(ROUND_MS, () => {
-      cancelRound = null;
+    if (life.has('round')) return;
+    life.after('round', ROUND_MS, () => {
       tell({ type: 'roundDue' });
     });
   }
