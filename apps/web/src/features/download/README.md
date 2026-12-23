@@ -1,5 +1,7 @@
 `download` owns how a person follows the download of a song to its end.
 
+It hides how the server tells what happens to a download. The news comes live, late, twice, out of order or only when asked for. The rest of the app sees rows that are right.
+
 It also runs `GET /v1/events`, the one event stream of the app, and passes the library and playlist frames on. That is a second job. It belongs in a shared module, as on the server, and has not moved there yet.
 
 ## Use
@@ -35,7 +37,10 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
 - The stream has no deadline of its own. The server sends a sign of life every 25 seconds, so 60 seconds of silence means the connection is dead.
 - While the stream is down, each running song is asked for by its status every 10 seconds, and once after a `resync`, which says that events were lost. An answer counts only while the row it was asked about is unchanged.
 - The notice that updates are interrupted waits 3 seconds, because a normal reconnect takes about one.
-- `onLibraryFrame` answers whether the library applied the frame itself. If not, `onLibraryChanged` asks for a reload. The app then reloads every query, because search results and the album and artist pages mark saved songs too, not only the library.
+- `onLibraryFrame` answers whether the library applied the frame itself. If not, `onLibraryChanged` asks for a reload. The app then reloads every query, because search results and the album and artist pages mark saved songs too, not only the library. Lyrics, recent searches and suggestions show no saved song and are reloaded for nothing: this module cannot name the queries of others, and no module says yet which of its queries depend on the library.
+- At most 256 finished songs are kept, and the oldest goes first. A running or failed song is never dropped, and the server sets no limit on how many run.
+- At most six status requests are open at once, as many as a browser opens to one server over HTTP/1.1. A saved album would otherwise send 250.
+- A frame longer than a million characters is dropped, and the app catches up as after lost events. The longest real one, a playlist of 2,000 songs put in a new order, has about 80,000.
 - The server's reason for a failure holds a code and then a detail for us. A person never sees the detail.
 - `spec/cases/download/` holds the rules that the Swift app runs too. Change a rule there first.
 
