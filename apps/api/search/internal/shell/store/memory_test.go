@@ -3,6 +3,7 @@ package store_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	artistcore "altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	shellstore "altune/api/search/internal/shell/store"
@@ -148,5 +149,99 @@ func TestMemory_RememberQueuesTheShownItemsWithoutALinkOffTheRequestWithinItsWri
 	}
 	if err != nil || !slices.Equal(keys, []store.Key{songKey}) {
 		t.Errorf("queued = %v, %v; want only the track that has no link", keys, err)
+	}
+}
+
+func artistPage(t *testing.T) artistcore.Page {
+	t.Helper()
+	channel, err := artistcore.NewChannel(string(artistKey.YouTube))
+	if err != nil {
+		t.Fatal(err)
+	}
+	album := find.Item{Kind: find.KindAlbum, Title: "I Barely Know Her", Artists: []string{"sombr"}, Release: core.RecordTypeAlbum, Source: youtube(lpKey.YouTube)[0]}
+	single := find.Item{Kind: find.KindAlbum, Title: "back to friends", Artists: []string{"sombr"}, Release: core.RecordTypeSingle, Source: youtube("MPREb_btfSingle")[0]}
+	return artistcore.Page{Channel: channel, Header: artistcore.Header{Name: "sombr"}, Albums: artistcore.Releases{Items: []find.Item{album}}, Singles: artistcore.Releases{Items: []find.Item{single}}}
+}
+
+func TestMemory_RecallArtistReadsTheStoredReleasesAndTheArtistOfTheChannel(t *testing.T) {
+	rig := newMemoryRig(t)
+	ctx := t.Context()
+	albumLink, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{group})
+	if err != nil {
+		t.Fatal(err)
+	}
+	artistLink, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{who})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(
+		rig.facts.SaveLink(ctx, lpKey, albumLink, fillStart),
+		rig.facts.SaveReleaseGroup(ctx, store.ReleaseGroup{MusicBrainz: group, Title: "I Barely Know Her", Release: core.RecordTypeAlbum, Live: true}, fillStart),
+		rig.facts.SaveLink(ctx, artistKey, artistLink, fillStart),
+		rig.facts.SaveArtist(ctx, store.Artist{MusicBrainz: who, Name: "sombr", Area: "United States"}, fillStart),
+	); err != nil {
+		t.Fatal(err)
+	}
+	page := artistPage(t)
+
+	known, err := rig.memory.RecallArtist(ctx, page)
+	if err != nil {
+		t.Fatalf("RecallArtist: %v", err)
+	}
+
+	recalled, ok := known.Stored.Releases[lpKey]
+	if !ok || len(recalled.Members) != 1 || !recalled.Members[0].Live {
+		t.Errorf("releases = %+v, want the album linked to its live release group", known.Stored.Releases)
+	}
+	if a := known.Stored.Artist; !a.Found || a.MusicBrainz != who || a.Area != "United States" {
+		t.Errorf("artist = %+v, want sombr of the United States", a)
+	}
+	if !known.Stored.At.Equal(fillStart) || known.Page.Header.Name != "sombr" || len(known.Page.Albums.Items) != 1 {
+		t.Errorf("known = %+v, want the page as given, read at the clock's time", known)
+	}
+}
+
+func TestMemory_AStoreSlowerThanTheReadTimeoutLeavesTheArtistPageYouTubeOnly(t *testing.T) {
+	rig := newMemoryRig(t)
+	rig.facts.Block = true
+
+	known, err := rig.memory.RecallArtist(t.Context(), artistPage(t))
+
+	if err != nil || len(known.Stored.Releases) != 0 || known.Stored.Artist.Found || len(known.Page.Albums.Items) != 1 {
+		t.Errorf("RecallArtist = %+v, %v; want the page with nothing from the store and no error", known, err)
+	}
+}
+
+func TestMemory_AFailingStoreLeavesTheArtistPageYouTubeOnly(t *testing.T) {
+	rig := newMemoryRig(t)
+	rig.facts.Err = errors.New("connection refused")
+
+	known, err := rig.memory.RecallArtist(t.Context(), artistPage(t))
+
+	if err != nil || len(known.Stored.Releases) != 0 || known.Stored.Artist.Found {
+		t.Errorf("RecallArtist = %+v, %v; want the page with nothing from the store and no error", known, err)
+	}
+}
+
+func TestMemory_RememberArtistQueuesTheArtistAndItsReleasesOffTheRequestWithinItsWriteTimeout(t *testing.T) {
+	rig := newMemoryRig(t)
+	view := artistcore.ViewOf(artistcore.Known{Page: artistPage(t), Stored: artistcore.Stored{At: fillStart}})
+
+	got, err := rig.memory.RememberArtist(t.Context(), view)
+
+	if err != nil || got.Artist.Name != "sombr" {
+		t.Errorf("RememberArtist = %+v, %v; want the view as it was", got, err)
+	}
+	if len(rig.launcher.runs) != 1 || rig.launcher.runs[0].budget != writeTimeout {
+		t.Errorf("launched = %+v, want one run off the request with the write timeout", rig.launcher.runs)
+	}
+	due, err := rig.queue.Due(t.Context(), fillStart, 10)
+	keys := make([]store.Key, 0, len(due))
+	for _, d := range due {
+		keys = append(keys, d.Wanted.Key)
+	}
+	want := []store.Key{artistKey, lpKey, {Kind: find.KindAlbum, YouTube: "MPREb_btfSingle"}}
+	if err != nil || !slices.Equal(keys, want) {
+		t.Errorf("queued = %v, %v; want the artist, the album and the single", keys, err)
 	}
 }

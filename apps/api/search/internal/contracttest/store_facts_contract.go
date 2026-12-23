@@ -36,6 +36,12 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"recall gives a linked album its type, year and cover":                contractFactsRecallAlbum,
 		"recall gives a none outcome without members":                         contractFactsRecallNone,
 		"a cover known absent is recalled without a URL":                      contractFactsRecallNoCover,
+		"recall says a live release group is live":                            contractFactsRecallLive,
+		"recall says a studio release group is not live":                      contractFactsRecallNotLive,
+		"a linked artist reads back its area, genres by votes and rating":     contractFactsArtist,
+		"a channel never linked has no artist facts":                          contractFactsArtistUnknown,
+		"a channel linked to none has its link but no artist":                 contractFactsArtistNone,
+		"a linked artist not yet fetched has its id and no details":           contractFactsArtistNotFetched,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newFacts(t)) })
@@ -241,5 +247,102 @@ func contractFactsRecallNoCover(t *testing.T, f ports.StoreFacts) {
 
 	if !ok || member.Cover != "" || member.Year != 2025 {
 		t.Errorf("member = %+v, want the 2025 group without a cover", member)
+	}
+}
+
+func contractFactsRecallLive(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	group := storeGroup(core.RecordTypeAlbum, 2019)
+	group.Live = true
+	if err := f.SaveReleaseGroup(t.Context(), group, storeNow); err != nil {
+		t.Fatalf("SaveReleaseGroup: %v", err)
+	}
+
+	member, ok := memberOf(mustRecall(t, f, storeAlbumKey)[storeAlbumKey], StoreGroup)
+
+	if !ok || !member.Live || member.Release != core.RecordTypeAlbum {
+		t.Errorf("member = %+v, want a live album", member)
+	}
+}
+
+func contractFactsRecallNotLive(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	live := storeGroup(core.RecordTypeAlbum, 2019)
+	live.Live = true
+	for _, group := range []store.ReleaseGroup{live, storeGroup(core.RecordTypeAlbum, 2019)} {
+		if err := f.SaveReleaseGroup(t.Context(), group, storeNow); err != nil {
+			t.Fatalf("SaveReleaseGroup: %v", err)
+		}
+	}
+
+	member, ok := memberOf(mustRecall(t, f, storeAlbumKey)[storeAlbumKey], StoreGroup)
+
+	if !ok || member.Live {
+		t.Errorf("member = %+v, want the group saved again as studio to read as not live", member)
+	}
+}
+
+const (
+	StoreArtist  core.MusicBrainzID      = "f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c"
+	storeChannel core.ProviderExternalID = "UCyI0V6RmULLsRxegMTCmkWQ"
+)
+
+var storeArtistKey = store.Key{Kind: find.KindArtist, YouTube: storeChannel}
+
+func mustArtistFacts(t *testing.T, f ports.StoreFacts, channel core.ProviderExternalID) store.ArtistFacts {
+	t.Helper()
+	facts, err := f.ArtistFacts(t.Context(), channel)
+	if err != nil {
+		t.Fatalf("ArtistFacts: %v", err)
+	}
+	return facts
+}
+
+func contractFactsArtist(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+	artist := store.Artist{
+		MusicBrainz: StoreArtist, Name: "sombr", Area: "United States", Rating: store.Rating{Value: 4.5, Votes: 3, Known: true},
+		Tags: []store.Tag{{Name: "bedroom pop", Votes: 2, Genre: true}, {Name: "sad", Votes: 9}, {Name: "indie rock", Votes: 5, Genre: true}, {Name: "alternative", Votes: 2, Genre: true}},
+	}
+	if err := f.SaveArtist(t.Context(), artist, storeNow); err != nil {
+		t.Fatalf("SaveArtist: %v", err)
+	}
+
+	facts := mustArtistFacts(t, f, storeChannel)
+
+	if !facts.Found || facts.MusicBrainz != StoreArtist || facts.Area != "United States" || facts.Rating != (store.Rating{Value: 4.5, Votes: 3, Known: true}) {
+		t.Errorf("facts = %+v, want sombr of the United States rated 4.5 by 3", facts)
+	}
+	if want := []string{"indie rock", "alternative", "bedroom pop"}; !slices.Equal(facts.Genres, want) {
+		t.Errorf("genres = %v, want %v: genres only, most votes first, then by name", facts.Genres, want)
+	}
+	if facts.Link.Link.Outcome() != store.OutcomeLinked || facts.Link.Version != store.RuleVersion || !facts.Link.At.Equal(storeNow) {
+		t.Errorf("link = %+v, want linked at the rule version and the save time", facts.Link)
+	}
+}
+
+func contractFactsArtistUnknown(t *testing.T, f ports.StoreFacts) {
+	if facts := mustArtistFacts(t, f, storeChannel); facts.Found {
+		t.Errorf("facts = %+v, want not found", facts)
+	}
+}
+
+func contractFactsArtistNone(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeNone)
+
+	facts := mustArtistFacts(t, f, storeChannel)
+
+	if !facts.Found || facts.Link.Link.Outcome() != store.OutcomeNone || facts.MusicBrainz != "" || !facts.Link.At.Equal(storeNow) {
+		t.Errorf("facts = %+v, want the none link and no artist", facts)
+	}
+}
+
+func contractFactsArtistNotFetched(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+
+	facts := mustArtistFacts(t, f, storeChannel)
+
+	if !facts.Found || facts.MusicBrainz != StoreArtist || facts.Area != "" || len(facts.Genres) != 0 || facts.Rating.Known {
+		t.Errorf("facts = %+v, want the artist's id and no details", facts)
 	}
 }

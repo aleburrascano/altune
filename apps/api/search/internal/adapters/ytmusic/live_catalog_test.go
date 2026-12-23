@@ -5,13 +5,16 @@ import (
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/random"
 	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -19,7 +22,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -265,5 +270,241 @@ func TestLiveCatalog_WhenTheQueueFailsItSaysSoOnceInTheLogWithoutTheQuery(t *tes
 	if len(lines) != 1 || !strings.Contains(lines[0], "level=WARN") || !strings.Contains(lines[0], "msg=search.youtube.queue_lengths_failed") ||
 		!strings.Contains(lines[0], "error=") || strings.Contains(lines[0], "sombr") {
 		t.Errorf("logs = %q, want one WARN line naming the failed queue call and its error, without the query", logs.String())
+	}
+}
+
+const (
+	mapleChannel  = "UCmapleSailsChannel00001"
+	albumsParams  = "ggMIegYIARoCAQI%3D"
+	singlesParams = "ggMIegYIAhoCAQI%3D"
+)
+
+type artistServer struct {
+	page          string
+	albumsStatus  int
+	singlesStatus int
+	queueStatus   int
+	pageStatus    int
+	mu            sync.Mutex
+	calls         []string
+}
+
+func (s *artistServer) record(call string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, call)
+}
+
+func (s *artistServer) serve(t *testing.T) *httptest.Server {
+	t.Helper()
+	read := func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	write := func(w http.ResponseWriter, status int, body []byte) {
+		w.Header().Set("Content-Type", "application/json")
+		if status != 0 {
+			w.WriteHeader(status)
+		}
+		_, _ = w.Write(body)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			BrowseID string `json:"browseId"`
+			Params   string `json:"params"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/music/get_queue"):
+			s.record("queue")
+			write(w, s.queueStatus, read("ytmusic_artist_queue.json"))
+		case body.BrowseID == mapleChannel:
+			s.record("page")
+			write(w, s.pageStatus, read(cmp.Or(s.page, "ytmusic_artist_page.json")))
+		case body.BrowseID == "MPAD"+mapleChannel && body.Params == albumsParams:
+			s.record("albums")
+			write(w, s.albumsStatus, read("ytmusic_artist_albums.json"))
+		case body.BrowseID == "MPAD"+mapleChannel && body.Params == singlesParams:
+			s.record("singles")
+			write(w, s.singlesStatus, read("ytmusic_artist_singles.json"))
+		default:
+			s.record("other")
+			write(w, 0, read("ytmusic_artist_unknown.json"))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func (s *artistServer) catalog(t *testing.T, logs io.Writer) *ytmusic.LiveCatalog {
+	t.Helper()
+	return liveCatalogLoggingTo(t, &contracttest.RedirectTransport{TargetURL: s.serve(t).URL}, logs)
+}
+
+func mapleChannelID(t *testing.T) artist.Channel {
+	t.Helper()
+	channel, err := artist.NewChannel(mapleChannel)
+	if err != nil {
+		t.Fatalf("NewChannel: %v", err)
+	}
+	return channel
+}
+
+func askArtist(t *testing.T, catalog *ytmusic.LiveCatalog) artist.Page {
+	t.Helper()
+	page, err := catalog.ArtistPage(t.Context(), mapleChannelID(t))
+	if err != nil {
+		t.Fatalf("ArtistPage: %v", err)
+	}
+	return page
+}
+
+func itemTitles(items []find.Item) []string {
+	out := make([]string, len(items))
+	for i, item := range items {
+		out[i] = item.Title
+	}
+	return out
+}
+
+func TestLiveCatalog_KeepsTheArtistCatalogContract(t *testing.T) {
+	contracttest.ArtistCatalogContract(t, func(t *testing.T) ports.ArtistCatalog {
+		return (&artistServer{}).catalog(t, io.Discard)
+	})
+}
+
+func TestLiveCatalog_AnArtistPageGivesTheNameLargestPhotoWholeAboutTextAudienceAndViews(t *testing.T) {
+	page := askArtist(t, (&artistServer{}).catalog(t, io.Discard))
+
+	h := page.Header
+	if h.Name != "Maple Sails" || h.Image != "https://lh3.googleusercontent.com/mapleHeader=w1080-h1080" || h.Audience != "1.77M monthly audience" || h.Views != 205716768 {
+		t.Errorf("header = %+v, want Maple Sails, the 1080 photo, 1.77M monthly audience and 205,716,768 views", h)
+	}
+	wantAbout := "Maple Sails is a three-piece band from a harbour town.\n\nFrom Wikipedia (https://en.wikipedia.org/wiki/Maple_Sails) under Creative Commons " +
+		"Attribution CC-BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/legalcode)"
+	if h.Description != wantAbout {
+		t.Errorf("description = %q, want the About text whole with its attribution", h.Description)
+	}
+}
+
+func TestLiveCatalog_AnArtistPageThatShowsSubscribersHasNoAudience(t *testing.T) {
+	page := askArtist(t, (&artistServer{page: "ytmusic_artist_page_subscribers.json"}).catalog(t, io.Discard))
+
+	if page.Header.Audience != "" || page.Header.Name != "Maple Sails" {
+		t.Errorf("header = %+v, want Maple Sails with no audience", page.Header)
+	}
+}
+
+func TestLiveCatalog_TopSongsHoldTheirArtistsAlbumExplicitFlagAndTheLengthsOfTheQueue(t *testing.T) {
+	page := askArtist(t, (&artistServer{}).catalog(t, io.Discard))
+
+	if len(page.TopSongs) != 5 || !page.MoreTopSongs {
+		t.Fatalf("top songs = %v, more %v; want five and more", itemTitles(page.TopSongs), page.MoreTopSongs)
+	}
+	first := page.TopSongs[0]
+	if first.Title != "Harbour Song 1" || first.Source.ExternalID != "mapleSong01" || !slices.Equal(first.Artists, []string{"Maple Sails", "Guest Tide"}) ||
+		first.Album != "Low Water" || first.Length.WholeSeconds() != 181 || first.Explicit || first.Kind != find.KindTrack {
+		t.Errorf("first song = %+v, want Harbour Song 1 by Maple Sails and Guest Tide, on Low Water, 181 s, clean", first)
+	}
+	if !page.TopSongs[1].Explicit || page.TopSongs[4].Length.WholeSeconds() != 185 {
+		t.Errorf("songs = %+v, want the second explicit and the fifth 185 s", page.TopSongs)
+	}
+}
+
+func TestLiveCatalog_TheFullAlbumsAndSinglesListsReplaceTheFirstTen(t *testing.T) {
+	page := askArtist(t, (&artistServer{}).catalog(t, io.Discard))
+
+	if len(page.Albums.Items) != 14 || page.Albums.Partial || page.Albums.Items[13].Title != "Album 14" {
+		t.Errorf("albums = %v, partial %v; want all 14", itemTitles(page.Albums.Items), page.Albums.Partial)
+	}
+	first := page.Albums.Items[0]
+	if first.Year != 2024 || first.Release != core.RecordTypeAlbum || first.Source.ExternalID != "MPREb_mapleAlbum01" || !slices.Equal(first.Artists, []string{"Maple Sails"}) || first.Image == "" {
+		t.Errorf("first album = %+v, want an album of 2024 by Maple Sails with its id and cover", first)
+	}
+	if len(page.Singles.Items) != 12 || page.Singles.Partial {
+		t.Errorf("singles = %v, partial %v; want all 12", itemTitles(page.Singles.Items), page.Singles.Partial)
+	}
+	if ep, single := page.Singles.Items[3], page.Singles.Items[0]; ep.Release != core.RecordTypeEP || ep.Year != 2024 || single.Release != core.RecordTypeSingle || single.Year != 2025 {
+		t.Errorf("singles = %+v and %+v, want Single 04 an EP of 2024 and Single 01 a single of 2025", ep, single)
+	}
+}
+
+func TestLiveCatalog_AFullListThatFailsKeepsTheFirstTenOfThePageAndIsPartial(t *testing.T) {
+	page := askArtist(t, (&artistServer{albumsStatus: http.StatusInternalServerError}).catalog(t, io.Discard))
+
+	if len(page.Albums.Items) != 10 || !page.Albums.Partial {
+		t.Fatalf("albums = %v, partial %v; want the first ten and partial", itemTitles(page.Albums.Items), page.Albums.Partial)
+	}
+	if first := page.Albums.Items[0]; first.Year != 2024 || first.Release != core.RecordTypeAlbum || !first.Explicit {
+		t.Errorf("first album = %+v, want an explicit album of 2024", first)
+	}
+	if len(page.Singles.Items) != 12 || page.Singles.Partial {
+		t.Errorf("singles = %d, partial %v; want the full list of 12", len(page.Singles.Items), page.Singles.Partial)
+	}
+}
+
+func TestLiveCatalog_ASongLengthCallThatFailsLeavesTheSongsWithoutLengthsAndSaysSo(t *testing.T) {
+	var logs bytes.Buffer
+
+	page := askArtist(t, (&artistServer{queueStatus: http.StatusNotFound}).catalog(t, &logs))
+
+	if len(page.TopSongs) != 5 || page.TopSongs[0].Length.Known() {
+		t.Errorf("top songs = %+v, want five without lengths", page.TopSongs)
+	}
+	if !strings.Contains(logs.String(), "msg=search.youtube.queue_lengths_failed") || strings.Contains(logs.String(), mapleChannel) {
+		t.Errorf("logs = %q, want the failed queue call without the channel", logs.String())
+	}
+}
+
+func TestLiveCatalog_AnArtistPageMakesFourYouTubeCalls(t *testing.T) {
+	server := &artistServer{}
+
+	askArtist(t, server.catalog(t, io.Discard))
+
+	calls := slices.Sorted(slices.Values(server.calls))
+	if !slices.Equal(calls, []string{"albums", "page", "queue", "singles"}) {
+		t.Errorf("calls = %v, want the page, both full lists and the queue, once each", server.calls)
+	}
+}
+
+func TestLiveCatalog_FansAlsoLikeAreTheArtistsWithTheirChannels(t *testing.T) {
+	page := askArtist(t, (&artistServer{}).catalog(t, io.Discard))
+
+	if len(page.Fans) != 2 || page.Fans[0].Title != "Quiet Ferry" || page.Fans[0].Source.ExternalID != "UCquietFerryChannel00001" || page.Fans[0].Kind != find.KindArtist || page.Fans[0].Image == "" {
+		t.Errorf("fans = %+v, want Quiet Ferry and Dune Lanterns with their channels and photos", page.Fans)
+	}
+}
+
+func TestLiveCatalog_AnArtistPageLeavesOutVideosLivePerformancesAndPlaylists(t *testing.T) {
+	page := askArtist(t, (&artistServer{}).catalog(t, io.Discard))
+
+	for _, item := range slices.Concat(page.TopSongs, page.Albums.Items, page.Singles.Items, page.Fans) {
+		switch item.Source.ExternalID {
+		case "mapleVideo01", "MPREb_mapleLivePerf", "VLRDCLAK5uy_maple":
+			t.Errorf("item %+v, want no video, live performance or playlist", item)
+		}
+	}
+}
+
+func TestLiveCatalog_AnArtistPageYouTubeRefusesIsTheSourceRefusedErrorSearchGives(t *testing.T) {
+	transport := &cannedRoundTripper{status: http.StatusTooManyRequests, body: `{"error":{"code":429}}`}
+
+	_, err := liveCatalog(t, alreadyRetrying{transport}).ArtistPage(t.Context(), mapleChannelID(t))
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceRefused {
+		t.Errorf("ArtistPage error = %v, want a SourceError for a refusal", err)
+	}
+}
+
+func TestLiveCatalog_AnArtistPagePastItsDeadlineIsTheSourceTimedOutError(t *testing.T) {
+	_, err := liveCatalog(t, deadlineTransport{}).ArtistPage(t.Context(), mapleChannelID(t))
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceTimedOut {
+		t.Errorf("ArtistPage error = %v, want a SourceError for a timeout", err)
 	}
 }

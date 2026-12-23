@@ -27,8 +27,16 @@ const (
 	storeSombrChannel = "UCyI0V6RmULLsRxegMTCmkWQ"
 	storeUserAgent    = "altune-test/0.1 ( mailto:dev@altune.test )"
 
-	storeChannelURLAnswer = `{"id":"f0f0f0f0-0000-4000-8000-000000000001","resource":"https://www.youtube.com/channel/UCyI0V6RmULLsRxegMTCmkWQ","relations":[{"type":"youtube","target-type":"artist","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]}`
-	storeRecordingSearch  = `{"count":2,"recordings":[
+	storeChannelURLAnswer = `{"url-count":1,"url-offset":0,"urls":[{"id":"f0f0f0f0-0000-4000-8000-000000000001","resource":"https://music.youtube.com/channel/UCyI0V6RmULLsRxegMTCmkWQ","relations":[{"type":"free streaming","target-type":"artist","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]}]}`
+	storeBothURLsAnswer   = `{"url-count":2,"url-offset":0,"urls":[
+{"id":"f0f0f0f0-0000-4000-8000-000000000001","resource":"https://www.youtube.com/channel/UCyI0V6RmULLsRxegMTCmkWQ","relations":[{"type":"youtube","target-type":"artist","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]},
+{"id":"f0f0f0f0-0000-4000-8000-000000000002","resource":"https://music.youtube.com/channel/UCyI0V6RmULLsRxegMTCmkWQ","relations":[{"type":"free streaming","target-type":"artist","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]}]}`
+	storeTwoArtistsURLsAnswer = `{"url-count":2,"url-offset":0,"urls":[
+{"id":"f0f0f0f0-0000-4000-8000-000000000001","resource":"https://www.youtube.com/channel/UCyI0V6RmULLsRxegMTCmkWQ","relations":[{"type":"youtube","target-type":"artist","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]},
+{"id":"f0f0f0f0-0000-4000-8000-000000000002","resource":"https://music.youtube.com/channel/UCyI0V6RmULLsRxegMTCmkWQ","relations":[{"type":"free streaming","target-type":"artist","artist":{"id":"e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b","name":"sombr"}}]}]}`
+	storeNoURLsAnswer    = `{"url-count":0,"url-offset":0,"urls":[]}`
+	storeLiveGroupLookup = `{"id":"c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f","title":"Live at the Pier","primary-type":"Album","secondary-types":["Live"],"first-release-date":"2019-06-01","artist-credit":[{"name":"sombr","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]}`
+	storeRecordingSearch = `{"count":2,"recordings":[
 {"id":"b5f8d0a1-2c3e-4f5a-8b9c-0d1e2f3a4b5c","score":100,"title":"back to friends","length":199826,"artist-credit":[{"name":"sombr","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}],"first-release-date":"2024-12-06"},
 {"id":"e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b","score":90,"title":"back to friends (sped up)","artist-credit":[{"name":"sombr","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]}]}`
 	storeGroupSearch = `{"count":3,"release-groups":[
@@ -104,8 +112,66 @@ func TestStoreCatalog_FindsTheArtistAYouTubeChannelLinkNamesAndSendsItsUserAgent
 	if err != nil || channel != store.ChannelOf(storeSombrArtist) {
 		t.Fatalf("ArtistOfChannel = %+v, %v; want the artist sombr", channel, err)
 	}
-	if len(seen) != 1 || !strings.Contains(seen[0], "resource=https%3A%2F%2Fwww.youtube.com%2Fchannel%2FUCyI0V6RmULLsRxegMTCmkWQ") || !strings.HasSuffix(seen[0], "ua="+storeUserAgent) {
-		t.Errorf("requests = %v, want one url lookup of the channel link with the user agent", seen)
+	if len(seen) != 1 || !strings.Contains(seen[0], "resource=https%3A%2F%2Fwww.youtube.com%2Fchannel%2FUCyI0V6RmULLsRxegMTCmkWQ") ||
+		!strings.Contains(seen[0], "resource=https%3A%2F%2Fmusic.youtube.com%2Fchannel%2FUCyI0V6RmULLsRxegMTCmkWQ") || !strings.HasSuffix(seen[0], "ua="+storeUserAgent) {
+		t.Errorf("requests = %v, want one url lookup of both the www and the music channel address with the user agent", seen)
+	}
+}
+
+func TestStoreCatalog_AChannelLinkedUnderBothAddressesToOneArtistNamesIt(t *testing.T) {
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/url": {answer: storeBothURLsAnswer}}, nil)
+
+	channel, err := catalog.ArtistOfChannel(t.Context(), storeSombrChannel)
+
+	if err != nil || channel != store.ChannelOf(storeSombrArtist) {
+		t.Errorf("ArtistOfChannel = %+v, %v; want the artist sombr", channel, err)
+	}
+}
+
+func TestStoreCatalog_AChannelItsTwoAddressesLinkToTwoArtistsNamesNone(t *testing.T) {
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/url": {answer: storeTwoArtistsURLsAnswer}}, nil)
+
+	channel, err := catalog.ArtistOfChannel(t.Context(), storeSombrChannel)
+
+	if err != nil || channel != store.NoChannel {
+		t.Errorf("ArtistOfChannel = %+v, %v; want no channel artist", channel, err)
+	}
+}
+
+func TestStoreCatalog_AChannelMusicBrainzKnowsUnderNeitherAddressNamesNone(t *testing.T) {
+	for name, route := range map[string]mbRoute{
+		"no url in the answer": {answer: storeNoURLsAnswer},
+		"not found":            {answer: `{"error":"Not Found"}`, status: http.StatusNotFound},
+	} {
+		t.Run(name, func(t *testing.T) {
+			catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/url": route}, nil)
+
+			channel, err := catalog.ArtistOfChannel(t.Context(), storeSombrChannel)
+
+			if err != nil || channel != store.NoChannel {
+				t.Errorf("ArtistOfChannel = %+v, %v; want no channel artist", channel, err)
+			}
+		})
+	}
+}
+
+func TestStoreCatalog_AReleaseGroupMusicBrainzListsAsLiveIsLive(t *testing.T) {
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/release-group/" + storeIbkhGroup: {answer: storeLiveGroupLookup}}, nil)
+
+	got, err := catalog.ReleaseGroup(t.Context(), storeIbkhGroup)
+
+	if err != nil || !got.Live || got.Release != core.RecordTypeAlbum || got.Year != 2019 {
+		t.Errorf("ReleaseGroup = %+v, %v; want a live album of 2019", got, err)
+	}
+}
+
+func TestStoreCatalog_AStudioReleaseGroupIsNotLive(t *testing.T) {
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/release-group/" + storeIbkhGroup: {answer: storeGroupLookup}}, nil)
+
+	got, err := catalog.ReleaseGroup(t.Context(), storeIbkhGroup)
+
+	if err != nil || got.Live {
+		t.Errorf("ReleaseGroup = %+v, %v; want a studio album", got, err)
 	}
 }
 

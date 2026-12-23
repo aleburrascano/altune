@@ -43,6 +43,14 @@ func TestMerge_AGroupWhoseWorksDisagreeNamesNoComposer(t *testing.T) {
 	}
 }
 
+func TestMerge_AReleaseGroupMusicBrainzMarksLiveIsALiveFact(t *testing.T) {
+	fact, ok := store.Merge([]store.Member{{MusicBrainz: mbA, Year: 2019, Release: core.RecordTypeAlbum, Live: true}})
+
+	if !ok || !fact.Live || fact.Release != core.RecordTypeAlbum {
+		t.Errorf("Merge = %+v, %v; want a live album", fact, ok)
+	}
+}
+
 func TestMerge_NoMemberIsNoFact(t *testing.T) {
 	if _, ok := store.Merge(nil); ok {
 		t.Error("Merge(nil) found a fact, want none")
