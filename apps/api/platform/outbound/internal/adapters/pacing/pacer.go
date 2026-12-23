@@ -62,7 +62,7 @@ func (p *Pacer) WaitRetry(req *http.Request) error {
 	return p.pace(req, (*hostLimiter).waitUncapped)
 }
 
-func (p *Pacer) Observe(req *http.Request, status int) {
+func (p *Pacer) Observe(req *http.Request, status int, retryAfter time.Duration) {
 	if l := p.limiter(req.URL.Host); l != nil {
 		l.observe(req.Context(), status, core.IsRefusal(req.URL.Host, status))
 	}

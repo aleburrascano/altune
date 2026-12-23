@@ -16,6 +16,10 @@ func Start[In, Out any](name string, step func(context.Context, In) (Out, error)
 	return Chain[In, Out]{run: func(ctx context.Context, in In) (Out, error) { return runStep(ctx, name, step, in) }}
 }
 
+func Then[In, Mid, Out any](chain Chain[In, Mid], name string, step func(context.Context, Mid) (Out, error)) Chain[In, Out] {
+	return Chain[In, Out]{}
+}
+
 func ThenPure[In, Mid, Out any](chain Chain[In, Mid], name string, step func(Mid) Out) Chain[In, Out] {
 	pure := func(_ context.Context, mid Mid) (Out, error) { return step(mid), nil }
 	return Chain[In, Out]{run: func(ctx context.Context, in In) (Out, error) {

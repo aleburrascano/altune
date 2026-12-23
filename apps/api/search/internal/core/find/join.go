@@ -53,7 +53,7 @@ func sameMusic(result Result, item Item) bool {
 		return false
 	}
 	if item.Kind == KindAlbum {
-		return sameReleaseType(result.Release, item.Release)
+		return SameReleaseType(result.Release, item.Release)
 	}
 	return !result.Length.Known() || !item.Length.Known() || result.Length.SameRecording(item.Length)
 }
@@ -66,7 +66,7 @@ func listedBy(result Result, provider core.Provider) bool {
 	return slices.ContainsFunc(result.Sources, func(source core.ProviderLink) bool { return source.Provider == provider })
 }
 
-func sameReleaseType(a, b core.RecordType) bool {
+func SameReleaseType(a, b core.RecordType) bool {
 	if a == core.RecordTypeUnknown || b == core.RecordTypeUnknown {
 		return true
 	}

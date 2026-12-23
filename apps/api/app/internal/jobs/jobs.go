@@ -31,6 +31,7 @@ const (
 	RouteOutcomeFlush       Name = "route outcome flush"
 	TelemetryRefusalFlush   Name = "telemetry refusal flush"
 	TrainingCapture         Name = "training capture"
+	SearchStoreFill         Name = "search store fill"
 )
 
 type jobSpec struct {

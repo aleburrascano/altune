@@ -42,4 +42,7 @@ type Result struct {
 	Explicit bool
 	Image    string
 	Sources  []core.ProviderLink
+
+	MusicBrainz core.MusicBrainzID
+	Stored      bool
 }

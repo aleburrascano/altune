@@ -81,6 +81,9 @@ type SearchSettings struct {
 	FactsWriteTimeout time.Duration
 	FactsQueueSize    int
 	ModelReload       time.Duration
+	StoreFill         time.Duration
+	StoreRead         time.Duration
+	StoreWrite        time.Duration
 }
 
 type UnreleasedSettings struct {
@@ -218,6 +221,10 @@ func (m *Module) ReleaseListings(ctx context.Context, provider, externalID strin
 }
 
 func (m *Module) HasTrainingCapture() bool { return m.collector != nil }
+
+func (m *Module) HasStoreFill() bool { return false }
+
+func (m *Module) FillStore(ctx context.Context) error { return nil }
 
 func (m *Module) CaptureTraining(ctx context.Context) error {
 	if err := m.collector.Run(ctx); err != nil {

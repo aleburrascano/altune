@@ -10,13 +10,21 @@ import (
 	findcore "altune/api/search/internal/core/find"
 )
 
-var ErrCatalogRequired = errors.New("find music: a live catalog is required")
+var (
+	ErrCatalogRequired = errors.New("find music: a live catalog is required")
+	ErrMemoryRequired  = errors.New("find music: a memory is required")
+)
+
+type Memory interface {
+	Recall(ctx context.Context, copies findcore.Copies) (findcore.Copies, error)
+	Remember(ctx context.Context, slate findcore.Slate) (findcore.Slate, error)
+}
 
 type Finder struct {
 	steps pipeline.Chain[findcore.Query, findcore.Slate]
 }
 
-func New(catalog ports.LiveCatalog) (*Finder, error) {
+func New(catalog ports.LiveCatalog, memory Memory) (*Finder, error) {
 	if catalog == nil {
 		return nil, ErrCatalogRequired
 	}

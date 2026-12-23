@@ -149,6 +149,9 @@ type Config struct {
 	DiscoveryFactsQueueSize      int           `env:"DISCOVERY_FACTS_QUEUE_SIZE" envDefault:"112"`
 	DiscoveryModelReloadInterval time.Duration `env:"DISCOVERY_MODEL_RELOAD_INTERVAL" envDefault:"5m"`
 	DiscoveryCaptureInterval     time.Duration `env:"DISCOVERY_CAPTURE_INTERVAL" envDefault:"1h"`
+	SearchStoreFillInterval      time.Duration `env:"SEARCH_STORE_FILL_INTERVAL"`
+	SearchStoreReadTimeout       time.Duration `env:"SEARCH_STORE_READ_TIMEOUT"`
+	SearchStoreWriteTimeout      time.Duration `env:"SEARCH_STORE_WRITE_TIMEOUT"`
 
 	SSEMaxConns int `env:"SSE_MAX_CONNS" envDefault:"2048"`
 

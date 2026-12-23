@@ -34,3 +34,10 @@ func lead(artists []string) string {
 	}
 	return fold(artists[0])
 }
+
+func SameTitle(a, b string) bool { return plain(a) == plain(b) }
+
+func SameArtist(a, b string) bool {
+	folded := fold(a)
+	return folded != "" && folded == fold(b)
+}

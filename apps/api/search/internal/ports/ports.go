@@ -3,6 +3,7 @@ package ports
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -16,6 +17,52 @@ func IsUnverifiedArtworkMiss(url string, err error) bool {
 
 type LiveCatalog interface {
 	Search(ctx context.Context, query find.Query) (find.Answer, error)
+}
+
+type Catalog interface {
+	ArtistOfChannel(ctx context.Context, channel core.ProviderExternalID) (store.Channel, error)
+	Candidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error)
+	Artist(ctx context.Context, id core.MusicBrainzID) (store.Artist, error)
+	ReleaseGroup(ctx context.Context, id core.MusicBrainzID) (store.ReleaseGroup, error)
+	Releases(ctx context.Context, releaseGroup core.MusicBrainzID) ([]store.Release, error)
+	Recording(ctx context.Context, id core.MusicBrainzID) (store.Recording, error)
+}
+
+type Listens interface {
+	Counts(ctx context.Context, kind find.Kind, ids []core.MusicBrainzID) ([]store.ListenCount, error)
+}
+
+type Covers interface {
+	Front(ctx context.Context, releaseGroup core.MusicBrainzID) (store.Cover, error)
+}
+
+type Credits interface {
+	Copyright(ctx context.Context, barcode store.Barcode) (store.Copyright, error)
+}
+
+type FillLane interface {
+	Enter(ctx context.Context) context.Context
+}
+
+type StoreQueue interface {
+	Want(ctx context.Context, wanted []store.Wanted, now time.Time) (int, error)
+	Due(ctx context.Context, now time.Time, limit int) ([]store.Queued, error)
+	Postpone(ctx context.Context, key store.Key, at time.Time, tries int) error
+	CheckedChannel(ctx context.Context, key store.Key) error
+	Finish(ctx context.Context, key store.Key) error
+}
+
+type StoreFacts interface {
+	Recall(ctx context.Context, keys []store.Key) (map[store.Key]store.Recalled, error)
+	Stored(ctx context.Context, key store.Key) (store.Stored, error)
+	SaveLink(ctx context.Context, key store.Key, link store.Link, now time.Time) error
+	SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error
+	SaveReleaseGroup(ctx context.Context, group store.ReleaseGroup, now time.Time) error
+	SaveReleases(ctx context.Context, releaseGroup core.MusicBrainzID, releases store.Releases, now time.Time) error
+	SaveRecording(ctx context.Context, recording store.Recording, now time.Time) error
+	SaveListens(ctx context.Context, counts []store.ListenCount, now time.Time) error
+	SaveCover(ctx context.Context, releaseGroup core.MusicBrainzID, cover store.Cover, now time.Time) error
+	SaveCopyright(ctx context.Context, barcode store.Barcode, copyright store.Copyright, now time.Time) error
 }
 
 type ArtworkLookup interface {

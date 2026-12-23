@@ -570,14 +570,15 @@ type FindSectionDTO struct {
 }
 
 type FoundItemDTO struct {
-	Kind            ResultKindName  `json:"kind"`
-	Title           string          `json:"title"`
-	Artists         []string        `json:"artists"`
-	Album           string          `json:"album,omitempty"`
-	DurationSeconds int             `json:"duration_seconds,omitempty"`
-	Year            int             `json:"year,omitempty"`
-	RecordType      core.RecordType `json:"record_type,omitempty"`
-	Explicit        bool            `json:"explicit"`
-	ImageURL        string          `json:"image_url,omitempty"`
-	Sources         []ProviderLink  `json:"sources"`
+	Kind            ResultKindName     `json:"kind"`
+	Title           string             `json:"title"`
+	Artists         []string           `json:"artists"`
+	Album           string             `json:"album,omitempty"`
+	DurationSeconds int                `json:"duration_seconds,omitempty"`
+	Year            int                `json:"year,omitempty"`
+	RecordType      core.RecordType    `json:"record_type,omitempty"`
+	Explicit        bool               `json:"explicit"`
+	ImageURL        string             `json:"image_url,omitempty"`
+	Sources         []ProviderLink     `json:"sources"`
+	MusicBrainzID   core.MusicBrainzID `json:"musicbrainz_id,omitempty"`
 }
