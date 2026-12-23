@@ -37,17 +37,3 @@ package struct NextPage: Equatable, Sendable {
         return after(Array(pages.prefix(index)))?.request(query: query)
     }
 }
-
-extension Array where Element == SearchPage {
-    package func adding(_ page: SearchPage) -> [SearchPage] {
-        self + [page]
-    }
-
-    package func positions(where wanted: (SearchPage) -> Bool) -> [Int] {
-        indices.filter { wanted(self[$0]) }
-    }
-
-    package func refreshed(with fresh: [SearchPage], asked: Int) -> [SearchPage] {
-        fresh.count == asked ? fresh + dropFirst(asked) : fresh
-    }
-}

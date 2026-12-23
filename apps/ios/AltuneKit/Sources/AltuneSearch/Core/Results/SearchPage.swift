@@ -53,4 +53,22 @@ extension Array where Element == SearchPage {
     package var anyAcquiring: Bool {
         contains { $0.isAcquiring }
     }
+
+    package func adding(_ page: SearchPage) -> [SearchPage] {
+        self + [page]
+    }
+
+    package func positions(where wanted: (SearchPage) -> Bool) -> [Int] {
+        indices.filter { wanted(self[$0]) }
+    }
+
+    package func refreshed(with fresh: [SearchPage], asked: Int) -> [SearchPage] {
+        fresh.count == asked ? fresh + dropFirst(asked) : fresh
+    }
+}
+
+extension Sequence where Element == SearchPage {
+    package var allResults: [Hit] {
+        flatMap(\.results)
+    }
 }

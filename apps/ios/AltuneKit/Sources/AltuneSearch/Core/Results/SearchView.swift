@@ -20,19 +20,6 @@ public enum SearchView: Equatable, Sendable {
     }
 }
 
-public struct Correction: Equatable, Sendable {
-    public let corrected: String
-    public let original: String
-
-    package init?(page: SearchPage?) {
-        guard let corrected = page?.correctedQuery, let original = page?.originalQuery else {
-            return nil
-        }
-        self.corrected = corrected
-        self.original = original
-    }
-}
-
 extension SearchView {
     package func announcement(count: Int, isPartial: Bool) -> String {
         switch self {
@@ -47,17 +34,5 @@ extension SearchView {
                 ? Strings.Search.Results.Partial.count(count: count)
                 : Strings.Search.Results.count(count: count)
         }
-    }
-}
-
-extension Sequence where Element == SearchPage {
-    package var allResults: [Hit] {
-        flatMap(\.results)
-    }
-}
-
-extension Sequence where Element == Hit {
-    func ofKind(_ kind: HitKind) -> [Hit] {
-        filter { $0.kind == kind }
     }
 }

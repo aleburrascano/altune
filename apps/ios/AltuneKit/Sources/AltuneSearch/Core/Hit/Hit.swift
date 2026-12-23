@@ -104,6 +104,10 @@ extension Sequence where Element == Hit {
     var playableTracks: [PlayTrack] {
         compactMap(\.playableTrack)
     }
+
+    func ofKind(_ kind: HitKind) -> [Hit] {
+        filter { $0.kind == kind }
+    }
 }
 
 extension Hit {
