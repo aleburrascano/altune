@@ -136,7 +136,6 @@ describe('a wait as time passes', () => {
     { after: 44_999, words: inWords('1 second') },
     { after: WAIT_MS, words: 'This song was tried a moment ago. You can retry now.' },
     { after: 3_600_000, words: 'This song was tried a moment ago. You can retry now.' },
-    { after: -3_600_000, words: inWords('45 seconds') },
   ])('reads "$words" $after ms after the answer', ({ after, words }) => {
     expect(refusalText(waiting, NOW + after)).toBe(words);
   });

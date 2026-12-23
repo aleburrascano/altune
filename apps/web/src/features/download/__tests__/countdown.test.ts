@@ -15,7 +15,9 @@ const HALF_SECOND_MS = 500;
 const SECOND_MS = 1_000;
 const REFRESH_MS = 300;
 const TWO_SECONDS_MS = 2_000;
+const FIVE_SECONDS_MS = 5_000;
 const TWENTY_SECONDS_MS = 20_000;
+const HOUR_MS = 3_600_000;
 const SILENCE_TIMER = 1;
 const NO_TIMER = 0;
 const LIVE: OpenStep = { kind: 'live' };
@@ -86,6 +88,17 @@ describe('a wait that the server asks for before the next retry', () => {
     harness.clock.advance(TWO_SECONDS_MS);
 
     expect(heard).toHaveLength(WAIT_MS / SECOND_MS);
+  });
+
+  it('goes on when the clock of the computer is set back, and loses a second at most', async () => {
+    const harness = await waiting();
+    harness.clock.advance(TWENTY_SECONDS_MS);
+    expect(words(harness)).toContain('25 seconds');
+
+    harness.clock.setBack(HOUR_MS);
+    harness.clock.advance(FIVE_SECONDS_MS);
+
+    expect(words(harness)).toContain('21 seconds');
   });
 
   it('is counted beside the wait of another song, each to its own end', async () => {

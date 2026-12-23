@@ -9,6 +9,7 @@ import type {
 import { createCutOff } from '@features/download/shell/cutOff';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
+import { createForwardClock } from '@features/download/shell/forwardClock';
 import { createLibraryRefresh } from '@features/download/shell/libraryRefresh';
 import type { Session } from '@features/download/shell/session';
 import { createSession } from '@features/download/shell/session';
@@ -27,7 +28,8 @@ export interface DownloadsServiceDeps {
 }
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
-  const store = createDownloadsStore(deps);
+  const now = createForwardClock(deps.now);
+  const store = createDownloadsStore({ ...deps, now });
   const cutOff = createCutOff({ scheduler: deps.scheduler, onChange: store.setCutOff });
   const refresh = createLibraryRefresh(deps);
   const callers = new Set<symbol>();
@@ -38,7 +40,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   });
 
   function newSession(): Session {
-    return createSession({ ...deps, store, refresh });
+    return createSession({ ...deps, now, store, refresh });
   }
 
   function follow(): () => void {

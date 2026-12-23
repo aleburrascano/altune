@@ -98,8 +98,8 @@ export function refusedAt(refusal: RetryRefusal, now: number): RowRefusal {
   return typeof refusal === 'string' ? refusal : { ...refusal, endsAt: now + refusal.waitMs };
 }
 
-function msLeft({ endsAt, waitMs }: TimedRefusal, now: number): number {
-  return Math.min(Math.max(endsAt - now, 0), waitMs);
+function msLeft({ endsAt }: TimedRefusal, now: number): number {
+  return Math.max(endsAt - now, 0);
 }
 
 function secondsOf(ms: number): number {

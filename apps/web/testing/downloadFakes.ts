@@ -39,6 +39,7 @@ interface Timer {
 export interface FakeScheduler {
   readonly now: () => number;
   readonly sleep: (ms: number) => void;
+  readonly setBack: (ms: number) => void;
   readonly scheduler: {
     after(ms: number, run: () => void): () => void;
   };
@@ -48,6 +49,7 @@ export interface FakeScheduler {
 
 export function fakeScheduler(): FakeScheduler {
   let now = 0;
+  let behind = 0;
   const timers = new Set<Timer>();
   function dueBy(limit: number): Timer | undefined {
     return [...timers]
@@ -56,9 +58,12 @@ export function fakeScheduler(): FakeScheduler {
   }
   return {
     pending: () => timers.size,
-    now: () => now,
+    now: () => now - behind,
     sleep: (ms) => {
       now += ms;
+    },
+    setBack: (ms) => {
+      behind += ms;
     },
     scheduler: {
       after: (ms, run) => {
