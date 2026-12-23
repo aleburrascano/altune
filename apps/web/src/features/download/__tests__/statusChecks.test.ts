@@ -9,6 +9,7 @@ import {
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type { OpenStep } from '@testing/downloadFakes';
+import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -74,6 +75,23 @@ describe('asking the server what became of a song', () => {
       await flushPromises();
 
       expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+    });
+
+    it.each([
+      [
+        'fails with the reason of a failed song',
+        { status: 'failed', reason: 'storage_failed', facts: null } as const,
+        { 'track-1': 'failed' },
+      ],
+      ['leaves for a song the server no longer knows', MISSING_TRACK, {}],
+    ])('%s', async (_what, answer, rows) => {
+      const { service, script, receive } = connected();
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push(answer);
+
+      await receive(resyncFrameFactory.build());
+
+      expect(phases(service)).toEqual(rows);
     });
 
     it('is asked no more once it failed live, and leaves no timer when the person signs out', async () => {
