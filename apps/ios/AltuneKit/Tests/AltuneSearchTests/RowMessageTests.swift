@@ -4,6 +4,9 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
+private let unshownSave =
+    "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
+
 @MainActor
 @Suite("A row says it could not be shown only when its own read failed", .timeLimit(.minutes(1)))
 struct RowMessageTests {
@@ -41,7 +44,7 @@ struct RowMessageTests {
         await model.refresh()
         model.disappear()
 
-        #expect(shown != nil)
+        #expect(shown == unshownSave)
         #expect(model.rows.row(for: failed, at: 0).error == nil)
     }
 }

@@ -4,6 +4,9 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
+private let unshownSave =
+    "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
+
 private actor Counter {
     private var made = 0
 
@@ -47,7 +50,7 @@ struct WriteOrderTests {
         model.disappear()
 
         #expect(model.rows.row(for: track, at: 0).save?.state == .saving)
-        #expect(model.rows.row(for: track, at: 0).error != nil)
+        #expect(model.rows.row(for: track, at: 0).error == unshownSave)
     }
 
     @Test("a favourites list asked before a toggle does not undo the toggle")

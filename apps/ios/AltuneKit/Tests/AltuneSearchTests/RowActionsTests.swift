@@ -225,11 +225,10 @@ struct RowActionsTests {
 
         await rows.toggleFavorite(hit)
 
-        let removed = await rig.favorites.log.calls.contains {
-            if case .remove = $0 { return true }
-            return false
-        }
-        #expect(removed)
+        let ref = FavoriteRef(
+            kind: .track, title: "Song t1", subtitle: "Daft Punk",
+            imageURL: URL(string: "https://img.altune.test/t1.jpg"), source: Fixture.source("t1"))
+        #expect(await rig.favorites.log.calls.filter { $0 != .list } == [.remove(ref)])
     }
 
     @Test("a hit with no favourite key cannot be favourited")

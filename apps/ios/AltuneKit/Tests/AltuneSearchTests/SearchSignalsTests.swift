@@ -220,8 +220,7 @@ struct SearchSignalsTests {
         await model.submit("punk")
         model.disappear()
 
-        #expect(seen.left.count == 2)
-        #expect(seen.left.allSatisfy { $0.hasPrefix("search-") })
+        #expect(seen.left == ["search-1", "search-1"])
     }
 
     @Test("[discover.more.load] loading the next page tells the port when it starts and ends")

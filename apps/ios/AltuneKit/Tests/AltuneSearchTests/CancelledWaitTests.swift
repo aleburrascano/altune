@@ -105,7 +105,7 @@ struct CancelledWaitTests {
         loading.cancel()
         await ended(loading)
 
-        #expect(model.state.value != nil)
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["A"])
         await gate.open()
         await ended(pulling)
     }

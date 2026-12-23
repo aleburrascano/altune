@@ -13,6 +13,6 @@ struct PlayTrackTests {
     func foundIn() {
         #expect(track(searchID: "own").found(in: "page").searchID == "page")
         #expect(track(searchID: "own").found(in: nil).searchID == "own")
-        #expect(track(searchID: nil).found(in: "page").title == "Song")
+        #expect(track(searchID: nil).found(in: "page").searchID == "page")
     }
 }

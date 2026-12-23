@@ -17,15 +17,15 @@ struct TopMatchOutcomeTests {
                     searchID: "search-1"))
         #expect(found.missing == nil)
         #expect(none.match == nil)
-        #expect(none.missing != nil)
-        #expect(TopMatchOutcome.notSearchable("d").missing != nil)
+        #expect(none.missing == "Nothing found for daft.")
+        #expect(TopMatchOutcome.notSearchable("d").missing == "Nothing found for d.")
     }
 
     @Test("a failure names the person and the reason, and a cancelled one is only cancelled")
     func fromFailure() {
         let failed = TopMatchOutcome(failure: .offline, name: "daft")
 
-        #expect(failed.failure?.contains("daft") == true)
+        #expect(failed.failure == "Couldn't search for daft. You seem to be offline. Try again.")
         #expect(failed.missing == nil)
         #expect(TopMatchOutcome(failure: .cancelled, name: "daft") == .cancelled)
     }

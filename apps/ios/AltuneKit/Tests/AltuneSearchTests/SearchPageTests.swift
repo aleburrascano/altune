@@ -20,7 +20,9 @@ struct SearchPageTests {
 
     @Test("only a partial page says some results may be missing")
     func partialNotice() {
-        #expect(Fixture.page([], partial: true).partialNotice != nil)
+        #expect(
+            Fixture.page([], partial: true).partialNotice
+                == "Some results may be missing. A music source did not answer in time.")
         #expect(Fixture.page([]).partialNotice == nil)
     }
 

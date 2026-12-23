@@ -5,6 +5,9 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
+private let unshownSave =
+    "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
+
 private final class Answers: @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [UnreleasedList]
@@ -76,7 +79,7 @@ struct SavedRowReadTests {
 
         #expect(
             model.rows.row(for: hit, at: 0).error
-                == "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh.")
+                == unshownSave)
     }
 
     @Test("an unreleased song whose list cannot be read again after its save says so on its row")
@@ -93,7 +96,9 @@ struct SavedRowReadTests {
         model.disappear()
 
         #expect(
-            model.rows.unreleasedRow(leak).error?.hasPrefix("Saved. Couldn't show it yet.") == true)
+            model.rows.unreleasedRow(leak).error
+                == "Saved. Couldn't show it yet. The server took too long to answer. "
+                + "Pull down to refresh.")
     }
 
     @Test("a look while a download runs that fails keeps the save's read queued behind it")
@@ -215,7 +220,7 @@ struct SavedRowReadTests {
 
         #expect(results.filteredHits == [savedFirst, second])
         #expect(model.rows.row(for: second, at: 0).save?.state == .saving)
-        #expect(model.rows.row(for: second, at: 0).error != nil)
+        #expect(model.rows.row(for: second, at: 0).error == unshownSave)
         #expect(await rig.library.log.calls.count == 2)
     }
 

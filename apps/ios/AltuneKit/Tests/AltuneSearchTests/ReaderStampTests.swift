@@ -4,6 +4,9 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
+private let unshownSave =
+    "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
+
 private actor Counter {
     private var made = 0
 
@@ -70,7 +73,7 @@ struct ReaderStampTests {
         model.disappear()
 
         #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
-        #expect(model.rows.row(for: target, at: 0).error != nil)
+        #expect(model.rows.row(for: target, at: 0).error == unshownSave)
     }
 
     @Test("a download look asked before an add keeps the add guarded when the add's own read fails")
@@ -99,7 +102,7 @@ struct ReaderStampTests {
         model.disappear()
 
         #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
-        #expect(model.rows.row(for: target, at: 0).error != nil)
+        #expect(model.rows.row(for: target, at: 0).error == unshownSave)
     }
 
     @Test("another save's read asked before an add keeps the add guarded when its own read fails")
@@ -128,7 +131,7 @@ struct ReaderStampTests {
         model.disappear()
 
         #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
-        #expect(model.rows.row(for: target, at: 0).error != nil)
+        #expect(model.rows.row(for: target, at: 0).error == unshownSave)
     }
 
     @Test(
@@ -162,7 +165,7 @@ struct ReaderStampTests {
         model.stop()
 
         #expect(model.view.rows.map(\.card) == [.saving])
-        #expect(model.view.rows.first?.error != nil)
+        #expect(model.view.rows.map(\.error) == [unshownSave])
     }
 
     @Test("a favourites list asked before a remove does not bring the removed one back")

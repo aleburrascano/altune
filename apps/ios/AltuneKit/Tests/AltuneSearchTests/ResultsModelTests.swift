@@ -194,6 +194,11 @@ struct ResultsModelTests {
         let model = await results()
 
         model?.select(.album)
+
+        #expect(
+            model?.plainResults == [
+                Fixture.track("t1"), Fixture.album("a1"), Fixture.artist("r1"), other,
+            ])
         #expect(model?.filteredHits == [Fixture.album("a1")])
         #expect(model?.filter == .album)
         #expect(model?.announcement == "4 results")

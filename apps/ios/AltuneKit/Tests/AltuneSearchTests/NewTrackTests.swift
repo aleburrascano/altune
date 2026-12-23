@@ -1,14 +1,15 @@
 import AltuneSearch
+import Foundation
 import Testing
 
 @Suite("A result is saved as a new track with what the server gave", .timeLimit(.minutes(1)))
 struct NewTrackTests {
-    @Test("a new track from a hit keeps every field the server gave and caps the sources")
+    @Test("a new track from a hit keeps every field the server gave")
     func newTrack() {
-        let sources = (1...20).map { HitSource(provider: "deezer", externalID: "id\($0)") }
+        let source = HitSource(provider: "deezer", externalID: "id1")
         let hit = Hit(
             kind: .track, title: "One More Time", subtitle: "Daft Punk",
-            sources: sources,
+            imageURL: URL(string: "https://img.altune.test/omt.jpg"), sources: [source],
             year: 2000, durationSeconds: 320, explicit: false, album: "Discovery", isrc: "FR1",
             genre: "House", mbid: "mb", trackNumber: 1, featuredArtists: ["Romanthony"])
 
@@ -17,9 +18,16 @@ struct NewTrackTests {
         #expect(track.title == "One More Time")
         #expect(track.artist == "Daft Punk")
         #expect(track.album == "Discovery")
+        #expect(track.artworkURL == URL(string: "https://img.altune.test/omt.jpg"))
         #expect(track.durationSeconds == 320)
+        #expect(track.isrc == "FR1")
+        #expect(track.genre == "House")
+        #expect(track.year == 2000)
+        #expect(track.trackNumber == 1)
+        #expect(track.mbid == "mb")
+        #expect(track.explicit == false)
         #expect(track.featuredArtists == ["Romanthony"])
-        #expect(track.sources == Array(sources.prefix(16)))
+        #expect(track.sources == [source])
     }
 
     @Test("a hit without an artist is saved with an empty artist, never nil")

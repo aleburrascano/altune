@@ -33,7 +33,7 @@ struct FavoritesHeartReadTests {
         await ended { await rows.loadFavorites() }
 
         #expect(before == ["A"])
-        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title).sorted() == ["A", "B"])
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["B", "A"])
     }
 
     @Test("a removed favourite added again is not listed while the new add is sent")

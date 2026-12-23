@@ -1,3 +1,4 @@
+import AltuneAPI
 import AltuneSearch
 import AltuneShared
 import Foundation
@@ -21,9 +22,10 @@ struct OpenAPILibraryServerTests {
             status: status, wire: WireBody.track(status: .pending, id: "u7"))
         let hit = Hit(
             kind: .track, title: "One More Time", subtitle: "Daft Punk",
+            imageURL: URL(string: "https://img.altune.test/omt.jpg"),
             sources: [HitSource(provider: "deezer", externalID: "9")],
-            year: 2000, durationSeconds: 320, album: "Discovery", isrc: "FR1",
-            featuredArtists: ["Romanthony"])
+            year: 2000, durationSeconds: 320, explicit: true, album: "Discovery", isrc: "FR1",
+            genre: "House", mbid: "mb-1", trackNumber: 1, featuredArtists: ["Romanthony"])
 
         let saved = try await servers(transport).library.addTrack(NewTrack(hit: hit))
 
@@ -31,16 +33,17 @@ struct OpenAPILibraryServerTests {
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
         #expect(sent.path == "/v1/tracks")
-        let body = try #require(
-            try JSONSerialization.jsonObject(with: Data(sent.body.utf8)) as? [String: Any])
-        #expect(body["title"] as? String == "One More Time")
-        #expect(body["artist"] as? String == "Daft Punk")
-        #expect(body["duration_seconds"] as? Int == 320)
-        #expect(body["isrc"] as? String == "FR1")
-        let sources = try #require(body["sources"] as? [[String: String]])
-        #expect(sources == [["provider": "deezer", "external_id": "9"]])
-        let featured = try #require(body["featured_artists"] as? [[String: String]])
-        #expect(featured == [["name": "Romanthony"]])
+        let body = try JSONDecoder().decode(
+            Schema.CreateTrackRequest.self, from: Data(sent.body.utf8))
+        #expect(
+            body
+                == Schema.CreateTrackRequest(
+                    album: "Discovery", artist: "Daft Punk",
+                    artworkUrl: "https://img.altune.test/omt.jpg", durationSeconds: 320,
+                    explicit: true, featuredArtists: [.init(name: "Romanthony")], genre: "House",
+                    isrc: "FR1", mbid: "mb-1",
+                    sources: [.init(externalId: "9", provider: "deezer")], title: "One More Time",
+                    trackNumber: 1, year: 2000))
     }
 
     @Test(
