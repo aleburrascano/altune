@@ -31,5 +31,10 @@
   ],
   "pipeline": [
     "internal/shell/pipeline"
+  ],
+  "seams": [
+    "internal/ports",
+    "internal/wiring",
+    "internal/contracttest"
   ]
 }
