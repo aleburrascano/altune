@@ -74,16 +74,19 @@ describe('how long the server asks to wait before the next retry', () => {
   }
 
   it.each([
-    ['acquisition.cooldown_active', 'cooling-down'],
-    ['download.cooldown_active', 'cooling-down'],
-    ['acquisition.rate_limited', 'rate-limited'],
-    ['auth.throttled', 'rate-limited'],
-    [undefined, 'rate-limited'],
-  ])('comes with the refusal %s', (code, kind) => {
+    ['the refusal acquisition.cooldown_active', 'acquisition.cooldown_active', 'cooling-down'],
+    ['the refusal download.cooldown_active', 'download.cooldown_active', 'cooling-down'],
+    ['the refusal acquisition.rate_limited', 'acquisition.rate_limited', 'rate-limited'],
+    ['the refusal auth.throttled', 'auth.throttled', 'rate-limited'],
+    ['a 429 with no code', undefined, 'rate-limited'],
+  ])('comes with %s', (_what, code, kind) => {
     expect(refusedWith(code, WAIT_MS)).toEqual({ kind, waitMs: WAIT_MS });
   });
 
-  it.each([undefined, 0])('is left out when the server sends %s', (waitMs) => {
+  it.each([
+    ['no wait', undefined],
+    ['a wait of 0', 0],
+  ])('is left out when the server sends %s', (_what, waitMs) => {
     expect(refusedWith('download.cooldown_active', waitMs)).toBe('cooling-down');
   });
 

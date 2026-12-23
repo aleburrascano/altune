@@ -65,6 +65,7 @@ describe('a wait that the server asks for before the next retry', () => {
   it('takes another Retry before it is over', async () => {
     const { card, retry, retryIn } = await failed(WAIT, { kind: 'started' });
     await retryIn(card);
+    expect(within(card).getByText(waitWords('3 seconds'))).toBeVisible();
 
     await retryIn(card);
 
@@ -99,20 +100,23 @@ describe('what a screen reader hears of a wait', () => {
   });
 
   it.each([
-    ['is new', 0],
-    ['is over', THREE_SECONDS_MS],
-  ])('is not said again when the list opens and closes while the wait %s', async (_what, ms) => {
-    const { card, pass, openList, closeList, retryIn } = await failed(WAIT);
-    await retryIn(card);
-    pass(ms);
-    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+    ['is new', 0, waitWords('3 seconds')],
+    ['is over', THREE_SECONDS_MS, READY_WORDS],
+  ])(
+    'is not said again when the list opens and closes while the wait %s',
+    async (_what, ms, words) => {
+      const { card, pass, openList, closeList, retryIn } = await failed(WAIT);
+      await retryIn(card);
+      pass(ms);
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
 
-    await openList();
-    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-    await closeList();
+      await openList();
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+      await closeList();
 
-    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-  });
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    },
+  );
 
   it('is the wait of a second refusal too, in the same words, with the list still open', async () => {
     const { card, openList, retryIn } = await failed(WAIT, WAIT);

@@ -18,18 +18,26 @@ describe('a screen that breaks when it is told of a change', () => {
   const TITLE = 'A Private Song';
   const NOTICE_AFTER_MS = 3_000;
 
-  function breakAlways({ service }: Connected): void {
+  interface Broken {
+    times: number;
+  }
+
+  function breakAlways({ service }: Connected): Broken {
+    const broke: Broken = { times: 0 };
     service.subscribe(() => {
+      broke.times += 1;
       throw new TypeError(`cannot draw ${TITLE}`);
     });
+    return broke;
   }
 
   it('does not keep the retry of a song from being sent', async () => {
     const harness = connected([{ kind: 'started' }]);
     await harness.receive(acquisitionFailedFrameFactory.build());
-    breakAlways(harness);
+    const broke = breakAlways(harness);
 
     expect(await harness.service.retry('track-1')).toEqual({ kind: 'started' });
+    expect(broke.times).toBeGreaterThan(NO_CALLS);
   });
 
   it('does not keep the library from being reloaded once the retry is accepted', async () => {
@@ -46,6 +54,7 @@ describe('a screen that breaks when it is told of a change', () => {
     await harness.service.retry('track-1');
     await pass(harness, REFRESH_MS);
 
+    expect(harness.warnings).toHaveLength(ONE_CALL);
     expect(harness.refreshes.count).toBe(ONE_CALL);
   });
 
@@ -57,9 +66,10 @@ describe('a screen that breaks when it is told of a change', () => {
     harness.clock.advance(NOTICE_AFTER_MS);
     expect(harness.service.getState().interrupted).toBe(true);
     harness.warnings.length = 0;
-    breakAlways(harness);
+    const broke = breakAlways(harness);
 
     expect(harness.stop).not.toThrow();
+    expect(broke.times).toBeGreaterThan(NO_CALLS);
 
     expect(harness.service.getState()).toEqual({
       items: [],
@@ -73,8 +83,10 @@ describe('a screen that breaks when it is told of a change', () => {
   it('does not keep the next account from its own stream', async () => {
     const harness = connected([], { kind: 'live' });
     await harness.receive(acquisitionStartedFrameFactory.build());
-    breakAlways(harness);
+    const broke = breakAlways(harness);
     harness.stop();
+    expect(broke.times).toBeGreaterThan(NO_CALLS);
+    expect(phases(harness.service)).toEqual({});
 
     harness.service.connect();
     await harness.receive(acquisitionProgressFrameFactory.build());
@@ -85,8 +97,9 @@ describe('a screen that breaks when it is told of a change', () => {
   it('is logged for the next account again, once that account hears of a change', async () => {
     const harness = connected([], { kind: 'live' });
     await harness.receive(acquisitionStartedFrameFactory.build());
-    breakAlways(harness);
+    const broke = breakAlways(harness);
     harness.stop();
+    expect(broke.times).toBeGreaterThan(NO_CALLS);
     expect(harness.warnings).toHaveLength(NO_CALLS);
 
     harness.service.connect();
@@ -97,12 +110,13 @@ describe('a screen that breaks when it is told of a change', () => {
 
   it('does not keep another screen from being told', async () => {
     const harness = connected();
-    breakAlways(harness);
+    const broke = breakAlways(harness);
     const heard: Record<string, string>[] = [];
     harness.service.subscribe(() => heard.push(phases(harness.service)));
 
     await harness.receive(acquisitionStartedFrameFactory.build());
 
+    expect(broke.times).toBeGreaterThan(NO_CALLS);
     expect(heard).toEqual([{ 'track-1': 'finding' }]);
   });
 

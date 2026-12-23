@@ -237,6 +237,7 @@ describe('a running track while the stream is down', () => {
     world.row(start('t0'));
     world.stream('streamDown');
     world.stream('roundDue');
+    expect(nextQuestion(world.owed, world.tracks)?.trackId).toBe('t0');
 
     world.row(ROW_EVENTS.deleted('t0'));
     world.row(start('t0'));

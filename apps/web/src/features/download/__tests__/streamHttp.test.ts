@@ -72,6 +72,7 @@ describe('opening the stream of events over HTTP', () => {
 
     await opener.open({ lastEventId: '', signal: new AbortController().signal });
 
+    expect(wire.requests).toHaveLength(1);
     expect(wire.requests[0]?.headers['last-event-id']).toBeUndefined();
   });
 
@@ -152,12 +153,16 @@ describe('opening the stream of events over HTTP', () => {
   });
 
   it('logs nothing when closing the reply breaks for a reader that has left', async () => {
+    let closes = 0;
     const leaving = new AbortController();
     const stuck = new ReadableStream<Uint8Array>({
       start: (controller) => {
         controller.enqueue(new TextEncoder().encode(': hello\n\n'));
       },
-      cancel: () => Promise.reject(new TypeError('closing broke')),
+      cancel: () => {
+        closes += 1;
+        return Promise.reject(new TypeError('closing broke'));
+      },
     });
     const { opener, logged } = openerOver([new Response(stuck, { status: OK })]);
     const opening = await opener.open({ lastEventId: '', signal: leaving.signal });
@@ -168,6 +173,7 @@ describe('opening the stream of events over HTTP', () => {
     leaving.abort();
     await reader.return?.();
 
+    expect(closes).toBe(1);
     expect(logged).toEqual([]);
   });
 

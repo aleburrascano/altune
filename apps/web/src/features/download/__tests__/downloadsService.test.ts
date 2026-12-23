@@ -104,6 +104,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionStartedFrameFactory.build(),
         acquisitionCompletedFrameFactory.build(),
       );
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
 
       await receive(
         trackDeletedFrameFactory.build(),
@@ -123,6 +124,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionStartedFrameFactory.build(),
         acquisitionCompletedFrameFactory.build(),
       );
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
       clock.advance(DWELL_MS - 1);
 
       await receive(acquisitionCompletedFrameFactory.build({ id: 'evt-again' }));
@@ -209,7 +211,7 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('hands the library no frame that is about a download', async () => {
-      const { refreshes, receive } = connected();
+      const { service, refreshes, receive } = connected();
 
       await receive(
         acquisitionStartedFrameFactory.build(),
@@ -217,6 +219,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionCompletedFrameFactory.build(),
       );
 
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
       expect(refreshes.frames).toEqual([]);
     });
 
@@ -230,8 +233,9 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('does not refresh for progress alone', async () => {
-      const { clock, refreshes, receive } = connected();
+      const { service, clock, refreshes, receive } = connected();
       await receive(acquisitionProgressFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'downloading' });
 
       clock.advance(REFRESH_MS);
 
@@ -239,10 +243,11 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('keeps following events when the refresh of the library breaks', async () => {
-      const { service, clock, refreshes, receive } = connected();
+      const { service, clock, refreshes, receive, warnings } = connected();
       refreshes.fail = true;
       await receive(acquisitionStartedFrameFactory.build());
       clock.advance(REFRESH_MS);
+      expect(warnings).toEqual(['[download] refreshing the library failed']);
 
       await receive(acquisitionProgressFrameFactory.build());
 
@@ -258,6 +263,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionCompletedFrameFactory.build(),
       );
 
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
       expect(clock.pending()).toBeGreaterThan(NO_CALLS);
       stop();
       await flushPromises();
@@ -272,6 +278,7 @@ describe('following the downloads of the person who is signed in', () => {
       const { service, clock, refreshes, recorded, stop, receive } = connected([answer.promise]);
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
       const sent = service.retry('track-1');
+      expect(phases(service)).toEqual({ 'track-1': 'retrying' });
       stop();
       const recordedBefore = recorded.events.length;
 
@@ -291,6 +298,7 @@ describe('following the downloads of the person who is signed in', () => {
       ]);
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
       const sent = service.retry('track-1');
+      expect(phases(service)).toEqual({ 'track-1': 'retrying' });
 
       stop();
       reply.resolve(new Error('the session is gone'));
@@ -338,8 +346,9 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('refreshes no library after sign-out for a frame that came before it', async () => {
-      const { clock, refreshes, stop, receive } = connected();
+      const { service, clock, refreshes, stop, receive } = connected();
       await receive(acquisitionStartedFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
 
       stop();
       clock.advance(REFRESH_MS);
@@ -372,6 +381,7 @@ describe('following the downloads of the person who is signed in', () => {
     it('follows the stream from no earlier event and refreshes the library for the next account', async () => {
       const { service, clock, wire, refreshes, stop, receive } = connected([], { kind: 'live' });
       await receive(acquisitionStartedFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
       stop();
 
       service.connect();
@@ -387,7 +397,7 @@ describe('following the downloads of the person who is signed in', () => {
 
     it('asks nothing for the next account about a check the old one waited for', async () => {
       const answer = deferred<TrackStatusReport>();
-      const { service, script, stop, receive } = connected([], { kind: 'live' });
+      const { service, clock, script, stop, receive } = connected([], { kind: 'live' });
       script.reports.push(answer.promise);
       await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
       await receive(resyncFrameFactory.build());
@@ -396,6 +406,8 @@ describe('following the downloads of the person who is signed in', () => {
       await receive(acquisitionStartedFrameFactory.build());
 
       answer.resolve(PENDING_REPORT);
+      await flushPromises();
+      clock.advance(POLL_DOWN_MS);
       await flushPromises();
 
       expect(phases(service)).toEqual({ 'track-1': 'finding' });
@@ -694,6 +706,7 @@ describe('following the downloads of the person who is signed in', () => {
         await receive(acquisitionStartedFrameFactory.build(), failedTrack);
 
         const outcome = service.retry('track-1');
+        expect(phases(service)).toEqual({ 'track-1': 'retrying' });
         await receive(live);
         reply.resolve({ kind: 'started' });
 
@@ -760,7 +773,8 @@ describe('following the downloads of the person who is signed in', () => {
       clock.advance(REFRESH_MS);
       expect(refreshes.count).toBe(ONE_CALL);
 
-      await service.retry('track-1');
+      const { kind } = await service.retry('track-1');
+      expect(kind).toBe('refused');
       clock.advance(REFRESH_MS);
 
       expect(refreshes.count).toBe(ONE_CALL);
@@ -911,6 +925,8 @@ describe('following the downloads of the person who is signed in', () => {
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
       tapRetry(recorded);
       await service.retry('track-1');
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
+      expect(script.statusAsked).toEqual(['track-1']);
 
       answer.resolve({ status: 'failed', reason: 'download_failed', facts: null });
       await flushPromises();
@@ -925,6 +941,7 @@ describe('following the downloads of the person who is signed in', () => {
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
       tapRetry(recorded);
       await service.retry('track-1');
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
       script.reports.push(PENDING_REPORT, READY_REPORT);
 
       await receive(acquisitionFailedFrameFactory.build());
@@ -949,6 +966,8 @@ describe('following the downloads of the person who is signed in', () => {
       await service.retry('track-1');
       const taps = recorded.events.filter((event) => event.type === 'retry_tapped');
 
+      expect(script.asked).toEqual(['track-1', 'track-1']);
+      expect(script.statusAsked).toEqual(['track-1', 'track-1']);
       slow.resolve(PENDING_REPORT);
       await flushPromises();
       await receive(acquisitionCompletedFrameFactory.build());
@@ -960,7 +979,7 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('still reports the finish from the frame when the status call fails', async () => {
-      const { receive, script, recorded } = connected();
+      const { receive, script, recorded, about } = connected();
       recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
       script.reports.push(new Error('status down'));
 
@@ -969,18 +988,20 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionCompletedFrameFactory.build(),
       );
 
+      expect(about('track-1')).toHaveLength(ONE_CALL);
       expect(typesOf(recorded.events)).toEqual(
         expect.arrayContaining(['track_playable', 'acquire_finished']),
       );
     });
 
     it('reports the reason of the live failure when the status call fails', async () => {
-      const { receive, script, recorded } = connected();
+      const { receive, script, recorded, about } = connected();
       recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
       script.reports.push(new Error('status down'));
 
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
 
+      expect(about('track-1')).toHaveLength(ONE_CALL);
       expect(finishesOf(recorded)).toMatchObject([{ payload: { failure_reason: 'no_source' } }]);
     });
 
@@ -994,6 +1015,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionCompletedFrameFactory.build(),
       );
 
+      expect(script.statusAsked).toEqual(['track-1']);
       expect(typesOf(recorded.events)).not.toContain('track_playable');
       expect(finishesOf(recorded)).toEqual([]);
     });

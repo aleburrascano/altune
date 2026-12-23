@@ -34,13 +34,13 @@ async function waiting(): Promise<Connected> {
     acquisitionFailedFrameFactory.build(),
   );
   await harness.service.retry('track-1');
+  expect(words(harness)).toContain('45 seconds');
   return harness;
 }
 
 describe('a wait that the server asks for before the next retry', () => {
   it('is counted down from the moment it ends, also in a tab that slept', async () => {
     const harness = await waiting();
-    expect(words(harness)).toContain('45 seconds');
 
     harness.clock.sleep(TWENTY_SECONDS_MS + HALF_SECOND_MS);
     harness.clock.advance(0);
