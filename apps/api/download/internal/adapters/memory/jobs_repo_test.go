@@ -568,6 +568,10 @@ func (q contractQueue) MarkFailed(_ *testing.T, trackID ids.TrackId) {
 	q.ledger.Seed(track)
 }
 
+func (q contractQueue) FailRequeues(*testing.T) {
+	q.ledger.FailWrites(errors.New("the library is down"))
+}
+
 func (q contractQueue) Status(_ *testing.T, trackID ids.TrackId) core.TrackStatus {
 	track, _ := q.ledger.Track(trackID)
 	return track.Status

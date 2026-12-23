@@ -13,10 +13,10 @@ import type {
   QueueToSave,
   SavedQueue,
   TelemetryPort,
-  Timers,
 } from '@features/playback/ports/playbackPorts';
 import type { Player } from '@features/playback/ports/player';
 import { createPlayer } from '@features/playback/shell/player';
+import type { Scheduler } from '@shared/lifetime';
 import type { ClientEvent, Journey } from '@shared/telemetry';
 
 const HOUR_MS = 3_600_000;
@@ -29,8 +29,9 @@ interface Scheduled {
   cancelled: boolean;
 }
 
-export interface FakeTimers extends Timers {
+export interface FakeTimers extends Scheduler {
   advance(ms: number): void;
+  waiting(): number;
 }
 
 interface FakeClock {
@@ -61,6 +62,7 @@ function timersOf(clock: FakeClock): FakeTimers {
       }
       clock.at = limit;
     },
+    waiting: () => scheduled.filter((entry) => !entry.cancelled).length,
   };
 }
 
@@ -78,6 +80,7 @@ export interface Harness {
   readonly engine: FakeEngine;
   readonly resolved: (readonly string[])[];
   readonly saved: QueueToSave[];
+  readonly saving: { reply: Promise<void> };
   readonly telemetry: PlayStartPayload[];
   readonly warmedOrigins: string[];
   readonly cached: Set<string>;
@@ -162,6 +165,7 @@ export function harnessOf(): Harness {
   const engine = engineOf();
   const resolved: (readonly string[])[] = [];
   const saved: QueueToSave[] = [];
+  const saving = { reply: Promise.resolve() };
   const telemetry: PlayStartPayload[] = [];
   const journeyEvents: ClientEvent[] = [];
   const opened: Harness['opened'] = { journey: null };
@@ -212,7 +216,7 @@ export function harnessOf(): Harness {
     load: () => Promise.resolve(restore.from),
     save: (queue) => {
       saved.push(queue);
-      return Promise.resolve();
+      return saving.reply;
     },
     libraryTracks: () => Promise.resolve({ tracks: library.tracks, truncated: false }),
   };
@@ -231,6 +235,7 @@ export function harnessOf(): Harness {
     engine,
     resolved,
     saved,
+    saving,
     telemetry,
     warmedOrigins,
     cached,
@@ -243,7 +248,7 @@ export function harnessOf(): Harness {
     timers,
     restore,
     player: createPlayer({
-      timers,
+      scheduler: timers,
       engine,
       store,
       urls,

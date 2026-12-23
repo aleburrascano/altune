@@ -7,10 +7,7 @@ export {
   browserInteractionHost,
   watchInteractions,
 } from '@shared/telemetry/adapters/browser/interactions';
-export {
-  createBrowserScheduler,
-  createPageLifecycle,
-} from '@shared/telemetry/adapters/browser/pageLifecycle';
+export { createPageLifecycle } from '@shared/telemetry/adapters/browser/pageLifecycle';
 export type {
   ErrorEventLike,
   RejectionEventLike,

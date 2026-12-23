@@ -1,4 +1,5 @@
 import type { QueueStatePort, QueueToSave } from '@features/playback/ports/playbackPorts';
+import { startLifetime } from '@shared/lifetime';
 import { warn } from '@shared/log';
 
 const SAVE_DELAY_MS = 1500;
@@ -15,24 +16,20 @@ export interface QueueSaverDeps {
 }
 
 export function createQueueSaver({ port, snapshot }: QueueSaverDeps): QueueSaver {
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  const life = startLifetime<'save'>();
   let running = false;
   let dirty = false;
-  let lastSaved = '';
-
-  function stopTimer(): void {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-  }
+  let account = { lastSaved: '' };
 
   async function saveOnce(): Promise<void> {
     const queue = snapshot();
     if (queue === null) return;
+    const savedFor = account;
     const fingerprint = JSON.stringify(queue);
-    if (fingerprint === lastSaved) return;
+    if (fingerprint === savedFor.lastSaved) return;
     try {
       await port.save(queue);
-      lastSaved = fingerprint;
+      savedFor.lastSaved = fingerprint;
     } catch (error) {
       warn('[playback] failed to save the queue', error);
     }
@@ -61,19 +58,18 @@ export function createQueueSaver({ port, snapshot }: QueueSaverDeps): QueueSaver
   }
 
   function flush(): void {
-    stopTimer();
+    life.stop('save');
     void drain();
   }
 
   return {
     request: () => {
-      if (timer !== null) return;
-      timer = setTimeout(flush, SAVE_DELAY_MS);
+      if (!life.has('save')) life.after('save', SAVE_DELAY_MS, flush);
     },
     flush,
     dispose: () => {
-      stopTimer();
-      lastSaved = '';
+      life.end();
+      account = { lastSaved: '' };
     },
   };
 }

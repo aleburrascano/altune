@@ -20,6 +20,7 @@ type JobQueueUnderTest interface {
 	ExpireLease(t *testing.T, trackID ids.TrackId)
 	MarkReady(t *testing.T, trackID ids.TrackId)
 	MarkFailed(t *testing.T, trackID ids.TrackId)
+	FailRequeues(t *testing.T)
 	Status(t *testing.T, trackID ids.TrackId) core.TrackStatus
 }
 
@@ -667,6 +668,115 @@ func contractAnUpgradeClaimReadsTheStreak(t *testing.T, q JobQueueUnderTest) {
 	wantFaultStreak(t, again, 1, "an upgrade counts its faults too")
 }
 
+func pendingDepth(t *testing.T, q JobQueueUnderTest) int {
+	t.Helper()
+	pending, _, err := q.PendingDepth(context.Background())
+	if err != nil {
+		t.Fatalf("PendingDepth: %v", err)
+	}
+	return pending
+}
+
+func contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	before := pendingDepth(t, q)
+	failed, ready := enqueued(t, q, contractIDs.NewUserId()), enqueued(t, q, contractIDs.NewUserId())
+	replacing := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, replacing)
+	if err := q.Enqueue(ctx, replacing, core.JobKindReplace, 0); err != nil {
+		t.Fatalf("Enqueue replace: %v", err)
+	}
+
+	q.MarkFailed(t, failed)
+	q.MarkReady(t, ready)
+
+	if got := pendingDepth(t, q) - before; got != 1 {
+		t.Errorf("PendingDepth grew by %d, want 1: only the replace can be claimed, not the acquires of a failed and a ready track", got)
+	}
+}
+
+func contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkFailed(t, trackID)
+
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); !errors.Is(err, core.ErrJobKindConflict) {
+		t.Errorf("Enqueue upgrade of a failed track = %v, want ErrJobKindConflict", err)
+	}
+
+	if got := q.Status(t, trackID); got != core.TrackFailed {
+		t.Errorf("status after a refused upgrade = %s, want failed", got)
+	}
+	if job, err := q.ClaimUpgrade(ctx, contractLease); !errors.Is(err, core.ErrNoJobAvailable) {
+		t.Errorf("ClaimUpgrade after a refused upgrade = %+v, %v, want ErrNoJobAvailable", job, err)
+	}
+}
+
+func contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade of a ready track: %v", err)
+	}
+	q.MarkFailed(t, trackID)
+
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Errorf("Enqueue upgrade again = %v, want nil: the upgrade is already queued", err)
+	}
+
+	if got := q.Status(t, trackID); got != core.TrackFailed {
+		t.Errorf("status after the upgrade was asked again = %s, want failed", got)
+	}
+}
+
+func contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	earlier := enqueued(t, q, userID)
+	owner := claim(t, q)
+	later := enqueued(t, q, userID)
+
+	if err := q.Settle(context.Background(), earlier, owner.ClaimNumber); err != nil {
+		t.Fatalf("Settle: %v", err)
+	}
+
+	if next := claim(t, q); next.TrackID != earlier {
+		t.Errorf("Claim after the settle = track %s, want the earlier job %s ahead of the later %s", next.TrackID, earlier, later)
+	}
+}
+
+func contractABatchTheLibraryCannotRequeueQueuesNoneOfIt(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	ready, failed := q.AddTrack(t, userID), q.AddTrack(t, userID)
+	q.MarkReady(t, ready)
+	q.MarkFailed(t, failed)
+	q.FailRequeues(t)
+
+	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{ready, failed}, core.JobKindReplace)
+
+	if err == nil || len(refused) != 0 {
+		t.Errorf("EnqueueAll = %v, %v, want no refusals and the library's error for the whole batch", refused, err)
+	}
+	if got := q.Status(t, failed); got != core.TrackFailed {
+		t.Errorf("status of the failed track = %s, want failed", got)
+	}
+	wantNothingToClaim(t, q, "after a batch the library could not requeue")
+}
+
+func contractEveryJobOfABatchCarriesTheOneCorrelationIDMintedForIt(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	first, second := q.AddTrack(t, userID), q.AddTrack(t, userID)
+	if refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{first, second}, core.JobKindAcquire); err != nil || len(refused) != 0 {
+		t.Fatalf("EnqueueAll = %v, %v, want both queued", refused, err)
+	}
+
+	a, b := claim(t, q).CorrelationID, claim(t, q).CorrelationID
+
+	if a.IsZero() || a != b {
+		t.Errorf("correlation ids of the batch's two jobs = %q, %q, want one minted id on both", a, b)
+	}
+}
+
 var contractCases = []struct {
 	name string
 	run  func(t *testing.T, q JobQueueUnderTest)
@@ -717,6 +827,12 @@ var contractCases = []struct {
 	{"a release for an unknown cause is refused and leaves the streak alone", contractAReleaseForAnUnknownCauseIsRefusedAndLeavesTheStreakAlone},
 	{"a release for an unknown cause under a lost claim is refused for its cause", contractAReleaseForAnUnknownCauseUnderALostClaimIsRefusedForItsCause},
 	{"an upgrade claim reads the streak", contractAnUpgradeClaimReadsTheStreak},
+	{"pending depth counts only the jobs a worker could claim", contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim},
+	{"an upgrade of a track that is not ready is refused and changes nothing", contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing},
+	{"an upgrade already queued is accepted again after its track stopped being ready", contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady},
+	{"a settled job of a track still pending keeps its place ahead of later jobs", contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs},
+	{"a batch the library cannot requeue queues none of it", contractABatchTheLibraryCannotRequeueQueuesNoneOfIt},
+	{"every job of a batch carries the one correlation id minted for it", contractEveryJobOfABatchCarriesTheOneCorrelationIDMintedForIt},
 }
 
 func JobQueueContract(t *testing.T, newQueue func(t *testing.T) JobQueueUnderTest) {

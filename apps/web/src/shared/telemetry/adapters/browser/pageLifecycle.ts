@@ -1,4 +1,4 @@
-import type { PageLifecycle, Scheduler } from '@shared/telemetry/ports/telemetry';
+import type { PageLifecycle } from '@shared/telemetry/ports/telemetry';
 
 export interface EventHost {
   addEventListener(type: string, listener: () => void): void;
@@ -36,15 +36,4 @@ export function createPageLifecycle(target: LifecycleTarget): PageLifecycle {
   }
 
   return { onHidden, onVisible };
-}
-
-export function createBrowserScheduler(): Scheduler {
-  return {
-    after: (ms, run) => {
-      const handle = setTimeout(run, ms);
-      return () => {
-        clearTimeout(handle);
-      };
-    },
-  };
 }

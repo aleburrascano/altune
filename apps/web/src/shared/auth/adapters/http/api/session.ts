@@ -22,6 +22,7 @@ import type {
   RefreshWatch,
   SessionObserver,
 } from '@shared/auth/ports/sessionObserver';
+import { startLifetime } from '@shared/lifetime';
 import { warn } from '@shared/log';
 import { wallNow } from '@shared/timing';
 
@@ -48,21 +49,15 @@ function signedOutRead(error: AuthApiError | null): CurrentSession {
 export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   const { storage, key, send, events, observer } = parts;
   const signedOutKey = `${key}-signed-out`;
+  const life = startLifetime<'renewal'>();
   let held: AuthSession | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let inflight: Promise<CurrentSession> | null = null;
   let restoreClaimed = false;
   let lastRequestMs: number | undefined;
   let lastPersistMs: number | undefined;
 
-  function disarm(): void {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-  }
-
   function schedule(delayMs: number): void {
-    disarm();
-    timer = setTimeout(wakeUp, delayMs);
+    life.after('renewal', delayMs, wakeUp);
   }
 
   function arm(session: AuthSession): void {
@@ -70,7 +65,6 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   }
 
   function wakeUp(): void {
-    timer = undefined;
     current('timer').catch((error: unknown) => warn('[auth] the scheduled renewal failed', error));
   }
 
@@ -85,7 +79,7 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   }
 
   async function forget(): Promise<void> {
-    disarm();
+    life.end();
     held = null;
     await storage.removeItem(key);
     await storage.setItem(signedOutKey, SIGNED_OUT_MARK);
@@ -176,7 +170,7 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   async function resolve(trigger: RefreshTrigger): Promise<CurrentSession> {
     if (held === null) return refresh(null, trigger);
     if (!isFresh(held, wallNow())) return refresh(held, trigger);
-    if (timer === undefined) arm(held);
+    if (!life.has('renewal')) arm(held);
     return { session: held, error: null };
   }
 
