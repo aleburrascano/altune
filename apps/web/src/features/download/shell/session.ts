@@ -37,11 +37,13 @@ export interface Session {
 
 export function createSession(deps: SessionDeps): Session {
   const { store, refresh, log } = deps;
+  let isSignedOut = false;
   const requests = createStatusRequests(deps.acquisition);
   const { status } = requests;
-  const changes = createTrackChanges({ ...deps, status });
+  const changes = createTrackChanges({ ...deps, isOver, status });
   const checks = createStatusChecks({
     ...deps,
+    isOver,
     status,
     rows: () => rowsOf(store.getState()).map(([trackId, row]) => ({ trackId, row })),
     onAnswer: ({ trackId, row }, report) => {
@@ -51,11 +53,16 @@ export function createSession(deps: SessionDeps): Session {
   });
   const retries = createRetries({
     ...deps,
+    isOver,
     onAccepted: (trackId) => {
       checks.retryAccepted(trackId);
       refresh.ask();
     },
   });
+
+  function isOver(): boolean {
+    return isSignedOut;
+  }
 
   function eventsLost(): void {
     refresh.ask();
@@ -90,9 +97,8 @@ export function createSession(deps: SessionDeps): Session {
     streamLive: checks.streamLive,
     retry: retries.retry,
     stop: () => {
-      changes.stop();
+      isSignedOut = true;
       checks.stop();
-      retries.stop();
       requests.stop();
     },
   };

@@ -6,24 +6,23 @@ export interface RetriesDeps {
   readonly store: DownloadsStore;
   readonly acquisition: AcquisitionPort;
   readonly log: DownloadLog;
+  readonly isOver: () => boolean;
   readonly onAccepted: (trackId: string) => void;
 }
 
 export interface Retries {
   readonly retry: (trackId: string) => Promise<RetryOutcome>;
-  readonly stop: () => void;
 }
 
 export function createRetries(deps: RetriesDeps): Retries {
-  const { store, acquisition, log, onAccepted } = deps;
+  const { store, acquisition, log, isOver, onAccepted } = deps;
   const waiting = new Map<string, Promise<RetryOutcome>>();
-  let isStopped = false;
 
   async function ask(trackId: string): Promise<RetryOutcome> {
     try {
       return await acquisition.retry(trackId);
     } catch (error) {
-      log.warn(`[download] retrying track ${trackId} broke`, error);
+      if (!isOver()) log.warn(`[download] retrying track ${trackId} broke`, error);
       return { kind: 'refused', refusal: 'unknown' };
     }
   }
@@ -32,7 +31,7 @@ export function createRetries(deps: RetriesDeps): Retries {
     store.send({ type: 'retrySent', trackId });
     const outcome = await ask(trackId);
     waiting.delete(trackId);
-    if (isStopped) return outcome;
+    if (isOver()) return outcome;
     if (outcome.kind === 'started') {
       store.send({ type: 'retried', trackId });
       onAccepted(trackId);
@@ -45,9 +44,6 @@ export function createRetries(deps: RetriesDeps): Retries {
       const running = waiting.get(trackId) ?? send(trackId);
       waiting.set(trackId, running);
       return running;
-    },
-    stop: () => {
-      isStopped = true;
     },
   };
 }

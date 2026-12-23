@@ -23,17 +23,16 @@ export interface TrackChangesDeps {
   readonly reporter: AcquisitionReporter;
   readonly status: ReadStatus;
   readonly log: DownloadLog;
+  readonly isOver: () => boolean;
 }
 
 export interface TrackChanges {
   live(event: LifecycleEvent): void;
   checked(trackId: string, report: TrackStatusReport): boolean;
-  stop(): void;
 }
 
 export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
-  const { store, reporter, status, log } = deps;
-  let isStopped = false;
+  const { store, reporter, status, log, isOver } = deps;
 
   function apply(event: LifecycleEvent, source: StateSource): boolean {
     const expected = reportedPhase(event);
@@ -55,11 +54,11 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
     const settling = reporter.settling(event.trackId);
     try {
       const end = endOf(await status(event.trackId), event);
-      if (isStopped) return;
+      if (isOver()) return;
       if (end === null) settling.stillRunning();
       else settling.ended(end);
     } catch (error) {
-      if (isStopped) return;
+      if (isOver()) return;
       log.warn(`[download] reading the status of track ${event.trackId} failed`, error);
       settling.ended(announcedEnd(event));
     }
@@ -78,9 +77,6 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
       if (report.status === 'ready' || report.status === 'failed')
         reporter.settling(trackId).ended(report);
       return true;
-    },
-    stop: () => {
-      isStopped = true;
     },
   };
 }

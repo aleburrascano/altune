@@ -193,6 +193,39 @@ describe('a frame whose news is lost', () => {
   });
 });
 
+describe('a request that breaks after sign-out', () => {
+  const REJECTED = new Error('the session is gone');
+
+  it('logs nothing about a status question of the last account', async () => {
+    const answer = deferred<Error>();
+    const { script, receive, stop, warnings } = connected();
+    script.reports.push(answer.promise.then((error) => Promise.reject(error)));
+    await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
+
+    stop();
+    answer.resolve(REJECTED);
+    await flushPromises();
+
+    expect(script.statusAsked).toEqual(['track-1']);
+    expect(warnings).toEqual([]);
+  });
+
+  it('logs nothing about a retry of the last account, whose caller still gets an answer', async () => {
+    const reply = deferred<Error>();
+    const { service, receive, stop, warnings } = connected([
+      reply.promise.then((error) => Promise.reject(error)),
+    ]);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    const sent = service.retry('track-1');
+
+    stop();
+    reply.resolve(REJECTED);
+
+    expect(await sent).toEqual({ kind: 'refused', refusal: 'unknown' });
+    expect(warnings).toEqual([]);
+  });
+});
+
 describe('many songs to ask about at once', () => {
   const ALBUM = 250;
   const AT_ONCE = 6;

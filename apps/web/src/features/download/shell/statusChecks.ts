@@ -15,6 +15,7 @@ export interface StatusChecksDeps {
   readonly status: ReadStatus;
   readonly scheduler: Scheduler;
   readonly log: DownloadLog;
+  readonly isOver: () => boolean;
   readonly rows: () => readonly AskedRow[];
   readonly onAnswer: (asked: AskedRow, report: TrackStatusReport) => void;
 }
@@ -31,7 +32,6 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   const owed = new Set<string>();
   const asking = new Set<string>();
   let isDown = false;
-  let isStopped = false;
   let cancelRound: (() => void) | null = null;
 
   function running(): readonly AskedRow[] {
@@ -55,9 +55,10 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   async function isAnswered(entry: AskedRow): Promise<boolean> {
     try {
       const report = await deps.status(entry.trackId);
-      if (!isStopped) deps.onAnswer(entry, report);
+      if (!deps.isOver()) deps.onAnswer(entry, report);
       return true;
     } catch (error) {
+      if (deps.isOver()) return false;
       deps.log.warn(`[download] polling the status of track ${entry.trackId} failed`, error);
       return false;
     }
@@ -69,7 +70,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
     asking.add(trackId);
     const answered = await isAnswered(entry);
     asking.delete(trackId);
-    if (isStopped) return;
+    if (deps.isOver()) return;
     if (answered) askOwed(trackId);
     else if (wasOwed) owed.add(trackId);
     planRound();
@@ -121,9 +122,6 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
       forgetEnded();
       if (owed.size === 0) cancelPlanned();
     },
-    stop: () => {
-      isStopped = true;
-      cancelPlanned();
-    },
+    stop: cancelPlanned,
   };
 }
