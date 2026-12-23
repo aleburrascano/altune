@@ -23,9 +23,9 @@ struct OpenAPISearchServer: SearchServer {
         return WireMapping.page(wire)
     }
 
-    func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
+    func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {
         let input = Operations.GetV1DiscoverySuggest.Input(
-            query: .init(limit: Self.suggestionLimit, q: query)
+            query: .init(limit: Self.suggestionLimit, q: query.text)
         )
         let wire = try await api.call {
             try await api.client.getV1DiscoverySuggest(input).ok.body.json
@@ -45,9 +45,9 @@ struct OpenAPISearchServer: SearchServer {
         return wire.items.map { HistoryEntry(query: $0.query) }
     }
 
-    func record(query: String, _ writing: Writing) async throws(RequestFailure) {
+    func record(query: Query, _ writing: Writing) async throws(RequestFailure) {
         let input = Operations.PostV1DiscoverySearchHistory.Input(
-            body: .json(.init(query: query))
+            body: .json(.init(query: query.text))
         )
         _ = try await api.call {
             try await api.client.postV1DiscoverySearchHistory(input).noContent
@@ -60,8 +60,8 @@ struct OpenAPISearchServer: SearchServer {
         }
     }
 
-    func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit] {
-        let input = Operations.GetV1DiscoveryUnreleasedSearch.Input(query: .init(q: query))
+    func unreleased(matching query: Query) async throws(RequestFailure) -> [UnreleasedHit] {
+        let input = Operations.GetV1DiscoveryUnreleasedSearch.Input(query: .init(q: query.text))
         let wire = try await api.call {
             try await api.client.getV1DiscoveryUnreleasedSearch(input).ok.body.json
         }

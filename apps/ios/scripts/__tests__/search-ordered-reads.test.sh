@@ -29,6 +29,9 @@ final class Clean {
     ) { () async throws(RequestFailure) -> Content in
         try await detail.artistContent(of: source)
     }
+    let related = frame.loader(.refreshRelated) { server, source in
+        try await server.relatedTracks(of: source)
+    }
 
     func load() async {
         await reads.run { await lookUp() }
@@ -153,6 +156,17 @@ SWIFT
 run
 expect 1 "a read through a local name for the server fails"
 expect_out "Bad.swift:4"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    let related = pages.loader(.refreshRelated) { server, source in
+        try await server.relatedTracks(of: source)
+    }
+}
+SWIFT
+run
+expect 1 "a read handed to a loader builder other than the detail frame's fails"
+expect_out "Bad.swift:3"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {

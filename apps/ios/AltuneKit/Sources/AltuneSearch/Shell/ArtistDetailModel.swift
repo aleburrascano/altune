@@ -4,27 +4,23 @@ import Observation
 @MainActor
 @Observable
 public final class ArtistDetailModel: DetailPageModel {
-    public let frame: DetailFrame
+    public let rows: RowActions
+    public let resolution: HitResolution
     public let content: Loader<ArtistContent>
     public private(set) var unreleased: Loader<UnreleasedList>?
     public let library: LibrarySection
     public private(set) var refreshFailure: String?
 
-    @ObservationIgnored private let detail: DetailAccess
+    @ObservationIgnored private let frame: DetailFrame
 
     init(frame: DetailFrame, detail: DetailAccess) {
         self.frame = frame
-        self.detail = detail
+        rows = frame.rows
+        resolution = frame.resolution
         library = LibrarySection(detail: detail)
-        let server = detail.detail
-        let source = frame.source
-        content = Loader(
-            detail.setup,
-            report: ReadReport(
-                .refreshArtistContent, about: .source(source), onRead: frame.rows.rowsRead),
-            fetch: Fetch { (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
-                try await server.artistContent(of: source)
-            })
+        content = frame.loader(.refreshArtistContent) { server, source throws(RequestFailure) in
+            try await server.artistContent(of: source)
+        }
         frame.serve(self)
     }
 
@@ -85,14 +81,8 @@ public final class ArtistDetailModel: DetailPageModel {
     }
 
     private func unreleasedLoader(name: String) -> Loader<UnreleasedList> {
-        let server = detail.detail
-        let source = frame.source
-        return Loader(
-            detail.setup,
-            report: ReadReport(
-                .refreshArtistUnreleased, about: .source(source), onRead: rows.rowsRead),
-            fetch: Fetch { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
-                try await server.artistUnreleased(of: source, artistName: name, matching: "")
-            })
+        frame.loader(.refreshArtistUnreleased) { server, source throws(RequestFailure) in
+            try await server.artistUnreleased(of: source, artistName: name, matching: "")
+        }
     }
 }

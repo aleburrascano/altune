@@ -2,7 +2,6 @@
     import AltuneSearch
     import AltuneSearchTesting
     import AltuneShared
-    import Foundation
 
     enum FixtureSearch {
         static let libraryVariable = "ALTUNE_UI_SEARCH_LIBRARY"

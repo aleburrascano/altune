@@ -172,7 +172,7 @@ public struct CannedSearchServer: SearchServer {
 
     private static let sectionCap = 10
 
-    package func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
+    package func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {
         [
             Suggestion(text: "daft punk", kind: .artist),
             Suggestion(text: "daft punk discovery", kind: .album),
@@ -184,11 +184,11 @@ public struct CannedSearchServer: SearchServer {
         ScreenFixtures.recentQueries.map { HistoryEntry(query: $0) }
     }
 
-    package func record(query: String, _ writing: Writing) async throws(RequestFailure) {}
+    package func record(query: Query, _ writing: Writing) async throws(RequestFailure) {}
 
     package func clearHistory(_ writing: Writing) async throws(RequestFailure) {}
 
-    public func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit] {
+    package func unreleased(matching query: Query) async throws(RequestFailure) -> [UnreleasedHit] {
         ScreenFixtures.unreleased
     }
 

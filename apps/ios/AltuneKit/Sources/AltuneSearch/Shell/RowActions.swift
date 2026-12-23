@@ -168,18 +168,6 @@ public final class RowActions {
         rowsRead([hit], asked: asked)
     }
 
-    func rowsRead(_ list: HitList, asked: ReadAsked) {
-        rowsRead(list.items, asked: asked)
-    }
-
-    func rowsRead(_ content: ArtistContent, asked: ReadAsked) {
-        rowsRead(content.hits, asked: asked)
-    }
-
-    func rowsRead(_ list: UnreleasedList, asked: ReadAsked) {
-        rowsRead(unreleased: list.items, asked: asked)
-    }
-
     public var originSearchID: SearchID? {
         list.originID()
     }

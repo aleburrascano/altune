@@ -6,7 +6,8 @@ import Observation
 @MainActor
 @Observable
 public final class UnreleasedListModel: DetailPageModel {
-    public let frame: DetailFrame
+    public let rows: RowActions
+    public let resolution: HitResolution
     public private(set) var text = ""
     private var query = ""
     private var list: UnreleasedList?
@@ -15,6 +16,7 @@ public final class UnreleasedListModel: DetailPageModel {
     private var askedByPerson = false
     private var listQuery: String?
 
+    @ObservationIgnored private let frame: DetailFrame
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let readCounter: SharedReadCounter
     @ObservationIgnored private let source: HitSource
@@ -27,6 +29,8 @@ public final class UnreleasedListModel: DetailPageModel {
 
     init(frame: DetailFrame, detail access: DetailAccess, clock: any WallClock) {
         self.frame = frame
+        rows = frame.rows
+        resolution = frame.resolution
         detail = access.detail
         pendingLook = Poll(clock: clock, budget: .pendingUnreleased)
         edits = Debounce(clock: clock, seconds: UnreleasedQuery.searchDebounceSeconds)

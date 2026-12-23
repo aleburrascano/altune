@@ -4,25 +4,24 @@ import Observation
 @MainActor
 @Observable
 public final class TrackDetailModel: DetailPageModel {
-    public let frame: DetailFrame
+    public let rows: RowActions
+    public let resolution: HitResolution
     public let related: Loader<HitList>
     public let enrichment: EnrichmentModel
     public let wrongAlbum: WrongAlbumModel
     public private(set) var refreshFailure: String?
 
+    @ObservationIgnored private let frame: DetailFrame
+
     init(frame: DetailFrame, detail: DetailAccess, wrongAlbum: WrongAlbumModel) {
         self.frame = frame
+        rows = frame.rows
+        resolution = frame.resolution
         self.wrongAlbum = wrongAlbum
         enrichment = EnrichmentModel(detail: detail)
-        let server = detail.detail
-        let source = frame.source
-        related = Loader(
-            detail.setup,
-            report: ReadReport(
-                .refreshRelated, about: .source(source), onRead: frame.rows.rowsRead),
-            fetch: Fetch { (_: HitList?) async throws(RequestFailure) -> HitList in
-                try await server.relatedTracks(of: source)
-            })
+        related = frame.loader(.refreshRelated) { server, source throws(RequestFailure) in
+            try await server.relatedTracks(of: source)
+        }
         frame.serve(self)
     }
 
@@ -48,11 +47,15 @@ public final class TrackDetailModel: DetailPageModel {
         return failure
     }
 
-    private func followAcquisitions() {
-        frame.start(while: { [weak self] in self?.isAcquiring == true })
+    public func stopPolling() {
+        frame.poll.stop()
     }
 
-    private var isAcquiring: Bool {
-        DetailPolling.keepsPolling(hit: resolution.hit, rows: related.value?.items)
+    package func waitForPollingToEnd() async {
+        await frame.poll.finished()
+    }
+
+    private func followAcquisitions() {
+        frame.start(following: { [weak self] in self?.related.value?.items })
     }
 }

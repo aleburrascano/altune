@@ -2,38 +2,27 @@ import AltuneShared
 
 @MainActor
 public protocol DetailPageModel: AnyObject {
-    var frame: DetailFrame { get }
+    var resolution: HitResolution { get }
     func load() async
     func refresh() async -> RequestFailure?
 }
 
 extension DetailPageModel {
-    public var rows: RowActions {
-        frame.rows
-    }
-
-    public var resolution: HitResolution {
-        frame.resolution
-    }
-
     public func retryLoad() async {
         await resolution.retry()
         await load()
     }
-
-    public func stopPolling() {
-        frame.stopPolling()
-    }
-
-    package func waitForPollingToEnd() async {
-        await frame.waitForPollingToEnd()
-    }
 }
 
 @MainActor
-public final class DetailFrame {
+final class DetailFrame {
+    typealias Read<Value> =
+        @Sendable (_ server: any DetailServer, _ source: HitSource) async throws(RequestFailure)
+        -> Value
+
     struct Parts {
         let rows: RowParts
+        let detail: any DetailServer
         let clock: any WallClock
     }
 
@@ -45,12 +34,12 @@ public final class DetailFrame {
             readAfterChange: { [weak self] _ in await self?.owner?.refresh() }))
     private(set) lazy var resolution: HitResolution = HitResolution(
         target: target, search: search, onFound: rows.rowsRead)
+    let poll: Poll
 
     private weak var owner: (any DetailPageModel)?
     private let target: DetailTarget
     private let search: SearchAccess
     private let parts: Parts
-    private let poll: Poll
 
     init(target: DetailTarget, search: SearchAccess, parts: Parts) {
         self.target = target
@@ -67,18 +56,30 @@ public final class DetailFrame {
         self.owner = owner
     }
 
-    func start(while isAcquiring: @escaping @MainActor @Sendable () -> Bool) {
+    func loader<Value: ListedHits>(
+        _ work: SearchWork, read: @escaping Read<Value>
+    ) -> Loader<Value> {
+        let server = parts.detail
+        let source = target.source
+        let rows = rows
+        return Loader(
+            search.setup,
+            report: ReadReport(
+                work, about: .source(source),
+                onRead: { value, asked in rows.rowsRead(value.hits, asked: asked) }),
+            fetch: Fetch { (_: Value?) async throws(RequestFailure) -> Value in
+                try await read(server, source)
+            })
+    }
+
+    func start(following listed: @escaping @MainActor @Sendable () -> [Hit]?) {
         poll.start(
-            while: isAcquiring,
+            while: { [weak self] in self?.isAcquiring(listed()) == true },
             refresh: { [weak self] in _ = await self?.owner?.refresh() }
         )
     }
 
-    func stopPolling() {
-        poll.stop()
-    }
-
-    func waitForPollingToEnd() async {
-        await poll.finished()
+    private func isAcquiring(_ listed: [Hit]?) -> Bool {
+        DetailPolling.keepsPolling(hit: resolution.hit, rows: listed)
     }
 }

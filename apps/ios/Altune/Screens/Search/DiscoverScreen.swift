@@ -82,8 +82,8 @@ struct DiscoverScreen: View {
                 )
             }
         case .recent:
-            RecentSearchesView(model: model.recent) { query in
-                submit(query)
+            RecentSearchesView(model: model.recent) { entry in
+                Task { await model.pick(recent: entry) }
             }
         }
     }

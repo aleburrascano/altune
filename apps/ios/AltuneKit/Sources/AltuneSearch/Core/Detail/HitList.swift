@@ -4,7 +4,11 @@ package enum ProviderOutcome: Equatable, Sendable {
     case failed
 }
 
-public struct HitList: Equatable, Sendable {
+package protocol ListedHits: Sendable {
+    var hits: [Hit] { get }
+}
+
+public struct HitList: Equatable, ListedHits {
     static let unserved = HitList(items: [], outcome: .failed)
 
     let items: [Hit]
@@ -14,9 +18,13 @@ public struct HitList: Equatable, Sendable {
         self.items = items
         self.outcome = outcome
     }
+
+    package var hits: [Hit] {
+        items
+    }
 }
 
-public struct ArtistContent: Equatable, Sendable {
+public struct ArtistContent: Equatable, ListedHits {
     let topTracks: HitList
     let albums: HitList
 

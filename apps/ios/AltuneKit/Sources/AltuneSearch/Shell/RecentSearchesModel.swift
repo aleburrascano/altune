@@ -60,7 +60,7 @@ public final class RecentSearchesModel {
         entries = ended.shown(entries, before: before)
     }
 
-    func record(_ query: String) async {
+    func record(_ query: Query) async {
         let failure = await writes.write(.record) { writing in await send(query, writing) }
         if let failure { signals.report(.recordSearch, failure) }
         await load()
@@ -90,7 +90,7 @@ public final class RecentSearchesModel {
         if cleared { signals.historyRead(entries.value?.count ?? 0, true) }
     }
 
-    private func send(_ query: String, _ writing: Writing) async -> RequestFailure? {
+    private func send(_ query: Query, _ writing: Writing) async -> RequestFailure? {
         await Result(asking: { () async throws(RequestFailure) in
             try await search.record(query: query, writing)
         }).failure

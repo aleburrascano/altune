@@ -197,6 +197,9 @@ final class Wiring {
         let sent = await writes.write(key) { writing in await send(writing) }
         let added = await rows.saveAll(unsaved) { [library] writing in await add(writing) }
         group.addTask { await Self.saveOne(track) }
+        related = frame.loader(.refreshRelated) { server, source in
+            try await server.relatedTracks(of: source)
+        }
         let keys = hits.map(\.saveKey)
         let shown = pages.flatMap(\.shownHits)
         let added = await saves.writeAll(hits.map(\.saveKey), send)

@@ -39,7 +39,7 @@ struct SearchModelTests: SearchModelSuite {
             return
         }
 
-        await model.submit(entries[1].query)
+        await model.pick(recent: entries[1])
 
         #expect(model.text == "daft punk")
         #expect(await searches() == [firstPage("daft punk")])

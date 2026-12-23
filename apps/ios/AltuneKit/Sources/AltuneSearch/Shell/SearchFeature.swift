@@ -1,36 +1,6 @@
 import AltuneShared
 import Foundation
 
-public struct CatalogServers: Sendable {
-    package let search: any SearchServer
-    package let detail: any DetailServer
-
-    package init(search: any SearchServer, detail: any DetailServer) {
-        self.search = search
-        self.detail = detail
-    }
-}
-
-public struct CollectionServers: Sendable {
-    package let favorites: any FavoritesServer
-    package let library: any LibraryServer
-
-    package init(favorites: any FavoritesServer, library: any LibraryServer) {
-        self.favorites = favorites
-        self.library = library
-    }
-}
-
-public struct SearchServers: Sendable {
-    package let catalog: CatalogServers
-    package let collection: CollectionServers
-
-    package init(catalog: CatalogServers, collection: CollectionServers) {
-        self.catalog = catalog
-        self.collection = collection
-    }
-}
-
 public struct SearchDevice: Sendable {
     let playback: any PlaybackPort
     let clock: any WallClock
@@ -86,7 +56,8 @@ public struct SearchFeature: Sendable {
     private func frame(_ target: DetailTarget) -> DetailFrame {
         DetailFrame(
             target: target, search: searchAccess,
-            parts: DetailFrame.Parts(rows: rowParts, clock: device.clock))
+            parts: DetailFrame.Parts(
+                rows: rowParts, detail: servers.catalog.detail, clock: device.clock))
     }
 
     @MainActor

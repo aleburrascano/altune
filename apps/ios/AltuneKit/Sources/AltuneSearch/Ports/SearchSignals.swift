@@ -1,8 +1,8 @@
 import AltuneShared
 
-public typealias SignalFinish = @MainActor @Sendable () -> Void
+package typealias SignalFinish = @MainActor @Sendable () -> Void
 
-public typealias FailureSignal =
+package typealias FailureSignal =
     @MainActor @Sendable (_ work: SearchWork, _ about: FailureSubject?, _ failure: RequestFailure)
     -> Void
 
@@ -16,7 +16,7 @@ public struct SearchSignals: Sendable {
     package var rowShowsAdded: @MainActor @Sendable (_ key: SaveKey) -> Void
     package var suggestRequested: @MainActor @Sendable () -> Void
     package var suggestionsShown: @MainActor @Sendable () -> Void
-    public var suggestionPicked: @MainActor @Sendable (_ position: Int) -> Void
+    package var suggestionPicked: @MainActor @Sendable (_ position: Int) -> Void
     package var searchLeft: @MainActor @Sendable (_ searchID: SearchID) -> Void
     package var pageRequested: @MainActor @Sendable (_ searchID: SearchID?) -> SignalFinish
     package var historyRead: @MainActor @Sendable (_ reappeared: Int, _ afterClear: Bool) -> Void
