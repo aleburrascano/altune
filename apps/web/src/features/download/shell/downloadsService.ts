@@ -75,7 +75,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       else settling.ended(outcome, report);
     } catch (error) {
       if (mine !== session) return;
-      deps.log.warn('[download] reading the track status failed', error);
+      deps.log.warn(`[download] reading the status of track ${trackId} failed`, error);
       settling.ended(announced, null);
     }
   }
@@ -140,7 +140,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       if (store.getState().lifecycle.entries[trackId] !== asked) return;
       settleAs(trackId, report);
     } catch (error) {
-      deps.log.warn('[download] polling the track status failed', error);
+      deps.log.warn(`[download] polling the status of track ${trackId} failed`, error);
     }
   }
 
@@ -219,11 +219,20 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     };
   }
 
+  async function askForRetry(trackId: string): Promise<RetryOutcome> {
+    try {
+      return await deps.acquisition.retry(trackId);
+    } catch (error) {
+      deps.log.warn(`[download] retrying track ${trackId} broke`, error);
+      return { kind: 'refused', refusal: 'unknown' };
+    }
+  }
+
   async function sendRetry(trackId: string): Promise<RetryOutcome> {
     const mine = session;
     store.send({ type: 'retrySent', trackId });
     try {
-      const outcome = await deps.acquisition.retry(trackId);
+      const outcome = await askForRetry(trackId);
       if (mine !== session) return outcome;
       store.send({ type: outcome.kind === 'started' ? 'retried' : 'retryRefused', trackId });
       if (outcome.kind === 'started') refreshLibrary();

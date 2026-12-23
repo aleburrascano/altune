@@ -1,4 +1,5 @@
 import { strings } from '@generated/strings';
+import type { NetworkFailure } from '@shared/failure';
 import { API_ERROR, ApiError, failureKindOf } from '@shared/failure';
 
 export type RetryRefusal =
@@ -35,7 +36,9 @@ const CODE_REFUSALS: Readonly<Record<string, RetryRefusal>> = {
   [API_ERROR.serviceUnavailable]: 'unavailable',
 };
 
-function refusalOfKind(error: unknown): RetryRefusal {
+type RefusedCall = ApiError | NetworkFailure;
+
+function refusalOfKind(error: RefusedCall): RetryRefusal {
   switch (failureKindOf(error)) {
     case 'offline':
       return 'offline';
@@ -48,16 +51,15 @@ function refusalOfKind(error: unknown): RetryRefusal {
     case 'rate-limited':
       return 'rate-limited';
     case 'server':
-      return 'server';
     case 'conflict':
     case 'limit-reached':
     case 'rejected':
     case 'unknown':
-      return 'unknown';
+      return 'server';
   }
 }
 
-export function refusalOf(error: unknown): RetryRefusal {
+export function refusalOf(error: RefusedCall): RetryRefusal {
   const byCode =
     error instanceof ApiError && error.code !== undefined ? CODE_REFUSALS[error.code] : undefined;
   return byCode ?? refusalOfKind(error);
@@ -86,7 +88,8 @@ export function refusalText(refusal: RetryRefusal): string {
     case 'timeout':
       return strings.download.retry.timeout.failed;
     case 'server':
-    case 'unknown':
       return strings.download.retry.server.failed;
+    case 'unknown':
+      return strings.download.retry.failed({ reason: strings.error.kind.unknown.body });
   }
 }

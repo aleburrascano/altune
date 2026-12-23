@@ -178,7 +178,7 @@ export const MISSING_TRACK: TrackStatusReport = {
   facts: null,
 };
 
-export type RetryAnswer = RetryOutcome | Promise<RetryOutcome>;
+export type RetryAnswer = RetryOutcome | Promise<RetryOutcome> | Error;
 type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
 
 export interface FakeAcquisition {
@@ -200,7 +200,8 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
     port: {
       retry: (trackId) => {
         asked.push(trackId);
-        return Promise.resolve(answers.shift() ?? { kind: 'refused', refusal: 'unknown' });
+        const answer = answers.shift() ?? { kind: 'refused', refusal: 'unknown' };
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
       },
       status: (trackId) => {
         statusAsked.push(trackId);

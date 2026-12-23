@@ -2,6 +2,7 @@ import { createHttpAcquisitionPort } from '@features/download';
 import type { RetryRefusal } from '@features/download/core/retry';
 import type { ApiFetch } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
+import { ContractError } from '@shared/failure';
 import { trackStatusFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
@@ -19,12 +20,27 @@ const TEAPOT = 418;
 const BAD_GATEWAY = 502;
 const API_TIMEOUT_MS = 15_000;
 
-function portOver(fetch: ApiFetch) {
+interface Logged {
+  readonly message: string;
+  readonly details: readonly unknown[];
+}
+
+function loggingPortOver(fetch: ApiFetch) {
+  const logged: Logged[] = [];
   const client = createApiClient(
     { baseUrl: ORIGIN },
     { fetch, accessToken: () => Promise.resolve('access-1'), newCorrelationId: () => 'corr-1' },
   );
-  return createHttpAcquisitionPort(client);
+  const log = {
+    warn: (message: string, ...details: readonly unknown[]) => {
+      logged.push({ message, details });
+    },
+  };
+  return { port: createHttpAcquisitionPort({ client, log }), logged };
+}
+
+function portOver(fetch: ApiFetch) {
+  return loggingPortOver(fetch).port;
 }
 
 function silentFetch(_url: string, init?: RequestInit): Promise<Response> {
@@ -116,7 +132,57 @@ describe('createHttpAcquisitionPort status', () => {
   });
 });
 
+describe('what the acquisition port logs', () => {
+  it('names the track, the code and the correlation id of a refused retry, once', async () => {
+    const reply = new Response(JSON.stringify({ detail: 'wait', code: 'download.paused' }), {
+      status: UNAVAILABLE,
+      headers: { 'X-Correlation-ID': 'corr-9' },
+    });
+    const { port, logged } = loggingPortOver(scriptedFetch([reply]).fetch);
+
+    await port.retry('track-7');
+
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.message).toContain('track-7');
+    expect(logged[0]?.details).toMatchObject([
+      { code: 'download.paused', correlationId: 'corr-9' },
+    ]);
+  });
+
+  it('says once which status it does not know, however often it is asked', async () => {
+    const odd = { ...trackStatusFactory.build(), acquisition_status: 'paused' };
+    const replies = [jsonReply(OK, odd), jsonReply(OK, odd), jsonReply(OK, odd)];
+    const { port, logged } = loggingPortOver(scriptedFetch(replies).fetch);
+
+    await port.status('track-7');
+    await port.status('track-7');
+    await port.status('track-8');
+
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.message).toContain('track-7');
+    expect(logged[0]?.details).toEqual(['paused']);
+  });
+
+  it('says nothing about a status it knows', async () => {
+    const { port, logged } = loggingPortOver(
+      scriptedFetch([jsonReply(OK, trackStatusFactory.build())]).fetch,
+    );
+
+    await port.status('track-7');
+
+    expect(logged).toEqual([]);
+  });
+});
+
 describe('createHttpAcquisitionPort retry', () => {
+  it('lets a bug through instead of calling it a refusal', async () => {
+    const { port, logged } = loggingPortOver(() => Promise.reject(new ContractError('x', 'bug')));
+
+    await expect(port.retry('track-1')).rejects.toBeInstanceOf(ContractError);
+
+    expect(logged).toEqual([]);
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -150,7 +216,7 @@ describe('createHttpAcquisitionPort retry', () => {
     [NOT_FOUND, undefined, 'not-found'],
     [UNAUTHORIZED, undefined, 'signed-out'],
     [SERVER_ERROR, undefined, 'server'],
-    [TEAPOT, undefined, 'unknown'],
+    [TEAPOT, undefined, 'server'],
   ])('refuses on %i %s as %s and does not throw', async (status, code, refusal) => {
     const wire = scriptedFetch([problem(status, code)]);
 
@@ -179,7 +245,7 @@ describe('createHttpAcquisitionPort retry', () => {
     expect(await again).toEqual({ kind: 'started' });
   });
 
-  it('refuses as unknown when the reply is garbage', async () => {
+  it('refuses when the reply is garbage', async () => {
     const wire = scriptedFetch([new Response('<html>', { status: BAD_GATEWAY })]);
 
     const outcome = await portOver(wire.fetch).retry('track-1');

@@ -183,7 +183,10 @@ function fakeReporting(report: FakeAcquisition['reports'][number]): AcquisitionP
 }
 
 function httpAcquisition(reply: ScriptedReply): AcquisitionPort {
-  return createHttpAcquisitionPort(clientOver(reply));
+  return createHttpAcquisitionPort({
+    client: clientOver(reply),
+    log: { warn: () => undefined },
+  });
 }
 
 const FAILED_STATUS = trackStatusFactory.build({

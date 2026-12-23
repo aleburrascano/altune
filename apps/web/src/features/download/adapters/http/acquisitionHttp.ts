@@ -4,12 +4,12 @@ import type {
   ReportedStatus,
   TrackStatusReport,
 } from '@features/download/core/statusReport';
-import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
+import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { ApiClient } from '@shared/apiClient';
 import { fieldsOf, numberOrNull, oneOf, route, textOrNull } from '@shared/apiClient';
-import { failureKindOf } from '@shared/failure';
+import { ApiError, failureKindOf, NetworkFailure } from '@shared/failure';
 
-const STATUSES: readonly ReportedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
+const STATUSES: readonly ReportedStatus[] = ['pending', 'ready', 'failed'];
 const MISSING: TrackStatusReport = { status: 'missing', failureReason: null, facts: null };
 
 function parseFacts(value: unknown): AcquisitionFacts | null {
@@ -31,28 +31,49 @@ function parseFacts(value: unknown): AcquisitionFacts | null {
   };
 }
 
-function parseReport(body: unknown): TrackStatusReport {
+function parseReport(body: unknown, whenUnknown: (status: unknown) => void): TrackStatusReport {
   const fields = fieldsOf(body, 'status');
+  const status = oneOf(fields.acquisition_status, STATUSES, 'unknown');
+  if (status === 'unknown') whenUnknown(fields.acquisition_status);
   return {
-    status: oneOf(fields.acquisition_status, STATUSES, 'unknown'),
+    status,
     failureReason: textOrNull(fields.failure_reason, 'status.failure_reason'),
     facts: parseFacts(fields.server_facts),
   };
 }
 
-export function createHttpAcquisitionPort(client: ApiClient): AcquisitionPort {
+export interface AcquisitionHttpConfig {
+  readonly client: ApiClient;
+  readonly log: DownloadLog;
+}
+
+export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig): AcquisitionPort {
+  let lastUnknown: unknown;
+
+  function warnOfUnknown(trackId: string, status: unknown): void {
+    if (status === lastUnknown) return;
+    lastUnknown = status;
+    log.warn(`[download] track ${trackId} has a status this app does not know`, status);
+  }
+
   return {
     retry: async (trackId) => {
       try {
         await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
         return { kind: 'started' };
       } catch (error) {
-        return { kind: 'refused', refusal: refusalOf(error) };
+        if (!(error instanceof ApiError || error instanceof NetworkFailure)) throw error;
+        const refusal = refusalOf(error);
+        log.warn(`[download] the retry of track ${trackId} was refused (${refusal})`, error);
+        return { kind: 'refused', refusal };
       }
     },
     status: async (trackId) => {
       try {
-        return parseReport(await client.get(route('/v1/tracks/{trackId}/status', { trackId }), {}));
+        const body = await client.get(route('/v1/tracks/{trackId}/status', { trackId }), {});
+        return parseReport(body, (status) => {
+          warnOfUnknown(trackId, status);
+        });
       } catch (error) {
         if (failureKindOf(error) === 'not-found') return MISSING;
         throw error;

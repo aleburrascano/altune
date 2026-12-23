@@ -1,6 +1,7 @@
 import { createDownloadsService } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import { ApiError } from '@shared/failure';
 import { beginRetryTapped, holdSaveRequested, holdStarted } from '@shared/telemetry';
 import type { OpenStep, RetryAnswer, WireFrame } from '@testing/downloadFakes';
 import {
@@ -32,6 +33,7 @@ const POLL_DOWN_MS = 10_000;
 const SECOND_MS = 1_000;
 const RETRY_REPLY_MS = 15_000;
 const ONE_CALL = 1;
+const SERVER_ERROR = 500;
 const NO_CALLS = 0;
 const FIRST_AND_SECOND = 2;
 
@@ -50,11 +52,17 @@ const READY_REPORT: TrackStatusReport = {
   },
 };
 
+interface Logged {
+  readonly message: string;
+  readonly details: readonly unknown[];
+}
+
 function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly OpenStep[]) {
   const clock = fakeScheduler();
   const wire = fakeOpener({ kind: 'live' }, ...steps);
   const recorded = recordingTelemetry();
   const warnings: string[] = [];
+  const logged: Logged[] = [];
   const script = fakeAcquisition(...outcomes);
   const frames: string[] = [];
   const refreshes = { count: 0, fail: false, frames, claim: new Set<string>() };
@@ -63,7 +71,12 @@ function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly Ope
     scheduler: clock.scheduler,
     acquisition: script.port,
     telemetry: recorded.telemetry,
-    log: { warn: (message) => warnings.push(message) },
+    log: {
+      warn: (message, ...details) => {
+        warnings.push(message);
+        logged.push({ message, details });
+      },
+    },
     random: () => 0,
     now: () => 0,
     onLibraryFrame: (frame) => {
@@ -81,7 +94,10 @@ function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly Ope
     wire.streams.at(-1)?.push(frames.map(sseText).join(''));
     await flushPromises();
   }
-  return { service, clock, wire, script, refreshes, stop, receive, recorded, warnings };
+  function about(trackId: string): readonly Logged[] {
+    return logged.filter(({ message }) => message.includes(trackId));
+  }
+  return { service, clock, wire, script, refreshes, stop, receive, recorded, warnings, about };
 }
 
 function phases(service: ReturnType<typeof connected>['service']): Record<string, string> {
@@ -1022,5 +1038,94 @@ describe('DownloadsService telemetry', () => {
 
     expect(script.statusAsked).toContain('track-1');
     expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+  });
+});
+
+describe('a retry that breaks on a bug', () => {
+  const FAILED_DOWNLOAD = [
+    acquisitionStartedFrameFactory.build(),
+    acquisitionFailedFrameFactory.build(),
+  ];
+
+  it('puts the row back to failed for one more hold, and can be retried again', async () => {
+    const { service, clock, receive } = connected([
+      new RangeError('a bug'),
+      new RangeError('again'),
+    ]);
+    await receive(...FAILED_DOWNLOAD);
+    clock.advance(FAILED_HOLD_MS - 1);
+
+    await service.retry('track-1');
+    expect(service.getState().items).toMatchObject([{ phase: 'failed' }]);
+    clock.advance(FAILED_HOLD_MS - 1);
+    await service.retry('track-1');
+    clock.advance(FAILED_HOLD_MS - 1);
+
+    expect(service.getState().items).toMatchObject([{ phase: 'failed' }]);
+    clock.advance(1);
+    expect(service.getState().items).toEqual([]);
+  });
+
+  it('is started by the server when it is sent again', async () => {
+    const { service, receive } = connected([new RangeError('a bug'), { kind: 'started' }]);
+    await receive(...FAILED_DOWNLOAD);
+    await service.retry('track-1');
+
+    const second = await service.retry('track-1');
+
+    expect(second).toEqual({ kind: 'started' });
+    expect(service.getState().items).toMatchObject([{ phase: 'finding' }]);
+  });
+
+  it('changes nothing for the next account when it breaks after sign-out', async () => {
+    const reply = deferred<Error>();
+    const { service, stop, receive } = connected([
+      reply.promise.then((error) => Promise.reject(error)),
+    ]);
+    await receive(...FAILED_DOWNLOAD);
+    const sent = service.retry('track-1');
+    stop();
+
+    reply.resolve(new RangeError('a bug'));
+    await sent;
+
+    expect(service.getState().items).toEqual([]);
+  });
+});
+
+describe('what the downloads service logs', () => {
+  it('logs a retry that breaks on a bug once, and answers with a refusal the screen can word', async () => {
+    const bug = new RangeError('a bug in the client');
+    const { service, receive, about } = connected([bug]);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+
+    const outcome = await service.retry('track-1');
+
+    expect(outcome).toEqual({ kind: 'refused', refusal: 'unknown' });
+    expect(about('track-1').map(({ details }) => details)).toEqual([[bug]]);
+  });
+
+  it('names the track and keeps the error when a finished song cannot be checked', async () => {
+    const refusal = new ApiError(SERVER_ERROR, 'broken', 'internal', 'corr-9');
+    const { script, receive, about } = connected();
+    script.reports.push(refusal);
+
+    await receive(acquisitionCompletedFrameFactory.build());
+
+    expect(about('track-1').map(({ details }) => details)).toEqual([[refusal]]);
+  });
+
+  it('names the track and keeps the error when a poll cannot be answered', async () => {
+    const refusal = new ApiError(SERVER_ERROR, 'broken', 'internal', 'corr-9');
+    const { script, clock, wire, receive, about } = connected();
+    await receive(acquisitionStartedFrameFactory.build());
+    script.reports.push(refusal);
+    wire.streams[0]?.end();
+    await flushPromises();
+
+    clock.advance(POLL_DOWN_MS);
+    await flushPromises();
+
+    expect(about('track-1').map(({ details }) => details)).toEqual([[refusal]]);
   });
 });

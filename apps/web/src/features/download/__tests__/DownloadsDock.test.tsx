@@ -120,7 +120,7 @@ function overHttp(replies: readonly ScriptedReply[]) {
   );
   const ports = {
     opener: createHttpStreamOpener({ client }),
-    acquisition: createHttpAcquisitionPort(client),
+    acquisition: createHttpAcquisitionPort({ client, log: { warn: () => undefined } }),
   };
   return { ports, requests: wire.requests };
 }
@@ -456,6 +456,16 @@ describe('DownloadsCard retry', () => {
       expect(retry.asked).toEqual(['track-1', 'track-1']);
     },
   );
+
+  it('says that something went wrong when the retry breaks on a bug', async () => {
+    const { user } = await failedCard(fakeAcquisition(new RangeError('a bug in the client')));
+
+    await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't retry the download. Something went wrong. Try again.",
+    );
+  });
 
   it('still shows the row as failed, and why, when the retry is refused after a long wait', async () => {
     const reply = deferred<RetryOutcome>();

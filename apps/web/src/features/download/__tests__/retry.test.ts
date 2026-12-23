@@ -33,7 +33,7 @@ describe('refusalOf', () => {
 
   it.each<[number, string, RetryRefusal]>([
     [NOT_FOUND, 'catalog.track_not_found', 'not-found'],
-    [BAD_REQUEST, 'catalog.invalid_track_id', 'unknown'],
+    [BAD_REQUEST, 'catalog.invalid_track_id', 'server'],
     [CONFLICT, 'acquisition.retry_not_failed', 'not-failed'],
     [CONFLICT, 'acquisition.job_in_flight', 'already-running'],
     [TOO_MANY, 'acquisition.cooldown_active', 'cooling-down'],
@@ -53,15 +53,9 @@ describe('refusalOf', () => {
     expect(refusalOf(new NetworkFailure('unreachable', 'x'))).toBe('offline');
     expect(refusalOf(new NetworkFailure('timeout', 'x'))).toBe('timeout');
   });
-
-  it('calls anything else unknown', () => {
-    expect(refusalOf(new Error('boom'))).toBe('unknown');
-  });
 });
 
 describe('why a retry was refused, in words', () => {
-  const SERVER_WORDS = 'The server could not restart this download. Retry in a moment.';
-
   it.each<[RetryRefusal, string]>([
     [
       'already-running',
@@ -85,8 +79,8 @@ describe('why a retry was refused, in words', () => {
       'timeout',
       'The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.',
     ],
-    ['server', SERVER_WORDS],
-    ['unknown', SERVER_WORDS],
+    ['server', 'The server could not restart this download. Retry in a moment.'],
+    ['unknown', "Couldn't retry the download. Something went wrong. Try again."],
   ])('says for %s: %s', (refusal, words) => {
     expect(refusalText(refusal)).toBe(words);
   });
