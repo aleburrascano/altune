@@ -75,7 +75,7 @@ export type LifecycleEvent =
   | About<'deleted'>
   | About<'retrySent'>
   | About<'retried'>
-  | About<'waitOver'>
+  | About<'timer'>
   | { readonly type: 'signedOut' };
 
 export type TimerCommand =
@@ -243,7 +243,7 @@ function left(state: LifecycleState, trackId: string): LifecycleStep {
   return forgettingOldest(step(next, { kind: 'stop', trackId }), trackId);
 }
 
-function waitOver(state: LifecycleState, trackId: string): LifecycleStep | null {
+function timeUp(state: LifecycleState, trackId: string): LifecycleStep | null {
   const row = rowOf(state, trackId);
   switch (row?.phase) {
     case 'completed':
@@ -306,8 +306,8 @@ export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): Lif
       return retried(state, event.trackId);
     case 'retryRefused':
       return refused(state, event);
-    case 'waitOver':
-      return waitOver(state, event.trackId);
+    case 'timer':
+      return timeUp(state, event.trackId);
     case 'signedOut':
       return step(EMPTY_LIFECYCLE, { kind: 'stopAll' });
   }

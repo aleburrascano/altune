@@ -182,7 +182,7 @@ function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
     case 'retryRefused':
       return { type: event.type, trackId: event.trackId, refusal: 'unknown' };
     case 'timer':
-      return { type: 'waitOver', trackId: event.trackId };
+      return { type: 'timer', trackId: event.trackId };
     case 'completed':
     case 'replaceFailed':
     case 'deleted':
@@ -234,7 +234,7 @@ export function caseEventOf(event: LifecycleEvent): CaseEvent {
     case 'failed':
     case 'retryRefused':
       return { type: event.type, trackId: event.trackId };
-    case 'waitOver':
+    case 'timer':
       throw new Error('no frame ends a wait');
     case 'completed':
     case 'replaceFailed':

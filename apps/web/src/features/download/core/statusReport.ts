@@ -83,7 +83,7 @@ export function reportedPhase(event: LifecycleEvent): Phase | null {
     case 'retried':
     case 'retryRefused':
     case 'signedOut':
-    case 'waitOver':
+    case 'timer':
       return null;
   }
 }

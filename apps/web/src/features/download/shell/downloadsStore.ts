@@ -54,7 +54,7 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
     stop(trackId);
     if (row?.phase !== 'completed' && row?.phase !== 'done' && row?.phase !== 'failed') return;
     const cancel = scheduler.after(holdMs(row.phase), () => {
-      send({ type: 'waitOver', trackId });
+      send({ type: 'timer', trackId });
     });
     timers.set(trackId, cancel);
   }
