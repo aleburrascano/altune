@@ -44,4 +44,27 @@ struct ReadTicketsTests {
         #expect(!tickets.waitsForNewest(newest, query: "a"))
         #expect(!tickets.waitsForNewest(older, query: "b"))
     }
+
+    @Test("a read is running while one issued read has not ended")
+    func isReading() {
+        var tickets = ReadTickets()
+        let first = tickets.issue(for: "a")
+        _ = tickets.issue(for: "a")
+
+        tickets.end(first)
+
+        #expect(tickets.isReading)
+    }
+
+    @Test("no read is running once every issued read has ended")
+    func noneReading() {
+        var tickets = ReadTickets()
+        let first = tickets.issue(for: "a")
+        let second = tickets.issue(for: "a")
+
+        tickets.end(first)
+        tickets.end(second)
+
+        #expect(!tickets.isReading)
+    }
 }

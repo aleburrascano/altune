@@ -14,4 +14,14 @@ struct LibraryRowValueTests {
         #expect(row.line == "Daft Punk · Discovery")
         #expect(row.status == "1:05 · Download failed")
     }
+
+    @Test("a downloading library row says it is downloading")
+    func downloadingRow() {
+        let row = LibraryRowValue(
+            LibraryTrack(
+                id: "u1", title: "Song", artist: "Daft Punk", album: nil,
+                durationSeconds: 245, status: .pending))
+
+        #expect(row.status == "4:05 · Downloading…")
+    }
 }

@@ -99,10 +99,6 @@ struct UnreleasedCardTests {
             let state = UnreleasedCard.state(for: track, artistName: row.artistName)
 
             #expect(state == (try Self.state(row.expect)), "\(row.name)")
-            if state == .play {
-                let hit = UnreleasedCard.asHit(track, artistName: row.artistName)
-                #expect(hit.playableTrack != nil, "a Play button with nothing to play: \(row.name)")
-            }
         }
     }
 

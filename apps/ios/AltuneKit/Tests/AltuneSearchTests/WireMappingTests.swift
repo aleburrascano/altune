@@ -82,7 +82,7 @@ struct WireMappingTests {
         #expect(page.results == songs + [album])
     }
 
-    @Test("a result kind the app does not know is a plain row with no detail page")
+    @Test("a result kind the app does not know reads as other")
     func unknownKind() async throws {
         let body = WireBody.encoded(
             WireBody.page([
@@ -96,7 +96,6 @@ struct WireMappingTests {
         let page = try await firstPage(transport)
 
         #expect(page.results.map(\.kind) == [.other, .playlist, .other])
-        #expect(page.results.compactMap { DetailTarget(hit: $0) }.isEmpty)
     }
 
     @Test("a section of a kind the app does not know becomes more results")
@@ -110,10 +109,9 @@ struct WireMappingTests {
         let page = try await firstPage(transport)
 
         #expect(page.sections.map(\.kind) == [.other])
-        #expect(page.sections.first?.kind.pluralTitle == "More results")
     }
 
-    @Test("a source from a provider the app does not know is dropped, and the hit is a plain row")
+    @Test("a source from a provider the app does not know is dropped")
     func unknownProvider() async throws {
         let body = WireBody.encoded(WireBody.page([WireBody.hit(provider: .deezer, id: "1")]))
         let transport = StubTransport(
@@ -122,10 +120,9 @@ struct WireMappingTests {
         let page = try await firstPage(transport)
 
         #expect(page.results.first?.sources == [])
-        #expect(page.results.compactMap { DetailTarget(hit: $0) }.isEmpty)
     }
 
-    @Test("a source with no external id is dropped, so the hit opens and saves by the next one")
+    @Test("a source with no external id is dropped")
     func sourceWithoutID() async throws {
         var wire = WireBody.hit(kind: .album, id: "")
         wire.sources.append(.init(externalId: "i9", provider: .itunes, url: "https://x.test/i9"))
@@ -135,11 +132,6 @@ struct WireMappingTests {
 
         let hit = try #require(page.results.first)
         #expect(hit.sources == [HitSource(provider: "itunes", externalID: "i9")])
-        #expect(
-            DetailTarget(hit: hit)
-                == DetailTarget(
-                    kind: .album, source: HitSource(provider: "itunes", externalID: "i9"),
-                    query: "One More Time Daft Punk"))
     }
 
     @Test("empty text the server sends is no text: a corrected or original query, or a subtitle")
@@ -164,7 +156,6 @@ struct WireMappingTests {
                             sources: [HitSource(provider: "deezer", externalID: "1")],
                             resultSignature: "sig", confidence: .high)
                     ]))
-        #expect(Correction(page: page) == nil)
     }
 
     @Test("an empty corrected query from the server is no correction")

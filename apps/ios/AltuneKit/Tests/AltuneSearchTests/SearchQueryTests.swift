@@ -117,4 +117,10 @@ struct SearchQueryTests {
         #expect(!SearchQuery.commits(typed: "daft", after: "daft"))
         #expect(!SearchQuery.commits(typed: "d", after: ""))
     }
+
+    @Test("only text that is not empty counts as a typed search")
+    func typedSearch() {
+        #expect(SearchQuery.countsAsTyped("daft"))
+        #expect(!SearchQuery.countsAsTyped(""))
+    }
 }

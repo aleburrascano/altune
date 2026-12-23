@@ -36,6 +36,7 @@ struct HitDisplayTests {
     func kindTitles() {
         #expect(HitKind.track.singularTitle == "Song")
         #expect(HitKind.track.pluralTitle == "Songs")
+        #expect(HitKind.other.pluralTitle == "More results")
         #expect(HitKind.track.seeAllLabel == "See all songs")
         #expect(HitKind.other.seeAllLabel == "See all")
         #expect(HitKind.album.noneFoundText == "No albums found.")

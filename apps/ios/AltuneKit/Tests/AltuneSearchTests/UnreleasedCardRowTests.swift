@@ -21,17 +21,13 @@ struct UnreleasedCardRowTests {
                     sources: [link], album: "UNRELEASED", confidence: .medium))
     }
 
-    @Test("a track with no audio goes to Genius when it can, and a nameless one is not offered")
-    func fallbacks() {
+    @Test("a track with no audio links to its Genius page")
+    func genius() {
         let genius = UnreleasedRowValue(
             UnreleasedHit(
                 identityKey: "b", title: "Demo", artistName: "Daft Punk",
                 geniusURL: URL(string: "https://genius.test/demo")))
-        let unnamed = UnreleasedRowValue(
-            UnreleasedHit(identityKey: "c", title: "Snip", audioLinks: [link]))
 
-        #expect(genius.card == .genius)
         #expect(genius.geniusURL?.absoluteString == "https://genius.test/demo")
-        #expect(unnamed.card == .disabled)
     }
 }

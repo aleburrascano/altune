@@ -24,10 +24,4 @@ struct ShownSaveStateTests {
         #expect(saving.card == .saving)
         #expect(saving.error == nil)
     }
-
-    @Test("only text that is not empty counts as a typed search")
-    func typedSearch() {
-        #expect(SearchQuery.countsAsTyped("daft"))
-        #expect(!SearchQuery.countsAsTyped(""))
-    }
 }

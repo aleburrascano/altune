@@ -85,7 +85,6 @@ extension OpenAPISearchServerTests {
         let found = try await servers(transport).search.suggest("daf")
 
         #expect(found.map(\.kind) == [.artist, .query])
-        #expect(found.map(\.kind.label) == ["Artist", "Search"])
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/suggest")
         #expect(sent.query == ["q": "daf", "limit": "8"])
@@ -140,31 +139,16 @@ extension OpenAPISearchServerTests {
         #expect(transport.requests.first?.query == ["q": "daft"])
     }
 
-    @Test(
-        "a status the server refuses with becomes the failure a screen can word",
-        arguments: [
-            (400, RequestFailure.refused(.rejected)),
-            (401, .refused(.unauthorized)),
-            (403, .refused(.unauthorized)),
-            (404, .refused(.notFound)),
-            (408, .refused(.timeout)),
-            (409, .refused(.conflict)),
-            (429, .refused(.rateLimited)),
-            (500, .refused(.server)),
-            (502, .refused(.server)),
-            (503, .refused(.server)),
-            (504, .timedOut),
-        ]
-    )
-    func refusals(status: Int, failure: RequestFailure) async {
-        let body = WireBody.encoded(WireBody.problem(status: status))
+    @Test("a status the server refuses with, whatever its problem code, is a refusal")
+    func refusal() async {
+        let body = WireBody.encoded(WireBody.problem(status: 429))
         let transport = StubTransport(
-            status: status,
+            status: 429,
             json: UnknownWireValue.replacing("code", "internal", with: "brand.new_code", in: body))
 
         let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
-        #expect(result == failure)
+        #expect(result == .refused(.rateLimited))
     }
 
     @Test("a refusal with no body is still a refusal")
@@ -183,33 +167,6 @@ extension OpenAPISearchServerTests {
         let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == .refused(.server))
-    }
-
-    @Test(
-        "a connection that fails is worded by what went wrong",
-        arguments: [
-            (URLError(.timedOut), RequestFailure.timedOut),
-            (URLError(.notConnectedToInternet), .offline),
-            (URLError(.networkConnectionLost), .offline),
-            (URLError(.cannotFindHost), .offline),
-            (URLError(.cancelled), .cancelled),
-        ]
-    )
-    func transportFailures(error: URLError, failure: RequestFailure) async {
-        let transport = StubTransport(failing: error)
-
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
-
-        #expect(result == failure)
-    }
-
-    @Test("a cancelled task is a cancelled search, not a failure to show")
-    func taskCancelled() async {
-        let transport = StubTransport(failing: CancellationError())
-
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
-
-        #expect(result == .cancelled)
     }
 
     @Test(

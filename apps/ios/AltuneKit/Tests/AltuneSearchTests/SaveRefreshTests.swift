@@ -102,4 +102,26 @@ struct SaveRefreshTests {
 
         #expect(seen.reports == [.refreshResultsUnreleased])
     }
+
+    @Test("a saved track shown only in a section of the first page is read again")
+    func sectionRowIsReadAgain() async throws {
+        let first = Fixture.track("t1")
+        let second = Fixture.track("t2")
+        let saved = Fixture.track("t2", owned: Fixture.owned(.pending))
+        let before = Fixture.page(
+            [first], sections: [HitSection(kind: .track, hasMore: false, items: [second])])
+        let after = Fixture.page(
+            [first], sections: [HitSection(kind: .track, hasMore: false, items: [saved])])
+        await rig.search.onSearch { _ in before }
+        let model = rig.searchModel()
+        await model.submit("daft")
+        let results = try #require(model.results)
+        await rig.search.onSearch { _ in after }
+
+        await model.rows.save(second)
+        model.disappear()
+
+        #expect(results.firstPage?.sections.first?.previewItems == [saved])
+        #expect(!model.rows.isSaving(second))
+    }
 }

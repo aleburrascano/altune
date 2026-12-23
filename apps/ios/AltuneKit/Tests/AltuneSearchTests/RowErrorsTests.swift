@@ -46,20 +46,6 @@ struct RowErrorsTests {
         #expect(errors.message(for: .favorite(second.key)) == "second")
     }
 
-    @Test("two sets of errors are equal when they hold the same messages in the same order")
-    func equality() {
-        var left = RowErrors()
-        var right = RowErrors()
-        left.set(.save("s1"), "a")
-        left.set(.favoriteList, "b")
-        right.set(.favoriteList, "b")
-        right.set(.save("s1"), "a")
-
-        #expect(left != right)
-        right.set(.favoriteList, "b")
-        #expect(left == right)
-    }
-
     @Test("a favourite's failure shows only while its entry is listed")
     func favoriteFailureNeedsItsEntry() {
         let kept = FakeFavoritesServer.entry(

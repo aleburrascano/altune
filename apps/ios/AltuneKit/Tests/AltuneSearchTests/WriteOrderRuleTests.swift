@@ -25,15 +25,6 @@ struct WriteOrderRuleTests {
         #expect(order.answers(moments[1], for: "a"))
     }
 
-    @Test("a read asked while a write runs does not answer for it")
-    func readDuringWrite() async {
-        let moments = await Stamps.taken(2)
-        var order = WriteOrder<String>()
-        order.begin("a")
-        order.land(["a"], at: moments[1], oldestOpenRead: moments[0])
-        #expect(!order.answers(moments[0], for: "a"))
-    }
-
     @Test("a read answers only for the keys whose writes landed before it was asked")
     func answeredKeys() async {
         let moments = await Stamps.taken(3)

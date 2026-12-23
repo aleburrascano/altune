@@ -28,6 +28,5 @@ struct LibraryWireTests {
                     id: "u1", title: "Song", artist: "Daft Punk", album: nil,
                     durationSeconds: 245, status: .pending)
             ])
-        #expect(page.items.first.map(LibraryRowValue.init)?.status == "4:05 · Downloading…")
     }
 }

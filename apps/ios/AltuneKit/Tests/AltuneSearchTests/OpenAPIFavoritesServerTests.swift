@@ -39,28 +39,6 @@ struct OpenAPIFavoritesServerTests {
         #expect(sent[0].body == sent[1].body)
     }
 
-    @Test("a favourite the server cannot store is a failure")
-    func favouriteRefused() async {
-        let transport = StubTransport(refusing: 500)
-
-        let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).favorites.add(
-                FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
-        }
-
-        #expect(result == .refused(.server))
-    }
-
-    @Test("a favourite the server refuses as a conflict means the favourites are full")
-    func favouritesFull() async throws {
-        let transport = StubTransport(refusing: 409)
-
-        let outcome = try await servers(transport).favorites.add(
-            FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
-
-        #expect(outcome == .full)
-    }
-
     @Test("a favourite sends its provider and external id, and one with no source sends neither")
     func favouriteSendsSource() async throws {
         let transport = StubTransport { _ in

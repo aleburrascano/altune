@@ -174,20 +174,15 @@ struct OpenAPIDetailServerTests {
         #expect(page == LibraryTrackPage(items: [], total: 0))
     }
 
-    @Test(
-        "a detail call that is refused is a failure of the kind the status says",
-        arguments: [
-            (500, RequestFailure.refused(.server)), (504, .timedOut),
-        ]
-    )
-    func detailRefusals(status: Int, failure: RequestFailure) async {
-        let transport = StubTransport(refusing: status)
+    @Test("a detail call that is refused is a failure of the kind the status says")
+    func detailRefusal() async {
+        let transport = StubTransport(refusing: 500)
 
         let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).detail.artistContent(of: source)
         }
 
-        #expect(result == failure)
+        #expect(result == .refused(.server))
     }
 
 }

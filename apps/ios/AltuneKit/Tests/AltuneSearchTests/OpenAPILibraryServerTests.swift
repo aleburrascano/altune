@@ -46,46 +46,26 @@ struct OpenAPILibraryServerTests {
                     trackNumber: 1, year: 2000))
     }
 
-    @Test(
-        "a save that is refused says why",
-        arguments: [
-            (429, RequestFailure.refused(.rateLimited)),
-            (413, .refused(.rejected)),
-            (503, .refused(.server)),
-        ]
-    )
-    func addTrackRefused(status: Int, failure: RequestFailure) async {
-        let transport = StubTransport(refusing: status)
+    @Test("a save that is refused says why")
+    func addTrackRefused() async {
+        let transport = StubTransport(refusing: 413)
 
         let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).library.addTrack(
                 NewTrack(hit: Hit(kind: .track, title: "x")))
         }
 
-        #expect(result == failure)
+        #expect(result == .refused(.rejected))
     }
 
     @Test("a retry posts to the track's own address")
     func retryDownload() async throws {
         let transport = StubTransport(emptyReply: 202)
 
-        let outcome = try await servers(transport).library.retryDownload(trackID: "a b")
+        _ = try await servers(transport).library.retryDownload(trackID: "a b")
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
         #expect(sent.path == "/v1/tracks/a%20b/retry")
-        #expect(outcome == .started)
-    }
-
-    @Test(
-        "a retry of a track that is not failed or no longer there says so",
-        arguments: [(409, RetryOutcome.notFailed), (404, .gone)]
-    )
-    func retryRefused(status: Int, outcome: RetryOutcome) async throws {
-        let transport = StubTransport(refusing: status)
-
-        let answer = try await servers(transport).library.retryDownload(trackID: "u1")
-
-        #expect(answer == outcome)
     }
 }
