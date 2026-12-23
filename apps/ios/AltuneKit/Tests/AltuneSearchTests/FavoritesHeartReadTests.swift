@@ -4,16 +4,6 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
-@Sendable private func isAdd(_ call: FakeFavoritesServer.Call) -> Bool {
-    if case .add = call { return true }
-    return false
-}
-
-private func entry(_ title: String) -> FavoriteEntry {
-    FakeFavoritesServer.entry(
-        FavoriteRef(kind: .other, title: title) { $0.section = .track })
-}
-
 @MainActor
 @Suite("The favourites page shows the newest list the hearts read", .timeLimit(.minutes(1)))
 struct FavoritesHeartReadTests {
@@ -21,13 +11,15 @@ struct FavoritesHeartReadTests {
 
     @Test("a hearts read after the page loaded shows its list on the page without a reload")
     func heartsReadFeedsThePage() async {
-        await rig.favorites.holding([entry("A")])
+        await rig.favorites.holding([FavoriteFixtures.entry("A", .track)])
         let feature = rig.feature
         let model = feature.makeFavoritesModel()
         let rows = feature.makeSearchModel().rows
         await ended { await model.load() }
         let before = model.state.value?.groups.flatMap(\.entries).map(\.title)
-        await rig.favorites.holding([entry("B"), entry("A")])
+        await rig.favorites.holding([
+            FavoriteFixtures.entry("B", .track), FavoriteFixtures.entry("A", .track),
+        ])
 
         await ended { await rows.loadFavorites() }
 
@@ -51,7 +43,7 @@ struct FavoritesHeartReadTests {
         await rig.favorites.holdChanges(behind: gate)
 
         let adding = Task { await rows.toggleFavorite(hit) }
-        try await rig.favorites.log.waitForCalls(2, matching: isAdd)
+        try await rig.favorites.log.waitForCalls(2, matching: { $0.isAdd })
         let during = model.state.value?.groups.flatMap(\.entries).map(\.title)
         await gate.open()
         await adding.finished()
@@ -76,7 +68,7 @@ struct FavoritesHeartReadTests {
         await rig.favorites.holdChanges(behind: gate)
 
         let adding = Task { await rows.toggleFavorite(hit) }
-        try await rig.favorites.log.waitForCalls(2, matching: isAdd)
+        try await rig.favorites.log.waitForCalls(2, matching: { $0.isAdd })
         let during = model.state.value
         await gate.open()
         await adding.finished()

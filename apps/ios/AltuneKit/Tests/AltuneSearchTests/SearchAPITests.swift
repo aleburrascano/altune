@@ -7,17 +7,7 @@ import Testing
     "Every call's error becomes a request failure, and an unserved read its own answer",
     .timeLimit(.minutes(1)))
 struct SearchAPITests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
     private let source = HitSource(provider: "deezer", externalID: "9")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
-
-    private func firstPage(_ transport: StubTransport) async throws -> SearchPage {
-        try await servers(transport).catalog.search.search(SearchRequest(query: "daft", limit: 20))
-    }
 
     @Test("a status the server refuses with, whatever its problem code, is a refusal")
     func refusal() async {
@@ -26,7 +16,9 @@ struct SearchAPITests {
             status: 429,
             json: UnknownWireValue.replacing("code", "internal", with: "brand.new_code", in: body))
 
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) {
+            try await Rig.readFirstPage(transport)
+        }
 
         #expect(result == .refused(.rateLimited))
     }
@@ -35,7 +27,9 @@ struct SearchAPITests {
     func refusalWithoutBody() async {
         let transport = StubTransport(emptyReply: 503)
 
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) {
+            try await Rig.readFirstPage(transport)
+        }
 
         #expect(result == .refused(.server))
     }
@@ -44,7 +38,9 @@ struct SearchAPITests {
     func refusalWithResultsBody() async {
         let transport = StubTransport(status: 500, wire: WireBody.page([WireBody.hit()]))
 
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) {
+            try await Rig.readFirstPage(transport)
+        }
 
         #expect(result == .refused(.server))
     }
@@ -62,7 +58,9 @@ struct SearchAPITests {
     func unreadable(json: String) async {
         let transport = StubTransport(json: json)
 
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) {
+            try await Rig.readFirstPage(transport)
+        }
 
         #expect(result == .unreadableReply)
     }
@@ -71,7 +69,9 @@ struct SearchAPITests {
     func successWithoutBody() async {
         let transport = StubTransport(emptyReply: 200)
 
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) {
+            try await Rig.readFirstPage(transport)
+        }
 
         #expect(result == .unreadableReply)
     }
@@ -81,7 +81,7 @@ struct SearchAPITests {
         let transport = StubTransport(refusing: 500)
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).catalog.detail.artistContent(of: source)
+            try await Rig.liveServers(transport).catalog.detail.artistContent(of: source)
         }
 
         #expect(result == .refused(.server))
@@ -90,7 +90,7 @@ struct SearchAPITests {
     @Test("an album, related tracks or artist the source does not serve is a list that failed")
     func detailNotServed() async throws {
         let transport = StubTransport(refusing: 404)
-        let detail = servers(transport).catalog.detail
+        let detail = Rig.liveServers(transport).catalog.detail
 
         let album = try await detail.albumTracks(
             of: source, hint: AlbumHint(title: "A", artist: nil))

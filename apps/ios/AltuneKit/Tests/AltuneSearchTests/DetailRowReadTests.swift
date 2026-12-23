@@ -7,16 +7,6 @@ import Testing
 private let unshownSave =
     "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
 
-@Sendable private func isAlbumTracks(_ call: FakeDetailServer.Call) -> Bool {
-    if case .albumTracks = call { return true }
-    return false
-}
-
-@Sendable private func isLibrary(_ call: FakeDetailServer.Call) -> Bool {
-    if case .library = call { return true }
-    return false
-}
-
 @MainActor
 @Suite("A saved hit on its own page waits for the page to read it again", .timeLimit(.minutes(1)))
 struct DetailRowReadTests {
@@ -56,11 +46,11 @@ struct DetailRowReadTests {
         await rig.detail.holdAlbumTracks(behind: held)
 
         let first = Task { await model.rows.save(tracks[0]) }
-        try await rig.detail.log.waitForCalls(2, matching: isAlbumTracks)
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumTracks })
         await rig.detail.set(albumTracks: .failure(.refused(.server)))
         let second = Task { await model.rows.save(tracks[1]) }
         let third = Task { await model.rows.save(tracks[2]) }
-        try await rig.detail.log.waitForCalls(4, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(4, matching: { $0.isLibrary })
         await held.open()
         await ended(first)
         await ended(second)
@@ -69,6 +59,6 @@ struct DetailRowReadTests {
 
         #expect(model.rows.row(for: tracks[1], at: 1).error == unshownSave)
         #expect(model.rows.row(for: tracks[2], at: 2).error == unshownSave)
-        #expect(await rig.detail.log.count(matching: isAlbumTracks) == 3)
+        #expect(await rig.detail.log.count(matching: { $0.isAlbumTracks }) == 3)
     }
 }

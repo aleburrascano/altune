@@ -342,10 +342,7 @@ extension RowActionsTests {
         let secondToggle = Task { await rows.toggleFavorite(second) }
         try await rig.favorites.log.waitForCalls(
             2,
-            matching: {
-                if case .add = $0 { return true }
-                return false
-            })
+            matching: { $0.isAdd })
         await older.open()
         await newer.open()
         await firstToggle.finished()

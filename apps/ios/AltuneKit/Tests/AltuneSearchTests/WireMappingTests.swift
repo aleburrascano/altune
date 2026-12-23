@@ -7,16 +7,6 @@ import Testing
     "The server's results become the app's own values once, in the adapter", .timeLimit(.minutes(1))
 )
 struct WireMappingTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
-
-    private func firstPage(_ transport: StubTransport) async throws -> SearchPage {
-        try await servers(transport).catalog.search.search(SearchRequest(query: "daft", limit: 20))
-    }
 
     @Test("a result carries what the server said about ownership, and nothing else")
     func ownership() async throws {
@@ -32,7 +22,7 @@ struct WireMappingTests {
             kind: .album, id: "3", extras: Schema.ExtrasDTO(ownedCount: 4, trackCount: 14))
         let transport = StubTransport(wire: WireBody.page([owned, plain, album]))
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         #expect(
             page.results == [
@@ -79,7 +69,7 @@ struct WireMappingTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         #expect(page.results.map(\.kind) == [.other, .playlist, .other])
     }
@@ -90,7 +80,7 @@ struct WireMappingTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("provider", "deezer", with: "napster2", in: body))
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         #expect(page.results.first?.sources == [])
     }
@@ -101,7 +91,7 @@ struct WireMappingTests {
         wire.sources.append(.init(externalId: "i9", provider: .itunes, url: "https://x.test/i9"))
         let transport = StubTransport(wire: WireBody.page([wire]))
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         let hit = try #require(page.results.first)
         #expect(hit.sources == [HitSource(provider: "itunes", externalID: "i9")])
@@ -115,7 +105,7 @@ struct WireMappingTests {
             json: UnknownWireValue.replacing(
                 "owned_acquisition_status", "ready", with: "archived", in: body))
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         let hit = try #require(page.results.first)
         #expect(
@@ -147,7 +137,7 @@ struct WireMappingTests {
         }
         let transport = StubTransport(json: body)
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         #expect(
             page.results == [

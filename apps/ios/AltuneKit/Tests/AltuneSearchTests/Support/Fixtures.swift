@@ -84,4 +84,19 @@ enum Fixture {
             $0.results = results
         }
     }
+
+    static func leak(_ id: String, versions: Int = 0) -> UnreleasedHit {
+        UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)") {
+            $0.versions = (0..<versions).map { UnreleasedVersion(title: "v\($0)") }
+        }
+    }
+
+    static func libraryTracks(_ count: Int) -> [LibraryTrack] {
+        (0..<count).map {
+            LibraryTrack(id: "u\($0)", title: "Song") {
+                $0.artist = "Daft Punk"
+                $0.status = .ready
+            }
+        }
+    }
 }

@@ -7,25 +7,12 @@ import Testing
     "Searches, suggestions, recent searches and unreleased songs reach the search API",
     .timeLimit(.minutes(1)))
 struct OpenAPISearchServerTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport, token: String? = "tok-1") -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: token))
-    }
-
-    private func firstPage(
-        _ transport: StubTransport,
-        _ request: SearchRequest = SearchRequest(query: "daft", limit: 20)
-    ) async throws -> SearchPage {
-        try await servers(transport).catalog.search.search(request)
-    }
 
     @Test("a search sends the query, the page size and no history flag, with the token")
     func searchRequest() async throws {
         let transport = StubTransport(wire: WireBody.page([]))
 
-        _ = try await firstPage(transport)
+        _ = try await Rig.readFirstPage(transport)
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "GET")
@@ -38,7 +25,7 @@ struct OpenAPISearchServerTests {
     func searchLaterPage() async throws {
         let transport = StubTransport(wire: WireBody.page([]))
 
-        _ = try await firstPage(
+        _ = try await Rig.readFirstPage(
             transport,
             SearchRequest(query: "daft", limit: 20) {
                 $0.offset = 20
@@ -57,7 +44,8 @@ struct OpenAPISearchServerTests {
     func queryEncoding() async throws {
         let transport = StubTransport(wire: WireBody.page([]))
 
-        _ = try await firstPage(transport, SearchRequest(query: "mötley crüe & co", limit: 20))
+        _ = try await Rig.readFirstPage(
+            transport, SearchRequest(query: "mötley crüe & co", limit: 20))
 
         #expect(transport.requests.first?.query["q"] == "mötley crüe & co")
     }
@@ -66,7 +54,7 @@ struct OpenAPISearchServerTests {
     func noToken() async throws {
         let transport = StubTransport(wire: WireBody.page([]))
 
-        _ = try await servers(transport, token: nil).catalog.search.search(
+        _ = try await Rig.liveServers(transport, token: nil).catalog.search.search(
             SearchRequest(query: "daft", limit: 20))
 
         #expect(transport.requests.first?.authorization == nil)
@@ -79,7 +67,7 @@ extension OpenAPISearchServerTests {
     func suggestionRequest() async throws {
         let transport = StubTransport(wire: Schema.SuggestResponse(suggestions: []))
 
-        _ = try await servers(transport).catalog.search.suggest("daf")
+        _ = try await Rig.liveServers(transport).catalog.search.suggest("daf")
 
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/suggest")
@@ -96,7 +84,7 @@ extension OpenAPISearchServerTests {
                 return .empty(204)
             }
         }
-        let server = servers(transport).catalog.search
+        let server = Rig.liveServers(transport).catalog.search
 
         let entries = try await server.history()
         try await server.record(query: "daft punk")
@@ -116,7 +104,7 @@ extension OpenAPISearchServerTests {
         let transport = StubTransport(
             wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))
 
-        let hits = try await servers(transport).catalog.search.unreleased(matching: "daft")
+        let hits = try await Rig.liveServers(transport).catalog.search.unreleased(matching: "daft")
 
         #expect(
             hits == [

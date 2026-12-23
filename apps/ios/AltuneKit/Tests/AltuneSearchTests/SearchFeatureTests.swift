@@ -112,12 +112,7 @@ struct SearchJourneyTests {
         server.stockSearch([(.track, "Get Lucky"), (.album, "Discovery")])
         let transport = StubTransport { server.reply($0) }
         let clock = ManualWallClock(start: Rig.start)
-        let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-        let feature = SearchFeature(
-            servers: LiveSearch.servers(
-                serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1")),
-            device: SearchDevice(playback: RecordingPlayback(), clock: clock),
-            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
+        let feature = Rig.feature(servers: Rig.liveServers(transport), clock: clock)
         let search = feature.makeSearchModel()
 
         search.edit("daft punk")

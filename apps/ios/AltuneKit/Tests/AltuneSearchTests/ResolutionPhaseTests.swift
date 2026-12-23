@@ -6,15 +6,11 @@ import Testing
 struct ResolutionPhaseTests {
     private let track = Fixture.track("t1")
 
-    private func target() throws -> DetailTarget {
-        try #require(DetailTarget(hit: track))
-    }
-
     @Test("a found hit is ready, and a lookup that finds none keeps a ready hit")
     func found() throws {
         let page = Fixture.page([Fixture.album("a1"), track])
 
-        #expect(try target().found(in: page) == track)
+        #expect(try Rig.target(track).found(in: page) == track)
         #expect(ResolutionPhase.loading.after(track) == .ready(track))
         #expect(ResolutionPhase.loading.after(nil) == .missing)
         #expect(ResolutionPhase.ready(track).after(nil) == .ready(track))

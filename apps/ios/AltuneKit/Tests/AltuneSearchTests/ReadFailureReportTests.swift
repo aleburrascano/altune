@@ -12,15 +12,6 @@ struct ReadFailureReportTests {
     private let rig = Rig()
     private let seen = Seen()
 
-    private var feature: SearchFeature {
-        SearchFeature(
-            servers: SearchServers(
-                catalog: CatalogServers(search: rig.search, detail: rig.detail),
-                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
-            device: SearchDevice(playback: rig.playback, clock: rig.clock),
-            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
-    }
-
     private func count(_ work: SearchWork) -> Int {
         seen.reports.filter { $0 == work }.count
     }
@@ -31,7 +22,7 @@ struct ReadFailureReportTests {
     @Test("a first favourites read that fails shows the failure and reports nothing")
     func favouritesFirstReadFails() async {
         await rig.favorites.failList(with: .offline)
-        let model = feature.makeFavoritesModel()
+        let model = rig.feature(signals: seen.signals).makeFavoritesModel()
 
         await ended { await model.load() }
 
@@ -42,7 +33,7 @@ struct ReadFailureReportTests {
     @Test("a favourites read that fails while the list is shown keeps it and reports once")
     func favouritesReadFailsWhileShown() async {
         await rig.favorites.holding([Self.entry])
-        let model = feature.makeFavoritesModel()
+        let model = rig.feature(signals: seen.signals).makeFavoritesModel()
         await ended { await model.load() }
         await rig.favorites.failList(with: .offline)
 
@@ -56,7 +47,8 @@ struct ReadFailureReportTests {
     func lookupFirstReadFails() async throws {
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in .failure(.offline) }
-        let model = feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
+        let model = rig.feature(signals: seen.signals).makeTrackDetail(
+            try #require(DetailTarget(hit: hit)))
 
         await ended { await model.load() }
 
@@ -70,7 +62,8 @@ struct ReadFailureReportTests {
     func lookupFailsWhileShown() async throws {
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
-        let model = feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
+        let model = rig.feature(signals: seen.signals).makeTrackDetail(
+            try #require(DetailTarget(hit: hit)))
         await ended { await model.load() }
         await rig.search.onSearch { _ in .failure(.offline) }
 
@@ -85,7 +78,8 @@ struct ReadFailureReportTests {
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         await rig.detail.set(related: .failure(.offline))
-        let model = feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
+        let model = rig.feature(signals: seen.signals).makeTrackDetail(
+            try #require(DetailTarget(hit: hit)))
 
         await ended { await model.load() }
 
@@ -96,7 +90,7 @@ struct ReadFailureReportTests {
     @Test("a first results page that fails shows the failure and reports nothing")
     func firstPageFails() async throws {
         await rig.search.onSearch { _ in .failure(.offline) }
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
 
         await ended { await model.submit("daft punk") }
 
@@ -109,7 +103,7 @@ struct ReadFailureReportTests {
     @Test("a reload that fails after a look again showed the results keeps them and reports once")
     func firstPageFailsOverShownResults() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await ended { await model.submit("daft punk") }
         let results = try #require(model.results)
         let gate = Gate()

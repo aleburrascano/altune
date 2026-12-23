@@ -16,7 +16,7 @@ struct UnreleasedTypingTests: UnreleasedListSuite {
     func searchesAfterThePause() async throws {
         let model = try await makeModel()
         await rig.detail.onUnreleased { query in
-            .success(found(query.isEmpty ? [leak("a"), leak("b")] : []))
+            .success(found(query.isEmpty ? [Fixture.leak("a"), Fixture.leak("b")] : []))
         }
         await model.load()
 
@@ -70,7 +70,8 @@ struct UnreleasedTypingTests: UnreleasedListSuite {
     func loadingForANewText() async throws {
         let model = try await makeModel()
         await rig.detail.onUnreleased { query in
-            .success(found(query.isEmpty ? [leak("a"), leak("b")] : [leak("b")]))
+            .success(
+                found(query.isEmpty ? [Fixture.leak("a"), Fixture.leak("b")] : [Fixture.leak("b")]))
         }
         await model.load()
         try #require(!model.view.isLoading)
@@ -95,7 +96,7 @@ struct UnreleasedTypingTests: UnreleasedListSuite {
         let model = try await makeModel()
         let gate = Gate()
         await rig.detail.onUnreleased { query in
-            .success(found([leak(query.isEmpty ? "all" : "match")]))
+            .success(found([Fixture.leak(query.isEmpty ? "all" : "match")]))
         }
         await model.load()
         await rig.detail.holdUnreleased(matching: "x", behind: gate, evenIfCancelled: true)

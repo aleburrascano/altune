@@ -15,7 +15,8 @@ struct UnreleasedListModelTests: UnreleasedListSuite {
     @Test("the full list is the server's list for the artist, with no filter")
     func loadsTheFullList() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a"), leak("b", versions: 2)])))
+        await rig.detail.set(
+            unreleased: .success(found([Fixture.leak("a"), Fixture.leak("b", versions: 2)])))
 
         await model.load()
 
@@ -29,7 +30,7 @@ struct UnreleasedListModelTests: UnreleasedListSuite {
     func retryLoadFindsTheArtist() async throws {
         await rig.search.onSearch { _ in .failure(.timedOut) }
         let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
-        await rig.detail.set(unreleased: .success(found([leak("a")])))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")])))
         await model.load()
         try #require(model.view.rows.isEmpty)
         await rig.search.onSearch { _ in Fixture.page([Fixture.artist("r1")]) }
@@ -75,7 +76,7 @@ struct UnreleasedListModelTests: UnreleasedListSuite {
         await model.load()
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "", behind: gate)
-        await rig.detail.set(unreleased: .success(found([leak("a")])))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")])))
 
         let retrying = Task { await model.retry() }
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
@@ -93,7 +94,7 @@ struct UnreleasedListModelTests: UnreleasedListSuite {
     func retryWaitsForEveryRead() async throws {
         let model = try await makeModel()
         await rig.detail.onUnreleased { query in
-            .success(found([leak(query.isEmpty ? "a" : "x")]))
+            .success(found([Fixture.leak(query.isEmpty ? "a" : "x")]))
         }
         await model.load()
         let older = Gate()

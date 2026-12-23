@@ -4,22 +4,14 @@ import Testing
 
 @MainActor
 @Suite("A detail page finds its hit again and loads what goes with it", .timeLimit(.minutes(1)))
-struct DetailModelTests {
+struct DetailModelTests: SearchModelSuite {
     let rig = Rig()
-
-    private func target(_ hit: Hit) throws -> DetailTarget {
-        try #require(DetailTarget(hit: hit))
-    }
-
-    private func answer(with hits: [Hit]) async {
-        await rig.search.onSearch { _ in Fixture.page(hits) }
-    }
 
     @Test("a detail page finds its hit again with one search of that kind, and picks it by source")
     func resolvesBySource() async throws {
         let wanted = Fixture.track("t2")
         await answer(with: [Fixture.track("t1"), wanted, Fixture.track("t3")])
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
 
@@ -37,7 +29,7 @@ struct DetailModelTests {
             $0.sources = [Fixture.source("other")]
         }
         await answer(with: [lookalike])
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
 
@@ -49,7 +41,7 @@ struct DetailModelTests {
         let wanted = Fixture.track("t2")
         let album = Hit(kind: .album, title: "Same") { $0.sources = [Fixture.source("t2")] }
         await answer(with: [album])
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
 
@@ -71,7 +63,7 @@ struct DetailModelTests {
     func resolutionFails() async throws {
         let wanted = Fixture.track("t1")
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
         await model.load()
         try #require(
             model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
@@ -90,7 +82,7 @@ struct DetailModelTests {
     @Test("a lookup that times out says so")
     func resolutionTimesOut() async throws {
         await rig.search.onSearch { _ in .failure(.timedOut) }
-        let model = rig.feature.makeTrackDetail(try target(Fixture.track("t1")))
+        let model = rig.feature.makeTrackDetail(try Rig.target(Fixture.track("t1")))
 
         await model.load()
 
@@ -105,7 +97,7 @@ struct DetailModelTests {
         let related = [Fixture.track("t7"), Fixture.track("t8")]
         await answer(with: [wanted])
         await rig.detail.set(related: .success(HitList(items: related)))
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
 
@@ -118,7 +110,7 @@ struct DetailModelTests {
         let wanted = Fixture.track("t1")
         await answer(with: [wanted])
         await rig.detail.set(related: .failure(.refused(.server)))
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
 
@@ -138,7 +130,7 @@ struct DetailModelTests {
         let wanted = Fixture.track("t1")
         await answer(with: [wanted])
         await rig.detail.set(related: .success(HitList(items: [], outcome: outcome)))
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
 
@@ -150,7 +142,7 @@ struct DetailModelTests {
         let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
         let ready = Fixture.track("t1", owned: Fixture.owned(.ready))
         await answer(with: [pending])
-        let model = rig.feature.makeTrackDetail(try target(pending))
+        let model = rig.feature.makeTrackDetail(try Rig.target(pending))
         await model.load()
         try await rig.clock.waitForSleepers(1)
         await answer(with: [ready])
@@ -166,7 +158,7 @@ struct DetailModelTests {
     func saveFromTrackPage() async throws {
         let hit = Fixture.track("t1")
         await answer(with: [hit])
-        let model = rig.feature.makeTrackDetail(try target(hit))
+        let model = rig.feature.makeTrackDetail(try Rig.target(hit))
         await model.load()
         let saved = Fixture.track("t1", owned: Fixture.owned(.pending))
         await answer(with: [saved])
@@ -187,7 +179,7 @@ extension DetailModelTests {
         let tracks = [Fixture.track("t1"), Fixture.track("t2")]
         await answer(with: [album])
         await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         await model.load()
 
@@ -212,7 +204,7 @@ extension DetailModelTests {
             ],
             total: 1)
         await rig.detail.set(library: .success(owned))
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         await model.load()
 
@@ -225,15 +217,12 @@ extension DetailModelTests {
     func albumWithoutIdentity() async throws {
         let album = Hit(kind: .album, title: "Album") { $0.sources = [Fixture.source("a1")] }
         await answer(with: [album])
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         await model.load()
 
         #expect(model.library.tracks == nil)
-        let askedLibrary = await rig.detail.log.calls.contains {
-            if case .library = $0 { return true }
-            return false
-        }
+        let askedLibrary = await rig.detail.log.calls.contains { $0.isLibrary }
         #expect(!askedLibrary)
     }
 
@@ -244,7 +233,7 @@ extension DetailModelTests {
         await answer(with: [album])
         await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
         await rig.detail.set(library: .failure(.refused(.server)))
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         await model.load()
 
@@ -265,7 +254,7 @@ extension DetailModelTests {
         ]
         await answer(with: [album])
         await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
 
         model.playAll()
@@ -283,7 +272,7 @@ extension DetailModelTests {
     func playEmptyAlbum() async throws {
         let album = Fixture.album("a1")
         await answer(with: [album])
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
 
         model.playAll()
@@ -299,7 +288,7 @@ extension DetailModelTests {
         let ready = [Fixture.track("t1", owned: Fixture.owned(.ready))]
         await answer(with: [album])
         await rig.detail.set(albumTracks: .success(HitList(items: pending)))
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         try await rig.clock.waitForSleepers(1)
         await rig.detail.set(albumTracks: .success(HitList(items: ready)))
@@ -307,10 +296,7 @@ extension DetailModelTests {
         rig.clock.advance(by: 5)
         try await rig.detail.log.waitForCalls(
             2,
-            matching: {
-                if case .albumTracks = $0 { return true }
-                return false
-            })
+            matching: { $0.isAlbumTracks })
         await ended { await model.waitForPollingToEnd() }
 
         #expect(model.tracksView == .items(ready))
@@ -325,7 +311,7 @@ extension DetailModelTests {
         await rig.detail.set(
             content: .success(
                 ArtistContent(topTracks: HitList(items: top), albums: HitList(items: albums))))
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
 
         await model.load()
 
@@ -338,7 +324,7 @@ extension DetailModelTests {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
         await rig.detail.set(content: .failure(.timedOut))
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
 
         await model.load()
 
@@ -356,7 +342,7 @@ extension DetailModelTests {
         await answer(with: [artist])
         let leak = UnreleasedHit(identityKey: "leak-1", title: "Leak")
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak])))
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
 
         await model.load()
 
@@ -373,7 +359,7 @@ extension DetailModelTests {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
         await rig.detail.set(unreleased: .failure(.refused(.server)))
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
 
         await model.load()
 
@@ -385,7 +371,7 @@ extension DetailModelTests {
     func artistRefreshes() async throws {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
         await model.load()
         let saved = [Fixture.track("t1", owned: Fixture.owned(.pending))]
         await rig.detail.set(

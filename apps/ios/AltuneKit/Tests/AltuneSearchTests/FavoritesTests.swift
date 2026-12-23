@@ -5,11 +5,6 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-private actor Counter {
-    private(set) var value = 0
-    func bump() { value += 1 }
-}
-
 @MainActor
 @Suite("Favourites are grouped, counted and removed", .timeLimit(.minutes(1)))
 struct FavoritesTests {
@@ -194,7 +189,7 @@ struct FavoritesTests {
         await rig.favorites.holding([entry])
         let model = rig.feature.makeFavoritesModel()
         let told = Counter()
-        model.onRemoved = { await told.bump() }
+        model.onRemoved = { _ = await told.next() }
         await model.load()
 
         await rig.favorites.failChanges(with: .refused(.server))

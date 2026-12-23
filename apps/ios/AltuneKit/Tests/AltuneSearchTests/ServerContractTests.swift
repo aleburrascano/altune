@@ -28,24 +28,19 @@ struct ServerWorld {
     }
 
     private static func fake() -> ServerWorld {
-        let search = FakeSearchServer()
-        let detail = FakeDetailServer()
-        let favorites = FakeFavoritesServer()
-        let library = FakeLibraryServer()
+        let rig = Rig()
         return ServerWorld(
-            servers: SearchServers(
-                catalog: CatalogServers(search: search, detail: detail),
-                collection: CollectionServers(favorites: favorites, library: library)),
-            fillFavorites: { await favorites.fillUp() },
+            servers: rig.servers,
+            fillFavorites: { await rig.favorites.fillUp() },
             refuse: { refused in
                 let failure: RequestFailure? = refused ? .refused(.server) : nil
-                await favorites.failChanges(with: failure)
-                await library.fail(with: failure)
-                await detail.set(
+                await rig.favorites.failChanges(with: failure)
+                await rig.library.fail(with: failure)
+                await rig.detail.set(
                     albumTracks: failure.map { .failure($0) } ?? .success(HitList(items: [])))
-                await search.onSearch { _ in .failure(failure ?? .refused(.server)) }
+                await rig.search.onSearch { _ in .failure(failure ?? .refused(.server)) }
             },
-            answerRetries: { await library.answerRetries(with: $0) },
+            answerRetries: { await rig.library.answerRetries(with: $0) },
             stockLibrary: { ids in
                 let tracks = ids.map {
                     LibraryTrack(id: TrackID($0), title: "Song") {
@@ -53,7 +48,7 @@ struct ServerWorld {
                         $0.status = .ready
                     }
                 }
-                await detail.set(
+                await rig.detail.set(
                     library: .success(LibraryTrackPage(items: tracks, total: ids.count)))
             }
         )
@@ -62,10 +57,8 @@ struct ServerWorld {
     private static func openAPI() -> ServerWorld {
         let server = WireServer()
         let transport = StubTransport { server.reply($0) }
-        let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
         return ServerWorld(
-            servers: LiveSearch.servers(
-                serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1")),
+            servers: Rig.liveServers(transport),
             fillFavorites: { server.fillFavorites() },
             refuse: { server.refuse(with: $0 ? 503 : nil) },
             answerRetries: { outcome in

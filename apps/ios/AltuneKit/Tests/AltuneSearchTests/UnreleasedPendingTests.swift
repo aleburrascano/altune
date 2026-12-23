@@ -29,7 +29,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a look again at a pending list of the same text does not show as loading")
     func pendingLookIsNotLoading() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "", behind: gate)
@@ -47,7 +47,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("check again shows as loading while it is asked")
     func checkAgainShowsWorking() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "", behind: gate)
@@ -66,11 +66,11 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a list that is still pending is asked again every 10 seconds, until it is not pending")
     func pollsWhilePending() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try #require(model.view.isStillFinding)
         try await rig.clock.waitForSleepers(1)
-        await rig.detail.set(unreleased: .success(found([leak("a"), leak("b")])))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a"), Fixture.leak("b")])))
 
         rig.clock.advance(by: 10)
         try await eventually { model.view.rows.count == 2 }
@@ -84,7 +84,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a pending list is asked again after exactly 10 seconds, not at 9.999")
     func pendingPollIsTenSeconds() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try await rig.clock.waitForSleepers(1)
 
@@ -129,7 +129,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a load while a pending list waits to be asked again keeps the wait it had")
     func loadKeepsThePendingWait() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try await rig.clock.waitForSleepers(1)
 
@@ -146,7 +146,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a refresh that shows a pending list waits a full 10 seconds before it looks again")
     func refreshStartsTheWaitOver() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try await rig.clock.waitForSleepers(1)
 
@@ -162,7 +162,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("leaving the list puts away the wait to look again and the wait for typed text")
     func stopEndsTheWaits() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try await rig.clock.waitForSleepers(1)
         model.edit("lea")
@@ -176,7 +176,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a new text puts away the wait to look again at the pending list it replaced")
     func newTextEndsThePendingWait() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try await rig.clock.waitForSleepers(1)
         let gate = Gate()
@@ -196,7 +196,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     func newTextStartsTheBudgetOver() async throws {
         let model = try await makeModel()
         await rig.detail.onUnreleased { query in
-            .success(found([leak(query.isEmpty ? "a" : "x")], pending: true))
+            .success(found([Fixture.leak(query.isEmpty ? "a" : "x")], pending: true))
         }
         await model.load()
         for round in 1...18 {
@@ -240,7 +240,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a pending list whose look again failed is followed again on the next load")
     func loadAfterAFailedLookFollowsAgain() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try await rig.clock.waitForSleepers(1)
         await rig.detail.set(unreleased: .failure(.offline))
@@ -248,7 +248,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
         await ended { await model.readsEnded() }
         try #require(model.view.failure != nil)
-        await rig.detail.set(unreleased: .success(found([leak("b")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("b")], pending: true)))
 
         await model.load()
         try? await rig.clock.waitForSleepers(1)
@@ -262,14 +262,14 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
     @Test("a pending unreleased list left and returned to is followed again")
     func unreleasedPollsOnReturn() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")], pending: true)))
         await model.load()
         try await rig.clock.waitForSleepers(1)
 
         model.stop()
         await model.load()
         try await rig.clock.waitForSleepers(1)
-        await rig.detail.set(unreleased: .success(found([leak("a"), leak("b")])))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a"), Fixture.leak("b")])))
         rig.clock.advance(by: 10)
         try await eventually { model.view.rows.count == 2 }
         model.stop()

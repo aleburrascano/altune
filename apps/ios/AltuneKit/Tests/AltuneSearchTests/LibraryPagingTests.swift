@@ -74,12 +74,7 @@ struct LibraryPagingTests {
         let album = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([album]) }
         await rig.detail.set(library: .success(Self.page(150)))
-        let feature = SearchFeature(
-            servers: SearchServers(
-                catalog: CatalogServers(search: rig.search, detail: rig.detail),
-                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
-            device: SearchDevice(playback: rig.playback, clock: rig.clock),
-            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
+        let feature = rig.feature(signals: seen.signals)
         let model = feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
         let library = try #require(model.library.tracks)
@@ -103,7 +98,7 @@ struct LibraryPagingTests {
         let asked = await libraryReads()
 
         let looking = Task { await model.refresh() }
-        try await rig.detail.log.waitForCalls(asked + 1, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(asked + 1, matching: { $0.isLibrary })
         let paging = Task { await library.rowAppeared("u99") }
         try await eventually { library.view.shownEnd == .loading("Loading…") }
         await gate.open()
@@ -113,15 +108,6 @@ struct LibraryPagingTests {
         #expect(library.view.shownEnd == .nothing)
         #expect(library.view.shownIDs == Self.ids(100))
         #expect(await libraryReads() == asked + 1)
-    }
-
-    fileprivate static func tracks(_ count: Int) -> [LibraryTrack] {
-        (0..<count).map {
-            LibraryTrack(id: "u\($0)", title: "Song") {
-                $0.artist = "Daft Punk"
-                $0.status = .ready
-            }
-        }
     }
 }
 
@@ -134,7 +120,7 @@ extension LibraryPagingTests {
         let asked = await libraryReads()
 
         let first = Task { await library.rowAppeared("u99") }
-        try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(1 + asked, matching: { $0.isLibrary })
         let again = started { await library.rowAppeared("u99") }
         await gate.open()
         await ended(first)
@@ -154,7 +140,7 @@ extension LibraryPagingTests {
         let asked = await libraryReads()
 
         let looking = Task { await screen.refresh() }
-        try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(1 + asked, matching: { $0.isLibrary })
         let appearing = started { await library.rowAppeared("u99") }
         await gate.open()
         await ended(looking)
@@ -174,7 +160,7 @@ extension LibraryPagingTests {
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
 
         let loading = Task { await model.load() }
-        try await rig.detail.log.waitForCalls(1, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(1, matching: { $0.isLibrary })
         let library = try #require(model.library.tracks)
         let appearing = started { await library.rowAppeared("u99") }
         await gate.open()
@@ -225,7 +211,7 @@ extension LibraryPagingTests {
         let asked = await libraryReads()
 
         let looking = Task { await screen.refresh() }
-        try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(1 + asked, matching: { $0.isLibrary })
         let paging = Task { await library.rowAppeared("u99") }
         try await eventually { library.view.shownEnd == .loading("Loading…") }
         paging.cancel()
@@ -250,18 +236,18 @@ extension LibraryPagingTests {
         await rig.detail.set(library: .success(Self.page(100)))
         let asked = await libraryReads()
         let looking = Task { await screen.refresh() }
-        try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(1 + asked, matching: { $0.isLibrary })
         let second = Gate()
         await rig.detail.holdLibrary(behind: second)
-        let tracksAsked = await rig.detail.log.count(matching: isAlbumTracks)
+        let tracksAsked = await rig.detail.log.count(matching: { $0.isAlbumTracks })
         let lookingAgain = started { await screen.refresh() }
-        try await rig.detail.log.waitForCalls(tracksAsked + 1, matching: isAlbumTracks)
+        try await rig.detail.log.waitForCalls(tracksAsked + 1, matching: { $0.isAlbumTracks })
         let paging = Task { await library.rowAppeared("u99") }
         try await eventually { library.view.shownEnd == .loading("Loading…") }
 
         await first.open()
         await ended(looking)
-        try await rig.detail.log.waitForCalls(2 + asked, matching: isLibrary)
+        try await rig.detail.log.waitForCalls(2 + asked, matching: { $0.isLibrary })
         let countAfterLook = library.view.shownCount
         let endAfterLook = library.view.shownEnd
         await second.open()
@@ -285,7 +271,7 @@ extension LibraryPagingTests {
     }
 
     private func libraryReads() async -> Int {
-        await rig.detail.log.count(matching: isLibrary)
+        await rig.detail.log.count(matching: { $0.isLibrary })
     }
 
     private static func ids(_ count: Int) -> [TrackID] {
@@ -293,16 +279,6 @@ extension LibraryPagingTests {
     }
 
     private static func page(_ count: Int) -> LibraryTrackPage {
-        LibraryTrackPage(items: tracks(count), total: count)
+        LibraryTrackPage(items: Fixture.libraryTracks(count), total: count)
     }
-}
-
-@Sendable private func isLibrary(_ call: FakeDetailServer.Call) -> Bool {
-    guard case .library = call else { return false }
-    return true
-}
-
-@Sendable private func isAlbumTracks(_ call: FakeDetailServer.Call) -> Bool {
-    guard case .albumTracks = call else { return false }
-    return true
 }

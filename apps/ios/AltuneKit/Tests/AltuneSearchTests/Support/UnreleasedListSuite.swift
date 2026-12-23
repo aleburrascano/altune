@@ -10,12 +10,6 @@ protocol UnreleasedListSuite {
 }
 
 extension UnreleasedListSuite {
-    nonisolated func leak(_ id: String, versions: Int = 0) -> UnreleasedHit {
-        UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)") {
-            $0.versions = (0..<versions).map { UnreleasedVersion(title: "v\($0)") }
-        }
-    }
-
     nonisolated func found(_ items: [UnreleasedHit], pending: Bool = false) -> UnreleasedList {
         UnreleasedList(items: items, outcome: pending ? .pending : .answered)
     }
@@ -37,9 +31,6 @@ extension UnreleasedListSuite {
     }
 
     func unreleasedCalls() async -> [FakeDetailServer.Call] {
-        await rig.detail.log.calls.filter {
-            if case .artistUnreleased = $0 { return true }
-            return false
-        }
+        await rig.detail.log.calls.filter(\.isArtistUnreleased)
     }
 }

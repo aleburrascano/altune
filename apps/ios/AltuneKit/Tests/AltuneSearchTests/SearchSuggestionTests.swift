@@ -99,12 +99,7 @@ struct SearchSuggestionTests: SearchModelSuite {
     @Test("a suggestion pause that a submit stops just as it ends sends no request")
     func suggestionPauseStoppedAsItEnds() async throws {
         let clock = HeldWakeClock(manual: rig.clock)
-        let feature = SearchFeature(
-            servers: SearchServers(
-                catalog: CatalogServers(search: rig.search, detail: rig.detail),
-                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
-            device: SearchDevice(playback: rig.playback, clock: clock),
-            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
+        let feature = rig.feature(signals: .silent, clock: clock)
         let model = feature.makeSearchModel()
         await answer(with: [])
 

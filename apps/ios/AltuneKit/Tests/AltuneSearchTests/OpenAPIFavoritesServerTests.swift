@@ -5,12 +5,6 @@ import Testing
 
 @Suite("Favourites are added and removed through the favourites API", .timeLimit(.minutes(1)))
 struct OpenAPIFavoritesServerTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
 
     @Test("adding and removing a favourite send the same body")
     func favouritesChange() async throws {
@@ -23,8 +17,8 @@ struct OpenAPIFavoritesServerTests {
             $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
         }
 
-        _ = try await servers(transport).collection.favorites.add(ref)
-        try await servers(transport).collection.favorites.remove(ref)
+        _ = try await Rig.liveServers(transport).collection.favorites.add(ref)
+        try await Rig.liveServers(transport).collection.favorites.remove(ref)
 
         let sent = transport.requests
         #expect(sent.map(\.method) == ["PUT", "DELETE"])
@@ -49,8 +43,8 @@ struct OpenAPIFavoritesServerTests {
         }
         let sourceless = FavoriteRef(kind: .album, title: "A")
 
-        _ = try await servers(transport).collection.favorites.add(known)
-        _ = try await servers(transport).collection.favorites.add(sourceless)
+        _ = try await Rig.liveServers(transport).collection.favorites.add(known)
+        _ = try await Rig.liveServers(transport).collection.favorites.add(sourceless)
 
         let bodies = try transport.requests.map {
             try #require(
@@ -69,7 +63,7 @@ struct OpenAPIFavoritesServerTests {
         }
         let ref = FavoriteRef(kind: .playlist, title: "Mix")
 
-        _ = try await servers(transport).collection.favorites.add(ref)
+        _ = try await Rig.liveServers(transport).collection.favorites.add(ref)
 
         let body = try #require(transport.requests.first?.body)
         let sent = try #require(

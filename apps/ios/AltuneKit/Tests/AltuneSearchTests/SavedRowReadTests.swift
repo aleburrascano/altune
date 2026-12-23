@@ -8,31 +8,6 @@ import Testing
 private let unshownSave =
     "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
 
-private final class Answers: @unchecked Sendable {
-    private let lock = NSLock()
-    private var answers: [UnreleasedList]
-
-    init(_ answers: [UnreleasedList]) {
-        self.answers = answers
-    }
-
-    func next() -> UnreleasedList {
-        lock.withLock { answers.count > 1 ? answers.removeFirst() : answers[0] }
-    }
-}
-
-private actor Replies {
-    private var answers: [Result<SearchPage, RequestFailure>]
-
-    init(_ answers: [Result<SearchPage, RequestFailure>]) {
-        self.answers = answers
-    }
-
-    func next() -> Result<SearchPage, RequestFailure> {
-        answers.count > 1 ? answers.removeFirst() : answers[0]
-    }
-}
-
 @MainActor
 @Suite("A saved row waits for the results to be read again", .timeLimit(.minutes(1)))
 struct SavedRowReadTests {
@@ -109,10 +84,12 @@ struct SavedRowReadTests {
         let saved = Fixture.track("t2", owned: Fixture.owned(.pending))
         let (model, results) = try await submitted(Fixture.page([pending, plain]))
         let gate = Gate()
-        let replies = Replies([.failure(.timedOut), .success(Fixture.page([pending, saved]))])
+        let replies = Answers<Result<SearchPage, RequestFailure>>([
+            .failure(.timedOut), .success(Fixture.page([pending, saved])),
+        ])
         await rig.search.onSearch { _ in
             await gate.pass()
-            return await replies.next()
+            return replies.next()
         }
 
         try await rig.clock.waitForSleepers(1)
@@ -134,10 +111,12 @@ struct SavedRowReadTests {
         let ready = Fixture.track("t1", owned: Fixture.owned(.ready))
         let (model, results) = try await submitted(Fixture.page([pending]))
         let gate = Gate()
-        let replies = Replies([.success(Fixture.page([pending])), .success(Fixture.page([ready]))])
+        let replies = Answers<Result<SearchPage, RequestFailure>>([
+            .success(Fixture.page([pending])), .success(Fixture.page([ready])),
+        ])
         await rig.search.onSearch { _ in
             await gate.pass()
-            return await replies.next()
+            return replies.next()
         }
 
         try await rig.clock.waitForSleepers(1)
@@ -261,12 +240,5 @@ struct SavedRowReadTests {
         #expect(model.view.rows.map(\.id) == ["leak"])
         #expect(model.view.rows.map(\.card) == [.saving])
         #expect(model.view.rows.map(\.error) == [nil])
-    }
-}
-
-extension FakeDetailServer.Call {
-    fileprivate var isArtistUnreleased: Bool {
-        if case .artistUnreleased = self { return true }
-        return false
     }
 }

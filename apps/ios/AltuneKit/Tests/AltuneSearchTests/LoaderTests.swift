@@ -155,10 +155,7 @@ struct LoaderTests {
         await ended { await model.load() }
         model.stopPolling()
 
-        let related = await rig.detail.log.count(matching: {
-            if case .related = $0 { return true }
-            return false
-        })
+        let related = await rig.detail.log.count(matching: { $0.isRelated })
         #expect(related == 1)
         #expect(model.related.view == .items([Fixture.track("t2")]))
     }

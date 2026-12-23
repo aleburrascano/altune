@@ -11,20 +11,11 @@ struct SearchFailureReportTests {
     private let rig = Rig()
     private let seen = Seen()
 
-    private var feature: SearchFeature {
-        SearchFeature(
-            servers: SearchServers(
-                catalog: CatalogServers(search: rig.search, detail: rig.detail),
-                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
-            device: SearchDevice(playback: rig.playback, clock: rig.clock),
-            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
-    }
-
     @Test("a search that cannot be recorded is reported once as a write, and its results show")
     func recordFails() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
         await rig.search.onRecord { _ in .failure(.offline) }
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
 
         await model.submit("daft punk")
 
@@ -36,7 +27,7 @@ struct SearchFailureReportTests {
     @Test("a look again that fails is reported once and keeps the results shown")
     func refreshFails() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await model.submit("daft punk")
         let results = try #require(model.results)
         await rig.search.onSearch { _ in .failure(.timedOut) }
@@ -51,7 +42,7 @@ struct SearchFailureReportTests {
     @Test("a look again the person walked away from is not reported")
     func cancelledRefreshIsQuiet() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await model.submit("daft punk")
         await rig.search.onSearch { _ in .failure(.cancelled) }
 
@@ -69,7 +60,8 @@ struct SearchFailureReportTests {
             albumTracks: .success(
                 HitList(items: [Fixture.track("t1"), Fixture.track("t2"), Fixture.track("t3")])))
         await rig.library.failAdding(titles: ["Song t1", "Song t3"])
-        let model = feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        let model = rig.feature(signals: seen.signals).makeAlbumDetail(
+            try #require(DetailTarget(hit: album)))
         await model.load()
 
         await model.saveAll()
@@ -83,7 +75,8 @@ struct SearchFailureReportTests {
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         await rig.detail.set(releaseYear: .failure(.offline))
-        let model = feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
+        let model = rig.feature(signals: seen.signals).makeTrackDetail(
+            try #require(DetailTarget(hit: hit)))
 
         await model.load()
 
@@ -98,7 +91,8 @@ struct SearchFailureReportTests {
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
-        let model = feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
+        let model = rig.feature(signals: seen.signals).makeTrackDetail(
+            try #require(DetailTarget(hit: hit)))
         await model.load()
         await rig.detail.set(related: .failure(.offline))
 

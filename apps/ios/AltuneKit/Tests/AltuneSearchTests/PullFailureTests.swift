@@ -10,15 +10,11 @@ private let failed = "Couldn't refresh. The server had a problem. Pull down to t
 struct PullFailureTests {
     let rig = Rig()
 
-    private func target(_ hit: Hit) throws -> DetailTarget {
-        try #require(DetailTarget(hit: hit))
-    }
-
     @Test("a track page's failed pull says so, and the next pull that works clears it")
     func trackPage() async throws {
         let track = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([track]) }
-        let model = rig.feature.makeTrackDetail(try target(track))
+        let model = rig.feature.makeTrackDetail(try Rig.target(track))
         await model.load()
         await rig.detail.set(related: .failure(.refused(.server)))
 
@@ -36,7 +32,7 @@ struct PullFailureTests {
     func albumPage() async throws {
         let album = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([album]) }
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         await rig.detail.set(albumTracks: .failure(.refused(.server)))
 
@@ -54,7 +50,7 @@ struct PullFailureTests {
     func artistPage() async throws {
         let artist = Fixture.artist("r1")
         await rig.search.onSearch { _ in Fixture.page([artist]) }
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
         await model.load()
         await rig.detail.set(content: .failure(.refused(.server)))
 

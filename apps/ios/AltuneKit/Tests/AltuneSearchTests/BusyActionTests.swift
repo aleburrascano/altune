@@ -2,25 +2,7 @@ import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
 import AltuneTestSupport
-import Observation
 import Testing
-
-@MainActor
-@Observable
-private final class Done {
-    var isSet = false
-}
-
-private func isUnreleased(_ call: FakeDetailServer.Call) -> Bool {
-    if case .artistUnreleased = call { return true }
-    return false
-}
-
-@Sendable private func isFavoriteChange(_ call: FakeFavoritesServer.Call) -> Bool {
-    if case .add = call { return true }
-    if case .remove = call { return true }
-    return false
-}
 
 @MainActor
 @Suite(
@@ -70,7 +52,7 @@ struct BusyActionTests {
         await rig.detail.holdUnreleased(matching: "", behind: gate)
 
         let background = Task { await model.refresh() }
-        try await rig.detail.log.waitForCalls(2, matching: isUnreleased)
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isArtistUnreleased })
         let done = Done()
         let checking = Task {
             await model.checkAgain()
@@ -85,7 +67,7 @@ struct BusyActionTests {
         model.stop()
 
         #expect(loading)
-        #expect(await rig.detail.log.count(matching: isUnreleased) == 3)
+        #expect(await rig.detail.log.count(matching: { $0.isArtistUnreleased }) == 3)
     }
 
     @Test("a second heart tap while the first one's write is sent sends nothing")
@@ -97,7 +79,7 @@ struct BusyActionTests {
         await rig.favorites.holdChanges(behind: gate)
 
         let first = Task { await rows.toggleFavorite(hit) }
-        try await rig.favorites.log.waitForCalls(1, matching: isFavoriteChange)
+        try await rig.favorites.log.waitForCalls(1, matching: { $0.isAdd || $0.isRemove })
         let done = Done()
         let second = Task {
             await rows.toggleFavorite(hit)
@@ -114,7 +96,7 @@ struct BusyActionTests {
         await second.finished()
 
         #expect(returnedAtOnce)
-        #expect(await rig.favorites.log.count(matching: isFavoriteChange) == 1)
+        #expect(await rig.favorites.log.count(matching: { $0.isAdd || $0.isRemove }) == 1)
     }
 
     @Test("a second removal of a favourite while the first is sent sends nothing")
@@ -130,7 +112,7 @@ struct BusyActionTests {
         await rig.favorites.holdChanges(behind: gate)
 
         let first = Task { await model.remove(listed) }
-        try await rig.favorites.log.waitForCalls(1, matching: isFavoriteChange)
+        try await rig.favorites.log.waitForCalls(1, matching: { $0.isAdd || $0.isRemove })
         let done = Done()
         let second = Task {
             await model.remove(listed)
@@ -147,6 +129,6 @@ struct BusyActionTests {
         await second.finished()
 
         #expect(returnedAtOnce)
-        #expect(await rig.favorites.log.count(matching: isFavoriteChange) == 1)
+        #expect(await rig.favorites.log.count(matching: { $0.isAdd || $0.isRemove }) == 1)
     }
 }

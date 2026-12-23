@@ -24,17 +24,8 @@ public struct UnreleasedListView: Equatable, Sendable {
         let failure = reading.failure
         let follow = reading.follow
         self.failure = failure
-        guard let list else {
-            isLoading = failure == nil
-            count = nil
-            self.emptyText = nil
-            self.rows = []
-            isStillFinding = false
-            self.isBudgetSpent = false
-            return
-        }
-        isLoading = reading.isAsking
-        guard list.isServed else {
+        isLoading = list == nil ? failure == nil : reading.isAsking
+        guard let list, list.isServed else {
             count = nil
             self.emptyText = nil
             self.rows = []

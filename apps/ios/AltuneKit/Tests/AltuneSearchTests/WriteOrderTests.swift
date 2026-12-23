@@ -7,20 +7,6 @@ import Testing
 private let unshownSave =
     "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
 
-private actor Counter {
-    private var made = 0
-
-    func next() -> Int {
-        made += 1
-        return made
-    }
-}
-
-private func isSearch(_ call: FakeSearchServer.Call) -> Bool {
-    if case .search = call { return true }
-    return false
-}
-
 @MainActor
 @Suite("A read asked before a write lands does not undo it", .timeLimit(.minutes(1)))
 struct WriteOrderTests {
@@ -41,7 +27,7 @@ struct WriteOrderTests {
         }
 
         let pulling = Task { await model.refresh() }
-        try await rig.search.log.waitForCalls(2, matching: isSearch)
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let saving = Task { await model.rows.save(track) }
         try await rig.library.log.waitForCalls(1)
         await gate.open()
@@ -67,10 +53,7 @@ struct WriteOrderTests {
         let toggling = Task { await rows.toggleFavorite(hit) }
         try await rig.favorites.log.waitForCalls(
             1,
-            matching: {
-                if case .add = $0 { return true }
-                return false
-            })
+            matching: { $0.isAdd })
         await gate.open()
         await reading.finished()
         await toggling.finished()

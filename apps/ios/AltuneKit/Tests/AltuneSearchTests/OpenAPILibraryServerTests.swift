@@ -6,12 +6,6 @@ import Testing
 
 @Suite("Saving a track and retrying its download reach the library API", .timeLimit(.minutes(1)))
 struct OpenAPILibraryServerTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
 
     @Test(
         "a saved track is posted with every field and read back with its status",
@@ -35,7 +29,8 @@ struct OpenAPILibraryServerTests {
             $0.featuredArtists = ["Romanthony"]
         }
 
-        let saved = try await servers(transport).collection.library.addTrack(NewTrack(hit: hit))
+        let saved = try await Rig.liveServers(transport).collection.library.addTrack(
+            NewTrack(hit: hit))
 
         #expect(saved == SavedTrack(id: "u7", status: .pending))
         let sent = try #require(transport.requests.first)
@@ -59,7 +54,7 @@ struct OpenAPILibraryServerTests {
         let transport = StubTransport(refusing: 413)
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).collection.library.addTrack(
+            try await Rig.liveServers(transport).collection.library.addTrack(
                 NewTrack(hit: Hit(kind: .track, title: "x")))
         }
 
@@ -70,7 +65,7 @@ struct OpenAPILibraryServerTests {
     func retryDownload() async throws {
         let transport = StubTransport(emptyReply: 202)
 
-        _ = try await servers(transport).collection.library.retryDownload(trackID: "a b")
+        _ = try await Rig.liveServers(transport).collection.library.retryDownload(trackID: "a b")
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")

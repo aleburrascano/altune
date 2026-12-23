@@ -256,19 +256,3 @@ struct WrongAlbumModelTests {
         #expect(model.wrongAlbum.failure == nil)
     }
 }
-
-extension FakeDetailServer.Call {
-    fileprivate var isWrongAlbum: Bool {
-        if case .wrongAlbum = self { return true }
-        return false
-    }
-
-    fileprivate var isEnrichment: Bool {
-        switch self {
-        case .releaseYear, .guestArtists:
-            return true
-        default:
-            return false
-        }
-    }
-}

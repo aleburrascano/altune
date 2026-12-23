@@ -11,18 +11,9 @@ struct SearchResultAddedTests {
     private let rig = Rig()
     private let seen = Seen()
 
-    private var feature: SearchFeature {
-        SearchFeature(
-            servers: SearchServers(
-                catalog: CatalogServers(search: rig.search, detail: rig.detail),
-                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
-            device: SearchDevice(playback: rig.playback, clock: rig.clock),
-            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
-    }
-
     @Test("[discover.result.add] an add that does not come from search signals no result")
     func addOutsideSearchSignalsNothing() async {
-        let outside = feature.makeTrackDetail(
+        let outside = rig.feature(signals: seen.signals).makeTrackDetail(
             DetailTarget(
                 kind: .track, source: HitSource(provider: "d", externalID: "t1"), query: "q t1")
         ).rows
@@ -35,7 +26,7 @@ struct SearchResultAddedTests {
 
     @Test("[discover.result.add] a refused add from search signals no result")
     func refusedAddSignalsNothing() async {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSearch { request in
             Fixture.page([Fixture.track("t1")], query: request.query.text)
         }
@@ -50,7 +41,7 @@ struct SearchResultAddedTests {
 
     @Test("[discover.result.add] every add signals the search id the refresh before it issued")
     func addsAfterRefreshSignalTheNewSearchID() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         let issued = IssuedIDs()
         await rig.search.onSearch { request in
             Fixture.page(
@@ -72,7 +63,7 @@ struct SearchResultAddedTests {
 
     @Test("[discover.result.add] a detail opened after an add signals its own add")
     func detailAfterAddSignals() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         let issued = IssuedIDs()
         await rig.search.onSearch { request in
             Fixture.page(
@@ -85,14 +76,15 @@ struct SearchResultAddedTests {
         let hit = Fixture.track("t2")
         let target = DetailTarget(hit: hit, searchID: model.rows.originSearchID)
 
-        await feature.makeTrackDetail(try #require(target)).rows.save(hit)
+        await rig.feature(signals: seen.signals).makeTrackDetail(try #require(target)).rows.save(
+            hit)
 
         #expect(seen.added.last == "\(hit.title)@id-2")
     }
 
     @Test("[discover.result.add] a result on a page loaded later is listed before it is added")
     func loadMoreIsListed() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSearch { request in
             request.offset == 0
                 ? Fixture.page([Fixture.track("t1"), Fixture.track("t2")], hasMore: true)

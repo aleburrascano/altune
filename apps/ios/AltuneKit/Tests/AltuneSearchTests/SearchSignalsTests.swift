@@ -82,18 +82,9 @@ struct SearchSignalsTests {
     private let rig = Rig()
     private let seen = Seen()
 
-    private var feature: SearchFeature {
-        SearchFeature(
-            servers: SearchServers(
-                catalog: CatalogServers(search: rig.search, detail: rig.detail),
-                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
-            device: SearchDevice(playback: rig.playback, clock: rig.clock),
-            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
-    }
-
     @Test("[discover.query.submit] a typed search that commits is told to the port once")
     func typedCommit() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daft")
@@ -107,7 +98,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.query.submit] a submitted search is told to the port, a too short one is not")
     func submitSignals() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         await model.submit("d")
@@ -120,7 +111,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.query.submit] a first page with results is shown once a row appears")
     func firstPageShown() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSearch { request in
             Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query.text)
         }
@@ -139,7 +130,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.result.add] a successful add tells the port the track exists, then the row")
     func addSucceeds() async {
-        let rows = feature.makeSearchModel().rows
+        let rows = rig.feature(signals: seen.signals).makeSearchModel().rows
         let hit = Fixture.track("t1")
 
         await rows.save(hit)
@@ -152,7 +143,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.result.add] a failed add tells the port why and starts nothing else")
     func addFails() async {
-        let rows = feature.makeSearchModel().rows
+        let rows = rig.feature(signals: seen.signals).makeSearchModel().rows
         await rig.library.fail(with: .offline)
 
         await rows.save(Fixture.track("t1"))
@@ -164,7 +155,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.suggestion.pick] suggestions are told as requested, shown and picked")
     func suggestions() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSuggest { _ in [Suggestion(text: "daft punk", kind: .artist)] }
         await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
@@ -181,7 +172,7 @@ struct SearchSignalsTests {
 
     @Test("no suggestions found means none are told as shown")
     func noSuggestionsFound() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSuggest { _ in [] }
         await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
@@ -196,7 +187,7 @@ struct SearchSignalsTests {
 
     @Test("text cut too short during the suggestion pause asks for no suggestions")
     func textCutShortAsksForNoSuggestions() async throws {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSuggest { _ in [] }
 
         model.edit("daft")
@@ -219,7 +210,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.query.submit] leaving the results, or searching again, is told once each")
     func searchLeft() async {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onSearch { request in
             Fixture.page([Fixture.track("t1")], query: request.query.text)
         }
@@ -235,7 +226,7 @@ struct SearchSignalsTests {
         let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
         let second = Fixture.page([Fixture.track("t2")], offset: 1, hasMore: false, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await model.submit("daft")
         await model.results?.loadMore()
 
@@ -245,7 +236,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.result.add] only an add that starts saving tells the port the row is busy")
     func busyOnlyForAnAdd() async throws {
-        let rows = feature.makeSearchModel().rows
+        let rows = rig.feature(signals: seen.signals).makeSearchModel().rows
         let fresh = Fixture.track("t1")
 
         await rows.save(Fixture.track("t2", owned: Fixture.owned(.ready)))
@@ -259,7 +250,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.recent.clear] clearing the history tells the port what is read back")
     func historyReadAfterClear() async {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
         await model.appear()
         await rig.search.onHistory { [] }
@@ -271,7 +262,7 @@ struct SearchSignalsTests {
 
     @Test("[discover.recent.clear] a clear the server refused tells the port no read after a clear")
     func noHistoryReadAfterRefusedClear() async {
-        let model = feature.makeSearchModel()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
         await model.appear()
         await rig.search.onClear { .failure(.timedOut) }
@@ -284,7 +275,7 @@ struct SearchSignalsTests {
 
     @Test("[acquisition.track.retry] a retry of a failed track is told as a retry, not as an add")
     func retryIsNotAnAdd() async {
-        let rows = feature.makeSearchModel().rows
+        let rows = rig.feature(signals: seen.signals).makeSearchModel().rows
         let hit = Fixture.track("t1", owned: Fixture.owned(.failed, id: "u9"))
 
         await rows.save(hit)
