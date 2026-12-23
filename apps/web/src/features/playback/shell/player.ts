@@ -37,7 +37,6 @@ import type {
   QueueStatePort,
   SavedSource,
   TelemetryPort,
-  Timers,
 } from '@features/playback/ports/playbackPorts';
 import type {
   Player,
@@ -52,6 +51,7 @@ import { createQueueSaver } from '@features/playback/shell/queueSaver';
 import { createSleepTimer } from '@features/playback/shell/sleepTimer';
 import { createUrlBook } from '@features/playback/shell/urlBook';
 import { failureKindOf } from '@shared/failure';
+import type { Scheduler } from '@shared/lifetime';
 import { warn } from '@shared/log';
 import { endQueueRestored } from '@shared/telemetry';
 
@@ -65,7 +65,7 @@ export interface PlayerDeps {
   readonly connection: ConnectionWarmer;
   readonly clock: PlayerClock;
   readonly probes: PlayerProbes;
-  readonly timers: Timers;
+  readonly scheduler?: Scheduler | undefined;
   readonly journeys: JourneyPort;
 }
 
@@ -157,7 +157,7 @@ export function createPlayer(deps: PlayerDeps): Player {
   let unavailableKey: string | null = null;
   const sleep = createSleepTimer({
     now: clock.monotonicNow,
-    timers: deps.timers,
+    scheduler: deps.scheduler,
     onChange: () => {
       publish();
     },

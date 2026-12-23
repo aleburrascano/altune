@@ -5,6 +5,7 @@ import type {
   PlayStartPayload,
   TelemetryPort,
 } from '@features/playback/ports/playbackPorts';
+import { startLifetime } from '@shared/lifetime';
 import { warn } from '@shared/log';
 import { idOf } from '@shared/telemetry';
 
@@ -18,14 +19,12 @@ interface Pending {
   readonly trigger: PlayTrigger;
   readonly cold: boolean;
   readonly marks: PlayMarks;
-  readonly giveUp: ReturnType<typeof setTimeout>;
 }
 
 interface AwaitingProgress {
   readonly start: Pending;
   readonly payload: PlayStartPayload;
   readonly playingAt: number;
-  readonly deadline: ReturnType<typeof setTimeout>;
   baselineMs: number | null;
 }
 
@@ -54,6 +53,7 @@ export function createPlayStartTracker({
   now,
   probes,
 }: PlayStartDeps): PlayStartTracker {
+  const life = startLifetime<'giveUp' | 'progress'>();
   let pending: Pending | null = null;
   let awaiting: AwaitingProgress | null = null;
   let hasBeenAudible = false;
@@ -76,7 +76,7 @@ export function createPlayStartTracker({
     const start = pending;
     if (start === null) return null;
     pending = null;
-    clearTimeout(start.giveUp);
+    life.stop('giveUp');
     return start;
   }
 
@@ -84,7 +84,7 @@ export function createPlayStartTracker({
     const waiting = awaiting;
     if (waiting === null) return;
     awaiting = null;
-    clearTimeout(waiting.deadline);
+    life.stop('progress');
     const payload =
       progressMs === undefined ? waiting.payload : { ...waiting.payload, progress_ms: progressMs };
     send(waiting.start, 'playing', payload);
@@ -104,11 +104,11 @@ export function createPlayStartTracker({
       start,
       payload: steps,
       playingAt: at,
-      deadline: setTimeout(() => {
-        finishProgress(undefined);
-      }, PROGRESS_WINDOW_MS),
       baselineMs: null,
     };
+    life.after('progress', PROGRESS_WINDOW_MS, () => {
+      finishProgress(undefined);
+    });
   }
 
   function mark(change: (marks: PlayMarks) => void): void {
@@ -134,10 +134,10 @@ export function createPlayStartTracker({
         cacheHit: false,
         urlPrefetched: false,
       },
-      giveUp: setTimeout(() => {
-        settle('never_started');
-      }, GIVE_UP_MS),
     };
+    life.after('giveUp', GIVE_UP_MS, () => {
+      settle('never_started');
+    });
   }
 
   function noteProgress(positionMs: number): void {
@@ -182,8 +182,8 @@ export function createPlayStartTracker({
       take();
     },
     reset: () => {
-      take();
-      if (awaiting !== null) clearTimeout(awaiting.deadline);
+      life.end();
+      pending = null;
       awaiting = null;
       hasBeenAudible = false;
     },

@@ -96,10 +96,6 @@ export interface LyricsPort {
   get(request: LyricsRequest, signal?: AbortSignal): Promise<Lyrics>;
 }
 
-export interface Timers {
-  after(delayMs: number, run: () => void): () => void;
-}
-
 export interface AudioEngine {
   setRate(rate: number): void;
   setVolume(volume: number): void;

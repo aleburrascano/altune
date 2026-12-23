@@ -13,10 +13,10 @@ import type {
   QueueToSave,
   SavedQueue,
   TelemetryPort,
-  Timers,
 } from '@features/playback/ports/playbackPorts';
 import type { Player } from '@features/playback/ports/player';
 import { createPlayer } from '@features/playback/shell/player';
+import type { Scheduler } from '@shared/lifetime';
 import type { ClientEvent, Journey } from '@shared/telemetry';
 
 const HOUR_MS = 3_600_000;
@@ -29,7 +29,7 @@ interface Scheduled {
   cancelled: boolean;
 }
 
-export interface FakeTimers extends Timers {
+export interface FakeTimers extends Scheduler {
   advance(ms: number): void;
 }
 
@@ -246,7 +246,7 @@ export function harnessOf(): Harness {
     timers,
     restore,
     player: createPlayer({
-      timers,
+      scheduler: timers,
       engine,
       store,
       urls,
