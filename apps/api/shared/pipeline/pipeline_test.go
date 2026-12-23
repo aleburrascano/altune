@@ -12,7 +12,7 @@ import (
 func TestRun_RunsTheStepsInOrderPassingEachResultOn(t *testing.T) {
 	parse := pipeline.Start("parse", func(_ context.Context, text string) (int, error) { return strconv.Atoi(text) })
 	double := pipeline.ThenPure(parse, "double", func(n int) int { return n * 2 })
-	chain := pipeline.Then(double, "spell", func(_ context.Context, n int) (string, error) { return strconv.Itoa(n) + "!", nil })
+	chain := pipeline.ThenPure(double, "spell", func(n int) string { return strconv.Itoa(n) + "!" })
 
 	got, err := chain.Run(t.Context(), "21")
 	if err != nil {
