@@ -6,14 +6,20 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/library"
 	"altune/api/library/librarytest"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
+	"altune/api/shared/errtest"
 	"altune/api/shared/timingtest"
 	"context"
+	"errors"
 	"fmt"
+	"sync"
 	"testing"
 
 	sharedids "altune/api/shared/ids"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -351,5 +357,140 @@ func TestInPlaceRecorder_RecordInPlaceClearsAStaleAcoustIDScoreOnAPreviewVerdict
 
 	if got := readEvidence(t, pool, id); got.Score != 0 || got.Verdict != "preview" {
 		t.Errorf("evidence = %+v, want the old score cleared and the preview verdict recorded", got)
+	}
+}
+
+const (
+	oldReleaseStoredGradeForVerdictSQL = `
+SELECT COALESCE(acquisition_evidence->>'grade', '') FROM tracks
+WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
+FOR NO KEY UPDATE`
+	oldReleaseRecordInPlaceVerdictSQL = `
+UPDATE tracks
+SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE WHEN $6::boolean
+			THEN ARRAY['acoustid_score'] ELSE '{}'::text[] END) || jsonb_strip_nulls(jsonb_build_object(
+		'verdict', NULLIF($3::text, ''),
+		'acoustid_score', NULLIF($4::float8, 0),
+		'grade', NULLIF($5::text, ''),
+		'user_upload_mismatch', CASE WHEN $7::boolean THEN true END)),
+	version = version + 1
+WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $8`
+)
+
+func oldReleaseRaisingVerdict(ctx context.Context, pool *pgxpool.Pool, id sharedids.TrackId, audioRef string, proposed download.Grade) (bool, error) {
+	recorded := false
+	err := database.InTx(ctx, pool, func(tx pgx.Tx) error {
+		var stored string
+		err := tx.QueryRow(ctx, oldReleaseStoredGradeForVerdictSQL, id.UUID(), audioRef, "ready").Scan(&stored)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read the stored grade as bffb8913e does: %w", err)
+		}
+		current := download.Grade(stored)
+		if current == "" {
+			current = downloadtest.Ungraded
+		}
+		grade := ""
+		if proposed.Beats(current) {
+			grade = string(proposed)
+		}
+		tag, err := tx.Exec(ctx, oldReleaseRecordInPlaceVerdictSQL, id.UUID(), audioRef, "soft", 0.0, grade, false, false, "ready")
+		if err != nil {
+			return fmt.Errorf("write the verdict as bffb8913e does: %w", err)
+		}
+		recorded = tag.RowsAffected() == 1
+		return nil
+	})
+	return recorded, errtest.Surface(err)
+}
+
+type concurrentWrite struct {
+	writer   string
+	proposed download.Grade
+	recorded bool
+	err      error
+}
+
+func lockFailure(err error) string {
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.As(err, &pgErr) && (pgErr.Code == "40P01" || pgErr.Code == "55P03"):
+		return "SQLSTATE " + pgErr.Code
+	case errors.Is(err, context.DeadlineExceeded):
+		return "a timeout"
+	}
+	return "an error"
+}
+
+func TestInPlaceRecorder_ConcurrentVerdictsOfBothReleasesAndACompletionNeverDeadlockAndEndAsSomeSerialOrder(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	recorder := newInPlaceRecorder(pool)
+	ledger := newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()))
+	evidence := download.NewDatabase(pool).AcquisitionEvidence()
+	track := insertUnqueuedTrack(t, pool)
+	claim := download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: reclaimTrack(t.Context(), t, pool, track.ID())}
+	const audioRef = "u/raced.mp3"
+	completed := download.AcquisitionEvidence{Verdict: "hard", Grade: download.Grade("F")}
+	proposals := []download.Grade{download.Grade("C"), download.Grade("B"), download.Grade("A"), download.Grade("C"), download.Grade("B"), download.Grade("A")}
+
+	var mu sync.Mutex
+	var writes []concurrentWrite
+	note := func(w concurrentWrite) {
+		mu.Lock()
+		defer mu.Unlock()
+		writes = append(writes, w)
+	}
+	verdictOnce := func(i int, proposed download.Grade) {
+		if i%2 == 0 {
+			recorded, err := recorder.RecordInPlace(t.Context(), track.ID(), download.InPlaceRecord{
+				AudioRef: audioRef, Generation: 1, Verdict: "soft", Grade: string(proposed),
+			})
+			note(concurrentWrite{writer: "download's in-place verdict", proposed: proposed, recorded: recorded, err: err})
+			return
+		}
+		recorded, err := oldReleaseRaisingVerdict(t.Context(), pool, track.ID(), audioRef, proposed)
+		note(concurrentWrite{writer: "bffb8913e's verdict SQL", proposed: proposed, recorded: recorded, err: err})
+	}
+
+	completedOnce := make(chan struct{})
+	writers := timingtest.NewGroup(t)
+	writers.Go(t.Context(), func() {
+		defer close(completedOnce)
+		err := ledger.Complete(t.Context(), claim, download.Completion{AudioRef: audioRef, Confidence: 0.9, Evidence: &completed},
+			evidence.Stage(track.ID(), completed))
+		note(concurrentWrite{writer: "the completion", err: err})
+	})
+	for i, proposed := range proposals {
+		writers.Go(t.Context(), func() {
+			verdictOnce(i, proposed)
+			<-completedOnce
+			verdictOnce(i, proposed)
+		})
+	}
+	writers.Wait()
+
+	want := completed.Grade
+	recordedBy := map[string]int{}
+	for _, w := range writes {
+		if w.err != nil {
+			t.Fatalf("%s failed with %s: %v", w.writer, lockFailure(w.err), w.err)
+		}
+		if w.recorded {
+			recordedBy[w.writer]++
+		}
+		if w.recorded && w.proposed.Beats(want) {
+			want = w.proposed
+		}
+	}
+	if recordedBy["download's in-place verdict"] == 0 || recordedBy["bffb8913e's verdict SQL"] == 0 {
+		t.Fatalf("recorded verdicts by writer = %v, want both releases to have recorded some, or the race proves nothing", recordedBy)
+	}
+	got := readEvidence(t, pool, track.ID())
+	if download.Grade(got.Grade) != want {
+		t.Errorf("grade after the race = %q, want %q: the completion's F raised by every verdict recorded after it, in any order", got.Grade, want)
 	}
 }
