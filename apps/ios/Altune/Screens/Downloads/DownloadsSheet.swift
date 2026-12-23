@@ -126,6 +126,9 @@ private struct DownloadRow: View {
             }
         }
         .padding(.vertical, Tokens.Spacing.md)
+        .onChange(of: entry.phase.isFailed) { _, isFailed in
+            if !isFailed { refusal = nil }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("download-row-\(entry.title ?? entry.trackID)")
     }

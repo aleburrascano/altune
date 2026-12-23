@@ -36,7 +36,7 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
 - A live start always brings a failed row back, because a retry that timed out here may have started on the server. An old start that comes twice does so too, until its old failure follows.
 - A failed song has no timer. It used to leave after four seconds, often before anyone saw it. It stays until its retry starts, its song is deleted or the person dismisses it. A reload forgets it.
 - At most 256 failed songs stay, so one failed album of 250 songs fits. One more takes away the one that is longest in the list.
-- A dismissed song is remembered as one that ended, so the late answer to its retry and a repeated failure do not bring it back. A live start does, because the song then downloads.
+- A dismissed song is remembered as one that ended, so the late answer to its retry and a repeated failure do not bring it back. A live start does, because the song then downloads. A failed replace that is sent twice comes back too, because it looks the same as a new one.
 - After a Dismiss the focus goes to the next row, not to its Dismiss button. A second Enter would otherwise dismiss a song the person has not read.
 - A refusal that names a wait is counted down. Each row keeps the time its wait ends, so a tab that slept shows the right number. The service reads a clock that never goes back, or a computer whose clock is set back would show the first number for an hour. A screen reader hears a refusal once, and not each second, because a number that counts would talk over everything else.
 - A failed replace is not a failed song. Its old audio still plays, so the server would refuse a retry and the row offers none.
