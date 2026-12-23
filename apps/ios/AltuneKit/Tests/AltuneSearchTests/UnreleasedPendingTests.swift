@@ -113,7 +113,8 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
             rig.clock.advance(by: 10)
             try await rig.detail.log.waitForCalls(round + 1, matching: { $0 == asked("") })
         }
-        try await eventually { model.view.isBudgetSpent }
+        await ended { await model.readsEnded() }
+        try #require(model.view.isBudgetSpent)
         try #require(!model.view.isStillFinding)
         try #require(rig.clock.pendingDeadlines.isEmpty)
         try #require(await unreleasedCalls().count == 19)
@@ -134,6 +135,8 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
 
         rig.clock.advance(by: 5)
         await ended { await model.load() }
+        try await rig.clock.waitForSleepers(1)
+        try #require(rig.clock.pendingDeadlines == [Rig.start.addingTimeInterval(10)])
         rig.clock.advance(by: 5)
 
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
