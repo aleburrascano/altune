@@ -271,6 +271,33 @@ describe('keeping the stream of download events open', () => {
       expect(warnings).toEqual(['[download] dropped a frame longer than 1000000 characters']);
     });
 
+    const FRAME_START =
+      'id: evt-9\nevent: track_acquisition_started\ndata: {"track_id":"track-1","title":"';
+
+    function frameOf(length: number): string {
+      const end = '"}';
+      return `${FRAME_START}${'y'.repeat(length - FRAME_START.length - end.length)}${end}\n\n`;
+    }
+
+    it.each([
+      ['in one piece', []],
+      ['cut before the limit', [LIMIT / HALVES]],
+      ['cut just before its end', [LIMIT - 1]],
+      ['cut between its two line ends', [LIMIT + 1]],
+    ])('is measured the same however the text comes: %s', async (_how, cuts) => {
+      async function rowsAfter(length: number): Promise<Record<string, string>> {
+        const harness = connected();
+        const text = frameOf(length);
+        const ends = [...cuts, text.length];
+        for (const [index, end] of ends.entries())
+          await pushed(harness, text.slice(ends[index - 1] ?? 0, end));
+        return phases(harness.service);
+      }
+
+      expect(await rowsAfter(LIMIT - 1)).toEqual({ 'track-1': 'finding' });
+      expect(await rowsAfter(LIMIT)).toEqual({});
+    });
+
     it('is named in the log by the id and the event that it began with', async () => {
       const harness = connected();
 

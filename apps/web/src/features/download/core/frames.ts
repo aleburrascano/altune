@@ -29,7 +29,7 @@ interface Field {
 }
 
 const LINE_BREAKS = /\r\n|\r/g;
-const HELD_LIMIT = 1_000_000;
+const MAX_FRAME_CHARS = 1_000_000;
 const BLANK_LINE = '\n\n';
 const DEFAULT_EVENT = 'message';
 
@@ -68,11 +68,16 @@ function headOf(fields: readonly Field[]): FrameHead {
   };
 }
 
+function tooLong(head: FrameHead): ParsedBlock {
+  return { kind: 'tooLong', ...head, limit: MAX_FRAME_CHARS };
+}
+
 function parseBlock(raw: string): ParsedBlock | null {
   const fields = fieldsOf(raw);
+  const head = headOf(fields);
+  if (raw.length >= MAX_FRAME_CHARS) return tooLong(head);
   const dataLines = valuesOf(fields, 'data');
   if (dataLines.length === 0) return null;
-  const head = headOf(fields);
   const text = dataLines.join('\n');
   const payload = recordOf(text);
   if (payload === null) return { kind: 'malformed', ...head, length: text.length };
@@ -96,9 +101,8 @@ function hold(text: string, fresh: string, lastBreak: '\n' | '\r'): HeldText {
 function bounded(before: HeldText, held: HeldText): ReadChunk {
   const dropping: HeldText = { ...held, text: '', isDropping: true };
   if (before.isDropping) return { blocks: [], held: dropping };
-  if (held.text.length < HELD_LIMIT) return { blocks: [], held };
-  const head = headOf(fieldsOf(held.text));
-  return { blocks: [{ kind: 'tooLong', ...head, limit: HELD_LIMIT }], held: dropping };
+  if (held.text.length < MAX_FRAME_CHARS) return { blocks: [], held };
+  return { blocks: [tooLong(headOf(fieldsOf(held.text)))], held: dropping };
 }
 
 export function readChunk(held: HeldText, chunk: string): ReadChunk {
