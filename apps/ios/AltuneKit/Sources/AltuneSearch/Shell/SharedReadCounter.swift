@@ -1,23 +1,23 @@
 @MainActor
-package final class ReadCounter {
-    private var tally = ReadTally()
+package final class SharedReadCounter {
+    private var counter = ReadCounter()
 
     package nonisolated init() {}
 
     package func next() -> ReadAsked {
-        tally.next()
+        counter.next()
     }
 
     package func ask() -> ReadAsked {
-        tally.ask()
+        counter.ask()
     }
 
     package func settle(_ asked: ReadAsked) {
-        tally.settle(asked)
+        counter.settle(asked)
     }
 
     package var oldestOpenRead: ReadAsked? {
-        tally.oldestOpenRead
+        counter.oldestOpenRead
     }
 
     package func read<Result>(_ read: (ReadAsked) async -> Result) async -> Result {
@@ -27,10 +27,10 @@ package final class ReadCounter {
     }
 
     package func begin<Key>(_ keys: [Key], in order: inout WriteOrder<Key>) -> Writing {
-        tally.begin(keys, in: &order)
+        counter.begin(keys, in: &order)
     }
 
     package func land<Key>(_ keys: [Key], in order: inout WriteOrder<Key>) {
-        order.land(keys, at: next(), oldestOpenRead: oldestOpenRead)
+        counter.land(keys, in: &order)
     }
 }

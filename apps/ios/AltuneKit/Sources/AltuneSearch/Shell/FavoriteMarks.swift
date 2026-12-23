@@ -15,7 +15,7 @@ final class FavoriteMarks {
     @ObservationIgnored private let fetches = ReadSite<RequestFailure?>()
     @ObservationIgnored private let writes: WriteMarks<FavoriteKey>
 
-    nonisolated init(favorites: any FavoritesServer, readCounter: ReadCounter) {
+    nonisolated init(favorites: any FavoritesServer, readCounter: SharedReadCounter) {
         self.favorites = favorites
         reads = ReadQueue(readCounter: readCounter)
         writes = WriteMarks(readCounter: readCounter)

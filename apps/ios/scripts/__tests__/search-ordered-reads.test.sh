@@ -233,7 +233,7 @@ cat >"$DIR/Owner.swift" <<'SWIFT'
 final class Owner {
     private let marks: WriteMarks<FavoriteKey>
 
-    init(readCounter: ReadCounter) {
+    init(readCounter: SharedReadCounter) {
         marks = WriteMarks(readCounter: readCounter)
     }
 }
@@ -246,13 +246,22 @@ SWIFT
 cat >"$DIR/SearchFeature.swift" <<'SWIFT'
 struct SearchFeature {
     init() {
-        let readCounter = ReadCounter()
+        let readCounter = SharedReadCounter()
+    }
+}
+SWIFT
+cat >"$DIR/SharedReadCounter.swift" <<'SWIFT'
+final class SharedReadCounter {
+    private var counter = ReadCounter()
+
+    func next() -> ReadAsked {
+        counter.next()
     }
 }
 SWIFT
 run
 expect 0 "one stored WriteMarks per type, built where it is declared or in an init, and the feature's one clock pass"
-rm "$DIR/Owner.swift" "$DIR/Kept.swift" "$DIR/SearchFeature.swift"
+rm "$DIR/Owner.swift" "$DIR/Kept.swift" "$DIR/SearchFeature.swift" "$DIR/SharedReadCounter.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
@@ -267,11 +276,15 @@ final class Bad {
         var order = WriteOrder<Int>()
         let stamp = readCounter.next()
         let token = readCounter.begin([key], in: &order)
+        let shared = SharedReadCounter()
+        let sharedStamp = SharedReadCounter.next()
     }
 }
 SWIFT
 run
 expect 1 "a second stored WriteMarks, one built in place or in a local, a second clock, or a stamp or token made outside the queue, fails"
+expect_out "Bad.swift:13: a second read counter"
+expect_out "Bad.swift:14: a read stamp or write token made outside the read queue"
 expect_out "Bad.swift:3: a second WriteMarks in one type"
 expect_out "Bad.swift:6: a WriteMarks built in place"
 expect_out "Bad.swift:7: a WriteMarks built in place"
@@ -304,14 +317,16 @@ rm "$DIR/Bad.swift"
 cat >"$DIR/SearchFeature.swift" <<'SWIFT'
 struct SearchFeature {
     init() {
-        let readCounter = ReadCounter()
-        let rows = RowActions(readCounter: ReadCounter())
+        let readCounter = SharedReadCounter()
+        let rows = RowActions(readCounter: SharedReadCounter())
+        var counter = ReadCounter()
     }
 }
 SWIFT
 run
 expect 1 "a second clock built in the feature fails"
 expect_out "SearchFeature.swift:4: a second read counter"
+expect_out "SearchFeature.swift:5: a second read counter"
 grep -q "SearchFeature.swift:3:" <<<"$OUT" && failed "the feature's first clock should pass: $OUT"
 rm "$DIR/SearchFeature.swift"
 
@@ -321,7 +336,7 @@ final class Bad {
 
     func add() async {
         let results = ResultsModel(poll: poll, readCounter: .init(), signals: signals)
-        let other: ReadCounter = .init()
+        let other: SharedReadCounter = .init()
         let fresh: WriteMarks<SaveKey> = .init(readCounter: readCounter)
         let built = WriteMarks<SaveKey>.init(readCounter: readCounter)
     }

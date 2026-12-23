@@ -10,7 +10,7 @@ package struct Writing: Sendable {
     fileprivate init() {}
 }
 
-package struct ReadTally: Sendable {
+package struct ReadCounter: Sendable {
     private var ticks = 0
     private var openReads: Set<Int> = []
 
@@ -38,5 +38,9 @@ package struct ReadTally: Sendable {
     package func begin<Key>(_ keys: [Key], in order: inout WriteOrder<Key>) -> Writing {
         for key in keys { order.begin(key) }
         return Writing()
+    }
+
+    package mutating func land<Key>(_ keys: [Key], in order: inout WriteOrder<Key>) {
+        order.land(keys, at: next(), oldestOpenRead: oldestOpenRead)
     }
 }

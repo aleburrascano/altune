@@ -6,7 +6,7 @@ import Testing
 struct StampsTests {
     @Test("a write of several keys marks every key as being written, not only the first")
     func beginMarksEveryKey() {
-        let counter = ReadCounter()
+        let counter = SharedReadCounter()
         var order = WriteOrder<String>()
 
         _ = counter.begin(["a", "b", "c"], in: &order)
@@ -17,18 +17,18 @@ struct StampsTests {
 
     @Test("the oldest open read is the earliest asked that has not settled, and none once all have")
     func oldestOpenRead() {
-        var tally = ReadTally()
-        let first = tally.ask()
-        let second = tally.ask()
-        _ = tally.next()
+        var counter = ReadCounter()
+        let first = counter.ask()
+        let second = counter.ask()
+        _ = counter.next()
 
-        let whileBothOpen = tally.oldestOpenRead
-        tally.settle(first)
-        let afterTheFirst = tally.oldestOpenRead
-        tally.settle(second)
+        let whileBothOpen = counter.oldestOpenRead
+        counter.settle(first)
+        let afterTheFirst = counter.oldestOpenRead
+        counter.settle(second)
 
         #expect(whileBothOpen == first)
         #expect(afterTheFirst == second)
-        #expect(tally.oldestOpenRead == nil)
+        #expect(counter.oldestOpenRead == nil)
     }
 }

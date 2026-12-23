@@ -53,7 +53,7 @@ struct WriteOrderRuleTests {
     )
     func forgettingKeepsAnswers(seed: Int) {
         var random = Seeded(seed: UInt64(seed))
-        let counter = ReadCounter()
+        let counter = SharedReadCounter()
         let keys = Array(0..<4)
         var pruned = WriteOrder<Int>()
         var kept = WriteOrder<Int>()
@@ -92,7 +92,7 @@ struct WriteOrderRuleTests {
 struct WriteOrderBoundTests {
     @Test("an order whose writes all landed with no read open holds nothing")
     func landingWithNoReadOpenKeepsNothing() {
-        let counter = ReadCounter()
+        let counter = SharedReadCounter()
         var order = WriteOrder<String>()
         _ = counter.begin(["a", "b"], in: &order)
 
@@ -119,7 +119,7 @@ struct WriteOrderBoundTests {
 
     @Test("a counter whose reads have all ended has no oldest open read")
     func endedReadsLeaveNoneOpen() async {
-        let counter = ReadCounter()
+        let counter = SharedReadCounter()
 
         await counter.read { _ in await counter.read { _ in } }
 
