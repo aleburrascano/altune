@@ -2,6 +2,16 @@ import AltuneSearch
 import Foundation
 import Testing
 
+struct ChipCase: Sendable, CustomTestStringConvertible {
+    let unreleased: [UnreleasedHit]?
+    let selected: ResultsFilter
+    let chips: [ResultsFilter]
+
+    var testDescription: String {
+        "\(unreleased.map { "\($0.count) unreleased" } ?? "no unreleased answer"), \(selected)"
+    }
+}
+
 @Suite("A section offers see all and the results offer their chips", .timeLimit(.minutes(1)))
 struct ResultsFilterTests {
     private static func tracks(_ count: Int) -> [Hit] {
@@ -54,14 +64,20 @@ struct ResultsFilterTests {
     }
 
     @Test(
-        "the chips add unreleased when there are unreleased songs or the filter is on them",
+        "the chips add unreleased when unreleased songs were found or the filter is on them",
         arguments: [
-            (false, ResultsFilter.all, [ResultsFilter.all, .album, .track, .artist]),
-            (true, .all, [.all, .album, .track, .artist, .unreleased]),
-            (false, .unreleased, [.all, .album, .track, .artist, .unreleased]),
+            ChipCase(unreleased: nil, selected: .all, chips: [.all, .album, .track, .artist]),
+            ChipCase(unreleased: [], selected: .all, chips: [.all, .album, .track, .artist]),
+            ChipCase(
+                unreleased: [UnreleasedHit(identityKey: "u0", title: "U0")], selected: .all,
+                chips: [.all, .album, .track, .artist, .unreleased]),
+            ChipCase(
+                unreleased: nil, selected: .unreleased,
+                chips: [.all, .album, .track, .artist, .unreleased]),
         ])
-    func chips(hasUnreleased: Bool, selected: ResultsFilter, chips: [ResultsFilter]) {
-        #expect(ResultsFilter.chips(hasUnreleased: hasUnreleased, selected: selected) == chips)
+    func chips(row: ChipCase) {
+        #expect(
+            ResultsFilter.chips(unreleased: row.unreleased, selected: row.selected) == row.chips)
     }
 
     @Test("the results preview the first three unreleased songs and say when there are more")
