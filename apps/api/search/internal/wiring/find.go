@@ -10,7 +10,7 @@ import (
 )
 
 func newFindHandler(d Deps, memory find.Memory) (*handler.FindHandler, error) {
-	catalog, err := ytmusic.NewLiveCatalog(d.Transport, clock.Sleep, random.Real)
+	catalog, err := ytmusic.NewLiveCatalog(d.Transport, clock.Sleep, random.Real, d.Logger)
 	if err != nil {
 		return nil, fmt.Errorf("build the live catalog: %w", err)
 	}

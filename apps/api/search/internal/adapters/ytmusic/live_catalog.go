@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,7 +27,9 @@ type LiveCatalog struct {
 	pause  challengePause
 }
 
-func NewLiveCatalog(transport http.RoundTripper, sleep clock.Sleeper, jitter random.Unit) (*LiveCatalog, error) {
+var ErrLiveCatalogLoggerRequired = errors.New("ytmusic live catalog: a logger is required")
+
+func NewLiveCatalog(transport http.RoundTripper, sleep clock.Sleeper, jitter random.Unit, _ *slog.Logger) (*LiveCatalog, error) {
 	pause, err := newChallengePause("NewLiveCatalog", sleep, jitter)
 	if err != nil {
 		return nil, err
