@@ -1,6 +1,7 @@
 import type { DownloadsService } from '@features/download';
 import { createDownloadsService } from '@features/download';
 import type { ServerFrame } from '@features/download/core/frames';
+import type { ListedTrack } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type {
@@ -187,12 +188,17 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
   };
 }
 
+const NOTHING_RUNNING: readonly ListedTrack[] = [];
+
 export const MISSING_TRACK: TrackStatusReport = { status: 'missing' };
 
 export type RetryAnswer = RetryOutcome | Promise<RetryOutcome> | Error;
 type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
+type RunningAnswer = readonly ListedTrack[] | Promise<readonly ListedTrack[]> | Error;
 
 export interface FakeAcquisition {
+  readonly lists: RunningAnswer[];
+  readonly listsAsked: () => number;
   readonly port: AcquisitionPort;
   readonly asked: string[];
   readonly reports: StatusAnswer[];
@@ -204,7 +210,11 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
   const asked: string[] = [];
   const reports: StatusAnswer[] = [];
   const statusAsked: string[] = [];
+  const lists: RunningAnswer[] = [];
+  let listsAsked = 0;
   return {
+    lists,
+    listsAsked: () => listsAsked,
     asked,
     reports,
     statusAsked,
@@ -219,6 +229,13 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
         const report = reports.shift();
         if (report instanceof Error) return Promise.reject(report);
         return Promise.resolve(report ?? { status: 'unknown' });
+      },
+      running: () => {
+        listsAsked += 1;
+        const list = lists.shift();
+        return list instanceof Error
+          ? Promise.reject(list)
+          : Promise.resolve(list ?? NOTHING_RUNNING);
       },
     },
   };

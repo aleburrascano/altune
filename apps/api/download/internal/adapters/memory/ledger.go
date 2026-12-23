@@ -106,6 +106,18 @@ func (l *Ledger) Get(_ context.Context, id ids.TrackId, userId ids.UserId) (*cor
 	return &snapshot, nil
 }
 
+func (l *Ledger) NamesOf(_ context.Context, userID ids.UserId, trackIDs []ids.TrackId) (map[ids.TrackId]core.TrackName, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	names := make(map[ids.TrackId]core.TrackName, len(trackIDs))
+	for _, id := range trackIDs {
+		if track, ok := l.tracks[id]; ok && track.UserId == userID {
+			names[id] = core.TrackName{Title: track.Title, Artist: track.Artist}
+		}
+	}
+	return names, nil
+}
+
 func (l *Ledger) AudioRefInUse(_ context.Context, audioRef core.AudioRef, excludeTrackID ids.TrackId) (bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

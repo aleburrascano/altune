@@ -37,11 +37,12 @@ function oneFrame(text: string): ScriptedReply {
 }
 
 function downloadsOver(queries: QueryClient, frame: ScriptedReply, ...later: ScriptedReply[]) {
+  const running = stalledBodyReply(OK);
   const status = stalledBodyReply(OK);
   const client = createApiClient(
     { baseUrl: 'https://altune.test' },
     {
-      fetch: scriptedFetch([frame, status, ...later]).fetch,
+      fetch: scriptedFetch([frame, running, status, ...later]).fetch,
       accessToken: () => Promise.resolve('access-1'),
       newCorrelationId: () => 'corr-1',
     },

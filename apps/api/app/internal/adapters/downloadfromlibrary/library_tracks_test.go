@@ -31,6 +31,7 @@ type fakeStore struct {
 	updates   []int
 	refusals  []int
 	refuseErr error
+	listErr   error
 	gets      int
 	conflicts int
 	alongside database.TxWork
@@ -118,6 +119,19 @@ func (s *fakeStore) RefuseAcquisition(_ context.Context, _ librarydoor.TrackId, 
 	return s.refuseErr
 }
 
+func (s *fakeStore) ListByIDs(_ context.Context, userId ids.UserId, trackIDs []librarydoor.TrackId) ([]*librarydoor.Track, error) {
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
+	var found []*librarydoor.Track
+	for _, id := range trackIDs {
+		if track, ok := s.tracks[id]; ok && track.UserId() == userId {
+			found = append(found, track)
+		}
+	}
+	return found, nil
+}
+
 func (s *fakeStore) RequeueStep([]librarydoor.TrackId) database.TxWork {
 	return database.NoTxWork
 }
@@ -132,6 +146,30 @@ func newTrack(t *testing.T, version int) (*librarydoor.Track, ids.UserId) {
 	track := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Title"), librarytest.WithArtist("Artist"))
 	track.RecordVersion(version)
 	return track, userId
+}
+
+func TestNamesOf_GivesTheTitleAndArtistOfThePersonsOwnTracksOnly(t *testing.T) {
+	owner, other := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
+	mine := librarytest.Track(t, librarytest.WithUser(owner), librarytest.WithTitle("First Light"), librarytest.WithArtist("Ada Artist"))
+	theirs := librarytest.Track(t, librarytest.WithUser(other), librarytest.WithTitle("Not Yours"), librarytest.WithArtist("Ada Artist"))
+
+	got, err := newLibraryTracks(newFakeStore(mine, theirs)).NamesOf(t.Context(), owner, []ids.TrackId{mine.ID(), theirs.ID()})
+
+	want := map[ids.TrackId]download.TrackName{mine.ID(): {Title: "First Light", Artist: "Ada Artist"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("NamesOf = %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestNamesOf_AStoreErrorIsReturned(t *testing.T) {
+	store := newFakeStore()
+	store.listErr = librarydoor.ErrDBTransient
+
+	got, err := newLibraryTracks(store).NamesOf(t.Context(), ids.NewUserId(ids.Real()), []ids.TrackId{ids.NewTrackId()})
+
+	if !errors.Is(err, librarydoor.ErrDBTransient) {
+		t.Errorf("NamesOf = %v, %v, want ErrDBTransient", got, err)
+	}
 }
 
 type nothingStore struct{ *fakeStore }

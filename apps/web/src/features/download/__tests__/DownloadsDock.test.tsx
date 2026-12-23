@@ -14,6 +14,7 @@ import {
   acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
   replaceFailedFrameFactory,
+  runningDownloadFactory,
   trackStatusFactory,
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
@@ -50,13 +51,17 @@ function serverStream() {
       controllers.push(controller);
     },
   });
-  async function send(frame: WireFrame): Promise<void> {
+  async function say(text: string): Promise<void> {
     await act(async () => {
-      controllers[0]?.enqueue(new TextEncoder().encode(sseText(frame)));
+      controllers[0]?.enqueue(new TextEncoder().encode(text));
       await flushPromises();
     });
   }
-  return { reply: new Response(body, { status: OK }), send };
+  return {
+    reply: new Response(body, { status: OK }),
+    say,
+    send: (frame: WireFrame) => say(sseText(frame)),
+  };
 }
 
 function overHttp(replies: readonly ScriptedReply[]) {
@@ -96,6 +101,7 @@ describe('watching the downloads on the screen', () => {
       });
       const { ports, requests } = overHttp([
         stream.reply,
+        jsonReply(OK, { items: [], has_more: false }),
         jsonReply(OK, failed),
         acceptedReply(),
         jsonReply(OK, trackStatusFactory.build()),
@@ -134,6 +140,7 @@ describe('watching the downloads on the screen', () => {
 
       expect(requests.map(({ method, url }) => `${method ?? ''} ${url}`)).toEqual([
         'GET https://altune.test/v1/events',
+        'GET https://altune.test/v1/downloads',
         'GET https://altune.test/v1/tracks/track-1/status',
         'POST https://altune.test/v1/tracks/track-1/retry',
         'GET https://altune.test/v1/tracks/track-1/status',
@@ -146,6 +153,20 @@ describe('watching the downloads on the screen', () => {
         { type: 'acquire_finished', payload: { failed: false, playable: true } },
       ]);
     });
+  });
+
+  it('shows a song that was already downloading, with its title, right after a reload', async () => {
+    const stream = serverStream();
+    const running = { items: [runningDownloadFactory.build()], has_more: false };
+    const { ports } = overHttp([stream.reply, jsonReply(OK, running)]);
+    renderDock(ports, 'card');
+    await act(flushPromises);
+
+    await stream.say(':ok\n\n');
+
+    const card = screen.getByRole('region', { name: FIRST_LIGHT_HEADING });
+    expect(within(card).getByText('First Light · Ada Artist')).toBeVisible();
+    expect(within(card).getByText('Downloading…')).toBeVisible();
   });
 
   function startedTrack(n: number): WireFrame {

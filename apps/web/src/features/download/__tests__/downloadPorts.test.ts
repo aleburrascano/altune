@@ -1,4 +1,5 @@
 import { createHttpAcquisitionPort, createHttpStreamOpener } from '@features/download';
+import type { ListedTrack } from '@features/download/core/lifecycle';
 import type { AcquisitionPort, StreamOpener } from '@features/download/ports/downloadPorts';
 import type { ApiClient } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
@@ -7,7 +8,7 @@ import type { Scheduler } from '@shared/lifetime';
 import { startLifetime } from '@shared/lifetime';
 import type { FakeAcquisition } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeOpener, fakeScheduler, MISSING_TRACK } from '@testing/downloadFakes';
-import { problemFactory, trackStatusFactory } from '@testing/factories';
+import { problemFactory, runningDownloadFactory, trackStatusFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import {
   acceptedReply,
@@ -177,6 +178,13 @@ interface AcquisitionSubject {
   readonly reportsFailed: () => AcquisitionPort;
   readonly knowsNoTrack: () => AcquisitionPort;
   readonly breaks: () => AcquisitionPort;
+  readonly runsOne: () => AcquisitionPort;
+}
+
+function fakeRunning(track: ListedTrack): AcquisitionPort {
+  const fake = fakeAcquisition();
+  fake.lists.push([track]);
+  return fake.port;
 }
 
 function fakeReporting(report: FakeAcquisition['reports'][number]): AcquisitionPort {
@@ -211,6 +219,12 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
     reportsFailed: () => fakeReporting({ status: 'failed', reason: 'storage_failed', facts: null }),
     knowsNoTrack: () => fakeReporting(MISSING_TRACK),
     breaks: () => fakeReporting(new Error('status down')),
+    runsOne: () =>
+      fakeRunning({
+        trackId: 'track-1',
+        phase: 'downloading',
+        names: { title: 'First Light', artist: 'Ada Artist' },
+      }),
   },
   {
     name: 'createHttpAcquisitionPort',
@@ -219,6 +233,8 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
     reportsFailed: () => httpAcquisition(jsonReply(OK, FAILED_STATUS)),
     knowsNoTrack: () => httpAcquisition(problemReply(NOT_FOUND, 'catalog.track_not_found')),
     breaks: () => httpAcquisition(problemReply(SERVER_ERROR, 'internal')),
+    runsOne: () =>
+      httpAcquisition(jsonReply(OK, { items: [runningDownloadFactory.build()], has_more: false })),
   },
 ];
 
@@ -245,6 +261,16 @@ describe.each(ACQUISITIONS)('an acquisition port: $name', (subject) => {
     expect(await subject.knowsNoTrack().status('track-1', () => false)).toEqual({
       status: 'missing',
     });
+  });
+
+  it('lists the songs that run, each with its names and its step', async () => {
+    expect(await subject.runsOne().running()).toEqual([
+      {
+        trackId: 'track-1',
+        phase: 'downloading',
+        names: { title: 'First Light', artist: 'Ada Artist' },
+      },
+    ]);
   });
 
   it('rejects when the status cannot be read', async () => {

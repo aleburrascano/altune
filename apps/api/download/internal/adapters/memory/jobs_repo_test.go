@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/ids"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -17,6 +18,33 @@ const lease = time.Minute
 func newQueue() (*memory.Queue, *clocktest.Manual) {
 	c := clocktest.NewManual(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	return memory.NewQueueOfAnyTrack(nil, c.Now), c
+}
+
+func TestRunningJobs_SongsQueuedAtTheSameMomentComeInTheOrderOfTheirIds(t *testing.T) {
+	c := clocktest.NewManual(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	ledger, userID := memory.NewLedger(), ids.NewUserId(ids.Real())
+	queue := memory.NewQueue(nil, c.Now)
+	queue.ReadStatusesFrom(ledger)
+	var want []string
+	for range 20 {
+		id := ids.NewTrackId()
+		ledger.Seed(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: id, UserId: userID, Status: core.TrackPending}})
+		queue.AddTrack(id)
+		enqueueNow(t, queue, id)
+		want = append(want, id.UUID().String())
+	}
+	slices.Sort(want)
+
+	found, err := memory.NewRunningJobs(func() []*memory.Queue { return []*memory.Queue{queue} }).FindRunning(t.Context(), userID, 20)
+	requireNoError(t, err)
+
+	var got []string
+	for _, job := range found {
+		got = append(got, job.TrackID.UUID().String())
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("FindRunning = %v, want %v", got, want)
+	}
 }
 
 func enqueueNow(t *testing.T, q *memory.Queue, trackID ids.TrackId) {

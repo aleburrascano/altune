@@ -219,6 +219,13 @@ export const trackStatusFactory = Factory.define<Schemas['TrackStatusResponse']>
   },
 }));
 
+export const runningDownloadFactory = Factory.define<Schemas['RunningDownloadResponse']>(() => ({
+  track_id: 'track-1',
+  title: 'First Light',
+  artist: 'Ada Artist',
+  stage: 'download',
+}));
+
 export const acquisitionStartedFrameFactory = Factory.define<
   Schemas['TrackAcquisitionStartedFrame']
 >(() => ({

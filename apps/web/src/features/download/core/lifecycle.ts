@@ -65,7 +65,20 @@ interface RefusedEvent extends About<'retryRefused'> {
   readonly refusal: RowRefusal;
 }
 
+export interface ListedTrack {
+  readonly trackId: string;
+  readonly phase: InFlightPhase;
+  readonly names: TrackNames;
+}
+
+interface ListedEvent {
+  readonly type: 'listed';
+  readonly tracks: readonly ListedTrack[];
+  readonly shownWhenAsked: LifecycleState;
+}
+
 export type LifecycleEvent =
+  | ListedEvent
   | StartedEvent
   | ProgressedEvent
   | FailedEvent
@@ -201,6 +214,39 @@ function progressed(state: LifecycleState, event: ProgressedEvent): LifecycleSte
   return step(withRow(state, trackId, next));
 }
 
+function listedRow(
+  state: LifecycleState,
+  { trackId, phase, names }: ListedTrack,
+  shownWhenAsked: LifecycleState,
+): Row | null {
+  const row = rowOf(state, trackId);
+  if (row === undefined) return state.has(trackId) ? null : { ...names, phase, hasAudio: false };
+  const ownNames = { title: row.title ?? names.title, artist: row.artist ?? names.artist };
+  if (row.phase === 'failed')
+    return shownWhenAsked.get(trackId) === row
+      ? { ...ownNames, phase, hasAudio: hasAudio(row) }
+      : null;
+  if (!isRunningRow(row)) return null;
+  const next: Row = {
+    ...ownNames,
+    phase: isBehind(row, phase) ? row.phase : phase,
+    hasAudio: row.hasAudio,
+  };
+  const isSame = next.phase === row.phase && next.title === row.title && next.artist === row.artist;
+  return isSame ? null : next;
+}
+
+function listed(
+  state: LifecycleState,
+  { tracks, shownWhenAsked }: ListedEvent,
+): LifecycleStep | null {
+  const next = tracks.reduce((before, track) => {
+    const row = listedRow(before, track, shownWhenAsked);
+    return row === null ? before : withRow(before, track.trackId, row);
+  }, state);
+  return next === state ? null : step(next);
+}
+
 function oldestOver(
   limit: number,
   others: readonly string[],
@@ -316,6 +362,8 @@ function refused(state: LifecycleState, event: RefusedEvent): LifecycleStep | nu
 
 export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): LifecycleStep | null {
   switch (event.type) {
+    case 'listed':
+      return listed(state, event);
     case 'started':
       return started(state, event);
     case 'progressed':

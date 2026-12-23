@@ -1,4 +1,8 @@
-import type { LifecycleEvent } from '@features/download/core/lifecycle';
+import type {
+  LifecycleEvent,
+  LifecycleState,
+  ListedTrack,
+} from '@features/download/core/lifecycle';
 import { rowOf } from '@features/download/core/lifecycle';
 import { shownPhase } from '@features/download/core/shownDownloads';
 import { changesLibrary } from '@features/download/core/signals';
@@ -24,19 +28,22 @@ interface TrackChangesDeps {
   readonly reporter: AcquisitionReporter;
   readonly askFirst: (question: StatusQuestion) => void;
   readonly refreshLibrary: () => void;
+  readonly onDeleted: (trackId: string) => void;
   readonly log: DownloadLog;
 }
 
 interface TrackChanges {
+  readonly listed: (tracks: readonly ListedTrack[], shownWhenAsked: LifecycleState) => void;
   readonly live: (event: LifecycleEvent) => void;
   readonly checked: (trackId: string, report: TrackStatusReport) => void;
 }
 
 export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
-  const { store, reporter, askFirst, refreshLibrary, log } = deps;
+  const { store, reporter, askFirst, refreshLibrary, onDeleted, log } = deps;
 
   function apply(event: LifecycleEvent, source: StateSource): boolean {
     if (changesLibrary(event)) refreshLibrary();
+    if (event.type === 'deleted') onDeleted(event.trackId);
     const expected = reportedPhase(event);
     if (expected === null || !('trackId' in event)) return store.send(event);
     const reportShown = reporter.stateChanged(event.trackId, source);
@@ -70,6 +77,11 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
   }
 
   return {
+    listed: (tracks, shownWhenAsked) => {
+      if (!store.send({ type: 'listed', tracks, shownWhenAsked })) return;
+      for (const { trackId } of tracks)
+        if (rowOf(store.getState(), trackId) !== undefined) reporter.barNamed(trackId);
+    },
     live: (event) => {
       if (!apply(event, 'sse')) return;
       reportName(event);

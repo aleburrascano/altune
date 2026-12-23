@@ -58,6 +58,15 @@ func (l *jobLog) update(key jobKey, fn func(*core.JobRecord)) {
 	l.mu.Unlock()
 }
 
+func (l *jobLog) stageOf(key jobKey) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if j := l.jobs[key]; j != nil {
+		return j.Stage
+	}
+	return ""
+}
+
 func (l *jobLog) countCompletion(state core.JobState) {
 	switch state {
 	case core.JobSucceeded:

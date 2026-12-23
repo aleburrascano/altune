@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -34,6 +35,14 @@ func NewDatabase(now clock.Func) *Database {
 }
 
 func (db *Database) UnqueuedTracks() ports.UnqueuedTrackFinder { return holdsNoTracks{} }
+
+func (db *Database) RunningJobs() ports.RunningJobFinder { return NewRunningJobs(db.openQueues) }
+
+func (db *Database) openQueues() []*Queue {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	return slices.Clone(db.queues)
+}
 
 func (db *Database) Rejections() ports.RejectionStore { return db.rejections }
 

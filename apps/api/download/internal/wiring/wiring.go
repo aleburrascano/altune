@@ -466,7 +466,13 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	}
 	m.downloads = scheduler
 	m.requeue = jobs.RequeueUnqueuedTracks(m.unqueued, scheduler, d.Now)
+	running, err := jobs.NewRunningDownloads(d.Database.RunningJobs(), d.Library, scheduler)
+	if err != nil {
+		scheduler.Shutdown(ctx)
+		return nil, fmt.Errorf("build the list of running downloads: %w", err)
+	}
 	m.routes = handler.NewRoutes(
+		handler.NewRunningDownloadsHandler(running),
 		handler.NewRetryHandler(ledger, scheduler, jobs.NewRetryAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		handler.NewReacquireHandler(ledger, scheduler, jobs.NewReacquireAdmission(d.Database.Cooldowns(), d.NewTimeout)),
 		d.Now,
