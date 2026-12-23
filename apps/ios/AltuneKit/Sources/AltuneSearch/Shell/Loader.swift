@@ -136,13 +136,21 @@ extension Loader where Value == LibraryTrackPage {
         let detail = access.detail
         return Loader(
             access.setup, report: ReadReport(filter.refreshWork, about: filter.subject),
-            fetch: Fetch(
-                { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
-                    try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))
-                }, hasNextPage: \.hasMore, next: { shown async throws(RequestFailure) in
-                    guard let next = shown.nextPage else { return nil }
-                    return shown.adding(try await detail.libraryTracks(filter, next))
-                }))
+            fetch: pages(of: filter, from: detail))
+    }
+
+    private static func pages(
+        of filter: LibraryFilter, from detail: any DetailServer
+    ) -> Fetch<LibraryTrackPage> {
+        Fetch(
+            { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
+                try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))
+            },
+            hasNextPage: \.hasMore,
+            next: { shown async throws(RequestFailure) in
+                guard let next = shown.nextPage else { return nil }
+                return shown.adding(try await detail.libraryTracks(filter, next))
+            })
     }
 
     public var view: LibraryTracksView {
