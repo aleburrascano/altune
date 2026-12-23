@@ -80,7 +80,17 @@ export interface CaseState {
 
 type SameEvent = Extract<
   LifecycleEvent,
-  { type: 'completed' | 'replaceFailed' | 'deleted' | 'retrySent' | 'retried' | 'signedOut' }
+  {
+    type:
+      | 'completed'
+      | 'replaceFailed'
+      | 'deleted'
+      | 'dismissed'
+      | 'failedCleared'
+      | 'retrySent'
+      | 'retried'
+      | 'signedOut';
+  }
 >;
 
 export type CaseEvent =
@@ -186,6 +196,8 @@ function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
     case 'completed':
     case 'replaceFailed':
     case 'deleted':
+    case 'dismissed':
+    case 'failedCleared':
     case 'retrySent':
     case 'retried':
     case 'signedOut':
@@ -239,6 +251,8 @@ export function caseEventOf(event: LifecycleEvent): CaseEvent {
     case 'completed':
     case 'replaceFailed':
     case 'deleted':
+    case 'dismissed':
+    case 'failedCleared':
     case 'retrySent':
     case 'retried':
     case 'signedOut':
@@ -303,7 +317,7 @@ function metaOf(value: unknown, at: string): TrackNames {
 export function eventOf(value: unknown, at: string): CaseEvent {
   const fields = exactly(value, at, ...EVENT_SHAPES);
   const type = textOf(fields.type, `${at}.type`);
-  if (type === 'signedOut') return { type };
+  if (type === 'signedOut' || type === 'failedCleared') return { type };
   const trackId = textOf(fields.trackId, `${at}.trackId`);
   switch (type) {
     case 'started':
@@ -321,6 +335,7 @@ export function eventOf(value: unknown, at: string): CaseEvent {
     case 'failed':
     case 'replaceFailed':
     case 'deleted':
+    case 'dismissed':
     case 'retrySent':
     case 'retried':
     case 'retryRefused':

@@ -25,6 +25,7 @@ export type IconName =
   | 'cloudDownload'
   | 'delete'
   | 'discover'
+  | 'dismiss'
   | 'download'
   | 'erase'
   | 'errorCircle'
@@ -145,6 +146,10 @@ export const ICON_SHAPES: Readonly<Record<IconName, readonly IconShape[]>> = {
         d: 'm16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z',
       },
     },
+  ],
+  dismiss: [
+    { tag: 'path', attrs: { d: 'M18 6 6 18' } },
+    { tag: 'path', attrs: { d: 'm6 6 12 12' } },
   ],
   download: [
     { tag: 'circle', attrs: { cx: '12', cy: '12', r: '10' } },

@@ -125,6 +125,8 @@ struct EventShape: Decodable {
         case "retrySent": return .retrySent(trackID: id)
         case "retried": return .retried(trackID: id)
         case "retryRefused": return .retryRefused(trackID: id)
+        case "dismissed": return .dismissed(trackID: id)
+        case "failedCleared": return .failedCleared
         case "timer": return .timer(trackID: id, kind: timer == "dwell" ? .dwell : .hold)
         case "signedOut": return .signedOut
         default: preconditionFailure("unknown event type \(type) in a shared case")
@@ -170,6 +172,9 @@ struct LifecycleCase: Decodable {
         let statusCount: Int?
         let statusesInclude: [String: String]?
         let statusesAbsent: [String]?
+        let entryCount: Int?
+        let entriesInclude: [String: String]?
+        let entriesAbsent: [String]?
     }
 
     let name: String

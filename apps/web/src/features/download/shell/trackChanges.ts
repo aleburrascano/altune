@@ -38,7 +38,7 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
   function apply(event: LifecycleEvent, source: StateSource): boolean {
     if (changesLibrary(event)) refreshLibrary();
     const expected = reportedPhase(event);
-    if (expected === null || event.type === 'signedOut') return store.send(event);
+    if (expected === null || !('trackId' in event)) return store.send(event);
     const reportShown = reporter.stateChanged(event.trackId, source);
     if (!store.send(event)) return false;
     const row = rowOf(store.getState(), event.trackId);

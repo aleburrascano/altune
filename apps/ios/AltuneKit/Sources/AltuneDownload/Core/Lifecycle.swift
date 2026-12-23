@@ -45,6 +45,8 @@ public enum LifecycleEvent: Equatable, Sendable {
     case retrySent(trackID: String)
     case retried(trackID: String)
     case retryRefused(trackID: String)
+    case dismissed(trackID: String)
+    case failedCleared
     case timer(trackID: String, kind: TimerKind)
     case signedOut
 }
@@ -91,6 +93,8 @@ public struct LifecycleState: Sendable, Equatable {
         entries.values.contains { !$0.phase.isSettled }
     }
 
+    public var canClearFailed: Bool { false }
+
     fileprivate mutating func setEntry(_ entry: DownloadEntry?, for trackID: String) {
         if entry == nil {
             entryOrder.removeAll { $0 == trackID }
@@ -135,6 +139,8 @@ public enum Lifecycle {
             return deleted(state, trackID)
         case .retrySent, .retried, .retryRefused:
             return retry(state, event)
+        case .dismissed, .failedCleared:
+            return nil
         case .timer(let trackID, let kind):
             return timer(state, trackID, kind)
         case .signedOut:

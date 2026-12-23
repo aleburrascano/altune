@@ -32,6 +32,10 @@ interface DownloadBarSummaryLabelArgs {
   readonly phase: string;
 }
 
+interface DownloadDismissLabelArgs {
+  readonly title: string;
+}
+
 interface DownloadRetryFailedArgs {
   readonly reason: string;
 }
@@ -916,6 +920,12 @@ export const strings = {
         action: 'See all',
       },
     },
+    dismiss: {
+      label: (a: DownloadDismissLabelArgs) => `Dismiss ${a.title}`,
+      untitled: {
+        label: 'Dismiss this song',
+      },
+    },
     entry: {
       untitled: {
         title: 'Song',
@@ -948,6 +958,9 @@ export const strings = {
       },
     },
     list: {
+      clearFailed: {
+        action: 'Clear failed',
+      },
       close: {
         action: 'Close',
       },

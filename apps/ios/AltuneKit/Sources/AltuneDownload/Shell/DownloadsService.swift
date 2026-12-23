@@ -108,6 +108,14 @@ public final class DownloadsService {
         return outcome
     }
 
+    public func dismiss(trackID: String) {
+        store.send(.dismissed(trackID: trackID))
+    }
+
+    public func clearFailed() {
+        store.send(.failedCleared)
+    }
+
     @discardableResult
     public func check(trackID: String) async -> StatusOutcome {
         let acquisition = deps.acquisition

@@ -75,7 +75,9 @@ export type LifecycleEvent =
   | About<'deleted'>
   | About<'retrySent'>
   | About<'retried'>
+  | About<'dismissed'>
   | About<'timer'>
+  | { readonly type: 'failedCleared' }
   | { readonly type: 'signedOut' };
 
 export type TimerCommand =
@@ -306,6 +308,9 @@ export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): Lif
       return retried(state, event.trackId);
     case 'retryRefused':
       return refused(state, event);
+    case 'dismissed':
+    case 'failedCleared':
+      return null;
     case 'timer':
       return timeUp(state, event.trackId);
     case 'signedOut':

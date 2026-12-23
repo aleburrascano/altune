@@ -4,6 +4,7 @@ extension Strings {
 
 extension Strings.Download {
     public enum Bar {}
+    public enum Dismiss {}
     public enum Entry {}
     public enum List {}
     public enum Phase {}
@@ -70,6 +71,17 @@ extension Strings.Download.Bar.Unnamed {
     public static let title = "Downloading \"song\""
 }
 
+extension Strings.Download.Dismiss {
+    public enum Untitled {}
+    public static func label(title: String) -> String {
+        "Dismiss \(title)"
+    }
+}
+
+extension Strings.Download.Dismiss.Untitled {
+    public static let label = "Dismiss this song"
+}
+
 extension Strings.Download.Entry {
     public enum Untitled {}
 }
@@ -79,10 +91,15 @@ extension Strings.Download.Entry.Untitled {
 }
 
 extension Strings.Download.List {
+    public enum ClearFailed {}
     public enum Close {}
     public enum Idle {}
     public enum Running {}
     public static let title = "Downloads"
+}
+
+extension Strings.Download.List.ClearFailed {
+    public static let action = "Clear failed"
 }
 
 extension Strings.Download.List.Close {
