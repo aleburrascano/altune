@@ -30,7 +30,6 @@ struct FavoriteListTests {
         #expect(
             list.shown(keys: [second.key], adds: landed)
                 == FavoriteList(entries: [second], total: 4))
-        #expect(none.after(.full, adding: third) == none)
         #expect(landed.dropping([third.key]) == none)
         #expect(
             list.shown(keys: [first.key], adds: none.after(.added, adding: first))

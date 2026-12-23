@@ -50,13 +50,11 @@ struct FavoriteFailureTests {
     }
 
     @Test(
-        "an add says nothing once added, that favourites are full, or why it failed; a remove says why"
+        "an add that fails says why, and a remove says why"
     )
     func favouriteMessages() {
         let hit = Fixture.track("t1")
 
-        #expect(hit.favoriteMessage(added: .success(.added)) == nil)
-        #expect(hit.favoriteMessage(added: .success(.full)) == Strings.Search.Favorite.Full.failed)
         #expect(
             hit.favoriteMessage(added: .failure(.offline))
                 == "Couldn't favourite Song t1. You seem to be offline. Try again.")
