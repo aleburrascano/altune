@@ -6,6 +6,7 @@ import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
+  RunningTracks,
   StreamOpener,
   StreamRequest,
 } from '@features/download/ports/downloadPorts';
@@ -188,13 +189,19 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
   };
 }
 
-const NOTHING_RUNNING: readonly ListedTrack[] = [];
+type RunningGiven = readonly ListedTrack[] | RunningTracks;
+
+const NOTHING_RUNNING: RunningTracks = { tracks: [], hasMore: false, total: 0 };
+
+function runningTracks(given: RunningGiven): RunningTracks {
+  return 'tracks' in given ? given : { tracks: given, hasMore: false, total: given.length };
+}
 
 export const MISSING_TRACK: TrackStatusReport = { status: 'missing' };
 
 export type RetryAnswer = RetryOutcome | Promise<RetryOutcome> | Error;
 type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
-type RunningAnswer = readonly ListedTrack[] | Promise<readonly ListedTrack[]> | Error;
+type RunningAnswer = RunningGiven | Promise<RunningGiven> | Error;
 
 export interface FakeAcquisition {
   readonly lists: RunningAnswer[];
@@ -230,12 +237,11 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
         if (report instanceof Error) return Promise.reject(report);
         return Promise.resolve(report ?? { status: 'unknown' });
       },
-      running: () => {
+      running: async () => {
         listsAsked += 1;
-        const list = lists.shift();
-        return list instanceof Error
-          ? Promise.reject(list)
-          : Promise.resolve(list ?? NOTHING_RUNNING);
+        const list = await (lists.shift() ?? NOTHING_RUNNING);
+        if (list instanceof Error) throw list;
+        return runningTracks(list);
       },
     },
   };

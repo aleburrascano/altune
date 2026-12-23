@@ -19,6 +19,7 @@ export interface DownloadsStore {
   readonly subscribe: (listener: () => void) => () => void;
   readonly send: (event: LifecycleEvent) => boolean;
   readonly setCutOff: (isCutOff: boolean) => void;
+  readonly setHasMore: (hasMore: boolean) => void;
   readonly signOut: () => void;
 }
 
@@ -31,6 +32,7 @@ interface DownloadsStoreDeps {
 export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps): DownloadsStore {
   let state = EMPTY_LIFECYCLE;
   let isCutOff = false;
+  let hasMore = false;
   let shown = shownState([], isCutOff, now());
   const listeners = createListeners(log);
   const life = startLifetime(scheduler);
@@ -42,7 +44,7 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
   });
 
   function publish(items: readonly ShownDownload[]): void {
-    shown = shownState(items, isCutOff, now());
+    shown = shownState(items, isCutOff, now(), hasMore);
     countdown.follow(shown);
     listeners.tellAll();
   }
@@ -84,15 +86,23 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
     publish(shown.items);
   }
 
+  function setHasMore(next: boolean): void {
+    if (next === hasMore) return;
+    hasMore = next;
+    publish(shown.items);
+  }
+
   return {
     getState: () => state,
     getShown: () => shown,
     subscribe: listeners.subscribe,
     send,
     setCutOff,
+    setHasMore,
     signOut: () => {
       listeners.whileSigningOut(() => {
         isCutOff = false;
+        hasMore = false;
         send({ type: 'signedOut' });
       });
     },

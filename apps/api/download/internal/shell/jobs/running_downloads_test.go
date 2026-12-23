@@ -16,8 +16,8 @@ type runningJobs struct {
 	err   error
 }
 
-func (r runningJobs) FindRunning(context.Context, ids.UserId, int) ([]core.RunningJob, error) {
-	return r.found, r.err
+func (r runningJobs) FindRunning(context.Context, ids.UserId, int) (found []core.RunningJob, total int, err error) {
+	return r.found, len(r.found), r.err
 }
 
 type noStages struct{}

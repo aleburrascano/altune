@@ -175,15 +175,34 @@ describe('asking the server which songs run', () => {
 
     expect(wire.requests[0]).toMatchObject({ url: `${ORIGIN}/v1/downloads`, method: 'GET' });
     const names = { title: 'First Light', artist: 'Ada Artist' };
-    expect(found).toEqual([
+    expect(found.tracks).toEqual([
       { trackId: 'track-1', phase: 'downloading', names },
       { trackId: 'track-2', phase: 'finding', names: { ...names, title: 'Second Wind' } },
       { trackId: 'track-3', phase: 'finding', names },
     ]);
   });
 
-  it('rejects an answer that is not a list, instead of calling it empty', async () => {
-    const wire = scriptedFetch([jsonReply(OK, { has_more: false })]);
+  it.each([true, false])('says whether the server runs more than it lists: %s', async (hasMore) => {
+    const wire = scriptedFetch([jsonReply(OK, { items: [], has_more: hasMore, total: 7 })]);
+
+    expect(await portOver(wire.fetch).running()).toEqual({ tracks: [], hasMore, total: 7 });
+  });
+
+  it('reads the list of a server that does not send the total yet', async () => {
+    const wire = scriptedFetch([jsonReply(OK, { items: [], has_more: true })]);
+
+    expect(await portOver(wire.fetch).running()).toEqual({
+      tracks: [],
+      hasMore: true,
+      total: null,
+    });
+  });
+
+  it.each([
+    ['is not a list', { has_more: false }],
+    ['does not say whether there are more', { items: [] }],
+  ])('rejects an answer that %s, instead of guessing', async (_what, body) => {
+    const wire = scriptedFetch([jsonReply(OK, body)]);
 
     await expect(portOver(wire.fetch).running()).rejects.toBeInstanceOf(ContractError);
   });

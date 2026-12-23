@@ -39,6 +39,7 @@ export type ShownDownload = ShownProgress | ShownFailed;
 export interface DownloadsState {
   readonly items: readonly ShownDownload[];
   readonly interrupted: boolean;
+  readonly hasMore: boolean;
   readonly now: number;
 }
 
@@ -72,12 +73,23 @@ export function shownDownloads(state: LifecycleState): readonly ShownDownload[] 
   return rowsOf(state).map(([trackId, row]) => shownDownload(trackId, row));
 }
 
+export function runningCount(state: LifecycleState): number {
+  return rowsOf(state).filter(([, { phase }]) => isRunning(phase)).length;
+}
+
 export function shownState(
   items: readonly ShownDownload[],
   isCutOff: boolean,
   now: number,
+  hasMore = false,
 ): DownloadsState {
-  return { items, interrupted: isCutOff && items.some((item) => isRunning(item.phase)), now };
+  const isAnyRunning = items.some((item) => isRunning(item.phase));
+  return {
+    items,
+    interrupted: isCutOff && isAnyRunning,
+    hasMore: hasMore && isAnyRunning,
+    now,
+  };
 }
 
 export function refusalsOf(items: readonly ShownDownload[]): readonly RowRefusal[] {

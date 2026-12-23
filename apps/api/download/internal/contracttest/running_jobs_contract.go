@@ -23,7 +23,7 @@ const (
 
 func findRunning(t *testing.T, r RunningJobsUnderTest, userID ids.UserId, limit int) []core.RunningJob {
 	t.Helper()
-	found, err := r.FindRunning(context.Background(), userID, limit)
+	found, _, err := r.FindRunning(context.Background(), userID, limit)
 	if err != nil {
 		t.Fatalf("FindRunning: %v", err)
 	}
@@ -123,8 +123,20 @@ func contractTheRunningJobsAreBoundedByTheLimit(t *testing.T, r RunningJobsUnder
 		enqueued(t, r, userID)
 	}
 
-	if found := findRunning(t, r, userID, 2); len(found) != 2 {
-		t.Errorf("FindRunning with limit 2 = %d jobs, want 2", len(found))
+	enqueued(t, r, contractIDs.NewUserId())
+
+	found, total, err := r.FindRunning(context.Background(), userID, 2)
+
+	if err != nil || len(found) != 2 || total != 3 {
+		t.Errorf("FindRunning with limit 2 = %d jobs of %d, %v, want 2 of this person's 3", len(found), total, err)
+	}
+}
+
+func contractAPersonWithoutJobsHasNoneInTotal(t *testing.T, r RunningJobsUnderTest) {
+	found, total, err := r.FindRunning(context.Background(), contractIDs.NewUserId(), plentyOfRunning)
+
+	if err != nil || len(found) != 0 || total != 0 {
+		t.Errorf("FindRunning = %d jobs of %d, %v, want none", len(found), total, err)
 	}
 }
 
@@ -138,7 +150,8 @@ var runningCases = []struct {
 	{"a track that ended is not found, even before its job is settled", contractATrackThatEndedIsNotFoundEvenBeforeItsJobIsSettled},
 	{"a requested replacement is found until it is settled", contractARequestedReplacementIsFoundUntilItIsSettled},
 	{"a quiet upgrade is not found", contractAQuietUpgradeIsNotFound},
-	{"the running jobs are bounded by the limit", contractTheRunningJobsAreBoundedByTheLimit},
+	{"the running jobs are bounded by the limit, and their total is not", contractTheRunningJobsAreBoundedByTheLimit},
+	{"a person without jobs has none in total", contractAPersonWithoutJobsHasNoneInTotal},
 }
 
 func RunningJobsContract(t *testing.T, newFinder func(t *testing.T) RunningJobsUnderTest) {

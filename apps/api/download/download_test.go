@@ -1231,6 +1231,7 @@ func (j *journey) queueFor(t *testing.T, user ids.UserId, title string) ids.Trac
 type listedDownloads struct {
 	Items   []map[string]string `json:"items"`
 	HasMore bool                `json:"has_more"`
+	Total   int                 `json:"total"`
 }
 
 func (j *journey) listedFor(t *testing.T, user ids.UserId) listedDownloads {
@@ -1259,7 +1260,7 @@ func TestRunningDownloads_ASongBeingFetchedHasItsStageAndAQueuedOneHasNone(t *te
 		want := listedDownloads{Items: []map[string]string{
 			{"track_id": fetched.UUID().String(), "title": "First Light", "artist": "Ada Artist", "stage": "update_track"},
 			{"track_id": queued.UUID().String(), "title": "Second Light", "artist": "Ada Artist"},
-		}}
+		}, Total: 2}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("GET /downloads = %+v, want %+v", got, want)
 		}
@@ -1290,7 +1291,7 @@ func TestRunningDownloads_AFinishedSongLeavesAnEmptyList(t *testing.T) {
 		id := j.queueFor(t, j.user, "First Light")
 		j.awaitReady(t, id, "the song to finish")
 
-		if got := j.listedFor(t, j.user); got.Items == nil || len(got.Items) != 0 || got.HasMore {
+		if got := j.listedFor(t, j.user); got.Items == nil || len(got.Items) != 0 || got.HasMore || got.Total != 0 {
 			t.Errorf("GET /downloads = %+v, want an empty list", got)
 		}
 	})
@@ -1315,8 +1316,8 @@ func TestRunningDownloads_AnAlbumOf250SongsIsWholeAndTheListEndsAt500(t *testing
 
 				got := h.listedFor(t, h.user)
 
-				if len(got.Items) != c.listed || got.HasMore != c.hasMore || got.Items[0]["title"] != "First Light" {
-					t.Errorf("GET /downloads = %d songs, more = %v, want %d with the running one first and more = %v", len(got.Items), got.HasMore, c.listed, c.hasMore)
+				if len(got.Items) != c.listed || got.HasMore != c.hasMore || got.Total != c.songs || got.Items[0]["title"] != "First Light" {
+					t.Errorf("GET /downloads = %d songs of %d, more = %v, want %d of %d with the running one first and more = %v", len(got.Items), got.Total, got.HasMore, c.listed, c.songs, c.hasMore)
 				}
 			})
 		})

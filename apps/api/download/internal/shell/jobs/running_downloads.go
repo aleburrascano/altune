@@ -34,11 +34,10 @@ func NewRunningDownloads(jobs ports.RunningJobFinder, names ports.TrackNames, st
 }
 
 func (r *RunningDownloads) List(ctx context.Context, userID ids.UserId) (core.RunningDownloads, error) {
-	found, err := r.jobs.FindRunning(ctx, userID, core.RunningDownloadsLimit+1)
+	listed, total, err := r.jobs.FindRunning(ctx, userID, core.RunningDownloadsLimit)
 	if err != nil {
 		return core.RunningDownloads{}, fmt.Errorf("find the running jobs: %w", err)
 	}
-	listed := found[:min(len(found), core.RunningDownloadsLimit)]
 	trackIDs := make([]ids.TrackId, len(listed))
 	for i, job := range listed {
 		trackIDs[i] = job.TrackID
@@ -47,7 +46,7 @@ func (r *RunningDownloads) List(ctx context.Context, userID ids.UserId) (core.Ru
 	if err != nil {
 		return core.RunningDownloads{}, fmt.Errorf("read the names of the running songs: %w", err)
 	}
-	running := core.RunningDownloads{HasMore: len(found) > len(listed)}
+	running := core.RunningDownloads{HasMore: total > len(listed), Total: total}
 	for _, job := range listed {
 		if name, known := names[job.TrackID]; known {
 			running.Items = append(running.Items, core.RunningDownload{

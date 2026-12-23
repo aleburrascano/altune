@@ -23,4 +23,5 @@ type RunningDownload struct {
 type RunningDownloads struct {
 	Items   []RunningDownload
 	HasMore bool
+	Total   int
 }

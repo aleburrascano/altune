@@ -2645,6 +2645,7 @@ export interface components {
     readonly RunningDownloadsResponse: {
       readonly has_more: boolean;
       readonly items: readonly components['schemas']['RunningDownloadResponse'][];
+      readonly total: number;
     };
     readonly SLOStatusText: 'ok' | 'burning' | 'pending-events' | 'not-evaluating' | 'stale';
     readonly SLOTier: 'headline' | 'diagnostic' | 'aspirational';

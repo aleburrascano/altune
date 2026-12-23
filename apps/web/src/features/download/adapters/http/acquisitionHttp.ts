@@ -6,7 +6,15 @@ import type { AcquisitionFacts, TrackStatusReport } from '@features/download/cor
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
-import { fieldsOf, listOf, numberOrNull, route, textOf, textOrNull } from '@shared/apiClient';
+import {
+  fieldsOf,
+  flagOf,
+  listOf,
+  numberOrNull,
+  route,
+  textOf,
+  textOrNull,
+} from '@shared/apiClient';
 import { ApiError, failureKindOf, NetworkFailure } from '@shared/failure';
 
 type KnownStatus = components['schemas']['AcquisitionStatusName'];
@@ -111,7 +119,12 @@ export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig
     },
     running: async () => {
       const body = await client.get(route('/v1/downloads'), {});
-      return listOf(fieldsOf(body, 'downloads').items, 'downloads.items', parseRunning);
+      const fields = fieldsOf(body, 'downloads');
+      return {
+        tracks: listOf(fields.items, 'downloads.items', parseRunning),
+        hasMore: flagOf(fields.has_more, 'downloads.has_more'),
+        total: numberOrNull(fields.total, 'downloads.total'),
+      };
     },
   };
 }

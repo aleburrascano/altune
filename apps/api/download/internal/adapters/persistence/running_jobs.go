@@ -22,7 +22,7 @@ func NewPostgresRunningJobs(pool *pgxpool.Pool) *PostgresRunningJobs {
 }
 
 var findRunningSQL = `
-SELECT j.track_id, j.attempts
+SELECT j.track_id, j.attempts, count(*) OVER ()
 FROM download_jobs j JOIN library_track_acquisition t ON t.id = j.track_id
 WHERE t.user_id = $1
 	AND j.available_at IS NOT NULL
@@ -31,26 +31,24 @@ WHERE t.user_id = $1
 ORDER BY COALESCE(j.lease_until >= now(), false) DESC, j.available_at, j.track_id
 LIMIT $3`
 
-func (r *PostgresRunningJobs) FindRunning(ctx context.Context, userID ids.UserId, limit int) ([]core.RunningJob, error) {
+func (r *PostgresRunningJobs) FindRunning(ctx context.Context, userID ids.UserId, limit int) (found []core.RunningJob, total int, err error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
 	rows, err := r.pool.Query(ctx, findRunningSQL, userID.UUID(), core.StatusWires(music.ClaimableStatuses()), limit)
 	if err != nil {
-		return nil, storeError("find the running jobs of a user", err)
+		return nil, 0, storeError("find the running jobs of a user", err)
 	}
-	found, err := pgx.CollectRows(rows, scanRunningJob)
+	found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.RunningJob, error) {
+		var trackID uuid.UUID
+		var attempts int
+		if err := row.Scan(&trackID, &attempts, &total); err != nil {
+			return core.RunningJob{}, fmt.Errorf("scan running job: %w", err)
+		}
+		return core.RunningJob{TrackID: ids.TrackIdFromUUID(trackID), ClaimNumber: core.ClaimNumber(attempts)}, nil
+	})
 	if err != nil {
-		return nil, storeError("read the running jobs of a user", err)
+		return nil, 0, storeError("read the running jobs of a user", err)
 	}
-	return found, nil
-}
-
-func scanRunningJob(row pgx.CollectableRow) (core.RunningJob, error) {
-	var trackID uuid.UUID
-	var attempts int
-	if err := row.Scan(&trackID, &attempts); err != nil {
-		return core.RunningJob{}, fmt.Errorf("scan running job: %w", err)
-	}
-	return core.RunningJob{TrackID: ids.TrackIdFromUUID(trackID), ClaimNumber: core.ClaimNumber(attempts)}, nil
+	return found, total, nil
 }

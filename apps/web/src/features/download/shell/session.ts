@@ -50,6 +50,9 @@ export function createSession(deps: SessionDeps): Session {
     onDeleted: (trackId) => {
       running.trackDeleted(trackId);
     },
+    onEnding: () => {
+      running.trackEnding();
+    },
   });
   const running = createRunningList({ ...deps, isOver, onListed: changes.listed });
   const checks = createStatusChecks({
