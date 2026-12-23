@@ -16,14 +16,13 @@ import type {
   StateSource,
 } from '@features/download/shell/acquisitionReporter';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
-import type { ReadStatus } from '@features/download/shell/statusRequests';
+import type { StatusQuestion } from '@features/download/shell/statusRequests';
 
 export interface TrackChangesDeps {
   readonly store: DownloadsStore;
   readonly reporter: AcquisitionReporter;
-  readonly status: ReadStatus;
+  readonly askFirst: (question: StatusQuestion) => void;
   readonly log: DownloadLog;
-  readonly isOver: () => boolean;
 }
 
 export interface TrackChanges {
@@ -32,7 +31,7 @@ export interface TrackChanges {
 }
 
 export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
-  const { store, reporter, status, log, isOver } = deps;
+  const { store, reporter, askFirst, log } = deps;
 
   function apply(event: LifecycleEvent, source: StateSource): boolean {
     const expected = reportedPhase(event);
@@ -50,25 +49,28 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
     if (event.names.title !== null) reporter.barNamed(event.trackId);
   }
 
-  async function confirmEnd(event: EndEvent): Promise<void> {
-    const settling = reporter.settling(event.trackId);
-    try {
-      const end = endOf(await status(event.trackId), event);
-      if (isOver()) return;
-      if (end === null) settling.stillRunning();
-      else settling.ended(end);
-    } catch (error) {
-      if (isOver()) return;
-      log.warn(`[download] reading the status of track ${event.trackId} failed`, error);
-      settling.ended(announcedEnd(event));
-    }
+  function confirmEnd(event: EndEvent): void {
+    const { trackId } = event;
+    const settling = reporter.settling(trackId);
+    askFirst({
+      trackId,
+      onAnswer: (report) => {
+        const end = endOf(report, event);
+        if (end === null) settling.stillRunning();
+        else settling.ended(end);
+      },
+      onError: (error) => {
+        log.warn(`[download] reading the status of track ${trackId} failed`, error);
+        settling.ended(announcedEnd(event));
+      },
+    });
   }
 
   return {
     live: (event) => {
       if (!apply(event, 'sse')) return;
       reportName(event);
-      if (isEnd(event)) void confirmEnd(event);
+      if (isEnd(event)) confirmEnd(event);
     },
     checked: (trackId, report) => {
       const event = checkedEvent(trackId, report);

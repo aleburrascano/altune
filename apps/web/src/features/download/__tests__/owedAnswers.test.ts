@@ -1,0 +1,186 @@
+import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
+import {
+  EMPTY_LIFECYCLE,
+  isRunningRow,
+  isUnended,
+  nextLifecycle,
+  rowOf,
+} from '@features/download/core/lifecycle';
+import type { OwedAnswers, OwedEvent } from '@features/download/core/owedAnswers';
+import {
+  EMPTY_OWED,
+  needsRound,
+  nextOwed,
+  nextQuestion,
+} from '@features/download/core/owedAnswers';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+const TRACKS = ['t0', 't1', 't2'];
+const RUNS = 2_000;
+const LONGEST = 80;
+const NO_NAMES = { title: null, artist: null };
+
+const ROW_EVENTS = {
+  started: (trackId) => ({ type: 'started', trackId, names: NO_NAMES }),
+  progressed: (trackId) => ({
+    type: 'progressed',
+    trackId,
+    phase: 'downloading',
+    names: NO_NAMES,
+  }),
+  completed: (trackId) => ({ type: 'completed', trackId }),
+  failed: (trackId) => ({ type: 'failed', trackId, reason: 'unknown' }),
+  deleted: (trackId) => ({ type: 'deleted', trackId }),
+  retrySent: (trackId) => ({ type: 'retrySent', trackId }),
+  retried: (trackId) => ({ type: 'retried', trackId }),
+  retryRefused: (trackId) => ({ type: 'retryRefused', trackId, refusal: 'unknown' }),
+} satisfies Record<string, (trackId: string) => LifecycleEvent>;
+const STREAM_EVENTS = ['eventsLost', 'streamDown', 'streamLive', 'roundDue'] as const;
+
+interface Sent {
+  readonly trackId: string;
+  isFromBeforeGap: boolean;
+}
+
+class World {
+  owed: OwedAnswers = EMPTY_OWED;
+  tracks: LifecycleState = EMPTY_LIFECYCLE;
+  isDown = false;
+  readonly debts = new Set<string>();
+  readonly sent: Sent[] = [];
+
+  private tell(event: OwedEvent): void {
+    this.owed = nextOwed(this.owed, event, this.tracks);
+  }
+
+  row(event: LifecycleEvent): void {
+    this.tracks = nextLifecycle(this.tracks, event)?.state ?? this.tracks;
+    for (const trackId of this.debts) if (!this.isUnended(trackId)) this.debts.delete(trackId);
+    this.tell({ type: 'rowsChanged' });
+  }
+
+  stream(type: (typeof STREAM_EVENTS)[number]): void {
+    if (type === 'eventsLost') {
+      for (const trackId of TRACKS) if (this.isUnended(trackId)) this.debts.add(trackId);
+      this.sent.forEach((question) => {
+        question.isFromBeforeGap = true;
+      });
+    }
+    if (type === 'streamDown') this.isDown = true;
+    if (type === 'streamLive') this.isDown = false;
+    this.tell({ type });
+  }
+
+  ask(): string | null {
+    const question = nextQuestion(this.owed, this.tracks);
+    if (question === null) return null;
+    const { trackId, row } = question;
+    expect(isRunningRow(row)).toBe(true);
+    expect(this.sent.map((sent) => sent.trackId)).not.toContain(trackId);
+    expect(this.debts.has(trackId) || this.isDown).toBe(true);
+    this.sent.push({ trackId, isFromBeforeGap: false });
+    this.tell({ type: 'asked', trackId });
+    return trackId;
+  }
+
+  settle(type: 'answered' | 'errored'): void {
+    const question = this.sent.shift();
+    if (question === undefined) return;
+    if (type === 'answered' && !question.isFromBeforeGap) this.debts.delete(question.trackId);
+    this.tell({ type, trackId: question.trackId });
+  }
+
+  private isUnended(trackId: string): boolean {
+    const row = rowOf(this.tracks, trackId);
+    return row !== undefined && isUnended(row);
+  }
+}
+
+const anyStep = fc.oneof(
+  fc
+    .tuple(fc.constantFrom(...Object.values(ROW_EVENTS)), fc.constantFrom(...TRACKS))
+    .map(([event, trackId]) => (world: World) => {
+      world.row(event(trackId));
+    }),
+  fc.constantFrom(...STREAM_EVENTS).map((type) => (world: World) => {
+    world.stream(type);
+  }),
+  fc.constant((world: World) => {
+    world.ask();
+  }),
+  fc.constantFrom('answered', 'errored').map((type) => (world: World) => {
+    world.settle(type);
+  }),
+);
+
+function worldAfter(steps: readonly ((world: World) => void)[]): World {
+  const world = new World();
+  steps.forEach((step) => {
+    step(world);
+  });
+  return world;
+}
+
+function askUntilQuiet(world: World): string[] {
+  const asked: string[] = [];
+  for (let next = world.ask(); next !== null; next = world.ask()) {
+    asked.push(next);
+    world.settle('answered');
+  }
+  return asked;
+}
+
+describe('a track whose events were lost, over any order of events', () => {
+  it('is asked about until one answer comes, and then never again', () => {
+    fc.assert(
+      fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
+        const world = worldAfter(steps);
+        world.stream('streamLive');
+        while (world.sent.length > 0) world.settle('errored');
+        TRACKS.forEach((trackId) => {
+          world.row({ type: 'retried', trackId });
+        });
+        const owing = [...world.debts].sort();
+
+        world.stream('roundDue');
+        const asked = askUntilQuiet(world);
+        world.stream('roundDue');
+
+        expect(asked.sort()).toEqual(owing);
+        expect(askUntilQuiet(world)).toEqual([]);
+        expect(needsRound(world.owed)).toBe(false);
+      }),
+      { numRuns: RUNS },
+    );
+  });
+
+  it('waits for the next round when it ended and ran again before its turn came', () => {
+    const start = ROW_EVENTS.started;
+    const world = worldAfter([]);
+    world.row(start('t0'));
+    world.stream('streamDown');
+    world.stream('roundDue');
+
+    world.row(ROW_EVENTS.deleted('t0'));
+    world.row(start('t0'));
+
+    expect(world.ask()).toBeNull();
+    world.stream('roundDue');
+    expect(world.ask()).toBe('t0');
+  });
+
+  it('is owed nothing any more after sign-out', () => {
+    fc.assert(
+      fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
+        const { owed, tracks } = worldAfter(steps);
+
+        const after = nextOwed(owed, { type: 'signedOut' }, tracks);
+
+        expect(nextQuestion(after, tracks)).toBeNull();
+        expect(needsRound(after)).toBe(false);
+      }),
+      { numRuns: RUNS },
+    );
+  });
+});

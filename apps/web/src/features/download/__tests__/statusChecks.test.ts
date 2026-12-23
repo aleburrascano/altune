@@ -84,6 +84,17 @@ describe('a running song whose events were lost', () => {
     expect(script.statusAsked).toEqual(['track-1']);
   });
 
+  it('is asked at once, not in the next round, when more events are lost after a failed question', async () => {
+    const { script, receive } = connected();
+    await receive(acquisitionStartedFrameFactory.build());
+    script.reports.push(STATUS_DOWN, PENDING_REPORT);
+    await receive(resyncFrameFactory.build());
+
+    await receive(resyncFrameFactory.build());
+
+    expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+  });
+
   it('is asked once more, not twice, after two gaps while an older question waits', async () => {
     const answer = deferred<TrackStatusReport>();
     const { script, receive } = connected();
@@ -285,6 +296,114 @@ describe('many songs to ask about at once', () => {
     await flushPromises();
 
     expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+  });
+});
+
+describe('a question that waits for its turn', () => {
+  const AT_ONCE = 6;
+  const WAITING = 6;
+  const LAST = `track-${String(AT_ONCE + WAITING - 1)}`;
+
+  function startOf(trackId: string) {
+    const data = { track_id: trackId, title: 'Song', artist: 'Ada Artist' };
+    return acquisitionStartedFrameFactory.build({ id: `evt-${trackId}`, data });
+  }
+
+  async function running(harness: Connected) {
+    const answers = Array.from({ length: AT_ONCE + WAITING }, () => deferred<TrackStatusReport>());
+    await harness.receive(...answers.map((_answer, index) => startOf(`track-${String(index)}`)));
+    harness.script.reports.push(...answers.map(({ promise }) => promise));
+    return answers;
+  }
+
+  async function allAnswered(answers: Awaited<ReturnType<typeof running>>): Promise<void> {
+    answers.forEach(({ resolve }) => {
+      resolve(PENDING_REPORT);
+    });
+    for (let turn = 0; turn < WAITING; turn += 1) await flushPromises();
+  }
+
+  it('is never sent when its song has ended live by then, so the song is asked about once', async () => {
+    const harness = connected();
+    const answers = await running(harness);
+    await harness.receive(resyncFrameFactory.build());
+
+    await harness.receive(acquisitionCompletedFrameFactory.build({ data: { track_id: LAST } }));
+    await allAnswered(answers);
+
+    expect(harness.script.statusAsked.filter((trackId) => trackId === LAST)).toEqual([LAST]);
+  });
+
+  it('is never sent when its song failed and runs again since the retry', async () => {
+    const harness = connected([{ kind: 'started' }]);
+    const answers = await running(harness);
+    await harness.receive(resyncFrameFactory.build());
+
+    await harness.receive(
+      acquisitionFailedFrameFactory.build({ data: { track_id: LAST, reason: 'storage_failed' } }),
+    );
+    await harness.service.retry(LAST);
+    await allAnswered(answers);
+
+    expect(phases(harness.service)[LAST]).toBe('finding');
+    expect(harness.script.statusAsked.filter((trackId) => trackId === LAST)).toEqual([LAST]);
+  });
+
+  it('is never sent when the stream is back by then and the server sends the rest', async () => {
+    const harness = connected([], LIVE);
+    const answers = await running(harness);
+    harness.wire.streams.at(-1)?.fail(new Error('network down'));
+    await flushPromises();
+    await pass(harness, RECONNECT_MS);
+    await pass(harness, ROUND_MS - RECONNECT_MS);
+    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+
+    harness.wire.streams.at(-1)?.push(HEARTBEAT);
+    await flushPromises();
+    await allAnswered(answers);
+
+    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+  });
+
+  it('lets the question about a song that has just ended go first', async () => {
+    const harness = connected();
+    const answers = await running(harness);
+    await harness.receive(startOf('track-new'), resyncFrameFactory.build());
+    await harness.receive(
+      acquisitionCompletedFrameFactory.build({ data: { track_id: 'track-new' } }),
+    );
+    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+
+    answers[0]?.resolve(PENDING_REPORT);
+    await flushPromises();
+
+    expect(harness.script.statusAsked.slice(AT_ONCE)).toEqual(['track-new']);
+  });
+});
+
+describe('more songs that end at once than may be asked about', () => {
+  const AT_ONCE = 6;
+  const ENDS = 8;
+
+  it('are asked about in the order they ended, and none any more after sign-out', async () => {
+    const harness = connected();
+    const answers = Array.from({ length: ENDS }, () => deferred<TrackStatusReport>());
+    harness.script.reports.push(...answers.map(({ promise }) => promise));
+    const ids = answers.map((_answer, index) => `track-${String(index)}`);
+    await harness.receive(
+      ...ids.map((trackId) =>
+        acquisitionCompletedFrameFactory.build({ data: { track_id: trackId } }),
+      ),
+    );
+    answers[0]?.resolve(READY_REPORT);
+    await flushPromises();
+    expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
+
+    harness.stop();
+    answers[1]?.resolve(READY_REPORT);
+    await flushPromises();
+
+    expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
   });
 });
 

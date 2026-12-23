@@ -3,40 +3,53 @@ import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
 
 const AT_ONCE = 6;
 
-export type ReadStatus = (trackId: string) => Promise<TrackStatusReport>;
-
-export interface StatusRequests {
-  readonly status: ReadStatus;
-  readonly stop: () => void;
+export interface StatusQuestion {
+  readonly trackId: string;
+  readonly onAnswer: (report: TrackStatusReport) => void;
+  readonly onError: (error: unknown) => void;
 }
 
-export function createStatusRequests(acquisition: AcquisitionPort): StatusRequests {
-  const waiting: (() => void)[] = [];
+export interface StatusRequestsDeps {
+  readonly acquisition: AcquisitionPort;
+  readonly isOver: () => boolean;
+  readonly nextCheck: () => StatusQuestion | null;
+}
+
+export interface StatusRequests {
+  readonly askFirst: (question: StatusQuestion) => void;
+  readonly sendNext: () => void;
+}
+
+export function createStatusRequests(deps: StatusRequestsDeps): StatusRequests {
+  const { acquisition, isOver, nextCheck } = deps;
+  const first: StatusQuestion[] = [];
   let sent = 0;
 
-  function next(): void {
-    if (sent === AT_ONCE) return;
-    const send = waiting.shift();
-    if (send === undefined) return;
-    sent += 1;
-    send();
+  async function send({ trackId, onAnswer, onError }: StatusQuestion): Promise<void> {
+    try {
+      const report = await acquisition.status(trackId);
+      if (!isOver()) onAnswer(report);
+    } catch (error) {
+      if (!isOver()) onError(error);
+    }
+    sent -= 1;
+    sendNext();
+  }
+
+  function sendNext(): void {
+    while (sent < AT_ONCE && !isOver()) {
+      const question = first.shift() ?? nextCheck();
+      if (question === null) return;
+      sent += 1;
+      void send(question);
+    }
   }
 
   return {
-    status: async (trackId) => {
-      await new Promise<void>((send) => {
-        waiting.push(send);
-        next();
-      });
-      try {
-        return await acquisition.status(trackId);
-      } finally {
-        sent -= 1;
-        next();
-      }
+    askFirst: (question) => {
+      first.push(question);
+      sendNext();
     },
-    stop: () => {
-      waiting.length = 0;
-    },
+    sendNext,
   };
 }

@@ -1,5 +1,4 @@
 import type { ServerFrame } from '@features/download/core/frames';
-import { rowOf, rowsOf } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { changesLibrary, signalOf } from '@features/download/core/signals';
 import type {
@@ -31,31 +30,27 @@ export interface Session {
   readonly eventsLost: () => void;
   readonly streamDown: () => void;
   readonly streamLive: () => void;
+  readonly rowsChanged: () => void;
   readonly retry: (trackId: string) => Promise<RetryOutcome>;
   readonly stop: () => void;
 }
 
 export function createSession(deps: SessionDeps): Session {
-  const { store, refresh, log } = deps;
+  const { refresh, log } = deps;
   let isSignedOut = false;
-  const requests = createStatusRequests(deps.acquisition);
-  const { status } = requests;
-  const changes = createTrackChanges({ ...deps, isOver, status });
+  const requests = createStatusRequests({ ...deps, isOver, nextCheck: () => checks.next() });
+  const changes = createTrackChanges({ ...deps, askFirst: requests.askFirst });
   const checks = createStatusChecks({
     ...deps,
-    isOver,
-    status,
-    rows: () => rowsOf(store.getState()).map(([trackId, row]) => ({ trackId, row })),
-    onAnswer: ({ trackId, row }, report) => {
-      const isStale = rowOf(store.getState(), trackId) !== row;
-      if (!isStale && changes.checked(trackId, report)) refresh.ask();
+    onDue: requests.sendNext,
+    onAnswer: (trackId, report) => {
+      if (changes.checked(trackId, report)) refresh.ask();
     },
   });
   const retries = createRetries({
     ...deps,
     isOver,
-    onAccepted: (trackId) => {
-      checks.retryAccepted(trackId);
+    onAccepted: () => {
       refresh.ask();
     },
   });
@@ -95,11 +90,11 @@ export function createSession(deps: SessionDeps): Session {
     eventsLost,
     streamDown: checks.streamDown,
     streamLive: checks.streamLive,
+    rowsChanged: checks.rowsChanged,
     retry: retries.retry,
     stop: () => {
       isSignedOut = true;
       checks.stop();
-      requests.stop();
     },
   };
 }

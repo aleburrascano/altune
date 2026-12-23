@@ -32,6 +32,9 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   const callers = new Set<symbol>();
   let session = newSession();
   let stopFollowing: (() => void) | null = null;
+  store.subscribe(() => {
+    session.rowsChanged();
+  });
 
   function newSession(): Session {
     return createSession({ ...deps, store, reporter, refresh });

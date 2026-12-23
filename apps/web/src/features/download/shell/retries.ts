@@ -7,7 +7,7 @@ export interface RetriesDeps {
   readonly acquisition: AcquisitionPort;
   readonly log: DownloadLog;
   readonly isOver: () => boolean;
-  readonly onAccepted: (trackId: string) => void;
+  readonly onAccepted: () => void;
 }
 
 export interface Retries {
@@ -34,7 +34,7 @@ export function createRetries(deps: RetriesDeps): Retries {
     if (isOver()) return outcome;
     if (outcome.kind === 'started') {
       store.send({ type: 'retried', trackId });
-      onAccepted(trackId);
+      onAccepted();
     } else store.send({ type: 'retryRefused', trackId, refusal: outcome.refusal });
     return outcome;
   }
