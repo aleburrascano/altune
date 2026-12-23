@@ -62,10 +62,12 @@ package struct FavoriteAdds: Equatable, Sendable {
 package struct FavoriteHearts: Equatable, Sendable {
     let keys: Set<FavoriteKey>?
     let adds: FavoriteAdds
+    let removing: Set<FavoriteKey>
 
-    package init(keys: Set<FavoriteKey>?, adds: FavoriteAdds) {
+    package init(keys: Set<FavoriteKey>?, adds: FavoriteAdds, removing: Set<FavoriteKey>) {
         self.keys = keys
         self.adds = adds
+        self.removing = removing
     }
 }
 
@@ -82,15 +84,12 @@ extension FavoriteAddOutcome {
 
 extension FavoritesView {
     package static func state(
-        _ asked: Load<FavoriteList>,
-        newest: FavoriteList?,
-        hearts: FavoriteHearts,
-        removing: Set<FavoriteKey>
+        _ asked: Load<FavoriteList>, newest: FavoriteList?, hearts: FavoriteHearts
     ) -> Load<FavoritesView> {
         asked.map { own in
             FavoritesView(
                 list: (newest ?? own).shown(keys: hearts.keys, adds: hearts.adds),
-                removing: removing)
+                removing: hearts.removing)
         }
     }
 }
