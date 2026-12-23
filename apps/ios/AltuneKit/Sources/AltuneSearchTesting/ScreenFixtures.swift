@@ -10,8 +10,29 @@ public enum ScreenFixtures {
     public static let unreleasedTitle = "Lost Tape"
     public static let recentQueries = ["daft punk", "discovery", "get lucky"]
 
-    public static func servers() -> ScreenServers {
-        ScreenServers()
+    public enum LibraryScene: String, CaseIterable, Sendable {
+        case short
+        case paged
+        case nextPageFails
+    }
+
+    public static func servers(library: LibraryScene = .short) -> ScreenServers {
+        ScreenServers(library: library)
+    }
+
+    static let shortLibrary = [
+        LibraryTrack(
+            id: "u1", title: trackTitle, artist: artistName, album: "Random Access Memories",
+            durationSeconds: 248, status: .ready),
+        LibraryTrack(
+            id: "u2", title: "One More Time", artist: artistName, album: albumTitle,
+            durationSeconds: 320, status: .pending),
+    ]
+
+    static let pagedLibrary = (1...150).map {
+        LibraryTrack(
+            id: TrackID("p\($0)"), title: "Song \($0)", artist: artistName, album: albumTitle,
+            durationSeconds: 200, status: .ready)
     }
 
     static let artist = Hit(
@@ -71,11 +92,12 @@ public enum ScreenFixtures {
 
 public struct ScreenServers: Sendable {
     public let search = CannedSearchServer()
+    let library: ScreenFixtures.LibraryScene
 
     package var all: SearchServers {
         SearchServers(
             search: search,
-            detail: CannedDetailServer(),
+            detail: CannedDetailServer(library: library),
             favorites: CannedFavoritesServer(),
             library: CannedLibraryServer()
         )
@@ -137,6 +159,8 @@ public struct CannedSearchServer: SearchServer {
 }
 
 struct CannedDetailServer: DetailServer {
+    let library: ScreenFixtures.LibraryScene
+
     func albumTracks(
         of source: HitSource,
         hint: AlbumHint
@@ -169,15 +193,18 @@ struct CannedDetailServer: DetailServer {
         _ filter: LibraryFilter,
         _ page: LibraryPageRequest
     ) async throws(RequestFailure) -> LibraryTrackPage {
-        let items = [
-            LibraryTrack(
-                id: "u1", title: ScreenFixtures.trackTitle, artist: ScreenFixtures.artistName,
-                album: "Random Access Memories", durationSeconds: 248, status: .ready),
-            LibraryTrack(
-                id: "u2", title: "One More Time", artist: ScreenFixtures.artistName,
-                album: ScreenFixtures.albumTitle, durationSeconds: 320, status: .pending),
-        ]
-        return LibraryTrackPage(items: items, total: items.count)
+        switch library {
+        case .short:
+            return LibraryTrackPage(
+                items: ScreenFixtures.shortLibrary, total: ScreenFixtures.shortLibrary.count)
+        case .nextPageFails where page.offset > 0:
+            throw .offline
+        case .paged, .nextPageFails:
+            let items = ScreenFixtures.pagedLibrary
+            let start = min(page.offset, items.count)
+            let end = min(start + page.limit, items.count)
+            return LibraryTrackPage(items: Array(items[start..<end]), total: items.count)
+        }
     }
 
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {

@@ -73,6 +73,51 @@ struct ScreenFixturesTests {
     }
 }
 
+extension ScreenFixturesTests {
+    @Test("the paged album library shows its next 50 songs once its last row appears")
+    func pagedLibrary() async throws {
+        let library = try await albumLibrary(.paged)
+
+        await library.rowAppeared("p100")
+
+        #expect(library.view.shownIDs?.count == 150)
+        #expect(library.view.shownIDs?.last == "p150")
+        #expect(library.view.shownEnd == .nothing)
+    }
+
+    @Test("the album library whose next page fails ends in a retry row once its last row appears")
+    func libraryWithAFailingNextPage() async throws {
+        let library = try await albumLibrary(.nextPageFails)
+
+        await library.rowAppeared("p100")
+
+        #expect(library.view.shownIDs?.count == 100)
+        #expect(
+            library.view.shownEnd
+                == .retry("Couldn't load more. You seem to be offline. Try again."))
+    }
+
+    private func albumLibrary(
+        _ scene: ScreenFixtures.LibraryScene
+    ) async throws -> Loader<LibraryTrackPage> {
+        let feature = SearchFeature(
+            servers: ScreenFixtures.servers(library: scene), playback: RecordingPlayback(),
+            clock: clock, signals: .silent, makeEventID: { Rig.eventID })
+        let model = feature.makeSearchModel()
+        await model.submit(ScreenFixtures.query)
+        let album = try #require(
+            model.results?.firstPage?.results.first {
+                $0.kind == .album && $0.title == ScreenFixtures.albumTitle
+            })
+        let page = feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        await page.load()
+        page.stopPolling()
+        let library = try #require(page.library)
+        #expect(library.view.shownIDs?.count == 100)
+        return library
+    }
+}
+
 extension SearchFeature {
     @MainActor
     fileprivate func openedPhase(of target: DetailTarget) async -> ResolutionPhase {
