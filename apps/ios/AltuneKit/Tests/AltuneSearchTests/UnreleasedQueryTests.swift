@@ -43,6 +43,18 @@ struct UnreleasedQueryTests {
         #expect(rail.map(\.title) == (1...20).map { "U\($0)" })
     }
 
+    @Test(
+        "any artist rail holds the first 20 songs at most",
+        arguments: Seeded.numbers(seed: 4481, count: 30, in: 0...60)
+    )
+    func railProperties(count: Int) {
+        let songs = (0..<count).map {
+            UnreleasedHit(identityKey: IdentityKey("u\($0)"), title: "U\($0)")
+        }
+
+        #expect(UnreleasedQuery.rail(songs) == Array(songs.prefix(20)))
+    }
+
     @Test("the list says loading only for a new query or a person's ask")
     func showsLoading() {
         #expect(

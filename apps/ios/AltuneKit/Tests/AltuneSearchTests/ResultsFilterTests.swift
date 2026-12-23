@@ -8,6 +8,10 @@ struct ResultsFilterTests {
         (0..<count).map { Fixture.track("t\($0)") }
     }
 
+    private static func songs(_ count: Int) -> [UnreleasedHit] {
+        (0..<count).map { UnreleasedHit(identityKey: IdentityKey("u\($0)"), title: "U\($0)") }
+    }
+
     @Test("a section offers see all when it has more or more than five")
     func seeAll() {
         let five = HitSection(
@@ -37,6 +41,19 @@ struct ResultsFilterTests {
     }
 
     @Test(
+        "any section previews its first five items at most, and offers see all only past five",
+        arguments: Seeded.numbers(seed: 5, count: 40, in: 0...30)
+    )
+    func sectionPreviewProperties(count: Int) {
+        let items = Self.tracks(count)
+
+        let section = HitSection(kind: .track, hasMore: false, items: items)
+
+        #expect(section.previewItems == Array(items.prefix(5)))
+        #expect((section.seeAllFilter == .track) == (count > 5))
+    }
+
+    @Test(
         "the chips add unreleased when there are unreleased songs or the filter is on them",
         arguments: [
             (false, ResultsFilter.all, [ResultsFilter.all, .album, .track, .artist]),
@@ -58,4 +75,16 @@ struct ResultsFilterTests {
         #expect(!ResultsFilter.hasMoreUnreleased(than: Array(songs.prefix(3))))
     }
 
+    @Test(
+        "any unreleased list previews its first three songs at most, and has more only past three",
+        arguments: Seeded.numbers(seed: 3, count: 40, in: 0...12)
+    )
+    func unreleasedPreviewProperties(count: Int) {
+        let songs = Self.songs(count)
+
+        let preview = ResultsFilter.unreleasedPreview(of: songs)
+
+        #expect(preview == Array(songs.prefix(3)))
+        #expect(ResultsFilter.hasMoreUnreleased(than: songs) == (count > 3))
+    }
 }

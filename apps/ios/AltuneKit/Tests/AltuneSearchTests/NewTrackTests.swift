@@ -47,6 +47,18 @@ struct NewTrackTests {
         #expect(track.sources == Array(sources.prefix(kept)))
     }
 
+    @Test(
+        "any new track keeps the hit's first 16 sources at most",
+        arguments: Seeded.numbers(seed: 16, count: 40, in: 0...40)
+    )
+    func newTrackSourceProperties(count: Int) {
+        let sources = (0..<count).map { HitSource(provider: "deezer", externalID: "id\($0)") }
+
+        let track = NewTrack(hit: Hit(kind: .track, title: "x", sources: sources))
+
+        #expect(track.sources == Array(sources.prefix(16)))
+    }
+
     @Test("a new track is reported about by its first source")
     func about() {
         let track = NewTrack(hit: Fixture.track("t1"))
