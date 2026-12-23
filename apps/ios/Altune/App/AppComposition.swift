@@ -81,7 +81,8 @@ enum AppComposition {
                 let (player, lyrics) = FixturePlayer.make(environment: environment)
                 return AppServices(
                     authModel: FixtureAuth.makeModel(signedIn: signedIn),
-                    search: FixtureSearch.makeFeature(playback: SearchPlayback(player: player)),
+                    search: FixtureSearch.makeFeature(
+                        playback: SearchPlayback(player: player), environment: environment),
                     downloads: FixtureDownloads.makeService(
                         environment: environment, invalidator: invalidator),
                     libraryInvalidator: invalidator,

@@ -5,11 +5,24 @@
     import Foundation
 
     enum FixtureSearch {
+        static let libraryVariable = "ALTUNE_UI_SEARCH_LIBRARY"
+
         @MainActor
-        static func makeFeature(playback: any PlaybackPort) -> SearchFeature {
-            SearchFeature(
-                servers: ScreenFixtures.servers(), playback: playback, clock: SystemWallClock(),
-                signals: .silent, makeEventID: { EventID(UUID()) })
+        static func makeFeature(
+            playback: any PlaybackPort,
+            environment: [String: String]
+        ) -> SearchFeature {
+            let name = environment[libraryVariable] ?? ScreenFixtures.LibraryScene.short.rawValue
+            guard let library = ScreenFixtures.LibraryScene(rawValue: name) else {
+                fatalError("\(libraryVariable) is \(name); it must be one of \(libraryScenes)")
+            }
+            return SearchFeature(
+                servers: ScreenFixtures.servers(library: library), playback: playback,
+                clock: SystemWallClock(), signals: .silent, makeEventID: { EventID(UUID()) })
+        }
+
+        private static var libraryScenes: String {
+            ScreenFixtures.LibraryScene.allCases.map(\.rawValue).joined(separator: ", ")
         }
     }
 #endif
