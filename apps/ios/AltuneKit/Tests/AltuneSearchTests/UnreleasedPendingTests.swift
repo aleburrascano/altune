@@ -143,6 +143,22 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
         model.stop()
     }
 
+    @Test("a refresh that shows a pending list waits a full 10 seconds before it looks again")
+    func refreshStartsTheWaitOver() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+
+        rig.clock.advance(by: 4)
+        await model.refresh()
+        try await rig.clock.waitForSleepers(1)
+
+        #expect(rig.clock.pendingDeadlines == [Rig.start.addingTimeInterval(14)])
+        #expect(await unreleasedCalls() == [asked(""), asked("")])
+        model.stop()
+    }
+
     @Test("leaving the list puts away the wait to look again and the wait for typed text")
     func stopEndsTheWaits() async throws {
         let model = try await makeModel()
