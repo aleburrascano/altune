@@ -1442,6 +1442,11 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+.downloads ul {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
 .downloads .link {
   flex: none;
   font-size: var(--text-style-caption-font-size);
@@ -2055,7 +2060,7 @@ kbd {
     grid-area: dl;
     display: grid;
     gap: 6px;
-    margin: 0 var(--spacing-sm) 6px;
+    padding: 0 var(--spacing-sm) 6px;
   }
 
   .mini-dl {
@@ -3589,27 +3594,29 @@ button.back-link {
   letter-spacing: -0.5px;
 }
 
+.dl-sheet {
+  display: contents;
+}
+
 .dl-list {
   display: grid;
-  gap: 2px;
-  margin: 0 -8px;
+  gap: var(--spacing-2xs);
   padding: 0;
   list-style: none;
 }
 
 .dl-item {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: var(--spacing-4xl) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px 12px;
-  padding: 8px;
-  border-radius: var(--radius-md);
+  gap: var(--spacing-sm) var(--spacing-md);
+  padding: var(--spacing-sm) 0;
 }
 
 .dl-item .thumb {
-  --size: 40px;
-  width: 40px;
-  height: 40px;
+  --size: var(--spacing-4xl);
+  width: var(--size);
+  height: var(--size);
 }
 
 .dl-item .name {

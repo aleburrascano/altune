@@ -2,8 +2,10 @@ import type { Phase } from '@features/download/core/phase';
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { errorText } from '@features/download/core/shownDownloads';
+import { trackWords } from '@features/download/core/trackWords';
+import { useDownloads } from '@features/download/view/DownloadsProvider';
+import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
-import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
@@ -30,8 +32,7 @@ const PHASE_LOOK: Readonly<Record<Phase, PhaseLook>> = {
   retrying: { tone: 'bad', icon: 'errorCircle' },
 };
 
-interface DownloadsSheetProps {
-  items: readonly ShownDownload[];
+interface ListSheetProps {
   onClose: () => void;
 }
 
@@ -47,9 +48,7 @@ function DownloadRow({ entry, focusHome }: DownloadRowProps) {
     <li className="dl-item">
       <Thumb url={null} round="square" />
       <div className="dl-words">
-        <span className="name ellipsis">
-          {entry.title ?? strings.download.entry.untitled.title}
-        </span>
+        <span className="name ellipsis">{trackWords(entry.title).title}</span>
         <span className="sub ellipsis">{entry.artist ?? ''}</span>
       </div>
       <span className={`pill ${look.tone}`}>
@@ -65,14 +64,15 @@ function DownloadRow({ entry, focusHome }: DownloadRowProps) {
   );
 }
 
-export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
-  const { focusHome } = useDownloadsList();
+export function ListSheet({ onClose }: ListSheetProps) {
+  const { items } = useDownloads();
+  const { focusHome } = useDock();
   const sheet = useFocusHome<HTMLDivElement>(focusHome);
   const focusDialog = useCallback(() => {
     sheet.current?.querySelector<HTMLElement>('[role="dialog"]')?.focus();
   }, [sheet]);
   return (
-    <div ref={sheet} className="contents">
+    <div ref={sheet} className="dl-sheet">
       <Dialog title={strings.download.list.title} onClose={onClose}>
         <InterruptedNotice />
         <ul className="dl-list">

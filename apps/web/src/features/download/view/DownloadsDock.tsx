@@ -1,7 +1,7 @@
-import { deriveBarDisplay, spokenSummary } from '@features/download/core/barDisplay';
+import { barDisplayOf, spokenSummary } from '@features/download/core/barDisplay';
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
-import { ListControlContext } from '@features/download/view/ListControl';
-import { DownloadsSheet } from '@features/download/view/ListSheet';
+import { DockContext } from '@features/download/view/dockContext';
+import { ListSheet } from '@features/download/view/ListSheet';
 import { strings } from '@generated/strings';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,42 +13,39 @@ interface DownloadsDockProps {
 export function DownloadsDock({ children }: DownloadsDockProps) {
   const service = useDownloadsService();
   const { items, interrupted } = useDownloads();
-  const [open, setOpen] = useState(false);
-  const hasItems = items.length > 0;
+  const [isOpen, setOpen] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
   const focusHome = useCallback(() => status.current?.focus(), []);
-  const control = useMemo(
+  const display = useMemo(() => barDisplayOf(items), [items]);
+  const dock = useMemo(
     () => ({
-      isOpen: open,
+      display,
+      isOpen,
       openList: () => {
         setOpen(true);
       },
       focusHome,
     }),
-    [open, focusHome],
+    [display, isOpen, focusHome],
   );
 
   useEffect(() => service.connect(), [service]);
-  useEffect(() => {
-    if (!hasItems) setOpen(false);
-  }, [hasItems]);
+  if (isOpen && display === null) setOpen(false);
 
-  const summary = spokenSummary(deriveBarDisplay(items));
-  const interruption = interrupted ? ` ${strings.download.bar.interrupted.status}` : '';
+  const summary = display === null ? '' : spokenSummary(display);
   return (
-    <ListControlContext.Provider value={control}>
+    <DockContext.Provider value={dock}>
       <p ref={status} role="status" tabIndex={-1} className="sr-only">
-        {hasItems ? summary + interruption : ''}
+        {interrupted ? `${summary} ${strings.download.bar.interrupted.status}` : summary}
       </p>
       {children}
-      {open && hasItems && (
-        <DownloadsSheet
-          items={items}
+      {isOpen && (
+        <ListSheet
           onClose={() => {
             setOpen(false);
           }}
         />
       )}
-    </ListControlContext.Provider>
+    </DockContext.Provider>
   );
 }

@@ -1,29 +1,26 @@
-import type { Phase } from '@features/download/core/phase';
-import { isFailed } from '@features/download/core/phase';
+import type { InFlightPhase, Phase } from '@features/download/core/phase';
+import { IN_FLIGHT_PHASES, isFailed, phaseRank } from '@features/download/core/phase';
 
-type Fills = readonly [string, string, string];
-
-const FILLS: Readonly<Record<Phase, Fills>> = {
-  finding: ['f40', 'f0', 'f0'],
-  downloading: ['f100', 'f50', 'f0'],
-  finishing: ['f100', 'f100', 'f50'],
-  done: ['f100', 'f100', 'f100'],
-  failed: ['f100', 'f100', 'f100'],
-  retrying: ['f100', 'f100', 'f100'],
+const PARTLY_FILLED: Readonly<Record<InFlightPhase, string>> = {
+  finding: 'f40',
+  downloading: 'f50',
+  finishing: 'f50',
 };
 
-const PARTS = ['find', 'download', 'finish'] as const;
+function fillOf(step: InFlightPhase, phase: Phase): string {
+  if (step === phase) return PARTLY_FILLED[step];
+  return phaseRank(step) < phaseRank(phase) ? 'f100' : 'f0';
+}
 
 interface StepsProps {
   phase: Phase;
 }
 
 export function Steps({ phase }: StepsProps) {
-  const fills = FILLS[phase];
   return (
     <span className={isFailed(phase) ? 'steps failed' : 'steps'} aria-hidden="true">
-      {PARTS.map((part, index) => (
-        <i key={part} className={fills[index]} />
+      {IN_FLIGHT_PHASES.map((step) => (
+        <i key={step} className={fillOf(step, phase)} />
       ))}
     </span>
   );

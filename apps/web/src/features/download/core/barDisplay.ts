@@ -1,78 +1,46 @@
 import type { Phase } from '@features/download/core/phase';
-import {
-  IN_FLIGHT_PHASES,
-  isFailed,
-  isSettled,
-  phaseLabel,
-  phaseRank,
-} from '@features/download/core/phase';
+import { isFailed, isSettled, phaseLabel, phaseRank } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
+import { trackWords } from '@features/download/core/trackWords';
 import { strings } from '@generated/strings';
-
-const ORDERED_PHASES: readonly Phase[] = IN_FLIGHT_PHASES;
 
 type BarItem = Pick<ShownDownload, 'phase' | 'title'>;
 
 export interface BarDisplay {
   readonly phase: Phase;
-  readonly activeIndex: number;
-  readonly count: number;
   readonly heading: string;
-  readonly label: string;
 }
 
-function aggregatePhase(items: readonly BarItem[]): Phase {
-  const [first, ...rest] = items.filter((entry) => entry.phase !== 'done');
-  if (first === undefined) return 'done';
-  const least = rest.reduce<Phase>(
-    (lowest, entry) => (phaseRank(entry.phase) < phaseRank(lowest) ? entry.phase : lowest),
-    first.phase,
+function leastPhase(items: readonly BarItem[]): Phase {
+  const least = items.reduce<Phase>(
+    (lowest, { phase }) => (phaseRank(phase) < phaseRank(lowest) ? phase : lowest),
+    'done',
   );
-  return isFailed(least) ? 'failed' : least;
+  if (least !== 'done') return least;
+  return items.some(({ phase }) => isFailed(phase)) ? 'failed' : 'done';
 }
 
-function settledHeading(failed: number, total: number): string {
-  if (failed === total) return strings.download.bar.allFailed.title({ count: failed });
-  const done = strings.download.bar.done.title;
-  if (failed > 0) return strings.download.bar.andFailed.title({ summary: done, count: failed });
-  return done;
+function withFailed(summary: string, failed: number): string {
+  return failed > 0 ? strings.download.bar.andFailed.title({ summary, count: failed }) : summary;
 }
 
-function nameOf(first: BarItem | undefined): string {
-  const title = first?.title ?? null;
-  return title === null
-    ? strings.download.bar.unnamed.title
-    : strings.download.bar.one.title({ title });
+function headingOf(items: readonly BarItem[]): string {
+  const [first, ...others] = items.filter(({ phase }) => !isSettled(phase));
+  const failed = items.filter(({ phase }) => isFailed(phase)).length;
+  if (first !== undefined && others.length === 0)
+    return withFailed(trackWords(first.title).heading, failed);
+  if (first !== undefined)
+    return withFailed(strings.download.bar.many.title({ count: others.length + 1 }), failed);
+  if (failed === items.length) return strings.download.bar.allFailed.title({ count: failed });
+  return withFailed(strings.download.bar.done.title, failed);
 }
 
-function runningHeading(running: readonly BarItem[], failed: number): string {
-  const base =
-    running.length === 1
-      ? nameOf(running[0])
-      : strings.download.bar.many.title({ count: running.length });
-  return failed > 0 ? strings.download.bar.andFailed.title({ summary: base, count: failed }) : base;
+export function barDisplayOf(items: readonly BarItem[]): BarDisplay | null {
+  if (items.length === 0) return null;
+  return { phase: leastPhase(items), heading: headingOf(items) };
 }
 
-export function spokenSummary({ phase, heading, label }: BarDisplay): string {
+export function spokenSummary({ phase, heading }: BarDisplay): string {
   if (isSettled(phase)) return heading;
-  return strings.download.bar.summary.label({ heading, phase: label });
-}
-
-export function deriveBarDisplay(items: readonly BarItem[]): BarDisplay {
-  const phase = items.length === 0 ? 'finding' : aggregatePhase(items);
-  const running = items.filter((entry) => !isSettled(entry.phase));
-  const failed = items.filter((entry) => isFailed(entry.phase)).length;
-  const label = phaseLabel(phase);
-  if (running.length === 0 && items.length > 0) {
-    const heading = settledHeading(failed, items.length);
-    return { phase, activeIndex: IN_FLIGHT_PHASES.length, count: items.length, heading, label };
-  }
-  const activeIndex = ORDERED_PHASES.indexOf(phase);
-  return {
-    phase,
-    activeIndex,
-    count: running.length,
-    heading: runningHeading(running, failed),
-    label,
-  };
+  return strings.download.bar.summary.label({ heading, phase: phaseLabel(phase) });
 }

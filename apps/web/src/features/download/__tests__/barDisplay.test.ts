@@ -1,8 +1,10 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { barEntryOf, namedCases } from '@features/download/__tests__/sharedCases';
-import { deriveBarDisplay, spokenSummary } from '@features/download/core/barDisplay';
+import type { BarDisplay } from '@features/download/core/barDisplay';
+import { barDisplayOf, spokenSummary } from '@features/download/core/barDisplay';
 import type { Phase } from '@features/download/core/phase';
+import { phaseLabel, phaseRank } from '@features/download/core/phase';
 import { fieldsOf, listOf } from '@shared/apiClient';
 import { describe, expect, it } from 'vitest';
 
@@ -21,11 +23,22 @@ describe('the shared download case files', () => {
   });
 });
 
-describe('deriveBarDisplay: the cases shared with the Swift app', () => {
+function displayed(items: Parameters<typeof barDisplayOf>[0]): BarDisplay {
+  const display = barDisplayOf(items);
+  if (display === null) throw new Error('nothing is displayed for no songs');
+  return display;
+}
+
+function caseDisplay(items: Parameters<typeof barDisplayOf>[0]) {
+  const { phase, heading } = displayed(items);
+  return { phase, heading, activeIndex: phaseRank(phase), label: phaseLabel(phase) };
+}
+
+describe('barDisplayOf: the cases shared with the Swift app, whose count the heading says', () => {
   it.each(namedCases('bar-display.json'))('%s', (_name, test) => {
     const items = listOf(test.entries, 'entries', barEntryOf);
 
-    expect(deriveBarDisplay(items)).toEqual(fieldsOf(test.expect, 'expect'));
+    expect(fieldsOf(test.expect, 'expect')).toMatchObject(caseDisplay(items));
   });
 });
 
@@ -33,54 +46,57 @@ function entry(trackId: string, phase: Phase, title: string | null = 'Song') {
   return { trackId, phase, title, artist: null };
 }
 
-describe('deriveBarDisplay', () => {
+describe('barDisplayOf', () => {
+  it('displays nothing for no songs', () => {
+    expect(barDisplayOf([])).toBeNull();
+  });
+
   it('names the single track that is downloading', () => {
-    const display = deriveBarDisplay([entry('a', 'downloading', 'Midnight City')]);
+    const display = caseDisplay([entry('a', 'downloading', 'Midnight City')]);
 
     expect(display).toMatchObject({
       phase: 'downloading',
       activeIndex: 1,
-      count: 1,
       heading: 'Downloading "Midnight City"',
       label: 'Downloading…',
     });
   });
 
   it('falls back to a generic name while the title is not known', () => {
-    expect(deriveBarDisplay([entry('a', 'finding', null)]).heading).toBe('Downloading "song"');
+    expect(caseDisplay([entry('a', 'finding', null)]).heading).toBe('Downloading "song"');
   });
 
   it('counts only running tracks and shows the least advanced phase', () => {
-    const display = deriveBarDisplay([
+    const display = caseDisplay([
       entry('a', 'finishing'),
       entry('b', 'finding'),
       entry('c', 'done'),
     ]);
 
-    expect(display).toMatchObject({ phase: 'finding', count: 2, heading: 'Downloading 2 songs' });
+    expect(display).toMatchObject({ phase: 'finding', heading: 'Downloading 2 songs' });
   });
 
   it('says how many failed while others still run', () => {
-    const display = deriveBarDisplay([entry('a', 'failed'), entry('b', 'downloading')]);
+    const display = caseDisplay([entry('a', 'failed'), entry('b', 'downloading')]);
 
     expect(display.heading).toBe('Downloading "Song", 1 failed');
     expect(display.phase).toBe('downloading');
   });
 
   it('reads Done when everything finished, with every segment filled', () => {
-    const display = deriveBarDisplay([entry('a', 'done'), entry('b', 'done')]);
+    const display = caseDisplay([entry('a', 'done'), entry('b', 'done')]);
 
     expect(display).toMatchObject({ phase: 'done', heading: 'Done', activeIndex: 3 });
   });
 
   it('reads Done with the failures counted when a settled batch had one', () => {
-    const display = deriveBarDisplay([entry('a', 'done'), entry('b', 'failed')]);
+    const display = caseDisplay([entry('a', 'done'), entry('b', 'failed')]);
 
     expect(display.heading).toBe('Done, 1 failed');
   });
 
   it('reads only the failure when every track failed', () => {
-    expect(deriveBarDisplay([entry('a', 'failed')])).toMatchObject({
+    expect(caseDisplay([entry('a', 'failed')])).toMatchObject({
       heading: '1 failed',
       phase: 'failed',
       label: 'Failed',
@@ -101,6 +117,6 @@ describe('the summary a screen reader speaks', () => {
     ['a retry that waits', [entry('a', 'retrying')], '1 failed'],
     ['finished and failed songs', [entry('a', 'done'), entry('b', 'failed')], 'Done, 1 failed'],
   ])('says each thing once for %s', (_what, items, words) => {
-    expect(spokenSummary(deriveBarDisplay(items))).toBe(words);
+    expect(spokenSummary(displayed(items))).toBe(words);
   });
 });

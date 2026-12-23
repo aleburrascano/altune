@@ -1,10 +1,10 @@
-import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { cardRows, errorText } from '@features/download/core/shownDownloads';
+import { trackWords } from '@features/download/core/trackWords';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
+import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
-import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
@@ -15,8 +15,8 @@ import { useCallback, useId } from 'react';
 
 const SMALL_ICON_PX = 16;
 
-function nameOf(entry: ShownDownload): string {
-  const title = entry.title ?? strings.download.entry.untitled.title;
+function titleAndArtist(entry: ShownDownload): string {
+  const { title } = trackWords(entry.title);
   return entry.artist === null ? title : `${title} · ${entry.artist}`;
 }
 
@@ -26,7 +26,7 @@ interface CardRowProps {
 }
 
 function CardRowFoot({ entry, focusHome }: CardRowProps) {
-  const { isOpen } = useDownloadsList();
+  const { isOpen } = useDock();
   const { error } = entry;
   if (error === null) return <Steps phase={entry.phase} />;
   if (error.kind === 'replace') return <p className="dl-reason">{errorText(error)}</p>;
@@ -39,7 +39,7 @@ function CardRow({ entry, focusHome }: CardRowProps) {
   return (
     <li className="dl">
       <div className="dl-row">
-        <span>{nameOf(entry)}</span>
+        <span>{titleAndArtist(entry)}</span>
         {entry.error !== null ? (
           <span className="bad">
             <Icon name="errorCircle" size={SMALL_ICON_PX} />
@@ -55,15 +55,15 @@ function CardRow({ entry, focusHome }: CardRowProps) {
 }
 
 interface CardProps {
-  items: readonly ShownDownload[];
+  heading: string;
 }
 
-function Card({ items }: CardProps) {
-  const { openList, focusHome } = useDownloadsList();
+function Card({ heading }: CardProps) {
+  const { openList, focusHome } = useDock();
   const headingId = useId();
   const card = useFocusHome<HTMLElement>(focusHome);
   const focusCard = useCallback(() => card.current?.focus(), [card]);
-  const { heading } = deriveBarDisplay(items);
+  const { items } = useDownloads();
   return (
     <section ref={card} tabIndex={-1} className="downloads" aria-labelledby={headingId}>
       <header>
@@ -75,7 +75,7 @@ function Card({ items }: CardProps) {
         </ActionButton>
       </header>
       <InterruptedNotice />
-      <ul className="grid gap-2">
+      <ul>
         {cardRows(items).map((entry) => (
           <CardRow key={entry.trackId} entry={entry} focusHome={focusCard} />
         ))}
@@ -85,6 +85,6 @@ function Card({ items }: CardProps) {
 }
 
 export function DownloadsCard() {
-  const { items } = useDownloads();
-  return items.length === 0 ? null : <Card items={items} />;
+  const { display } = useDock();
+  return display === null ? null : <Card heading={display.heading} />;
 }

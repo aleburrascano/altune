@@ -1,6 +1,7 @@
 import type { RetryRefusal } from '@features/download/core/retry';
 import { refusalText } from '@features/download/core/retry';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
+import { trackWords } from '@features/download/core/trackWords';
 import { useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
@@ -20,16 +21,12 @@ export function RetryButton({ entry, refusal, spoken, focusHome }: RetryButtonPr
   const perform = usePerformAction();
   const telemetry = useTelemetry();
   const retrying = entry.phase === 'retrying';
-  const label =
-    entry.title === null
-      ? strings.download.retry.untitled.label
-      : strings.download.retry.label({ title: entry.title });
   return (
     <div ref={controls} className="hit-controls">
       <ActionButton
         action="acquisition.track.retry"
         className="link"
-        aria-label={label}
+        aria-label={trackWords(entry.title).retry}
         aria-disabled={retrying}
         onGuardedAct={() => {
           if (retrying) return;

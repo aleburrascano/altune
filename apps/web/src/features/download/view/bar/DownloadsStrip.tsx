@@ -1,8 +1,7 @@
-import { deriveBarDisplay, spokenSummary } from '@features/download/core/barDisplay';
-import type { ShownDownload } from '@features/download/core/shownDownloads';
-import { useDownloads } from '@features/download/view/DownloadsProvider';
+import type { BarDisplay } from '@features/download/core/barDisplay';
+import { spokenSummary } from '@features/download/core/barDisplay';
+import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
-import { useDownloadsList } from '@features/download/view/ListControl';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
@@ -12,13 +11,12 @@ import { Icon } from '@shared/icons';
 const SMALL_ICON_PX = 16;
 
 interface StripProps {
-  items: readonly ShownDownload[];
+  display: BarDisplay;
 }
 
-function Strip({ items }: StripProps) {
-  const { openList, focusHome } = useDownloadsList();
+function Strip({ display }: StripProps) {
+  const { openList, focusHome } = useDock();
   const strip = useFocusHome<HTMLDivElement>(focusHome);
-  const display = deriveBarDisplay(items);
   return (
     <div ref={strip} className="mini-dl-area">
       <InterruptedNotice />
@@ -38,6 +36,6 @@ function Strip({ items }: StripProps) {
 }
 
 export function DownloadsStrip() {
-  const { items } = useDownloads();
-  return items.length === 0 ? null : <Strip items={items} />;
+  const { display } = useDock();
+  return display === null ? null : <Strip display={display} />;
 }
