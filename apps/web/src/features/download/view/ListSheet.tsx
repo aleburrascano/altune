@@ -14,7 +14,7 @@ import { ActionButton } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
 import { Dialog } from '@shared/ui';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 
 const PILL_ICON_PX = 16;
 
@@ -67,9 +67,21 @@ export function ListSheet({ onClose }: ListSheetProps) {
   const { items } = useDownloads();
   const { focusHome } = useDock();
   const sheet = useFocusHome<HTMLDivElement>(focusHome);
+  const dialogOf = useCallback(
+    () => sheet.current?.querySelector<HTMLElement>('[role="dialog"]') ?? null,
+    [sheet],
+  );
   const focusDialog = useCallback(() => {
-    sheet.current?.querySelector<HTMLElement>('[role="dialog"]')?.focus();
-  }, [sheet]);
+    dialogOf()?.focus();
+  }, [dialogOf]);
+
+  useEffect(() => {
+    const dialog = dialogOf();
+    if (dialog === null) return;
+    dialog.focus();
+    dialog.scrollTop = 0;
+  }, [dialogOf]);
+
   return (
     <div ref={sheet} className="dl-sheet">
       <Dialog title={strings.download.list.title} onClose={onClose}>

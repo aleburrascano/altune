@@ -357,6 +357,24 @@ describe('watching the downloads on the screen', () => {
       expect(within(dialog).getByText('Ada Artist')).toBeInTheDocument();
     });
 
+    it.each([
+      ['Tab', false],
+      ['Shift+Tab', true],
+    ])(
+      'opens the list with the focus on the list itself, not on a button at its end, and %s goes on to Close',
+      async (_key, shift) => {
+        const { receive, user } = setup();
+        await receive(acquisitionStartedFrameFactory.build());
+
+        await user.click(screen.getByRole('button', { name: 'See all' }));
+        const list = screen.getByRole('dialog', { name: 'Downloads' });
+        expect(list).toHaveFocus();
+        await user.tab({ shift });
+
+        expect(within(list).getByRole('button', { name: 'Close' })).toHaveFocus();
+      },
+    );
+
     it('closes the list with Escape and gives the focus back to See all', async () => {
       const { receive, user } = setup();
       await receive(acquisitionStartedFrameFactory.build());
