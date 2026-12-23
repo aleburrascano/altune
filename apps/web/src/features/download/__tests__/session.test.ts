@@ -29,6 +29,7 @@ const FIRST_AND_SECOND = 2;
 const NO_CALLS = 0;
 const OK = 200;
 const UNAVAILABLE = 503;
+const LIST_URL = 'https://altune.test/v1/downloads';
 const STATUS_URL = 'https://altune.test/v1/tracks/track-1/status';
 
 describe('signing out while a change is being shown', () => {
@@ -121,7 +122,8 @@ describe('signing out while a change is being shown', () => {
 describe('a reply that comes after sign-out', () => {
   function overHttp(reply: Promise<Response>) {
     const wire = fakeOpener({ kind: 'live' });
-    const server = scriptedFetch([() => reply]);
+    const nothingRuns = jsonReply(OK, { items: [], has_more: false });
+    const server = scriptedFetch([nothingRuns, () => reply]);
     const warnings: string[] = [];
     const log = { warn: (message: string) => warnings.push(message) };
     const client = createApiClient(
@@ -156,7 +158,7 @@ describe('a reply that comes after sign-out', () => {
     const { stop, receive, warnings, requests } = overHttp(reply.promise);
     await receive(acquisitionStartedFrameFactory.build());
     await receive(resyncFrameFactory.build());
-    expect(requests.map(({ url }) => url)).toEqual([STATUS_URL]);
+    expect(requests.map(({ url }) => url)).toEqual([LIST_URL, STATUS_URL]);
 
     stop();
     reply.resolve(jsonReply(OK, { ...trackStatusFactory.build(), acquisition_status: 'paused' }));

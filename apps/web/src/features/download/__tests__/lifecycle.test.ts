@@ -7,9 +7,13 @@ import {
   generatedEvents,
   namedCases,
   sameMeaning,
+  sharedState,
   stateOf,
   stepCase,
 } from '@features/download/__tests__/sharedCases';
+import type { LifecycleState, TrackNames } from '@features/download/core/lifecycle';
+import { EMPTY_LIFECYCLE, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
+import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { IN_FLIGHT_PHASES, phaseRank } from '@features/download/core/phase';
 import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
 import fc from 'fast-check';
@@ -90,6 +94,61 @@ describe('where each song stands: the cases shared with the Swift app', () => {
     listOf(expected.statusesAbsent, 'absent', textOf).forEach((id) => {
       expect(run.state.statuses).not.toHaveProperty(id);
     });
+  });
+});
+
+describe('a song the server lists as running', () => {
+  const NAMES = { title: 'First Light', artist: 'Ada Artist' };
+
+  function listedAt(phase: InFlightPhase, state: LifecycleState): LifecycleState | null {
+    const tracks = [{ trackId: 't1', phase, names: NAMES }];
+    return nextLifecycle(state, { type: 'listed', tracks })?.state ?? null;
+  }
+
+  function shownAt(phase: Phase, names: TrackNames = NO_META, status?: 'ready'): LifecycleState {
+    const statuses = status === undefined ? EMPTY_CASE.statuses : { t1: status };
+    return sharedState({ entries: { t1: { trackId: 't1', phase, ...names } }, statuses });
+  }
+
+  function rowIn(state: LifecycleState | null) {
+    const row = state === null ? undefined : rowOf(state, 't1');
+    return row === undefined ? null : { phase: row.phase, title: row.title, artist: row.artist };
+  }
+
+  it.each(IN_FLIGHT_PHASES)('is added at its step, %s, when it is new', (phase) => {
+    expect(rowIn(listedAt(phase, EMPTY_LIFECYCLE))).toEqual({ phase, ...NAMES });
+  });
+
+  it.each<[InFlightPhase, InFlightPhase, InFlightPhase]>([
+    ['finding', 'finishing', 'finishing'],
+    ['finishing', 'finding', 'finishing'],
+    ['downloading', 'downloading', 'downloading'],
+  ])(
+    'shown at %s and listed at %s is at %s, and gets the title it had not',
+    (shown, listed, after) => {
+      expect(rowIn(listedAt(listed, shownAt(shown)))).toEqual({ phase: after, ...NAMES });
+    },
+  );
+
+  it('keeps the title it has', () => {
+    const own = { title: 'First Light (Live)', artist: 'Ada Artist' };
+
+    expect(rowIn(listedAt('finishing', shownAt('finding', own)))).toEqual({
+      phase: 'finishing',
+      ...own,
+    });
+  });
+
+  it.each<[string, LifecycleState]>([
+    ['further along, with its title', shownAt('finishing', NAMES)],
+    ['completed', shownAt('finishing', NAMES, 'ready')],
+    ['done', shownAt('done')],
+    ['failed', shownAt('failed')],
+    ['waiting for its retry', shownAt('retrying')],
+    ['ready and gone from the list', sharedState({ entries: {}, statuses: { t1: 'ready' } })],
+    ['failed and gone from the list', sharedState({ entries: {}, statuses: { t1: 'failed' } })],
+  ])('changes nothing when it is already %s', (_what, state) => {
+    expect(listedAt('downloading', state)).toBeNull();
   });
 });
 

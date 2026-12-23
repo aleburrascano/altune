@@ -4,7 +4,7 @@ import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
 import type { ApiFetch } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
 import { ContractError, failureKindOf } from '@shared/failure';
-import { problemFactory, trackStatusFactory } from '@testing/factories';
+import { problemFactory, runningDownloadFactory, trackStatusFactory } from '@testing/factories';
 import { acceptedReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +24,7 @@ function heardBy(port: AcquisitionPort, isOver: () => boolean) {
   return {
     retry: (trackId: string) => port.retry(trackId, isOver),
     status: (trackId: string) => port.status(trackId, isOver),
+    running: () => port.running(),
   };
 }
 
@@ -157,6 +158,34 @@ describe('asking the server for the status of a song', () => {
     await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
 
     expect(await answer).toBe('timeout');
+  });
+});
+
+describe('asking the server which songs run', () => {
+  it('reads each song with its names and its step, and a queued one as looking for a source', async () => {
+    const running = runningDownloadFactory.build();
+    const items = [
+      running,
+      { track_id: 'track-2', title: 'Second Wind', artist: 'Ada Artist' },
+      { ...running, track_id: 'track-3', stage: 'polish' },
+    ];
+    const wire = scriptedFetch([jsonReply(OK, { items, has_more: true })]);
+
+    const found = await portOver(wire.fetch).running();
+
+    expect(wire.requests[0]).toMatchObject({ url: `${ORIGIN}/v1/downloads`, method: 'GET' });
+    const names = { title: 'First Light', artist: 'Ada Artist' };
+    expect(found).toEqual([
+      { trackId: 'track-1', phase: 'downloading', names },
+      { trackId: 'track-2', phase: 'finding', names: { ...names, title: 'Second Wind' } },
+      { trackId: 'track-3', phase: 'finding', names },
+    ]);
+  });
+
+  it('rejects an answer that is not a list, instead of calling it empty', async () => {
+    const wire = scriptedFetch([jsonReply(OK, { has_more: false })]);
+
+    await expect(portOver(wire.fetch).running()).rejects.toBeInstanceOf(ContractError);
   });
 });
 
