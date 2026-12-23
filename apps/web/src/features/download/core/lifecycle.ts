@@ -71,8 +71,14 @@ export interface ListedTrack {
   readonly names: TrackNames;
 }
 
+interface ListedEvent {
+  readonly type: 'listed';
+  readonly tracks: readonly ListedTrack[];
+  readonly shownWhenAsked?: LifecycleState;
+}
+
 export type LifecycleEvent =
-  | { readonly type: 'listed'; readonly tracks: readonly ListedTrack[] }
+  | ListedEvent
   | StartedEvent
   | ProgressedEvent
   | FailedEvent

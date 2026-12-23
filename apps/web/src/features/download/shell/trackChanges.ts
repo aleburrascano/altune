@@ -1,4 +1,8 @@
-import type { LifecycleEvent, ListedTrack } from '@features/download/core/lifecycle';
+import type {
+  LifecycleEvent,
+  LifecycleState,
+  ListedTrack,
+} from '@features/download/core/lifecycle';
 import { rowOf } from '@features/download/core/lifecycle';
 import { shownPhase } from '@features/download/core/shownDownloads';
 import { changesLibrary } from '@features/download/core/signals';
@@ -29,7 +33,7 @@ interface TrackChangesDeps {
 }
 
 interface TrackChanges {
-  readonly listed: (tracks: readonly ListedTrack[]) => void;
+  readonly listed: (tracks: readonly ListedTrack[], shownWhenAsked: LifecycleState) => void;
   readonly live: (event: LifecycleEvent) => void;
   readonly checked: (trackId: string, report: TrackStatusReport) => void;
 }
@@ -73,8 +77,8 @@ export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
   }
 
   return {
-    listed: (tracks) => {
-      if (!store.send({ type: 'listed', tracks })) return;
+    listed: (tracks, shownWhenAsked) => {
+      if (!store.send({ type: 'listed', tracks, shownWhenAsked })) return;
       for (const { trackId } of tracks)
         if (rowOf(store.getState(), trackId) !== undefined) reporter.barNamed(trackId);
     },
