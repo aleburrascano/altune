@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	lastMigrationBeforeTheEvidenceTable = "100_download_jobs_fault_streak_check_validate.sql"
+	lastMigrationBeforeTheEvidenceTable = "102_download_upgrade_state_drop_columns_trigger.sql"
 	evidenceTableMigration              = "103_download_acquisition_evidence.sql"
 )
 
