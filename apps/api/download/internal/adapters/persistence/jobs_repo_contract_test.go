@@ -4,18 +4,38 @@ import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
+	"context"
+	"errors"
+	"sync/atomic"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type contractPgxJobQueue struct {
 	*persistence.PostgresJobQueue
-	pool *pgxpool.Pool
+	pool      *pgxpool.Pool
+	requeuing *contractRequeuer
 }
+
+type contractRequeuer struct {
+	tracksRequeuer
+	broken atomic.Bool
+}
+
+func (r *contractRequeuer) RequeueStep(trackIDs []ids.TrackId) database.Step {
+	if r.broken.Load() {
+		return database.StepOf(func(context.Context, pgx.Tx) error { return errors.New("the library is down") })
+	}
+	return r.tracksRequeuer.RequeueStep(trackIDs)
+}
+
+func (q contractPgxJobQueue) FailRequeues(*testing.T) { q.requeuing.broken.Store(true) }
 
 func (q contractPgxJobQueue) AddTrack(t *testing.T, userID ids.UserId) ids.TrackId {
 	t.Helper()
@@ -63,6 +83,7 @@ func TestPostgresJobQueue_KeepsTheDownloadQueueContract(t *testing.T) {
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	contracttest.JobQueueContract(t, func(*testing.T) contracttest.JobQueueUnderTest {
-		return contractPgxJobQueue{PostgresJobQueue: persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool}), pool: pool}
+		requeuer := &contractRequeuer{tracksRequeuer: tracksRequeuer{pool: pool}}
+		return contractPgxJobQueue{PostgresJobQueue: persistence.MustNewPostgresJobQueue(pool, requeuer), pool: pool, requeuing: requeuer}
 	})
 }

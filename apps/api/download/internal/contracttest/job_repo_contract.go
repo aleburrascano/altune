@@ -20,6 +20,7 @@ type JobQueueUnderTest interface {
 	ExpireLease(t *testing.T, trackID ids.TrackId)
 	MarkReady(t *testing.T, trackID ids.TrackId)
 	MarkFailed(t *testing.T, trackID ids.TrackId)
+	FailRequeues(t *testing.T)
 	Status(t *testing.T, trackID ids.TrackId) core.TrackStatus
 }
 
@@ -744,6 +745,38 @@ func contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs(t *tes
 	}
 }
 
+func contractABatchTheLibraryCannotRequeueQueuesNoneOfIt(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	ready, failed := q.AddTrack(t, userID), q.AddTrack(t, userID)
+	q.MarkReady(t, ready)
+	q.MarkFailed(t, failed)
+	q.FailRequeues(t)
+
+	refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{ready, failed}, core.JobKindReplace)
+
+	if err == nil || len(refused) != 0 {
+		t.Errorf("EnqueueAll = %v, %v, want no refusals and the library's error for the whole batch", refused, err)
+	}
+	if got := q.Status(t, failed); got != core.TrackFailed {
+		t.Errorf("status of the failed track = %s, want failed", got)
+	}
+	wantNothingToClaim(t, q, "after a batch the library could not requeue")
+}
+
+func contractEveryJobOfABatchCarriesTheOneCorrelationIDMintedForIt(t *testing.T, q JobQueueUnderTest) {
+	userID := contractIDs.NewUserId()
+	first, second := q.AddTrack(t, userID), q.AddTrack(t, userID)
+	if refused, err := q.EnqueueAll(context.Background(), []ids.TrackId{first, second}, core.JobKindAcquire); err != nil || len(refused) != 0 {
+		t.Fatalf("EnqueueAll = %v, %v, want both queued", refused, err)
+	}
+
+	a, b := claim(t, q).CorrelationID, claim(t, q).CorrelationID
+
+	if a.IsZero() || a != b {
+		t.Errorf("correlation ids of the batch's two jobs = %q, %q, want one minted id on both", a, b)
+	}
+}
+
 var contractCases = []struct {
 	name string
 	run  func(t *testing.T, q JobQueueUnderTest)
@@ -798,6 +831,8 @@ var contractCases = []struct {
 	{"an upgrade of a track that is not ready is refused and changes nothing", contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing},
 	{"an upgrade already queued is accepted again after its track stopped being ready", contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady},
 	{"a settled job of a track still pending keeps its place ahead of later jobs", contractASettledJobOfATrackStillPendingKeepsItsPlaceAheadOfLaterJobs},
+	{"a batch the library cannot requeue queues none of it", contractABatchTheLibraryCannotRequeueQueuesNoneOfIt},
+	{"every job of a batch carries the one correlation id minted for it", contractEveryJobOfABatchCarriesTheOneCorrelationIDMintedForIt},
 }
 
 func JobQueueContract(t *testing.T, newQueue func(t *testing.T) JobQueueUnderTest) {
