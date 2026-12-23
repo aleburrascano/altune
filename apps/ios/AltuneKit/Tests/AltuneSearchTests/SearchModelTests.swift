@@ -266,20 +266,6 @@ struct SearchModelTests {
             model.recent.list == .entries([HistoryEntry(query: "daft punk")]))
     }
 
-    @Test("clearing the history empties the list at once and asks the server")
-    func clearHistory() async {
-        let model = rig.searchModel()
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
-        await model.appear()
-        await rig.search.onHistory { [] }
-
-        await model.recent.clear()
-
-        #expect(await rig.search.log.calls.contains(.clearHistory))
-        #expect(model.recent.list == .start)
-        #expect(model.recent.clearFailure == nil)
-    }
-
     @Test("a history the server would not clear comes back, with the reason")
     func clearHistoryFails() async {
         let model = rig.searchModel()

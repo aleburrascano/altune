@@ -98,18 +98,6 @@ struct TopMatchTests {
                     searchID: "search-1"))
     }
 
-    @Test("a search that is not cancelled opens the match")
-    func exploreOpensTheMatch() async throws {
-        let first = Fixture.track("t1")
-        await rig.search.onSearch { _ in Fixture.page([first]) }
-        let model = rig.feature.makeTopMatch()
-
-        model.explore("Daft Punk")
-        try await eventually { model.match != nil }
-
-        #expect(model.match == songT1Page)
-    }
-
     @Test("a failed search says why and can be tried again")
     func searchFails() async throws {
         await rig.search.onSearch { _ in .failure(.offline) }

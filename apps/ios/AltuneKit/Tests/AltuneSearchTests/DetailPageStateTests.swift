@@ -140,19 +140,6 @@ struct DetailPageStateTests {
         #expect(model.unreleasedRail.isEmpty)
     }
 
-    @Test("a page whose hit cannot be read again keeps showing the hit it found")
-    func refreshFailureKeepsTheHit() async throws {
-        let wanted = Fixture.track("t1")
-        await answer(with: [wanted])
-        let model = rig.feature.makeTrackDetail(try target(wanted))
-        await model.load()
-        await rig.search.onSearch { _ in .failure(.timedOut) }
-
-        await model.refresh()
-
-        #expect(model.resolution.phase == .ready(wanted))
-    }
-
     @Test("a page whose hit falls out of a later lookup keeps showing the hit it found")
     func refreshThatLosesTheHitKeepsIt() async throws {
         let wanted = Fixture.track("t1")

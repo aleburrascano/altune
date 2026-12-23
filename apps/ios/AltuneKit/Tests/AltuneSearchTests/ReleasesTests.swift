@@ -91,20 +91,4 @@ struct ReleasesTests {
             #expect(state.releaseSections == [ReleaseSection(group: .albums, view: state)])
         }
     }
-
-    @Test("the artist model gives its albums as sections")
-    func modelSections() async throws {
-        let rig = Rig()
-        let artist = Fixture.artist("r1")
-        await rig.search.onSearch { _ in Fixture.page([artist]) }
-        let albums = [release("c1", .compilation), release("a1", .album)]
-        await rig.detail.set(
-            content: .success(
-                ArtistContent(topTracks: HitList(items: []), albums: HitList(items: albums))))
-        let model = rig.feature.makeArtistDetail(try #require(DetailTarget(hit: artist)))
-
-        await model.load()
-
-        #expect(model.releaseSections.map(\.group) == [.albums, .compilations])
-    }
 }

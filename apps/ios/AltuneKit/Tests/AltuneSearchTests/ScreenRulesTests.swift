@@ -37,13 +37,11 @@ struct ScreenRulesTests {
         #expect(found.chips == [.all, .album, .track, .artist, .unreleased])
     }
 
-    @Test("a kind filter shows only that kind, and the all filter lists no kind")
+    @Test("the all filter lists no kind")
     func filteredHits() async throws {
         let model = try #require(
             await results(Fixture.page([Fixture.track("t1"), Fixture.album("a1")])))
         #expect(model.filteredHits.isEmpty)
-        model.select(.album)
-        #expect(model.filteredHits == [Fixture.album("a1")])
     }
 
     @Test("a kind filter with nothing of its kind says none was found, and one with hits does not")

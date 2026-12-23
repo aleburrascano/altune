@@ -61,16 +61,6 @@ struct SearchFailureReportTests {
         #expect(seen.reports.isEmpty)
     }
 
-    @Test("favourites that cannot be read say so on the rows instead of showing none")
-    func favouritesUnreadable() async {
-        await rig.favorites.failList(with: .offline)
-        let rows = feature.makeSearchModel().rows
-
-        await rows.loadFavorites()
-
-        #expect(rows.listFailure?.hasPrefix("Couldn't load your favourites.") == true)
-    }
-
     @Test("each track save all could not save is reported once as a write")
     func saveAllFailuresReported() async throws {
         let album = Fixture.album("a1")

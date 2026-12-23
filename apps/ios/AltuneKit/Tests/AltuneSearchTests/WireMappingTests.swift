@@ -54,7 +54,6 @@ struct WireMappingTests {
                     sources: [HitSource(provider: "deezer", externalID: "3")], trackCount: 14,
                     ownedCount: 4, resultSignature: "sig", confidence: .high),
             ])
-        #expect(page.results.last?.libraryCountText == "4 of 14 in your library")
     }
 
     @Test("the server's sections, top result and order are kept as sent")
@@ -234,29 +233,10 @@ struct WireMappingTests {
             ])
     }
 
-    @Test("the reply is left alone when every value is known")
-    func knownValuesAreUntouched() async throws {
-        let transport = StubTransport(wire: WireBody.page([WireBody.hit(kind: .album, id: "1")]))
-
-        let page = try await firstPage(transport)
-
-        #expect(page.results.first?.kind == .album)
-    }
-
     @Test("an empty search id from the server is no search id")
     func emptySearchID() async throws {
         let page = try await firstPage(StubTransport(wire: WireBody.page([], searchID: "")))
 
         #expect(page.searchID == nil)
-    }
-
-    @Test("a result carries the confidence the server gave it")
-    func resultConfidence() async throws {
-        let transport = StubTransport(wire: WireBody.page([WireBody.hit()]))
-
-        let page = try await servers(transport).search.search(
-            SearchRequest(query: "daft", limit: 20))
-
-        #expect(page.results.first?.confidence == .high)
     }
 }

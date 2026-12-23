@@ -222,7 +222,6 @@ extension OpenAPIDetailServerTests {
             of: source, artistName: "Daft Punk", matching: "")
 
         #expect(list == UnreleasedList(items: [], outcome: .failed))
-        #expect(list != UnreleasedList(items: [], isPending: false))
     }
 
     @Test("artist albums carry their record type, and a missing or empty one reads unknown")

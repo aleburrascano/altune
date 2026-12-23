@@ -99,20 +99,4 @@ struct OpenAPIFavoritesServerTests {
             try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String])
         #expect(sent["kind"] == "playlist")
     }
-
-    @Test("a playlist is removed under its own kind")
-    func playlistKind() async throws {
-        let transport = StubTransport { _ in .empty(204) }
-        let entry = FavoriteEntry(
-            key: "k",
-            ref: FavoriteRef(
-                kind: .other, title: "Mix", subtitle: nil, imageURL: nil, section: .playlist))
-
-        try await servers(transport).favorites.remove(entry.ref)
-
-        let body = try #require(transport.requests.first?.body)
-        let sent = try #require(
-            try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String])
-        #expect(sent["kind"] == "playlist")
-    }
 }

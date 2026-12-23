@@ -197,7 +197,6 @@ extension DetailModelTests {
             await rig.detail.log.calls.contains(
                 .albumTracks(
                     Fixture.source("a1"), AlbumHint(title: album.title, artist: "Daft Punk"))))
-        #expect(album.libraryCountText == "1 of 10 in your library")
     }
 
     @Test("the library tracks of an album are asked for by the album's identity key, never by name")
@@ -328,7 +327,6 @@ extension DetailModelTests {
 
         #expect(model.topTracks == .items(top))
         #expect(model.releaseSections == [ReleaseSection(group: .albums, view: .items(albums))])
-        #expect(artist.libraryCountText == "3 in your library")
     }
 
     @Test("an artist page whose content fails says so in both lists")

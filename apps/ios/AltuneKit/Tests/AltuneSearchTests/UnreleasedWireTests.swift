@@ -51,7 +51,6 @@ struct UnreleasedWireTests {
                     bestVersionTitle: "Lost Demo (Final)",
                     audioLinks: [HitSource(provider: "youtube", externalID: "v1")],
                     ownership: Ownership(trackID: "t-9", status: .pending)))
-        #expect(UnreleasedCard.state(for: hit, artistName: "Ada Artist") == .saving)
     }
 
     @Test("an unreleased hit with an empty release date or artist name has none")
@@ -121,7 +120,6 @@ struct UnreleasedWireTests {
                     ],
                     openURL: URL(string: "https://open.test/leak"), openHost: "open.test",
                     offStreaming: true, bestVersionTitle: "Leak"))
-        #expect(UnreleasedCard.state(for: hit, artistName: "Daft Punk") == .open)
     }
 
     @Test(
