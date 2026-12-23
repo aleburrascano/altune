@@ -35,6 +35,7 @@ struct Clean: View {
         ActionButton(Strings.CheckAgain.action, action: .check, perform: checkAgain)
             .disabled(view.isLoading)
         ErrorNotice(message: failure, onRetry: { Task { await model.reload() } }, retryAction: .retry)
+        ErrorNotice(message: failure, onRetry: { Task { await model.retryTracks() } }, retryAction: .retry)
         DetailScaffold(
             onRetry: retry
         )
@@ -91,6 +92,8 @@ bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        A
 bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        ActionButton(Strings.Check.action, action: .check, perform: checkAgain)' '    }' '}')" "a button whose action is a name the file does not define fails" 3 "ActionButton"
 bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        ActionButton(Strings.Check.action, action: .check, perform: checkAgain)' '    }' '    private func checkAgain() {' '        Task { await model.checkAgain() }' '    }' '}')" "a button whose named action starts work fails" 3 "ActionButton"
 bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Section(onRetry: { Task { await model.tracks?.refresh() } })' '    }' '}')" "a retry that shows no loading fails" 3 "a retry that shows no loading"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Section(onRetry: { Task { await model.refreshTracks() } })' '    }' '}')" "a list refresh that is not a retry fails" 3 "a retry that shows no loading"
+bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Section(onRetry: { Task { await model.retrying() } })' '    }' '}')" "a name that only starts with retry fails" 3 "a retry that shows no loading"
 bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Section(' '            onRetry: {' '                Task { await model.refresh() }' '            }' '        )' '    }' '}')" "a retry over lines that shows no loading fails" 4 "a retry that shows no loading"
 bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Scaffold(onRetry: retry)' '    }' '    private func retry() {' '        Task { await model.refresh() }' '    }' '}')" "a retry function that shows no loading fails" 3 "a retry that shows no loading"
 bad "$(printf '%s\n' 'struct Bad: View {' '    var body: some View {' '        Scaffold(onRetry: retry)' '    }' '}')" "a retry by a name the file does not define fails" 3 "a retry passed by a name"

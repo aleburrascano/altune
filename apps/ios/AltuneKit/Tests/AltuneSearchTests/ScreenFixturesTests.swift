@@ -100,7 +100,7 @@ extension ScreenFixturesTests {
 
     private func albumLibrary(
         _ scene: ScreenFixtures.LibraryScene
-    ) async throws -> Loader<LibraryTrackPage> {
+    ) async throws -> LibraryTracks {
         let feature = SearchFeature(
             servers: ScreenFixtures.servers(library: scene), playback: RecordingPlayback(),
             clock: clock, signals: .silent, makeEventID: { Rig.eventID })

@@ -12,7 +12,7 @@ public final class TrackDetailModel {
             readAfterChange: { [weak self] _ in await self?.refresh() }))
     @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
         target: target, feature: feature, onFound: rows.rowsRead)
-    @ObservationIgnored public private(set) lazy var related: Loader<HitList> = Loader(
+    @ObservationIgnored private lazy var related: Loader<HitList> = Loader(
         signals: feature.signals, readClock: feature.readClock, work: .refreshRelated,
         about: target.source.reference, onRead: rows.rowsRead
     ) { [detail, source = target.source] (_: HitList?) async throws(RequestFailure) -> HitList in
@@ -59,6 +59,10 @@ public final class TrackDetailModel {
     public func retryLoad() async {
         await resolution.retry()
         await load()
+    }
+
+    public func retryRelated() async {
+        await related.load()
     }
 
     @discardableResult

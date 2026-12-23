@@ -12,8 +12,8 @@ public final class AlbumDetailModel {
             readAfterChange: { [weak self] _ in await self?.refresh() }))
     @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
         target: target, feature: feature, onFound: rows.rowsRead)
-    public private(set) var tracks: Loader<HitList>?
-    public private(set) var library: Loader<LibraryTrackPage>?
+    private var tracks: Loader<HitList>?
+    public private(set) var library: LibraryTracks?
     public let enrichment: EnrichmentModel
     @ObservationIgnored public private(set) lazy var saver: AlbumSaver = AlbumSaver(
         library: feature.servers.library, rows: rows, signals: feature.signals,
@@ -73,6 +73,10 @@ public final class AlbumDetailModel {
         await load()
     }
 
+    public func retryTracks() async {
+        await tracks?.load()
+    }
+
     @discardableResult
     public func refresh() async -> RequestFailure? {
         let found = await resolution.load()
@@ -106,7 +110,7 @@ public final class AlbumDetailModel {
             tracks = Loader.tracks(of: source, hint: hint, in: feature, onRead: rows.rowsRead)
         }
         if library == nil, let identityKey = hit.identityKey {
-            library = .libraryTracks(
+            library = LibraryTracks(
                 .album(identityKey: identityKey), from: detail, signals: signals,
                 readClock: readClock)
         }

@@ -63,9 +63,9 @@ struct LoaderTests {
         await model.submit("daft")
         let results = try #require(model.results)
 
-        let loading = Task { await results.unreleased.load() }
+        let loading = Task { await results.retryUnreleased() }
         try await reads.calls.waitForCalls(2)
-        let again = started { await results.unreleased.load() }
+        let again = started { await results.retryUnreleased() }
         loading.cancel()
         await loading.finished()
         await again.finished()
@@ -84,7 +84,7 @@ struct LoaderTests {
 
         let pulling = Task { await model.refresh() }
         try await reads.calls.waitForCalls(2)
-        let loading = Task { await results.unreleased.load() }
+        let loading = Task { await results.retryUnreleased() }
         try await eventually {
             results.unreleasedView(isPreview: false) == .loading("Looking for unreleased songs…")
         }
@@ -109,7 +109,7 @@ struct LoaderTests {
 
         let older = Task { await model.refresh() }
         try await reads.calls.waitForCalls(2)
-        let newer = started { await results.unreleased.load() }
+        let newer = started { await results.retryUnreleased() }
         await second.open()
         await first.open()
         await older.finished()
@@ -134,7 +134,7 @@ struct LoaderTests {
         let submitting = Task { await model.submit("daft") }
         try await reads.calls.waitForCalls(1)
         let results = try #require(model.results)
-        let again = started { await results.unreleased.load() }
+        let again = started { await results.retryUnreleased() }
         await first.open()
         await submitting.finished()
         await again.finished()

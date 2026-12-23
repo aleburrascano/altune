@@ -19,7 +19,7 @@ struct UnreleasedResultsView: View {
         case .failed(let message):
             ErrorNotice(
                 message: message,
-                onRetry: { Task { await model.unreleased.load() } },
+                onRetry: { Task { await model.retryUnreleased() } },
                 retryAction: .discoverRetry)
         case .empty(let text):
             MutedText(text)

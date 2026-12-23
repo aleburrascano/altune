@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-busy-buttons.sh [repo-root]   fails when an ActionButton, JourneyActionButton or IconButton in the search or favourites screens or the shared components starts a write or read (its perform:, or an IconButton's action:, holds Task {, await or SaveTaps., itself, in the function it names, or in the closure the same file passes for the property it names) and carries no .disabled( other than .disabled(false) in its modifier chain, or when an onRetry: closure or function starts work without load, reload, retry or retryLoad, which show loading in place of the button, so a second press while the first runs could send it again. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-busy-buttons.sh [repo-root]   fails when an ActionButton, JourneyActionButton or IconButton in the search or favourites screens or the shared components starts a write or read (its perform:, or an IconButton's action:, holds Task {, await or SaveTaps., itself, in the function it names, or in the closure the same file passes for the property it names) and carries no .disabled( other than .disabled(false) in its modifier chain, or when an onRetry: closure or function starts work without load, reload, retry or a retry of one list such as retryTracks, which show loading in place of the button, so a second press while the first runs could send it again. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -19,7 +19,7 @@ function works(text) {
   return text ~ /Task[ ]*[{]|(^|[^A-Za-z0-9_])await[ ]|SaveTaps[.]/
 }
 function showsLoading(text) {
-  return text ~ /await[ ]+[A-Za-z0-9_.?]*(load|reload|retry|retryLoad)[(][)]/
+  return text ~ /await[ ]+[A-Za-z0-9_.?]*(load|reload|retry([A-Z][A-Za-z0-9_]*)?)[(][)]/
 }
 function count(text, chars,    copy) {
   copy = text

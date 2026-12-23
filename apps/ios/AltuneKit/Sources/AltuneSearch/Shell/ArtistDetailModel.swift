@@ -12,14 +12,14 @@ public final class ArtistDetailModel {
             readAfterChange: { [weak self] _ in await self?.refresh() }))
     @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
         target: target, feature: feature, onFound: rows.rowsRead)
-    @ObservationIgnored public private(set) lazy var content: Loader<ArtistContent> = Loader(
+    @ObservationIgnored private lazy var content: Loader<ArtistContent> = Loader(
         signals: signals, readClock: readClock, work: .refreshArtistContent,
         about: source.reference, onRead: rows.rowsRead
     ) { [detail, source] (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
         try await detail.artistContent(of: source)
     }
-    public private(set) var unreleased: Loader<UnreleasedList>?
-    public private(set) var library: Loader<LibraryTrackPage>?
+    private var unreleased: Loader<UnreleasedList>?
+    public private(set) var library: LibraryTracks?
     public private(set) var refreshFailure: String?
 
     @ObservationIgnored private let detail: any DetailServer
@@ -77,6 +77,14 @@ public final class ArtistDetailModel {
         await load()
     }
 
+    public func retryContent() async {
+        await content.load()
+    }
+
+    public func retryUnreleased() async {
+        await unreleased?.load()
+    }
+
     @discardableResult
     public func refresh() async -> RequestFailure? {
         let found = await resolution.load()
@@ -105,7 +113,7 @@ public final class ArtistDetailModel {
             }
         }
         if library == nil, let identityKey = hit.identityKey {
-            library = .libraryTracks(
+            library = LibraryTracks(
                 .artist(identityKey: identityKey), from: detail, signals: signals,
                 readClock: readClock)
         }

@@ -4,7 +4,7 @@ import Observation
 
 @MainActor
 @Observable
-public final class Loader<Value: Sendable> {
+final class Loader<Value: Sendable> {
     typealias NextRead = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
     typealias ReadSink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
 
@@ -50,7 +50,7 @@ public final class Loader<Value: Sendable> {
         await load()
     }
 
-    public func load() async {
+    func load() async {
         let before = state
         state = .loading
         let ended = await reads.run { asked in
@@ -138,16 +138,16 @@ extension Loader where Value == LibraryTrackPage {
 }
 
 extension Loader where Value == LibraryTrackPage {
-    public var view: LibraryTracksView {
+    var view: LibraryTracksView {
         LibraryTracksView(state, more: more)
     }
 
-    public func rowAppeared(_ id: TrackID) async {
+    func rowAppeared(_ id: TrackID) async {
         guard more.asksNextPage(when: id, appearsIn: value) else { return }
         await loadMore()
     }
 
-    public func retry() async {
+    func retryNextPage() async {
         await loadMore()
     }
 

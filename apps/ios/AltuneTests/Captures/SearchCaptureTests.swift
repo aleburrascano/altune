@@ -39,7 +39,7 @@ final class SearchCaptureTests: CaptureTestCase {
         .appEnvironment(services)
     }
 
-    private func albumLibrary(_ services: AppServices) async throws -> Loader<LibraryTrackPage> {
+    private func albumLibrary(_ services: AppServices) async throws -> LibraryTracks {
         let model = await searched(services)
         let album = try target(.album, titled: ScreenFixtures.albumTitle, in: model)
         let page = services.search.makeAlbumDetail(album)
@@ -49,7 +49,7 @@ final class SearchCaptureTests: CaptureTestCase {
     }
 
     private func shownRows(
-        of library: Loader<LibraryTrackPage>
+        of library: LibraryTracks
     ) throws -> (rows: [LibraryRowValue], end: LibraryListEnd) {
         guard case .rows(_, let rows, let end) = library.view else {
             throw StageFailure(description: "the library section shows no rows")
@@ -58,10 +58,10 @@ final class SearchCaptureTests: CaptureTestCase {
     }
 
     private func librarySection(
-        _ library: Loader<LibraryTrackPage>,
+        _ library: LibraryTracks,
         _ services: AppServices
     ) -> some View {
-        DetailPage { LibraryTracksSection(loader: library) }
+        DetailPage { LibraryTracksSection(library: library) }
             .defaultScrollAnchor(.bottom)
             .appEnvironment(services)
     }

@@ -44,7 +44,7 @@ struct LibraryPagingTests {
         let failedEnd = library.view.shownEnd
         let failedIDs = library.view.shownIDs
         await rig.detail.set(library: .success(Self.page(150)))
-        await ended { await library.retry() }
+        await ended { await library.retryNextPage() }
 
         #expect(failedEnd == .retry("Couldn't load more. You seem to be offline. Try again."))
         #expect(failedIDs == Self.ids(100))
@@ -290,7 +290,7 @@ extension LibraryPagingTests {
         await ended { await screen.refresh() }
         let shownEnd = library.view.shownEnd
         let asked = await libraryReads()
-        await ended { await library.retry() }
+        await ended { await library.retryNextPage() }
 
         #expect(shownEnd == end)
         #expect(await libraryReads() == asked + (end == .nothing ? 0 : 1))
@@ -354,7 +354,7 @@ extension LibraryPagingTests {
 
     private func shownLibrary(
         _ page: LibraryTrackPage
-    ) async throws -> (AlbumDetailModel, Loader<LibraryTrackPage>) {
+    ) async throws -> (AlbumDetailModel, LibraryTracks) {
         let album = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([album]) }
         await rig.detail.set(library: .success(page))

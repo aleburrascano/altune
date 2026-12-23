@@ -3,34 +3,34 @@ import AltuneStrings
 import SwiftUI
 
 struct LibraryTracksSection: View {
-    let loader: Loader<LibraryTrackPage>?
+    let library: LibraryTracks?
 
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if let loader {
+        if let library {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 SectionTitle(Strings.Search.Library.title)
-                switch loader.view {
+                switch library.view {
                 case .loading(let label):
                     LoadingRow(label: label)
                 case .failed(let message):
                     ErrorNotice(
                         message: message,
-                        onRetry: { Task { await loader.load() } },
+                        onRetry: { Task { await library.retry() } },
                         retryAction: .discoverLibraryRetry
                     )
                 case .empty(let text):
                     MutedText(text)
                 case .rows(let count, let rows, let end):
-                    loaded(loader, count: count, rows: rows, end: end)
+                    loaded(library, count: count, rows: rows, end: end)
                 }
             }
         }
     }
 
     @ViewBuilder private func loaded(
-        _ loader: Loader<LibraryTrackPage>,
+        _ library: LibraryTracks,
         count: String,
         rows: [LibraryRowValue],
         end: LibraryListEnd
@@ -41,15 +41,15 @@ struct LibraryTracksSection: View {
         LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             ForEach(rows) { row in
                 libraryRow(row)
-                    .onAppear { Task { await loader.rowAppeared(row.id) } }
+                    .onAppear { Task { await library.rowAppeared(row.id) } }
             }
-            listEnd(end, of: loader)
+            listEnd(end, of: library)
         }
     }
 
     @ViewBuilder private func listEnd(
         _ end: LibraryListEnd,
-        of loader: Loader<LibraryTrackPage>
+        of library: LibraryTracks
     ) -> some View {
         switch end {
         case .nothing:
@@ -59,7 +59,7 @@ struct LibraryTracksSection: View {
         case .retry(let message):
             ErrorNotice(
                 message: message,
-                onRetry: { Task { await loader.retry() } },
+                onRetry: { Task { await library.retryNextPage() } },
                 retryAction: .discoverLibraryRetry
             )
         }

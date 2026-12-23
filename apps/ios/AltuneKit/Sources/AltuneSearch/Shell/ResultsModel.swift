@@ -12,7 +12,7 @@ public final class ResultsModel {
     private var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
-    public let unreleased: Loader<[UnreleasedHit]>
+    private let unreleased: Loader<[UnreleasedHit]>
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let poll: AcquisitionPoll
@@ -122,6 +122,10 @@ public final class ResultsModel {
             return ReadEnded.read
         }
         show(ended.shown(pages, before: before))
+    }
+
+    public func retryUnreleased() async {
+        await unreleased.load()
     }
 
     public func loadMore() async {
