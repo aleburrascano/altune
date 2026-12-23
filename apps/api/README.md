@@ -8,7 +8,7 @@ This page holds every rule that applies to all modules, each next to its check. 
 - CI runs `go test -race -shuffle=on -count=1` with `INTEGRATION=1` on the packages your change can affect, and on every package on main. From the repo root, `bash apps/api/scripts/test-shard.sh --plan gitea/main` prints them by shard, and `--packages './search ./playback'` runs the named ones as CI does. heavy.sh lends no database to this script, so set `DATABASE_URL` yourself.
 - Lint and format the lines you changed, from the repo root: `bash scripts/check/check-file.sh --tier commit <file>` and `bash apps/api/scripts/guardrails.sh fmt`.
 ### Rule 1: one shape per module
-The root holds only the door, `README.md`, `CLAUDE.md`, `internal/`, an optional `<module>test/` and `<module>_test.go`. Enforced by `lintdoors --shape`.
+The root holds only the door, `README.md`, `CLAUDE.md`, `internal/`, an optional `<module>test/`, `<module>_test.go` and an optional `parts.json`, the vault's list of a big module's parts. Enforced by `lintdoors --shape`.
 
 ### Rule 2: one door file
 `<module>.go` declares `New`, the few interfaces and value types others call, and nothing else. Enforced by `lintdoors --shape` and `lintdoors --exports` (every door name has an outside production caller).
