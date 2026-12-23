@@ -2,6 +2,7 @@ import AltuneAuthTesting
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Testing
 
@@ -221,6 +222,66 @@ struct CannedSceneTests {
 
         #expect(page.topResult == nil)
         #expect(page.sections.isEmpty)
+    }
+
+    @Test("every canned album, track and artist opens its own page")
+    func everyHitOpens() async throws {
+        let search = feature(.short).makeSearchModel()
+        await search.submit(ScreenFixtures.query)
+        let hits = try #require(search.results?.firstPage?.results)
+
+        #expect(
+            hits.map(\.title) == [
+                "Discovery", "Random Access Memories", "Get Lucky", "One More Time",
+                "Digital Love", "Harder, Better, Faster, Stronger", "Daft Punk",
+            ])
+        for hit in hits {
+            let phase = try await openedPhase(of: hit)
+            #expect(phase == .ready(hit), "\(hit.title) did not open")
+        }
+    }
+
+    @Test("the canned results offer see all on the track section and preview both unreleased songs")
+    func resultsPreviews() async throws {
+        let search = feature(.short).makeSearchModel()
+        await search.submit(ScreenFixtures.query)
+        let results = try #require(search.results)
+
+        #expect(results.firstPage?.sections.map(\.seeAllFilter) == [nil, .track, nil])
+        guard case .preview(let songs, _) = results.unreleasedPreview else {
+            Issue.record("the unreleased preview is \(results.unreleasedPreview)")
+            return
+        }
+        #expect(songs.map(\.title) == ["Lost Tape", "Studio Sketch"])
+    }
+
+    @Test("the canned unreleased song Lost Tape lists its 3 versions")
+    func versions() async throws {
+        let songs = try await ScreenFixtures.servers().search.unreleased(
+            matching: ScreenFixtures.query)
+        let row = UnreleasedRowValue(try #require(songs.first { $0.title == "Lost Tape" }))
+
+        #expect(row.versionsText == Strings.Search.Versions.count(count: 3))
+        #expect(row.versions.map(\.text) == ["Original", "Snippet", "Lost Tape (demo)"])
+    }
+
+    private func openedPhase(of hit: Hit) async throws -> ResolutionPhase {
+        let target = try #require(DetailTarget(hit: hit))
+        let feature = feature(.short)
+        switch target.kind {
+        case .album:
+            let page = feature.makeAlbumDetail(target)
+            await page.load()
+            return page.resolution.phase
+        case .track:
+            let page = feature.makeTrackDetail(target)
+            await page.load()
+            return page.resolution.phase
+        case .artist:
+            let page = feature.makeArtistDetail(target)
+            await page.load()
+            return page.resolution.phase
+        }
     }
 
     @Test("the paged album library shows the rest of its 150 songs once its 100th row appears")
