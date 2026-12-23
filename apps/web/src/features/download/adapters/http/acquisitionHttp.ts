@@ -10,6 +10,7 @@ import { fieldsOf, numberOrNull, oneOf, route, textOrNull } from '@shared/apiCli
 import { ApiError, failureKindOf, NetworkFailure } from '@shared/failure';
 
 const STATUSES: readonly ReportedStatus[] = ['pending', 'ready', 'failed'];
+const REMEMBERED_UNKNOWN_STATUSES = 16;
 const MISSING: TrackStatusReport = { status: 'missing', failureReason: null, facts: null };
 
 function parseFacts(value: unknown): AcquisitionFacts | null {
@@ -48,11 +49,13 @@ export interface AcquisitionHttpConfig {
 }
 
 export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig): AcquisitionPort {
-  let lastUnknown: unknown;
+  const unknownStatuses = new Set<unknown>();
 
   function warnOfUnknown(trackId: string, status: unknown): void {
-    if (status === lastUnknown) return;
-    lastUnknown = status;
+    if (unknownStatuses.has(status)) return;
+    const [oldest] = unknownStatuses;
+    if (unknownStatuses.size === REMEMBERED_UNKNOWN_STATUSES) unknownStatuses.delete(oldest);
+    unknownStatuses.add(status);
     log.warn(`[download] track ${trackId} has a status this app does not know`, status);
   }
 

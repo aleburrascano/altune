@@ -163,6 +163,30 @@ describe('what the acquisition port logs', () => {
     expect(logged[0]?.details).toEqual(['paused']);
   });
 
+  async function askedFor(statuses: readonly string[]): Promise<readonly unknown[]> {
+    const replies = statuses.map((status) =>
+      jsonReply(OK, { ...trackStatusFactory.build(), acquisition_status: status }),
+    );
+    const { port, logged } = loggingPortOver(scriptedFetch(replies).fetch);
+    for (const status of statuses) await port.status(`track-${status}`);
+    return logged.flatMap(({ details }) => details);
+  }
+
+  it('says each unknown status once when two of them take turns', async () => {
+    expect(await askedFor(['paused', 'queued', 'paused', 'queued'])).toEqual(['paused', 'queued']);
+  });
+
+  it('remembers the last 16 unknown statuses and no more', async () => {
+    const sixteen = Array.from({ length: 16 }, (_unused, index) => `odd-${String(index)}`);
+
+    expect(await askedFor([...sixteen, 'odd-0'])).toEqual(sixteen);
+    expect(await askedFor([...sixteen, 'one-more', 'odd-0'])).toEqual([
+      ...sixteen,
+      'one-more',
+      'odd-0',
+    ]);
+  });
+
   it('says nothing about a status it knows', async () => {
     const { port, logged } = loggingPortOver(
       scriptedFetch([jsonReply(OK, trackStatusFactory.build())]).fetch,
