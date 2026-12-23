@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 const BAD_REQUEST = 400;
 const NOT_FOUND = 404;
+const UNAUTHORIZED = 401;
 const CONFLICT = 409;
+const TEAPOT = 418;
 const TOO_MANY = 429;
 const UNAVAILABLE = 503;
 const THREE_DIGIT_NUMBER = /\b\d{3}\b/;
@@ -43,6 +45,28 @@ describe('refusalOf', () => {
     [UNAVAILABLE, 'service.unavailable', 'unavailable'],
   ])('reads %i %s, which the retry route sends, as %s', (status, code, refusal) => {
     expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
+  });
+
+  it.each<[string, RetryRefusal]>([
+    ['download.retry_not_failed', 'not-failed'],
+    ['download.job_in_flight', 'already-running'],
+    ['download.cooldown_active', 'cooling-down'],
+    ['auth.throttled', 'rate-limited'],
+    ['download.shutting_down', 'paused'],
+    ['download.paused', 'paused'],
+    ['auth.unavailable', 'unavailable'],
+  ])('reads %s, which another route sends, as %s', (code, refusal) => {
+    expect(refusalOf(new ApiError(CONFLICT, 'x', code))).toBe(refusal);
+  });
+
+  it.each<[number, RetryRefusal]>([
+    [UNAUTHORIZED, 'signed-out'],
+    [NOT_FOUND, 'not-found'],
+    [TOO_MANY, 'rate-limited'],
+    [UNAVAILABLE, 'server'],
+    [TEAPOT, 'server'],
+  ])('reads a bare %i, with no code, as %s', (status, refusal) => {
+    expect(refusalOf(new ApiError(status, 'x', undefined))).toBe(refusal);
   });
 
   it('falls back to the status kind for a code it does not know', () => {

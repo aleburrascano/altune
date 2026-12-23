@@ -127,13 +127,15 @@ describe('DownloadsService events', () => {
 
   it('does not end a new download with the timer of the one that was deleted', async () => {
     const { service, clock, receive } = connected();
-    const storing = { track_id: 'track-1', title: null, artist: null, stage: 'store' } as const;
     await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
 
-    await receive(trackDeletedFrameFactory.build(), acquisitionStartedFrameFactory.build(), {
-      ...acquisitionProgressFrameFactory.build(),
-      data: storing,
-    });
+    await receive(
+      trackDeletedFrameFactory.build(),
+      acquisitionStartedFrameFactory.build(),
+      acquisitionProgressFrameFactory.build({
+        data: { track_id: 'track-1', title: 'First Light', artist: 'Ada Artist', stage: 'store' },
+      }),
+    );
     clock.advance(DWELL_MS);
 
     expect(phases(service)).toEqual({ 'track-1': 'finishing' });
@@ -183,7 +185,7 @@ describe('DownloadsService events', () => {
   it('says in the log which frame type it did not know', async () => {
     const { receive, warnings } = connected();
 
-    await receive({ id: 'x1', event: 'track_teleported', data: { track_id: 'track-1' } });
+    await receive({ ...acquisitionStartedFrameFactory.build(), event: 'track_teleported' });
 
     expect(warnings).toEqual(['[download] ignored an unknown track_teleported frame']);
   });
@@ -723,7 +725,7 @@ describe('DownloadsService retry', () => {
     const results = await Promise.all([service.retry('track-1'), service.retry('track-1')]);
 
     expect(script.asked).toEqual(['track-1']);
-    expect(results[0]).toBe(results[1]);
+    expect(results).toEqual([{ kind: 'started' }, { kind: 'started' }]);
   });
 
   it('gives each of two waiting retries its own answer when the first is refused', async () => {

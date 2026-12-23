@@ -2,6 +2,7 @@ import { createHttpStreamOpener } from '@features/download';
 import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
 import { ContractError, isAbort, NetworkFailure } from '@shared/failure';
+import { problemFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
@@ -101,8 +102,9 @@ describe('createHttpStreamOpener', () => {
   });
 
   it('reports the code, the correlation id and the wait in ms when the server refuses', async () => {
-    const problem = JSON.stringify({ detail: 'slow down', code: 'eventstream.too_many_streams' });
-    const refusal = new Response(problem, {
+    const code = 'eventstream.too_many_streams';
+    const problem = problemFactory.build({ status: TOO_MANY, code });
+    const refusal = new Response(JSON.stringify(problem), {
       status: TOO_MANY,
       headers: { 'Retry-After': '7', 'X-Correlation-ID': 'corr-9' },
     });
@@ -112,7 +114,7 @@ describe('createHttpStreamOpener', () => {
 
     expect(opening).toMatchObject({
       kind: 'refused',
-      error: { status: TOO_MANY, code: 'eventstream.too_many_streams', correlationId: 'corr-9' },
+      error: { status: TOO_MANY, code, correlationId: 'corr-9' },
       waitMs: SEVEN_SECONDS_MS,
     });
   });

@@ -13,7 +13,7 @@ import { createApiClient } from '@shared/apiClient';
 import { isAbort, NetworkFailure } from '@shared/failure';
 import type { FakeAcquisition } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeOpener, fakeScheduler, MISSING_TRACK } from '@testing/downloadFakes';
-import { trackStatusFactory } from '@testing/factories';
+import { problemFactory, trackStatusFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import {
   acceptedReply,
@@ -200,6 +200,12 @@ function httpAcquisition(reply: ScriptedReply): AcquisitionPort {
   });
 }
 
+type Problem = ReturnType<typeof problemFactory.build>;
+
+function problemReply(status: number, code: Problem['code']): ScriptedReply {
+  return jsonReply(status, problemFactory.build({ status, code }));
+}
+
 const FAILED_STATUS = trackStatusFactory.build({
   acquisition_status: 'failed',
   failure_reason: 'storage_failed: disk full',
@@ -217,16 +223,10 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
   {
     name: 'createHttpAcquisitionPort',
     grants: () => httpAcquisition(acceptedReply()),
-    refuses: () =>
-      httpAcquisition(
-        jsonReply(CONFLICT, { detail: 'refused', code: 'acquisition.job_in_flight' }),
-      ),
+    refuses: () => httpAcquisition(problemReply(CONFLICT, 'acquisition.job_in_flight')),
     reportsFailed: () => httpAcquisition(jsonReply(OK, FAILED_STATUS)),
-    knowsNoTrack: () =>
-      httpAcquisition(
-        jsonReply(NOT_FOUND, { detail: 'track not found', code: 'catalog.track_not_found' }),
-      ),
-    breaks: () => httpAcquisition(jsonReply(SERVER_ERROR, { detail: 'broken' })),
+    knowsNoTrack: () => httpAcquisition(problemReply(NOT_FOUND, 'catalog.track_not_found')),
+    breaks: () => httpAcquisition(problemReply(SERVER_ERROR, 'internal')),
   },
 ];
 

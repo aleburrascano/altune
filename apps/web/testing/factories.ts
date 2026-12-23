@@ -198,6 +198,14 @@ export const errorBodyFactory = Factory.define<Schemas['ErrorBody']>(() => ({
   msg: 'the auth server refused the request',
 }));
 
+export const problemFactory = Factory.define<Schemas['Problem']>(() => ({
+  type: 'urn:altune:problem:acquisition.job_in_flight',
+  title: 'Conflict',
+  status: 409,
+  code: 'acquisition.job_in_flight',
+  detail: 'refused',
+}));
+
 export const trackStatusFactory = Factory.define<Schemas['TrackStatusResponse']>(() => ({
   id: 'track-1',
   acquisition_status: 'ready',

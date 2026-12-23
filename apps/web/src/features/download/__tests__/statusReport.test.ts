@@ -12,7 +12,7 @@ describe('what is shown matches the server', () => {
     ['failed', 'failed', true],
     ['done', 'failed', false],
     [undefined, 'finishing', false],
-  ])('showing %s when the server is at %s: %s', (shown, expected, matches) => {
+  ])('showing %s while the server is at %s counts as %s', (shown, expected, matches) => {
     expect(confirms(shown, expected)).toBe(matches);
   });
 });
@@ -24,18 +24,20 @@ const FAILED_EVENT: EndEvent = { type: 'failed', trackId: 'track-1', reason: 'no
 const UNREAD: EndReport = { status: 'failed', reason: 'no_match_found', facts: null };
 
 describe('how a download ended, from its status and the event that announced it', () => {
-  it.each<[TrackStatusReport, EndEvent, EndReport | null]>([
-    [READY, COMPLETED_EVENT, READY],
-    [READY, FAILED_EVENT, READY],
-    [FAILED, FAILED_EVENT, FAILED],
-    [FAILED, COMPLETED_EVENT, FAILED],
-    [{ status: 'unknown' }, COMPLETED_EVENT, READY],
-    [{ status: 'unknown' }, FAILED_EVENT, UNREAD],
-    [{ status: 'pending' }, COMPLETED_EVENT, null],
-    [{ status: 'pending' }, FAILED_EVENT, null],
-    [{ status: 'missing' }, COMPLETED_EVENT, READY],
-    [{ status: 'missing' }, FAILED_EVENT, UNREAD],
-  ])('the status %o after the event %o means %o', (report, announced, end) => {
-    expect(endOf(report, announced)).toEqual(end);
+  it.each<[string, TrackStatusReport, EndReport, EndReport]>([
+    ['the server says ready', READY, READY, READY],
+    ['the server says failed', FAILED, FAILED, FAILED],
+    ['this app does not know the status', { status: 'unknown' }, READY, UNREAD],
+    ['the server no longer knows the song', { status: 'missing' }, READY, UNREAD],
+  ])('when %s', (_when, report, afterCompleted, afterFailed) => {
+    expect(endOf(report, COMPLETED_EVENT)).toEqual(afterCompleted);
+    expect(endOf(report, FAILED_EVENT)).toEqual(afterFailed);
   });
+
+  it.each([COMPLETED_EVENT, FAILED_EVENT])(
+    'is not known yet when the song is pending after a $type event',
+    (announced) => {
+      expect(endOf({ status: 'pending' }, announced)).toBeNull();
+    },
+  );
 });

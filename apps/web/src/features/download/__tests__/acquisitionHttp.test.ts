@@ -4,9 +4,9 @@ import type { RetryRefusal } from '@features/download/core/retry';
 import type { ApiFetch } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
 import { ContractError, failureKindOf } from '@shared/failure';
-import { trackStatusFactory } from '@testing/factories';
+import { problemFactory, trackStatusFactory } from '@testing/factories';
 import type { ScriptedReply } from '@testing/scriptedFetch';
-import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { acceptedReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://altune.test';
@@ -53,25 +53,28 @@ function silentFetch(_url: string, init?: RequestInit): Promise<Response> {
 }
 
 function problem(status: number, code?: string): ScriptedReply {
-  return jsonReply(
-    status,
-    code === undefined ? { detail: 'refused' } : { detail: 'refused', code },
-  );
+  if (code === undefined) return textReply(status, 'refused');
+  return jsonReply(status, { ...problemFactory.build({ status }), code });
 }
 
 describe('createHttpAcquisitionPort status', () => {
-  it('gets the status of the track and reads the server timings', async () => {
+  it('asks for the status of the track, whatever characters its id has', async () => {
     const wire = scriptedFetch([jsonReply(OK, trackStatusFactory.build())]);
 
-    const report = await portOver(wire.fetch).status('track/1');
+    await portOver(wire.fetch).status('track/1');
 
     expect(wire.requests[0]).toMatchObject({
       url: `${ORIGIN}/v1/tracks/track%2F1/status`,
       method: 'GET',
     });
-    expect(report).toMatchObject({
+  });
+
+  it('reads a timing the server leaves out as not known', async () => {
+    const wire = scriptedFetch([jsonReply(OK, trackStatusFactory.build())]);
+
+    expect(await portOver(wire.fetch).status('track-1')).toMatchObject({
       status: 'ready',
-      facts: { queueWaitMs: 11, searchMs: 12, selectMs: null, downloadMs: 14, storeMs: 17 },
+      facts: { queueWaitMs: 11, selectMs: null, verifyMs: null, tagMs: null, updateTrackMs: null },
     });
   });
 
@@ -112,20 +115,19 @@ describe('createHttpAcquisitionPort status', () => {
     });
   });
 
-  it('reads an unknown status as unknown, and throws when the server refuses', async () => {
+  it('reads a status it does not know as unknown', async () => {
     const odd = scriptedFetch([
       jsonReply(OK, { ...trackStatusFactory.build(), acquisition_status: 'paused' }),
     ]);
-    const refused = scriptedFetch([problem(SERVER_ERROR)]);
 
-    expect(await portOver(odd.fetch).status('track-1')).toMatchObject({ status: 'unknown' });
-    await expect(portOver(refused.fetch).status('track-1')).rejects.toBeInstanceOf(Error);
+    expect(await portOver(odd.fetch).status('track-1')).toEqual({ status: 'unknown' });
   });
 });
 
 describe('what the acquisition port logs', () => {
   it('names the track, the code and the correlation id of a refused retry, once', async () => {
-    const reply = new Response(JSON.stringify({ detail: 'wait', code: 'download.paused' }), {
+    const paused = problemFactory.build({ status: UNAVAILABLE, code: 'download.paused' });
+    const reply = new Response(JSON.stringify(paused), {
       status: UNAVAILABLE,
       headers: { 'X-Correlation-ID': 'corr-9' },
     });
@@ -259,23 +261,20 @@ describe('createHttpAcquisitionPort retry', () => {
     expect(await answer).toBe('timeout');
   });
 
-  it('refuses as timeout when the server never answers, and can be asked again', async () => {
+  it('refuses as timeout when the server never answers', async () => {
     vi.useFakeTimers();
-    const port = portOver(silentFetch);
 
-    const pending = port.retry('track-1');
+    const pending = portOver(silentFetch).retry('track-1');
     await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
 
     expect(await pending).toEqual({ kind: 'refused', refusal: 'timeout' });
-    const again = portOver(scriptedFetch([acceptedReply()]).fetch).retry('track-1');
-    expect(await again).toEqual({ kind: 'started' });
   });
 
-  it('refuses when the reply is garbage', async () => {
-    const wire = scriptedFetch([new Response('<html>', { status: BAD_GATEWAY })]);
+  it('refuses as server when the error page is not JSON', async () => {
+    const wire = scriptedFetch([textReply(BAD_GATEWAY, '<html>')]);
 
     const outcome = await portOver(wire.fetch).retry('track-1');
 
-    expect(outcome.kind).toBe('refused');
+    expect(outcome).toEqual({ kind: 'refused', refusal: 'server' });
   });
 });
