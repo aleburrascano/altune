@@ -229,11 +229,16 @@ extension Strings.Search.Kind.Track {
 }
 
 extension Strings.Search.Library {
+    public enum Failed {}
     public static func count(count: Int) -> String {
         count == 1 ? "\(count) song in your library" : "\(count) songs in your library"
     }
     public static let empty = "Nothing from here is in your library yet."
     public static let title = "In your library"
+}
+
+extension Strings.Search.Library.Failed {
+    public static let status = "Download failed. Retry it in your library."
 }
 
 extension Strings.Search.Line {
@@ -290,10 +295,4 @@ extension Strings.Search.LoadMore.Retry {
 
 extension Strings.Search.Names {
     public enum Next {}
-}
-
-extension Strings.Search.Names.Next {
-    public static func title(names: String, next: String) -> String {
-        "\(names), \(next)"
-    }
 }

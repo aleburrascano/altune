@@ -387,6 +387,11 @@
   "search.artist.compilations.title": "Compilations",
   "search.library.title": "In your library",
   "search.library.empty": "Nothing from here is in your library yet.",
+  "search.library.failed.status": {
+    "text": "Download failed. Retry it in your library.",
+    "platforms": ["ios"],
+    "why": "The web's album and artist pages still show the library's shared download status here"
+  },
   "search.library.count": {
     "one": "{count} song in your library",
     "other": "{count} songs in your library",

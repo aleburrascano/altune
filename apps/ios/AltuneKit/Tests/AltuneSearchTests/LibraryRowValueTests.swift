@@ -12,7 +12,7 @@ struct LibraryRowValueTests {
                 durationSeconds: 65, status: .failed))
 
         #expect(row.line == "Daft Punk · Discovery")
-        #expect(row.status == "1:05 · Download failed")
+        #expect(row.status == "1:05 · Download failed. Retry it in your library.")
     }
 
     @Test("a downloading library row says it is downloading")

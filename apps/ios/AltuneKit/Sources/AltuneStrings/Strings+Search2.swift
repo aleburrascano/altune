@@ -1,3 +1,9 @@
+extension Strings.Search.Names.Next {
+    public static func title(names: String, next: String) -> String {
+        "\(names), \(next)"
+    }
+}
+
 extension Strings.Search.Owned {
     public enum Count {}
     public enum Partial {}

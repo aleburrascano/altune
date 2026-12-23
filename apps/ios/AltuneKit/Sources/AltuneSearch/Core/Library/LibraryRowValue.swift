@@ -23,7 +23,7 @@ public struct LibraryRowValue: Equatable, Sendable, Identifiable {
         case .pending:
             return Strings.Library.Track.Pending.status
         case .failed:
-            return Strings.Library.Track.Failed.status
+            return Strings.Search.Library.Failed.status
         case .ready, .unknown:
             return Strings.Library.Track.Ready.status
         }
