@@ -1,6 +1,6 @@
 import { barEntryOf, exactly, namedCases } from '@features/download/__tests__/sharedCases';
 import type { BarDisplay } from '@features/download/core/barDisplay';
-import { barDisplayOf, spokenSummary } from '@features/download/core/barDisplay';
+import { barDisplayOf, openListLabel, spokenSummary } from '@features/download/core/barDisplay';
 import type { Phase } from '@features/download/core/phase';
 import { phaseLabel, phaseRank } from '@features/download/core/phase';
 import { listOf } from '@shared/apiClient';
@@ -52,5 +52,16 @@ describe('the summary a screen reader speaks', () => {
     ['finished and failed songs', [entry('a', 'done'), entry('b', 'failed')], 'Done, 1 failed'],
   ])('says each thing once for %s', (_what, items, words) => {
     expect(spokenSummary(displayed(items))).toBe(words);
+  });
+
+  it.each([
+    [
+      'a step that ends in an ellipsis',
+      [entry('a', 'finding')],
+      'Downloading "Song". Finding source… Open the downloads list.',
+    ],
+    ['a summary with no mark at its end', [entry('a', 'done')], 'Done. Open the downloads list.'],
+  ])('ends once before the instruction to open the list, after %s', (_what, items, words) => {
+    expect(openListLabel(displayed(items))).toBe(words);
   });
 });

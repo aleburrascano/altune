@@ -32,7 +32,6 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-const SUMMARY_THEN_INSTRUCTION = /Finding source…\s*\. Open the downloads list\./;
 const STRIP_NAME = /First Light/;
 const RETRY_NAME = /^Retry/;
 const ONE_FAILED = /1 failed/;
@@ -455,7 +454,7 @@ describe('watching the downloads on the screen', () => {
       await receive(acquisitionStartedFrameFactory.build());
 
       expect(screen.getByRole('button', { name: STRIP_NAME })).toHaveAccessibleName(
-        SUMMARY_THEN_INSTRUCTION,
+        'Downloading "First Light". Finding source… Open the downloads list.',
       );
     });
 
@@ -463,15 +462,15 @@ describe('watching the downloads on the screen', () => {
       [
         'several songs',
         [startedTrack(1), startedTrack(SECOND_SONG)],
-        'Downloading 2 songs. Finding source…',
+        'Downloading 2 songs. Finding source… Open the downloads list.',
       ],
-      ['a finished song', [startedTrack(1), completedTrack(1)], 'Done'],
+      ['a finished song', [startedTrack(1), completedTrack(1)], 'Done. Open the downloads list.'],
       [
         'a failed song',
         [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()],
-        '1 failed',
+        '1 failed. Open the downloads list.',
       ],
-    ])('says what happens for %s', async (_what, frames, summary) => {
+    ])('says what happens for %s', async (_what, frames, name) => {
       const { receive, clock } = setup(fakeAcquisition(), 'strip');
 
       await receive(...frames);
@@ -479,9 +478,7 @@ describe('watching the downloads on the screen', () => {
         clock.advance(DWELL_MS);
       });
 
-      expect(screen.getByRole('button')).toHaveAccessibleName(
-        `${summary}. Open the downloads list.`,
-      );
+      expect(screen.getByRole('button')).toHaveAccessibleName(name);
     });
 
     it('says that live updates are interrupted, above the button', async () => {

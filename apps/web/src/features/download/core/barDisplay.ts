@@ -44,3 +44,9 @@ export function spokenSummary({ phase, heading }: BarDisplay): string {
   if (isSettled(phase)) return heading;
   return strings.download.bar.summary.label({ heading, phase: phaseLabel(phase) });
 }
+
+export function openListLabel(display: BarDisplay): string {
+  const summary = spokenSummary(display);
+  const end = summary.endsWith('…') ? '' : '.';
+  return `${summary}${end} ${strings.download.bar.open.hint}`;
+}

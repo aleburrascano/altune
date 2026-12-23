@@ -1,10 +1,9 @@
 import type { BarDisplay } from '@features/download/core/barDisplay';
-import { spokenSummary } from '@features/download/core/barDisplay';
+import { openListLabel } from '@features/download/core/barDisplay';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
-import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 
@@ -24,7 +23,7 @@ function Strip({ display }: StripProps) {
         action="acquisition.list.open"
         className="mini-dl"
         aria-haspopup="dialog"
-        aria-label={`${spokenSummary(display)}. ${strings.download.bar.open.hint}`}
+        aria-label={openListLabel(display)}
         onAct={openList}
       >
         <Icon name={display.phase === 'failed' ? 'errorCircle' : 'download'} size={SMALL_ICON_PX} />
