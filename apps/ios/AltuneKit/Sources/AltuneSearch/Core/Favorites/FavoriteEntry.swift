@@ -52,8 +52,9 @@ package struct FavoriteAdds: Equatable, Sendable {
     }
 
     package func dropping(_ keys: [FavoriteKey]) -> FavoriteAdds {
+        let dropped = Set(keys)
         var next = self
-        next.entries = entries.filter { !keys.contains($0.key) }
+        next.entries = entries.filter { !dropped.contains($0.key) }
         return next
     }
 }
