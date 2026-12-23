@@ -166,11 +166,15 @@ func (c *StoreCatalog) Candidates(ctx context.Context, wanted store.Wanted) ([]s
 }
 
 func phrase(field, text string) string {
+	if text == "" {
+		return ""
+	}
 	return field + `:"` + strings.ReplaceAll(strings.ReplaceAll(text, `\`, `\\`), `"`, `\"`) + `"`
 }
 
 func searchOf(fields ...string) url.Values {
-	return url.Values{"query": {strings.Join(fields, " AND ")}, "limit": {storeSearchLimit}}
+	terms := slices.DeleteFunc(slices.Clone(fields), func(term string) bool { return term == "" })
+	return url.Values{"query": {strings.Join(terms, " AND ")}, "limit": {storeSearchLimit}}
 }
 
 func (c *StoreCatalog) recordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {

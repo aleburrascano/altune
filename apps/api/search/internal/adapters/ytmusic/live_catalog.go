@@ -4,8 +4,10 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
 	"altune/api/shared/clock"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
+	"altune/api/shared/redact"
 	"cmp"
 	"context"
 	"errors"
@@ -25,16 +27,20 @@ const (
 type LiveCatalog struct {
 	client *http.Client
 	pause  challengePause
+	logger *slog.Logger
 }
 
 var ErrLiveCatalogLoggerRequired = errors.New("ytmusic live catalog: a logger is required")
 
-func NewLiveCatalog(transport http.RoundTripper, sleep clock.Sleeper, jitter random.Unit, _ *slog.Logger) (*LiveCatalog, error) {
+func NewLiveCatalog(transport http.RoundTripper, sleep clock.Sleeper, jitter random.Unit, logger *slog.Logger) (*LiveCatalog, error) {
+	if logger == nil {
+		return nil, ErrLiveCatalogLoggerRequired
+	}
 	pause, err := newChallengePause("NewLiveCatalog", sleep, jitter)
 	if err != nil {
 		return nil, err
 	}
-	return &LiveCatalog{client: ytmHTTPClient(transport), pause: pause}, nil
+	return &LiveCatalog{client: ytmHTTPClient(transport), pause: pause, logger: logger}, nil
 }
 
 func (c *LiveCatalog) Search(ctx context.Context, query find.Query) (find.Answer, error) {
@@ -58,6 +64,7 @@ func (c *LiveCatalog) fillLengths(ctx context.Context, result *ytmResult) {
 	}
 	lengths, err := ytmQueueLengths(ctx, c.client, missing)
 	if err != nil {
+		c.logger.WarnContext(ctx, "search.youtube.queue_lengths_failed", slog.String(logging.KeySource, "youtube_queue"), slog.String(logging.KeyError, redact.Secrets(err.Error())))
 		return
 	}
 	for _, t := range result.Tracks {

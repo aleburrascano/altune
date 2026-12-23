@@ -277,18 +277,27 @@ func (r *PostgresStoreFacts) SaveLink(ctx context.Context, key store.Key, link s
 }
 
 const (
-	dropTagsSQL = `DELETE FROM musicbrainz_tags WHERE entity_id = $1`
-	addTagsSQL  = `
-		INSERT INTO musicbrainz_tags (entity_id, name, genre, votes)
-		SELECT $1, name, genre, votes FROM unnest($2::text[], $3::bool[], $4::bigint[]) AS t(name, genre, votes)
-		ON CONFLICT (entity_id, name) DO UPDATE SET genre = EXCLUDED.genre, votes = EXCLUDED.votes`
-	dropCreditsSQL = `DELETE FROM musicbrainz_credits WHERE entity_id = $1`
-	addCreditsSQL  = `
-		INSERT INTO musicbrainz_credits (entity_id, position, artist_id, name)
-		SELECT $1, ord - 1, artist_id, name FROM unnest($2::uuid[], $3::text[]) WITH ORDINALITY AS c(artist_id, name, ord)`
+	addTagsFrom = ` (SELECT $1::uuid, name, genre, votes FROM unnest($2::text[], $3::bool[], $4::bigint[]) AS t(name, genre, votes))`
+
+	dropRecordingTagsSQL = `DELETE FROM musicbrainz_recording_tags WHERE recording_id = $1`
+	addRecordingTagsSQL  = `INSERT INTO musicbrainz_recording_tags (recording_id, name, genre, votes)` + addTagsFrom +
+		` ON CONFLICT (recording_id, name) DO UPDATE SET genre = EXCLUDED.genre, votes = EXCLUDED.votes`
+	dropReleaseGroupTagsSQL = `DELETE FROM musicbrainz_release_group_tags WHERE release_group_id = $1`
+	addReleaseGroupTagsSQL  = `INSERT INTO musicbrainz_release_group_tags (release_group_id, name, genre, votes)` + addTagsFrom +
+		` ON CONFLICT (release_group_id, name) DO UPDATE SET genre = EXCLUDED.genre, votes = EXCLUDED.votes`
+	dropArtistTagsSQL = `DELETE FROM musicbrainz_artist_tags WHERE artist_id = $1`
+	addArtistTagsSQL  = `INSERT INTO musicbrainz_artist_tags (artist_id, name, genre, votes)` + addTagsFrom +
+		` ON CONFLICT (artist_id, name) DO UPDATE SET genre = EXCLUDED.genre, votes = EXCLUDED.votes`
+
+	addCreditsFrom = ` SELECT $1::uuid, ord - 1, artist_id, name FROM unnest($2::uuid[], $3::text[]) WITH ORDINALITY AS c(artist_id, name, ord)`
+
+	dropRecordingCreditsSQL    = `DELETE FROM musicbrainz_recording_credits WHERE recording_id = $1`
+	addRecordingCreditsSQL     = `INSERT INTO musicbrainz_recording_credits (recording_id, position, artist_id, name)` + addCreditsFrom
+	dropReleaseGroupCreditsSQL = `DELETE FROM musicbrainz_release_group_credits WHERE release_group_id = $1`
+	addReleaseGroupCreditsSQL  = `INSERT INTO musicbrainz_release_group_credits (release_group_id, position, artist_id, name)` + addCreditsFrom
 )
 
-func replaceTags(ctx context.Context, tx pgx.Tx, entity core.MusicBrainzID, tags []store.Tag) error {
+func replaceTags(ctx context.Context, tx pgx.Tx, drop, add string, entity core.MusicBrainzID, tags []store.Tag) error {
 	names, genres, votes := make([]string, 0, len(tags)), make([]bool, 0, len(tags)), make([]int64, 0, len(tags))
 	for _, t := range tags {
 		if t.Name == "" {
@@ -296,21 +305,21 @@ func replaceTags(ctx context.Context, tx pgx.Tx, entity core.MusicBrainzID, tags
 		}
 		names, genres, votes = append(names, t.Name), append(genres, t.Genre), append(votes, int64(max(t.Votes, 0)))
 	}
-	if err := execIn(ctx, tx, dropTagsSQL, string(entity)); err != nil {
+	if err := execIn(ctx, tx, drop, string(entity)); err != nil {
 		return err
 	}
-	return execIn(ctx, tx, addTagsSQL, string(entity), names, genres, votes)
+	return execIn(ctx, tx, add, string(entity), names, genres, votes)
 }
 
-func replaceCredits(ctx context.Context, tx pgx.Tx, entity core.MusicBrainzID, credits []store.Credit) error {
+func replaceCredits(ctx context.Context, tx pgx.Tx, drop, add string, entity core.MusicBrainzID, credits []store.Credit) error {
 	artists, names := make([]string, 0, len(credits)), make([]string, 0, len(credits))
 	for _, c := range credits {
 		artists, names = append(artists, string(c.Artist)), append(names, c.Name)
 	}
-	if err := execIn(ctx, tx, dropCreditsSQL, string(entity)); err != nil {
+	if err := execIn(ctx, tx, drop, string(entity)); err != nil {
 		return err
 	}
-	return execIn(ctx, tx, addCreditsSQL, string(entity), artists, names)
+	return execIn(ctx, tx, add, string(entity), artists, names)
 }
 
 const saveArtistSQL = `
@@ -323,7 +332,7 @@ func (r *PostgresStoreFacts) SaveArtist(ctx context.Context, artist store.Artist
 		if err := execIn(ctx, tx, saveArtistSQL, string(artist.MusicBrainz), artist.Name, artist.Area, nullableRating(artist.Rating), artist.Rating.Votes, now); err != nil {
 			return err
 		}
-		return replaceTags(ctx, tx, artist.MusicBrainz, artist.Tags)
+		return replaceTags(ctx, tx, dropArtistTagsSQL, addArtistTagsSQL, artist.MusicBrainz, artist.Tags)
 	})
 	if err != nil {
 		return fmt.Errorf("save a MusicBrainz artist: %w", err)
@@ -343,10 +352,10 @@ func (r *PostgresStoreFacts) SaveReleaseGroup(ctx context.Context, group store.R
 		if err := execIn(ctx, tx, saveReleaseGroupSQL, string(group.MusicBrainz), group.Title, string(group.Release), nullableYear(group.Year), nullableRating(group.Rating), group.Rating.Votes, now); err != nil {
 			return err
 		}
-		if err := replaceTags(ctx, tx, group.MusicBrainz, group.Tags); err != nil {
+		if err := replaceTags(ctx, tx, dropReleaseGroupTagsSQL, addReleaseGroupTagsSQL, group.MusicBrainz, group.Tags); err != nil {
 			return err
 		}
-		return replaceCredits(ctx, tx, group.MusicBrainz, group.Credits)
+		return replaceCredits(ctx, tx, dropReleaseGroupCreditsSQL, addReleaseGroupCreditsSQL, group.MusicBrainz, group.Credits)
 	})
 	if err != nil {
 		return fmt.Errorf("save a MusicBrainz release group: %w", err)
@@ -407,10 +416,10 @@ func (r *PostgresStoreFacts) SaveRecording(ctx context.Context, recording store.
 		if err := execIn(ctx, tx, addComposersSQL, id, works, artists, names); err != nil {
 			return err
 		}
-		if err := replaceTags(ctx, tx, recording.MusicBrainz, recording.Tags); err != nil {
+		if err := replaceTags(ctx, tx, dropRecordingTagsSQL, addRecordingTagsSQL, recording.MusicBrainz, recording.Tags); err != nil {
 			return err
 		}
-		return replaceCredits(ctx, tx, recording.MusicBrainz, recording.Credits)
+		return replaceCredits(ctx, tx, dropRecordingCreditsSQL, addRecordingCreditsSQL, recording.MusicBrainz, recording.Credits)
 	})
 	if err != nil {
 		return fmt.Errorf("save a MusicBrainz recording: %w", err)
