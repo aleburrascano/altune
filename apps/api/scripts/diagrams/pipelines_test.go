@@ -97,3 +97,51 @@ func TestRun_SaysNoneForAStepThatNoTestRuns(t *testing.T) {
 		"| ask | string | core.Word | none |",
 		"| shout | core.Word | core.Word | none |")
 }
+
+const pipelineThen = `package pipeline
+
+import "context"
+
+func Then[In, Mid, Out any](chain Chain[In, Mid], name string, step func(context.Context, Mid) (Out, error)) Chain[In, Out] {
+	return Chain[In, Out]{run: func(ctx context.Context, in In) (Out, error) {
+		mid, err := chain.run(ctx, in)
+		if err != nil {
+			var out Out
+			return out, err
+		}
+		return step(ctx, mid)
+	}}
+}
+`
+
+const shellWithThen = `package shell
+
+import (
+	"context"
+
+	"altune/api/alpha/internal/core"
+	"altune/api/alpha/internal/ports"
+	"altune/api/shared/pipeline"
+)
+
+func keep(_ context.Context, w core.Word) (core.Word, error) { return w, nil }
+
+func New(dictionary ports.Dictionary) pipeline.Chain[string, core.Word] {
+	ask := pipeline.Start("ask", dictionary.Lookup)
+	shout := pipeline.ThenPure(ask, "shout", core.Shout)
+	return pipeline.Then(shout, "keep", keep)
+}
+`
+
+func TestRun_DrawsAStepThatTakesTheRequestWithTheTypeItTakesAfterTheContext(t *testing.T) {
+	dir := writeExampleTree(t)
+	for name, body := range map[string]string{"shared/pipeline/then.go": pipelineThen, "alpha/internal/shell/shell.go": shellWithThen} {
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	diagram := drawnAlpha(t, dir)
+
+	assertRows(t, diagram, "| keep | core.Word | core.Word | none |")
+}

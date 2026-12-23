@@ -1,0 +1,57 @@
+package contracttest
+
+import (
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
+	"altune/api/search/internal/ports"
+	"context"
+	"testing"
+)
+
+func CatalogContract(t *testing.T, newEmpty func(t *testing.T) ports.Catalog) {
+	t.Helper()
+	t.Run("a channel MusicBrainz does not know is no channel, not an error", func(t *testing.T) {
+		channel, err := newEmpty(t).ArtistOfChannel(t.Context(), "UCyI0V6RmULLsRxegMTCmkWQ")
+		if err != nil || channel != store.NoChannel {
+			t.Errorf("ArtistOfChannel = %+v, %v; want no channel and no error", channel, err)
+		}
+	})
+	t.Run("a cancelled request is an error, not an empty answer", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := newEmpty(t).Candidates(ctx, wantedSong("c-8abSPAPOU")); err == nil {
+			t.Error("Candidates on a cancelled request returned no error")
+		}
+	})
+}
+
+func ListensContract(t *testing.T, newEmpty func(t *testing.T) ports.Listens) {
+	t.Helper()
+	t.Run("an id ListenBrainz does not count is a known absent count, not an error", func(t *testing.T) {
+		counts, err := newEmpty(t).Counts(t.Context(), find.KindTrack, []core.MusicBrainzID{StoreRecordingA})
+		if err != nil || len(counts) != 1 || counts[0].MusicBrainz != StoreRecordingA || counts[0].Known {
+			t.Errorf("Counts = %+v, %v; want one known absent count for the id", counts, err)
+		}
+	})
+}
+
+func CoversContract(t *testing.T, newEmpty func(t *testing.T) ports.Covers) {
+	t.Helper()
+	t.Run("a release group without a cover is not found, not an error", func(t *testing.T) {
+		cover, err := newEmpty(t).Front(t.Context(), StoreGroup)
+		if err != nil || cover.Found || cover.URL != "" {
+			t.Errorf("Front = %+v, %v; want not found and no error", cover, err)
+		}
+	})
+}
+
+func CreditsContract(t *testing.T, newEmpty func(t *testing.T) ports.Credits) {
+	t.Helper()
+	t.Run("a barcode Apple does not know has no copyright, not an error", func(t *testing.T) {
+		copyright, err := newEmpty(t).Copyright(t.Context(), storeBarcode)
+		if err != nil || copyright.Found || copyright.Text != "" {
+			t.Errorf("Copyright = %+v, %v; want not found and no error", copyright, err)
+		}
+	})
+}

@@ -1,0 +1,245 @@
+package contracttest
+
+import (
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
+	"altune/api/search/internal/ports"
+	"altune/api/shared/music"
+	"slices"
+	"testing"
+)
+
+const (
+	StoreRecordingA core.MusicBrainzID = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
+	StoreRecordingB core.MusicBrainzID = "b5f8d0a1-2c3e-4f5a-8b9c-0d1e2f3a4b5c"
+	StoreGroup      core.MusicBrainzID = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+	storeWork       core.MusicBrainzID = "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+	storeComposer   core.MusicBrainzID = "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b"
+	storeBarcode    store.Barcode      = "602475470012"
+)
+
+var (
+	storeTrackKey = store.Key{Kind: find.KindTrack, YouTube: "c-8abSPAPOU"}
+	storeAlbumKey = store.Key{Kind: find.KindAlbum, YouTube: "MPREb_Va0lfSWvZTo"}
+)
+
+func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFacts) {
+	t.Helper()
+	contracts := map[string]func(*testing.T, ports.StoreFacts){
+		"a saved link is stored with its rule version and time":               contractFactsLink,
+		"saving a link again replaces its members":                            contractFactsRelink,
+		"a key never linked is not stored":                                    contractFactsUnknown,
+		"each fetched fact of a track reads back with its fetch time":         contractFactsTrackFetched,
+		"each fetched fact of an album reads back with its fetch time":        contractFactsAlbumFetched,
+		"recall gives a linked track each recording's year, ISRCs, composers": contractFactsRecallTrack,
+		"recall gives a linked album its type, year and cover":                contractFactsRecallAlbum,
+		"recall gives a none outcome without members":                         contractFactsRecallNone,
+		"a cover known absent is recalled without a URL":                      contractFactsRecallNoCover,
+	}
+	for name, contract := range contracts {
+		t.Run(name, func(t *testing.T) { contract(t, newFacts(t)) })
+	}
+}
+
+func mustSaveLink(t *testing.T, f ports.StoreFacts, key store.Key, outcome store.Outcome, members ...core.MusicBrainzID) {
+	t.Helper()
+	link, err := store.NewLink(outcome, members)
+	if err != nil {
+		t.Fatalf("NewLink: %v", err)
+	}
+	if err := f.SaveLink(t.Context(), key, link, storeNow); err != nil {
+		t.Fatalf("SaveLink: %v", err)
+	}
+}
+
+func mustStored(t *testing.T, f ports.StoreFacts, key store.Key) store.Stored {
+	t.Helper()
+	stored, err := f.Stored(t.Context(), key)
+	if err != nil {
+		t.Fatalf("Stored: %v", err)
+	}
+	return stored
+}
+
+func sortedMembers(link store.Link) []core.MusicBrainzID {
+	members := link.Members()
+	slices.Sort(members)
+	return members
+}
+
+func fetchedNow(f store.Fetched) bool {
+	at, ok := f.At()
+	return ok && at.Equal(storeNow)
+}
+
+func contractFactsLink(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
+
+	stored := mustStored(t, f, storeTrackKey)
+
+	if !stored.HasLink || stored.Link.Link.Outcome() != store.OutcomeLinked || stored.Link.Version != store.RuleVersion || !stored.Link.At.Equal(storeNow) {
+		t.Fatalf("stored = %+v, want linked at the rule version and the save time", stored)
+	}
+	if !slices.Equal(sortedMembers(stored.Link.Link), []core.MusicBrainzID{StoreRecordingA, StoreRecordingB}) {
+		t.Errorf("members = %v, want both recordings", stored.Link.Link.Members())
+	}
+}
+
+func contractFactsRelink(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeNone)
+
+	stored := mustStored(t, f, storeTrackKey)
+
+	if stored.Link.Link.Outcome() != store.OutcomeNone || len(stored.Link.Link.Members()) != 0 {
+		t.Errorf("stored = %+v, want none with no member", stored)
+	}
+}
+
+func contractFactsUnknown(t *testing.T, f ports.StoreFacts) {
+	if stored := mustStored(t, f, storeTrackKey); stored.HasLink {
+		t.Errorf("stored = %+v, want no link", stored)
+	}
+}
+
+func storeRecording(id core.MusicBrainzID, year int) store.Recording {
+	return store.Recording{
+		MusicBrainz: id, Title: "back to friends", Length: music.KnownTrackLength(200), Year: year,
+		ISRCs: []string{"USUG12500001"}, Rating: store.Rating{Value: 4.5, Votes: 2, Known: true},
+		Tags:      []store.Tag{{Name: "indie pop", Votes: 3, Genre: true}, {Name: "sad", Votes: 1}},
+		Credits:   []store.Credit{{Artist: storeComposer, Name: "sombr"}},
+		Composers: []store.Composer{{Work: storeWork, Artist: storeComposer, Name: "Shane Boose"}},
+	}
+}
+
+func contractFactsTrackFetched(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
+	if err := f.SaveRecording(t.Context(), storeRecording(StoreRecordingA, 2025), storeNow); err != nil {
+		t.Fatalf("SaveRecording: %v", err)
+	}
+	counts := []store.ListenCount{{MusicBrainz: StoreRecordingA, Listens: 120, Listeners: 30, Known: true}, {MusicBrainz: StoreRecordingB}}
+	if err := f.SaveListens(t.Context(), counts, storeNow); err != nil {
+		t.Fatalf("SaveListens: %v", err)
+	}
+
+	stored := mustStored(t, f, storeTrackKey)
+
+	_, detailB := stored.Details[StoreRecordingB].At()
+	if !fetchedNow(stored.Details[StoreRecordingA]) || detailB {
+		t.Errorf("details = %+v, want recording A fetched now and B never", stored.Details)
+	}
+	if !fetchedNow(stored.Listens[StoreRecordingA]) || !fetchedNow(stored.Listens[StoreRecordingB]) {
+		t.Errorf("listens = %+v, want both fetched now, B as known absent", stored.Listens)
+	}
+}
+
+func storeGroup(release core.RecordType, year int) store.ReleaseGroup {
+	return store.ReleaseGroup{MusicBrainz: StoreGroup, Title: "I Barely Know Her", Release: release, Year: year, Credits: []store.Credit{{Artist: storeComposer, Name: "sombr"}}}
+}
+
+func contractFactsAlbumFetched(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	steps := []error{
+		f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow),
+		f.SaveReleases(t.Context(), StoreGroup, store.Releases{Label: "Warner", Barcode: storeBarcode}, storeNow),
+		f.SaveCover(t.Context(), StoreGroup, store.Cover{URL: "https://coverartarchive.org/release-group/c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f/front-500", Found: true}, storeNow),
+		f.SaveCopyright(t.Context(), storeBarcode, store.Copyright{Text: "2025 Warner Records", Found: true}, storeNow),
+	}
+	for i, err := range steps {
+		if err != nil {
+			t.Fatalf("save %d: %v", i, err)
+		}
+	}
+
+	stored := mustStored(t, f, storeAlbumKey)
+
+	if !fetchedNow(stored.Details[StoreGroup]) || !fetchedNow(stored.Releases) || stored.Barcode != storeBarcode || !fetchedNow(stored.Cover) || !fetchedNow(stored.Copyright) {
+		t.Errorf("stored = %+v, want the group, its releases with the barcode, its cover and its copyright fetched now", stored)
+	}
+}
+
+func mustRecall(t *testing.T, f ports.StoreFacts, keys ...store.Key) map[store.Key]store.Recalled {
+	t.Helper()
+	recalled, err := f.Recall(t.Context(), keys)
+	if err != nil {
+		t.Fatalf("Recall: %v", err)
+	}
+	return recalled
+}
+
+func memberOf(recalled store.Recalled, id core.MusicBrainzID) (store.Member, bool) {
+	for _, m := range recalled.Members {
+		if m.MusicBrainz == id {
+			return m, true
+		}
+	}
+	return store.Member{}, false
+}
+
+func contractFactsRecallTrack(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
+	a := storeRecording(StoreRecordingA, 2023)
+	a.ISRCs = []string{"USUG12500001", "USUG12500002"}
+	for _, r := range []store.Recording{a, storeRecording(StoreRecordingB, 2025)} {
+		if err := f.SaveRecording(t.Context(), r, storeNow); err != nil {
+			t.Fatalf("SaveRecording: %v", err)
+		}
+	}
+
+	recalled := mustRecall(t, f, storeTrackKey, storeAlbumKey)
+
+	got, ok := recalled[storeTrackKey]
+	if _, other := recalled[storeAlbumKey]; !ok || other || len(got.Members) != 2 || got.Link.Link.Outcome() != store.OutcomeLinked {
+		t.Fatalf("Recall = %+v, want the track with two members and nothing for the unlinked album", recalled)
+	}
+	first, _ := memberOf(got, StoreRecordingA)
+	second, _ := memberOf(got, StoreRecordingB)
+	isrcs := slices.Sorted(slices.Values(first.ISRCs))
+	if first.Year != 2023 || second.Year != 2025 || !slices.Equal(isrcs, []string{"USUG12500001", "USUG12500002"}) || !slices.Equal(first.Composers, []string{"Shane Boose"}) {
+		t.Errorf("members = %+v and %+v, want 2023 with both ISRCs and Shane Boose, then 2025", first, second)
+	}
+}
+
+func contractFactsRecallAlbum(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	cover := "https://coverartarchive.org/release-group/c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f/front-500"
+	if err := f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeEP, 2024), storeNow); err != nil {
+		t.Fatalf("SaveReleaseGroup: %v", err)
+	}
+	if err := f.SaveCover(t.Context(), StoreGroup, store.Cover{URL: cover, Found: true}, storeNow); err != nil {
+		t.Fatalf("SaveCover: %v", err)
+	}
+
+	member, ok := memberOf(mustRecall(t, f, storeAlbumKey)[storeAlbumKey], StoreGroup)
+
+	if !ok || member.Release != core.RecordTypeEP || member.Year != 2024 || member.Cover != cover {
+		t.Errorf("member = %+v, want an ep of 2024 with its cover", member)
+	}
+}
+
+func contractFactsRecallNone(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeNone)
+
+	got, ok := mustRecall(t, f, storeTrackKey)[storeTrackKey]
+
+	if !ok || got.Link.Link.Outcome() != store.OutcomeNone || len(got.Members) != 0 || !got.Link.At.Equal(storeNow) {
+		t.Errorf("Recall = %+v, %v; want none at the save time with no member", got, ok)
+	}
+}
+
+func contractFactsRecallNoCover(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	if err := f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow); err != nil {
+		t.Fatalf("SaveReleaseGroup: %v", err)
+	}
+	if err := f.SaveCover(t.Context(), StoreGroup, store.Cover{}, storeNow); err != nil {
+		t.Fatalf("SaveCover: %v", err)
+	}
+
+	member, ok := memberOf(mustRecall(t, f, storeAlbumKey)[storeAlbumKey], StoreGroup)
+
+	if !ok || member.Cover != "" || member.Year != 2025 {
+		t.Errorf("member = %+v, want the 2025 group without a cover", member)
+	}
+}

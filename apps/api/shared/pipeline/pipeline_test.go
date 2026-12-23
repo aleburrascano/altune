@@ -51,3 +51,26 @@ func TestRun_ACancelledRequestRunsNoFurtherStep(t *testing.T) {
 		t.Errorf("Run error = %v, second ran = %v; want context.Canceled and no second step", err, later)
 	}
 }
+
+type requestKey struct{}
+
+func TestThen_AStepGetsTheRequestsContextAndItsErrorNamesTheStep(t *testing.T) {
+	ctx := context.WithValue(t.Context(), requestKey{}, "r1")
+	refused := errors.New("refused")
+	parse := pipeline.Start("parse", func(_ context.Context, text string) (int, error) { return strconv.Atoi(text) })
+	tag := pipeline.Then(parse, "tag", func(ctx context.Context, n int) (string, error) {
+		request, _ := ctx.Value(requestKey{}).(string)
+		return request + ":" + strconv.Itoa(n), nil
+	})
+	fail := pipeline.Then(tag, "fail", func(context.Context, string) (string, error) { return "", refused })
+
+	got, err := tag.Run(ctx, "7")
+	_, failed := fail.Run(ctx, "7")
+
+	if err != nil || got != "r1:7" {
+		t.Errorf("Run = %q, %v; want r1:7", got, err)
+	}
+	if !errors.Is(failed, refused) || !strings.Contains(failed.Error(), "step fail") {
+		t.Errorf("Run error = %v, want the step's error naming the step fail", failed)
+	}
+}

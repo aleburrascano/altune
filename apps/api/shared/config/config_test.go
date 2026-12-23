@@ -2052,7 +2052,7 @@ func TestLoad_DiscoverySearchProviders(t *testing.T) {
 }
 
 func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
-	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL", "DISCOVERY_CAPTURE_INTERVAL"} {
+	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL", "DISCOVERY_CAPTURE_INTERVAL", "SEARCH_STORE_FILL_INTERVAL", "SEARCH_STORE_READ_TIMEOUT", "SEARCH_STORE_WRITE_TIMEOUT"} {
 		for _, value := range []string{"0s", "-1m"} {
 			t.Run(key+"="+value, func(t *testing.T) {
 				setEnv(t, validConfigEnv(nil))
@@ -2245,5 +2245,16 @@ func TestLoad_UnreleasedSourceDefaultsToStore(t *testing.T) {
 	}
 	if cfg.UnreleasedSource != "store" {
 		t.Errorf("UnreleasedSource = %q, want store", cfg.UnreleasedSource)
+	}
+}
+
+func TestLoad_TheSearchStoreFillsOneItemEveryTwoSecondsAndReadsWithinFiftyMillisecondsByDefault(t *testing.T) {
+	setEnv(t, validConfigEnv(nil))
+
+	cfg, err := config.Load()
+	requireLoaded(t, err)
+
+	if cfg.SearchStoreFillInterval != 2*time.Second || cfg.SearchStoreReadTimeout != 50*time.Millisecond || cfg.SearchStoreWriteTimeout != 250*time.Millisecond {
+		t.Errorf("store settings = %v, %v, %v; want 2s, 50ms and 250ms", cfg.SearchStoreFillInterval, cfg.SearchStoreReadTimeout, cfg.SearchStoreWriteTimeout)
 	}
 }

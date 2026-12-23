@@ -13,6 +13,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -175,5 +179,59 @@ func TestLiveCatalog_APageThatFoundNothingIsAnEmptyAnswer(t *testing.T) {
 
 	if err != nil || len(answer.Items) != 0 || answer.Query.Text() != "zzqx" {
 		t.Errorf("Search = %d items for %q, error %v; want an empty answer for zzqx and no error", len(answer.Items), answer.Query.Text(), err)
+	}
+}
+
+func serveSearchAndQueue(t *testing.T, queueStatus int) *httptest.Server {
+	t.Helper()
+	page, err := os.ReadFile(filepath.Join("testdata", "ytmusic_search_sombr_lengths.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue, err := os.ReadFile(filepath.Join("testdata", "ytmusic_queue_sombr_lengths.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/music/get_queue") {
+			w.WriteHeader(queueStatus)
+			_, _ = w.Write(queue)
+			return
+		}
+		_, _ = w.Write(page)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestLiveCatalog_ASongOrVideoWithoutALengthInTheSearchGetsItFromYouTubesQueue(t *testing.T) {
+	srv := serveSearchAndQueue(t, http.StatusOK)
+
+	answer, err := askCatalog(t, liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL}), "sombr")
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+
+	for id, want := range map[core.ProviderExternalID]int{"E9onENVBmKY": 210, "Lylp6w7LpHc": 243, "gRJdHNIGTh4": 255, "eXw2R_CTlU8": 218} {
+		item, ok := itemWithID(answer, id)
+		if !ok || item.Length.WholeSeconds() != want {
+			t.Errorf("item %s = %+v, want %d s long", id, item, want)
+		}
+	}
+}
+
+func TestLiveCatalog_WhenTheQueueFailsTheAnswerKeepsItsItemsWithoutTheirLengths(t *testing.T) {
+	srv := serveSearchAndQueue(t, http.StatusNotFound)
+
+	answer, err := askCatalog(t, liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL}), "sombr")
+	if err != nil {
+		t.Fatalf("Search: %v, want the answer without the lengths", err)
+	}
+
+	homewrecker, ok := itemWithID(answer, "E9onENVBmKY")
+	card, cardOK := itemWithID(answer, "eXw2R_CTlU8")
+	if !ok || homewrecker.Length.Known() || !cardOK || card.Length.WholeSeconds() != 218 {
+		t.Errorf("items = %+v and %+v, want Homewrecker without a length and the card song still 218 s", homewrecker, card)
 	}
 }

@@ -5,9 +5,14 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
 	shellfind "altune/api/search/internal/shell/find"
+	shellstore "altune/api/search/internal/shell/store"
 	"altune/api/shared/music"
+	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -21,7 +26,12 @@ var findNow = func() time.Time { return time.Date(2026, 12, 22, 12, 0, 0, 0, tim
 
 func findRouter(t *testing.T, catalog *memory.LiveCatalog, limit handler.RequestLimit) chi.Router {
 	t.Helper()
-	finder, err := shellfind.New(catalog)
+	return findRouterRemembering(t, catalog, limit, shellstore.NoMemory{})
+}
+
+func findRouterRemembering(t *testing.T, catalog *memory.LiveCatalog, limit handler.RequestLimit, mem shellfind.Memory) chi.Router {
+	t.Helper()
+	finder, err := shellfind.New(catalog, mem)
 	if err != nil {
 		t.Fatalf("shellfind.New: %v", err)
 	}
@@ -136,4 +146,71 @@ func TestFind_ASearchOverTheUsersLimitIsRateLimited(t *testing.T) {
 	rec := discServe(t, router, http.MethodGet, findPath("three"), nil)
 
 	assertErrorCode(t, rec, http.StatusTooManyRequests, "discovery.rate_limited")
+}
+
+type inlineLauncher struct{}
+
+func (inlineLauncher) LaunchWithin(parent context.Context, _ string, _ time.Duration, fn func(ctx context.Context)) bool {
+	fn(parent)
+	return true
+}
+
+func storeMemory(t *testing.T, facts *memory.StoreFacts) *shellstore.Memory {
+	t.Helper()
+	m, err := shellstore.NewMemory(shellstore.MemoryDeps{
+		Facts: facts, Queue: memory.NewStoreQueue(store.QueueCap), Launcher: inlineLauncher{}, Now: findNow,
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), ReadTimeout: 50 * time.Millisecond, WriteTimeout: 250 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("NewMemory: %v", err)
+	}
+	return m
+}
+
+const storedGroup core.MusicBrainzID = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+
+func lpCatalog() *memory.LiveCatalog {
+	return &memory.LiveCatalog{Items: []find.Item{
+		{Kind: find.KindAlbum, Title: "I Barely Know Her", Artists: []string{"sombr"}, Release: core.RecordTypeAlbum, Source: ytLink("MPREb_Va0lfSWvZTo")},
+	}}
+}
+
+func TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID(t *testing.T) {
+	facts := memory.NewStoreFacts()
+	link, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{storedGroup})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := store.Key{Kind: find.KindAlbum, YouTube: "MPREb_Va0lfSWvZTo"}
+	cover := "https://coverartarchive.org/release-group/c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f/front-500"
+	if err := errors.Join(
+		facts.SaveLink(t.Context(), key, link, findNow()),
+		facts.SaveReleaseGroup(t.Context(), store.ReleaseGroup{MusicBrainz: storedGroup, Title: "I Barely Know Her", Release: core.RecordTypeEP, Year: 2025}, findNow()),
+		facts.SaveCover(t.Context(), storedGroup, store.Cover{URL: cover, Found: true}, findNow()),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := discServe(t, findRouterRemembering(t, lpCatalog(), roomyLimit, storeMemory(t, facts)), http.MethodGet, findPath("i barely know her"), nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	var body handler.FindResponse
+	discDecodeJSON(t, rec, &body)
+	if body.TopResult == nil || body.TopResult.Year != 2025 || body.TopResult.RecordType != core.RecordTypeEP || body.TopResult.ImageURL != cover || body.TopResult.MusicBrainzID != storedGroup {
+		t.Errorf("top_result = %+v, want the EP of 2025 with its cover and MusicBrainz id", body.TopResult)
+	}
+}
+
+func TestFind_AFailingStoreStillAnswersWhatYouTubeFound(t *testing.T) {
+	facts := memory.NewStoreFacts()
+	facts.Err = errors.New("connection refused")
+
+	rec := discServe(t, findRouterRemembering(t, lpCatalog(), roomyLimit, storeMemory(t, facts)), http.MethodGet, findPath("i barely know her"), nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	var body handler.FindResponse
+	discDecodeJSON(t, rec, &body)
+	if body.TopResult == nil || body.TopResult.Title != "I Barely Know Her" || body.TopResult.MusicBrainzID != "" {
+		t.Errorf("top_result = %+v, want the YouTube album without a MusicBrainz id", body.TopResult)
+	}
 }
