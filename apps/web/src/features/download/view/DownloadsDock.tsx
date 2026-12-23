@@ -15,6 +15,7 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
   const service = useDownloadsService();
   const { items, interrupted } = useDownloads();
   const [isOpen, setOpen] = useState(false);
+  const [saidWaits] = useState(() => new Map<string, string>());
   const status = useRef<HTMLParagraphElement>(null);
   const focusHome = useCallback(() => status.current?.focus(), []);
   const display = useMemo(() => barDisplayOf(items), [items]);
@@ -22,12 +23,13 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
     () => ({
       display,
       isOpen,
+      saidWaits,
       openList: () => {
         setOpen(true);
       },
       focusHome,
     }),
-    [display, isOpen, focusHome],
+    [display, isOpen, saidWaits, focusHome],
   );
 
   useEffect(() => service.connect(), [service]);
@@ -39,7 +41,7 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
       <p ref={status} role="status" tabIndex={-1} className="sr-only">
         {interrupted ? `${summary} ${strings.download.bar.interrupted.status}` : summary}
       </p>
-      <WaitAnnouncer />
+      {!isOpen && <WaitAnnouncer />}
       {children}
       {isOpen && (
         <ListSheet

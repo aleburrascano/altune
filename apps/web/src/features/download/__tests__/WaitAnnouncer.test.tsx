@@ -35,10 +35,14 @@ async function failed(...outcomes: readonly RetryOutcome[]) {
     await harness.user.click(screen.getByRole('button', { name: 'See all' }));
     return screen.getByRole('dialog');
   }
+  async function closeList(): Promise<void> {
+    await harness.user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  }
   async function retryIn(place: HTMLElement): Promise<void> {
     await harness.user.click(within(place).getByRole('button', { name: RETRY_NAME }));
   }
-  return { ...harness, card: screen.getByRole('region'), pass, openList, retryIn };
+  return { ...harness, card: screen.getByRole('region'), pass, openList, closeList, retryIn };
 }
 
 describe('a wait that the server asks for before the next retry', () => {
@@ -80,5 +84,44 @@ describe('what a screen reader hears of a wait', () => {
     pass(THREE_SECONDS_MS - SECOND_MS);
 
     expect(screen.getByRole('alert')).toHaveTextContent(READY_WORDS);
+  });
+
+  it('comes from inside the list while the list is open', async () => {
+    const { pass, openList, retryIn } = await failed(WAIT);
+    const list = await openList();
+
+    await retryIn(list);
+    expect(within(list).getByRole('alert')).toHaveTextContent(waitWords('3 seconds'));
+    pass(THREE_SECONDS_MS);
+
+    expect(within(list).getByRole('alert')).toHaveTextContent(READY_WORDS);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it.each([
+    ['is new', 0],
+    ['is over', THREE_SECONDS_MS],
+  ])('is not said again when the list opens and closes while the wait %s', async (_what, ms) => {
+    const { card, pass, openList, closeList, retryIn } = await failed(WAIT);
+    await retryIn(card);
+    pass(ms);
+    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+
+    await openList();
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    await closeList();
+
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+  });
+
+  it('is the wait of a second refusal too, in the same words, with the list still open', async () => {
+    const { card, openList, retryIn } = await failed(WAIT, WAIT);
+    await retryIn(card);
+    const list = await openList();
+    expect(within(list).getByRole('alert')).toBeEmptyDOMElement();
+
+    await retryIn(list);
+
+    expect(within(list).getByRole('alert')).toHaveTextContent(waitWords('3 seconds'));
   });
 });

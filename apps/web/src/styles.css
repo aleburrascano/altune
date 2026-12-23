@@ -1539,6 +1539,10 @@ kbd {
   align-items: baseline;
 }
 
+.dl-wait {
+  flex-basis: 100%;
+}
+
 .steps {
   display: grid;
   grid-template-columns: 1fr 3fr 1fr;

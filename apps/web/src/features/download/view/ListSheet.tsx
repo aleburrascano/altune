@@ -8,6 +8,7 @@ import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { PHASE_LOOK } from '@features/download/view/phaseLook';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
+import { WaitAnnouncer } from '@features/download/view/WaitAnnouncer';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
@@ -66,6 +67,7 @@ export function ListSheet({ onClose }: ListSheetProps) {
   return (
     <div ref={sheet} className="dl-sheet">
       <Dialog title={strings.download.list.title} onClose={onClose}>
+        <WaitAnnouncer />
         <InterruptedNotice />
         <ul className="dl-list">
           {items.map((item) => (

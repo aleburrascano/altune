@@ -15,12 +15,10 @@ interface RefusalWordsProps {
 
 function RefusalWords({ refusal, spoken }: RefusalWordsProps) {
   const { now } = useDownloads();
-  const isSpokenHere = spoken && typeof refusal === 'string';
+  const isWait = typeof refusal !== 'string';
+  const tone = isWaitOver(refusal, now) ? 'dl-reason' : 'alert';
   return (
-    <p
-      role={isSpokenHere ? 'alert' : undefined}
-      className={isWaitOver(refusal, now) ? 'dl-reason' : 'alert'}
-    >
+    <p role={spoken && !isWait ? 'alert' : undefined} className={isWait ? `${tone} dl-wait` : tone}>
       {refusalText(refusal, now)}
     </p>
   );

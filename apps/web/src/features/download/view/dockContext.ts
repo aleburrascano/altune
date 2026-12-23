@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react';
 export interface Dock {
   readonly display: BarDisplay | null;
   readonly isOpen: boolean;
+  readonly saidWaits: Map<string, string>;
   readonly openList: () => void;
   readonly focusHome: () => void;
 }
