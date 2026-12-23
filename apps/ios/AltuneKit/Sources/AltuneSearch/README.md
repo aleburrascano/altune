@@ -1,7 +1,5 @@
 `AltuneSearch` turns what a person types into music they can open, save, favourite or play.
 
-It also serves the Favourites tab's list and the top match that the library's featuring page opens when nothing in the library features an artist.
-
 It hides the server's search API: its paths, its wire shapes and the fallbacks for values the app does not know stay in the adapters, so a change to them changes no model and no screen.
 
 ## Telemetry
