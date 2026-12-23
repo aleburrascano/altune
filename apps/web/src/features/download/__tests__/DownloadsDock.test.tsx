@@ -572,6 +572,18 @@ describe('watching the downloads on the screen', () => {
       expect(retry.asked).toEqual(['track-1', 'track-1']);
     });
 
+    it('says in the card why the retry was refused, in the place of why the download failed', async () => {
+      const REASON_WORDS = "Couldn't find this song. Try another version of it.";
+      const { user } = await failedCard(fakeAcquisition({ kind: 'refused', refusal: 'paused' }));
+      const card = screen.getByRole('region', { name: ONE_FAILED });
+      expect(within(card).getByText(REASON_WORDS)).toBeVisible();
+
+      await user.click(within(card).getByRole('button', { name: RETRY_NAME }));
+
+      expect(await within(card).findByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+      expect(within(card).queryByText(REASON_WORDS)).not.toBeInTheDocument();
+    });
+
     it('says that something went wrong when the retry breaks on a bug', async () => {
       const { user } = await failedCard(fakeAcquisition(new RangeError('a bug in the client')));
 

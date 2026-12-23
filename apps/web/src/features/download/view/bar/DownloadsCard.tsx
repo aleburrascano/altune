@@ -29,9 +29,10 @@ function CardRowFoot({ item, focusHome }: CardRowProps) {
   const { isOpen } = useDock();
   const { error } = item;
   if (error === null) return <Steps phase={item.phase} />;
+  const isRefused = error.kind === 'download' && error.refusal !== null;
   return (
     <>
-      <p className="dl-reason">{errorText(error)}</p>
+      {!isRefused && <p className="dl-reason">{errorText(error)}</p>}
       {error.kind === 'download' && (
         <RetryButton item={item} refusal={error.refusal} spoken={!isOpen} focusHome={focusHome} />
       )}
@@ -78,12 +79,14 @@ function Card({ heading }: CardProps) {
           {strings.download.card.seeAll.action}
         </ActionButton>
       </header>
-      <InterruptedNotice />
-      <ul>
-        {cardRows(items).map((item) => (
-          <CardRow key={item.trackId} item={item} focusHome={focusCard} />
-        ))}
-      </ul>
+      <div className="dl-scroll">
+        <InterruptedNotice />
+        <ul>
+          {cardRows(items).map((item) => (
+            <CardRow key={item.trackId} item={item} focusHome={focusCard} />
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

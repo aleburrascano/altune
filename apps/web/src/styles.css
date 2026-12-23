@@ -1329,6 +1329,7 @@ kbd {
   min-width: 0;
   min-height: 0;
   padding: var(--spacing-xl) var(--spacing-md) var(--spacing-lg);
+  overflow-y: auto;
   background-color: var(--color-surface1);
 }
 
@@ -1379,10 +1380,10 @@ kbd {
 
 .rail-group {
   display: grid;
-  flex: 0 1 auto;
+  flex: 0 999 auto;
   grid-template-rows: auto minmax(0, 1fr);
   gap: var(--spacing-xs);
-  min-height: 0;
+  min-height: calc(var(--touch) * 2 + var(--spacing-xs));
 }
 
 .rail-group header {
@@ -1429,9 +1430,12 @@ kbd {
 }
 
 .downloads {
-  display: grid;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
   gap: var(--spacing-sm);
   min-width: 0;
+  min-height: 0;
   margin-top: auto;
   padding: var(--spacing-md);
   border: 1px solid var(--color-border);
@@ -1446,9 +1450,24 @@ kbd {
   gap: var(--spacing-sm);
 }
 
-.downloads ul {
+.downloads ul,
+.dl-scroll {
   display: grid;
   gap: var(--spacing-sm);
+}
+
+.dl-scroll {
+  align-content: start;
+  min-height: 0;
+  margin: calc(var(--spacing-xs) * -1);
+  padding: var(--spacing-xs);
+  overflow-y: auto;
+}
+
+@media (max-height: 640px) {
+  .downloads {
+    min-height: calc(var(--touch) * 2 + var(--spacing-sm));
+  }
 }
 
 .downloads .link {
@@ -1486,12 +1505,22 @@ kbd {
   color: var(--color-danger);
 }
 
-.dl-reason {
-  color: var(--color-text-secondary);
+.dl-reason,
+.dl-item .alert,
+.downloads .alert {
   font:
     var(--text-style-caption-font-size) / var(--text-style-caption-line-height)
     var(--ff-body-medium);
   overflow-wrap: anywhere;
+}
+
+.dl-reason {
+  color: var(--color-text-secondary);
+}
+
+.dl-item .hit-controls,
+.downloads .hit-controls {
+  align-items: baseline;
 }
 
 .steps {
