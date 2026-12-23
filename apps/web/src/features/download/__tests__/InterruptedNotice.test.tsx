@@ -200,6 +200,7 @@ describe('the notice that live updates are interrupted', () => {
     await cutOff();
     await pass(SECOND_MS);
 
+    expect(clock.pending()).toBeGreaterThan(0);
     view.unmount();
 
     expect(clock.pending()).toBe(0);
