@@ -159,18 +159,47 @@ func TestATransientFailureIsRetriedUnlessItsTrackWasDeleted(t *testing.T) {
 	}
 }
 
-func TestRefuseQueued_ATrackThatIsGoneIsLoggedAtInfoAndPublishesNothing(t *testing.T) {
-	logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
-	svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: memory.NewLedger(), Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
-	gone := ids.NewTrackId()
-
-	if err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: ids.NewUserId(ids.Real()), TrackID: gone}); !errors.Is(err, core.ErrLeaseLost) {
-		t.Fatalf("RefuseQueued = %v, want %v: nothing was written", err, core.ErrLeaseLost)
+func TestRefuseQueued_ATrackThatIsGoneOrClaimedAgainIsALostLeaseThatWritesAndPublishesNothing(t *testing.T) {
+	endings := map[string]struct {
+		claimedSince core.ClaimNumber
+		gone         bool
+		wantLog      string
+	}{
+		"the track is gone":                           {gone: true, wantLog: "level=INFO msg=acquisition.track_missing"},
+		"the track still exists but is claimed again": {claimedSince: 2, wantLog: "level=INFO msg=\"mark_failed: lease lost, failure not persisted\""},
 	}
+	for name, ending := range endings {
+		t.Run(name, func(t *testing.T) {
+			logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
+			userId := ids.NewUserId(ids.Real())
+			track := downloadtest.PendingTrack(core.TrackSnapshot{UserId: userId, Title: "Song", Artist: "Artist"})
+			track.ClaimNumber = ending.claimedSince
+			ledger := memory.NewLedger()
+			if !ending.gone {
+				ledger.Seed(track)
+			}
+			svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: pipeline.NewSourceRegistry(), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
 
-	wantTrackMissingAtInfo(t, logs.String(), gone)
+			err := svc.RefuseQueued(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: 1})
+
+			if !errors.Is(err, core.ErrLeaseLost) {
+				t.Fatalf("RefuseQueued = %v, want %v: nothing was written", err, core.ErrLeaseLost)
+			}
+			if errorsBesidesTheStep(logs.String()) != "" || !strings.Contains(logs.String(), ending.wantLog) {
+				t.Errorf("logged %q, want %q and no error", logs.String(), ending.wantLog)
+			}
+			wantNothingWrittenOrPublished(t, ledger, track, published)
+		})
+	}
+}
+
+func wantNothingWrittenOrPublished(t *testing.T, ledger *memory.Ledger, track ledgerTrack, published *downloadtest.RecordingPublisher) {
+	t.Helper()
 	if got := published.Count(events.TypeTrackAcquisitionFailed); got != 0 {
-		t.Errorf("published %d failure events, want none for a track that is gone", got)
+		t.Errorf("published %d failure events, want none", got)
+	}
+	if stored, ok := ledger.Track(track.ID); ok && (stored.Status != core.TrackPending || stored.Version != track.Version) {
+		t.Errorf("track = %s at version %d, want it left pending at version %d", stored.Status, stored.Version, track.Version)
 	}
 }
 

@@ -2528,7 +2528,7 @@ func (l *libraryDeletingTheTrackItRefuses) Refuse(ctx context.Context, claim cor
 	return nil
 }
 
-func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
+func TestJourney_ARunWhoseRefusalFindsItsTrackDeletedIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := unopenedDoor()
 		library := &libraryDeletingTheTrackItRefuses{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}, deleteTrack: d.library.DeleteTrack}
