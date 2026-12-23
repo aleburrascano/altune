@@ -37,6 +37,23 @@ describe('a second Retry of a song', () => {
     ]);
   });
 
+  it('keeps its own answer when the retry before it is accepted later', async () => {
+    const { service, clock, refreshes, first, second, secondTap } =
+      await failedAgainWhileTheFirstRetryWaits();
+    const reloadsBefore = refreshes.count;
+    second.resolve({ kind: 'refused', refusal: 'timeout' });
+    await secondTap;
+
+    first.resolve({ kind: 'started' });
+    await flushPromises();
+    clock.advance(REFRESH_MS);
+
+    expect(service.getState().items).toMatchObject([
+      { phase: 'failed', error: { refusal: 'timeout' } },
+    ]);
+    expect(refreshes.count - reloadsBefore).toBe(1);
+  });
+
   it.each<[string, RetryOutcome, number]>([
     ['accepted, which still reloads the library', { kind: 'started' }, 1],
     ['refused', { kind: 'refused', refusal: 'paused' }, 0],

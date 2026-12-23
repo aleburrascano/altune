@@ -1,4 +1,3 @@
-import { rowOf } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { refusedAt } from '@features/download/core/retry';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
@@ -51,9 +50,8 @@ export function createRetries(deps: RetriesDeps): Retries {
   return {
     retry: async (trackId) => {
       const running = latest.get(trackId);
-      const hasFailedSince = rowOf(store.getState(), trackId)?.phase === 'failed';
-      if (running !== undefined && !hasFailedSince) return running;
-      store.send({ type: 'retrySent', trackId });
+      const isNew = store.send({ type: 'retrySent', trackId });
+      if (running !== undefined && !isNew) return running;
       const sent: Promise<RetryOutcome> = send(trackId, () => latest.get(trackId) === sent);
       latest.set(trackId, sent);
       return sent;

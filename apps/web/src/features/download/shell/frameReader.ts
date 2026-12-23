@@ -26,7 +26,7 @@ export function createFrameReader(deps: FrameReaderDeps): FrameReader {
   function deliver(block: ParsedBlock, signal: AbortSignal): void {
     switch (block.kind) {
       case 'tooLong':
-        log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`, block);
+        log.warn(`[download] dropped a frame of ${String(block.limit)} characters or more`, block);
         break;
       case 'malformed':
         log.warn(

@@ -36,7 +36,7 @@ interface Timer {
   readonly run: () => void;
 }
 
-export interface FakeScheduler {
+interface FakeScheduler {
   readonly now: () => number;
   readonly sleep: (ms: number) => void;
   readonly setBack: (ms: number) => void;
@@ -91,14 +91,14 @@ type Piece =
   | { readonly kind: 'end' }
   | { readonly kind: 'error'; readonly error: Error };
 
-export interface LiveStream {
+interface LiveStream {
   readonly chunks: AsyncIterable<string>;
   push(text: string): void;
   end(): void;
   fail(error: Error): void;
 }
 
-export function liveStream(signal: AbortSignal): LiveStream {
+function liveStream(signal: AbortSignal): LiveStream {
   const pieces: Piece[] = [];
   const wakers: (() => void)[] = [];
   function add(piece: Piece): void {
@@ -146,7 +146,7 @@ export type OpenStep =
   | { readonly kind: 'throws'; readonly error: Error }
   | { readonly kind: 'hangs' };
 
-export interface FakeOpener {
+interface FakeOpener {
   readonly opener: StreamOpener;
   readonly requests: StreamRequest[];
   readonly streams: LiveStream[];

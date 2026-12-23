@@ -297,15 +297,15 @@ describe('keeping the stream of download events open', () => {
       await pushed(harness, HALF_THE_LIMIT + HALF_THE_LIMIT);
 
       expect(script.statusAsked).toEqual(['track-1']);
-      expect(warnings).toEqual(['[download] dropped a frame longer than 1000000 characters']);
+      expect(warnings).toEqual(['[download] dropped a frame of 1000000 characters or more']);
     });
 
-    const FRAME_START =
-      'id: evt-9\nevent: track_acquisition_started\ndata: {"track_id":"track-1","title":"';
-
     function frameOf(length: number): string {
-      const end = '"}';
-      return `${FRAME_START}${'y'.repeat(length - FRAME_START.length - end.length)}${end}\n\n`;
+      const LINE_ENDS = 2;
+      const data = { track_id: 'track-1', title: '', artist: 'Ada Artist' };
+      const empty = sseText(acquisitionStartedFrameFactory.build({ data })).length - LINE_ENDS;
+      const title = 'y'.repeat(length - empty);
+      return sseText(acquisitionStartedFrameFactory.build({ data: { ...data, title } }));
     }
 
     it.each([
@@ -332,7 +332,7 @@ describe('keeping the stream of download events open', () => {
 
       await pushed(harness, START + HALF_THE_LIMIT + HALF_THE_LIMIT);
 
-      expect(harness.about('longer than').map(({ details }) => details)).toEqual([
+      expect(harness.about('characters or more').map(({ details }) => details)).toEqual([
         [{ kind: 'tooLong', id: 'evt-9', event: 'x', limit: LIMIT }],
       ]);
     });
@@ -346,22 +346,6 @@ describe('keeping the stream of download events open', () => {
 
       expect(phases(harness.service)).toEqual({ 'track-1': 'finding' });
       expect(harness.warnings).toHaveLength(1);
-    });
-
-    it('is read when it stays under that length', async () => {
-      const harness = connected();
-      const text = sseText(
-        acquisitionStartedFrameFactory.build({
-          data: { track_id: 'track-1', title: HALF_THE_LIMIT, artist: 'Ada Artist' },
-        }),
-      );
-      const middle = text.length / HALVES;
-
-      await pushed(harness, text.slice(0, middle));
-      await pushed(harness, text.slice(middle));
-
-      expect(phases(harness.service)).toEqual({ 'track-1': 'finding' });
-      expect(harness.warnings).toEqual([]);
     });
   });
 

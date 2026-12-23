@@ -57,7 +57,7 @@ const CODE_REFUSALS: Readonly<Record<string, RefusalKind>> = {
 
 type RefusedCall = ApiError | NetworkFailure;
 
-function kindOfFailure(error: RefusedCall): RefusalKind {
+function refusalKindOf(error: RefusedCall): RefusalKind {
   switch (failureKindOf(error)) {
     case 'offline':
       return 'offline';
@@ -83,9 +83,9 @@ function endsByWaiting(kind: RefusalKind): kind is WaitingKind {
 }
 
 export function refusalOf(error: RefusedCall): RetryRefusal {
-  if (!(error instanceof ApiError)) return kindOfFailure(error);
+  if (!(error instanceof ApiError)) return refusalKindOf(error);
   const byCode = error.code === undefined ? undefined : CODE_REFUSALS[error.code];
-  const kind = byCode ?? kindOfFailure(error);
+  const kind = byCode ?? refusalKindOf(error);
   const { waitMs = 0 } = error;
   return endsByWaiting(kind) && waitMs > 0 ? { kind, waitMs } : kind;
 }

@@ -16,21 +16,23 @@ export type ShownError =
     }
   | { readonly kind: 'replace' };
 
+type ProgressPhase = InFlightPhase | 'done';
+
 interface ShownTrack extends TrackNames {
   readonly trackId: string;
 }
 
 interface ShownProgress extends ShownTrack {
-  readonly phase: InFlightPhase | 'done';
+  readonly phase: ProgressPhase;
   readonly error: null;
 }
 
-interface ShownFailure extends ShownTrack {
+interface ShownFailed extends ShownTrack {
   readonly phase: 'failed' | 'retrying';
   readonly error: ShownError;
 }
 
-export type ShownDownload = ShownProgress | ShownFailure;
+export type ShownDownload = ShownProgress | ShownFailed;
 
 export interface DownloadsState {
   readonly items: readonly ShownDownload[];
@@ -38,8 +40,12 @@ export interface DownloadsState {
   readonly now: number;
 }
 
-export function shownPhase(row: Row): Phase {
-  return row.phase === 'completed' ? 'finishing' : row.phase;
+function shownProgress(phase: ProgressPhase | 'completed'): ProgressPhase {
+  return phase === 'completed' ? 'finishing' : phase;
+}
+
+export function shownPhase({ phase }: Row): Phase {
+  return phase === 'failed' || phase === 'retrying' ? phase : shownProgress(phase);
 }
 
 function shownDownload(trackId: string, row: Row): ShownDownload {
@@ -52,12 +58,11 @@ function shownDownload(trackId: string, row: Row): ShownDownload {
       return { ...track, phase: row.phase, error };
     }
     case 'completed':
-      return { ...track, phase: 'finishing', error: null };
     case 'finding':
     case 'downloading':
     case 'finishing':
     case 'done':
-      return { ...track, phase: row.phase, error: null };
+      return { ...track, phase: shownProgress(row.phase), error: null };
   }
 }
 
