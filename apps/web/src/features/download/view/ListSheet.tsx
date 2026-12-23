@@ -44,18 +44,18 @@ function DownloadRow({ entry, focusHome }: DownloadRowProps) {
   return (
     <li className="dl-item">
       <Thumb url={null} round="square" />
-      <div className="ellipsis">
+      <div className="dl-words">
         <span className="name ellipsis">
           {entry.title ?? strings.download.entry.untitled.title}
         </span>
         <span className="sub ellipsis">{entry.artist ?? ''}</span>
-        {failure !== null && <span className="sub">{failureText(failure)}</span>}
       </div>
       <span className={`pill ${look.tone}`}>
         <Icon name={look.icon} size={PILL_ICON_PX} />
         {phaseLabel(entry.phase)}
       </span>
       <Steps phase={entry.phase} />
+      {failure !== null && <p className="dl-reason">{failureText(failure)}</p>}
       {failure?.kind === 'download' && (
         <RetryButton entry={entry} refusal={failure.refusal} spoken focusHome={focusHome} />
       )}

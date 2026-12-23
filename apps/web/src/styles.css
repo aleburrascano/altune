@@ -1437,7 +1437,13 @@ kbd {
   gap: var(--spacing-sm);
 }
 
+.downloads header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .downloads .link {
+  flex: none;
   font-size: var(--text-style-caption-font-size);
   white-space: nowrap;
 }
@@ -3608,18 +3614,41 @@ button.back-link {
 
 .dl-item .name {
   display: block;
-  font: 14px / 18px var(--ff-body-medium);
+  font:
+    var(--text-style-label-font-size) / var(--text-style-label-line-height) var(--ff-body-medium);
 }
 
 .dl-item .sub {
   display: block;
   color: var(--color-text-secondary);
-  font: 12px / 16px var(--ff-body-medium);
+  font:
+    var(--text-style-caption-font-size) / var(--text-style-caption-line-height)
+    var(--ff-body-medium);
+}
+
+.dl-words {
+  min-width: 0;
 }
 
 .dl-item .steps,
+.dl-item .dl-reason,
 .dl-item .hit-controls {
   grid-column: 2 / -1;
+}
+
+.dl-item .link[aria-disabled="true"],
+.downloads .link[aria-disabled="true"] {
+  text-decoration: none;
+  cursor: default;
+}
+
+@media (max-width: 760px), (hover: none) {
+  .dl-item .link,
+  .downloads .link {
+    min-width: var(--touch);
+    min-height: var(--touch);
+    text-align: start;
+  }
 }
 
 @media (max-width: 760px) {
