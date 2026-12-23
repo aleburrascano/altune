@@ -1,0 +1,40 @@
+{
+  "sources": [
+    "internal/adapters/ytdlp",
+    "internal/adapters/ytmsearch",
+    "internal/adapters/youtube",
+    "internal/adapters/youtubemusic",
+    "internal/adapters/soundcloud",
+    "internal/adapters/sourcekey",
+    "internal/adapters/fakesources",
+    "internal/adapters/previewcheck",
+    "internal/adapters/savedlink"
+  ],
+  "media": [
+    "internal/adapters/chromaprint",
+    "internal/adapters/ffmpegtag",
+    "internal/adapters/id3",
+    "internal/adapters/scratchfiles",
+    "internal/adapters/handler"
+  ],
+  "jobs": [
+    "internal/shell/jobs",
+    "internal/shell/matching"
+  ],
+  "core": [
+    "internal/core"
+  ],
+  "storage": [
+    "internal/adapters/memory",
+    "internal/adapters/persistence",
+    "internal/adapters/evidence"
+  ],
+  "pipeline": [
+    "internal/shell/pipeline"
+  ],
+  "seams": [
+    "internal/ports",
+    "internal/wiring",
+    "internal/contracttest"
+  ]
+}

@@ -216,11 +216,11 @@ func (s *shapeScan) checkRootEntry(dir, name string, e fs.DirEntry) {
 	case e.IsDir() && (n == "internal" || n == name+"test"):
 	case e.IsDir():
 		s.add(path, 0, sectionRoot, "folder %s at the module root; the root holds only %s.go, README.md, CLAUDE.md, internal/ and an optional %stest/, so move it under internal/", n, name, name)
-	case n == name+".go" || n == "README.md" || n == "CLAUDE.md" || n == name+"_test.go":
+	case n == name+".go" || n == "README.md" || n == "CLAUDE.md" || n == name+"_test.go" || n == "parts.json":
 	case strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go"):
 		s.add(path, 0, sectionDoor, "second door file %s; the door is the one file %s.go, so fold this into it or move it under internal/", n, name)
 	default:
-		s.add(path, 0, sectionRoot, "file %s at the module root; the root holds only %s.go, README.md, CLAUDE.md, internal/ and an optional %stest/", n, name, name)
+		s.add(path, 0, sectionRoot, "file %s at the module root; the root holds only %s.go, README.md, CLAUDE.md, an optional parts.json, internal/ and an optional %stest/", n, name, name)
 	}
 }
 
