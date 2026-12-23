@@ -1212,6 +1212,110 @@ func TestJourney_EachRefusedRequestKeepsItsStatusCodeTextAndRetryAfter(t *testin
 	}
 }
 
+func (j *journey) songOf(user ids.UserId, status core.TrackStatus, title string) ids.TrackId {
+	return j.addTrack(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
+		ID: ids.NewTrackId(), UserId: user, Title: title, Artist: "Ada Artist",
+		CatalogDuration: music.KnownTrackLength(212), Status: status,
+	}})
+}
+
+func (j *journey) queueFor(t *testing.T, user ids.UserId, title string) ids.TrackId {
+	t.Helper()
+	id := j.songOf(user, core.TrackPending, title)
+	if outcome, err := j.module.Schedule(t.Context(), user, id); err != nil || outcome != download.ScheduleAccepted {
+		t.Fatalf("Schedule = %v, %v, want ScheduleAccepted", outcome, err)
+	}
+	return id
+}
+
+type listedDownloads struct {
+	Items   []map[string]string `json:"items"`
+	HasMore bool                `json:"has_more"`
+}
+
+func (j *journey) listedFor(t *testing.T, user ids.UserId) listedDownloads {
+	t.Helper()
+	router := chi.NewRouter()
+	j.module.MountRoutes(router)
+	rec := httptest.NewRecorder()
+	ctx := requestuser.ContextWithUserID(t.Context(), user)
+	router.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/downloads", nil))
+	var list listedDownloads
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); rec.Code != http.StatusOK || err != nil {
+		t.Fatalf("GET /downloads = %d %s (%v), want 200 and a list", rec.Code, rec.Body, err)
+	}
+	return list
+}
+
+func TestRunningDownloads_ASongBeingFetchedHasItsStageAndAQueuedOneHasNone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHeldJourney(t)
+		fetched := h.songOf(h.user, core.TrackFailed, "First Light")
+		h.holdAtCommit(t, fetched, "retry")
+		queued := h.queueFor(t, h.user, "Second Light")
+
+		got := h.listedFor(t, h.user)
+
+		want := listedDownloads{Items: []map[string]string{
+			{"track_id": fetched.UUID().String(), "title": "First Light", "artist": "Ada Artist", "stage": "update_track"},
+			{"track_id": queued.UUID().String(), "title": "Second Light", "artist": "Ada Artist"},
+		}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("GET /downloads = %+v, want %+v", got, want)
+		}
+	})
+}
+
+func TestRunningDownloads_AnotherPersonsSongIsNotListed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHeldJourney(t)
+		other := ids.NewUserId(ids.Real())
+		h.holdAtCommit(t, h.songOf(h.user, core.TrackFailed, "First Light"), "retry")
+		h.queueFor(t, other, "Not Yours")
+
+		mine, theirs := h.listedFor(t, h.user), h.listedFor(t, other)
+
+		if len(mine.Items) != 1 || mine.Items[0]["title"] != "First Light" {
+			t.Errorf("my list = %+v, want only First Light", mine)
+		}
+		if len(theirs.Items) != 1 || theirs.Items[0]["title"] != "Not Yours" {
+			t.Errorf("the other person's list = %+v, want only Not Yours", theirs)
+		}
+	})
+}
+
+func TestRunningDownloads_AFinishedSongLeavesAnEmptyList(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		j := newJourney(t, download.Settings{Env: "test"})
+		id := j.queueFor(t, j.user, "First Light")
+		j.awaitReady(t, id, "the song to finish")
+
+		if got := j.listedFor(t, j.user); got.Items == nil || len(got.Items) != 0 || got.HasMore {
+			t.Errorf("GET /downloads = %+v, want an empty list", got)
+		}
+	})
+}
+
+func TestRunningDownloads_TheListEndsAtAHundredSongsAndSaysWhenThereAreMore(t *testing.T) {
+	for songs, hasMore := range map[int]bool{100: false, 101: true} {
+		t.Run(fmt.Sprint(songs), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				h := newHeldJourney(t)
+				h.holdAtCommit(t, h.songOf(h.user, core.TrackFailed, "First Light"), "retry")
+				for range songs - 1 {
+					h.queueFor(t, h.user, "Queued")
+				}
+
+				got := h.listedFor(t, h.user)
+
+				if len(got.Items) != 100 || got.HasMore != hasMore || got.Items[0]["title"] != "First Light" {
+					t.Errorf("GET /downloads = %d songs, more = %v, want 100 with the running one first and more = %v", len(got.Items), got.HasMore, hasMore)
+				}
+			})
+		})
+	}
+}
+
 func assertBothRequestsRefusedTwice(t *testing.T, j *journey, want refusal) {
 	t.Helper()
 	for action, id := range map[string]ids.TrackId{"retry": j.seed(core.TrackFailed), "reacquire": j.seedReady(t, core.GradeF)} {

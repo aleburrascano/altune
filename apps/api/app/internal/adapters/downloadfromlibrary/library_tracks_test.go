@@ -148,6 +148,30 @@ func newTrack(t *testing.T, version int) (*librarydoor.Track, ids.UserId) {
 	return track, userId
 }
 
+func TestNamesOf_GivesTheTitleAndArtistOfThePersonsOwnTracksOnly(t *testing.T) {
+	owner, other := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
+	mine := librarytest.Track(t, librarytest.WithUser(owner), librarytest.WithTitle("First Light"), librarytest.WithArtist("Ada Artist"))
+	theirs := librarytest.Track(t, librarytest.WithUser(other), librarytest.WithTitle("Not Yours"), librarytest.WithArtist("Ada Artist"))
+
+	got, err := newLibraryTracks(newFakeStore(mine, theirs)).NamesOf(t.Context(), owner, []ids.TrackId{mine.ID(), theirs.ID()})
+
+	want := map[ids.TrackId]download.TrackName{mine.ID(): {Title: "First Light", Artist: "Ada Artist"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("NamesOf = %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestNamesOf_AStoreErrorIsReturned(t *testing.T) {
+	store := newFakeStore()
+	store.listErr = librarydoor.ErrDBTransient
+
+	got, err := newLibraryTracks(store).NamesOf(t.Context(), ids.NewUserId(ids.Real()), []ids.TrackId{ids.NewTrackId()})
+
+	if !errors.Is(err, librarydoor.ErrDBTransient) {
+		t.Errorf("NamesOf = %v, %v, want ErrDBTransient", got, err)
+	}
+}
+
 type nothingStore struct{ *fakeStore }
 
 func (nothingStore) GetByID(context.Context, librarydoor.TrackId, ids.UserId) (*librarydoor.Track, error) {
