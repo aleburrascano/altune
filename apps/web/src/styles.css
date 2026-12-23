@@ -1452,14 +1452,15 @@ kbd {
   gap: var(--spacing-sm);
 }
 
-.downloads ul,
-.dl-scroll {
+.downloads ul {
   display: grid;
-  gap: var(--spacing-sm);
+  gap: var(--spacing-lg);
 }
 
 .dl-scroll {
+  display: grid;
   align-content: start;
+  gap: var(--spacing-sm);
   min-height: calc(var(--text-style-caption-line-height) + var(--spacing-xs) * 4);
   margin: calc(var(--spacing-xs) * -1);
   padding: var(--spacing-xs);
@@ -3635,7 +3636,7 @@ button.back-link {
 
 .dl-list {
   display: grid;
-  gap: var(--spacing-2xs);
+  gap: var(--spacing-md);
   padding: 0;
   list-style: none;
 }
