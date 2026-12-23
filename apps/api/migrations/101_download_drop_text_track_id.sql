@@ -1,6 +1,9 @@
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
+-- squawk-ignore ban-drop-column
+ALTER TABLE download_jobs DROP COLUMN IF EXISTS needs_pending;
+
 DROP TRIGGER IF EXISTS download_outcomes_fill_text_track_id ON download_outcomes;
 DROP TRIGGER IF EXISTS download_rejections_fill_text_track_id ON download_rejections;
 -- squawk-ignore ban-drop-function
@@ -18,5 +21,3 @@ ALTER TABLE download_rejections
 ALTER TABLE download_outcomes DROP COLUMN IF EXISTS track_id;
 -- squawk-ignore ban-drop-column
 ALTER TABLE download_rejections DROP COLUMN IF EXISTS track_id;
--- squawk-ignore ban-drop-column
-ALTER TABLE download_jobs DROP COLUMN IF EXISTS needs_pending;
