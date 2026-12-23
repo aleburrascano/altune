@@ -1,8 +1,6 @@
 import AltuneAPI
 import AltuneShared
 
-struct UnexpectedReply: Error {}
-
 struct SearchAPI: Sendable {
     let client: any APIProtocol
 

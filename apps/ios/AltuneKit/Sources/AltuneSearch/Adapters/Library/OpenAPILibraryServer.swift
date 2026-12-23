@@ -1,6 +1,8 @@
 import AltuneAPI
 import AltuneShared
 
+struct UnexpectedReply: Error {}
+
 struct OpenAPILibraryServer: LibraryServer {
     let api: SearchAPI
 
