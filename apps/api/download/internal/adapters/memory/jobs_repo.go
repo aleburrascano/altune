@@ -332,6 +332,27 @@ func (q *Queue) PendingDepth(_ context.Context) (int, time.Duration, error) {
 	return pending, now.Sub(oldest), nil
 }
 
+func (q *Queue) runningOf(userID ids.UserId) []runningJob {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.forgetDeletedTracks()
+	if q.statuses == nil {
+		return nil
+	}
+	var running []runningJob
+	for trackID, j := range q.jobs {
+		track, _ := q.statuses.Track(trackID)
+		if track.UserId == userID && q.isClaimableUserJob(trackID, j) {
+			running = append(running, runningJob{
+				RunningJob:  core.RunningJob{TrackID: trackID, ClaimNumber: j.claimNumber},
+				leased:      q.leaseIsLive(j),
+				availableAt: j.availableAt,
+			})
+		}
+	}
+	return running
+}
+
 func (q *Queue) findClaimable(now time.Time, match func(ids.TrackId, *job) bool) (ids.TrackId, *job) {
 	var bestID ids.TrackId
 	var best *job

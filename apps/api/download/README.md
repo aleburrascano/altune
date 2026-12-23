@@ -9,4 +9,5 @@ It hides where the audio comes from and how it is reached (yt-dlp, InnerTube, fi
 - Send a pipeline event to `monitoring` from the download path: events leave in `Completion.Events`, are written to `download_event_outbox` in the transaction that completes the track, and the relay job hands them on later, so a crash between the two loses none.
 - Give NULL in the 11 progress columns of `download_upgrade_state` a meaning of its own: NULL is never set, or reset, and reads as zero, so no write must tell an unset value from a cleared one.
 - Let `shell` or `core` know the stored JSON shape of evidence: it lives in `adapters/evidence`, where its tests fix the keys.
+- Read a running download without a stage as one that has not started: the stage lives in the memory of the process that runs the job, so a restart, or a second process, lists the song without it until the next live event.
 - Hand a caller its scheduler or an adapter: `Module` schedules, reports and stops the same way whether downloads run or not, so no caller checks first or reaches inside.

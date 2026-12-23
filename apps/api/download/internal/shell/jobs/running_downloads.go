@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"fmt"
 )
 
 type stageReader interface {
@@ -32,6 +33,27 @@ func NewRunningDownloads(jobs ports.RunningJobFinder, names ports.TrackNames, st
 	return &RunningDownloads{jobs: jobs, names: names, stages: stages}, nil
 }
 
-func (r *RunningDownloads) List(context.Context, ids.UserId) (core.RunningDownloads, error) {
-	return core.RunningDownloads{}, nil
+func (r *RunningDownloads) List(ctx context.Context, userID ids.UserId) (core.RunningDownloads, error) {
+	found, err := r.jobs.FindRunning(ctx, userID, core.RunningDownloadsLimit+1)
+	if err != nil {
+		return core.RunningDownloads{}, fmt.Errorf("find the running jobs: %w", err)
+	}
+	listed := found[:min(len(found), core.RunningDownloadsLimit)]
+	trackIDs := make([]ids.TrackId, len(listed))
+	for i, job := range listed {
+		trackIDs[i] = job.TrackID
+	}
+	names, err := r.names.NamesOf(ctx, userID, trackIDs)
+	if err != nil {
+		return core.RunningDownloads{}, fmt.Errorf("read the names of the running songs: %w", err)
+	}
+	running := core.RunningDownloads{HasMore: len(found) > len(listed)}
+	for _, job := range listed {
+		if name, known := names[job.TrackID]; known {
+			running.Items = append(running.Items, core.RunningDownload{
+				TrackID: job.TrackID, TrackName: name, Stage: r.stages.StageOf(job.TrackID, job.ClaimNumber),
+			})
+		}
+	}
+	return running, nil
 }

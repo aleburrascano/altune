@@ -54,7 +54,9 @@ func (r *statusReporter) Status(ctx context.Context) core.SchedulerStatus {
 	}
 }
 
-func (r *statusReporter) StageOf(ids.TrackId, core.ClaimNumber) string { return "" }
+func (r *statusReporter) StageOf(trackID ids.TrackId, claimNumber core.ClaimNumber) string {
+	return r.deps.Log.stageOf(jobKey{track: trackID, claim: claimNumber})
+}
 
 func (r *statusReporter) pendingDepth(ctx context.Context) (int, time.Duration, bool) {
 	pending, oldestAge, err := r.deps.Queue.PendingDepth(ctx)

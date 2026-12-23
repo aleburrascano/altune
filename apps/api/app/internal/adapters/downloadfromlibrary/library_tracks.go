@@ -96,8 +96,16 @@ func (l *LibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.User
 	return snapshotOf(track), nil
 }
 
-func (l *LibraryTracks) NamesOf(context.Context, ids.UserId, []ids.TrackId) (map[ids.TrackId]download.TrackName, error) {
-	return map[ids.TrackId]download.TrackName{}, nil
+func (l *LibraryTracks) NamesOf(ctx context.Context, userID ids.UserId, trackIDs []ids.TrackId) (map[ids.TrackId]download.TrackName, error) {
+	tracks, err := l.store.ListByIDs(ctx, userID, trackIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list by ids: %w", err)
+	}
+	names := make(map[ids.TrackId]download.TrackName, len(tracks))
+	for _, track := range tracks {
+		names[track.ID()] = download.TrackName{Title: track.Title(), Artist: track.Artist()}
+	}
+	return names, nil
 }
 
 func snapshotOf(track *library.Track) *download.TrackSnapshot {
