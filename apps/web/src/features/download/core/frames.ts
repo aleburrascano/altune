@@ -1,11 +1,10 @@
-interface FrameHead {
+export interface ServerFrame {
   readonly id: string;
   readonly event: string;
-}
-
-export interface ServerFrame extends FrameHead {
   readonly data: Readonly<Record<string, unknown>>;
 }
+
+type FrameHead = Pick<ServerFrame, 'id' | 'event'>;
 
 export type ParsedBlock =
   | { readonly kind: 'frame'; readonly frame: ServerFrame }
