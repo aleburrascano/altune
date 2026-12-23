@@ -1,4 +1,4 @@
-import { deriveBarDisplay } from '@features/download/core/barDisplay';
+import { deriveBarDisplay, spokenSummary } from '@features/download/core/barDisplay';
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { ListControlContext } from '@features/download/view/ListControl';
 import { DownloadsSheet } from '@features/download/view/ListSheet';
@@ -30,11 +30,7 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
     if (!hasItems) setOpen(false);
   }, [hasItems]);
 
-  const display = deriveBarDisplay(items);
-  const summary = strings.download.bar.summary.label({
-    heading: display.heading,
-    phase: display.label,
-  });
+  const summary = spokenSummary(deriveBarDisplay(items));
   const interruption = interrupted ? ` ${strings.download.bar.interrupted.status}` : '';
   return (
     <ListControlContext.Provider value={control}>

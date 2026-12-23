@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { barEntryOf, namedCases } from '@features/download/__tests__/sharedCases';
-import { deriveBarDisplay } from '@features/download/core/barDisplay';
+import { deriveBarDisplay, spokenSummary } from '@features/download/core/barDisplay';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { fieldsOf, listOf } from '@shared/apiClient';
 import { describe, expect, it } from 'vitest';
@@ -89,5 +89,22 @@ describe('deriveBarDisplay', () => {
       phase: 'failed',
       label: 'Failed',
     });
+  });
+});
+
+describe('the summary a screen reader speaks', () => {
+  it.each([
+    ['a running song', [entry('a', 'downloading')], 'Downloading "Song". Downloading…'],
+    [
+      'a running song beside a failed one',
+      [entry('a', 'finding'), entry('b', 'failed')],
+      'Downloading "Song", 1 failed. Finding source…',
+    ],
+    ['finished songs', [entry('a', 'done')], 'Done'],
+    ['a failed song', [entry('a', 'failed')], '1 failed'],
+    ['a retry that waits', [entry('a', 'retrying')], '1 failed'],
+    ['finished and failed songs', [entry('a', 'done'), entry('b', 'failed')], 'Done, 1 failed'],
+  ])('says each thing once for %s', (_what, items, words) => {
+    expect(spokenSummary(deriveBarDisplay(items))).toBe(words);
   });
 });

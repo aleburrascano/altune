@@ -1,4 +1,4 @@
-import { deriveBarDisplay } from '@features/download/core/barDisplay';
+import { deriveBarDisplay, spokenSummary } from '@features/download/core/barDisplay';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { useDownloadsList } from '@features/download/view/ListControl';
@@ -14,10 +14,6 @@ export function DownloadsStrip() {
   const { openList } = useDownloadsList();
   if (items.length === 0) return null;
   const display = deriveBarDisplay(items);
-  const summary = strings.download.bar.summary.label({
-    heading: display.heading,
-    phase: display.label,
-  });
   return (
     <div className="mini-dl-area">
       <InterruptedNotice />
@@ -25,7 +21,7 @@ export function DownloadsStrip() {
         action="acquisition.list.open"
         className="mini-dl"
         aria-haspopup="dialog"
-        aria-label={`${summary}. ${strings.download.bar.open.hint}`}
+        aria-label={`${spokenSummary(display)}. ${strings.download.bar.open.hint}`}
         onAct={openList}
       >
         <Icon name={display.phase === 'failed' ? 'errorCircle' : 'download'} size={SMALL_ICON_PX} />

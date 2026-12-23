@@ -51,6 +51,11 @@ function runningHeading(running: readonly DownloadEntry[], failed: number): stri
   return failed > 0 ? strings.download.bar.andFailed.title({ summary: base, count: failed }) : base;
 }
 
+export function spokenSummary({ phase, heading, label }: BarDisplay): string {
+  if (isSettled(phase)) return heading;
+  return strings.download.bar.summary.label({ heading, phase: label });
+}
+
 export function deriveBarDisplay(items: readonly DownloadEntry[]): BarDisplay {
   const phase = items.length === 0 ? 'finding' : aggregatePhase(items);
   const running = items.filter((entry) => !isSettled(entry.phase));
