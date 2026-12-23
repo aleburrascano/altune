@@ -1878,6 +1878,7 @@ func TestJourney_ATrackTheLibraryFailsAfterItsJobIsClaimedRunsAgainFromPendingAn
 		if told := d.heard.failures(); len(told) != 1 || told[0] != got.FailureReason {
 			t.Errorf("the user was told of failures %q, want once, with this run's reason %q", told, got.FailureReason)
 		}
+		d.endedAs(t, id, download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire, Run: 1})
 	})
 }
 
