@@ -26,6 +26,7 @@ interface Question {
 export function createRunningList(deps: RunningListDeps): RunningList {
   const { store, acquisition, log, isOver, onListed } = deps;
   let open: Question | null = null;
+  let isLastListPartial = false;
 
   function askSince(shownWhenAsked: LifecycleState): void {
     open = { shownWhenAsked, deleted: new Set(), hasMissedAnEnd: false };
@@ -45,13 +46,15 @@ export function createRunningList(deps: RunningListDeps): RunningList {
       if (isOutdated()) return;
       const kept = tracks.filter(({ trackId }) => !question.deleted.has(trackId));
       onListed(kept, question.shownWhenAsked);
-      store.setHasMore(hasMore && total !== null && runningCount(store.getState()) < total);
+      const isPartial = hasMore && total !== null;
+      isLastListPartial = isPartial;
+      store.setHasMore(isPartial && runningCount(store.getState()) < total);
     } catch (error) {
       if (!isOutdated()) log.warn('[download] reading the running downloads failed', error);
     }
     if (isOutdated()) return;
     open = null;
-    if (question.hasMissedAnEnd && store.getShown().hasMore) askSince(question.shownWhenAsked);
+    if (question.hasMissedAnEnd && isLastListPartial) askSince(question.shownWhenAsked);
   }
 
   return {
@@ -61,7 +64,7 @@ export function createRunningList(deps: RunningListDeps): RunningList {
     },
     trackEnding: () => {
       if (open !== null) open.hasMissedAnEnd = true;
-      else if (store.getShown().hasMore) ask();
+      else if (isLastListPartial) ask();
     },
   };
 }
