@@ -81,10 +81,10 @@ struct SearchSignalsTests {
     private var feature: SearchFeature {
         SearchFeature(
             servers: SearchServers(
-                search: rig.search, detail: rig.detail, favorites: rig.favorites,
-                library: rig.library),
-            playback: rig.playback, clock: rig.clock, signals: seen.signals,
-            makeEventID: { Rig.eventID })
+                catalog: CatalogServers(search: rig.search, detail: rig.detail),
+                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
+            device: SearchDevice(playback: rig.playback, clock: rig.clock),
+            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
     }
 
     @Test("[discover.query.submit] a typed search that commits is told to the port once")
@@ -168,7 +168,7 @@ struct SearchSignalsTests {
         try await rig.clock.waitForSleepers(2)
         rig.clock.advance(by: 0.12)
         await model.suggestionsSettled()
-        model.suggestionPicked(at: 0)
+        await model.pick(suggestion: "daft punk", at: 0)
 
         #expect(seen.suggestRequests == 1)
         #expect(seen.suggestionsShown == 1)

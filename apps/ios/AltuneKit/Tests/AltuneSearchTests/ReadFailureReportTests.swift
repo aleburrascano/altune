@@ -15,10 +15,10 @@ struct ReadFailureReportTests {
     private var feature: SearchFeature {
         SearchFeature(
             servers: SearchServers(
-                search: rig.search, detail: rig.detail, favorites: rig.favorites,
-                library: rig.library),
-            playback: rig.playback, clock: rig.clock, signals: seen.signals,
-            makeEventID: { Rig.eventID })
+                catalog: CatalogServers(search: rig.search, detail: rig.detail),
+                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
+            device: SearchDevice(playback: rig.playback, clock: rig.clock),
+            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
     }
 
     private func count(_ work: SearchWork) -> Int {
@@ -90,7 +90,7 @@ struct ReadFailureReportTests {
 
         await ended { await model.load() }
 
-        #expect(model.relatedView == .error("Couldn't load. You seem to be offline. Try again."))
+        #expect(model.related.view == .error("Couldn't load. You seem to be offline. Try again."))
         #expect(count(.refreshRelated) == 0)
     }
 

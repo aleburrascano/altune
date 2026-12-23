@@ -50,17 +50,17 @@ struct SectionRowReadTests {
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak])))
         let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
         await ended { await model.load() }
-        let target = model.actions.unreleasedRow(leak).saveHit
+        let target = model.rows.unreleasedRow(leak).saveHit
         await rig.detail.set(unreleased: .failure(.refused(.server)))
-        await ended { await model.actions.save(target) }
-        let savingBefore = model.actions.isSaving(target)
+        await ended { await model.rows.save(target) }
+        let savingBefore = model.rows.isSaving(target)
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak])))
 
         await ended { await model.refresh() }
         model.stop()
 
         #expect(savingBefore)
-        #expect(!model.actions.isSaving(target))
+        #expect(!model.rows.isSaving(target))
     }
 
     @Test(

@@ -19,11 +19,11 @@ struct OpenAPIEnrichmentServerTests {
             kind: .album, title: "Discovery", subtitle: "Daft Punk", mbid: "mb-1")
 
         let found = StubTransport(wire: WireBody.musicBrainz(year: 2001))
-        let year = try await servers(found).detail.releaseYear(of: lookup)
+        let year = try await servers(found).catalog.detail.releaseYear(of: lookup)
         let empty = StubTransport(wire: WireBody.musicBrainz(year: 2001, hasContent: false))
-        let none = try await servers(empty).detail.releaseYear(of: lookup)
+        let none = try await servers(empty).catalog.detail.releaseYear(of: lookup)
         let zero = StubTransport(wire: WireBody.musicBrainz(year: 0))
-        let unknown = try await servers(zero).detail.releaseYear(of: lookup)
+        let unknown = try await servers(zero).catalog.detail.releaseYear(of: lookup)
 
         #expect(year == 2001)
         #expect(none == nil)
@@ -42,9 +42,9 @@ struct OpenAPIEnrichmentServerTests {
 
         let found = StubTransport(
             wire: WireBody.deezer(guests: ["Pharrell Williams", "Nile Rodgers"]))
-        let guests = try await servers(found).detail.guestArtists(of: lookup)
+        let guests = try await servers(found).catalog.detail.guestArtists(of: lookup)
         let empty = StubTransport(wire: WireBody.deezer(guests: ["Someone"], hasContent: false))
-        let none = try await servers(empty).detail.guestArtists(of: lookup)
+        let none = try await servers(empty).catalog.detail.guestArtists(of: lookup)
 
         #expect(guests == ["Pharrell Williams", "Nile Rodgers"])
         #expect(none.isEmpty)
@@ -64,7 +64,7 @@ struct OpenAPIEnrichmentServerTests {
             eventID: "0a1b2c3d-0000-4000-8000-000000000001",
             occurredAt: Date(timeIntervalSince1970: 1_800_000_000), hit: hit)
 
-        try await servers(transport).detail.reportWrongAlbum(report)
+        try await servers(transport).catalog.detail.reportWrongAlbum(report)
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
@@ -89,7 +89,7 @@ struct OpenAPIEnrichmentServerTests {
         let hit = Hit(kind: .track, title: "x")
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).detail.reportWrongAlbum(
+            try await servers(transport).catalog.detail.reportWrongAlbum(
                 WrongAlbumReport(eventID: "e", occurredAt: Rig.start, hit: hit))
         }
 

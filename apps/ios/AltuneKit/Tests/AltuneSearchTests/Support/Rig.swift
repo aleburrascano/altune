@@ -21,16 +21,10 @@ struct Rig {
     func feature(signals: SearchSignals) -> SearchFeature {
         SearchFeature(
             servers: SearchServers(
-                search: search,
-                detail: detail,
-                favorites: favorites,
-                library: library
-            ),
-            playback: playback,
-            clock: clock,
-            signals: signals,
-            makeEventID: { Self.eventID }
-        )
+                catalog: CatalogServers(search: search, detail: detail),
+                collection: CollectionServers(favorites: favorites, library: library)),
+            device: SearchDevice(playback: playback, clock: clock),
+            reporting: SearchReporting(signals: signals, makeEventID: { Self.eventID }))
     }
 
     @MainActor

@@ -5,14 +5,8 @@ import Observation
 
 @MainActor
 @Observable
-public final class UnreleasedListModel {
-    public let resolution: HitResolution
-    @ObservationIgnored public private(set) lazy var actions: RowActions = RowActions(
-        feature: feature,
-        list: RowList(
-            originID: { [searchID = resolution.target.searchID] in searchID },
-            isShown: { true },
-            readAfterChange: { [weak self] _ in await self?.lookAgain() }))
+public final class UnreleasedListModel: DetailPageModel {
+    public let frame: DetailFrame
     public private(set) var text = ""
     private var query = ""
     private var list: UnreleasedList?
@@ -25,7 +19,6 @@ public final class UnreleasedListModel {
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let source: HitSource
-    @ObservationIgnored private let feature: SearchFeature
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
@@ -33,23 +26,23 @@ public final class UnreleasedListModel {
     private var tickets = ReadTickets()
     @ObservationIgnored private var newestFailure: RequestFailure?
 
-    init(target: DetailTarget, feature: SearchFeature) {
-        detail = feature.servers.detail
-        clock = feature.clock
-        readCounter = feature.readCounter
-        source = target.source
-        self.feature = feature
-        resolution = HitResolution(target: target, feature: feature)
+    init(frame: DetailFrame, detail access: DetailAccess, clock: any WallClock) {
+        self.frame = frame
+        detail = access.detail
+        self.clock = clock
+        readCounter = access.setup.counter
+        source = frame.source
+        frame.serve(self)
     }
 
     public var view: UnreleasedListView {
         UnreleasedListView(
-            list: list, rows: rows, failure: failure, isAsking: isLoading, emptyText: emptyText,
-            follow: follow)
+            list: list, rows: rowValues, failure: failure, isAsking: isLoading,
+            emptyText: emptyText, follow: follow)
     }
 
-    private var rows: [UnreleasedRowValue] {
-        (list?.items ?? []).map(actions.unreleasedRow)
+    private var rowValues: [UnreleasedRowValue] {
+        (list?.items ?? []).map(rows.unreleasedRow)
     }
 
     private var asking: Bool {
@@ -98,11 +91,6 @@ public final class UnreleasedListModel {
         }
     }
 
-    public func retryLoad() async {
-        await resolution.retry()
-        await load()
-    }
-
     public func retry() async {
         guard !askedByPerson else { return }
         failure = nil
@@ -115,12 +103,8 @@ public final class UnreleasedListModel {
         await fetchForPerson()
     }
 
-    public func refresh() async {
-        await lookAgain()
-    }
-
     @discardableResult
-    private func lookAgain() async -> RequestFailure? {
+    public func refresh() async -> RequestFailure? {
         await readsEnded()
         return await fetch()
     }
@@ -132,7 +116,7 @@ public final class UnreleasedListModel {
     private func fetchForPerson() async {
         askedByPerson = true
         defer { askedByPerson = false }
-        await lookAgain()
+        await refresh()
     }
 
     public func stop() {
@@ -180,13 +164,9 @@ public final class UnreleasedListModel {
     private func read(
         _ hit: Hit, matching asked: String
     ) async -> Result<UnreleasedList, RequestFailure> {
-        do throws(RequestFailure) {
-            return .success(
-                try await detail.artistUnreleased(
-                    of: source, artistName: hit.title, matching: asked))
-        } catch {
-            return .failure(error)
-        }
+        await Result(asking: { () async throws(RequestFailure) in
+            try await detail.artistUnreleased(of: source, artistName: hit.title, matching: asked)
+        })
     }
 
     private func show(
@@ -200,7 +180,7 @@ public final class UnreleasedListModel {
             list = found
             listQuery = query
             failure = found.unservedText
-            actions.rowsRead(unreleased: found.items, asked: asked)
+            rows.rowsRead(unreleased: found.items, asked: asked)
             followPending()
         } catch {
             newestFailure = error

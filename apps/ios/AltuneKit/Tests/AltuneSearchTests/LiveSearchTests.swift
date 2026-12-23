@@ -12,10 +12,12 @@ struct LiveSearchTests {
     @Test("a live feature sends every lookup through the one client, with the token")
     func featureSendsThroughTheClient() async throws {
         let transport = StubTransport(wire: WireBody.page([WireBody.hit(kind: .artist, id: "7")]))
-        let feature = LiveSearch.feature(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"),
-            playback: RecordingPlayback(), clock: ManualWallClock(start: Rig.start),
-            signals: .silent)
+        let feature = SearchFeature(
+            servers: LiveSearch.servers(
+                serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1")),
+            device: SearchDevice(
+                playback: RecordingPlayback(), clock: ManualWallClock(start: Rig.start)),
+            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
 
         let model = feature.makeTopMatch()
         model.explore("Daft Punk")
@@ -35,10 +37,12 @@ struct LiveSearchTests {
     @Test("a live feature plays through the player it was given")
     func featurePlaysThroughItsPlayer() {
         let playback = RecordingPlayback(outcome: PlayOutcome(started: true, notice: nil))
-        let feature = LiveSearch.feature(
-            serverURL: baseURL, transport: StubTransport(wire: WireBody.page([])),
-            tokens: FixedTokens(token: nil), playback: playback,
-            clock: ManualWallClock(start: Rig.start), signals: .silent)
+        let feature = SearchFeature(
+            servers: LiveSearch.servers(
+                serverURL: baseURL, transport: StubTransport(wire: WireBody.page([])),
+                tokens: FixedTokens(token: nil)),
+            device: SearchDevice(playback: playback, clock: ManualWallClock(start: Rig.start)),
+            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
         let owned = Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1"))
 
         feature.makeSearchModel().rows.play(owned)

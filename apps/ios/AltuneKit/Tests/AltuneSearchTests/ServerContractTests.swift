@@ -34,7 +34,8 @@ struct ServerWorld {
         let library = FakeLibraryServer()
         return ServerWorld(
             servers: SearchServers(
-                search: search, detail: detail, favorites: favorites, library: library),
+                catalog: CatalogServers(search: search, detail: detail),
+                collection: CollectionServers(favorites: favorites, library: library)),
             fillFavorites: { await favorites.fillUp() },
             refuse: { refused in
                 let failure: RequestFailure? = refused ? .refused(.server) : nil
@@ -100,7 +101,7 @@ struct ServerContractTests {
         "a favourite added twice is listed once, with what was sent", arguments: ServerKind.allCases
     )
     func favouriteAddedOnce(kind: ServerKind) async throws {
-        let favorites = ServerWorld.make(kind).servers.favorites
+        let favorites = ServerWorld.make(kind).servers.collection.favorites
 
         _ = try await favorites.add(Self.ref())
         let outcome = try await favorites.add(Self.ref())
@@ -123,9 +124,9 @@ struct ServerContractTests {
         let world = ServerWorld.make(kind)
         await world.stockLibrary(["u1", "u2", "u3", "u4", "u5"])
 
-        let middle = try await world.servers.detail.libraryTracks(
+        let middle = try await world.servers.catalog.detail.libraryTracks(
             .album(identityKey: "k"), LibraryPageRequest(offset: 2, limit: 2))
-        let last = try await world.servers.detail.libraryTracks(
+        let last = try await world.servers.catalog.detail.libraryTracks(
             .album(identityKey: "k"), LibraryPageRequest(offset: 4, limit: 2))
 
         #expect(middle.items.map(\.id) == ["u3", "u4"])
@@ -136,7 +137,7 @@ struct ServerContractTests {
 
     @Test("the newest favourite is listed first", arguments: ServerKind.allCases)
     func newestFirst(kind: ServerKind) async throws {
-        let favorites = ServerWorld.make(kind).servers.favorites
+        let favorites = ServerWorld.make(kind).servers.collection.favorites
 
         _ = try await favorites.add(Self.ref(.track, "First"))
         _ = try await favorites.add(Self.ref(.track, "Second"))
@@ -149,7 +150,7 @@ struct ServerContractTests {
         arguments: ServerKind.allCases
     )
     func removalByKey(kind: ServerKind) async throws {
-        let favorites = ServerWorld.make(kind).servers.favorites
+        let favorites = ServerWorld.make(kind).servers.collection.favorites
         _ = try await favorites.add(Self.ref(.track, "Song", by: "Ada"))
         _ = try await favorites.add(Self.ref(.track, "Song", by: "Bo"))
         _ = try await favorites.add(Self.ref(.album, "Song", by: "Ada"))
@@ -167,20 +168,20 @@ struct ServerContractTests {
     )
     func fullFavourites(kind: ServerKind) async throws {
         let world = ServerWorld.make(kind)
-        _ = try await world.servers.favorites.add(Self.ref(.track, "Held"))
+        _ = try await world.servers.collection.favorites.add(Self.ref(.track, "Held"))
         await world.fillFavorites()
 
-        let new = try await world.servers.favorites.add(Self.ref(.track, "New"))
-        let held = try await world.servers.favorites.add(Self.ref(.track, "Held"))
+        let new = try await world.servers.collection.favorites.add(Self.ref(.track, "New"))
+        let held = try await world.servers.collection.favorites.add(Self.ref(.track, "Held"))
 
         #expect(new == .full)
         #expect(held == .added)
-        #expect(try await world.servers.favorites.list().total == 1)
+        #expect(try await world.servers.collection.favorites.list().total == 1)
     }
 
     @Test("a favourite with no title is rejected", arguments: ServerKind.allCases)
     func favouriteWithoutTitle(kind: ServerKind) async {
-        let favorites = ServerWorld.make(kind).servers.favorites
+        let favorites = ServerWorld.make(kind).servers.collection.favorites
 
         let result = await #expect(throws: RequestFailure.self) {
             try await favorites.add(Self.ref(.track, "  "))
@@ -198,17 +199,17 @@ struct ServerContractTests {
         await world.refuse(true)
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await world.servers.favorites.add(Self.ref())
+            try await world.servers.collection.favorites.add(Self.ref())
         }
         await world.refuse(false)
 
         #expect(result == .refused(.server))
-        #expect(try await world.servers.favorites.list().entries.isEmpty)
+        #expect(try await world.servers.collection.favorites.list().entries.isEmpty)
     }
 
     @Test("a saved track starts downloading", arguments: ServerKind.allCases)
     func savedTrackDownloads(kind: ServerKind) async throws {
-        let library = ServerWorld.make(kind).servers.library
+        let library = ServerWorld.make(kind).servers.collection.library
 
         let saved = try await library.addTrack(NewTrack(hit: Hit(kind: .track, title: "Song")))
 
@@ -224,7 +225,7 @@ struct ServerContractTests {
         let world = ServerWorld.make(kind)
         await world.answerRetries(outcome)
 
-        #expect(try await world.servers.library.retryDownload(trackID: "u1") == outcome)
+        #expect(try await world.servers.collection.library.retryDownload(trackID: "u1") == outcome)
     }
 
     @Test(
@@ -236,13 +237,14 @@ struct ServerContractTests {
         await world.refuse(true)
 
         let search = await #expect(throws: RequestFailure.self) {
-            try await world.servers.search.search(SearchRequest(query: "daft", limit: 20))
+            try await world.servers.catalog.search.search(SearchRequest(query: "daft", limit: 20))
         }
         let save = await #expect(throws: RequestFailure.self) {
-            try await world.servers.library.addTrack(NewTrack(hit: Hit(kind: .track, title: "x")))
+            try await world.servers.collection.library.addTrack(
+                NewTrack(hit: Hit(kind: .track, title: "x")))
         }
         let album = await #expect(throws: RequestFailure.self) {
-            try await world.servers.detail.albumTracks(
+            try await world.servers.catalog.detail.albumTracks(
                 of: Self.source, hint: AlbumHint(title: "A", artist: nil))
         }
 
@@ -257,13 +259,13 @@ struct ServerContractTests {
         let servers = ServerWorld.make(kind).servers
         let empty = HitList(items: [])
 
-        let album = try await servers.detail.albumTracks(
+        let album = try await servers.catalog.detail.albumTracks(
             of: Self.source, hint: AlbumHint(title: "A", artist: nil))
-        let related = try await servers.detail.relatedTracks(of: Self.source)
-        let content = try await servers.detail.artistContent(of: Self.source)
-        let unreleased = try await servers.detail.artistUnreleased(
+        let related = try await servers.catalog.detail.relatedTracks(of: Self.source)
+        let content = try await servers.catalog.detail.artistContent(of: Self.source)
+        let unreleased = try await servers.catalog.detail.artistUnreleased(
             of: Self.source, artistName: "Ada", matching: "")
-        let library = try await servers.detail.libraryTracks(
+        let library = try await servers.catalog.detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))
         let lookup = EnrichmentLookup(kind: .album, title: "A", subtitle: nil, mbid: nil)
 
@@ -272,10 +274,10 @@ struct ServerContractTests {
         #expect(content == ArtistContent(topTracks: empty, albums: empty))
         #expect(unreleased == UnreleasedList(items: [], isPending: false))
         #expect(library == LibraryTrackPage(items: [], total: 0))
-        #expect(try await servers.detail.releaseYear(of: lookup) == nil)
-        #expect(try await servers.detail.guestArtists(of: lookup).isEmpty)
-        #expect(try await servers.search.history().isEmpty)
-        #expect(try await servers.search.suggest("da").isEmpty)
-        #expect(try await servers.search.unreleased(matching: "da").isEmpty)
+        #expect(try await servers.catalog.detail.releaseYear(of: lookup) == nil)
+        #expect(try await servers.catalog.detail.guestArtists(of: lookup).isEmpty)
+        #expect(try await servers.catalog.search.history().isEmpty)
+        #expect(try await servers.catalog.search.suggest("da").isEmpty)
+        #expect(try await servers.catalog.search.unreleased(matching: "da").isEmpty)
     }
 }

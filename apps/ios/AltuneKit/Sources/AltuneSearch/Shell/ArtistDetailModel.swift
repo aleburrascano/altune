@@ -3,41 +3,29 @@ import Observation
 
 @MainActor
 @Observable
-public final class ArtistDetailModel {
-    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
-        feature: feature,
-        list: RowList(
-            originID: { [searchID = target.searchID] in searchID },
-            isShown: { true },
-            readAfterChange: { [weak self] _ in await self?.refresh() }))
-    @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
-        target: target, feature: feature, onFound: rows.rowsRead)
-    @ObservationIgnored private lazy var content: Loader<ArtistContent> = Loader(
-        signals: signals, readCounter: readCounter, work: .refreshArtistContent,
-        about: source.reference, onRead: rows.rowsRead
-    ) { [detail, source] (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
-        try await detail.artistContent(of: source)
-    }
-    private var unreleased: Loader<UnreleasedList>?
-    public private(set) var library: LibraryTracks?
+public final class ArtistDetailModel: DetailPageModel {
+    public let frame: DetailFrame
+    public let content: Loader<ArtistContent>
+    public private(set) var unreleased: Loader<UnreleasedList>?
+    public let library: LibrarySection
     public private(set) var refreshFailure: String?
 
-    @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let source: HitSource
-    @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private let readCounter: ReadCounter
-    @ObservationIgnored private let feature: SearchFeature
-    @ObservationIgnored private let target: DetailTarget
+    @ObservationIgnored private let detail: DetailAccess
 
-    init(target: DetailTarget, feature: SearchFeature) {
-        let detail = feature.servers.detail
-        let source = target.source
+    init(frame: DetailFrame, detail: DetailAccess) {
+        self.frame = frame
         self.detail = detail
-        self.source = source
-        signals = feature.signals
-        readCounter = feature.readCounter
-        self.feature = feature
-        self.target = target
+        library = LibrarySection(detail: detail)
+        let server = detail.detail
+        let source = frame.source
+        content = Loader(
+            detail.setup,
+            report: ReadReport(
+                .refreshArtistContent, about: source.reference, onRead: frame.rows.rowsRead),
+            fetch: Fetch { (_: ArtistContent?) async throws(RequestFailure) -> ArtistContent in
+                try await server.artistContent(of: source)
+            })
+        frame.serve(self)
     }
 
     public var topTracks: ListView {
@@ -72,53 +60,39 @@ public final class ArtistDetailModel {
         _ = await (favorites, artist)
     }
 
-    public func retryLoad() async {
-        await resolution.retry()
-        await load()
-    }
-
-    public func retryContent() async {
-        await content.load()
-    }
-
-    public func retryUnreleased() async {
-        await unreleased?.load()
-    }
-
     @discardableResult
     public func refresh() async -> RequestFailure? {
         let found = await resolution.load()
         async let artist = content.refresh()
         async let released = unreleased?.refresh()
-        async let owned = library?.refresh()
+        async let owned = library.refresh()
         let unreleasedFailure = await released
         let owns = await owned
         let failure = FailureMessage.chosen([
-            found, await artist, unreleasedFailure.flatMap(\.self), owns.flatMap(\.self),
+            found, await artist, unreleasedFailure.flatMap(\.self), owns,
         ])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         return failure
     }
 
     private func loadExtras(of hit: Hit) async {
-        let detail = detail
-        let source = source
-        let name = hit.title
         if unreleased == nil {
-            unreleased = Loader(
-                signals: signals, readCounter: readCounter, work: .refreshArtistUnreleased,
-                about: source.reference, onRead: rows.rowsRead
-            ) { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
-                try await detail.artistUnreleased(of: source, artistName: name, matching: "")
-            }
-        }
-        if library == nil, let identityKey = hit.identityKey {
-            library = LibraryTracks(
-                .artist(identityKey: identityKey), from: detail, signals: signals,
-                readCounter: readCounter)
+            unreleased = unreleasedLoader(name: hit.title)
         }
         async let released: Void = unreleased?.loadIfNeeded() ?? ()
-        async let owned: Void = library?.loadIfNeeded() ?? ()
+        async let owned: Void = library.load(hit.identityKey.map(LibraryFilter.artist))
         _ = await (released, owned)
+    }
+
+    private func unreleasedLoader(name: String) -> Loader<UnreleasedList> {
+        let server = detail.detail
+        let source = frame.source
+        return Loader(
+            detail.setup,
+            report: ReadReport(
+                .refreshArtistUnreleased, about: source.reference, onRead: rows.rowsRead),
+            fetch: Fetch { (_: UnreleasedList?) async throws(RequestFailure) -> UnreleasedList in
+                try await server.artistUnreleased(of: source, artistName: name, matching: "")
+            })
     }
 }

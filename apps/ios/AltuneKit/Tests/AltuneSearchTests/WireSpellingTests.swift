@@ -19,7 +19,7 @@ struct WireSpellingTests {
             wire: WireBody.favorites(
                 kinds.enumerated().map { WireBody.favorite(kind: $1, key: "k\($0)", title: "T") }))
 
-        let list = try await servers(transport).favorites.list()
+        let list = try await servers(transport).collection.favorites.list()
 
         let shown: [(HitKind, FavoriteSection?)] = [
             (.artist, .artist), (.album, .album), (.track, .track), (.playlist, .playlist),
@@ -39,7 +39,7 @@ struct WireSpellingTests {
     func kindsOut() async throws {
         let transport = StubTransport(wire: WireBody.page([]))
 
-        _ = try await servers(transport).search.search(
+        _ = try await servers(transport).catalog.search.search(
             SearchRequest(
                 query: "daft", offset: 20, limit: 20, searchID: "s1",
                 kinds: [.track, .album, .artist, .playlist, .other]))
@@ -59,7 +59,7 @@ struct WireSpellingTests {
         let ref = FavoriteRef(
             kind: .other, title: "T", subtitle: nil, imageURL: nil, section: section)
 
-        try await servers(transport).favorites.remove(ref)
+        try await servers(transport).collection.favorites.remove(ref)
 
         let body = try #require(transport.requests.first?.body)
         let sent = try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String]
@@ -75,7 +75,7 @@ struct WireSpellingTests {
                 WireBody.hit(id: "3", confidence: .high),
             ]))
 
-        let page = try await servers(transport).search.search(
+        let page = try await servers(transport).catalog.search.search(
             SearchRequest(query: "daft", limit: 20))
 
         #expect(page.results.map(\.confidence) == [.low, .medium, .high])

@@ -96,25 +96,15 @@ public struct ScreenServers: Sendable {
 
     package var all: SearchServers {
         SearchServers(
-            search: search,
-            detail: CannedDetailServer(library: library),
-            favorites: CannedFavoritesServer(),
-            library: CannedLibraryServer()
-        )
+            catalog: CatalogServers(search: search, detail: CannedDetailServer(library: library)),
+            collection: CollectionServers(
+                favorites: CannedFavoritesServer(), library: CannedLibraryServer()))
     }
 }
 
 extension SearchFeature {
-    public init(
-        servers: ScreenServers,
-        playback: any PlaybackPort,
-        clock: any WallClock,
-        signals: SearchSignals,
-        makeEventID: @escaping @Sendable () -> EventID
-    ) {
-        self.init(
-            servers: servers.all, playback: playback, clock: clock, signals: signals,
-            makeEventID: makeEventID)
+    public init(servers: ScreenServers, device: SearchDevice, reporting: SearchReporting) {
+        self.init(servers: servers.all, device: device, reporting: reporting)
     }
 }
 

@@ -69,8 +69,7 @@ public final class FavoritesModel {
     private func pull() async -> RequestFailure? {
         await marks.read(at: pulls) { answer in
             show(answer)
-            guard case .failure(let failure) = answer else { return nil }
-            return failure
+            return answer.failure
         }
     }
 

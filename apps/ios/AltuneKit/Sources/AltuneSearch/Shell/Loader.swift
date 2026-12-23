@@ -2,45 +2,65 @@ import AltuneShared
 import AltuneStrings
 import Observation
 
+struct ReadReport<Value> {
+    typealias Sink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
+
+    let work: SearchWork
+    let about: String?
+    let onRead: Sink
+
+    init(_ work: SearchWork, about: String?, onRead: @escaping Sink = { _, _ in }) {
+        self.work = work
+        self.about = about
+        self.onRead = onRead
+    }
+}
+
+struct Fetch<Value: Sendable> {
+    typealias First = @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value
+    typealias Next = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
+
+    let first: First
+    let hasNextPage: (Value) -> Bool
+    let next: Next
+
+    init(_ first: @escaping First) {
+        self.init(first, hasNextPage: Self.onePage, next: Self.noNextPage)
+    }
+
+    private static func onePage(_ shown: Value) -> Bool {
+        false
+    }
+
+    @Sendable
+    private static func noNextPage(_ shown: Value) async throws(RequestFailure) -> Value? {
+        nil
+    }
+
+    init(_ first: @escaping First, hasNextPage: @escaping (Value) -> Bool, next: @escaping Next) {
+        self.first = first
+        self.hasNextPage = hasNextPage
+        self.next = next
+    }
+}
+
 @MainActor
 @Observable
-final class Loader<Value: Sendable> {
-    typealias NextRead = @Sendable (_ shown: Value) async throws(RequestFailure) -> Value?
-    typealias ReadSink = @MainActor (_ value: Value, _ asked: ReadAsked) -> Void
-
+public final class Loader<Value: Sendable> {
     private(set) var state: Load<Value> = .loading
     private var more = MorePages.idle
-    @ObservationIgnored private let onRead: ReadSink
-    @ObservationIgnored private let hasNextPage: (Value) -> Bool
-
-    @ObservationIgnored private let fetch:
-        @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value
-    @ObservationIgnored private let fetchMore: NextRead
+    @ObservationIgnored private let fetch: Fetch<Value>
+    @ObservationIgnored private let report: ReadReport<Value>
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private let work: SearchWork
-    @ObservationIgnored private let about: String?
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let loads = ReadSite<ReadEnded>()
     @ObservationIgnored private let refreshes = ReadSite<RequestFailure?>()
     @ObservationIgnored private let moreLoads = ReadSite<ReadEnded>()
 
-    init(
-        signals: SearchSignals,
-        readCounter: ReadCounter,
-        work: SearchWork,
-        about: String?,
-        onRead: @escaping ReadSink = { _, _ in },
-        hasNextPage: @escaping (Value) -> Bool = { _ in false },
-        _ fetch: @escaping @Sendable (_ shown: Value?) async throws(RequestFailure) -> Value,
-        more fetchMore: @escaping NextRead = { _ in nil }
-    ) {
-        self.onRead = onRead
-        self.hasNextPage = hasNextPage
-        self.signals = signals
-        reads = ReadQueue(readCounter: readCounter)
-        self.work = work
-        self.about = about
-        self.fetchMore = fetchMore
+    init(_ setup: ReadSetup, report: ReadReport<Value>, fetch: Fetch<Value>) {
+        signals = setup.signals
+        reads = ReadQueue(readCounter: setup.counter)
+        self.report = report
         self.fetch = fetch
     }
 
@@ -53,7 +73,7 @@ final class Loader<Value: Sendable> {
         await load()
     }
 
-    func load() async {
+    public func load() async {
         let before = state
         state = .loading
         let ended = await reads.run(at: loads) { asked in
@@ -65,23 +85,19 @@ final class Loader<Value: Sendable> {
 
     @discardableResult
     func refresh() async -> RequestFailure? {
-        await read()
-    }
-
-    private func read() async -> RequestFailure? {
         await reads.run(at: refreshes) { asked in await readOnce(asked) }
     }
 
     @discardableResult
     private func readOnce(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
-            let value = try await fetch(state.value)
+            let value = try await fetch.first(state.value)
             state = .loaded(value)
-            more = more.after(reread: hasNextPage(value))
-            onRead(value, asked)
+            more = more.after(reread: fetch.hasNextPage(value))
+            report.onRead(value, asked)
             return nil
         } catch {
-            if state.reports(error) { signals.report(work, about: about, error) }
+            if state.reports(error) { signals.report(report.work, about: report.about, error) }
             state = state.after(error)
             return error
         }
@@ -100,61 +116,46 @@ final class Loader<Value: Sendable> {
 
     private func nextPage() async throws(RequestFailure) -> Value? {
         guard let shown = state.value else { return nil }
-        return try await fetchMore(shown)
+        return try await fetch.next(shown)
     }
 }
+
+public typealias LibraryTracks = Loader<LibraryTrackPage>
 
 extension Loader where Value == HitList {
-    static func tracks(
-        of source: HitSource,
-        hint: AlbumHint,
-        in feature: SearchFeature,
-        onRead: @escaping ReadSink
-    ) -> Loader<HitList> {
-        let detail = feature.servers.detail
+    public var view: ListView {
+        state.listView
+    }
+}
+
+extension Loader where Value == LibraryTrackPage {
+    static func section(
+        _ filter: LibraryFilter?, from access: DetailAccess
+    ) -> LibraryTracks? {
+        guard let filter else { return nil }
+        let detail = access.detail
         return Loader(
-            signals: feature.signals, readCounter: feature.readCounter, work: .refreshAlbumTracks,
-            about: source.reference, onRead: onRead
-        ) { (_: HitList?) async throws(RequestFailure) -> HitList in
-            try await detail.albumTracks(of: source, hint: hint)
-        }
+            access.setup, report: ReadReport(filter.refreshWork, about: filter.subject),
+            fetch: Fetch(
+                { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
+                    try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))
+                }, hasNextPage: \.hasMore) { (shown: LibraryTrackPage) async throws(RequestFailure)
+                    in
+                    guard let next = shown.nextPage else { return nil }
+                    return shown.adding(try await detail.libraryTracks(filter, next))
+                })
     }
-}
 
-extension Loader where Value == LibraryTrackPage {
-    static func libraryTracks(
-        _ filter: LibraryFilter,
-        from detail: any DetailServer,
-        signals: SearchSignals,
-        readCounter: ReadCounter
-    ) -> Loader<LibraryTrackPage> {
-        Loader(
-            signals: signals, readCounter: readCounter, work: filter.refreshWork,
-            about: filter.subject, hasNextPage: \.hasMore
-        ) { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
-            try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))
-        } more: { (shown: LibraryTrackPage) async throws(RequestFailure) -> LibraryTrackPage? in
-            guard let next = shown.nextPage else { return nil }
-            return shown.adding(try await detail.libraryTracks(filter, next))
-        }
-    }
-}
-
-extension Loader where Value == LibraryTrackPage {
-    var view: LibraryTracksView {
+    public var view: LibraryTracksView {
         LibraryTracksView(state, more: more)
     }
 
-    func rowAppeared(_ id: TrackID) async {
+    public func rowAppeared(_ id: TrackID) async {
         guard more.asksNextPage(when: id, appearsIn: value) else { return }
-        await loadMore()
+        await retryNextPage()
     }
 
-    func retryNextPage() async {
-        await loadMore()
-    }
-
-    private func loadMore() async {
+    public func retryNextPage() async {
         guard more.canLoad(after: value) else { return }
         let before = more
         more = .loading

@@ -20,12 +20,12 @@ public final class RowActions {
     private var awaitingRead: Set<SaveKey> = []
     @ObservationIgnored private let saves: WriteMarks<SaveKey>
 
-    init(feature: SearchFeature, list: RowList) {
-        saves = WriteMarks(readCounter: feature.readCounter)
-        marks = feature.marks
-        library = feature.servers.library
-        playback = feature.playback
-        signals = feature.signals
+    init(parts: RowParts, setup: ReadSetup, list: RowList) {
+        saves = WriteMarks(readCounter: setup.counter)
+        marks = parts.marks
+        library = parts.library
+        playback = parts.playback
+        signals = setup.signals
         self.list = list
     }
 
@@ -191,6 +191,12 @@ public final class RowActions {
         guard let request else { return }
         notice = playback.play(request).notice
     }
+}
+
+struct RowParts: Sendable {
+    let marks: FavoriteMarks
+    let library: any LibraryServer
+    let playback: any PlaybackPort
 }
 
 struct RowList {

@@ -52,7 +52,7 @@ private struct UnreleasedBody: View {
                 onSubmit: {},
                 onClear: { model.edit("") }
             )
-            ActionMessages(failure: model.actions.listFailure, notice: model.actions.notice)
+            ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
             content
         }
     }
@@ -78,7 +78,7 @@ private struct UnreleasedBody: View {
         }
         LazyVStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
             ForEach(view.rows) { row in
-                UnreleasedRowView(row: row, actions: model.actions)
+                UnreleasedRowView(row: row, actions: model.rows)
             }
         }
         if view.isStillFinding {

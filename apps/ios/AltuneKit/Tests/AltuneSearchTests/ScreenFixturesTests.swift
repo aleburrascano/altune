@@ -11,8 +11,9 @@ struct ScreenFixturesTests {
 
     private var feature: SearchFeature {
         SearchFeature(
-            servers: ScreenFixtures.servers(), playback: RecordingPlayback(), clock: clock,
-            signals: .silent, makeEventID: { Rig.eventID })
+            servers: ScreenFixtures.servers(),
+            device: SearchDevice(playback: RecordingPlayback(), clock: clock),
+            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
     }
 
     private func results() async throws -> (SearchModel, ResultsModel) {
@@ -30,7 +31,7 @@ struct ScreenFixturesTests {
         #expect(results.firstPage?.sections.map(\.kind) == [.album, .track, .artist])
         #expect(results.firstPage?.sections[1].seeAllFilter == .track)
         #expect(
-            results.unreleasedView(isPreview: false).shownTitles
+            results.unreleasedList.shownTitles
                 == [ScreenFixtures.unreleasedTitle, "Studio Sketch"])
     }
 
@@ -102,8 +103,9 @@ extension ScreenFixturesTests {
         _ scene: ScreenFixtures.LibraryScene
     ) async throws -> LibraryTracks {
         let feature = SearchFeature(
-            servers: ScreenFixtures.servers(library: scene), playback: RecordingPlayback(),
-            clock: clock, signals: .silent, makeEventID: { Rig.eventID })
+            servers: ScreenFixtures.servers(library: scene),
+            device: SearchDevice(playback: RecordingPlayback(), clock: clock),
+            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
         let model = feature.makeSearchModel()
         await model.submit(ScreenFixtures.query)
         let album = try #require(
@@ -113,7 +115,7 @@ extension ScreenFixturesTests {
         let page = feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await page.load()
         page.stopPolling()
-        let library = try #require(page.library)
+        let library = try #require(page.library.tracks)
         #expect(library.view.shownIDs?.count == 100)
         return library
     }

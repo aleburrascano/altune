@@ -17,8 +17,9 @@
                 fatalError("\(libraryVariable) is \(name); it must be one of \(libraryScenes)")
             }
             return SearchFeature(
-                servers: ScreenFixtures.servers(library: library), playback: playback,
-                clock: SystemWallClock(), signals: .silent, makeEventID: { EventID(UUID()) })
+                servers: ScreenFixtures.servers(library: library),
+                device: SearchDevice(playback: playback, clock: SystemWallClock()),
+                reporting: SearchReporting())
         }
 
         private static var libraryScenes: String {

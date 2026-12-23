@@ -110,17 +110,12 @@ final class FavoriteMarks {
     }
 
     func fetch() async -> RequestFailure? {
-        await read(at: fetches) { answer in
-            guard case .failure(let failure) = answer else { return nil }
-            return failure
-        }
+        await read(at: fetches) { answer in answer.failure }
     }
 
     private func listOnce() async -> Result<FavoriteList, RequestFailure> {
-        do throws(RequestFailure) {
-            return .success(try await favorites.list())
-        } catch {
-            return .failure(error)
-        }
+        await Result(asking: { () async throws(RequestFailure) in
+            try await favorites.list()
+        })
     }
 }

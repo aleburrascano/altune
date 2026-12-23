@@ -130,10 +130,11 @@ enum AppComposition {
         bindPlayerTelemetry(player: player, telemetry: telemetry, authModel: authModel)
         return AppServices(
             authModel: authModel,
-            search: LiveSearch.feature(
-                serverURL: baseURL, transport: transport, tokens: service,
-                playback: SearchPlayback(player: player), clock: clock,
-                signals: telemetry.searchEvents.signals),
+            search: SearchFeature(
+                servers: LiveSearch.servers(
+                    serverURL: baseURL, transport: transport, tokens: service),
+                device: SearchDevice(playback: SearchPlayback(player: player), clock: clock),
+                reporting: SearchReporting(signals: telemetry.searchEvents.signals)),
             downloads: DownloadsComposition.live(
                 baseURL: baseURL, transport: transport, tokens: service, invalidator: invalidator,
                 hooks: downloadHooks(offline: offline?.session, telemetry: telemetry)),

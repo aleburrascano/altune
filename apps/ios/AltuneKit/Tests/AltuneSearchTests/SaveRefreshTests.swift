@@ -77,7 +77,7 @@ struct SaveRefreshTests {
         await model.rows.save(model.rows.unreleasedRow(leak).saveHit)
         model.disappear()
 
-        #expect(results.unreleasedView(isPreview: false) == .rows([owned]))
+        #expect(results.unreleasedList == .rows([owned]))
         #expect(model.rows.unreleasedRow(owned).card == .saving)
     }
 
@@ -86,11 +86,10 @@ struct SaveRefreshTests {
         let seen = Seen()
         let feature = SearchFeature(
             servers: SearchServers(
-                search: rig.search, detail: rig.detail, favorites: rig.favorites,
-                library: rig.library),
-            playback: rig.playback, clock: rig.clock,
-            signals: seen.signals,
-            makeEventID: { Rig.eventID })
+                catalog: CatalogServers(search: rig.search, detail: rig.detail),
+                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
+            device: SearchDevice(playback: rig.playback, clock: rig.clock),
+            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
         await rig.search.onUnreleased { _ in [] }
         let model = feature.makeSearchModel()

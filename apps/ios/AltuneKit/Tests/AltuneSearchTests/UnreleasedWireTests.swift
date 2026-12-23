@@ -40,7 +40,7 @@ struct UnreleasedWireTests {
                 "provider", "soundcloud", with: "somenewsite", in: body))
 
         let hit = try #require(
-            try await servers(transport).search.unreleased(matching: "ada").first)
+            try await servers(transport).catalog.search.unreleased(matching: "ada").first)
 
         #expect(
             hit
@@ -69,7 +69,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([item]))
 
         let hit = try #require(
-            try await servers(transport).search.unreleased(matching: "ada").first)
+            try await servers(transport).catalog.search.unreleased(matching: "ada").first)
 
         #expect(hit == UnreleasedHit(identityKey: "u-1", title: "Lost Demo"))
     }
@@ -93,7 +93,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([item]))
 
         let hit = try #require(
-            try await servers(transport).search.unreleased(matching: "ada").first)
+            try await servers(transport).catalog.search.unreleased(matching: "ada").first)
 
         #expect(
             hit
@@ -107,7 +107,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))
 
         let hit = try #require(
-            try await servers(transport).search.unreleased(matching: "daft").first)
+            try await servers(transport).catalog.search.unreleased(matching: "daft").first)
 
         #expect(
             hit
@@ -130,7 +130,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(
             wire: WireBody.unreleasedSearch([WireBody.unreleasedFound(openURL: link)]))
 
-        let hits = try await servers(transport).search.unreleased(matching: "daft")
+        let hits = try await servers(transport).catalog.search.unreleased(matching: "daft")
 
         #expect(
             hits == [

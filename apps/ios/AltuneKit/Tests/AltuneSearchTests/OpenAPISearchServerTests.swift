@@ -18,7 +18,7 @@ struct OpenAPISearchServerTests {
         _ transport: StubTransport,
         _ request: SearchRequest = SearchRequest(query: "daft", limit: 20)
     ) async throws -> SearchPage {
-        try await servers(transport).search.search(request)
+        try await servers(transport).catalog.search.search(request)
     }
 
     @Test("a search sends the query, the page size and no history flag, with the token")
@@ -63,7 +63,7 @@ struct OpenAPISearchServerTests {
     func noToken() async throws {
         let transport = StubTransport(wire: WireBody.page([]))
 
-        _ = try await servers(transport, token: nil).search.search(
+        _ = try await servers(transport, token: nil).catalog.search.search(
             SearchRequest(query: "daft", limit: 20))
 
         #expect(transport.requests.first?.authorization == nil)
@@ -82,7 +82,7 @@ extension OpenAPISearchServerTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("kind", "album", with: "event", in: body))
 
-        let found = try await servers(transport).search.suggest("daf")
+        let found = try await servers(transport).catalog.search.suggest("daf")
 
         #expect(found.map(\.kind) == [.artist, .query])
         let sent = try #require(transport.requests.first)
@@ -100,7 +100,7 @@ extension OpenAPISearchServerTests {
                 return .empty(204)
             }
         }
-        let server = servers(transport).search
+        let server = servers(transport).catalog.search
 
         let entries = try await server.history()
         try await server.record(query: "daft punk")
@@ -120,7 +120,7 @@ extension OpenAPISearchServerTests {
         let transport = StubTransport(
             wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))
 
-        let hits = try await servers(transport).search.unreleased(matching: "daft")
+        let hits = try await servers(transport).catalog.search.unreleased(matching: "daft")
 
         #expect(
             hits == [

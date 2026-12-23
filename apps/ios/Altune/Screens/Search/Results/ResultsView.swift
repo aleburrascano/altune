@@ -66,7 +66,8 @@ struct ResultsView: View {
             case .all:
                 AllResultsView(model: model, actions: actions)
             case .unreleased:
-                UnreleasedResultsView(model: model, actions: actions, isPreview: false)
+                UnreleasedResultsView(
+                    model: model, actions: actions, content: model.unreleasedList)
             case .track, .album, .artist:
                 KindResultsView(model: model, actions: actions)
             }

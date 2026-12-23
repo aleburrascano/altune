@@ -5,9 +5,7 @@ import Observation
 @MainActor
 @Observable
 public final class WrongAlbumModel {
-    typealias State = WrongAlbumState
-
-    private var state = State.idle
+    public private(set) var state = WrongAlbumState.idle
     public private(set) var failure: String?
 
     @ObservationIgnored private let detail: any DetailServer
@@ -15,23 +13,11 @@ public final class WrongAlbumModel {
     @ObservationIgnored private let eventID: EventID
     @ObservationIgnored private let writes: WriteMarks<SaveKey>
 
-    init(detail: any DetailServer, clock: any WallClock, readCounter: ReadCounter, eventID: EventID) {
-        self.detail = detail
-        writes = WriteMarks(readCounter: readCounter)
+    init(detail access: DetailAccess, clock: any WallClock, eventID: EventID) {
+        detail = access.detail
+        writes = WriteMarks(readCounter: access.setup.counter)
         self.clock = clock
         self.eventID = eventID
-    }
-
-    public var isSending: Bool {
-        state.isSending
-    }
-
-    public var canReport: Bool {
-        state.canReport
-    }
-
-    public var actionText: String {
-        state.actionText
     }
 
     public func report(_ hit: Hit) async {
@@ -45,11 +31,8 @@ public final class WrongAlbumModel {
     }
 
     private func send(_ report: WrongAlbumReport, _ writing: Writing) async -> RequestFailure? {
-        do throws(RequestFailure) {
+        await Result(asking: { () async throws(RequestFailure) in
             try await detail.reportWrongAlbum(report, writing)
-            return nil
-        } catch {
-            return error
-        }
+        }).failure
     }
 }

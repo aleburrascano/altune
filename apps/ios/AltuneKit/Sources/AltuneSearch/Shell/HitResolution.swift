@@ -16,14 +16,14 @@ public final class HitResolution {
 
     init(
         target: DetailTarget,
-        feature: SearchFeature,
-        onFound: @escaping @MainActor (Hit, ReadAsked) -> Void = { _, _ in }
+        search access: SearchAccess,
+        onFound: @escaping @MainActor (Hit, ReadAsked) -> Void
     ) {
         self.target = target
         self.onFound = onFound
-        search = feature.servers.search
-        signals = feature.signals
-        reads = ReadQueue(readCounter: feature.readCounter)
+        search = access.search
+        signals = access.setup.signals
+        reads = ReadQueue(readCounter: access.setup.counter)
     }
 
     @ObservationIgnored private let reads: ReadQueue

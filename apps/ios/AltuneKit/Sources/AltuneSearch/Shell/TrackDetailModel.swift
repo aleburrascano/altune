@@ -3,45 +3,27 @@ import Observation
 
 @MainActor
 @Observable
-public final class TrackDetailModel {
-    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
-        feature: feature,
-        list: RowList(
-            originID: { [searchID = target.searchID] in searchID },
-            isShown: { true },
-            readAfterChange: { [weak self] _ in await self?.refresh() }))
-    @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
-        target: target, feature: feature, onFound: rows.rowsRead)
-    @ObservationIgnored private lazy var related: Loader<HitList> = Loader(
-        signals: feature.signals, readCounter: feature.readCounter, work: .refreshRelated,
-        about: target.source.reference, onRead: rows.rowsRead
-    ) { [detail, source = target.source] (_: HitList?) async throws(RequestFailure) -> HitList in
-        try await detail.relatedTracks(of: source)
-    }
+public final class TrackDetailModel: DetailPageModel {
+    public let frame: DetailFrame
+    public let related: Loader<HitList>
     public let enrichment: EnrichmentModel
     public let wrongAlbum: WrongAlbumModel
     public private(set) var refreshFailure: String?
 
-    @ObservationIgnored private let poll: AcquisitionPoll
-    @ObservationIgnored private let feature: SearchFeature
-    @ObservationIgnored private let target: DetailTarget
-    @ObservationIgnored private let detail: any DetailServer
-
-    init(target: DetailTarget, feature: SearchFeature) {
-        let detail = feature.servers.detail
-        self.detail = detail
-        self.feature = feature
-        self.target = target
-        enrichment = EnrichmentModel(
-            detail: detail, signals: feature.signals, readCounter: feature.readCounter)
-        wrongAlbum = WrongAlbumModel(
-            detail: detail, clock: feature.clock, readCounter: feature.readCounter,
-            eventID: feature.makeEventID())
-        poll = AcquisitionPoll(clock: feature.clock)
-    }
-
-    public var relatedView: ListView {
-        related.state.listView
+    init(frame: DetailFrame, detail: DetailAccess, wrongAlbum: WrongAlbumModel) {
+        self.frame = frame
+        self.wrongAlbum = wrongAlbum
+        enrichment = EnrichmentModel(detail: detail)
+        let server = detail.detail
+        let source = frame.source
+        related = Loader(
+            detail.setup,
+            report: ReadReport(
+                .refreshRelated, about: source.reference, onRead: frame.rows.rowsRead),
+            fetch: Fetch { (_: HitList?) async throws(RequestFailure) -> HitList in
+                try await server.relatedTracks(of: source)
+            })
+        frame.serve(self)
     }
 
     public func load() async {
@@ -56,15 +38,6 @@ public final class TrackDetailModel {
         followAcquisitions()
     }
 
-    public func retryLoad() async {
-        await resolution.retry()
-        await load()
-    }
-
-    public func retryRelated() async {
-        await related.load()
-    }
-
     @discardableResult
     public func refresh() async -> RequestFailure? {
         let found = await resolution.load()
@@ -75,19 +48,8 @@ public final class TrackDetailModel {
         return failure
     }
 
-    public func stopPolling() {
-        poll.stop()
-    }
-
-    package func waitForPollingToEnd() async {
-        await poll.finished()
-    }
-
     private func followAcquisitions() {
-        poll.start(
-            while: { [weak self] in self?.isAcquiring == true },
-            refresh: { [weak self] in await self?.refresh() }
-        )
+        frame.start(while: { [weak self] in self?.isAcquiring == true })
     }
 
     private var isAcquiring: Bool {

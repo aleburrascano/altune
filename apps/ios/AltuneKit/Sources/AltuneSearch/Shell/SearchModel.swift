@@ -10,34 +10,32 @@ public final class SearchModel {
     public private(set) var results: ResultsModel?
     public let recent: RecentSearchesModel
     @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
-        feature: feature,
+        parts: rowParts, setup: access.setup,
         list: RowList(
             originID: { [weak self] in self?.results?.firstPage?.searchID },
             isShown: { [weak self] in self?.results != nil },
             readAfterChange: { [weak self] hit in await self?.results?.refresh(after: hit) }))
 
-    @ObservationIgnored private let feature: SearchFeature
-
+    @ObservationIgnored private let access: SearchAccess
+    @ObservationIgnored private let rowParts: RowParts
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private var commitTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTickets = ReadTickets()
     @ObservationIgnored private var resultsTask: Task<Void, Never>?
     private var fetchedSuggestions: [Suggestion] = []
 
-    init(feature: SearchFeature) {
-        self.feature = feature
-        search = feature.servers.search
-        clock = feature.clock
-        poll = AcquisitionPoll(clock: feature.clock)
-        signals = feature.signals
-        readCounter = feature.readCounter
-        recent = RecentSearchesModel(
-            search: feature.servers.search, readCounter: feature.readCounter, signals: feature.signals)
+    init(search access: SearchAccess, clock: any WallClock, rows: RowParts) {
+        self.access = access
+        rowParts = rows
+        search = access.search
+        self.clock = clock
+        poll = AcquisitionPoll(clock: clock)
+        signals = access.setup.signals
+        recent = RecentSearchesModel(search: access)
     }
 
     var typed: String {
@@ -69,12 +67,13 @@ public final class SearchModel {
     }
 
     public func disappear() {
-        results?.stopPolling()
+        poll.stop()
         leaveResults()
     }
 
-    public func suggestionPicked(at position: Int) {
+    public func pick(suggestion text: String, at position: Int) async {
         signals.suggestionPicked(position)
+        await submit(text)
     }
 
     private func leaveResults() {
@@ -121,7 +120,7 @@ public final class SearchModel {
         commitTask?.cancel()
         suggestionTask?.cancel()
         resultsTask?.cancel()
-        results?.stopPolling()
+        poll.stop()
         text = query
         committed = query
         fetchedSuggestions = []
@@ -131,8 +130,7 @@ public final class SearchModel {
             return
         }
         let model = ResultsModel(
-            query: query, search: search, poll: poll, readCounter: readCounter, signals: signals,
-            onRowsRead: rows.rowsRead, onUnreleasedRead: rows.rowsRead(unreleased:asked:))
+            query: query, parts: ResultsModel.Parts(search: access, poll: poll), rows: rows)
         results = model
         resultsTask = Task { await model.start() }
     }

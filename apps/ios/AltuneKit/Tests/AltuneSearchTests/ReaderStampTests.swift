@@ -157,7 +157,7 @@ struct ReaderStampTests {
                 return false
             })
         await rig.detail.onUnreleasedAsked { _ in .failure(.refused(.server)) }
-        let saving = Task { await model.actions.save(target) }
+        let saving = Task { await model.rows.save(target) }
         try await rig.library.log.waitForCalls(1, matching: isAdd)
         await gate.open()
         await ended(pulling)

@@ -3,39 +3,24 @@ import Observation
 
 @MainActor
 @Observable
-public final class AlbumDetailModel {
-    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
-        feature: feature,
-        list: RowList(
-            originID: { [searchID = target.searchID] in searchID },
-            isShown: { true },
-            readAfterChange: { [weak self] _ in await self?.refresh() }))
-    @ObservationIgnored public private(set) lazy var resolution: HitResolution = HitResolution(
-        target: target, feature: feature, onFound: rows.rowsRead)
-    private var tracks: Loader<HitList>?
-    public private(set) var library: LibraryTracks?
+public final class AlbumDetailModel: DetailPageModel {
+    public let frame: DetailFrame
+    public private(set) var tracks: Loader<HitList>?
+    public let library: LibrarySection
     public let enrichment: EnrichmentModel
-    @ObservationIgnored public private(set) lazy var saver: AlbumSaver = AlbumSaver(
-        library: feature.servers.library, rows: rows, signals: feature.signals,
-        onFinished: { [weak self] in await self?.refresh() })
+    public let saver: AlbumSaver
     public private(set) var refreshFailure: String?
 
-    @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private let readCounter: ReadCounter
-    @ObservationIgnored private let poll: AcquisitionPoll
-    @ObservationIgnored private let feature: SearchFeature
-    @ObservationIgnored private let target: DetailTarget
+    @ObservationIgnored private let detail: DetailAccess
 
-    init(target: DetailTarget, feature: SearchFeature) {
-        detail = feature.servers.detail
-        signals = feature.signals
-        readCounter = feature.readCounter
-        self.feature = feature
-        self.target = target
-        poll = AcquisitionPoll(clock: feature.clock)
-        enrichment = EnrichmentModel(
-            detail: feature.servers.detail, signals: feature.signals, readCounter: feature.readCounter)
+    init(frame: DetailFrame, detail: DetailAccess, library: any LibraryServer) {
+        self.frame = frame
+        self.detail = detail
+        self.library = LibrarySection(detail: detail)
+        enrichment = EnrichmentModel(detail: detail)
+        saver = AlbumSaver(
+            send: AlbumSend(library: library, signals: detail.setup.signals), rows: frame.rows)
+        frame.serve(self)
     }
 
     private var unsavedTracks: [Hit] {
@@ -44,7 +29,7 @@ public final class AlbumDetailModel {
 
     public func saveAll() async {
         guard let album = resolution.hit else { return }
-        await saver.saveAll(unsavedTracks, from: album)
+        await saver.saveAll(unsavedTracks, from: album) { [weak self] in await self?.refresh() }
     }
 
     public var buttons: AlbumButtons {
@@ -57,7 +42,7 @@ public final class AlbumDetailModel {
     }
 
     public var tracksView: ListView {
-        tracks?.state.listView ?? .loading
+        tracks?.view ?? .loading
     }
 
     public func load() async {
@@ -68,23 +53,14 @@ public final class AlbumDetailModel {
         followAcquisitions()
     }
 
-    public func retryLoad() async {
-        await resolution.retry()
-        await load()
-    }
-
-    public func retryTracks() async {
-        await tracks?.load()
-    }
-
     @discardableResult
     public func refresh() async -> RequestFailure? {
         let found = await resolution.load()
         async let list = tracks?.refresh()
-        async let owned = library?.refresh()
+        async let owned = library.refresh()
         let listed = await list
         let owns = await owned
-        let failure = FailureMessage.chosen([found, listed.flatMap(\.self), owns.flatMap(\.self)])
+        let failure = FailureMessage.chosen([found, listed.flatMap(\.self), owns])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         followAcquisitions()
         return failure
@@ -94,37 +70,30 @@ public final class AlbumDetailModel {
         rows.play(playable)
     }
 
-    public func stopPolling() {
-        poll.stop()
-    }
-
-    package func waitForPollingToEnd() async {
-        await poll.finished()
-    }
-
     private func loadContent(of hit: Hit) async {
-        let detail = detail
-        let source = resolution.target.source
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
         if tracks == nil {
-            tracks = Loader.tracks(of: source, hint: hint, in: feature, onRead: rows.rowsRead)
-        }
-        if library == nil, let identityKey = hit.identityKey {
-            library = LibraryTracks(
-                .album(identityKey: identityKey), from: detail, signals: signals,
-                readCounter: readCounter)
+            tracks = tracksLoader(hint: hint)
         }
         async let list: Void = tracks?.loadIfNeeded() ?? ()
-        async let owned: Void = library?.loadIfNeeded() ?? ()
+        async let owned: Void = library.load(hit.identityKey.map(LibraryFilter.album))
         async let extras: Void = enrichment.load(for: hit)
         _ = await (list, owned, extras)
     }
 
+    private func tracksLoader(hint: AlbumHint) -> Loader<HitList> {
+        let server = detail.detail
+        let source = frame.source
+        return Loader(
+            detail.setup,
+            report: ReadReport(.refreshAlbumTracks, about: source.reference, onRead: rows.rowsRead),
+            fetch: Fetch { (_: HitList?) async throws(RequestFailure) -> HitList in
+                try await server.albumTracks(of: source, hint: hint)
+            })
+    }
+
     private func followAcquisitions() {
-        poll.start(
-            while: { [weak self] in self?.isAcquiring == true },
-            refresh: { [weak self] in await self?.refresh() }
-        )
+        frame.start(while: { [weak self] in self?.isAcquiring == true })
     }
 
     private var isAcquiring: Bool {
