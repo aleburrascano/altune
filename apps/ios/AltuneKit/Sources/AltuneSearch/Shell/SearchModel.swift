@@ -5,8 +5,6 @@ import Observation
 @MainActor
 @Observable
 public final class SearchModel {
-    static let suggestionDebounceSeconds: TimeInterval = 0.12
-
     public private(set) var text = ""
     private var committed = ""
     public private(set) var results: ResultsModel?
@@ -24,7 +22,7 @@ public final class SearchModel {
     @ObservationIgnored private let clock: any WallClock
     @ObservationIgnored private let poll: AcquisitionPoll
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private let readClock: ReadClock
+    @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private var commitTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTask: Task<Void, Never>?
     @ObservationIgnored private var suggestionTickets = ReadTickets()
@@ -37,9 +35,9 @@ public final class SearchModel {
         clock = feature.clock
         poll = AcquisitionPoll(clock: feature.clock)
         signals = feature.signals
-        readClock = feature.readClock
+        readCounter = feature.readCounter
         recent = RecentSearchesModel(
-            search: feature.servers.search, readClock: feature.readClock, signals: feature.signals)
+            search: feature.servers.search, readCounter: feature.readCounter, signals: feature.signals)
     }
 
     var typed: String {
@@ -133,7 +131,7 @@ public final class SearchModel {
             return
         }
         let model = ResultsModel(
-            query: query, search: search, poll: poll, readClock: readClock, signals: signals,
+            query: query, search: search, poll: poll, readCounter: readCounter, signals: signals,
             onRowsRead: rows.rowsRead, onUnreleasedRead: rows.rowsRead(unreleased:asked:))
         results = model
         resultsTask = Task { await model.start() }
@@ -168,7 +166,7 @@ public final class SearchModel {
     }
 
     private func suggest(_ query: String) async {
-        guard await clock.pause(seconds: Self.suggestionDebounceSeconds) else { return }
+        guard await clock.pause(seconds: SearchQuery.suggestionDebounceSeconds) else { return }
         signals.suggestRequested()
         let ticket = suggestionTickets.issue(for: query)
         let found = (try? await search.suggest(query)) ?? []

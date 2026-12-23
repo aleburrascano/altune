@@ -4,6 +4,7 @@ import Foundation
 package enum SearchQuery {
     static let minimumLength = 2
     static let searchDebounceSeconds: TimeInterval = 0.3
+    static let suggestionDebounceSeconds: TimeInterval = 0.12
     static let maximumCodePoints = 200
     static let maximumWords = 32
     static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
