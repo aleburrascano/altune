@@ -58,21 +58,21 @@ struct SavedRowReadTests {
         let during = try #require(model.rows.row(for: hit, at: 0).save)
         await gate.open()
         await saving.finished()
-        results.stopPolling()
+        model.disappear()
 
         #expect(during.state == .saving)
         #expect(!during.isEnabled)
-        #expect(results.hits == [saved])
+        #expect(results.plainResults == [saved])
     }
 
     @Test("a save whose results cannot be read again says so on its row")
     func failedReadShowsOnTheRow() async throws {
         let hit = Fixture.track("t1")
-        let (model, results) = try await submitted(Fixture.page([hit]))
+        let (model, _) = try await submitted(Fixture.page([hit]))
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
 
         await model.rows.save(hit)
-        results.stopPolling()
+        model.disappear()
 
         #expect(
             model.rows.row(for: hit, at: 0).error
@@ -85,12 +85,12 @@ struct SavedRowReadTests {
             identityKey: "leak", title: "Leak", artistName: "Daft Punk",
             audioLinks: [Fixture.source("leak")])
         await rig.search.onUnreleased { _ in [leak] }
-        let (model, results) = try await submitted(Fixture.page([Fixture.track("t1")]))
+        let (model, _) = try await submitted(Fixture.page([Fixture.track("t1")]))
         await rig.search.onUnreleased { _ in .failure(.timedOut) }
         let row = model.rows.unreleasedRow(leak)
 
         await model.rows.save(row.saveHit)
-        results.stopPolling()
+        model.disappear()
 
         #expect(
             model.rows.unreleasedRow(leak).error?.hasPrefix("Saved. Couldn't show it yet.") == true)
@@ -116,9 +116,9 @@ struct SavedRowReadTests {
         try await rig.library.log.waitForCalls(1)
         await gate.open()
         await saving.finished()
-        results.stopPolling()
+        model.disappear()
 
-        #expect(results.hits == [pending, saved])
+        #expect(results.plainResults == [pending, saved])
         #expect(model.rows.row(for: plain, at: 0).error == nil)
     }
 
@@ -126,7 +126,7 @@ struct SavedRowReadTests {
     func refreshWaitsForTheQueuedRead() async throws {
         let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
         let ready = Fixture.track("t1", owned: Fixture.owned(.ready))
-        let (_, results) = try await submitted(Fixture.page([pending]))
+        let (model, results) = try await submitted(Fixture.page([pending]))
         let gate = Gate()
         let replies = Replies([.success(Fixture.page([pending])), .success(Fixture.page([ready]))])
         await rig.search.onSearch { _ in
@@ -137,23 +137,23 @@ struct SavedRowReadTests {
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 5)
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        let refreshing = Task { await results.refresh() }
+        let refreshing = Task { await model.refresh() }
         await gate.open()
         await refreshing.finished()
-        results.stopPolling()
+        model.disappear()
 
-        #expect(results.hits == [ready])
+        #expect(results.plainResults == [ready])
     }
 
     @Test("a saved track whose results could not be read again is not offered for saving again")
     func savedButUnreadIsNotSavedTwice() async throws {
         let hit = Fixture.track("t1")
-        let (model, results) = try await submitted(Fixture.page([hit]))
+        let (model, _) = try await submitted(Fixture.page([hit]))
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
 
         await model.rows.save(hit)
         await model.rows.save(hit)
-        results.stopPolling()
+        model.disappear()
 
         #expect(model.rows.row(for: hit, at: 0).save?.isEnabled == false)
         #expect(await rig.library.log.calls.count == 1)
@@ -168,11 +168,11 @@ struct SavedRowReadTests {
         await model.rows.save(hit)
         await rig.search.onSearch { _ in Fixture.page([saved]) }
 
-        await results.refresh()
-        results.stopPolling()
+        await model.refresh()
+        model.disappear()
 
         #expect(model.rows.row(for: hit, at: 0).error == nil)
-        #expect(results.hits == [saved])
+        #expect(results.plainResults == [saved])
     }
 
     @Test("a pull on results that failed to load loads them")
@@ -184,10 +184,10 @@ struct SavedRowReadTests {
         let results = try #require(model.results)
         await rig.search.onSearch { _ in Fixture.page([hit]) }
 
-        await results.refresh()
-        results.stopPolling()
+        await model.refresh()
+        model.disappear()
 
-        #expect(results.hits == [hit])
+        #expect(results.plainResults == [hit])
     }
 
     @Test("a saved track whose page could not be read again stays saved when another page is read")
@@ -210,9 +210,10 @@ struct SavedRowReadTests {
         await model.rows.save(second)
         await model.rows.save(first)
         await model.rows.save(second)
-        results.stopPolling()
+        model.disappear()
+        results.select(.track)
 
-        #expect(results.hits == [savedFirst, second])
+        #expect(results.filteredHits == [savedFirst, second])
         #expect(model.rows.row(for: second, at: 0).save?.state == .saving)
         #expect(model.rows.row(for: second, at: 0).error != nil)
         #expect(await rig.library.log.calls.count == 2)

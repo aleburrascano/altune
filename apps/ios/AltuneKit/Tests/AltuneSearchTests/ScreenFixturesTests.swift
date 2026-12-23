@@ -37,14 +37,17 @@ struct ScreenFixturesTests {
     @Test("every album, track and artist of the fixture opens its own page")
     func everyHitResolves() async throws {
         let (_, results) = try await results()
-        let hits = results.hits.filter { $0.kind != .other }
+        var hits: [Hit] = []
+        for filter in [ResultsFilter.album, .track, .artist] {
+            results.select(filter)
+            hits += results.filteredHits
+        }
         #expect(!hits.isEmpty)
 
         for hit in hits {
             let target = try #require(DetailTarget(hit: hit))
-            let resolution = HitResolution.resolved(by: feature, target: target)
-            await resolution.load()
-            #expect(resolution.phase == .ready(hit), "\(hit.title) did not resolve")
+            let phase = await feature.openedPhase(of: target)
+            #expect(phase == .ready(hit), "\(hit.title) did not resolve")
         }
     }
 
@@ -70,19 +73,24 @@ struct ScreenFixturesTests {
     }
 }
 
-extension HitResolution {
+extension SearchFeature {
     @MainActor
-    fileprivate static func resolved(
-        by feature: SearchFeature,
-        target: DetailTarget
-    ) -> HitResolution {
+    fileprivate func openedPhase(of target: DetailTarget) async -> ResolutionPhase {
         switch target.kind {
         case .track:
-            return feature.makeTrackDetail(target).resolution
+            let page = makeTrackDetail(target)
+            await page.load()
+            page.stopPolling()
+            return page.resolution.phase
         case .album:
-            return feature.makeAlbumDetail(target).resolution
+            let page = makeAlbumDetail(target)
+            await page.load()
+            page.stopPolling()
+            return page.resolution.phase
         case .artist:
-            return feature.makeArtistDetail(target).resolution
+            let page = makeArtistDetail(target)
+            await page.load()
+            return page.resolution.phase
         }
     }
 }

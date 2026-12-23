@@ -30,7 +30,7 @@ struct SearchFailureReportTests {
 
         #expect(seen.reports == [.recordSearch])
         #expect(seen.reportedAbout == [nil])
-        #expect(try #require(model.results).hits.map(\.title) == ["Song t1"])
+        #expect(try #require(model.results).plainResults.map(\.title) == ["Song t1"])
     }
 
     @Test("a look again that fails is reported once and keeps the results shown")
@@ -41,11 +41,11 @@ struct SearchFailureReportTests {
         let results = try #require(model.results)
         await rig.search.onSearch { _ in .failure(.timedOut) }
 
-        await results.refresh()
+        await model.refresh()
 
         #expect(seen.reports == [.refreshResults])
         #expect(seen.reportedAbout == ["search-1"])
-        #expect(results.hits.map(\.title) == ["Song t1"])
+        #expect(results.plainResults.map(\.title) == ["Song t1"])
     }
 
     @Test("a look again the person walked away from is not reported")
@@ -55,7 +55,7 @@ struct SearchFailureReportTests {
         await model.submit("daft punk")
         await rig.search.onSearch { _ in .failure(.cancelled) }
 
-        try await #require(model.results).refresh()
+        await model.refresh()
 
         #expect(seen.reports.isEmpty)
     }
@@ -111,7 +111,7 @@ struct SearchFailureReportTests {
         await model.load()
         await rig.detail.set(related: .failure(.offline))
 
-        await model.related.refresh()
+        await model.refresh()
 
         #expect(seen.reports == [.refreshRelated])
         #expect(seen.reportedAbout == ["deezer:t1"])

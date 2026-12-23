@@ -16,12 +16,11 @@ struct RowMessageTests {
         await rig.search.onSearch { _ in Fixture.page([track]) }
         let model = rig.searchModel()
         await model.submit("daft")
-        let results = try #require(model.results)
         await rig.search.onSearch { _ in Fixture.page([saved]) }
         await rig.search.onUnreleased { _ in .failure(.refused(.server)) }
 
         await model.rows.save(track)
-        results.stopPolling()
+        model.disappear()
 
         #expect(model.rows.row(for: saved, at: 0).error == nil)
     }
@@ -32,14 +31,13 @@ struct RowMessageTests {
         await rig.search.onSearch { _ in Fixture.page([failed]) }
         let model = rig.searchModel()
         await model.submit("daft")
-        let results = try #require(model.results)
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
         await model.rows.save(failed)
         let shown = model.rows.row(for: failed, at: 0).error
         await rig.search.onSearch { _ in Fixture.page([failed]) }
 
-        await results.refresh()
-        results.stopPolling()
+        await model.refresh()
+        model.disappear()
 
         #expect(shown != nil)
         #expect(model.rows.row(for: failed, at: 0).error == nil)

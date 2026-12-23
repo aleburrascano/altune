@@ -52,7 +52,7 @@ struct ResultsModelTests {
         let model = await results()
 
         #expect(model?.view == .empty)
-        #expect(model?.hits.isEmpty == true)
+        #expect(model?.plainResults == [])
         #expect(model?.showsLoadMore == false)
     }
 
@@ -63,7 +63,7 @@ struct ResultsModelTests {
         let model = await results()
 
         #expect(model?.view == .results)
-        #expect(model?.hits == [Fixture.track("t1")])
+        #expect(model?.plainResults == [Fixture.track("t1")])
         #expect(model?.showsLoadMore == false)
     }
 
@@ -112,8 +112,9 @@ struct ResultsModelTests {
         #expect(model?.showsLoadMore == true)
 
         await model?.loadMore()
+        model?.select(.track)
 
-        #expect(model?.hits.map(\.title) == ["Song t1", "Song t2", "Song t3"])
+        #expect(model?.filteredHits.map(\.title) == ["Song t1", "Song t2", "Song t3"])
         #expect(model?.showsLoadMore == false)
         let requests = await rig.search.log.calls.filter(\.isSearch)
         #expect(
@@ -133,14 +134,15 @@ struct ResultsModelTests {
         }
 
         await model?.loadMore()
+        model?.select(.track)
 
-        #expect(model?.hits.count == 1)
+        #expect(model?.filteredHits == [Fixture.track("t1")])
         #expect(
             model?.morePages
                 == .failed("Couldn't load more results. The server had a problem. Try again."))
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         await model?.loadMore()
-        #expect(model?.hits.count == 2)
+        #expect(model?.filteredHits == [Fixture.track("t1"), Fixture.track("t2")])
         #expect(model?.morePages == .idle)
     }
 
@@ -177,7 +179,7 @@ struct ResultsModelTests {
         model?.select(.album)
         #expect(model?.filteredHits == [Fixture.album("a1")])
         #expect(model?.filter == .album)
-        #expect(model?.hits.count == 4)
+        #expect(model?.announcement == "4 results")
     }
 
 }
@@ -260,7 +262,7 @@ extension ResultsModelTests {
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         await ended { await model?.waitForPollingToEnd() }
 
-        #expect(model?.hits == [ready])
+        #expect(model?.plainResults == [ready])
         #expect(rig.clock.pendingDeadlines.isEmpty)
     }
 
@@ -276,7 +278,7 @@ extension ResultsModelTests {
         try await rig.clock.waitForSleepers(1)
 
         #expect(model?.view == .results)
-        #expect(model?.hits == [pending])
+        #expect(model?.plainResults == [pending])
     }
 
     @Test("results with nothing downloading are not looked at again")
@@ -318,7 +320,7 @@ extension ResultsModelTests {
 
         await model.rows.save(hit)
 
-        #expect(model.results?.hits == [saved])
+        #expect(model.results?.plainResults == [saved])
     }
 
     @Test("a save that fails still looks at the results again, so they match the server")
@@ -334,7 +336,7 @@ extension ResultsModelTests {
 
         await model.rows.save(hit)
 
-        #expect(model.results?.hits == [fresh])
+        #expect(model.results?.plainResults == [fresh])
         #expect(
             model.rows.row(for: hit, at: 0).error
                 == "Couldn't save. The server had a problem. Try again.")

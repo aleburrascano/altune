@@ -30,7 +30,7 @@ struct RefreshMessageTests {
         await rig.search.onSearch { _ in after }
 
         await model.rows.save(second)
-        results.stopPolling()
+        model.disappear()
 
         #expect(results.firstPage?.sections.first?.previewItems == [saved])
         #expect(!model.rows.isSaving(second))
@@ -44,8 +44,8 @@ struct RefreshMessageTests {
         let results = try #require(model.results)
         await rig.search.onUnreleased { _ in .failure(.refused(.server)) }
 
-        await results.refresh()
-        results.stopPolling()
+        await model.refresh()
+        model.disappear()
 
         #expect(results.refreshFailure == failed)
     }

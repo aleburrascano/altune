@@ -40,7 +40,7 @@ struct BusyActionTests {
             return [HistoryEntry(query: "daft")]
         }
 
-        let reading = Task { await model.recent.load() }
+        let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
         let first = started { await model.recent.clear() }
         let busy = model.recent.isClearing

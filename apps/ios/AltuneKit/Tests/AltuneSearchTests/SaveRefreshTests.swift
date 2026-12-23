@@ -29,7 +29,7 @@ struct SaveRefreshTests {
         await results.loadMore()
 
         await model.rows.save(Fixture.track("t2"))
-        results.stopPolling()
+        model.disappear()
 
         #expect(await offsets == [0, 1, 1])
     }
@@ -47,17 +47,17 @@ struct SaveRefreshTests {
             return Fixture.page([saved])
         }
 
-        let looking = Task { await results.refresh() }
+        let looking = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let saving = Task { await model.rows.save(Fixture.track("t1")) }
         try await rig.library.log.waitForCalls(1)
         await gate.open()
         await looking.finished()
         await saving.finished()
-        results.stopPolling()
+        model.disappear()
 
         #expect(await offsets == [0, 0, 0])
-        #expect(results.hits == [saved])
+        #expect(results.plainResults == [saved])
     }
 
     @Test("an unreleased song saved from the results is read again, so it shows as saving")
@@ -76,7 +76,7 @@ struct SaveRefreshTests {
         await rig.search.onUnreleased { _ in [owned] }
 
         await model.rows.save(model.rows.unreleasedRow(leak).saveHit)
-        results.stopPolling()
+        model.disappear()
 
         #expect(results.unreleasedView(isPreview: false) == .rows([owned]))
         #expect(model.rows.unreleasedRow(owned).card == .saving)
@@ -99,7 +99,7 @@ struct SaveRefreshTests {
         await rig.search.onUnreleased { _ in .failure(.timedOut) }
 
         await model.rows.save(Fixture.track("t1"))
-        model.results?.stopPolling()
+        model.disappear()
 
         #expect(seen.reports == [.refreshResultsUnreleased])
     }

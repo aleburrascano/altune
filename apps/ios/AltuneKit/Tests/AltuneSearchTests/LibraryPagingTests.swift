@@ -151,10 +151,10 @@ struct LibraryPagingTests {
         await rig.detail.holdLibrary(behind: gate)
         await rig.detail.set(
             library: .success(LibraryTrackPage(items: Self.tracks(100), total: 100)))
-        let asked = await rig.detail.log.calls.count
+        let asked = await libraryReads()
 
-        let looking = Task { await library.refresh() }
-        try await rig.detail.log.waitForCalls(asked + 1)
+        let looking = Task { await model.refresh() }
+        try await rig.detail.log.waitForCalls(asked + 1, matching: isLibrary)
         let loading = Task { await library.loadMore() }
         try await eventually { library.more == .loading }
         await gate.open()
@@ -164,7 +164,7 @@ struct LibraryPagingTests {
         #expect(library.more == .idle)
         #expect(!library.showsLoadMore)
         #expect(library.view.shownIDs == Self.ids(100))
-        #expect(await rig.detail.log.calls.count == asked + 1)
+        #expect(await libraryReads() == asked + 1)
     }
 
     private static let mostPagesToTheCap = 21
@@ -181,7 +181,7 @@ struct LibraryPagingTests {
 extension LibraryPagingTests {
     @Test("a load more asked while one runs sends no second read")
     func loadMoreWhileOneRuns() async throws {
-        let library = try await shownLibrary(Self.page(250))
+        let (_, library) = try await shownLibrary(Self.page(250))
         let gate = Gate()
         await rig.detail.holdLibrary(behind: gate)
         let asked = await libraryReads()
@@ -201,13 +201,13 @@ extension LibraryPagingTests {
         "a load more asked on rows with no next page sends nothing, even if the look again finds one"
     )
     func loadMoreWithoutNextPage() async throws {
-        let library = try await shownLibrary(Self.page(100))
+        let (screen, library) = try await shownLibrary(Self.page(100))
         let gate = Gate()
         await rig.detail.holdLibrary(behind: gate)
         await rig.detail.set(library: .success(Self.page(250)))
         let asked = await libraryReads()
 
-        let looking = Task { await library.refresh() }
+        let looking = Task { await screen.refresh() }
         try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
         let tapping = started { await library.loadMore() }
         await gate.open()
@@ -241,10 +241,10 @@ extension LibraryPagingTests {
 
     @Test("a look again after load more rereads every shown row, so none drop off")
     func lookAgainKeepsTheShownRows() async throws {
-        let library = try await shownLibrary(Self.page(250))
+        let (screen, library) = try await shownLibrary(Self.page(250))
         await ended { await library.loadMore() }
 
-        await ended { await library.refresh() }
+        await ended { await screen.refresh() }
 
         #expect(library.view.shownIDs == Self.ids(200))
         #expect(library.showsLoadMore)
@@ -254,12 +254,12 @@ extension LibraryPagingTests {
         "a look again clears a failed next page when no next page is left, and keeps it while one is",
         arguments: [(total: 100, nextPageLeft: false), (total: 250, nextPageLeft: true)])
     func lookAgainSettlesAFailedNextPage(total: Int, nextPageLeft: Bool) async throws {
-        let library = try await shownLibrary(Self.page(250))
+        let (screen, library) = try await shownLibrary(Self.page(250))
         await rig.detail.set(library: .failure(.offline))
         await ended { await library.loadMore() }
         await rig.detail.set(library: .success(Self.page(total)))
 
-        await ended { await library.refresh() }
+        await ended { await screen.refresh() }
         let failure = library.more.failure
         let showed = library.showsLoadMore
         let asked = await libraryReads()
@@ -272,12 +272,12 @@ extension LibraryPagingTests {
 
     @Test("a library load more cancelled while it waits for its turn leaves load more as it was")
     func cancelledLoadMoreLeavesItIdle() async throws {
-        let library = try await shownLibrary(Self.page(250))
+        let (screen, library) = try await shownLibrary(Self.page(250))
         let gate = Gate()
         await rig.detail.holdLibrary(behind: gate)
         let asked = await libraryReads()
 
-        let looking = Task { await library.refresh() }
+        let looking = Task { await screen.refresh() }
         try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
         let paging = Task { await library.loadMore() }
         try await eventually { library.more == .loading }
@@ -297,16 +297,18 @@ extension LibraryPagingTests {
         "a load more waiting behind a look again that leaves no next page shows loading until it ends"
     )
     func waitingLoadMoreShowsLoading() async throws {
-        let library = try await shownLibrary(Self.page(250))
+        let (screen, library) = try await shownLibrary(Self.page(250))
         let first = Gate()
         await rig.detail.holdLibrary(behind: first)
         await rig.detail.set(library: .success(Self.page(100)))
         let asked = await libraryReads()
-        let looking = Task { await library.refresh() }
+        let looking = Task { await screen.refresh() }
         try await rig.detail.log.waitForCalls(1 + asked, matching: isLibrary)
         let second = Gate()
         await rig.detail.holdLibrary(behind: second)
-        let lookingAgain = started { await library.refresh() }
+        let tracksAsked = await rig.detail.log.count(matching: isAlbumTracks)
+        let lookingAgain = started { await screen.refresh() }
+        try await rig.detail.log.waitForCalls(tracksAsked + 1, matching: isAlbumTracks)
         let paging = Task { await library.loadMore() }
         try await eventually { library.more == .loading }
 
@@ -327,13 +329,15 @@ extension LibraryPagingTests {
         #expect(!library.showsLoadMore)
     }
 
-    private func shownLibrary(_ page: LibraryTrackPage) async throws -> Loader<LibraryTrackPage> {
+    private func shownLibrary(
+        _ page: LibraryTrackPage
+    ) async throws -> (AlbumDetailModel, Loader<LibraryTrackPage>) {
         let album = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([album]) }
         await rig.detail.set(library: .success(page))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await ended { await model.load() }
-        return try #require(model.library)
+        return (model, try #require(model.library))
     }
 
     private func libraryReads() async -> Int {
@@ -351,6 +355,11 @@ extension LibraryPagingTests {
 
 @Sendable private func isLibrary(_ call: FakeDetailServer.Call) -> Bool {
     guard case .library = call else { return false }
+    return true
+}
+
+@Sendable private func isAlbumTracks(_ call: FakeDetailServer.Call) -> Bool {
+    guard case .albumTracks = call else { return false }
     return true
 }
 

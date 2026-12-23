@@ -25,7 +25,7 @@ struct WaitingReadBoundTests {
             await gate.pass()
             return [entry]
         }
-        let reading = Task { await model.recent.load() }
+        let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
 
         let reloads = (0..<5).map { _ in started { await model.recent.reload() } }
@@ -48,7 +48,7 @@ struct WaitingReadBoundTests {
             await gate.pass()
             return [entry]
         }
-        let reading = Task { await model.recent.load() }
+        let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
 
         let reloading = started { await model.recent.reload() }
@@ -73,7 +73,7 @@ struct WaitingReadBoundTests {
             await gate.pass()
             return [old]
         }
-        let reading = Task { await model.recent.load() }
+        let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
         await rig.search.onHistory { [new] }
 
@@ -101,7 +101,7 @@ struct WaitingReadBoundTests {
             await held.pass()
             return [old]
         }
-        let reading = Task { await model.recent.load() }
+        let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
         let joined = started { await model.recent.reload() }
         let newest = started { await model.recent.reload() }
@@ -143,7 +143,7 @@ struct WaitingReadBoundTests {
             return Fixture.page([first], hasMore: true)
         }
         let unreleasedBefore = await rig.search.log.count(matching: isUnreleased)
-        let pulling = Task { await results.refresh() }
+        let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
         try await rig.search.log.waitForCalls(unreleasedBefore + 1, matching: isUnreleased)
         await rig.search.onSearch {
@@ -160,9 +160,10 @@ struct WaitingReadBoundTests {
         await ended(pulling)
         await ended(savingFirst)
         await ended(savingSecond)
-        results.stopPolling()
+        model.disappear()
+        results.select(.track)
 
-        #expect(results.hits == [firstSaved, secondSaved])
+        #expect(results.filteredHits == [firstSaved, secondSaved])
     }
 
     @Test("a hearts read waiting with a favourites page load behind it still clears its failure")

@@ -24,7 +24,7 @@ struct CancelledWaitTests {
             return page
         }
 
-        let pulling = Task { await results.refresh() }
+        let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let reloading = Task { await results.reload() }
         try await eventually { results.view == .loading }
@@ -34,7 +34,7 @@ struct CancelledWaitTests {
         #expect(results.view == .results)
         await gate.open()
         await ended(pulling)
-        results.stopPolling()
+        model.disappear()
     }
 
     @Test("a recent searches reload cancelled in line keeps the loaded entries")
@@ -49,7 +49,7 @@ struct CancelledWaitTests {
             return [entry]
         }
 
-        let reading = Task { await model.recent.load() }
+        let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
         let reloading = Task { await model.recent.reload() }
         try await eventually { model.recent.entries == .loading }
@@ -73,9 +73,9 @@ struct CancelledWaitTests {
             return Fixture.page([wanted])
         }
 
-        let looking = Task { await model.resolution.load() }
+        let looking = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        let retrying = Task { await model.resolution.retry() }
+        let retrying = Task { await model.retryLoad() }
         try await eventually { model.resolution.phase == .loading }
         retrying.cancel()
         await ended(retrying)

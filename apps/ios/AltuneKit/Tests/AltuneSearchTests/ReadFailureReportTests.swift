@@ -101,7 +101,9 @@ struct ReadFailureReportTests {
 
         await ended { await model.submit("daft punk") }
 
-        #expect(try #require(model.results).hits.isEmpty)
+        #expect(
+            try #require(model.results).view
+                == .error("Couldn't search. You seem to be offline. Try again."))
         #expect(count(.refreshResults) == 0)
     }
 
@@ -116,7 +118,7 @@ struct ReadFailureReportTests {
             await gate.pass()
             return Fixture.page([Fixture.track("t1")])
         }
-        let pulling = Task { await results.refresh() }
+        let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         await rig.search.onSearch { _ in .failure(.offline) }
 
@@ -125,9 +127,9 @@ struct ReadFailureReportTests {
         await gate.open()
         await ended(pulling)
         await ended(reloading)
-        results.stopPolling()
+        model.disappear()
 
-        #expect(results.hits.map(\.title) == ["Song t1"])
+        #expect(results.plainResults.map(\.title) == ["Song t1"])
         #expect(count(.refreshResults) == 1)
     }
 }

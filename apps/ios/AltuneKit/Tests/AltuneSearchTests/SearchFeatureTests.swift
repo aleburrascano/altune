@@ -17,7 +17,7 @@ struct SearchFeatureTests {
 
         await search.submit("daft punk")
         let results = try #require(search.results)
-        let row = search.rows.row(for: results.hits[0], at: 0)
+        let row = search.rows.row(for: results.plainResults[0], at: 0)
         let page = rig.feature.makeTrackDetail(try #require(row.detail))
         await page.load()
         await page.rows.save(song)

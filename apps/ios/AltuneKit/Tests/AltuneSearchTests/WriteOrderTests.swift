@@ -29,7 +29,6 @@ struct WriteOrderTests {
         await rig.search.onSearch { _ in Fixture.page([track]) }
         let model = rig.searchModel()
         await model.submit("daft")
-        let results = try #require(model.results)
         let gate = Gate()
         let counter = Counter()
         await rig.search.onSearch { _ in
@@ -38,14 +37,14 @@ struct WriteOrderTests {
             return .success(Fixture.page([track]))
         }
 
-        let pulling = Task { await results.refresh() }
+        let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: isSearch)
         let saving = Task { await model.rows.save(track) }
         try await rig.library.log.waitForCalls(1)
         await gate.open()
         await pulling.finished()
         await saving.finished()
-        results.stopPolling()
+        model.disappear()
 
         #expect(model.rows.row(for: track, at: 0).save?.state == .saving)
         #expect(model.rows.row(for: track, at: 0).error != nil)

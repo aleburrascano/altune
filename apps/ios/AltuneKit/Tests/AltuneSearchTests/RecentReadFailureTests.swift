@@ -38,7 +38,7 @@ struct RecentReadFailureTests {
         await model.appear()
         await rig.search.onHistory { .failure(.offline) }
 
-        await model.recent.load()
+        await model.refresh()
 
         #expect(model.recent.entries == .loaded([entry]))
         #expect(seen.reports.filter { $0 == .readHistory }.count == 1)
@@ -53,7 +53,7 @@ struct RecentReadFailureTests {
         await model.appear()
         await rig.search.onHistory { .failure(.cancelled) }
 
-        await model.recent.load()
+        await model.refresh()
 
         #expect(model.recent.entries == .loaded([entry]))
         #expect(!seen.reports.contains(.readHistory))

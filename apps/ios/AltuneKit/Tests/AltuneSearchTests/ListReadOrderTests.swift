@@ -160,7 +160,7 @@ struct ListReadOrderTests {
             return []
         }
 
-        let reading = Task { await model.recent.load() }
+        let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
         let clearing = Task { await model.recent.clear() }
         try await eventually { model.recent.isClearing }

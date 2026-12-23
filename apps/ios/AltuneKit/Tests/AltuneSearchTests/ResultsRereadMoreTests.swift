@@ -33,11 +33,11 @@ struct ResultsRereadMoreTests {
         let failedBefore = results.morePages.failure != nil
 
         switch reread {
-        case .lookAgain: await ended { await results.refresh() }
+        case .lookAgain: await ended { await model.refresh() }
         case .reload: await ended { await results.reload() }
-        case .afterSave: await ended { await results.refresh(after: hit) }
+        case .afterSave: await ended { await model.rows.save(hit) }
         }
-        results.stopPolling()
+        model.disappear()
 
         #expect(failedBefore)
         #expect((results.morePages.failure != nil) == nextPageLeft)

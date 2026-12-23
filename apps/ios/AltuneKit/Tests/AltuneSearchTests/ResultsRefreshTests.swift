@@ -8,17 +8,17 @@ import Testing
 struct ResultsRefreshTests {
     let rig = Rig()
 
-    private func results(for query: String = "daft") async -> ResultsModel? {
-        let model = rig.searchModel()
-        await ended { await model.submit(query) }
-        return model.results
+    private func results(for query: String = "daft") async throws -> (SearchModel, ResultsModel) {
+        let screen = rig.searchModel()
+        await ended { await screen.submit(query) }
+        return (screen, try #require(screen.results))
     }
 
     @Test("a download is looked at for 3 minutes, and a look again starts the 3 minutes over")
     func pollStopsAfterItsBudget() async throws {
         let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
         await rig.search.onSearch { _ in Fixture.page([pending]) }
-        let model = try #require(await results())
+        let (screen, model) = try await results()
 
         for _ in 0..<36 {
             try await rig.clock.waitForSleepers(1)
@@ -30,7 +30,7 @@ struct ResultsRefreshTests {
         #expect(firstEnd == .ended)
         #expect(looked == 37)
         #expect(rig.clock.pendingDeadlines.isEmpty)
-        await ended { await model.refresh() }
+        await ended { await screen.refresh() }
         try await rig.clock.waitForSleepers(1)
         #expect(rig.clock.pendingDeadlines.count == 1)
     }
@@ -39,13 +39,13 @@ struct ResultsRefreshTests {
     func pollStoppedInItsPause() async throws {
         let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
         await rig.search.onSearch { _ in Fixture.page([pending]) }
-        let model = try #require(await results())
+        let (screen, model) = try await results()
         try await rig.clock.waitForSleepers(1)
         let before = await rig.search.log.calls.filter(\.isSearch).count
 
         let ending = Task { await model.waitForPollingToEnd() }
         await Task.yield()
-        model.stopPolling()
+        screen.disappear()
         await ended(ending)
 
         #expect(await rig.search.log.calls.filter(\.isSearch).count == before)
@@ -55,7 +55,7 @@ struct ResultsRefreshTests {
     func cancelledWaitEndsTheLook() async throws {
         let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
         await rig.search.onSearch { _ in Fixture.page([pending]) }
-        let model = try #require(await results())
+        let (_, model) = try await results()
         try await rig.clock.waitForSleepers(1)
         let before = await rig.search.log.calls.filter(\.isSearch).count
 
@@ -76,12 +76,13 @@ struct ResultsRefreshTests {
         let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
         let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = try #require(await results())
+        let (screen, model) = try await results()
         await ended { await model.loadMore() }
 
-        await ended { await model.refresh() }
+        await ended { await screen.refresh() }
+        model.select(.track)
 
-        #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
+        #expect(model.filteredHits.map(\.title) == ["Song t1", "Song t2"])
         let offsets = await rig.search.log.calls.compactMap { call -> Int? in
             if case .search(let request) = call { return request.offset }
             return nil
@@ -94,7 +95,7 @@ struct ResultsRefreshTests {
         let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
         let second = Fixture.page([Fixture.track("t2")], offset: 1, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = try #require(await results())
+        let (screen, model) = try await results()
         let gate = Gate()
         await rig.search.onSearch { request in
             guard request.offset == 0 else { return second }
@@ -102,15 +103,16 @@ struct ResultsRefreshTests {
             return first
         }
 
-        let looking = Task { await model.refresh() }
+        let looking = Task { await screen.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let paging = Task { await model.loadMore() }
         try await eventually { model.morePages == .loading }
         await gate.open()
         await ended(looking)
         await ended(paging)
+        model.select(.track)
 
-        #expect(model.hits.map(\.title) == ["Song t1", "Song t2"])
+        #expect(model.filteredHits.map(\.title) == ["Song t1", "Song t2"])
     }
 
     @Test("a look while a download runs asks again only for the pages that hold it")
@@ -119,14 +121,14 @@ struct ResultsRefreshTests {
         let pending = Fixture.track("t2", owned: Fixture.owned(.pending))
         let second = Fixture.page([pending], offset: 1, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = try #require(await results())
+        let (screen, model) = try await results()
         await ended { await model.loadMore() }
-        model.followAcquisitions()
+        await screen.appear()
 
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 5)
         try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
-        model.stopPolling()
+        screen.disappear()
 
         let offsets = await rig.search.log.calls.compactMap { call -> Int? in
             if case .search(let request) = call { return request.offset }
@@ -138,16 +140,16 @@ struct ResultsRefreshTests {
     @Test("a second look again while one is running sends nothing")
     func refreshOnce() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
-        let model = try #require(await results())
+        let (screen, _) = try await results()
         let gate = Gate()
         await rig.search.onSearch { _ in
             await gate.pass()
             return Fixture.page([Fixture.track("t1")])
         }
 
-        let looking = Task { await model.refresh() }
+        let looking = Task { await screen.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        await ended { await model.refresh() }
+        await ended { await screen.refresh() }
         await gate.open()
         await ended(looking)
 
@@ -157,14 +159,14 @@ struct ResultsRefreshTests {
     @Test("a pull that fails says so with what to do, and the next pull that works clears it")
     func failedPullSaysSo() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
-        let model = try #require(await results())
+        let (screen, model) = try await results()
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
 
-        await ended { await model.refresh() }
+        await ended { await screen.refresh() }
         let failed = model.refreshFailure
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
-        await ended { await model.refresh() }
-        model.stopPolling()
+        await ended { await screen.refresh() }
+        screen.disappear()
 
         #expect(
             failed == "Couldn't refresh. The server had a problem. Pull down to try again.")
@@ -175,7 +177,7 @@ struct ResultsRefreshTests {
     func failedPollSaysSo() async throws {
         let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
         await rig.search.onSearch { _ in Fixture.page([pending]) }
-        let model = try #require(await results())
+        let (screen, model) = try await results()
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
 
         try await rig.clock.waitForSleepers(1)
@@ -186,7 +188,7 @@ struct ResultsRefreshTests {
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 5)
         try await eventually { model.refreshFailure == nil }
-        model.stopPolling()
+        screen.disappear()
 
         #expect(
             failed == "Couldn't refresh. The server had a problem. Pull down to try again.")

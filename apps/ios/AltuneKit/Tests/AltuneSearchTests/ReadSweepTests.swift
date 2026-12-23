@@ -68,7 +68,8 @@ struct ReadSweepTests {
         model.stopPolling()
         await rig.detail.set(releaseYear: .success(1999))
 
-        await model.enrichment.load(for: track)
+        await model.load()
+        model.stopPolling()
 
         #expect(
             track.facts(enrichment: model.enrichment.enrichment).first { $0.label == "Year" }?.value
@@ -82,7 +83,6 @@ struct ReadSweepTests {
         await rig.search.onSearch { _ in Fixture.page([track]) }
         let model = rig.searchModel()
         await model.submit("daft")
-        let results = try #require(model.results)
         let gate = Gate()
         let counter = Counter()
         await rig.search.onSearch { _ in
@@ -91,7 +91,7 @@ struct ReadSweepTests {
             return .success(Fixture.page([saved]))
         }
 
-        let pulling = Task { await results.refresh() }
+        let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(
             2,
             matching: {
@@ -109,7 +109,7 @@ struct ReadSweepTests {
         pulling.cancel()
         await pulling.finished()
         await saving.finished()
-        results.stopPolling()
+        model.disappear()
 
         #expect(!model.rows.isSaving(track))
     }

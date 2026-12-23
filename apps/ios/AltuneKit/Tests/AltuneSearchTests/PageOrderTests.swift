@@ -28,13 +28,14 @@ struct PageOrderTests {
 
         let paging = Task { await results.loadMore() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        let pulling = started { await results.refresh() }
+        let pulling = started { await model.refresh() }
         await gate.open()
         await ended(paging)
         await ended(pulling)
-        results.stopPolling()
+        model.disappear()
+        results.select(.track)
 
-        #expect(results.hits.map(\.title) == ["Song t1"])
+        #expect(results.filteredHits.map(\.title) == ["Song t1"])
     }
 
     @Test("a load more cancelled while it waits for its turn leaves load more as it was")
@@ -51,7 +52,7 @@ struct PageOrderTests {
             return first
         }
 
-        let pulling = Task { await results.refresh() }
+        let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let paging = Task { await results.loadMore() }
         try await eventually { results.morePages == .loading }
@@ -61,7 +62,7 @@ struct PageOrderTests {
         #expect(results.morePages == .idle)
         await gate.open()
         await ended(pulling)
-        results.stopPolling()
+        model.disappear()
     }
 
     @Test("a saved row whose read failed stops saving once a later next page shows it")
@@ -82,10 +83,11 @@ struct PageOrderTests {
         }
 
         await ended { await results.loadMore() }
-        results.stopPolling()
+        model.disappear()
+        results.select(.track)
 
         #expect(savingBefore)
-        #expect(results.hits == [first, savedSecond])
+        #expect(results.filteredHits == [first, savedSecond])
         #expect(!model.rows.isSaving(second))
     }
 
@@ -103,10 +105,10 @@ struct PageOrderTests {
         await rig.search.onSearch { _ in Fixture.page([savedFirst]) }
 
         await ended { await results.reload() }
-        results.stopPolling()
+        model.disappear()
 
         #expect(savingBefore)
-        #expect(results.hits == [savedFirst])
+        #expect(results.plainResults == [savedFirst])
         #expect(!model.rows.isSaving(first))
     }
 }

@@ -67,7 +67,7 @@ struct ReaderStampTests {
         await gate.open()
         await ended(paging)
         await ended(saving)
-        results.stopPolling()
+        model.disappear()
 
         #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
         #expect(model.rows.row(for: target, at: 0).error != nil)
@@ -81,7 +81,6 @@ struct ReaderStampTests {
         await rig.search.onSearch { _ in page }
         let model = rig.searchModel()
         await ended { await model.submit("daft") }
-        let results = try #require(model.results)
         let gate = Gate()
         let looks = Counter()
         await rig.search.onSearch { _ in
@@ -97,7 +96,7 @@ struct ReaderStampTests {
         try await rig.library.log.waitForCalls(1, matching: isAdd)
         await gate.open()
         await ended(saving)
-        results.stopPolling()
+        model.disappear()
 
         #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
         #expect(model.rows.row(for: target, at: 0).error != nil)
@@ -111,7 +110,6 @@ struct ReaderStampTests {
         await rig.search.onSearch { _ in page }
         let model = rig.searchModel()
         await ended { await model.submit("daft") }
-        let results = try #require(model.results)
         let gate = Gate()
         let reads = Counter()
         await rig.search.onSearch { _ in
@@ -127,7 +125,7 @@ struct ReaderStampTests {
         await gate.open()
         await ended(savingEarlier)
         await ended(saving)
-        results.stopPolling()
+        model.disappear()
 
         #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
         #expect(model.rows.row(for: target, at: 0).error != nil)

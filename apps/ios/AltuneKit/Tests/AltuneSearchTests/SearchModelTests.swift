@@ -31,7 +31,7 @@ struct SearchModelTests {
         await model.settled()
 
         #expect(await searched() == ["daft"])
-        #expect(model.results?.hits == [Fixture.track("t1")])
+        #expect(model.results?.plainResults == [Fixture.track("t1")])
         let calls = await rig.search.log.calls
         #expect(calls.filter(\.isSearch).count == 1)
         #expect(!calls.contains(.record("daft")))
@@ -224,7 +224,7 @@ struct SearchModelTests {
         await first.finished()
 
         #expect(model.results?.query == "second")
-        #expect(model.results?.hits == [Fixture.track("second")])
+        #expect(model.results?.plainResults == [Fixture.track("second")])
     }
 
     @Test("the recent searches load when the screen appears")
@@ -437,7 +437,7 @@ struct SearchModelTests {
         await ended(first)
 
         #expect(seen.listed.map(\.searchID) == ["second-id"])
-        #expect(model.results?.hits == [Fixture.track("second")])
+        #expect(model.results?.plainResults == [Fixture.track("second")])
     }
 
     @Test("a newer search stops polling the older one and polls its own downloads")

@@ -28,15 +28,14 @@ struct SectionRowReadTests {
         await rig.search.onUnreleased { _ in [leak] }
         let model = rig.searchModel()
         await ended { await model.submit("daft") }
-        let results = try #require(model.results)
         let target = model.rows.unreleasedRow(leak).saveHit
         await rig.search.onUnreleased { _ in .failure(.refused(.server)) }
         await ended { await model.rows.save(target) }
         let savingBefore = model.rows.isSaving(target)
         await rig.search.onUnreleased { _ in [leak] }
 
-        await ended { await results.refresh() }
-        results.stopPolling()
+        await ended { await model.refresh() }
+        model.disappear()
 
         #expect(savingBefore)
         #expect(!model.rows.isSaving(target))
