@@ -59,6 +59,11 @@ export function cardRows(items: readonly ShownDownload[]): readonly ShownDownloa
   return rows.slice(0, MAX_CARD_ROWS);
 }
 
+export function showsReason({ phase, error }: Pick<ShownDownload, 'phase' | 'error'>): boolean {
+  if (error === null || phase === 'retrying') return false;
+  return error.kind === 'replace' || error.refusal === null;
+}
+
 export function errorText(error: ShownError): string {
   return error.kind === 'replace'
     ? strings.download.failure.replace.status

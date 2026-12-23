@@ -613,6 +613,29 @@ describe('watching the downloads on the screen', () => {
       expect(within(card).queryByText(REASON_WORDS)).not.toBeInTheDocument();
     });
 
+    it('shows no older words while the retry waits for its answer, after a refusal too', async () => {
+      const REASON_WORDS = "Couldn't find this song. Try another version of it.";
+      const second = deferred<RetryOutcome>();
+      const { user } = await failedCard(
+        fakeAcquisition({ kind: 'refused', refusal: 'paused' }, second.promise),
+      );
+      const card = screen.getByRole('region', { name: ONE_FAILED });
+      const button = within(card).getByRole('button', { name: RETRY_NAME });
+      await user.click(button);
+      expect(await within(card).findByText(PAUSED_WORDS)).toBeVisible();
+
+      await user.click(button);
+
+      expect(button).toHaveTextContent('Retrying…');
+      expect(within(card).queryByText(PAUSED_WORDS)).not.toBeInTheDocument();
+      expect(within(card).queryByText(REASON_WORDS)).not.toBeInTheDocument();
+      await act(async () => {
+        second.resolve({ kind: 'refused', refusal: 'paused' });
+        await flushPromises();
+      });
+      expect(within(card).getByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+    });
+
     it('says in the list only the newer of the two: the refusal, then the reason of a new failure', async () => {
       const FIRST_REASON = "Couldn't find this song. Try another version of it.";
       const NEW_REASON = "Couldn't save this song. Try again.";
