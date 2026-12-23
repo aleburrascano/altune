@@ -1,7 +1,8 @@
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import { failureText } from '@features/download/core/failureReason';
-import { isFailed, phaseLabel } from '@features/download/core/phase';
+import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
+import { cardRows } from '@features/download/core/shownDownloads';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
@@ -11,15 +12,7 @@ import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import { useId } from 'react';
 
-const MAX_ROWS = 3;
 const SMALL_ICON_PX = 16;
-
-function rowsOf(items: readonly ShownDownload[]): readonly ShownDownload[] {
-  const live = items.filter((entry) => entry.phase !== 'done');
-  const running = live.filter((entry) => !isFailed(entry.phase));
-  const failed = live.filter((entry) => isFailed(entry.phase));
-  return [...running, ...failed].slice(0, MAX_ROWS);
-}
 
 function nameOf(entry: ShownDownload): string {
   const title = entry.title ?? strings.download.entry.untitled.title;
@@ -73,7 +66,7 @@ export function DownloadsCard() {
         </ActionButton>
       </header>
       <ul className="grid gap-2">
-        {rowsOf(items).map((entry) => (
+        {cardRows(items).map((entry) => (
           <CardRow key={entry.trackId} entry={entry} />
         ))}
       </ul>

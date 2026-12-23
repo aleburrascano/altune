@@ -1,6 +1,8 @@
 import type { DownloadEntry, LifecycleState } from '@features/download/core/lifecycle';
 import { isFailed } from '@features/download/core/phase';
 
+const MAX_CARD_ROWS = 3;
+
 export type ShownFailure =
   | { readonly kind: 'download'; readonly reason: string }
   | { readonly kind: 'replace' };
@@ -25,4 +27,11 @@ export function shownDownloads(followed: FollowedDownloads): readonly ShownDownl
     ...entry,
     failure: failureOf(followed, entry),
   }));
+}
+
+export function cardRows(items: readonly ShownDownload[]): readonly ShownDownload[] {
+  const unfinished = items.filter((item) => item.phase !== 'done');
+  const running = unfinished.filter((item) => item.failure === null);
+  const failed = unfinished.filter((item) => item.failure !== null);
+  return [...failed, ...running].slice(0, MAX_CARD_ROWS);
 }
