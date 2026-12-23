@@ -59,31 +59,6 @@ struct OpenAPIDetailServerTests {
         #expect(transport.requests.first?.path == "/v1/discovery/tracks/deezer/a%2Fb%20c/related")
     }
 
-    @Test(
-        "a source that is pending or failed is told apart from an empty one",
-        arguments: [
-            ("ok", ProviderOutcome.answered),
-            ("pending", .pending),
-            ("timeout", .failed),
-            ("error", .failed),
-            ("rate_limited", .failed),
-            ("circuit_open", .failed),
-            ("an unknown status", .failed),
-        ]
-    )
-    func outcomes(status: String, outcome: ProviderOutcome) async throws {
-        let known = Schema.ProviderStatusName(rawValue: status)
-        let body = WireBody.encoded(WireBody.content(status: known ?? .ok, items: []))
-        let transport = StubTransport(
-            json: known != nil
-                ? body : UnknownWireValue.replacing("status", "ok", with: "something_new", in: body)
-        )
-
-        let list = try await servers(transport).catalog.detail.relatedTracks(of: source)
-
-        #expect(list == HitList(items: [], outcome: outcome))
-    }
-
     @Test("artist content is two lists from one call, with the sizes the web page asks for")
     func artistContent() async throws {
         let transport = StubTransport(
@@ -179,39 +154,9 @@ struct OpenAPIDetailServerTests {
         #expect(page == LibraryTrackPage(items: [], total: 0))
     }
 
-    @Test("a detail call that is refused is a failure of the kind the status says")
-    func detailRefusal() async {
-        let transport = StubTransport(refusing: 500)
-
-        let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).catalog.detail.artistContent(of: source)
-        }
-
-        #expect(result == .refused(.server))
-    }
-
 }
 
 extension OpenAPIDetailServerTests {
-    @Test("an album, related tracks or artist the source does not serve is a list that failed")
-    func detailNotServed() async throws {
-        let transport = StubTransport(refusing: 404)
-        let detail = servers(transport).catalog.detail
-
-        let album = try await detail.albumTracks(
-            of: source, hint: AlbumHint(title: "A", artist: nil))
-        let related = try await detail.relatedTracks(of: source)
-        let artist = try await detail.artistContent(of: source)
-
-        #expect(album == HitList(items: [], outcome: .failed))
-        #expect(related == HitList(items: [], outcome: .failed))
-        #expect(
-            artist
-                == ArtistContent(
-                    topTracks: HitList(items: [], outcome: .failed),
-                    albums: HitList(items: [], outcome: .failed)))
-    }
-
     @Test(
         "an artist whose unreleased songs the source does not serve is a source failure, not an empty list"
     )

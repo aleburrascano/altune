@@ -1,3 +1,4 @@
+import AltuneAuthTesting
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
@@ -98,5 +99,45 @@ struct SearchFeatureTests {
         #expect(openings.first == .search("Homework Daft Punk"))
         #expect(search.results?.query == "Homework Daft Punk")
         #expect(search.results?.view == .results)
+    }
+}
+
+@MainActor
+@Suite(
+    "Find music over the API: a person types, opens a song and saves it", .timeLimit(.minutes(1)))
+struct SearchJourneyTests {
+    @Test("a person types a query, sees the results, opens a song and saves it through the API")
+    func findAndSaveASongOverTheAPI() async throws {
+        let server = WireServer()
+        server.stockSearch([(.track, "Get Lucky"), (.album, "Discovery")])
+        let transport = StubTransport { server.reply($0) }
+        let clock = ManualWallClock(start: Rig.start)
+        let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
+        let feature = SearchFeature(
+            servers: LiveSearch.servers(
+                serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1")),
+            device: SearchDevice(playback: RecordingPlayback(), clock: clock),
+            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
+        let search = feature.makeSearchModel()
+
+        search.edit("daft punk")
+        try await clock.waitForSleepers(2)
+        clock.advance(by: 0.3)
+        await search.settled()
+        let results = try #require(search.results)
+        let first = try #require(results.plainResults.first)
+        let row = search.rows.row(for: first, at: 0)
+        let page = feature.makeTrackDetail(try #require(row.detail))
+        await page.load()
+        await page.rows.save(row.hit)
+        page.stopPolling()
+
+        let saves = transport.requests.filter { $0.method == "POST" && $0.path == "/v1/tracks" }
+        #expect(results.view == .results)
+        #expect(results.plainResults.map(\.title) == ["Get Lucky", "Discovery"])
+        #expect(page.resolution.phase == .ready(row.hit))
+        #expect(saves.count == 1)
+        #expect(saves.first?.body.contains("Get Lucky") == true)
+        #expect(page.rows.row(for: row.hit, at: 0).error == nil)
     }
 }
