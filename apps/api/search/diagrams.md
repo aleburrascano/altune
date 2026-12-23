@@ -72,7 +72,7 @@ flowchart LR
   ports -->|2| core
   adapters -->|15| shell
   adapters -->|48| ports
-  adapters -->|105| core
+  adapters -->|106| core
   contracttest["contracttest"] -->|8| ports
   contracttest -->|9| core
   contracttest -->|1| adapters

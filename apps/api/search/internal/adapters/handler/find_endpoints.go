@@ -8,7 +8,6 @@ import (
 	"altune/api/shared/httpserver"
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 
 	apierror "altune/api/shared/apierror"
@@ -58,36 +57,6 @@ func (h *FindHandler) handleFind(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, findResponseOf(slate))
-}
-
-func findProblem(err error) error {
-	coded := findCode(err)
-	if coded == nil {
-		return err
-	}
-	return &mappedError{coded: coded, cause: err}
-}
-
-func findCode(err error) *apierror.CodedError {
-	switch {
-	case errors.Is(err, find.ErrEmptyQuery):
-		return apierror.NewError(apierror.CodeDiscoveryQueryRequired, "q parameter is required")
-	case errors.Is(err, find.ErrQueryTooLong):
-		return apierror.NewError(apierror.CodeDiscoveryInvalidParam, fmt.Sprintf("q must be at most %d characters and %d words", core.MaxSearchQueryRunes, core.MaxSearchQueryTokens))
-	}
-	var source *find.SourceError
-	if !errors.As(err, &source) {
-		return nil
-	}
-	switch source.Reason {
-	case find.SourceTimedOut:
-		return apierror.NewError(apierror.CodeDiscoveryProviderTimeout, "the music source did not answer in time")
-	case find.SourceRefused:
-		return apierror.NewError(apierror.CodeDiscoveryProviderRateLimited, "the music source refused for now, try again later")
-	case find.SourceFailed:
-		return apierror.NewError(apierror.CodeDiscoveryProviderError, "the music source failed")
-	}
-	return nil
 }
 
 func findResponseOf(slate find.Slate) FindResponse {
