@@ -1,15 +1,20 @@
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import type {
+  ArtistPage,
+  ArtistSection,
+  ArtistSectionKind,
+} from '@features/search/core/artistPage';
 import type { Hit } from '@features/search/core/hit';
-import type { ArtistContent } from '@features/search/core/listView';
 import type { UnreleasedList } from '@features/search/core/unreleased';
 import { expectAccessible } from '@testing/axe';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import { hitListOf, hitOf, libraryPageOf, pageOf, unreleasedHitOf } from '@testing/searchFakes';
+import { artistPageOf, hitOf, libraryPageOf, pageOf, unreleasedHitOf } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const TWO_ITEMS = 2;
+const VIEWS = 205716768;
 const UNRELEASED_FAILED = /Couldn't load unreleased songs\..*Try again\./;
 const PATH = '/artist/deezer/100?q=ada+artist';
 const OWNED_TRACKS = 5;
@@ -30,8 +35,21 @@ const ALBUM = hitOf({
   sources: [{ provider: 'deezer', externalId: '200' }],
 });
 
-function content(overrides: Partial<ArtistContent> = {}): ArtistContent {
-  return { topTracks: hitListOf([TOP_TRACK]), albums: hitListOf([ALBUM]), ...overrides };
+function release(title: string, id: string): Hit {
+  return hitOf({ kind: 'album', title, sources: [{ provider: 'youtube', externalId: id }] });
+}
+
+function section(kind: ArtistSectionKind, items: readonly Hit[], partial = false): ArtistSection {
+  return { kind, items, partial };
+}
+
+function content(
+  sections: readonly ArtistSection[] = [
+    section('top_songs', [TOP_TRACK]),
+    section('albums', [ALBUM]),
+  ],
+): ArtistPage {
+  return artistPageOf({ sections });
 }
 
 function unreleased(overrides: Partial<UnreleasedList> = {}): UnreleasedList {
@@ -42,7 +60,7 @@ describe('the artist page', () => {
   it('a11y: the artist page has no axe violations', async () => {
     renderDetail(
       PATH,
-      portsResolving(ARTIST, { detail: { artistContent: () => Promise.resolve(content()) } }),
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content()) } }),
     );
     await screen.findByRole('link', { name: 'First Light' });
 
@@ -65,7 +83,7 @@ describe('the artist page', () => {
   it('lists top tracks and albums, and albums link to their own pages', async () => {
     renderDetail(
       PATH,
-      portsResolving(ARTIST, { detail: { artistContent: () => Promise.resolve(content()) } }),
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content()) } }),
     );
 
     expect(await screen.findByRole('link', { name: 'First Light' })).toHaveAttribute(
@@ -83,7 +101,7 @@ describe('the artist page', () => {
     const recorded = recordingTelemetry();
     const ports = portsResolving(ARTIST, {
       detail: {
-        artistContent: () => {
+        artistPage: () => {
           attempts += 1;
           return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve(content());
         },
@@ -119,31 +137,106 @@ describe('the artist page', () => {
     expect(performedActions(recorded)).toEqual([{ action: 'artist-detail.load.retry' }]);
   });
 
-  it('says albums are still loading while top tracks are shown', async () => {
-    const ports = portsResolving(ARTIST, {
-      detail: {
-        artistContent: () =>
-          Promise.resolve(content({ albums: hitListOf([], { outcome: 'pending' }) })),
-      },
-    });
-    renderDetail(PATH, ports);
+  it('shows each section the server sent under its own title, in the order it sent them', async () => {
+    const sections = [
+      section('top_songs', [TOP_TRACK]),
+      section('albums', [ALBUM]),
+      section('eps', [release('Shore EP', 'MPREb_shore')]),
+      section('singles', [release('Tide', 'MPREb_tide')]),
+      section('live', [release('Live at the Pier', 'MPREb_pier')]),
+      section('compilations', [release('Best Of', 'MPREb_best')]),
+      section('fans_also_like', [
+        hitOf({
+          kind: 'artist',
+          title: 'Quiet Ferry',
+          subtitle: null,
+          sources: [{ provider: 'youtube', externalId: 'UCquietFerryChannel00001' }],
+        }),
+      ]),
+    ];
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content(sections)) } }),
+    );
+    await screen.findByRole('link', { name: 'Dawn' });
 
-    expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'First Light' })).toBeVisible();
+    const titles = [
+      'Top songs',
+      'Albums',
+      'EPs',
+      'Singles',
+      'Live',
+      'Compilations',
+      'Fans also like',
+    ];
+    const headings = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent)
+      .filter((text) => text !== null && titles.includes(text));
+    expect(headings).toEqual(titles);
+    expect(
+      within(screen.getByRole('region', { name: 'Live' })).getByRole('link', {
+        name: 'Live at the Pier',
+      }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'EPs' })).queryByRole('link', { name: 'Tide' }),
+    ).toBeNull();
+    expect(
+      within(screen.getByRole('region', { name: 'Fans also like' })).getByRole('link', {
+        name: 'Quiet Ferry',
+      }),
+    ).toHaveAttribute('href', expect.stringContaining('/artist/youtube/UCquietFerryChannel00001'));
   });
 
-  it('says albums could not be loaded from their source', async () => {
-    const ports = portsResolving(ARTIST, {
-      detail: {
-        artistContent: () =>
-          Promise.resolve(content({ albums: hitListOf([], { outcome: 'failed' }) })),
+  it('says a section the server could not complete may be missing some items', async () => {
+    const sections = [
+      section('albums', [ALBUM], true),
+      section('eps', [release('Shore EP', 'MPREb_shore')]),
+    ];
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content(sections)) } }),
+    );
+
+    const albums = await screen.findByRole('region', { name: 'Albums' });
+    expect(within(albums).getByRole('note')).toHaveTextContent('Some items may be missing.');
+    expect(within(screen.getByRole('region', { name: 'EPs' })).queryByRole('note')).toBeNull();
+  });
+
+  it('says no top songs and no albums were found when the server sent no section', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content([])) } }),
+    );
+
+    expect(await screen.findByText('No top songs found.')).toBeVisible();
+    expect(screen.getByText('No albums found.')).toBeVisible();
+  });
+
+  it('shows the artist page audience, area, genres, rating, views and About text', async () => {
+    const page = artistPageOf({
+      about: {
+        name: 'Ada Artist',
+        imageUrl: 'https://lh3.googleusercontent.com/ada',
+        description: 'Ada Artist is a band from a harbour town.',
+        audience: '1.77M monthly audience',
+        views: VIEWS,
+        area: 'Canada',
+        genres: ['surf rock', 'psychedelic'],
+        rating: { value: 4.5, votes: 3 },
       },
     });
-    renderDetail(PATH, ports);
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(page) } }),
+    );
 
-    expect(
-      await screen.findByText("Couldn't load this from its source right now. Try again."),
-    ).toBeVisible();
+    expect(await screen.findByText('1.77M monthly audience')).toBeVisible();
+    expect(screen.getByText('Canada')).toBeVisible();
+    expect(screen.getByText('surf rock, psychedelic')).toBeVisible();
+    expect(screen.getByText(new Intl.NumberFormat().format(VIEWS))).toBeVisible();
+    expect(screen.getByText('Ada Artist is a band from a harbour town.')).toBeVisible();
   });
 
   it('lists the library tracks asked for with the identity key of the artist', async () => {
@@ -280,13 +373,9 @@ describe('the artist page', () => {
 describe('the events the artist page sends', () => {
   it('reports the artist content it shows', async () => {
     const { telemetry, events } = recordingTelemetry();
-    const content: ArtistContent = {
-      topTracks: hitListOf([TOP_TRACK]),
-      albums: hitListOf([ALBUM]),
-    };
     renderDetail(
       PATH,
-      portsResolving(ARTIST, { detail: { artistContent: () => Promise.resolve(content) } }),
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content()) } }),
       telemetry,
     );
 

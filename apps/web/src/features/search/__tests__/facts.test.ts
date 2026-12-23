@@ -1,7 +1,7 @@
 import type { Enrichment } from '@features/search/core/enrichment';
 import {
   albumFacts,
-  artistFacts,
+  artistPageFacts,
   artworkOf,
   detailsDegraded,
   isExplicit,
@@ -10,7 +10,7 @@ import {
 } from '@features/search/core/facts';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
-import { creditsOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
+import { artistPageOf, creditsOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const fact = strings.search.fact;
@@ -20,7 +20,8 @@ const MB_YEAR = 1999;
 const SECONDS = 215;
 const RATING = 4.25;
 const VOTES = 12;
-const FANS = 5300;
+const VIEWS = 205716768;
+const ARTIST_VOTES = 3;
 const COVER = 'https://img.example/cover.jpg';
 const MB_ART = 'https://img.example/mb.jpg';
 
@@ -134,26 +135,32 @@ describe('the facts of an album', () => {
   });
 });
 
-describe('the facts of an artist', () => {
-  it('lists the type, area, fans and genres', () => {
-    const hit = hitOf({
-      kind: 'artist',
-      details: { ...NO_DETAILS, artistType: 'Group', area: 'Lagos', fanCount: FANS, tags: 'afro' },
-    });
+describe('the facts of an artist page', () => {
+  it('lists the area, genres, rating and views', () => {
+    const about = {
+      ...artistPageOf().about,
+      area: 'Lagos',
+      genres: ['afrobeats', 'highlife'],
+      rating: { value: RATING, votes: ARTIST_VOTES },
+      views: VIEWS,
+    };
 
-    expect(artistFacts(hit)).toEqual([
-      { label: fact.kind.title, value: 'Group' },
+    expect(artistPageFacts(about)).toEqual([
       { label: fact.area.title, value: 'Lagos' },
-      { label: fact.fans.title, value: new Intl.NumberFormat().format(FANS) },
-      { label: fact.genres.title, value: 'afro' },
+      { label: fact.genres.title, value: 'afrobeats, highlife' },
+      {
+        label: fact.rating.title,
+        value: strings.search.rating.value.body({ rating: '4.3', count: ARTIST_VOTES }),
+      },
+      { label: fact.views.title, value: new Intl.NumberFormat().format(VIEWS) },
     ]);
   });
 
-  it('shows zero fans, and leaves out an unknown count', () => {
-    const zero = hitOf({ kind: 'artist', details: { ...NO_DETAILS, fanCount: 0 } });
-
-    expect(artistFacts(zero)).toEqual([{ label: fact.fans.title, value: '0' }]);
-    expect(artistFacts(hitOf({ kind: 'artist' }))).toEqual([]);
+  it('shows zero views, and leaves out what the page does not know', () => {
+    expect(artistPageFacts({ ...artistPageOf().about, views: 0 })).toEqual([
+      { label: fact.views.title, value: '0' },
+    ]);
+    expect(artistPageFacts(artistPageOf().about)).toEqual([]);
   });
 });
 

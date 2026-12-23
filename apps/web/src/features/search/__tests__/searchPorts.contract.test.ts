@@ -7,7 +7,7 @@ import type {
 } from '@features/search';
 import { HTTP_SERVER_ERROR_STATUS } from '@shared/failure';
 import {
-  artistContentFactory,
+  artistPageResponseFactory,
   contentFetchFactory,
   deezerEnrichmentFactory,
   enrichmentFactory,
@@ -26,6 +26,7 @@ import {
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { emptyReply, jsonReply } from '@testing/scriptedFetch';
 import {
+  artistPageOf,
   creditsOf,
   fakeSearchPorts,
   hitListOf,
@@ -194,18 +195,10 @@ const CASES: readonly ContractCase[] = [
     expected: hitListOf([]),
   },
   {
-    name: 'an artist with nothing is two empty lists',
-    wire: [
-      jsonReply(
-        STATUS_OK,
-        artistContentFactory.build({
-          top_tracks: contentFetchFactory.build({ provider_name: 'unknown' }),
-          albums: contentFetchFactory.build({ provider_name: 'unknown' }),
-        }),
-      ),
-    ],
-    act: (ports) => ports.detail.artistContent(SOURCE),
-    expected: { topTracks: hitListOf([]), albums: hitListOf([]) },
+    name: 'an artist with nothing is a named page with no sections',
+    wire: [jsonReply(STATUS_OK, artistPageResponseFactory.build())],
+    act: (ports) => ports.detail.artistPage(SOURCE),
+    expected: artistPageOf(),
   },
   {
     name: 'no unreleased tracks of an artist is an empty list, not pending',
