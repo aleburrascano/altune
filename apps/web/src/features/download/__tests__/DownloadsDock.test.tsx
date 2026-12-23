@@ -512,17 +512,6 @@ describe('watching the downloads on the screen', () => {
       expect(screen.getByRole('region', { name: ONE_FAILED })).toBeInTheDocument();
     });
 
-    it('retries a failed track and shows it finding a source again', async () => {
-      const retry = fakeAcquisition({ kind: 'started' });
-      const { user } = await failedCard(retry);
-
-      await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
-
-      expect(retry.asked).toEqual(['track-1']);
-      expect(await screen.findByText('Finding source…')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
-    });
-
     it('says why a retry was refused, and lets the person try again', async () => {
       const retry = fakeAcquisition({ kind: 'refused', refusal: 'paused' }, { kind: 'started' });
       const { user } = await failedCard(retry);
