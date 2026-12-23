@@ -5,7 +5,7 @@ import type { Hit } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
 import { formatDuration } from '@shared/ui';
 
-const FAN_COUNT = new Intl.NumberFormat();
+const COUNT = new Intl.NumberFormat();
 
 export interface Fact {
   readonly label: string;
@@ -62,7 +62,10 @@ export function originalYearNote(hit: Hit, enrichment: Enrichment): string | nul
 function ratingOf(enrichment: Enrichment): string | null {
   const rating = enrichment.releaseFacts?.rating ?? null;
   if (rating === null) return null;
-  const votes = enrichment.releaseFacts?.ratingVotes ?? 0;
+  return ratingText(rating, enrichment.releaseFacts?.ratingVotes ?? 0);
+}
+
+function ratingText(rating: number, votes: number): string {
   const score = rating.toFixed(1);
   return votes > 0
     ? strings.search.rating.value.body({ rating: score, count: votes })
@@ -94,16 +97,14 @@ export function albumFacts(hit: Hit, enrichment: Enrichment): readonly Fact[] {
   ]);
 }
 
-export function artistPageFacts(_about: ArtistAbout): readonly Fact[] {
-  return [];
-}
-
-export function artistFacts(hit: Hit): readonly Fact[] {
-  const { artistType, area, fanCount, tags } = hit.details;
+export function artistPageFacts(about: ArtistAbout): readonly Fact[] {
   return compact([
-    [strings.search.fact.kind.title, artistType],
-    [strings.search.fact.area.title, area],
-    [strings.search.fact.fans.title, fanCount === null ? null : FAN_COUNT.format(fanCount)],
-    [strings.search.fact.genres.title, tags],
+    [strings.search.fact.area.title, about.area],
+    [strings.search.fact.genres.title, firstList(about.genres)],
+    [
+      strings.search.fact.rating.title,
+      about.rating === null ? null : ratingText(about.rating.value, about.rating.votes),
+    ],
+    [strings.search.fact.views.title, about.views === null ? null : COUNT.format(about.views)],
   ]);
 }

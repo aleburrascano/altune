@@ -58,13 +58,6 @@ export const searchKeys = {
     source.provider,
     source.externalId,
   ],
-  artistContent: (source: HitSource) => [
-    'search',
-    'detail',
-    'artist-content',
-    source.provider,
-    source.externalId,
-  ],
   artistPage: (source: HitSource) => [
     'search',
     'detail',
@@ -231,14 +224,6 @@ export function relatedTracksOptions(port: DetailPort, source: HitSource) {
   return queryOptions({
     queryKey: searchKeys.related(source),
     queryFn: ({ signal }) => port.relatedTracks(source, signal),
-    staleTime: DETAIL_STALE_MS,
-  });
-}
-
-export function artistContentOptions(port: DetailPort, source: HitSource) {
-  return queryOptions({
-    queryKey: searchKeys.artistContent(source),
-    queryFn: ({ signal }) => port.artistContent(source, signal),
     staleTime: DETAIL_STALE_MS,
   });
 }

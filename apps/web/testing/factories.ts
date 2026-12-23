@@ -453,11 +453,6 @@ export const searchHistoryResponseFactory = Factory.define<Schemas['SearchHistor
   () => ({ items: [], total: 0 }),
 );
 
-export const artistContentFactory = Factory.define<Schemas['ArtistContentResponseDTO']>(() => ({
-  albums: contentFetchFactory.build(),
-  top_tracks: contentFetchFactory.build(),
-}));
-
 export const artistAboutFactory = Factory.define<Schemas['ArtistAboutDTO']>(() => ({
   genres: [],
   name: 'Maple Sails',

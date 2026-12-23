@@ -1902,9 +1902,6 @@ export const strings = {
       singleReleases: {
         title: 'Singles',
       },
-      singles: {
-        title: 'Singles and EPs',
-      },
       topTracks: {
         empty: 'No top songs found.',
         title: 'Top songs',
@@ -1952,9 +1949,6 @@ export const strings = {
       },
       copyright: {
         title: 'Copyright',
-      },
-      fans: {
-        title: 'Fans',
       },
       genre: {
         title: 'Genre',

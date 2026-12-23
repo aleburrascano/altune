@@ -1,8 +1,9 @@
+import { parseArtistPage } from '@features/search/adapters/http/artistReader';
 import { getCredits, getReleaseFacts } from '@features/search/adapters/http/enrichmentHttp';
 import { libraryTracks } from '@features/search/adapters/http/libraryHttp';
 import { parseHit } from '@features/search/adapters/http/resultReader';
 import { artistUnreleased } from '@features/search/adapters/http/unreleasedHttp';
-import type { ArtistContent, HitList, ProviderOutcome } from '@features/search/core/listView';
+import type { HitList, ProviderOutcome } from '@features/search/core/listView';
 import type { ContentFailure } from '@features/search/core/providers';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import type { DetailPort, WrongAlbumReport } from '@features/search/ports/searchPorts';
@@ -13,9 +14,6 @@ import { fieldsOf, flagOrNull, listOrNone, route, textOrNull } from '@shared/api
 import { wrongAlbumPayload } from '@shared/telemetry';
 
 type Schemas = components['schemas'];
-
-const ARTIST_ALBUMS_LIMIT = 50;
-const ARTIST_TRACKS_LIMIT = 10;
 
 const FAILURE_NAMES: Readonly<Record<string, ContentFailure>> = {
   content_unserved: 'unserved',
@@ -45,14 +43,6 @@ function parseHitList(value: unknown, at: string): HitList {
     failure: failureOf(fields.code, `${at}.code`),
     partial: flagOrNull(fields.partial, `${at}.partial`) ?? false,
     provider: provider === UNKNOWN_PROVIDER ? null : provider,
-  };
-}
-
-function parseArtistContent(value: unknown): ArtistContent {
-  const fields = fieldsOf(value, 'artist-content');
-  return {
-    topTracks: parseHitList(fields.top_tracks, 'artist-content.top_tracks'),
-    albums: parseHitList(fields.albums, 'artist-content.albums'),
   };
 }
 
@@ -96,28 +86,14 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
         ),
         'related',
       ),
-    artistContent: async (source, signal) =>
-      parseArtistContent(
+    artistPage: async (source, signal) =>
+      parseArtistPage(
         await client.get(
-          route('/v1/discovery/artists/{provider}/{externalId}/content', source),
-          { albums_limit: ARTIST_ALBUMS_LIMIT, tracks_limit: ARTIST_TRACKS_LIMIT },
+          route('/v1/search/artists/{channel}', { channel: source.externalId }),
+          {},
           signal,
         ),
       ),
-    artistPage: () =>
-      Promise.resolve({
-        about: {
-          name: '',
-          imageUrl: null,
-          description: null,
-          audience: null,
-          views: null,
-          area: null,
-          genres: [],
-          rating: null,
-        },
-        sections: [],
-      }),
     artistUnreleased: (source, artistName, q, signal) =>
       artistUnreleased(client, { source, artistName, q }, signal),
     libraryTracks: (filter, signal) => libraryTracks(client, filter, signal),

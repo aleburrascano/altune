@@ -383,7 +383,11 @@
   "search.artist.topTracks.title": "Top songs",
   "search.artist.topTracks.empty": "No top songs found.",
   "search.artist.albums.empty": "No albums found.",
-  "search.artist.singles.title": "Singles and EPs",
+  "search.artist.singles.title": {
+    "text": "Singles and EPs",
+    "platforms": ["ios"],
+    "why": "The web artist page shows EPs and singles as two sections"
+  },
   "search.artist.compilations.title": "Compilations",
   "search.artist.eps.title": {
     "text": "EPs",
@@ -812,11 +816,6 @@
     "text": "Area",
     "platforms": ["web"],
     "why": "The iOS artist page does not show the area yet"
-  },
-  "search.fact.fans.title": {
-    "text": "Fans",
-    "platforms": ["web"],
-    "why": "The iOS artist page does not show the fan count yet"
   },
   "search.fact.views.title": {
     "text": "Views",

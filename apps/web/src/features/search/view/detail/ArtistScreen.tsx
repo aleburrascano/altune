@@ -1,12 +1,16 @@
+import type {
+  ArtistPage,
+  ArtistSection,
+  ArtistSectionKind,
+} from '@features/search/core/artistPage';
+import { sectionTitle, shownCount } from '@features/search/core/artistPage';
 import { hitLine } from '@features/search/core/display';
-import { artistFacts } from '@features/search/core/facts';
+import { artistPageFacts } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
-import type { ListView } from '@features/search/core/listView';
-import { groupView, listViewOf } from '@features/search/core/listView';
+import type { ItemsView, ListView } from '@features/search/core/listView';
+import { listViewOf } from '@features/search/core/listView';
 import { libraryCountText } from '@features/search/core/owned';
-import { artistContentOptions } from '@features/search/core/queries';
-import type { ReleaseGroup } from '@features/search/core/releases';
-import { releaseSections } from '@features/search/core/releases';
+import { artistPageOptions } from '@features/search/core/queries';
 import { detailPath } from '@features/search/core/routes';
 import { Bio } from '@features/search/view/detail/Bio';
 import { FactList } from '@features/search/view/detail/FactList';
@@ -18,7 +22,7 @@ import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
-import { HitListSection, ListCaptions } from '@features/search/view/hit/ListSection';
+import { HitListSection } from '@features/search/view/hit/ListSection';
 import { HitNotes } from '@features/search/view/hit/Notes';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
@@ -39,26 +43,38 @@ interface ArtistBodyProps {
   backTo: string;
 }
 
-const RELEASE_TITLES: Record<ReleaseGroup, string> = {
-  albums: strings.search.artist.releases.title,
-  singles: strings.search.artist.singles.title,
-  compilations: strings.search.artist.compilations.title,
-};
+const RELEASE_KINDS: readonly ArtistSectionKind[] = [
+  'albums',
+  'eps',
+  'singles',
+  'live',
+  'compilations',
+];
 
-interface ReleaseSectionsProps {
-  view: ListView;
+const NOTHING: ListView = { kind: 'empty', why: null };
+
+function sectionView(section: ArtistSection): ItemsView {
+  return { kind: 'items', items: section.items, partial: section.partial, provider: null };
+}
+
+interface SectionsProps {
+  page: ArtistPage;
   actions: RowActions;
   onRetry: () => void;
 }
 
-function ReleaseSections({ view, actions, onRetry }: ReleaseSectionsProps) {
-  if (view.kind !== 'items') {
+function ArtistSections({ page, actions, onRetry }: SectionsProps) {
+  const top = page.sections.filter((section) => section.kind === 'top_songs');
+  const releases = page.sections.filter((section) => RELEASE_KINDS.includes(section.kind));
+  const fans = page.sections.filter((section) => section.kind === 'fans_also_like');
+  function shown(section: ArtistSection) {
     return (
       <HitListSection
-        title={RELEASE_TITLES.albums}
-        view={view}
+        key={section.kind}
+        title={sectionTitle(section.kind)}
+        view={sectionView(section)}
         emptyText={strings.search.artist.albums.empty}
-        shape="cards"
+        shape={section.kind === 'top_songs' ? 'rows' : 'cards'}
         actions={actions}
         retryAction="artist-detail.list.retry"
         onRetry={onRetry}
@@ -67,19 +83,31 @@ function ReleaseSections({ view, actions, onRetry }: ReleaseSectionsProps) {
   }
   return (
     <>
-      {releaseSections(view.items).map((section) => (
+      {top.length === 0 ? (
         <HitListSection
-          key={section.group}
-          title={RELEASE_TITLES[section.group]}
-          view={groupView(section.items)}
-          emptyText={strings.search.artist.albums.empty}
-          shape="cards"
+          title={strings.search.artist.topTracks.title}
+          view={NOTHING}
+          emptyText={strings.search.artist.topTracks.empty}
           actions={actions}
           retryAction="artist-detail.list.retry"
           onRetry={onRetry}
         />
-      ))}
-      <ListCaptions view={view} />
+      ) : (
+        top.map(shown)
+      )}
+      {releases.length === 0 ? (
+        <HitListSection
+          title={strings.search.artist.releases.title}
+          view={NOTHING}
+          emptyText={strings.search.artist.albums.empty}
+          actions={actions}
+          retryAction="artist-detail.list.retry"
+          onRetry={onRetry}
+        />
+      ) : (
+        releases.map(shown)
+      )}
+      {fans.map(shown)}
     </>
   );
 }
@@ -87,13 +115,14 @@ function ReleaseSections({ view, actions, onRetry }: ReleaseSectionsProps) {
 function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
   const { detail } = useSearchPorts();
   const { actions, failed, notice } = useRowActions();
-  const content = useQuery(artistContentOptions(detail, source));
+  const content = useQuery(artistPageOptions(detail, source));
+  const page = content.data;
   const subject = subjectOf(source);
   useDetailSession(hit.kind, subject);
   useDetailSettled(subject, {
     kind: 'artist_content',
     status: content.status,
-    count: (content.data?.topTracks.items.length ?? 0) + (content.data?.albums.items.length ?? 0),
+    count: page === undefined ? 0 : shownCount(page),
   });
   const owned = libraryCountText(hit);
   function retry(): void {
@@ -104,11 +133,14 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
       <DetailHeader
         title={hit.title}
         line={hitLine(hit)}
-        imageUrl={hit.imageUrl}
+        imageUrl={page?.about.imageUrl ?? hit.imageUrl}
         shape="round"
         backTo={backTo}
       >
         {owned !== null && <OwnLine icon="library" tone="plain" text={owned} />}
+        {page !== undefined && page.about.audience !== null && (
+          <p className="caption">{page.about.audience}</p>
+        )}
         <HitNotes hit={hit} variant="line" />
         <SourceLinks links={hit.links} />
         <div className="detail-actions">
@@ -117,29 +149,22 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         <ActionMessages failure={null} notice={notice} />
         <FailedActionNotices failed={failed} />
       </DetailHeader>
-      <FactList facts={artistFacts(hit)} />
-      <Bio text={hit.details.bio} />
-      <HitListSection
-        title={strings.search.artist.topTracks.title}
-        view={listViewOf({
-          status: content.status,
-          list: content.data?.topTracks,
-          error: content.error,
-        })}
-        emptyText={strings.search.artist.topTracks.empty}
-        actions={actions}
-        retryAction="artist-detail.list.retry"
-        onRetry={retry}
-      />
-      <ReleaseSections
-        view={listViewOf({
-          status: content.status,
-          list: content.data?.albums,
-          error: content.error,
-        })}
-        actions={actions}
-        onRetry={retry}
-      />
+      {page === undefined ? (
+        <HitListSection
+          title={strings.search.artist.topTracks.title}
+          view={listViewOf({ status: content.status, list: undefined, error: content.error })}
+          emptyText={strings.search.artist.topTracks.empty}
+          actions={actions}
+          retryAction="artist-detail.list.retry"
+          onRetry={retry}
+        />
+      ) : (
+        <>
+          <FactList facts={artistPageFacts(page.about)} />
+          <Bio text={page.about.description} />
+          <ArtistSections page={page} actions={actions} onRetry={retry} />
+        </>
+      )}
       <ArtistUnreleased source={source} artistName={hit.title} artistPath={detailPath(hit)} />
       <LibraryTracksSection by="artist" identityKey={hit.identityKey} />
     </div>

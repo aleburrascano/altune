@@ -1,4 +1,5 @@
 import type { Hit } from '@features/search/core/hit';
+import { strings } from '@generated/strings';
 
 export type ArtistSectionKind =
   | 'top_songs'
@@ -48,4 +49,23 @@ export interface ArtistPage {
 
 export function shownCount(page: ArtistPage): number {
   return page.sections.reduce((count, section) => count + section.items.length, 0);
+}
+
+export function sectionTitle(kind: ArtistSectionKind): string {
+  switch (kind) {
+    case 'top_songs':
+      return strings.search.artist.topTracks.title;
+    case 'albums':
+      return strings.search.artist.releases.title;
+    case 'eps':
+      return strings.search.artist.eps.title;
+    case 'singles':
+      return strings.search.artist.singleReleases.title;
+    case 'live':
+      return strings.search.artist.live.title;
+    case 'compilations':
+      return strings.search.artist.compilations.title;
+    case 'fans_also_like':
+      return strings.search.artist.similar.title;
+  }
 }

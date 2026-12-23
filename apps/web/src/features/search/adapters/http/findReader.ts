@@ -20,7 +20,7 @@ function parseArtist(value: unknown, at: string): string {
   return textOf(value, at);
 }
 
-function parseFoundItem(value: unknown, at: string): Hit {
+export function parseFoundItem(value: unknown, at: string): Hit {
   const fields = fieldsOf(value, at);
   const artists = listOrNone(fields.artists, `${at}.artists`, parseArtist);
   const sources = listOrNone(fields.sources, `${at}.sources`, parseSource);

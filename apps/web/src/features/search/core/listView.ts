@@ -15,11 +15,6 @@ export interface HitList {
   readonly provider: string | null;
 }
 
-export interface ArtistContent {
-  readonly topTracks: HitList;
-  readonly albums: HitList;
-}
-
 export interface ItemsView {
   readonly kind: 'items';
   readonly items: readonly Hit[];

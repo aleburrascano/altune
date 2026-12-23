@@ -2,7 +2,7 @@ import { portsResolving, renderDetail } from '@features/search/__tests__/detailH
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { expectAccessible } from '@testing/axe';
-import { creditsOf, hitListOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
+import { artistPageOf, creditsOf, hitListOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +11,7 @@ const ARTIST_PATH = '/artist/deezer/300?q=ada+artist';
 const TRACK_PATH = '/track/deezer/100?q=first+light';
 const VOTES = 120;
 const RATING = 4.25;
-const FANS = 5300;
+const VIEWS = 5300;
 const DISC_TWO = 2;
 const ORIGINAL_YEAR = 2019;
 const VOTE_WORD = /vote/;
@@ -42,13 +42,27 @@ const ARTIST: Hit = hitOf({
   details: {
     ...NO_DETAILS,
     disambiguation: 'the band from Leeds',
-    artistType: 'Group',
-    area: 'Leeds',
-    fanCount: FANS,
-    tags: 'rock, indie',
-    bio: 'Formed in a garage.\nStill touring.',
   },
 });
+
+function aboutPage(description: string) {
+  return {
+    detail: {
+      artistPage: () =>
+        Promise.resolve(
+          artistPageOf({
+            about: {
+              ...artistPageOf().about,
+              description,
+              area: 'Leeds',
+              genres: ['rock', 'indie'],
+              views: VIEWS,
+            },
+          }),
+        ),
+    },
+  };
+}
 
 function onDisc(title: string, disc: number): Hit {
   return hitOf({
@@ -301,17 +315,19 @@ describe('the album page shows what the server sent about the album', () => {
 
 describe('the artist page shows what the server sent about the artist', () => {
   it('a11y: the artist page with its details has no axe violations', async () => {
-    renderDetail(ARTIST_PATH, portsResolving(ARTIST));
+    renderDetail(ARTIST_PATH, portsResolving(ARTIST, aboutPage('Formed in a garage.')));
     await screen.findByText('Formed in a garage.', { exact: false });
 
     await expectAccessible();
   });
 
-  it('shows the kind, the area, the fans, the genre tags and the biography', async () => {
-    renderDetail(ARTIST_PATH, portsResolving(ARTIST));
+  it('shows the area, the genres, the views and the About text of the artist page', async () => {
+    renderDetail(
+      ARTIST_PATH,
+      portsResolving(ARTIST, aboutPage('Formed in a garage.\nStill touring.')),
+    );
 
-    expect(await screen.findByText('Group')).toBeVisible();
-    expect(screen.getByText('Leeds')).toBeVisible();
+    expect(await screen.findByText('Leeds')).toBeVisible();
     expect(screen.getByText('5,300')).toBeVisible();
     expect(screen.getByText('rock, indie')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'About' })).toBeVisible();
@@ -328,12 +344,11 @@ describe('the artist page shows what the server sent about the artist', () => {
     ).toBe(true);
   });
 
-  it('renders the biography as text, never as markup', async () => {
-    const hostile: Hit = {
-      ...ARTIST,
-      details: { ...ARTIST.details, bio: '<img src=x onerror=alert(1)> loud' },
-    };
-    renderDetail(ARTIST_PATH, portsResolving(hostile));
+  it('renders the About text as text, never as markup', async () => {
+    renderDetail(
+      ARTIST_PATH,
+      portsResolving(ARTIST, aboutPage('<img src=x onerror=alert(1)> loud')),
+    );
 
     expect(await screen.findByText('<img src=x onerror=alert(1)> loud')).toBeVisible();
   });
@@ -352,7 +367,7 @@ describe('the artist page shows what the server sent about the artist', () => {
 
     await screen.findByRole('heading', { name: 'Ada Artist' });
     expect(screen.queryByRole('heading', { name: 'About' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Fans')).not.toBeInTheDocument();
+    expect(screen.queryByText('Views')).not.toBeInTheDocument();
   });
 
   it('opens the artist in its source', async () => {

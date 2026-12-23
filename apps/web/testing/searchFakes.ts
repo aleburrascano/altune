@@ -227,7 +227,6 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
     detail: {
       albumTracks: () => Promise.resolve(hitListOf([])),
       relatedTracks: () => Promise.resolve(hitListOf([])),
-      artistContent: () => Promise.resolve({ topTracks: hitListOf([]), albums: hitListOf([]) }),
       artistPage: () => Promise.resolve(artistPageOf()),
       artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),

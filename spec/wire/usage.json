@@ -301,11 +301,17 @@
   "ExtrasDTO.area": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
     }
   },
   "ExtrasDTO.artist_type": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
     }
   },
   "ExtrasDTO.artwork_path": {
@@ -314,6 +320,9 @@
   "ExtrasDTO.bio": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
     }
   },
   "ExtrasDTO.collapsed_artists": {
@@ -360,6 +369,9 @@
   "ExtrasDTO.nb_fan": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
     }
   },
   "ExtrasDTO.playback_count": {
@@ -374,6 +386,11 @@
   "ExtrasDTO.record_label": {
     "pending": {
       "ios": "#4436"
+    }
+  },
+  "ExtrasDTO.record_type": {
+    "absent": {
+      "web": "the server sorts an artist's releases into sections, so the web no longer groups them by record type"
     }
   },
   "ExtrasDTO.release_date": {
@@ -679,9 +696,6 @@
   "TrackAddedToPlaylist.correlation_id": {
     "retire": "#4439"
   },
-  "TrackDeleted.correlation_id": {
-    "retire": "#4439"
-  },
   "TrackDTO.failure_message": {
     "absent": {
       "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
@@ -724,16 +738,13 @@
       "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
     }
   },
+  "TrackDeleted.correlation_id": {
+    "retire": "#4439"
+  },
   "TrackRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
   "TrackReplaceFailed.correlation_id": {
-    "retire": "#4439"
-  },
-  "TracksAddedToPlaylist.correlation_id": {
-    "retire": "#4439"
-  },
-  "TracksRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
   "TrackStatusResponse.id": {
@@ -741,6 +752,12 @@
       "ios": "#4455",
       "web": "#4455"
     }
+  },
+  "TracksAddedToPlaylist.correlation_id": {
+    "retire": "#4439"
+  },
+  "TracksRemovedFromPlaylist.correlation_id": {
+    "retire": "#4439"
   },
   "UnreleasedArtistDTO.external_id": {
     "pending": {

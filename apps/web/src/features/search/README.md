@@ -19,7 +19,7 @@ The playlist sheet, the player behind `PlaybackPort` and the featuring page that
 
 ## Addresses
 
-The query lives in the address (`searchPath(query)` from `@shared/routes`, `/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>[&sid=<search id>]`: the page finds its result again with one search of that `q`, of that kind, and picks the result whose source matches the ids in the path. A link from a result carries the search it came from as `sid`, so the page can send it with `library_add` and `wrong_album`.
+The query lives in the address (`searchPath(query)` from `@shared/routes`, `/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>[&sid=<search id>]`: the page finds its result again with one search of that `q`, of that kind, and picks the result whose source matches the ids in the path. A link from a result carries the search it came from as `sid`, so the page can send it with `library_add` and `wrong_album`. An artist page of `/artist/youtube/:externalId` asks `/v1/search/artists/{channel}` with that id as the channel, and shows the sections the server sent, in its order.
 
 ## Words in the code
 
