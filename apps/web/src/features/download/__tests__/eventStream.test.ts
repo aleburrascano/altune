@@ -174,6 +174,26 @@ describe('startEventStream', () => {
     expect(harness.frames.map((seen) => seen.id)).toEqual(['b']);
   });
 
+  it.each([
+    [
+      'the id and the song',
+      acquisitionStartedFrameFactory.build({ id: 'evt-7' }),
+      '[download] handling the track_acquisition_started frame evt-7 of track track-1 failed',
+    ],
+    [
+      'what it has, when the frame has no id and no song',
+      { event: 'resync', data: {} },
+      '[download] handling the resync frame failed',
+    ],
+  ])('names in the log %s of a frame that could not be handled', async (_what, frame, words) => {
+    const harness = start({ kind: 'live' });
+    harness.onFrameFails.fail = true;
+
+    await pushed(harness, 0, sseText(frame));
+
+    expect(harness.warnings).toEqual([words]);
+  });
+
   it('says in the log which connection attempt went quiet', async () => {
     const harness = start({ kind: 'live' }, { kind: 'live' });
     await flushPromises();

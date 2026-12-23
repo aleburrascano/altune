@@ -1,5 +1,6 @@
 import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
 import { parseChunk } from '@features/download/core/frames';
+import { frameName } from '@features/download/core/signals';
 import type { StreamState } from '@features/download/core/stream';
 import { reconnectDelayMs } from '@features/download/core/stream';
 import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
@@ -44,7 +45,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     try {
       deps.onFrame(block.frame);
     } catch (error) {
-      deps.log.warn(`[download] handling the ${block.frame.event} frame failed`, error);
+      deps.log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
     }
   }
 

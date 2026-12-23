@@ -76,13 +76,23 @@ function progressSignal(frame: ServerFrame, trackId: string): Signal {
   };
 }
 
+function trackIdOf(frame: ServerFrame): string | null {
+  return textOf(frame.data.track_id);
+}
+
+export function frameName(frame: ServerFrame): string {
+  const trackId = trackIdOf(frame);
+  const id = frame.id === '' ? '' : ` ${frame.id}`;
+  return `${frame.event} frame${id}${trackId === null ? '' : ` of track ${trackId}`}`;
+}
+
 export function saysEventsWereLost(frame: ServerFrame): boolean {
   return frame.event === RESYNC;
 }
 
 export function signalOf(frame: ServerFrame): Signal {
   if (LIBRARY_EVENTS.includes(frame.event)) return LIBRARY_ONLY;
-  const trackId = textOf(frame.data.track_id);
+  const trackId = trackIdOf(frame);
   if (trackId !== null) return acquisitionSignal(frame, trackId);
   return ACQUISITION_EVENTS.includes(frame.event) ? IGNORED : UNKNOWN;
 }
