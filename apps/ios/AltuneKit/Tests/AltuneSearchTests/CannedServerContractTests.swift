@@ -257,8 +257,8 @@ struct CannedSceneTests {
 
     @Test("the canned unreleased song Lost Tape lists its 3 versions")
     func versions() async throws {
-        let songs = try await ScreenFixtures.servers().search.unreleased(
-            matching: ScreenFixtures.query)
+        let query = try #require(SearchQuery.query(ScreenFixtures.query))
+        let songs = try await ScreenFixtures.servers().search.unreleased(matching: query)
         let row = UnreleasedRowValue(try #require(songs.first { $0.title == "Lost Tape" }))
 
         #expect(row.versionsText == Strings.Search.Versions.count(count: 3))
