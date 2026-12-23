@@ -1393,6 +1393,11 @@ kbd {
   padding: 0 var(--spacing-xs) 0 var(--spacing-md);
 }
 
+.rail-group > .notice {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .rail-scroll {
   display: grid;
   align-content: start;
