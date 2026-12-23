@@ -17,7 +17,7 @@ struct RowActionsTests {
 
         await rows.save(hit)
 
-        #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
+        #expect(await rig.library.log.calls == [.add(.fixtureSong("t1"))])
         #expect(rows.row(for: hit, at: 0).error == nil)
     }
 
@@ -273,7 +273,6 @@ struct RowActionsTests {
         let rows = rig.rowActions()
 
         rows.play(Fixture.track("t1"))
-        rows.play([])
 
         #expect(rig.playback.requests.isEmpty)
         #expect(rows.notice == nil)

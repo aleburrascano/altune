@@ -129,7 +129,7 @@ struct UnreleasedReadOrderTests {
         await ended { await model.load() }
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a")])))
         await ended { await model.retry() }
-        let target = UnreleasedRowValue(leak("a")).saveHit
+        let target = try #require(model.view.rows.first?.saveHit)
 
         await ended { await model.actions.save(target) }
 

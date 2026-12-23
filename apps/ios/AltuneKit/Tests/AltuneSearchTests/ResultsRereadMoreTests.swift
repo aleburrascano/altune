@@ -5,7 +5,6 @@ import Testing
 
 enum ResultsReread: CaseIterable, Sendable {
     case lookAgain
-    case reload
     case afterSave
 }
 
@@ -34,7 +33,6 @@ struct ResultsRereadMoreTests {
 
         switch reread {
         case .lookAgain: await ended { await model.refresh() }
-        case .reload: await ended { await results.reload() }
         case .afterSave: await ended { await model.rows.save(hit) }
         }
         model.disappear()

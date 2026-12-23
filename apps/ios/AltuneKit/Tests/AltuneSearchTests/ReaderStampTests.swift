@@ -141,7 +141,7 @@ struct ReaderStampTests {
         let list = UnreleasedList(items: [song], isPending: false)
         await rig.detail.set(unreleased: .success(list))
         await ended { await model.load() }
-        let target = UnreleasedRowValue(song).saveHit
+        let target = try #require(model.view.rows.first?.saveHit)
         let gate = Gate()
         await rig.detail.onUnreleasedAsked { _ in .success(list) }
         await rig.detail.holdUnreleased(matching: "", behind: gate)

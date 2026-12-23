@@ -187,7 +187,7 @@ public final class RowActions {
         play(PlayRequest.hit(hit, from: list.originID()))
     }
 
-    public func play(_ tracks: [PlayTrack]) {
+    func play(_ tracks: [PlayTrack]) {
         play(PlayRequest.tracks(tracks, from: list.originID()))
     }
 
