@@ -135,7 +135,7 @@ describe('watching the downloads on the screen', () => {
   describe('saving a song and following its download to the end', () => {
     const REASON = 'storage_failed: disk full';
 
-    it('shows the progress, why it failed, the retry and the finish, and reports the save, the retry and both ends', async () => {
+    it('shows the progress, why it failed, the retry and the finish, and reports the retry and both ends', async () => {
       const stream = serverStream();
       const failed = trackStatusFactory.build({
         acquisition_status: 'failed',
@@ -251,7 +251,7 @@ describe('watching the downloads on the screen', () => {
       expect(within(card).getByText('Downloading…')).toBeInTheDocument();
     });
 
-    it('says each step in a polite live region', async () => {
+    it('says its step as it changes in a polite live region', async () => {
       const { receive } = setup();
 
       await receive(acquisitionStartedFrameFactory.build());
