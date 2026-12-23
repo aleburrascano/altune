@@ -4,20 +4,6 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
-private actor Counter {
-    private var made = 0
-
-    func next() -> Int {
-        made += 1
-        return made
-    }
-}
-
-private func favorite(_ title: String) -> FavoriteEntry {
-    FakeFavoritesServer.entry(
-        FavoriteRef(kind: .other, title: title) { $0.section = .track })
-}
-
 private func isList(_ call: FakeFavoritesServer.Call) -> Bool {
     call == .list
 }
@@ -29,16 +15,12 @@ private func isList(_ call: FakeFavoritesServer.Call) -> Bool {
 struct ReadSweepTests {
     let rig = Rig()
 
-    private func target(_ hit: Hit) throws -> DetailTarget {
-        try #require(DetailTarget(hit: hit))
-    }
-
     @Test(
         "a pull's favourites read that lands after a remove's read does not bring the removed one back"
     )
     func favoritesReadInOrder() async throws {
-        let first = favorite("A")
-        let second = favorite("B")
+        let first = FavoriteFixtures.entry("A", .track)
+        let second = FavoriteFixtures.entry("B", .track)
         await rig.favorites.holding([first, second])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
@@ -61,7 +43,7 @@ struct ReadSweepTests {
         let track = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([track]) }
         await rig.detail.set(releaseYear: .failure(.cancelled))
-        let model = rig.feature.makeTrackDetail(try target(track))
+        let model = rig.feature.makeTrackDetail(try Rig.target(track))
         await model.load()
         model.stopPolling()
         await rig.detail.set(releaseYear: .success(1999))
@@ -92,18 +74,12 @@ struct ReadSweepTests {
         let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(
             2,
-            matching: {
-                if case .search = $0 { return true }
-                return false
-            })
+            matching: { $0.isSearch })
         let saving = Task { await model.rows.save(track) }
         try await rig.library.log.waitForCalls(1)
         try await rig.search.log.waitForCalls(
             3,
-            matching: {
-                if case .unreleased = $0 { return true }
-                return false
-            })
+            matching: { $0.isUnreleased })
         pulling.cancel()
         await pulling.finished()
         await saving.finished()
@@ -117,7 +93,7 @@ struct ReadSweepTests {
         let track = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([track]) }
         await rig.detail.set(related: .failure(.refused(.server)))
-        let model = rig.feature.makeTrackDetail(try target(track))
+        let model = rig.feature.makeTrackDetail(try Rig.target(track))
         await model.load()
         model.stopPolling()
         await rig.detail.set(related: .failure(.cancelled))

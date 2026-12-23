@@ -5,12 +5,6 @@ import Testing
 
 @Suite("Listed favourites keep their key, kind, source and web picture", .timeLimit(.minutes(1)))
 struct FavoriteWireTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
 
     @Test("favourites are listed, and an entry with no key is left out")
     func favouritesList() async throws {
@@ -23,7 +17,7 @@ struct FavoriteWireTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
 
-        let list = try await servers(transport).collection.favorites.list()
+        let list = try await Rig.liveServers(transport).collection.favorites.list()
 
         #expect(
             list
@@ -54,7 +48,7 @@ struct FavoriteWireTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("provider", "itunes", with: "zzz", in: body))
 
-        let list = try await servers(transport).collection.favorites.list()
+        let list = try await Rig.liveServers(transport).collection.favorites.list()
 
         #expect(
             list
@@ -86,7 +80,7 @@ struct FavoriteWireTests {
                     kind: .album, key: "k2", title: "B", provider: .deezer, externalID: "42"),
             ]))
 
-        let list = try await servers(transport).collection.favorites.list()
+        let list = try await Rig.liveServers(transport).collection.favorites.list()
 
         #expect(
             list
@@ -113,7 +107,7 @@ struct FavoriteWireTests {
                 WireBody.favorite(kind: .album, key: "k", title: "A", imageURL: link.text)
             ]))
 
-        let list = try await servers(transport).collection.favorites.list()
+        let list = try await Rig.liveServers(transport).collection.favorites.list()
 
         let picture = link.isWebLink ? URL(string: link.text) : nil
         #expect(
@@ -134,7 +128,7 @@ struct FavoriteWireTests {
                 WireBody.favorite(key: "fav-2", title: "Other", subtitle: "Daft Punk"),
             ]))
 
-        let list = try await servers(transport).collection.favorites.list()
+        let list = try await Rig.liveServers(transport).collection.favorites.list()
 
         #expect(
             list

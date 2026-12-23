@@ -40,10 +40,7 @@ struct HeartAnswerTests {
         let adding = Task { await rows.toggleFavorite(hit) }
         try await rig.favorites.log.waitForCalls(
             1,
-            matching: { call in
-                guard case .add = call else { return false }
-                return true
-            })
+            matching: { $0.isAdd })
         await rows.loadFavorites()
         let during = rows.row(for: hit, at: 0).favorite.isOn
         await gate.open()

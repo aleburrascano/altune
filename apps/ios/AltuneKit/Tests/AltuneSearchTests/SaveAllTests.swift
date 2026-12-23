@@ -75,10 +75,7 @@ struct AlbumSaverTests {
     }
 
     private func albumCalls() async -> Int {
-        await rig.detail.log.calls.filter {
-            if case .albumTracks = $0 { return true }
-            return false
-        }.count
+        await rig.detail.log.calls.filter(\.isAlbumTracks).count
     }
 
     @Test("save all saves the tracks that are not owned, four at a time, and says how many")

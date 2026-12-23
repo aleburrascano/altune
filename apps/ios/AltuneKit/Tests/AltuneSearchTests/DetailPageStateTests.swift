@@ -6,16 +6,8 @@ import Testing
 
 @MainActor
 @Suite("A detail page keeps what it showed while it loads again", .timeLimit(.minutes(1)))
-struct DetailPageStateTests {
+struct DetailPageStateTests: SearchModelSuite {
     let rig = Rig()
-
-    private func target(_ hit: Hit) throws -> DetailTarget {
-        try #require(DetailTarget(hit: hit))
-    }
-
-    private func answer(with hits: [Hit]) async {
-        await rig.search.onSearch { _ in Fixture.page(hits) }
-    }
 
     @Test("an album or artist page that could not be found is found and loaded on retry")
     func albumAndArtistRetryLoad() async throws {
@@ -26,8 +18,8 @@ struct DetailPageStateTests {
         await rig.detail.set(albumTracks: .success(HitList(items: [track])))
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak])))
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
-        let albumPage = rig.feature.makeAlbumDetail(try target(album))
-        let artistPage = rig.feature.makeArtistDetail(try target(artist))
+        let albumPage = rig.feature.makeAlbumDetail(try Rig.target(album))
+        let artistPage = rig.feature.makeArtistDetail(try Rig.target(artist))
         await albumPage.load()
         await artistPage.load()
 
@@ -52,7 +44,7 @@ struct DetailPageStateTests {
             await gate.pass()
             return Fixture.page([wanted])
         }
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         let loading = Task { await model.load() }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
@@ -73,7 +65,7 @@ struct DetailPageStateTests {
             await gate.pass()
             return Fixture.page([album])
         }
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         let loading = Task { await model.load() }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
@@ -101,7 +93,7 @@ struct DetailPageStateTests {
         let album = Fixture.album("a1")
         await answer(with: [album])
         await rig.detail.set(albumTracks: reply)
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         await model.load()
 
@@ -115,7 +107,7 @@ struct DetailPageStateTests {
         await answer(with: [artist])
         let leaks = (0..<21).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
         await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks)))
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
 
         await model.load()
 
@@ -128,7 +120,7 @@ struct DetailPageStateTests {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
         await rig.detail.set(unreleased: .success(.unserved))
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
 
         await model.load()
 
@@ -140,7 +132,7 @@ struct DetailPageStateTests {
     func refreshThatLosesTheHitKeepsIt() async throws {
         let wanted = Fixture.track("t1")
         await answer(with: [wanted])
-        let model = rig.feature.makeTrackDetail(try target(wanted))
+        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
         await model.load()
         await answer(with: [Fixture.track("t2")])
 
@@ -157,7 +149,7 @@ extension DetailPageStateTests {
         let tracks = [Fixture.track("t1")]
         await answer(with: [album])
         await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         await rig.detail.set(albumTracks: .failure(.timedOut))
 

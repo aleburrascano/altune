@@ -90,12 +90,7 @@ struct SaveRefreshTests {
     @Test("an unreleased list that cannot be read again is reported as its own work")
     func unreleasedRefreshReported() async throws {
         let seen = Seen()
-        let feature = SearchFeature(
-            servers: SearchServers(
-                catalog: CatalogServers(search: rig.search, detail: rig.detail),
-                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
-            device: SearchDevice(playback: rig.playback, clock: rig.clock),
-            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
+        let feature = rig.feature(signals: seen.signals)
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
         await rig.search.onUnreleased { _ in [] }
         let model = feature.makeSearchModel()

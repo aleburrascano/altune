@@ -9,11 +9,6 @@ import Testing
 struct WaitingReadBoundTests {
     let rig = Rig()
 
-    private let isUnreleased: @Sendable (FakeSearchServer.Call) -> Bool = {
-        if case .unreleased = $0 { return true }
-        return false
-    }
-
     @Test("many reloads while a read is held send exactly one more read, and every reload ends")
     func manyReloadsSendOneRead() async throws {
         let entry = HistoryEntry(query: "daft")
@@ -142,10 +137,10 @@ struct WaitingReadBoundTests {
             await gate.pass()
             return Fixture.page([first], hasMore: true)
         }
-        let unreleasedBefore = await rig.search.log.count(matching: isUnreleased)
+        let unreleasedBefore = await rig.search.log.count(matching: { $0.isUnreleased })
         let pulling = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
-        try await rig.search.log.waitForCalls(unreleasedBefore + 1, matching: isUnreleased)
+        try await rig.search.log.waitForCalls(unreleasedBefore + 1, matching: { $0.isUnreleased })
         await rig.search.onSearch {
             $0.offset == 0
                 ? Fixture.page([firstSaved], hasMore: true)
@@ -153,9 +148,9 @@ struct WaitingReadBoundTests {
         }
 
         let savingFirst = Task { await model.rows.save(first) }
-        try await rig.search.log.waitForCalls(unreleasedBefore + 2, matching: isUnreleased)
+        try await rig.search.log.waitForCalls(unreleasedBefore + 2, matching: { $0.isUnreleased })
         let savingSecond = Task { await model.rows.save(second) }
-        try await rig.search.log.waitForCalls(unreleasedBefore + 3, matching: isUnreleased)
+        try await rig.search.log.waitForCalls(unreleasedBefore + 3, matching: { $0.isUnreleased })
         await gate.open()
         await ended(pulling)
         await ended(savingFirst)

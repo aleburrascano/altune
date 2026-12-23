@@ -10,10 +10,6 @@ private let failed = "Couldn't refresh. The server had a problem. Pull down to t
 struct RefreshMessageTests {
     let rig = Rig()
 
-    private func target(_ hit: Hit) throws -> DetailTarget {
-        try #require(DetailTarget(hit: hit))
-    }
-
     @Test("a results pull whose unreleased read fails says so")
     func resultsUnreleasedFailure() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
@@ -32,7 +28,7 @@ struct RefreshMessageTests {
     func cancelledKeepsTheMessage() async throws {
         let track = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([track]) }
-        let model = rig.feature.makeTrackDetail(try target(track))
+        let model = rig.feature.makeTrackDetail(try Rig.target(track))
         await model.load()
         await rig.detail.set(related: .failure(.refused(.server)))
         await model.refresh()
@@ -48,7 +44,7 @@ struct RefreshMessageTests {
     func failureOverCancelled() async throws {
         let artist = Fixture.artist("r1")
         await rig.search.onSearch { _ in Fixture.page([artist]) }
-        let model = rig.feature.makeArtistDetail(try target(artist))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
         await model.load()
         await rig.search.onSearch { _ in .failure(.cancelled) }
         await rig.detail.set(content: .failure(.refused(.server)))

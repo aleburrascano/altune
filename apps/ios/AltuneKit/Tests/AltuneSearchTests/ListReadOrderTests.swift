@@ -2,41 +2,12 @@ import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
 import AltuneTestSupport
-import Observation
 import Testing
-
-private actor Counter {
-    private var made = 0
-
-    func next() -> Int {
-        made += 1
-        return made
-    }
-}
-
-@MainActor
-@Observable
-private final class Done {
-    var isSet = false
-}
-
-private func isUnreleased(_ call: FakeDetailServer.Call) -> Bool {
-    if case .artistUnreleased = call { return true }
-    return false
-}
-
-private func leak(_ id: String) -> UnreleasedHit {
-    UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)")
-}
 
 @MainActor
 @Suite("Reads of one list land in the order they were asked", .timeLimit(.minutes(1)))
 struct ListReadOrderTests {
     let rig = Rig()
-
-    private func target(_ hit: Hit) throws -> DetailTarget {
-        try #require(DetailTarget(hit: hit))
-    }
 
     @Test("favourites reads waiting behind a held read are sent one at a time")
     func favouritesReadsOneAtATime() async throws {
@@ -68,7 +39,7 @@ struct ListReadOrderTests {
         let tracks = [Fixture.track("t1"), Fixture.track("t2")]
         await rig.search.onSearch { _ in Fixture.page([album]) }
         await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
-        let model = rig.feature.makeAlbumDetail(try target(album))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         model.stopPolling()
         let gate = Gate()
@@ -96,7 +67,7 @@ struct ListReadOrderTests {
             signals: SearchSignals {
                 $0.trackCreated = { _, _ in created.isSet = true }
             })
-        let model = feature.makeTrackDetail(try target(track))
+        let model = feature.makeTrackDetail(try Rig.target(track))
         await model.load()
         model.stopPolling()
         let gate = Gate()
@@ -112,10 +83,7 @@ struct ListReadOrderTests {
         let pulling = Task { _ = await model.refresh() }
         try await rig.search.log.waitForCalls(
             2,
-            matching: {
-                if case .search = $0 { return true }
-                return false
-            })
+            matching: { $0.isSearch })
         let saving = Task { await model.rows.save(track) }
         try await eventually { created.isSet }
         await gate.open()
@@ -159,9 +127,9 @@ struct ListReadOrderTests {
         let artist = Fixture.artist("r1")
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         await rig.detail.onUnreleased { query in
-            .success(UnreleasedList(items: [leak(query.isEmpty ? "all" : "match")]))
+            .success(UnreleasedList(items: [Fixture.leak(query.isEmpty ? "all" : "match")]))
         }
-        let model = rig.feature.makeUnreleasedList(try target(artist))
+        let model = rig.feature.makeUnreleasedList(try Rig.target(artist))
         await model.load()
 
         model.edit("x")
@@ -172,7 +140,7 @@ struct ListReadOrderTests {
         model.stop()
 
         #expect(
-            await rig.detail.log.calls.filter(isUnreleased)
+            await rig.detail.log.calls.filter(\.isArtistUnreleased)
                 == [
                     .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: ""),
                     .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "x"),

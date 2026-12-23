@@ -13,7 +13,7 @@ struct LibraryTrackPageTests {
         ] as [(shown: Int?, limit: Int)]
     )
     func rereadSize(shown: Int?, limit: Int) {
-        let page = shown.map { LibraryTrackPage(items: Self.tracks($0), total: 5000) }
+        let page = shown.map { LibraryTrackPage(items: Fixture.libraryTracks($0), total: 5000) }
 
         #expect(LibraryPageRequest.rereading(page) == LibraryPageRequest(offset: 0, limit: limit))
     }
@@ -23,7 +23,7 @@ struct LibraryTrackPageTests {
         arguments: [(1900, 100), (1901, 99), (1999, 1), (2000, nil)] as [(shown: Int, limit: Int?)]
     )
     func nextPageNearTheBound(shown: Int, limit: Int?) {
-        let page = LibraryTrackPage(items: Self.tracks(shown), total: 5000)
+        let page = LibraryTrackPage(items: Fixture.libraryTracks(shown), total: 5000)
 
         #expect(page.nextPage == limit.map { LibraryPageRequest(offset: shown, limit: $0) })
     }
@@ -36,7 +36,7 @@ struct LibraryTrackPageTests {
         var random = Seeded(seed: UInt64(seed))
         let total = Int.random(in: 0...5000, using: &random)
         let shown = Int.random(in: 0...min(total, 2000), using: &random)
-        var page = LibraryTrackPage(items: Self.tracks(shown), total: total)
+        var page = LibraryTrackPage(items: Fixture.libraryTracks(shown), total: total)
 
         let reread = LibraryPageRequest.rereading(page)
         var pagesRead = 0
@@ -49,7 +49,8 @@ struct LibraryTrackPageTests {
             let count = max(0, min(next.limit, total - next.offset))
             page = page.adding(
                 LibraryTrackPage(
-                    items: Array(Self.tracks(next.offset + count)[next.offset...]), total: total))
+                    items: Array(Fixture.libraryTracks(next.offset + count)[next.offset...]),
+                    total: total))
         }
 
         let shownCount = page.items.count
@@ -68,9 +69,9 @@ struct LibraryTrackPageTests {
         ]
     )
     func nextPageTotalWins(_ totals: NextTotal) {
-        let first = LibraryTrackPage(items: Self.tracks(100), total: totals.first)
+        let first = LibraryTrackPage(items: Fixture.libraryTracks(100), total: totals.first)
         let second = LibraryTrackPage(
-            items: Array(Self.tracks(200)[100...]), total: totals.next)
+            items: Array(Fixture.libraryTracks(200)[100...]), total: totals.next)
 
         let page = first.adding(second)
         let shownCount = page.items.count
@@ -85,15 +86,6 @@ struct LibraryTrackPageTests {
     }
 
     private static let mostPagesToTheCap = 21
-
-    private static func tracks(_ count: Int) -> [LibraryTrack] {
-        (0..<count).map {
-            LibraryTrack(id: "u\($0)", title: "Song") {
-                $0.artist = "Daft Punk"
-                $0.status = .ready
-            }
-        }
-    }
 }
 
 struct NextTotal: Sendable, CustomTestStringConvertible {

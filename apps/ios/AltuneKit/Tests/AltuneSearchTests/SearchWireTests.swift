@@ -7,16 +7,6 @@ import Testing
     "A search page keeps the server's sections and order, and empty text is no text",
     .timeLimit(.minutes(1)))
 struct SearchWireTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
-
-    private func firstPage(_ transport: StubTransport) async throws -> SearchPage {
-        try await servers(transport).catalog.search.search(SearchRequest(query: "daft", limit: 20))
-    }
 
     @Test("the server's sections, top result and order are kept as sent")
     func sections() async throws {
@@ -31,7 +21,7 @@ struct SearchWireTests {
                 ],
                 top: WireBody.hit(kind: .album, id: "3")))
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         let album = MappedHit.plain(.album, id: "3")
         let songs = [MappedHit.plain(id: "1"), MappedHit.plain(id: "2")]
@@ -52,7 +42,7 @@ struct SearchWireTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         #expect(page.sections.map(\.kind) == [.other])
     }
@@ -65,7 +55,7 @@ struct SearchWireTests {
         wire.results[0].subtitle = ""
         let transport = StubTransport(wire: wire)
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         #expect(
             page
@@ -92,7 +82,7 @@ struct SearchWireTests {
         wire.originalQuery = "daft punk"
         let transport = StubTransport(wire: wire)
 
-        let page = try await firstPage(transport)
+        let page = try await Rig.readFirstPage(transport)
 
         #expect(
             page
@@ -105,7 +95,7 @@ struct SearchWireTests {
 
     @Test("an empty search id from the server is no search id")
     func emptySearchID() async throws {
-        let page = try await firstPage(StubTransport(wire: WireBody.page([], searchID: "")))
+        let page = try await Rig.readFirstPage(StubTransport(wire: WireBody.page([], searchID: "")))
 
         #expect(page.searchID == nil)
     }
@@ -120,7 +110,7 @@ struct SearchWireTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("kind", "album", with: "event", in: body))
 
-        let found = try await servers(transport).catalog.search.suggest("daf")
+        let found = try await Rig.liveServers(transport).catalog.search.suggest("daf")
 
         #expect(found.map(\.kind) == [.artist, .query])
     }

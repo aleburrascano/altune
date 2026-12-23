@@ -5,23 +5,6 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-private final class Answers: @unchecked Sendable {
-    private let lock = NSLock()
-    private var answers: [Result<UnreleasedList, RequestFailure>]
-
-    init(_ answers: [Result<UnreleasedList, RequestFailure>]) {
-        self.answers = answers
-    }
-
-    func next() -> Result<UnreleasedList, RequestFailure> {
-        lock.withLock { answers.count > 1 ? answers.removeFirst() : answers[0] }
-    }
-}
-
-private func leak(_ id: String) -> UnreleasedHit {
-    UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)")
-}
-
 @MainActor
 @Suite(
     "An artist's unreleased list shows the answer to the newest read", .timeLimit(.minutes(1)))
@@ -29,10 +12,7 @@ struct UnreleasedReadOrderTests {
     let rig = Rig()
 
     private func unreleasedCalls() async -> Int {
-        await rig.detail.log.count(matching: {
-            if case .artistUnreleased = $0 { return true }
-            return false
-        })
+        await rig.detail.log.count(matching: { $0.isArtistUnreleased })
     }
 
     private func model(first: UnreleasedList) async throws -> UnreleasedListModel {
@@ -47,24 +27,24 @@ struct UnreleasedReadOrderTests {
         "an older read of the same text that answers or fails last does not replace the newest",
         arguments: [
             Result<UnreleasedList, RequestFailure>.success(
-                UnreleasedList(items: [leak("a")])),
+                UnreleasedList(items: [Fixture.leak("a")])),
             .failure(.timedOut),
         ])
     func newestReadWins(older: Result<UnreleasedList, RequestFailure>) async throws {
         let model = try await model(first: UnreleasedList(items: []))
-        let newest = UnreleasedList(items: [leak("a"), leak("b")])
+        let newest = UnreleasedList(items: [Fixture.leak("a"), Fixture.leak("b")])
         let answers = Answers([older, .success(UnreleasedList(items: [])), .success(newest)])
         await rig.detail.onUnreleasedAsked { _ in answers.next() }
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "", behind: gate)
 
         let loading = Task { await model.load() }
-        try await rig.detail.log.waitForCalls(1, matching: isUnreleased)
+        try await rig.detail.log.waitForCalls(1, matching: { $0.isArtistUnreleased })
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
         model.edit("x")
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 0.25)
-        try await rig.detail.log.waitForCalls(2, matching: isUnreleased)
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isArtistUnreleased })
         model.edit("")
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 0.25)
@@ -98,10 +78,10 @@ struct UnreleasedReadOrderTests {
         for poll in 1...17 {
             try await rig.clock.waitForSleepers(1)
             rig.clock.advance(by: 10)
-            try await rig.detail.log.waitForCalls(1 + poll, matching: isUnreleased)
+            try await rig.detail.log.waitForCalls(1 + poll, matching: { $0.isArtistUnreleased })
         }
         try await rig.clock.waitForSleepers(1)
-        let answers = Answers([
+        let answers = Answers<Result<UnreleasedList, RequestFailure>>([
             .success(UnreleasedList(items: [owned])), .failure(.timedOut),
         ])
         await rig.detail.onUnreleasedAsked { _ in answers.next() }
@@ -110,7 +90,7 @@ struct UnreleasedReadOrderTests {
 
         let row = try #require(model.view.rows.first)
         let saving = Task { await model.rows.save(row.saveHit) }
-        try await rig.detail.log.waitForCalls(19, matching: isUnreleased)
+        try await rig.detail.log.waitForCalls(19, matching: { $0.isArtistUnreleased })
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
         rig.clock.advance(by: 10)
         try await eventually { model.view.isBudgetSpent }
@@ -127,10 +107,10 @@ struct UnreleasedReadOrderTests {
 
     @Test("a read that works after one that failed leaves no failure for a save's read again")
     func workingReadClearsTheFailure() async throws {
-        let model = try await model(first: UnreleasedList(items: [leak("a")]))
+        let model = try await model(first: UnreleasedList(items: [Fixture.leak("a")]))
         await rig.detail.set(unreleased: .failure(.offline))
         await ended { await model.load() }
-        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a")])))
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: [Fixture.leak("a")])))
         await ended { await model.retry() }
         let target = try #require(model.view.rows.first?.saveHit)
 
@@ -139,9 +119,4 @@ struct UnreleasedReadOrderTests {
         #expect(model.view.rows.map(\.error) == [nil])
         model.stop()
     }
-}
-
-@Sendable private func isUnreleased(_ call: FakeDetailServer.Call) -> Bool {
-    if case .artistUnreleased = call { return true }
-    return false
 }

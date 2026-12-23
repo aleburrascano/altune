@@ -4,23 +4,7 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
-@Sendable private func isFavoriteAdd(_ call: FakeFavoritesServer.Call) -> Bool {
-    if case .add = call { return true }
-    return false
-}
-
-@Sendable private func isFavoriteRemove(_ call: FakeFavoritesServer.Call) -> Bool {
-    if case .remove = call { return true }
-    return false
-}
-
-@Sendable private func isWrongAlbum(_ call: FakeDetailServer.Call) -> Bool {
-    if case .wrongAlbum = call { return true }
-    return false
-}
-
-private let entry = FakeFavoritesServer.entry(
-    FavoriteRef(kind: .other, title: "A") { $0.section = .track })
+private let entry = FavoriteFixtures.entry("A", .track)
 
 @MainActor
 @Suite(
@@ -41,7 +25,7 @@ struct ErrorClearTests {
         await rig.favorites.holdChanges(behind: gate)
 
         let toggling = Task { await rows.toggleFavorite(hit) }
-        try await rig.favorites.log.waitForCalls(2, matching: isFavoriteAdd)
+        try await rig.favorites.log.waitForCalls(2, matching: { $0.isAdd })
         let during = rows.row(for: hit, at: 0).error
         await gate.open()
         await toggling.finished()
@@ -111,7 +95,7 @@ struct ErrorClearTests {
         await rig.detail.holdWrongAlbum(behind: gate)
 
         let sending = Task { await page.wrongAlbum.report(hit) }
-        try await rig.detail.log.waitForCalls(2, matching: isWrongAlbum)
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isWrongAlbum })
         let during = page.wrongAlbum.failure
         await gate.open()
         await sending.finished()
@@ -136,7 +120,7 @@ struct ErrorClearTests {
         await rig.favorites.holdChanges(behind: gate)
 
         let removing = Task { await model.remove(listed) }
-        try await rig.favorites.log.waitForCalls(2, matching: isFavoriteRemove)
+        try await rig.favorites.log.waitForCalls(2, matching: { $0.isRemove })
         let during = model.removeFailure
         await gate.open()
         await removing.finished()

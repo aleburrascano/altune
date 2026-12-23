@@ -7,35 +7,6 @@ import Testing
 private let unshownSave =
     "Saved. Couldn't show it yet. The server had a problem. Pull down to refresh."
 
-private actor Counter {
-    private var made = 0
-
-    func next() -> Int {
-        made += 1
-        return made
-    }
-}
-
-private func isSearch(_ call: FakeSearchServer.Call) -> Bool {
-    if case .search = call { return true }
-    return false
-}
-
-private func isAdd(_ call: FakeLibraryServer.Call) -> Bool {
-    if case .add = call { return true }
-    return false
-}
-
-private func isAlbumTracks(_ call: FakeDetailServer.Call) -> Bool {
-    if case .albumTracks = call { return true }
-    return false
-}
-
-private func favorite(_ title: String) -> FavoriteEntry {
-    FakeFavoritesServer.entry(
-        FavoriteRef(kind: .other, title: title) { $0.section = .track })
-}
-
 @MainActor
 @Suite(
     "Each reader stamps its read when it is asked, so a write that lands meanwhile stays shown",
@@ -62,9 +33,9 @@ struct ReaderStampTests {
         }
 
         let paging = Task { await results.loadMore() }
-        try await rig.search.log.waitForCalls(2, matching: isSearch)
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let saving = Task { await model.rows.save(target) }
-        try await rig.library.log.waitForCalls(1, matching: isAdd)
+        try await rig.library.log.waitForCalls(1, matching: { $0.isAdd })
         await gate.open()
         await ended(paging)
         await ended(saving)
@@ -92,9 +63,9 @@ struct ReaderStampTests {
 
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 5)
-        try await rig.search.log.waitForCalls(2, matching: isSearch)
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let saving = Task { await model.rows.save(target) }
-        try await rig.library.log.waitForCalls(1, matching: isAdd)
+        try await rig.library.log.waitForCalls(1, matching: { $0.isAdd })
         await gate.open()
         await ended(saving)
         model.disappear()
@@ -120,9 +91,9 @@ struct ReaderStampTests {
         }
 
         let savingEarlier = Task { await model.rows.save(earlier) }
-        try await rig.search.log.waitForCalls(2, matching: isSearch)
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
         let saving = Task { await model.rows.save(target) }
-        try await rig.library.log.waitForCalls(2, matching: isAdd)
+        try await rig.library.log.waitForCalls(2, matching: { $0.isAdd })
         await gate.open()
         await ended(savingEarlier)
         await ended(saving)
@@ -152,13 +123,10 @@ struct ReaderStampTests {
         let pulling = Task { await model.refresh() }
         try await rig.detail.log.waitForCalls(
             2,
-            matching: {
-                if case .artistUnreleased = $0 { return true }
-                return false
-            })
+            matching: { $0.isArtistUnreleased })
         await rig.detail.onUnreleasedAsked { _ in .failure(.refused(.server)) }
         let saving = Task { await model.rows.save(target) }
-        try await rig.library.log.waitForCalls(1, matching: isAdd)
+        try await rig.library.log.waitForCalls(1, matching: { $0.isAdd })
         await gate.open()
         await ended(pulling)
         await ended(saving)
@@ -170,8 +138,8 @@ struct ReaderStampTests {
 
     @Test("a favourites list asked before a remove does not bring the removed one back")
     func favouritesRemoveStamp() async throws {
-        let first = favorite("A")
-        let second = favorite("B")
+        let first = FavoriteFixtures.entry("A", .track)
+        let second = FavoriteFixtures.entry("B", .track)
         await rig.favorites.holding([first, second])
         let model = rig.feature.makeFavoritesModel()
         await ended { await model.load() }
@@ -194,7 +162,7 @@ struct ReaderStampTests {
         "a favourites list asked before an add shows the add once it lands, though the add's read fails"
     )
     func favouritesAddStamp() async throws {
-        let first = favorite("A")
+        let first = FavoriteFixtures.entry("A", .track)
         await rig.favorites.holding([first])
         let feature = rig.feature
         let model = feature.makeFavoritesModel()
@@ -231,15 +199,15 @@ struct ReaderStampTests {
         await rig.library.hold(behind: sending)
 
         let saving = Task { await model.saveAll() }
-        try await rig.library.log.waitForCalls(2, matching: isAdd)
+        try await rig.library.log.waitForCalls(2, matching: { $0.isAdd })
         await rig.detail.holdAlbumTracks(behind: answering)
         let pulling = Task { await model.refresh() }
-        try await rig.detail.log.waitForCalls(2, matching: isAlbumTracks)
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumTracks })
         await rig.detail.holdAlbumTracks(behind: later)
         await sending.open()
         try await eventually { model.saver.message != nil }
         await answering.open()
-        try await rig.detail.log.waitForCalls(3, matching: isAlbumTracks)
+        try await rig.detail.log.waitForCalls(3, matching: { $0.isAlbumTracks })
 
         #expect(model.rows.row(for: tracks[0], at: 0).save?.state == .saving)
         #expect(model.rows.row(for: tracks[1], at: 0).save?.state == .saving)

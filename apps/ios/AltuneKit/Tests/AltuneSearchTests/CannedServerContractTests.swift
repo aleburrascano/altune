@@ -43,10 +43,7 @@ private func servers(_ kind: CannedKind, library: ScreenFixtures.LibraryScene) -
         server.stockSearch(cannedHits)
         server.stockUnreleased(cannedUnreleased)
         server.stockLibrary(libraryIDs(library))
-        let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-        return LiveSearch.servers(
-            serverURL: baseURL, transport: StubTransport { server.reply($0) },
-            tokens: FixedTokens(token: "tok-1"))
+        return Rig.liveServers(StubTransport { server.reply($0) })
     }
 }
 
@@ -116,10 +113,7 @@ struct CannedServerContractTests {
             SearchRequest(query: "daft punk", limit: 20) { $0.kinds = [.artist] })
         let hit = try #require(found.results.first)
         let artist = try #require(DetailTarget(hit: hit))
-        let model = SearchFeature(
-            servers: world, device: SearchDevice(playback: RecordingPlayback(), clock: clock),
-            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID })
-        ).makeUnreleasedList(artist)
+        let model = Rig.feature(servers: world, clock: clock).makeUnreleasedList(artist)
         await model.load()
         let sleeping = clock.pendingDeadlines.count
 
@@ -179,10 +173,7 @@ struct CannedSceneTests {
     private let clock = ManualWallClock(start: Rig.start)
 
     private func feature(_ scene: ScreenFixtures.LibraryScene) -> SearchFeature {
-        SearchFeature(
-            servers: ScreenFixtures.servers(library: scene),
-            device: SearchDevice(playback: RecordingPlayback(), clock: clock),
-            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
+        Rig.feature(servers: ScreenFixtures.servers(library: scene).all, clock: clock)
     }
 
     private func albumLibrary(_ scene: ScreenFixtures.LibraryScene) async throws -> LibraryTracks {

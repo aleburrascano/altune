@@ -6,12 +6,6 @@ import Testing
 @Suite(
     "Unreleased songs from the server keep only what their cards can use", .timeLimit(.minutes(1)))
 struct UnreleasedWireTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
 
     @Test("an unreleased hit carries what its card needs: audio links, Genius page, owned track")
     func cardFields() async throws {
@@ -40,7 +34,7 @@ struct UnreleasedWireTests {
                 "provider", "soundcloud", with: "somenewsite", in: body))
 
         let hit = try #require(
-            try await servers(transport).catalog.search.unreleased(matching: "ada").first)
+            try await Rig.liveServers(transport).catalog.search.unreleased(matching: "ada").first)
 
         #expect(
             hit
@@ -70,7 +64,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([item]))
 
         let hit = try #require(
-            try await servers(transport).catalog.search.unreleased(matching: "ada").first)
+            try await Rig.liveServers(transport).catalog.search.unreleased(matching: "ada").first)
 
         #expect(hit == UnreleasedHit(identityKey: "u-1", title: "Lost Demo"))
     }
@@ -94,7 +88,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([item]))
 
         let hit = try #require(
-            try await servers(transport).catalog.search.unreleased(matching: "ada").first)
+            try await Rig.liveServers(transport).catalog.search.unreleased(matching: "ada").first)
 
         #expect(
             hit
@@ -109,7 +103,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))
 
         let hit = try #require(
-            try await servers(transport).catalog.search.unreleased(matching: "daft").first)
+            try await Rig.liveServers(transport).catalog.search.unreleased(matching: "daft").first)
 
         #expect(
             hit
@@ -136,7 +130,7 @@ struct UnreleasedWireTests {
         let transport = StubTransport(
             wire: WireBody.unreleasedSearch([WireBody.unreleasedFound(openURL: link)]))
 
-        let hits = try await servers(transport).catalog.search.unreleased(matching: "daft")
+        let hits = try await Rig.liveServers(transport).catalog.search.unreleased(matching: "daft")
 
         #expect(
             hits == [
