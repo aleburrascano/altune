@@ -10,6 +10,7 @@ import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type { OpenStep } from '@testing/downloadFakes';
 import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
+  acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
   acquisitionStartedFrameFactory,
   resyncFrameFactory,
@@ -126,6 +127,19 @@ describe('a running song whose events were lost', () => {
     stop();
 
     expect(clock.pending()).toBe(NO_CALLS);
+  });
+
+  it('is not asked about when it already completed and only waits to leave', async () => {
+    const { script, receive, recorded } = connected();
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+    script.statusAsked.length = 0;
+    recorded.events.length = 0;
+    script.reports.push(READY_REPORT);
+
+    await receive(resyncFrameFactory.build());
+
+    expect(script.statusAsked).toEqual([]);
+    expect(recorded.events).toEqual([]);
   });
 
   it('leaves no timer when the person signs out before the next question', async () => {

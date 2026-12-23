@@ -1,6 +1,5 @@
 import type { Row } from '@features/download/core/lifecycle';
-import { isRunning } from '@features/download/core/phase';
-import { shownPhase } from '@features/download/core/shownDownloads';
+import { isRunningRow } from '@features/download/core/lifecycle';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
@@ -39,13 +38,13 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   let cancelRound: (() => void) | null = null;
 
   function running(): readonly AskedRow[] {
-    return deps.rows().filter((entry) => isRunning(shownPhase(entry.row)));
+    return deps.rows().filter((entry) => isRunningRow(entry.row));
   }
 
   function unended(): readonly string[] {
     return deps
       .rows()
-      .filter((entry) => isRunning(shownPhase(entry.row)) || entry.row.phase === 'retrying')
+      .filter((entry) => isRunningRow(entry.row) || entry.row.phase === 'retrying')
       .map((entry) => entry.trackId);
   }
 

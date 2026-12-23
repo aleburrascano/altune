@@ -124,6 +124,10 @@ function isFinished(track: Track): boolean {
   return track.phase === 'completed' || track.phase === 'done' || track.phase === 'left';
 }
 
+export function isRunningRow(row: Row): row is RunningRow {
+  return row.phase === 'finding' || row.phase === 'downloading' || row.phase === 'finishing';
+}
+
 function isSettled(row: Row): boolean {
   return row.phase === 'done' || row.phase === 'failed' || row.phase === 'retrying';
 }
