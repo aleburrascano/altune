@@ -9,6 +9,7 @@ import type { DownloadsState, ShownDownload } from '@features/download/core/show
 import { shownDownloads, shownState } from '@features/download/core/shownDownloads';
 import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPorts';
 import { createCountdown } from '@features/download/shell/countdown';
+import { createListeners } from '@features/download/shell/listeners';
 
 export interface DownloadsStore {
   readonly getState: () => LifecycleState;
@@ -25,20 +26,11 @@ export interface DownloadsStoreDeps {
   readonly log: DownloadLog;
 }
 
-interface Account {
-  hasLeft: boolean;
-}
-
-function kindOf(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
-}
-
 export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps): DownloadsStore {
   let state = EMPTY_LIFECYCLE;
   let isCutOff = false;
-  let account: Account = { hasLeft: false };
   let shown = shownState([], isCutOff, now());
-  const listeners = new Set<() => void>();
+  const listeners = createListeners(log);
   const timers = new Map<string, () => void>();
   const countdown = createCountdown({
     scheduler,
@@ -50,19 +42,7 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
   function publish(items: readonly ShownDownload[]): void {
     shown = shownState(items, isCutOff, now());
     countdown.follow(shown);
-    const toldFor = account;
-    listeners.forEach((listener) => {
-      tell(listener, toldFor);
-    });
-  }
-
-  function tell(listener: () => void, toldFor: Account): void {
-    try {
-      listener();
-    } catch (error) {
-      if (toldFor.hasLeft) return;
-      log.warn(`[download] a screen broke when it was told of a change (${kindOf(error)})`);
-    }
+    listeners.tellAll();
   }
 
   function stop(trackId: string): void {
@@ -111,19 +91,14 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
   return {
     getState: () => state,
     getShown: () => shown,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: listeners.subscribe,
     send,
     setCutOff,
     signOut: () => {
-      account.hasLeft = true;
-      isCutOff = false;
-      send({ type: 'signedOut' });
-      account = { hasLeft: false };
+      listeners.whileSigningOut(() => {
+        isCutOff = false;
+        send({ type: 'signedOut' });
+      });
     },
   };
 }

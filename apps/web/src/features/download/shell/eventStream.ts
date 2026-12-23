@@ -1,6 +1,4 @@
-import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
-import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frames';
-import { frameName } from '@features/download/core/signals';
+import type { ServerFrame } from '@features/download/core/frames';
 import type { Connection } from '@features/download/core/stream';
 import {
   errorsOf,
@@ -9,6 +7,7 @@ import {
   reconnectDelayMs,
 } from '@features/download/core/stream';
 import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
+import { createFrameReader, hasLeft } from '@features/download/shell/frameReader';
 import { failureKindOf } from '@shared/failure';
 
 const SILENCE_LIMIT_MS = 60_000;
@@ -24,16 +23,12 @@ export interface EventStreamDeps {
   readonly onEventsLost: () => void;
 }
 
-function hasLeft(signal: AbortSignal): boolean {
-  return signal.aborted;
-}
-
 export function startEventStream(deps: EventStreamDeps): () => void {
   const { opener, scheduler, log } = deps;
   let connection: Connection = FIRST_CONNECTION;
-  let lastEventId = '';
   let cancelTimer: (() => void) | null = null;
   let leave: (() => void) | null = null;
+  const frames = createFrameReader({ ...deps, onChunk: heard });
 
   function arm(ms: number, run: () => void): void {
     cancelTimer?.();
@@ -52,52 +47,15 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     const wasBroken = errorsOf(connection) > 0;
     connection = nextConnection(connection, 'heard');
     deps.onLive();
-    if (wasBroken && lastEventId === '' && connection.phase === 'live') deps.onEventsLost();
-  }
-
-  function deliver(block: ParsedBlock, signal: AbortSignal): void {
-    switch (block.kind) {
-      case 'tooLong':
-        log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`, block);
-        break;
-      case 'malformed':
-        log.warn(
-          `[download] dropped a frame with an unreadable payload (${block.event}, ${String(block.length)} chars)`,
-          block,
-        );
-        break;
-      case 'frame':
-        try {
-          deps.onFrame(block.frame);
-          return;
-        } catch (error) {
-          if (hasLeft(signal)) return;
-          log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
-        }
-    }
-    deps.onEventsLost();
-  }
-
-  async function deliverFrames(chunks: AsyncIterable<string>, signal: AbortSignal): Promise<void> {
-    let held = NOTHING_HELD;
-    for await (const chunk of chunks) {
-      if (hasLeft(signal)) return;
-      heard();
-      const parsed = readChunk(held, chunk);
-      held = parsed.held;
-      lastEventId = latestId(parsed.blocks, lastEventId);
-      for (const block of parsed.blocks) {
-        if (hasLeft(signal)) return;
-        deliver(block, signal);
-      }
-    }
+    if (wasBroken && frames.lastEventId() === '' && connection.phase === 'live')
+      deps.onEventsLost();
   }
 
   async function openAndRead(signal: AbortSignal): Promise<number> {
     try {
-      const opening = await opener.open({ lastEventId, signal });
+      const opening = await opener.open({ lastEventId: frames.lastEventId(), signal });
       if (opening.kind === 'open') {
-        await deliverFrames(opening.chunks, signal);
+        await frames.read(opening.chunks, signal);
         return 0;
       }
       const { error, waitMs } = opening;
