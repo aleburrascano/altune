@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/dbtest"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -12,10 +13,7 @@ import (
 
 func emptyStoreTables(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	const empty = `TRUNCATE search_store_wanted, search_youtube_links, search_youtube_link_members,
-		musicbrainz_artists, musicbrainz_release_groups, musicbrainz_recordings, musicbrainz_isrcs,
-		musicbrainz_credits, musicbrainz_tags, musicbrainz_composers,
-		listenbrainz_counts, coverart_covers, apple_copyrights`
+	empty := "TRUNCATE " + strings.Join(storeTables, ", ")
 	if _, err := pool.Exec(t.Context(), empty); err != nil {
 		t.Fatalf("empty the store tables: %v", err)
 	}

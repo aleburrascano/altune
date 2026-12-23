@@ -127,6 +127,23 @@ func TestStoreCatalog_ATrackIsSearchedByTitleAndArtistAndEachRecordingIsACandida
 	}
 }
 
+func TestStoreCatalog_AnItemWithNoArtistIsSearchedByItsTitleAlone(t *testing.T) {
+	var seen []string
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/recording": {answer: storeRecordingSearch}, "/ws/2/release-group": {answer: storeGroupSearch}}, &seen)
+	track := store.Wanted{Key: store.Key{Kind: find.KindTrack, YouTube: "c-8abSPAPOU"}, Title: "back to friends", Length: music.KnownTrackLength(200)}
+	album := store.Wanted{Key: store.Key{Kind: find.KindAlbum, YouTube: "MPREb_x"}, Title: "I Barely Know Her", Release: core.RecordTypeAlbum}
+
+	_, trackErr := catalog.Candidates(t.Context(), track)
+	_, albumErr := catalog.Candidates(t.Context(), album)
+
+	if trackErr != nil || albumErr != nil {
+		t.Fatalf("Candidates = %v, %v; want both searched", trackErr, albumErr)
+	}
+	if len(seen) != 2 || !strings.Contains(seen[0], "query=recording%3A%22back+to+friends%22 ua=") || !strings.Contains(seen[1], "query=releasegroup%3A%22I+Barely+Know+Her%22 ua=") {
+		t.Errorf("requests = %v, want each searched by its title with no empty artist term", seen)
+	}
+}
+
 func TestStoreCatalog_AnAlbumsCandidatesCarryTheirReleaseType(t *testing.T) {
 	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/release-group": {answer: storeGroupSearch}}, nil)
 	wanted := store.Wanted{Key: store.Key{Kind: find.KindAlbum, YouTube: "MPREb_Va0lfSWvZTo"}, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum}

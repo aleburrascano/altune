@@ -10,8 +10,11 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/errtest"
 	"altune/api/shared/random"
+	"bytes"
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,11 +25,24 @@ import (
 
 func liveCatalog(t *testing.T, transport http.RoundTripper) *ytmusic.LiveCatalog {
 	t.Helper()
-	catalog, err := ytmusic.NewLiveCatalog(transport, clock.Sleep, random.Real)
+	return liveCatalogLoggingTo(t, transport, io.Discard)
+}
+
+func liveCatalogLoggingTo(t *testing.T, transport http.RoundTripper, logs io.Writer) *ytmusic.LiveCatalog {
+	t.Helper()
+	catalog, err := ytmusic.NewLiveCatalog(transport, clock.Sleep, random.Real, slog.New(slog.NewTextHandler(logs, nil)))
 	if err != nil {
 		t.Fatalf("NewLiveCatalog: %v", err)
 	}
 	return catalog
+}
+
+func TestNewLiveCatalog_RefusesAMissingLogger(t *testing.T) {
+	_, err := ytmusic.NewLiveCatalog(&contracttest.RedirectTransport{TargetURL: "http://127.0.0.1"}, clock.Sleep, random.Real, nil)
+
+	if !errors.Is(err, ytmusic.ErrLiveCatalogLoggerRequired) {
+		t.Errorf("NewLiveCatalog = %v, want a logger required", err)
+	}
 }
 
 func askCatalog(t *testing.T, catalog *ytmusic.LiveCatalog, text string) (find.Answer, error) {
@@ -233,5 +249,21 @@ func TestLiveCatalog_WhenTheQueueFailsTheAnswerKeepsItsItemsWithoutTheirLengths(
 	card, cardOK := itemWithID(answer, "eXw2R_CTlU8")
 	if !ok || homewrecker.Length.Known() || !cardOK || card.Length.WholeSeconds() != 218 {
 		t.Errorf("items = %+v and %+v, want Homewrecker without a length and the card song still 218 s", homewrecker, card)
+	}
+}
+
+func TestLiveCatalog_WhenTheQueueFailsItSaysSoOnceInTheLogWithoutTheQuery(t *testing.T) {
+	srv := serveSearchAndQueue(t, http.StatusNotFound)
+	var logs bytes.Buffer
+
+	_, err := askCatalog(t, liveCatalogLoggingTo(t, &contracttest.RedirectTransport{TargetURL: srv.URL}, &logs), "sombr")
+	if err != nil {
+		t.Fatalf("Search: %v, want the answer without the lengths", err)
+	}
+
+	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	if len(lines) != 1 || !strings.Contains(lines[0], "level=WARN") || !strings.Contains(lines[0], "msg=search.youtube.queue_lengths_failed") ||
+		!strings.Contains(lines[0], "error=") || strings.Contains(lines[0], "sombr") {
+		t.Errorf("logs = %q, want one WARN line naming the failed queue call and its error, without the query", logs.String())
 	}
 }

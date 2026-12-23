@@ -3,9 +3,17 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/contracttest"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/dbtest"
+	"errors"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestPostgresStoreFacts_KeepsTheStoreFactsContract(t *testing.T) {
@@ -16,4 +24,188 @@ func TestPostgresStoreFacts_KeepsTheStoreFactsContract(t *testing.T) {
 		emptyStoreTables(t, pool)
 		return persistence.NewPostgresStoreFacts(pool)
 	})
+}
+
+const (
+	ruleRecording = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
+	ruleGroup     = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+	ruleArtist    = "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+
+	addRuleRecording = `INSERT INTO musicbrainz_recordings (musicbrainz_id, title, fetched_at) VALUES ('a74b1b7f-71a5-4011-9441-d0b5e4122711', 't', now())`
+	addRuleWanted    = `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', 'yt1', 't', 'a', '', now(), now())`
+	addRuleLink      = `INSERT INTO search_youtube_links (kind, youtube_id, outcome, rule_version, linked_at) VALUES ('track', 'yt1', 'none', 1, now())`
+)
+
+var ruleNow = time.Date(2026, time.December, 1, 12, 0, 0, 0, time.UTC)
+
+type refusedRow struct {
+	name  string
+	setup []string
+	bad   string
+	code  string
+}
+
+func checkRefused(t *testing.T, pool *pgxpool.Pool, cases []refusedRow) {
+	t.Helper()
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tx := dbtest.TxOn(t.Context(), t, pool)
+			for _, s := range c.setup {
+				if _, err := tx.Exec(t.Context(), s); err != nil {
+					t.Fatalf("setup %q: %v", s, err)
+				}
+			}
+			_, err := tx.Exec(t.Context(), c.bad)
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != c.code {
+				t.Errorf("write = %v, want it refused with %s", err, c.code)
+			}
+		})
+	}
+}
+
+func TestStoreTables_RefuseRowsThatBreakTheirRules(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+
+	checkRefused(t, pool, []refusedRow{
+		{name: "an unknown kind is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('song', 'yt1', 't', 'a', '', now(), now())`, code: "23514"},
+		{name: "an empty YouTube id is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', '', 't', 'a', '', now(), now())`, code: "23514"},
+		{name: "an empty title is wanted", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, release_type, wanted_at, next_try_at) VALUES ('track', 'yt1', '', 'a', '', now(), now())`, code: "23514"},
+		{name: "a wanted length is not positive", bad: `INSERT INTO search_store_wanted (kind, youtube_id, title, artist, length_ms, release_type, wanted_at, next_try_at) VALUES ('track', 'yt1', 't', 'a', 0, '', now(), now())`, code: "23514"},
+		{name: "an item is wanted twice", setup: []string{addRuleWanted}, bad: addRuleWanted, code: "23505"},
+		{name: "a link has an unknown outcome", bad: `INSERT INTO search_youtube_links (kind, youtube_id, outcome, rule_version, linked_at) VALUES ('track', 'yt1', 'maybe', 1, now())`, code: "23514"},
+		{name: "a member has no link", bad: `INSERT INTO search_youtube_link_members (kind, youtube_id, musicbrainz_id) VALUES ('track', 'yt1', 'a74b1b7f-71a5-4011-9441-d0b5e4122711')`, code: "23503"},
+		{name: "a link is stored twice", setup: []string{addRuleLink}, bad: addRuleLink, code: "23505"},
+		{name: "an ISRC is malformed", setup: []string{addRuleRecording}, bad: `INSERT INTO musicbrainz_isrcs (recording_id, isrc) VALUES ('` + ruleRecording + `', 'usrc12345678')`, code: "23514"},
+		{name: "an ISRC has no recording", bad: `INSERT INTO musicbrainz_isrcs (recording_id, isrc) VALUES ('` + ruleRecording + `', 'USRC12345678')`, code: "23503"},
+		{name: "a composer has no recording", bad: `INSERT INTO musicbrainz_composers (recording_id, work_id, artist_id, name) VALUES ('` + ruleRecording + `', '` + ruleGroup + `', '` + ruleArtist + `', 'n')`, code: "23503"},
+		{name: "listens come without listeners", bad: `INSERT INTO listenbrainz_counts (musicbrainz_id, listens, fetched_at) VALUES ('` + ruleRecording + `', 5, now())`, code: "23514"},
+		{name: "a count is negative", bad: `INSERT INTO listenbrainz_counts (musicbrainz_id, listens, listeners, fetched_at) VALUES ('` + ruleRecording + `', -1, 1, now())`, code: "23514"},
+		{name: "a cover URL is empty", bad: `INSERT INTO coverart_covers (release_group_id, url, fetched_at) VALUES ('` + ruleGroup + `', '', now())`, code: "23514"},
+		{name: "a copyright barcode is not 8 to 14 digits", bad: `INSERT INTO apple_copyrights (barcode, copyright, fetched_at) VALUES ('1234567', 'c', now())`, code: "23514"},
+	})
+}
+
+func TestStoreTables_ReleaseGroupsTagsAndCreditsRefuseRowsThatBreakTheirRules(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+
+	checkRefused(t, pool, []refusedRow{
+		{name: "a release group barcode is not 8 to 14 digits", bad: `INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, label, barcode, fetched_at, releases_fetched_at) VALUES ('` + ruleGroup + `', 't', 'album', 'l', '12', now(), now())`, code: "23514"},
+		{name: "a release group has a label before its releases are fetched", bad: `INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, label, fetched_at) VALUES ('` + ruleGroup + `', 't', 'album', 'l', now())`, code: "23514"},
+		{name: "a release group has a barcode before its releases are fetched", bad: `INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, barcode, fetched_at) VALUES ('` + ruleGroup + `', 't', 'album', '093624838741', now())`, code: "23514"},
+		{name: "a recording tag has no recording", bad: `INSERT INTO musicbrainz_recording_tags (recording_id, name, genre, votes) VALUES ('` + ruleRecording + `', 'pop', true, 1)`, code: "23503"},
+		{name: "a release group tag has no release group", bad: `INSERT INTO musicbrainz_release_group_tags (release_group_id, name, genre, votes) VALUES ('` + ruleGroup + `', 'pop', true, 1)`, code: "23503"},
+		{name: "an artist tag has no artist", bad: `INSERT INTO musicbrainz_artist_tags (artist_id, name, genre, votes) VALUES ('` + ruleArtist + `', 'pop', true, 1)`, code: "23503"},
+		{name: "a recording credit has no recording", bad: `INSERT INTO musicbrainz_recording_credits (recording_id, position, artist_id, name) VALUES ('` + ruleRecording + `', 0, '` + ruleArtist + `', 'n')`, code: "23503"},
+		{name: "a release group credit has no release group", bad: `INSERT INTO musicbrainz_release_group_credits (release_group_id, position, artist_id, name) VALUES ('` + ruleGroup + `', 0, '` + ruleArtist + `', 'n')`, code: "23503"},
+		{name: "a tag name is empty", setup: []string{addRuleRecording}, bad: `INSERT INTO musicbrainz_recording_tags (recording_id, name, genre, votes) VALUES ('` + ruleRecording + `', '', true, 1)`, code: "23514"},
+	})
+}
+
+func TestStoreTables_DeletingARecordingDeletesItsTagsAndCredits(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	tx := dbtest.TxOn(t.Context(), t, dbtest.Pool(t))
+	for _, s := range []string{
+		addRuleRecording,
+		`INSERT INTO musicbrainz_recording_tags (recording_id, name, genre, votes) VALUES ('` + ruleRecording + `', 'pop', true, 1)`,
+		`INSERT INTO musicbrainz_recording_credits (recording_id, position, artist_id, name) VALUES ('` + ruleRecording + `', 0, '` + ruleArtist + `', 'n')`,
+		`DELETE FROM musicbrainz_recordings WHERE musicbrainz_id = '` + ruleRecording + `'`,
+	} {
+		if _, err := tx.Exec(t.Context(), s); err != nil {
+			t.Fatalf("write %q: %v", s, err)
+		}
+	}
+
+	var left int
+	if err := tx.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM musicbrainz_recording_tags) + (SELECT count(*) FROM musicbrainz_recording_credits)`).Scan(&left); err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	if left != 0 {
+		t.Errorf("rows left = %d, want the tags and credits gone with their recording", left)
+	}
+}
+
+var storeTables = []string{
+	"search_store_wanted", "search_youtube_links", "search_youtube_link_members",
+	"musicbrainz_artists", "musicbrainz_release_groups", "musicbrainz_recordings", "musicbrainz_isrcs",
+	"musicbrainz_recording_tags", "musicbrainz_release_group_tags", "musicbrainz_artist_tags",
+	"musicbrainz_recording_credits", "musicbrainz_release_group_credits", "musicbrainz_composers",
+	"listenbrainz_counts", "coverart_covers", "apple_copyrights",
+}
+
+func TestStoreTables_EveryColumnThatMayBeNullSaysWhatNullMeans(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	const nullable = `
+		SELECT c.table_name || '.' || c.column_name,
+			COALESCE(col_description(format('%I.%I', c.table_schema, c.table_name)::regclass, c.ordinal_position), '')
+		FROM information_schema.columns c
+		WHERE c.table_schema = current_schema() AND c.table_name = ANY($1) AND c.is_nullable = 'YES'`
+
+	rows, err := pool.Query(t.Context(), nullable, storeTables)
+	if err != nil {
+		t.Fatalf("read the nullable columns: %v", err)
+	}
+	defer rows.Close()
+	seen := 0
+	for rows.Next() {
+		var column, says string
+		if err := rows.Scan(&column, &says); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		seen++
+		if says == "" {
+			t.Errorf("%s may be null but says nothing about what null means", column)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if seen == 0 {
+		t.Errorf("found no nullable store column, want the store tables in the test schema")
+	}
+}
+
+func TestPostgresStoreFacts_ARecordingWhoseLaterWriteFailsIsNotStoredAtAll(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	emptyStoreTables(t, pool)
+	facts := persistence.NewPostgresStoreFacts(pool)
+	recording := store.Recording{
+		MusicBrainz: ruleRecording, Title: "t", ISRCs: []string{"USRC12345678"},
+		Composers: []store.Composer{{Work: "not-a-uuid", Artist: ruleArtist, Name: "n"}},
+	}
+
+	err := facts.SaveRecording(t.Context(), recording, ruleNow)
+
+	var stored int
+	if qerr := pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM musicbrainz_recordings) + (SELECT count(*) FROM musicbrainz_isrcs)`).Scan(&stored); qerr != nil {
+		t.Fatalf("count: %v", qerr)
+	}
+	if err == nil || stored != 0 {
+		t.Errorf("SaveRecording = %v with %d rows stored, want an error and nothing stored", err, stored)
+	}
+}
+
+func TestPostgresStoreFacts_ALinkWhoseMembersFailToWriteIsNotStoredAtAll(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	emptyStoreTables(t, pool)
+	facts := persistence.NewPostgresStoreFacts(pool)
+	link, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{"not-a-uuid"})
+	if err != nil {
+		t.Fatalf("NewLink: %v", err)
+	}
+
+	err = facts.SaveLink(t.Context(), store.Key{Kind: find.KindTrack, YouTube: "yt1"}, link, ruleNow)
+
+	var stored int
+	if qerr := pool.QueryRow(t.Context(), `SELECT count(*) FROM search_youtube_links`).Scan(&stored); qerr != nil {
+		t.Fatalf("count: %v", qerr)
+	}
+	if err == nil || stored != 0 {
+		t.Errorf("SaveLink = %v with %d links stored, want an error and no link", err, stored)
+	}
 }
