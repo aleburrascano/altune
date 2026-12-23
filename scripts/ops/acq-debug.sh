@@ -147,7 +147,10 @@ SQL
   for id in $ids; do
     db -x -v id="$id" <<'SQL'
 SELECT t.id, t.title, t.artist, t.album, t.duration_seconds, t.acquisition_status, t.failure_reason,
-       t.acquisition_provenance, t.acquisition_confidence, t.acquisition_evidence, s.evidence AS upgrade_state,
+       t.acquisition_provenance, t.acquisition_confidence, t.acquisition_evidence,
+       s.upgrade_tried_at, s.upgrade_tries, s.upgrade_last_outcome,
+       s.best_available_generation, s.best_available_reason, s.best_available_at,
+       s.in_place_generation, s.in_place_at, s.in_place_basis, s.in_place_bit_error_rate, s.in_place_failures,
        t.audio_source_url, COALESCE(cardinality(s.rejected_source_keys), 0) AS rejected_sources,
        j.job_kind, j.available_at, j.lease_until, j.attempts, j.run_attempts, j.fault_streak,
        t.added_at, t.acquisition_started_at, t.audio_ref IS NOT NULL AS has_audio

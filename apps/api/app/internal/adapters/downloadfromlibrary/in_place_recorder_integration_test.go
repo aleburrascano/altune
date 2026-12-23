@@ -18,9 +18,9 @@ import (
 )
 
 type readyTrackSpec struct {
-	evidence  string
-	state     string
-	sourceURL *string
+	evidence        string
+	inPlaceFailures int
+	sourceURL       *string
 }
 
 type inPlaceRecorder interface {
@@ -36,13 +36,9 @@ func newInPlaceRecorder(pool *pgxpool.Pool) inPlaceRecorder {
 func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec) sharedids.TrackId {
 	t.Helper()
 	id := sharedids.TrackIdFromUUID(sharedids.Real())
-	var evidence, state any
+	var evidence any
 	if spec.evidence != "" {
 		evidence = spec.evidence
-		state = "{}"
-	}
-	if spec.state != "" {
-		state = spec.state
 	}
 	if _, err := pool.Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
@@ -53,12 +49,12 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, id.UUID())
 	})
-	if state == nil {
+	if evidence == nil && spec.inPlaceFailures == 0 {
 		return id
 	}
 	if _, err := pool.Exec(t.Context(),
-		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
-		 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
+		`INSERT INTO download_upgrade_state (track_id, in_place_failures) VALUES ($1, NULLIF($2::bigint, 0))
+		 ON CONFLICT (track_id) DO UPDATE SET in_place_failures = EXCLUDED.in_place_failures`, id.UUID(), spec.inPlaceFailures); err != nil {
 		t.Fatalf("insert upgrade state: %v", err)
 	}
 	return id
@@ -267,7 +263,7 @@ func TestInPlaceRecorder_RecordInPlaceClearsTheFailureCountSoANewGenerationStart
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	recorder := newInPlaceRecorder(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), state: `{"in_place_failures":2}`, sourceURL: sourceURL("art")})
+	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), inPlaceFailures: 2, sourceURL: sourceURL("art")})
 
 	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: download.AudioRef("u/" + id.String() + ".mp3"), Generation: 2, Verdict: "hard", Grade: "A"}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
