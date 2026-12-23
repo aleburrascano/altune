@@ -26,16 +26,17 @@ describe('why the server refused a retry', () => {
     expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
   });
 
-  it.each<[string, RetryRefusal]>([
-    ['download.retry_not_failed', 'not-failed'],
-    ['download.job_in_flight', 'already-running'],
-    ['download.cooldown_active', 'cooling-down'],
-    ['auth.throttled', 'rate-limited'],
-    ['download.shutting_down', 'paused'],
-    ['download.paused', 'paused'],
-    ['auth.unavailable', 'unavailable'],
-  ])('reads %s, which another route sends, as %s', (code, refusal) => {
-    expect(refusalOf(new ApiError(CONFLICT, 'x', code))).toBe(refusal);
+  it.each<[number, string, RetryRefusal]>([
+    [CONFLICT, 'download.retry_not_failed', 'not-failed'],
+    [CONFLICT, 'download.job_in_flight', 'already-running'],
+    [CONFLICT, 'download.cooldown_active', 'cooling-down'],
+    [TOO_MANY, 'download.rate_limited', 'rate-limited'],
+    [CONFLICT, 'auth.throttled', 'rate-limited'],
+    [CONFLICT, 'download.shutting_down', 'paused'],
+    [CONFLICT, 'download.paused', 'paused'],
+    [CONFLICT, 'auth.unavailable', 'unavailable'],
+  ])('reads %i %s, which another route sends, as %s', (status, code, refusal) => {
+    expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
   });
 
   it.each<[number, RetryRefusal]>([
