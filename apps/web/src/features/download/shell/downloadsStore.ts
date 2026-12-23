@@ -49,7 +49,7 @@ export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps
 
   function start(trackId: string, row: Row | undefined): void {
     life.stop(trackId);
-    if (row?.phase !== 'completed' && row?.phase !== 'done' && row?.phase !== 'failed') return;
+    if (row?.phase !== 'completed' && row?.phase !== 'done') return;
     life.after(trackId, holdMs(row.phase), () => {
       send({ type: 'timer', trackId });
     });

@@ -921,6 +921,7 @@ export const strings = {
       },
     },
     dismiss: {
+      action: 'Dismiss',
       label: (a: DownloadDismissLabelArgs) => `Dismiss ${a.title}`,
       untitled: {
         label: 'Dismiss this song',

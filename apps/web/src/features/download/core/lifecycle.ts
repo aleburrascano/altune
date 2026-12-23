@@ -1,6 +1,6 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { InFlightPhase } from '@features/download/core/phase';
-import { isFailed, isRunning, isSettled, phaseRank } from '@features/download/core/phase';
+import { isFailed, isRunning, phaseRank } from '@features/download/core/phase';
 import type { RowRefusal } from '@features/download/core/retry';
 
 export interface TrackNames {
@@ -94,18 +94,16 @@ export const EMPTY_LIFECYCLE: ReadonlyMap<string, Track> = new Map();
 
 const FINISHING_DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
-const FAILED_HOLD_MS = 4_000;
 const FINISHED_LIMIT = 256;
+const FAILED_LIMIT = 256;
 const NO_NAME: TrackNames = { title: null, artist: null };
 
-export function holdMs(phase: 'completed' | 'done' | 'failed'): number {
+export function holdMs(phase: 'completed' | 'done'): number {
   switch (phase) {
     case 'completed':
       return FINISHING_DWELL_MS;
     case 'done':
       return DONE_HOLD_MS;
-    case 'failed':
-      return FAILED_HOLD_MS;
   }
 }
 
@@ -203,16 +201,26 @@ function progressed(state: LifecycleState, event: ProgressedEvent): LifecycleSte
   return step(withRow(state, trackId, next));
 }
 
-function oldestFinished(state: LifecycleState, kept: string): readonly string[] {
-  const finished = [...state].filter(([trackId, track]) => trackId !== kept && isFinished(track));
+function oldestOver(
+  limit: number,
+  others: readonly string[],
+  keptCount: number,
+): readonly string[] {
+  return others.slice(0, Math.max(others.length + keptCount - limit, 0));
+}
+
+function oldestFinished(state: LifecycleState, kept: readonly string[]): readonly string[] {
+  const finished = [...state].filter(
+    ([trackId, track]) => !kept.includes(trackId) && isFinished(track),
+  );
   const past = finished.filter(([, track]) => track.phase === 'left');
   const listed = finished.filter(([, track]) => track.phase !== 'left');
   return [...past, ...listed].map(([trackId]) => trackId);
 }
 
-function forgettingOldest(next: LifecycleStep, kept: string): LifecycleStep {
+function forgettingOldest(next: LifecycleStep, kept: readonly string[]): LifecycleStep {
   const others = oldestFinished(next.state, kept);
-  const forgotten = others.slice(0, Math.max(others.length + 1 - FINISHED_LIMIT, 0));
+  const forgotten = oldestOver(FINISHED_LIMIT, others, kept.length);
   if (forgotten.length === 0) return next;
   const stops = forgotten.map((trackId): TimerCommand => ({ kind: 'stop', trackId }));
   return { state: without(next.state, forgotten), commands: [...next.commands, ...stops] };
@@ -224,7 +232,7 @@ function completed(state: LifecycleState, trackId: string): LifecycleStep | null
   if (isRepeated) return null;
   const row: Row = { ...named(rowOf(state, trackId), NO_NAME), phase: 'completed' };
   const next = step(withRow(state, trackId, row), { kind: 'start', trackId });
-  return forgettingOldest(next, trackId);
+  return forgettingOldest(next, [trackId]);
 }
 
 function failed(state: LifecycleState, trackId: string, error: RowError): LifecycleStep | null {
@@ -232,17 +240,39 @@ function failed(state: LifecycleState, trackId: string, error: RowError): Lifecy
   const isRepeated = track?.phase === 'left' && track.ended === 'failed';
   if (isRepeated && error.kind === 'download') return null;
   const name = named(rowOf(state, trackId), NO_NAME);
-  const row: Row = { ...name, phase: 'failed', error, refusal: null };
-  return step(withRow(state, trackId, row), { kind: 'start', trackId });
+  const row: FailedRow = { ...name, phase: 'failed', error, refusal: null };
+  return listedAsFailed(state, trackId, row);
 }
 
-function left(state: LifecycleState, trackId: string): LifecycleStep {
-  const past: PastTrack = {
-    phase: 'left',
-    ended: hasAudio(state.get(trackId)) ? 'ready' : 'failed',
-  };
-  const next = new Map([...without(state, [trackId]), [trackId, past] as const]);
-  return forgettingOldest(step(next, { kind: 'stop', trackId }), trackId);
+function left(state: LifecycleState, trackIds: readonly string[]): LifecycleStep {
+  const past = trackIds.map((trackId): [string, PastTrack] => [
+    trackId,
+    { phase: 'left', ended: hasAudio(state.get(trackId)) ? 'ready' : 'failed' },
+  ]);
+  const stops = trackIds.map((trackId): TimerCommand => ({ kind: 'stop', trackId }));
+  const next = new Map([...without(state, trackIds), ...past]);
+  return forgettingOldest(step(next, ...stops), trackIds);
+}
+
+function failedIds(state: LifecycleState): readonly string[] {
+  return rowsOf(state)
+    .filter(([, { phase }]) => phase === 'failed')
+    .map(([trackId]) => trackId);
+}
+
+function listedAsFailed(state: LifecycleState, trackId: string, row: FailedRow): LifecycleStep {
+  const others = failedIds(state).filter((other) => other !== trackId);
+  const next = left(withRow(state, trackId, row), oldestOver(FAILED_LIMIT, others, 1));
+  return step(next.state, { kind: 'stop', trackId }, ...next.commands);
+}
+
+function dismissed(state: LifecycleState, trackId: string): LifecycleStep | null {
+  return isFailed(rowOf(state, trackId)?.phase) ? left(state, [trackId]) : null;
+}
+
+function failedCleared(state: LifecycleState): LifecycleStep | null {
+  const trackIds = failedIds(state);
+  return trackIds.length === 0 ? null : left(state, trackIds);
 }
 
 function timeUp(state: LifecycleState, trackId: string): LifecycleStep | null {
@@ -250,13 +280,10 @@ function timeUp(state: LifecycleState, trackId: string): LifecycleStep | null {
   switch (row?.phase) {
     case 'completed':
       return step(withRow(state, trackId, { ...row, phase: 'done' }), { kind: 'start', trackId });
-    case 'failed':
-      return rowsOf(state).some(([, other]) => !isSettled(other.phase))
-        ? step(state, { kind: 'start', trackId })
-        : left(state, trackId);
     case 'done':
-      return left(state, trackId);
+      return left(state, [trackId]);
     case undefined:
+    case 'failed':
     case 'finding':
     case 'downloading':
     case 'finishing':
@@ -284,8 +311,7 @@ function refused(state: LifecycleState, event: RefusedEvent): LifecycleStep | nu
   const { trackId, refusal } = event;
   const row = rowOf(state, trackId);
   if (row?.phase !== 'retrying') return null;
-  const next = withRow(state, trackId, { ...row, phase: 'failed', refusal });
-  return step(next, { kind: 'start', trackId });
+  return listedAsFailed(state, trackId, { ...row, phase: 'failed', refusal });
 }
 
 export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): LifecycleStep | null {
@@ -309,8 +335,9 @@ export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): Lif
     case 'retryRefused':
       return refused(state, event);
     case 'dismissed':
+      return dismissed(state, event.trackId);
     case 'failedCleared':
-      return null;
+      return failedCleared(state);
     case 'timer':
       return timeUp(state, event.trackId);
     case 'signedOut':

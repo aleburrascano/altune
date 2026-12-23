@@ -1,4 +1,5 @@
 import AltuneDownload
+import AltuneIcons
 import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
@@ -39,12 +40,23 @@ struct DownloadsSheet: View {
                     }
                 }
             }
-            ActionButton(Strings.Download.List.Close.action, action: .acquisitionListClose) {
-                dismiss()
+            HStack(spacing: Tokens.Spacing.md) {
+                if service.store.state.lifecycle.canClearFailed {
+                    ActionButton(
+                        Strings.Download.List.ClearFailed.action,
+                        action: .acquisitionListClearFailed
+                    ) {
+                        service.clearFailed()
+                    }
+                    .accessibilityIdentifier("downloads-clear-failed")
+                }
+                ActionButton(Strings.Download.List.Close.action, action: .acquisitionListClose) {
+                    dismiss()
+                }
+                .accessibilityIdentifier("downloads-close")
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("downloads-close")
         }
         .padding(.horizontal, Tokens.Spacing.lg)
         .padding(.top, Tokens.Spacing.xl)
@@ -91,9 +103,20 @@ private struct DownloadRow: View {
                         .foregroundStyle(phaseColor)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if entry.phase.isFailed { retryButton }
+                if entry.phase.isFailed {
+                    HStack(spacing: Tokens.Spacing.xs) {
+                        retryButton
+                        IconButton(
+                            name: .acquisitionTrackDismiss, icon: Icon.dismiss,
+                            label: dismissLabel
+                        ) {
+                            service.dismiss(trackID: entry.trackID)
+                        }
+                        .accessibilityIdentifier("dismiss-button")
+                    }
+                }
             }
-            if let refusal {
+            if let refusal, entry.phase.isFailed {
                 Text(refusal)
                     .textStyle(.caption)
                     .foregroundStyle(palette.danger)
@@ -110,6 +133,11 @@ private struct DownloadRow: View {
     private var retryLabel: String {
         guard let title = entry.title else { return Strings.Download.Retry.Untitled.label }
         return Strings.Download.Retry.label(title: title)
+    }
+
+    private var dismissLabel: String {
+        guard let title = entry.title else { return Strings.Download.Dismiss.Untitled.label }
+        return Strings.Download.Dismiss.label(title: title)
     }
 
     private var phaseColor: Color {

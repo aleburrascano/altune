@@ -16,6 +16,11 @@
     "why": "The web downloads list shows its title and the rows alone"
   },
   "download.entry.untitled.title": "Song",
+  "download.dismiss.action": {
+    "text": "Dismiss",
+    "platforms": ["web"],
+    "why": "The iOS row has a cross, and VoiceOver reads its label"
+  },
   "download.dismiss.label": {
     "text": "Dismiss {title}",
     "args": {

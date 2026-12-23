@@ -10,7 +10,7 @@ import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { Steps } from '@features/download/view/Steps';
-import { useFocusHome } from '@features/download/view/useFocusHome';
+import { useFocusHome, useFocusNext } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
@@ -35,8 +35,9 @@ function CardRowFoot({ item, focusHome }: CardRowProps) {
 }
 
 function CardRow({ item, focusHome }: CardRowProps) {
+  const row = useFocusNext<HTMLLIElement>(focusHome);
   return (
-    <li className="dl">
+    <li ref={row} tabIndex={-1} className="dl">
       <div className="dl-row">
         <span className="two-lines">{titleAndArtist(item)}</span>
         {item.error !== null ? (

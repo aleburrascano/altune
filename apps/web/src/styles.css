@@ -379,6 +379,10 @@ label {
   text-decoration: underline;
 }
 
+.link.quiet {
+  color: var(--color-text-secondary);
+}
+
 .back,
 .back-link {
   display: inline-flex;
@@ -1533,7 +1537,7 @@ kbd {
 
 .dl-item .hit-controls,
 .downloads .hit-controls {
-  row-gap: 0;
+  gap: 0 var(--spacing-md);
   align-items: baseline;
 }
 

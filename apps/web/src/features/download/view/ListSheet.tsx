@@ -1,6 +1,8 @@
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
+import { offersClearFailed } from '@features/download/core/shownDownloads';
 import { trackWords } from '@features/download/core/trackWords';
+import { ClearFailedButton } from '@features/download/view/ClearFailedButton';
 import { DownloadError } from '@features/download/view/DownloadError';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
@@ -8,7 +10,7 @@ import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { PHASE_LOOK } from '@features/download/view/phaseLook';
 import { RefusalAnnouncer } from '@features/download/view/RefusalAnnouncer';
 import { Steps } from '@features/download/view/Steps';
-import { useFocusHome } from '@features/download/view/useFocusHome';
+import { useFocusHome, useFocusNext } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
@@ -29,8 +31,9 @@ interface DownloadRowProps {
 function DownloadRow({ item, focusHome }: DownloadRowProps) {
   const look = PHASE_LOOK[item.phase];
   const { error } = item;
+  const row = useFocusNext<HTMLLIElement>(focusHome);
   return (
-    <li className="dl-item">
+    <li ref={row} tabIndex={-1} className="dl-item">
       <div className="dl-words">
         <span className="name two-lines">{trackWords(item.title).title}</span>
         <span className="sub two-lines">{item.artist ?? ''}</span>
@@ -61,6 +64,7 @@ export function ListSheet({ onClose }: ListSheetProps) {
         ))}
       </ul>
       <div className="dialog-actions">
+        {offersClearFailed(items) && <ClearFailedButton focusHome={focusPanel} />}
         <ActionButton action="acquisition.list.close" className="btn" onAct={onClose}>
           {strings.download.list.close.action}
         </ActionButton>
