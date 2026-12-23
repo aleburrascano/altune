@@ -29,13 +29,13 @@ describe('what a frame means: the cases shared with the Swift app', () => {
 
 describe('what a frame means', () => {
   it.each([
-    ['with its detail left out', { reason: 'storage_failed: disk full' }, 'storage_failed'],
-    ['as unknown when the server gives none', {}, 'unknown'],
-    ['as unknown when it is not text', { reason: 7 }, 'unknown'],
+    ['with its detail left out', 'storage_failed: disk full', 'storage_failed'],
+    ['as unknown when the server gives none', undefined, 'unknown'],
+    ['as unknown when it is not text', false, 'unknown'],
   ])('reads the reason of a failed download %s', (_what, given, reason) => {
-    const { id, event } = serverFrameOf(acquisitionFailedFrameFactory.build());
+    const frame = serverFrameOf(acquisitionFailedFrameFactory.build());
 
-    const signal = readSignal({ id, event, data: { track_id: 'track-1', ...given } });
+    const signal = readSignal({ ...frame, data: { ...frame.data, reason: given } });
 
     expect(signal).toEqual({
       kind: 'lifecycle',

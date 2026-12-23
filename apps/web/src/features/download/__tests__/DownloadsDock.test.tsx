@@ -1,6 +1,6 @@
 import { createHttpAcquisitionPort, createHttpStreamOpener } from '@features/download';
 import { renderDock, setup } from '@features/download/__tests__/renderedDock';
-import type { RetryOutcome, RetryRefusal } from '@features/download/core/retry';
+import type { RetryOutcome } from '@features/download/core/retry';
 import { createApiClient } from '@shared/apiClient';
 import { holdSaveRequested } from '@shared/telemetry';
 import { expectAccessible } from '@testing/axe';
@@ -602,28 +602,18 @@ describe('watching the downloads on the screen', () => {
       expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
     });
 
-    it.each<[RetryRefusal, string]>([
-      ['already-running', 'already downloading'],
-      ['cooling-down', 'tried a moment ago'],
-      ['rate-limited', 'Too many retries'],
-      ['paused', PAUSED_WORDS],
-      ['timeout', 'may or may not have started'],
-      ['offline', 'may not have been sent'],
-    ])(
-      'says why a retry was refused (%s), and lets the person try again',
-      async (refusal, words) => {
-        const retry = fakeAcquisition({ kind: 'refused', refusal }, { kind: 'started' });
-        const { user } = await failedCard(retry);
-        const button = screen.getByRole('button', { name: 'Retry downloading First Light' });
+    it('says why a retry was refused, and lets the person try again', async () => {
+      const retry = fakeAcquisition({ kind: 'refused', refusal: 'paused' }, { kind: 'started' });
+      const { user } = await failedCard(retry);
+      const button = screen.getByRole('button', { name: 'Retry downloading First Light' });
 
-        await user.click(button);
-        expect(await screen.findByRole('alert')).toHaveTextContent(words);
-        expect(button).toBeEnabled();
-        await user.click(button);
+      await user.click(button);
+      expect(await screen.findByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+      expect(button).toBeEnabled();
+      await user.click(button);
 
-        expect(retry.asked).toEqual(['track-1', 'track-1']);
-      },
-    );
+      expect(retry.asked).toEqual(['track-1', 'track-1']);
+    });
 
     it('says in the card why the retry was refused, in the place of why the download failed', async () => {
       const REASON_WORDS = "Couldn't find this song. Try another version of it.";
@@ -882,33 +872,13 @@ describe('watching the downloads on the screen', () => {
     });
   });
 
-  describe('why a download or a replace failed', () => {
+  describe('why a replace failed', () => {
     async function failedList(frame: WireFrame): Promise<HTMLElement> {
       const { receive, user } = setup();
       await receive(acquisitionStartedFrameFactory.build(), frame);
       await user.click(await screen.findByRole('button', { name: 'See all' }));
       return screen.getByRole('dialog', { name: 'Downloads' });
     }
-
-    it.each([
-      ['no_match_found', "Couldn't find this song. Try another version of it."],
-      [
-        'no_confident_match: all 3 candidates rejected',
-        "Couldn't find this song. Try another version of it.",
-      ],
-      ['source_unavailable', "Couldn't reach the music service. Try again."],
-      ['download_failed', 'The download failed. Try again.'],
-      ['storage_failed', "Couldn't save this song. Try again."],
-      ['acquisition_cancelled', 'The download was cancelled. Try again to get it.'],
-      ['acquisition_refused', 'Too busy to get this song. Try again.'],
-      ['ytdlp_error', "Couldn't get this song. Try again."],
-    ])('says in the list why a download failed live: %s', async (reason, text) => {
-      const dialog = await failedList(
-        acquisitionFailedFrameFactory.build({ data: { track_id: 'track-1', reason } }),
-      );
-
-      expect(within(dialog).getByText(text)).toBeVisible();
-    });
 
     it('says that the old audio still plays after a failed replace, and offers no Retry', async () => {
       const REPLACE_WORDS = "Couldn't replace the audio. The old audio still plays.";

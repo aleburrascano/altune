@@ -477,7 +477,7 @@ describe('asking the server what became of a song', () => {
     });
   });
 
-  describe('answers that break the app while they are taken in', () => {
+  describe('answers whose usage report or whose screen breaks', () => {
     it('leave their places to the next questions', async () => {
       const harness = connected();
       const { script, receive, recorded, reporting, warnings } = harness;
