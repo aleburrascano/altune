@@ -1,5 +1,6 @@
-import type { DownloadEntry } from '@features/download/core/lifecycle';
+import type { Row } from '@features/download/core/lifecycle';
 import { isRunning } from '@features/download/core/phase';
+import { shownPhase } from '@features/download/core/shownDownloads';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
@@ -9,12 +10,17 @@ import type {
 
 const ROUND_MS = 10_000;
 
+export interface AskedRow {
+  readonly trackId: string;
+  readonly row: Row;
+}
+
 export interface StatusChecksDeps {
   readonly acquisition: AcquisitionPort;
   readonly scheduler: Scheduler;
   readonly log: DownloadLog;
-  readonly rows: () => readonly DownloadEntry[];
-  readonly onAnswer: (asked: DownloadEntry, report: TrackStatusReport) => void;
+  readonly rows: () => readonly AskedRow[];
+  readonly onAnswer: (asked: AskedRow, report: TrackStatusReport) => void;
 }
 
 export interface StatusChecks {
@@ -32,14 +38,14 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   let isStopped = false;
   let cancelRound: (() => void) | null = null;
 
-  function running(): readonly DownloadEntry[] {
-    return deps.rows().filter((entry) => isRunning(entry.phase));
+  function running(): readonly AskedRow[] {
+    return deps.rows().filter((entry) => isRunning(shownPhase(entry.row)));
   }
 
   function unended(): readonly string[] {
     return deps
       .rows()
-      .filter((entry) => isRunning(entry.phase) || entry.phase === 'retrying')
+      .filter((entry) => isRunning(shownPhase(entry.row)) || entry.row.phase === 'retrying')
       .map((entry) => entry.trackId);
   }
 
@@ -50,7 +56,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
     });
   }
 
-  async function isAnswered(entry: DownloadEntry): Promise<boolean> {
+  async function isAnswered(entry: AskedRow): Promise<boolean> {
     try {
       const report = await deps.acquisition.status(entry.trackId);
       if (!isStopped) deps.onAnswer(entry, report);
@@ -61,7 +67,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
     }
   }
 
-  async function ask(entry: DownloadEntry): Promise<void> {
+  async function ask(entry: AskedRow): Promise<void> {
     const { trackId } = entry;
     const wasOwed = owed.delete(trackId);
     asking.add(trackId);
@@ -73,7 +79,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
     planRound();
   }
 
-  function askEach(entries: readonly DownloadEntry[]): void {
+  function askEach(entries: readonly AskedRow[]): void {
     entries
       .filter((entry) => !asking.has(entry.trackId))
       .forEach((entry) => {
@@ -81,7 +87,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
       });
   }
 
-  function owedRows(): readonly DownloadEntry[] {
+  function owedRows(): readonly AskedRow[] {
     return running().filter((entry) => owed.has(entry.trackId));
   }
 

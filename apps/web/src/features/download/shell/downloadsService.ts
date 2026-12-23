@@ -1,7 +1,9 @@
-import { failureNoteOf } from '@features/download/core/failureReason';
+import { errorReasonOf } from '@features/download/core/errorReason';
 import type { ServerFrame } from '@features/download/core/frames';
-import type { DownloadEntry, LifecycleEvent } from '@features/download/core/lifecycle';
+import type { LifecycleEvent } from '@features/download/core/lifecycle';
+import { rowOf, rowsOf } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
+import { shownPhase } from '@features/download/core/shownDownloads';
 import type { Signal } from '@features/download/core/signals';
 import { saysEventsWereLost, signalOf } from '@features/download/core/signals';
 import type { Outcome, TrackStatusReport } from '@features/download/core/statusReport';
@@ -18,7 +20,7 @@ import type { StateSource } from '@features/download/shell/acquisitionReporter';
 import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
-import type { StatusChecks } from '@features/download/shell/statusChecks';
+import type { AskedRow, StatusChecks } from '@features/download/shell/statusChecks';
 import { createStatusChecks } from '@features/download/shell/statusChecks';
 import type { Telemetry } from '@shared/telemetry';
 
@@ -82,11 +84,12 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
         : null;
     if (!store.send(event)) return;
     if (changed !== null && 'trackId' in event) {
-      const shown = store.getState().lifecycle.entries[event.trackId]?.phase;
+      const row = rowOf(store.getState(), event.trackId);
+      const shown = row === undefined ? undefined : shownPhase(row);
       reporter.stateShown(changed, confirms(shown, expectedPhase(event)));
     }
     if (event.type === 'started' || event.type === 'progressed') {
-      if (event.meta.title !== null) reporter.barNamed(event.trackId);
+      if (event.names.title !== null) reporter.barNamed(event.trackId);
     }
     if (event.type === 'completed' || event.type === 'failed') {
       void settle(event.trackId, event.type);
@@ -102,8 +105,6 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     if (!signal.recognised)
       deps.log.warn(`[download] ignored an unknown ${frame.event} frame`, frame.id);
     if (signal.lifecycle !== null) apply(signal.lifecycle, 'sse');
-    const note = failureNoteOf(frame);
-    if (note !== null) store.noteReason(note.trackId, note.reason);
     if (signal.libraryChanged && !isAppliedByLibrary(frame, signal)) refreshLibrary();
     if (saysEventsWereLost(frame)) session.checks.eventsLost();
   }
@@ -119,8 +120,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
         apply({ type: 'completed', trackId }, 'poll');
         break;
       case 'failed':
-        apply({ type: 'failed', trackId }, 'poll');
-        store.noteReason(trackId, report.failureReason ?? '');
+        apply({ type: 'failed', trackId, reason: errorReasonOf(report.failureReason) }, 'poll');
         break;
       case 'missing':
         apply({ type: 'deleted', trackId }, 'poll');
@@ -132,13 +132,13 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     refreshLibrary();
   }
 
-  function answered(asked: DownloadEntry, report: TrackStatusReport): void {
-    if (store.getState().lifecycle.entries[asked.trackId] !== asked) return;
+  function answered(asked: AskedRow, report: TrackStatusReport): void {
+    if (rowOf(store.getState(), asked.trackId) !== asked.row) return;
     settleAs(asked.trackId, report);
   }
 
-  function rows(): readonly DownloadEntry[] {
-    return Object.values(store.getState().lifecycle.entries);
+  function rows(): readonly AskedRow[] {
+    return rowsOf(store.getState()).map(([trackId, row]) => ({ trackId, row }));
   }
 
   function newSession(): Session {
@@ -223,9 +223,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
         store.send({ type: 'retried', trackId });
         mine.checks.retryAccepted(trackId);
         refreshLibrary();
-      } else if (store.send({ type: 'retryRefused', trackId })) {
-        store.noteRefusal(trackId, outcome.refusal);
-      }
+      } else store.send({ type: 'retryRefused', trackId, refusal: outcome.refusal });
       return outcome;
     } finally {
       mine.retrying.delete(trackId);

@@ -2,14 +2,15 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ServerFrame } from '@features/download/core/frames';
 import type {
-  DownloadEntry,
   LifecycleEvent,
   LifecycleState,
-  Meta,
-  TimerKind,
-  TrackStatus,
+  Row,
+  TimerCommand,
+  TrackNames,
 } from '@features/download/core/lifecycle';
-import type { Phase } from '@features/download/core/phase';
+import { nextLifecycle, rowOf, waitMs } from '@features/download/core/lifecycle';
+import type { InFlightPhase, Phase } from '@features/download/core/phase';
+import { shownPhase } from '@features/download/core/shownDownloads';
 import { fieldsOf, listOf, numberOf, textOf, textOrNull } from '@shared/apiClient';
 
 const CASES_DIRECTORY = `${resolve(process.cwd(), '../../spec/cases/download')}/`;
@@ -45,10 +46,184 @@ const PHASES: readonly Phase[] = [
   'retrying',
 ];
 const IN_FLIGHT = ['finding', 'downloading', 'finishing'] as const;
-const STATUSES: readonly TrackStatus[] = ['pending', 'ready', 'failed'];
-const TIMERS: readonly TimerKind[] = ['dwell', 'hold'];
+const STATUSES = ['pending', 'ready', 'failed'] as const;
+const TIMERS = ['dwell', 'hold'] as const;
 
-function metaOf(value: unknown, at: string): Meta {
+type CaseStatus = (typeof STATUSES)[number];
+
+export interface CaseEntry extends TrackNames {
+  readonly trackId: string;
+  readonly phase: Phase;
+}
+
+export interface CaseState {
+  readonly entries: Readonly<Record<string, CaseEntry>>;
+  readonly statuses: Readonly<Record<string, CaseStatus>>;
+}
+
+type SameEvent = Extract<
+  LifecycleEvent,
+  { type: 'completed' | 'replaceFailed' | 'deleted' | 'retrySent' | 'retried' | 'signedOut' }
+>;
+
+export type CaseEvent =
+  | SameEvent
+  | { readonly type: 'started'; readonly trackId: string; readonly meta: TrackNames }
+  | {
+      readonly type: 'progressed';
+      readonly trackId: string;
+      readonly phase: InFlightPhase;
+      readonly meta: TrackNames;
+    }
+  | { readonly type: 'failed' | 'retryRefused'; readonly trackId: string }
+  | {
+      readonly type: 'timer';
+      readonly trackId: string;
+      readonly timer: (typeof TIMERS)[number];
+    };
+
+export interface CaseStep {
+  readonly state: CaseState;
+  readonly commands: readonly unknown[];
+}
+
+export const EMPTY_CASE: CaseState = { entries: {}, statuses: {} };
+
+function rowOfCase(entry: CaseEntry, status: CaseStatus | undefined): Row {
+  const { title, artist, phase } = entry;
+  const names = { title, artist };
+  const error =
+    status === 'ready'
+      ? ({ kind: 'replace' } as const)
+      : ({ kind: 'download', reason: 'unknown' } as const);
+  switch (phase) {
+    case 'finishing':
+      if (status === 'ready') return { ...names, phase: 'completed' };
+      return { ...names, phase, hasAudio: false };
+    case 'finding':
+    case 'downloading':
+      return { ...names, phase, hasAudio: status === 'ready' };
+    case 'done':
+      return { ...names, phase };
+    case 'failed':
+      return { ...names, phase, error, refusal: null };
+    case 'retrying':
+      return { ...names, phase, error };
+  }
+}
+
+export function sharedState({ entries, statuses }: CaseState): LifecycleState {
+  const tracks = new Map<string, Row | { phase: 'left'; ended: 'ready' | 'failed' }>();
+  for (const [trackId, ended] of Object.entries(statuses))
+    if (ended !== 'pending' && !(trackId in entries)) tracks.set(trackId, { phase: 'left', ended });
+  for (const [trackId, entry] of Object.entries(entries))
+    tracks.set(trackId, rowOfCase(entry, statuses[trackId]));
+  return tracks;
+}
+
+function statusOf(row: Row): CaseStatus {
+  switch (row.phase) {
+    case 'finding':
+    case 'downloading':
+    case 'finishing':
+      return row.hasAudio ? 'ready' : 'pending';
+    case 'completed':
+    case 'done':
+      return 'ready';
+    case 'failed':
+    case 'retrying':
+      return row.error.kind === 'replace' ? 'ready' : 'failed';
+  }
+}
+
+function caseStateOf(state: LifecycleState): CaseState {
+  const entries: Record<string, CaseEntry> = {};
+  const statuses: Record<string, CaseStatus> = {};
+  for (const [trackId, track] of state) {
+    if (track.phase === 'left') statuses[trackId] = track.ended;
+    else {
+      const { title, artist } = track;
+      entries[trackId] = { trackId, phase: shownPhase(track), title, artist };
+      statuses[trackId] = statusOf(track);
+    }
+  }
+  return { entries, statuses };
+}
+
+export function sameMeaning(state: CaseState): CaseState {
+  return caseStateOf(sharedState(state));
+}
+
+function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
+  switch (event.type) {
+    case 'started':
+      return { type: event.type, trackId: event.trackId, names: event.meta };
+    case 'progressed':
+      return { type: event.type, trackId: event.trackId, phase: event.phase, names: event.meta };
+    case 'failed':
+      return { type: event.type, trackId: event.trackId, reason: 'unknown' };
+    case 'retryRefused':
+      return { type: event.type, trackId: event.trackId, refusal: 'unknown' };
+    case 'timer':
+      return { type: 'waitOver', trackId: event.trackId };
+    case 'completed':
+    case 'replaceFailed':
+    case 'deleted':
+    case 'retrySent':
+    case 'retried':
+    case 'signedOut':
+      return event;
+  }
+}
+
+function caseCommandsOf(
+  command: TimerCommand,
+  state: LifecycleState,
+  event: CaseEvent,
+): readonly unknown[] {
+  if (command.kind === 'stopAll') return [{ kind: 'clearAll' }];
+  const { trackId } = command;
+  const clear = { kind: 'clear', trackId };
+  const phase = rowOf(state, trackId)?.phase;
+  if (command.kind === 'stop') return [clear];
+  if (phase !== 'completed' && phase !== 'done' && phase !== 'failed')
+    throw new Error(`a timer was started for a row that is ${phase ?? 'gone'}`);
+  const timer = phase === 'completed' ? 'dwell' : 'hold';
+  const start = { kind: 'start', trackId, timer, ms: waitMs(phase) };
+  return event.type === 'timer' ? [start] : [clear, start];
+}
+
+export function stepCase(state: CaseState, event: CaseEvent): CaseStep | null {
+  const step = nextLifecycle(sharedState(state), lifecycleEventOf(event));
+  if (step === null) return null;
+  return {
+    state: caseStateOf(step.state),
+    commands: step.commands.flatMap((command) => caseCommandsOf(command, step.state, event)),
+  };
+}
+
+export function caseEventOf(event: LifecycleEvent): CaseEvent {
+  switch (event.type) {
+    case 'started':
+      return { type: event.type, trackId: event.trackId, meta: event.names };
+    case 'progressed':
+      return { type: event.type, trackId: event.trackId, phase: event.phase, meta: event.names };
+    case 'failed':
+    case 'retryRefused':
+      return { type: event.type, trackId: event.trackId };
+    case 'waitOver':
+      throw new Error('no frame ends a wait');
+    case 'completed':
+    case 'replaceFailed':
+    case 'deleted':
+    case 'retrySent':
+    case 'retried':
+    case 'signedOut':
+      return event;
+  }
+}
+
+function namesOf(value: unknown, at: string): TrackNames {
   const fields = fieldsOf(value, at);
   return {
     title: textOrNull(fields.title, `${at}.title`),
@@ -56,27 +231,31 @@ function metaOf(value: unknown, at: string): Meta {
   };
 }
 
-function entryOf(value: unknown, at: string): DownloadEntry {
+function entryOf(value: unknown, at: string): CaseEntry {
   const fields = fieldsOf(value, at);
   return {
     trackId: textOf(fields.trackId, `${at}.trackId`),
     phase: choice(fields.phase, PHASES, `${at}.phase`),
-    ...metaOf(fields, at),
+    ...namesOf(fields, at),
   };
 }
 
-export function barEntryOf(value: unknown, at: string): DownloadEntry {
+export function barEntryOf(value: unknown, at: string): CaseEntry {
   const fields = fieldsOf(value, at);
   return entryOf({ ...fields, artist: null }, at);
 }
 
-export function stateOf(value: unknown, at: string): LifecycleState {
+export function stateOf(value: unknown, at: string): CaseState {
   const fields = fieldsOf(value, at);
   const entries = fieldsOf(fields.entries, `${at}.entries`);
   const statuses = fieldsOf(fields.statuses, `${at}.statuses`);
   return {
     entries: Object.fromEntries(
-      Object.entries(entries).map(([id, entry]) => [id, entryOf(entry, `${at}.entries.${id}`)]),
+      Object.entries(entries).map(([id, entry]) => {
+        const read = entryOf(entry, `${at}.entries.${id}`);
+        if (read.trackId !== id) throw new Error(`${at}: the entry ${id} is of ${read.trackId}`);
+        return [id, read];
+      }),
     ),
     statuses: Object.fromEntries(
       Object.entries(statuses).map(([id, status]) => [
@@ -87,20 +266,20 @@ export function stateOf(value: unknown, at: string): LifecycleState {
   };
 }
 
-export function eventOf(value: unknown, at: string): LifecycleEvent {
+export function eventOf(value: unknown, at: string): CaseEvent {
   const fields = fieldsOf(value, at);
   const type = textOf(fields.type, `${at}.type`);
   if (type === 'signedOut') return { type };
   const trackId = textOf(fields.trackId, `${at}.trackId`);
   switch (type) {
     case 'started':
-      return { type, trackId, meta: metaOf(fields.meta, `${at}.meta`) };
+      return { type, trackId, meta: namesOf(fields.meta, `${at}.meta`) };
     case 'progressed':
       return {
         type,
         trackId,
         phase: choice(fields.phase, IN_FLIGHT, `${at}.phase`),
-        meta: metaOf(fields.meta, `${at}.meta`),
+        meta: namesOf(fields.meta, `${at}.meta`),
       };
     case 'timer':
       return { type, trackId, timer: choice(fields.timer, TIMERS, `${at}.timer`) };
@@ -126,7 +305,7 @@ export function frameOf(value: unknown, at: string): ServerFrame {
   };
 }
 
-export function generatedEvents(spec: unknown, at: string): LifecycleEvent[] {
+export function generatedEvents(spec: unknown, at: string): CaseEvent[] {
   const fields = fieldsOf(spec, at);
   const prefix = textOf(fields.prefix, `${at}.prefix`);
   const count = numberOf(fields.count, `${at}.count`);

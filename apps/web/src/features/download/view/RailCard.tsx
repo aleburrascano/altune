@@ -1,8 +1,7 @@
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
-import { failureText } from '@features/download/core/failureReason';
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
-import { cardRows } from '@features/download/core/shownDownloads';
+import { cardRows, errorText } from '@features/download/core/shownDownloads';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { useDownloadsList } from '@features/download/view/ListControl';
@@ -28,11 +27,11 @@ interface CardRowProps {
 
 function CardRowFoot({ entry, focusHome }: CardRowProps) {
   const { isOpen } = useDownloadsList();
-  const { failure } = entry;
-  if (failure === null) return <Steps phase={entry.phase} />;
-  if (failure.kind === 'replace') return <p className="dl-reason">{failureText(failure)}</p>;
+  const { error } = entry;
+  if (error === null) return <Steps phase={entry.phase} />;
+  if (error.kind === 'replace') return <p className="dl-reason">{errorText(error)}</p>;
   return (
-    <RetryButton entry={entry} refusal={failure.refusal} spoken={!isOpen} focusHome={focusHome} />
+    <RetryButton entry={entry} refusal={error.refusal} spoken={!isOpen} focusHome={focusHome} />
   );
 }
 
@@ -41,7 +40,7 @@ function CardRow({ entry, focusHome }: CardRowProps) {
     <li className="dl">
       <div className="dl-row">
         <span>{nameOf(entry)}</span>
-        {entry.failure !== null ? (
+        {entry.error !== null ? (
           <span className="bad">
             <Icon name="errorCircle" size={SMALL_ICON_PX} />
             {phaseLabel(entry.phase)}

@@ -1,4 +1,4 @@
-import { eventReasonOf } from '@features/download/core/failureReason';
+import { errorReasonOf, eventReasonOf } from '@features/download/core/errorReason';
 import type {
   AcquisitionFacts,
   Outcome,
@@ -56,7 +56,7 @@ export function createAcquisitionReporter(telemetry: Telemetry): AcquisitionRepo
       endAcquireFinished(journey, {
         playable: !failed,
         failed,
-        failure_reason: failed ? eventReasonOf(report?.failureReason ?? null) : null,
+        failure_reason: failed ? eventReasonOf(errorReasonOf(report?.failureReason)) : null,
         queue_wait_ms: report?.facts?.queueWaitMs ?? null,
       }),
     );

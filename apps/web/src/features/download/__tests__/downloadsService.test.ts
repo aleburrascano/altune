@@ -484,8 +484,8 @@ describe('DownloadsService while the stream is down', () => {
   });
 
   it.each([
-    ['the reason the server gives', 'storage_failed: disk full', 'storage_failed: disk full'],
-    ['an empty reason when it gives none', null, ''],
+    ['the reason the server gives', 'storage_failed: disk full', 'storage_failed'],
+    ['an unknown reason when it gives none', null, 'unknown'],
   ])('fails a track the server says has failed, with %s', async (_what, failureReason, kept) => {
     const { service, script, pass } = await cutOff();
     script.reports.push({ status: 'failed', failureReason, facts: null });

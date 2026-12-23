@@ -1,10 +1,9 @@
-import type { DownloadEntry } from '@features/download/core/lifecycle';
+import { sharedState } from '@features/download/__tests__/sharedCases';
+import type { Phase } from '@features/download/core/phase';
 import { cardRows, shownDownloads } from '@features/download/core/shownDownloads';
 import { describe, expect, it } from 'vitest';
 
 const CARD_ROWS = 3;
-
-type Phase = DownloadEntry['phase'];
 
 function rowsFor(...phases: readonly Phase[]): string[] {
   const entries = Object.fromEntries(
@@ -13,8 +12,7 @@ function rowsFor(...phases: readonly Phase[]): string[] {
       return [trackId, { trackId, phase, title: null, artist: null }];
     }),
   );
-  const items = shownDownloads({ lifecycle: { entries, statuses: {} }, reasons: {}, refusals: {} });
-  return cardRows(items).map((row) => row.trackId);
+  return cardRows(shownDownloads(sharedState({ entries, statuses: {} }))).map((row) => row.trackId);
 }
 
 describe('the rows of the downloads card', () => {

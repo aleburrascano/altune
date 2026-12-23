@@ -1,7 +1,7 @@
-import { failureText } from '@features/download/core/failureReason';
 import type { Phase } from '@features/download/core/phase';
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
+import { errorText } from '@features/download/core/shownDownloads';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
@@ -42,7 +42,7 @@ interface DownloadRowProps {
 
 function DownloadRow({ entry, focusHome }: DownloadRowProps) {
   const look = PHASE_LOOK[entry.phase];
-  const { failure } = entry;
+  const { error } = entry;
   return (
     <li className="dl-item">
       <Thumb url={null} round="square" />
@@ -57,9 +57,9 @@ function DownloadRow({ entry, focusHome }: DownloadRowProps) {
         {phaseLabel(entry.phase)}
       </span>
       <Steps phase={entry.phase} />
-      {failure !== null && <p className="dl-reason">{failureText(failure)}</p>}
-      {failure?.kind === 'download' && (
-        <RetryButton entry={entry} refusal={failure.refusal} spoken focusHome={focusHome} />
+      {error !== null && <p className="dl-reason">{errorText(error)}</p>}
+      {error?.kind === 'download' && (
+        <RetryButton entry={entry} refusal={error.refusal} spoken focusHome={focusHome} />
       )}
     </li>
   );

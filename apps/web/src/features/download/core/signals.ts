@@ -1,5 +1,6 @@
+import { errorReasonOf } from '@features/download/core/errorReason';
 import type { ServerFrame } from '@features/download/core/frames';
-import type { LifecycleEvent, Meta } from '@features/download/core/lifecycle';
+import type { LifecycleEvent, TrackNames } from '@features/download/core/lifecycle';
 import { phaseOfStage } from '@features/download/core/phase';
 
 export interface Signal {
@@ -36,12 +37,12 @@ const ACQUISITION_EVENTS: readonly string[] = [
   'track_deleted',
 ];
 
-function textOf(value: unknown): string | null {
+function nonEmptyText(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
-function metaOf(frame: ServerFrame): Meta {
-  return { title: textOf(frame.data.title), artist: textOf(frame.data.artist) };
+function namesOf(frame: ServerFrame): TrackNames {
+  return { title: nonEmptyText(frame.data.title), artist: nonEmptyText(frame.data.artist) };
 }
 
 function withLifecycle(lifecycle: LifecycleEvent | null): Signal {
@@ -51,11 +52,11 @@ function withLifecycle(lifecycle: LifecycleEvent | null): Signal {
 function acquisitionSignal(frame: ServerFrame, trackId: string): Signal {
   switch (frame.event) {
     case 'track_acquisition_started':
-      return withLifecycle({ type: 'started', trackId, meta: metaOf(frame) });
+      return withLifecycle({ type: 'started', trackId, names: namesOf(frame) });
     case 'track_acquisition_completed':
       return withLifecycle({ type: 'completed', trackId });
     case 'track_acquisition_failed':
-      return withLifecycle({ type: 'failed', trackId });
+      return withLifecycle({ type: 'failed', trackId, reason: errorReasonOf(frame.data.reason) });
     case 'track_replace_failed':
       return withLifecycle({ type: 'replaceFailed', trackId });
     case 'track_deleted':
@@ -71,13 +72,13 @@ function progressSignal(frame: ServerFrame, trackId: string): Signal {
   if (phase === null) return IGNORED;
   return {
     recognised: true,
-    lifecycle: { type: 'progressed', trackId, phase, meta: metaOf(frame) },
+    lifecycle: { type: 'progressed', trackId, phase, names: namesOf(frame) },
     libraryChanged: false,
   };
 }
 
 function trackIdOf(frame: ServerFrame): string | null {
-  return textOf(frame.data.track_id);
+  return nonEmptyText(frame.data.track_id);
 }
 
 export function frameName(frame: ServerFrame): string {

@@ -40,6 +40,7 @@ const FIRST_LIGHT_HEADING = 'Downloading "First Light"';
 const MAX_ROWS = 3;
 const FOUR_SONGS = 4;
 const SECOND_SONG = 2;
+const OTHER_SONGS = 256;
 const CARD_AND_LIST = 2;
 const PAUSED_WORDS = 'Downloads are paused or restarting on the server. Retry later.';
 const OK = 200;
@@ -691,6 +692,17 @@ describe('DownloadsDock failure reasons', () => {
     expect(within(card).getByText(REPLACE_WORDS)).toBeVisible();
     expect(within(dialog).getByText(REPLACE_WORDS)).toBeVisible();
     expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
+  });
+
+  it('offers no Retry on a failed replace after 256 other songs came by', async () => {
+    const { receive } = setup();
+    await receive(
+      replaceFailedFrameFactory.build(),
+      ...Array.from({ length: OTHER_SONGS }, (_, index) => startedTrack(index + SECOND_SONG)),
+    );
+
+    expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
+    expect(screen.getByRole('region')).toHaveTextContent('The old audio still plays.');
   });
 
   it('drops the reason when the retry starts the track again', async () => {

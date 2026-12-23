@@ -1,126 +1,84 @@
-import type { LifecycleEvent, TimerCommand } from '@features/download/core/lifecycle';
-import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
-import { isFailed, isRunning } from '@features/download/core/phase';
-import type { RetryRefusal } from '@features/download/core/retry';
-import type { FollowedDownloads } from '@features/download/core/shownDownloads';
+import type {
+  LifecycleEvent,
+  LifecycleState,
+  Row,
+  TimerCommand,
+} from '@features/download/core/lifecycle';
+import { EMPTY_LIFECYCLE, nextLifecycle, rowOf, waitMs } from '@features/download/core/lifecycle';
+import { isRunning } from '@features/download/core/phase';
+import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { shownDownloads } from '@features/download/core/shownDownloads';
 import type { DownloadsState, Scheduler } from '@features/download/ports/downloadPorts';
 
-interface FollowedState extends FollowedDownloads {
-  readonly interrupted: boolean;
-}
-
 export interface DownloadsStore {
-  getState(): FollowedState;
+  getState(): LifecycleState;
   getShown(): DownloadsState;
   subscribe(listener: () => void): () => void;
   send(event: LifecycleEvent): boolean;
-  noteReason(trackId: string, reason: string): void;
-  noteRefusal(trackId: string, refusal: RetryRefusal): void;
   interrupted(): void;
   reconnected(): void;
   reset(): void;
 }
 
-const INITIAL: FollowedState = {
-  lifecycle: EMPTY_LIFECYCLE,
-  reasons: {},
-  refusals: {},
-  interrupted: false,
-};
-
-function stillFailed(
-  reasons: FollowedState['reasons'],
-  lifecycle: FollowedState['lifecycle'],
-): FollowedState['reasons'] {
-  const kept = Object.entries(reasons).filter(([trackId]) =>
-    isFailed(lifecycle.entries[trackId]?.phase),
-  );
-  return kept.length === Object.keys(reasons).length ? reasons : Object.fromEntries(kept);
-}
-
-function stillRefused(
-  refusals: FollowedState['refusals'],
-  lifecycle: FollowedState['lifecycle'],
-): FollowedState['refusals'] {
-  const kept = Object.entries(refusals).filter(
-    ([trackId]) => lifecycle.entries[trackId]?.phase === 'failed',
-  );
-  return kept.length === Object.keys(refusals).length ? refusals : Object.fromEntries(kept);
-}
-
-function shownOf(state: FollowedState): DownloadsState {
-  const items = shownDownloads(state);
-  return { items, interrupted: state.interrupted && items.some((item) => isRunning(item.phase)) };
+function shownOf(items: readonly ShownDownload[], isInterrupted: boolean): DownloadsState {
+  return { items, interrupted: isInterrupted && items.some((item) => isRunning(item.phase)) };
 }
 
 export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
-  let state = INITIAL;
-  let shown = shownOf(INITIAL);
+  let state = EMPTY_LIFECYCLE;
+  let isInterrupted = false;
+  let shown = shownOf([], isInterrupted);
   const listeners = new Set<() => void>();
   const timers = new Map<string, () => void>();
 
-  function publish(next: FollowedState): void {
-    state = next;
-    shown = shownOf(next);
+  function publish(items: readonly ShownDownload[]): void {
+    shown = shownOf(items, isInterrupted);
     listeners.forEach((listener) => {
       listener();
     });
   }
 
-  function cancel(trackId: string): void {
+  function stop(trackId: string): void {
     timers.get(trackId)?.();
     timers.delete(trackId);
   }
 
+  function start(trackId: string, row: Row | undefined): void {
+    stop(trackId);
+    if (row?.phase !== 'completed' && row?.phase !== 'done' && row?.phase !== 'failed') return;
+    const cancel = scheduler.after(waitMs(row.phase), () => {
+      send({ type: 'waitOver', trackId });
+    });
+    timers.set(trackId, cancel);
+  }
+
   function run(command: TimerCommand): void {
     switch (command.kind) {
-      case 'clear':
-        cancel(command.trackId);
+      case 'start':
+        start(command.trackId, rowOf(state, command.trackId));
         return;
-      case 'clearAll':
-        timers.forEach((stop) => {
-          stop();
-        });
-        timers.clear();
+      case 'stop':
+        stop(command.trackId);
         return;
-      case 'start': {
-        cancel(command.trackId);
-        const { trackId, timer } = command;
-        timers.set(
-          trackId,
-          scheduler.after(command.ms, () => {
-            timers.delete(trackId);
-            send({ type: 'timer', trackId, timer });
-          }),
-        );
+      case 'stopAll':
+        [...timers.keys()].forEach(stop);
         return;
-      }
     }
   }
 
   function send(event: LifecycleEvent): boolean {
-    const step = nextLifecycle(state.lifecycle, event);
+    const step = nextLifecycle(state, event);
     if (step === null) return false;
+    state = step.state;
     step.commands.forEach(run);
-    publish({
-      ...state,
-      lifecycle: step.state,
-      reasons: stillFailed(state.reasons, step.state),
-      refusals: stillRefused(state.refusals, step.state),
-    });
+    publish(shownDownloads(state));
     return true;
   }
 
-  function noteReason(trackId: string, reason: string): void {
-    if (!isFailed(state.lifecycle.entries[trackId]?.phase)) return;
-    if (state.reasons[trackId] === reason) return;
-    publish({ ...state, reasons: { ...state.reasons, [trackId]: reason } });
-  }
-
-  function noteRefusal(trackId: string, refusal: RetryRefusal): void {
-    if (state.lifecycle.entries[trackId]?.phase !== 'failed') return;
-    publish({ ...state, refusals: { ...state.refusals, [trackId]: refusal } });
+  function setInterrupted(next: boolean): void {
+    if (next === isInterrupted) return;
+    isInterrupted = next;
+    publish(shown.items);
   }
 
   return {
@@ -133,17 +91,15 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
       };
     },
     send,
-    noteReason,
-    noteRefusal,
     interrupted: () => {
-      publish({ ...state, interrupted: true });
+      setInterrupted(true);
     },
     reconnected: () => {
-      if (state.interrupted) publish({ ...state, interrupted: false });
+      setInterrupted(false);
     },
     reset: () => {
+      isInterrupted = false;
       send({ type: 'signedOut' });
-      publish(INITIAL);
     },
   };
 }

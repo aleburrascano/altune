@@ -1,6 +1,6 @@
-import { frameOf, namedCases } from '@features/download/__tests__/sharedCases';
+import { caseEventOf, frameOf, namedCases } from '@features/download/__tests__/sharedCases';
 import type { ServerFrame } from '@features/download/core/frames';
-import { signalOf } from '@features/download/core/signals';
+import { signalOf as readSignal } from '@features/download/core/signals';
 import { fieldsOf } from '@shared/apiClient';
 import { serverFrameOf } from '@testing/downloadFakes';
 import {
@@ -13,6 +13,11 @@ import {
   trackDeletedFrameFactory,
 } from '@testing/factories';
 import { describe, expect, it } from 'vitest';
+
+function signalOf(frame: ServerFrame) {
+  const { lifecycle, ...rest } = readSignal(frame);
+  return { ...rest, lifecycle: lifecycle === null ? null : caseEventOf(lifecycle) };
+}
 
 describe('signalOf: the cases shared with the Swift app', () => {
   it.each(namedCases('signals.json'))('%s', (_name, test) => {
@@ -68,6 +73,18 @@ describe('signalOf', () => {
     [trackDeletedFrameFactory.build(), 'deleted'],
   ])('maps %o to the %s event', (frame, type) => {
     expect(signalOf(serverFrameOf(frame)).lifecycle).toEqual({ type, trackId: 'track-1' });
+  });
+
+  it.each([
+    ['with its detail left out', { reason: 'storage_failed: disk full' }, 'storage_failed'],
+    ['as unknown when the server gives none', {}, 'unknown'],
+    ['as unknown when it is not text', { reason: 7 }, 'unknown'],
+  ])('reads the reason of a failed download %s', (_what, given, reason) => {
+    const { id, event } = serverFrameOf(acquisitionFailedFrameFactory.build());
+
+    const signal = readSignal({ id, event, data: { track_id: 'track-1', ...given } });
+
+    expect(signal.lifecycle).toEqual({ type: 'failed', trackId: 'track-1', reason });
   });
 
   it('only refreshes the library on a resync', () => {

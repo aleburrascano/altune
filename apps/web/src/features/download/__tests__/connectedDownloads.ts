@@ -81,8 +81,8 @@ export function phases(service: Connected['service']): Record<string, string> {
 
 export function reasons(service: Connected['service']): Record<string, string> {
   const found: Record<string, string> = {};
-  for (const { trackId, failure } of service.getState().items) {
-    if (failure?.kind === 'download') found[trackId] = failure.reason;
+  for (const { trackId, error } of service.getState().items) {
+    if (error?.kind === 'download') found[trackId] = error.reason;
   }
   return found;
 }

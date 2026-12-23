@@ -51,7 +51,7 @@ export function expectedPhase(event: LifecycleEvent): Phase | null {
     case 'retried':
     case 'retryRefused':
     case 'signedOut':
-    case 'timer':
+    case 'waitOver':
       return null;
   }
 }

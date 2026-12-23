@@ -1,47 +1,75 @@
-import type { DownloadEntry, LifecycleState } from '@features/download/core/lifecycle';
-import { isFailed } from '@features/download/core/phase';
+import type { ErrorReason } from '@features/download/core/errorReason';
+import type { LifecycleState, Row, TrackNames } from '@features/download/core/lifecycle';
+import { rowsOf } from '@features/download/core/lifecycle';
+import type { Phase } from '@features/download/core/phase';
 import type { RetryRefusal } from '@features/download/core/retry';
+import { strings } from '@generated/strings';
 
 const MAX_CARD_ROWS = 3;
 
-export type ShownFailure =
+export type ShownError =
   | {
       readonly kind: 'download';
-      readonly reason: string;
+      readonly reason: ErrorReason;
       readonly refusal: RetryRefusal | null;
     }
   | { readonly kind: 'replace' };
 
-export interface ShownDownload extends DownloadEntry {
-  readonly failure: ShownFailure | null;
+export interface ShownDownload extends TrackNames {
+  readonly trackId: string;
+  readonly phase: Phase;
+  readonly error: ShownError | null;
 }
 
-export interface FollowedDownloads {
-  readonly lifecycle: LifecycleState;
-  readonly reasons: Readonly<Record<string, string>>;
-  readonly refusals: Readonly<Record<string, RetryRefusal>>;
+export function shownPhase(row: Row): Phase {
+  return row.phase === 'completed' ? 'finishing' : row.phase;
 }
 
-function failureOf(followed: FollowedDownloads, entry: DownloadEntry): ShownFailure | null {
-  if (!isFailed(entry.phase)) return null;
-  if (followed.lifecycle.statuses[entry.trackId] === 'ready') return { kind: 'replace' };
-  return {
-    kind: 'download',
-    reason: followed.reasons[entry.trackId] ?? '',
-    refusal: followed.refusals[entry.trackId] ?? null,
-  };
+function errorOf(row: Row): ShownError | null {
+  if (row.phase !== 'failed' && row.phase !== 'retrying') return null;
+  if (row.error.kind === 'replace') return row.error;
+  return { ...row.error, refusal: row.phase === 'failed' ? row.refusal : null };
 }
 
-export function shownDownloads(followed: FollowedDownloads): readonly ShownDownload[] {
-  return Object.values(followed.lifecycle.entries).map((entry) => ({
-    ...entry,
-    failure: failureOf(followed, entry),
+export function shownDownloads(state: LifecycleState): readonly ShownDownload[] {
+  return rowsOf(state).map(([trackId, row]) => ({
+    trackId,
+    phase: shownPhase(row),
+    title: row.title,
+    artist: row.artist,
+    error: errorOf(row),
   }));
 }
 
 export function cardRows(items: readonly ShownDownload[]): readonly ShownDownload[] {
   const unfinished = items.filter((item) => item.phase !== 'done');
-  const running = unfinished.filter((item) => item.failure === null);
-  const failed = unfinished.filter((item) => item.failure !== null);
+  const running = unfinished.filter((item) => item.error === null);
+  const failed = unfinished.filter((item) => item.error !== null);
   return [...failed, ...running].slice(0, MAX_CARD_ROWS);
+}
+
+export function errorText(error: ShownError): string {
+  return error.kind === 'replace'
+    ? strings.download.failure.replace.status
+    : reasonText(error.reason);
+}
+
+function reasonText(reason: ErrorReason): string {
+  switch (reason) {
+    case 'no_match_found':
+    case 'no_confident_match':
+      return strings.download.failure.noMatch.status;
+    case 'source_unavailable':
+      return strings.download.failure.sourceUnavailable.status;
+    case 'download_failed':
+      return strings.download.failure.downloadFailed.status;
+    case 'storage_failed':
+      return strings.download.failure.storageFailed.status;
+    case 'acquisition_cancelled':
+      return strings.download.failure.cancelled.status;
+    case 'acquisition_refused':
+      return strings.download.failure.refused.status;
+    case 'unknown':
+      return strings.download.failure.generic.status;
+  }
 }

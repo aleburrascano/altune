@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { barEntryOf, namedCases } from '@features/download/__tests__/sharedCases';
 import { deriveBarDisplay, spokenSummary } from '@features/download/core/barDisplay';
-import type { DownloadEntry } from '@features/download/core/lifecycle';
+import type { Phase } from '@features/download/core/phase';
 import { fieldsOf, listOf } from '@shared/apiClient';
 import { describe, expect, it } from 'vitest';
 
@@ -29,11 +29,7 @@ describe('deriveBarDisplay: the cases shared with the Swift app', () => {
   });
 });
 
-function entry(
-  trackId: string,
-  phase: DownloadEntry['phase'],
-  title: string | null = 'Song',
-): DownloadEntry {
+function entry(trackId: string, phase: Phase, title: string | null = 'Song') {
   return { trackId, phase, title, artist: null };
 }
 
