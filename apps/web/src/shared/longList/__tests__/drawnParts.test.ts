@@ -10,7 +10,7 @@ const MOST_ROWS = 300;
 const MOST_ALWAYS_DRAWN = 8;
 const ROW_PX = 40;
 const GAP_PX = 10;
-const MARGIN_PX = 400;
+const MARGIN_PX = 1600;
 
 function rows(count: number, height = ROW_PX): number[] {
   return Array.from({ length: count }, () => height);
@@ -79,12 +79,12 @@ describe('the parts of a long list that are drawn', () => {
     expect(drawnParts(listOf({ heights: [] }))).toEqual([]);
   });
 
-  it('draws the rows within 400 px of what is seen, and a strip as tall as the rows it skips', () => {
+  it('draws the rows within 1600 px of what is seen, and a strip as tall as the rows it skips', () => {
     const parts = drawnParts(listOf({ from: 20_000, to: 20_800 }));
 
-    expect(spans(parts)).toBe('392-423');
-    expect(parts.at(0)).toEqual({ kind: 'skipped', after: -1, height: 19_590 });
-    expect(parts.at(-1)).toEqual({ kind: 'skipped', after: 423, height: 28_790 });
+    expect(spans(parts)).toBe('368-447');
+    expect(parts.at(0)).toEqual({ kind: 'skipped', after: -1, height: 18_390 });
+    expect(parts.at(-1)).toEqual({ kind: 'skipped', after: 447, height: 27_590 });
   });
 
   it('counts a tall row in the strip with its own height', () => {
@@ -93,14 +93,14 @@ describe('the parts of a long list that are drawn', () => {
 
     const parts = drawnParts(listOf({ heights, from: 20_000, to: 20_800 }));
 
-    expect(spans(parts)).toBe('390-422');
-    expect(parts.at(0)).toEqual({ kind: 'skipped', after: -1, height: 19_570 });
+    expect(spans(parts)).toBe('366-446');
+    expect(parts.at(0)).toEqual({ kind: 'skipped', after: -1, height: 18_370 });
   });
 
   it('draws the end of the list when it became shorter than the place that was seen', () => {
     const parts = drawnParts(listOf({ heights: rows(HUNDRED), from: 40_000, to: 40_800 }));
 
-    expect(spans(parts)).toBe('76-99');
+    expect(spans(parts)).toBe('52-99');
   });
 
   it('keeps the first, the last and the nearest row with controls, so Tab can reach them', () => {
@@ -108,7 +108,7 @@ describe('the parts of a long list that are drawn', () => {
       listOf({ from: 20_000, to: 20_800, tabStops: stops('5 90 300 400 500 700 900') }),
     );
 
-    expect(spans(parts)).toBe('5 300 392-423 500 900');
+    expect(spans(parts)).toBe('5 300 368-447 500 900');
   });
 
   it('keeps the row that has the focus, the one after it, and the rows Tab goes to from there', () => {
@@ -116,7 +116,7 @@ describe('the parts of a long list that are drawn', () => {
       listOf({ from: 20_000, to: 20_800, tabStops: stops('5 90 100 120 900'), focused: 100 }),
     );
 
-    expect(spans(parts)).toBe('5 90 100-101 120 392-423 900');
+    expect(spans(parts)).toBe('5 90 100-101 120 368-447 900');
   });
 
   it('is as tall as the whole list, whatever is skipped', () => {

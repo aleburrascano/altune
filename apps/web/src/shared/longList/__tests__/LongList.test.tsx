@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 const THOUSAND = 1000;
 const FAR_DOWN_PX = 24_000;
-const MOST_DRAWN = 30;
+const MOST_DRAWN = 80;
 const TALL_ROW_PX = 100;
 const GAP_PX = 12;
 const THREE = 3;
@@ -17,6 +17,8 @@ const SOON_AFTER = 402;
 const LATER = 600;
 const LAST = 900;
 const TALL_SCREEN_PX = 2000;
+const ROW_PX = 48;
+const BURST = 100;
 
 interface Song {
   readonly title: string;
@@ -91,6 +93,16 @@ function shown(rows: readonly Song[]) {
         .filter((child) => child.getAttribute('aria-hidden') === 'true')
         .map((strip) => (strip instanceof HTMLElement ? strip.style.height : '')),
   };
+}
+
+function layOut(list: HTMLElement, scrolled: number): void {
+  let top = -scrolled;
+  for (const child of list.children) {
+    const strip = child instanceof HTMLElement ? parseFloat(child.style.height) : NaN;
+    const box = new DOMRect(0, top, 0, Number.isNaN(strip) ? ROW_PX : strip);
+    child.getBoundingClientRect = () => box;
+    top = box.bottom;
+  }
 }
 
 describe('a list of any length', () => {
@@ -201,6 +213,20 @@ describe('a list of any length', () => {
     show(rows.filter(({ title }) => title !== 'Song 400'));
 
     expect(list).toContainElement(strip instanceof HTMLElement ? strip : null);
+  });
+
+  it('keeps the row being read when a hundred rows above it leave at once', () => {
+    const rows = songs(THOUSAND);
+    const { list, show, scrollTo } = shown(rows);
+    screen.getByTestId('panel').getBoundingClientRect = () => new DOMRect(0, 0, 0, TALL_ROW_PX);
+    scrollTo(FAR_DOWN_PX);
+    layOut(list, FAR_DOWN_PX);
+    const beingRead = screen.getByText('Song 500');
+
+    show(rows.slice(BURST));
+
+    expect(beingRead).toBeInTheDocument();
+    expect(beingRead).toHaveAttribute('aria-posinset', '401');
   });
 
   it('a11y: a long list in its middle has no axe violations', async () => {
