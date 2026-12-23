@@ -76,7 +76,7 @@ describe('why a download failed, in words', () => {
   it.each([
     ['no_match_found', "Couldn't find this song. Try another version of it."],
     ['no_confident_match', "Couldn't find this song. Try another version of it."],
-    ['source_unavailable', "Couldn't reach the music source. Try again."],
+    ['source_unavailable', "Couldn't reach the music service. Try again."],
     ['download_failed', 'The download failed. Try again.'],
     ['storage_failed', "Couldn't save this song. Try again."],
     ['acquisition_cancelled', 'The download was cancelled. Try again to get it.'],

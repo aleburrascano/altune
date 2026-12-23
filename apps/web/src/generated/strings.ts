@@ -925,7 +925,7 @@ export const strings = {
         status: "Couldn't replace the audio. The old audio still plays.",
       },
       sourceUnavailable: {
-        status: "Couldn't reach the music source. Try again.",
+        status: "Couldn't reach the music service. Try again.",
       },
       storageFailed: {
         status: "Couldn't save this song. Try again.",

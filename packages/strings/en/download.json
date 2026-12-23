@@ -89,7 +89,7 @@
     "why": "iOS shows that a download failed, not why"
   },
   "download.failure.sourceUnavailable.status": {
-    "text": "Couldn't reach the music source. Try again.",
+    "text": "Couldn't reach the music service. Try again.",
     "platforms": ["web"],
     "why": "iOS shows that a download failed, not why"
   },
