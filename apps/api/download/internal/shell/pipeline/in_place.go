@@ -57,7 +57,7 @@ func (c *InPlaceChecker) checkStoredFile(ctx context.Context, track *core.TrackS
 }
 
 func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContext, track *core.TrackSnapshot, path string) (matching.Finding, error) {
-	input := judgedTrackOf(ac).Input(matching.AudioEvidence{LengthSeconds: track.StoredDuration.Seconds()}, storedSourceOf(ctx, track))
+	input := judgedTrackOf(ac).Input(matching.AudioEvidence{LengthSeconds: track.StoredDuration.Seconds()}, matching.StoredSourceOf(track, track.Evidence.Acquisition))
 	score, err := c.fingerprintInto(ctx, ac, &input, path)
 	if err != nil {
 		return matching.Finding{}, err

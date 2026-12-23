@@ -18,8 +18,8 @@ func TestRead_EvidenceThatIsNoAcquisitionRecordIsUnreadableAndReadsAsNothing(t *
 	}
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := evidence.Read([]byte(raw))
-			if got.Unreadable == nil || !reflect.DeepEqual(got.Acquisition, core.AcquisitionEvidence{}) {
+			got, err := evidence.Read([]byte(raw))
+			if err == nil || !reflect.DeepEqual(got, core.AcquisitionEvidence{}) {
 				t.Errorf("Read(%s) = %+v, want it unreadable with no evidence", raw, got)
 			}
 		})
@@ -141,22 +141,22 @@ func TestStoredShapes_RewritingWhatWasReadStoresTheBytesStoredToday(t *testing.T
 }
 
 func readStored(track string, state core.UpgradeProgress) storedRead {
-	stored := evidence.Read(rawOrNil(track))
-	stored.Upgrade = state
+	acquired, err := evidence.Read(rawOrNil(track))
+	stored := core.StoredEvidence{Acquisition: acquired, Upgrade: state}
 	inPlace := stored.InPlace()
 	if !inPlace.Grade.IsKnown() && !inPlace.Grade.IsBestAvailable() {
 		inPlace.Grade = core.Ungraded
 	}
-	return storedRead{acquisition: stored.Acquisition, unreadable: stored.Unreadable != nil, inPlace: inPlace, history: stored.Upgrade.History()}
+	return storedRead{acquisition: stored.Acquisition, unreadable: err != nil, inPlace: inPlace, history: stored.Upgrade.History()}
 }
 
 func rewrite(t *testing.T, track string) string {
 	t.Helper()
-	read := evidence.Read(rawOrNil(track))
-	if read.Unreadable != nil {
-		t.Fatalf("Read: %v", read.Unreadable)
+	read, err := evidence.Read(rawOrNil(track))
+	if err != nil {
+		t.Fatalf("Read: %v", err)
 	}
-	raw, err := evidence.Write(read.Acquisition)
+	raw, err := evidence.Write(read)
 	if err != nil {
 		t.Fatalf("Write: %v", err)
 	}

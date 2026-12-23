@@ -45,7 +45,6 @@ func (e AcquisitionEvidence) Clone() AcquisitionEvidence {
 
 type StoredEvidence struct {
 	Acquisition AcquisitionEvidence
-	Unreadable  error
 	Upgrade     UpgradeProgress
 }
 
