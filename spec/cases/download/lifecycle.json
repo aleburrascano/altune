@@ -632,6 +632,18 @@
       }
     },
     {
+      "name": "the hold timer removes a failed replace and keeps the track ready",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "events": [{ "type": "timer", "trackId": "t1", "timer": "hold" }],
+      "expect": {
+        "state": { "entries": {}, "statuses": { "t1": "ready" } },
+        "commands": [{ "kind": "clear", "trackId": "t1" }]
+      }
+    },
+    {
       "name": "a replace failure of a ready track no longer listed is still shown",
       "state": { "entries": {}, "statuses": { "t1": "ready" } },
       "events": [{ "type": "replaceFailed", "trackId": "t1" }],
