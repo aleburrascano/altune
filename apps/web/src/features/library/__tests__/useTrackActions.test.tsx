@@ -4,6 +4,7 @@ import {
   portsWith,
   renderLibrary,
 } from '@features/library/__tests__/libraryHarness';
+import type { RetryAnswer } from '@features/library/ports/libraryPorts';
 import { NetworkFailure } from '@shared/failure';
 import { deferred } from '@testing/fakeAuthSource';
 import { trackOf, trackPageOf } from '@testing/libraryFakes';
@@ -213,5 +214,48 @@ describe('a retry that is refused', () => {
     );
     await openRowMenu(user, 'Broken');
     expect(screen.getByRole('button', { name: 'Retry download' })).toBeEnabled();
+  });
+
+  it('stays on the page when another song is retried before the answer came, until its own next retry', async () => {
+    const answers = {
+      a: deferred<RetryAnswer>(),
+      b: deferred<RetryAnswer>(),
+      again: deferred<RetryAnswer>(),
+    };
+    const taps: string[] = [];
+    const songs = [
+      trackOf({ id: 'a', title: 'Alpha', status: 'failed' }),
+      trackOf({ id: 'b', title: 'Beta', status: 'failed' }),
+    ];
+    const user = renderLibrary(
+      portsWith({
+        library: { tracks: () => Promise.resolve(trackPageOf(songs)) },
+        downloads: {
+          retry: (trackId) => {
+            const isAgain = taps.includes(trackId);
+            taps.push(trackId);
+            if (isAgain) return answers.again.promise;
+            return trackId === 'a' ? answers.a.promise : answers.b.promise;
+          },
+        },
+      }),
+      TRACKS,
+    );
+    await chooseRowAction(user, 'Alpha', 'Retry download');
+    await chooseRowAction(user, 'Beta', 'Retry download');
+
+    answers.a.resolve({ kind: 'refused', why: 'Paused.' });
+    expect(await screen.findByText('Alpha: Paused.')).toBeInTheDocument();
+    answers.b.resolve({ kind: 'refused', why: 'Too many retries.' });
+    expect(await screen.findByText('Beta: Too many retries.')).toBeInTheDocument();
+    expect(screen.getByText('Alpha: Paused.')).toBeInTheDocument();
+
+    await chooseRowAction(user, 'Alpha', 'Retry download');
+
+    await waitFor(() => {
+      expect(screen.queryByText('Alpha: Paused.')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Beta: Too many retries.')).toBeInTheDocument();
+    expect(taps).toEqual(['a', 'b', 'a']);
   });
 });

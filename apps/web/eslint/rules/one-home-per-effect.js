@@ -16,7 +16,7 @@ const MESSAGES = {
 
 const BEARER_TEXT = /^bearer\s/i;
 const AUTHORIZATION_NAME = /^authorization$/i;
-const RETRY_PATH = /^(\/v1\/tracks\/.*)?\/retry$/;
+const RETRY_PATH = /^(\/v1\/tracks\/.*)?\/retry(\?.*)?$/;
 
 const GLOBAL_HOSTS = new Set(['globalThis', 'window', 'self']);
 const HTTP_NAMES = new Set(['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket']);

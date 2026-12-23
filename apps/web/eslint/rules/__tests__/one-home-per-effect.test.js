@@ -108,6 +108,7 @@ ruleTester.run('one-home-per-effect', rule, {
     },
     { code: "const path = '/v1/tracks/' + id + '/retry';", ...outside, errors: retry },
     { code: 'const path = `/v1/tracks/${id}/retry`;', ...outside, errors: retry },
+    { code: "const path = '/v1/tracks/' + id + '/retry?x=1';", ...outside, errors: retry },
     { code: 'const at = Date.now();', ...outside, errors: clock },
     { code: 'const at = new Date();', ...outside, errors: clock },
     { code: 'const stamp = new Date().toISOString();', ...outside, errors: clock },
