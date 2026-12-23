@@ -3691,6 +3691,10 @@ button.back-link {
     min-height: var(--touch);
     text-align: start;
   }
+
+  .dl-item .dl-wait {
+    min-height: 2lh;
+  }
 }
 
 @media (max-width: 760px) {
