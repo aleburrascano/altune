@@ -134,7 +134,7 @@ struct FavoritesTests {
 
         await model.load()
 
-        #expect(model.state.value?.total == 2)
+        #expect(model.state.value?.countText == "2 favourites")
         #expect(model.state.value?.groups.map(\.section) == [.artist, .track])
     }
 
@@ -181,7 +181,7 @@ struct FavoritesTests {
 
         await model.remove(entry)
 
-        #expect(model.state.value?.total == 1)
+        #expect(model.state.value?.countText == "1 favourite")
         #expect(
             model.removeFailure
                 == "Couldn't remove the favourite. The server had a problem. Try again.")
@@ -209,7 +209,7 @@ struct FavoritesTests {
         await rig.favorites.holding([entry])
         await model.refresh()
 
-        #expect(model.state.value?.total == 1)
+        #expect(model.state.value?.countText == "1 favourite")
         #expect(model.removeFailure == nil)
     }
 

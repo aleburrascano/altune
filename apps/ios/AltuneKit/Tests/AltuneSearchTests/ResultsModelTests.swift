@@ -175,7 +175,7 @@ struct ResultsModelTests {
         let model = await results()
 
         model?.select(.album)
-        #expect(model?.hits.ofKind(.album) == [Fixture.album("a1")])
+        #expect(model?.filteredHits == [Fixture.album("a1")])
         #expect(model?.filter == .album)
         #expect(model?.hits.count == 4)
     }

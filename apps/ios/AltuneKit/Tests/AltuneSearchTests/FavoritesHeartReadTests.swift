@@ -84,6 +84,6 @@ struct FavoritesHeartReadTests {
 
         #expect(listed == ["Song t1"])
         #expect(during?.groups.flatMap(\.entries).map(\.title) == [])
-        #expect(during?.total == 0)
+        #expect(during?.countText == "0 favourites")
     }
 }

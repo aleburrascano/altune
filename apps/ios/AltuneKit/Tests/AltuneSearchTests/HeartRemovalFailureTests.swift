@@ -39,7 +39,7 @@ struct HeartRemovalFailureTests {
         await rows.toggleFavorite(hit)
         await rows.toggleFavorite(hit)
 
-        #expect(model.state.value?.total == 1)
+        #expect(model.state.value?.countText == "1 favourite")
         #expect(model.removeFailure == nil)
     }
 
@@ -53,7 +53,7 @@ struct HeartRemovalFailureTests {
         await rig.favorites.failList(with: nil)
         await rows.toggleFavorite(hit)
 
-        #expect(model.state.value?.total == 1)
+        #expect(model.state.value?.countText == "1 favourite")
         #expect(model.removeFailure == nil)
     }
 }

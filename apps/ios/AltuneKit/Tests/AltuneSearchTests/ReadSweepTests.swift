@@ -70,7 +70,9 @@ struct ReadSweepTests {
 
         await model.enrichment.load(for: track)
 
-        #expect(model.enrichment.enrichment.year(of: track) == 1999)
+        #expect(
+            track.facts(enrichment: model.enrichment.enrichment).first { $0.label == "Year" }?.value
+                == "1999")
     }
 
     @Test("a save's read waiting behind a pull still runs when the pull is cancelled")
