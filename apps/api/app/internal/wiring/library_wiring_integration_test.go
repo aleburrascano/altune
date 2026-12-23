@@ -331,8 +331,8 @@ WHERE id = $1`, track.ID().UUID()); err != nil {
 		t.Fatalf("unschedule the finished job: %v", err)
 	}
 	if _, err := pool.Exec(t.Context(), `
-INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, '{"in_place_generation": 2}')
-ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, track.ID().UUID()); err != nil {
+INSERT INTO download_upgrade_state (track_id, in_place_generation) VALUES ($1, 2)
+ON CONFLICT (track_id) DO UPDATE SET in_place_generation = EXCLUDED.in_place_generation`, track.ID().UUID()); err != nil {
 		t.Fatalf("seed the upgrade state: %v", err)
 	}
 	return userID, track.ID()
