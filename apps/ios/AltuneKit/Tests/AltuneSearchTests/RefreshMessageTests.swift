@@ -32,7 +32,7 @@ struct RefreshMessageTests {
         await model.rows.save(second)
         results.stopPolling()
 
-        #expect(results.firstPage?.sections.first?.items == [saved])
+        #expect(results.firstPage?.sections.first?.previewItems == [saved])
         #expect(!model.rows.isSaving(second))
     }
 

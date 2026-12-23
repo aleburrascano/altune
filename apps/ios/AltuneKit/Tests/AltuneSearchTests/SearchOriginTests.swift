@@ -23,7 +23,11 @@ struct SearchOriginTests {
 
         #expect(played().map(\.trackID) == ["u1"])
         #expect(played().map(\.searchID) == ["search-7"])
-        #expect(model.rows.row(for: hit, at: 0).detail?.searchID == "search-7")
+        #expect(
+            model.rows.row(for: hit, at: 0).detail
+                == DetailTarget(
+                    kind: .track, source: Fixture.source("t1"), query: "Song t1 Daft Punk",
+                    searchID: "search-7"))
     }
 
     @Test("a play with no search behind it has no search id")

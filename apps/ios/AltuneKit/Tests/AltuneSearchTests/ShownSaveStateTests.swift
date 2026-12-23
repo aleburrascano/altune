@@ -9,7 +9,7 @@ struct ShownSaveStateTests {
         let track = Fixture.track("t1")
 
         #expect(SaveGuard.state(of: track, isSaving: true) == .saving)
-        #expect(SaveGuard.state(of: track, isSaving: false) == track.saveState)
+        #expect(SaveGuard.state(of: track, isSaving: false) == .add)
     }
 
     @Test("an unreleased row shows its failure, and saving while it is saved")
@@ -20,7 +20,7 @@ struct ShownSaveStateTests {
         let saving = plain.shown(failure: nil, isSaving: true)
 
         #expect(failed.error == "Couldn't save.")
-        #expect(failed.card == plain.card)
+        #expect(failed.card == .disabled)
         #expect(saving.card == .saving)
         #expect(saving.error == nil)
     }

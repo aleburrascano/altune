@@ -30,7 +30,7 @@ struct SaveFailureTests {
     )
     func saveAllGuardsAndRetryBusy() {
         let hits = [Fixture.track("t1"), Fixture.track("t2")]
-        #expect(SaveGuard.guarded(hits, showsList: true) == hits.map(\.saveKey))
+        #expect(SaveGuard.guarded(hits, showsList: true) == ["identity-t1", "identity-t2"])
         #expect(SaveGuard.guarded(hits, showsList: false).isEmpty)
         #expect(SaveGuard.showsBusy(Fixture.track("t1")))
         let failed = Fixture.track("t2", owned: Fixture.owned(.failed))

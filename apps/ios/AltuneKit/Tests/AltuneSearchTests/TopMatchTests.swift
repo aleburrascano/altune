@@ -91,7 +91,11 @@ struct TopMatchTests {
         try await eventually { model.match != nil }
 
         #expect(await rig.search.log.count(matching: { $0.isSearch }) == 2)
-        #expect(model.match?.source == Fixture.source("t3"))
+        #expect(
+            model.match
+                == DetailTarget(
+                    kind: .track, source: Fixture.source("t3"), query: "Song t3 Daft Punk",
+                    searchID: "search-1"))
     }
 
     @Test("a search that is not cancelled opens the match")
