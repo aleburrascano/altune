@@ -27,7 +27,7 @@ export interface EventStreamDeps {
 function isDelivered({ onFrame, log }: EventStreamDeps, block: ParsedBlock): boolean {
   switch (block.kind) {
     case 'tooLong':
-      log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`);
+      log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`, block);
       return false;
     case 'malformed':
       log.warn(

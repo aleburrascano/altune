@@ -1,18 +1,16 @@
-export interface ServerFrame {
+interface FrameHead {
   readonly id: string;
   readonly event: string;
+}
+
+export interface ServerFrame extends FrameHead {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
 export type ParsedBlock =
   | { readonly kind: 'frame'; readonly frame: ServerFrame }
-  | {
-      readonly kind: 'malformed';
-      readonly id: string;
-      readonly event: string;
-      readonly length: number;
-    }
-  | { readonly kind: 'tooLong'; readonly limit: number };
+  | (FrameHead & { readonly kind: 'malformed'; readonly length: number })
+  | (FrameHead & { readonly kind: 'tooLong'; readonly limit: number });
 
 export interface HeldText {
   readonly text: string;
@@ -59,16 +57,26 @@ function recordOf(text: string): Readonly<Record<string, unknown>> | null {
   }
 }
 
+function fieldsOf(raw: string): readonly Field[] {
+  return raw.split('\n').map(fieldOf);
+}
+
+function headOf(fields: readonly Field[]): FrameHead {
+  return {
+    id: valuesOf(fields, 'id').pop() ?? '',
+    event: valuesOf(fields, 'event').pop() ?? DEFAULT_EVENT,
+  };
+}
+
 function parseBlock(raw: string): ParsedBlock | null {
-  const fields = raw.split('\n').map(fieldOf);
+  const fields = fieldsOf(raw);
   const dataLines = valuesOf(fields, 'data');
   if (dataLines.length === 0) return null;
-  const id = valuesOf(fields, 'id').pop() ?? '';
-  const event = valuesOf(fields, 'event').pop() ?? DEFAULT_EVENT;
+  const head = headOf(fields);
   const text = dataLines.join('\n');
   const payload = recordOf(text);
-  if (payload === null) return { kind: 'malformed', id, event, length: text.length };
-  return { kind: 'frame', frame: { id, event, data: payload } };
+  if (payload === null) return { kind: 'malformed', ...head, length: text.length };
+  return { kind: 'frame', frame: { ...head, data: payload } };
 }
 
 export function latestId(blocks: readonly ParsedBlock[], fallback: string): string {
@@ -89,7 +97,8 @@ function bounded(before: HeldText, held: HeldText): ReadChunk {
   const dropping: HeldText = { ...held, text: '', isDropping: true };
   if (before.isDropping) return { blocks: [], held: dropping };
   if (held.text.length < HELD_LIMIT) return { blocks: [], held };
-  return { blocks: [{ kind: 'tooLong', limit: HELD_LIMIT }], held: dropping };
+  const head = headOf(fieldsOf(held.text));
+  return { blocks: [{ kind: 'tooLong', ...head, limit: HELD_LIMIT }], held: dropping };
 }
 
 export function readChunk(held: HeldText, chunk: string): ReadChunk {

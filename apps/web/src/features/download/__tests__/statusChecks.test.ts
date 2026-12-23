@@ -204,6 +204,24 @@ describe('a frame whose news is lost', () => {
   });
 });
 
+describe('a frame too long to hold', () => {
+  const LIMIT = 1_000_000;
+
+  it('is named in the log by its id and its event, as far as the text that was held says', async () => {
+    const harness = connected();
+    await flushPromises();
+
+    harness.wire.streams
+      .at(-1)
+      ?.push(`id: evt-9\nevent: playlist_reordered\ndata: "${'y'.repeat(LIMIT)}`);
+    await flushPromises();
+
+    expect(harness.about('longer than').map(({ details }) => details)).toEqual([
+      [{ kind: 'tooLong', id: 'evt-9', event: 'playlist_reordered', limit: LIMIT }],
+    ]);
+  });
+});
+
 describe('a request that breaks after sign-out', () => {
   const REJECTED = new Error('the session is gone');
 
