@@ -13,4 +13,14 @@ struct SearchAPI: Sendable {
             throw RequestFailure(from: error)
         }
     }
+
+    func read<Wire, Value>(
+        _ operation: () async throws -> Wire, as map: (Wire) -> Value, unserved: Value
+    ) async throws(RequestFailure) -> Value {
+        do throws(RequestFailure) {
+            return map(try await call(operation))
+        } catch .refused(.notFound) {
+            return unserved
+        }
+    }
 }

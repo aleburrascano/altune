@@ -18,15 +18,12 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(artist: hint.artist, limit: Self.albumTracksLimit, title: hint.title)
         )
-        do throws(RequestFailure) {
-            let wire = try await api.call {
-                try await api.client.getV1DiscoveryAlbumsProviderExternalIdTracks(input).ok.body
-                    .json
-            }
-            return WireMapping.hitList(wire)
-        } catch .refused(.notFound) {
-            return .unserved
-        }
+        return try await api.read(
+            {
+                try await api.client.getV1DiscoveryAlbumsProviderExternalIdTracks(input)
+                    .ok.body.json
+            },
+            as: WireMapping.hitList, unserved: .unserved)
     }
 
     func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
@@ -34,15 +31,12 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(limit: Self.relatedTracksLimit)
         )
-        do throws(RequestFailure) {
-            let wire = try await api.call {
-                try await api.client.getV1DiscoveryTracksProviderExternalIdRelated(input).ok.body
-                    .json
-            }
-            return WireMapping.hitList(wire)
-        } catch .refused(.notFound) {
-            return .unserved
-        }
+        return try await api.read(
+            {
+                try await api.client.getV1DiscoveryTracksProviderExternalIdRelated(input)
+                    .ok.body.json
+            },
+            as: WireMapping.hitList, unserved: .unserved)
     }
 
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
@@ -50,19 +44,13 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(albumsLimit: Self.artistAlbumsLimit, tracksLimit: Self.artistTracksLimit)
         )
-        let wire: Wire.ArtistContentResponseDTO
-        do throws(RequestFailure) {
-            wire = try await api.call {
-                try await api.client.getV1DiscoveryArtistsProviderExternalIdContent(input).ok.body
-                    .json
-            }
-        } catch .refused(.notFound) {
-            return ArtistContent(topTracks: .unserved, albums: .unserved)
-        }
-        return ArtistContent(
-            topTracks: WireMapping.hitList(wire.topTracks),
-            albums: WireMapping.hitList(wire.albums)
-        )
+        return try await api.read(
+            {
+                try await api.client.getV1DiscoveryArtistsProviderExternalIdContent(input)
+                    .ok.body.json
+            },
+            as: WireMapping.artistContent,
+            unserved: ArtistContent(topTracks: .unserved, albums: .unserved))
     }
 
     func artistUnreleased(
@@ -74,19 +62,12 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(provider: source.provider.name, externalId: source.externalID.value),
             query: .init(name: artistName, q: query.isEmpty ? nil : query)
         )
-        let wire: Wire.UnreleasedResponseDTO
-        do throws(RequestFailure) {
-            wire = try await api.call {
+        return try await api.read(
+            {
                 try await api.client.getV1DiscoveryArtistsProviderExternalIdUnreleased(input)
                     .ok.body.json
-            }
-        } catch .refused(.notFound) {
-            return .unserved
-        }
-        return UnreleasedList(
-            items: wire.items.map { WireMapping.unreleased($0) },
-            isPending: wire.pending
-        )
+            },
+            as: WireMapping.unreleasedList, unserved: .unserved)
     }
 
     func libraryTracks(

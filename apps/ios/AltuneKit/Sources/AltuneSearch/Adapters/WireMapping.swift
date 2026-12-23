@@ -89,6 +89,10 @@ enum WireMapping {
         HitList(items: wire.items.map(hit), outcome: outcome(wire.status))
     }
 
+    static func artistContent(_ wire: Wire.ArtistContentResponseDTO) -> ArtistContent {
+        ArtistContent(topTracks: hitList(wire.topTracks), albums: hitList(wire.albums))
+    }
+
     static func webURL(_ text: String?) -> URL? {
         guard let text, let url = URL(string: text), let scheme = url.scheme?.lowercased(),
             scheme == "https" || scheme == "http", url.host?.isEmpty == false
