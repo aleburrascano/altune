@@ -3672,6 +3672,11 @@ button.back-link {
   grid-column: 1 / -1;
 }
 
+.dl-item .link,
+.downloads .link {
+  scroll-margin: var(--spacing-xs);
+}
+
 .dl-item .link[aria-disabled="true"],
 .downloads .link[aria-disabled="true"] {
   text-decoration: none;
@@ -3687,15 +3692,15 @@ button.back-link {
   }
 
   .downloads ul {
-    gap: var(--spacing-3xl);
+    gap: var(--spacing-4xl);
   }
 
-  .downloads .hit-controls {
-    margin-top: calc(var(--spacing-xs) * -1);
+  .dl-list {
+    gap: var(--spacing-xl);
   }
 
-  .dl-item .hit-controls {
-    margin-top: calc(var(--spacing-sm) * -1);
+  .dl-item {
+    row-gap: var(--spacing-xs);
   }
 
   .dl-item .dl-wait {
