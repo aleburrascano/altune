@@ -301,6 +301,28 @@ expect_out "Bad.swift:5: a read stamp or write token made outside the read queue
 grep -q "Bad.swift:6:" <<<"$OUT" && failed "a read through the counter's own read should pass: $OUT"
 rm "$DIR/Bad.swift"
 
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func fetch() async -> RequestFailure? {
+        let asked = access.setup.counter.ask()
+        let stamp = counter.next()
+        sharedCounter.settle(asked)
+        self.counter.land([key], in: &order)
+        let token = setup.Counter.begin([key], in: &order)
+        return await access.setup.counter.read { asked in await answer(asked) }
+    }
+}
+SWIFT
+run
+expect 1 "a read stamp asked through a counter held under another name fails"
+expect_out "Bad.swift:3: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:4: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:5: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:6: a read stamp or write token made outside the read queue"
+expect_out "Bad.swift:7: a read stamp or write token made outside the read queue"
+grep -q "Bad.swift:8:" <<<"$OUT" && failed "a read through the counter's own read should pass: $OUT"
+rm "$DIR/Bad.swift"
+
 cat >"$DIR/SearchFeature.swift" <<'SWIFT'
 struct SearchFeature {
     init() {
