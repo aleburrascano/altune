@@ -1,30 +1,30 @@
 import AltuneShared
 
-package typealias SignalFinish = @MainActor @Sendable () -> Void
+public typealias SignalFinish = @MainActor @Sendable () -> Void
 
-package typealias FailureSignal =
+public typealias FailureSignal =
     @MainActor @Sendable (_ work: SearchWork, _ about: FailureSubject?, _ failure: RequestFailure)
     -> Void
 
 public struct SearchSignals: Sendable {
-    package var resultsShown:
+    public var resultsShown:
         @MainActor @Sendable (_ searchID: SearchID, _ results: [ShownResult]) -> Void
-    package var trackCreated: @MainActor @Sendable (_ key: SaveKey, _ trackID: TrackID) -> Void
-    package var addFailed: @MainActor @Sendable (_ key: SaveKey, _ failure: AddFailure) -> Void
-    package var retryRequested: @MainActor @Sendable (_ trackID: TrackID) -> Void
-    package var typedSearch: @MainActor @Sendable () -> Void
-    package var rowShowsAdded: @MainActor @Sendable (_ key: SaveKey) -> Void
-    package var suggestRequested: @MainActor @Sendable () -> Void
-    package var suggestionsShown: @MainActor @Sendable () -> Void
-    package var suggestionPicked: @MainActor @Sendable (_ position: Int) -> Void
-    package var searchLeft: @MainActor @Sendable (_ searchID: SearchID) -> Void
-    package var pageRequested: @MainActor @Sendable (_ searchID: SearchID?) -> SignalFinish
-    package var historyRead: @MainActor @Sendable (_ reappeared: Int, _ afterClear: Bool) -> Void
-    package var rowShowsBusy: @MainActor @Sendable (_ key: SaveKey) -> Void
-    package var resultsListed:
+    public var trackCreated: @MainActor @Sendable (_ key: SaveKey, _ trackID: TrackID) -> Void
+    public var addFailed: @MainActor @Sendable (_ key: SaveKey, _ failure: AddFailure) -> Void
+    public var retryRequested: @MainActor @Sendable (_ trackID: TrackID) -> Void
+    public var typedSearch: @MainActor @Sendable () -> Void
+    public var rowShowsAdded: @MainActor @Sendable (_ key: SaveKey) -> Void
+    public var suggestRequested: @MainActor @Sendable () -> Void
+    public var suggestionsShown: @MainActor @Sendable () -> Void
+    public var suggestionPicked: @MainActor @Sendable (_ position: Int) -> Void
+    public var searchLeft: @MainActor @Sendable (_ searchID: SearchID) -> Void
+    public var pageRequested: @MainActor @Sendable (_ searchID: SearchID?) -> SignalFinish
+    public var historyRead: @MainActor @Sendable (_ reappeared: Int, _ afterClear: Bool) -> Void
+    public var rowShowsBusy: @MainActor @Sendable (_ key: SaveKey) -> Void
+    public var resultsListed:
         @MainActor @Sendable (_ searchID: SearchID, _ results: [ShownResult]) -> Void
-    package var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: SearchID) -> Void
-    package var failed: FailureSignal
+    public var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: SearchID) -> Void
+    public var failed: FailureSignal
 
     public init(_ fill: (inout SearchSignals) -> Void = { _ in }) {
         resultsShown = { _, _ in }
