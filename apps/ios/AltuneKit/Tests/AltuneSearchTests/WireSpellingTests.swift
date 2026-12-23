@@ -21,8 +21,18 @@ struct WireSpellingTests {
 
         let list = try await servers(transport).favorites.list()
 
-        #expect(list.entries.map(\.kind) == [.artist, .album, .track, .playlist, .other])
-        #expect(list.entries.map(\.ref.section) == [.artist, .album, .track, .playlist, nil])
+        let shown: [(HitKind, FavoriteSection?)] = [
+            (.artist, .artist), (.album, .album), (.track, .track), (.playlist, .playlist),
+            (.other, nil),
+        ]
+        let entries = shown.enumerated().map { entry in
+            FavoriteEntry(
+                key: FavoriteKey("k\(entry.offset)"),
+                ref: FavoriteRef(
+                    kind: entry.element.0, title: "T", subtitle: nil, imageURL: nil,
+                    section: entry.element.1))
+        }
+        #expect(list == FavoriteList(entries: entries, total: 5))
     }
 
     @Test("a search asks for each kind by the API's name, and other as unknown")

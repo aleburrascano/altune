@@ -60,6 +60,15 @@ struct UnreleasedCardTests {
         }
     }
 
+    private static func confidence(_ text: String) throws -> Confidence {
+        switch text {
+        case "low": return .low
+        case "medium": return .medium
+        case "high": return .high
+        default: throw TestCases.Failure.invalidPath("confidence \(text)")
+        }
+    }
+
     private static func state(_ text: String) throws -> UnreleasedCardState {
         let found: UnreleasedCardState? =
             [
@@ -133,16 +142,13 @@ struct UnreleasedCardTests {
 
             let hit = UnreleasedCard.asHit(track, artistName: row.artistName)
 
-            #expect(hit.kind == .track, "\(row.name)")
             #expect(row.expect.kind == "track", "\(row.name)")
-            #expect(hit.title == row.expect.title, "\(row.name)")
-            #expect(hit.subtitle == row.expect.subtitle, "\(row.name)")
-            #expect(hit.album == row.expect.album, "\(row.name)")
-            #expect(hit.identityKey?.value == row.expect.identityKey, "\(row.name)")
-            #expect(hit.imageURL?.absoluteString == row.expect.imageUrl, "\(row.name)")
-            #expect(
-                hit.confidence.map(EventSpelling.confidence) == row.expect.confidence, "\(row.name)"
-            )
+            let expected = Hit(
+                kind: .track, title: row.expect.title, subtitle: row.expect.subtitle,
+                imageURL: row.expect.imageUrl.flatMap(URL.init(string:)),
+                identityKey: IdentityKey(row.expect.identityKey), album: row.expect.album,
+                confidence: try Self.confidence(row.expect.confidence))
+            #expect(hit == expected, "\(row.name)")
         }
     }
 }

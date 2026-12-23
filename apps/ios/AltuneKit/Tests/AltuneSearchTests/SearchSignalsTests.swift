@@ -147,8 +147,8 @@ struct SearchSignalsTests {
 
         await rows.save(hit)
 
-        #expect(seen.created == ["\(hit.saveKey.value)>saved-1"])
-        #expect(seen.rowsShown == [hit.saveKey.value])
+        #expect(seen.created == ["identity-t1>saved-1"])
+        #expect(seen.rowsShown == ["identity-t1"])
         #expect(seen.failed.isEmpty)
         #expect(seen.retried.isEmpty)
     }
@@ -247,7 +247,7 @@ struct SearchSignalsTests {
         #expect(seen.busy.isEmpty)
 
         await rows.save(fresh)
-        #expect(seen.busy == [fresh.saveKey.value])
+        #expect(seen.busy == ["identity-t1"])
     }
 
     @Test("[discover.recent.clear] clearing the history tells the port what is read back")

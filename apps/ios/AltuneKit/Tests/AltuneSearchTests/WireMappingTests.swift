@@ -34,16 +34,27 @@ struct WireMappingTests {
 
         let page = try await firstPage(transport)
 
-        let hits = page.results
-        #expect(hits[0].ownership == Ownership(trackID: "u1", status: .ready))
-        #expect(hits[0].durationSeconds == 245)
-        #expect(hits[0].featuredArtists == ["Romanthony"])
-        #expect(hits[0].previewURL == URL(string: "https://preview.altune.test/1.mp3"))
-        #expect(hits[0].identityKey == "identity-1")
-        #expect(hits[0].sources == [HitSource(provider: "deezer", externalID: "1")])
-        #expect(hits[1].ownership == nil)
-        #expect(hits[2].ownedCount == 4)
-        #expect(hits[2].libraryCountText == "4 of 14 in your library")
+        #expect(
+            page.results == [
+                Hit(
+                    kind: .track, title: "One More Time", subtitle: "Daft Punk",
+                    imageURL: URL(string: "https://img.altune.test/1.jpg"),
+                    identityKey: "identity-1", favoriteKey: "fav-1",
+                    sources: [HitSource(provider: "deezer", externalID: "1")], year: 2001,
+                    durationSeconds: 245, explicit: false, album: "Discovery", trackNumber: 3,
+                    previewURL: URL(string: "https://preview.altune.test/1.mp3"),
+                    featuredArtists: ["Romanthony"],
+                    ownership: Ownership(trackID: "u1", status: .ready), resultSignature: "sig",
+                    confidence: .high),
+                MappedHit.plain(id: "2"),
+                Hit(
+                    kind: .album, title: "One More Time", subtitle: "Daft Punk",
+                    imageURL: URL(string: "https://img.altune.test/3.jpg"),
+                    identityKey: "identity-3", favoriteKey: "fav-3",
+                    sources: [HitSource(provider: "deezer", externalID: "3")], trackCount: 14,
+                    ownedCount: 4, resultSignature: "sig", confidence: .high),
+            ])
+        #expect(page.results.last?.libraryCountText == "4 of 14 in your library")
     }
 
     @Test("the server's sections, top result and order are kept as sent")
@@ -61,10 +72,15 @@ struct WireMappingTests {
 
         let page = try await firstPage(transport)
 
-        #expect(page.sections.map(\.kind) == [.album, .track])
-        #expect(page.sections.map(\.hasMore) == [true, false])
-        #expect(page.topResult?.kind == .album)
-        #expect(page.results.map(\.title).count == 3)
+        let album = MappedHit.plain(.album, id: "3")
+        let songs = [MappedHit.plain(id: "1"), MappedHit.plain(id: "2")]
+        #expect(
+            page.sections == [
+                HitSection(kind: .album, hasMore: true, items: [album]),
+                HitSection(kind: .track, hasMore: false, items: songs),
+            ])
+        #expect(page.topResult == album)
+        #expect(page.results == songs + [album])
     }
 
     @Test("a result kind the app does not know is a plain row with no detail page")
@@ -120,7 +136,11 @@ struct WireMappingTests {
 
         let hit = try #require(page.results.first)
         #expect(hit.sources == [HitSource(provider: "itunes", externalID: "i9")])
-        #expect(DetailTarget(hit: hit)?.source == HitSource(provider: "itunes", externalID: "i9"))
+        #expect(
+            DetailTarget(hit: hit)
+                == DetailTarget(
+                    kind: .album, source: HitSource(provider: "itunes", externalID: "i9"),
+                    query: "One More Time Daft Punk"))
     }
 
     @Test("empty text the server sends is no text: a corrected or original query, or a subtitle")
@@ -133,9 +153,18 @@ struct WireMappingTests {
 
         let page = try await firstPage(transport)
 
-        #expect(page.correctedQuery == "daft punk")
-        #expect(page.originalQuery == nil)
-        #expect(page.results.first?.subtitle == nil)
+        #expect(
+            page
+                == SearchPage(
+                    query: "daft", searchID: "s1", correctedQuery: "daft punk",
+                    results: [
+                        Hit(
+                            kind: .track, title: "One More Time",
+                            imageURL: URL(string: "https://img.altune.test/1.jpg"),
+                            identityKey: "identity-1", favoriteKey: "fav-1",
+                            sources: [HitSource(provider: "deezer", externalID: "1")],
+                            resultSignature: "sig", confidence: .high)
+                    ]))
         #expect(Correction(page: page) == nil)
     }
 
@@ -148,8 +177,11 @@ struct WireMappingTests {
 
         let page = try await firstPage(transport)
 
-        #expect(page.correctedQuery == nil)
-        #expect(page.originalQuery == "daft punk")
+        #expect(
+            page
+                == SearchPage(
+                    query: "daft", searchID: "s1", originalQuery: "daft punk",
+                    results: [MappedHit.plain(id: "1")]))
     }
 
     @Test("an owned hit with a status the app does not know reads as in the library")
@@ -163,7 +195,15 @@ struct WireMappingTests {
         let page = try await firstPage(transport)
 
         let hit = try #require(page.results.first)
-        #expect(hit.ownership == Ownership(trackID: "u1", status: .unknown))
+        #expect(
+            hit
+                == Hit(
+                    kind: .track, title: "One More Time", subtitle: "Daft Punk",
+                    imageURL: URL(string: "https://img.altune.test/9.jpg"),
+                    identityKey: "identity-9", favoriteKey: "fav-9",
+                    sources: [HitSource(provider: "deezer", externalID: "9")],
+                    ownership: Ownership(trackID: "u1", status: .unknown),
+                    resultSignature: "sig", confidence: .high))
         #expect(hit.saveState == .unknown)
         #expect(hit.saveState.text == "In library")
         #expect(!hit.saveState.isActionable)
@@ -186,8 +226,15 @@ struct WireMappingTests {
 
         let page = try await firstPage(transport)
 
-        #expect(page.results.count == 1)
-        #expect(page.results.first?.featuredArtists == ["X"])
+        #expect(
+            page.results == [
+                Hit(
+                    kind: .track, title: "One More Time", subtitle: "Daft Punk",
+                    imageURL: URL(string: "https://img.altune.test/9.jpg"),
+                    identityKey: "identity-9", favoriteKey: "fav-9",
+                    sources: [HitSource(provider: "deezer", externalID: "9")],
+                    featuredArtists: ["X"], resultSignature: "sig", confidence: .low)
+            ])
     }
 
     @Test("the reply is left alone when every value is known")

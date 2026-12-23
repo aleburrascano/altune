@@ -151,8 +151,8 @@ struct RowActionsTests {
         #expect(!rows.row(for: hit, at: 0).favorite.isWorking)
 
         let ref = FavoriteRef(
-            kind: .track, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
-            source: Fixture.source("t1"))
+            kind: .track, title: "Song t1", subtitle: "Daft Punk",
+            imageURL: URL(string: "https://img.altune.test/t1.jpg"), source: Fixture.source("t1"))
         #expect(await rig.favorites.log.calls.contains(.add(ref)))
         #expect(rows.row(for: hit, at: 0).error == nil)
     }
@@ -214,7 +214,7 @@ struct RowActionsTests {
         let hit = Fixture.track("t1")
         await rig.favorites.holding([
             FavoriteEntry(
-                key: try #require(hit.favoriteKey),
+                key: "daft punk|song t1",
                 ref: FavoriteRef(
                     kind: .track, title: hit.title, subtitle: nil,
                     imageURL: nil))
@@ -250,8 +250,8 @@ struct RowActionsTests {
         rows.play(hit)
 
         let track = PlayTrack(
-            trackID: "u1", title: hit.title, artist: hit.subtitle, artworkURL: hit.imageURL,
-            durationSeconds: 245)
+            trackID: "u1", title: "Song t1", artist: "Daft Punk",
+            artworkURL: URL(string: "https://img.altune.test/t1.jpg"), durationSeconds: 245)
         #expect(rig.playback.requests == [.library(tracks: [track])])
         #expect(rows.notice == "player coming")
     }
@@ -263,7 +263,7 @@ struct RowActionsTests {
 
         rows.play(hit)
 
-        let url = try #require(hit.previewURL)
+        let url = try #require(URL(string: "https://preview.altune.test/t1.mp3"))
         #expect(rig.playback.requests == [.preview(url: url, title: hit.title)])
     }
 

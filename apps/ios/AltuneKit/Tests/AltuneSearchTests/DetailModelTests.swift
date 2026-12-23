@@ -35,7 +35,7 @@ struct DetailModelTests {
     func resolvesNeverByName() async throws {
         let wanted = Fixture.track("t2")
         let lookalike = Hit(
-            kind: .track, title: wanted.title, subtitle: wanted.subtitle,
+            kind: .track, title: wanted.title, subtitle: "Daft Punk",
             sources: [Fixture.source("other")])
         await answer(with: [lookalike])
         let model = rig.feature.makeTrackDetail(try target(wanted))

@@ -22,7 +22,12 @@ struct LibraryWireTests {
         let page = try await servers(transport).detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))
 
-        #expect(page.items.first?.status == .pending)
+        #expect(
+            page.items == [
+                LibraryTrack(
+                    id: "u1", title: "Song", artist: "Daft Punk", album: nil,
+                    durationSeconds: 245, status: .pending)
+            ])
         #expect(page.items.first.map(LibraryRowValue.init)?.status == "4:05 · Downloading…")
     }
 }

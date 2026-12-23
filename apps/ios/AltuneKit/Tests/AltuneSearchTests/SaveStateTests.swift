@@ -78,7 +78,7 @@ struct SaveStateTests {
         let same = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk")
 
         #expect(same.libraryCountText == nil)
-        #expect(same.ownership == nil)
+        #expect(same.saveState == .add)
     }
 
     @Test("only a failed track in the library is a retry")

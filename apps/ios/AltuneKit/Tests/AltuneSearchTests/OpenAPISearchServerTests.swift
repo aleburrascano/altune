@@ -123,10 +123,18 @@ extension OpenAPISearchServerTests {
 
         let hits = try await servers(transport).search.unreleased(matching: "daft")
 
-        #expect(hits.first?.artistName == "Daft Punk")
-        #expect(hits.first?.versions.count == 2)
-        #expect(hits.first?.openURL == URL(string: "https://open.test/leak"))
-        #expect(hits.first?.offStreaming == true)
+        #expect(
+            hits == [
+                UnreleasedHit(
+                    identityKey: "leak-1", title: "Leak", artistName: "Daft Punk",
+                    releaseDate: "2027-01-01", quality: "Lossless",
+                    versions: [
+                        UnreleasedVersion(title: "v1"),
+                        UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
+                    ],
+                    openURL: URL(string: "https://open.test/leak"), openHost: "open.test",
+                    offStreaming: true, bestVersionTitle: "Leak")
+            ])
         #expect(transport.requests.first?.method == "GET")
         #expect(transport.requests.first?.path == "/v1/discovery/unreleased/search")
         #expect(transport.requests.first?.query == ["q": "daft"])

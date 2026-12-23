@@ -119,7 +119,7 @@ struct DetailPageStateTests {
 
         await model.load()
 
-        #expect(model.unreleasedRail.map(\.id) == leaks.prefix(shown).map(\.identityKey))
+        #expect(model.unreleasedRail.map(\.id) == (0..<shown).map { IdentityKey("leak-\($0)") })
         #expect(model.unreleasedTotal == sent)
     }
 

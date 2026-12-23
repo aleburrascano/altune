@@ -25,9 +25,21 @@ struct FavoriteWireTests {
 
         let list = try await servers(transport).favorites.list()
 
-        #expect(list.entries.map(\.key) == ["fav-1", "fav-2"])
-        #expect(list.entries.map(\.kind) == [.track, .other])
-        #expect(list.total == 3)
+        #expect(
+            list
+                == FavoriteList(
+                    entries: [
+                        FavoriteEntry(
+                            key: "fav-1",
+                            ref: FavoriteRef(
+                                kind: .track, title: "Song", subtitle: "Daft Punk", imageURL: nil,
+                                section: .track)),
+                        FavoriteEntry(
+                            key: "fav-2",
+                            ref: FavoriteRef(
+                                kind: .other, title: "Show", subtitle: nil, imageURL: nil,
+                                section: nil)),
+                    ], total: 3))
     }
 
     @Test("a listed favourite keeps its source, and one with an unknown provider has none")
@@ -45,9 +57,25 @@ struct FavoriteWireTests {
 
         let list = try await servers(transport).favorites.list()
 
-        #expect(list.entries[0].source == HitSource(provider: "deezer", externalID: "42"))
-        #expect(list.entries[1].section == .playlist)
-        #expect(list.entries[2].source == nil)
+        #expect(
+            list
+                == FavoriteList(
+                    entries: [
+                        FavoriteEntry(
+                            key: "k1",
+                            ref: FavoriteRef(
+                                kind: .album, title: "A", subtitle: nil, imageURL: nil,
+                                source: HitSource(provider: "deezer", externalID: "42"))),
+                        FavoriteEntry(
+                            key: "k2",
+                            ref: FavoriteRef(
+                                kind: .playlist, title: "P", subtitle: nil, imageURL: nil,
+                                section: .playlist)),
+                        FavoriteEntry(
+                            key: "k3",
+                            ref: FavoriteRef(
+                                kind: .track, title: "T", subtitle: nil, imageURL: nil)),
+                    ], total: 3))
     }
 
     @Test("a listed favourite with an empty external id has no source, like an unknown provider")
@@ -63,7 +91,19 @@ struct FavoriteWireTests {
         let list = try await servers(transport).favorites.list()
 
         #expect(
-            list.entries.map(\.source) == [nil, HitSource(provider: "deezer", externalID: "42")])
+            list
+                == FavoriteList(
+                    entries: [
+                        FavoriteEntry(
+                            key: "k1",
+                            ref: FavoriteRef(
+                                kind: .album, title: "A", subtitle: nil, imageURL: nil)),
+                        FavoriteEntry(
+                            key: "k2",
+                            ref: FavoriteRef(
+                                kind: .album, title: "B", subtitle: nil, imageURL: nil,
+                                source: HitSource(provider: "deezer", externalID: "42"))),
+                    ], total: 2))
     }
 
     @Test(
@@ -78,8 +118,16 @@ struct FavoriteWireTests {
 
         let list = try await servers(transport).favorites.list()
 
-        let entry = try #require(list.entries.first)
-        #expect((entry.imageURL != nil) == link.isWebLink)
+        let picture = link.isWebLink ? URL(string: link.text) : nil
+        #expect(
+            list
+                == FavoriteList(
+                    entries: [
+                        FavoriteEntry(
+                            key: "k",
+                            ref: FavoriteRef(
+                                kind: .album, title: "A", subtitle: nil, imageURL: picture))
+                    ], total: 1))
     }
 
     @Test("a listed favourite with an empty subtitle has none")
@@ -92,6 +140,19 @@ struct FavoriteWireTests {
 
         let list = try await servers(transport).favorites.list()
 
-        #expect(list.entries.map(\.subtitle) == [nil, "Daft Punk"])
+        #expect(
+            list
+                == FavoriteList(
+                    entries: [
+                        FavoriteEntry(
+                            key: "fav-1",
+                            ref: FavoriteRef(
+                                kind: .track, title: "Song", subtitle: nil, imageURL: nil)),
+                        FavoriteEntry(
+                            key: "fav-2",
+                            ref: FavoriteRef(
+                                kind: .track, title: "Other", subtitle: "Daft Punk",
+                                imageURL: nil)),
+                    ], total: 2))
     }
 }

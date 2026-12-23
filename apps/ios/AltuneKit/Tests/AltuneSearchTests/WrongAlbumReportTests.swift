@@ -6,12 +6,14 @@ import Testing
 struct WrongAlbumReportTests {
     @Test("a report takes the kind, the first source and the signature of the hit")
     func fromHit() {
-        let hit = Fixture.track("t1")
+        let hit = Hit(
+            kind: .track, title: "Song t1",
+            sources: [Fixture.source("t1"), Fixture.source("t2")], resultSignature: "sig-1")
         let report = WrongAlbumReport(eventID: "e", occurredAt: Date(), hit: hit)
 
         #expect(report.kind == .track)
-        #expect(report.provider == Fixture.provider)
+        #expect(report.provider == "deezer")
         #expect(report.externalID == ExternalID("t1"))
-        #expect(report.resultSignature == hit.resultSignature)
+        #expect(report.resultSignature == "sig-1")
     }
 }

@@ -22,8 +22,7 @@ struct OpenAPIDetailServerTests {
         let list = try await servers(transport).detail.albumTracks(
             of: source, hint: AlbumHint(title: "Discovery", artist: "Daft Punk"))
 
-        #expect(list.items.count == 1)
-        #expect(list.outcome == .answered)
+        #expect(list == HitList(items: [MappedHit.plain(id: "1")], outcome: .answered))
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/albums/deezer/9/tracks")
         #expect(sent.query == ["title": "Discovery", "artist": "Daft Punk", "limit": "250"])
@@ -82,8 +81,7 @@ struct OpenAPIDetailServerTests {
 
         let list = try await servers(transport).detail.relatedTracks(of: source)
 
-        #expect(list.outcome == outcome)
-        #expect(list.items.isEmpty)
+        #expect(list == HitList(items: [], outcome: outcome))
     }
 
     @Test("artist content is two lists from one call, with the sizes the web page asks for")
@@ -95,8 +93,11 @@ struct OpenAPIDetailServerTests {
 
         let content = try await servers(transport).detail.artistContent(of: source)
 
-        #expect(content.topTracks.items.count == 1)
-        #expect(content.albums.outcome == .pending)
+        #expect(
+            content
+                == ArtistContent(
+                    topTracks: HitList(items: [MappedHit.plain(id: "1")]),
+                    albums: HitList(items: [], outcome: .pending)))
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/artists/deezer/9/content")
         #expect(sent.query == ["albums_limit": "50", "tracks_limit": "10"])
@@ -110,14 +111,20 @@ struct OpenAPIDetailServerTests {
         let list = try await servers(transport).detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "")
 
-        #expect(list.isPending)
-        #expect(list.items.map(\.identityKey) == ["leak-1"])
-        #expect(list.items.first?.quality == "Lossless")
         #expect(
-            list.items.first?.versions == [
-                UnreleasedVersion(title: "v1"),
-                UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
-            ])
+            list
+                == UnreleasedList(
+                    items: [
+                        UnreleasedHit(
+                            identityKey: "leak-1", title: "Leak", releaseDate: "2027-01-01",
+                            quality: "Lossless",
+                            versions: [
+                                UnreleasedVersion(title: "v1"),
+                                UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
+                            ],
+                            openURL: URL(string: "https://open.test/leak"), openHost: "open.test",
+                            offStreaming: true, bestVersionTitle: "Leak")
+                    ], outcome: .pending))
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/artists/deezer/9/unreleased")
         #expect(sent.query == ["name": "Daft Punk"])
@@ -143,9 +150,14 @@ struct OpenAPIDetailServerTests {
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/tracks")
         #expect(sent.query == ["album_key": "key-a", "limit": "100", "offset": "0"])
-        #expect(page.total == 1)
-        #expect(page.items.first?.durationSeconds == 245)
-        #expect(page.items.first?.status == .ready)
+        #expect(
+            page
+                == LibraryTrackPage(
+                    items: [
+                        LibraryTrack(
+                            id: "u1", title: "Song", artist: "Daft Punk", album: nil,
+                            durationSeconds: 245, status: .ready)
+                    ], total: 1))
     }
 
     @Test("the library tracks of an artist are filtered by its identity key")
@@ -222,8 +234,19 @@ extension OpenAPIDetailServerTests {
 
         let content = try await servers(transport).detail.artistContent(of: source)
 
+        let expected: [RecordType] = [
+            .single, .extendedPlay, .compilation, .album, .unknown, .unknown,
+        ]
+        let shown = expected.enumerated().map { album in
+            Hit(
+                kind: .album, title: "One More Time", subtitle: "Daft Punk",
+                imageURL: URL(string: "https://img.altune.test/\(album.offset).jpg"),
+                identityKey: IdentityKey("identity-\(album.offset)"),
+                favoriteKey: FavoriteKey("fav-\(album.offset)"),
+                sources: [HitSource(provider: "deezer", externalID: ExternalID("\(album.offset)"))],
+                recordType: album.element, resultSignature: "sig", confidence: .high)
+        }
         #expect(
-            content.albums.items.map(\.recordType)
-                == [.single, .extendedPlay, .compilation, .album, .unknown, .unknown])
+            content == ArtistContent(topTracks: HitList(items: []), albums: HitList(items: shown)))
     }
 }

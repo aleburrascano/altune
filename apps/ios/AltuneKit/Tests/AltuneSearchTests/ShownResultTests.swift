@@ -7,11 +7,13 @@ import Testing
 struct ShownResultTests {
     @Test("a shown result takes the signature, the first source and whether it is the top one")
     func fromHit() {
-        let hit = Fixture.track("t1")
+        let hit = Hit(
+            kind: .track, title: "Song t1",
+            sources: [Fixture.source("t1"), Fixture.source("t2")], resultSignature: "sig-1")
         let shown = ShownResult(hit: hit, isTop: true)
 
-        #expect(shown.resultSignature == hit.resultSignature)
-        #expect(shown.provider == Fixture.provider)
+        #expect(shown.resultSignature == "sig-1")
+        #expect(shown.provider == "deezer")
         #expect(shown.externalID == ExternalID("t1"))
         #expect(shown.isTop)
     }

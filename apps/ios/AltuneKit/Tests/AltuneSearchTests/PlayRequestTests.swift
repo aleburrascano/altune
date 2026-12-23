@@ -17,7 +17,9 @@ struct PlayRequestTests {
         #expect(PlayRequest.hit(ready, from: "s1") == .library(tracks: [track]))
         #expect(
             PlayRequest.hit(preview, from: nil)
-                == .preview(url: try #require(preview.previewURL), title: preview.title))
+                == .preview(
+                    url: try #require(URL(string: "https://preview.altune.test/t2.mp3")),
+                    title: "Song t2"))
         #expect(PlayRequest.hit(Fixture.track("t3"), from: nil) == nil)
         #expect(PlayRequest.tracks([], from: nil) == nil)
     }

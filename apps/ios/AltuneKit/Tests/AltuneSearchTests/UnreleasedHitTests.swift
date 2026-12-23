@@ -20,7 +20,11 @@ struct UnreleasedHitTests {
 
     @Test("a list built as pending or not has that outcome")
     func pendingFlag() {
-        #expect(UnreleasedList(items: [], isPending: true).outcome == .pending)
-        #expect(UnreleasedList(items: [], isPending: false).outcome == .answered)
+        #expect(
+            UnreleasedList(items: [], isPending: true)
+                == UnreleasedList(items: [], outcome: .pending))
+        #expect(
+            UnreleasedList(items: [], isPending: false)
+                == UnreleasedList(items: [], outcome: .answered))
     }
 }

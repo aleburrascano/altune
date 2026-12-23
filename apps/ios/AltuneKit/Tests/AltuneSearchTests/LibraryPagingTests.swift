@@ -167,8 +167,7 @@ struct LibraryPagingTests {
         #expect(await rig.detail.log.calls.count == asked + 1)
     }
 
-    private static let mostPagesToTheCap =
-        LibraryTrackPage.maximumShown / LibraryTrackPage.pageSize + 1
+    private static let mostPagesToTheCap = 21
 
     fileprivate static func tracks(_ count: Int) -> [LibraryTrack] {
         (0..<count).map {

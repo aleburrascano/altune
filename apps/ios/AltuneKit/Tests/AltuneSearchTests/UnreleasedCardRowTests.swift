@@ -14,9 +14,11 @@ struct UnreleasedCardRowTests {
                 bestVersionTitle: "Leak v2", audioLinks: [link]))
 
         #expect(row.card == .add)
-        #expect(row.saveHit.title == "Leak v2")
-        #expect(row.saveHit.subtitle == "Daft Punk")
-        #expect(row.saveHit.album == "UNRELEASED")
+        #expect(
+            row.saveHit
+                == Hit(
+                    kind: .track, title: "Leak v2", subtitle: "Daft Punk", identityKey: "a",
+                    sources: [link], album: "UNRELEASED", confidence: .medium))
     }
 
     @Test("a track with no audio goes to Genius when it can, and a nameless one is not offered")

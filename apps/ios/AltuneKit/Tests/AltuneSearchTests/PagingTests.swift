@@ -57,8 +57,10 @@ struct PagingTests {
     )
     func nextPageProperties(total: Int) {
         var pages: [SearchPage] = []
+        var offsets: [Int] = []
         var request = NextPage.firstRequest(query: "daft")
         for _ in 0...25 {
+            offsets.append(request.offset)
             let count = max(0, min(request.limit, total - request.offset))
             let results = (0..<count).map { Fixture.track("t\(request.offset + $0)") }
             pages.append(
@@ -68,7 +70,6 @@ struct PagingTests {
             request = next.request(query: "daft")
         }
 
-        let offsets = pages.map(\.offset)
         let nextAfterLast = NextPage.after(pages)
         let pageCount = pages.count
         let resultCount = pages.allResults.count

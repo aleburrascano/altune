@@ -16,7 +16,7 @@ struct FavoriteFailureTests {
         let hit = Fixture.track("t1")
         await rig.favorites.holding([
             FavoriteEntry(
-                key: try #require(hit.favoriteKey),
+                key: "daft punk|song t1",
                 ref: FavoriteRef(kind: .track, title: hit.title, subtitle: nil, imageURL: nil))
         ])
         await rows.loadFavorites()

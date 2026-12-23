@@ -37,7 +37,7 @@ struct DetailTargetTests {
 
         let target = try #require(DetailTarget(hit: hit))
 
-        #expect(target.query.split(separator: " ").count == 32)
-        #expect(target.query.unicodeScalars.count <= 200)
+        let capped = (1...32).map { "w\($0)" }.joined(separator: " ")
+        #expect(target == DetailTarget(kind: .track, source: Fixture.source("1"), query: capped))
     }
 }

@@ -42,10 +42,15 @@ struct UnreleasedWireTests {
         let hit = try #require(
             try await servers(transport).search.unreleased(matching: "ada").first)
 
-        #expect(hit.geniusURL == URL(string: "https://genius.test/lost-demo"))
-        #expect(hit.bestVersionTitle == "Lost Demo (Final)")
-        #expect(hit.audioLinks == [HitSource(provider: "youtube", externalID: "v1")])
-        #expect(hit.ownership == Ownership(trackID: "t-9", status: .pending))
+        #expect(
+            hit
+                == UnreleasedHit(
+                    identityKey: "u-1", title: "Lost Demo", artistName: "Ada Artist",
+                    coverURL: URL(string: "https://img.test/c.jpg"),
+                    geniusURL: URL(string: "https://genius.test/lost-demo"),
+                    bestVersionTitle: "Lost Demo (Final)",
+                    audioLinks: [HitSource(provider: "youtube", externalID: "v1")],
+                    ownership: Ownership(trackID: "t-9", status: .pending)))
         #expect(UnreleasedCard.state(for: hit, artistName: "Ada Artist") == .saving)
     }
 
@@ -67,8 +72,7 @@ struct UnreleasedWireTests {
         let hit = try #require(
             try await servers(transport).search.unreleased(matching: "ada").first)
 
-        #expect(hit.releaseDate == nil)
-        #expect(hit.artistName == nil)
+        #expect(hit == UnreleasedHit(identityKey: "u-1", title: "Lost Demo"))
     }
 
     @Test("an unreleased hit and its versions with an empty quality, label or best title have none")
@@ -92,10 +96,11 @@ struct UnreleasedWireTests {
         let hit = try #require(
             try await servers(transport).search.unreleased(matching: "ada").first)
 
-        #expect(hit.quality == nil)
-        #expect(hit.bestVersionTitle == nil)
-        #expect(hit.versions.map(\.label) == [nil])
-        #expect(hit.versions.map(\.quality) == [nil])
+        #expect(
+            hit
+                == UnreleasedHit(
+                    identityKey: "u-1", title: "Lost Demo", artistName: "Ada Artist",
+                    versions: [UnreleasedVersion(title: "Take 1")]))
     }
 
     @Test("an unreleased hit nobody owns has no ownership and no links")
@@ -105,9 +110,17 @@ struct UnreleasedWireTests {
         let hit = try #require(
             try await servers(transport).search.unreleased(matching: "daft").first)
 
-        #expect(hit.ownership == nil)
-        #expect(hit.audioLinks.isEmpty)
-        #expect(hit.geniusURL == nil)
+        #expect(
+            hit
+                == UnreleasedHit(
+                    identityKey: "leak-1", title: "Leak", artistName: "Daft Punk",
+                    releaseDate: "2027-01-01", quality: "Lossless",
+                    versions: [
+                        UnreleasedVersion(title: "v1"),
+                        UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
+                    ],
+                    openURL: URL(string: "https://open.test/leak"), openHost: "open.test",
+                    offStreaming: true, bestVersionTitle: "Leak"))
         #expect(UnreleasedCard.state(for: hit, artistName: "Daft Punk") == .open)
     }
 
@@ -121,6 +134,16 @@ struct UnreleasedWireTests {
 
         let hits = try await servers(transport).search.unreleased(matching: "daft")
 
-        #expect(hits.first?.openURL == nil)
+        #expect(
+            hits == [
+                UnreleasedHit(
+                    identityKey: "leak-1", title: "Leak", artistName: "Daft Punk",
+                    releaseDate: "2027-01-01", quality: "Lossless",
+                    versions: [
+                        UnreleasedVersion(title: "v1"),
+                        UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
+                    ],
+                    openHost: "open.test", offStreaming: true, bestVersionTitle: "Leak")
+            ])
     }
 }

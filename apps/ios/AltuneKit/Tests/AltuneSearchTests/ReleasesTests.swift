@@ -60,13 +60,17 @@ struct ReleasesTests {
     )
     func sectionProperties(list: ReleaseList) {
         let hits = list.types.enumerated().map { release("r\($0.offset)", $0.element) }
+        let groupOf: [String: ReleaseGroup] = Dictionary(
+            uniqueKeysWithValues: list.types.enumerated().compactMap { item in
+                expectedGroup[item.element].map { ("Release r\(item.offset)", $0) }
+            })
 
         let sections = ListView.items(hits).releaseSections
         let groups = sections.map(\.group)
         let kept = sections.flatMap { section -> [Hit] in
             guard case .items(let items) = section.view else { return [] }
             #expect(!items.isEmpty)
-            #expect(items.allSatisfy { expectedGroup[$0.recordType] == section.group })
+            #expect(items.allSatisfy { groupOf[$0.title] == section.group })
             return items
         }
 
@@ -75,7 +79,7 @@ struct ReleasesTests {
         #expect(Set(kept.map(\.title)).count == hits.count)
         for section in sections {
             guard case .items(let items) = section.view else { continue }
-            #expect(items == hits.filter { expectedGroup[$0.recordType] == section.group })
+            #expect(items == hits.filter { groupOf[$0.title] == section.group })
         }
     }
 
