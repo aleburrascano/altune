@@ -307,6 +307,17 @@ describe('watching the downloads on the screen', () => {
       expect(within(dialog).getByText('Done')).toBeInTheDocument();
     });
 
+    it('draws the mark of the step in a row of the list, and no cover', async () => {
+      const { receive, user } = setup();
+      await receive(startedTrack(1));
+
+      await user.click(screen.getByRole('button', { name: 'See all' }));
+
+      const row = within(screen.getByRole('dialog', { name: 'Downloads' })).getByRole('listitem');
+      const mark = within(row).getByText('Finding source…').querySelector('svg');
+      expect([...row.querySelectorAll('svg, img')]).toEqual([mark]);
+    });
+
     it('names a song the server sent no title for', async () => {
       const { receive, user } = setup();
       await receive(acquisitionFailedFrameFactory.build());

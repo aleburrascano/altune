@@ -3607,16 +3607,10 @@ button.back-link {
 
 .dl-item {
   display: grid;
-  grid-template-columns: var(--spacing-4xl) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--spacing-sm) var(--spacing-md);
   padding: var(--spacing-sm) 0;
-}
-
-.dl-item .thumb {
-  --size: var(--spacing-4xl);
-  width: var(--size);
-  height: var(--size);
 }
 
 .dl-item .name {
@@ -3640,7 +3634,7 @@ button.back-link {
 .dl-item .steps,
 .dl-item .dl-reason,
 .dl-item .hit-controls {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
 }
 
 .dl-item .link[aria-disabled="true"],

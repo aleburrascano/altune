@@ -13,7 +13,7 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
-import { Dialog, Thumb } from '@shared/ui';
+import { Dialog } from '@shared/ui';
 import { useCallback } from 'react';
 
 const PILL_ICON_PX = 16;
@@ -46,7 +46,6 @@ function DownloadRow({ item, focusHome }: DownloadRowProps) {
   const { error } = item;
   return (
     <li className="dl-item">
-      <Thumb url={null} round="square" />
       <div className="dl-words">
         <span className="name ellipsis">{trackWords(item.title).title}</span>
         <span className="sub ellipsis">{item.artist ?? ''}</span>
