@@ -364,7 +364,7 @@ struct SearchModelTests {
         rig.clock.advance(by: 0.12)
         try await rig.search.log.waitForCalls(1, matching: { $0.isSuggest })
         await model.submit("daft")
-        await model.suggestionsSettled()
+        await ended { await model.suggestionsSettled() }
         model.edit("daft p")
 
         #expect(model.suggestions == [])
@@ -380,11 +380,11 @@ struct SearchModelTests {
         try await rig.clock.waitForSleepers(2)
         await model.submit("daft")
         rig.clock.advance(by: 0.12)
-        await model.suggestionsSettled()
+        await ended { await model.suggestionsSettled() }
         model.edit("daft p")
         try await rig.clock.waitForSleepers(2)
         rig.clock.advance(by: 0.12)
-        await model.suggestionsSettled()
+        await ended { await model.suggestionsSettled() }
 
         #expect(await rig.search.log.calls.filter(\.isSuggest) == [.suggest("daft p")])
     }
@@ -407,7 +407,7 @@ struct SearchModelTests {
         try await clock.woke.waitForCalls(1)
         await model.submit("daft")
         await clock.wakes.open()
-        await model.suggestionsSettled()
+        await ended { await model.suggestionsSettled() }
 
         #expect(await clock.woke.calls == [Rig.start.addingTimeInterval(0.12)])
         #expect(await rig.search.log.calls.filter(\.isSuggest) == [])
