@@ -63,10 +63,12 @@ public struct FavoriteGroup: Equatable, Sendable, Identifiable {
 
 public struct FavoritesView: Equatable, Sendable {
     private let total: Int
+    private let removing: Set<FavoriteKey>
     public let groups: [FavoriteGroup]
 
-    package init(list: FavoriteList) {
+    package init(list: FavoriteList, removing: Set<FavoriteKey> = []) {
         total = list.total
+        self.removing = removing
         groups = FavoriteSection.allCases.compactMap { section in
             let entries = list.entries.filter { $0.section == section }
             return entries.isEmpty ? nil : FavoriteGroup(section: section, entries: entries)
@@ -75,6 +77,10 @@ public struct FavoritesView: Equatable, Sendable {
 
     public var isEmpty: Bool {
         groups.isEmpty
+    }
+
+    public func isRemoving(_ entry: FavoriteEntry) -> Bool {
+        removing.contains(entry.key)
     }
 
     public var countText: String {

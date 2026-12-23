@@ -82,10 +82,15 @@ extension FavoriteAddOutcome {
 
 extension FavoritesView {
     package static func state(
-        _ asked: Load<FavoriteList>, newest: FavoriteList?, hearts: FavoriteHearts
+        _ asked: Load<FavoriteList>,
+        newest: FavoriteList?,
+        hearts: FavoriteHearts,
+        removing: Set<FavoriteKey>
     ) -> Load<FavoritesView> {
         asked.map { own in
-            FavoritesView(list: (newest ?? own).shown(keys: hearts.keys, adds: hearts.adds))
+            FavoritesView(
+                list: (newest ?? own).shown(keys: hearts.keys, adds: hearts.adds),
+                removing: removing)
         }
     }
 }

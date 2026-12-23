@@ -85,7 +85,8 @@ final class FavoriteMarks {
     }
 
     func favorites(_ asked: Load<FavoriteList>) -> Load<FavoritesView> {
-        FavoritesView.state(asked, newest: list, hearts: FavoriteHearts(keys: keys, adds: adds))
+        FavoritesView.state(
+            asked, newest: list, hearts: FavoriteHearts(keys: keys, adds: adds), removing: busy)
     }
 
     @discardableResult

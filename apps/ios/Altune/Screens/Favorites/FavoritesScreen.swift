@@ -106,7 +106,7 @@ struct FavoritesScreen: View {
                     ForEach(group.entries, id: \.key) { entry in
                         FavoriteRowView(
                             entry: entry,
-                            isRemoving: model.isRemoving(entry),
+                            isRemoving: view.isRemoving(entry),
                             onOpen: { onOpen(entry.opening) },
                             onRemove: { Task { await model.remove(entry) } }
                         )

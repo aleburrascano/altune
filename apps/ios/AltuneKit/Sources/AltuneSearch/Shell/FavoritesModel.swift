@@ -50,10 +50,6 @@ public final class FavoritesModel {
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
-    public func isRemoving(_ entry: FavoriteEntry) -> Bool {
-        marks.isBusy(entry.key)
-    }
-
     public func remove(_ entry: FavoriteEntry) async {
         guard marks.begin(entry.key) else { return }
         marks.setRemoveFailure(entry.key, nil)

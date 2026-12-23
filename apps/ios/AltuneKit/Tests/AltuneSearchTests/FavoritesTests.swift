@@ -187,7 +187,7 @@ struct FavoritesTests {
         #expect(
             model.removeFailure
                 == "Couldn't remove the favourite. The server had a problem. Try again.")
-        #expect(!model.isRemoving(entry))
+        #expect(model.state.value?.isRemoving(entry) == false)
     }
 
     @Test("a removal failure leaves once its entry leaves the list another way")
