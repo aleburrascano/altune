@@ -22,7 +22,7 @@ public final class UnreleasedListModel: DetailPageModel {
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private let pendingLook: Poll
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
-    private var tickets = ReadTickets()
+    private var tickets = NewestReadTickets()
     @ObservationIgnored private var newestFailure: RequestFailure?
 
     init(frame: DetailFrame, detail access: DetailAccess, clock: any WallClock) {

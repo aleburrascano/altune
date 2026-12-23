@@ -16,7 +16,7 @@ struct SuggestionsShownTests {
 
     @Test("suggestions show only for the newest read of the typed text, unless cancelled")
     func suggestionsShown() {
-        var tickets = ReadTickets()
+        var tickets = NewestReadTickets()
         let older = tickets.issue(for: "a")
         let newest = tickets.issue(for: "a")
 

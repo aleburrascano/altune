@@ -23,7 +23,7 @@ public final class SearchModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let commits: Debounce
     @ObservationIgnored private let suggestionWait: Debounce
-    @ObservationIgnored private var suggestionTickets = ReadTickets()
+    @ObservationIgnored private var suggestionTickets = NewestReadTickets()
     @ObservationIgnored private var resultsTask: Task<Void, Never>?
     private var fetchedSuggestions: [Suggestion] = []
 

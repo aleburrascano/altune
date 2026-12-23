@@ -123,6 +123,27 @@ expect_out "Bad.swift:11"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
+    private var tickets = NewestReadTickets()
+
+    func suggest(_ query: String) async {
+        let ticket = tickets.issue(for: query)
+        _ = try? await search.suggest(query)
+        tickets.end()
+    }
+
+    func again(_ query: String) async {
+        guard !tickets.isReading else { return }
+        _ = try? await search.suggest(query)
+    }
+}
+SWIFT
+run
+expect 1 "a read beside the newest-read tickets, in a function that issues none, fails"
+expect_out "Bad.swift:12"
+grep -q "Bad.swift:6" <<<"$OUT" && failed "a read in the function that issues its ticket should pass: $OUT"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
     func load() async {
         let port = search
         entries = (try? await port.history()) ?? []
@@ -356,7 +377,7 @@ rm "$DIR/Bad.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
-    private var tickets = ReadTickets()
+    private var tickets = NewestReadTickets()
 
     func fetch() async {
         let answer = try? await detail.artistUnreleased(of: source, artistName: name, matching: query)
@@ -372,7 +393,7 @@ rm "$DIR/Bad.swift"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
-    private var tickets = ReadTickets()
+    private var tickets = NewestReadTickets()
 
     func fetch() async {
         let issued = tickets.issue(asking: query)

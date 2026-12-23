@@ -5,7 +5,7 @@ package struct ReadTicket: Equatable, Sendable {
     let query: String
 }
 
-package struct ReadTickets: Equatable, Sendable {
+package struct NewestReadTickets: Equatable, Sendable {
     private var latest = 0
     private var running = 0
 

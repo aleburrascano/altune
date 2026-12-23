@@ -2,10 +2,10 @@ import AltuneSearch
 import Testing
 
 @Suite("Only the newest read for the text shown is applied", .timeLimit(.minutes(1)))
-struct ReadTicketsTests {
+struct NewestReadTicketsTests {
     @Test("an older read is not the newest")
     func olderIsNot() {
-        var tickets = ReadTickets()
+        var tickets = NewestReadTickets()
         let older = tickets.issue(for: "x")
         let newer = tickets.issue(for: "x")
 
@@ -15,7 +15,7 @@ struct ReadTicketsTests {
 
     @Test("a read for text no longer shown is not the newest")
     func otherText() {
-        var tickets = ReadTickets()
+        var tickets = NewestReadTickets()
         let ticket = tickets.issue(for: "x")
 
         #expect(!tickets.isNewest(ticket, query: "y"))
@@ -25,7 +25,7 @@ struct ReadTicketsTests {
         "a read replaced by other text fails as cancelled, an overtaken one gives the newest outcome"
     )
     func replacedReads() {
-        var tickets = ReadTickets()
+        var tickets = NewestReadTickets()
         let ticket = tickets.issue(for: "a")
 
         #expect(tickets.isReplaced(ticket, query: "b"))
@@ -36,7 +36,7 @@ struct ReadTicketsTests {
 
     @Test("an older read of the same text waits for the newest, and a read of other text does not")
     func waitsForNewest() {
-        var tickets = ReadTickets()
+        var tickets = NewestReadTickets()
         let older = tickets.issue(for: "a")
         let newest = tickets.issue(for: "a")
 
@@ -47,7 +47,7 @@ struct ReadTicketsTests {
 
     @Test("a read is running while one issued read has not ended")
     func isReading() {
-        var tickets = ReadTickets()
+        var tickets = NewestReadTickets()
         _ = tickets.issue(for: "a")
         _ = tickets.issue(for: "a")
 
@@ -58,7 +58,7 @@ struct ReadTicketsTests {
 
     @Test("no read is running once every issued read has ended")
     func noneReading() {
-        var tickets = ReadTickets()
+        var tickets = NewestReadTickets()
         _ = tickets.issue(for: "a")
         _ = tickets.issue(for: "a")
 

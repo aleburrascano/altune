@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-export name="Swift: every server read in the search Shell runs in a Loader, a ReadQueue turn or a read ticket"
+export name="Swift: every server read in the search Shell runs in a Loader, a ReadQueue turn or a NewestReadTickets ticket"
 export tiers="commit push ci"
 export inputs="apps/ios/AltuneKit/Sources apps/ios/scripts/search-ordered-reads.sh apps/ios/scripts/app.pin"
 export needs="git"
