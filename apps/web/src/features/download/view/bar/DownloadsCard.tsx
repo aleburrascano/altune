@@ -29,8 +29,14 @@ function CardRowFoot({ item, focusHome }: CardRowProps) {
   const { isOpen } = useDock();
   const { error } = item;
   if (error === null) return <Steps phase={item.phase} />;
-  if (error.kind === 'replace') return <p className="dl-reason">{errorText(error)}</p>;
-  return <RetryButton item={item} refusal={error.refusal} spoken={!isOpen} focusHome={focusHome} />;
+  return (
+    <>
+      <p className="dl-reason">{errorText(error)}</p>
+      {error.kind === 'download' && (
+        <RetryButton item={item} refusal={error.refusal} spoken={!isOpen} focusHome={focusHome} />
+      )}
+    </>
+  );
 }
 
 function CardRow({ item, focusHome }: CardRowProps) {

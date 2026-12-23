@@ -512,6 +512,23 @@ describe('watching the downloads on the screen', () => {
       expect(screen.getByRole('region', { name: ONE_FAILED })).toBeInTheDocument();
     });
 
+    it('says in the card why the download failed, with the words of the list', async () => {
+      const REASON_WORDS = "Couldn't save this song. Try again.";
+      const { receive, user } = setup();
+      await receive(
+        acquisitionStartedFrameFactory.build(),
+        acquisitionFailedFrameFactory.build({
+          data: { track_id: 'track-1', reason: 'storage_failed: disk full' },
+        }),
+      );
+
+      const card = screen.getByRole('region', { name: ONE_FAILED });
+      expect(within(card).getByText(REASON_WORDS)).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'See all' }));
+
+      expect(within(screen.getByRole('dialog')).getByText(REASON_WORDS)).toBeVisible();
+    });
+
     it('says why a retry was refused, and lets the person try again', async () => {
       const retry = fakeAcquisition({ kind: 'refused', refusal: 'paused' }, { kind: 'started' });
       const { user } = await failedCard(retry);
