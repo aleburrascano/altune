@@ -1,7 +1,8 @@
 import type { Hit } from '@features/search/core/hit';
 import { toNewTrack } from '@features/search/core/newTrack';
 import { saveStateOf } from '@features/search/core/owned';
-import { searchKeys } from '@features/search/core/queries';
+import type { RowSource } from '@features/search/core/queries';
+import { trackChanged } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import type { FailedAction } from '@features/search/view/useFailedActions';
 import { useFailedActions } from '@features/search/view/useFailedActions';
@@ -40,7 +41,7 @@ export function saveActionOf(hit: Hit): ActionName {
   return isRetry(hit) ? 'acquisition.track.retry' : 'discover.result.add';
 }
 
-export function useSaveTrack(searchId: string | null): SaveControl {
+export function useSaveTrack(searchId: string | null, source: RowSource): SaveControl {
   const { library, downloads } = useSearchPorts();
   const client = useQueryClient();
   const [busy, setBusy] = useState(NO_KEYS);
@@ -73,7 +74,7 @@ export function useSaveTrack(searchId: string | null): SaveControl {
     },
     onSettled: async (savedId, error, hit) => {
       journeys.answered(saveKeyOf(hit), error);
-      await client.invalidateQueries({ queryKey: searchKeys.all });
+      await trackChanged(client, source);
       setBusy((keys) => keys.filter((key) => key !== saveKeyOf(hit)));
       journeys.shown(saveKeyOf(hit), savedId, error);
     },

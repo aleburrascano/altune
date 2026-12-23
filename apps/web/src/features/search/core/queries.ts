@@ -13,7 +13,7 @@ import type {
   LibraryFilter,
   SearchPort,
 } from '@features/search/ports/searchPorts';
-import type { QueryClient } from '@tanstack/react-query';
+import type { Query, QueryClient } from '@tanstack/react-query';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 const SEARCH_PAGE_SIZE = 20;
@@ -89,6 +89,30 @@ export const searchKeys = {
     filter.identityKey,
   ],
 } as const;
+
+const ROW_LISTS = {
+  catalogue: ['results', 'resolve', 'album-tracks', 'related', 'artist-content'],
+  unreleased: ['unreleased', 'artist-unreleased'],
+} as const;
+
+export type RowSource = keyof typeof ROW_LISTS;
+
+function listOf({ queryKey }: Pick<Query, 'queryKey'>): unknown {
+  const [, list, detail] = queryKey;
+  return list === 'detail' ? detail : list;
+}
+
+export async function trackChanged(queries: QueryClient, source: RowSource): Promise<void> {
+  const lists: readonly unknown[] = ROW_LISTS[source];
+  function showsRow(query: Pick<Query, 'queryKey'>): boolean {
+    return lists.includes(listOf(query));
+  }
+  void queries.invalidateQueries({
+    queryKey: searchKeys.all,
+    predicate: (query) => !showsRow(query),
+  });
+  await queries.invalidateQueries({ queryKey: searchKeys.all, predicate: showsRow });
+}
 
 interface PageParam {
   readonly offset: number;
