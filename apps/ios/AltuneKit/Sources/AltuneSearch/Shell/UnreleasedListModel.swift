@@ -16,7 +16,7 @@ public final class UnreleasedListModel: DetailPageModel {
     private var listQuery: String?
 
     @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let readCounter: ReadCounter
+    @ObservationIgnored private let readCounter: SharedReadCounter
     @ObservationIgnored private let source: HitSource
     @ObservationIgnored private let edits: Debounce
     @ObservationIgnored private var fetchTask: Task<Void, Never>?

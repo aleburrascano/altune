@@ -1,5 +1,5 @@
 struct ReadSetup: Sendable {
-    let counter: ReadCounter
+    let counter: SharedReadCounter
     let signals: SearchSignals
 }
 

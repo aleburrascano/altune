@@ -65,7 +65,7 @@ public struct SearchFeature: Sendable {
         self.servers = servers
         self.device = device
         self.reporting = reporting
-        let counter = ReadCounter()
+        let counter = SharedReadCounter()
         setup = ReadSetup(counter: counter, signals: reporting.signals)
         marks = FavoriteMarks(favorites: servers.collection.favorites, readCounter: counter)
     }

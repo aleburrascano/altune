@@ -62,10 +62,12 @@ package struct FavoriteAdds: Equatable, Sendable {
 package struct FavoriteHearts: Equatable, Sendable {
     let keys: Set<FavoriteKey>?
     let adds: FavoriteAdds
+    let removing: Set<FavoriteKey>
 
-    package init(keys: Set<FavoriteKey>?, adds: FavoriteAdds) {
+    package init(keys: Set<FavoriteKey>?, adds: FavoriteAdds, removing: Set<FavoriteKey>) {
         self.keys = keys
         self.adds = adds
+        self.removing = removing
     }
 }
 
@@ -82,15 +84,12 @@ extension FavoriteAddOutcome {
 
 extension FavoritesView {
     package static func state(
-        _ asked: Load<FavoriteList>,
-        newest: FavoriteList?,
-        hearts: FavoriteHearts,
-        removing: Set<FavoriteKey>
+        _ asked: Load<FavoriteList>, newest: FavoriteList?, hearts: FavoriteHearts
     ) -> Load<FavoritesView> {
         asked.map { own in
             FavoritesView(
                 list: (newest ?? own).shown(keys: hearts.keys, adds: hearts.adds),
-                removing: removing)
+                removing: hearts.removing)
         }
     }
 }
@@ -127,26 +126,29 @@ package enum FavoriteShown {
 
 package enum HeartWrite: Equatable, Sendable {
     case add
-    case remove(showsFirst: Bool)
+    case removeFromRow
+    case removeFromList
 
     package var shownFirst: Bool? {
         switch self {
         case .add: true
-        case .remove(let showsFirst): showsFirst ? false : nil
+        case .removeFromRow: false
+        case .removeFromList: nil
         }
     }
 
     package func shown(after outcome: FavoriteAddOutcome?) -> Bool {
         switch self {
         case .add: outcome?.keepsEntry ?? true
-        case .remove: false
+        case .removeFromRow, .removeFromList: false
         }
     }
 
     package var shownOnFailure: Bool? {
         switch self {
         case .add: false
-        case .remove(let showsFirst): showsFirst ? true : nil
+        case .removeFromRow: true
+        case .removeFromList: nil
         }
     }
 }

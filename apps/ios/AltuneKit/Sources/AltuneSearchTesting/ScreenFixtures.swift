@@ -52,8 +52,15 @@ public enum ScreenFixtures {
     }
 
     static let albums = [
-        album("discovery", title: albumTitle, year: 2001, trackCount: 14, owned: 2),
-        album("ram", title: "Random Access Memories", year: 2013, trackCount: 13, owned: nil),
+        album("discovery", title: albumTitle) {
+            $0.year = 2001
+            $0.trackCount = 14
+            $0.ownedCount = 2
+        },
+        album("ram", title: "Random Access Memories") {
+            $0.year = 2013
+            $0.trackCount = 13
+        },
     ]
 
     static let tracks = [
@@ -87,17 +94,13 @@ public enum ScreenFixtures {
         HitSource(provider: "deezer", externalID: ExternalID(id))
     }
 
-    private static func album(
-        _ id: String, title: String, year: Int, trackCount: Int, owned: Int?
-    ) -> Hit {
+    private static func album(_ id: String, title: String, _ fill: (inout Hit) -> Void) -> Hit {
         Hit(kind: .album, title: title) {
             $0.subtitle = artistName
             $0.identityKey = "id-\(id)"
             $0.favoriteKey = "fav-\(id)"
             $0.sources = [source(id)]
-            $0.year = year
-            $0.trackCount = trackCount
-            $0.ownedCount = owned
+            fill(&$0)
         }
     }
 

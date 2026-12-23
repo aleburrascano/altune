@@ -94,12 +94,12 @@ struct FavoriteListShownTests {
         #expect(
             FavoritesView.state(
                 .loaded(own), newest: newest,
-                hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds()), removing: [])
+                hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds(), removing: []))
                 == .loaded(FavoritesView(list: newest)))
         #expect(
             FavoritesView.state(
                 .loaded(own), newest: nil,
-                hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds()), removing: [])
+                hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds(), removing: []))
                 == .loaded(FavoritesView(list: own)))
     }
 }

@@ -39,9 +39,9 @@ extension ReadSite: ReadWaiters {
 final class ReadQueue {
     private var waitingLine = ReadLine<SiteKey>()
     private var waiting: [ReadMember: any ReadWaiters] = [:]
-    private let readCounter: ReadCounter
+    private let readCounter: SharedReadCounter
 
-    nonisolated init(readCounter: ReadCounter) {
+    nonisolated init(readCounter: SharedReadCounter) {
         self.readCounter = readCounter
     }
 
@@ -96,37 +96,5 @@ final class ReadQueue {
 
     private func rider(_ member: ReadMember) -> Rider {
         Rider(queue: ObjectIdentifier(self), member: member)
-    }
-}
-
-@MainActor
-package final class WriteMarks<Key: Hashable & Sendable> {
-    private var order: WriteOrder<Key>
-    private let readCounter: ReadCounter
-
-    package nonisolated init(readCounter: ReadCounter) {
-        order = WriteOrder()
-        self.readCounter = readCounter
-    }
-
-    package func write<Result>(_ key: Key, _ body: (Writing) async -> Result) async -> Result {
-        await writeAll([key], body)
-    }
-
-    func writeAll<Result>(
-        _ keys: [Key], _ body: (Writing) async -> Result
-    ) async -> Result {
-        let writing = readCounter.begin(keys, in: &order)
-        let result = await body(writing)
-        readCounter.land(keys, in: &order)
-        return result
-    }
-
-    func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {
-        order.answered(by: read, among: keys)
-    }
-
-    func shown(listed: Set<Key>, over shown: Set<Key>?, asked read: ReadAsked) -> Set<Key> {
-        order.shown(listed: listed, over: shown, asked: read)
     }
 }
