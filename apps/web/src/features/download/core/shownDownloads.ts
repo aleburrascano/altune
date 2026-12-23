@@ -40,6 +40,7 @@ export interface DownloadsState {
   readonly items: readonly ShownDownload[];
   readonly interrupted: boolean;
   readonly hasMore: boolean;
+  readonly hasUnshown: boolean;
   readonly now: number;
 }
 
@@ -84,6 +85,7 @@ export function shownState(
     items,
     interrupted: isCutOff && isAnyRunning,
     hasMore: hasMore && isAnyRunning,
+    hasUnshown: hasMore && isAnyRunning,
     now,
   };
 }

@@ -75,6 +75,7 @@ describe('a screen that breaks when it is told of a change', () => {
       items: [],
       interrupted: false,
       hasMore: false,
+      hasUnshown: false,
       now: NOTICE_AFTER_MS,
     });
     expect(harness.clock.pending()).toBe(NO_CALLS);
