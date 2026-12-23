@@ -18,7 +18,7 @@ export function createQueueSaver({ port, snapshot }: QueueSaverDeps): QueueSaver
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running = false;
   let dirty = false;
-  let lastSaved = '';
+  let account = { lastSaved: '' };
 
   function stopTimer(): void {
     if (timer !== null) clearTimeout(timer);
@@ -28,11 +28,12 @@ export function createQueueSaver({ port, snapshot }: QueueSaverDeps): QueueSaver
   async function saveOnce(): Promise<void> {
     const queue = snapshot();
     if (queue === null) return;
+    const savedFor = account;
     const fingerprint = JSON.stringify(queue);
-    if (fingerprint === lastSaved) return;
+    if (fingerprint === savedFor.lastSaved) return;
     try {
       await port.save(queue);
-      lastSaved = fingerprint;
+      savedFor.lastSaved = fingerprint;
     } catch (error) {
       warn('[playback] failed to save the queue', error);
     }
@@ -73,7 +74,7 @@ export function createQueueSaver({ port, snapshot }: QueueSaverDeps): QueueSaver
     flush,
     dispose: () => {
       stopTimer();
-      lastSaved = '';
+      account = { lastSaved: '' };
     },
   };
 }

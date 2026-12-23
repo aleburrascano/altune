@@ -1,5 +1,6 @@
 import type { Harness } from '@features/playback/__tests__/playerHarness';
 import { harnessOf, trackOf } from '@features/playback/__tests__/playerHarness';
+import { deferred } from '@testing/fakeAuthSource';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PROGRESS_STEP_MS = 1000;
@@ -391,6 +392,25 @@ describe('saving and restoring the queue', () => {
     await settle();
 
     expect(harness.saved.at(-1)).toMatchObject({ trackIds: ['a', 'b'], currentIndex: 1 });
+  });
+
+  it('saves the same queue again for the next account when the last save ends after sign out', async () => {
+    const harness = harnessOf();
+    const lateReply = deferred<void>();
+    harness.saving.reply = lateReply.promise;
+    harness.player.playTracks([trackOf('a')], 0);
+    harness.player.flush();
+
+    harness.player.reset();
+    lateReply.resolve();
+    await settle();
+    expect(harness.saved).toMatchObject([{ trackIds: ['a'] }]);
+
+    harness.player.playTracks([trackOf('a')], 0);
+    harness.player.flush();
+    await settle();
+
+    expect(harness.saved).toMatchObject([{ trackIds: ['a'] }, { trackIds: ['a'] }]);
   });
 
   it('restores a saved queue paused at its position, without playing', async () => {

@@ -78,6 +78,7 @@ export interface Harness {
   readonly engine: FakeEngine;
   readonly resolved: (readonly string[])[];
   readonly saved: QueueToSave[];
+  readonly saving: { reply: Promise<void> };
   readonly telemetry: PlayStartPayload[];
   readonly warmedOrigins: string[];
   readonly cached: Set<string>;
@@ -162,6 +163,7 @@ export function harnessOf(): Harness {
   const engine = engineOf();
   const resolved: (readonly string[])[] = [];
   const saved: QueueToSave[] = [];
+  const saving = { reply: Promise.resolve() };
   const telemetry: PlayStartPayload[] = [];
   const journeyEvents: ClientEvent[] = [];
   const opened: Harness['opened'] = { journey: null };
@@ -212,7 +214,7 @@ export function harnessOf(): Harness {
     load: () => Promise.resolve(restore.from),
     save: (queue) => {
       saved.push(queue);
-      return Promise.resolve();
+      return saving.reply;
     },
     libraryTracks: () => Promise.resolve({ tracks: library.tracks, truncated: false }),
   };
@@ -231,6 +233,7 @@ export function harnessOf(): Harness {
     engine,
     resolved,
     saved,
+    saving,
     telemetry,
     warmedOrigins,
     cached,
