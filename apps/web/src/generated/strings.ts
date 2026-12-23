@@ -973,10 +973,10 @@ export const strings = {
     retry: {
       action: 'Retry',
       alreadyRunning: {
-        failed: 'This song is already being downloaded. Watch the downloads bar for progress.',
+        failed: 'This song is already downloading. You can follow it in your downloads.',
       },
       coolingDown: {
-        failed: 'This song was tried a moment ago and is cooling down. Wait a little, then retry.',
+        failed: 'This song was tried a moment ago. Wait a little, then retry.',
       },
       failed: (a: DownloadRetryFailedArgs) => `Couldn't retry the download. ${a.reason} Try again.`,
       gone: {
@@ -991,7 +991,7 @@ export const strings = {
           'You seem to be offline, so the retry may not have been sent. Check the connection, then retry.',
       },
       paused: {
-        failed: 'Downloads are paused or restarting on the server. Retry later.',
+        failed: 'Downloads are paused right now. Retry later.',
       },
       pending: {
         status: 'Retrying…',
@@ -1000,14 +1000,14 @@ export const strings = {
         failed: 'Too many retries just now. Wait a moment, then retry.',
       },
       server: {
-        failed: 'The server could not restart this download. Retry in a moment.',
+        failed: 'Something went wrong on our side. Retry in a moment.',
       },
       signedOut: {
         failed: 'Your session has ended. Sign in again, then retry.',
       },
       timeout: {
         failed:
-          'The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.',
+          'That took too long, so the retry may or may not have started. Check your downloads before you retry again.',
       },
       unavailable: {
         failed: 'The service is unavailable right now. Retry in a moment.',

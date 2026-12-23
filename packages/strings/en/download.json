@@ -165,15 +165,15 @@
     "platforms": ["web"],
     "why": "The iOS library says which song it could not retry, library.track.retryNamed.failed"
   },
-  "download.retry.alreadyRunning.failed": "This song is already being downloaded. Watch the downloads bar for progress.",
+  "download.retry.alreadyRunning.failed": "This song is already downloading. You can follow it in your downloads.",
   "download.retry.notFailed.failed": "This song is no longer marked as failed, so there is nothing to retry.",
-  "download.retry.coolingDown.failed": "This song was tried a moment ago and is cooling down. Wait a little, then retry.",
+  "download.retry.coolingDown.failed": "This song was tried a moment ago. Wait a little, then retry.",
   "download.retry.rateLimited.failed": "Too many retries just now. Wait a moment, then retry.",
-  "download.retry.paused.failed": "Downloads are paused or restarting on the server. Retry later.",
+  "download.retry.paused.failed": "Downloads are paused right now. Retry later.",
   "download.retry.unavailable.failed": "The service is unavailable right now. Retry in a moment.",
   "download.retry.gone.failed": "This song is no longer in your library.",
   "download.retry.signedOut.failed": "Your session has ended. Sign in again, then retry.",
   "download.retry.offline.failed": "You seem to be offline, so the retry may not have been sent. Check the connection, then retry.",
-  "download.retry.timeout.failed": "The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.",
-  "download.retry.server.failed": "The server could not restart this download. Retry in a moment."
+  "download.retry.timeout.failed": "That took too long, so the retry may or may not have started. Check your downloads before you retry again.",
+  "download.retry.server.failed": "Something went wrong on our side. Retry in a moment."
 }

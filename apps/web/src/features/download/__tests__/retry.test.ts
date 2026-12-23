@@ -112,17 +112,11 @@ describe('how long the server asks to wait before the next retry', () => {
 
 describe('why a retry was refused, in words', () => {
   it.each<[RetryRefusal, string]>([
-    [
-      'already-running',
-      'This song is already being downloaded. Watch the downloads bar for progress.',
-    ],
+    ['already-running', 'This song is already downloading. You can follow it in your downloads.'],
     ['not-failed', 'This song is no longer marked as failed, so there is nothing to retry.'],
-    [
-      'cooling-down',
-      'This song was tried a moment ago and is cooling down. Wait a little, then retry.',
-    ],
+    ['cooling-down', 'This song was tried a moment ago. Wait a little, then retry.'],
     ['rate-limited', 'Too many retries just now. Wait a moment, then retry.'],
-    ['paused', 'Downloads are paused or restarting on the server. Retry later.'],
+    ['paused', 'Downloads are paused right now. Retry later.'],
     ['unavailable', 'The service is unavailable right now. Retry in a moment.'],
     ['not-found', 'This song is no longer in your library.'],
     ['signed-out', 'Your session has ended. Sign in again, then retry.'],
@@ -132,9 +126,9 @@ describe('why a retry was refused, in words', () => {
     ],
     [
       'timeout',
-      'The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.',
+      'That took too long, so the retry may or may not have started. Check your downloads before you retry again.',
     ],
-    ['server', 'The server could not restart this download. Retry in a moment.'],
+    ['server', 'Something went wrong on our side. Retry in a moment.'],
     ['unknown', "Couldn't retry the download. Something went wrong. Try again."],
   ])('says for %s: %s', (refusal, words) => {
     expect(refusalText(refusal)).toBe(words);
