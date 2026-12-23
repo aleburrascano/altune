@@ -22,8 +22,7 @@ type DownloadEventName = Schemas[
   | 'TrackReplaceFailedFrame'
   | 'TrackDeletedFrame']['event'];
 
-type FrameFields = ServerFrame['data'];
-type ReadEvent = (trackId: string, fields: FrameFields) => LifecycleEvent | null;
+type ReadEvent = (trackId: string, frame: ServerFrame) => LifecycleEvent | null;
 
 const RESYNC: Schemas['ResyncFrame']['event'] = 'resync';
 
@@ -40,20 +39,20 @@ const LIBRARY_EVENTS: Readonly<Record<LibraryFrame['event'], true>> = {
 };
 
 const DOWNLOAD_EVENTS: Readonly<Record<DownloadEventName, ReadEvent>> = {
-  track_acquisition_started: (trackId, fields) => ({
+  track_acquisition_started: (trackId, frame) => ({
     type: 'started',
     trackId,
-    names: namesOf(fields),
+    names: namesOf(frame),
   }),
-  track_acquisition_progress: (trackId, fields) => {
-    const phase = phaseOfStage(fields.stage);
-    return phase === null ? null : { type: 'progressed', trackId, phase, names: namesOf(fields) };
+  track_acquisition_progress: (trackId, frame) => {
+    const phase = phaseOfStage(frame.data.stage);
+    return phase === null ? null : { type: 'progressed', trackId, phase, names: namesOf(frame) };
   },
   track_acquisition_completed: (trackId) => ({ type: 'completed', trackId }),
-  track_acquisition_failed: (trackId, fields) => ({
+  track_acquisition_failed: (trackId, frame) => ({
     type: 'failed',
     trackId,
-    reason: errorReasonOf(fields.reason),
+    reason: errorReasonOf(frame.data.reason),
   }),
   track_replace_failed: (trackId) => ({ type: 'replaceFailed', trackId }),
   track_deleted: (trackId) => ({ type: 'deleted', trackId }),
@@ -63,8 +62,8 @@ function nonEmptyText(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
-function namesOf(fields: FrameFields): TrackNames {
-  return { title: nonEmptyText(fields.title), artist: nonEmptyText(fields.artist) };
+function namesOf(frame: ServerFrame): TrackNames {
+  return { title: nonEmptyText(frame.data.title), artist: nonEmptyText(frame.data.artist) };
 }
 
 function trackIdOf(frame: ServerFrame): string | null {
@@ -93,6 +92,6 @@ export function signalOf(frame: ServerFrame): Signal {
   if (known === undefined) return { kind: 'unknown' };
   const [, readEvent] = known;
   const trackId = trackIdOf(frame);
-  const event = trackId === null ? null : readEvent(trackId, frame.data);
+  const event = trackId === null ? null : readEvent(trackId, frame);
   return event === null ? { kind: 'ignored' } : { kind: 'lifecycle', event };
 }
