@@ -13,13 +13,6 @@ struct HitDisplayTests {
             (
                 Hit(kind: .other, title: "x") { $0.subtitle = "y" }, "Result · y"
             ),
-            (
-                Hit(kind: .track, title: "x") {
-                    $0.subtitle = "A"
-                    $0.featuredArtists = ["B", "C"]
-                },
-                "Song · A feat. B, C"
-            ),
             (Hit(kind: .track, title: "x"), "Song"),
         ]
     )

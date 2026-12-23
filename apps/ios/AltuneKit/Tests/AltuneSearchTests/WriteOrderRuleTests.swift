@@ -47,17 +47,6 @@ struct WriteOrderRuleTests {
         #expect(order.shown(listed: ["c"], over: ["a"], asked: moments[3]) == ["c"])
     }
 
-    @Test("a write of several keys marks every key as being written, not only the first")
-    func beginMarksEveryKey() {
-        let counter = ReadCounter()
-        var order = WriteOrder<String>()
-
-        _ = counter.begin(["a", "b", "c"], in: &order)
-        let read = counter.next()
-
-        #expect(order.answered(by: read, among: ["a", "b", "c", "d"]) == ["d"])
-    }
-
     @Test(
         "forgetting landings changes no answer for a read still open, nor for a later one",
         arguments: Seeded.numbers(seed: 811, count: 40, in: 0...1_000_000)

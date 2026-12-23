@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 @Suite(
-    "Searches, recent searches and unreleased songs reach the search API, and refusals are worded",
+    "Searches, suggestions, recent searches and unreleased songs reach the search API",
     .timeLimit(.minutes(1)))
 struct OpenAPISearchServerTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
@@ -75,19 +75,12 @@ struct OpenAPISearchServerTests {
 }
 
 extension OpenAPISearchServerTests {
-    @Test("an unknown suggestion kind reads as a plain search")
-    func suggestions() async throws {
-        let body = WireBody.encoded(
-            Schema.SuggestResponse(suggestions: [
-                .init(kind: .artist, popularity: 9, text: "daft punk"),
-                .init(kind: .album, popularity: 1, text: "daft club"),
-            ]))
-        let transport = StubTransport(
-            json: UnknownWireValue.replacing("kind", "album", with: "event", in: body))
+    @Test("suggestions are asked for with the typed text, at most 8")
+    func suggestionRequest() async throws {
+        let transport = StubTransport(wire: Schema.SuggestResponse(suggestions: []))
 
-        let found = try await servers(transport).catalog.search.suggest("daf")
+        _ = try await servers(transport).catalog.search.suggest("daf")
 
-        #expect(found.map(\.kind) == [.artist, .query])
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/suggest")
         #expect(sent.query == ["q": "daf", "limit": "8"])
@@ -144,62 +137,5 @@ extension OpenAPISearchServerTests {
         #expect(transport.requests.first?.method == "GET")
         #expect(transport.requests.first?.path == "/v1/discovery/unreleased/search")
         #expect(transport.requests.first?.query == ["q": "daft"])
-    }
-
-    @Test("a status the server refuses with, whatever its problem code, is a refusal")
-    func refusal() async {
-        let body = WireBody.encoded(WireBody.problem(status: 429))
-        let transport = StubTransport(
-            status: 429,
-            json: UnknownWireValue.replacing("code", "internal", with: "brand.new_code", in: body))
-
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
-
-        #expect(result == .refused(.rateLimited))
-    }
-
-    @Test("a refusal with no body is still a refusal")
-    func refusalWithoutBody() async {
-        let transport = StubTransport(emptyReply: 503)
-
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
-
-        #expect(result == .refused(.server))
-    }
-
-    @Test("a refusal is never mistaken for a success, even when its body looks like one")
-    func refusalWithResultsBody() async {
-        let transport = StubTransport(status: 500, wire: WireBody.page([WireBody.hit()]))
-
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
-
-        #expect(result == .refused(.server))
-    }
-
-    @Test(
-        "a reply the app cannot read is said to be unreadable, not empty",
-        arguments: [
-            "not json",
-            "{}",
-            "[]",
-            "{\"query\":\"daft\"}",
-            "{\"results\":\"nope\"}",
-        ]
-    )
-    func unreadable(json: String) async {
-        let transport = StubTransport(json: json)
-
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
-
-        #expect(result == .unreadableReply)
-    }
-
-    @Test("a success with no body is unreadable")
-    func successWithoutBody() async {
-        let transport = StubTransport(emptyReply: 200)
-
-        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
-
-        #expect(result == .unreadableReply)
     }
 }

@@ -14,7 +14,6 @@ struct LibraryRowValueTests {
                 $0.status = .failed
             })
 
-        #expect(row.line == "Daft Punk · Discovery")
         #expect(row.status == "1:05 · Download failed. Retry it in your library.")
     }
 

@@ -43,4 +43,17 @@ struct UnreleasedRowValueTests {
         #expect(row.versionsLabel == nil)
         #expect(row.details == "Release date not known")
     }
+
+    @Test("an unreleased row shows its failure, and saving while it is saved")
+    func shownFailureAndSaving() {
+        let plain = UnreleasedRowValue(UnreleasedHit(identityKey: IdentityKey("u"), title: "Leak"))
+
+        let failed = plain.shown(failure: "Couldn't save.", isSaving: false)
+        let saving = plain.shown(failure: nil, isSaving: true)
+
+        #expect(failed.error == "Couldn't save.")
+        #expect(failed.card == .disabled)
+        #expect(saving.card == .saving)
+        #expect(saving.error == nil)
+    }
 }

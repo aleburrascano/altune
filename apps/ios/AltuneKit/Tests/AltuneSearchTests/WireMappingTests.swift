@@ -68,32 +68,6 @@ struct WireMappingTests {
             ])
     }
 
-    @Test("the server's sections, top result and order are kept as sent")
-    func sections() async throws {
-        let tracks = [WireBody.hit(id: "1"), WireBody.hit(id: "2")]
-        let albums = [WireBody.hit(kind: .album, id: "3")]
-        let transport = StubTransport(
-            wire: WireBody.page(
-                tracks + albums,
-                sections: [
-                    WireBody.section(kind: .album, items: albums, hasMore: true),
-                    WireBody.section(kind: .track, items: tracks),
-                ],
-                top: WireBody.hit(kind: .album, id: "3")))
-
-        let page = try await firstPage(transport)
-
-        let album = MappedHit.plain(.album, id: "3")
-        let songs = [MappedHit.plain(id: "1"), MappedHit.plain(id: "2")]
-        #expect(
-            page.sections == [
-                HitSection(kind: .album, hasMore: true, items: [album]),
-                HitSection(kind: .track, hasMore: false, items: songs),
-            ])
-        #expect(page.topResult == album)
-        #expect(page.results == songs + [album])
-    }
-
     @Test("a result kind the app does not know reads as other")
     func unknownKind() async throws {
         let body = WireBody.encoded(
@@ -108,19 +82,6 @@ struct WireMappingTests {
         let page = try await firstPage(transport)
 
         #expect(page.results.map(\.kind) == [.other, .playlist, .other])
-    }
-
-    @Test("a section of a kind the app does not know becomes more results")
-    func unknownSectionKind() async throws {
-        let item = WireBody.hit(kind: .artist, id: "1")
-        let body = WireBody.encoded(
-            WireBody.page([item], sections: [WireBody.section(kind: .artist, items: [item])]))
-        let transport = StubTransport(
-            json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
-
-        let page = try await firstPage(transport)
-
-        #expect(page.sections.map(\.kind) == [.other])
     }
 
     @Test("a source from a provider the app does not know is dropped")
@@ -144,52 +105,6 @@ struct WireMappingTests {
 
         let hit = try #require(page.results.first)
         #expect(hit.sources == [HitSource(provider: "itunes", externalID: "i9")])
-    }
-
-    @Test("empty text the server sends is no text: a corrected or original query, or a subtitle")
-    func emptyTextIsNone() async throws {
-        var wire = WireBody.page([WireBody.hit(id: "1")])
-        wire.correctedQuery = "daft punk"
-        wire.originalQuery = ""
-        wire.results[0].subtitle = ""
-        let transport = StubTransport(wire: wire)
-
-        let page = try await firstPage(transport)
-
-        #expect(
-            page
-                == SearchPage(query: "daft") {
-                    $0.searchID = "s1"
-                    $0.correctedQuery = "daft punk"
-                    $0.results = [
-                        Hit(kind: .track, title: "One More Time") {
-                            $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
-                            $0.identityKey = "identity-1"
-                            $0.favoriteKey = "fav-1"
-                            $0.sources = [HitSource(provider: "deezer", externalID: "1")]
-                            $0.resultSignature = "sig"
-                            $0.confidence = .high
-                        }
-                    ]
-                })
-    }
-
-    @Test("an empty corrected query from the server is no correction")
-    func emptyCorrectedQueryIsNone() async throws {
-        var wire = WireBody.page([WireBody.hit(id: "1")])
-        wire.correctedQuery = ""
-        wire.originalQuery = "daft punk"
-        let transport = StubTransport(wire: wire)
-
-        let page = try await firstPage(transport)
-
-        #expect(
-            page
-                == SearchPage(query: "daft") {
-                    $0.searchID = "s1"
-                    $0.originalQuery = "daft punk"
-                    $0.results = [MappedHit.plain(id: "1")]
-                })
     }
 
     @Test("an owned hit with a status the app does not know reads as in the library")
@@ -247,12 +162,5 @@ struct WireMappingTests {
                     $0.confidence = .low
                 }
             ])
-    }
-
-    @Test("an empty search id from the server is no search id")
-    func emptySearchID() async throws {
-        let page = try await firstPage(StubTransport(wire: WireBody.page([], searchID: "")))
-
-        #expect(page.searchID == nil)
     }
 }

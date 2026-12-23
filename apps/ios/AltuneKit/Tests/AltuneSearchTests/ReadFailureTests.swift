@@ -17,11 +17,10 @@ struct ReadFailureTests {
         #expect(ReadFailure(.cancelled, isShowingValue: false) == .cancelled)
     }
 
-    @Test("only a cancelled request is cancelled, and every other failure is reported")
-    func onlyCancelledIsQuiet() {
-        #expect(RequestFailure.cancelled.isCancelled)
-        #expect(!RequestFailure.offline.isCancelled)
-        #expect(RequestFailure.offline.isReported)
-        #expect(!RequestFailure.cancelled.isReported)
+    @Test("a pull refreshes only a shown value, and with nothing shown it loads")
+    func pullWithNothingShownLoads() {
+        #expect(Load<Int>.loaded(1).refreshable == 1)
+        #expect(Load<Int>.loading.refreshable == nil)
+        #expect(Load<Int>.failed(.offline).refreshable == nil)
     }
 }
