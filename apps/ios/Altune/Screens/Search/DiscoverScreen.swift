@@ -71,8 +71,7 @@ struct DiscoverScreen: View {
         switch model.pane {
         case .suggestions:
             SuggestionsList(suggestions: model.suggestions) { index, text in
-                model.suggestionPicked(at: index)
-                submit(text)
+                Task { await model.pick(suggestion: text, at: index) }
             }
         case .results:
             if let results = model.results {

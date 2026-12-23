@@ -67,12 +67,12 @@ private struct TrackBody: View {
             FactsList(facts: hit.facts(enrichment: enrichment))
             HitListSection(
                 title: Strings.Search.Track.Related.title,
-                view: model.relatedView,
+                view: model.related.view,
                 emptyText: Strings.Search.Track.Related.empty,
                 actions: model.rows,
                 retryAction: .trackDetailListRetry,
                 settles: .relatedTracks,
-                onRetry: { Task { await model.retryRelated() } }
+                onRetry: { Task { await model.related.load() } }
             )
         }
     }
@@ -88,14 +88,14 @@ private struct WrongAlbumButton: View {
                 ActionButton(.artistDetailWrongAlbumReport) {
                     Task { await model.report(hit) }
                 } label: {
-                    if model.isSending {
+                    if model.state.isSending {
                         ProgressView()
                     } else {
-                        Text(model.actionText)
+                        Text(model.state.actionText)
                     }
                 }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
-                .disabled(!model.canReport)
+                .disabled(!model.state.canReport)
                 .accessibilityIdentifier("wrong-album")
                 if let failure = model.failure {
                     ErrorNotice(message: failure)

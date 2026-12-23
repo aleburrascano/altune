@@ -49,7 +49,7 @@ struct LoaderTests {
     }
 
     private func shown(_ results: ResultsModel) -> [String]? {
-        results.unreleasedView(isPreview: false).shownTitles
+        results.unreleasedList.shownTitles
     }
 
     @Test(
@@ -65,9 +65,9 @@ struct LoaderTests {
         await model.submit("daft")
         let results = try #require(model.results)
 
-        let loading = Task { await results.retryUnreleased() }
+        let loading = Task { await results.unreleased.load() }
         try await reads.calls.waitForCalls(2)
-        let again = started { await results.retryUnreleased() }
+        let again = started { await results.unreleased.load() }
         loading.cancel()
         await loading.finished()
         await again.finished()
@@ -86,9 +86,9 @@ struct LoaderTests {
 
         let pulling = Task { await model.refresh() }
         try await reads.calls.waitForCalls(2)
-        let loading = Task { await results.retryUnreleased() }
+        let loading = Task { await results.unreleased.load() }
         try await eventually {
-            results.unreleasedView(isPreview: false) == .loading("Looking for unreleased songs…")
+            results.unreleasedList == .loading("Looking for unreleased songs…")
         }
         loading.cancel()
         await ended(loading)
@@ -111,7 +111,7 @@ struct LoaderTests {
 
         let older = Task { await model.refresh() }
         try await reads.calls.waitForCalls(2)
-        let newer = started { await results.retryUnreleased() }
+        let newer = started { await results.unreleased.load() }
         await second.open()
         await first.open()
         await older.finished()
@@ -134,7 +134,7 @@ struct LoaderTests {
         let submitting = Task { await model.submit("daft") }
         try await reads.calls.waitForCalls(1)
         let results = try #require(model.results)
-        let again = started { await results.retryUnreleased() }
+        let again = started { await results.unreleased.load() }
         await first.open()
         await submitting.finished()
         await again.finished()
@@ -160,6 +160,6 @@ struct LoaderTests {
             return false
         })
         #expect(related == 1)
-        #expect(model.relatedView == .items([Fixture.track("t2")]))
+        #expect(model.related.view == .items([Fixture.track("t2")]))
     }
 }

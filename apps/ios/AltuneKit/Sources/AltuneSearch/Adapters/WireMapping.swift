@@ -4,24 +4,6 @@ import Foundation
 typealias Wire = Components.Schemas
 
 enum WireMapping {
-    static func page(_ wire: Wire.DiscoverySearchResponse) -> SearchPage {
-        SearchPage(query: wire.query) {
-            $0.offset = wire.offset
-            $0.hasMore = wire.hasMore
-            $0.isPartial = wire.partial
-            $0.searchID = id(wire.searchId)
-            $0.correctedQuery = nonEmpty(wire.correctedQuery)
-            $0.originalQuery = nonEmpty(wire.originalQuery)
-            $0.topResult = wire.topResult.map(hit)
-            $0.sections = wire.sections.map(section)
-            $0.results = wire.results.map(hit)
-        }
-    }
-
-    static func section(_ wire: Wire.ResultSectionDTO) -> HitSection {
-        HitSection(kind: kind(wire.kind), hasMore: wire.hasMore, items: wire.items.map(hit))
-    }
-
     static func hit(_ wire: Wire.SearchResultDTO) -> Hit {
         let extras = wire.extras
         return Hit(kind: kind(wire.kind), title: wire.title) {
@@ -58,19 +40,6 @@ enum WireMapping {
         }
     }
 
-    static func suggestionKind(_ wire: Wire.SpellingHintsKind) -> SuggestionKind {
-        switch wire {
-        case .artist:
-            return .artist
-        case .track:
-            return .track
-        case .album:
-            return .album
-        case .query:
-            return .query
-        }
-    }
-
     static func status(_ wire: Wire.AcquisitionStatusName) -> OwnedStatus {
         switch wire {
         case .pending:
@@ -80,10 +49,6 @@ enum WireMapping {
         case .failed:
             return .failed
         }
-    }
-
-    static func hitList(_ wire: Wire.ContentFetchResponseDTO) -> HitList {
-        HitList(items: wire.items.map(hit), outcome: outcome(wire.status))
     }
 
     static func webURL(_ text: String?) -> URL? {
@@ -121,17 +86,6 @@ enum WireMapping {
         guard let trackID: TrackID = id(extras.ownedTrackId) else { return nil }
         let status = extras.ownedAcquisitionStatus.map(status) ?? .unknown
         return Ownership(trackID: trackID, status: status)
-    }
-
-    static func outcome(_ wire: Wire.ProviderStatusName) -> ProviderOutcome {
-        switch wire {
-        case .ok:
-            return .answered
-        case .pending:
-            return .pending
-        case .timeout, .error, .rateLimited, .circuitOpen:
-            return .failed
-        }
     }
 
     static func id<Kind>(_ text: String?) -> Identifier<Kind>? {

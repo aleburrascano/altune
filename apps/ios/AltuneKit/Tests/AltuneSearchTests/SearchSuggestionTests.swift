@@ -101,10 +101,10 @@ struct SearchSuggestionTests: SearchModelSuite {
         let clock = HeldWakeClock(manual: rig.clock)
         let feature = SearchFeature(
             servers: SearchServers(
-                search: rig.search, detail: rig.detail, favorites: rig.favorites,
-                library: rig.library),
-            playback: rig.playback, clock: clock, signals: .silent,
-            makeEventID: { Rig.eventID })
+                catalog: CatalogServers(search: rig.search, detail: rig.detail),
+                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
+            device: SearchDevice(playback: rig.playback, clock: clock),
+            reporting: SearchReporting(signals: .silent, makeEventID: { Rig.eventID }))
         let model = feature.makeSearchModel()
         await answer(with: [])
 

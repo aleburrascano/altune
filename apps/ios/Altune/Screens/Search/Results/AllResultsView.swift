@@ -23,7 +23,7 @@ struct AllResultsView: View {
                     SectionBlock(section: section, actions: actions, onSeeAll: { model.select($0) })
                 }
             }
-            UnreleasedResultsView(model: model, actions: actions, isPreview: true)
+            UnreleasedResultsView(model: model, actions: actions, content: model.unreleasedPreview)
         }
     }
 }

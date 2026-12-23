@@ -156,13 +156,13 @@ struct LibraryPagingTests {
         await rig.detail.set(library: .success(Self.page(150)))
         let feature = SearchFeature(
             servers: SearchServers(
-                search: rig.search, detail: rig.detail, favorites: rig.favorites,
-                library: rig.library),
-            playback: rig.playback, clock: rig.clock, signals: seen.signals,
-            makeEventID: { Rig.eventID })
+                catalog: CatalogServers(search: rig.search, detail: rig.detail),
+                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
+            device: SearchDevice(playback: rig.playback, clock: rig.clock),
+            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
         let model = feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
-        let library = try #require(model.library)
+        let library = try #require(model.library.tracks)
         await rig.detail.set(library: .failure(.offline))
 
         await library.rowAppeared("u99")
@@ -257,7 +257,7 @@ extension LibraryPagingTests {
 
         let loading = Task { await model.load() }
         try await rig.detail.log.waitForCalls(1, matching: isLibrary)
-        let library = try #require(model.library)
+        let library = try #require(model.library.tracks)
         let appearing = started { await library.rowAppeared("u99") }
         await gate.open()
         await ended(loading)
@@ -363,7 +363,7 @@ extension LibraryPagingTests {
         await rig.detail.set(library: .success(page))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await ended { await model.load() }
-        return (model, try #require(model.library))
+        return (model, try #require(model.library.tracks))
     }
 
     private func libraryReads() async -> Int {

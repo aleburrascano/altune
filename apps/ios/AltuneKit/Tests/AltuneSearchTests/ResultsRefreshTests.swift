@@ -193,18 +193,18 @@ struct ResultsRefreshTests {
 
     @Test("a download look starts once, and goes on while it is wanted and has budget")
     func acquisitionLooks() {
-        #expect(AcquisitionBudget.starts(isPolling: false, isAcquiring: true))
-        #expect(!AcquisitionBudget.starts(isPolling: true, isAcquiring: true))
-        #expect(!AcquisitionBudget.starts(isPolling: false, isAcquiring: false))
-        #expect(AcquisitionBudget.continues(isCancelled: false, isAcquiring: true, looks: 0))
-        #expect(!AcquisitionBudget.continues(isCancelled: true, isAcquiring: true, looks: 0))
-        #expect(!AcquisitionBudget.continues(isCancelled: false, isAcquiring: false, looks: 0))
+        #expect(PollBudget.starts(isPolling: false, isWanted: true))
+        #expect(!PollBudget.starts(isPolling: true, isWanted: true))
+        #expect(!PollBudget.starts(isPolling: false, isWanted: false))
+        #expect(PollBudget.acquisition.continues(isCancelled: false, isWanted: true, looks: 0))
+        #expect(!PollBudget.acquisition.continues(isCancelled: true, isWanted: true, looks: 0))
+        #expect(!PollBudget.acquisition.continues(isCancelled: false, isWanted: false, looks: 0))
         #expect(
-            AcquisitionBudget.continues(
-                isCancelled: false, isAcquiring: true, looks: 35))
+            PollBudget.acquisition.continues(
+                isCancelled: false, isWanted: true, looks: 35))
         #expect(
-            !AcquisitionBudget.continues(
-                isCancelled: false, isAcquiring: true, looks: 36))
+            !PollBudget.acquisition.continues(
+                isCancelled: false, isWanted: true, looks: 36))
     }
 
     private func pollEndsOrPausesAgain(_ model: ResultsModel) async throws -> PollEnd {

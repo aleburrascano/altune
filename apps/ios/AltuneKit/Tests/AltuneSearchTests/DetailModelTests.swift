@@ -76,14 +76,14 @@ struct DetailModelTests {
         try #require(
             model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
         )
-        try #require(model.relatedView == .loading)
+        try #require(model.related.view == .loading)
 
         await answer(with: [wanted])
         await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
         await model.retryLoad()
 
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.relatedView == .items([Fixture.track("t2")]))
+        #expect(model.related.view == .items([Fixture.track("t2")]))
         model.stopPolling()
     }
 
@@ -109,7 +109,7 @@ struct DetailModelTests {
 
         await model.load()
 
-        #expect(model.relatedView == .items(related))
+        #expect(model.related.view == .items(related))
         #expect(await rig.detail.log.calls.contains(.related(Fixture.source("t1"))))
     }
 
@@ -123,7 +123,7 @@ struct DetailModelTests {
         await model.load()
 
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.relatedView == .error("Couldn't load. The server had a problem. Try again."))
+        #expect(model.related.view == .error("Couldn't load. The server had a problem. Try again."))
     }
 
     @Test(
@@ -142,7 +142,7 @@ struct DetailModelTests {
 
         await model.load()
 
-        #expect(model.relatedView == view)
+        #expect(model.related.view == view)
     }
 
     @Test("the track page follows a download until it is saved")
@@ -216,8 +216,8 @@ extension DetailModelTests {
 
         await model.load()
 
-        #expect(model.library?.view.shownCount == "1 song in your library")
-        #expect(model.library?.view.shownIDs == ["u1"])
+        #expect(model.library.tracks?.view.shownCount == "1 song in your library")
+        #expect(model.library.tracks?.view.shownIDs == ["u1"])
         #expect(await rig.detail.log.calls.contains(.library(.album(identityKey: "identity-a1"))))
     }
 
@@ -229,7 +229,7 @@ extension DetailModelTests {
 
         await model.load()
 
-        #expect(model.library == nil)
+        #expect(model.library.tracks == nil)
         let askedLibrary = await rig.detail.log.calls.contains {
             if case .library = $0 { return true }
             return false
@@ -249,7 +249,8 @@ extension DetailModelTests {
         await model.load()
 
         #expect(
-            model.library?.view == .failed("Couldn't load. The server had a problem. Try again."))
+            model.library.tracks?.view
+                == .failed("Couldn't load. The server had a problem. Try again."))
         #expect(model.tracksView == .items(tracks))
     }
 

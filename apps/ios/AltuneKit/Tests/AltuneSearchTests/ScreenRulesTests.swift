@@ -59,9 +59,9 @@ struct ScreenRulesTests {
         let four = try #require(await results(Fixture.page([]), unreleased: leaks(4)))
 
         #expect(
-            four.unreleasedView(isPreview: true)
+            four.unreleasedPreview
                 == .preview(Array(leaks(4).prefix(3)), hasMore: true))
-        #expect(four.unreleasedView(isPreview: false) == .rows(leaks(4)))
+        #expect(four.unreleasedList == .rows(leaks(4)))
     }
 
     @Test("load more says load more while no next page is loading")

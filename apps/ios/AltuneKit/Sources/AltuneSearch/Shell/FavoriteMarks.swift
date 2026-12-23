@@ -15,10 +15,10 @@ final class FavoriteMarks {
     @ObservationIgnored private let fetches = ReadSite<RequestFailure?>()
     @ObservationIgnored private let writes: WriteMarks<FavoriteKey>
 
-    nonisolated init(favorites: any FavoritesServer, readClock: ReadClock) {
+    nonisolated init(favorites: any FavoritesServer, readCounter: ReadCounter) {
         self.favorites = favorites
-        reads = ReadQueue(readClock: readClock)
-        writes = WriteMarks(readClock: readClock)
+        reads = ReadQueue(readCounter: readCounter)
+        writes = WriteMarks(readCounter: readCounter)
     }
 
     func isOn(_ key: FavoriteKey?) -> Bool {
@@ -58,9 +58,10 @@ final class FavoriteMarks {
         }
     }
 
-    func remove(_ ref: FavoriteRef, key: FavoriteKey, showsFirst: Bool) async -> RequestFailure? {
+    func remove(
+        _ ref: FavoriteRef, key: FavoriteKey, _ heart: HeartWrite
+    ) async -> RequestFailure? {
         await writes.write(key) { writing in
-            let heart = HeartWrite.remove(showsFirst: showsFirst)
             show(key, isOn: heart.shownFirst)
             do throws(RequestFailure) {
                 try await favorites.remove(ref, writing)
@@ -110,17 +111,12 @@ final class FavoriteMarks {
     }
 
     func fetch() async -> RequestFailure? {
-        await read(at: fetches) { answer in
-            guard case .failure(let failure) = answer else { return nil }
-            return failure
-        }
+        await read(at: fetches) { answer in answer.failure }
     }
 
     private func listOnce() async -> Result<FavoriteList, RequestFailure> {
-        do throws(RequestFailure) {
-            return .success(try await favorites.list())
-        } catch {
-            return .failure(error)
-        }
+        await Result(asking: { () async throws(RequestFailure) in
+            try await favorites.list()
+        })
     }
 }

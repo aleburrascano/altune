@@ -15,7 +15,7 @@ struct WireMappingTests {
     }
 
     private func firstPage(_ transport: StubTransport) async throws -> SearchPage {
-        try await servers(transport).search.search(SearchRequest(query: "daft", limit: 20))
+        try await servers(transport).catalog.search.search(SearchRequest(query: "daft", limit: 20))
     }
 
     @Test("a result carries what the server said about ownership, and nothing else")

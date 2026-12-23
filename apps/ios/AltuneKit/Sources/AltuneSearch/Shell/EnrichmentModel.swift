@@ -12,10 +12,10 @@ public final class EnrichmentModel {
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let loads = ReadSite<ReadEnded>()
 
-    init(detail: any DetailServer, signals: SearchSignals, readClock: ReadClock) {
-        self.detail = detail
-        self.signals = signals
-        reads = ReadQueue(readClock: readClock)
+    init(detail access: DetailAccess) {
+        detail = access.detail
+        signals = access.setup.signals
+        reads = ReadQueue(readCounter: access.setup.counter)
     }
 
     func load(for hit: Hit) async {
@@ -31,12 +31,8 @@ public final class EnrichmentModel {
         async let year = yearOutcome(of: lookup)
         async let guests = guestsOutcome(of: lookup)
         let (yearRead, guestsRead) = await (year, guests)
-        if case .failure(let failure) = yearRead {
-            signals.report(.readYear, about: about, failure)
-        }
-        if case .failure(let failure) = guestsRead {
-            signals.report(.readGuests, about: about, failure)
-        }
+        if let failure = yearRead.failure { signals.report(.readYear, about: about, failure) }
+        if let failure = guestsRead.failure { signals.report(.readGuests, about: about, failure) }
         guard let read = Enrichment.read(year: yearRead, guests: guestsRead) else { return }
         enrichment = read
         loadedFor = lookup
@@ -45,20 +41,16 @@ public final class EnrichmentModel {
     nonisolated private func yearOutcome(
         of lookup: EnrichmentLookup
     ) async -> Result<Int?, RequestFailure> {
-        do throws(RequestFailure) {
-            return .success(try await detail.releaseYear(of: lookup))
-        } catch {
-            return .failure(error)
-        }
+        await Result(asking: { () async throws(RequestFailure) in
+            try await detail.releaseYear(of: lookup)
+        })
     }
 
     nonisolated private func guestsOutcome(
         of lookup: EnrichmentLookup
     ) async -> Result<[String], RequestFailure> {
-        do throws(RequestFailure) {
-            return .success(try await detail.guestArtists(of: lookup))
-        } catch {
-            return .failure(error)
-        }
+        await Result(asking: { () async throws(RequestFailure) in
+            try await detail.guestArtists(of: lookup)
+        })
     }
 }

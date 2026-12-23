@@ -6,12 +6,12 @@ import SwiftUI
 struct UnreleasedResultsView: View {
     let model: ResultsModel
     let actions: RowActions
-    let isPreview: Bool
+    let content: UnreleasedResultsContent
 
     @Environment(\.palette) private var palette
 
     var body: some View {
-        switch model.unreleasedView(isPreview: isPreview) {
+        switch content {
         case .nothing:
             EmptyView()
         case .loading(let label):
@@ -19,7 +19,7 @@ struct UnreleasedResultsView: View {
         case .failed(let message):
             ErrorNotice(
                 message: message,
-                onRetry: { Task { await model.retryUnreleased() } },
+                onRetry: { Task { await model.unreleased.load() } },
                 retryAction: .discoverRetry)
         case .empty(let text):
             MutedText(text)

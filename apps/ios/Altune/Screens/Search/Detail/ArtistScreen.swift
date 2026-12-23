@@ -58,7 +58,7 @@ private struct ArtistBody: View {
                 actions: model.rows,
                 retryAction: .artistDetailListRetry,
                 settles: .artistContent,
-                onRetry: { Task { await model.retryContent() } }
+                onRetry: { Task { await model.content.load() } }
             )
             ForEach(model.releaseSections) { section in
                 HitListSection(
@@ -67,11 +67,11 @@ private struct ArtistBody: View {
                     emptyText: Strings.Search.Artist.Albums.empty,
                     actions: model.rows,
                     retryAction: .artistDetailListRetry,
-                    onRetry: { Task { await model.retryContent() } }
+                    onRetry: { Task { await model.content.load() } }
                 )
             }
             UnreleasedRail(model: model, target: target)
-            LibraryTracksSection(library: model.library)
+            LibraryTracksSection(library: model.library.tracks)
         }
     }
 }
@@ -90,7 +90,7 @@ private struct UnreleasedRail: View {
         case .unavailable:
             ErrorNotice(
                 message: Strings.Search.Unreleased.Unavailable.failed,
-                onRetry: { Task { await model.retryUnreleased() } },
+                onRetry: { Task { await model.unreleased?.load() } },
                 retryAction: .artistDetailListRetry)
         case .stillChecking:
             MutedText(Strings.Search.Unreleased.StillChecking.status)

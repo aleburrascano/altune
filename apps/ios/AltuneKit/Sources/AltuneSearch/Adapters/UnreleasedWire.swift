@@ -1,6 +1,11 @@
 import AltuneAPI
 
 extension WireMapping {
+    static func unreleasedList(_ wire: Wire.UnreleasedResponseDTO) -> UnreleasedList {
+        UnreleasedList(
+            items: wire.items.map { unreleased($0) }, outcome: wire.pending ? .pending : .answered)
+    }
+
     static func unreleased(_ wire: Wire.UnreleasedItemDTO) -> UnreleasedHit {
         unreleased(wire, artistName: nil)
     }

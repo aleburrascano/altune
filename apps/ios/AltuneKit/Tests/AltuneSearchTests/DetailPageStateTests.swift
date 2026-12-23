@@ -58,11 +58,11 @@ struct DetailPageStateTests {
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
 
         try #require(model.resolution.phase == .loading)
-        try #require(model.relatedView == .loading)
+        try #require(model.related.view == .loading)
         await gate.open()
         await loading.finished()
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.relatedView == .empty)
+        #expect(model.related.view == .empty)
     }
 
     @Test("an album page shows its tracks as loading until the album is found")

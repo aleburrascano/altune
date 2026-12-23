@@ -209,7 +209,7 @@ extension ResultsModelTests {
 
         let model = await results()
 
-        #expect(model?.unreleasedView(isPreview: false) == .rows([leak]))
+        #expect(model?.unreleasedList == .rows([leak]))
         #expect(await rig.search.log.calls.contains(.unreleased("daft")))
     }
 
@@ -221,7 +221,7 @@ extension ResultsModelTests {
         let model = await results()
 
         #expect(
-            model?.unreleasedView(isPreview: false)
+            model?.unreleasedList
                 == .failed("Unreleased songs aren't available right now. Try again in a moment."))
         #expect(model?.view == .results)
     }

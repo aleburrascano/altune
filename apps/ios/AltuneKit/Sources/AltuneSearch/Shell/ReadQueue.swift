@@ -39,10 +39,10 @@ extension ReadSite: ReadWaiters {
 final class ReadQueue {
     private var waitingLine = ReadLine<SiteKey>()
     private var waiting: [ReadMember: any ReadWaiters] = [:]
-    private let readClock: ReadClock
+    private let readCounter: ReadCounter
 
-    nonisolated init(readClock: ReadClock) {
-        self.readClock = readClock
+    nonisolated init(readCounter: ReadCounter) {
+        self.readCounter = readCounter
     }
 
     @discardableResult
@@ -55,7 +55,7 @@ final class ReadQueue {
         if case .waits(let member) = place, let ended = await turn(of: member, at: site).ended {
             return ended
         }
-        let result = await readClock.read(read)
+        let result = await readCounter.read(read)
         pass(cancelled: Task.isCancelled, answer: result, at: site)
         return result
     }
@@ -102,11 +102,11 @@ final class ReadQueue {
 @MainActor
 package final class WriteMarks<Key: Hashable & Sendable> {
     private var order: WriteOrder<Key>
-    private let readClock: ReadClock
+    private let readCounter: ReadCounter
 
-    package nonisolated init(readClock: ReadClock) {
+    package nonisolated init(readCounter: ReadCounter) {
         order = WriteOrder()
-        self.readClock = readClock
+        self.readCounter = readCounter
     }
 
     package func write<Result>(_ key: Key, _ body: (Writing) async -> Result) async -> Result {
@@ -116,9 +116,9 @@ package final class WriteMarks<Key: Hashable & Sendable> {
     func writeAll<Result>(
         _ keys: [Key], _ body: (Writing) async -> Result
     ) async -> Result {
-        let writing = readClock.begin(keys, in: &order)
+        let writing = readCounter.begin(keys, in: &order)
         let result = await body(writing)
-        readClock.land(keys, in: &order)
+        readCounter.land(keys, in: &order)
         return result
     }
 

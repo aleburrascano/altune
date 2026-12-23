@@ -14,10 +14,10 @@ struct SearchFailureReportTests {
     private var feature: SearchFeature {
         SearchFeature(
             servers: SearchServers(
-                search: rig.search, detail: rig.detail, favorites: rig.favorites,
-                library: rig.library),
-            playback: rig.playback, clock: rig.clock, signals: seen.signals,
-            makeEventID: { Rig.eventID })
+                catalog: CatalogServers(search: rig.search, detail: rig.detail),
+                collection: CollectionServers(favorites: rig.favorites, library: rig.library)),
+            device: SearchDevice(playback: rig.playback, clock: rig.clock),
+            reporting: SearchReporting(signals: seen.signals, makeEventID: { Rig.eventID }))
     }
 
     @Test("a search that cannot be recorded is reported once as a write, and its results show")
@@ -106,6 +106,6 @@ struct SearchFailureReportTests {
 
         #expect(seen.reports == [.refreshRelated])
         #expect(seen.reportedAbout == ["deezer:t1"])
-        #expect(model.relatedView == .items([Fixture.track("t2")]))
+        #expect(model.related.view == .items([Fixture.track("t2")]))
     }
 }

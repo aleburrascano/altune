@@ -17,7 +17,7 @@ struct LibraryTracksSection: View {
                 case .failed(let message):
                     ErrorNotice(
                         message: message,
-                        onRetry: { Task { await library.retry() } },
+                        onRetry: { Task { await library.load() } },
                         retryAction: .discoverLibraryRetry
                     )
                 case .empty(let text):

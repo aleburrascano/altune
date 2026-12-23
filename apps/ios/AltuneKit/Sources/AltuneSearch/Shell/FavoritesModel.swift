@@ -58,7 +58,7 @@ public final class FavoritesModel {
         guard marks.begin(entry.key) else { return }
         marks.setRemoveFailure(entry.key, nil)
         defer { marks.end(entry.key) }
-        let failure = await marks.remove(entry.ref, key: entry.key, showsFirst: false)
+        let failure = await marks.remove(entry.ref, key: entry.key, .remove(showsFirst: false))
         marks.setRemoveFailure(entry.key, FailureMessage.favoriteRemove(failure))
         guard failure == nil else { return }
         let unread = await pull()
@@ -69,8 +69,7 @@ public final class FavoritesModel {
     private func pull() async -> RequestFailure? {
         await marks.read(at: pulls) { answer in
             show(answer)
-            guard case .failure(let failure) = answer else { return nil }
-            return failure
+            return answer.failure
         }
     }
 

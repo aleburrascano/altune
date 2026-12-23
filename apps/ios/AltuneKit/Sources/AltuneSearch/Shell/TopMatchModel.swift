@@ -13,9 +13,9 @@ public final class TopMatchModel {
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let finds = ReadSite<TopMatchOutcome>()
 
-    init(search: any SearchServer, readClock: ReadClock) {
-        self.search = search
-        reads = ReadQueue(readClock: readClock)
+    init(search access: SearchAccess) {
+        search = access.search
+        reads = ReadQueue(readCounter: access.setup.counter)
     }
 
     public var match: DetailTarget? {

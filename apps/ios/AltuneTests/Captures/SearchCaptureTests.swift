@@ -45,7 +45,7 @@ final class SearchCaptureTests: CaptureTestCase {
         let page = services.search.makeAlbumDetail(album)
         await page.load()
         page.stopPolling()
-        return try XCTUnwrap(page.library, "the album page has no library section")
+        return try XCTUnwrap(page.library.tracks, "the album page has no library section")
     }
 
     private func shownRows(

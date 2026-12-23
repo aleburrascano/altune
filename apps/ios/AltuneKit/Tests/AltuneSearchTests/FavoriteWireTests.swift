@@ -23,7 +23,7 @@ struct FavoriteWireTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("kind", "artist", with: "podcast", in: body))
 
-        let list = try await servers(transport).favorites.list()
+        let list = try await servers(transport).collection.favorites.list()
 
         #expect(
             list
@@ -54,7 +54,7 @@ struct FavoriteWireTests {
         let transport = StubTransport(
             json: UnknownWireValue.replacing("provider", "itunes", with: "zzz", in: body))
 
-        let list = try await servers(transport).favorites.list()
+        let list = try await servers(transport).collection.favorites.list()
 
         #expect(
             list
@@ -86,7 +86,7 @@ struct FavoriteWireTests {
                     kind: .album, key: "k2", title: "B", provider: .deezer, externalID: "42"),
             ]))
 
-        let list = try await servers(transport).favorites.list()
+        let list = try await servers(transport).collection.favorites.list()
 
         #expect(
             list
@@ -113,7 +113,7 @@ struct FavoriteWireTests {
                 WireBody.favorite(kind: .album, key: "k", title: "A", imageURL: link.text)
             ]))
 
-        let list = try await servers(transport).favorites.list()
+        let list = try await servers(transport).collection.favorites.list()
 
         let picture = link.isWebLink ? URL(string: link.text) : nil
         #expect(
@@ -134,7 +134,7 @@ struct FavoriteWireTests {
                 WireBody.favorite(key: "fav-2", title: "Other", subtitle: "Daft Punk"),
             ]))
 
-        let list = try await servers(transport).favorites.list()
+        let list = try await servers(transport).collection.favorites.list()
 
         #expect(
             list

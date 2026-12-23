@@ -19,7 +19,7 @@ struct OpenAPIDetailServerTests {
     func albumTracks() async throws {
         let transport = StubTransport(wire: WireBody.content(items: [WireBody.hit(id: "1")]))
 
-        let list = try await servers(transport).detail.albumTracks(
+        let list = try await servers(transport).catalog.detail.albumTracks(
             of: source, hint: AlbumHint(title: "Discovery", artist: "Daft Punk"))
 
         #expect(list == HitList(items: [MappedHit.plain(id: "1")], outcome: .answered))
@@ -32,7 +32,7 @@ struct OpenAPIDetailServerTests {
     func albumTracksWithoutArtist() async throws {
         let transport = StubTransport(wire: WireBody.content(items: []))
 
-        _ = try await servers(transport).detail.albumTracks(
+        _ = try await servers(transport).catalog.detail.albumTracks(
             of: source, hint: AlbumHint(title: "Discovery", artist: nil))
 
         #expect(transport.requests.first?.query == ["title": "Discovery", "limit": "250"])
@@ -42,7 +42,7 @@ struct OpenAPIDetailServerTests {
     func relatedTracksLimit() async throws {
         let transport = StubTransport(wire: WireBody.content(items: []))
 
-        _ = try await servers(transport).detail.relatedTracks(of: source)
+        _ = try await servers(transport).catalog.detail.relatedTracks(of: source)
 
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/tracks/deezer/9/related")
@@ -53,7 +53,7 @@ struct OpenAPIDetailServerTests {
     func pathEncoding() async throws {
         let transport = StubTransport(wire: WireBody.content(items: []))
 
-        _ = try await servers(transport).detail.relatedTracks(
+        _ = try await servers(transport).catalog.detail.relatedTracks(
             of: HitSource(provider: "deezer", externalID: "a/b c"))
 
         #expect(transport.requests.first?.path == "/v1/discovery/tracks/deezer/a%2Fb%20c/related")
@@ -79,7 +79,7 @@ struct OpenAPIDetailServerTests {
                 ? body : UnknownWireValue.replacing("status", "ok", with: "something_new", in: body)
         )
 
-        let list = try await servers(transport).detail.relatedTracks(of: source)
+        let list = try await servers(transport).catalog.detail.relatedTracks(of: source)
 
         #expect(list == HitList(items: [], outcome: outcome))
     }
@@ -91,7 +91,7 @@ struct OpenAPIDetailServerTests {
                 topTracks: WireBody.content(items: [WireBody.hit(id: "1")]),
                 albums: WireBody.content(status: .pending, items: [])))
 
-        let content = try await servers(transport).detail.artistContent(of: source)
+        let content = try await servers(transport).catalog.detail.artistContent(of: source)
 
         #expect(
             content
@@ -108,7 +108,7 @@ struct OpenAPIDetailServerTests {
         let transport = StubTransport(
             wire: WireBody.artistUnreleased([WireBody.unreleased()], pending: true))
 
-        let list = try await servers(transport).detail.artistUnreleased(
+        let list = try await servers(transport).catalog.detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "")
 
         #expect(
@@ -137,7 +137,7 @@ struct OpenAPIDetailServerTests {
     func artistUnreleasedQuery() async throws {
         let transport = StubTransport(wire: WireBody.artistUnreleased([], pending: false))
 
-        _ = try await servers(transport).detail.artistUnreleased(
+        _ = try await servers(transport).catalog.detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "leak")
 
         #expect(transport.requests.first?.query == ["name": "Daft Punk", "q": "leak"])
@@ -147,7 +147,7 @@ struct OpenAPIDetailServerTests {
     func libraryByAlbum() async throws {
         let transport = StubTransport(wire: WireBody.tracks([WireBody.track()]))
 
-        let page = try await servers(transport).detail.libraryTracks(
+        let page = try await servers(transport).catalog.detail.libraryTracks(
             .album(identityKey: "key-a"), .rereading(nil))
 
         let sent = try #require(transport.requests.first)
@@ -169,7 +169,7 @@ struct OpenAPIDetailServerTests {
     func libraryByArtist() async throws {
         let transport = StubTransport(wire: WireBody.tracks([]))
 
-        let page = try await servers(transport).detail.libraryTracks(
+        let page = try await servers(transport).catalog.detail.libraryTracks(
             .artist(identityKey: "key-r"), .rereading(nil))
 
         #expect(
@@ -184,7 +184,7 @@ struct OpenAPIDetailServerTests {
         let transport = StubTransport(refusing: 500)
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).detail.artistContent(of: source)
+            try await servers(transport).catalog.detail.artistContent(of: source)
         }
 
         #expect(result == .refused(.server))
@@ -196,7 +196,7 @@ extension OpenAPIDetailServerTests {
     @Test("an album, related tracks or artist the source does not serve is a list that failed")
     func detailNotServed() async throws {
         let transport = StubTransport(refusing: 404)
-        let detail = servers(transport).detail
+        let detail = servers(transport).catalog.detail
 
         let album = try await detail.albumTracks(
             of: source, hint: AlbumHint(title: "A", artist: nil))
@@ -218,7 +218,7 @@ extension OpenAPIDetailServerTests {
     func artistUnreleasedNotServed() async throws {
         let transport = StubTransport(refusing: 404)
 
-        let list = try await servers(transport).detail.artistUnreleased(
+        let list = try await servers(transport).catalog.detail.artistUnreleased(
             of: source, artistName: "Daft Punk", matching: "")
 
         #expect(list == UnreleasedList(items: [], outcome: .failed))
@@ -235,7 +235,7 @@ extension OpenAPIDetailServerTests {
             wire: WireBody.artistContent(
                 topTracks: WireBody.content(items: []), albums: WireBody.content(items: albums)))
 
-        let content = try await servers(transport).detail.artistContent(of: source)
+        let content = try await servers(transport).catalog.detail.artistContent(of: source)
 
         let expected: [RecordType] = [
             .single, .extendedPlay, .compilation, .album, .unknown, .unknown,

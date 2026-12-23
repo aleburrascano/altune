@@ -21,11 +21,11 @@ public final class RecentSearchesModel {
     @ObservationIgnored private let clears = ReadSite<ReadEnded>()
     @ObservationIgnored private let writes: WriteMarks<HistoryWrite>
 
-    init(search: any SearchServer, readClock: ReadClock, signals: SearchSignals = .silent) {
-        self.search = search
-        self.signals = signals
-        reads = ReadQueue(readClock: readClock)
-        writes = WriteMarks(readClock: readClock)
+    init(search access: SearchAccess) {
+        search = access.search
+        signals = access.setup.signals
+        reads = ReadQueue(readCounter: access.setup.counter)
+        writes = WriteMarks(readCounter: access.setup.counter)
     }
 
     func load() async {
@@ -91,20 +91,14 @@ public final class RecentSearchesModel {
     }
 
     private func send(_ query: String, _ writing: Writing) async -> RequestFailure? {
-        do throws(RequestFailure) {
+        await Result(asking: { () async throws(RequestFailure) in
             try await search.record(query: query, writing)
-            return nil
-        } catch {
-            return error
-        }
+        }).failure
     }
 
     private func clear(_ writing: Writing) async -> RequestFailure? {
-        do throws(RequestFailure) {
+        await Result(asking: { () async throws(RequestFailure) in
             try await search.clearHistory(writing)
-            return nil
-        } catch {
-            return error
-        }
+        }).failure
     }
 }

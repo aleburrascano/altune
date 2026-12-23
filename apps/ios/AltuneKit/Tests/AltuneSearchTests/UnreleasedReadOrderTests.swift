@@ -109,7 +109,7 @@ struct UnreleasedReadOrderTests {
         await rig.detail.holdUnreleased(matching: "", behind: gate)
 
         let row = try #require(model.view.rows.first)
-        let saving = Task { await model.actions.save(row.saveHit) }
+        let saving = Task { await model.rows.save(row.saveHit) }
         try await rig.detail.log.waitForCalls(19, matching: isUnreleased)
         await rig.detail.holdUnreleased(matching: "no hold", behind: Gate())
         rig.clock.advance(by: 10)
@@ -134,7 +134,7 @@ struct UnreleasedReadOrderTests {
         await ended { await model.retry() }
         let target = try #require(model.view.rows.first?.saveHit)
 
-        await ended { await model.actions.save(target) }
+        await ended { await model.rows.save(target) }
 
         #expect(model.view.rows.map(\.error) == [nil])
         model.stop()

@@ -5,14 +5,8 @@ import Observation
 
 @MainActor
 @Observable
-public final class UnreleasedListModel {
-    public let resolution: HitResolution
-    @ObservationIgnored public private(set) lazy var actions: RowActions = RowActions(
-        feature: feature,
-        list: RowList(
-            originID: { [searchID = resolution.target.searchID] in searchID },
-            isShown: { true },
-            readAfterChange: { [weak self] _ in await self?.lookAgain() }))
+public final class UnreleasedListModel: DetailPageModel {
+    public let frame: DetailFrame
     public private(set) var text = ""
     private var query = ""
     private var list: UnreleasedList?
@@ -22,28 +16,27 @@ public final class UnreleasedListModel {
     private var listQuery: String?
 
     @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let clock: any WallClock
-    @ObservationIgnored private let readClock: ReadClock
+    @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let source: HitSource
-    @ObservationIgnored private let feature: SearchFeature
-    @ObservationIgnored private var debounceTask: Task<Void, Never>?
+    @ObservationIgnored private let edits: Debounce
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private let pendingLook: Poll
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
     private var tickets = ReadTickets()
     @ObservationIgnored private var newestFailure: RequestFailure?
 
-    init(target: DetailTarget, feature: SearchFeature) {
-        detail = feature.servers.detail
-        clock = feature.clock
-        readClock = feature.readClock
-        source = target.source
-        self.feature = feature
-        resolution = HitResolution(target: target, feature: feature)
+    init(frame: DetailFrame, detail access: DetailAccess, clock: any WallClock) {
+        self.frame = frame
+        detail = access.detail
+        pendingLook = Poll(clock: clock, budget: .pendingUnreleased)
+        edits = Debounce(clock: clock, seconds: UnreleasedQuery.searchDebounceSeconds)
+        readCounter = access.setup.counter
+        source = frame.source
+        frame.serve(self)
     }
 
     public var view: UnreleasedListView {
-        UnreleasedListView(list: list, rows: rows) { reading in
+        UnreleasedListView(list: list, rows: rowValues) { reading in
             reading.failure = failure
             reading.isAsking = isLoading
             reading.emptyText = emptyText
@@ -51,8 +44,8 @@ public final class UnreleasedListModel {
         }
     }
 
-    private var rows: [UnreleasedRowValue] {
-        (list?.items ?? []).map(actions.unreleasedRow)
+    private var rowValues: [UnreleasedRowValue] {
+        (list?.items ?? []).map(rows.unreleasedRow)
     }
 
     private var asking: Bool {
@@ -90,21 +83,12 @@ public final class UnreleasedListModel {
         if UnreleasedQuery.needsRead(isReading: fetchTask != nil, shown: listQuery, query: query) {
             await fetch()
         }
-        if pollTask == nil { followPending() }
+        lookWhilePending()
     }
 
     public func edit(_ newText: String) {
         text = newText
-        debounceTask?.cancel()
-        debounceTask = Task { [weak self, clock] in
-            guard await clock.pause(seconds: UnreleasedQuery.searchDebounceSeconds) else { return }
-            self?.commit(UnreleasedQuery.normalized(newText))
-        }
-    }
-
-    public func retryLoad() async {
-        await resolution.retry()
-        await load()
+        edits.run { [weak self] in self?.commit(UnreleasedQuery.normalized(newText)) }
     }
 
     public func retry() async {
@@ -119,12 +103,8 @@ public final class UnreleasedListModel {
         await fetchForPerson()
     }
 
-    public func refresh() async {
-        await lookAgain()
-    }
-
     @discardableResult
-    private func lookAgain() async -> RequestFailure? {
+    public func refresh() async -> RequestFailure? {
         await readsEnded()
         return await fetch()
     }
@@ -136,20 +116,18 @@ public final class UnreleasedListModel {
     private func fetchForPerson() async {
         askedByPerson = true
         defer { askedByPerson = false }
-        await lookAgain()
+        await refresh()
     }
 
     public func stop() {
-        debounceTask?.cancel()
+        edits.cancel()
         fetchTask?.cancel()
-        pollTask?.cancel()
-        debounceTask = nil
+        pendingLook.stop()
         fetchTask = nil
-        pollTask = nil
     }
 
     package func settled() async {
-        await debounceTask?.finished()
+        await edits.settled()
         await fetchTask?.finished()
     }
 
@@ -159,7 +137,7 @@ public final class UnreleasedListModel {
         }
         query = wanted
         pendingPolls = 0
-        pollTask?.cancel()
+        pendingLook.stop()
         fetchTask?.cancel()
         fetchTask = Task { [weak self] in await self?.fetch() }
     }
@@ -168,7 +146,7 @@ public final class UnreleasedListModel {
     private func fetch() async -> RequestFailure? {
         guard let hit = resolution.hit else { return nil }
         let ticket = tickets.issue(for: query)
-        return await readClock.read { asked in await answer(hit, ticket: ticket, asked: asked) }
+        return await readCounter.read { asked in await answer(hit, ticket: ticket, asked: asked) }
     }
 
     private func answer(_ hit: Hit, ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {
@@ -184,13 +162,9 @@ public final class UnreleasedListModel {
     private func read(
         _ hit: Hit, matching asked: String
     ) async -> Result<UnreleasedList, RequestFailure> {
-        do throws(RequestFailure) {
-            return .success(
-                try await detail.artistUnreleased(
-                    of: source, artistName: hit.title, matching: asked))
-        } catch {
-            return .failure(error)
-        }
+        await Result(asking: { () async throws(RequestFailure) in
+            try await detail.artistUnreleased(of: source, artistName: hit.title, matching: asked)
+        })
     }
 
     private func show(
@@ -204,7 +178,7 @@ public final class UnreleasedListModel {
             list = found
             listQuery = query
             failure = found.unservedText
-            actions.rowsRead(unreleased: found.items, asked: asked)
+            rows.rowsRead(unreleased: found.items, asked: asked)
             followPending()
         } catch {
             newestFailure = error
@@ -220,16 +194,20 @@ public final class UnreleasedListModel {
     }
 
     private func followPending() {
-        pollTask?.cancel()
-        pollTask = nil
-        guard isStillFinding else { return }
-        pollTask = Task { [weak self, clock] in
-            guard await clock.pause(seconds: UnreleasedQuery.pendingPollSeconds) else { return }
-            guard let self else { return }
-            pendingPolls += 1
-            await readsEnded()
-            guard !Task.isCancelled else { return }
-            await fetch()
-        }
+        pendingLook.stop()
+        lookWhilePending()
+    }
+
+    private func lookWhilePending() {
+        pendingLook.start(
+            while: { [weak self] in self?.isStillFinding == true },
+            refresh: { [weak self] in await self?.lookAgain() })
+    }
+
+    private func lookAgain() async {
+        pendingPolls += 1
+        await readsEnded()
+        guard !Task.isCancelled else { return }
+        await fetch()
     }
 }

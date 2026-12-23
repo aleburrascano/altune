@@ -35,7 +35,7 @@ struct OpenAPILibraryServerTests {
             $0.featuredArtists = ["Romanthony"]
         }
 
-        let saved = try await servers(transport).library.addTrack(NewTrack(hit: hit))
+        let saved = try await servers(transport).collection.library.addTrack(NewTrack(hit: hit))
 
         #expect(saved == SavedTrack(id: "u7", status: .pending))
         let sent = try #require(transport.requests.first)
@@ -59,7 +59,7 @@ struct OpenAPILibraryServerTests {
         let transport = StubTransport(refusing: 413)
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).library.addTrack(
+            try await servers(transport).collection.library.addTrack(
                 NewTrack(hit: Hit(kind: .track, title: "x")))
         }
 
@@ -70,7 +70,7 @@ struct OpenAPILibraryServerTests {
     func retryDownload() async throws {
         let transport = StubTransport(emptyReply: 202)
 
-        _ = try await servers(transport).library.retryDownload(trackID: "a b")
+        _ = try await servers(transport).collection.library.retryDownload(trackID: "a b")
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")

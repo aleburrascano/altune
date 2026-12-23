@@ -2,31 +2,28 @@ import AltuneShared
 import Foundation
 
 @MainActor
-final class AcquisitionPoll {
-    static let intervalSeconds = AcquisitionBudget.intervalSeconds
-
+final class Poll {
     private let clock: any WallClock
+    private let budget: PollBudget
     private var task: Task<Void, Never>?
 
-    init(clock: any WallClock) {
+    init(clock: any WallClock, budget: PollBudget) {
         self.clock = clock
+        self.budget = budget
     }
 
     func start(
-        while isAcquiring: @escaping @MainActor @Sendable () -> Bool,
+        while isWanted: @escaping @MainActor @Sendable () -> Bool,
         refresh: @escaping @MainActor @Sendable () async -> Void
     ) {
-        guard AcquisitionBudget.starts(isPolling: task != nil, isAcquiring: isAcquiring()) else {
-            return
-        }
-        task = Task { [weak self, clock] in
+        guard PollBudget.starts(isPolling: task != nil, isWanted: isWanted()) else { return }
+        task = Task { [weak self, clock, budget] in
             var looks = 0
             let goesOn = { @MainActor (looks: Int) in
-                AcquisitionBudget.continues(
-                    isCancelled: Task.isCancelled, isAcquiring: isAcquiring(), looks: looks)
+                budget.continues(isCancelled: Task.isCancelled, isWanted: isWanted(), looks: looks)
             }
             while goesOn(looks) {
-                guard await clock.pause(seconds: Self.intervalSeconds) else { return }
+                guard await clock.pause(seconds: budget.intervalSeconds) else { return }
                 await refresh()
                 looks += 1
             }

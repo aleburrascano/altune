@@ -572,6 +572,7 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SerialWork.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SessionEffects.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/TelemetryWiring.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Detail/DetailWire.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Detail/OpenAPIDetailServer.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Favorites/FavoriteWire.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Favorites/OpenAPIFavoritesServer.swift
@@ -579,6 +580,7 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Library/OpenAPILibraryServer.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/LiveSearch.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Search/OpenAPISearchServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/Search/SearchWire.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/SearchAPI.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/UnreleasedWire.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/WireMapping.swift
@@ -622,13 +624,13 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Unreleased/VersionRowValue.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/PlaybackPort.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/Servers.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AcquisitionPoll.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumDetailModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumSaver.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ArtistDetailModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/EnrichmentModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/HitResolution.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Loader.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Poll.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RecentSearchesModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ResultsModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RowActions.swift

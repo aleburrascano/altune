@@ -23,8 +23,8 @@ struct OpenAPIFavoritesServerTests {
             $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
         }
 
-        _ = try await servers(transport).favorites.add(ref)
-        try await servers(transport).favorites.remove(ref)
+        _ = try await servers(transport).collection.favorites.add(ref)
+        try await servers(transport).collection.favorites.remove(ref)
 
         let sent = transport.requests
         #expect(sent.map(\.method) == ["PUT", "DELETE"])
@@ -49,8 +49,8 @@ struct OpenAPIFavoritesServerTests {
         }
         let sourceless = FavoriteRef(kind: .album, title: "A")
 
-        _ = try await servers(transport).favorites.add(known)
-        _ = try await servers(transport).favorites.add(sourceless)
+        _ = try await servers(transport).collection.favorites.add(known)
+        _ = try await servers(transport).collection.favorites.add(sourceless)
 
         let bodies = try transport.requests.map {
             try #require(
@@ -69,7 +69,7 @@ struct OpenAPIFavoritesServerTests {
         }
         let ref = FavoriteRef(kind: .playlist, title: "Mix")
 
-        _ = try await servers(transport).favorites.add(ref)
+        _ = try await servers(transport).collection.favorites.add(ref)
 
         let body = try #require(transport.requests.first?.body)
         let sent = try #require(

@@ -251,7 +251,7 @@ struct SavedRowReadTests {
 
         let checking = Task { await model.checkAgain() }
         try await rig.detail.log.waitForCalls(2, matching: { $0.isArtistUnreleased })
-        let saving = Task { await model.actions.save(model.actions.unreleasedRow(plain).saveHit) }
+        let saving = Task { await model.rows.save(model.rows.unreleasedRow(plain).saveHit) }
         try await rig.library.log.waitForCalls(1)
         await gate.open()
         await checking.finished()
