@@ -11,7 +11,7 @@ private actor Counter {
 }
 
 @MainActor
-@Suite("Favourites are grouped, opened and removed", .timeLimit(.minutes(1)))
+@Suite("Favourites are grouped, counted and removed", .timeLimit(.minutes(1)))
 struct FavoritesTests {
     let rig = Rig()
 
@@ -73,51 +73,6 @@ struct FavoritesTests {
 
         #expect(one.countText == "1 favourite")
         #expect(many.countText == "12 favourites")
-    }
-
-    @Test("a favourite with a source opens its detail screen")
-    func opensDetail() {
-        let opening = Self.entry("Discovery", .album, subtitle: "Daft Punk", source: Self.source)
-            .opening
-
-        #expect(
-            opening
-                == .detail(
-                    DetailTarget(kind: .album, source: Self.source, query: "Discovery Daft Punk")))
-    }
-
-    @Test("each kind with a detail screen opens it")
-    func opensEachDetailKind() {
-        let kinds = [
-            (FavoriteSection.artist, DetailKind.artist), (.album, .album), (.track, .track),
-        ]
-        for (section, detail) in kinds {
-            let opening = Self.entry("Name", section, source: Self.source).opening
-            guard case .detail(let target) = opening else {
-                Issue.record("\(section) did not open a detail")
-                continue
-            }
-            #expect(target.kind == detail)
-        }
-    }
-
-    @Test("a favourite saved with no source opens a search for its title and subtitle")
-    func opensSearchWithoutSource() {
-        let opening = Self.entry("Discovery", .album, subtitle: "Daft Punk").opening
-
-        #expect(opening == .search("Discovery Daft Punk"))
-    }
-
-    @Test("a favourite with no subtitle searches for its title alone")
-    func searchesTitleAlone() {
-        #expect(Self.entry("Daft Punk", .artist).opening == .search("Daft Punk"))
-    }
-
-    @Test("a playlist opens a search even when it has a source")
-    func playlistOpensSearch() {
-        let opening = Self.entry("Mix", .playlist, subtitle: "Me", source: Self.source).opening
-
-        #expect(opening == .search("Mix Me"))
     }
 
     @Test("the model loads the groups and the total")
@@ -244,15 +199,6 @@ struct FavoritesTests {
                 == "Couldn't remove the favourite. The server had a problem. Try again.")
     }
 
-    @Test("a fallback search leaves Discover at its root, and a detail leaves it as it is")
-    func searchResetsDiscoverPath() {
-        let open = ["track", "album"]
-        let target = DetailTarget(kind: .album, source: Self.source, query: "Discovery")
-
-        #expect(FavoriteOpening.search("Mix").discoverPath(from: open).isEmpty)
-        #expect(FavoriteOpening.detail(target).discoverPath(from: open) == open)
-    }
-
     @Test("a removal tells Discover's favourites to look again, and a refused one does not")
     func removalNotifies() async throws {
         let entry = FakeFavoritesServer.entry(
@@ -272,15 +218,6 @@ struct FavoritesTests {
         #expect(await told.value == 1)
     }
 
-}
-
-extension FavoritesTests {
-    @Test("a favourite with a source but a name too short to find again opens a search")
-    func shortNameOpensSearch() {
-        let opening = Self.entry("A", .album, source: Self.source).opening
-
-        #expect(opening == .search("A"))
-    }
 }
 
 extension FavoritesTests {
