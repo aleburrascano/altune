@@ -1,3 +1,4 @@
+import { rowOf } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { refusedAt } from '@features/download/core/retry';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
@@ -18,7 +19,7 @@ export interface Retries {
 
 export function createRetries(deps: RetriesDeps): Retries {
   const { store, acquisition, now, log, isOver, onAccepted } = deps;
-  const waiting = new Map<string, Promise<RetryOutcome>>();
+  const latest = new Map<string, Promise<RetryOutcome>>();
 
   async function ask(trackId: string): Promise<RetryOutcome> {
     try {
@@ -29,27 +30,32 @@ export function createRetries(deps: RetriesDeps): Retries {
     }
   }
 
-  async function send(trackId: string): Promise<RetryOutcome> {
-    const outcome = await ask(trackId);
-    waiting.delete(trackId);
-    if (isOver()) return outcome;
-    if (outcome.kind === 'started') {
-      store.send({ type: 'retried', trackId });
-      onAccepted();
-    } else {
+  function show(trackId: string, outcome: RetryOutcome): void {
+    if (outcome.kind === 'started') store.send({ type: 'retried', trackId });
+    else {
       const refusal = refusedAt(outcome.refusal, now());
       store.send({ type: 'retryRefused', trackId, refusal });
     }
+  }
+
+  async function send(trackId: string, isStillLatest: () => boolean): Promise<RetryOutcome> {
+    const outcome = await ask(trackId);
+    const isLatest = isStillLatest();
+    if (isLatest) latest.delete(trackId);
+    if (isOver()) return outcome;
+    if (isLatest) show(trackId, outcome);
+    if (outcome.kind === 'started') onAccepted();
     return outcome;
   }
 
   return {
     retry: async (trackId) => {
-      const running = waiting.get(trackId);
-      if (running !== undefined) return running;
+      const running = latest.get(trackId);
+      const hasFailedSince = rowOf(store.getState(), trackId)?.phase === 'failed';
+      if (running !== undefined && !hasFailedSince) return running;
       store.send({ type: 'retrySent', trackId });
-      const sent = send(trackId);
-      waiting.set(trackId, sent);
+      const sent: Promise<RetryOutcome> = send(trackId, () => latest.get(trackId) === sent);
+      latest.set(trackId, sent);
       return sent;
     },
   };
