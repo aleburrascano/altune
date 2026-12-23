@@ -23,7 +23,7 @@ export interface StreamRequest {
 
 export type StreamOpening =
   | { readonly kind: 'open'; readonly chunks: AsyncIterable<string> }
-  | { readonly kind: 'refused'; readonly error: ApiError; readonly waitMs: number };
+  | { readonly kind: 'refused'; readonly error: ApiError };
 
 export interface StreamOpener {
   open(request: StreamRequest): Promise<StreamOpening>;

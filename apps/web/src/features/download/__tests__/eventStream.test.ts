@@ -124,6 +124,20 @@ describe('keeping the stream of download events open', () => {
       expect(requests).toHaveLength(sent + 1);
     });
 
+    it('names each attempt in the log, whether it was refused or lost', async () => {
+      const refused: OpenStep = { kind: 'refused', status: HTTP_UNAVAILABLE };
+      const harness = connected([], refused, LOST, LIVE);
+
+      await ended(harness);
+      await pass(harness, FIRST_WAIT_MS);
+      await pass(harness, SECOND_WAIT_MS);
+
+      expect(harness.warnings).toEqual([
+        '[download] the event stream was refused (server); reconnecting (attempt 2)',
+        '[download] the event stream failed; reconnecting (attempt 3)',
+      ]);
+    });
+
     it('is left alone for as long as the server asks when it refuses', async () => {
       const asked = 10_000;
       const refused: OpenStep = { kind: 'refused', status: HTTP_UNAVAILABLE, waitMs: asked };
@@ -259,7 +273,7 @@ describe('keeping the stream of download events open', () => {
 
       stop();
       const error = new ApiError(HTTP_UNAVAILABLE, 'refused', undefined);
-      opening.resolve({ kind: 'refused', error, waitMs: 0 });
+      opening.resolve({ kind: 'refused', error });
       await flushPromises();
 
       expect(warnings).toEqual([]);

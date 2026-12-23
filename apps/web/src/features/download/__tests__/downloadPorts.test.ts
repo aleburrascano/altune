@@ -86,7 +86,6 @@ function httpOpener(reply: ScriptedReply): StreamOpener {
   return createHttpStreamOpener({
     client: clientOver(reply),
     log: { warn: () => undefined },
-    now: () => 0,
   });
 }
 
@@ -166,8 +165,7 @@ describe.each(OPENERS)('a stream opener: $name', (subject) => {
 
     expect(opening).toMatchObject({
       kind: 'refused',
-      error: { status: UNAVAILABLE },
-      waitMs: SEVEN_SECONDS_MS,
+      error: { status: UNAVAILABLE, waitMs: SEVEN_SECONDS_MS },
     });
   });
 

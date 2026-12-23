@@ -71,7 +71,6 @@ function overHttp(replies: readonly ScriptedReply[]) {
     opener: createHttpStreamOpener({
       client,
       log: { warn: () => undefined },
-      now: () => 0,
     }),
     acquisition: createHttpAcquisitionPort({ client, log: { warn: () => undefined } }),
   };

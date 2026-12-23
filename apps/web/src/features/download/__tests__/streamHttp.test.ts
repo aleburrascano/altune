@@ -29,7 +29,6 @@ function openerOver(replies: readonly ScriptedReply[], token: string | null = 'a
   const opener: StreamOpener = createHttpStreamOpener({
     client,
     log: { warn: (message) => logged.push(message) },
-    now: () => 0,
   });
   return { wire, opener, logged };
 }
@@ -97,7 +96,6 @@ describe('opening the stream of events over HTTP', () => {
     expect(opening).toMatchObject({
       kind: 'refused',
       error: { status: UNAUTHORIZED },
-      waitMs: 0,
     });
     expect(wire.requests).toEqual([]);
   });
@@ -115,8 +113,7 @@ describe('opening the stream of events over HTTP', () => {
 
     expect(opening).toMatchObject({
       kind: 'refused',
-      error: { status: TOO_MANY, code, correlationId: 'corr-9' },
-      waitMs: SEVEN_SECONDS_MS,
+      error: { status: TOO_MANY, code, correlationId: 'corr-9', waitMs: SEVEN_SECONDS_MS },
     });
   });
 

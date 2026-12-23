@@ -3,14 +3,15 @@ import type { Connection } from '@features/download/core/stream';
 import {
   errorsOf,
   FIRST_CONNECTION,
+  hasLostEvents,
   nextConnection,
   reconnectDelayMs,
+  SILENCE_LIMIT_MS,
+  waitAskedMs,
 } from '@features/download/core/stream';
 import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
 import { createFrameReader, hasLeft } from '@features/download/shell/frameReader';
 import { failureKindOf } from '@shared/failure';
-
-const SILENCE_LIMIT_MS = 60_000;
 
 export interface EventStreamDeps {
   readonly opener: StreamOpener;
@@ -35,20 +36,23 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     cancelTimer = scheduler.after(ms, run);
   }
 
+  function warnOfLoss(what: string, ...details: readonly unknown[]): void {
+    const attempt = String(errorsOf(connection) + 1);
+    log.warn(`[download] the event stream ${what}; reconnecting (attempt ${attempt})`, ...details);
+  }
+
   function goneQuiet(): void {
-    const name = `attempt ${String(errorsOf(connection) + 1)}`;
-    log.warn(`[download] the event stream went quiet; reconnecting (${name})`);
+    warnOfLoss('went quiet');
     leave?.();
   }
 
   function heard(): void {
     arm(SILENCE_LIMIT_MS, goneQuiet);
     if (connection.phase === 'live') return;
-    const wasBroken = errorsOf(connection) > 0;
+    const isMissingEvents = hasLostEvents(connection, frames.lastEventId());
     connection = nextConnection(connection, 'heard');
     deps.onLive();
-    if (wasBroken && frames.lastEventId() === '' && connection.phase === 'live')
-      deps.onEventsLost();
+    if (isMissingEvents && connection.phase === 'live') deps.onEventsLost();
   }
 
   async function openAndRead(signal: AbortSignal): Promise<number> {
@@ -58,12 +62,11 @@ export function startEventStream(deps: EventStreamDeps): () => void {
         await frames.read(opening.chunks, signal);
         return 0;
       }
-      const { error, waitMs } = opening;
-      if (!hasLeft(signal))
-        log.warn(`[download] the event stream was refused (${failureKindOf(error)})`, error);
-      return waitMs;
+      const { error } = opening;
+      if (!hasLeft(signal)) warnOfLoss(`was refused (${failureKindOf(error)})`, error);
+      return waitAskedMs(error.waitMs);
     } catch (error) {
-      if (!hasLeft(signal)) log.warn('[download] the event stream failed', error);
+      if (!hasLeft(signal)) warnOfLoss('failed', error);
       return 0;
     }
   }

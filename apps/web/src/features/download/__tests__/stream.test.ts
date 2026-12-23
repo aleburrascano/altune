@@ -2,11 +2,13 @@ import { namedCases } from '@features/download/__tests__/sharedCases';
 import type { Connection, ConnectionEvent } from '@features/download/core/stream';
 import {
   FIRST_CONNECTION,
+  hasLostEvents,
   nextConnection,
   reconnectDelayMs,
-  retryAfterMs,
+  waitAskedMs,
 } from '@features/download/core/stream';
 import { numberOf, textOrNull } from '@shared/apiClient';
+import { waitMsOf } from '@shared/failure';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
@@ -64,7 +66,7 @@ describe('the wait before a reconnect, over every input', () => {
 
     fc.assert(
       fc.property(fc.oneof(fc.string(), seconds, dates), fc.nat(), (header, now) => {
-        const wait = retryAfterMs(header, now);
+        const wait = waitAskedMs(waitMsOf(header, now));
 
         expect(wait).toBeGreaterThanOrEqual(0);
         expect(wait).toBeLessThanOrEqual(FIVE_MINUTES_MS);
@@ -77,9 +79,20 @@ describe('the wait the server asks for: the cases shared with the Swift app', ()
   const shapes = [['name', 'header', 'nowMs', 'expectMs']];
 
   it.each(namedCases('stream.json', { key: 'retryAfter', shapes }))('%s', (_name, test) => {
-    expect(retryAfterMs(textOrNull(test.header, 'header'), numberOf(test.nowMs, 'nowMs'))).toBe(
-      numberOf(test.expectMs, 'expectMs'),
-    );
+    const header = textOrNull(test.header, 'header');
+    const asked = waitMsOf(header, numberOf(test.nowMs, 'nowMs'));
+
+    expect(waitAskedMs(asked)).toBe(numberOf(test.expectMs, 'expectMs'));
+  });
+});
+
+describe('events that nobody can send again', () => {
+  it.each<[string, Connection, string, boolean]>([
+    ['a break with no event to resume from', { phase: 'opening', errors: 1 }, '', true],
+    ['a break with an event to resume from', { phase: 'opening', errors: 1 }, 'evt-1', false],
+    ['the first connection', FIRST_CONNECTION, '', false],
+  ])('after %s', (_what, opened, lastEventId, lost) => {
+    expect(hasLostEvents(opened, lastEventId)).toBe(lost);
   });
 });
 

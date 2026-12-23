@@ -29,7 +29,7 @@ export function createAppDownloads({
   });
   const log = { warn };
   return createDownloadsService({
-    opener: createHttpStreamOpener({ client, log, now: wallNow }),
+    opener: createHttpStreamOpener({ client, log }),
     scheduler: createBrowserScheduler(),
     now: wallNow,
     acquisition: createHttpAcquisitionPort({ client, log }),

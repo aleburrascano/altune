@@ -142,7 +142,7 @@ export function liveStream(signal: AbortSignal): LiveStream {
 
 export type OpenStep =
   | { readonly kind: 'live' }
-  | { readonly kind: 'refused'; readonly status: number; readonly waitMs: number }
+  | { readonly kind: 'refused'; readonly status: number; readonly waitMs?: number }
   | { readonly kind: 'throws'; readonly error: Error }
   | { readonly kind: 'hangs' };
 
@@ -174,8 +174,9 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
         if (step.kind === 'refused') {
           return Promise.resolve({
             kind: 'refused',
-            error: new ApiError(step.status, 'refused', undefined),
-            waitMs: step.waitMs,
+            error: new ApiError(step.status, 'refused', undefined, undefined, {
+              waitMs: step.waitMs,
+            }),
           });
         }
         const stream = liveStream(request.signal);

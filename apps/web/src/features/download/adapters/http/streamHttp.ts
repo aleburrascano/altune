@@ -1,4 +1,3 @@
-import { retryAfterMs } from '@features/download/core/stream';
 import type { DownloadLog, StreamOpener } from '@features/download/ports/downloadPorts';
 import type { ApiClient } from '@shared/apiClient';
 import { refusalOfReply, route } from '@shared/apiClient';
@@ -7,7 +6,6 @@ import { ApiError, ContractError, isAbort, NetworkFailure } from '@shared/failur
 export interface StreamHttpConfig {
   readonly client: ApiClient;
   readonly log: DownloadLog;
-  readonly now: () => number;
 }
 
 function breakOf(cause: unknown): NetworkFailure {
@@ -48,7 +46,7 @@ function streamHeaders(lastEventId: string): Record<string, string> {
   return headers;
 }
 
-export function createHttpStreamOpener({ client, log, now }: StreamHttpConfig): StreamOpener {
+export function createHttpStreamOpener({ client, log }: StreamHttpConfig): StreamOpener {
   return {
     open: async ({ lastEventId, signal }) => {
       try {
@@ -58,15 +56,12 @@ export function createHttpStreamOpener({ client, log, now }: StreamHttpConfig): 
           headers: streamHeaders(lastEventId),
           signal,
         });
-        if (!response.ok) {
-          const waitMs = retryAfterMs(response.headers.get('Retry-After'), now());
-          return { kind: 'refused', error: await refusalOfReply(response), waitMs };
-        }
+        if (!response.ok) return { kind: 'refused', error: await refusalOfReply(response) };
         if (response.body === null) throw new ContractError('events', 'the reply has no body');
         return { kind: 'open', chunks: textChunks(response.body, signal, log) };
       } catch (cause) {
         if (!(cause instanceof ApiError)) throw cause;
-        return { kind: 'refused', error: cause, waitMs: 0 };
+        return { kind: 'refused', error: cause };
       }
     },
   };
