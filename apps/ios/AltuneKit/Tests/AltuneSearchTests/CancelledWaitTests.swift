@@ -88,8 +88,7 @@ struct CancelledWaitTests {
     @Test("a favourites load cancelled in line keeps the loaded list")
     func favouritesLoad() async throws {
         await rig.favorites.holding([
-            FakeFavoritesServer.entry(
-                FavoriteRef(kind: .other, title: "A") { $0.section = .track })
+            FavoriteFixtures.entry("A", .track)
         ])
         let model = rig.feature.makeFavoritesModel()
         await ended { await model.load() }

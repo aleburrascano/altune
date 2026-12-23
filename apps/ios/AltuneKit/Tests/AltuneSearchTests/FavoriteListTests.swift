@@ -11,18 +11,15 @@ struct FavoriteListTests {
         "a favourites list keeps the shown keys, adds the landed adds it did not list, and counts both"
     )
     func favouritesKept() {
-        let first = FakeFavoritesServer.entry(
-            FavoriteRef(kind: .other, title: "A") { $0.section = .track })
-        let second = FakeFavoritesServer.entry(
-            FavoriteRef(kind: .other, title: "B") { $0.section = .track })
+        let first = FavoriteFixtures.entry("A", .track)
+        let second = FavoriteFixtures.entry("B", .track)
         let list = FavoriteList(entries: [first, second], total: 5)
 
         let none = FavoriteAdds()
         #expect(
             list.shown(keys: [second.key], adds: none) == FavoriteList(entries: [second], total: 4))
         #expect(list.shown(keys: nil, adds: none) == list)
-        let third = FakeFavoritesServer.entry(
-            FavoriteRef(kind: .other, title: "C") { $0.section = .track })
+        let third = FavoriteFixtures.entry("C", .track)
         let landed = none.after(.added, adding: third)
         #expect(
             list.shown(keys: [second.key, third.key], adds: landed)

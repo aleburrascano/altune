@@ -102,8 +102,7 @@ struct BusyActionTests {
     @Test("a second removal of a favourite while the first is sent sends nothing")
     func removalOnce() async throws {
         await rig.favorites.holding([
-            FakeFavoritesServer.entry(
-                FavoriteRef(kind: .other, title: "A") { $0.section = .track })
+            FavoriteFixtures.entry("A", .track)
         ])
         let model = rig.feature.makeFavoritesModel()
         await model.load()

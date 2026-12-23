@@ -120,9 +120,8 @@ final class SearchCaptureTests: CaptureTestCase {
     }
 
     func testCapturesTheVersionsOfAnUnreleasedTrack() async throws {
-        let hits = try await ScreenFixtures.servers().search.unreleased(
-            matching: ScreenFixtures.query)
-        let hit = try XCTUnwrap(hits.first { $0.title == ScreenFixtures.unreleasedTitle })
+        let hit = try XCTUnwrap(
+            ScreenFixtures.unreleased.first { $0.title == ScreenFixtures.unreleasedTitle })
         try await capture("search-versions") { _ in
             let services = CaptureFixtures.services()
             return Shot(VersionsSheet(row: UnreleasedRowValue(hit)).appEnvironment(services))

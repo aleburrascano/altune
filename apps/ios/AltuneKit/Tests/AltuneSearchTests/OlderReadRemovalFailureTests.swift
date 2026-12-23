@@ -9,8 +9,7 @@ import Testing
 struct OlderReadRemovalFailureTests {
     let rig = Rig()
 
-    private static let first = FakeFavoritesServer.entry(
-        FavoriteRef(kind: .other, title: "A") { $0.section = .track })
+    private static let first = FavoriteFixtures.entry("A", .track)
 
     @Test("a read asked before a refused removal keeps its failure while the entry is listed")
     func olderReadKeepsFailure() async throws {

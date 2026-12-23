@@ -70,7 +70,7 @@ public enum ScreenFixtures {
         track("harder", title: "Harder, Better, Faster, Stronger", owned: nil),
     ]
 
-    static let unreleased = [
+    public static let unreleased = [
         UnreleasedHit(identityKey: "leak-1", title: unreleasedTitle) {
             $0.artistName = artistName
             $0.releaseDate = "2027-03-01"
