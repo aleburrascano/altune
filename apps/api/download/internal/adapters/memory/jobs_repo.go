@@ -115,31 +115,63 @@ func (q *Queue) DeleteTrack(trackID ids.TrackId) {
 }
 
 func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobKind, delay time.Duration) error {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if !q.knows(trackID) {
-		return fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, core.ErrTrackMissing)
-	}
-	if !isJobKind(kind) {
-		return fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, refusedRow("unknown job kind "+string(kind)))
-	}
-	if q.needsNoAcquire(trackID, kind) {
-		return nil
-	}
-	existing, queued := q.jobs[trackID]
-	if queued && q.conflicts(existing, kind) {
-		return core.ErrJobKindConflict
-	}
-	if err := q.requeueTrack(ctx, trackID); err != nil {
+	refused, err := q.enqueue(ctx, []ids.TrackId{trackID}, kind, delay)
+	if err != nil {
 		return err
 	}
-	j := q.jobOrNew(trackID)
+	return refused[trackID]
+}
+
+func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (map[ids.TrackId]error, error) {
+	return q.enqueue(ctx, trackIDs, kind, 0)
+}
+
+func (q *Queue) enqueue(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind, delay time.Duration) (map[ids.TrackId]error, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	refused := map[ids.TrackId]error{}
+	var accepted []ids.TrackId
+	for _, trackID := range trackIDs {
+		queues, err := q.admit(trackID, kind)
+		if err != nil {
+			refused[trackID] = err
+		}
+		if queues && !slices.Contains(accepted, trackID) {
+			accepted = append(accepted, trackID)
+		}
+	}
+	if len(accepted) == 0 {
+		return refused, nil
+	}
+	if err := q.requeueTracks(ctx, accepted); err != nil {
+		return nil, err
+	}
 	request := jobRequest{kind: kind, availableAt: q.now().Add(delay), correlationID: logging.CorrelationIDOrNew(ctx)}
-	if !q.enqueueLive(j, request) {
-		j.requeue(request)
+	for _, trackID := range accepted {
+		j := q.jobOrNew(trackID)
+		if !q.enqueueLive(j, request) {
+			j.requeue(request)
+		}
 	}
 	notifyWake(q.wake)
-	return nil
+	return refused, nil
+}
+
+func (q *Queue) admit(trackID ids.TrackId, kind core.JobKind) (queues bool, refused error) {
+	existing, queued := q.jobs[trackID]
+	switch {
+	case !q.knows(trackID):
+		return false, fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, core.ErrTrackMissing)
+	case !isJobKind(kind):
+		return false, fmt.Errorf("enqueue acquisition job: track %s: %w", trackID, refusedRow("unknown job kind "+string(kind)))
+	case q.needsNoAcquire(trackID, kind):
+		return false, nil
+	case q.cannotUpgrade(trackID, kind):
+		return false, refusedUpgrade(existing)
+	case queued && q.conflicts(existing, kind):
+		return false, core.ErrJobKindConflict
+	}
+	return true, nil
 }
 
 func (q *Queue) needsNoAcquire(trackID ids.TrackId, kind core.JobKind) bool {
@@ -151,6 +183,17 @@ func (q *Queue) upgradable() []core.TrackStatus {
 		return nil
 	}
 	return q.statuses.Upgradable()
+}
+
+func (q *Queue) cannotUpgrade(trackID ids.TrackId, kind core.JobKind) bool {
+	return kind == core.JobKindUpgrade && q.statuses != nil && !q.hasStatusIn(trackID, q.upgradable())
+}
+
+func refusedUpgrade(existing *job) error {
+	if existing != nil && existing.kind == core.JobKindUpgrade {
+		return nil
+	}
+	return core.ErrJobKindConflict
 }
 
 func (q *Queue) hasStatusIn(trackID ids.TrackId, statuses []core.TrackStatus) bool {
@@ -172,28 +215,18 @@ func (q *Queue) leaseIsLive(j *job) bool {
 	return j.leased && q.now().Before(j.leaseUntil)
 }
 
-func (q *Queue) requeueTrack(ctx context.Context, trackID ids.TrackId) error {
+func (q *Queue) requeueTracks(ctx context.Context, trackIDs []ids.TrackId) error {
 	if q.statuses == nil {
 		return nil
 	}
-	if err := q.statuses.Requeue(ctx, trackID); err != nil {
-		return fmt.Errorf("enqueue acquisition job: track %s: mark the track pending: %w", trackID, err)
+	if err := q.statuses.RequeueAll(ctx, trackIDs); err != nil {
+		return fmt.Errorf("enqueue acquisition jobs: mark the tracks pending: %w", err)
 	}
 	return nil
 }
 
 func isJobKind(kind core.JobKind) bool {
 	return kind == core.JobKindAcquire || kind == core.JobKindReplace || kind == core.JobKindUpgrade
-}
-
-func (q *Queue) EnqueueAll(ctx context.Context, trackIDs []ids.TrackId, kind core.JobKind) (map[ids.TrackId]error, error) {
-	refused := map[ids.TrackId]error{}
-	for _, trackID := range trackIDs {
-		if err := q.Enqueue(ctx, trackID, kind, 0); err != nil {
-			refused[trackID] = err
-		}
-	}
-	return refused, nil
 }
 
 type jobRequest struct {
@@ -284,8 +317,8 @@ func (q *Queue) PendingDepth(_ context.Context) (int, time.Duration, error) {
 	now := q.now()
 	pending := 0
 	var oldest time.Time
-	for _, j := range q.jobs {
-		if j.kind == core.JobKindUpgrade || (j.leased && now.Before(j.leaseUntil)) {
+	for trackID, j := range q.jobs {
+		if !q.isClaimableUserJob(trackID, j) || q.leaseIsLive(j) {
 			continue
 		}
 		pending++
@@ -400,9 +433,6 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.
 	if !q.runsAgainAfterSettle(j, trackID) {
 		delete(q.jobs, trackID)
 		return nil
-	}
-	if !j.reenqueued {
-		j.availableAt = q.now()
 	}
 	j.leased = false
 	j.reenqueued = false

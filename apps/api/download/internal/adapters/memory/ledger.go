@@ -188,34 +188,53 @@ func (l *Ledger) RevertAt(_ context.Context, snapshot core.TrackSnapshot) error 
 }
 
 func (l *Ledger) RequeueStep(trackIDs []ids.TrackId) database.Step {
-	return database.StepOf(func(ctx context.Context, _ pgx.Tx) error {
-		for _, id := range trackIDs {
-			if err := l.Requeue(ctx, id); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return database.StepOf(func(ctx context.Context, _ pgx.Tx) error { return l.RequeueAll(ctx, trackIDs) })
 }
 
-func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {
+func (l *Ledger) Requeue(ctx context.Context, id ids.TrackId) error {
+	return l.RequeueAll(ctx, []ids.TrackId{id})
+}
+
+func (l *Ledger) RequeueAll(_ context.Context, trackIDs []ids.TrackId) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	var requeued []LedgerTrack
+	for _, id := range trackIDs {
+		track, changed, err := l.requeued(id)
+		if err != nil {
+			return err
+		}
+		if changed {
+			requeued = append(requeued, track)
+		}
+	}
+	if len(requeued) > 0 && l.writeErr != nil {
+		return fmt.Errorf("update track: %w", l.writeErr)
+	}
+	for _, track := range requeued {
+		if err := l.write(track); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (l *Ledger) requeued(id ids.TrackId) (track LedgerTrack, changed bool, err error) {
 	track, ok := l.tracks[id]
 	retryable := ok && slices.Contains(music.RetryableStatuses(), track.Status)
 	if !ok || (!retryable && track.FailureReason == "") {
-		return nil
+		return track, false, nil
 	}
 	track.FailureReason = ""
 	if !retryable {
-		return l.write(track)
+		return track, true, nil
 	}
 	next, err := music.Transition(track.Status, core.EventRevertToPending)
 	if err != nil {
-		return illegalTransition("revert to pending", track.Status)
+		return track, false, illegalTransition("revert to pending", track.Status)
 	}
 	track.Status = next
-	return l.write(track)
+	return track, true, nil
 }
 
 func (l *Ledger) update(claim core.TrackClaim, mutate func(*LedgerTrack) error) error {
