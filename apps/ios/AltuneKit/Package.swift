@@ -90,7 +90,6 @@ let package = Package(
                 "AltuneShared",
                 "AltuneStrings",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
-                .product(name: "HTTPTypes", package: "swift-http-types"),
             ],
             exclude: ["README.md", "CLAUDE.md"]
         ),

@@ -169,7 +169,7 @@ public final class UnreleasedListModel {
 
     private func answer(_ hit: Hit, ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {
         let answer = await read(hit, matching: ticket.query)
-        tickets.end(ticket)
+        tickets.end()
         let isNewest = tickets.isNewest(ticket, query: query)
         if isNewest { show(answer, for: ticket.query, asked: asked) }
         fetchEnded()

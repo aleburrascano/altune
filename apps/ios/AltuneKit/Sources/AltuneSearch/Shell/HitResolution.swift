@@ -5,8 +5,6 @@ import Observation
 @MainActor
 @Observable
 public final class HitResolution {
-    typealias Phase = ResolutionPhase
-
     let target: DetailTarget
     public private(set) var phase = ResolutionPhase.loading
 

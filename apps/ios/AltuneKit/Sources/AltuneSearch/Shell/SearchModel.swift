@@ -172,7 +172,7 @@ public final class SearchModel {
         signals.suggestRequested()
         let ticket = suggestionTickets.issue(for: query)
         let found = (try? await search.suggest(query)) ?? []
-        suggestionTickets.end(ticket)
+        suggestionTickets.end()
         guard suggestionTickets.shows(ticket, query: typed, isCancelled: Task.isCancelled) else {
             return
         }
