@@ -7,6 +7,7 @@ import {
 } from '@features/download/__tests__/connectedDownloads';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import type { OpenStep } from '@testing/downloadFakes';
 import {
   acquisitionFailedFrameFactory,
   acquisitionStartedFrameFactory,
@@ -17,7 +18,12 @@ import { flushPromises } from '@testing/flushPromises';
 import { describe, expect, it } from 'vitest';
 
 const ROUND_MS = 10_000;
+const RECONNECT_MS = 1_000;
+const REFRESH_MS = 300;
 const NO_CALLS = 0;
+const ONE_CALL = 1;
+const HEARTBEAT = ': ping\n\n';
+const LIVE: OpenStep = { kind: 'live' };
 const STATUS_DOWN = new Error('status down');
 
 async function pass(harness: Connected, ms: number): Promise<void> {
@@ -150,5 +156,56 @@ describe('a retry that waits while events are lost', () => {
     await pass(harness, ROUND_MS);
 
     expect(script.statusAsked).toEqual([]);
+  });
+});
+
+describe('a stream that is back after a drop', () => {
+  async function dropped(harness: Connected): Promise<void> {
+    await flushPromises();
+    harness.wire.streams.at(-1)?.end();
+    await flushPromises();
+    await pass(harness, RECONNECT_MS);
+    harness.script.statusAsked.length = 0;
+    harness.refreshes.count = 0;
+  }
+
+  async function heard(harness: Connected): Promise<void> {
+    harness.wire.streams.at(-1)?.push(HEARTBEAT);
+    await flushPromises();
+    await pass(harness, REFRESH_MS);
+  }
+
+  it('asks about the running songs and reloads the library when it had no event to resume from', async () => {
+    const harness = connected([], LIVE);
+    const { script, refreshes, service, receive } = harness;
+    await receive(acquisitionStartedFrameFactory.build({ id: '' }));
+    await dropped(harness);
+    script.reports.push(READY_REPORT);
+
+    await heard(harness);
+
+    expect(harness.wire.requests.map((request) => request.lastEventId)).toEqual(['', '']);
+    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+    expect(refreshes.count).toBe(ONE_CALL);
+  });
+
+  it('asks nothing when it resumes from the last event, as the server sends the rest', async () => {
+    const harness = connected([], LIVE);
+    await harness.receive(acquisitionStartedFrameFactory.build({ id: 'evt-41' }));
+    await dropped(harness);
+
+    await heard(harness);
+
+    expect(harness.script.statusAsked).toEqual([]);
+    expect(harness.refreshes.count).toBe(NO_CALLS);
+  });
+
+  it('reloads no library for the very first connection', async () => {
+    const harness = connected();
+    await flushPromises();
+
+    await heard(harness);
+
+    expect(harness.refreshes.count).toBe(NO_CALLS);
   });
 });

@@ -14,6 +14,7 @@ export interface EventStreamDeps {
   readonly log: DownloadLog;
   readonly onFrame: (frame: ServerFrame) => void;
   readonly onState: (state: StreamState) => void;
+  readonly onEventsLost: () => void;
 }
 
 function nothing(): void {}
@@ -23,6 +24,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   let attempt = 0;
   let lastEventId = '';
   let live = false;
+  let hasDropped = false;
   let cancelTimer = nothing;
   let controller = new AbortController();
 
@@ -52,15 +54,18 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     controller.abort();
   }
 
+  function goLive(): void {
+    live = true;
+    deps.onState('live');
+    if (hasDropped && lastEventId === '') deps.onEventsLost();
+  }
+
   async function read(chunks: AsyncIterable<string>): Promise<void> {
     let buffer = '';
     for await (const chunk of chunks) {
       if (stopped) return;
       attempt = 0;
-      if (!live) {
-        live = true;
-        deps.onState('live');
-      }
+      if (!live) goLive();
       arm(SILENCE_LIMIT_MS, goneQuiet);
       const parsed = parseChunk(buffer, chunk, lastEventId);
       buffer = parsed.remainder;
@@ -72,6 +77,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   function reconnectAfter(minimumMs: number): void {
     if (stopped) return;
     live = false;
+    hasDropped = true;
     deps.onState('down');
     const delay = reconnectDelayMs(attempt, minimumMs, deps.random());
     attempt += 1;

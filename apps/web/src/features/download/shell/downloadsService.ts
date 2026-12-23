@@ -108,6 +108,11 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     if (saysEventsWereLost(frame)) session.checks.eventsLost();
   }
 
+  function eventsLost(): void {
+    refreshLibrary();
+    session.checks.eventsLost();
+  }
+
   function settleAs(trackId: string, report: TrackStatusReport): void {
     switch (report.status) {
       case 'ready':
@@ -167,6 +172,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       random: deps.random,
       log: deps.log,
       onFrame: handle,
+      onEventsLost: eventsLost,
       onState: (state) => {
         if (state === 'down') streamLost();
         else streamBack();

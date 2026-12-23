@@ -50,6 +50,7 @@ function start(...steps: readonly OpenStep[]): Harness {
     onState: (state) => {
       states.push(state);
     },
+    onEventsLost: () => undefined,
   });
   return { frames, states, clock, wire, stop, onFrameFails, warnings };
 }
