@@ -1296,20 +1296,27 @@ func TestRunningDownloads_AFinishedSongLeavesAnEmptyList(t *testing.T) {
 	})
 }
 
-func TestRunningDownloads_TheListEndsAtAHundredSongsAndSaysWhenThereAreMore(t *testing.T) {
-	for songs, hasMore := range map[int]bool{100: false, 101: true} {
-		t.Run(fmt.Sprint(songs), func(t *testing.T) {
+func TestRunningDownloads_AnAlbumOf250SongsIsWholeAndTheListEndsAt500(t *testing.T) {
+	for _, c := range []struct {
+		songs, listed int
+		hasMore       bool
+	}{
+		{songs: 250, listed: 250},
+		{songs: 500, listed: 500},
+		{songs: 501, listed: 500, hasMore: true},
+	} {
+		t.Run(fmt.Sprint(c.songs), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				h := newHeldJourney(t)
 				h.holdAtCommit(t, h.songOf(h.user, core.TrackFailed, "First Light"), "retry")
-				for range songs - 1 {
+				for range c.songs - 1 {
 					h.queueFor(t, h.user, "Queued")
 				}
 
 				got := h.listedFor(t, h.user)
 
-				if len(got.Items) != 100 || got.HasMore != hasMore || got.Items[0]["title"] != "First Light" {
-					t.Errorf("GET /downloads = %d songs, more = %v, want 100 with the running one first and more = %v", len(got.Items), got.HasMore, hasMore)
+				if len(got.Items) != c.listed || got.HasMore != c.hasMore || got.Items[0]["title"] != "First Light" {
+					t.Errorf("GET /downloads = %d songs, more = %v, want %d with the running one first and more = %v", len(got.Items), got.HasMore, c.listed, c.hasMore)
 				}
 			})
 		})
