@@ -139,11 +139,10 @@ extension Loader where Value == LibraryTrackPage {
             fetch: Fetch(
                 { (shown: LibraryTrackPage?) async throws(RequestFailure) -> LibraryTrackPage in
                     try await detail.libraryTracks(filter, LibraryPageRequest.rereading(shown))
-                }, hasNextPage: \.hasMore) { (shown: LibraryTrackPage) async throws(RequestFailure)
-                    in
+                }, hasNextPage: \.hasMore, next: { shown async throws(RequestFailure) in
                     guard let next = shown.nextPage else { return nil }
                     return shown.adding(try await detail.libraryTracks(filter, next))
-                })
+                }))
     }
 
     public var view: LibraryTracksView {
