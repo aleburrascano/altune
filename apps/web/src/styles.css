@@ -1533,6 +1533,7 @@ kbd {
 
 .dl-item .hit-controls,
 .downloads .hit-controls {
+  row-gap: 0;
   align-items: baseline;
 }
 
