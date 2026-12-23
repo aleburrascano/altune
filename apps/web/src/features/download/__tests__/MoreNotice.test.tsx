@@ -5,7 +5,6 @@ import { fakeAcquisition } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
-  acquisitionStartedFrameFactory,
   playlistRenamedFrameFactory,
 } from '@testing/factories';
 import { screen, within } from '@testing-library/react';
@@ -23,7 +22,8 @@ const THREE_SONGS = [FIRST, ...LATER.slice(0, -1)].filter((song) => song !== und
 
 async function openedList(hasMore: boolean) {
   const acquisition = fakeAcquisition();
-  acquisition.lists.push({ tracks: THREE_SONGS, hasMore });
+  const songCount = THREE_SONGS.length + (hasMore ? 1 : 0);
+  acquisition.lists.push({ tracks: THREE_SONGS, hasMore, total: songCount });
   const dock = setup(acquisition);
   await dock.receive(playlistRenamedFrameFactory.build());
   await dock.user.click(screen.getByRole('button', { name: 'See all' }));
@@ -46,7 +46,7 @@ describe('the line that says there are more downloads than the list shows', () =
 
   it('counts a failed song too, because it has a row', async () => {
     const { list, rows, receive, acquisition } = await openedList(true);
-    acquisition.lists.push({ tracks: LATER, hasMore: true });
+    acquisition.lists.push({ tracks: LATER, hasMore: true, total: 4 });
 
     await receive(acquisitionFailedFrameFactory.build());
 
@@ -58,7 +58,7 @@ describe('the line that says there are more downloads than the list shows', () =
 
   it('leaves as soon as the list shows them all', async () => {
     const { list, receive, acquisition } = await openedList(true);
-    acquisition.lists.push({ tracks: LATER, hasMore: false });
+    acquisition.lists.push({ tracks: LATER, hasMore: false, total: 3 });
 
     await receive(acquisitionCompletedFrameFactory.build());
 
@@ -67,19 +67,21 @@ describe('the line that says there are more downloads than the list shows', () =
   });
 
   it('leaves when every song has a row, though the server lists only some of them', async () => {
-    const { list, receive } = await openedList(true);
-    const last = { track_id: 'track-4', title: 'Song 4', artist: 'Ada Artist' };
+    const { list, receive, acquisition } = await openedList(true);
+    acquisition.lists.push({ tracks: LATER.slice(1), hasMore: true, total: 3 });
 
-    await receive(acquisitionStartedFrameFactory.build({ data: last }));
+    await receive(acquisitionFailedFrameFactory.build());
 
     expect(within(list).getByText('Song 4')).toBeVisible();
     expect(screen.queryByText(ANY_LINE)).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Downloading 4+ songs' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Downloading 3 songs, 1 failed' }),
+    ).toBeInTheDocument();
   });
 
   it('speaks of one download when the list shows one', async () => {
     const acquisition = fakeAcquisition();
-    acquisition.lists.push({ tracks: LATER.slice(-1), hasMore: true });
+    acquisition.lists.push({ tracks: LATER.slice(-1), hasMore: true, total: 2 });
     const { receive, user } = setup(acquisition);
     await receive(playlistRenamedFrameFactory.build());
 
@@ -124,7 +126,7 @@ describe('the count of the card, the strip and the spoken summary', () => {
 
   it('is the same on the strip', async () => {
     const acquisition = fakeAcquisition();
-    acquisition.lists.push({ tracks: THREE_SONGS, hasMore: true });
+    acquisition.lists.push({ tracks: THREE_SONGS, hasMore: true, total: 4 });
     const { receive } = setup(acquisition, 'strip');
 
     await receive(playlistRenamedFrameFactory.build());

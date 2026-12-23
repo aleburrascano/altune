@@ -183,9 +183,19 @@ describe('asking the server which songs run', () => {
   });
 
   it.each([true, false])('says whether the server runs more than it lists: %s', async (hasMore) => {
-    const wire = scriptedFetch([jsonReply(OK, { items: [], has_more: hasMore })]);
+    const wire = scriptedFetch([jsonReply(OK, { items: [], has_more: hasMore, total: 7 })]);
 
-    expect(await portOver(wire.fetch).running()).toEqual({ tracks: [], hasMore });
+    expect(await portOver(wire.fetch).running()).toEqual({ tracks: [], hasMore, total: 7 });
+  });
+
+  it('reads the list of a server that does not send the total yet', async () => {
+    const wire = scriptedFetch([jsonReply(OK, { items: [], has_more: true })]);
+
+    expect(await portOver(wire.fetch).running()).toEqual({
+      tracks: [],
+      hasMore: true,
+      total: null,
+    });
   });
 
   it.each([
