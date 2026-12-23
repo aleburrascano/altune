@@ -92,8 +92,5 @@ export function createHttpLibraryPort(client: ApiClient): LibraryPort {
   return {
     addTrack: async (track) =>
       parseSavedTrack(await client.send('POST', route('/v1/tracks'), createTrackBody(track))),
-    retryDownload: async (trackId) => {
-      await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
-    },
   };
 }

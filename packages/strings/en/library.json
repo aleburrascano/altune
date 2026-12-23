@@ -806,7 +806,7 @@
       "reason": "string"
     },
     "platforms": ["ios"],
-    "why": "The web retry sentence says the download with no title, download.retry.failed"
+    "why": "The web library uses the words of the downloads list, download.retry.named.failed"
   },
   "library.track.reacquire.action": "Re-acquire audio",
   "library.track.reacquire.status": {

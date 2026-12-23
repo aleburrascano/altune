@@ -17,7 +17,7 @@ import {
   trackPageOf,
   UPDATED_AT,
 } from '@testing/libraryFakes';
-import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
+import { performedActions, recordingTelemetry, typesOf } from '@testing/telemetryFakes';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -557,6 +557,7 @@ describe('the library tracks', () => {
   });
 
   it('[acquisition.track.retry] retries a failed download once, shows it is working, and refreshes the row', async () => {
+    const { telemetry, events } = recordingTelemetry();
     const retried = deferred<undefined>();
     const retriedIds: string[] = [];
     let status: 'failed' | 'pending' = 'failed';
@@ -565,14 +566,19 @@ describe('the library tracks', () => {
         library: {
           tracks: () =>
             Promise.resolve(trackPageOf([trackOf({ id: 'f', title: 'Broken', status })])),
-          retryDownload: async (trackId) => {
+        },
+        downloads: {
+          retry: async (trackId) => {
             retriedIds.push(trackId);
             await retried.promise;
             status = 'pending';
+            return { kind: 'started' };
           },
         },
       }),
       TRACKS,
+      null,
+      telemetry,
     );
     await screen.findByText('Broken');
     expect(rowOf('Broken')).toHaveTextContent('Download failed');
@@ -589,27 +595,7 @@ describe('the library tracks', () => {
       expect(rowOf('Broken')).toHaveTextContent('Downloading…');
     });
     expect(retriedIds).toEqual(['f']);
-  });
-
-  it('says a retry failed and lets the person try again', async () => {
-    const user = renderLibrary(
-      portsWith({
-        library: {
-          tracks: () =>
-            Promise.resolve(trackPageOf([trackOf({ title: 'Broken', status: 'failed' })])),
-          retryDownload: () => Promise.reject(new NetworkFailure('timeout', 'slow')),
-        },
-      }),
-      TRACKS,
-    );
-
-    await chooseRowAction(user, 'Broken', 'Retry download');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Couldn't retry the download. The server took too long to answer. Try again.",
-    );
-    await openRowMenu(user, 'Broken');
-    expect(screen.getByRole('button', { name: 'Retry download' })).toBeEnabled();
+    expect(typesOf(events).filter((type) => type === 'retry_tapped')).toHaveLength(1);
   });
 });
 

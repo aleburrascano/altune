@@ -1,13 +1,31 @@
-import { errorBodyFactory, tokenBodyFactory } from '@testing/factories';
+import { sseText } from '@testing/downloadFakes';
+import {
+  acquisitionFailedFrameFactory,
+  acquisitionStartedFrameFactory,
+  discoverySearchResponseFactory,
+  errorBodyFactory,
+  listTracksResponseFactory,
+  problemFactory,
+  resultSectionFactory,
+  searchResultFactory,
+  tokenBodyFactory,
+  trackDtoFactory,
+} from '@testing/factories';
+import { deferred } from '@testing/fakeAuthSource';
 import { memoryStorage } from '@testing/memoryStorage';
-import { jsonReply, scriptedFetch } from '@testing/scriptedFetch';
-import { screen } from '@testing-library/react';
+import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount } from '@/web';
 
 const ORIGIN = 'https://altune.test';
 const STATUS_OK = 200;
 const STATUS_BAD_REQUEST = 400;
+const NOT_FOUND = 404;
+const UNAVAILABLE = 503;
+const TITLE = 'First Light';
+const RETRY_PATH = '/v1/tracks/track-1/retry';
 
 function containerInDocument(): HTMLElement {
   const container = document.createElement('div');
@@ -40,5 +58,185 @@ describe('mount', () => {
     mount(containerInDocument(), ORIGIN, { storage: memoryStorage(), fetch: wire.fetch });
 
     expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
+  });
+});
+
+const FAILED_SONG = trackDtoFactory.build({ acquisition_status: 'failed', title: TITLE });
+const FAILED_HIT = searchResultFactory.build({
+  title: TITLE,
+  extras: { owned_track_id: 'track-1', owned_acquisition_status: 'failed' },
+});
+
+function replyFor(path: string): Response {
+  switch (path) {
+    case '/auth/v1/token':
+      return jsonReply(STATUS_OK, tokenBodyFactory.build());
+    case '/v1/tracks':
+      return jsonReply(
+        STATUS_OK,
+        listTracksResponseFactory.build({ items: [FAILED_SONG], total: 1 }),
+      );
+    case '/v1/playlists':
+      return jsonReply(STATUS_OK, listTracksResponseFactory.build());
+    case '/v1/discovery/search':
+      return jsonReply(
+        STATUS_OK,
+        discoverySearchResponseFactory.build({
+          results: [FAILED_HIT],
+          sections: [resultSectionFactory.build({ items: [FAILED_HIT] })],
+          total: 1,
+        }),
+      );
+    default:
+      return jsonReply(NOT_FOUND, problemFactory.build({ status: NOT_FOUND }));
+  }
+}
+
+function openAt(path: string) {
+  const retries: string[] = [];
+  const answer = deferred<Response>();
+  const encoder = new TextEncoder();
+  let events: ReadableStreamDefaultController<Uint8Array> | null = null;
+
+  function stream(): Response {
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        events = controller;
+      },
+    });
+    return new Response(body, { status: STATUS_OK });
+  }
+
+  function send(text: string): void {
+    if (events === null) throw new Error('the app has not opened the event stream');
+    events.enqueue(encoder.encode(text));
+  }
+
+  window.history.replaceState(null, '', path);
+  mount(containerInDocument(), ORIGIN, {
+    storage: memoryStorage(),
+    fetch: (url) => {
+      const { pathname } = new URL(url);
+      if (pathname === '/v1/events') return Promise.resolve(stream());
+      if (pathname !== RETRY_PATH) return Promise.resolve(replyFor(pathname));
+      retries.push(pathname);
+      return answer.promise;
+    },
+  });
+
+  return {
+    retries,
+    answer,
+    user: userEvent.setup(),
+    downloadFails: async () => {
+      await screen.findByRole('complementary', { name: 'Main' });
+      await waitFor(() => {
+        send(sseText(acquisitionStartedFrameFactory.build()));
+      });
+      act(() => {
+        send(sseText(acquisitionFailedFrameFactory.build()));
+      });
+    },
+    downloadStarts: () => {
+      send(sseText(acquisitionStartedFrameFactory.build({ id: 'evt-9' })));
+    },
+  };
+}
+
+type App = ReturnType<typeof openAt>;
+
+function findDownloads(): Promise<HTMLElement> {
+  const rail = within(screen.getByRole('complementary', { name: 'Main' }));
+  return rail.findByRole('region', { name: '1 failed' });
+}
+
+async function retryInLibrary({ user }: App): Promise<void> {
+  const main = screen.getByRole('main');
+  await user.click(await within(main).findByRole('button', { name: `More actions for ${TITLE}` }));
+  await user.click(await screen.findByRole('button', { name: 'Retry download' }));
+}
+
+async function searchForSong({ user }: App): Promise<void> {
+  const rail = screen.getByRole('complementary', { name: 'Main' });
+  await user.click(within(rail).getByRole('link', { name: 'Search' }));
+  await user.type(await screen.findByRole('combobox'), 'first light{Enter}');
+}
+
+async function retryInSearch({ user }: App): Promise<void> {
+  const main = screen.getByRole('main');
+  await user.click(await within(main).findByRole('button', { name: `Retry saving ${TITLE}` }));
+}
+
+describe('a retry, wherever it is tapped', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('moves the row in the downloads at once when it is tapped in the library, and then follows it', async () => {
+    const app = openAt('/library?view=tracks');
+    await app.downloadFails();
+    const downloads = await findDownloads();
+    await within(downloads).findByRole('button', { name: `Retry downloading ${TITLE}` });
+
+    await retryInLibrary(app);
+
+    expect(await within(downloads).findByText('Retrying…')).toBeInTheDocument();
+    app.answer.resolve(acceptedReply());
+    app.downloadStarts();
+    expect(await within(downloads).findByText('Finding source…')).toBeInTheDocument();
+  });
+
+  it('moves the row in the downloads at once when it is tapped in the search results', async () => {
+    const app = openAt('/library?view=tracks');
+    await app.downloadFails();
+    const downloads = await findDownloads();
+    await searchForSong(app);
+
+    await retryInSearch(app);
+
+    expect(await within(downloads).findByText('Retrying…')).toBeInTheDocument();
+  });
+
+  it('sends one request for one song that is retried in two places', async () => {
+    const app = openAt('/library?view=tracks');
+    await screen.findByRole('complementary', { name: 'Main' });
+
+    await retryInLibrary(app);
+    await waitFor(() => {
+      expect(app.retries).toHaveLength(1);
+    });
+    await searchForSong(app);
+    await retryInSearch(app);
+    expect(await within(screen.getByRole('main')).findByText('Saving…')).toBeInTheDocument();
+
+    expect(app.retries).toEqual([RETRY_PATH]);
+  });
+
+  it.each([
+    ['the library', retryInLibrary],
+    [
+      'the search results',
+      async (app: App) => {
+        await searchForSong(app);
+        await retryInSearch(app);
+      },
+    ],
+  ])('says the same words in %s and in the downloads when it is refused', async (_place, retry) => {
+    const words = 'Downloads are paused right now. Retry later.';
+    const app = openAt('/library?view=tracks');
+    await app.downloadFails();
+    const downloads = await findDownloads();
+    app.answer.resolve(
+      jsonReply(
+        UNAVAILABLE,
+        problemFactory.build({ status: UNAVAILABLE, code: 'acquisition.paused' }),
+      ),
+    );
+
+    await retry(app);
+
+    expect(await screen.findByText(`${TITLE}: ${words}`)).toBeInTheDocument();
+    expect(await within(downloads).findByText(words)).toBeInTheDocument();
   });
 });

@@ -92,6 +92,7 @@ export function mount(
       if (event !== 'TOKEN_REFRESHED') player.start();
     }
   });
+  const downloads = createAppDownloads({ client, queries, telemetry });
   createRoot(container).render(
     <StrictMode>
       <App
@@ -101,13 +102,9 @@ export function mount(
         queries={queries}
         player={player}
         lyrics={createHttpLyricsPort(client)}
-        downloads={createAppDownloads({
-          client,
-          queries,
-          telemetry,
-        })}
-        searchPorts={createSearchPorts(client, player)}
-        libraryPorts={createLibraryPorts(client, player)}
+        downloads={downloads}
+        searchPorts={createSearchPorts(client, player, downloads)}
+        libraryPorts={createLibraryPorts(client, player, downloads)}
         settingsPorts={createSettingsPorts(client, queries)}
         launch={lifecycle}
         prefs={createDevicePrefs({

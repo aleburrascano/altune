@@ -140,6 +140,11 @@ export const GATES: Readonly<Record<string, readonly Gate[]>> = {
       },
       names: "'setTimeout' is used only in",
     },
+    {
+      command: [...ESLINT, 'src/features/search/core'],
+      plant: { [PLANTED]: "export const again = '/v1/tracks/{trackId}/retry';\n" },
+      names: 'Retry a download through the DownloadsPort',
+    },
   ],
 };
 

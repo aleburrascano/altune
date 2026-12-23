@@ -2,6 +2,7 @@ import { playableOf, queueFrom, trackLabel, warmableIds } from '@features/librar
 import { isTrackGone } from '@features/library/core/errors';
 import { libraryKeys } from '@features/library/core/queries';
 import type { LibraryTrack, QueueRequest } from '@features/library/core/types';
+import type { RetryAnswer } from '@features/library/ports/libraryPorts';
 import { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
 import { DetailsSheet } from '@features/library/view/DetailsSheet';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
@@ -49,6 +50,16 @@ function reacquireFailure(run: ReacquireRun | null): string | null {
     title: run.variables.title,
     reason: failureReason(failureKindOf(run.error)),
   });
+}
+
+interface RetryRun {
+  readonly data: RetryAnswer | undefined;
+  readonly variables: LibraryTrack | undefined;
+}
+
+function retryFailure({ data: answer, variables: track }: RetryRun): string | null {
+  if (answer?.kind !== 'refused' || track === undefined) return null;
+  return strings.download.retry.named.failed({ title: track.title, reason: answer.why });
 }
 
 export interface TrackActions {
@@ -104,7 +115,7 @@ export function useTrackActions(
   tracks: readonly LibraryTrack[],
   danger: DangerAction,
 ): TrackActions {
-  const { library, playback } = useLibraryPorts();
+  const { library, downloads, playback } = useLibraryPorts();
   const client = useQueryClient();
   const perform = usePerformAction();
   const telemetry = useTelemetry();
@@ -132,7 +143,7 @@ export function useTrackActions(
   }
 
   const retry = useMutation({
-    mutationFn: (track: LibraryTrack) => library.retryDownload(track.id),
+    mutationFn: (track: LibraryTrack) => downloads.retry(track.id),
     onMutate: (track) => {
       setRetrying((ids) => [...ids, track.id]);
     },
@@ -288,9 +299,7 @@ export function useTrackActions(
   return {
     rows,
     overlay,
-    failure: retry.isError
-      ? strings.download.retry.failed({ reason: failureReason(failureKindOf(retry.error)) })
-      : reacquireFailure(reacquire.isError ? reacquire : null),
+    failure: retryFailure(retry) ?? reacquireFailure(reacquire.isError ? reacquire : null),
     notice,
   };
 }

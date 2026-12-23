@@ -190,3 +190,28 @@ describe('setting a track number', () => {
     expect(calls).toBe(ATTEMPTS);
   });
 });
+
+describe('a retry that is refused', () => {
+  it('says which song could not be retried and why, and lets the person try again', async () => {
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () =>
+            Promise.resolve(trackPageOf([trackOf({ title: 'Broken', status: 'failed' })])),
+        },
+        downloads: {
+          retry: () => Promise.resolve({ kind: 'refused', why: 'Downloads are paused right now.' }),
+        },
+      }),
+      TRACKS,
+    );
+
+    await chooseRowAction(user, 'Broken', 'Retry download');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Broken: Downloads are paused right now.',
+    );
+    await openRowMenu(user, 'Broken');
+    expect(screen.getByRole('button', { name: 'Retry download' })).toBeEnabled();
+  });
+});

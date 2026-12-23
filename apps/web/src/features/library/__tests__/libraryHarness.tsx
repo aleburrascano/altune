@@ -21,6 +21,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 export interface PortPatch {
   readonly library?: Partial<LibraryPort>;
+  readonly downloads?: LibraryPorts['downloads'];
   readonly playlists?: Partial<PlaylistsPort>;
   readonly playback?: LibraryPorts['playback'];
   readonly newKey?: LibraryPorts['newKey'];
@@ -30,6 +31,7 @@ export function portsWith(patch: PortPatch): LibraryPorts {
   const base = fakeLibraryPorts();
   return {
     library: { ...base.library, ...patch.library },
+    downloads: patch.downloads ?? base.downloads,
     playlists: { ...base.playlists, ...patch.playlists },
     playback: patch.playback ?? base.playback,
     newKey: patch.newKey ?? base.newKey,

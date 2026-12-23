@@ -26,10 +26,10 @@ function saveKeyOf(hit: Hit): string {
 }
 
 function saveFailureText(hit: Hit, error: unknown): string {
-  const words = isRetry(hit)
-    ? strings.search.save.retry.item.failed
-    : strings.search.save.item.failed;
-  return words({ title: hit.title, reason: failureReason(failureKindOf(error)) });
+  return strings.search.save.item.failed({
+    title: hit.title,
+    reason: failureReason(failureKindOf(error)),
+  });
 }
 
 function isRetry(hit: Hit): boolean {
@@ -41,18 +41,24 @@ export function saveActionOf(hit: Hit): ActionName {
 }
 
 export function useSaveTrack(searchId: string | null): SaveControl {
-  const { library } = useSearchPorts();
+  const { library, downloads } = useSearchPorts();
   const client = useQueryClient();
   const [busy, setBusy] = useState(NO_KEYS);
   const journeys = useSaveJourneys(searchId, busy);
   const failures = useFailedActions();
 
+  async function retry(hit: Hit, trackId: string): Promise<undefined> {
+    const answer = await downloads.retry(trackId);
+    if (answer.kind === 'started') return;
+    failures.remember(
+      saveKeyOf(hit),
+      strings.download.retry.named.failed({ title: hit.title, reason: answer.why }),
+    );
+  }
+
   const mutation = useMutation({
     mutationFn: async (hit: Hit) => {
-      if (isRetry(hit) && hit.ownedTrackId !== null) {
-        await library.retryDownload(hit.ownedTrackId);
-        return undefined;
-      }
+      if (isRetry(hit) && hit.ownedTrackId !== null) return retry(hit, hit.ownedTrackId);
       const track = toNewTrack(hit);
       const saved = await library.addTrack(track);
       journeys.requested(hit, track, saved.id);

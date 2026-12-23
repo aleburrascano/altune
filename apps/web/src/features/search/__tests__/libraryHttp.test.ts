@@ -1,5 +1,5 @@
 import { listTracksResponseFactory, trackDtoFactory } from '@testing/factories';
-import { acceptedReply, jsonReply } from '@testing/scriptedFetch';
+import { jsonReply } from '@testing/scriptedFetch';
 import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -88,14 +88,5 @@ describe('what the library calls ask the server', () => {
       featured_artists: [{ name: 'Bo' }],
       sources: [{ provider: 'deezer', external_id: 'a/1' }],
     });
-  });
-
-  it('retries a failed download by track id', async () => {
-    const { script, library } = httpSearchPorts([acceptedReply()]);
-
-    await library.retryDownload('t/1');
-
-    expect(script.requests[0]).toMatchObject({ method: 'POST' });
-    expect(script.requests[0]?.url).toBe(`${API_BASE}/v1/tracks/t%2F1/retry`);
   });
 });

@@ -32,6 +32,7 @@ export interface PortPatch {
   readonly detail?: Partial<DetailPort>;
   readonly favorites?: Partial<FavoritesPort>;
   readonly library?: Partial<LibraryPort>;
+  readonly downloads?: SearchPorts['downloads'];
   readonly playback?: PlaybackPort;
 }
 
@@ -49,6 +50,7 @@ export function portsResolving(hit: Hit, patch: PortPatch = {}): SearchPorts {
     detail: { ...base.detail, ...patch.detail },
     favorites: { ...base.favorites, ...patch.favorites },
     library: { ...base.library, ...patch.library },
+    downloads: patch.downloads ?? base.downloads,
     playback: patch.playback ?? base.playback,
   };
 }

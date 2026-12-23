@@ -151,6 +151,11 @@ export function refusalText(refusal: RowRefusal, now: number): string {
     : waitingText(kind, secondsOf(msLeft(refusal, now)));
 }
 
+export function refusalWords(refusal: RetryRefusal): string {
+  const now = 0;
+  return refusalText(refusedAt(refusal, now), now);
+}
+
 export function spokenRefusal(refusal: RowRefusal, now: number): string {
   if (typeof refusal === 'string') return kindText(refusal);
   if (isWaitOver(refusal, now)) return strings.download.retry.waitOver.label;

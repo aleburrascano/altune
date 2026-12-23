@@ -40,6 +40,11 @@ interface DownloadRetryLabelArgs {
   readonly title: string;
 }
 
+interface DownloadRetryNamedFailedArgs {
+  readonly title: string;
+  readonly reason: string;
+}
+
 interface DownloadRetryWaitCoolingDownFailedArgs {
   readonly wait: string;
 }
@@ -524,11 +529,6 @@ interface SearchSaveItemFailedArgs {
   readonly reason: string;
 }
 
-interface SearchSaveRetryItemFailedArgs {
-  readonly title: string;
-  readonly reason: string;
-}
-
 interface SearchSaveRetryLabelArgs {
   readonly title: string;
 }
@@ -983,6 +983,9 @@ export const strings = {
         failed: 'This song is no longer in your library.',
       },
       label: (a: DownloadRetryLabelArgs) => `Retry downloading ${a.title}`,
+      named: {
+        failed: (a: DownloadRetryNamedFailedArgs) => `${a.title}: ${a.reason}`,
+      },
       notFailed: {
         failed: 'This song is no longer marked as failed, so there is nothing to retry.',
       },
@@ -2267,10 +2270,6 @@ export const strings = {
       },
       retry: {
         action: 'Retry',
-        item: {
-          failed: (a: SearchSaveRetryItemFailedArgs) =>
-            `Couldn't retry ${a.title}. ${a.reason} Try again.`,
-        },
         label: (a: SearchSaveRetryLabelArgs) => `Retry saving ${a.title}`,
       },
       saved: {

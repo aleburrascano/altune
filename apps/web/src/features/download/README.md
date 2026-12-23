@@ -31,6 +31,7 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
 ## Why it works this way
 
 - Nothing here starts a download. The server starts one when a song is saved, so `library` and `search` send the save.
+- A retry that is tapped in the library or in the search results comes here too: `src/web` fills their ports with this service. So one song has one retry at a time, its row follows it from the tap, and each refusal has one set of words. Those screens show a wait as it was at the refusal, because only the rows here count it down. Lint refuses a second place that sends the request.
 - A retry is `POST /v1/tracks/{trackId}/retry`, not `/reacquire`. That one replaces the audio of a song that already has some, and the server refuses it for a failed song.
 - A live start always brings a failed row back, because a retry that timed out here may have started on the server. An old start that comes twice does so too, until its old failure follows.
 - A refusal that names a wait is counted down. Each row keeps the time its wait ends, so a tab that slept shows the right number. The service reads a clock that never goes back, or a computer whose clock is set back would show the first number for an hour. A screen reader hears a refusal once, and not each second, because a number that counts would talk over everything else.
