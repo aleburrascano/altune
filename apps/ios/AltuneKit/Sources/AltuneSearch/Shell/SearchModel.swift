@@ -76,6 +76,10 @@ public final class SearchModel {
         await submit(text)
     }
 
+    public func pick(recent entry: HistoryEntry) async {
+        await submit(entry.query)
+    }
+
     private func leaveResults() {
         guard let searchID = results?.firstPage?.searchID else { return }
         signals.searchLeft(searchID)

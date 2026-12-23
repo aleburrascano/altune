@@ -6,7 +6,7 @@ import SwiftUI
 
 struct RecentSearchesView: View {
     let model: RecentSearchesModel
-    let onPick: (String) -> Void
+    let onPick: (HistoryEntry) -> Void
 
     @Environment(\.palette) private var palette
     @State private var confirmingClear = false
@@ -70,7 +70,7 @@ struct RecentSearchesView: View {
 
     private func row(_ entry: HistoryEntry) -> some View {
         ActionButton(.discoverRecentPick) {
-            onPick(entry.query)
+            onPick(entry)
         } label: {
             HStack(spacing: Tokens.Spacing.md) {
                 Image(systemName: Icon.recent.systemName)
