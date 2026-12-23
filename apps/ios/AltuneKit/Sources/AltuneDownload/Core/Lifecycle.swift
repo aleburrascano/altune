@@ -189,7 +189,7 @@ public enum Lifecycle {
     ) -> LifecycleStep? {
         let entry = state.entries[trackID]
         let isStale = state.statuses[trackID] == .ready || isBehind(entry, .finding)
-        if isStale && entry?.phase != .retrying { return nil }
+        if isStale && entry?.phase.isFailed != true { return nil }
         let next = upsert(state, trackID, .finding, meta, status: .pending)
         return LifecycleStep(state: next, commands: [.clear(trackID: trackID)])
     }

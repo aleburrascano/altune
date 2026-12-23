@@ -49,11 +49,11 @@ export function phaseLabel(phase: Phase): string {
   return PHASE_LABEL[phase];
 }
 
-export function isFailed(phase: Phase | undefined): boolean {
+export function isFailed(phase: Phase | 'completed' | undefined): boolean {
   return phase === 'failed' || phase === 'retrying';
 }
 
-export function isRunning(phase: Phase): boolean {
+export function isRunning(phase: Phase | 'completed'): boolean {
   return IN_FLIGHT_PHASES.some((running) => running === phase);
 }
 

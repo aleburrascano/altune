@@ -9,6 +9,7 @@ import {
 } from '@features/download/__tests__/connectedDownloads';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import { holdSaveRequested } from '@shared/telemetry';
 import type { OpenStep } from '@testing/downloadFakes';
 import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
@@ -54,26 +55,32 @@ describe('asking the server what became of a song', () => {
       expect(script.statusAsked).toEqual(['track-1', 'track-1', 'track-1']);
     });
 
-    it('is asked at once, not in the next round, when more events are lost after a failed question', async () => {
-      const { script, receive } = connected();
+    it('is asked in the next round, not at once, when more events are lost after a failed question', async () => {
+      const harness = connected();
+      const { script, receive } = harness;
       await receive(acquisitionStartedFrameFactory.build());
       script.reports.push(STATUS_DOWN, PENDING_REPORT);
       await receive(resyncFrameFactory.build());
 
       await receive(resyncFrameFactory.build());
+      await pass(harness, ROUND_MS - 1);
+      expect(script.statusAsked).toEqual(['track-1']);
+      await pass(harness, 1);
 
       expect(script.statusAsked).toEqual(['track-1', 'track-1']);
     });
 
-    it('is asked once more, not twice, after two gaps while an older question waits', async () => {
+    it('is asked once more, not twice, after two more gaps while an older question waits', async () => {
       const answer = deferred<TrackStatusReport>();
-      const { script, receive } = connected();
+      const harness = connected();
+      const { script, receive } = harness;
       script.reports.push(answer.promise, PENDING_REPORT, PENDING_REPORT);
       await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
       await receive(resyncFrameFactory.build(), resyncFrameFactory.build());
 
       answer.resolve(PENDING_REPORT);
-      await flushPromises();
+      await pass(harness, ROUND_MS);
+      await pass(harness, ROUND_MS);
 
       expect(script.statusAsked).toEqual(['track-1', 'track-1']);
     });
@@ -165,6 +172,71 @@ describe('asking the server what became of a song', () => {
 
       expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
       expect(harness.refreshes.count).toBe(ONE_CALL);
+    });
+  });
+
+  describe('events that are lost over and over', () => {
+    const SONGS = 50;
+    const GAPS = 50;
+    const UNREADABLE = 'event: x\ndata: {"a\n\n';
+
+    async function lose(harness: Connected): Promise<void> {
+      harness.wire.streams.at(-1)?.push(UNREADABLE);
+      await flushPromises();
+    }
+
+    it('ask about each running song at once for the first loss, and once more in the next round for the rest', async () => {
+      const harness = connected();
+      const { statusAsked } = harness.script;
+      const starts = Array.from({ length: SONGS }, (_unused, index) => {
+        const data = { track_id: `track-${String(index)}`, title: 'Song', artist: 'Ada Artist' };
+        return acquisitionStartedFrameFactory.build({ data });
+      });
+      await harness.receive(...starts);
+
+      for (let gap = 0; gap < GAPS; gap += 1) await lose(harness);
+      expect(statusAsked).toHaveLength(SONGS);
+      await pass(harness, ROUND_MS);
+      expect(statusAsked).toHaveLength(SONGS + SONGS);
+      await pass(harness, ROUND_MS);
+
+      expect(statusAsked).toHaveLength(SONGS + SONGS);
+      expect(new Set(statusAsked).size).toBe(SONGS);
+    });
+
+    it('reload the library once for the first loss, and once more after the next round for the rest', async () => {
+      const harness = connected();
+      await lose(harness);
+      await pass(harness, REFRESH_MS);
+      expect(harness.refreshes.count).toBe(ONE_CALL);
+
+      for (let gone = REFRESH_MS; gone < ROUND_MS; gone += REFRESH_MS + REFRESH_MS) {
+        await lose(harness);
+        await pass(harness, REFRESH_MS + REFRESH_MS);
+      }
+      await pass(harness, REFRESH_MS);
+      expect(harness.refreshes.count).toBe(ONE_CALL + ONE_CALL);
+      await pass(harness, ROUND_MS);
+
+      expect(harness.refreshes.count).toBe(ONE_CALL + ONE_CALL);
+    });
+
+    it('are asked about in the next round also when the stream drops and comes back before it', async () => {
+      const harness = connected([], LIVE);
+      await harness.receive(acquisitionStartedFrameFactory.build({ id: 'evt-41' }));
+      await lose(harness);
+      await lose(harness);
+      harness.script.reports.push(READY_REPORT);
+
+      harness.wire.streams.at(-1)?.end();
+      await flushPromises();
+      await pass(harness, RECONNECT_MS);
+      harness.wire.streams.at(-1)?.push(HEARTBEAT);
+      await flushPromises();
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finding' });
+      await pass(harness, ROUND_MS - RECONNECT_MS);
+
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
     });
   });
 
@@ -350,6 +422,100 @@ describe('asking the server what became of a song', () => {
       await flushPromises();
 
       expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
+    });
+  });
+
+  describe('answers that break the app while they are taken in', () => {
+    it('leave their places to the next questions', async () => {
+      const harness = connected();
+      const { script, receive, recorded, reporting } = harness;
+      const ends = Array.from({ length: AT_ONCE }, (_unused, index) => {
+        const trackId = `track-${String(index)}`;
+        recorded.telemetry.record(holdSaveRequested(recorded.telemetry, trackId));
+        return acquisitionCompletedFrameFactory.build({ data: { track_id: trackId } });
+      });
+      const answers = ends.map(() => deferred<TrackStatusReport>());
+      script.reports.push(...answers.map(({ promise }) => promise));
+      await receive(...ends);
+
+      reporting.isBroken = true;
+      answers.forEach(({ resolve }) => {
+        resolve(READY_REPORT);
+      });
+      await flushPromises();
+      reporting.isBroken = false;
+      const data = { track_id: 'track-new', title: 'Song', artist: 'Ada Artist' };
+      await receive(acquisitionStartedFrameFactory.build({ data }), resyncFrameFactory.build());
+
+      expect(script.statusAsked.slice(AT_ONCE)).toEqual(['track-new']);
+    });
+
+    async function brokenByTheScreen(): Promise<Connected> {
+      const harness = connected([{ kind: 'started' }]);
+      await harness.receive(acquisitionStartedFrameFactory.build());
+      harness.script.reports.push({ status: 'failed', reason: 'storage_failed', facts: null });
+      const leave = harness.service.subscribe(() => {
+        leave();
+        throw new Error('the screen broke');
+      });
+      await harness.receive(resyncFrameFactory.build());
+      return harness;
+    }
+
+    it('are logged as answers that could not be taken in, not as questions that failed', async () => {
+      const { warnings } = await brokenByTheScreen();
+
+      expect(warnings).toEqual(['[download] taking in the status of track track-1 failed']);
+    });
+
+    it('count as answered, so the song can be asked about again after its retry', async () => {
+      const harness = await brokenByTheScreen();
+      await harness.service.retry('track-1');
+      await pass(harness, ROUND_MS);
+      harness.script.statusAsked.length = 0;
+
+      await harness.receive(resyncFrameFactory.build());
+
+      expect(harness.script.statusAsked).toEqual(['track-1']);
+    });
+  });
+
+  describe('a song that is ready while the stream is down', () => {
+    async function readyWhileDown(): Promise<Connected> {
+      const harness = connected();
+      await harness.receive(acquisitionStartedFrameFactory.build());
+      await pass(harness, REFRESH_MS);
+      harness.wire.streams.at(-1)?.end();
+      await flushPromises();
+      harness.refreshes.count = 0;
+      harness.script.reports.push(READY_REPORT, READY_REPORT);
+      return harness;
+    }
+
+    it('is finished, asked about once and reloads the library, also when reporting usage breaks', async () => {
+      const harness = await readyWhileDown();
+      harness.reporting.isBroken = true;
+
+      await pass(harness, ROUND_MS);
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
+      await pass(harness, ROUND_MS);
+
+      expect(harness.script.statusAsked).toEqual(['track-1']);
+      expect(harness.refreshes.count).toBe(ONE_CALL);
+    });
+
+    it('reloads the library also when the screen breaks as the answer is taken in', async () => {
+      const harness = await readyWhileDown();
+      const leave = harness.service.subscribe(() => {
+        if (phases(harness.service)['track-1'] !== 'finishing') return;
+        leave();
+        throw new Error('the screen broke');
+      });
+
+      await pass(harness, ROUND_MS);
+      await pass(harness, REFRESH_MS);
+
+      expect(harness.refreshes.count).toBe(ONE_CALL);
     });
   });
 

@@ -1,5 +1,6 @@
 import { createHttpAcquisitionPort } from '@features/download';
 import { READY_REPORT } from '@features/download/__tests__/connectedDownloads';
+import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
 import type { ApiFetch } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
 import { ContractError, failureKindOf } from '@shared/failure';
@@ -19,6 +20,13 @@ interface Logged {
   readonly details: readonly unknown[];
 }
 
+function heardBy(port: AcquisitionPort, isOver: () => boolean) {
+  return {
+    retry: (trackId: string) => port.retry(trackId, isOver),
+    status: (trackId: string) => port.status(trackId, isOver),
+  };
+}
+
 function loggingPortOver(fetch: ApiFetch) {
   const logged: Logged[] = [];
   const client = createApiClient(
@@ -30,7 +38,12 @@ function loggingPortOver(fetch: ApiFetch) {
       logged.push({ message, details });
     },
   };
-  return { port: createHttpAcquisitionPort({ client, log }), logged };
+  const http = createHttpAcquisitionPort({ client, log });
+  return {
+    port: heardBy(http, () => false),
+    portOfOneWhoLeft: heardBy(http, () => true),
+    logged,
+  };
 }
 
 function portOver(fetch: ApiFetch) {
@@ -194,6 +207,18 @@ describe('what is logged when a status or a retry goes wrong', () => {
       'one-more',
       'odd-0',
     ]);
+  });
+
+  it('still says an unknown status that came before for someone who had left', async () => {
+    const odd = { ...trackStatusFactory.build(), acquisition_status: 'paused' };
+    const replies = [jsonReply(OK, odd), jsonReply(OK, odd)];
+    const { port, portOfOneWhoLeft, logged } = loggingPortOver(scriptedFetch(replies).fetch);
+
+    await portOfOneWhoLeft.status('track-7');
+    expect(logged).toEqual([]);
+    await port.status('track-8');
+
+    expect(logged).toMatchObject([{ details: ['paused'] }]);
   });
 
   it('says nothing about a status it knows', async () => {

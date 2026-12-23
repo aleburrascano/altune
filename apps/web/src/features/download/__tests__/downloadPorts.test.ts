@@ -232,29 +232,31 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
 
 describe.each(ACQUISITIONS)('an acquisition port: $name', (subject) => {
   it('answers started when the server accepts a retry', async () => {
-    expect(await subject.grants().retry('track-1')).toEqual({ kind: 'started' });
+    expect(await subject.grants().retry('track-1', () => false)).toEqual({ kind: 'started' });
   });
 
   it('answers a refused retry with its reason, and does not throw', async () => {
-    expect(await subject.refuses().retry('track-1')).toEqual({
+    expect(await subject.refuses().retry('track-1', () => false)).toEqual({
       kind: 'refused',
       refusal: 'already-running',
     });
   });
 
   it('reports a failed track with its reason', async () => {
-    expect(await subject.reportsFailed().status('track-1')).toMatchObject({
+    expect(await subject.reportsFailed().status('track-1', () => false)).toMatchObject({
       status: 'failed',
       reason: 'storage_failed',
     });
   });
 
   it('answers missing for a track the server no longer knows, and does not throw', async () => {
-    expect(await subject.knowsNoTrack().status('track-1')).toEqual({ status: 'missing' });
+    expect(await subject.knowsNoTrack().status('track-1', () => false)).toEqual({
+      status: 'missing',
+    });
   });
 
   it('rejects when the status cannot be read', async () => {
-    await expect(subject.breaks().status('track-1')).rejects.toBeInstanceOf(Error);
+    await expect(subject.breaks().status('track-1', () => false)).rejects.toBeInstanceOf(Error);
   });
 });
 

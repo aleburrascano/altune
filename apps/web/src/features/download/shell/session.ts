@@ -1,19 +1,20 @@
 import type { ServerFrame } from '@features/download/core/frames';
 import type { RetryOutcome } from '@features/download/core/retry';
-import { changesLibrary, signalOf } from '@features/download/core/signals';
+import { signalOf } from '@features/download/core/signals';
 import type {
   AcquisitionPort,
   DownloadLog,
   LibraryFrame,
   Scheduler,
 } from '@features/download/ports/downloadPorts';
-import type { AcquisitionReporter } from '@features/download/shell/acquisitionReporter';
+import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 import type { LibraryRefresh } from '@features/download/shell/libraryRefresh';
 import { createRetries } from '@features/download/shell/retries';
 import { createStatusChecks } from '@features/download/shell/statusChecks';
 import { createStatusRequests } from '@features/download/shell/statusRequests';
 import { createTrackChanges } from '@features/download/shell/trackChanges';
+import type { Telemetry } from '@shared/telemetry';
 
 export interface SessionDeps {
   readonly acquisition: AcquisitionPort;
@@ -21,7 +22,7 @@ export interface SessionDeps {
   readonly log: DownloadLog;
   readonly onLibraryFrame: (frame: LibraryFrame) => boolean;
   readonly store: DownloadsStore;
-  readonly reporter: AcquisitionReporter;
+  readonly telemetry: Telemetry;
   readonly refresh: LibraryRefresh;
 }
 
@@ -39,29 +40,30 @@ export function createSession(deps: SessionDeps): Session {
   const { refresh, log } = deps;
   let isSignedOut = false;
   const requests = createStatusRequests({ ...deps, isOver, nextCheck: () => checks.next() });
-  const changes = createTrackChanges({ ...deps, askFirst: requests.askFirst });
+  const changes = createTrackChanges({
+    ...deps,
+    reporter: createAcquisitionReporter({ ...deps, isOver }),
+    askFirst: requests.askFirst,
+    refreshLibrary,
+  });
   const checks = createStatusChecks({
     ...deps,
+    refreshLibrary,
     onDue: requests.sendNext,
-    onAnswer: (trackId, report) => {
-      if (changes.checked(trackId, report)) refresh.ask();
-    },
+    onAnswer: changes.checked,
   });
   const retries = createRetries({
     ...deps,
     isOver,
-    onAccepted: () => {
-      refresh.ask();
-    },
+    onAccepted: refreshLibrary,
   });
 
   function isOver(): boolean {
     return isSignedOut;
   }
 
-  function eventsLost(): void {
-    refresh.ask();
-    checks.eventsLost();
+  function refreshLibrary(): void {
+    if (!isSignedOut) refresh.ask();
   }
 
   function frameArrived(frame: ServerFrame): void {
@@ -73,21 +75,20 @@ export function createSession(deps: SessionDeps): Session {
       case 'ignored':
         return;
       case 'eventsLost':
-        eventsLost();
+        checks.eventsLost();
         return;
       case 'library':
-        if (!deps.onLibraryFrame(signal.frame)) refresh.ask();
+        if (!deps.onLibraryFrame(signal.frame)) refreshLibrary();
         return;
       case 'lifecycle':
         changes.live(signal.event);
-        if (changesLibrary(signal.event)) refresh.ask();
         return;
     }
   }
 
   return {
     frameArrived,
-    eventsLost,
+    eventsLost: checks.eventsLost,
     streamDown: checks.streamDown,
     streamLive: checks.streamLive,
     rowsChanged: checks.rowsChanged,

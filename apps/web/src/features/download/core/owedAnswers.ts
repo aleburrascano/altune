@@ -14,8 +14,11 @@ type Asking =
   | 'dueWhileDown'
   | 'sentOwingNothing';
 
+type Gap = 'none' | 'taken' | 'waitsForRound';
+
 export interface OwedAnswers {
   readonly isDown: boolean;
+  readonly gap: Gap;
   readonly askings: ReadonlyMap<string, Asking>;
 }
 
@@ -34,7 +37,11 @@ export type OwedEvent =
         | 'signedOut';
     };
 
-export const EMPTY_OWED: OwedAnswers = { isDown: false, askings: new Map<string, Asking>() };
+export const EMPTY_OWED: OwedAnswers = {
+  isDown: false,
+  gap: 'none',
+  askings: new Map<string, Asking>(),
+};
 
 const NEXT: Readonly<Record<Asking, Readonly<Partial<Record<Move, Asking | 'nothing'>>>>> = {
   due: { ended: 'nothing', asked: 'sent' },
@@ -50,17 +57,24 @@ const NEXT: Readonly<Record<Asking, Readonly<Partial<Record<Move, Asking | 'noth
   sentOwingNothing: { gap: 'sentBeforeGap', answered: 'nothing', errored: 'nothing' },
 };
 
+function waitsForTurn(asking: Asking): boolean {
+  return asking === 'due' || asking === 'dueWhileDown';
+}
+
 function moved(
   owed: OwedAnswers,
   move: Move,
   isMoved: (trackId: string) => boolean = () => true,
 ): OwedAnswers {
-  const askings = new Map<string, Asking>();
+  const kept: [string, Asking][] = [];
+  const dueAgain: [string, Asking][] = [];
   owed.askings.forEach((asking, trackId) => {
     const next = isMoved(trackId) ? (NEXT[asking][move] ?? asking) : asking;
-    if (next !== 'nothing') askings.set(trackId, next);
+    if (next === 'nothing') return;
+    const list = waitsForTurn(next) && !waitsForTurn(asking) ? dueAgain : kept;
+    list.push([trackId, next]);
   });
-  return { ...owed, askings };
+  return { ...owed, askings: new Map([...kept, ...dueAgain]) };
 }
 
 function withNew(owed: OwedAnswers, asking: Asking, trackIds: readonly string[]): OwedAnswers {
@@ -81,6 +95,16 @@ function isUnendedIn(tracks: LifecycleState, trackId: string): boolean {
   return row !== undefined && isUnended(row);
 }
 
+function withGapTaken(owed: OwedAnswers, tracks: LifecycleState): OwedAnswers {
+  const again = moved(owed, 'gap', (trackId) => isUnendedIn(tracks, trackId));
+  return { ...withNew(again, 'due', idsOf(tracks, isUnended)), gap: 'taken' };
+}
+
+function withRoundTaken(owed: OwedAnswers, tracks: LifecycleState): OwedAnswers {
+  const again = moved(owed, 'round');
+  return owed.gap === 'waitsForRound' ? withGapTaken(again, tracks) : { ...again, gap: 'none' };
+}
+
 export function nextOwed(
   before: OwedAnswers,
   event: OwedEvent,
@@ -88,20 +112,14 @@ export function nextOwed(
 ): OwedAnswers {
   const owed = moved(before, 'ended', (trackId) => !isUnendedIn(tracks, trackId));
   switch (event.type) {
-    case 'eventsLost': {
-      const unended = idsOf(tracks, isUnended);
-      return withNew(
-        moved(owed, 'gap', (trackId) => isUnendedIn(tracks, trackId)),
-        'due',
-        unended,
-      );
-    }
+    case 'eventsLost':
+      return owed.gap === 'none' ? withGapTaken(owed, tracks) : { ...owed, gap: 'waitsForRound' };
     case 'streamDown':
       return { ...owed, isDown: true };
     case 'streamLive':
       return { ...moved(owed, 'live'), isDown: false };
     case 'roundDue': {
-      const again = moved(owed, 'round');
+      const again = withRoundTaken(owed, tracks);
       return owed.isDown ? withNew(again, 'dueWhileDown', idsOf(tracks, isRunningRow)) : again;
     }
     case 'asked':
@@ -118,14 +136,17 @@ export function nextOwed(
 export function nextQuestion(owed: OwedAnswers, tracks: LifecycleState): AskedRow | null {
   for (const [trackId, asking] of owed.askings) {
     const row = rowOf(tracks, trackId);
-    const isDue = asking === 'due' || asking === 'dueWhileDown';
-    if (isDue && row !== undefined && isRunningRow(row)) return { trackId, row };
+    if (waitsForTurn(asking) && row !== undefined && isRunningRow(row)) return { trackId, row };
   }
   return null;
 }
 
-export function needsRound({ isDown, askings }: OwedAnswers): boolean {
-  return isDown || [...askings.values()].includes('waitsForRound');
+export function needsRound({ isDown, gap, askings }: OwedAnswers): boolean {
+  return isDown || gap !== 'none' || [...askings.values()].includes('waitsForRound');
+}
+
+export function isGapTaken(before: OwedAnswers, after: OwedAnswers): boolean {
+  return before.gap !== 'taken' && after.gap === 'taken';
 }
 
 export function isStillAbout({ trackId, row }: AskedRow, tracks: LifecycleState): boolean {

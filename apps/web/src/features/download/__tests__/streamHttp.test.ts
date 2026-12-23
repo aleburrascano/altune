@@ -151,6 +151,26 @@ describe('opening the stream of events over HTTP', () => {
     expect(isClosed).toBe(true);
   });
 
+  it('logs nothing when closing the reply breaks for a reader that has left', async () => {
+    const leaving = new AbortController();
+    const stuck = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(new TextEncoder().encode(': hello\n\n'));
+      },
+      cancel: () => Promise.reject(new TypeError('closing broke')),
+    });
+    const { opener, logged } = openerOver([new Response(stuck, { status: OK })]);
+    const opening = await opener.open({ lastEventId: '', signal: leaving.signal });
+    if (opening.kind !== 'open') throw new Error('the stream was refused');
+
+    const reader = opening.chunks[Symbol.asyncIterator]();
+    await reader.next();
+    leaving.abort();
+    await reader.return?.();
+
+    expect(logged).toEqual([]);
+  });
+
   it('rejects with the network failure when the stream breaks, and logs nothing itself', async () => {
     const broken = new ReadableStream<Uint8Array>({
       pull: (controller) => {

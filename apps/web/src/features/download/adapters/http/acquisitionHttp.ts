@@ -69,25 +69,26 @@ export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig
   }
 
   return {
-    retry: async (trackId) => {
+    retry: async (trackId, isOver) => {
       try {
         await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
         return { kind: 'started' };
       } catch (error) {
         if (!(error instanceof ApiError || error instanceof NetworkFailure)) throw error;
         const refusal = refusalOf(error);
-        log.warn(
-          `[download] the retry of track ${trackId} was refused (${refusalName(refusal)})`,
-          error,
-        );
+        if (!isOver())
+          log.warn(
+            `[download] the retry of track ${trackId} was refused (${refusalName(refusal)})`,
+            error,
+          );
         return { kind: 'refused', refusal };
       }
     },
-    status: async (trackId) => {
+    status: async (trackId, isOver) => {
       try {
         const body = await client.get(route('/v1/tracks/{trackId}/status', { trackId }), {});
         return parseReport(body, (status) => {
-          warnOfUnknown(trackId, status);
+          if (!isOver()) warnOfUnknown(trackId, status);
         });
       } catch (error) {
         if (failureKindOf(error) === 'not-found') return MISSING;

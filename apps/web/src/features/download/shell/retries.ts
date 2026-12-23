@@ -20,7 +20,7 @@ export function createRetries(deps: RetriesDeps): Retries {
 
   async function ask(trackId: string): Promise<RetryOutcome> {
     try {
-      return await acquisition.retry(trackId);
+      return await acquisition.retry(trackId, isOver);
     } catch (error) {
       if (!isOver()) log.warn(`[download] retrying track ${trackId} broke`, error);
       return { kind: 'refused', refusal: 'unknown' };
@@ -28,7 +28,6 @@ export function createRetries(deps: RetriesDeps): Retries {
   }
 
   async function send(trackId: string): Promise<RetryOutcome> {
-    store.send({ type: 'retrySent', trackId });
     const outcome = await ask(trackId);
     waiting.delete(trackId);
     if (isOver()) return outcome;
@@ -40,10 +39,13 @@ export function createRetries(deps: RetriesDeps): Retries {
   }
 
   return {
-    retry: (trackId) => {
-      const running = waiting.get(trackId) ?? send(trackId);
-      waiting.set(trackId, running);
-      return running;
+    retry: async (trackId) => {
+      const running = waiting.get(trackId);
+      if (running !== undefined) return running;
+      store.send({ type: 'retrySent', trackId });
+      const sent = send(trackId);
+      waiting.set(trackId, sent);
+      return sent;
     },
   };
 }

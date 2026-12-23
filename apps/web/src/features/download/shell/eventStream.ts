@@ -24,26 +24,8 @@ export interface EventStreamDeps {
   readonly onEventsLost: () => void;
 }
 
-function isDelivered({ onFrame, log }: EventStreamDeps, block: ParsedBlock): boolean {
-  switch (block.kind) {
-    case 'tooLong':
-      log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`, block);
-      return false;
-    case 'malformed':
-      log.warn(
-        `[download] dropped a frame with an unreadable payload (${block.event}, ${String(block.length)} chars)`,
-        block,
-      );
-      return false;
-    case 'frame':
-      try {
-        onFrame(block.frame);
-        return true;
-      } catch (error) {
-        log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
-        return false;
-      }
-  }
+function hasLeft(signal: AbortSignal): boolean {
+  return signal.aborted;
 }
 
 export function startEventStream(deps: EventStreamDeps): () => void {
@@ -70,19 +52,43 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     const wasBroken = errorsOf(connection) > 0;
     connection = nextConnection(connection, 'heard');
     deps.onLive();
-    if (wasBroken && lastEventId === '') deps.onEventsLost();
+    if (wasBroken && lastEventId === '' && connection.phase === 'live') deps.onEventsLost();
+  }
+
+  function deliver(block: ParsedBlock, signal: AbortSignal): void {
+    switch (block.kind) {
+      case 'tooLong':
+        log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`, block);
+        break;
+      case 'malformed':
+        log.warn(
+          `[download] dropped a frame with an unreadable payload (${block.event}, ${String(block.length)} chars)`,
+          block,
+        );
+        break;
+      case 'frame':
+        try {
+          deps.onFrame(block.frame);
+          return;
+        } catch (error) {
+          if (hasLeft(signal)) return;
+          log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
+        }
+    }
+    deps.onEventsLost();
   }
 
   async function deliverFrames(chunks: AsyncIterable<string>, signal: AbortSignal): Promise<void> {
     let held = NOTHING_HELD;
     for await (const chunk of chunks) {
-      if (signal.aborted) return;
+      if (hasLeft(signal)) return;
       heard();
       const parsed = readChunk(held, chunk);
       held = parsed.held;
       lastEventId = latestId(parsed.blocks, lastEventId);
       for (const block of parsed.blocks) {
-        if (!isDelivered(deps, block)) deps.onEventsLost();
+        if (hasLeft(signal)) return;
+        deliver(block, signal);
       }
     }
   }
@@ -95,10 +101,11 @@ export function startEventStream(deps: EventStreamDeps): () => void {
         return 0;
       }
       const { error, waitMs } = opening;
-      log.warn(`[download] the event stream was refused (${failureKindOf(error)})`, error);
+      if (!hasLeft(signal))
+        log.warn(`[download] the event stream was refused (${failureKindOf(error)})`, error);
       return waitMs;
     } catch (error) {
-      if (!signal.aborted) log.warn('[download] the event stream failed', error);
+      if (!hasLeft(signal)) log.warn('[download] the event stream failed', error);
       return 0;
     }
   }

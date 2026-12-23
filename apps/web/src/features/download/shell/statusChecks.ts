@@ -1,6 +1,7 @@
 import type { AskedRow, OwedEvent } from '@features/download/core/owedAnswers';
 import {
   EMPTY_OWED,
+  isGapTaken,
   isStillAbout,
   needsRound,
   nextOwed,
@@ -17,6 +18,7 @@ export interface StatusChecksDeps {
   readonly store: DownloadsStore;
   readonly scheduler: Scheduler;
   readonly log: DownloadLog;
+  readonly refreshLibrary: () => void;
   readonly onDue: () => void;
   readonly onAnswer: (trackId: string, report: TrackStatusReport) => void;
 }
@@ -48,8 +50,10 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   }
 
   function tell(event: OwedEvent): void {
-    owed = nextOwed(owed, event, store.getState());
+    const before = owed;
+    owed = nextOwed(before, event, store.getState());
     planRound();
+    if (isGapTaken(before, owed)) deps.refreshLibrary();
     deps.onDue();
   }
 
@@ -58,8 +62,11 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
     return {
       trackId,
       onAnswer: (report) => {
-        if (isStillAbout(asked, store.getState())) deps.onAnswer(trackId, report);
-        tell({ type: 'answered', trackId });
+        try {
+          if (isStillAbout(asked, store.getState())) deps.onAnswer(trackId, report);
+        } finally {
+          tell({ type: 'answered', trackId });
+        }
       },
       onError: (error) => {
         log.warn(`[download] polling the status of track ${trackId} failed`, error);

@@ -6,7 +6,6 @@ import type {
   Scheduler,
   StreamOpener,
 } from '@features/download/ports/downloadPorts';
-import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
 import { createCutOff } from '@features/download/shell/cutOff';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
@@ -30,7 +29,6 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   const store = createDownloadsStore(deps.scheduler);
   const cutOff = createCutOff({ scheduler: deps.scheduler, onChange: store.setCutOff });
   const refresh = createLibraryRefresh(deps);
-  const reporter = createAcquisitionReporter(deps.telemetry);
   const callers = new Set<symbol>();
   let session = newSession();
   let stopFollowing: (() => void) | null = null;
@@ -39,7 +37,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   });
 
   function newSession(): Session {
-    return createSession({ ...deps, store, reporter, refresh });
+    return createSession({ ...deps, store, refresh });
   }
 
   function follow(): () => void {
@@ -77,8 +75,9 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       return () => {
         callers.delete(caller);
         if (callers.size > 0) return;
-        stopFollowing?.();
+        const stop = stopFollowing;
         stopFollowing = null;
+        stop?.();
       };
     },
   };
