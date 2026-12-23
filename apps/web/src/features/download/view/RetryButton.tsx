@@ -15,7 +15,7 @@ interface RetryButtonProps {
 }
 
 export function RetryButton({ entry, refusal, spoken, focusHome }: RetryButtonProps) {
-  const controls = useFocusHome(focusHome);
+  const controls = useFocusHome<HTMLDivElement>(focusHome);
   const service = useDownloadsService();
   const perform = usePerformAction();
   const telemetry = useTelemetry();

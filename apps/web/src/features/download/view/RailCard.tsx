@@ -8,10 +8,11 @@ import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { useDownloadsList } from '@features/download/view/ListControl';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
+import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
-import { useCallback, useId, useRef } from 'react';
+import { useCallback, useId } from 'react';
 
 const SMALL_ICON_PX = 16;
 
@@ -54,13 +55,15 @@ function CardRow({ entry, focusHome }: CardRowProps) {
   );
 }
 
-export function DownloadsCard() {
-  const { items } = useDownloads();
-  const { openList } = useDownloadsList();
+interface CardProps {
+  items: readonly ShownDownload[];
+}
+
+function Card({ items }: CardProps) {
+  const { openList, focusHome } = useDownloadsList();
   const headingId = useId();
-  const card = useRef<HTMLElement>(null);
-  const focusCard = useCallback(() => card.current?.focus(), []);
-  if (items.length === 0) return null;
+  const card = useFocusHome<HTMLElement>(focusHome);
+  const focusCard = useCallback(() => card.current?.focus(), [card]);
   const { heading } = deriveBarDisplay(items);
   return (
     <section ref={card} tabIndex={-1} className="downloads" aria-labelledby={headingId}>
@@ -80,4 +83,9 @@ export function DownloadsCard() {
       </ul>
     </section>
   );
+}
+
+export function DownloadsCard() {
+  const { items } = useDownloads();
+  return items.length === 0 ? null : <Card items={items} />;
 }

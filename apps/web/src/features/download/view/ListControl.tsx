@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 export interface DownloadsListControl {
   readonly isOpen: boolean;
   readonly openList: () => void;
+  readonly focusHome: () => void;
 }
 
 export const ListControlContext = createContext<DownloadsListControl | null>(null);

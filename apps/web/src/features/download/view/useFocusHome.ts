@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
 import { useLayoutEffect, useRef } from 'react';
 
-export function useFocusHome(focusHome: () => void): RefObject<HTMLDivElement> {
-  const leaving = useRef<HTMLDivElement>(null);
+export function useFocusHome<T extends HTMLElement>(focusHome: () => void): RefObject<T> {
+  const leaving = useRef<T>(null);
   useLayoutEffect(() => {
     const element = leaving.current;
     return () => {

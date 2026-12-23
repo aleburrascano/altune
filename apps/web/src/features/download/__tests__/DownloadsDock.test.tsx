@@ -608,6 +608,50 @@ describe('DownloadsCard retry', () => {
   });
 });
 
+describe('the keyboard focus when the last download leaves', () => {
+  it.each([
+    ['the card', 'card', 'See all', false],
+    ['the open list, whose opener left with the card', 'card', 'See all', true],
+    ['the strip', 'strip', STRIP_NAME, false],
+    ['the open list, whose opener left with the strip', 'strip', STRIP_NAME, true],
+  ] as const)('moves from %s to a place that stays', async (_what, part, opener, isListOpen) => {
+    const { receive, clock, user } = setup(fakeAcquisition(), part);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+    const button = screen.getByRole('button', { name: opener });
+    if (isListOpen) await user.click(button);
+    else {
+      act(() => {
+        button.focus();
+      });
+    }
+
+    act(() => {
+      clock.advance(DWELL_MS);
+      clock.advance(DONE_HOLD_MS);
+    });
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('stays where the person is when that is not in the downloads', async () => {
+    const { receive, clock, view } = setup();
+    const elsewhere = document.createElement('button');
+    view.baseElement.append(elsewhere);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
+    elsewhere.focus();
+
+    act(() => {
+      clock.advance(DWELL_MS);
+      clock.advance(DONE_HOLD_MS);
+    });
+
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+});
+
 describe('DownloadsDock failure reasons', () => {
   async function failedList(frame: WireFrame): Promise<HTMLElement> {
     const { receive, user } = setup();
