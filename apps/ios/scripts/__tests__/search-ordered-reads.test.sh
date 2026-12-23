@@ -420,6 +420,28 @@ expect_out "Bad.swift:11: a read stamped after its answer"
 grep -q "Bad.swift:5:" <<<"$OUT" && failed "a ticket stamped before the read should pass: $OUT"
 rm "$DIR/Bad.swift"
 
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    private var suggestionTickets = NewestReadTickets()
+
+    private func suggest(_ query: Query) async {
+        let found = (try? await search.suggest(query.text)) ?? []
+        let ticket = suggestionTickets.issue(for: query.text)
+        show(found, ticket)
+    }
+
+    private func fetch() async -> RequestFailure? {
+        let ticket = tickets.issue(for: query)
+        return await readCounter.read { asked in await answer(hit, ticket: ticket, asked: asked) }
+    }
+}
+SWIFT
+run
+expect 1 "a ticket issued for its query after its read fails"
+expect_out "Bad.swift:6: a read stamped after its answer"
+grep -q "Bad.swift:11:" <<<"$OUT" && failed "a ticket issued for its query before the read should pass: $OUT"
+rm "$DIR/Bad.swift"
+
 CORE="$app/AltuneKit/Sources/AltuneSearch/Core"
 mkdir -p "$CORE"
 cat >"$CORE/Token.swift" <<'SWIFT'

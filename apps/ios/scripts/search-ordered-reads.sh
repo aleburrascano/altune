@@ -72,7 +72,7 @@ FNR == NR {
     np++; pline[np] = FNR; ptext[np] = line; pfunc[np] = cur; pdirect[np] = here
     if (cur != "") reading[cur] = 1
   }
-  if (cur != "" && line ~ /[.]issue[(]asking:/) { ni++; iline[ni] = FNR; ifunc[ni] = cur; itext[ni] = line }
+  if (cur != "" && line ~ /[Tt]ickets[.]issue[(]/) { ni++; iline[ni] = FNR; ifunc[ni] = cur; itext[ni] = line }
   if (line ~ /(^|[^A-Za-z0-9_])Task(<[^>]*>)?([.]detached)?[ ]*([(][^()]*[)])?[ ]*[{]/) { tsp++; tdepth[tsp] = depth }
   if (tsp > 0 && (probe ~ /favorites[?]?[.](add|remove)[(]/ || probe ~ /[.](addTrack|retryDownload|clearHistory|reportWrongAlbum)[(]/ || probe ~ /[.]record[(]query:/)) printf "%d: a server write fired in a Task, so it can land after its mark: %s\n", FNR, line
   else if (tsp > 0 && mentions(line)) printf "%d: a write token taken into a Task, so its write can land after its mark: %s\n", FNR, line
