@@ -87,8 +87,7 @@ struct TopMatchTests {
         await gate.open()
         try await eventually { !model.isSearching }
         model.explore("Air")
-        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        try await eventually { model.match != nil }
+        await ended { await model.settled() }
 
         #expect(await rig.search.log.count(matching: { $0.isSearch }) == 2)
         #expect(
