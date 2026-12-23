@@ -15,8 +15,6 @@ extension Hit {
     }
 }
 
-package typealias FavoriteAdded = Result<FavoriteAddOutcome, RequestFailure>
-
 extension Hit {
     package func favoriteMessage(removed failure: RequestFailure?) -> String? {
         failure.flatMap { favoriteRemoveFailure($0) }
@@ -27,29 +25,5 @@ extension Hit {
         case .success(let outcome): outcome.message
         case .failure(let failure): favoriteAddFailure(failure)
         }
-    }
-}
-
-package enum FavoriteAddOutcome: Equatable, Sendable {
-    case added
-    case full
-}
-
-extension FavoriteAddOutcome {
-    var keepsEntry: Bool {
-        switch self {
-        case .added:
-            return true
-        case .full:
-            return false
-        }
-    }
-
-    var isFull: Bool {
-        self == .full
-    }
-
-    var message: String? {
-        isFull ? Strings.Search.Favorite.Full.failed : nil
     }
 }
