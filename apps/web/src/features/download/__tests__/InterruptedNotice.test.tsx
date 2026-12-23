@@ -153,7 +153,7 @@ describe('the notice that live updates are interrupted', () => {
     expect(noticeInCard()).toBeVisible();
   });
 
-  it('leaves when the last running song ends, while its row is still there', async () => {
+  it('leaves when the last running song ends, while the card is still there and says Done', async () => {
     const { receive, cutOff, pass, acquisition } = setup(LOST, LOST, LOST, LOST);
     await receive(acquisitionStartedFrameFactory.build());
     acquisition.reports.push(READY_REPORT);

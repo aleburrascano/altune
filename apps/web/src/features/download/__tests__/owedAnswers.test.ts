@@ -155,21 +155,6 @@ describe('a track whose events were lost, over any order of events', () => {
     );
   });
 
-  it('waits for the next round when it ended and ran again before its turn came', () => {
-    const start = ROW_EVENTS.started;
-    const world = worldAfter([]);
-    world.row(start('t0'));
-    world.stream('streamDown');
-    world.stream('roundDue');
-
-    world.row(ROW_EVENTS.deleted('t0'));
-    world.row(start('t0'));
-
-    expect(world.ask()).toBeNull();
-    world.stream('roundDue');
-    expect(world.ask()).toBe('t0');
-  });
-
   it('is owed nothing any more after sign-out', () => {
     fc.assert(
       fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
@@ -182,5 +167,22 @@ describe('a track whose events were lost, over any order of events', () => {
       }),
       { numRuns: RUNS },
     );
+  });
+});
+
+describe('a running track while the stream is down', () => {
+  it('waits for the next round when it was deleted and started again before its turn came', () => {
+    const start = ROW_EVENTS.started;
+    const world = worldAfter([]);
+    world.row(start('t0'));
+    world.stream('streamDown');
+    world.stream('roundDue');
+
+    world.row(ROW_EVENTS.deleted('t0'));
+    world.row(start('t0'));
+
+    expect(world.ask()).toBeNull();
+    world.stream('roundDue');
+    expect(world.ask()).toBe('t0');
   });
 });

@@ -3,17 +3,19 @@ import type { EndEvent, EndReport, TrackStatusReport } from '@features/download/
 import { confirms, endOf } from '@features/download/core/statusReport';
 import { describe, expect, it } from 'vitest';
 
-describe('what is shown matches the server', () => {
-  it.each<[Phase | undefined, Phase, boolean]>([
-    ['finishing', 'finishing', true],
-    ['done', 'finishing', true],
-    ['downloading', 'finishing', false],
-    ['failed', 'finishing', false],
-    ['failed', 'failed', true],
-    ['done', 'failed', false],
-    [undefined, 'finishing', false],
-  ])('showing %s while the server is at %s counts as %s', (shown, expected, matches) => {
-    expect(confirms(shown, expected)).toBe(matches);
+describe('whether what is shown matches the server', () => {
+  it.each<[Phase | 'no row', Phase, 'a match' | 'no match']>([
+    ['finishing', 'finishing', 'a match'],
+    ['done', 'finishing', 'a match'],
+    ['downloading', 'finishing', 'no match'],
+    ['failed', 'finishing', 'no match'],
+    ['failed', 'failed', 'a match'],
+    ['done', 'failed', 'no match'],
+    ['no row', 'finishing', 'no match'],
+  ])('showing %s while the server is at %s counts as %s', (shown, expected, verdict) => {
+    const phase = shown === 'no row' ? undefined : shown;
+
+    expect(confirms(phase, expected)).toBe(verdict === 'a match');
   });
 });
 
@@ -25,11 +27,21 @@ const UNREAD: EndReport = { status: 'failed', reason: 'no_match_found', facts: n
 
 describe('how a download ended, from its status and the event that announced it', () => {
   it.each<[string, TrackStatusReport, EndReport, EndReport]>([
-    ['the server says ready', READY, READY, READY],
-    ['the server says failed', FAILED, FAILED, FAILED],
-    ['this app does not know the status', { status: 'unknown' }, READY, UNREAD],
-    ['the server no longer knows the song', { status: 'missing' }, READY, UNREAD],
-  ])('when %s', (_when, report, afterCompleted, afterFailed) => {
+    ['is ready when the server says ready, whatever was announced', READY, READY, READY],
+    ['is failed for the reason the server gives, whatever was announced', FAILED, FAILED, FAILED],
+    [
+      'is what was announced when this app does not know the status',
+      { status: 'unknown' },
+      READY,
+      UNREAD,
+    ],
+    [
+      'is what was announced when the server no longer knows the song',
+      { status: 'missing' },
+      READY,
+      UNREAD,
+    ],
+  ])('%s', (_what, report, afterCompleted, afterFailed) => {
     expect(endOf(report, COMPLETED_EVENT)).toEqual(afterCompleted);
     expect(endOf(report, FAILED_EVENT)).toEqual(afterFailed);
   });

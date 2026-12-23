@@ -54,7 +54,7 @@ describe('why the server refused a retry', () => {
     expect(refusalOf(new ApiError(status, 'x', undefined))).toBe(refusal);
   });
 
-  it('falls back to the status kind for a code it does not know', () => {
+  it('reads a code it does not know by the status that came with it', () => {
     expect(refusalOf(new ApiError(UNAVAILABLE, 'x', 'brand.new_code'))).toBe('server');
     expect(refusalOf(new ApiError(NOT_FOUND, 'x', 'brand.new_code'))).toBe('not-found');
   });

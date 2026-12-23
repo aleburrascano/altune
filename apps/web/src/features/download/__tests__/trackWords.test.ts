@@ -1,7 +1,7 @@
 import { trackWords } from '@features/download/core/trackWords';
 import { describe, expect, it } from 'vitest';
 
-describe('what a song is called while it downloads', () => {
+describe('what a song is called in its row, the heading and its Retry button', () => {
   it('is its own title', () => {
     expect(trackWords('First Light')).toEqual({
       title: 'First Light',

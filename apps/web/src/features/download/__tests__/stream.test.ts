@@ -42,7 +42,7 @@ describe('the wait before a reconnect, over every input', () => {
     );
   });
 
-  it('is never shorter than the server asks, and never longer than it must be', () => {
+  it('is never shorter than the server asks, and never longer than 37.5 s unless the server asks for more', () => {
     fc.assert(
       fc.property(
         attempts,
@@ -87,7 +87,11 @@ describe('the state of the connection', () => {
   it.each<[string, readonly ConnectionEvent[], Connection]>([
     ['is live at the first bytes', ['heard'], { phase: 'live' }],
     ['counts each failure in a row', ['broke', 'due', 'broke'], { phase: 'waiting', errors: 2 }],
-    ['opens again with that count', ['broke', 'due'], { phase: 'opening', errors: 1 }],
+    [
+      'keeps the count of failures when it opens again',
+      ['broke', 'due'],
+      { phase: 'opening', errors: 1 },
+    ],
     [
       'counts afresh once it was live',
       ['broke', 'due', 'heard', 'broke'],

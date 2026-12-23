@@ -17,7 +17,7 @@ function caseDisplay(items: Parameters<typeof barDisplayOf>[0]) {
   return { phase, heading, activeIndex: phaseRank(phase), label: phaseLabel(phase) };
 }
 
-describe('what the bar says: the cases shared with the Swift app, whose count the heading says', () => {
+describe('what the bar says: the cases shared with the Swift app, all but the count', () => {
   const shapes = [['name', 'entries', 'expect']];
   const answer = ['phase', 'activeIndex', 'count', 'heading', 'label'];
 

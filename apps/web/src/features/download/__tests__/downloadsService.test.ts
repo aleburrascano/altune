@@ -159,7 +159,7 @@ describe('following the downloads of the person who is signed in', () => {
     });
   });
 
-  describe('the library is refreshed when a download changes it', () => {
+  describe('the library is refreshed when a frame changes it', () => {
     it('asks for one refresh for a burst of events', async () => {
       const { clock, refreshes, receive } = connected();
       await receive(
@@ -238,7 +238,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(refreshes.count).toBe(NO_CALLS);
     });
 
-    it('keeps following events when the refresh callback throws', async () => {
+    it('keeps following events when the refresh of the library breaks', async () => {
       const { service, clock, refreshes, receive } = connected();
       refreshes.fail = true;
       await receive(acquisitionStartedFrameFactory.build());
@@ -316,7 +316,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(recorded.events).toHaveLength(recordedBefore);
     });
 
-    it('records nothing when that status cannot be read after sign-out', async () => {
+    it('records nothing when the status of a finished track cannot be read after sign-out', async () => {
       const answer = deferred<Error>();
       const { script, recorded, stop, receive } = connected();
       recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
@@ -366,7 +366,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(recorded.events).toHaveLength(recordedBefore);
     });
 
-    it('follows the stream and refreshes the library for the next account', async () => {
+    it('follows the stream from no earlier event and refreshes the library for the next account', async () => {
       const { service, clock, wire, refreshes, stop, receive } = connected([], { kind: 'live' });
       await receive(acquisitionStartedFrameFactory.build());
       stop();
@@ -399,7 +399,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(script.statusAsked).toEqual(['track-1']);
     });
 
-    it('sends the next account its own retry while the old one still waits', async () => {
+    it('sends the next account one retry of its own while the old one waits, and no second when the old one ends', async () => {
       const [old, next] = [deferred<RetryOutcome>(), deferred<RetryOutcome>()];
       const { service, script, stop, receive } = connected([old.promise, next.promise], {
         kind: 'live',
@@ -461,7 +461,7 @@ describe('following the downloads of the person who is signed in', () => {
 
     it.each([
       ['the reason the server gives', 'storage_failed'],
-      ['an unknown reason when it gives none', 'unknown'],
+      ['an unknown reason when the answer says so', 'unknown'],
     ] as const)('fails a track the server says has failed, with %s', async (_what, reason) => {
       const { service, script, pass } = await cutOff();
       script.reports.push({ status: 'failed', reason, facts: null });
@@ -536,7 +536,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(script.statusAsked).toEqual(['track-1']);
     });
 
-    it('lets a track go that the server no longer knows, as a live delete does', async () => {
+    it('lets a track go that the server no longer knows, as a live delete does, and logs no failure', async () => {
       const { service, clock, script, refreshes, warnings, pass } = await cutOff();
       clock.advance(REFRESH_MS);
       script.reports.push(MISSING_TRACK);
@@ -648,7 +648,7 @@ describe('following the downloads of the person who is signed in', () => {
   describe('a failed song can be retried', () => {
     const failedTrack = acquisitionFailedFrameFactory.build();
 
-    it('restarts a failed entry when the server accepts the retry, and refreshes the library', async () => {
+    it('restarts a failed entry when the server accepts the retry, drops its reason and refreshes the library', async () => {
       const { service, clock, refreshes, script, receive } = connected([{ kind: 'started' }]);
       await receive(acquisitionStartedFrameFactory.build(), failedTrack);
       clock.advance(REFRESH_MS);
@@ -838,7 +838,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(script.statusAsked).toEqual(['track-1']);
     });
 
-    it('still counts and checks a first completion of a song it had no row for', async () => {
+    it('still reports and asks about a first completion of a song it had no row for', async () => {
       const { script, receive, recorded } = connected();
 
       await receive(acquisitionCompletedFrameFactory.build());
@@ -929,7 +929,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(finishesOf(recorded)).toMatchObject([{ payload: { playable: true, failed: false } }]);
     });
 
-    it('ends the newest retry when an older one is still running by a slow answer', async () => {
+    it('ends the newest retry, not an older one that a slow answer says is still running', async () => {
       const slow = deferred<TrackStatusReport>();
       const { service, receive, script, recorded } = connected([
         { kind: 'started' },
@@ -979,7 +979,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(finishesOf(recorded)).toMatchObject([{ payload: { failure_reason: 'no_source' } }]);
     });
 
-    it('waits for the server when the status says the track is still pending', async () => {
+    it('reports no playable song and no finish while the status says the track is still pending', async () => {
       const { receive, script, recorded } = connected();
       recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
       script.reports.push(PENDING_REPORT);

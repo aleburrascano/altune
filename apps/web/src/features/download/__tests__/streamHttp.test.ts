@@ -53,7 +53,7 @@ async function collected(chunks: AsyncIterable<string>): Promise<string> {
 }
 
 describe('opening the stream of events over HTTP', () => {
-  it('asks with the bearer token and the event-stream type, resuming from the last event id', async () => {
+  it('asks with the bearer token, a correlation id and the event-stream type, resuming from the last event id', async () => {
     const { wire, opener } = openerOver([bodyOf([])]);
 
     await opener.open({ lastEventId: 'evt-9', signal: new AbortController().signal });
@@ -101,7 +101,7 @@ describe('opening the stream of events over HTTP', () => {
     expect(wire.requests).toEqual([]);
   });
 
-  it('reports the code, the correlation id and the wait in ms when the server refuses', async () => {
+  it('reports the status, the code, the correlation id and the wait in ms when the server refuses', async () => {
     const code = 'eventstream.too_many_streams';
     const problem = problemFactory.build({ status: TOO_MANY, code });
     const refusal = new Response(JSON.stringify(problem), {
@@ -151,7 +151,7 @@ describe('opening the stream of events over HTTP', () => {
     expect(isClosed).toBe(true);
   });
 
-  it('leaves the one log line about a stream that breaks to the reader', async () => {
+  it('rejects with the network failure when the stream breaks, and logs nothing itself', async () => {
     const broken = new ReadableStream<Uint8Array>({
       pull: (controller) => {
         controller.error(new TypeError('connection reset'));

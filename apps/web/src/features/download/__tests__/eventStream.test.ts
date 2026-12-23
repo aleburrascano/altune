@@ -153,7 +153,7 @@ describe('keeping the stream of download events open', () => {
   });
 
   describe('the text of the stream', () => {
-    it('may cut a frame in two chunks', async () => {
+    it('may cut a frame in two chunks, which is read once the rest comes', async () => {
       const harness = connected();
       const text = sseText(acquisitionStartedFrameFactory.build());
       const middle = text.indexOf('track_id');
@@ -209,7 +209,7 @@ describe('keeping the stream of download events open', () => {
       expect(warnings).toEqual(['[download] dropped a frame longer than 1000000 characters']);
     });
 
-    it('is named in the log by its id and its event, as far as the held text says', async () => {
+    it('is named in the log by the id and the event that it began with', async () => {
       const harness = connected();
 
       await pushed(harness, START + HALF_THE_LIMIT + HALF_THE_LIMIT);
@@ -259,7 +259,7 @@ describe('keeping the stream of download events open', () => {
 
     it.each([
       [
-        'its id and its song',
+        'its type, its id and its song',
         trackAddedToPlaylistFrameFactory.build({ id: 'evt-7' }),
         '[download] handling the track_added_to_playlist frame evt-7 of track track-3 failed',
       ],

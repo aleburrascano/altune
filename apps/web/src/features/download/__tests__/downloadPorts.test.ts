@@ -242,7 +242,7 @@ describe.each(ACQUISITIONS)('an acquisition port: $name', (subject) => {
     });
   });
 
-  it('reports the status of a track with its reason', async () => {
+  it('reports a failed track with its reason', async () => {
     expect(await subject.reportsFailed().status('track-1')).toMatchObject({
       status: 'failed',
       reason: 'storage_failed',

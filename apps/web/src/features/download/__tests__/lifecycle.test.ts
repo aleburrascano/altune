@@ -145,7 +145,7 @@ describe('where each song stands, in any order of events', () => {
     );
   }
 
-  it('moves a row to an earlier step only while its retry waits, or when its result comes in', () => {
+  it('moves a row to an earlier step only while its retry waits, or when a completion comes in', () => {
     const oneTrack = eventsAbout(fc.constant('t1'));
 
     fc.assert(

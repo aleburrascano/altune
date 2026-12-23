@@ -44,8 +44,12 @@ function silentFetch(_url: string, init?: RequestInit): Promise<Response> {
   });
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('asking the server for the status of a song', () => {
-  it('asks for the status of the track, whatever characters its id has', async () => {
+  it('asks for the status of the track, also when its id holds a slash', async () => {
     const wire = scriptedFetch([jsonReply(OK, trackStatusFactory.build())]);
 
     await portOver(wire.fetch).status('track/1');
@@ -122,6 +126,17 @@ describe('asking the server for the status of a song', () => {
 
     expect(await portOver(odd.fetch).status('track-1')).toEqual({ status: 'unknown' });
   });
+
+  it('rejects as timeout when the server never answers, so the song can be asked about again', async () => {
+    vi.useFakeTimers();
+    const answer = portOver(silentFetch)
+      .status('track-1')
+      .catch((error: unknown) => failureKindOf(error));
+
+    await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
+
+    expect(await answer).toBe('timeout');
+  });
 });
 
 describe('what is logged when a status or a retry goes wrong', () => {
@@ -192,16 +207,12 @@ describe('what is logged when a status or a retry goes wrong', () => {
 });
 
 describe('asking the server to retry a song', () => {
-  it('lets a bug through instead of calling it a refusal', async () => {
+  it('lets a bug through, unlogged, instead of calling it a refusal', async () => {
     const { port, logged } = loggingPortOver(() => Promise.reject(new ContractError('x', 'bug')));
 
     await expect(port.retry('track-1')).rejects.toBeInstanceOf(ContractError);
 
     expect(logged).toEqual([]);
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it('posts the retry for the track and reports it started on 202', async () => {
@@ -222,17 +233,6 @@ describe('asking the server to retry a song', () => {
     const outcome = await portOver(wire.fetch).retry('track-1');
 
     expect(outcome).toEqual({ kind: 'refused', refusal: 'offline' });
-  });
-
-  it('rejects a status request the server never answers, so the song can be asked about again', async () => {
-    vi.useFakeTimers();
-    const answer = portOver(silentFetch)
-      .status('track-1')
-      .catch((error: unknown) => failureKindOf(error));
-
-    await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
-
-    expect(await answer).toBe('timeout');
   });
 
   it('refuses as timeout when the server never answers', async () => {

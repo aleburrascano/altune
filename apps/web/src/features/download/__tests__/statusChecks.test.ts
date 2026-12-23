@@ -34,7 +34,7 @@ const STATUS_DOWN = new Error('status down');
 
 describe('asking the server what became of a song', () => {
   describe('a running song whose events were lost', () => {
-    it('is asked about every 10 s until one answer comes, and then no more', async () => {
+    it('is asked about at once and then every 10 s until one answer comes, and then no more', async () => {
       const harness = connected();
       const { script, receive } = harness;
       await receive(acquisitionStartedFrameFactory.build());
@@ -80,12 +80,12 @@ describe('asking the server what became of a song', () => {
 
     it.each([
       [
-        'fails with the reason of a failed song',
+        'fails with the reason the server gives',
         { status: 'failed', reason: 'storage_failed', facts: null } as const,
         { 'track-1': 'failed' },
         { 'track-1': 'storage_failed' },
       ],
-      ['leaves for a song the server no longer knows', MISSING_TRACK, {}, {}],
+      ['leaves the list when the server no longer knows it', MISSING_TRACK, {}, {}],
     ])('%s', async (_what, answer, rows, rowReasons) => {
       const { service, script, receive } = connected();
       await receive(acquisitionStartedFrameFactory.build());
@@ -113,7 +113,7 @@ describe('asking the server what became of a song', () => {
       expect(clock.pending()).toBe(NO_CALLS);
     });
 
-    it('is not asked about when it already completed and only waits to leave', async () => {
+    it('is not asked about, and reports no usage, when it already completed and only waits to leave', async () => {
       const { script, receive, recorded } = connected();
       await receive(
         acquisitionStartedFrameFactory.build(),
@@ -152,7 +152,7 @@ describe('asking the server what became of a song', () => {
       expect(harness.refreshes.count).toBe(ONE_CALL);
     });
 
-    it('is a gap when handling it breaks', async () => {
+    it('is a gap when handling it breaks, so the song is asked about and the library reloads', async () => {
       const harness = connected();
       await readyByNow(harness);
       const leave = harness.service.subscribe(() => {
@@ -207,7 +207,7 @@ describe('asking the server what became of a song', () => {
       return answers;
     }
 
-    it('sends six requests at once, and the next one as each is answered', async () => {
+    it('sends six requests at once, and the next one as each is answered or breaks', async () => {
       const harness = connected();
       const answers = await askedAboutAlbum(harness);
       expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
@@ -353,7 +353,7 @@ describe('asking the server what became of a song', () => {
     });
   });
 
-  describe('a retry that waits while events are lost', () => {
+  describe('a retry that waits while events are lost or the stream is down', () => {
     const FAILED = [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()];
 
     it('is asked about once the server has accepted it, so the end of its run is not missed', async () => {
@@ -411,7 +411,7 @@ describe('asking the server what became of a song', () => {
     });
   });
 
-  describe('a stream that is back after a drop', () => {
+  describe('a connection that comes to life', () => {
     async function dropped(harness: Connected): Promise<void> {
       await flushPromises();
       harness.wire.streams.at(-1)?.end();
@@ -427,7 +427,7 @@ describe('asking the server what became of a song', () => {
       await pass(harness, REFRESH_MS);
     }
 
-    it('asks about the running songs and reloads the library when it had no event to resume from', async () => {
+    it('asks about the running songs and reloads the library after a drop with no event to resume from', async () => {
       const harness = connected([], LIVE);
       const { script, refreshes, service, receive } = harness;
       await receive(acquisitionStartedFrameFactory.build({ id: '' }));
@@ -441,7 +441,7 @@ describe('asking the server what became of a song', () => {
       expect(refreshes.count).toBe(ONE_CALL);
     });
 
-    it('asks nothing when it resumes from the last event, as the server sends the rest', async () => {
+    it('asks nothing and reloads no library when it resumes from the last event, as the server sends the rest', async () => {
       const harness = connected([], LIVE);
       await harness.receive(acquisitionStartedFrameFactory.build({ id: 'evt-41' }));
       await dropped(harness);
@@ -452,7 +452,7 @@ describe('asking the server what became of a song', () => {
       expect(harness.refreshes.count).toBe(NO_CALLS);
     });
 
-    it('reloads no library for the very first connection', async () => {
+    it('reloads no library when it is the very first', async () => {
       const harness = connected();
       await flushPromises();
 

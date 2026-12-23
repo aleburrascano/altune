@@ -136,7 +136,7 @@ describe('watching the downloads on the screen', () => {
   describe('saving a song and following its download to the end', () => {
     const REASON = 'storage_failed: disk full';
 
-    it('shows the progress, why it failed, the retry and the finish', async () => {
+    it('shows the progress, why it failed, the retry and the finish, and reports the save, the retry and both ends', async () => {
       const stream = serverStream();
       const failed = trackStatusFactory.build({
         acquisition_status: 'failed',
@@ -319,7 +319,7 @@ describe('watching the downloads on the screen', () => {
       expect(within(dialog).getByText('Song')).toBeInTheDocument();
     });
 
-    it('closes the open list when the last download leaves', async () => {
+    it('closes the open list when the last download leaves, and keeps it closed for the next one', async () => {
       const { receive, clock, user } = setup();
       await receive(startedTrack(1), completedTrack(1));
       await user.click(screen.getByRole('button', { name: 'See all' }));
@@ -616,22 +616,25 @@ describe('watching the downloads on the screen', () => {
     it.each([
       ['Tab', false],
       ['Shift+Tab', true],
-    ])('keeps %s inside the open list after a retry from the keyboard', async (_key, shift) => {
-      const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
-      await user.click(screen.getByRole('button', { name: 'See all' }));
-      const list = screen.getByRole('dialog');
-      act(() => {
-        within(list).getByRole('button', { name: RETRY_NAME }).focus();
-      });
-      await user.keyboard('{Enter}');
-      expect(await within(list).findByText('Finding source…')).toBeVisible();
+    ])(
+      'keeps %s inside the open list after a retry from the keyboard, where Escape still closes it',
+      async (_key, shift) => {
+        const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
+        await user.click(screen.getByRole('button', { name: 'See all' }));
+        const list = screen.getByRole('dialog');
+        act(() => {
+          within(list).getByRole('button', { name: RETRY_NAME }).focus();
+        });
+        await user.keyboard('{Enter}');
+        expect(await within(list).findByText('Finding source…')).toBeVisible();
 
-      await user.tab({ shift });
-      expect(within(list).getByRole('button', { name: 'Close' })).toHaveFocus();
-      await user.keyboard('{Escape}');
+        await user.tab({ shift });
+        expect(within(list).getByRole('button', { name: 'Close' })).toHaveFocus();
+        await user.keyboard('{Escape}');
 
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      },
+    );
 
     it('closes the list with Escape after a retry from the keyboard', async () => {
       const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
