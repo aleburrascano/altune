@@ -1,4 +1,5 @@
 import type { DownloadsService } from '@features/download';
+import { createDownloadsService } from '@features/download';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
@@ -8,6 +9,7 @@ import type {
   StreamRequest,
 } from '@features/download/ports/downloadPorts';
 import { ApiError } from '@shared/failure';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 
 export interface WireFrame {
   readonly id?: string;
@@ -215,11 +217,14 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
 }
 
 export function fakeDownloadsService(): DownloadsService {
-  const state = { items: [], interrupted: false } as const;
-  return {
-    getState: () => state,
-    subscribe: () => () => undefined,
-    connect: () => () => undefined,
-    retry: () => Promise.resolve({ kind: 'started' }),
-  };
+  return createDownloadsService({
+    opener: fakeOpener({ kind: 'hangs' }).opener,
+    acquisition: fakeAcquisition({ kind: 'started' }).port,
+    scheduler: fakeScheduler().scheduler,
+    telemetry: recordingTelemetry().telemetry,
+    log: { warn: () => undefined },
+    random: () => 0,
+    onLibraryFrame: () => false,
+    onLibraryChanged: () => undefined,
+  });
 }
