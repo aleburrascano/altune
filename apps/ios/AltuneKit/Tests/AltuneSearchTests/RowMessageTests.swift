@@ -23,6 +23,8 @@ struct RowMessageTests {
         model.disappear()
 
         #expect(model.rows.row(for: saved, at: 0).error == nil)
+        #expect(
+            await rig.search.log.calls.filter { $0 == .unreleased("daft") }.count == 2)
     }
 
     @Test("a retried row whose read failed is cleared by a pull that reads it")

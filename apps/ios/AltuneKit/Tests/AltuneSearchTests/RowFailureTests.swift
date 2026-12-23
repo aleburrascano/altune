@@ -71,7 +71,9 @@ struct RowFailureTests {
 
         await rows.loadFavorites()
 
-        #expect(rows.listFailure != nil)
+        #expect(
+            rows.listFailure
+                == "Couldn't load your favourites. The server took too long to answer. Try again.")
         #expect(rows.row(for: Fixture.track("t1"), at: 0).error == nil)
     }
 

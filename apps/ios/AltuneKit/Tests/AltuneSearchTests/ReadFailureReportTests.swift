@@ -36,7 +36,7 @@ struct ReadFailureReportTests {
 
         await ended { await model.load() }
 
-        #expect(model.state.value == nil)
+        #expect(model.state == .failed(.offline))
         #expect(count(.readFavorites) == 0)
     }
 
@@ -49,7 +49,7 @@ struct ReadFailureReportTests {
 
         await ended { await model.refresh() }
 
-        #expect(model.state.value != nil)
+        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["A"])
         #expect(count(.readFavorites) == 1)
     }
 
