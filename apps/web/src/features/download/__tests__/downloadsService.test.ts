@@ -522,6 +522,17 @@ describe('following the downloads of the person who is signed in', () => {
       expect(clock.pending()).toBe(NO_CALLS);
     });
 
+    it('leaves no timer behind when the person signs out before the notice shows', async () => {
+      const { service, clock, stop, pass } = await cutOff();
+      await pass(SECOND_MS);
+      expect(service.getState().interrupted).toBe(false);
+      expect(clock.pending()).toBeGreaterThan(NO_CALLS);
+
+      stop();
+
+      expect(clock.pending()).toBe(NO_CALLS);
+    });
+
     it('stops asking once the stream is live again', async () => {
       const { script, receive, pass } = await cutOff([LOST, LOST, LOST, { kind: 'live' }]);
       await pass(POLL_DOWN_MS);
@@ -1037,7 +1048,7 @@ describe('following the downloads of the person who is signed in', () => {
       acquisitionFailedFrameFactory.build(),
     ];
 
-    it('puts the row back to failed for one more hold, and can be retried again', async () => {
+    it('puts the row back to failed for one more hold each time', async () => {
       const { service, clock, receive } = connected([
         new RangeError('a bug'),
         new RangeError('again'),

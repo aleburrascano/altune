@@ -199,17 +199,4 @@ describe('the notice that live updates are interrupted', () => {
     expect(within(list).getByText(NOTICE)).toBeVisible();
     expect(noticeInCard()).toBeVisible();
   });
-
-  it('leaves no timer behind when the frame goes away after a failed reconnect', async () => {
-    const { receive, cutOff, pass, view, clock, wire } = setup(LOST, LOST);
-    await receive(acquisitionStartedFrameFactory.build());
-    await cutOff();
-    await pass(SECOND_MS);
-
-    expect(wire.requests).toHaveLength(FIRST_AND_RECONNECT);
-    expect(clock.pending()).toBeGreaterThan(0);
-    view.unmount();
-
-    expect(clock.pending()).toBe(0);
-  });
 });
