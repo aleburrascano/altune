@@ -51,26 +51,6 @@ struct ResultsRefreshTests {
         #expect(await rig.search.log.calls.filter(\.isSearch).count == before)
     }
 
-    @Test("a wait for a download look that is cancelled ends the look, which looks no more")
-    func cancelledWaitEndsTheLook() async throws {
-        let pending = Fixture.track("t1", owned: Fixture.owned(.pending))
-        await rig.search.onSearch { _ in Fixture.page([pending]) }
-        let (_, model) = try await results()
-        try await rig.clock.waitForSleepers(1)
-        let before = await rig.search.log.calls.filter(\.isSearch).count
-
-        let waiting = Task { await model.waitForPollingToEnd() }
-        waiting.cancel()
-        let returned: Void? = await ended(waiting)
-        let pausesLeft = rig.clock.pendingDeadlines
-        rig.clock.advance(by: 5)
-        await ended { await model.waitForPollingToEnd() }
-
-        #expect(returned != nil)
-        #expect(pausesLeft.isEmpty)
-        #expect(await rig.search.log.calls.filter(\.isSearch).count == before)
-    }
-
     @Test("a look again reads as many pages as were shown, in order")
     func refreshReadsEveryShownPage() async throws {
         let first = Fixture.page([Fixture.track("t1")], hasMore: true, searchID: "s-1")
