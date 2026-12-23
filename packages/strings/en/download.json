@@ -15,6 +15,14 @@
     "platforms": ["ios"],
     "why": "The web downloads list shows its title and the rows alone"
   },
+  "download.list.more.status": {
+    "text": "Showing {count} downloads. The rest appear as these finish.",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "iOS does not read the list of running downloads yet"
+  },
   "download.entry.untitled.title": "Song",
   "download.dismiss.action": {
     "text": "Dismiss",
@@ -139,6 +147,14 @@
     "args": {
       "count": "int"
     }
+  },
+  "download.bar.atLeast.title": {
+    "text": "Downloading {count}+ songs",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "iOS does not read the list of running downloads yet"
   },
   "download.phase.finding.status": "Finding source…",
   "download.phase.downloading.status": "Downloading…",

@@ -35,6 +35,10 @@ export function isEnd(event: LifecycleEvent): event is EndEvent {
   return event.type === 'completed' || event.type === 'failed';
 }
 
+export function endsRun(event: LifecycleEvent): boolean {
+  return isEnd(event) || event.type === 'replaceFailed' || event.type === 'deleted';
+}
+
 export function announcedEnd(event: EndEvent): EndReport {
   return event.type === 'completed'
     ? { status: 'ready', facts: null }

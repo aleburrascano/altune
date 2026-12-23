@@ -12,6 +12,7 @@ import {
   checkedEvent,
   confirms,
   endOf,
+  endsRun,
   isEnd,
   reportedPhase,
 } from '@features/download/core/statusReport';
@@ -29,6 +30,7 @@ interface TrackChangesDeps {
   readonly askFirst: (question: StatusQuestion) => void;
   readonly refreshLibrary: () => void;
   readonly onDeleted: (trackId: string) => void;
+  readonly onEnded: () => void;
   readonly log: DownloadLog;
 }
 
@@ -39,15 +41,21 @@ interface TrackChanges {
 }
 
 export function createTrackChanges(deps: TrackChangesDeps): TrackChanges {
-  const { store, reporter, askFirst, refreshLibrary, onDeleted, log } = deps;
+  const { store, reporter, askFirst, refreshLibrary, onDeleted, onEnded, log } = deps;
+
+  function send(event: LifecycleEvent): boolean {
+    const isTaken = store.send(event);
+    if (isTaken && endsRun(event)) onEnded();
+    return isTaken;
+  }
 
   function apply(event: LifecycleEvent, source: StateSource): boolean {
     if (changesLibrary(event)) refreshLibrary();
     if (event.type === 'deleted') onDeleted(event.trackId);
     const expected = reportedPhase(event);
-    if (expected === null || !('trackId' in event)) return store.send(event);
+    if (expected === null || !('trackId' in event)) return send(event);
     const reportShown = reporter.stateChanged(event.trackId, source);
-    if (!store.send(event)) return false;
+    if (!send(event)) return false;
     const row = rowOf(store.getState(), event.trackId);
     const shown = row === undefined ? undefined : shownPhase(row);
     reportShown(confirms(shown, expected));

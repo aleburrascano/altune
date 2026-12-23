@@ -77,9 +77,15 @@ export function shownState(
   items: readonly ShownDownload[],
   isCutOff: boolean,
   now: number,
+  hasMore = false,
 ): DownloadsState {
-  const interrupted = isCutOff && items.some((item) => isRunning(item.phase));
-  return { items, interrupted, hasMore: false, now };
+  const isAnyRunning = items.some((item) => isRunning(item.phase));
+  return {
+    items,
+    interrupted: isCutOff && isAnyRunning,
+    hasMore: hasMore && isAnyRunning,
+    now,
+  };
 }
 
 export function refusalsOf(items: readonly ShownDownload[]): readonly RowRefusal[] {

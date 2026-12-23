@@ -13,12 +13,12 @@ interface DownloadsDockProps {
 
 export function DownloadsDock({ children }: DownloadsDockProps) {
   const service = useDownloadsService();
-  const { items, interrupted } = useDownloads();
+  const { items, interrupted, hasMore } = useDownloads();
   const [isOpen, setOpen] = useState(false);
   const [saidRefusals] = useState(() => new Map<string, string>());
   const status = useRef<HTMLParagraphElement>(null);
   const focusHome = useCallback(() => status.current?.focus(), []);
-  const display = useMemo(() => barDisplayOf(items), [items]);
+  const display = useMemo(() => barDisplayOf(items, hasMore ? 'part' : 'whole'), [items, hasMore]);
   const dock = useMemo(
     () => ({
       display,

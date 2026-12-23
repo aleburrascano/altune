@@ -19,6 +19,10 @@ interface DownloadBarAndFailedTitleArgs {
   readonly count: number;
 }
 
+interface DownloadBarAtLeastTitleArgs {
+  readonly count: number;
+}
+
 interface DownloadBarManyTitleArgs {
   readonly count: number;
 }
@@ -34,6 +38,10 @@ interface DownloadBarSummaryLabelArgs {
 
 interface DownloadDismissLabelArgs {
   readonly title: string;
+}
+
+interface DownloadListMoreStatusArgs {
+  readonly count: number;
 }
 
 interface DownloadRetryFailedArgs {
@@ -892,6 +900,9 @@ export const strings = {
       andFailed: {
         title: (a: DownloadBarAndFailedTitleArgs) => `${a.summary}, ${a.count} failed`,
       },
+      atLeast: {
+        title: (a: DownloadBarAtLeastTitleArgs) => `Downloading ${a.count}+ songs`,
+      },
       done: {
         title: 'Done',
       },
@@ -964,6 +975,10 @@ export const strings = {
       },
       close: {
         action: 'Close',
+      },
+      more: {
+        status: (a: DownloadListMoreStatusArgs) =>
+          `Showing ${a.count} downloads. The rest appear as these finish.`,
       },
       title: 'Downloads',
     },

@@ -21,23 +21,31 @@ function leastPhase(items: readonly BarItem[]): Phase {
   return items.some(({ phase }) => isFailed(phase)) ? 'failed' : 'done';
 }
 
-function summaryOf(items: readonly BarItem[]): string {
+type Listed = 'whole' | 'part';
+
+function summaryOf(items: readonly BarItem[], listed: Listed): string {
   const [first, ...others] = items.filter(({ phase }) => !isSettled(phase));
   if (first === undefined) return strings.download.bar.done.title;
   if (others.length === 0) return trackWords(first.title).heading;
-  return strings.download.bar.many.title({ count: others.length + 1 });
+  const count = others.length + 1;
+  return listed === 'part'
+    ? strings.download.bar.atLeast.title({ count })
+    : strings.download.bar.many.title({ count });
 }
 
 export function failedText(count: number): string {
   return strings.download.bar.allFailed.title({ count });
 }
 
-export function barDisplayOf(items: readonly BarItem[]): BarDisplay | null {
+export function barDisplayOf(
+  items: readonly BarItem[],
+  listed: Listed = 'whole',
+): BarDisplay | null {
   if (items.length === 0) return null;
   const phase = leastPhase(items);
   const failed = items.filter((item) => isFailed(item.phase)).length;
   if (failed === items.length) return { phase, summary: failedText(failed), alsoFailed: 0 };
-  return { phase, summary: summaryOf(items), alsoFailed: failed };
+  return { phase, summary: summaryOf(items, listed), alsoFailed: failed };
 }
 
 export function headingText({ summary, alsoFailed }: BarDisplay): string {
