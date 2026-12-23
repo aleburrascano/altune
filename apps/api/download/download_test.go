@@ -2148,6 +2148,157 @@ func (l *libraryFailingAReadOnce) Get(ctx context.Context, id ids.TrackId, userI
 	return l.TrackLibrary.Get(ctx, id, userId)
 }
 
+type databaseKeepingItsQueue struct {
+	*memory.Database
+	mu    sync.Mutex
+	queue ports.DownloadQueue
+}
+
+func (db *databaseKeepingItsQueue) JobQueue(rules ports.RequeueRules) ports.QueueFactory {
+	open := db.Database.JobQueue(rules)
+	return func(wake chan<- struct{}, now clock.Func) ports.DownloadQueue {
+		db.mu.Lock()
+		defer db.mu.Unlock()
+		if db.queue == nil {
+			db.queue = open(wake, now)
+		}
+		return db.queue
+	}
+}
+
+type readEnd int
+
+const (
+	readPasses readEnd = iota
+	readFaults
+	readCutOff
+)
+
+type libraryReadingByScript struct {
+	download.TrackLibrary
+	mu     sync.Mutex
+	script []readEnd
+	reads  int
+}
+
+func (l *libraryReadingByScript) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
+	l.mu.Lock()
+	end := readPasses
+	if l.reads < len(l.script) {
+		end = l.script[l.reads]
+	}
+	l.reads++
+	l.mu.Unlock()
+	switch end {
+	case readCutOff:
+		<-ctx.Done()
+		return nil, fmt.Errorf("read cut off by the shutdown: %w", ctx.Err())
+	case readFaults:
+		return nil, errors.New("connection reset")
+	case readPasses:
+	}
+	return l.TrackLibrary.Get(ctx, id, userId)
+}
+
+func (l *libraryReadingByScript) count() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.reads
+}
+
+type restartingDoor struct {
+	*door
+	db      *databaseKeepingItsQueue
+	reads   *libraryReadingByScript
+	sources downloadtest.SourceOrder
+}
+
+func newRestartingDoor(t *testing.T, sources downloadtest.SourceOrder, script ...readEnd) *restartingDoor {
+	t.Helper()
+	d := unopenedDoor()
+	r := &restartingDoor{door: d, db: &databaseKeepingItsQueue{Database: d.db}, reads: &libraryReadingByScript{TrackLibrary: d.library, script: script}, sources: sources}
+	r.open(t)
+	return r
+}
+
+func (r *restartingDoor) open(t *testing.T) {
+	t.Helper()
+	deps := r.deps(download.Settings{AcquisitionDrainBudgetSeconds: 1}, r.sources)
+	deps.Database, deps.Library = r.db, r.reads
+	r.start(t, deps)
+}
+
+func (r *restartingDoor) restart(t *testing.T) {
+	t.Helper()
+	r.module.Shutdown(t.Context())
+	r.open(t)
+}
+
+func TestJourney_TwoRestartsAndOneLibraryFaultDoNotRefuseATrack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newRestartingDoor(t, fixtureTiers(), readCutOff, readCutOff, readFaults)
+		id := d.seed(core.TrackPending)
+		d.schedule(t, id)
+		for range 2 {
+			time.Sleep(time.Minute)
+			d.restart(t)
+		}
+
+		time.Sleep(afterEveryRetry)
+
+		if got := d.reads.count(); got != 5 {
+			t.Errorf("the track was read %d times, want 5: two runs cut off by restarts, one library fault, and a run that finished, which reads it to load and to write", got)
+		}
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Errorf("track = %s (%q), want ready: two restarts and one library fault are not three faults in a row", got.Status, got.FailureReason)
+		}
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none", told)
+		}
+	})
+}
+
+func TestJourney_ARestartBetweenLibraryFaultsKeepsThemInARow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newRestartingDoor(t, fixtureTiers(), readFaults, readCutOff, readFaults, readFaults)
+		id := d.seed(core.TrackPending)
+		d.schedule(t, id)
+		time.Sleep(time.Minute)
+		d.restart(t)
+
+		time.Sleep(afterEveryRetry)
+
+		if got := d.reads.count(); got != 4 {
+			t.Errorf("the track was read %d times, want 4: one read a run, and the third fault, on run 4, is the last", got)
+		}
+		if got := d.track(t, id); got.Status != core.TrackFailed || got.FailureReason != string(music.FailureAcquisitionRefused) {
+			t.Errorf("track = %s (%q), want failed as %q: a restart says nothing about the library, so the faults stay in a row", got.Status, got.FailureReason, music.FailureAcquisitionRefused)
+		}
+	})
+}
+
+func TestJourney_ASourceOutageBetweenLibraryFaultsEndsTheirRow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newHeldSource()
+		source.failFinds(outage())
+		d := newRestartingDoor(t, only(source), readFaults, readPasses, readPasses, readFaults, readFaults)
+		id := d.seed(core.TrackPending)
+
+		d.schedule(t, id)
+		time.Sleep(afterEveryRetry)
+
+		if got := d.reads.count(); got != 7 {
+			t.Errorf("the track was read %d times, want 7: a fault, an outage that reads it to load and to check it is still there, two faults, and a run that finished, which reads it to load and to write", got)
+		}
+		if got := d.track(t, id); got.Status != core.TrackReady {
+			t.Errorf("track = %s (%q), want ready: the run that read the track and met an outage ended the row of faults", got.Status, got.FailureReason)
+		}
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none", told)
+		}
+	})
+}
+
 func TestJourney_ATrackTheLibraryCannotReadIsRetriedLaterWithoutAFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := unopenedDoor()
@@ -2327,26 +2478,23 @@ func TestJourney_AReacquireOfAReadyTrackTheLibraryNeverReadsGivesUpAfterItsLastR
 	})
 }
 
-type libraryLosingTheFirstRefusal struct {
+type libraryDeletingTheTrackItRefuses struct {
 	libraryThatCannotRead
-	lost bool
+	deleteTrack func(ids.TrackId)
 }
 
-func (l *libraryLosingTheFirstRefusal) Refuse(ctx context.Context, claim core.TrackClaim) error {
-	l.mu.Lock()
-	first := !l.lost
-	l.lost = true
-	l.mu.Unlock()
-	if first {
-		return fmt.Errorf("a newer claim holds the track: %w", core.ErrLeaseLost)
+func (l *libraryDeletingTheTrackItRefuses) Refuse(ctx context.Context, claim core.TrackClaim) error {
+	l.deleteTrack(claim.TrackID)
+	if err := l.TrackLibrary.Refuse(ctx, claim); err != nil {
+		return fmt.Errorf("refuse a track deleted under the claim: %w", err)
 	}
-	return l.TrackLibrary.Refuse(ctx, claim)
+	return nil
 }
 
 func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGivenUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := unopenedDoor()
-		library := &libraryLosingTheFirstRefusal{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}}
+		library := &libraryDeletingTheTrackItRefuses{libraryThatCannotRead: libraryThatCannotRead{TrackLibrary: d.library}, deleteTrack: d.library.DeleteTrack}
 		deps := d.deps(download.Settings{}, fixtureTiers())
 		deps.Library = library
 		d.start(t, deps)
@@ -2354,14 +2502,16 @@ func TestJourney_ARunWhoseRefusalFindsTheLeaseLostIsRecordedAsLeaseLostNotAsGive
 		logs := logging.CaptureJSON(t, slog.LevelInfo)
 
 		d.schedule(t, id)
-		time.Sleep(afterThreePanickedRuns)
+		time.Sleep(afterEveryRetry)
 
 		retrying := download.JobRecord{State: core.JobRetrying, Kind: core.JobKindAcquire}
 		lost := download.JobRecord{State: core.JobCancelled, Kind: core.JobKindAcquire, Reason: "lease_lost"}
-		gaveUp := download.JobRecord{State: core.JobFailed, Kind: core.JobKindAcquire}
-		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(lost, 3), runOf(gaveUp, 4))
-		if n := strings.Count(logs.String(), `"msg":"background acquisition gave up after its last run"`); n != 1 {
-			t.Errorf("logged giving up %d times, want once, for the run whose refusal was written", n)
+		d.endedAs(t, id, runOf(retrying, 1), runOf(retrying, 2), runOf(lost, 3))
+		if n := strings.Count(logs.String(), "background acquisition gave up"); n != 0 {
+			t.Errorf("logged giving up %d times, want none: the refusal found the track gone, so nothing was given up", n)
+		}
+		if told := d.heard.failures(); len(told) != 0 {
+			t.Errorf("the user was told of failures %q, want none for a track deleted under the run", told)
 		}
 	})
 }

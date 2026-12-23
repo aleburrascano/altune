@@ -34,6 +34,7 @@ type job struct {
 	leaseUntil  time.Time
 	claimNumber core.ClaimNumber
 	run         int
+	faultStreak int
 	leased      bool
 	reenqueued  bool
 
@@ -206,7 +207,7 @@ func (j *job) requeue(request jobRequest) {
 		j.claimNumber++
 	}
 	j.kind, j.availableAt, j.correlationID = request.kind, request.availableAt, request.correlationID
-	j.leased, j.reenqueued, j.run = false, false, 0
+	j.leased, j.reenqueued, j.run, j.faultStreak = false, false, 0, 0
 }
 
 func (q *Queue) jobOrNew(trackID ids.TrackId) *job {
@@ -228,7 +229,7 @@ func (q *Queue) enqueueLive(j *job, request jobRequest) bool {
 		return false
 	}
 	j.reenqueued = true
-	j.run = 0
+	j.run, j.faultStreak = 0, 0
 	j.correlationID = request.correlationID
 	j.availableAt = request.availableAt
 	return true
@@ -271,7 +272,7 @@ func (q *Queue) claimMatching(lease time.Duration, match func(ids.TrackId, *job)
 	best.run++
 	best.reenqueued = false
 	return core.Job{
-		TrackID: bestID, UserID: best.userID, Kind: best.kind, Run: best.run, ClaimNumber: best.claimNumber,
+		TrackID: bestID, UserID: best.userID, Kind: best.kind, Run: best.run, FaultStreak: best.faultStreak, ClaimNumber: best.claimNumber,
 		Waited: max(now.Sub(best.availableAt), 0), CorrelationID: best.correlationID,
 	}, nil
 }
@@ -360,7 +361,10 @@ func (q *Queue) VerifyLease(_ context.Context, trackID ids.TrackId, claimNumber 
 	return nil
 }
 
-func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration) error {
+func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, delay time.Duration, cause core.ReleaseCause) error {
+	if _, known := cause.NextFaultStreak(0); !known {
+		return fmt.Errorf("release acquisition job for track %s: %w", trackID, refusedRow("unknown release cause "+string(cause)))
+	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.forgetDeletedTracks()
@@ -371,9 +375,11 @@ func (q *Queue) Release(_ context.Context, trackID ids.TrackId, claimNumber core
 	if j.claimNumber != claimNumber {
 		return core.ErrLeaseLost
 	}
+	streak, _ := cause.NextFaultStreak(j.faultStreak)
 	j.leased = false
 	j.availableAt = q.now().Add(delay)
 	j.reenqueued = false
+	j.faultStreak = streak
 	return nil
 }
 
@@ -400,6 +406,7 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, claimNumber core.
 	}
 	j.leased = false
 	j.reenqueued = false
+	j.faultStreak = 0
 	return nil
 }
 
