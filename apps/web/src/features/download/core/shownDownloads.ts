@@ -1,7 +1,7 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { LifecycleState, Row, TrackNames } from '@features/download/core/lifecycle';
 import { rowsOf } from '@features/download/core/lifecycle';
-import type { Phase } from '@features/download/core/phase';
+import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { isRunning } from '@features/download/core/phase';
 import type { RowRefusal } from '@features/download/core/retry';
 import { strings } from '@generated/strings';
@@ -16,11 +16,21 @@ export type ShownError =
     }
   | { readonly kind: 'replace' };
 
-export interface ShownDownload extends TrackNames {
+interface ShownTrack extends TrackNames {
   readonly trackId: string;
-  readonly phase: Phase;
-  readonly error: ShownError | null;
 }
+
+interface ShownProgress extends ShownTrack {
+  readonly phase: InFlightPhase | 'done';
+  readonly error: null;
+}
+
+interface ShownFailure extends ShownTrack {
+  readonly phase: 'failed' | 'retrying';
+  readonly error: ShownError;
+}
+
+export type ShownDownload = ShownProgress | ShownFailure;
 
 export interface DownloadsState {
   readonly items: readonly ShownDownload[];
@@ -32,20 +42,27 @@ export function shownPhase(row: Row): Phase {
   return row.phase === 'completed' ? 'finishing' : row.phase;
 }
 
-function errorOf(row: Row): ShownError | null {
-  if (row.phase !== 'failed' && row.phase !== 'retrying') return null;
-  if (row.error.kind === 'replace') return row.error;
-  return { ...row.error, refusal: row.phase === 'failed' ? row.refusal : null };
+function shownDownload(trackId: string, row: Row): ShownDownload {
+  const track = { trackId, title: row.title, artist: row.artist };
+  switch (row.phase) {
+    case 'failed':
+    case 'retrying': {
+      const refusal = row.phase === 'failed' ? row.refusal : null;
+      const error = row.error.kind === 'replace' ? row.error : { ...row.error, refusal };
+      return { ...track, phase: row.phase, error };
+    }
+    case 'completed':
+      return { ...track, phase: 'finishing', error: null };
+    case 'finding':
+    case 'downloading':
+    case 'finishing':
+    case 'done':
+      return { ...track, phase: row.phase, error: null };
+  }
 }
 
 export function shownDownloads(state: LifecycleState): readonly ShownDownload[] {
-  return rowsOf(state).map(([trackId, row]) => ({
-    trackId,
-    phase: shownPhase(row),
-    title: row.title,
-    artist: row.artist,
-    error: errorOf(row),
-  }));
+  return rowsOf(state).map(([trackId, row]) => shownDownload(trackId, row));
 }
 
 export function shownState(

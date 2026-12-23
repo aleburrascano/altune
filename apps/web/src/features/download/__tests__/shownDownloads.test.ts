@@ -1,6 +1,7 @@
 import { sharedState } from '@features/download/__tests__/sharedCases';
 import { errorReasonOf } from '@features/download/core/errorReason';
 import type { Phase } from '@features/download/core/phase';
+import type { ShownDownload } from '@features/download/core/shownDownloads';
 import {
   cardRows,
   errorText,
@@ -11,14 +12,18 @@ import { describe, expect, it } from 'vitest';
 
 const CARD_ROWS = 3;
 
-function rowsFor(...phases: readonly Phase[]): string[] {
+function shownIn(...phases: readonly Phase[]): readonly ShownDownload[] {
   const entries = Object.fromEntries(
     phases.map((phase, index) => {
       const trackId = `${phase}-${String(index)}`;
       return [trackId, { trackId, phase, title: null, artist: null }];
     }),
   );
-  return cardRows(shownDownloads(sharedState({ entries, statuses: {} }))).map((row) => row.trackId);
+  return shownDownloads(sharedState({ entries, statuses: {} }));
+}
+
+function rowsFor(...phases: readonly Phase[]): string[] {
+  return cardRows(shownIn(...phases)).map((row) => row.trackId);
 }
 
 describe('the rows of the downloads card', () => {
@@ -57,10 +62,6 @@ describe('the rows of the downloads card', () => {
   });
 });
 
-function inPhase(phase: Phase) {
-  return { trackId: `track-${phase}`, phase, title: null, artist: null, error: null };
-}
-
 describe('the notice that updates are interrupted', () => {
   it.each<[string, readonly Phase[], boolean, boolean]>([
     ['shows while a song downloads and the stream is cut off', ['failed', 'finding'], true, true],
@@ -68,7 +69,7 @@ describe('the notice that updates are interrupted', () => {
     ['does not show when nothing downloads', ['failed', 'done', 'retrying'], true, false],
     ['does not show with no song at all', [], true, false],
   ])('%s', (_what, phases, isCutOff, isInterrupted) => {
-    expect(shownState(phases.map(inPhase), isCutOff, 0).interrupted).toBe(isInterrupted);
+    expect(shownState(shownIn(...phases), isCutOff, 0).interrupted).toBe(isInterrupted);
   });
 });
 
