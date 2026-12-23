@@ -18,6 +18,15 @@ func StepOf(work TxWork) Step { return Step{work: work} }
 
 func (s Step) Run(ctx context.Context, tx pgx.Tx) error { return s.work(ctx, tx) }
 
+func (s Step) Then(next Step) Step {
+	return StepOf(func(ctx context.Context, tx pgx.Tx) error {
+		if err := s.Run(ctx, tx); err != nil {
+			return err
+		}
+		return next.Run(ctx, tx)
+	})
+}
+
 func InTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error {
 	if err := pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, fn); err != nil {
 		return fmt.Errorf("begin tx func: %w", err)
