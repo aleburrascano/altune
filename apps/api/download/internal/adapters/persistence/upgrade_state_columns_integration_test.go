@@ -455,6 +455,63 @@ func TestPostgresUpgradeStore_WritesTheColumnsAndAJSONThatAgreesWithThemWithOrWi
 	}
 }
 
+const (
+	refuseTheJSONRebuildSQL = `
+CREATE FUNCTION refuse_the_json_rebuild() RETURNS trigger AS $$
+BEGIN
+	RAISE EXCEPTION 'the JSON rebuild is refused';
+END
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER refuse_the_json_rebuild BEFORE UPDATE OF evidence ON download_upgrade_state
+	FOR EACH ROW EXECUTE FUNCTION refuse_the_json_rebuild()`
+	upgradeStateRowSQL    = `SELECT COALESCE((SELECT row_to_json(s)::text FROM download_upgrade_state s WHERE track_id = $1), '')`
+	settleWithoutProgress = "settle and keep the progress"
+)
+
+func upgradeStateRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) string {
+	t.Helper()
+	var row string
+	if err := pool.QueryRow(t.Context(), upgradeStateRowSQL, id.UUID()).Scan(&row); err != nil {
+		t.Fatalf("read the upgrade state row: %v", err)
+	}
+	return row
+}
+
+func TestPostgresUpgradeStore_AProgressWriteWhoseJSONRebuildFailsLeavesTheRowAsItWas(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := poolWithUpgradeColumns(t)
+	store := persistence.NewPostgresUpgradeStore(pool)
+	written := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("written")})
+	if err := store.GiveUp(t.Context(), written, 2, "nothing better"); err != nil {
+		t.Fatalf("give up before the rebuild is refused: %v", err)
+	}
+	if _, err := pool.Exec(t.Context(), refuseTheJSONRebuildSQL); err != nil {
+		t.Fatalf("refuse the JSON rebuild: %v", err)
+	}
+	for _, write := range progressWrites() {
+		if write.name == settleWithoutProgress {
+			continue
+		}
+		for name, id := range map[string]sharedids.TrackId{
+			"on a track with no state": insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("unwritten")}),
+			"on a track with progress": written,
+		} {
+			t.Run(write.name+" "+name, func(t *testing.T) {
+				before := upgradeStateRow(t, pool, id)
+
+				err := write.write(t.Context(), store, id)
+
+				if err == nil {
+					t.Fatalf("%s = nil, want the refused JSON rebuild to fail the write", write.name)
+				}
+				if after := upgradeStateRow(t, pool, id); after != before {
+					t.Errorf("row = %s, want it as it was, %s: the column write must roll back with the JSON", after, before)
+				}
+			})
+		}
+	}
+}
+
 func assertNoUpgradeStateRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) {
 	t.Helper()
 	var rows int
