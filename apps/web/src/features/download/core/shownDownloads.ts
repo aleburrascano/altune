@@ -1,10 +1,15 @@
 import type { DownloadEntry, LifecycleState } from '@features/download/core/lifecycle';
 import { isFailed } from '@features/download/core/phase';
+import type { RetryRefusal } from '@features/download/core/retry';
 
 const MAX_CARD_ROWS = 3;
 
 export type ShownFailure =
-  | { readonly kind: 'download'; readonly reason: string }
+  | {
+      readonly kind: 'download';
+      readonly reason: string;
+      readonly refusal: RetryRefusal | null;
+    }
   | { readonly kind: 'replace' };
 
 export interface ShownDownload extends DownloadEntry {
@@ -14,12 +19,17 @@ export interface ShownDownload extends DownloadEntry {
 export interface FollowedDownloads {
   readonly lifecycle: LifecycleState;
   readonly reasons: Readonly<Record<string, string>>;
+  readonly refusals: Readonly<Record<string, RetryRefusal>>;
 }
 
 function failureOf(followed: FollowedDownloads, entry: DownloadEntry): ShownFailure | null {
   if (!isFailed(entry.phase)) return null;
   if (followed.lifecycle.statuses[entry.trackId] === 'ready') return { kind: 'replace' };
-  return { kind: 'download', reason: followed.reasons[entry.trackId] ?? '' };
+  return {
+    kind: 'download',
+    reason: followed.reasons[entry.trackId] ?? '',
+    refusal: followed.refusals[entry.trackId] ?? null,
+  };
 }
 
 export function shownDownloads(followed: FollowedDownloads): readonly ShownDownload[] {

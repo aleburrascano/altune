@@ -1,6 +1,7 @@
 import type { LifecycleEvent, TimerCommand } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
 import { isFailed } from '@features/download/core/phase';
+import type { RetryRefusal } from '@features/download/core/retry';
 import type { FollowedDownloads } from '@features/download/core/shownDownloads';
 import { shownDownloads } from '@features/download/core/shownDownloads';
 import type { DownloadsState, Scheduler } from '@features/download/ports/downloadPorts';
@@ -15,12 +16,18 @@ export interface DownloadsStore {
   subscribe(listener: () => void): () => void;
   send(event: LifecycleEvent): boolean;
   noteReason(trackId: string, reason: string): void;
+  noteRefusal(trackId: string, refusal: RetryRefusal): void;
   interrupted(): void;
   reconnected(): void;
   reset(): void;
 }
 
-const INITIAL: FollowedState = { lifecycle: EMPTY_LIFECYCLE, reasons: {}, interrupted: false };
+const INITIAL: FollowedState = {
+  lifecycle: EMPTY_LIFECYCLE,
+  reasons: {},
+  refusals: {},
+  interrupted: false,
+};
 
 function stillFailed(
   reasons: FollowedState['reasons'],
@@ -30,6 +37,16 @@ function stillFailed(
     isFailed(lifecycle.entries[trackId]?.phase),
   );
   return kept.length === Object.keys(reasons).length ? reasons : Object.fromEntries(kept);
+}
+
+function stillRefused(
+  refusals: FollowedState['refusals'],
+  lifecycle: FollowedState['lifecycle'],
+): FollowedState['refusals'] {
+  const kept = Object.entries(refusals).filter(
+    ([trackId]) => lifecycle.entries[trackId]?.phase === 'failed',
+  );
+  return kept.length === Object.keys(refusals).length ? refusals : Object.fromEntries(kept);
 }
 
 function shownOf(state: FollowedState): DownloadsState {
@@ -90,6 +107,7 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
       ...state,
       lifecycle: step.state,
       reasons: stillFailed(state.reasons, step.state),
+      refusals: stillRefused(state.refusals, step.state),
     });
     return true;
   }
@@ -98,6 +116,11 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
     if (!isFailed(state.lifecycle.entries[trackId]?.phase)) return;
     if (state.reasons[trackId] === reason) return;
     publish({ ...state, reasons: { ...state.reasons, [trackId]: reason } });
+  }
+
+  function noteRefusal(trackId: string, refusal: RetryRefusal): void {
+    if (state.lifecycle.entries[trackId]?.phase !== 'failed') return;
+    publish({ ...state, refusals: { ...state.refusals, [trackId]: refusal } });
   }
 
   return {
@@ -111,6 +134,7 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
     },
     send,
     noteReason,
+    noteRefusal,
     interrupted: () => {
       publish({ ...state, interrupted: true });
     },

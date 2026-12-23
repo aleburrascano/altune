@@ -25,10 +25,11 @@ interface CardRowProps {
 }
 
 function CardRowFoot({ entry }: CardRowProps) {
+  const { isOpen } = useDownloadsList();
   const { failure } = entry;
   if (failure === null) return <Steps phase={entry.phase} />;
   if (failure.kind === 'replace') return <p className="dl-reason">{failureText(failure)}</p>;
-  return <RetryButton entry={entry} />;
+  return <RetryButton entry={entry} refusal={failure.refusal} spoken={!isOpen} />;
 }
 
 function CardRow({ entry }: CardRowProps) {

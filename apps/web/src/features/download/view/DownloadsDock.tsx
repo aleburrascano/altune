@@ -17,11 +17,12 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
   const hasItems = items.length > 0;
   const control = useMemo(
     () => ({
+      isOpen: open,
       openList: () => {
         setOpen(true);
       },
     }),
-    [],
+    [open],
   );
 
   useEffect(() => service.connect(), [service]);

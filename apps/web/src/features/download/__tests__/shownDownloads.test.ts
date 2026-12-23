@@ -13,7 +13,7 @@ function rowsFor(...phases: readonly Phase[]): string[] {
       return [trackId, { trackId, phase, title: null, artist: null }];
     }),
   );
-  const items = shownDownloads({ lifecycle: { entries, statuses: {} }, reasons: {} });
+  const items = shownDownloads({ lifecycle: { entries, statuses: {} }, reasons: {}, refusals: {} });
   return cardRows(items).map((row) => row.trackId);
 }
 

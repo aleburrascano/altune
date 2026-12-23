@@ -54,7 +54,9 @@ function DownloadRow({ entry }: DownloadRowProps) {
         {phaseLabel(entry.phase)}
       </span>
       <Steps phase={entry.phase} />
-      {failure?.kind === 'download' && <RetryButton entry={entry} />}
+      {failure?.kind === 'download' && (
+        <RetryButton entry={entry} refusal={failure.refusal} spoken />
+      )}
     </li>
   );
 }

@@ -234,8 +234,12 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     try {
       const outcome = await askForRetry(trackId);
       if (mine !== session) return outcome;
-      store.send({ type: outcome.kind === 'started' ? 'retried' : 'retryRefused', trackId });
-      if (outcome.kind === 'started') refreshLibrary();
+      if (outcome.kind === 'started') {
+        store.send({ type: 'retried', trackId });
+        refreshLibrary();
+      } else if (store.send({ type: 'retryRefused', trackId })) {
+        store.noteRefusal(trackId, outcome.refusal);
+      }
       return outcome;
     } finally {
       mine.retrying.delete(trackId);

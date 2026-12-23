@@ -20,8 +20,10 @@ describe('why a download failed, in words', () => {
     ['a_code_from_next_year', "Couldn't get this song. Try again."],
     ['', "Couldn't get this song. Try again."],
   ])('words the reason "%s" as "%s", with or without a detail after it', (code, words) => {
-    expect(failureText({ kind: 'download', reason: code })).toBe(words);
-    expect(failureText({ kind: 'download', reason: `${code}: ytdlp: exit 1` })).toBe(words);
+    expect(failureText({ kind: 'download', reason: code, refusal: null })).toBe(words);
+    expect(failureText({ kind: 'download', reason: `${code}: ytdlp: exit 1`, refusal: null })).toBe(
+      words,
+    );
   });
 });
 

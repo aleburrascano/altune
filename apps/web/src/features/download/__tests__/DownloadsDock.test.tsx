@@ -40,6 +40,8 @@ const FIRST_LIGHT_HEADING = 'Downloading "First Light"';
 const MAX_ROWS = 3;
 const FOUR_SONGS = 4;
 const SECOND_SONG = 2;
+const CARD_AND_LIST = 2;
+const PAUSED_WORDS = 'Downloads are paused or restarting on the server. Retry later.';
 const OK = 200;
 const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
@@ -465,6 +467,35 @@ describe('DownloadsCard retry', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't retry the download. Something went wrong. Try again.",
     );
+  });
+
+  it('says why a retry was refused in the card and in the list, also after the list was closed', async () => {
+    const { user } = await failedCard(fakeAcquisition({ kind: 'refused', refusal: 'paused' }));
+    const name = 'Retry downloading First Light';
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+
+    expect(within(screen.getByRole('dialog')).getByText(PAUSED_WORDS)).toBeVisible();
+    expect(within(screen.getByRole('region')).getByText(PAUSED_WORDS)).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(within(screen.getByRole('region')).getByText(PAUSED_WORDS)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    expect(within(screen.getByRole('dialog')).getByText(PAUSED_WORDS)).toBeVisible();
+  });
+
+  it('shows the same running retry on the button of the card and of the list', async () => {
+    const reply = deferred<RetryOutcome>();
+    const { user } = await failedCard(fakeAcquisition(reply.promise));
+    await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
+
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    expect(screen.getAllByText('Retrying…')).toHaveLength(CARD_AND_LIST);
+    await act(async () => {
+      reply.resolve({ kind: 'started' });
+      await flushPromises();
+    });
   });
 
   it('still shows the row as failed, and why, when the retry is refused after a long wait', async () => {
