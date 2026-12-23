@@ -2,6 +2,7 @@ import type { ErrorReason } from '@features/download/core/errorReason';
 import type { LifecycleState, Row, TrackNames } from '@features/download/core/lifecycle';
 import { rowsOf } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
+import { isRunning } from '@features/download/core/phase';
 import type { RetryRefusal } from '@features/download/core/retry';
 import { strings } from '@generated/strings';
 
@@ -44,6 +45,10 @@ export function shownDownloads(state: LifecycleState): readonly ShownDownload[] 
     artist: row.artist,
     error: errorOf(row),
   }));
+}
+
+export function shownState(items: readonly ShownDownload[], isCutOff: boolean): DownloadsState {
+  return { items, interrupted: isCutOff && items.some((item) => isRunning(item.phase)) };
 }
 
 export function cardRows(items: readonly ShownDownload[]): readonly ShownDownload[] {

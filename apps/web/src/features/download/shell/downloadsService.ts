@@ -7,6 +7,7 @@ import type {
   StreamOpener,
 } from '@features/download/ports/downloadPorts';
 import { createAcquisitionReporter } from '@features/download/shell/acquisitionReporter';
+import { createCutOff } from '@features/download/shell/cutOff';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
 import { createLibraryRefresh } from '@features/download/shell/libraryRefresh';
@@ -27,6 +28,7 @@ export interface DownloadsServiceDeps {
 
 export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsService {
   const store = createDownloadsStore(deps.scheduler);
+  const cutOff = createCutOff({ scheduler: deps.scheduler, onChange: store.setCutOff });
   const refresh = createLibraryRefresh(deps);
   const reporter = createAcquisitionReporter(deps.telemetry);
   const callers = new Set<symbol>();
@@ -47,11 +49,11 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       onEventsLost: session.eventsLost,
       onLive: () => {
         session.streamLive();
-        store.streamLive();
+        cutOff.streamLive();
       },
       onDown: () => {
         session.streamDown();
-        store.streamDown();
+        cutOff.streamDown();
       },
     });
     return () => {
@@ -59,6 +61,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       session.stop();
       refresh.cancel();
       session = newSession();
+      cutOff.streamLive();
       store.reset();
     };
   }
