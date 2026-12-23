@@ -278,6 +278,21 @@ describe('following the downloads of the person who is signed in', () => {
       expect(recorded.events).toHaveLength(recordedBefore);
     });
 
+    it('logs nothing when a retry breaks after sign-out, and its caller still gets an answer', async () => {
+      const reply = deferred<Error>();
+      const { service, receive, stop, warnings } = connected([
+        reply.promise.then((error) => Promise.reject(error)),
+      ]);
+      await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+      const sent = service.retry('track-1');
+
+      stop();
+      reply.resolve(new Error('the session is gone'));
+
+      expect(await sent).toEqual({ kind: 'refused', refusal: 'unknown' });
+      expect(warnings).toEqual([]);
+    });
+
     it('records nothing when the status of a finished track arrives after sign-out', async () => {
       const answer = deferred<TrackStatusReport>();
       const { script, recorded, stop, receive } = connected();

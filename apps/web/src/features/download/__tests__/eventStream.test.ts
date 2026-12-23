@@ -206,6 +206,16 @@ describe('keeping the stream of download events open', () => {
       expect(warnings).toEqual(['[download] dropped a frame longer than 1000000 characters']);
     });
 
+    it('is named in the log by its id and its event, as far as the held text says', async () => {
+      const harness = connected();
+
+      await pushed(harness, START + HALF_THE_LIMIT + HALF_THE_LIMIT);
+
+      expect(harness.about('longer than').map(({ details }) => details)).toEqual([
+        [{ kind: 'tooLong', id: 'evt-9', event: 'x', limit: LIMIT }],
+      ]);
+    });
+
     it('takes no part of itself into the next frame, which is read', async () => {
       const harness = connected();
       const frame = acquisitionStartedFrameFactory.build();

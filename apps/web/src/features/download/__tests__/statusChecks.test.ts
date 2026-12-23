@@ -2,6 +2,7 @@ import type { Connected } from '@features/download/__tests__/connectedDownloads'
 import {
   connected,
   PENDING_REPORT,
+  pass,
   phases,
   READY_REPORT,
 } from '@features/download/__tests__/connectedDownloads';
@@ -22,435 +23,400 @@ import { describe, expect, it } from 'vitest';
 const ROUND_MS = 10_000;
 const RECONNECT_MS = 1_000;
 const REFRESH_MS = 300;
+const AT_ONCE = 6;
 const NO_CALLS = 0;
 const ONE_CALL = 1;
 const HEARTBEAT = ': ping\n\n';
 const LIVE: OpenStep = { kind: 'live' };
 const STATUS_DOWN = new Error('status down');
 
-async function pass(harness: Connected, ms: number): Promise<void> {
-  harness.clock.advance(ms);
-  await flushPromises();
-}
+describe('asking the server what became of a song', () => {
+  describe('a running song whose events were lost', () => {
+    it('is asked about every 10 s until one answer comes, and then no more', async () => {
+      const harness = connected();
+      const { script, receive } = harness;
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push(STATUS_DOWN, STATUS_DOWN, PENDING_REPORT);
 
-describe('a running song whose events were lost', () => {
-  it('is asked about every 10 s until one answer comes, and then no more', async () => {
-    const harness = connected();
-    const { script, receive } = harness;
-    await receive(acquisitionStartedFrameFactory.build());
-    script.reports.push(STATUS_DOWN, STATUS_DOWN, PENDING_REPORT);
+      await receive(resyncFrameFactory.build());
+      expect(script.statusAsked).toEqual(['track-1']);
+      await pass(harness, ROUND_MS - 1);
+      expect(script.statusAsked).toEqual(['track-1']);
+      await pass(harness, 1);
+      expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+      await pass(harness, ROUND_MS);
+      expect(script.statusAsked).toEqual(['track-1', 'track-1', 'track-1']);
+      await pass(harness, ROUND_MS);
+      await pass(harness, ROUND_MS);
 
-    await receive(resyncFrameFactory.build());
-    expect(script.statusAsked).toEqual(['track-1']);
-    await pass(harness, ROUND_MS - 1);
-    expect(script.statusAsked).toEqual(['track-1']);
-    await pass(harness, 1);
-    expect(script.statusAsked).toEqual(['track-1', 'track-1']);
-    await pass(harness, ROUND_MS);
-    expect(script.statusAsked).toEqual(['track-1', 'track-1', 'track-1']);
-    await pass(harness, ROUND_MS);
-    await pass(harness, ROUND_MS);
-
-    expect(script.statusAsked).toEqual(['track-1', 'track-1', 'track-1']);
-  });
-
-  it('is asked at once, not in the next round, when more events are lost after a failed question', async () => {
-    const { script, receive } = connected();
-    await receive(acquisitionStartedFrameFactory.build());
-    script.reports.push(STATUS_DOWN, PENDING_REPORT);
-    await receive(resyncFrameFactory.build());
-
-    await receive(resyncFrameFactory.build());
-
-    expect(script.statusAsked).toEqual(['track-1', 'track-1']);
-  });
-
-  it('is asked once more, not twice, after two gaps while an older question waits', async () => {
-    const answer = deferred<TrackStatusReport>();
-    const { script, receive } = connected();
-    script.reports.push(answer.promise, PENDING_REPORT, PENDING_REPORT);
-    await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
-    await receive(resyncFrameFactory.build(), resyncFrameFactory.build());
-
-    answer.resolve(PENDING_REPORT);
-    await flushPromises();
-
-    expect(script.statusAsked).toEqual(['track-1', 'track-1']);
-  });
-
-  it('is asked no more once it failed live, and leaves no timer when the person signs out', async () => {
-    const harness = connected();
-    const { script, receive, clock, stop } = harness;
-    await receive(acquisitionStartedFrameFactory.build());
-    script.reports.push(STATUS_DOWN);
-    await receive(resyncFrameFactory.build());
-    await receive(acquisitionFailedFrameFactory.build());
-    script.statusAsked.length = 0;
-
-    await pass(harness, ROUND_MS);
-    expect(script.statusAsked).toEqual([]);
-    stop();
-
-    expect(clock.pending()).toBe(NO_CALLS);
-  });
-
-  it('is not asked about when it already completed and only waits to leave', async () => {
-    const { script, receive, recorded } = connected();
-    await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
-    script.statusAsked.length = 0;
-    recorded.events.length = 0;
-    script.reports.push(READY_REPORT);
-
-    await receive(resyncFrameFactory.build());
-
-    expect(script.statusAsked).toEqual([]);
-    expect(recorded.events).toEqual([]);
-  });
-});
-
-describe('a frame whose news is lost', () => {
-  const CUT_COMPLETION = 'id: evt-9\nevent: track_acquisition_completed\ndata: {"track_id":\n\n';
-
-  async function readyByNow(harness: Connected): Promise<void> {
-    await harness.receive(acquisitionStartedFrameFactory.build());
-    await pass(harness, REFRESH_MS);
-    harness.refreshes.count = 0;
-    harness.script.reports.push(READY_REPORT);
-  }
-
-  it('is a gap when it cannot be read, so the song is asked about and the library reloads', async () => {
-    const harness = connected();
-    await readyByNow(harness);
-
-    harness.wire.streams.at(-1)?.push(CUT_COMPLETION);
-    await flushPromises();
-    await pass(harness, REFRESH_MS);
-
-    expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
-    expect(harness.refreshes.count).toBe(ONE_CALL);
-  });
-
-  it('is a gap when handling it breaks', async () => {
-    const harness = connected();
-    await readyByNow(harness);
-    const leave = harness.service.subscribe(() => {
-      leave();
-      throw new Error('the screen broke');
+      expect(script.statusAsked).toEqual(['track-1', 'track-1', 'track-1']);
     });
 
-    await harness.receive(acquisitionProgressFrameFactory.build());
-    await pass(harness, REFRESH_MS);
+    it('is asked at once, not in the next round, when more events are lost after a failed question', async () => {
+      const { script, receive } = connected();
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push(STATUS_DOWN, PENDING_REPORT);
+      await receive(resyncFrameFactory.build());
 
-    expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
-    expect(harness.refreshes.count).toBe(ONE_CALL);
-  });
-});
+      await receive(resyncFrameFactory.build());
 
-describe('a frame too long to hold', () => {
-  const LIMIT = 1_000_000;
+      expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+    });
 
-  it('is named in the log by its id and its event, as far as the text that was held says', async () => {
-    const harness = connected();
-    await flushPromises();
+    it('is asked once more, not twice, after two gaps while an older question waits', async () => {
+      const answer = deferred<TrackStatusReport>();
+      const { script, receive } = connected();
+      script.reports.push(answer.promise, PENDING_REPORT, PENDING_REPORT);
+      await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
+      await receive(resyncFrameFactory.build(), resyncFrameFactory.build());
 
-    harness.wire.streams
-      .at(-1)
-      ?.push(`id: evt-9\nevent: playlist_reordered\ndata: "${'y'.repeat(LIMIT)}`);
-    await flushPromises();
-
-    expect(harness.about('longer than').map(({ details }) => details)).toEqual([
-      [{ kind: 'tooLong', id: 'evt-9', event: 'playlist_reordered', limit: LIMIT }],
-    ]);
-  });
-});
-
-describe('a request that breaks after sign-out', () => {
-  const REJECTED = new Error('the session is gone');
-
-  it('logs nothing about a status question of the last account', async () => {
-    const answer = deferred<Error>();
-    const { script, receive, stop, warnings } = connected();
-    script.reports.push(answer.promise.then((error) => Promise.reject(error)));
-    await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
-
-    stop();
-    answer.resolve(REJECTED);
-    await flushPromises();
-
-    expect(script.statusAsked).toEqual(['track-1']);
-    expect(warnings).toEqual([]);
-  });
-
-  it('logs nothing about a retry of the last account, whose caller still gets an answer', async () => {
-    const reply = deferred<Error>();
-    const { service, receive, stop, warnings } = connected([
-      reply.promise.then((error) => Promise.reject(error)),
-    ]);
-    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
-    const sent = service.retry('track-1');
-
-    stop();
-    reply.resolve(REJECTED);
-
-    expect(await sent).toEqual({ kind: 'refused', refusal: 'unknown' });
-    expect(warnings).toEqual([]);
-  });
-});
-
-describe('many songs to ask about at once', () => {
-  const ALBUM = 250;
-  const AT_ONCE = 6;
-  const BROKEN = 1;
-
-  async function askedAboutAlbum(harness: Connected) {
-    const answers = Array.from({ length: ALBUM }, () => deferred<TrackStatusReport>());
-    await harness.receive(
-      ...answers.map((_answer, index) =>
-        acquisitionStartedFrameFactory.build({
-          id: `evt-${String(index)}`,
-          data: { track_id: `track-${String(index)}`, title: 'Song', artist: 'Ada Artist' },
-        }),
-      ),
-    );
-    harness.script.reports.push(
-      ...answers.map(({ promise }, index) =>
-        index === BROKEN ? promise.then(() => Promise.reject(STATUS_DOWN)) : promise,
-      ),
-    );
-    await harness.receive(resyncFrameFactory.build());
-    return answers;
-  }
-
-  it('sends six requests at once, and the next one as each is answered', async () => {
-    const harness = connected();
-    const answers = await askedAboutAlbum(harness);
-    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
-
-    answers[0]?.resolve(PENDING_REPORT);
-    await flushPromises();
-    expect(harness.script.statusAsked).toHaveLength(AT_ONCE + 1);
-    answers[BROKEN]?.resolve(PENDING_REPORT);
-    await flushPromises();
-
-    expect(harness.script.statusAsked).toHaveLength(AT_ONCE + 1 + 1);
-  });
-
-  it('asks about every song of an album in the end', async () => {
-    const harness = connected();
-    const answers = await askedAboutAlbum(harness);
-
-    for (const answer of answers) {
       answer.resolve(PENDING_REPORT);
       await flushPromises();
+
+      expect(script.statusAsked).toEqual(['track-1', 'track-1']);
+    });
+
+    it('is asked no more once it failed live, and leaves no timer when the person signs out', async () => {
+      const harness = connected();
+      const { script, receive, clock, stop } = harness;
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push(STATUS_DOWN);
+      await receive(resyncFrameFactory.build());
+      await receive(acquisitionFailedFrameFactory.build());
+      script.statusAsked.length = 0;
+
+      await pass(harness, ROUND_MS);
+      expect(script.statusAsked).toEqual([]);
+      stop();
+
+      expect(clock.pending()).toBe(NO_CALLS);
+    });
+
+    it('is not asked about when it already completed and only waits to leave', async () => {
+      const { script, receive, recorded } = connected();
+      await receive(
+        acquisitionStartedFrameFactory.build(),
+        acquisitionCompletedFrameFactory.build(),
+      );
+      script.statusAsked.length = 0;
+      recorded.events.length = 0;
+      script.reports.push(READY_REPORT);
+
+      await receive(resyncFrameFactory.build());
+
+      expect(script.statusAsked).toEqual([]);
+      expect(recorded.events).toEqual([]);
+    });
+  });
+
+  describe('a frame whose news is lost', () => {
+    const CUT_COMPLETION = 'id: evt-9\nevent: track_acquisition_completed\ndata: {"track_id":\n\n';
+
+    async function readyByNow(harness: Connected): Promise<void> {
+      await harness.receive(acquisitionStartedFrameFactory.build());
+      await pass(harness, REFRESH_MS);
+      harness.refreshes.count = 0;
+      harness.script.reports.push(READY_REPORT);
     }
 
-    expect(new Set(harness.script.statusAsked).size).toBe(ALBUM);
-  });
+    it('is a gap when it cannot be read, so the song is asked about and the library reloads', async () => {
+      const harness = connected();
+      await readyByNow(harness);
 
-  it('sends none of the waiting requests after sign-out', async () => {
-    const harness = connected();
-    const answers = await askedAboutAlbum(harness);
+      harness.wire.streams.at(-1)?.push(CUT_COMPLETION);
+      await flushPromises();
+      await pass(harness, REFRESH_MS);
 
-    harness.stop();
-    answers[0]?.resolve(PENDING_REPORT);
-    await flushPromises();
-
-    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
-  });
-});
-
-describe('a question that waits for its turn', () => {
-  const AT_ONCE = 6;
-  const WAITING = 6;
-  const LAST = `track-${String(AT_ONCE + WAITING - 1)}`;
-
-  function startOf(trackId: string) {
-    const data = { track_id: trackId, title: 'Song', artist: 'Ada Artist' };
-    return acquisitionStartedFrameFactory.build({ id: `evt-${trackId}`, data });
-  }
-
-  async function running(harness: Connected) {
-    const answers = Array.from({ length: AT_ONCE + WAITING }, () => deferred<TrackStatusReport>());
-    await harness.receive(...answers.map((_answer, index) => startOf(`track-${String(index)}`)));
-    harness.script.reports.push(...answers.map(({ promise }) => promise));
-    return answers;
-  }
-
-  async function allAnswered(answers: Awaited<ReturnType<typeof running>>): Promise<void> {
-    answers.forEach(({ resolve }) => {
-      resolve(PENDING_REPORT);
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
+      expect(harness.refreshes.count).toBe(ONE_CALL);
     });
-    for (let turn = 0; turn < WAITING; turn += 1) await flushPromises();
-  }
 
-  it('is never sent when its song has ended live by then, so the song is asked about once', async () => {
-    const harness = connected();
-    const answers = await running(harness);
-    await harness.receive(resyncFrameFactory.build());
+    it('is a gap when handling it breaks', async () => {
+      const harness = connected();
+      await readyByNow(harness);
+      const leave = harness.service.subscribe(() => {
+        leave();
+        throw new Error('the screen broke');
+      });
 
-    await harness.receive(acquisitionCompletedFrameFactory.build({ data: { track_id: LAST } }));
-    await allAnswered(answers);
+      await harness.receive(acquisitionProgressFrameFactory.build());
+      await pass(harness, REFRESH_MS);
 
-    expect(harness.script.statusAsked.filter((trackId) => trackId === LAST)).toEqual([LAST]);
+      expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
+      expect(harness.refreshes.count).toBe(ONE_CALL);
+    });
   });
 
-  it('is never sent when its song failed and runs again since the retry', async () => {
-    const harness = connected([{ kind: 'started' }]);
-    const answers = await running(harness);
-    await harness.receive(resyncFrameFactory.build());
+  describe('a question that breaks after sign-out', () => {
+    it('is not logged for the account that left', async () => {
+      const answer = deferred<Error>();
+      const { script, receive, stop, warnings } = connected();
+      script.reports.push(answer.promise.then((error) => Promise.reject(error)));
+      await receive(acquisitionStartedFrameFactory.build(), resyncFrameFactory.build());
 
-    await harness.receive(
-      acquisitionFailedFrameFactory.build({ data: { track_id: LAST, reason: 'storage_failed' } }),
-    );
-    await harness.service.retry(LAST);
-    await allAnswered(answers);
+      stop();
+      answer.resolve(STATUS_DOWN);
+      await flushPromises();
 
-    expect(phases(harness.service)[LAST]).toBe('finding');
-    expect(harness.script.statusAsked.filter((trackId) => trackId === LAST)).toEqual([LAST]);
+      expect(script.statusAsked).toEqual(['track-1']);
+      expect(warnings).toEqual([]);
+    });
   });
 
-  it('is never sent when the stream is back by then and the server sends the rest', async () => {
-    const harness = connected([], LIVE);
-    const answers = await running(harness);
-    harness.wire.streams.at(-1)?.fail(new Error('network down'));
-    await flushPromises();
-    await pass(harness, RECONNECT_MS);
-    await pass(harness, ROUND_MS - RECONNECT_MS);
-    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+  describe('many songs to ask about at once', () => {
+    const ALBUM = 250;
+    const BROKEN = 1;
 
-    harness.wire.streams.at(-1)?.push(HEARTBEAT);
-    await flushPromises();
-    await allAnswered(answers);
+    async function askedAboutAlbum(harness: Connected) {
+      const answers = Array.from({ length: ALBUM }, () => deferred<TrackStatusReport>());
+      await harness.receive(
+        ...answers.map((_answer, index) =>
+          acquisitionStartedFrameFactory.build({
+            id: `evt-${String(index)}`,
+            data: { track_id: `track-${String(index)}`, title: 'Song', artist: 'Ada Artist' },
+          }),
+        ),
+      );
+      harness.script.reports.push(
+        ...answers.map(({ promise }, index) =>
+          index === BROKEN ? promise.then(() => Promise.reject(STATUS_DOWN)) : promise,
+        ),
+      );
+      await harness.receive(resyncFrameFactory.build());
+      return answers;
+    }
 
-    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+    it('sends six requests at once, and the next one as each is answered', async () => {
+      const harness = connected();
+      const answers = await askedAboutAlbum(harness);
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+
+      answers[0]?.resolve(PENDING_REPORT);
+      await flushPromises();
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE + 1);
+      answers[BROKEN]?.resolve(PENDING_REPORT);
+      await flushPromises();
+
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE + 1 + 1);
+    });
+
+    it('asks about every song of an album in the end', async () => {
+      const harness = connected();
+      const answers = await askedAboutAlbum(harness);
+
+      for (const answer of answers) {
+        answer.resolve(PENDING_REPORT);
+        await flushPromises();
+      }
+
+      expect(new Set(harness.script.statusAsked).size).toBe(ALBUM);
+    });
+
+    it('sends none of the waiting requests after sign-out', async () => {
+      const harness = connected();
+      const answers = await askedAboutAlbum(harness);
+
+      harness.stop();
+      answers[0]?.resolve(PENDING_REPORT);
+      await flushPromises();
+
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+    });
   });
 
-  it('lets the question about a song that has just ended go first', async () => {
-    const harness = connected();
-    const answers = await running(harness);
-    await harness.receive(startOf('track-new'), resyncFrameFactory.build());
-    await harness.receive(
-      acquisitionCompletedFrameFactory.build({ data: { track_id: 'track-new' } }),
-    );
-    expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+  describe('a question that waits for its turn', () => {
+    const WAITING = 6;
+    const LAST = `track-${String(AT_ONCE + WAITING - 1)}`;
 
-    answers[0]?.resolve(PENDING_REPORT);
-    await flushPromises();
+    function startOf(trackId: string) {
+      const data = { track_id: trackId, title: 'Song', artist: 'Ada Artist' };
+      return acquisitionStartedFrameFactory.build({ id: `evt-${trackId}`, data });
+    }
 
-    expect(harness.script.statusAsked.slice(AT_ONCE)).toEqual(['track-new']);
-  });
-});
+    async function running(harness: Connected) {
+      const answers = Array.from({ length: AT_ONCE + WAITING }, () =>
+        deferred<TrackStatusReport>(),
+      );
+      await harness.receive(...answers.map((_answer, index) => startOf(`track-${String(index)}`)));
+      harness.script.reports.push(...answers.map(({ promise }) => promise));
+      return answers;
+    }
 
-describe('more songs that end at once than may be asked about', () => {
-  const AT_ONCE = 6;
-  const ENDS = 8;
+    async function allAnswered(answers: Awaited<ReturnType<typeof running>>): Promise<void> {
+      answers.forEach(({ resolve }) => {
+        resolve(PENDING_REPORT);
+      });
+      for (let turn = 0; turn < WAITING; turn += 1) await flushPromises();
+    }
 
-  it('are asked about in the order they ended, and none any more after sign-out', async () => {
-    const harness = connected();
-    const answers = Array.from({ length: ENDS }, () => deferred<TrackStatusReport>());
-    harness.script.reports.push(...answers.map(({ promise }) => promise));
-    const ids = answers.map((_answer, index) => `track-${String(index)}`);
-    await harness.receive(
-      ...ids.map((trackId) =>
-        acquisitionCompletedFrameFactory.build({ data: { track_id: trackId } }),
-      ),
-    );
-    answers[0]?.resolve(READY_REPORT);
-    await flushPromises();
-    expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
+    it('is never sent when its song has ended live by then, so the song is asked about once', async () => {
+      const harness = connected();
+      const answers = await running(harness);
+      await harness.receive(resyncFrameFactory.build());
 
-    harness.stop();
-    answers[1]?.resolve(READY_REPORT);
-    await flushPromises();
+      await harness.receive(acquisitionCompletedFrameFactory.build({ data: { track_id: LAST } }));
+      await allAnswered(answers);
 
-    expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
-  });
-});
+      expect(harness.script.statusAsked.filter((trackId) => trackId === LAST)).toEqual([LAST]);
+    });
 
-describe('a retry that waits while events are lost', () => {
-  const FAILED = [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()];
+    it('is never sent when its song failed and runs again since the retry', async () => {
+      const harness = connected([{ kind: 'started' }]);
+      const answers = await running(harness);
+      await harness.receive(resyncFrameFactory.build());
 
-  it('is asked about once the server has accepted it, so the end of its run is not missed', async () => {
-    const reply = deferred<RetryOutcome>();
-    const { service, script, receive } = connected([reply.promise]);
-    await receive(...FAILED);
-    script.statusAsked.length = 0;
-    script.reports.push(READY_REPORT);
+      await harness.receive(
+        acquisitionFailedFrameFactory.build({ data: { track_id: LAST, reason: 'storage_failed' } }),
+      );
+      await harness.service.retry(LAST);
+      await allAnswered(answers);
 
-    const sent = service.retry('track-1');
-    await receive(resyncFrameFactory.build());
-    expect(script.statusAsked).toEqual([]);
-    reply.resolve({ kind: 'started' });
-    await sent;
-    await flushPromises();
+      expect(phases(harness.service)[LAST]).toBe('finding');
+      expect(harness.script.statusAsked.filter((trackId) => trackId === LAST)).toEqual([LAST]);
+    });
 
-    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
-  });
+    it('is never sent when the stream is back by then and the server sends the rest', async () => {
+      const harness = connected([], LIVE);
+      const answers = await running(harness);
+      harness.wire.streams.at(-1)?.fail(new Error('network down'));
+      await flushPromises();
+      await pass(harness, RECONNECT_MS);
+      await pass(harness, ROUND_MS - RECONNECT_MS);
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
 
-  it('is not asked about when the server refuses it', async () => {
-    const reply = deferred<RetryOutcome>();
-    const harness = connected([reply.promise]);
-    const { service, script, receive } = harness;
-    await receive(...FAILED);
-    script.statusAsked.length = 0;
+      harness.wire.streams.at(-1)?.push(HEARTBEAT);
+      await flushPromises();
+      await allAnswered(answers);
 
-    const sent = service.retry('track-1');
-    await receive(resyncFrameFactory.build());
-    reply.resolve({ kind: 'refused', refusal: 'timeout' });
-    await sent;
-    await pass(harness, ROUND_MS);
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
+    });
 
-    expect(script.statusAsked).toEqual([]);
-  });
-});
+    it('lets the question about a song that has just ended go first', async () => {
+      const harness = connected();
+      const answers = await running(harness);
+      await harness.receive(startOf('track-new'), resyncFrameFactory.build());
+      await harness.receive(
+        acquisitionCompletedFrameFactory.build({ data: { track_id: 'track-new' } }),
+      );
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
 
-describe('a stream that is back after a drop', () => {
-  async function dropped(harness: Connected): Promise<void> {
-    await flushPromises();
-    harness.wire.streams.at(-1)?.end();
-    await flushPromises();
-    await pass(harness, RECONNECT_MS);
-    harness.script.statusAsked.length = 0;
-    harness.refreshes.count = 0;
-  }
+      answers[0]?.resolve(PENDING_REPORT);
+      await flushPromises();
 
-  async function heard(harness: Connected): Promise<void> {
-    harness.wire.streams.at(-1)?.push(HEARTBEAT);
-    await flushPromises();
-    await pass(harness, REFRESH_MS);
-  }
-
-  it('asks about the running songs and reloads the library when it had no event to resume from', async () => {
-    const harness = connected([], LIVE);
-    const { script, refreshes, service, receive } = harness;
-    await receive(acquisitionStartedFrameFactory.build({ id: '' }));
-    await dropped(harness);
-    script.reports.push(READY_REPORT);
-
-    await heard(harness);
-
-    expect(harness.wire.requests.map((request) => request.lastEventId)).toEqual(['', '']);
-    expect(phases(service)).toEqual({ 'track-1': 'finishing' });
-    expect(refreshes.count).toBe(ONE_CALL);
+      expect(harness.script.statusAsked.slice(AT_ONCE)).toEqual(['track-new']);
+    });
   });
 
-  it('asks nothing when it resumes from the last event, as the server sends the rest', async () => {
-    const harness = connected([], LIVE);
-    await harness.receive(acquisitionStartedFrameFactory.build({ id: 'evt-41' }));
-    await dropped(harness);
+  describe('more songs that end at once than may be asked about', () => {
+    const ENDS = 8;
 
-    await heard(harness);
+    it('are asked about in the order they ended, and none any more after sign-out', async () => {
+      const harness = connected();
+      const answers = Array.from({ length: ENDS }, () => deferred<TrackStatusReport>());
+      harness.script.reports.push(...answers.map(({ promise }) => promise));
+      const ids = answers.map((_answer, index) => `track-${String(index)}`);
+      await harness.receive(
+        ...ids.map((trackId) =>
+          acquisitionCompletedFrameFactory.build({ data: { track_id: trackId } }),
+        ),
+      );
+      answers[0]?.resolve(READY_REPORT);
+      await flushPromises();
+      expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
 
-    expect(harness.script.statusAsked).toEqual([]);
-    expect(harness.refreshes.count).toBe(NO_CALLS);
+      harness.stop();
+      answers[1]?.resolve(READY_REPORT);
+      await flushPromises();
+
+      expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
+    });
   });
 
-  it('reloads no library for the very first connection', async () => {
-    const harness = connected();
-    await flushPromises();
+  describe('a retry that waits while events are lost', () => {
+    const FAILED = [acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build()];
 
-    await heard(harness);
+    it('is asked about once the server has accepted it, so the end of its run is not missed', async () => {
+      const reply = deferred<RetryOutcome>();
+      const { service, script, receive } = connected([reply.promise]);
+      await receive(...FAILED);
+      script.statusAsked.length = 0;
+      script.reports.push(READY_REPORT);
 
-    expect(harness.refreshes.count).toBe(NO_CALLS);
+      const sent = service.retry('track-1');
+      await receive(resyncFrameFactory.build());
+      expect(script.statusAsked).toEqual([]);
+      reply.resolve({ kind: 'started' });
+      await sent;
+      await flushPromises();
+
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+    });
+
+    it('is not asked about when the server refuses it', async () => {
+      const reply = deferred<RetryOutcome>();
+      const harness = connected([reply.promise]);
+      const { service, script, receive } = harness;
+      await receive(...FAILED);
+      script.statusAsked.length = 0;
+
+      const sent = service.retry('track-1');
+      await receive(resyncFrameFactory.build());
+      reply.resolve({ kind: 'refused', refusal: 'timeout' });
+      await sent;
+      await pass(harness, ROUND_MS);
+
+      expect(script.statusAsked).toEqual([]);
+    });
+  });
+
+  describe('a stream that is back after a drop', () => {
+    async function dropped(harness: Connected): Promise<void> {
+      await flushPromises();
+      harness.wire.streams.at(-1)?.end();
+      await flushPromises();
+      await pass(harness, RECONNECT_MS);
+      harness.script.statusAsked.length = 0;
+      harness.refreshes.count = 0;
+    }
+
+    async function heard(harness: Connected): Promise<void> {
+      harness.wire.streams.at(-1)?.push(HEARTBEAT);
+      await flushPromises();
+      await pass(harness, REFRESH_MS);
+    }
+
+    it('asks about the running songs and reloads the library when it had no event to resume from', async () => {
+      const harness = connected([], LIVE);
+      const { script, refreshes, service, receive } = harness;
+      await receive(acquisitionStartedFrameFactory.build({ id: '' }));
+      await dropped(harness);
+      script.reports.push(READY_REPORT);
+
+      await heard(harness);
+
+      expect(harness.wire.requests.map((request) => request.lastEventId)).toEqual(['', '']);
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+      expect(refreshes.count).toBe(ONE_CALL);
+    });
+
+    it('asks nothing when it resumes from the last event, as the server sends the rest', async () => {
+      const harness = connected([], LIVE);
+      await harness.receive(acquisitionStartedFrameFactory.build({ id: 'evt-41' }));
+      await dropped(harness);
+
+      await heard(harness);
+
+      expect(harness.script.statusAsked).toEqual([]);
+      expect(harness.refreshes.count).toBe(NO_CALLS);
+    });
+
+    it('reloads no library for the very first connection', async () => {
+      const harness = connected();
+      await flushPromises();
+
+      await heard(harness);
+
+      expect(harness.refreshes.count).toBe(NO_CALLS);
+    });
   });
 });
