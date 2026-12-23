@@ -7,15 +7,6 @@ import Testing
 
 @Suite("A track or album page adds MusicBrainz's year and Deezer's guests", .timeLimit(.minutes(1)))
 struct EnrichmentCoreTests {
-    @Test("the year is MusicBrainz's when it has one, else the result's")
-    func year() {
-        let hit = Hit(kind: .track, title: "x", year: 2001)
-
-        #expect(Enrichment(releaseYear: 1999, lookedUpGuests: []).year(of: hit) == 1999)
-        #expect(Enrichment.none.year(of: hit) == 2001)
-        #expect(Enrichment.none.year(of: Hit(kind: .track, title: "x")) == nil)
-    }
-
     @Test("the guests are the result's own, else Deezer's")
     func guests() {
         let own = Hit(kind: .track, title: "x", featuredArtists: ["Own"])

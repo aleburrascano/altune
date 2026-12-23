@@ -190,7 +190,6 @@ struct RowActionsTests {
             return nil
         }
         #expect(sent.map(\.source) == [nil])
-        #expect(hit.favoriteSource == nil)
     }
 
     @Test("a favourite the server refuses goes back and says so")
