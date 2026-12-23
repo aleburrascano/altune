@@ -1035,6 +1035,20 @@ describe('DownloadsService telemetry', () => {
     expect(script.statusAsked).toContain('track-1');
     expect(phases(service)).toEqual({ 'track-1': 'finishing' });
   });
+
+  it('asks once for a song whose end a status answer told, and reports from that answer', async () => {
+    const { receive, script, recorded } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    await receive(acquisitionStartedFrameFactory.build());
+    script.reports.push(READY_REPORT);
+
+    await receive(resyncFrameFactory.build());
+
+    expect(script.statusAsked).toEqual(['track-1']);
+    expect(recorded.events.find((event) => event.type === 'track_playable')).toMatchObject({
+      payload: { queue_wait_ms: 11, store_ms: 17 },
+    });
+  });
 });
 
 describe('a retry that breaks on a bug', () => {

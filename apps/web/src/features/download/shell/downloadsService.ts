@@ -77,12 +77,12 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     }
   }
 
-  function apply(event: LifecycleEvent, source: StateSource): void {
+  function apply(event: LifecycleEvent, source: StateSource): boolean {
     const changed =
       event.type === 'started' || event.type === 'completed' || event.type === 'failed'
         ? reporter.stateChanged(source)
         : null;
-    if (!store.send(event)) return;
+    if (!store.send(event)) return false;
     if (changed !== null && 'trackId' in event) {
       const row = rowOf(store.getState(), event.trackId);
       const shown = row === undefined ? undefined : shownPhase(row);
@@ -91,8 +91,20 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     if (event.type === 'started' || event.type === 'progressed') {
       if (event.names.title !== null) reporter.barNamed(event.trackId);
     }
+    return true;
+  }
+
+  function applyLive(event: LifecycleEvent): void {
+    if (!apply(event, 'sse')) return;
     if (event.type === 'completed' || event.type === 'failed') {
       void settle(event.trackId, event.type);
+    }
+  }
+
+  function applyChecked(event: LifecycleEvent, report: TrackStatusReport): void {
+    if (!apply(event, 'poll')) return;
+    if (event.type === 'completed' || event.type === 'failed') {
+      reporter.settling(event.trackId).ended(event.type, report);
     }
   }
 
@@ -104,7 +116,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     const signal = signalOf(frame);
     if (!signal.recognised)
       deps.log.warn(`[download] ignored an unknown ${frame.event} frame`, frame.id);
-    if (signal.lifecycle !== null) apply(signal.lifecycle, 'sse');
+    if (signal.lifecycle !== null) applyLive(signal.lifecycle);
     if (signal.libraryChanged && !isAppliedByLibrary(frame, signal)) refreshLibrary();
     if (saysEventsWereLost(frame)) session.checks.eventsLost();
   }
@@ -117,13 +129,16 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
   function settleAs(trackId: string, report: TrackStatusReport): void {
     switch (report.status) {
       case 'ready':
-        apply({ type: 'completed', trackId }, 'poll');
+        applyChecked({ type: 'completed', trackId }, report);
         break;
       case 'failed':
-        apply({ type: 'failed', trackId, reason: errorReasonOf(report.failureReason) }, 'poll');
+        applyChecked(
+          { type: 'failed', trackId, reason: errorReasonOf(report.failureReason) },
+          report,
+        );
         break;
       case 'missing':
-        apply({ type: 'deleted', trackId }, 'poll');
+        applyChecked({ type: 'deleted', trackId }, report);
         break;
       case 'pending':
       case 'unknown':
