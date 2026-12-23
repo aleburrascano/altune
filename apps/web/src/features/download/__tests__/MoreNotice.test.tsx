@@ -5,6 +5,7 @@ import { fakeAcquisition } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
+  acquisitionStartedFrameFactory,
   playlistRenamedFrameFactory,
 } from '@testing/factories';
 import { screen, within } from '@testing-library/react';
@@ -63,6 +64,28 @@ describe('the line that says there are more downloads than the list shows', () =
 
     expect(within(list).getByText('Song 4')).toBeVisible();
     expect(screen.queryByText(ANY_LINE)).not.toBeInTheDocument();
+  });
+
+  it('leaves when every song has a row, though the server lists only some of them', async () => {
+    const { list, receive } = await openedList(true);
+    const last = { track_id: 'track-4', title: 'Song 4', artist: 'Ada Artist' };
+
+    await receive(acquisitionStartedFrameFactory.build({ data: last }));
+
+    expect(within(list).getByText('Song 4')).toBeVisible();
+    expect(screen.queryByText(ANY_LINE)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Downloading 4+ songs' })).toBeInTheDocument();
+  });
+
+  it('speaks of one download when the list shows one', async () => {
+    const acquisition = fakeAcquisition();
+    acquisition.lists.push({ tracks: LATER.slice(-1), hasMore: true });
+    const { receive, user } = setup(acquisition);
+    await receive(playlistRenamedFrameFactory.build());
+
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
+    expect(screen.getByText('Showing 1 download. The rest appear as it finishes.')).toBeVisible();
   });
 
   it('is not there when the list is whole', async () => {

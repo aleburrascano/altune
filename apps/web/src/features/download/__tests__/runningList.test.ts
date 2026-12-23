@@ -217,6 +217,12 @@ describe('the songs that already run when the stream opens', () => {
   describe('when the server runs more songs than it lists', () => {
     const SECOND: ListedTrack = { ...FIRST_LIGHT, trackId: 'track-2' };
     const THIRD: ListedTrack = { ...FIRST_LIGHT, trackId: 'track-3' };
+    const FOURTH: ListedTrack = { ...FIRST_LIGHT, trackId: 'track-4' };
+
+    function progressOf(trackId: string) {
+      const { data } = acquisitionProgressFrameFactory.build();
+      return acquisitionProgressFrameFactory.build({ data: { ...data, track_id: trackId } });
+    }
 
     async function listedInPart() {
       const harness = reloaded(LIVE);
@@ -284,6 +290,110 @@ describe('the songs that already run when the stream opens', () => {
 
       await receive(failureOf('track-1'), failureOf('track-2'));
 
+      expect(service.getState().hasMore).toBe(false);
+    });
+
+    it('knows that nothing is missing when the songs left out already have a row', async () => {
+      const { service, script, receive } = await listedInPart();
+      expect(service.getState().hasUnshown).toBe(true);
+      const requeued = progressOf('track-1');
+      script.lists.push({ tracks: [THIRD, FOURTH], hasMore: true });
+
+      await receive(requeued, failureOf('track-2'));
+
+      expect(phases(service)).toMatchObject({ 'track-1': 'downloading', 'track-4': 'finding' });
+      expect(service.getState()).toMatchObject({ hasMore: true, hasUnshown: false });
+    });
+
+    it('knows that nothing is missing once the last song gets a row by itself', async () => {
+      const { service, receive } = await listedInPart();
+
+      await receive(progressOf('track-3'));
+
+      expect(service.getState()).toMatchObject({ hasMore: true, hasUnshown: false });
+    });
+
+    it.each([
+      ['ends', acquisitionCompletedFrameFactory.build()],
+      ['is deleted', trackDeletedFrameFactory.build()],
+    ])('does not claim again that songs are missing when a shown one %s', async (_what, end) => {
+      const { service, script, receive } = await listedInPart();
+      await receive(progressOf('track-3'));
+      script.lists.push(new Error('the list is down'));
+
+      await receive(end);
+
+      expect(service.getState()).toMatchObject({ hasMore: true, hasUnshown: false });
+    });
+
+    it('takes off the songs that ended while the list was being read', async () => {
+      const answer = deferred<RunningTracks>();
+      const { service, script, receive } = await listedInPart();
+      script.lists.push(answer.promise, new Error('the list is down'));
+      await receive(progressOf('track-3'), failureOf('track-1'), failureOf('track-2'));
+
+      answer.resolve({ tracks: [THIRD], hasMore: true });
+      await flushPromises();
+
+      expect(phases(service)).toMatchObject({ 'track-3': 'downloading' });
+      expect(service.getState()).toMatchObject({ hasMore: true, hasUnshown: false });
+    });
+
+    it('still knows that songs are missing while a finished one keeps its row', async () => {
+      const { service, script, receive } = await listedInPart();
+      script.lists.push({ tracks: [SECOND, THIRD], hasMore: true });
+
+      await receive(acquisitionCompletedFrameFactory.build());
+
+      expect(phases(service)).toMatchObject({ 'track-1': 'finishing' });
+      expect(service.getState().hasUnshown).toBe(true);
+    });
+
+    it('reads again when a song without a row is deleted', async () => {
+      const { service, script, receive } = await listedInPart();
+      script.lists.push([FIRST_LIGHT, SECOND]);
+
+      await receive(trackDeletedFrameFactory.build({ data: { track_id: 'track-3' } }));
+
+      expect(script.listsAsked()).toBe(TWICE);
+      expect(service.getState()).toMatchObject({ hasMore: false, hasUnshown: false });
+    });
+
+    it('keeps a failed replace when the server still lists the song', async () => {
+      const { service, script, receive } = await listedInPart();
+      script.lists.push({ tracks: [FIRST_LIGHT, SECOND], hasMore: true });
+
+      await receive(replaceFailedFrameFactory.build());
+
+      expect(phases(service)).toMatchObject({ 'track-1': 'failed' });
+    });
+
+    it('keeps a failed replace that came during a read when the next read lists the song', async () => {
+      const answer = deferred<RunningTracks>();
+      const { service, script, receive } = await listedInPart();
+      const listed = { tracks: [FIRST_LIGHT, THIRD], hasMore: true };
+      script.lists.push(answer.promise, listed);
+      await receive(failureOf('track-2'), replaceFailedFrameFactory.build());
+
+      answer.resolve(listed);
+      await flushPromises();
+
+      expect(script.listsAsked()).toBe(THRICE);
+      expect(phases(service)).toMatchObject({ 'track-1': 'failed' });
+    });
+
+    it('takes the answer of the new stream, not of a read from before it', async () => {
+      const late = deferred<RunningTracks>();
+      const { service, script, receive, comesBack } = await listedInPart();
+      script.lists.push(late.promise, [SECOND]);
+      await receive(failureOf('track-1'));
+      await comesBack();
+      expect(service.getState().hasMore).toBe(false);
+
+      late.resolve({ tracks: [THIRD], hasMore: true });
+      await flushPromises();
+
+      expect(phases(service)).toEqual({ 'track-1': 'failed', 'track-2': 'finding' });
       expect(service.getState().hasMore).toBe(false);
     });
 
