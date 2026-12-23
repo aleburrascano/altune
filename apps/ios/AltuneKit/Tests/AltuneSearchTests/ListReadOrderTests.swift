@@ -47,18 +47,18 @@ struct ListReadOrderTests {
         await rig.favorites.holdNextList(behind: second)
         let reading = Task { await rows.loadFavorites() }
         try await rig.favorites.log.waitForCalls(1, matching: { $0 == .list })
-        let next = Task { await rows.loadFavorites() }
-        let last = Task { await rows.loadFavorites() }
+        let next = started { await rows.loadFavorites() }
+        let last = started { await rows.loadFavorites() }
+        let sentWhileFirstHeld = await rig.favorites.log.count(matching: { $0 == .list })
 
         await first.open()
         await ended(reading)
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
-        let sentWhileSecondHeld = await rig.favorites.log.count(matching: { $0 == .list })
         await second.open()
         await ended(next)
         await ended(last)
 
-        #expect(sentWhileSecondHeld == 2)
+        #expect(sentWhileFirstHeld == 1)
         #expect(await rig.favorites.log.count(matching: { $0 == .list }) == 2)
     }
 
@@ -84,25 +84,6 @@ struct ListReadOrderTests {
         model.stopPolling()
 
         #expect(await rig.library.log.calls.count == 2)
-    }
-
-    @Test("tracks save all added are not offered again when the album could not be read again")
-    func saveAllGuardsWhenTheReadFails() async throws {
-        let album = Fixture.album("a1")
-        let tracks = [Fixture.track("t1"), Fixture.track("t2")]
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
-        let model = rig.feature.makeAlbumDetail(try target(album))
-        await model.load()
-        model.stopPolling()
-        await rig.detail.set(albumTracks: .failure(.refused(.server)))
-
-        await model.saveAll()
-        await model.saveAll()
-        model.stopPolling()
-
-        #expect(await rig.library.log.calls.count == 2)
-        #expect(model.rows.row(for: tracks[0], at: 0).save?.state == .saving)
     }
 
     @Test("a track page's older read that lands last does not undo a newer one")
@@ -195,26 +176,5 @@ struct ListReadOrderTests {
                     .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "x"),
                 ])
         #expect(model.view.rows.map(\.id) == ["match"])
-    }
-
-    @Test("a pending unreleased list left and returned to is followed again")
-    func unreleasedPollsOnReturn() async throws {
-        let artist = Fixture.artist("r1")
-        await rig.search.onSearch { _ in Fixture.page([artist]) }
-        await rig.detail.set(
-            unreleased: .success(UnreleasedList(items: [leak("a")], isPending: true)))
-        let model = rig.feature.makeUnreleasedList(try target(artist))
-        await model.load()
-        try await rig.clock.waitForSleepers(1)
-
-        model.stop()
-        await model.load()
-        try await rig.clock.waitForSleepers(1)
-        await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak("a"), leak("b")])))
-        rig.clock.advance(by: 10)
-        try await eventually { model.view.rows.count == 2 }
-        model.stop()
-
-        #expect(!model.view.isStillFinding)
     }
 }

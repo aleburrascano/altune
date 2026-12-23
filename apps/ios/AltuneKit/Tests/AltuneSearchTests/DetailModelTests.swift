@@ -74,10 +74,10 @@ struct DetailModelTests {
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
         let model = rig.feature.makeTrackDetail(try target(wanted))
         await model.load()
-        #expect(
+        try #require(
             model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
         )
-        #expect(model.relatedView == .loading)
+        try #require(model.relatedView == .loading)
 
         await answer(with: [wanted])
         await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
@@ -184,7 +184,7 @@ struct DetailModelTests {
 extension DetailModelTests {
     @Test("an album page loads its tracks with the album's title and artist")
     func albumTracks() async throws {
-        let album = Fixture.album("a1", ownedCount: 1, trackCount: 10)
+        let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1"), Fixture.track("t2")]
         await answer(with: [album])
         await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
@@ -314,7 +314,7 @@ extension DetailModelTests {
 
     @Test("an artist page loads top tracks and albums from one call")
     func artistContent() async throws {
-        let artist = Fixture.artist("r1", ownedCount: 3)
+        let artist = Fixture.artist("r1")
         let top = [Fixture.track("t1")]
         let albums = [Fixture.album("a1")]
         await answer(with: [artist])

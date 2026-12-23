@@ -117,12 +117,12 @@ struct AlbumSaverTests {
         let tracks = (1...3).map { Fixture.track("t\($0)") }
         let model = try await page(tracks)
         await rig.library.failAdding(titles: ["Song t2"])
-
         await model.saveAll()
-
-        #expect(model.saver.message == "Saved 2, but 1 could not be saved. Try again.")
+        try #require(model.saver.message == "Saved 2, but 1 could not be saved. Try again.")
         await rig.library.failAdding(titles: [])
+
         await model.saveAll()
+
         #expect(model.saver.message == "Saved 3 to your library.")
         #expect(await added().count == 6)
     }
@@ -208,5 +208,26 @@ extension AlbumSaverTests {
         #expect(SaveAllOutcome(asked: 3, added: 2) == SaveAllOutcome(saved: 2, failed: 1))
         #expect(SaveAll.added([2, 0], of: unsaved) == [unsaved[0], unsaved[2]])
         #expect(SaveAll.batch(unsaved, from: album).count == 3)
+    }
+}
+
+extension AlbumSaverTests {
+    @Test("tracks save all added are not offered again when the album could not be read again")
+    func saveAllGuardsWhenTheReadFails() async throws {
+        let album = Fixture.album("a1")
+        let tracks = [Fixture.track("t1"), Fixture.track("t2")]
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        await model.load()
+        model.stopPolling()
+        await rig.detail.set(albumTracks: .failure(.refused(.server)))
+
+        await model.saveAll()
+        await model.saveAll()
+        model.stopPolling()
+
+        #expect(await rig.library.log.calls.count == 2)
+        #expect(model.rows.row(for: tracks[0], at: 0).save?.state == .saving)
     }
 }

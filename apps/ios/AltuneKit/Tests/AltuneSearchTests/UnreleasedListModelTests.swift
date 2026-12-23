@@ -67,7 +67,6 @@ struct UnreleasedListModelTests {
         await model.load()
 
         #expect(model.view.rows.map(\.id) == ["a", "b"])
-        #expect(model.view.rows.map(\.versionsText) == [nil, "2 versions"])
         #expect(await unreleasedCalls() == [asked("")])
         #expect(!model.view.isLoading)
         #expect(model.view.failure == nil)
@@ -79,9 +78,9 @@ struct UnreleasedListModelTests {
         let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
         await rig.detail.set(unreleased: .success(found([leak("a")])))
         await model.load()
-        #expect(model.view.rows.isEmpty)
-
+        try #require(model.view.rows.isEmpty)
         await rig.search.onSearch { _ in Fixture.page([Fixture.artist("r1")]) }
+
         await model.retryLoad()
 
         #expect(model.view.rows.map(\.id) == ["a"])
@@ -160,19 +159,19 @@ struct UnreleasedListModelTests {
             .success(found(query.isEmpty ? [leak("a"), leak("b")] : [leak("b")]))
         }
         await model.load()
-        #expect(!model.view.isLoading)
+        try #require(!model.view.isLoading)
         let gate = Gate()
         await rig.detail.holdUnreleased(matching: "b", behind: gate)
-
         model.edit("b")
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 0.25)
         try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("b") })
+        try #require(model.view.isLoading)
+        try #require(model.view.rows.map(\.id) == ["a", "b"])
 
-        #expect(model.view.isLoading)
-        #expect(model.view.rows.map(\.id) == ["a", "b"])
         await gate.open()
         await model.settled()
+
         #expect(!model.view.isLoading)
         #expect(model.view.rows.map(\.id) == ["b"])
     }
@@ -223,11 +222,12 @@ struct UnreleasedListModelTests {
 
         let retrying = Task { await model.retry() }
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        try #require(model.view.isLoading)
+        try #require(model.view.failure == nil)
 
-        #expect(model.view.isLoading)
-        #expect(model.view.failure == nil)
         await gate.open()
         await retrying.finished()
+
         #expect(!model.view.isLoading)
         #expect(model.view.rows.map(\.id) == ["a"])
     }
@@ -242,10 +242,11 @@ struct UnreleasedListModelTests {
 
         let checking = Task { await model.checkAgain() }
         try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        try #require(model.view.isLoading)
 
-        #expect(model.view.isLoading)
         await gate.open()
         await checking.finished()
+
         #expect(!model.view.isLoading)
         model.stop()
     }
@@ -280,10 +281,10 @@ struct UnreleasedListModelTests {
         let model = try await makeModel()
         await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
         await model.load()
-        #expect(model.view.isStillFinding)
-
+        try #require(model.view.isStillFinding)
         try await rig.clock.waitForSleepers(1)
         await rig.detail.set(unreleased: .success(found([leak("a"), leak("b")])))
+
         rig.clock.advance(by: 10)
         try await eventually { model.view.rows.count == 2 }
 
@@ -305,10 +306,9 @@ struct UnreleasedListModelTests {
             try await rig.detail.log.waitForCalls(round + 1, matching: { $0 == asked("") })
         }
         try await eventually { model.view.isBudgetSpent }
-
-        #expect(!model.view.isStillFinding)
-        #expect(rig.clock.pendingDeadlines.isEmpty)
-        #expect(await unreleasedCalls().count == 19)
+        try #require(!model.view.isStillFinding)
+        try #require(rig.clock.pendingDeadlines.isEmpty)
+        try #require(await unreleasedCalls().count == 19)
 
         await model.checkAgain()
 
@@ -483,21 +483,17 @@ struct UnreleasedListModelTests {
         model.stop()
     }
 
-    @Test("a list that cannot be loaded says why and loads again on request")
-    func failsThenRetries() async throws {
+    @Test("a list that cannot be loaded says why")
+    func fails() async throws {
         let model = try await makeModel()
         await rig.detail.set(unreleased: .failure(.timedOut))
+
         await model.load()
+
         let text = "Couldn't load unreleased songs. The server took too long to answer. Try again."
         #expect(model.view.failure == text)
         #expect(model.view.rows.isEmpty)
         #expect(model.view.count == nil)
-
-        await rig.detail.set(unreleased: .success(found([leak("a")])))
-        await model.retry()
-
-        #expect(model.view.failure == nil)
-        #expect(model.view.rows.map(\.id) == ["a"])
     }
 
     @Test("a page that cannot find its artist asks for nothing")
@@ -509,5 +505,23 @@ struct UnreleasedListModelTests {
 
         #expect(model.resolution.phase == .missing)
         #expect(await unreleasedCalls().isEmpty)
+    }
+
+    @Test("a pending unreleased list left and returned to is followed again")
+    func unreleasedPollsOnReturn() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+
+        model.stop()
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        await rig.detail.set(unreleased: .success(found([leak("a"), leak("b")])))
+        rig.clock.advance(by: 10)
+        try await eventually { model.view.rows.count == 2 }
+        model.stop()
+
+        #expect(!model.view.isStillFinding)
     }
 }

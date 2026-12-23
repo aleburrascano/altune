@@ -59,11 +59,12 @@ struct ScreenFixturesTests {
 
         await model.load()
 
-        #expect(model.view.rows.map(\.title) == [ScreenFixtures.unreleasedTitle, "Studio Sketch"])
-        #expect(model.view.rows.first?.versionsText == "3 versions")
-        #expect(model.view.rows.last?.versionsText == nil)
-
+        try #require(
+            model.view.rows.map(\.title) == [ScreenFixtures.unreleasedTitle, "Studio Sketch"])
+        try #require(model.view.rows.first?.versionsText == "3 versions")
+        try #require(model.view.rows.last?.versionsText == nil)
         let sleeping = clock.pendingDeadlines.count
+
         model.edit("studio")
         try await clock.waitForSleepers(sleeping + 1)
         clock.advance(by: 0.25)

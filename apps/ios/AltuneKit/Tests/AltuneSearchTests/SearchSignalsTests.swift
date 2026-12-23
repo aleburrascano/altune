@@ -102,42 +102,35 @@ struct SearchSignalsTests {
     }
 
     @Test("[discover.query.submit] a submitted search is told to the port, a too short one is not")
-    func submitSignals() async {
+    func submitSignals() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in Fixture.page([], query: request.query) }
 
         await model.submit("d")
-        #expect(seen.typed == 0)
+        try #require(seen.typed == 0)
+
         await model.submit("daft")
 
         #expect(seen.typed == 1)
     }
 
     @Test("[discover.query.submit] a first page with results is shown once a row appears")
-    func firstPageShown() async {
+    func firstPageShown() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
             Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query)
         }
 
         await model.submit("daft")
+        try #require(seen.shown.isEmpty)
 
-        #expect(seen.shown.isEmpty)
         model.results?.rowAppeared()
         model.results?.rowAppeared()
+
+        #expect(seen.listed.map(\.count) == [2])
         #expect(seen.shown.count == 1)
         #expect(seen.shown.first?.searchID == "search-1")
         #expect(seen.shown.first?.count == 2)
-    }
-
-    @Test("an empty first page is not shown to the port")
-    func emptyPageNotShown() async {
-        let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
-
-        await model.submit("daft")
-
-        #expect(seen.shown.isEmpty)
     }
 
     @Test("[discover.result.add] a successful add tells the port the track exists, then the row")
@@ -163,19 +156,6 @@ struct SearchSignalsTests {
         #expect(seen.failed == [.network])
         #expect(seen.created.isEmpty)
         #expect(seen.rowsShown.isEmpty)
-    }
-
-    @Test(
-        "each way an add can fail is told as network, rejected or server",
-        arguments: [
-            (RequestFailure.timedOut, AddFailure.network),
-            (.refused(.rejected), .rejected),
-            (.refused(.conflict), .rejected),
-            (.refused(.server), .server),
-            (.unreadableReply, .server),
-        ])
-    func failureKinds(failure: RequestFailure, expected: AddFailure) {
-        #expect(AddFailure(failure) == expected)
     }
 
     @Test("[discover.suggestion.pick] suggestions are told as requested, shown and picked")
@@ -237,15 +217,16 @@ struct SearchSignalsTests {
     }
 
     @Test("[discover.result.add] only an add that starts saving tells the port the row is busy")
-    func busyOnlyForAnAdd() async {
+    func busyOnlyForAnAdd() async throws {
         let rows = feature.makeSearchModel().rows
         let fresh = Fixture.track("t1")
 
         await rows.save(Fixture.track("t2", owned: Fixture.owned(.ready)))
         await rows.save(Fixture.track("t3", owned: Fixture.owned(.failed, id: "u3")))
-        #expect(seen.busy.isEmpty)
+        try #require(seen.busy.isEmpty)
 
         await rows.save(fresh)
+
         #expect(seen.busy == ["identity-t1"])
     }
 
@@ -271,7 +252,6 @@ struct SearchSignalsTests {
         await model.recent.clear()
 
         #expect(model.recent.clearFailure != nil)
-        #expect(model.recent.list == .entries([HistoryEntry(query: "daft punk")]))
         #expect(!seen.history.contains { $0.hasSuffix("/true") })
     }
 

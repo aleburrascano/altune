@@ -8,7 +8,7 @@ struct RowFailureTests {
     let rig = Rig()
 
     @Test("a save that works again clears its own failure and leaves another row's")
-    func eachRowKeepsItsOwnFailure() async {
+    func eachRowKeepsItsOwnFailure() async throws {
         let rows = rig.rowActions()
         let saved = Fixture.track("t1")
         let favourited = Fixture.track("t2")
@@ -16,7 +16,7 @@ struct RowFailureTests {
         await rows.toggleFavorite(favourited)
         await rig.library.failAdding(titles: ["Song t1"])
         await rows.save(saved)
-        #expect(
+        try #require(
             rows.row(for: saved, at: 0).error
                 == "Couldn't save. The server had a problem. Try again.")
 

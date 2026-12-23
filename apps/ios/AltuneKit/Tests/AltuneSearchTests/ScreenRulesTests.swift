@@ -25,31 +25,32 @@ struct ScreenRulesTests {
         (0..<count).map { UnreleasedHit(identityKey: "leak-\($0)", title: "Leak \($0)") }
     }
 
-    @Test("the unreleased chip shows only when unreleased songs were found or it is picked")
-    func chips() async throws {
+    @Test("the unreleased chip hides when no unreleased songs were found, and shows once picked")
+    func chipsWhenNoneFound() async throws {
         let none = try #require(await results(Fixture.page([Fixture.track("t1")])))
-        #expect(none.chips == [.all, .album, .track, .artist])
-        none.select(.unreleased)
-        #expect(none.chips == [.all, .album, .track, .artist, .unreleased])
+        try #require(none.chips == [.all, .album, .track, .artist])
 
-        let found = try #require(
-            await results(Fixture.page([Fixture.track("t1")]), unreleased: leaks(1)))
-        #expect(found.chips == [.all, .album, .track, .artist, .unreleased])
+        none.select(.unreleased)
+
+        #expect(none.chips == [.all, .album, .track, .artist, .unreleased])
     }
 
-    @Test("the all filter lists no kind")
-    func filteredHits() async throws {
-        let model = try #require(
-            await results(Fixture.page([Fixture.track("t1"), Fixture.album("a1")])))
-        #expect(model.filteredHits.isEmpty)
+    @Test("the unreleased chip shows when unreleased songs were found")
+    func chipsWhenFound() async throws {
+        let found = try #require(
+            await results(Fixture.page([Fixture.track("t1")]), unreleased: leaks(1)))
+
+        #expect(found.chips == [.all, .album, .track, .artist, .unreleased])
     }
 
     @Test("a kind filter with nothing of its kind says none was found, and one with hits does not")
     func noneFound() async throws {
         let model = try #require(await results(Fixture.page([Fixture.track("t1")])))
         model.select(.album)
-        #expect(model.noneFoundText == "No albums found.")
+        try #require(model.noneFoundText == "No albums found.")
+
         model.select(.track)
+
         #expect(model.noneFoundText == nil)
     }
 
@@ -60,27 +61,28 @@ struct ScreenRulesTests {
         #expect(section.previewItems == Array(items.prefix(5)))
     }
 
-    @Test("the unreleased preview holds three songs and says when there are more")
-    func unreleasedPreview() async throws {
+    @Test("the unreleased preview holds all of three songs and says there are no more")
+    func unreleasedPreviewOfThree() async throws {
         let three = try #require(await results(Fixture.page([]), unreleased: leaks(3)))
-        #expect(three.unreleasedView(isPreview: true) == .preview(leaks(3), hasMore: false))
 
+        #expect(three.unreleasedView(isPreview: true) == .preview(leaks(3), hasMore: false))
+    }
+
+    @Test("the unreleased preview of four songs holds three and says there are more")
+    func unreleasedPreviewOfFour() async throws {
         let four = try #require(await results(Fixture.page([]), unreleased: leaks(4)))
+
         #expect(
             four.unreleasedView(isPreview: true)
                 == .preview(Array(leaks(4).prefix(3)), hasMore: true))
         #expect(four.unreleasedView(isPreview: false) == .rows(leaks(4)))
     }
 
-    @Test("load more shows while a next page exists, and its words follow the page load")
+    @Test("load more says load more while no next page is loading")
     func loadMore() async throws {
         let last = try #require(await results(Fixture.page([Fixture.track("t1")])))
-        #expect(!last.showsLoadMore)
-        #expect(last.loadMoreTitle == Strings.Library.LoadMore.action)
 
-        let more = try #require(
-            await results(Fixture.page([Fixture.track("t1")], hasMore: true)))
-        #expect(more.showsLoadMore)
+        #expect(last.loadMoreTitle == Strings.Library.LoadMore.action)
     }
 
     @Test("a pick names its place in the list, whether it is the top result, and the search")

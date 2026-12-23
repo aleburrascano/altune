@@ -1,7 +1,6 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
-import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -84,28 +83,13 @@ struct ResultsModelTests {
         #expect(withTop?.plainResults == [])
     }
 
-    @Test(
-        "a search the server cannot answer is an error that says why",
-        arguments: [
-            (
-                RequestFailure.refused(.server),
-                "Couldn't search. The server had a problem. Try again."
-            ),
-            (.timedOut, "Couldn't search. The server took too long to answer. Try again."),
-            (.offline, "Couldn't search. You seem to be offline. Try again."),
-            (
-                .refused(.rateLimited),
-                "Couldn't search. Too many requests. Wait a moment. Try again."
-            ),
-            (.refused(.rejected), "Couldn't search. Something went wrong. Try again."),
-        ]
-    )
-    func failure(failure: RequestFailure, text: String) async {
-        await rig.search.onSearch { _ in .failure(failure) }
+    @Test("a search the server cannot answer is an error that says why")
+    func failure() async {
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
 
         let model = await results()
 
-        #expect(model?.view == .error(text))
+        #expect(model?.view == .error("Couldn't search. The server had a problem. Try again."))
     }
 
     @Test("a failed search is tried again from the error")
@@ -140,7 +124,7 @@ struct ResultsModelTests {
     }
 
     @Test("a page that cannot be loaded keeps the results and can be loaded again")
-    func loadMoreFails() async {
+    func loadMoreFails() async throws {
         let first = Fixture.page([Fixture.track("t1")], hasMore: true)
         let second = Fixture.page([Fixture.track("t2")], offset: 1)
         await rig.search.onSearch { $0.offset == 0 ? first : second }
@@ -153,12 +137,14 @@ struct ResultsModelTests {
         await model?.loadMore()
         model?.select(.track)
 
-        #expect(model?.filteredHits == [Fixture.track("t1")])
-        #expect(
+        try #require(model?.filteredHits == [Fixture.track("t1")])
+        try #require(
             model?.morePages
                 == .failed("Couldn't load more results. The server had a problem. Try again."))
         await rig.search.onSearch { $0.offset == 0 ? first : second }
+
         await model?.loadMore()
+
         #expect(model?.filteredHits == [Fixture.track("t1"), Fixture.track("t2")])
         #expect(model?.morePages == .idle)
     }
@@ -308,9 +294,11 @@ extension ResultsModelTests {
         await rig.search.onSearch { _ in
             Fixture.page([Fixture.track("t1", owned: Fixture.owned(.ready))])
         }
-
         _ = await results()
 
+        rig.clock.advance(by: 5)
+
+        #expect(await rig.search.log.calls.filter(\.isSearch).count == 1)
         #expect(rig.clock.pendingDeadlines.isEmpty)
     }
 

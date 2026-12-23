@@ -1,7 +1,6 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
-import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -189,7 +188,7 @@ struct FavoritesTests {
     }
 
     @Test("a removal failure leaves once its entry leaves the list another way")
-    func removalFailureLeavesWithItsEntry() async {
+    func removalFailureLeavesWithItsEntry() async throws {
         let entry = FakeFavoritesServer.entry(
             FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         await rig.favorites.holding([entry])
@@ -197,14 +196,12 @@ struct FavoritesTests {
         await model.load()
         await rig.favorites.failChanges(with: .refused(.server))
         await model.remove(entry)
-        #expect(model.removeFailure != nil)
-
+        try #require(model.removeFailure != nil)
         await rig.favorites.failChanges(with: nil)
         await rig.favorites.holding([])
         await model.refresh()
-
-        #expect(model.state.value?.isEmpty == true)
-        #expect(model.removeFailure == nil)
+        try #require(model.state.value?.isEmpty == true)
+        try #require(model.removeFailure == nil)
 
         await rig.favorites.holding([entry])
         await model.refresh()
@@ -254,7 +251,7 @@ struct FavoritesTests {
     }
 
     @Test("a removal tells Discover's favourites to look again, and a refused one does not")
-    func removalNotifies() async {
+    func removalNotifies() async throws {
         let entry = FakeFavoritesServer.entry(
             FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         await rig.favorites.holding([entry])
@@ -265,7 +262,7 @@ struct FavoritesTests {
 
         await rig.favorites.failChanges(with: .refused(.server))
         await model.remove(entry)
-        #expect(await told.value == 0)
+        try #require(await told.value == 0)
 
         await rig.favorites.failChanges(with: nil)
         await model.remove(entry)
@@ -316,7 +313,7 @@ extension FavoritesTests {
     @Test(
         "a failed pull on a shown list keeps the list and says the refresh failed, and a good one clears it"
     )
-    func failedPullShown() async {
+    func failedPullShown() async throws {
         await rig.favorites.holding([Self.entry("Song", .track)])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
@@ -324,10 +321,10 @@ extension FavoritesTests {
 
         await model.refresh()
 
-        #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Song"])
-        #expect(
+        try #require(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Song"])
+        try #require(
             model.refreshFailure
-                == Strings.Search.Refresh.failed(reason: RequestFailure.offline.reason))
+                == "Couldn't refresh. You seem to be offline. Pull down to try again.")
         await rig.favorites.failList(with: nil)
         await model.refresh()
         #expect(model.refreshFailure == nil)
@@ -336,7 +333,7 @@ extension FavoritesTests {
     @Test(
         "a heart tap keeps a shown list failure until a read works, and shows it when its own read fails"
     )
-    func heartTapKeepsListFailure() async {
+    func heartTapKeepsListFailure() async throws {
         await rig.favorites.holding([Self.entry("Song", .track)])
         let feature = rig.feature
         let favourites = feature.makeFavoritesModel()
@@ -348,8 +345,8 @@ extension FavoritesTests {
 
         await rows.toggleFavorite(Fixture.track("t2"))
 
-        #expect(shown != nil)
-        #expect(rows.listFailure == shown)
+        try #require(shown != nil)
+        try #require(rows.listFailure == shown)
         await rig.favorites.failList(with: nil)
         await rows.toggleFavorite(Fixture.track("t2"))
         #expect(rows.listFailure == nil)
@@ -368,20 +365,20 @@ extension FavoritesTests {
         #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["Other"])
         #expect(
             model.refreshFailure
-                == Strings.Search.Refresh.failed(reason: RequestFailure.offline.reason))
+                == "Couldn't refresh. You seem to be offline. Pull down to try again.")
     }
 
     @Test("a favourites list that failed says why, and a cancelled one says nothing")
     func favouritesLoadMessage() {
         #expect(
             FailureMessage.favoritesLoad(.offline)
-                == Strings.Favorites.Load.failed(reason: RequestFailure.offline.reason))
+                == "Couldn't load your favourites. You seem to be offline. Try again.")
         #expect(FailureMessage.favoritesLoad(.cancelled) == nil)
         #expect(FailureMessage.favoritesLoad(nil) == nil)
         #expect(FailureMessage.favoritesLoad(after: .cancelled, shown: "shown") == "shown")
         #expect(FailureMessage.favoritesLoad(after: nil, shown: "shown") == nil)
         #expect(
             FailureMessage.favoritesLoad(after: .offline, shown: "shown")
-                == FailureMessage.favoritesLoad(.offline))
+                == "Couldn't load your favourites. You seem to be offline. Try again.")
     }
 }

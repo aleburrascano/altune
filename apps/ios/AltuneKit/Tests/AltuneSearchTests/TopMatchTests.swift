@@ -62,7 +62,6 @@ struct TopMatchTests {
         try await eventually { !model.isSearching }
 
         #expect(model.match == nil)
-        #expect(!model.isSearching)
         #expect(model.missing == nil)
         #expect(model.failure == nil)
     }
@@ -106,11 +105,11 @@ struct TopMatchTests {
         try await eventually { model.failure != nil }
         let offline = Strings.Search.TopMatch.failed(
             name: "Ann", reason: Strings.Error.Kind.Offline.body)
-        #expect(model.failure == offline)
-        #expect(model.match == nil)
-
+        try #require(model.failure == offline)
+        try #require(model.match == nil)
         let hit = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
+
         model.explore("Ann")
         try await eventually { model.match != nil }
 

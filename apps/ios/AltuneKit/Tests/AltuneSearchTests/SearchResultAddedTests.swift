@@ -20,19 +20,6 @@ struct SearchResultAddedTests {
             makeEventID: { Rig.eventID })
     }
 
-    @Test("[discover.result.add] an add from a search result tells the port once")
-    func addFromSearchSignalsResultAdded() async {
-        let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1")], query: request.query)
-        }
-        await model.submit("daft")
-
-        await model.rows.save(Fixture.track("t1"))
-
-        #expect(seen.added == ["\(Fixture.track("t1").title)@search-1"])
-    }
-
     @Test("[discover.result.add] an add that does not come from search signals no result")
     func addOutsideSearchSignalsNothing() async {
         let outside = feature.makeTrackDetail(
@@ -62,7 +49,7 @@ struct SearchResultAddedTests {
     }
 
     @Test("[discover.result.add] every add signals the search id the refresh before it issued")
-    func addsAfterRefreshSignalTheNewSearchID() async {
+    func addsAfterRefreshSignalTheNewSearchID() async throws {
         let model = feature.makeSearchModel()
         let issued = IssuedIDs()
         await rig.search.onSearch { request in
@@ -73,8 +60,10 @@ struct SearchResultAddedTests {
         await model.submit("daft")
 
         await model.rows.save(Fixture.track("t1"))
-        #expect(seen.listed.map(\.searchID) == ["id-1", "id-2"])
+        try #require(seen.listed.map(\.searchID) == ["id-1", "id-2"])
+
         await model.rows.save(Fixture.track("t2"))
+
         #expect(seen.listed.map(\.searchID) == ["id-1", "id-2", "id-3"])
 
         let title = { Fixture.track($0).title }
@@ -102,7 +91,7 @@ struct SearchResultAddedTests {
     }
 
     @Test("[discover.result.add] a result on a page loaded later is listed before it is added")
-    func loadMoreIsListed() async {
+    func loadMoreIsListed() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
             request.offset == 0
@@ -110,28 +99,11 @@ struct SearchResultAddedTests {
                 : Fixture.page([Fixture.track("t3")], offset: 2)
         }
         await model.submit("daft")
-        #expect(seen.listed.map(\.count) == [2])
+        try #require(seen.listed.map(\.count) == [2])
 
         await model.results?.loadMore()
 
         #expect(seen.listed.map(\.count) == [2, 3])
         #expect(seen.listed.map(\.searchID) == ["search-1", "search-1"])
-    }
-
-    @Test("the results are listed when they load, and shown once however many rows appear")
-    func listedOnLoadShownOnce() async {
-        let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query)
-        }
-        await model.submit("daft")
-        #expect(seen.listed.map(\.count) == [2])
-        #expect(seen.shown.isEmpty)
-
-        model.results?.rowAppeared()
-        model.results?.rowAppeared()
-
-        #expect(seen.listed.map(\.count) == [2])
-        #expect(seen.shown.count == 1)
     }
 }

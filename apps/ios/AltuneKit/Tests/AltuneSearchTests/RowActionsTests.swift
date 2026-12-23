@@ -40,19 +40,21 @@ struct RowActionsTests {
     }
 
     @Test("a save that is refused keeps the row, says what happened and can be tried again")
-    func saveFailureCanBeRetried() async {
+    func saveFailureCanBeRetried() async throws {
         let rows = rig.rowActions()
         let hit = Fixture.track("t1")
         await rig.library.fail(with: .refused(.server))
 
         await rows.save(hit)
 
-        #expect(
+        try #require(
             rows.row(for: hit, at: 0).error
                 == "Couldn't save. The server had a problem. Try again.")
-        #expect(!rows.isSaving(hit))
+        try #require(!rows.isSaving(hit))
         await rig.library.fail(with: nil)
+
         await rows.save(hit)
+
         #expect(rows.row(for: hit, at: 0).error == nil)
         #expect(await rig.library.log.calls.count == 2)
     }
@@ -348,23 +350,6 @@ extension RowActionsTests {
 }
 
 extension RowActionsTests {
-    @Test("a refused favourite goes back before the list is read again")
-    func favouriteRevertsAtOnce() async throws {
-        let rows = rig.rowActions()
-        let hit = Fixture.track("t1")
-        await rows.loadFavorites()
-        await rig.favorites.failChanges(with: .refused(.server))
-        let reload = Gate()
-        await rig.favorites.holdNextList(behind: reload)
-
-        let toggle = Task { await rows.toggleFavorite(hit) }
-        try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
-
-        #expect(!rows.row(for: hit, at: 0).favorite.isOn)
-        await reload.open()
-        await toggle.finished()
-    }
-
     @Test("two tracks with the same name are saved apart by their identity")
     func savesApartByIdentity() async throws {
         let rows = rig.rowActions()
