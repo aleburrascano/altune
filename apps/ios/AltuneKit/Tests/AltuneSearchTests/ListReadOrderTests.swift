@@ -93,7 +93,9 @@ struct ListReadOrderTests {
         await rig.search.onSearch { _ in Fixture.page([track]) }
         let created = Done()
         let feature = rig.feature(
-            signals: SearchSignals(trackCreated: { _, _ in created.isSet = true }))
+            signals: SearchSignals {
+                $0.trackCreated = { _, _ in created.isSet = true }
+            })
         let model = feature.makeTrackDetail(try target(track))
         await model.load()
         model.stopPolling()

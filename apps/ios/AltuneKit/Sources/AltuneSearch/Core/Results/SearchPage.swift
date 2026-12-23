@@ -2,38 +2,19 @@ import AltuneStrings
 
 public struct SearchPage: Equatable, Sendable {
     let query: String
-    let offset: Int
-    let hasMore: Bool
-    let isPartial: Bool
-    public let searchID: SearchID?
-    let correctedQuery: String?
-    let originalQuery: String?
-    public let topResult: Hit?
-    public let sections: [HitSection]
-    public let results: [Hit]
+    package var offset: Int = 0
+    package var hasMore: Bool = false
+    package var isPartial: Bool = false
+    public package(set) var searchID: SearchID?
+    package var correctedQuery: String?
+    package var originalQuery: String?
+    public package(set) var topResult: Hit?
+    public package(set) var sections: [HitSection] = []
+    public package(set) var results: [Hit] = []
 
-    package init(
-        query: String,
-        offset: Int = 0,
-        hasMore: Bool = false,
-        isPartial: Bool = false,
-        searchID: SearchID? = nil,
-        correctedQuery: String? = nil,
-        originalQuery: String? = nil,
-        topResult: Hit? = nil,
-        sections: [HitSection] = [],
-        results: [Hit] = []
-    ) {
+    package init(query: String, _ fill: (inout Self) -> Void = { _ in }) {
         self.query = query
-        self.offset = offset
-        self.hasMore = hasMore
-        self.isPartial = isPartial
-        self.searchID = searchID
-        self.correctedQuery = correctedQuery
-        self.originalQuery = originalQuery
-        self.topResult = topResult
-        self.sections = sections
-        self.results = results
+        fill(&self)
     }
 }
 

@@ -52,7 +52,8 @@ struct SaveStateTests {
         #expect(!Fixture.track("t1").canPlay)
         #expect(!Fixture.album("a1").canPlay)
         let preview = URL(string: "https://p.test/a.mp3")
-        #expect(!Hit(kind: .album, title: "a", previewURL: preview).canPlay)
+        #expect(
+            !Hit(kind: .album, title: "a") { $0.previewURL = preview }.canPlay)
     }
 
     @Test(
@@ -75,7 +76,7 @@ struct SaveStateTests {
 
     @Test("a hit with no owned count gets no library note, whatever its name")
     func ownershipNeverFromNames() {
-        let same = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk")
+        let same = Hit(kind: .album, title: "Discovery") { $0.subtitle = "Daft Punk" }
 
         #expect(same.libraryCountText == nil)
         #expect(same.saveState == .add)

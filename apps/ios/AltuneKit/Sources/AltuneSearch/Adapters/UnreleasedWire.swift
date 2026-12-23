@@ -12,22 +12,20 @@ extension WireMapping {
     static func unreleased(
         _ wire: some UnreleasedWire, artistName: String?
     ) -> UnreleasedHit {
-        UnreleasedHit(
-            identityKey: IdentityKey(wire.identityKey),
-            title: wire.title,
-            artistName: artistName,
-            coverURL: webURL(wire.coverUrl),
-            releaseDate: nonEmpty(wire.releaseDate),
-            quality: nonEmpty(wire.quality),
-            versions: (wire.versions ?? []).map(version),
-            openURL: webURL(wire.openUrl),
-            openHost: wire.openHost,
-            offStreaming: wire.offStreaming,
-            geniusURL: webURL(wire.geniusUrl),
-            bestVersionTitle: nonEmpty(wire.bestVersionTitle),
-            audioLinks: audioLinks(wire.audioLinks),
-            ownership: ownership(wire.extras)
-        )
+        UnreleasedHit(identityKey: IdentityKey(wire.identityKey), title: wire.title) {
+            $0.artistName = artistName
+            $0.coverURL = webURL(wire.coverUrl)
+            $0.releaseDate = nonEmpty(wire.releaseDate)
+            $0.quality = nonEmpty(wire.quality)
+            $0.versions = (wire.versions ?? []).map(version)
+            $0.openURL = webURL(wire.openUrl)
+            $0.openHost = wire.openHost
+            $0.offStreaming = wire.offStreaming
+            $0.geniusURL = webURL(wire.geniusUrl)
+            $0.bestVersionTitle = nonEmpty(wire.bestVersionTitle)
+            $0.audioLinks = audioLinks(wire.audioLinks)
+            $0.ownership = ownership(wire.extras)
+        }
     }
 
     static func version(_ wire: Wire.UnreleasedVersionDTO) -> UnreleasedVersion {

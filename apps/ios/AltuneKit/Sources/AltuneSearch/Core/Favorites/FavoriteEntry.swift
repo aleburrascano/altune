@@ -59,6 +59,16 @@ package struct FavoriteAdds: Equatable, Sendable {
     }
 }
 
+package struct FavoriteHearts: Equatable, Sendable {
+    let keys: Set<FavoriteKey>?
+    let adds: FavoriteAdds
+
+    package init(keys: Set<FavoriteKey>?, adds: FavoriteAdds) {
+        self.keys = keys
+        self.adds = adds
+    }
+}
+
 extension FavoriteAddOutcome {
     fileprivate var keepsEntry: Bool {
         switch self {
@@ -72,37 +82,27 @@ extension FavoriteAddOutcome {
 
 extension FavoritesView {
     package static func state(
-        _ asked: Load<FavoriteList>,
-        newest: FavoriteList?,
-        keys: Set<FavoriteKey>?,
-        adds: FavoriteAdds
+        _ asked: Load<FavoriteList>, newest: FavoriteList?, hearts: FavoriteHearts
     ) -> Load<FavoritesView> {
-        asked.map { own in FavoritesView(list: (newest ?? own).shown(keys: keys, adds: adds)) }
+        asked.map { own in
+            FavoritesView(list: (newest ?? own).shown(keys: hearts.keys, adds: hearts.adds))
+        }
     }
 }
 
 public struct FavoriteRef: Equatable, Sendable {
     package let kind: HitKind
     public let title: String
-    public let subtitle: String?
-    public let imageURL: URL?
-    package let source: HitSource?
-    public let section: FavoriteSection?
+    public package(set) var subtitle: String?
+    public package(set) var imageURL: URL?
+    package var source: HitSource?
+    public package(set) var section: FavoriteSection?
 
-    package init(
-        kind: HitKind,
-        title: String,
-        subtitle: String?,
-        imageURL: URL?,
-        source: HitSource? = nil,
-        section: FavoriteSection? = nil
-    ) {
+    package init(kind: HitKind, title: String, _ fill: (inout Self) -> Void = { _ in }) {
         self.kind = kind
         self.title = title
-        self.subtitle = subtitle
-        self.imageURL = imageURL
-        self.source = source
-        self.section = section ?? FavoriteSection(kind)
+        fill(&self)
+        section = section ?? FavoriteSection(kind)
     }
 }
 

@@ -31,14 +31,13 @@ struct FavoriteWireTests {
                     entries: [
                         FavoriteEntry(
                             key: "fav-1",
-                            ref: FavoriteRef(
-                                kind: .track, title: "Song", subtitle: "Daft Punk", imageURL: nil,
-                                section: .track)),
+                            ref: FavoriteRef(kind: .track, title: "Song") {
+                                $0.subtitle = "Daft Punk"
+                                $0.section = .track
+                            }),
                         FavoriteEntry(
                             key: "fav-2",
-                            ref: FavoriteRef(
-                                kind: .other, title: "Show", subtitle: nil, imageURL: nil,
-                                section: nil)),
+                            ref: FavoriteRef(kind: .other, title: "Show")),
                     ], total: 3))
     }
 
@@ -63,18 +62,17 @@ struct FavoriteWireTests {
                     entries: [
                         FavoriteEntry(
                             key: "k1",
-                            ref: FavoriteRef(
-                                kind: .album, title: "A", subtitle: nil, imageURL: nil,
-                                source: HitSource(provider: "deezer", externalID: "42"))),
+                            ref: FavoriteRef(kind: .album, title: "A") {
+                                $0.source = HitSource(provider: "deezer", externalID: "42")
+                            }),
                         FavoriteEntry(
                             key: "k2",
-                            ref: FavoriteRef(
-                                kind: .playlist, title: "P", subtitle: nil, imageURL: nil,
-                                section: .playlist)),
+                            ref: FavoriteRef(kind: .playlist, title: "P") {
+                                $0.section = .playlist
+                            }),
                         FavoriteEntry(
                             key: "k3",
-                            ref: FavoriteRef(
-                                kind: .track, title: "T", subtitle: nil, imageURL: nil)),
+                            ref: FavoriteRef(kind: .track, title: "T")),
                     ], total: 3))
     }
 
@@ -96,13 +94,12 @@ struct FavoriteWireTests {
                     entries: [
                         FavoriteEntry(
                             key: "k1",
-                            ref: FavoriteRef(
-                                kind: .album, title: "A", subtitle: nil, imageURL: nil)),
+                            ref: FavoriteRef(kind: .album, title: "A")),
                         FavoriteEntry(
                             key: "k2",
-                            ref: FavoriteRef(
-                                kind: .album, title: "B", subtitle: nil, imageURL: nil,
-                                source: HitSource(provider: "deezer", externalID: "42"))),
+                            ref: FavoriteRef(kind: .album, title: "B") {
+                                $0.source = HitSource(provider: "deezer", externalID: "42")
+                            }),
                     ], total: 2))
     }
 
@@ -125,8 +122,7 @@ struct FavoriteWireTests {
                     entries: [
                         FavoriteEntry(
                             key: "k",
-                            ref: FavoriteRef(
-                                kind: .album, title: "A", subtitle: nil, imageURL: picture))
+                            ref: FavoriteRef(kind: .album, title: "A") { $0.imageURL = picture })
                     ], total: 1))
     }
 
@@ -146,13 +142,12 @@ struct FavoriteWireTests {
                     entries: [
                         FavoriteEntry(
                             key: "fav-1",
-                            ref: FavoriteRef(
-                                kind: .track, title: "Song", subtitle: nil, imageURL: nil)),
+                            ref: FavoriteRef(kind: .track, title: "Song")),
                         FavoriteEntry(
                             key: "fav-2",
-                            ref: FavoriteRef(
-                                kind: .track, title: "Other", subtitle: "Daft Punk",
-                                imageURL: nil)),
+                            ref: FavoriteRef(kind: .track, title: "Other") {
+                                $0.subtitle = "Daft Punk"
+                            }),
                     ], total: 2))
     }
 }

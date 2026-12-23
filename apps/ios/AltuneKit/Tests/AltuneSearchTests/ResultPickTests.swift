@@ -7,9 +7,13 @@ import Testing
 struct ResultPickTests {
     @Test("a pick takes its place among the hits, the top flag and the page's search id")
     func pick() {
-        let top = Hit(kind: .track, title: "Top", resultSignature: "sig-top")
-        let other = Hit(kind: .track, title: "Other", resultSignature: "sig-other")
-        let page = SearchPage(query: "daft", searchID: "s1", topResult: top, results: [top, other])
+        let top = Hit(kind: .track, title: "Top") { $0.resultSignature = "sig-top" }
+        let other = Hit(kind: .track, title: "Other") { $0.resultSignature = "sig-other" }
+        let page = SearchPage(query: "daft") {
+            $0.searchID = "s1"
+            $0.topResult = top
+            $0.results = [top, other]
+        }
 
         let picked = ResultPick(other, among: [top, other], on: page)
 

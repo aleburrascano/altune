@@ -47,9 +47,10 @@ struct ServerWorld {
             answerRetries: { await library.answerRetries(with: $0) },
             stockLibrary: { ids in
                 let tracks = ids.map {
-                    LibraryTrack(
-                        id: TrackID($0), title: "Song", artist: "Daft Punk", album: nil,
-                        durationSeconds: nil, status: .ready)
+                    LibraryTrack(id: TrackID($0), title: "Song") {
+                        $0.artist = "Daft Punk"
+                        $0.status = .ready
+                    }
                 }
                 await detail.set(
                     library: .success(LibraryTrackPage(items: tracks, total: ids.count)))
@@ -91,9 +92,11 @@ struct ServerContractTests {
         by subtitle: String? = "Ada",
         image: String? = nil
     ) -> FavoriteRef {
-        FavoriteRef(
-            kind: kind, title: title, subtitle: subtitle, imageURL: image.flatMap(URL.init),
-            source: source)
+        FavoriteRef(kind: kind, title: title) {
+            $0.subtitle = subtitle
+            $0.imageURL = image.flatMap(URL.init)
+            $0.source = source
+        }
     }
 
     @Test(
@@ -265,7 +268,7 @@ struct ServerContractTests {
             of: Self.source, artistName: "Ada", matching: "")
         let library = try await servers.detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))
-        let lookup = EnrichmentLookup(kind: .album, title: "A", subtitle: nil, mbid: nil)
+        let lookup = EnrichmentLookup(kind: .album, title: "A")
 
         #expect(album == empty)
         #expect(related == empty)

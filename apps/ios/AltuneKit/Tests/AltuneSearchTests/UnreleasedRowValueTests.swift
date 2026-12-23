@@ -7,16 +7,19 @@ struct UnreleasedRowValueTests {
     @Test("an unreleased row says what is known and links only to a web address")
     func unreleasedRow() {
         let row = UnreleasedRowValue(
-            UnreleasedHit(
-                identityKey: "k", title: "Leak", artistName: "Daft Punk", releaseDate: "2027-01-01",
-                quality: "Lossless",
-                versions: [
+            UnreleasedHit(identityKey: "k", title: "Leak") {
+                $0.artistName = "Daft Punk"
+                $0.releaseDate = "2027-01-01"
+                $0.quality = "Lossless"
+                $0.versions = [
                     UnreleasedVersion(title: "Leak"),
                     UnreleasedVersion(title: "Leak (snippet)", label: "Snippet", quality: "Low"),
                     UnreleasedVersion(title: "Leak (demo)"),
-                ],
-                openURL: URL(string: "https://example.test/leak"),
-                openHost: "example.test", offStreaming: true))
+                ]
+                $0.openURL = URL(string: "https://example.test/leak")
+                $0.openHost = "example.test"
+                $0.offStreaming = true
+            })
 
         #expect(row.details == "Daft Punk · 2027-01-01 · Lossless · Not on streaming services")
         #expect(row.openLabel == "Open Leak on example.test")
@@ -30,8 +33,9 @@ struct UnreleasedRowValueTests {
     @Test("an unreleased track with one version offers no versions list")
     func unreleasedRowWithOneVersion() {
         let row = UnreleasedRowValue(
-            UnreleasedHit(
-                identityKey: "k", title: "Leak", versions: [UnreleasedVersion(title: "A")])
+            UnreleasedHit(identityKey: "k", title: "Leak") {
+                $0.versions = [UnreleasedVersion(title: "A")]
+            }
         )
 
         #expect(row.versions.isEmpty)

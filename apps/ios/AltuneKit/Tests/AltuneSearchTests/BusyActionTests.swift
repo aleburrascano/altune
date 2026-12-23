@@ -121,9 +121,7 @@ struct BusyActionTests {
     func removalOnce() async throws {
         await rig.favorites.holding([
             FakeFavoritesServer.entry(
-                FavoriteRef(
-                    kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil,
-                    section: .track))
+                FavoriteRef(kind: .other, title: "A") { $0.section = .track })
         ])
         let model = rig.feature.makeFavoritesModel()
         await model.load()

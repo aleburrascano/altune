@@ -43,9 +43,12 @@ public final class UnreleasedListModel {
     }
 
     public var view: UnreleasedListView {
-        UnreleasedListView(
-            list: list, rows: rows, failure: failure, isAsking: isLoading, emptyText: emptyText,
-            follow: follow)
+        UnreleasedListView(list: list, rows: rows) { reading in
+            reading.failure = failure
+            reading.isAsking = isLoading
+            reading.emptyText = emptyText
+            reading.follow = follow
+        }
     }
 
     private var rows: [UnreleasedRowValue] {
@@ -58,7 +61,8 @@ public final class UnreleasedListModel {
 
     private var isLoading: Bool {
         UnreleasedQuery.showsLoading(
-            isAsking: asking, shownQuery: listQuery, query: query, askedByPerson: askedByPerson)
+            isAsking: asking, showsOther: UnreleasedQuery.isOther(listQuery, than: query),
+            askedByPerson: askedByPerson)
     }
 
     private var isPending: Bool {

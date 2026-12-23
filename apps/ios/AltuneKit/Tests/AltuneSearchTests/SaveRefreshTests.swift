@@ -29,7 +29,10 @@ struct SaveRefreshTests {
         model.disappear()
 
         let secondPage = FakeSearchServer.Call.search(
-            SearchRequest(query: "daft", offset: 1, limit: 20, searchID: "search-1"))
+            SearchRequest(query: "daft", limit: 20) {
+                $0.offset = 1
+                $0.searchID = "search-1"
+            })
         #expect(await searches == [firstPage, secondPage, secondPage])
     }
 
@@ -61,12 +64,15 @@ struct SaveRefreshTests {
 
     @Test("an unreleased song saved from the results is read again, so it shows as saving")
     func unreleasedReadAgainAfterSave() async throws {
-        let leak = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Daft Punk",
-            audioLinks: [Fixture.source("leak")])
-        let owned = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Daft Punk",
-            audioLinks: [Fixture.source("leak")], ownership: Fixture.owned(.pending))
+        let leak = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Daft Punk"
+            $0.audioLinks = [Fixture.source("leak")]
+        }
+        let owned = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Daft Punk"
+            $0.audioLinks = [Fixture.source("leak")]
+            $0.ownership = Fixture.owned(.pending)
+        }
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
         await rig.search.onUnreleased { _ in [leak] }
         let model = rig.searchModel()

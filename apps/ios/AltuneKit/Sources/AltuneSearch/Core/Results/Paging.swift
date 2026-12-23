@@ -20,11 +20,14 @@ package struct NextPage: Equatable, Sendable {
     }
 
     package static func topMatchRequest(query: Query) -> SearchRequest {
-        SearchRequest(query: query, limit: 1, kinds: [.artist, .track])
+        SearchRequest(query: query, limit: 1) { $0.kinds = [.artist, .track] }
     }
 
     package func request(query: Query) -> SearchRequest {
-        SearchRequest(query: query, offset: offset, limit: Self.pageSize, searchID: searchID)
+        SearchRequest(query: query, limit: Self.pageSize) {
+            $0.offset = offset
+            $0.searchID = searchID
+        }
     }
 
     package static func request(

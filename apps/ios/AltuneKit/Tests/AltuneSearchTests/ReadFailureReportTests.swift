@@ -26,8 +26,7 @@ struct ReadFailureReportTests {
     }
 
     private static let entry = FakeFavoritesServer.entry(
-        FavoriteRef(
-            kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil, section: .track))
+        FavoriteRef(kind: .other, title: "A") { $0.section = .track })
 
     @Test("a first favourites read that fails shows the failure and reports nothing")
     func favouritesFirstReadFails() async {

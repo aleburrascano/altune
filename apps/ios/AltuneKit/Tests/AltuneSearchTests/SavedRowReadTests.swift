@@ -84,9 +84,10 @@ struct SavedRowReadTests {
 
     @Test("an unreleased song whose list cannot be read again after its save says so on its row")
     func failedUnreleasedReadShowsOnTheRow() async throws {
-        let leak = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Daft Punk",
-            audioLinks: [Fixture.source("leak")])
+        let leak = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Daft Punk"
+            $0.audioLinks = [Fixture.source("leak")]
+        }
         await rig.search.onUnreleased { _ in [leak] }
         let (model, _) = try await submitted(Fixture.page([Fixture.track("t1")]))
         await rig.search.onUnreleased { _ in .failure(.timedOut) }
@@ -226,12 +227,15 @@ struct SavedRowReadTests {
 
     @Test("a save while an artist's unreleased list is read waits for that read, then reads again")
     func saveWhileTheListIsRead() async throws {
-        let plain = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Artist r1",
-            audioLinks: [Fixture.source("leak")])
-        let owned = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Artist r1",
-            audioLinks: [Fixture.source("leak")], ownership: Fixture.owned(.pending))
+        let plain = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Artist r1"
+            $0.audioLinks = [Fixture.source("leak")]
+        }
+        let owned = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Artist r1"
+            $0.audioLinks = [Fixture.source("leak")]
+            $0.ownership = Fixture.owned(.pending)
+        }
         let artist = Fixture.artist("r1")
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))

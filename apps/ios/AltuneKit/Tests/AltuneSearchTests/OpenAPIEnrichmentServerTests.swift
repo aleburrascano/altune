@@ -15,8 +15,10 @@ struct OpenAPIEnrichmentServerTests {
 
     @Test("MusicBrainz's year is used only when it has content and a real year")
     func releaseYear() async throws {
-        let lookup = EnrichmentLookup(
-            kind: .album, title: "Discovery", subtitle: "Daft Punk", mbid: "mb-1")
+        let lookup = EnrichmentLookup(kind: .album, title: "Discovery") {
+            $0.subtitle = "Daft Punk"
+            $0.mbid = "mb-1"
+        }
 
         let found = StubTransport(wire: WireBody.musicBrainz(year: 2001))
         let year = try await servers(found).detail.releaseYear(of: lookup)
@@ -38,7 +40,7 @@ struct OpenAPIEnrichmentServerTests {
 
     @Test("Deezer's guests are used only when it has content")
     func guestArtists() async throws {
-        let lookup = EnrichmentLookup(kind: .track, title: "Get Lucky", subtitle: nil, mbid: nil)
+        let lookup = EnrichmentLookup(kind: .track, title: "Get Lucky")
 
         let found = StubTransport(
             wire: WireBody.deezer(guests: ["Pharrell Williams", "Nile Rodgers"]))
@@ -56,10 +58,10 @@ struct OpenAPIEnrichmentServerTests {
     @Test("a wrong-album report is one wrong_album event with its id and the result's details")
     func wrongAlbum() async throws {
         let transport = StubTransport(emptyReply: 204)
-        let hit = Hit(
-            kind: .track, title: "Get Lucky",
-            sources: [HitSource(provider: "deezer", externalID: "100")],
-            resultSignature: "sig-1")
+        let hit = Hit(kind: .track, title: "Get Lucky") {
+            $0.sources = [HitSource(provider: "deezer", externalID: "100")]
+            $0.resultSignature = "sig-1"
+        }
         let report = WrongAlbumReport(
             eventID: "0a1b2c3d-0000-4000-8000-000000000001",
             occurredAt: Date(timeIntervalSince1970: 1_800_000_000), hit: hit)

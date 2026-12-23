@@ -41,7 +41,11 @@ struct ResultsModelTests {
         _ = await results()
 
         let requests = await rig.search.log.calls.filter(\.isSearch)
-        #expect(requests == [.search(SearchRequest(query: "daft", offset: 0, limit: 20))])
+        #expect(
+            requests == [
+                .search(
+                    SearchRequest(query: "daft", limit: 20) { $0.offset = 0 })
+            ])
     }
 
     @Test("a search with no matches is an empty result, not an error")
@@ -120,7 +124,11 @@ struct ResultsModelTests {
         let requests = await rig.search.log.calls.filter(\.isSearch)
         #expect(
             requests.last
-                == .search(SearchRequest(query: "daft", offset: 2, limit: 20, searchID: "s-1")))
+                == .search(
+                    SearchRequest(query: "daft", limit: 20) {
+                        $0.offset = 2
+                        $0.searchID = "s-1"
+                    }))
     }
 
     @Test("a page that cannot be loaded keeps the results and can be loaded again")
@@ -220,9 +228,11 @@ extension ResultsModelTests {
 
     @Test("a correction is offered with the original query")
     func correction() async {
-        let page = SearchPage(
-            query: "daft punk", correctedQuery: "daft punk", originalQuery: "dafft punk",
-            results: [Fixture.track("t1")])
+        let page = SearchPage(query: "daft punk") {
+            $0.correctedQuery = "daft punk"
+            $0.originalQuery = "dafft punk"
+            $0.results = [Fixture.track("t1")]
+        }
         await rig.search.onSearch { _ in page }
 
         let model = await results(for: "dafft punk")

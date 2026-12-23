@@ -15,9 +15,7 @@ private actor Counter {
 
 private func favorite(_ title: String) -> FavoriteEntry {
     FakeFavoritesServer.entry(
-        FavoriteRef(
-            kind: .other, title: title, subtitle: nil, imageURL: nil, source: nil,
-            section: .track))
+        FavoriteRef(kind: .other, title: title) { $0.section = .track })
 }
 
 private func isList(_ call: FakeFavoritesServer.Call) -> Bool {

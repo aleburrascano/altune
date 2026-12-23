@@ -12,13 +12,9 @@ struct FavoriteListShownTests {
     )
     func favouritesKept() {
         let first = FakeFavoritesServer.entry(
-            FavoriteRef(
-                kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil, section: .track
-            ))
+            FavoriteRef(kind: .other, title: "A") { $0.section = .track })
         let second = FakeFavoritesServer.entry(
-            FavoriteRef(
-                kind: .other, title: "B", subtitle: nil, imageURL: nil, source: nil, section: .track
-            ))
+            FavoriteRef(kind: .other, title: "B") { $0.section = .track })
         let list = FavoriteList(entries: [first, second], total: 5)
 
         let none = FavoriteAdds()
@@ -26,9 +22,7 @@ struct FavoriteListShownTests {
             list.shown(keys: [second.key], adds: none) == FavoriteList(entries: [second], total: 4))
         #expect(list.shown(keys: nil, adds: none) == list)
         let third = FakeFavoritesServer.entry(
-            FavoriteRef(
-                kind: .other, title: "C", subtitle: nil, imageURL: nil, source: nil, section: .track
-            ))
+            FavoriteRef(kind: .other, title: "C") { $0.section = .track })
         let landed = none.after(.added, adding: third)
         #expect(
             list.shown(keys: [second.key, third.key], adds: landed)
@@ -48,19 +42,13 @@ struct FavoriteListShownTests {
         let key = FavoriteKey("k")
         let older = FavoriteEntry(
             key: key,
-            ref: FavoriteRef(
-                kind: .other, title: "Old", subtitle: nil, imageURL: nil, source: nil,
-                section: .track))
+            ref: FavoriteRef(kind: .other, title: "Old") { $0.section = .track })
         let newer = FavoriteEntry(
             key: key,
-            ref: FavoriteRef(
-                kind: .other, title: "New", subtitle: nil, imageURL: nil, source: nil,
-                section: .track))
+            ref: FavoriteRef(kind: .other, title: "New") { $0.section = .track })
         let other = FavoriteEntry(
             key: FavoriteKey("o"),
-            ref: FavoriteRef(
-                kind: .other, title: "O", subtitle: nil, imageURL: nil, source: nil,
-                section: .track))
+            ref: FavoriteRef(kind: .other, title: "O") { $0.section = .track })
         let list = FavoriteList(entries: [other], total: 3)
 
         let adds = FavoriteAdds().after(.added, adding: older).after(.added, adding: newer)
@@ -76,9 +64,7 @@ struct FavoriteListShownTests {
         func entry(_ key: String) -> FavoriteEntry {
             FavoriteEntry(
                 key: FavoriteKey(key),
-                ref: FavoriteRef(
-                    kind: .other, title: key, subtitle: nil, imageURL: nil, source: nil,
-                    section: .track))
+                ref: FavoriteRef(kind: .other, title: key) { $0.section = .track })
         }
         let first = entry("a")
         let second = entry("b")
@@ -100,18 +86,19 @@ struct FavoriteListShownTests {
         func entry(_ key: String) -> FavoriteEntry {
             FavoriteEntry(
                 key: FavoriteKey(key),
-                ref: FavoriteRef(
-                    kind: .other, title: key, subtitle: nil, imageURL: nil, source: nil,
-                    section: .track))
+                ref: FavoriteRef(kind: .other, title: key) { $0.section = .track })
         }
         let own = FavoriteList(entries: [entry("a")], total: 1)
         let newest = FavoriteList(entries: [entry("b"), entry("c")], total: 2)
 
         #expect(
-            FavoritesView.state(.loaded(own), newest: newest, keys: nil, adds: FavoriteAdds())
+            FavoritesView.state(
+                .loaded(own), newest: newest,
+                hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds()))
                 == .loaded(FavoritesView(list: newest)))
         #expect(
-            FavoritesView.state(.loaded(own), newest: nil, keys: nil, adds: FavoriteAdds())
+            FavoritesView.state(
+                .loaded(own), newest: nil, hearts: FavoriteHearts(keys: nil, adds: FavoriteAdds()))
                 == .loaded(FavoritesView(list: own)))
     }
 }

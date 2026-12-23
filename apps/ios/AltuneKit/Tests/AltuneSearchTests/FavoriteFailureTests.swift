@@ -17,7 +17,7 @@ struct FavoriteFailureTests {
         await rig.favorites.holding([
             FavoriteEntry(
                 key: "daft punk|song t1",
-                ref: FavoriteRef(kind: .track, title: hit.title, subtitle: nil, imageURL: nil))
+                ref: FavoriteRef(kind: .track, title: hit.title))
         ])
         await rows.loadFavorites()
         await rig.favorites.failChanges(with: .refused(.server))

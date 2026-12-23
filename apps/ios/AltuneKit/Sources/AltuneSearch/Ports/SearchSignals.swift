@@ -26,42 +26,24 @@ public struct SearchSignals: Sendable {
     package var resultAdded: @MainActor @Sendable (_ hit: Hit, _ searchID: SearchID) -> Void
     package var failed: FailureSignal
 
-    public init(
-        resultsShown: @escaping @MainActor @Sendable (SearchID, [ShownResult]) -> Void = { _, _ in
-        },
-        trackCreated: @escaping @MainActor @Sendable (SaveKey, TrackID) -> Void = { _, _ in },
-        addFailed: @escaping @MainActor @Sendable (SaveKey, AddFailure) -> Void = { _, _ in },
-        retryRequested: @escaping @MainActor @Sendable (TrackID) -> Void = { _ in },
-        typedSearch: @escaping @MainActor @Sendable () -> Void = {},
-        rowShowsAdded: @escaping @MainActor @Sendable (SaveKey) -> Void = { _ in },
-        suggestRequested: @escaping @MainActor @Sendable () -> Void = {},
-        suggestionsShown: @escaping @MainActor @Sendable () -> Void = {},
-        suggestionPicked: @escaping @MainActor @Sendable (Int) -> Void = { _ in },
-        searchLeft: @escaping @MainActor @Sendable (SearchID) -> Void = { _ in },
-        pageRequested: @escaping @MainActor @Sendable (SearchID?) -> SignalFinish = { _ in {} },
-        historyRead: @escaping @MainActor @Sendable (Int, Bool) -> Void = { _, _ in },
-        rowShowsBusy: @escaping @MainActor @Sendable (SaveKey) -> Void = { _ in },
-        resultsListed: @escaping @MainActor @Sendable (SearchID, [ShownResult]) -> Void = { _, _ in
-        },
-        resultAdded: @escaping @MainActor @Sendable (Hit, SearchID) -> Void = { _, _ in },
-        failed: @escaping FailureSignal = { _, _, _ in }
-    ) {
-        self.failed = failed
-        self.rowShowsBusy = rowShowsBusy
-        self.resultsListed = resultsListed
-        self.resultAdded = resultAdded
-        self.resultsShown = resultsShown
-        self.trackCreated = trackCreated
-        self.addFailed = addFailed
-        self.retryRequested = retryRequested
-        self.typedSearch = typedSearch
-        self.rowShowsAdded = rowShowsAdded
-        self.suggestRequested = suggestRequested
-        self.suggestionsShown = suggestionsShown
-        self.suggestionPicked = suggestionPicked
-        self.searchLeft = searchLeft
-        self.pageRequested = pageRequested
-        self.historyRead = historyRead
+    public init(_ fill: (inout SearchSignals) -> Void = { _ in }) {
+        resultsShown = { _, _ in }
+        trackCreated = { _, _ in }
+        addFailed = { _, _ in }
+        retryRequested = { _ in }
+        typedSearch = {}
+        rowShowsAdded = { _ in }
+        suggestRequested = {}
+        suggestionsShown = {}
+        suggestionPicked = { _ in }
+        searchLeft = { _ in }
+        pageRequested = { _ in {} }
+        historyRead = { _, _ in }
+        rowShowsBusy = { _ in }
+        resultsListed = { _, _ in }
+        resultAdded = { _, _ in }
+        failed = { _, _, _ in }
+        fill(&self)
     }
 
     public static let silent = SearchSignals()

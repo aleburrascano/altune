@@ -61,14 +61,17 @@ struct SearchEventsPickTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: ExternalID(id))])
+        Hit(kind: kind, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+        }
     }
 
     private func listed(_ externalID: String, isTop: Bool = false) -> ShownResult {
-        ShownResult(
-            resultSignature: nil, provider: "d", confidence: nil,
-            externalID: ExternalID(externalID),
-            isTop: isTop)
+        ShownResult {
+            $0.provider = "d"
+            $0.externalID = ExternalID(externalID)
+            $0.isTop = isTop
+        }
     }
 
     @Test("[discover.result.add] an add from results sends result_picked via library_add")
@@ -126,10 +129,10 @@ struct SearchEventsPickTests {
     }
 
     private func signed(_ id: String, _ signature: String) -> Hit {
-        Hit(
-            kind: .track, title: id,
-            sources: [HitSource(provider: "d", externalID: ExternalID(id))],
-            resultSignature: ResultSignature(signature))
+        Hit(kind: .track, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+            $0.resultSignature = ResultSignature(signature)
+        }
     }
 
     @Test("a click names the picked result by its signature, whatever position it sends")

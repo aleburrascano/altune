@@ -53,9 +53,10 @@ struct RowFailureTests {
     @Test("an unreleased song whose save fails shows the error on its own row")
     func unreleasedFailureOnItsRow() async {
         let rows = rig.rowActions()
-        let leak = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Daft Punk",
-            audioLinks: [Fixture.source("leak")])
+        let leak = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Daft Punk"
+            $0.audioLinks = [Fixture.source("leak")]
+        }
         await rig.library.failAdding(titles: [rows.unreleasedRow(leak).saveHit.title])
 
         await rows.save(rows.unreleasedRow(leak).saveHit)

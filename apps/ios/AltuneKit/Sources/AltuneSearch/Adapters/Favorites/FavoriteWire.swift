@@ -5,13 +5,12 @@ extension WireMapping {
         guard let key: FavoriteKey = id(wire.key) else { return nil }
         return FavoriteEntry(
             key: key,
-            ref: FavoriteRef(
-                kind: kind(wire.kind),
-                title: wire.title,
-                subtitle: nonEmpty(wire.subtitle),
-                imageURL: webURL(wire.imageUrl),
-                source: favoriteSource(wire),
-                section: section(wire.kind))
+            ref: FavoriteRef(kind: kind(wire.kind), title: wire.title) {
+                $0.subtitle = nonEmpty(wire.subtitle)
+                $0.imageURL = webURL(wire.imageUrl)
+                $0.source = favoriteSource(wire)
+                $0.section = section(wire.kind)
+            }
         )
     }
 

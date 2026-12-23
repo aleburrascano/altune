@@ -46,8 +46,9 @@ struct MorePagesTests {
 
     private static let twoRows = LibraryTrackPage(
         items: ["u1", "u2"].map {
-            LibraryTrack(
-                id: TrackID($0), title: "Song", artist: "Daft Punk", album: nil,
-                durationSeconds: nil, status: .ready)
+            LibraryTrack(id: TrackID($0), title: "Song") {
+                $0.artist = "Daft Punk"
+                $0.status = .ready
+            }
         }, total: 5)
 }

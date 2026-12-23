@@ -1,21 +1,13 @@
 package struct SearchRequest: Equatable, Sendable {
     package let query: Query
-    package let offset: Int
+    package var offset: Int = 0
     package let limit: Int
-    let searchID: SearchID?
-    package let kinds: [HitKind]
+    package var searchID: SearchID?
+    package var kinds: [HitKind] = []
 
-    package init(
-        query: Query,
-        offset: Int = 0,
-        limit: Int,
-        searchID: SearchID? = nil,
-        kinds: [HitKind] = []
-    ) {
+    package init(query: Query, limit: Int, _ fill: (inout Self) -> Void = { _ in }) {
         self.query = query
-        self.offset = offset
         self.limit = limit
-        self.searchID = searchID
-        self.kinds = kinds
+        fill(&self)
     }
 }

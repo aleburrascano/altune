@@ -37,6 +37,13 @@ public struct ResultRowValue: Equatable, Sendable, Identifiable {
     public let error: String?
 }
 
+package struct RowMarks: Equatable, Sendable {
+    package var saveState: SaveState = .add
+    package var favorite = FavoriteMark(isOn: false, isBusy: false)
+    package var detail: DetailTarget?
+    package var error: String?
+}
+
 package struct FavoriteMark: Equatable, Sendable {
     let isOn: Bool
     let isBusy: Bool
@@ -48,14 +55,11 @@ package struct FavoriteMark: Equatable, Sendable {
 }
 
 extension ResultRowValue {
-    package init(
-        hit: Hit,
-        at index: Int,
-        saveState: SaveState,
-        favorite: FavoriteMark,
-        detail: DetailTarget?,
-        error: String?
-    ) {
+    package init(hit: Hit, at index: Int, _ mark: (inout RowMarks) -> Void) {
+        var marks = RowMarks()
+        mark(&marks)
+        let saveState = marks.saveState
+        let favorite = marks.favorite
         let owned = hit.playableTrack != nil
         self.init(
             id: hit.listID(at: index),
@@ -65,7 +69,7 @@ extension ResultRowValue {
             imageURL: hit.imageURL,
             isRound: hit.kind == .artist,
             libraryNote: hit.libraryCountText,
-            detail: detail,
+            detail: marks.detail,
             play: hit.canPlay
                 ? ResultRowValue.Play(
                     text: owned
@@ -91,7 +95,7 @@ extension ResultRowValue {
                 isOn: favorite.isOn,
                 isEnabled: hit.favoriteKey != nil && !favorite.isBusy,
                 isWorking: favorite.isBusy),
-            error: error
+            error: marks.error
         )
     }
 }

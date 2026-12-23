@@ -9,9 +9,10 @@ enum ArtistSection: CaseIterable, Sendable {
     case unreleased
 }
 
-private let leak = UnreleasedHit(
-    identityKey: "leak", title: "Leak", artistName: "Daft Punk",
-    audioLinks: [Fixture.source("leak")])
+private let leak = UnreleasedHit(identityKey: "leak", title: "Leak") {
+    $0.artistName = "Daft Punk"
+    $0.audioLinks = [Fixture.source("leak")]
+}
 
 @MainActor
 @Suite(

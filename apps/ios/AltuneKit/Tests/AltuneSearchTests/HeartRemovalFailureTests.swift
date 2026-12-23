@@ -15,7 +15,7 @@ struct HeartRemovalFailureTests {
     let rig = Rig()
 
     private func refusedRemoval() async -> Refused {
-        let ref = FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil)
+        let ref = FavoriteRef(kind: .track, title: "Song")
         let entry = FakeFavoritesServer.entry(ref)
         await rig.favorites.holding([entry])
         let feature = rig.feature
@@ -28,7 +28,10 @@ struct HeartRemovalFailureTests {
         await rig.favorites.failChanges(with: nil)
         return Refused(
             model: model, rows: rows,
-            hit: Hit(kind: .track, title: "Song", favoriteKey: entry.key, sources: []))
+            hit: Hit(kind: .track, title: "Song") {
+                $0.favoriteKey = entry.key
+                $0.sources = []
+            })
     }
 
     @Test("a heart tap that removes and one that re-adds leave no removal failure")

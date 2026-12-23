@@ -10,8 +10,7 @@ struct OlderReadRemovalFailureTests {
     let rig = Rig()
 
     private static let first = FakeFavoritesServer.entry(
-        FavoriteRef(
-            kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil, section: .track))
+        FavoriteRef(kind: .other, title: "A") { $0.section = .track })
 
     @Test("a read asked before a refused removal keeps its failure while the entry is listed")
     func olderReadKeepsFailure() async throws {
@@ -25,7 +24,9 @@ struct OlderReadRemovalFailureTests {
         let pulling = Task { await model.refresh() }
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
         let adding = Task { await rows.toggleFavorite(Fixture.track("t2")) }
-        try await eventually { model.state.value?.groups.flatMap(\.entries).map(\.title).contains("Song t2") == true }
+        try await eventually {
+            model.state.value?.groups.flatMap(\.entries).map(\.title).contains("Song t2") == true
+        }
         adding.cancel()
         await ended(adding)
         let added = try #require(

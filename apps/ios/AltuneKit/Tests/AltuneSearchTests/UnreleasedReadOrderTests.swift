@@ -84,12 +84,15 @@ struct UnreleasedReadOrderTests {
         "the last pending poll waits for a save's read again, so the saved song shows even if it fails"
     )
     func pollWaitsForTheSavesRead() async throws {
-        let plain = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Artist r1",
-            audioLinks: [Fixture.source("leak")])
-        let owned = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Artist r1",
-            audioLinks: [Fixture.source("leak")], ownership: Fixture.owned(.pending))
+        let plain = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Artist r1"
+            $0.audioLinks = [Fixture.source("leak")]
+        }
+        let owned = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Artist r1"
+            $0.audioLinks = [Fixture.source("leak")]
+            $0.ownership = Fixture.owned(.pending)
+        }
         let model = try await model(first: UnreleasedList(items: [plain], outcome: .pending))
         await model.load()
         for poll in 1...17 {

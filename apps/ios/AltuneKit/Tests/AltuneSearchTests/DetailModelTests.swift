@@ -25,18 +25,17 @@ struct DetailModelTests {
 
         #expect(model.resolution.phase == .ready(wanted))
         let searches = await rig.search.log.calls.filter(\.isSearch)
-        #expect(
-            searches == [
-                .search(SearchRequest(query: "Song t2 Daft Punk", limit: 20, kinds: [.track]))
-            ])
+        let asked = SearchRequest(query: "Song t2 Daft Punk", limit: 20) { $0.kinds = [.track] }
+        #expect(searches == [.search(asked)])
     }
 
     @Test("a hit whose name matches but whose source does not is not the page's hit")
     func resolvesNeverByName() async throws {
         let wanted = Fixture.track("t2")
-        let lookalike = Hit(
-            kind: .track, title: wanted.title, subtitle: "Daft Punk",
-            sources: [Fixture.source("other")])
+        let lookalike = Hit(kind: .track, title: wanted.title) {
+            $0.subtitle = "Daft Punk"
+            $0.sources = [Fixture.source("other")]
+        }
         await answer(with: [lookalike])
         let model = rig.feature.makeTrackDetail(try target(wanted))
 
@@ -48,7 +47,7 @@ struct DetailModelTests {
     @Test("a hit of another kind with the same source is not the page's hit")
     func resolvesByKind() async throws {
         let wanted = Fixture.track("t2")
-        let album = Hit(kind: .album, title: "Same", sources: [Fixture.source("t2")])
+        let album = Hit(kind: .album, title: "Same") { $0.sources = [Fixture.source("t2")] }
         await answer(with: [album])
         let model = rig.feature.makeTrackDetail(try target(wanted))
 
@@ -205,9 +204,11 @@ extension DetailModelTests {
         await answer(with: [album])
         let owned = LibraryTrackPage(
             items: [
-                LibraryTrack(
-                    id: "u1", title: "Song", artist: "Daft Punk", album: nil, durationSeconds: 245,
-                    status: .ready)
+                LibraryTrack(id: "u1", title: "Song") {
+                    $0.artist = "Daft Punk"
+                    $0.durationSeconds = 245
+                    $0.status = .ready
+                }
             ],
             total: 1)
         await rig.detail.set(library: .success(owned))
@@ -222,7 +223,7 @@ extension DetailModelTests {
 
     @Test("an album with no identity key shows no library section and asks nothing")
     func albumWithoutIdentity() async throws {
-        let album = Hit(kind: .album, title: "Album", sources: [Fixture.source("a1")])
+        let album = Hit(kind: .album, title: "Album") { $0.sources = [Fixture.source("a1")] }
         await answer(with: [album])
         let model = rig.feature.makeAlbumDetail(try target(album))
 
@@ -268,9 +269,11 @@ extension DetailModelTests {
 
         model.playAll()
 
-        let expected = PlayTrack(
-            trackID: "u1", title: "Song t1", artist: "Daft Punk",
-            artworkURL: URL(string: "https://img.altune.test/t1.jpg"), durationSeconds: 245)
+        let expected = PlayTrack(trackID: "u1", title: "Song t1") {
+            $0.artist = "Daft Punk"
+            $0.artworkURL = URL(string: "https://img.altune.test/t1.jpg")
+            $0.durationSeconds = 245
+        }
         #expect(rig.playback.requests == [.library(tracks: [expected])])
         #expect(model.rows.notice == "player coming")
     }

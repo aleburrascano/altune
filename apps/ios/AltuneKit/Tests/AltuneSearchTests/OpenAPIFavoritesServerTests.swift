@@ -19,9 +19,9 @@ struct OpenAPIFavoritesServerTests {
                 ? .wire(200, WireBody.favorite(key: "fav-1", title: "Song"))
                 : .empty(204)
         }
-        let ref = FavoriteRef(
-            kind: .track, title: "Song", subtitle: nil,
-            imageURL: URL(string: "https://img.altune.test/1.jpg"))
+        let ref = FavoriteRef(kind: .track, title: "Song") {
+            $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
+        }
 
         _ = try await servers(transport).favorites.add(ref)
         try await servers(transport).favorites.remove(ref)
@@ -44,11 +44,10 @@ struct OpenAPIFavoritesServerTests {
         let transport = StubTransport { _ in
             .wire(200, WireBody.favorite(kind: .album, key: "k", title: "A"))
         }
-        let known = FavoriteRef(
-            kind: .album, title: "A", subtitle: nil, imageURL: nil,
-            source: HitSource(provider: "deezer", externalID: "42"))
-        let sourceless = FavoriteRef(
-            kind: .album, title: "A", subtitle: nil, imageURL: nil, source: nil)
+        let known = FavoriteRef(kind: .album, title: "A") {
+            $0.source = HitSource(provider: "deezer", externalID: "42")
+        }
+        let sourceless = FavoriteRef(kind: .album, title: "A")
 
         _ = try await servers(transport).favorites.add(known)
         _ = try await servers(transport).favorites.add(sourceless)
@@ -68,7 +67,7 @@ struct OpenAPIFavoritesServerTests {
         let transport = StubTransport { _ in
             .wire(200, WireBody.favorite(kind: .playlist, key: "k", title: "Mix"))
         }
-        let ref = FavoriteRef(kind: .playlist, title: "Mix", subtitle: nil, imageURL: nil)
+        let ref = FavoriteRef(kind: .playlist, title: "Mix")
 
         _ = try await servers(transport).favorites.add(ref)
 

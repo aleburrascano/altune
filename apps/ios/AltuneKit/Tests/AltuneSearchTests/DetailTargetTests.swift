@@ -7,12 +7,13 @@ import Testing
 struct DetailTargetTests {
     @Test("a detail target is the first source and a recovery query of title and artist")
     func detailTarget() {
-        let hit = Hit(
-            kind: .album, title: "Discovery", subtitle: "Daft Punk",
-            sources: [
+        let hit = Hit(kind: .album, title: "Discovery") {
+            $0.subtitle = "Daft Punk"
+            $0.sources = [
                 HitSource(provider: "itunes", externalID: "42"),
                 HitSource(provider: "deezer", externalID: "7"),
-            ])
+            ]
+        }
 
         let target = DetailTarget(hit: hit)
 
@@ -27,13 +28,17 @@ struct DetailTargetTests {
     func noDetail() {
         #expect(DetailTarget(hit: Hit(kind: .track, title: "x")) == nil)
         #expect(
-            DetailTarget(hit: Hit(kind: .other, title: "x", sources: [Fixture.source("1")])) == nil)
+            DetailTarget(
+                hit: Hit(kind: .other, title: "x") { $0.sources = [Fixture.source("1")] }) == nil)
     }
 
     @Test("the recovery query of a detail page is cut to what the server accepts")
     func recoveryQueryCapped() throws {
         let long = (1...60).map { "w\($0)" }.joined(separator: " ")
-        let hit = Hit(kind: .track, title: long, subtitle: "Artist", sources: [Fixture.source("1")])
+        let hit = Hit(kind: .track, title: long) {
+            $0.subtitle = "Artist"
+            $0.sources = [Fixture.source("1")]
+        }
 
         let target = try #require(DetailTarget(hit: hit))
 

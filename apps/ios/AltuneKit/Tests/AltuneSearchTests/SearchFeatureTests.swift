@@ -32,8 +32,10 @@ struct SearchFeatureTests {
     @Test("a person opens an artist, sees the releases, then searches the unreleased songs")
     func browseAnArtist() async throws {
         let artist = Fixture.artist("r1")
-        let single = Hit(
-            kind: .album, title: "Single", sources: [Fixture.source("s1")], recordType: .single)
+        let single = Hit(kind: .album, title: "Single") {
+            $0.sources = [Fixture.source("s1")]
+            $0.recordType = .single
+        }
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         await rig.detail.set(
             content: .success(
@@ -68,14 +70,13 @@ struct SearchFeatureTests {
         await rig.favorites.holding([
             FavoriteEntry(
                 key: "fav-1",
-                ref: FavoriteRef(
-                    kind: .track, title: song.title, subtitle: "Daft Punk", imageURL: nil,
-                    source: Fixture.source("t1"))),
+                ref: FavoriteRef(kind: .track, title: song.title) {
+                    $0.subtitle = "Daft Punk"
+                    $0.source = Fixture.source("t1")
+                }),
             FavoriteEntry(
                 key: "fav-2",
-                ref: FavoriteRef(
-                    kind: .album, title: "Homework", subtitle: "Daft Punk",
-                    imageURL: nil)),
+                ref: FavoriteRef(kind: .album, title: "Homework") { $0.subtitle = "Daft Punk" }),
         ])
         await rig.search.onSearch { _ in Fixture.page([song]) }
         let favorites = rig.feature.makeFavoritesModel()

@@ -7,9 +7,9 @@ import Foundation
 import Testing
 
 private func leak(_ id: String, versions: Int = 0) -> UnreleasedHit {
-    UnreleasedHit(
-        identityKey: IdentityKey(id), title: "Leak \(id)",
-        versions: (0..<versions).map { UnreleasedVersion(title: "v\($0)") })
+    UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)") {
+        $0.versions = (0..<versions).map { UnreleasedVersion(title: "v\($0)") }
+    }
 }
 
 private func found(_ items: [UnreleasedHit], pending: Bool = false) -> UnreleasedList {

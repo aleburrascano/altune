@@ -1,28 +1,21 @@
 public struct ShownResult: Equatable, Sendable {
-    public let resultSignature: ResultSignature?
-    public let provider: Provider?
-    public let confidence: String?
-    public let externalID: ExternalID?
-    public let isTop: Bool
+    public package(set) var resultSignature: ResultSignature?
+    public package(set) var provider: Provider?
+    public package(set) var confidence: String?
+    public package(set) var externalID: ExternalID?
+    public package(set) var isTop: Bool = false
 
-    package init(
-        resultSignature: ResultSignature?,
-        provider: Provider?,
-        confidence: String?,
-        externalID: ExternalID? = nil,
-        isTop: Bool = false
-    ) {
-        self.resultSignature = resultSignature
-        self.provider = provider
-        self.confidence = confidence
-        self.externalID = externalID
-        self.isTop = isTop
+    package init(_ fill: (inout Self) -> Void = { _ in }) {
+        fill(&self)
     }
 
     package init(hit: Hit, isTop: Bool) {
-        self.init(
-            resultSignature: hit.resultSignature, provider: hit.sources.first?.provider,
-            confidence: hit.confidence.map(EventSpelling.confidence),
-            externalID: hit.sources.first?.externalID, isTop: isTop)
+        self.init { shown in
+            shown.resultSignature = hit.resultSignature
+            shown.provider = hit.sources.first?.provider
+            shown.confidence = hit.confidence.map(EventSpelling.confidence)
+            shown.externalID = hit.sources.first?.externalID
+            shown.isTop = isTop
+        }
     }
 }

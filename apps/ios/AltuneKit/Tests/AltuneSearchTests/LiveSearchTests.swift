@@ -25,7 +25,8 @@ struct LiveSearchTests {
             model.match
                 == DetailTarget(
                     kind: .artist, source: HitSource(provider: "deezer", externalID: "7"),
-                    query: "One More Time Daft Punk", searchID: "s1"))
+                    query: "One More Time Daft Punk"
+                ).found(in: "s1"))
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/search")
         #expect(sent.query["q"] == "Daft Punk")

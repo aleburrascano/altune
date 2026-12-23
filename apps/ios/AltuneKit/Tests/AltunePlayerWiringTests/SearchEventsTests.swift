@@ -72,7 +72,9 @@ struct SearchEventsTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: ExternalID(id))])
+        Hit(kind: kind, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+        }
     }
 
     @Test("a search failure is reported as a client error of a write or a read")
@@ -97,7 +99,14 @@ struct SearchEventsTests {
         events.submitted(recorder.begin { ClientEvent.beginSearchSubmitted(env: $0) })
 
         events.signals.resultsShown(
-            "s-1", [ShownResult(resultSignature: "sig", provider: "deezer", confidence: "high")])
+            "s-1",
+            [
+                ShownResult {
+                    $0.resultSignature = "sig"
+                    $0.provider = "deezer"
+                    $0.confidence = "high"
+                }
+            ])
         events.signals.resultsShown("s-1", [])
 
         #expect(types == [.searchSubmitted, .resultsShown])

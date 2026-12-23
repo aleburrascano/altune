@@ -31,9 +31,9 @@ struct RowErrorsTests {
     @Test("the latest message shows, and setting an action again makes it the latest")
     func latestShows() {
         let first = FakeFavoritesServer.entry(
-            FavoriteRef(kind: .track, title: "First", subtitle: nil, imageURL: nil))
+            FavoriteRef(kind: .track, title: "First"))
         let second = FakeFavoritesServer.entry(
-            FavoriteRef(kind: .track, title: "Second", subtitle: nil, imageURL: nil))
+            FavoriteRef(kind: .track, title: "Second"))
         let both = FavoritesView(list: FavoriteList(entries: [first, second], total: 2))
         var errors = RowErrors()
 
@@ -49,9 +49,9 @@ struct RowErrorsTests {
     @Test("a favourite's failure shows only while its entry is listed")
     func favoriteFailureNeedsItsEntry() {
         let kept = FakeFavoritesServer.entry(
-            FavoriteRef(kind: .track, title: "Kept", subtitle: nil, imageURL: nil))
+            FavoriteRef(kind: .track, title: "Kept"))
         let gone = FakeFavoritesServer.entry(
-            FavoriteRef(kind: .track, title: "Gone", subtitle: nil, imageURL: nil))
+            FavoriteRef(kind: .track, title: "Gone"))
         var errors = RowErrors()
         errors.set(.favorite(kept.key), "Couldn't remove Kept.")
         errors.set(.favorite(gone.key), "Couldn't remove Gone.")

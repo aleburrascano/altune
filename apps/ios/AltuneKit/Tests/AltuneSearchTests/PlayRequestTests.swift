@@ -9,10 +9,12 @@ struct PlayRequestTests {
     func playback() throws {
         let ready = Fixture.track("t1", owned: Fixture.owned(.ready))
         let preview = Fixture.track("t2", preview: true)
-        let track = PlayTrack(
-            trackID: "u1", title: "Song t1", artist: "Daft Punk",
-            artworkURL: URL(string: "https://img.altune.test/t1.jpg"), durationSeconds: 245,
-            searchID: "s1")
+        let track = PlayTrack(trackID: "u1", title: "Song t1") {
+            $0.artist = "Daft Punk"
+            $0.artworkURL = URL(string: "https://img.altune.test/t1.jpg")
+            $0.durationSeconds = 245
+            $0.searchID = "s1"
+        }
 
         #expect(PlayRequest.hit(ready, from: "s1") == .library(tracks: [track]))
         #expect(

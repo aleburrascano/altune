@@ -23,13 +23,17 @@ struct SaveAllCoreTests {
 
     @Test("a track saved from an album takes the album's name, cover and year when it has none")
     func newTrackFromAlbum() {
-        let album = Hit(
-            kind: .album, title: "Discovery", imageURL: URL(string: "https://img.test/a.jpg"),
-            year: 2001)
-        let bare = Hit(kind: .track, title: "Aerodynamic", subtitle: "Daft Punk")
-        let own = Hit(
-            kind: .track, title: "Digital Love", subtitle: "Daft Punk",
-            imageURL: URL(string: "https://img.test/t.jpg"), year: 2002, album: "Single")
+        let album = Hit(kind: .album, title: "Discovery") {
+            $0.imageURL = URL(string: "https://img.test/a.jpg")
+            $0.year = 2001
+        }
+        let bare = Hit(kind: .track, title: "Aerodynamic") { $0.subtitle = "Daft Punk" }
+        let own = Hit(kind: .track, title: "Digital Love") {
+            $0.subtitle = "Daft Punk"
+            $0.imageURL = URL(string: "https://img.test/t.jpg")
+            $0.year = 2002
+            $0.album = "Single"
+        }
 
         let filled = NewTrack(hit: bare, from: album)
         let kept = NewTrack(hit: own, from: album)

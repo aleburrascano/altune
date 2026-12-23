@@ -14,9 +14,12 @@ struct UnreleasedListViewTests {
         isAsking: Bool = false,
         follow: PendingFollow = .done
     ) -> UnreleasedListView {
-        UnreleasedListView(
-            list: list, rows: rows, failure: failure, isAsking: isAsking, emptyText: "None.",
-            follow: follow)
+        UnreleasedListView(list: list, rows: rows) { reading in
+            reading.failure = failure
+            reading.isAsking = isAsking
+            reading.emptyText = "None."
+            reading.follow = follow
+        }
     }
 
     @Test("before any list, it loads, unless the first read failed")

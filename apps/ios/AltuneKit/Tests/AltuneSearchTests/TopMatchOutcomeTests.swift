@@ -13,8 +13,8 @@ struct TopMatchOutcomeTests {
         #expect(
             found.match
                 == DetailTarget(
-                    kind: .artist, source: Fixture.source("r1"), query: "Artist r1",
-                    searchID: "search-1"))
+                    kind: .artist, source: Fixture.source("r1"), query: "Artist r1"
+                ).found(in: "search-1"))
         #expect(found.missing == nil)
         #expect(none.match == nil)
         #expect(none.missing == "Nothing found for daft.")

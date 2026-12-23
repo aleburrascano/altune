@@ -15,14 +15,17 @@ struct PageRequestTests {
                 == SearchRequest(query: "daft", limit: 20))
         #expect(
             NextPage.request(forPageAt: 1, of: pages, query: "daft")
-                == SearchRequest(query: "daft", offset: 2, limit: 20, searchID: "s"))
+                == SearchRequest(query: "daft", limit: 20) {
+                    $0.offset = 2
+                    $0.searchID = "s"
+                })
     }
 
     @Test("a top match asks for one artist or song, never a page of results")
     func topMatchRequest() {
         #expect(
             NextPage.topMatchRequest(query: "Daft Punk")
-                == SearchRequest(query: "Daft Punk", limit: 1, kinds: [.artist, .track]))
+                == SearchRequest(query: "Daft Punk", limit: 1) { $0.kinds = [.artist, .track] })
     }
 
     @Test("a page after the last one has no request")

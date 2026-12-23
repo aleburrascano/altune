@@ -1,25 +1,15 @@
 package struct LibraryTrack: Equatable, Sendable {
     public let id: TrackID
     let title: String
-    let artist: String
-    let album: String?
-    let durationSeconds: Int?
-    let status: OwnedStatus
+    package var artist: String = ""
+    package var album: String?
+    package var durationSeconds: Int?
+    package var status: OwnedStatus = .unknown
 
-    package init(
-        id: TrackID,
-        title: String,
-        artist: String,
-        album: String?,
-        durationSeconds: Int?,
-        status: OwnedStatus
-    ) {
+    package init(id: TrackID, title: String, _ fill: (inout Self) -> Void = { _ in }) {
         self.id = id
         self.title = title
-        self.artist = artist
-        self.album = album
-        self.durationSeconds = durationSeconds
-        self.status = status
+        fill(&self)
     }
 }
 
