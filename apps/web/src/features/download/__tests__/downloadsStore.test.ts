@@ -78,6 +78,19 @@ describe('a screen that breaks when it is told of a change', () => {
     expect(phases(harness.service)).toEqual({ 'track-1': 'downloading' });
   });
 
+  it('is logged for the next account again, once that account hears of a change', async () => {
+    const harness = connected([], { kind: 'live' });
+    await harness.receive(acquisitionStartedFrameFactory.build());
+    breakAlways(harness);
+    harness.stop();
+    expect(harness.warnings).toHaveLength(NO_CALLS);
+
+    harness.service.connect();
+    await harness.receive(acquisitionStartedFrameFactory.build());
+
+    expect(harness.warnings).toHaveLength(ONE_CALL);
+  });
+
   it('does not keep another screen from being told', async () => {
     const harness = connected();
     breakAlways(harness);
