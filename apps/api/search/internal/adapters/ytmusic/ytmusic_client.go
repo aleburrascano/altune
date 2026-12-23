@@ -313,7 +313,7 @@ func fallbackByline(runs []any) []ytmArtistRef {
 		return nil
 	}
 	name := ytmStr(runs[2], ytmPath{"text"})
-	if name == "" || name == " • " {
+	if name == "" || name == " • " || ytmDurationToSeconds(name) > 0 {
 		return nil
 	}
 	return []ytmArtistRef{{Name: name}}

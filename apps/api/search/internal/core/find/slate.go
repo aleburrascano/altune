@@ -15,5 +15,25 @@ type Slate struct {
 }
 
 func NewSlate(ranked Ranked) Slate {
-	return Slate{}
+	slate := Slate{Query: ranked.Query, Sections: []Section{}}
+	if len(ranked.Results) == 0 {
+		return slate
+	}
+	top := ranked.Results[0]
+	slate.Top = &top
+	at := map[Kind]int{}
+	for _, result := range ranked.Results[1:] {
+		i, ok := at[result.Kind]
+		if !ok {
+			i = len(slate.Sections)
+			at[result.Kind] = i
+			slate.Sections = append(slate.Sections, Section{Kind: result.Kind})
+		}
+		if len(slate.Sections[i].Results) == SectionSize {
+			slate.Sections[i].HasMore = true
+			continue
+		}
+		slate.Sections[i].Results = append(slate.Sections[i].Results, result)
+	}
+	return slate
 }

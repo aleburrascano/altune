@@ -1,11 +1,7 @@
-import { ContractError } from '@shared/failure';
 import {
   contentFetchFactory,
-  discoverySearchResponseFactory,
   favoriteDtoFactory,
   favoritesResponseFactory,
-  providerStatusFactory,
-  relatedGroupFactory,
   searchHistoryItemFactory,
   searchHistoryResponseFactory,
   searchResultFactory,
@@ -21,12 +17,9 @@ const STATUS_OK = 200;
 const SOURCE = { provider: 'deezer', externalId: '1' };
 const HINT = { title: 'Dawn', artist: 'Ada' };
 const FANS = 5300;
-const TOTAL = 57;
-const GROUPS = 2;
 const DISC = 2;
 const HISTORY_COUNT = 2;
 const FAVORITES = 4;
-const REQUEST = { q: 'dawn', offset: 0, limit: 20, searchId: null, kinds: [] } as const;
 
 function wired(replies: readonly ScriptedReply[]) {
   return httpSearchPorts(replies);
@@ -80,47 +73,7 @@ describe('a list the server fetched from one source', () => {
   });
 });
 
-describe('a search page with the details the server sends', () => {
-  it('reads the total, each source status and the related groups with their heading fields', async () => {
-    const owned = searchResultFactory.build({ title: 'Dawn Song' });
-    const page = discoverySearchResponseFactory.build({
-      total: TOTAL,
-      providers: [
-        providerStatusFactory.build({ provider: 'deezer', status: 'ok' }),
-        providerStatusFactory.build({ provider: 'itunes', status: 'circuit_open' }),
-      ],
-      related: [
-        relatedGroupFactory.build({
-          relationship: 'library_matches',
-          related_to: 'dawn',
-          items: [owned],
-        }),
-        relatedGroupFactory.build({ relationship: 'artist_albums', related_to: 'Ada' }),
-      ],
-    });
-    const newer = {
-      ...page,
-      providers: [
-        ...page.providers,
-        { ...providerStatusFactory.build({ provider: 'spotify' }), status: 'brand_new' },
-      ],
-    };
-    const { search } = wired([jsonReply(STATUS_OK, newer)]);
-
-    const read = await search.search(REQUEST);
-
-    expect(read.total).toBe(TOTAL);
-    expect(read.providers.map((outcome) => outcome.status)).toEqual([
-      'ok',
-      'circuit_open',
-      'unknown',
-    ]);
-    expect(read.related).toHaveLength(GROUPS);
-    expect(read.related[0]).toMatchObject({ relationship: 'library_matches', relatedTo: 'dawn' });
-    expect(read.related[0]?.items[0]?.title).toBe('Dawn Song');
-    expect(read.related[1]?.relationship).toBe('artist_albums');
-  });
-
+describe('a hit the server sends', () => {
   it('reads the marks, the details, the sources links and the featured roles of a result', async () => {
     const result = searchResultFactory.build({
       kind: 'album',
@@ -160,14 +113,11 @@ describe('a search page with the details the server sends', () => {
         ],
       },
     };
-    const { search } = wired([
-      jsonReply(STATUS_OK, {
-        ...discoverySearchResponseFactory.build(),
-        results: [withNewRole],
-      }),
+    const { detail } = wired([
+      jsonReply(STATUS_OK, { ...contentFetchFactory.build(), items: [withNewRole] }),
     ]);
 
-    const hit = (await search.search(REQUEST)).results[0];
+    const hit = (await detail.relatedTracks(SOURCE)).items[0];
 
     expect(hit).toMatchObject({
       hasLyrics: true,
@@ -196,14 +146,11 @@ describe('a search page with the details the server sends', () => {
   });
 
   it('marks nothing on a result that carries none of it', async () => {
-    const { search } = wired([
-      jsonReply(
-        STATUS_OK,
-        discoverySearchResponseFactory.build({ results: [searchResultFactory.build()] }),
-      ),
+    const { detail } = wired([
+      jsonReply(STATUS_OK, contentFetchFactory.build({ items: [searchResultFactory.build()] })),
     ]);
 
-    const hit = (await search.search(REQUEST)).results[0];
+    const hit = (await detail.relatedTracks(SOURCE)).items[0];
 
     expect(hit).toMatchObject({ hasLyrics: false, inLibrary: false, collapsedArtists: 0 });
     expect(hit?.details.disambiguation).toBeNull();
@@ -211,18 +158,18 @@ describe('a search page with the details the server sends', () => {
 });
 
 describe('each value the client knows', () => {
-  function pageWith(fields: Record<string, unknown>) {
-    return { ...discoverySearchResponseFactory.build(), ...fields };
+  function listWith(items: readonly unknown[]) {
+    return { ...contentFetchFactory.build(), items };
   }
 
   it.each(['track', 'album', 'artist', 'playlist'] as const)(
     'reads the result kind %s as itself',
     async (kind) => {
-      const { search } = wired([
-        jsonReply(STATUS_OK, pageWith({ results: [searchResultFactory.build({ kind })] })),
+      const { detail } = wired([
+        jsonReply(STATUS_OK, listWith([searchResultFactory.build({ kind })])),
       ]);
 
-      expect((await search.search(REQUEST)).results[0]?.kind).toBe(kind);
+      expect((await detail.relatedTracks(SOURCE)).items[0]?.kind).toBe(kind);
     },
   );
 
@@ -232,65 +179,28 @@ describe('each value the client knows', () => {
       const result = searchResultFactory.build({
         extras: { owned_track_id: 'lib-1', owned_acquisition_status: status },
       });
-      const { search } = wired([jsonReply(STATUS_OK, pageWith({ results: [result] }))]);
+      const { detail } = wired([jsonReply(STATUS_OK, listWith([result]))]);
 
-      expect((await search.search(REQUEST)).results[0]?.ownedStatus).toBe(status);
+      expect((await detail.relatedTracks(SOURCE)).items[0]?.ownedStatus).toBe(status);
     },
   );
 
   it.each(['album', 'single', 'ep', 'compilation'] as const)(
     'reads the record type %s as itself, and an empty one as unknown',
     async (recordType) => {
-      const { search } = wired([
+      const { detail } = wired([
         jsonReply(
           STATUS_OK,
-          pageWith({
-            results: [
-              searchResultFactory.build({ extras: { record_type: recordType } }),
-              searchResultFactory.build({ extras: { record_type: '' } }),
-            ],
-          }),
+          listWith([
+            searchResultFactory.build({ extras: { record_type: recordType } }),
+            searchResultFactory.build({ extras: { record_type: '' } }),
+          ]),
         ),
       ]);
 
-      const { results } = await search.search(REQUEST);
+      const { items } = await detail.relatedTracks(SOURCE);
 
-      expect(results.map((hit) => hit.recordType)).toEqual([recordType, 'unknown']);
-    },
-  );
-
-  it.each(['ok', 'timeout', 'error', 'rate_limited', 'circuit_open', 'pending'] as const)(
-    'reads the source status %s as itself',
-    async (status) => {
-      const { search } = wired([
-        jsonReply(
-          STATUS_OK,
-          pageWith({ providers: [providerStatusFactory.build({ provider: 'deezer', status })] }),
-        ),
-      ]);
-
-      expect((await search.search(REQUEST)).providers).toEqual([{ provider: 'deezer', status }]);
-    },
-  );
-
-  it.each(['library_matches', 'album_tracks', 'artist_albums'] as const)(
-    'reads the related group %s as itself, and a new one as other',
-    async (relationship) => {
-      const { search } = wired([
-        jsonReply(
-          STATUS_OK,
-          pageWith({
-            related: [
-              relatedGroupFactory.build({ relationship }),
-              { ...relatedGroupFactory.build(), relationship: 'brand_new' },
-            ],
-          }),
-        ),
-      ]);
-
-      const { related } = await search.search(REQUEST);
-
-      expect(related.map((group) => group.relationship)).toEqual([relationship, 'other']);
+      expect(items.map((hit) => hit.recordType)).toEqual([recordType, 'unknown']);
     },
   );
 
@@ -309,52 +219,15 @@ describe('each value the client knows', () => {
     expect((await detail.relatedTracks(SOURCE)).failure).toBeNull();
   });
 
-  it('reads a page with no top result as one with none', async () => {
-    const { search } = wired([jsonReply(STATUS_OK, pageWith({ top_result: null }))]);
-
-    expect((await search.search(REQUEST)).topResult).toBeNull();
-  });
-
-  it.each([
-    'offset',
-    'has_more',
-    'total',
-    'partial',
-    'search_id',
-    'results',
-    'sections',
-    'providers',
-  ])('refuses a page without the required %s, naming it', async (field) => {
-    const { search } = wired([jsonReply(STATUS_OK, pageWith({ [field]: undefined }))]);
-
-    const failure = await search.search(REQUEST).catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(ContractError);
-    expect(failure).toMatchObject({ at: `search.${field}` });
-  });
-
-  it('reads the top result the server picked', async () => {
-    const top = searchResultFactory.build({ title: 'Top Pick' });
-    const { search } = wired([jsonReply(STATUS_OK, pageWith({ top_result: top }))]);
-
-    expect((await search.search(REQUEST)).topResult?.title).toBe('Top Pick');
-  });
-
   it('reads a result with no favourite key and null extras as one that cannot be favourited and has no marks', async () => {
     const result = { ...searchResultFactory.build(), favorite_key: undefined, extras: null };
-    const { search } = wired([jsonReply(STATUS_OK, pageWith({ results: [result] }))]);
+    const { detail } = wired([jsonReply(STATUS_OK, listWith([result]))]);
 
-    expect((await search.search(REQUEST)).results[0]).toMatchObject({
+    expect((await detail.relatedTracks(SOURCE)).items[0]).toMatchObject({
       favoriteKey: '',
       year: null,
       ownedStatus: null,
     });
-  });
-
-  it('reads a partial page as partial', async () => {
-    const { search } = wired([jsonReply(STATUS_OK, pageWith({ partial: true }))]);
-
-    expect((await search.search(REQUEST)).partial).toBe(true);
   });
 
   it('reads a hit list with no partial mark as whole', async () => {

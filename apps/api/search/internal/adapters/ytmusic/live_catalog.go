@@ -1,19 +1,130 @@
 package ytmusic
 
 import (
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
 	"altune/api/shared/clock"
+	"altune/api/shared/music"
 	"altune/api/shared/random"
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 )
 
-type LiveCatalog struct{}
+const (
+	ytmWatchURL  = "https://music.youtube.com/watch?v="
+	ytmBrowseURL = "https://music.youtube.com/browse/"
+	ytmArtistURL = "https://music.youtube.com/channel/"
+)
+
+type LiveCatalog struct {
+	client *http.Client
+	pause  challengePause
+}
 
 func NewLiveCatalog(transport http.RoundTripper, sleep clock.Sleeper, jitter random.Unit) (*LiveCatalog, error) {
-	return &LiveCatalog{}, nil
+	pause, err := newChallengePause("NewLiveCatalog", sleep, jitter)
+	if err != nil {
+		return nil, err
+	}
+	return &LiveCatalog{client: ytmHTTPClient(transport), pause: pause}, nil
 }
 
 func (c *LiveCatalog) Search(ctx context.Context, query find.Query) (find.Answer, error) {
-	return find.Answer{}, nil
+	ctx, cancel := context.WithTimeout(ctx, ytmusicSearchTimeout)
+	defer cancel()
+	result, err := ytmSearchRetry(ctx, c.client, c.pause, query.Text(), ytmNoFilter)
+	if err != nil {
+		return find.Answer{}, sourceError(err)
+	}
+	return find.Answer{Query: query, Items: itemsOf(result)}, nil
+}
+
+type refusal interface{ Refused() bool }
+
+type timeout interface{ Timeout() bool }
+
+func sourceError(err error) error {
+	if errors.Is(err, context.Canceled) {
+		return fmt.Errorf("ytmusic search: %w", err)
+	}
+	var refused refusal
+	if errors.As(err, &refused) && refused.Refused() {
+		return &find.SourceError{Reason: find.SourceRefused, Err: err}
+	}
+	var timedOut timeout
+	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &timedOut) && timedOut.Timeout() {
+		return &find.SourceError{Reason: find.SourceTimedOut, Err: err}
+	}
+	return &find.SourceError{Reason: find.SourceFailed, Err: err}
+}
+
+func itemsOf(result *ytmResult) []find.Item {
+	items := make([]find.Item, 0, len(result.Artists)+len(result.Tracks)+len(result.Videos)+len(result.Albums))
+	items = appendComplete(items, result.Artists, artistItem)
+	items = appendComplete(items, result.Tracks, trackItem)
+	items = appendComplete(items, result.Videos, videoItem)
+	return appendComplete(items, result.Albums, albumItem)
+}
+
+func appendComplete[T any](items []find.Item, found []T, item func(T) find.Item) []find.Item {
+	for _, f := range found {
+		if it := item(f); it.Title != "" && it.Source.ExternalID != "" {
+			items = append(items, it)
+		}
+	}
+	return items
+}
+
+func artistItem(artist *ytmArtistItem) find.Item {
+	return find.Item{Kind: find.KindArtist, Title: artist.Artist, Image: largestYTThumbnail(artist.Thumbnails), Source: link(artist.BrowseID, ytmArtistURL)}
+}
+
+func trackItem(track *ytmTrack) find.Item {
+	return find.Item{
+		Kind: find.KindTrack, Title: track.Title, Artists: names(track.Artists), Album: track.Album.Name,
+		Length: music.KnownTrackLength(float64(track.Duration)), Explicit: track.IsExplicit,
+		Image: largestYTThumbnail(track.Thumbnails), Source: link(track.VideoID, ytmWatchURL),
+	}
+}
+
+func videoItem(video *ytmVideo) find.Item {
+	return find.Item{
+		Kind: find.KindTrack, Title: video.Title, Artists: names(video.Artists),
+		Length: music.KnownTrackLength(float64(video.Duration)),
+		Image:  largestYTThumbnail(video.Thumbnails), Source: link(video.VideoID, ytmWatchURL),
+	}
+}
+
+func albumItem(album *ytmAlbum) find.Item {
+	return find.Item{
+		Kind: find.KindAlbum, Title: album.Title, Artists: names(album.Artists),
+		Year: year(album.Year), Release: core.ParseRecordType(strings.ToLower(strings.TrimSpace(album.Type))),
+		Explicit: album.IsExplicit, Image: largestYTThumbnail(album.Thumbnails), Source: link(album.BrowseID, ytmBrowseURL),
+	}
+}
+
+func link(id, base string) core.ProviderLink {
+	return core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: core.ProviderExternalID(id), URL: base + id}
+}
+
+func names(artists []ytmArtistRef) []string {
+	out := make([]string, 0, len(artists))
+	for _, artist := range artists {
+		if artist.Name != "" {
+			out = append(out, artist.Name)
+		}
+	}
+	return out
+}
+
+func year(text string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(text))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
 }

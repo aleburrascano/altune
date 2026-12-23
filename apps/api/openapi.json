@@ -9952,6 +9952,235 @@
         "x-idempotency": "natural"
       }
     },
+    "/v1/search": {
+      "get": {
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "type": "string",
+              "x-max-words": 32
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.q_required",
+                            "search.q_required",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.rate_limited",
+                            "search.rate_limited",
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.provider_error",
+                            "search.provider_error"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.provider_rate_limited",
+                            "search.provider_rate_limited",
+                            "auth.unavailable",
+                            "service.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.provider_timeout",
+                            "search.provider_timeout"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "search"
+      }
+    },
     "/v1/telemetry/events": {
       "post": {
         "requestBody": {
@@ -14992,6 +15221,97 @@
           "featured"
         ],
         "type": "string"
+      },
+      "FindResponse": {
+        "required": [
+          "query",
+          "sections"
+        ],
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/FindSectionDTO"
+            },
+            "type": "array"
+          },
+          "top_result": {
+            "$ref": "#/components/schemas/FoundItemDTO"
+          }
+        },
+        "type": "object"
+      },
+      "FindSectionDTO": {
+        "required": [
+          "kind",
+          "items",
+          "has_more"
+        ],
+        "properties": {
+          "has_more": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FoundItemDTO"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ResultKindName"
+          }
+        },
+        "type": "object"
+      },
+      "FoundItemDTO": {
+        "required": [
+          "kind",
+          "title",
+          "artists",
+          "explicit",
+          "sources"
+        ],
+        "properties": {
+          "album": {
+            "type": "string"
+          },
+          "artists": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "duration_seconds": {
+            "type": "integer"
+          },
+          "explicit": {
+            "type": "boolean"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ResultKindName"
+          },
+          "record_type": {
+            "$ref": "#/components/schemas/RecordType"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderLink"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "HealthResponse": {
         "required": [
