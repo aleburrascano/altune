@@ -11,6 +11,7 @@ const downloads = createDownloadsService({
   opener,
   acquisition,
   scheduler,
+  now,
   telemetry,
   log,
   random,
