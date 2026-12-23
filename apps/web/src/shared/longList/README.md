@@ -15,7 +15,10 @@ const panel = useRef<HTMLDivElement>(null);
 ## Why it works this way
 
 - The rows it skips become one empty `<li>`, as tall as they were. A row that was never drawn counts as tall as the average of the first ones.
-- Everything stays in the normal flow of the page, and nothing here sets a scroll position. The browser then keeps what a person reads in its place when something above it changes. A script that sets the position fights with a finger that still flicks on a phone. A Safari without this scroll anchoring lets the list move instead.
+- It draws 1600 px more above and below what is seen, about two or three phone screens. With 400 px, a fast scroll on a slow processor showed an empty band.
+- Everything stays in the normal flow of the page, and nothing here sets a scroll position. The browser then keeps what a person reads in its place when something above it changes. A script that sets the position fights with a finger that still flicks on a phone.
+- A Safari older than 2026 has no scroll anchoring, so there the list moves when a row above turns out taller than guessed. Going up through rows never drawn before, it can jump by about 70 px at a step. Any browser does the same once, when a script leaps far and a row above changes before the next scroll.
+- The place in the list is read from the first row on the screen, never from pixels alone. Rows that leave above, or a window that changes width, change every pixel below them. The row being read stays.
 - The browser must never choose an empty strip as the thing to keep in place, because a strip changes its height all the time.
 - A strip is known by the row above it. React then never moves a row that stays. A moved row loses the focus for a moment, and the browser scrolls to it while the strips have no height yet.
 - Some rows stay in the page wherever the person is: the one with the focus and the one after it, so the focus always has a place to go. Of the rows with controls, the first, the last and the nearest ones stay too, because Tab only reaches what is in the page.

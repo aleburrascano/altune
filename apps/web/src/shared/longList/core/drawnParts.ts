@@ -1,4 +1,4 @@
-const MARGIN_PX = 400;
+const MARGIN_PX = 1600;
 
 export interface ListInView {
   readonly heights: readonly number[];
