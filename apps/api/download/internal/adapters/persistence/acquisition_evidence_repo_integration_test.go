@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
@@ -48,5 +49,27 @@ func TestPostgresAcquisitionEvidence_StagingForADeletedTrackFailsAsAMissingTrack
 
 	if !errors.Is(err, core.ErrTrackMissing) {
 		t.Errorf("stage for a track that is gone = %v, want ErrTrackMissing", err)
+	}
+}
+
+func TestPostgresAcquisitionEvidence_AMismatchedUserUploadStaysFlaggedWhenALaterVerdictFindsNone(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.PoolMigratedThrough(t, evidenceTableMigration)
+	evidence := persistence.NewPostgresAcquisitionEvidence(pool)
+	id := insertTrackWithEvidence(t, pool, nil)
+	verdict := func(mismatch bool) {
+		t.Helper()
+		recorded, err := evidence.RecordInPlaceVerdict(t.Context(), id,
+			core.InPlaceRecord{AudioRef: "ref", Verdict: "other_version", UserUploadMismatch: mismatch}, &memory.InPlaceVerdicts{})
+		if err != nil || !recorded {
+			t.Fatalf("RecordInPlaceVerdict = %v, %v, want it recorded", recorded, err)
+		}
+	}
+
+	verdict(true)
+	verdict(false)
+
+	if !uploadMismatchOf(t, pool, id) {
+		t.Error("user_upload_mismatch after a mismatch and a later verdict without one = false, want it kept, as library's JSON keeps it")
 	}
 }
