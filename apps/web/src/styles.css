@@ -483,8 +483,9 @@ label {
 
 .segments button,
 .chip {
+  min-width: var(--touch);
   min-height: 36px;
-  padding: 0 var(--spacing-lg);
+  padding: 0 clamp(var(--spacing-sm), 12.5vw - var(--spacing-3xl), var(--spacing-lg));
   border: 0;
   border-radius: var(--radius-full);
   background: none;
@@ -1616,6 +1617,7 @@ kbd {
   flex: 1;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   max-width: 520px;
   min-height: var(--touch);
   padding-inline: 14px;
