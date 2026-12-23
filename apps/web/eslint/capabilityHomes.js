@@ -19,7 +19,7 @@ const TIMERS = [
   'src/features/playback/shell/queueSaver.ts',
   'src/features/playback/shell/urlBook.ts',
   'src/shared/auth/adapters/http/api/session.ts',
-  'src/shared/telemetry/adapters/browser/pageLifecycle.ts',
+  'src/shared/lifetime/adapters/lifetime.ts',
   'src/shared/timing/core/deadline.ts',
   'src/shared/timing/core/settleWithin.ts',
   'src/shared/ui/view/useDebouncedValue.ts',

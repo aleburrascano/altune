@@ -1,3 +1,4 @@
+import type { Scheduler } from '@shared/lifetime';
 import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
 import type { BuiltEvent, JourneyEnv, ScreenName, WireEvent } from '@shared/telemetry/core/events';
 import type { JourneyBook } from '@shared/telemetry/core/journeyBook';
@@ -8,10 +9,6 @@ export interface TelemetryClock {
   monotonicNow(): number;
   random(): number;
   newId(): string;
-}
-
-export interface Scheduler {
-  after(ms: number, run: () => void): () => void;
 }
 
 export type SendAccess = 'signed_in' | 'open';
@@ -48,7 +45,7 @@ export interface Telemetry {
 
 export interface TelemetryDeps {
   readonly clock: TelemetryClock;
-  readonly scheduler: Scheduler;
+  readonly scheduler?: Scheduler | undefined;
   readonly sender: EventSender;
   readonly store: OutboxStore;
   readonly lifecycle: PageLifecycle;
