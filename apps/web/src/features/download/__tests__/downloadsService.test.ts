@@ -91,7 +91,7 @@ describe('DownloadsService events', () => {
 
   it('lists no row when a reconnect repeats the completion a poll already showed', async () => {
     const { service, clock, wire, script, receive } = connected([], { kind: 'live' });
-    script.reports.push({ status: 'ready', failureReason: null, facts: null });
+    script.reports.push({ status: 'ready', facts: null });
     await receive(acquisitionStartedFrameFactory.build());
     wire.streams[0]?.fail(new Error('stream broke'));
     await flushPromises();
@@ -484,16 +484,16 @@ describe('DownloadsService while the stream is down', () => {
   });
 
   it.each([
-    ['the reason the server gives', 'storage_failed: disk full', 'storage_failed'],
-    ['an unknown reason when it gives none', null, 'unknown'],
-  ])('fails a track the server says has failed, with %s', async (_what, failureReason, kept) => {
+    ['the reason the server gives', 'storage_failed'],
+    ['an unknown reason when it gives none', 'unknown'],
+  ] as const)('fails a track the server says has failed, with %s', async (_what, reason) => {
     const { service, script, pass } = await cutOff();
-    script.reports.push({ status: 'failed', failureReason, facts: null });
+    script.reports.push({ status: 'failed', reason, facts: null });
 
     await pass(POLL_DOWN_MS);
 
     expect(phases(service)).toEqual({ 'track-1': 'failed' });
-    expect(reasons(service)).toEqual({ 'track-1': kept });
+    expect(reasons(service)).toEqual({ 'track-1': reason });
   });
 
   it('finishes a track the server says is ready, and refreshes the library', async () => {
@@ -510,7 +510,7 @@ describe('DownloadsService while the stream is down', () => {
 
   it.each<[string, TrackStatusReport | Error]>([
     ['still pending', PENDING_REPORT],
-    ['a status it does not know', { status: 'unknown', failureReason: null, facts: null }],
+    ['a status it does not know', { status: 'unknown' }],
     ['no answer', new Error('status down')],
   ])('leaves a track as it is on %s, and asks again', async (_what, answer) => {
     const { service, clock, script, refreshes, pass } = await cutOff();
@@ -623,7 +623,7 @@ describe('DownloadsService and a status answer that comes late', () => {
     await receive(acquisitionFailedFrameFactory.build());
     await service.retry('track-1');
 
-    answer.resolve({ status: 'failed', failureReason: 'download_failed', facts: null });
+    answer.resolve({ status: 'failed', reason: 'download_failed', facts: null });
     await flushPromises();
 
     expect(phases(service)).toEqual({ 'track-1': 'finding' });
@@ -851,7 +851,7 @@ describe('DownloadsService telemetry', () => {
   it('sends acquire_finished as failed with the reason in the words of the event, and no track_playable', async () => {
     const { receive, script, recorded } = connected();
     recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-    script.reports.push({ status: 'failed', failureReason: 'no_match_found', facts: null });
+    script.reports.push({ status: 'failed', reason: 'no_match_found', facts: null });
 
     await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
 
@@ -953,7 +953,7 @@ describe('DownloadsService telemetry', () => {
     tapRetry(recorded);
     await service.retry('track-1');
 
-    answer.resolve({ status: 'failed', failureReason: 'download_failed', facts: null });
+    answer.resolve({ status: 'failed', reason: 'download_failed', facts: null });
     await flushPromises();
     expect(finishesOf(recorded)).toEqual([]);
     await receive(acquisitionCompletedFrameFactory.build());
@@ -1015,7 +1015,7 @@ describe('DownloadsService telemetry', () => {
   it('waits for the server when the status says the track is still pending', async () => {
     const { receive, script, recorded } = connected();
     recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-    script.reports.push({ status: 'pending', failureReason: null, facts: null });
+    script.reports.push(PENDING_REPORT);
 
     await receive(acquisitionStartedFrameFactory.build(), acquisitionCompletedFrameFactory.build());
 

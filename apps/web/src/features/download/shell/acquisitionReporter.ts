@@ -1,9 +1,5 @@
-import { errorReasonOf, eventReasonOf } from '@features/download/core/errorReason';
-import type {
-  AcquisitionFacts,
-  Outcome,
-  TrackStatusReport,
-} from '@features/download/core/statusReport';
+import { eventReasonOf } from '@features/download/core/errorReason';
+import type { AcquisitionFacts, EndReport } from '@features/download/core/statusReport';
 import type { Journey, StartedJourney, Telemetry } from '@shared/telemetry';
 import {
   beginServerStateChanged,
@@ -18,7 +14,7 @@ import {
 export type StateSource = 'sse' | 'poll';
 
 interface Settling {
-  ended(outcome: Outcome, report: TrackStatusReport | null): void;
+  ended(end: EndReport): void;
   stillRunning(): void;
 }
 
@@ -46,26 +42,25 @@ function timingsOf(facts: AcquisitionFacts | null) {
 export function createAcquisitionReporter(telemetry: Telemetry): AcquisitionReporter {
   function finish(
     journey: Journey<'track_save_requested' | 'retry_tapped'> | undefined,
-    outcome: Outcome,
-    report: TrackStatusReport | null,
+    end: EndReport,
   ): void {
     if (journey === undefined) return;
-    const failed = outcome === 'failed';
+    const failed = end.status === 'failed';
     recordEnded(
       telemetry,
       endAcquireFinished(journey, {
         playable: !failed,
         failed,
-        failure_reason: failed ? eventReasonOf(errorReasonOf(report?.failureReason)) : null,
-        queue_wait_ms: report?.facts?.queueWaitMs ?? null,
+        failure_reason: failed ? eventReasonOf(end.reason) : null,
+        queue_wait_ms: end.facts?.queueWaitMs ?? null,
       }),
     );
   }
 
-  function playable(trackId: string, report: TrackStatusReport | null): void {
+  function playable(trackId: string, facts: AcquisitionFacts | null): void {
     const saved = telemetry.journeys.take('track_save_requested', saveSubject(trackId, 'playable'));
     if (saved === undefined) return;
-    recordEnded(telemetry, endTrackPlayable(saved, timingsOf(report?.facts ?? null)));
+    recordEnded(telemetry, endTrackPlayable(saved, timingsOf(facts)));
   }
 
   return {
@@ -82,11 +77,11 @@ export function createAcquisitionReporter(telemetry: Telemetry): AcquisitionRepo
       const { journeys } = telemetry;
       const retried = journeys.take('retry_tapped', trackId);
       return {
-        ended: (outcome, report) => {
-          if (outcome === 'completed') playable(trackId, report);
+        ended: (end) => {
+          if (end.status === 'ready') playable(trackId, end.facts);
           const saved = journeys.take('track_save_requested', saveSubject(trackId, 'finished'));
-          finish(saved, outcome, report);
-          finish(retried, outcome, report);
+          finish(saved, end);
+          finish(retried, end);
         },
         stillRunning: () => {
           const latest = journeys.take('retry_tapped', trackId) ?? retried;

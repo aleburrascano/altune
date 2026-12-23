@@ -1,7 +1,20 @@
 import type { RetryOutcome } from '@features/download/core/retry';
-import type { ShownDownload } from '@features/download/core/shownDownloads';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import type { components } from '@generated/wire.generated';
 import type { ApiError } from '@shared/failure';
+
+type Schemas = components['schemas'];
+
+type LibraryEventName = Schemas[
+  | 'TrackAddedToLibraryFrame'
+  | 'TrackAddedToPlaylistFrame'
+  | 'TracksAddedToPlaylistFrame'
+  | 'TrackRemovedFromPlaylistFrame'
+  | 'TracksRemovedFromPlaylistFrame'
+  | 'PlaylistCreatedFrame'
+  | 'PlaylistDeletedFrame'
+  | 'PlaylistRenamedFrame'
+  | 'PlaylistReorderedFrame']['event'];
 
 export interface StreamRequest {
   readonly lastEventId: string;
@@ -30,18 +43,6 @@ export interface AcquisitionPort {
 }
 
 export interface LibraryFrame {
-  readonly event: string;
+  readonly event: LibraryEventName;
   readonly data: Readonly<Record<string, unknown>>;
-}
-
-export interface DownloadsState {
-  readonly items: readonly ShownDownload[];
-  readonly interrupted: boolean;
-}
-
-export interface DownloadsService {
-  readonly getState: () => DownloadsState;
-  readonly subscribe: (listener: () => void) => () => void;
-  connect(): () => void;
-  retry(trackId: string): Promise<RetryOutcome>;
 }

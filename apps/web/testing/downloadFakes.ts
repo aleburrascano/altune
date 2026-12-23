@@ -175,11 +175,7 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
   };
 }
 
-export const MISSING_TRACK: TrackStatusReport = {
-  status: 'missing',
-  failureReason: null,
-  facts: null,
-};
+export const MISSING_TRACK: TrackStatusReport = { status: 'missing' };
 
 export type RetryAnswer = RetryOutcome | Promise<RetryOutcome> | Error;
 type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
@@ -210,7 +206,7 @@ export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquis
         statusAsked.push(trackId);
         const report = reports.shift();
         if (report instanceof Error) return Promise.reject(report);
-        return Promise.resolve(report ?? { status: 'unknown', failureReason: null, facts: null });
+        return Promise.resolve(report ?? { status: 'unknown' });
       },
     },
   };

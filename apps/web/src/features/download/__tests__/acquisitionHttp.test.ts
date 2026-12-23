@@ -1,4 +1,5 @@
 import { createHttpAcquisitionPort } from '@features/download';
+import { READY_REPORT } from '@features/download/__tests__/connectedDownloads';
 import type { RetryRefusal } from '@features/download/core/retry';
 import type { ApiFetch } from '@shared/apiClient';
 import { createApiClient } from '@shared/apiClient';
@@ -70,7 +71,6 @@ describe('createHttpAcquisitionPort status', () => {
     });
     expect(report).toMatchObject({
       status: 'ready',
-      failureReason: null,
       facts: { queueWaitMs: 11, searchMs: 12, selectMs: null, downloadMs: 14, storeMs: 17 },
     });
   });
@@ -94,16 +94,7 @@ describe('createHttpAcquisitionPort status', () => {
 
     const report = await portOver(wire.fetch).status('track-1');
 
-    expect(report.facts).toEqual({
-      queueWaitMs: 11,
-      searchMs: 12,
-      selectMs: 13,
-      downloadMs: 14,
-      verifyMs: 15,
-      tagMs: 16,
-      storeMs: 17,
-      updateTrackMs: 18,
-    });
+    expect(report).toEqual(READY_REPORT);
   });
 
   it('reads a failed track with its reason and no timings', async () => {
@@ -116,7 +107,7 @@ describe('createHttpAcquisitionPort status', () => {
 
     expect(await portOver(wire.fetch).status('track-1')).toEqual({
       status: 'failed',
-      failureReason: 'no_match_found',
+      reason: 'no_match_found',
       facts: null,
     });
   });

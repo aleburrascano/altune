@@ -128,6 +128,10 @@ export function isRunningRow(row: Row): row is RunningRow {
   return row.phase === 'finding' || row.phase === 'downloading' || row.phase === 'finishing';
 }
 
+export function isUnended(row: Row): boolean {
+  return isRunningRow(row) || row.phase === 'retrying';
+}
+
 function isSettled(row: Row): boolean {
   return row.phase === 'done' || row.phase === 'failed' || row.phase === 'retrying';
 }

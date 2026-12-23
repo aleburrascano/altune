@@ -210,8 +210,7 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
     name: 'fakeAcquisition',
     grants: () => fakeAcquisition({ kind: 'started' }).port,
     refuses: () => fakeAcquisition({ kind: 'refused', refusal: 'already-running' }).port,
-    reportsFailed: () =>
-      fakeReporting({ status: 'failed', failureReason: 'storage_failed: disk full', facts: null }),
+    reportsFailed: () => fakeReporting({ status: 'failed', reason: 'storage_failed', facts: null }),
     knowsNoTrack: () => fakeReporting(MISSING_TRACK),
     breaks: () => fakeReporting(new Error('status down')),
   },
@@ -246,16 +245,12 @@ describe.each(ACQUISITIONS)('an acquisition port: $name', (subject) => {
   it('reports the status of a track with its reason', async () => {
     expect(await subject.reportsFailed().status('track-1')).toMatchObject({
       status: 'failed',
-      failureReason: 'storage_failed: disk full',
+      reason: 'storage_failed',
     });
   });
 
   it('answers missing for a track the server no longer knows, and does not throw', async () => {
-    expect(await subject.knowsNoTrack().status('track-1')).toEqual({
-      status: 'missing',
-      failureReason: null,
-      facts: null,
-    });
+    expect(await subject.knowsNoTrack().status('track-1')).toEqual({ status: 'missing' });
   });
 
   it('rejects when the status cannot be read', async () => {

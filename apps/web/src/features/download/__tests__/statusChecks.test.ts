@@ -99,7 +99,7 @@ describe('a running song whose events were lost', () => {
   it.each([
     [
       'fails with the reason of a failed song',
-      { status: 'failed', failureReason: 'storage_failed', facts: null } as const,
+      { status: 'failed', reason: 'storage_failed', facts: null } as const,
       { 'track-1': 'failed' },
     ],
     ['leaves for a song the server no longer knows', MISSING_TRACK, {}],

@@ -1,6 +1,6 @@
 import type { Phase } from '@features/download/core/phase';
-import type { Outcome, ReportedStatus } from '@features/download/core/statusReport';
-import { confirms, outcomeOf } from '@features/download/core/statusReport';
+import type { EndEvent, EndReport, TrackStatusReport } from '@features/download/core/statusReport';
+import { confirms, endOf } from '@features/download/core/statusReport';
 import { describe, expect, it } from 'vitest';
 
 describe('what is shown matches the server', () => {
@@ -17,19 +17,25 @@ describe('what is shown matches the server', () => {
   });
 });
 
+const READY: EndReport = { status: 'ready', facts: null };
+const FAILED: EndReport = { status: 'failed', reason: 'storage_failed', facts: null };
+const COMPLETED_EVENT: EndEvent = { type: 'completed', trackId: 'track-1' };
+const FAILED_EVENT: EndEvent = { type: 'failed', trackId: 'track-1', reason: 'unknown' };
+const UNREAD: EndReport = { status: 'failed', reason: 'unknown', facts: null };
+
 describe('how a download ended, from its status and the event that announced it', () => {
-  it.each<[ReportedStatus, Outcome, Outcome | null]>([
-    ['ready', 'completed', 'completed'],
-    ['ready', 'failed', 'completed'],
-    ['failed', 'failed', 'failed'],
-    ['failed', 'completed', 'failed'],
-    ['unknown', 'completed', 'completed'],
-    ['unknown', 'failed', 'failed'],
-    ['pending', 'completed', null],
-    ['pending', 'failed', null],
-    ['missing', 'completed', 'completed'],
-    ['missing', 'failed', 'failed'],
-  ])('the status %s after the event %s means %s', (status, announced, outcome) => {
-    expect(outcomeOf({ status, failureReason: null, facts: null }, announced)).toBe(outcome);
+  it.each<[TrackStatusReport, EndEvent, EndReport | null]>([
+    [READY, COMPLETED_EVENT, READY],
+    [READY, FAILED_EVENT, READY],
+    [FAILED, FAILED_EVENT, FAILED],
+    [FAILED, COMPLETED_EVENT, FAILED],
+    [{ status: 'unknown' }, COMPLETED_EVENT, READY],
+    [{ status: 'unknown' }, FAILED_EVENT, UNREAD],
+    [{ status: 'pending' }, COMPLETED_EVENT, null],
+    [{ status: 'pending' }, FAILED_EVENT, null],
+    [{ status: 'missing' }, COMPLETED_EVENT, READY],
+    [{ status: 'missing' }, FAILED_EVENT, UNREAD],
+  ])('the status %o after the event %o means %o', (report, announced, end) => {
+    expect(endOf(report, announced)).toEqual(end);
   });
 });

@@ -1,6 +1,6 @@
 import { caseEventOf, frameOf, namedCases } from '@features/download/__tests__/sharedCases';
 import type { ServerFrame } from '@features/download/core/frames';
-import { signalOf as readSignal } from '@features/download/core/signals';
+import { changesLibrary, signalOf as readSignal } from '@features/download/core/signals';
 import { fieldsOf } from '@shared/apiClient';
 import { serverFrameOf } from '@testing/downloadFakes';
 import {
@@ -15,8 +15,15 @@ import {
 import { describe, expect, it } from 'vitest';
 
 function signalOf(frame: ServerFrame) {
-  const { lifecycle, ...rest } = readSignal(frame);
-  return { ...rest, lifecycle: lifecycle === null ? null : caseEventOf(lifecycle) };
+  const signal = readSignal(frame);
+  const event = signal.kind === 'lifecycle' ? signal.event : null;
+  const { kind } = signal;
+  return {
+    recognised: kind !== 'unknown',
+    lifecycle: event === null ? null : caseEventOf(event),
+    libraryChanged:
+      kind === 'library' || kind === 'eventsLost' || (event !== null && changesLibrary(event)),
+  };
 }
 
 describe('signalOf: the cases shared with the Swift app', () => {
@@ -84,7 +91,10 @@ describe('signalOf', () => {
 
     const signal = readSignal({ id, event, data: { track_id: 'track-1', ...given } });
 
-    expect(signal.lifecycle).toEqual({ type: 'failed', trackId: 'track-1', reason });
+    expect(signal).toEqual({
+      kind: 'lifecycle',
+      event: { type: 'failed', trackId: 'track-1', reason },
+    });
   });
 
   it('only refreshes the library on a resync', () => {

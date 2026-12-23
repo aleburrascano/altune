@@ -1,4 +1,5 @@
-import type { DownloadsService, DownloadsState } from '@features/download/ports/downloadPorts';
+import type { DownloadsService } from '@features/download/core/downloadsService';
+import type { DownloadsState } from '@features/download/core/shownDownloads';
 import type { ReactNode } from 'react';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 

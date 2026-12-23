@@ -1,5 +1,5 @@
 import type { Row } from '@features/download/core/lifecycle';
-import { isRunningRow } from '@features/download/core/lifecycle';
+import { isRunningRow, isUnended } from '@features/download/core/lifecycle';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type {
   AcquisitionPort,
@@ -23,11 +23,11 @@ export interface StatusChecksDeps {
 }
 
 export interface StatusChecks {
-  eventsLost(): void;
-  retryAccepted(trackId: string): void;
-  streamDown(): void;
-  streamLive(): void;
-  stop(): void;
+  readonly eventsLost: () => void;
+  readonly retryAccepted: (trackId: string) => void;
+  readonly streamDown: () => void;
+  readonly streamLive: () => void;
+  readonly stop: () => void;
 }
 
 export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
@@ -44,7 +44,7 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
   function unended(): readonly string[] {
     return deps
       .rows()
-      .filter((entry) => isRunningRow(entry.row) || entry.row.phase === 'retrying')
+      .filter((entry) => isUnended(entry.row))
       .map((entry) => entry.trackId);
   }
 

@@ -21,6 +21,11 @@ export interface ShownDownload extends TrackNames {
   readonly error: ShownError | null;
 }
 
+export interface DownloadsState {
+  readonly items: readonly ShownDownload[];
+  readonly interrupted: boolean;
+}
+
 export function shownPhase(row: Row): Phase {
   return row.phase === 'completed' ? 'finishing' : row.phase;
 }

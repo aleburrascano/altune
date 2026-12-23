@@ -2,20 +2,32 @@ import { errorReasonOf } from '@features/download/core/errorReason';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { LifecycleEvent, TrackNames } from '@features/download/core/lifecycle';
 import { phaseOfStage } from '@features/download/core/phase';
+import type { LibraryFrame } from '@features/download/ports/downloadPorts';
+import type { components } from '@generated/wire.generated';
 
-export interface Signal {
-  readonly recognised: boolean;
-  readonly lifecycle: LifecycleEvent | null;
-  readonly libraryChanged: boolean;
-}
+export type Signal =
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'ignored' }
+  | { readonly kind: 'eventsLost' }
+  | { readonly kind: 'library'; readonly frame: LibraryFrame }
+  | { readonly kind: 'lifecycle'; readonly event: LifecycleEvent };
 
-const UNKNOWN: Signal = { recognised: false, lifecycle: null, libraryChanged: false };
-const IGNORED: Signal = { recognised: true, lifecycle: null, libraryChanged: false };
-const LIBRARY_ONLY: Signal = { recognised: true, lifecycle: null, libraryChanged: true };
+type Schemas = components['schemas'];
 
-const RESYNC = 'resync';
+type DownloadEventName = Schemas[
+  | 'TrackAcquisitionStartedFrame'
+  | 'TrackAcquisitionProgressFrame'
+  | 'TrackAcquisitionCompletedFrame'
+  | 'TrackAcquisitionFailedFrame'
+  | 'TrackReplaceFailedFrame'
+  | 'TrackDeletedFrame']['event'];
 
-const LIBRARY_EVENTS: readonly string[] = [
+type FrameFields = ServerFrame['data'];
+type ReadEvent = (trackId: string, fields: FrameFields) => LifecycleEvent | null;
+
+const RESYNC: Schemas['ResyncFrame']['event'] = 'resync';
+
+const LIBRARY_EVENTS: readonly LibraryFrame['event'][] = [
   'track_added_to_library',
   'track_added_to_playlist',
   'tracks_added_to_playlist',
@@ -25,56 +37,34 @@ const LIBRARY_EVENTS: readonly string[] = [
   'playlist_deleted',
   'playlist_renamed',
   'playlist_reordered',
-  RESYNC,
 ];
 
-const ACQUISITION_EVENTS: readonly string[] = [
-  'track_acquisition_started',
-  'track_acquisition_progress',
-  'track_acquisition_completed',
-  'track_acquisition_failed',
-  'track_replace_failed',
-  'track_deleted',
-];
+const DOWNLOAD_EVENTS: Readonly<Record<DownloadEventName, ReadEvent>> = {
+  track_acquisition_started: (trackId, fields) => ({
+    type: 'started',
+    trackId,
+    names: namesOf(fields),
+  }),
+  track_acquisition_progress: (trackId, fields) => {
+    const phase = phaseOfStage(fields.stage);
+    return phase === null ? null : { type: 'progressed', trackId, phase, names: namesOf(fields) };
+  },
+  track_acquisition_completed: (trackId) => ({ type: 'completed', trackId }),
+  track_acquisition_failed: (trackId, fields) => ({
+    type: 'failed',
+    trackId,
+    reason: errorReasonOf(fields.reason),
+  }),
+  track_replace_failed: (trackId) => ({ type: 'replaceFailed', trackId }),
+  track_deleted: (trackId) => ({ type: 'deleted', trackId }),
+};
 
 function nonEmptyText(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
-function namesOf(frame: ServerFrame): TrackNames {
-  return { title: nonEmptyText(frame.data.title), artist: nonEmptyText(frame.data.artist) };
-}
-
-function withLifecycle(lifecycle: LifecycleEvent | null): Signal {
-  return { recognised: true, lifecycle, libraryChanged: lifecycle !== null };
-}
-
-function acquisitionSignal(frame: ServerFrame, trackId: string): Signal {
-  switch (frame.event) {
-    case 'track_acquisition_started':
-      return withLifecycle({ type: 'started', trackId, names: namesOf(frame) });
-    case 'track_acquisition_completed':
-      return withLifecycle({ type: 'completed', trackId });
-    case 'track_acquisition_failed':
-      return withLifecycle({ type: 'failed', trackId, reason: errorReasonOf(frame.data.reason) });
-    case 'track_replace_failed':
-      return withLifecycle({ type: 'replaceFailed', trackId });
-    case 'track_deleted':
-      return withLifecycle({ type: 'deleted', trackId });
-    default:
-      return progressSignal(frame, trackId);
-  }
-}
-
-function progressSignal(frame: ServerFrame, trackId: string): Signal {
-  if (frame.event !== 'track_acquisition_progress') return UNKNOWN;
-  const phase = phaseOfStage(frame.data.stage);
-  if (phase === null) return IGNORED;
-  return {
-    recognised: true,
-    lifecycle: { type: 'progressed', trackId, phase, names: namesOf(frame) },
-    libraryChanged: false,
-  };
+function namesOf(fields: FrameFields): TrackNames {
+  return { title: nonEmptyText(fields.title), artist: nonEmptyText(fields.artist) };
 }
 
 function trackIdOf(frame: ServerFrame): string | null {
@@ -87,13 +77,19 @@ export function frameName(frame: ServerFrame): string {
   return `${frame.event} frame${id}${trackId === null ? '' : ` of track ${trackId}`}`;
 }
 
-export function saysEventsWereLost(frame: ServerFrame): boolean {
-  return frame.event === RESYNC;
+export function changesLibrary(event: LifecycleEvent): boolean {
+  return event.type !== 'progressed';
 }
 
 export function signalOf(frame: ServerFrame): Signal {
-  if (LIBRARY_EVENTS.includes(frame.event)) return LIBRARY_ONLY;
+  if (frame.event === RESYNC) return { kind: 'eventsLost' };
+  const libraryEvent = LIBRARY_EVENTS.find((name) => name === frame.event);
+  if (libraryEvent !== undefined)
+    return { kind: 'library', frame: { event: libraryEvent, data: frame.data } };
+  const known = Object.entries(DOWNLOAD_EVENTS).find(([name]) => name === frame.event);
+  if (known === undefined) return { kind: 'unknown' };
+  const [, readEvent] = known;
   const trackId = trackIdOf(frame);
-  if (trackId !== null) return acquisitionSignal(frame, trackId);
-  return ACQUISITION_EVENTS.includes(frame.event) ? IGNORED : UNKNOWN;
+  const event = trackId === null ? null : readEvent(trackId, frame.data);
+  return event === null ? { kind: 'ignored' } : { kind: 'lifecycle', event };
 }

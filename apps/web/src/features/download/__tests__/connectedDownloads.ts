@@ -7,7 +7,6 @@ import { recordingTelemetry } from '@testing/telemetryFakes';
 
 export const READY_REPORT: TrackStatusReport = {
   status: 'ready',
-  failureReason: null,
   facts: {
     queueWaitMs: 11,
     searchMs: 12,
@@ -22,8 +21,6 @@ export const READY_REPORT: TrackStatusReport = {
 
 export const PENDING_REPORT: TrackStatusReport = {
   status: 'pending',
-  failureReason: null,
-  facts: null,
 };
 
 interface Logged {

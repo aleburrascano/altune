@@ -1,17 +1,17 @@
+import { errorReasonOf } from '@features/download/core/errorReason';
 import { refusalOf } from '@features/download/core/retry';
-import type {
-  AcquisitionFacts,
-  ReportedStatus,
-  TrackStatusReport,
-} from '@features/download/core/statusReport';
+import type { AcquisitionFacts, TrackStatusReport } from '@features/download/core/statusReport';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
+import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
-import { fieldsOf, numberOrNull, oneOf, route, textOrNull } from '@shared/apiClient';
+import { fieldsOf, numberOrNull, route, textOrNull } from '@shared/apiClient';
 import { ApiError, failureKindOf, NetworkFailure } from '@shared/failure';
 
-const STATUSES: readonly ReportedStatus[] = ['pending', 'ready', 'failed'];
+type KnownStatus = components['schemas']['AcquisitionStatusName'];
+
+const STATUSES: readonly KnownStatus[] = ['pending', 'ready', 'failed'];
 const REMEMBERED_UNKNOWN_STATUSES = 16;
-const MISSING: TrackStatusReport = { status: 'missing', failureReason: null, facts: null };
+const MISSING: TrackStatusReport = { status: 'missing' };
 
 function parseFacts(value: unknown): AcquisitionFacts | null {
   if (value === undefined || value === null) return null;
@@ -34,13 +34,22 @@ function parseFacts(value: unknown): AcquisitionFacts | null {
 
 function parseReport(body: unknown, whenUnknown: (status: unknown) => void): TrackStatusReport {
   const fields = fieldsOf(body, 'status');
-  const status = oneOf(fields.acquisition_status, STATUSES, 'unknown');
-  if (status === 'unknown') whenUnknown(fields.acquisition_status);
-  return {
-    status,
-    failureReason: textOrNull(fields.failure_reason, 'status.failure_reason'),
-    facts: parseFacts(fields.server_facts),
-  };
+  const status = STATUSES.find((known) => known === fields.acquisition_status);
+  switch (status) {
+    case undefined:
+      whenUnknown(fields.acquisition_status);
+      return { status: 'unknown' };
+    case 'pending':
+      return { status };
+    case 'ready':
+      return { status, facts: parseFacts(fields.server_facts) };
+    case 'failed':
+      return {
+        status,
+        reason: errorReasonOf(textOrNull(fields.failure_reason, 'status.failure_reason')),
+        facts: parseFacts(fields.server_facts),
+      };
+  }
 }
 
 export interface AcquisitionHttpConfig {

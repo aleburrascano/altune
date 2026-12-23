@@ -6,19 +6,21 @@ import type {
 } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle, rowOf, waitMs } from '@features/download/core/lifecycle';
 import { isRunning } from '@features/download/core/phase';
-import type { ShownDownload } from '@features/download/core/shownDownloads';
+import type { DownloadsState, ShownDownload } from '@features/download/core/shownDownloads';
 import { shownDownloads } from '@features/download/core/shownDownloads';
-import type { DownloadsState, Scheduler } from '@features/download/ports/downloadPorts';
+import type { Scheduler } from '@features/download/ports/downloadPorts';
 
 export interface DownloadsStore {
-  getState(): LifecycleState;
-  getShown(): DownloadsState;
-  subscribe(listener: () => void): () => void;
-  send(event: LifecycleEvent): boolean;
-  interrupted(): void;
-  reconnected(): void;
-  reset(): void;
+  readonly getState: () => LifecycleState;
+  readonly getShown: () => DownloadsState;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly send: (event: LifecycleEvent) => boolean;
+  readonly streamDown: () => void;
+  readonly streamLive: () => void;
+  readonly reset: () => void;
 }
+
+const NOTICE_AFTER_MS = 3_000;
 
 function shownOf(items: readonly ShownDownload[], isInterrupted: boolean): DownloadsState {
   return { items, interrupted: isInterrupted && items.some((item) => isRunning(item.phase)) };
@@ -27,6 +29,7 @@ function shownOf(items: readonly ShownDownload[], isInterrupted: boolean): Downl
 export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
   let state = EMPTY_LIFECYCLE;
   let isInterrupted = false;
+  let cancelNotice: (() => void) | null = null;
   let shown = shownOf([], isInterrupted);
   const listeners = new Set<() => void>();
   const timers = new Map<string, () => void>();
@@ -81,6 +84,18 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
     publish(shown.items);
   }
 
+  function streamDown(): void {
+    cancelNotice ??= scheduler.after(NOTICE_AFTER_MS, () => {
+      setInterrupted(true);
+    });
+  }
+
+  function streamLive(): void {
+    cancelNotice?.();
+    cancelNotice = null;
+    setInterrupted(false);
+  }
+
   return {
     getState: () => state,
     getShown: () => shown,
@@ -91,14 +106,10 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
       };
     },
     send,
-    interrupted: () => {
-      setInterrupted(true);
-    },
-    reconnected: () => {
-      setInterrupted(false);
-    },
+    streamDown,
+    streamLive,
     reset: () => {
-      isInterrupted = false;
+      streamLive();
       send({ type: 'signedOut' });
     },
   };
