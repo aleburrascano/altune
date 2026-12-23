@@ -60,7 +60,9 @@ final class ReadQueue {
         return result
     }
 
-    private func turn<Answer>(of member: ReadMember, at site: ReadSite<Answer>) async -> ReadTurn<Answer> {
+    private func turn<Answer>(
+        of member: ReadMember, at site: ReadSite<Answer>
+    ) async -> ReadTurn<Answer> {
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 site.riders[rider(member)] = continuation
