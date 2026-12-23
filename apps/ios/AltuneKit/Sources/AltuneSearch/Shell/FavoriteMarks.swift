@@ -87,7 +87,7 @@ final class FavoriteMarks {
     }
 
     @discardableResult
-    func read<Outcome: SkippedRead>(
+    func read<Outcome: SkippedRead & Sendable>(
         fileID: String = #fileID,
         line: Int = #line,
         column: Int = #column,

@@ -8,7 +8,7 @@ private struct ReadSite: Hashable {
 @MainActor
 final class ReadQueue {
     private var waitingLine = ReadLine<ReadSite>()
-    private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
+    private var waiters: [Int: CheckedContinuation<ReadTurn, Never>] = [:]
     private let readClock: ReadClock
 
     nonisolated init(readClock: ReadClock) {
@@ -16,7 +16,7 @@ final class ReadQueue {
     }
 
     @discardableResult
-    func run<Result: SkippedRead>(
+    func run<Result: SkippedRead & Sendable>(
         about subject: AnyHashable? = nil,
         fileID: String = #fileID,
         line: Int = #line,
@@ -24,15 +24,16 @@ final class ReadQueue {
         _ read: (ReadAsked) async -> Result
     ) async -> Result {
         let site = ReadSite(fileID: fileID, line: line, column: column, subject: subject)
-        if case .waits(let member) = waitingLine.ask(at: site), await !turn(of: member) {
-            return .skipped
+        let place = waitingLine.ask(at: site)
+        if case .waits(let member) = place, let ended: Result = await turn(of: member).ended() {
+            return ended
         }
         let result = await readClock.read(read)
-        pass(cancelled: Task.isCancelled)
+        pass(cancelled: Task.isCancelled, answer: result)
         return result
     }
 
-    private func turn(of member: Int) async -> Bool {
+    private func turn(of member: Int) async -> ReadTurn {
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 waiters[member] = continuation
@@ -45,16 +46,16 @@ final class ReadQueue {
 
     private func leave(_ member: Int) {
         waitingLine.leave(member)
-        waiters.removeValue(forKey: member)?.resume(returning: false)
+        waiters.removeValue(forKey: member)?.resume(returning: .left)
     }
 
-    private func pass(cancelled: Bool) {
+    private func pass(cancelled: Bool, answer: any Sendable) {
         let handOff = waitingLine.endRead(cancelled: cancelled)
         for member in handOff.ending {
-            waiters.removeValue(forKey: member)?.resume(returning: false)
+            waiters.removeValue(forKey: member)?.resume(returning: .answered(answer))
         }
         guard let next = handOff.next else { return }
-        waiters.removeValue(forKey: next)?.resume(returning: true)
+        waiters.removeValue(forKey: next)?.resume(returning: .reads)
     }
 }
 

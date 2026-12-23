@@ -4,6 +4,23 @@ protocol SkippedRead {
     static var skipped: Self { get }
 }
 
+enum ReadTurn: Sendable {
+    case reads
+    case left
+    case answered(any Sendable)
+
+    func ended<Result: SkippedRead>() -> Result? {
+        switch self {
+        case .reads:
+            return nil
+        case .left:
+            return Result.skipped
+        case .answered(let answer):
+            return (answer as? Result) ?? Result.skipped
+        }
+    }
+}
+
 package enum ReadEnded: SkippedRead, Equatable, Sendable {
     case read
     case skipped
