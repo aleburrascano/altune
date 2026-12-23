@@ -44,7 +44,7 @@ function eventsOf(test: Fields): CaseEvent[] {
   return listOf(test.events, 'events', eventOf);
 }
 
-describe('nextLifecycle: the cases shared with the Swift app', () => {
+describe('where each song stands: the cases shared with the Swift app', () => {
   const shapes = ['events', 'generate'].flatMap((given) => [
     ['name', given, 'expect'],
     ['name', 'state', given, 'expect'],
@@ -79,7 +79,7 @@ describe('nextLifecycle: the cases shared with the Swift app', () => {
   });
 });
 
-describe('nextLifecycle: sign-out and bounds', () => {
+describe('how many songs are remembered', () => {
   const COMPLETIONS = Array.from(
     { length: 300 },
     (_unused, index): CaseEvent => ({ type: 'completed', trackId: `t${String(index)}` }),
@@ -111,7 +111,7 @@ describe('nextLifecycle: sign-out and bounds', () => {
   });
 });
 
-describe('nextLifecycle: any order of events', () => {
+describe('where each song stands, in any order of events', () => {
   const MORE_TRACKS = 600;
 
   function eventsAbout(trackId: fc.Arbitrary<string>): fc.Arbitrary<CaseEvent> {

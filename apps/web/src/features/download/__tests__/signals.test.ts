@@ -18,7 +18,7 @@ function signalOf(frame: ServerFrame) {
   };
 }
 
-describe('signalOf: the cases shared with the Swift app', () => {
+describe('what a frame means: the cases shared with the Swift app', () => {
   it.each(namedCases('signals.json', { shapes: [['name', 'frame', 'expect']] }))(
     '%s',
     (_name, test) => {
@@ -27,7 +27,7 @@ describe('signalOf: the cases shared with the Swift app', () => {
   );
 });
 
-describe('signalOf', () => {
+describe('what a frame means', () => {
   it.each([
     ['with its detail left out', { reason: 'storage_failed: disk full' }, 'storage_failed'],
     ['as unknown when the server gives none', {}, 'unknown'],

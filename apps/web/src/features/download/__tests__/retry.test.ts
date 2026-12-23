@@ -11,7 +11,7 @@ const TEAPOT = 418;
 const TOO_MANY = 429;
 const UNAVAILABLE = 503;
 
-describe('refusalOf', () => {
+describe('why the server refused a retry', () => {
   it.each<[number, string, RetryRefusal]>([
     [NOT_FOUND, 'catalog.track_not_found', 'not-found'],
     [BAD_REQUEST, 'catalog.invalid_track_id', 'server'],

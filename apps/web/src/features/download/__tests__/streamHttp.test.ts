@@ -52,7 +52,7 @@ async function collected(chunks: AsyncIterable<string>): Promise<string> {
   return text;
 }
 
-describe('createHttpStreamOpener', () => {
+describe('opening the stream of events over HTTP', () => {
   it('asks with the bearer token and the event-stream type, resuming from the last event id', async () => {
     const { wire, opener } = openerOver([bodyOf([])]);
 

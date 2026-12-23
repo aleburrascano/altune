@@ -10,7 +10,7 @@ import { numberOf, textOrNull } from '@shared/apiClient';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-describe('reconnectDelayMs: the cases shared with the Swift app', () => {
+describe('the wait before a reconnect: the cases shared with the Swift app', () => {
   const shapes = [['name', 'attempt', 'minimumMs', 'random', 'expectMs']];
 
   it.each(namedCases('stream.json', { key: 'reconnectDelay', shapes }))('%s', (_name, test) => {
@@ -73,7 +73,7 @@ describe('the wait before a reconnect, over every input', () => {
   });
 });
 
-describe('retryAfterMs: the cases shared with the Swift app', () => {
+describe('the wait the server asks for: the cases shared with the Swift app', () => {
   const shapes = [['name', 'header', 'nowMs', 'expectMs']];
 
   it.each(namedCases('stream.json', { key: 'retryAfter', shapes }))('%s', (_name, test) => {

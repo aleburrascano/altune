@@ -5,7 +5,7 @@ import { fieldsOf, textOf } from '@shared/apiClient';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-describe('parseChunk: the cases shared with the Swift app', () => {
+describe('the text of the stream, read into frames: the cases shared with the Swift app', () => {
   const shapes = [['name', 'buffer', 'chunk', 'lastEventId', 'expect']];
 
   it.each(namedCases('frames.json', { shapes }))('%s', (_name, test) => {

@@ -44,7 +44,7 @@ function silentFetch(_url: string, init?: RequestInit): Promise<Response> {
   });
 }
 
-describe('createHttpAcquisitionPort status', () => {
+describe('asking the server for the status of a song', () => {
   it('asks for the status of the track, whatever characters its id has', async () => {
     const wire = scriptedFetch([jsonReply(OK, trackStatusFactory.build())]);
 
@@ -111,7 +111,7 @@ describe('createHttpAcquisitionPort status', () => {
   });
 });
 
-describe('what the acquisition port logs', () => {
+describe('what is logged when a status or a retry goes wrong', () => {
   it('names the track, the code and the correlation id of a refused retry, once', async () => {
     const paused = problemFactory.build({ status: UNAVAILABLE, code: 'download.paused' });
     const reply = new Response(JSON.stringify(paused), {
@@ -178,7 +178,7 @@ describe('what the acquisition port logs', () => {
   });
 });
 
-describe('createHttpAcquisitionPort retry', () => {
+describe('asking the server to retry a song', () => {
   it('lets a bug through instead of calling it a refusal', async () => {
     const { port, logged } = loggingPortOver(() => Promise.reject(new ContractError('x', 'bug')));
 

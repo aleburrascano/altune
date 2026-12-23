@@ -17,7 +17,7 @@ function caseDisplay(items: Parameters<typeof barDisplayOf>[0]) {
   return { phase, heading, activeIndex: phaseRank(phase), label: phaseLabel(phase) };
 }
 
-describe('barDisplayOf: the cases shared with the Swift app, whose count the heading says', () => {
+describe('what the bar says: the cases shared with the Swift app, whose count the heading says', () => {
   const shapes = [['name', 'entries', 'expect']];
   const answer = ['phase', 'activeIndex', 'count', 'heading', 'label'];
 
@@ -32,7 +32,7 @@ function entry(trackId: string, phase: Phase, title: string | null = 'Song') {
   return { trackId, phase, title, artist: null };
 }
 
-describe('barDisplayOf', () => {
+describe('what the bar says', () => {
   it('displays nothing for no songs', () => {
     expect(barDisplayOf([])).toBeNull();
   });
