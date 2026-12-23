@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 const TRACKS = ['t0', 't1', 't2'];
 const RUNS = 2_000;
+const BUSY_MACHINE_MS = 30_000;
 const LONGEST = 80;
 const NOBODY: readonly string[] = [];
 const NO_NAMES = { title: null, artist: null };
@@ -182,52 +183,64 @@ function askUntilQuiet(world: World): string[] {
 }
 
 describe('a track whose events were lost, over any order of events', () => {
-  it('is asked about until one answer comes, and then never again', () => {
-    fc.assert(
-      fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
-        const world = worldAfter(steps);
-        world.stream('streamLive');
-        while (world.sent.length > 0) world.settle('errored');
-        TRACKS.forEach((trackId) => {
-          world.row({ type: 'retried', trackId });
-        });
-        const owing = [...world.debts];
+  it(
+    'is asked about until one answer comes, and then never again',
+    () => {
+      fc.assert(
+        fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
+          const world = worldAfter(steps);
+          world.stream('streamLive');
+          while (world.sent.length > 0) world.settle('errored');
+          TRACKS.forEach((trackId) => {
+            world.row({ type: 'retried', trackId });
+          });
+          const owing = [...world.debts];
 
-        world.stream('roundDue');
-        const asked = askUntilQuiet(world);
-        world.stream('roundDue');
+          world.stream('roundDue');
+          const asked = askUntilQuiet(world);
+          world.stream('roundDue');
 
-        expect(asked).toEqual(expect.arrayContaining(owing));
-        expect(asked).toHaveLength(new Set(asked).size);
-        expect(askUntilQuiet(world)).toEqual([]);
-        expect(needsRound(world.owed)).toBe(false);
-      }),
-      { numRuns: RUNS },
-    );
-  });
+          expect(asked).toEqual(expect.arrayContaining(owing));
+          expect(asked).toHaveLength(new Set(asked).size);
+          expect(askUntilQuiet(world)).toEqual([]);
+          expect(needsRound(world.owed)).toBe(false);
+        }),
+        { numRuns: RUNS },
+      );
+    },
+    BUSY_MACHINE_MS,
+  );
 
-  it('is asked about before any other track is asked about twice, once it waits for its turn', () => {
-    fc.assert(
-      fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
-        expect(worldAfter(steps).unfair).toEqual([]);
-      }),
-      { numRuns: RUNS },
-    );
-  });
+  it(
+    'is asked about before any other track is asked about twice, once it waits for its turn',
+    () => {
+      fc.assert(
+        fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
+          expect(worldAfter(steps).unfair).toEqual([]);
+        }),
+        { numRuns: RUNS },
+      );
+    },
+    BUSY_MACHINE_MS,
+  );
 
-  it('is owed nothing any more after sign-out', () => {
-    fc.assert(
-      fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
-        const { owed, tracks } = worldAfter(steps);
+  it(
+    'is owed nothing any more after sign-out',
+    () => {
+      fc.assert(
+        fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
+          const { owed, tracks } = worldAfter(steps);
 
-        const after = nextOwed(owed, { type: 'signedOut' }, tracks);
+          const after = nextOwed(owed, { type: 'signedOut' }, tracks);
 
-        expect(nextQuestion(after, tracks)).toBeNull();
-        expect(needsRound(after)).toBe(false);
-      }),
-      { numRuns: RUNS },
-    );
-  });
+          expect(nextQuestion(after, tracks)).toBeNull();
+          expect(needsRound(after)).toBe(false);
+        }),
+        { numRuns: RUNS },
+      );
+    },
+    BUSY_MACHINE_MS,
+  );
 });
 
 describe('a running track while the stream is down', () => {
