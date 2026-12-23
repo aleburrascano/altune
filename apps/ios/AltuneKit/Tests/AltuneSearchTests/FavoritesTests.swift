@@ -15,29 +15,14 @@ private actor Counter {
 struct FavoritesTests {
     let rig = Rig()
 
-    private static func entry(
-        _ title: String,
-        _ section: FavoriteSection?,
-        subtitle: String? = nil,
-        source: HitSource? = nil
-    ) -> FavoriteEntry {
-        FakeFavoritesServer.entry(
-            FavoriteRef(kind: .other, title: title) {
-                $0.subtitle = subtitle
-                $0.source = source
-                $0.section = section
-            })
-    }
-
-    private static let source = HitSource(provider: "deezer", externalID: "42")
-
     @Test("favourites are grouped as artists, albums, songs, playlists, in the server's order")
     func groupsInOrder() {
         let list = FavoriteList(
             entries: [
-                Self.entry("Song B", .track), Self.entry("Playlist", .playlist),
-                Self.entry("Artist", .artist), Self.entry("Song A", .track),
-                Self.entry("Album", .album),
+                FavoriteFixtures.entry("Song B", .track),
+                FavoriteFixtures.entry("Playlist", .playlist),
+                FavoriteFixtures.entry("Artist", .artist), FavoriteFixtures.entry("Song A", .track),
+                FavoriteFixtures.entry("Album", .album),
             ], total: 5)
 
         let view = FavoritesView(list: list)
@@ -51,7 +36,9 @@ struct FavoritesTests {
     @Test("a group with no favourites is left out, and an unknown kind is skipped")
     func dropsEmptyGroups() {
         let list = FavoriteList(
-            entries: [Self.entry("Song", .track), Self.entry("Mystery", nil)], total: 2)
+            entries: [
+                FavoriteFixtures.entry("Song", .track), FavoriteFixtures.entry("Mystery", nil),
+            ], total: 2)
 
         let view = FavoritesView(list: list)
 
@@ -67,9 +54,10 @@ struct FavoritesTests {
 
     @Test("the count comes from the server's total")
     func countFromTotal() {
-        let one = FavoritesView(list: FavoriteList(entries: [Self.entry("Song", .track)], total: 1))
+        let one = FavoritesView(
+            list: FavoriteList(entries: [FavoriteFixtures.entry("Song", .track)], total: 1))
         let many = FavoritesView(
-            list: FavoriteList(entries: [Self.entry("Song", .track)], total: 12))
+            list: FavoriteList(entries: [FavoriteFixtures.entry("Song", .track)], total: 12))
 
         #expect(one.countText == "1 favourite")
         #expect(many.countText == "12 favourites")
@@ -114,7 +102,7 @@ struct FavoritesTests {
         let gone = FakeFavoritesServer.entry(
             FavoriteRef(kind: .album, title: "Gone") {
                 $0.subtitle = "Ada"
-                $0.source = Self.source
+                $0.source = FavoriteFixtures.source
             })
         await rig.favorites.holding([kept, gone])
         let model = rig.feature.makeFavoritesModel()
@@ -252,7 +240,7 @@ extension FavoritesTests {
         "a failed pull on a shown list keeps the list and says the refresh failed, and a good one clears it"
     )
     func failedPullShown() async throws {
-        await rig.favorites.holding([Self.entry("Song", .track)])
+        await rig.favorites.holding([FavoriteFixtures.entry("Song", .track)])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
         await rig.favorites.failList(with: .offline)
@@ -272,7 +260,7 @@ extension FavoritesTests {
         "a heart tap keeps a shown list failure until a read works, and shows it when its own read fails"
     )
     func heartTapKeepsListFailure() async throws {
-        await rig.favorites.holding([Self.entry("Song", .track)])
+        await rig.favorites.holding([FavoriteFixtures.entry("Song", .track)])
         let feature = rig.feature
         let favourites = feature.makeFavoritesModel()
         let rows = feature.makeSearchModel().rows
@@ -292,8 +280,8 @@ extension FavoritesTests {
 
     @Test("a remove whose own read fails keeps the list and says the refresh failed")
     func removeReadFailureShown() async throws {
-        let song = Self.entry("Song", .track)
-        await rig.favorites.holding([song, Self.entry("Other", .track)])
+        let song = FavoriteFixtures.entry("Song", .track)
+        await rig.favorites.holding([song, FavoriteFixtures.entry("Other", .track)])
         let model = rig.feature.makeFavoritesModel()
         await model.load()
         await rig.favorites.failList(with: .offline)
