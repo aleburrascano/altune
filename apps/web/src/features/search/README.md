@@ -49,5 +49,3 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 - Build an event with its own payload keys. Every discovery event is built in `@shared/telemetry`, whose cases in `spec/cases/telemetry/discovery-events.json` the Swift app runs too.
 - Pick an unreleased card's action by hand. `unreleasedCardState` decides it from the cases in `spec/cases/search/unreleased-card.json`, shared with the Swift app.
 - Accept a reply the wire marks broken. A missing required field or a malformed list is refused with its field path, never read as empty.
-
-Reviewed against vault 93b30d5 with design, testing, behaviour, screen.
