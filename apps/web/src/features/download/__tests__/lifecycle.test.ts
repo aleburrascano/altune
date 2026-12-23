@@ -1,5 +1,6 @@
 import type { CaseEvent, CaseState, Fields } from '@features/download/__tests__/sharedCases';
 import {
+  commandsWhereAStartStops,
   EMPTY_CASE,
   eventOf,
   exactly,
@@ -66,7 +67,7 @@ describe('where each song stands: the cases shared with the Swift app', () => {
     }
     if ('state' in expected) {
       expect(run.state).toEqual(sameMeaning(stateOf(expected.state, 'expect.state')));
-      expect(run.commands).toEqual(expected.commands);
+      expect(run.commands).toEqual(commandsWhereAStartStops(expected.commands, 'expect.commands'));
       return;
     }
     expect(Object.keys(run.state.statuses)).toHaveLength(

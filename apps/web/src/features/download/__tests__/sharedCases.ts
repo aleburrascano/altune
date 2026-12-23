@@ -193,21 +193,27 @@ function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
   }
 }
 
-function caseCommandsOf(
-  command: TimerCommand,
-  state: LifecycleState,
-  event: CaseEvent,
-): readonly unknown[] {
-  if (command.kind === 'stopAll') return [{ kind: 'clearAll' }];
+const COMMAND_SHAPES = [['kind'], ['kind', 'trackId'], ['kind', 'trackId', 'timer', 'ms']];
+
+function caseCommandOf(command: TimerCommand, state: LifecycleState): unknown {
+  if (command.kind === 'stopAll') return { kind: 'clearAll' };
   const { trackId } = command;
-  const clear = { kind: 'clear', trackId };
   const phase = rowOf(state, trackId)?.phase;
-  if (command.kind === 'stop') return [clear];
+  if (command.kind === 'stop') return { kind: 'clear', trackId };
   if (phase !== 'completed' && phase !== 'done' && phase !== 'failed')
     throw new Error(`a timer was started for a row that is ${phase ?? 'gone'}`);
   const timer = phase === 'completed' ? 'dwell' : 'hold';
-  const start = { kind: 'start', trackId, timer, ms: holdMs(phase) };
-  return event.type === 'timer' ? [start] : [clear, start];
+  return { kind: 'start', trackId, timer, ms: holdMs(phase) };
+}
+
+export function commandsWhereAStartStops(value: unknown, at: string): readonly Fields[] {
+  const commands = listOf(value, at, (command, place) =>
+    exactly(command, place, ...COMMAND_SHAPES),
+  );
+  return commands.filter(({ kind, trackId }, index) => {
+    const next = commands[index + 1];
+    return kind !== 'clear' || next?.kind !== 'start' || next.trackId !== trackId;
+  });
 }
 
 export function stepCase(state: CaseState, event: CaseEvent): CaseStep | null {
@@ -215,7 +221,7 @@ export function stepCase(state: CaseState, event: CaseEvent): CaseStep | null {
   if (step === null) return null;
   return {
     state: caseStateOf(step.state),
-    commands: step.commands.flatMap((command) => caseCommandsOf(command, step.state, event)),
+    commands: step.commands.map((command) => caseCommandOf(command, step.state)),
   };
 }
 
