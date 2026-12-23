@@ -114,39 +114,11 @@ func scanUpgradeCandidate(row pgx.CollectableRow) (core.UpgradeCandidate, error)
 	return core.UpgradeCandidate{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID), Grade: grade}, nil
 }
 
-const writeProgressJSONSQL = `
-UPDATE download_upgrade_state SET evidence = jsonb_strip_nulls(jsonb_build_object(
-	'upgrade_tried_at', upgrade_tried_at,
-	'upgrade_tries', upgrade_tries,
-	'upgrade_last_outcome', upgrade_last_outcome,
-	'best_available_generation', best_available_generation,
-	'best_available_reason', best_available_reason,
-	'best_available_at', best_available_at,
-	'in_place_generation', in_place_generation,
-	'in_place_at', in_place_at,
-	'in_place_basis', in_place_basis,
-	'in_place_bit_error_rate', in_place_bit_error_rate,
-	'in_place_failures', in_place_failures))
-WHERE track_id = $1`
-
-func writeProgressJSON(ctx context.Context, tx pgx.Tx, trackID ids.TrackId) error {
-	if _, err := tx.Exec(ctx, writeProgressJSONSQL, trackID.UUID()); err != nil {
-		return storeError("write the upgrade progress JSON", err)
-	}
-	return nil
-}
-
-func (s *PostgresUpgradeStore) writeProgress(ctx context.Context, trackID ids.TrackId, write func(pgx.Tx) error) error {
+func writeProgress(ctx context.Context, write func(context.Context) error) error {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	err := database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		if err := write(tx); err != nil {
-			return err
-		}
-		return writeProgressJSON(ctx, tx, trackID)
-	})
-	if err != nil {
+	if err := write(ctx); err != nil {
 		return fmt.Errorf("write the upgrade progress: %w", err)
 	}
 	return nil
@@ -173,8 +145,8 @@ func (s *PostgresUpgradeStore) NoteAttempt(ctx context.Context, trackID ids.Trac
 		counted = 1
 	}
 	var tries int
-	err := s.writeProgress(ctx, trackID, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, noteUpgradeAttemptSQL,
+	err := writeProgress(ctx, func(callCtx context.Context) error {
+		err := s.pool.QueryRow(callCtx, noteUpgradeAttemptSQL,
 			trackID.UUID(), attempt.RejectedSourceKey, counted, core.MaxRejectedSourceKeys, attempt.Outcome).Scan(&tries)
 		if err != nil {
 			return trackWriteError("note upgrade attempt", err)
@@ -198,8 +170,8 @@ ON CONFLICT (track_id) DO UPDATE SET
 	upgrade_tries = EXCLUDED.upgrade_tries`
 
 func (s *PostgresUpgradeStore) GiveUp(ctx context.Context, trackID ids.TrackId, generation int, reason string) error {
-	return s.writeProgress(ctx, trackID, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, giveUpUpgradeSQL, trackID.UUID(), generation, reason); err != nil {
+	return writeProgress(ctx, func(callCtx context.Context) error {
+		if _, err := s.pool.Exec(callCtx, giveUpUpgradeSQL, trackID.UUID(), generation, reason); err != nil {
 			return storeError("give up upgrade", err)
 		}
 		return nil
@@ -218,8 +190,8 @@ ON CONFLICT (track_id) DO UPDATE SET
 	in_place_failures = NULL`
 
 func (s *PostgresUpgradeStore) RecordInPlaceState(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) error {
-	return s.writeProgress(ctx, trackID, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, recordInPlaceStateSQL, trackID.UUID(), record.Generation, record.Basis, record.BitErrorRate); err != nil {
+	return writeProgress(ctx, func(callCtx context.Context) error {
+		if _, err := s.pool.Exec(callCtx, recordInPlaceStateSQL, trackID.UUID(), record.Generation, record.Basis, record.BitErrorRate); err != nil {
 			return storeError("record in-place state", err)
 		}
 		return nil
@@ -237,8 +209,8 @@ RETURNING in_place_failures`
 
 func (s *PostgresUpgradeStore) NoteInPlaceError(ctx context.Context, trackID ids.TrackId) (int, error) {
 	var errCount int
-	err := s.writeProgress(ctx, trackID, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, noteInPlaceErrorSQL, trackID.UUID()).Scan(&errCount); err != nil {
+	err := writeProgress(ctx, func(callCtx context.Context) error {
+		if err := s.pool.QueryRow(callCtx, noteInPlaceErrorSQL, trackID.UUID()).Scan(&errCount); err != nil {
 			return trackWriteError("note in-place failure", err)
 		}
 		return nil
@@ -319,7 +291,7 @@ func resetProgress(ctx context.Context, tx pgx.Tx, trackID ids.TrackId) error {
 	if _, err := tx.Exec(ctx, resetProgressSQL, trackID.UUID()); err != nil {
 		return storeError("reset upgrade progress", err)
 	}
-	return writeProgressJSON(ctx, tx, trackID)
+	return nil
 }
 
 func (s *PostgresUpgradeStore) SettleAcquisition(ctx context.Context, trackID ids.TrackId, claimNumber core.ClaimNumber, settlement core.UpgradeSettlement) error {

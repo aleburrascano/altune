@@ -61,6 +61,7 @@ Done when: `curl -s https://<tier-host>/health` reports the sha you meant to shi
 - Prod go-api: `bash deploy/rollback.sh` flips Caddy to the previous colour, health-gates it and stops the bad one. `blue-green.sh` already reverts on a post-flip health failure.
 - Overseer, either tier: release the prior sha. It holds no schema.
 - Staging: `bash deploy/release.sh staging <prior-sha>`.
+- Never release a go-api sha older than bffb8913e to a tier that ran migration `101_download_drop_text_track_id`: older shas write the text `track_id` it drops and read the upgrade progress from the JSON that 102 stops filling.
 - A migration: no automatic schema rollback. Restore the pre-migration snapshot with `bash deploy/ops/restore-snapshot.sh <staging|prod> <dump file>`, or undo it by hand with `psql`. A release of a sha from before `deploy/ops/` existed leaves the VM checkout without that folder, so release a newer sha, or `git -C ~/altune checkout` one, before you run an ops tool.
 
 Done when: `/health` reports the prior sha and `bash deploy/smoke.sh` passes for that tier.

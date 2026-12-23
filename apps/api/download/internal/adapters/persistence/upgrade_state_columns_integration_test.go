@@ -2,27 +2,21 @@ package persistence_test
 
 import (
 	"altune/api/download/internal/adapters/persistence"
-	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
 	"context"
 	"encoding/json"
-	"fmt"
-	"reflect"
 	"testing"
 	"time"
 
 	sharedids "altune/api/shared/ids"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
 	lastMigrationBeforeTheUpgradeColumns = "095_download_rejections_drop_track_uuid_index.sql"
-	upgradeColumnsTrigger                = "download_upgrade_state_columns_from_evidence"
 	rowsPastOneBackfillBatch             = 1500
 	floatNeedingEveryDigit               = 0.30000000000000004
 )
@@ -31,11 +25,6 @@ var upgradeColumnsMigrations = []string{
 	"096_download_upgrade_state_progress_columns.sql",
 	"097_download_upgrade_state_columns_from_evidence.sql",
 	"098_download_upgrade_state_columns_backfill.sql",
-}
-
-func poolWithUpgradeColumns(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	return dbtest.PoolMigratedThrough(t, upgradeColumnsMigrations[len(upgradeColumnsMigrations)-1])
 }
 
 type oldReleaseProgress struct {
@@ -50,24 +39,6 @@ type oldReleaseProgress struct {
 	InPlaceBasis            string    `json:"in_place_basis"`
 	InPlaceBitErrorRate     float64   `json:"in_place_bit_error_rate"`
 	InPlaceFailures         int       `json:"in_place_failures"`
-}
-
-func storedUpgradeProgress(progress core.UpgradeProgress) string {
-	stored := map[string]any{"in_place_generation": progress.InPlaceGeneration}
-	if progress.Tries != 0 {
-		stored["upgrade_tries"] = progress.Tries
-	}
-	if !progress.TriedAt.IsZero() {
-		stored["upgrade_tried_at"] = progress.TriedAt
-	}
-	if progress.LastOutcome != "" {
-		stored["upgrade_last_outcome"] = progress.LastOutcome
-	}
-	raw, err := json.Marshal(stored)
-	if err != nil {
-		panic(fmt.Sprintf("encode the stored upgrade progress: %v", err))
-	}
-	return string(raw)
 }
 
 const readProgressColumnsSQL = `
@@ -175,7 +146,11 @@ func storedUpgradeShapes() []storedShape {
 
 func insertStoredState(t *testing.T, pool *pgxpool.Pool, stored string) sharedids.TrackId {
 	t.Helper()
-	return insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: stored, sourceURL: sourceURL("shape")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("shape")})
+	if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), stored); err != nil {
+		t.Fatalf("store the JSON upgrade state: %v", err)
+	}
+	return id
 }
 
 func TestUpgradeStateColumns_TheBackfillFillsTheColumnsOfEveryStoredShape(t *testing.T) {
@@ -222,167 +197,6 @@ func seedTriedStates(t *testing.T, pool *pgxpool.Pool, rows int) {
 	}
 }
 
-func TestUpgradeStateColumns_TheTriggerFillsTheColumnsOfEveryStoredShapeWrittenAsJSON(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := poolWithUpgradeColumns(t)
-	every := storedUpgradeShapes()[7].stored
-
-	for _, shape := range storedUpgradeShapes() {
-		t.Run("inserted "+shape.name, func(t *testing.T) {
-			id := insertStoredState(t, pool, shape.stored)
-			if got := progressColumnsAgreeWithJSON(t, pool, id); !sameUpgradeProgress(got, shape.want) {
-				t.Errorf("columns = %+v, want %+v", got, shape.want)
-			}
-		})
-		t.Run("every key updated to "+shape.name, func(t *testing.T) {
-			id := insertStoredState(t, pool, every)
-			if _, err := pool.Exec(t.Context(), `UPDATE download_upgrade_state SET evidence = $2::jsonb WHERE track_id = $1`, id.UUID(), shape.stored); err != nil {
-				t.Fatalf("update the JSON: %v", err)
-			}
-			if got := progressColumnsAgreeWithJSON(t, pool, id); !sameUpgradeProgress(got, shape.want) {
-				t.Errorf("columns = %+v, want %+v: a key the JSON lost must leave its column empty", got, shape.want)
-			}
-		})
-	}
-}
-
-func TestUpgradeStateColumns_ACorruptProgressIsRefusedWhenWrittenSoItNeverReadsAsNeverTried(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := poolWithUpgradeColumns(t)
-	cases := map[string]string{
-		"tries is not a number":           `{"upgrade_tried_at": "2026-01-10T12:00:00Z", "upgrade_tries": "two"}`,
-		"a generation that is a fraction": `{"in_place_generation": 2.5}`,
-		"a time that is no time":          `{"upgrade_tried_at": "yesterday"}`,
-		"a rate that is text":             `{"in_place_bit_error_rate": "low"}`,
-	}
-	for name, stored := range cases {
-		t.Run(name, func(t *testing.T) {
-			id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("corrupt")})
-			if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), stored); err == nil {
-				t.Errorf("writing %s = nil, want the database to refuse it", stored)
-			}
-		})
-	}
-}
-
-const (
-	oldReleaseNoteAttemptSQL = `
-INSERT INTO download_upgrade_state AS s (track_id, evidence, rejected_source_keys)
-SELECT t.id,
-	jsonb_build_object('upgrade_tried_at', now(), 'upgrade_tries', $3::int, 'upgrade_last_outcome', $5::text),
-	CASE WHEN $2::text = '' THEN '{}'::text[] ELSE ARRAY[$2::text] END
-FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
-ON CONFLICT (track_id) DO UPDATE SET
-	evidence = s.evidence || jsonb_build_object(
-		'upgrade_tried_at', now(),
-		'upgrade_tries', COALESCE((s.evidence->>'upgrade_tries')::int, 0) + $3::int,
-		'upgrade_last_outcome', $5::text),
-	rejected_source_keys = CASE
-		WHEN $2::text = '' OR $2::text = ANY(s.rejected_source_keys) THEN s.rejected_source_keys
-		ELSE (array_append(s.rejected_source_keys, $2::text))[
-			greatest(cardinality(s.rejected_source_keys) + 2 - $4::int, 1):]
-	END
-RETURNING (evidence->>'upgrade_tries')::int`
-
-	oldReleaseGiveUpSQL = `
-INSERT INTO download_upgrade_state AS s (track_id, evidence)
-SELECT t.id, jsonb_build_object(
-		'best_available_generation', $2::int,
-		'best_available_reason', $3::text,
-		'best_available_at', now(),
-		'upgrade_tries', 0)
-FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
-ON CONFLICT (track_id) DO UPDATE SET
-	evidence = s.evidence || EXCLUDED.evidence`
-
-	oldReleaseRecordInPlaceSQL = `
-INSERT INTO download_upgrade_state AS s (track_id, evidence)
-SELECT t.id, jsonb_strip_nulls(jsonb_build_object(
-		'in_place_generation', $2::int,
-		'in_place_at', now(),
-		'in_place_basis', NULLIF($3::text, ''),
-		'in_place_bit_error_rate', NULLIF($4::float8, 0)))
-FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
-ON CONFLICT (track_id) DO UPDATE SET
-	evidence = (s.evidence - 'in_place_failures') || EXCLUDED.evidence`
-
-	oldReleaseNoteInPlaceErrorSQL = `
-INSERT INTO download_upgrade_state AS s (track_id, evidence)
-SELECT t.id, jsonb_build_object('upgrade_tried_at', now(), 'in_place_failures', 1)
-FROM library_track_acquisition t WHERE t.id = $1 FOR NO KEY UPDATE OF t
-ON CONFLICT (track_id) DO UPDATE SET
-	evidence = s.evidence || jsonb_build_object(
-		'upgrade_tried_at', now(),
-		'in_place_failures', COALESCE((s.evidence->>'in_place_failures')::int, 0) + 1)
-RETURNING (evidence->>'in_place_failures')::int`
-
-	oldReleaseEnsureSQL = `
-INSERT INTO download_upgrade_state (track_id) SELECT id FROM library_track_acquisition WHERE id = $1 ON CONFLICT (track_id) DO NOTHING`
-
-	oldReleaseSettleSQL = `
-UPDATE download_upgrade_state
-SET rejected_source_keys = $2,
-	evidence = CASE WHEN $3::boolean THEN '{}'::jsonb ELSE evidence END
-WHERE track_id = $1`
-)
-
-func TestUpgradeStateColumns_TheOldReleasesWritesStillLandAndFillTheColumns(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := poolWithUpgradeColumns(t)
-	ctx := t.Context()
-	id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("old-release")})
-	steps := []struct {
-		name  string
-		write func() error
-		want  func(core.UpgradeProgress) bool
-	}{
-		{"ensure the row", func() error {
-			_, err := pool.Exec(ctx, oldReleaseEnsureSQL, id.UUID())
-			return errtest.Surface(err)
-		}, func(p core.UpgradeProgress) bool { return p == core.UpgradeProgress{} }},
-		{"note a counted attempt", func() error {
-			return pool.QueryRow(ctx, oldReleaseNoteAttemptSQL, id.UUID(), "yt:a", 1, core.MaxRejectedSourceKeys, "no_better_source").Scan(new(int))
-		}, func(p core.UpgradeProgress) bool {
-			return p.Tries == 1 && !p.TriedAt.IsZero() && p.LastOutcome == "no_better_source"
-		}},
-		{"note another counted attempt", func() error {
-			return pool.QueryRow(ctx, oldReleaseNoteAttemptSQL, id.UUID(), "", 1, core.MaxRejectedSourceKeys, "kept_current").Scan(new(int))
-		}, func(p core.UpgradeProgress) bool { return p.Tries == 2 && p.LastOutcome == "kept_current" }},
-		{"give up", func() error {
-			_, err := pool.Exec(ctx, oldReleaseGiveUpSQL, id.UUID(), 3, "nothing better")
-			return errtest.Surface(err)
-		}, func(p core.UpgradeProgress) bool {
-			return p.Tries == 0 && p.BestAvailableGeneration == 3 && p.BestAvailableReason == "nothing better" && !p.BestAvailableAt.IsZero()
-		}},
-		{
-			"note an in-place failure", func() error { return pool.QueryRow(ctx, oldReleaseNoteInPlaceErrorSQL, id.UUID()).Scan(new(int)) },
-			func(p core.UpgradeProgress) bool { return p.InPlaceFailures == 1 },
-		},
-		{"record the in-place state", func() error {
-			_, err := pool.Exec(ctx, oldReleaseRecordInPlaceSQL, id.UUID(), 2, "acoustid", floatNeedingEveryDigit)
-			return errtest.Surface(err)
-		}, func(p core.UpgradeProgress) bool {
-			return p.InPlaceFailures == 0 && p.InPlaceGeneration == 2 && p.InPlaceBasis == "acoustid" && p.InPlaceBitErrorRate == floatNeedingEveryDigit
-		}},
-		{"settle and keep the progress", func() error {
-			_, err := pool.Exec(ctx, oldReleaseSettleSQL, id.UUID(), []string{"yt:a"}, false)
-			return errtest.Surface(err)
-		}, func(p core.UpgradeProgress) bool { return p.InPlaceGeneration == 2 && p.BestAvailableGeneration == 3 }},
-		{"settle and reset the progress", func() error {
-			_, err := pool.Exec(ctx, oldReleaseSettleSQL, id.UUID(), []string{"yt:a"}, true)
-			return errtest.Surface(err)
-		}, func(p core.UpgradeProgress) bool { return p == core.UpgradeProgress{} }},
-	}
-	for _, step := range steps {
-		if err := step.write(); err != nil {
-			t.Fatalf("the old release's %s = %v, want nil", step.name, err)
-		}
-		if got := progressColumnsAgreeWithJSON(t, pool, id); !step.want(got) {
-			t.Errorf("after the old release's %s the columns hold %+v", step.name, got)
-		}
-	}
-}
-
 type progressWrite struct {
 	name  string
 	write func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error
@@ -422,246 +236,133 @@ func progressWrites() []progressWrite {
 	}
 }
 
+const (
+	oldColourReadUpgradeStateSQL = `
+SELECT rejected_source_keys, upgrade_tried_at, COALESCE(upgrade_tries, 0), COALESCE(upgrade_last_outcome, ''),
+	COALESCE(best_available_generation, 0), COALESCE(best_available_reason, ''), best_available_at,
+	COALESCE(in_place_generation, 0), in_place_at, COALESCE(in_place_basis, ''),
+	COALESCE(in_place_bit_error_rate, 0), COALESCE(in_place_failures, 0)
+FROM download_upgrade_state WHERE track_id = $1`
+
+	oldColourWriteProgressJSONSQL = `
+UPDATE download_upgrade_state SET evidence = jsonb_strip_nulls(jsonb_build_object(
+	'upgrade_tried_at', upgrade_tried_at,
+	'upgrade_tries', upgrade_tries,
+	'upgrade_last_outcome', upgrade_last_outcome,
+	'best_available_generation', best_available_generation,
+	'best_available_reason', best_available_reason,
+	'best_available_at', best_available_at,
+	'in_place_generation', in_place_generation,
+	'in_place_at', in_place_at,
+	'in_place_basis', in_place_basis,
+	'in_place_bit_error_rate', in_place_bit_error_rate,
+	'in_place_failures', in_place_failures))
+WHERE track_id = $1`
+
+	staleOldReleaseJSON = `{"upgrade_tries": 7, "in_place_generation": 9}`
+)
+
+func oldColourReads(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) core.UpgradeProgress {
+	t.Helper()
+	var keys []core.SourceKey
+	var p core.UpgradeProgress
+	var triedAt, bestAvailableAt, inPlaceAt *time.Time
+	if err := pool.QueryRow(t.Context(), oldColourReadUpgradeStateSQL, id.UUID()).Scan(&keys,
+		&triedAt, &p.Tries, &p.LastOutcome, &p.BestAvailableGeneration, &p.BestAvailableReason, &bestAvailableAt,
+		&p.InPlaceGeneration, &inPlaceAt, &p.InPlaceBasis, &p.InPlaceBitErrorRate, &p.InPlaceFailures); err != nil {
+		t.Fatalf("bffb8913e's read of the upgrade state: %v", err)
+	}
+	p.TriedAt, p.BestAvailableAt, p.InPlaceAt = timeOrZero(triedAt), timeOrZero(bestAvailableAt), timeOrZero(inPlaceAt)
+	return p
+}
+
+func storedJSON(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) string {
+	t.Helper()
+	var stored string
+	if err := pool.QueryRow(t.Context(), `SELECT evidence::text FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&stored); err != nil {
+		t.Fatalf("read the stored JSON: %v", err)
+	}
+	return stored
+}
+
 func writeAndCompare(t *testing.T, pool *pgxpool.Pool, write progressWrite, id sharedids.TrackId) {
 	t.Helper()
 	store := persistence.NewPostgresUpgradeStore(pool)
+	jsonBefore := ""
+	if rowExists(t, pool, id) {
+		jsonBefore = storedJSON(t, pool, id)
+	}
 	if err := write.write(t.Context(), store, id); err != nil {
 		t.Fatalf("%s = %v", write.name, err)
 	}
-	assertStateReadsTheColumns(t, store, id, progressColumnsAgreeWithJSON(t, pool, id))
-}
-
-func TestPostgresUpgradeStore_WritesTheColumnsAndAJSONThatAgreesWithThemWithOrWithoutTheTrigger(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	for _, trigger := range []string{"ENABLE", "DISABLE"} {
-		t.Run(trigger+" the trigger", func(t *testing.T) {
-			pool := poolWithUpgradeColumns(t)
-			if _, err := pool.Exec(t.Context(), `ALTER TABLE download_upgrade_state `+trigger+` TRIGGER `+upgradeColumnsTrigger); err != nil {
-				t.Fatalf("%s the trigger: %v", trigger, err)
-			}
-			sequence := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("sequence")})
-			for _, write := range progressWrites() {
-				t.Run(write.name+" on a track with no state", func(t *testing.T) {
-					id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("first")})
-					assertNoUpgradeStateRow(t, pool, id)
-					writeAndCompare(t, pool, write, id)
-					writeAndCompare(t, pool, write, id)
-				})
-				t.Run(write.name+" after every earlier write", func(t *testing.T) {
-					writeAndCompare(t, pool, write, sequence)
-				})
-			}
-		})
+	if jsonBefore == "" {
+		jsonBefore = "{}"
+	}
+	if got := storedJSON(t, pool, id); got != jsonBefore {
+		t.Errorf("%s left the JSON %s, want it untouched as %s: the new code writes only the columns", write.name, got, jsonBefore)
+	}
+	state, err := store.State(t.Context(), id)
+	if err != nil {
+		t.Fatalf("State = %v", err)
+	}
+	if old := oldColourReads(t, pool, id); !sameUpgradeProgress(old, state.Progress) {
+		t.Errorf("after %s bffb8913e reads %+v, the new code %+v", write.name, old, state.Progress)
+	}
+	if _, err := pool.Exec(t.Context(), oldColourWriteProgressJSONSQL, id.UUID()); err != nil {
+		t.Fatalf("bffb8913e's JSON write after %s = %v, want nil", write.name, err)
+	}
+	if again, err := store.State(t.Context(), id); err != nil || !sameUpgradeProgress(again.Progress, state.Progress) {
+		t.Errorf("after bffb8913e's JSON write State = %+v, %v, want the columns unchanged at %+v", again.Progress, err, state.Progress)
 	}
 }
 
-const (
-	refuseTheJSONRebuildSQL = `
-CREATE FUNCTION refuse_the_json_rebuild() RETURNS trigger AS $$
-BEGIN
-	RAISE EXCEPTION 'the JSON rebuild is refused';
-END
-$$ LANGUAGE plpgsql;
-CREATE TRIGGER refuse_the_json_rebuild BEFORE UPDATE OF evidence ON download_upgrade_state
-	FOR EACH ROW EXECUTE FUNCTION refuse_the_json_rebuild()`
-	upgradeStateRowSQL    = `SELECT COALESCE((SELECT row_to_json(s)::text FROM download_upgrade_state s WHERE track_id = $1), '')`
-	settleWithoutProgress = "settle and keep the progress"
-)
-
-func upgradeStateRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) string {
-	t.Helper()
-	var row string
-	if err := pool.QueryRow(t.Context(), upgradeStateRowSQL, id.UUID()).Scan(&row); err != nil {
-		t.Fatalf("read the upgrade state row: %v", err)
-	}
-	return row
-}
-
-func TestPostgresUpgradeStore_AProgressWriteWhoseJSONRebuildFailsLeavesTheRowAsItWas(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := poolWithUpgradeColumns(t)
-	store := persistence.NewPostgresUpgradeStore(pool)
-	written := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("written")})
-	if err := store.GiveUp(t.Context(), written, 2, "nothing better"); err != nil {
-		t.Fatalf("give up before the rebuild is refused: %v", err)
-	}
-	if _, err := pool.Exec(t.Context(), refuseTheJSONRebuildSQL); err != nil {
-		t.Fatalf("refuse the JSON rebuild: %v", err)
-	}
-	for _, write := range progressWrites() {
-		if write.name == settleWithoutProgress {
-			continue
-		}
-		for name, id := range map[string]sharedids.TrackId{
-			"on a track with no state": insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("unwritten")}),
-			"on a track with progress": written,
-		} {
-			t.Run(write.name+" "+name, func(t *testing.T) {
-				before := upgradeStateRow(t, pool, id)
-
-				err := write.write(t.Context(), store, id)
-
-				if err == nil {
-					t.Fatalf("%s = nil, want the refused JSON rebuild to fail the write", write.name)
-				}
-				if after := upgradeStateRow(t, pool, id); after != before {
-					t.Errorf("row = %s, want it as it was, %s: the column write must roll back with the JSON", after, before)
-				}
-			})
-		}
-	}
-}
-
-func assertNoUpgradeStateRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) {
+func rowExists(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) bool {
 	t.Helper()
 	var rows int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rows); err != nil || rows != 0 {
-		t.Fatalf("upgrade state rows = %d, %v, want none so the write takes its insert path", rows, err)
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rows); err != nil {
+		t.Fatalf("count the upgrade state rows: %v", err)
 	}
+	return rows == 1
 }
 
-func assertStateReadsTheColumns(t *testing.T, store *persistence.PostgresUpgradeStore, id sharedids.TrackId, columns core.UpgradeProgress) {
-	t.Helper()
-	state, err := store.State(t.Context(), id)
-	if err != nil || !sameUpgradeProgress(state.Progress, columns) {
-		t.Errorf("State = %+v, %v, want the progress the columns hold, %+v", state.Progress, err, columns)
-	}
-}
-
-const oldReleaseUpgradeCandidatesSQL = `
-SELECT t.id, t.user_id, COALESCE(t.grade, $9::text)
-FROM library_track_acquisition t
-LEFT JOIN download_upgrade_state s ON s.track_id = t.id
-LEFT JOIN download_jobs j ON j.track_id = t.id
-WHERE t.acquisition_status = ANY($8::text[])
-	AND t.has_audio
-	AND (t.has_source_url OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2))
-	AND j.available_at IS NULL
-	AND COALESCE(t.grade, $9::text) <> ALL($10::text[])
-	AND (
-		COALESCE(t.grade, $9::text) <> $11::text
-		OR ($5::boolean AND COALESCE((s.evidence->>'in_place_generation')::int, 0) < $2)
-		OR ($6::int > 0 AND (
-			t.source_format_id = $12::text
-			OR COALESCE(t.source_kbps, 0) BETWEEN 1 AND $6::int - 1))
-	)
-	AND COALESCE((s.evidence->>'best_available_generation')::int, 0) < $2
-	AND COALESCE((s.evidence->>'upgrade_tried_at')::timestamptz, '-infinity') < now() - make_interval(secs => $3)
-	AND (
-		SELECT count(*) FROM download_jobs q
-		WHERE q.job_kind = 'upgrade' AND q.available_at IS NOT NULL
-	) < $4
-ORDER BY array_position($7::text[], COALESCE(t.grade, $9::text)) ASC NULLS FIRST,
-	(s.evidence->>'upgrade_tried_at')::timestamptz ASC NULLS FIRST,
-	t.id
-LIMIT $1`
-
-func gradeNames(grades []core.Grade) []string {
-	names := make([]string, len(grades))
-	for i, g := range grades {
-		names[i] = string(g)
-	}
-	return names
-}
-
-func oldReleaseCandidates(t *testing.T, pool *pgxpool.Pool, selection core.UpgradeSelection) []core.UpgradeCandidate {
-	t.Helper()
-	rows, err := pool.Query(t.Context(), oldReleaseUpgradeCandidatesSQL,
-		selection.Limit, selection.Generation, selection.RetryAfter.Seconds(), selection.MaxQueued, selection.CheckInPlace,
-		selection.LowBitrateFloorKbps, gradeNames(core.WorstFirst()),
-		core.StatusWires(selection.Upgradable), string(core.Ungraded), gradeNames(core.SettledGrades()), string(core.GradeA), core.LowBitrateSourceFormatID)
-	if err != nil {
-		t.Fatalf("the old release's candidates: %v", err)
-	}
-	defer rows.Close()
-	var candidates []core.UpgradeCandidate
-	for rows.Next() {
-		var trackID, userID uuid.UUID
-		var grade string
-		if err := rows.Scan(&trackID, &userID, &grade); err != nil {
-			t.Fatalf("scan the old release's candidate: %v", err)
-		}
-		candidates = append(candidates, core.UpgradeCandidate{TrackID: sharedids.TrackIdFromUUID(trackID), UserID: sharedids.NewUserId(userID), Grade: grade})
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("read the old release's candidates: %v", err)
-	}
-	return candidates
-}
-
-func seedEveryCandidateShape(t *testing.T, pool *pgxpool.Pool) {
-	t.Helper()
-	now := clock.Now().UTC()
-	at := func(ago time.Duration) string { return now.Add(-ago).Format(time.RFC3339Nano) }
-	states := []string{
-		"",
-		`{}`,
-		`{"in_place_generation": 1, "in_place_at": "` + at(72*time.Hour) + `"}`,
-		fmt.Sprintf(`{"in_place_generation": %d, "in_place_at": %q, "in_place_basis": "acoustid"}`, core.PipelineGeneration, at(72*time.Hour)),
-		`{"upgrade_tries": 1, "upgrade_tried_at": "` + at(48*time.Hour) + `", "upgrade_last_outcome": "failed"}`,
-		`{"upgrade_tries": 2, "upgrade_tried_at": "` + at(30*time.Hour) + `"}`,
-		`{"upgrade_tries": 1, "upgrade_tried_at": "` + at(10*time.Minute) + `"}`,
-		`{"upgrade_tries": 0, "best_available_generation": 1, "best_available_reason": "old", "best_available_at": "` + at(96*time.Hour) + `"}`,
-		fmt.Sprintf(`{"upgrade_tries": 0, "best_available_generation": %d, "best_available_reason": "now", "best_available_at": %q}`, core.PipelineGeneration, at(time.Hour)),
-		`{"upgrade_tried_at": "` + at(26*time.Hour) + `", "in_place_failures": 2}`,
-	}
-	trackEvidence := []string{
-		"",
-		evidenceOf(core.GradeF), evidenceOf(core.GradeD), evidenceOf(core.GradeC), evidenceOf(core.GradeB), evidenceOf(core.GradeA),
-		evidenceOf(core.GradeAUser), evidenceOf(core.BestAvailable),
-		lowBitrateEvidence(core.SourceFormat{ID: core.LowBitrateSourceFormatID, Kbps: 96}),
-		lowBitrateEvidence(core.SourceFormat{ID: "140", Kbps: 64}),
-	}
-	for i, track := range trackEvidence {
-		for j, state := range states {
-			for _, url := range []*string{sourceURL(fmt.Sprintf("s%d-%d", i, j)), nil} {
-				id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: track, sourceURL: url})
-				if track == "" || state == "" {
-					continue
-				}
-				if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
-					ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
-					t.Fatalf("store the upgrade state: %v", err)
-				}
-			}
-		}
-	}
-}
-
-func candidateSelections() []core.UpgradeSelection {
-	var selections []core.UpgradeSelection
-	for _, checkInPlace := range []bool{false, true} {
-		for _, floor := range []int{0, 112} {
-			for _, limit := range []int{1, 1000} {
-				selections = append(selections, core.UpgradeSelection{
-					Limit: limit, Generation: core.PipelineGeneration, RetryAfter: 24 * time.Hour, MaxQueued: 10,
-					CheckInPlace: checkInPlace, LowBitrateFloorKbps: floor, Upgradable: contracttest.Rules{}.Upgradable(),
-				})
-			}
-		}
-	}
-	return selections
-}
-
-func TestPostgresUpgradeStore_PicksTheSameCandidatesInTheSameOrderAsTheOldReleaseOnEveryStoredShape(t *testing.T) {
+func TestUpgradeStateColumnsTrigger_IsGone(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := poolWithUpgradeColumns(t)
-	seedEveryCandidateShape(t, pool)
-	store := persistence.NewPostgresUpgradeStore(pool)
+	pool := dbtest.Pool(t)
 
-	for _, selection := range candidateSelections() {
-		t.Run(fmt.Sprintf("in place %v, floor %d, limit %d", selection.CheckInPlace, selection.LowBitrateFloorKbps, selection.Limit), func(t *testing.T) {
-			want := oldReleaseCandidates(t, pool, selection)
-			got, err := store.Candidates(t.Context(), selection)
-			if err != nil {
-				t.Fatalf("Candidates = %v", err)
+	if triggerExists(t, pool, "download_upgrade_state", "download_upgrade_state_columns_from_evidence") {
+		t.Error("the trigger download_upgrade_state_columns_from_evidence is still on download_upgrade_state")
+	}
+	if functionExists(t, pool, "download_upgrade_state_columns_from_evidence") {
+		t.Error("download_upgrade_state_columns_from_evidence() is still there")
+	}
+	if !columnExists(t, pool, "download_upgrade_state", "evidence") {
+		t.Error("download_upgrade_state.evidence is gone, but bffb8913e still writes it while it drains")
+	}
+}
+
+func TestPostgresUpgradeStore_WritesOnlyTheColumnsWithNoTriggerAndTheOldColourReadsThemTheSame(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	sequence := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("sequence")})
+	for _, write := range progressWrites() {
+		t.Run(write.name+" on a track with no state", func(t *testing.T) {
+			id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("first")})
+			if rowExists(t, pool, id) {
+				t.Fatal("the track has an upgrade state row, want none so the write takes its insert path")
 			}
-			if selection.Limit > 1 && len(want) < 20 {
-				t.Fatalf("the old release picks only %d candidates: the seeded shapes cover too little", len(want))
+			writeAndCompare(t, pool, write, id)
+			writeAndCompare(t, pool, write, id)
+		})
+		t.Run(write.name+" after every earlier write", func(t *testing.T) {
+			writeAndCompare(t, pool, write, sequence)
+		})
+		t.Run(write.name+" on a row the old release left with JSON", func(t *testing.T) {
+			id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("stale")})
+			if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), staleOldReleaseJSON); err != nil {
+				t.Fatalf("store the old release's JSON: %v", err)
 			}
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("candidates differ from the old release's\n got %v\nwant %v", got, want)
-			}
+			writeAndCompare(t, pool, write, id)
 		})
 	}
 }

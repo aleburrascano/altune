@@ -53,19 +53,22 @@ func TestPostgresJobQueue_AJobRowRefusesANegativeAttemptCount(t *testing.T) {
 	}
 }
 
-func upgradeStateOf(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) (map[string]any, []string) {
+type storedUpgradeState struct {
+	json         string
+	columnsSet   []string
+	rejectedKeys []string
+}
+
+func upgradeStateOf(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) storedUpgradeState {
 	t.Helper()
-	var raw []byte
-	var keys []string
-	if err := pool.QueryRow(t.Context(),
-		`SELECT evidence, rejected_source_keys FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&raw, &keys); err != nil {
+	var state storedUpgradeState
+	if err := pool.QueryRow(t.Context(), `
+		SELECT s.evidence::text, s.rejected_source_keys,
+			ARRAY(SELECT key FROM jsonb_each(to_jsonb(s) - 'track_id' - 'evidence' - 'rejected_source_keys') WHERE jsonb_typeof(value) <> 'null' ORDER BY key)
+		FROM download_upgrade_state s WHERE s.track_id = $1`, id.UUID()).Scan(&state.json, &state.rejectedKeys, &state.columnsSet); err != nil {
 		t.Fatalf("read the upgrade state: %v", err)
 	}
-	var evidence map[string]any
-	if err := json.Unmarshal(raw, &evidence); err != nil {
-		t.Fatalf("decode the upgrade state: %v", err)
-	}
-	return evidence, keys
+	return state
 }
 
 func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAlone(t *testing.T) {
@@ -87,19 +90,16 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 		t.Fatalf("NoteInPlaceFailure = %v", err)
 	}
 
-	evidence, keys := upgradeStateOf(t, pool, id)
-	if !slices.Equal(keys, []string{"yt:bad"}) {
-		t.Errorf("rejected_source_keys = %v, want [yt:bad]", keys)
+	state := upgradeStateOf(t, pool, id)
+	if !slices.Equal(state.rejectedKeys, []string{"yt:bad"}) {
+		t.Errorf("rejected_source_keys = %v, want [yt:bad]", state.rejectedKeys)
 	}
-	for _, key := range []string{"upgrade_tried_at", "best_available_generation", "best_available_reason", "best_available_at", "in_place_failures"} {
-		if _, ok := evidence[key]; !ok {
-			t.Errorf("upgrade state lacks %q, has %v", key, evidence)
-		}
+	wantSet := []string{"best_available_at", "best_available_generation", "best_available_reason", "in_place_failures", "upgrade_last_outcome", "upgrade_tried_at", "upgrade_tries"}
+	if !slices.Equal(state.columnsSet, wantSet) {
+		t.Errorf("progress columns set = %v, want %v", state.columnsSet, wantSet)
 	}
-	for _, key := range []string{"grade", "source_kbps"} {
-		if _, ok := evidence[key]; ok {
-			t.Errorf("upgrade state holds the library-owned key %q", key)
-		}
+	if state.json != "{}" {
+		t.Errorf("upgrade state JSON = %s, want {}: the progress lives in its columns and the JSON is no longer written", state.json)
 	}
 
 	var ledger string

@@ -26,16 +26,18 @@ import (
 
 type readyTrackSpec struct {
 	evidence  string
-	state     string
+	state     *core.UpgradeProgress
 	sourceURL *string
 }
 
 func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec) sharedids.TrackId {
 	t.Helper()
 	id := sharedids.TrackIdFromUUID(sharedids.Real())
-	var evidence, state any
+	var evidence any
+	state := spec.state
 	if spec.evidence != "" {
-		evidence, state = spec.evidence, cmp.Or(spec.state, "{}")
+		evidence = spec.evidence
+		state = cmp.Or(state, &core.UpgradeProgress{})
 	}
 	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
@@ -47,15 +49,42 @@ func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE id = $1`, id.UUID())
 	})
-	if state == nil {
-		return id
-	}
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
-		 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
-		t.Fatalf("insert upgrade state: %v", err)
+	if state != nil {
+		insertUpgradeProgress(ctx, t, pool, id, *state)
 	}
 	return id
+}
+
+const insertUpgradeProgressSQL = `
+INSERT INTO download_upgrade_state AS s (track_id, upgrade_tried_at, upgrade_tries, upgrade_last_outcome,
+	best_available_generation, best_available_reason, best_available_at,
+	in_place_generation, in_place_at, in_place_basis, in_place_bit_error_rate, in_place_failures)
+VALUES ($1, $2, NULLIF($3::bigint, 0), NULLIF($4::text, ''),
+	NULLIF($5::bigint, 0), NULLIF($6::text, ''), $7,
+	NULLIF($8::bigint, 0), $9, NULLIF($10::text, ''), NULLIF($11::float8, 0), NULLIF($12::bigint, 0))
+ON CONFLICT (track_id) DO UPDATE SET
+	upgrade_tried_at = EXCLUDED.upgrade_tried_at, upgrade_tries = EXCLUDED.upgrade_tries,
+	upgrade_last_outcome = EXCLUDED.upgrade_last_outcome,
+	best_available_generation = EXCLUDED.best_available_generation, best_available_reason = EXCLUDED.best_available_reason,
+	best_available_at = EXCLUDED.best_available_at,
+	in_place_generation = EXCLUDED.in_place_generation, in_place_at = EXCLUDED.in_place_at, in_place_basis = EXCLUDED.in_place_basis,
+	in_place_bit_error_rate = EXCLUDED.in_place_bit_error_rate, in_place_failures = EXCLUDED.in_place_failures`
+
+func timeOrNull(at time.Time) *time.Time {
+	if at.IsZero() {
+		return nil
+	}
+	return &at
+}
+
+func insertUpgradeProgress(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId, p core.UpgradeProgress) {
+	t.Helper()
+	if _, err := pool.Exec(ctx, insertUpgradeProgressSQL, id.UUID(),
+		timeOrNull(p.TriedAt), p.Tries, p.LastOutcome,
+		p.BestAvailableGeneration, p.BestAvailableReason, timeOrNull(p.BestAvailableAt),
+		p.InPlaceGeneration, timeOrNull(p.InPlaceAt), p.InPlaceBasis, p.InPlaceBitErrorRate, p.InPlaceFailures); err != nil {
+		t.Fatalf("insert upgrade progress: %v", err)
+	}
 }
 
 func sourceURL(id string) *string {
@@ -112,6 +141,27 @@ func TestPostgresUpgradeStore_CandidatesAreWorstGradeFirstAndNeverTheGradeA(t *t
 	want := []sharedids.TrackId{f, d, c, b}
 	if !slices.Equal(got, want) {
 		t.Errorf("candidates = %v, want worst first F, D, C, B and no grade A: %v", got, want)
+	}
+}
+
+func TestPostgresUpgradeStore_WithinAGradeTheNeverTriedComeFirstThenTheLongestWaiting(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresUpgradeStore(pool)
+	now := clock.Now()
+	triedAgo := func(ago time.Duration) *core.UpgradeProgress {
+		return &core.UpgradeProgress{TriedAt: now.Add(-ago), Tries: 1}
+	}
+
+	triedTwoDaysAgo := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), state: triedAgo(48 * time.Hour), sourceURL: sourceURL("two-days")})
+	neverTried := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("never")})
+	triedThreeDaysAgo := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), state: triedAgo(72 * time.Hour), sourceURL: sourceURL("three-days")})
+
+	got := among(candidatesOf(t, store, selectionOf(10)), triedTwoDaysAgo, neverTried, triedThreeDaysAgo)
+
+	if want := []sharedids.TrackId{neverTried, triedThreeDaysAgo, triedTwoDaysAgo}; !slices.Equal(got, want) {
+		t.Errorf("candidates of one grade = %v, want the never-tried track, then the one tried three days ago, then two days ago: %v", got, want)
 	}
 }
 
@@ -350,8 +400,8 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 	}
 }
 
-func inPlaceStateOf(inPlaceGeneration int) string {
-	return storedUpgradeProgress(core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration})
+func inPlaceStateOf(inPlaceGeneration int) *core.UpgradeProgress {
+	return &core.UpgradeProgress{InPlaceGeneration: inPlaceGeneration}
 }
 
 func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *testing.T) {
@@ -494,7 +544,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: storedUpgradeProgress(core.UpgradeProgress{Tries: 3}), sourceURL: sourceURL("settle")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: &core.UpgradeProgress{Tries: 3}, sourceURL: sourceURL("settle")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:a", "yt:a", "", "yt:b"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
@@ -525,7 +575,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionWithNoRejectedKeysStillResetsTheE
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: storedUpgradeProgress(core.UpgradeProgress{Tries: 3}), sourceURL: sourceURL("nokeys")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), state: &core.UpgradeProgress{Tries: 3}, sourceURL: sourceURL("nokeys")})
 
 	if err := store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{Evidence: core.ResetEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition with no keys: %v", err)
@@ -654,14 +704,14 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleClaimAndWritesNothin
 	if !errors.Is(err, core.ErrLeaseLost) {
 		t.Fatalf("SettleAcquisition with claim 4 = %v, want ErrLeaseLost", err)
 	}
-	if _, keys := upgradeStateOf(t, pool, id); len(keys) != 0 {
+	if keys := upgradeStateOf(t, pool, id).rejectedKeys; len(keys) != 0 {
 		t.Errorf("rejected keys after a refused settle = %v, want none", keys)
 	}
 
 	if err := store.SettleAcquisition(ctx, id, 5, core.UpgradeSettlement{RejectedSourceKeys: []core.SourceKey{"yt:fresh"}, Evidence: core.KeepEvidence}); err != nil {
 		t.Fatalf("SettleAcquisition with the held claim = %v", err)
 	}
-	if _, keys := upgradeStateOf(t, pool, id); !slices.Equal(keys, []string{"yt:fresh"}) {
+	if keys := upgradeStateOf(t, pool, id).rejectedKeys; !slices.Equal(keys, []string{"yt:fresh"}) {
 		t.Errorf("rejected keys = %v, want [yt:fresh]", keys)
 	}
 }
@@ -684,10 +734,6 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row core.UpgradeRow) sharedids.
 	if err != nil {
 		t.Fatalf("encode track evidence: %v", err)
 	}
-	stateJSON, err := json.Marshal(stateEvidenceOf(row))
-	if err != nil {
-		t.Fatalf("encode state evidence: %v", err)
-	}
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
 		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, $4, $5, $6, $7::jsonb)`,
@@ -695,10 +741,7 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row core.UpgradeRow) sharedids.
 		t.Fatalf("insert track: %v", err)
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, id.UUID()) })
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), string(stateJSON)); err != nil {
-		t.Fatalf("insert upgrade state: %v", err)
-	}
+	insertUpgradeProgress(ctx, t, pool, id, upgradeProgressOf(row))
 	if !row.JobQueued {
 		return id
 	}
@@ -724,18 +767,12 @@ func trackEvidenceOf(row core.UpgradeRow) map[string]any {
 	return evidence
 }
 
-func stateEvidenceOf(row core.UpgradeRow) map[string]any {
-	evidence := map[string]any{}
-	if row.InPlaceGeneration != 0 {
-		evidence["in_place_generation"] = row.InPlaceGeneration
-	}
-	if row.BestAvailableGeneration != 0 {
-		evidence["best_available_generation"] = row.BestAvailableGeneration
-	}
+func upgradeProgressOf(row core.UpgradeRow) core.UpgradeProgress {
+	progress := core.UpgradeProgress{InPlaceGeneration: row.InPlaceGeneration, BestAvailableGeneration: row.BestAvailableGeneration}
 	if row.UpgradeTriedAt != nil {
-		evidence["upgrade_tried_at"] = row.UpgradeTriedAt.UTC().Format(time.RFC3339)
+		progress.TriedAt = *row.UpgradeTriedAt
 	}
-	return evidence
+	return progress
 }
 
 func eligibleBaseline() core.UpgradeRow {
