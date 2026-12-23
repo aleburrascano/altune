@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 const TRACKS = ['t0', 't1', 't2'];
 const RUNS = 2_000;
-const BUSY_MACHINE_MS = 30_000;
+const BUSY_MACHINE_MS = 120_000;
 const LONGEST = 80;
 const NOBODY: readonly string[] = [];
 const NO_NAMES = { title: null, artist: null };

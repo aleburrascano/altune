@@ -1,6 +1,13 @@
-import type { RetryRefusal, RowRefusal } from '@features/download/core/retry';
-import { refusalOf, refusalText, refusedAt, spokenWait } from '@features/download/core/retry';
+import type { RetryRefusal, RowRefusal, TimedRefusal } from '@features/download/core/retry';
+import {
+  msToNextSecond,
+  refusalOf,
+  refusalText,
+  refusedAt,
+  spokenWait,
+} from '@features/download/core/retry';
 import { ApiError, NetworkFailure } from '@shared/failure';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 const BAD_REQUEST = 400;
@@ -116,6 +123,7 @@ describe('how long the server asks to wait before the next retry', () => {
 
 describe('a wait as time passes', () => {
   const NOW = 1_000_000;
+  const SECOND_MS = 1_000;
   const WAIT_MS = 45_000;
   const waiting = { kind: 'cooling-down', waitMs: WAIT_MS, endsAt: NOW + WAIT_MS } as const;
   function inWords(wait: string): string {
@@ -146,6 +154,32 @@ describe('a wait as time passes', () => {
     { after: WAIT_MS, words: 'You can retry now.' },
   ])('is spoken as "$words" $after ms after the answer', ({ after, words }) => {
     expect(spokenWait(waiting, NOW + after)).toBe(words);
+  });
+
+  it('changes its words once a second at most, and only then, for any wait at any moment', () => {
+    const moments = fc
+      .integer({ min: 1, max: 90_000 })
+      .chain((waitMs) => fc.tuple(fc.constant(waitMs), fc.integer({ min: 0, max: waitMs - 1 })));
+    fc.assert(
+      fc.property(moments, fc.constantFrom('cooling-down', 'rate-limited'), readsEachSecond),
+    );
+
+    function readsEachSecond([waitMs, after]: [number, number], kind: TimedRefusal['kind']) {
+      const refusal = refusedAt({ kind, waitMs }, NOW);
+      const shown: string[] = [];
+      let now = NOW + after;
+      for (let ms = msToNextSecond(refusal, now); ms !== null; ms = msToNextSecond(refusal, now)) {
+        const words = refusalText(refusal, now);
+        expect(ms).toBeGreaterThan(0);
+        expect(ms).toBeLessThanOrEqual(SECOND_MS);
+        expect(refusalText(refusal, now + ms - 1)).toBe(words);
+        shown.push(words);
+        now += ms;
+      }
+      expect(now).toBe(NOW + waitMs);
+      expect(new Set(shown).size).toBe(Math.ceil((waitMs - after) / SECOND_MS));
+      expect(refusalText(refusal, now)).toContain('You can retry now.');
+    }
   });
 });
 

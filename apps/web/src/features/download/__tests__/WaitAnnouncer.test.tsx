@@ -62,10 +62,14 @@ describe('a wait that the server asks for before the next retry', () => {
     expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
   });
 
-  it('takes another Retry before it is over', async () => {
-    const { card, retry, retryIn } = await failed(WAIT, { kind: 'started' });
+  it.each([
+    ['before it is over', 0, waitWords('3 seconds')],
+    ['once it is over', THREE_SECONDS_MS, OVER_WORDS],
+  ])('takes another Retry %s', async (_when, ms, shown) => {
+    const { card, retry, pass, retryIn } = await failed(WAIT, { kind: 'started' });
     await retryIn(card);
-    expect(within(card).getByText(waitWords('3 seconds'))).toBeVisible();
+    pass(ms);
+    expect(within(card).getByText(shown)).toBeVisible();
 
     await retryIn(card);
 

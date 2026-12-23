@@ -12,17 +12,28 @@ import { describe, expect, it } from 'vitest';
 
 const WAIT_MS = 45_000;
 const HALF_SECOND_MS = 500;
+const SECOND_MS = 1_000;
 const REFRESH_MS = 300;
+const TWO_SECONDS_MS = 2_000;
 const TWENTY_SECONDS_MS = 20_000;
 const SILENCE_TIMER = 1;
 const NO_TIMER = 0;
 const LIVE: OpenStep = { kind: 'live' };
+const OVER_WORDS = 'This song was tried a moment ago. You can retry now.';
 
-function words({ service }: Connected): string | null {
+function words({ service }: Connected, wanted = 'track-1'): string | null {
   const { items, now } = service.getState();
-  const error = items.find(({ trackId }) => trackId === 'track-1')?.error;
+  const error = items.find(({ trackId }) => trackId === wanted)?.error;
   if (error?.kind !== 'download' || error.refusal === null) return null;
   return refusalText(error.refusal, now);
+}
+
+function cooling(wait: string): string {
+  return `This song was tried a moment ago. Retry in ${wait}.`;
+}
+
+function limited(wait: string): string {
+  return `Too many retries just now. Retry in ${wait}.`;
 }
 
 async function waiting(): Promise<Connected> {
@@ -63,14 +74,57 @@ describe('a wait that the server asks for before the next retry', () => {
     const harness = await waiting();
     const heard: (string | null)[] = [];
     harness.service.subscribe(() => heard.push(words(harness)));
-    harness.clock.advance(WAIT_MS);
-    const counted = new Set(heard);
-    heard.length = 0;
 
-    harness.clock.advance(HALF_SECOND_MS);
-
-    expect(counted.size).toBe(WAIT_MS / (HALF_SECOND_MS + HALF_SECOND_MS));
+    harness.clock.advance(SECOND_MS - 1);
     expect(heard).toEqual([]);
+    harness.clock.advance(1);
+    expect(heard).toEqual([expect.stringContaining('44 seconds')]);
+    harness.clock.advance(WAIT_MS - SECOND_MS);
+    expect(heard).toHaveLength(WAIT_MS / SECOND_MS);
+    expect(heard.at(-1)).toBe(OVER_WORDS);
+
+    harness.clock.advance(TWO_SECONDS_MS);
+
+    expect(heard).toHaveLength(WAIT_MS / SECOND_MS);
+  });
+
+  it('is counted beside the wait of another song, each to its own end', async () => {
+    const harness = connected(
+      [
+        { kind: 'refused', refusal: { kind: 'cooling-down', waitMs: 3_000 } },
+        { kind: 'refused', refusal: { kind: 'rate-limited', waitMs: 4_500 } },
+      ],
+      LIVE,
+    );
+    const second = { track_id: 'track-2', reason: 'no_match_found' };
+    const running = { track_id: 'track-3', title: 'Third', artist: 'Ada Artist' };
+    await harness.receive(
+      acquisitionStartedFrameFactory.build({ data: running }),
+      acquisitionFailedFrameFactory.build(),
+      acquisitionFailedFrameFactory.build({ data: second }),
+    );
+    await harness.service.retry('track-1');
+    await harness.service.retry('track-2');
+
+    const eachHalfSecond = [
+      [cooling('3 seconds'), limited('5 seconds')],
+      [cooling('3 seconds'), limited('4 seconds')],
+      [cooling('2 seconds'), limited('4 seconds')],
+      [cooling('2 seconds'), limited('3 seconds')],
+      [cooling('1 second'), limited('3 seconds')],
+      [cooling('1 second'), limited('2 seconds')],
+      [OVER_WORDS, limited('2 seconds')],
+      [OVER_WORDS, limited('1 second')],
+      [OVER_WORDS, limited('1 second')],
+      [OVER_WORDS, 'There were too many retries. You can retry now.'],
+    ];
+    const seen = eachHalfSecond.map(() => {
+      const both = [words(harness, 'track-1'), words(harness, 'track-2')];
+      harness.clock.advance(HALF_SECOND_MS);
+      return both;
+    });
+
+    expect(seen).toEqual(eachHalfSecond);
   });
 
   it.each([

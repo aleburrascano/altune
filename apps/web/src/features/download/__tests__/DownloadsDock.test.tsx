@@ -496,6 +496,24 @@ describe('watching the downloads on the screen', () => {
       expect(strip.querySelector('svg')?.innerHTML).not.toBe(running);
     });
 
+    it('draws another mark for a failed song than for a finished one', async () => {
+      const { receive, clock } = setup(fakeAcquisition(), 'strip');
+      await receive(startedTrack(SECOND_SONG), completedTrack(SECOND_SONG));
+      act(() => {
+        clock.advance(DWELL_MS);
+      });
+      const strip = screen.getByRole('button');
+      expect(strip).toHaveTextContent('Done');
+      const finished = strip.querySelector('svg')?.innerHTML;
+      expect(finished).toBeDefined();
+
+      await receive(startedTrack(1), FAILED_TRACK);
+
+      expect(strip).toHaveTextContent('failed');
+      expect(strip.querySelector('svg')?.innerHTML).toBeDefined();
+      expect(strip.querySelector('svg')?.innerHTML).not.toBe(finished);
+    });
+
     it('says that live updates are interrupted, above the button', async () => {
       const { receive, clock, wire } = setup(fakeAcquisition(), 'strip');
       await receive(acquisitionStartedFrameFactory.build());
