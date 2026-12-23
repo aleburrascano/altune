@@ -14,7 +14,6 @@ const LOG = 'src/shared/log/shell/log.ts';
 const TIMERS = [
   'src/features/account/view/useRecoveryOpen.ts',
   'src/features/download/adapters/browser/scheduler.ts',
-  'src/shared/auth/adapters/http/api/session.ts',
   'src/shared/lifetime/adapters/lifetime.ts',
   'src/shared/timing/core/deadline.ts',
   'src/shared/timing/core/settleWithin.ts',
