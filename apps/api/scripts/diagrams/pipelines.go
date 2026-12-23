@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	stepNameArg = map[string]int{"Start": 0, "Then": 1, "ThenPure": 1}
-	stepInputAt = map[string]int{"Start": 1, "Then": 1, "ThenPure": 0}
+	stepNameArg = map[string]int{"Start": 0, "ThenPure": 1}
+	stepInputAt = map[string]int{"Start": 1, "ThenPure": 0}
 )
 
 type step struct {
