@@ -95,5 +95,6 @@ export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig
         throw error;
       }
     },
+    running: () => Promise.resolve([]),
   };
 }

@@ -247,7 +247,8 @@ export function caseEventOf(event: LifecycleEvent): CaseEvent {
     case 'retryRefused':
       return { type: event.type, trackId: event.trackId };
     case 'timer':
-      throw new Error('no frame ends a wait');
+    case 'listed':
+      throw new Error(`no frame says ${event.type}`);
     case 'completed':
     case 'replaceFailed':
     case 'deleted':

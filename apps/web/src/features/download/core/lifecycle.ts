@@ -65,7 +65,14 @@ interface RefusedEvent extends About<'retryRefused'> {
   readonly refusal: RowRefusal;
 }
 
+export interface ListedTrack {
+  readonly trackId: string;
+  readonly phase: InFlightPhase;
+  readonly names: TrackNames;
+}
+
 export type LifecycleEvent =
+  | { readonly type: 'listed'; readonly tracks: readonly ListedTrack[] }
   | StartedEvent
   | ProgressedEvent
   | FailedEvent
@@ -316,6 +323,8 @@ function refused(state: LifecycleState, event: RefusedEvent): LifecycleStep | nu
 
 export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): LifecycleStep | null {
   switch (event.type) {
+    case 'listed':
+      return null;
     case 'started':
       return started(state, event);
     case 'progressed':

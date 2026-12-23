@@ -76,6 +76,7 @@ export function reportedPhase(event: LifecycleEvent): Phase | null {
       return 'finishing';
     case 'failed':
       return 'failed';
+    case 'listed':
     case 'progressed':
     case 'deleted':
     case 'dismissed':

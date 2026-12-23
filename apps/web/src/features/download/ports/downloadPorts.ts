@@ -1,3 +1,4 @@
+import type { ListedTrack } from '@features/download/core/lifecycle';
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type { components } from '@generated/wire.generated';
@@ -36,6 +37,7 @@ export interface DownloadLog {
 export interface AcquisitionPort {
   retry(trackId: string, isOver: () => boolean): Promise<RetryOutcome>;
   status(trackId: string, isOver: () => boolean): Promise<TrackStatusReport>;
+  running(): Promise<readonly ListedTrack[]>;
 }
 
 export interface LibraryFrame {
