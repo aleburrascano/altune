@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -83,7 +84,7 @@ func (f *StoreFacts) memberOf(kind find.Kind, id core.MusicBrainzID) store.Membe
 		}
 	case find.KindAlbum:
 		if g, ok := f.groups[id]; ok {
-			member.Year, member.Release = g.value.Year, g.value.Release
+			member.Year, member.Release, member.Live = g.value.Year, g.value.Release, g.value.Live
 		}
 		if c, ok := f.covers[id]; ok && c.value.Found {
 			member.Cover = c.value.URL
@@ -93,7 +94,36 @@ func (f *StoreFacts) memberOf(kind find.Kind, id core.MusicBrainzID) store.Membe
 }
 
 func (f *StoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExternalID) (store.ArtistFacts, error) {
-	return store.ArtistFacts{}, nil
+	if f.Block {
+		<-ctx.Done()
+		return store.ArtistFacts{}, f.refusal(ctx)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.refusal(ctx); err != nil {
+		return store.ArtistFacts{}, err
+	}
+	link, ok := f.links[store.Key{Kind: find.KindArtist, YouTube: channel}]
+	if !ok {
+		return store.ArtistFacts{}, nil
+	}
+	facts := store.ArtistFacts{Link: link, Found: true}
+	members := link.Link.Members()
+	if len(members) != 1 {
+		return facts, nil
+	}
+	facts.MusicBrainz = members[0]
+	a, ok := f.artists[members[0]]
+	if !ok {
+		return facts, nil
+	}
+	facts.Area, facts.Rating = a.value.Area, a.value.Rating
+	genres := slices.DeleteFunc(slices.Clone(a.value.Tags), func(t store.Tag) bool { return !t.Genre })
+	slices.SortFunc(genres, func(x, y store.Tag) int { return cmp.Or(cmp.Compare(y.Votes, x.Votes), cmp.Compare(x.Name, y.Name)) })
+	for _, g := range genres {
+		facts.Genres = append(facts.Genres, g.Name)
+	}
+	return facts, nil
 }
 
 func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, error) {

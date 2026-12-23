@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
+	"altune/api/shared/parallel"
 	"altune/api/shared/random"
 	"altune/api/shared/redact"
 	"cmp"
@@ -59,7 +60,72 @@ func (c *LiveCatalog) Search(ctx context.Context, query find.Query) (find.Answer
 }
 
 func (c *LiveCatalog) ArtistPage(ctx context.Context, channel artist.Channel) (artist.Page, error) {
-	return artist.Page{}, nil
+	ctx, cancel := context.WithTimeout(ctx, ytmusicArtistTimeout)
+	defer cancel()
+	raw, err := ytmBrowseRetry(ctx, c.client, c.pause, ytmBrowseEndpoint{BrowseID: string(channel.ID())})
+	if err != nil {
+		return artist.Page{}, sourceError(err)
+	}
+	parsed, ok := parseYTMArtistPage(raw)
+	if !ok {
+		return artist.Page{}, artist.ErrUnknownArtist
+	}
+	var albums, singles artist.Releases
+	var lengths map[string]int
+	g := parallel.New("search.youtube.artist_page_panic", ytmArtistCalls)
+	g.Go(ctx, func() { albums = c.fullList(ctx, parsed.Albums, core.RecordTypeAlbum, parsed.Header.Name) })
+	g.Go(ctx, func() { singles = c.fullList(ctx, parsed.Singles, core.RecordTypeSingle, parsed.Header.Name) })
+	g.Go(ctx, func() { lengths = c.queueLengths(ctx, songIDs(parsed.TopSongs)) })
+	if err := g.Wait(); err != nil {
+		return artist.Page{}, &find.SourceError{Reason: find.SourceFailed, Err: err}
+	}
+	songs := make([]find.Item, 0, len(parsed.TopSongs))
+	for _, song := range parsed.TopSongs {
+		song.Duration = lengths[song.VideoID]
+		songs = appendComplete(songs, []*ytmTrack{song}, trackItem)
+	}
+	return artist.Page{
+		Channel: channel, Header: parsed.Header, TopSongs: songs, MoreTopSongs: parsed.MoreTopSongs,
+		Albums: albums, Singles: singles, Fans: parsed.Fans,
+	}, nil
+}
+
+func (c *LiveCatalog) fullList(ctx context.Context, shelf ytmReleaseShelf, kind core.RecordType, artistName string) artist.Releases {
+	if shelf.More.BrowseID == "" {
+		return artist.Releases{Items: shelf.Items}
+	}
+	page, err := ytmBrowse(ctx, c.client, shelf.More)
+	var items []find.Item
+	if err == nil {
+		items, err = parseYTMReleaseGrid(page, kind, artistName)
+	}
+	if err == nil {
+		return artist.Releases{Items: items}
+	}
+	c.logger.WarnContext(ctx, "search.youtube.release_list_failed", slog.String(logging.KeySource, "youtube_browse"), slog.String(logging.KeyError, redact.Secrets(err.Error())))
+	return artist.Releases{Items: shelf.Items, Partial: true}
+}
+
+func songIDs(songs []*ytmTrack) []string {
+	ids := make([]string, 0, len(songs))
+	for _, song := range songs {
+		if song.VideoID != "" {
+			ids = append(ids, song.VideoID)
+		}
+	}
+	return ids
+}
+
+func (c *LiveCatalog) queueLengths(ctx context.Context, videoIDs []string) map[string]int {
+	if len(videoIDs) == 0 {
+		return nil
+	}
+	lengths, err := ytmQueueLengths(ctx, c.client, videoIDs)
+	if err != nil {
+		c.logger.WarnContext(ctx, "search.youtube.queue_lengths_failed", slog.String(logging.KeySource, "youtube_queue"), slog.String(logging.KeyError, redact.Secrets(err.Error())))
+		return nil
+	}
+	return lengths
 }
 
 func (c *LiveCatalog) fillLengths(ctx context.Context, result *ytmResult) {
@@ -67,11 +133,7 @@ func (c *LiveCatalog) fillLengths(ctx context.Context, result *ytmResult) {
 	if len(missing) == 0 {
 		return
 	}
-	lengths, err := ytmQueueLengths(ctx, c.client, missing)
-	if err != nil {
-		c.logger.WarnContext(ctx, "search.youtube.queue_lengths_failed", slog.String(logging.KeySource, "youtube_queue"), slog.String(logging.KeyError, redact.Secrets(err.Error())))
-		return
-	}
+	lengths := c.queueLengths(ctx, missing)
 	for _, t := range result.Tracks {
 		t.Duration = cmp.Or(t.Duration, lengths[t.VideoID])
 	}
@@ -101,7 +163,7 @@ type timeout interface{ Timeout() bool }
 
 func sourceError(err error) error {
 	if errors.Is(err, context.Canceled) {
-		return fmt.Errorf("ytmusic search: %w", err)
+		return fmt.Errorf("ytmusic: %w", err)
 	}
 	var refused refusal
 	if errors.As(err, &refused) && refused.Refused() {
@@ -131,8 +193,8 @@ func appendComplete[T any](items []find.Item, found []T, item func(T) find.Item)
 	return items
 }
 
-func artistItem(artist *ytmArtistItem) find.Item {
-	return find.Item{Kind: find.KindArtist, Title: artist.Artist, Image: largestYTThumbnail(artist.Thumbnails), Source: link(artist.BrowseID, ytmArtistURL)}
+func artistItem(a *ytmArtistItem) find.Item {
+	return find.Item{Kind: find.KindArtist, Title: a.Artist, Image: largestYTThumbnail(a.Thumbnails), Source: link(a.BrowseID, ytmArtistURL)}
 }
 
 func trackItem(track *ytmTrack) find.Item {

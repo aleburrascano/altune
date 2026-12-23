@@ -127,21 +127,40 @@ func ytmSearch(ctx context.Context, client *http.Client, query string, filter yt
 	return parseYTMSearch(page), nil
 }
 
-func ytmQueueLengths(ctx context.Context, client *http.Client, videoIDs []string) (map[string]int, error) {
-	payload, err := json.Marshal(outbound.YouTubeMusicBody(map[string]any{"videoIds": videoIDs}))
+func ytmPost(ctx context.Context, client *http.Client, endpoint string, fields map[string]any) (any, error) {
+	payload, err := json.Marshal(outbound.YouTubeMusicBody(fields))
 	if err != nil {
-		return nil, fmt.Errorf("ytmusic queue marshal: %w", err)
+		return nil, fmt.Errorf("ytmusic %s marshal: %w", endpoint, err)
 	}
-	_, raw, err := outbound.PostBytesCappedOK(resilience.MarkRetrySafe(ctx), client, outbound.YouTubeMusicEndpointURL(outbound.YouTubeMusicBaseURL, "music/get_queue"), bytes.NewReader(payload), ytmResponseBodyCap,
+	_, raw, err := outbound.PostBytesCappedOK(resilience.MarkRetrySafe(ctx), client, outbound.YouTubeMusicEndpointURL(outbound.YouTubeMusicBaseURL, endpoint), bytes.NewReader(payload), ytmResponseBodyCap,
 		outbound.WithHeader("Content-Type", "application/json; charset=utf-8"),
 		outbound.WithHeader("Referer", "https://music.youtube.com/search"),
 		outbound.WithHeader("User-Agent", outbound.YouTubeMusicUserAgent))
 	if err != nil {
-		return nil, fmt.Errorf("ytmusic queue do: %w", err)
+		return nil, fmt.Errorf("ytmusic %s do: %w", endpoint, err)
 	}
 	var page any
 	if err := json.Unmarshal(raw, &page); err != nil {
-		return nil, fmt.Errorf("ytmusic queue decode: %w", err)
+		return nil, fmt.Errorf("ytmusic %s decode: %w", endpoint, err)
+	}
+	if _, ok := page.(map[string]any); !ok {
+		return nil, errYTMUnexpectedShape
+	}
+	return page, nil
+}
+
+func ytmBrowse(ctx context.Context, client *http.Client, endpoint ytmBrowseEndpoint) (any, error) {
+	fields := map[string]any{"browseId": endpoint.BrowseID}
+	if endpoint.Params != "" {
+		fields["params"] = endpoint.Params
+	}
+	return ytmPost(ctx, client, "browse", fields)
+}
+
+func ytmQueueLengths(ctx context.Context, client *http.Client, videoIDs []string) (map[string]int, error) {
+	page, err := ytmPost(ctx, client, "music/get_queue", map[string]any{"videoIds": videoIDs})
+	if err != nil {
+		return nil, err
 	}
 	lengths := map[string]int{}
 	for _, entry := range ytmList(ytmGet(page, ytmPath{"queueDatas"})) {

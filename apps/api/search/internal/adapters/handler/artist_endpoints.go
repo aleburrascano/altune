@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/core/artist"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
+	"altune/api/shared/httpserver"
 	"context"
 	"errors"
 	"net/http"
@@ -50,5 +51,67 @@ func (h *ArtistHandler) Mount(r chi.Router) {
 }
 
 func (h *ArtistHandler) handleArtist(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusOK)
+	channel, err := artist.NewChannel(httpserver.URLParam(r, "channel"))
+	if err != nil {
+		httpserver.HandleServiceError(w, r, artistProblem(err))
+		return
+	}
+	view, err := h.viewer.View(r.Context(), channel)
+	if err != nil {
+		httpserver.HandleServiceError(w, r, artistProblem(err))
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, artistResponseOf(view))
+}
+
+func artistResponseOf(view artist.View) ArtistPageResponse {
+	sections := make([]ArtistSectionDTO, len(view.Sections))
+	for i, s := range view.Sections {
+		items := make([]FoundItemDTO, len(s.Results))
+		for j, result := range s.Results {
+			items[j] = foundItemOf(result)
+		}
+		sections[i] = ArtistSectionDTO{Kind: artistSectionKindOf(s.Kind), Items: items, HasMore: s.HasMore}
+	}
+	partial := make([]ArtistSectionKind, len(view.Partial))
+	for i, kind := range view.Partial {
+		partial[i] = artistSectionKindOf(kind)
+	}
+	return ArtistPageResponse{Artist: artistAboutOf(view.Artist), Sections: sections, Partial: partial}
+}
+
+func artistAboutOf(a artist.About) ArtistAboutDTO {
+	genres := a.Genres
+	if genres == nil {
+		genres = []string{}
+	}
+	about := ArtistAboutDTO{
+		Name: a.Name, ImageURL: a.Image, Description: a.Description, Audience: a.Audience, Views: a.Views,
+		Sources:       []ProviderLink{{Provider: a.Source.Provider, ExternalID: a.Source.ExternalID, URL: a.Source.URL}},
+		MusicBrainzID: a.MusicBrainz, Area: a.Area, Genres: genres,
+	}
+	if a.Rating.Known {
+		about.Rating = &ArtistRatingDTO{Value: a.Rating.Value, Votes: a.Rating.Votes}
+	}
+	return about
+}
+
+func artistSectionKindOf(kind artist.SectionKind) ArtistSectionKind {
+	switch kind {
+	case artist.SectionTopSongs:
+		return ArtistSectionKindTopSongs
+	case artist.SectionAlbums:
+		return ArtistSectionKindAlbums
+	case artist.SectionEPs:
+		return ArtistSectionKindEPs
+	case artist.SectionSingles:
+		return ArtistSectionKindSingles
+	case artist.SectionLive:
+		return ArtistSectionKindLive
+	case artist.SectionCompilations:
+		return ArtistSectionKindCompilations
+	case artist.SectionFansAlsoLike:
+		return ArtistSectionKindFansAlsoLike
+	}
+	return ""
 }

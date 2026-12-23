@@ -22,6 +22,8 @@ import (
 const (
 	ytmusicTimeout         = 8 * time.Second
 	ytmusicSearchTimeout   = 3 * time.Second
+	ytmusicArtistTimeout   = 2 * ytmusicSearchTimeout
+	ytmArtistCalls         = 3
 	ytmChallengeBackoffGap = 250 * time.Millisecond
 )
 
@@ -62,6 +64,20 @@ func ytmSearchRetry(ctx context.Context, client *http.Client, pause challengePau
 		return nil, err
 	}
 	return ytmSearch(ctx, client, query, filter)
+}
+
+func ytmBrowseRetry(ctx context.Context, client *http.Client, pause challengePause, endpoint ytmBrowseEndpoint) (any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	page, err := ytmBrowse(ctx, client, endpoint)
+	if !isAuthChallenge(err) {
+		return page, err
+	}
+	if err := pause.wait(ctx); err != nil {
+		return nil, err
+	}
+	return ytmBrowse(ctx, client, endpoint)
 }
 
 type upstreamStatusCoder interface {

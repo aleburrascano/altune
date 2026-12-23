@@ -7,8 +7,8 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|16| m_search["search"]
-  m_search -->|29| m_platform_outbound["platform/outbound"]
-  m_search -->|347| shared["shared"]
+  m_search -->|30| m_platform_outbound["platform/outbound"]
+  m_search -->|353| shared["shared"]
   m_search --> h_api_partner_spotify_com(["api-partner.spotify.com"])
   m_search --> h_api_v2_soundcloud_com(["api-v2.soundcloud.com"])
   m_search --> h_api_deezer_com(["api.deezer.com"])
@@ -34,20 +34,20 @@ flowchart LR
 
 | Shared package | Import lines |
 |---|---|
-| apierror | 11 |
-| apispec | 9 |
+| apierror | 12 |
+| apispec | 10 |
 | background | 26 |
-| clock | 59 |
+| clock | 60 |
 | correlation | 3 |
 | database | 7 |
 | eventfields | 1 |
 | expiringcache | 2 |
-| httpserver | 12 |
+| httpserver | 13 |
 | ids | 39 |
 | logging | 46 |
 | music | 78 |
-| parallel | 8 |
-| pipeline | 1 |
+| parallel | 9 |
+| pipeline | 2 |
 | random | 7 |
 | redact | 16 |
 | requestuser | 6 |
@@ -69,14 +69,14 @@ flowchart LR
   wiring -->|7| core
   wiring -->|29| adapters
   wiring -->|4| learning
-  shell -->|43| ports
-  shell -->|66| core
-  ports -->|3| core
+  shell -->|44| ports
+  shell -->|68| core
+  ports -->|4| core
   adapters -->|15| shell
   adapters -->|50| ports
-  adapters -->|129| core
-  contracttest["contracttest"] -->|11| ports
-  contracttest -->|18| core
+  adapters -->|137| core
+  contracttest["contracttest"] -->|12| ports
+  contracttest -->|20| core
   contracttest -->|1| adapters
   learning -->|3| shell
   learning -->|4| ports
@@ -92,6 +92,7 @@ flowchart LR
 |---|---|
 | ports.ActivityFeed | memory.RecordingActivityFeed |
 | ports.AlbumContentProvider | applemusic.AppleMusicAdapter, deezer.DeezerAdapter, itunes.ITunesAdapter, memory.AlbumContentProvider, memory.CountingAlbumTracksProvider, soundcloud.SoundCloudAPIAdapter, spotify.SpotifyAdapter |
+| ports.ArtistCatalog | memory.ArtistCatalog, ytmusic.LiveCatalog |
 | ports.ArtistCatalogTitles | memory.ArtistCatalogTitles |
 | ports.ArtistContentProvider | applemusic.AppleMusicAdapter, deezer.DeezerAdapter, itunes.ITunesAdapter, memory.ArtistContentProvider, soundcloud.SoundCloudAPIAdapter, spotify.SpotifyAdapter |
 | ports.ArtistIdentityResolver | musicbrainz.MusicBrainzAdapter |
@@ -152,6 +153,24 @@ flowchart LR
 | ports.TrainingStore | memory.TrainingStore, persistence.PostgresTrainingStore |
 | ports.UnreleasedCache | cache.RedisUnreleasedCache |
 | ports.UnreleasedStore | memory.UnreleasedStore, persistence.PostgresUnreleasedStore |
+
+## Pipeline artist.New
+
+```mermaid
+flowchart LR
+  p0(( )) -->|"artist.Channel"| p1["ask"]
+  p1 -->|"artist.Page"| p2["recall"]
+  p2 -->|"artist.Known"| p3["sections"]
+  p3 -->|"artist.View"| p4["remember"]
+  p4 -->|"artist.View"| p5(( ))
+```
+
+| Step | Takes | Gives | Tests |
+|---|---|---|---|
+| ask | artist.Channel | artist.Page | TestArtistCatalog_KeepsTheArtistCatalogContract, TestArtist_AChannelThatIsNotUCAndTwentyTwoCharactersIsAnInvalidParameter, TestArtist_AChannelYouTubeDoesNotKnowIsContentUnserved, TestArtist_AFailingStoreStillAnswersWhatYouTubeFound, TestArtist_AFullListThatCouldNotBeReadShowsWhatThePageHadSaysHasMoreAndIsPartial, TestArtist_AStoredArtistAnswersItsAreaGenresRatingAndMusicBrainzID, TestArtist_AlbumsTheStoreLinksToLiveAndCompilationGroupsGetTheirOwnSections, TestArtist_AnswersTheArtistAndItsSectionsInOrderFromYouTube, TestArtist_ThePageQueuesTheArtistAndEveryRelease, TestArtist_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestLiveCatalog_AFullListThatFailsKeepsTheFirstTenOfThePageAndIsPartial, TestLiveCatalog_ASongLengthCallThatFailsLeavesTheSongsWithoutLengthsAndSaysSo, TestLiveCatalog_AnArtistPageGivesTheNameLargestPhotoWholeAboutTextAudienceAndViews, TestLiveCatalog_AnArtistPageLeavesOutVideosLivePerformancesAndPlaylists, TestLiveCatalog_AnArtistPageMakesFourYouTubeCalls, TestLiveCatalog_AnArtistPagePastItsDeadlineIsTheSourceTimedOutError, TestLiveCatalog_AnArtistPageThatShowsSubscribersHasNoAudience, TestLiveCatalog_AnArtistPageYouTubeRefusesIsTheSourceRefusedErrorSearchGives, TestLiveCatalog_FansAlsoLikeAreTheArtistsWithTheirChannels, TestLiveCatalog_KeepsTheArtistCatalogContract, TestLiveCatalog_TheFullAlbumsAndSinglesListsReplaceTheFirstTen, TestLiveCatalog_TopSongsHoldTheirArtistsAlbumExplicitFlagAndTheLengthsOfTheQueue, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestView_AnUnknownArtistIsTheUnknownArtistErrorAndNothingIsRemembered, TestView_TheStoreSortsThePagesReleasesBeforeTheViewIsRemembered |
+| recall | artist.Page | artist.Known | TestArtist_AChannelThatIsNotUCAndTwentyTwoCharactersIsAnInvalidParameter, TestArtist_AChannelYouTubeDoesNotKnowIsContentUnserved, TestArtist_AFailingStoreStillAnswersWhatYouTubeFound, TestArtist_AFullListThatCouldNotBeReadShowsWhatThePageHadSaysHasMoreAndIsPartial, TestArtist_AStoredArtistAnswersItsAreaGenresRatingAndMusicBrainzID, TestArtist_AlbumsTheStoreLinksToLiveAndCompilationGroupsGetTheirOwnSections, TestArtist_AnswersTheArtistAndItsSectionsInOrderFromYouTube, TestArtist_ThePageQueuesTheArtistAndEveryRelease, TestArtist_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestView_AnUnknownArtistIsTheUnknownArtistErrorAndNothingIsRemembered, TestView_TheStoreSortsThePagesReleasesBeforeTheViewIsRemembered |
+| sections | artist.Known | artist.View | TestArtist_AChannelThatIsNotUCAndTwentyTwoCharactersIsAnInvalidParameter, TestArtist_AChannelYouTubeDoesNotKnowIsContentUnserved, TestArtist_AFailingStoreStillAnswersWhatYouTubeFound, TestArtist_AFullListThatCouldNotBeReadShowsWhatThePageHadSaysHasMoreAndIsPartial, TestArtist_AStoredArtistAnswersItsAreaGenresRatingAndMusicBrainzID, TestArtist_AlbumsTheStoreLinksToLiveAndCompilationGroupsGetTheirOwnSections, TestArtist_AnswersTheArtistAndItsSectionsInOrderFromYouTube, TestArtist_ThePageQueuesTheArtistAndEveryRelease, TestArtist_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestMemory_RememberArtistQueuesTheArtistAndItsReleasesOffTheRequestWithinItsWriteTimeout, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestViewOf_ACompletePageIsNotPartial, TestViewOf_ALiveCompilationMovesToLive, TestViewOf_ASinglesListThatCouldNotBeCompletedSaysSoForEPsAndSingles, TestViewOf_AStoredArtistShowsItsAreaGenresRatingAndMusicBrainzID, TestViewOf_AStoredReleaseGetsItsMusicBrainzIDAndYear, TestViewOf_AnAlbumListThatCouldNotBeCompletedSaysSoForAlbumsLiveAndCompilations, TestViewOf_AnAlbumTheStoreLinksToACompilationMovesToCompilations, TestViewOf_AnAlbumTheStoreLinksToALiveReleaseGroupMovesToLive, TestViewOf_AnAlbumWhoseStoredLinkIsStaleStaysUnderAlbums, TestViewOf_AnArtistWhoseStoredLinkIsStaleShowsNoStoreFacts, TestViewOf_AnEmptySectionIsLeftOut, TestViewOf_FansAlsoLikeShowsTenArtists, TestViewOf_SinglesAndEPsAreSplitByTheTypeYouTubeGives, TestViewOf_TheHeaderNamesTheArtistWithItsPhotoAboutAudienceViewsAndChannelLink, TestViewOf_TheSectionsComeInTheOrderTopSongsAlbumsEPsSinglesFansAlsoLike, TestViewOf_TopSongsShowFiveAndSayWhenYouTubeHasMore, TestView_AnUnknownArtistIsTheUnknownArtistErrorAndNothingIsRemembered, TestView_TheStoreSortsThePagesReleasesBeforeTheViewIsRemembered, TestWantedOf_AStoredArtistIsNotQueuedAgain, TestWantedOf_QueuesTheArtistAndEveryReleaseWithoutAFreshLink |
+| remember | artist.View | artist.View | TestArtist_AChannelThatIsNotUCAndTwentyTwoCharactersIsAnInvalidParameter, TestArtist_AChannelYouTubeDoesNotKnowIsContentUnserved, TestArtist_AFailingStoreStillAnswersWhatYouTubeFound, TestArtist_AFullListThatCouldNotBeReadShowsWhatThePageHadSaysHasMoreAndIsPartial, TestArtist_AStoredArtistAnswersItsAreaGenresRatingAndMusicBrainzID, TestArtist_AlbumsTheStoreLinksToLiveAndCompilationGroupsGetTheirOwnSections, TestArtist_AnswersTheArtistAndItsSectionsInOrderFromYouTube, TestArtist_ThePageQueuesTheArtistAndEveryRelease, TestArtist_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestView_AnUnknownArtistIsTheUnknownArtistErrorAndNothingIsRemembered, TestView_TheStoreSortsThePagesReleasesBeforeTheViewIsRemembered |
 
 ## Pipeline find.New
 

@@ -187,6 +187,8 @@ func pathValue(name string) string {
 		return "deezer"
 	case "externalId":
 		return "1234"
+	case "channel":
+		return "UCmapleSailsChannel00001"
 	}
 	return probeUUID
 }

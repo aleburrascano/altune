@@ -43,7 +43,7 @@ func Merge(members []Member) (Fact, bool) {
 			first = m
 		}
 	}
-	fact := Fact{MusicBrainz: first.MusicBrainz, Year: first.Year, Release: first.Release, Cover: first.Cover, Composers: agreedComposers(members)}
+	fact := Fact{MusicBrainz: first.MusicBrainz, Year: first.Year, Release: first.Release, Live: first.Live, Cover: first.Cover, Composers: agreedComposers(members)}
 	for _, m := range members {
 		fact.ISRCs = append(fact.ISRCs, m.ISRCs...)
 	}
@@ -90,29 +90,25 @@ func KeysOf(copies find.Copies) []Key {
 func Enrich(copies find.Copies, recalled map[Key]Recalled, now time.Time) find.Copies {
 	results := slices.Clone(copies.Results)
 	for i, result := range results {
-		key, ok := KeyOf(result)
-		if !ok {
-			continue
-		}
-		known, ok := recalled[key]
-		if !ok || !Fresh(known.Link, now) {
-			continue
-		}
-		results[i] = enriched(result, known.Members)
+		results[i], _ = EnrichOne(result, recalled, now)
 	}
 	copies.Results = results
 	return copies
 }
 
 func EnrichOne(result find.Result, recalled map[Key]Recalled, now time.Time) (find.Result, Fact) {
-	return result, Fact{}
-}
-
-func enriched(result find.Result, members []Member) find.Result {
-	result.Stored = true
-	fact, ok := Merge(members)
+	key, ok := KeyOf(result)
 	if !ok {
-		return result
+		return result, Fact{}
+	}
+	known, ok := recalled[key]
+	if !ok || !Fresh(known.Link, now) {
+		return result, Fact{}
+	}
+	result.Stored = true
+	fact, ok := Merge(known.Members)
+	if !ok {
+		return result, Fact{}
 	}
 	result.MusicBrainz = fact.MusicBrainz
 	result.Year = cmp.Or(result.Year, fact.Year)
@@ -120,7 +116,7 @@ func enriched(result find.Result, members []Member) find.Result {
 	if fact.Release != core.RecordTypeUnknown {
 		result.Release = fact.Release
 	}
-	return result
+	return result, fact
 }
 
 func WantedOf(slate find.Slate) []Wanted {
@@ -131,8 +127,12 @@ func WantedOf(slate find.Slate) []Wanted {
 	for _, section := range slate.Sections {
 		shown = append(shown, section.Results...)
 	}
+	return WantedOfResults(shown)
+}
+
+func WantedOfResults(results []find.Result) []Wanted {
 	var wanted []Wanted
-	for _, result := range shown {
+	for _, result := range results {
 		key, ok := KeyOf(result)
 		if !ok || result.Stored || result.Title == "" {
 			continue
@@ -140,10 +140,6 @@ func WantedOf(slate find.Slate) []Wanted {
 		wanted = append(wanted, wantedOf(key, result))
 	}
 	return wanted
-}
-
-func WantedOfResults(results []find.Result) []Wanted {
-	return nil
 }
 
 func wantedOf(key Key, result find.Result) Wanted {

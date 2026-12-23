@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	artistcore "altune/api/search/internal/core/artist"
@@ -75,11 +76,15 @@ func (m *Memory) Recall(ctx context.Context, copies findcore.Copies) (findcore.C
 }
 
 func (m *Memory) Remember(ctx context.Context, slate findcore.Slate) (findcore.Slate, error) {
-	wanted := storecore.WantedOf(slate)
+	m.queue(ctx, "search.store.remember", storecore.WantedOf(slate))
+	return slate, nil
+}
+
+func (m *Memory) queue(ctx context.Context, label string, wanted []storecore.Wanted) {
 	if len(wanted) == 0 {
-		return slate, nil
+		return
 	}
-	m.d.Launcher.LaunchWithin(ctx, "search.store.remember", m.d.WriteTimeout, func(bgCtx context.Context) {
+	m.d.Launcher.LaunchWithin(ctx, label, m.d.WriteTimeout, func(bgCtx context.Context) {
 		refused, err := m.d.Queue.Want(bgCtx, wanted, m.d.Now())
 		switch {
 		case err != nil:
@@ -88,14 +93,38 @@ func (m *Memory) Remember(ctx context.Context, slate findcore.Slate) (findcore.S
 			m.d.Logger.InfoContext(bgCtx, "search.store.queue_full", slog.Int("refused", refused))
 		}
 	})
-	return slate, nil
 }
 
 func (m *Memory) RecallArtist(ctx context.Context, page artistcore.Page) (artistcore.Known, error) {
-	return artistcore.Known{Page: page}, nil
+	known := artistcore.Known{Page: page, Stored: artistcore.Stored{At: m.d.Now()}}
+	keys := releaseKeysOf(page)
+	readCtx, cancel := context.WithTimeout(ctx, m.d.ReadTimeout)
+	defer cancel()
+	releases, err := m.d.Facts.Recall(readCtx, keys)
+	if err == nil {
+		known.Stored.Artist, err = m.d.Facts.ArtistFacts(readCtx, page.Channel.ID())
+	}
+	if err != nil {
+		m.d.Logger.WarnContext(ctx, "search.store.recall_artist_failed", slog.Int("keys", len(keys)+1), slog.String(logging.KeyError, err.Error()))
+		return artistcore.Known{Page: page, Stored: artistcore.Stored{At: known.Stored.At}}, nil
+	}
+	known.Stored.Releases = releases
+	return known, nil
+}
+
+func releaseKeysOf(page artistcore.Page) []storecore.Key {
+	items := slices.Concat(page.Albums.Items, page.Singles.Items)
+	keys := make([]storecore.Key, 0, len(items))
+	for _, item := range items {
+		if key, ok := storecore.KeyOf(findcore.ResultOf(item)); ok {
+			keys = append(keys, key)
+		}
+	}
+	return keys
 }
 
 func (m *Memory) RememberArtist(ctx context.Context, view artistcore.View) (artistcore.View, error) {
+	m.queue(ctx, "search.store.remember_artist", artistcore.WantedOf(view))
 	return view, nil
 }
 

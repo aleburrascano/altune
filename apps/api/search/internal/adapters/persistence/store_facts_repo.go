@@ -81,6 +81,7 @@ const recallSQL = `
 		COALESCE(m.musicbrainz_id::text, ''),
 		COALESCE(r.first_release_year, g.first_release_year, 0),
 		COALESCE(g.release_type, ''),
+		COALESCE(g.live, false),
 		COALESCE(c.url, ''),
 		COALESCE(i.isrcs, '{}'),
 		COALESCE(w.names, '{}')
@@ -98,51 +99,76 @@ const recallSQL = `
 	) w ON true
 	ORDER BY l.kind, l.youtube_id, m.musicbrainz_id`
 
+type recallRow struct {
+	key     store.Key
+	outcome store.Outcome
+	link    store.StoredLink
+	member  store.Member
+}
+
+func scanRecallRow(rows pgx.Rows) (recallRow, error) {
+	var kind, id, outcome, member, release, cover string
+	var version, year int
+	var live bool
+	var at time.Time
+	var isrcs, composers []string
+	if err := rows.Scan(&kind, &id, &outcome, &version, &at, &member, &year, &release, &live, &cover, &isrcs, &composers); err != nil {
+		return recallRow{}, fmt.Errorf("scan stored facts: %w", err)
+	}
+	k, err := storeKindOf(kind)
+	if err != nil {
+		return recallRow{}, err
+	}
+	return recallRow{
+		key:     store.Key{Kind: k, YouTube: core.ProviderExternalID(id)},
+		outcome: outcomeOf(outcome),
+		link:    store.StoredLink{Version: version, At: at},
+		member:  store.Member{MusicBrainz: core.MusicBrainzID(member), Year: year, Release: core.ParseRecordType(release), Live: live, Cover: cover, ISRCs: isrcs, Composers: composers},
+	}, nil
+}
+
 func (r *PostgresStoreFacts) Recall(ctx context.Context, keys []store.Key) (map[store.Key]store.Recalled, error) {
 	kinds, ids := make([]string, len(keys)), make([]string, len(keys))
 	for i, key := range keys {
 		kinds[i], ids[i] = storeKindText(key.Kind), string(key.YouTube)
 	}
-	recalled := map[store.Key]store.Recalled{}
 	if len(keys) == 0 {
-		return recalled, nil
+		return map[store.Key]store.Recalled{}, nil
 	}
 	rows, err := r.pool.Query(ctx, recallSQL, kinds, ids)
 	if err != nil {
 		return nil, fmt.Errorf("recall stored facts: %w", err)
 	}
 	defer rows.Close()
-	type recalledRow struct {
-		outcome store.Outcome
-		link    store.StoredLink
-		members []store.Member
-	}
 	found := map[store.Key]*recalledRow{}
 	for rows.Next() {
-		var kind, id, outcome, member, release, cover string
-		var version, year int
-		var at time.Time
-		var isrcs, composers []string
-		if err := rows.Scan(&kind, &id, &outcome, &version, &at, &member, &year, &release, &cover, &isrcs, &composers); err != nil {
-			return nil, fmt.Errorf("scan stored facts: %w", err)
-		}
-		k, err := storeKindOf(kind)
+		scanned, err := scanRecallRow(rows)
 		if err != nil {
 			return nil, err
 		}
-		key := store.Key{Kind: k, YouTube: core.ProviderExternalID(id)}
-		row, ok := found[key]
+		row, ok := found[scanned.key]
 		if !ok {
-			row = &recalledRow{outcome: outcomeOf(outcome), link: store.StoredLink{Version: version, At: at}}
-			found[key] = row
+			row = &recalledRow{outcome: scanned.outcome, link: scanned.link}
+			found[scanned.key] = row
 		}
-		if member != "" {
-			row.members = append(row.members, store.Member{MusicBrainz: core.MusicBrainzID(member), Year: year, Release: core.ParseRecordType(release), Cover: cover, ISRCs: isrcs, Composers: composers})
+		if scanned.member.MusicBrainz != "" {
+			row.members = append(row.members, scanned.member)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read stored facts: %w", err)
 	}
+	return recalledOf(found), nil
+}
+
+type recalledRow struct {
+	outcome store.Outcome
+	link    store.StoredLink
+	members []store.Member
+}
+
+func recalledOf(found map[store.Key]*recalledRow) map[store.Key]store.Recalled {
+	recalled := map[store.Key]store.Recalled{}
 	for key, row := range found {
 		ids := make([]core.MusicBrainzID, len(row.members))
 		for i, m := range row.members {
@@ -155,11 +181,52 @@ func (r *PostgresStoreFacts) Recall(ctx context.Context, keys []store.Key) (map[
 		row.link.Link = link
 		recalled[key] = store.Recalled{Link: row.link, Members: row.members}
 	}
-	return recalled, nil
+	return recalled
 }
 
+const artistFactsSQL = `
+	SELECT l.outcome, l.rule_version, l.linked_at, COALESCE(m.ids, '{}'),
+		COALESCE(a.area, ''), a.rating::float8, COALESCE(a.rating_votes, 0), COALESCE(t.genres, '{}')
+	FROM search_youtube_links l
+	LEFT JOIN LATERAL (
+		SELECT array_agg(musicbrainz_id::text ORDER BY musicbrainz_id) AS ids FROM search_youtube_link_members
+		WHERE kind = l.kind AND youtube_id = l.youtube_id
+	) m ON true
+	LEFT JOIN musicbrainz_artists a ON cardinality(m.ids) = 1 AND a.musicbrainz_id = m.ids[1]::uuid
+	LEFT JOIN LATERAL (
+		SELECT array_agg(name ORDER BY votes DESC, name) AS genres FROM musicbrainz_artist_tags WHERE artist_id = a.musicbrainz_id AND genre
+	) t ON true
+	WHERE l.kind = 'artist' AND l.youtube_id = $1`
+
 func (r *PostgresStoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExternalID) (store.ArtistFacts, error) {
-	return store.ArtistFacts{}, nil
+	var outcome string
+	var facts store.ArtistFacts
+	var members []string
+	var rating *float64
+	err := r.pool.QueryRow(ctx, artistFactsSQL, string(channel)).Scan(
+		&outcome, &facts.Link.Version, &facts.Link.At, &members, &facts.Area, &rating, &facts.Rating.Votes, &facts.Genres)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.ArtistFacts{}, nil
+	}
+	if err != nil {
+		return store.ArtistFacts{}, fmt.Errorf("read the stored artist of a channel: %w", err)
+	}
+	ids := make([]core.MusicBrainzID, len(members))
+	for i, m := range members {
+		ids[i] = core.MusicBrainzID(m)
+	}
+	link, err := store.NewLink(outcomeOf(outcome), ids)
+	if err != nil {
+		return store.ArtistFacts{}, fmt.Errorf("read the stored artist of a channel: %w", err)
+	}
+	facts.Link.Link, facts.Found = link, true
+	if len(ids) == 1 {
+		facts.MusicBrainz = ids[0]
+	}
+	if rating != nil {
+		facts.Rating.Value, facts.Rating.Known = *rating, true
+	}
+	return facts, nil
 }
 
 const storedLinkSQL = `
@@ -345,15 +412,15 @@ func (r *PostgresStoreFacts) SaveArtist(ctx context.Context, artist store.Artist
 }
 
 const saveReleaseGroupSQL = `
-	INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, first_release_year, rating, rating_votes, fetched_at)
-	VALUES ($1, $2, $3, $4, $5, $6, $7)
-	ON CONFLICT (musicbrainz_id) DO UPDATE SET title = EXCLUDED.title, release_type = EXCLUDED.release_type,
+	INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, live, first_release_year, rating, rating_votes, fetched_at)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	ON CONFLICT (musicbrainz_id) DO UPDATE SET title = EXCLUDED.title, release_type = EXCLUDED.release_type, live = EXCLUDED.live,
 		first_release_year = EXCLUDED.first_release_year, rating = EXCLUDED.rating, rating_votes = EXCLUDED.rating_votes,
 		fetched_at = EXCLUDED.fetched_at`
 
 func (r *PostgresStoreFacts) SaveReleaseGroup(ctx context.Context, group store.ReleaseGroup, now time.Time) error {
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := execIn(ctx, tx, saveReleaseGroupSQL, string(group.MusicBrainz), group.Title, string(group.Release), nullableYear(group.Year), nullableRating(group.Rating), group.Rating.Votes, now); err != nil {
+		if err := execIn(ctx, tx, saveReleaseGroupSQL, string(group.MusicBrainz), group.Title, string(group.Release), group.Live, nullableYear(group.Year), nullableRating(group.Rating), group.Rating.Votes, now); err != nil {
 			return err
 		}
 		if err := replaceTags(ctx, tx, dropReleaseGroupTagsSQL, addReleaseGroupTagsSQL, group.MusicBrainz, group.Tags); err != nil {

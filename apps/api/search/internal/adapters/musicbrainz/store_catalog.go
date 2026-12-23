@@ -62,12 +62,14 @@ type storeRating struct {
 }
 
 type storeURLAnswer struct {
-	Relations []struct {
-		TargetType string `json:"target-type"`
-		Artist     struct {
-			ID core.MusicBrainzID `json:"id"`
-		} `json:"artist"`
-	} `json:"relations"`
+	URLs []struct {
+		Relations []struct {
+			TargetType string `json:"target-type"`
+			Artist     struct {
+				ID core.MusicBrainzID `json:"id"`
+			} `json:"artist"`
+		} `json:"relations"`
+	} `json:"urls"`
 }
 
 type storeRecording struct {
@@ -132,7 +134,10 @@ type storeRelease struct {
 }
 
 func (c *StoreCatalog) ArtistOfChannel(ctx context.Context, channel core.ProviderExternalID) (store.Channel, error) {
-	query := url.Values{"resource": {"https://www.youtube.com/channel/" + string(channel)}, "inc": {"artist-rels"}}
+	query := url.Values{
+		"resource": {"https://www.youtube.com/channel/" + string(channel), "https://music.youtube.com/channel/" + string(channel)},
+		"inc":      {"artist-rels"},
+	}
 	var answer storeURLAnswer
 	err := c.get(ctx, "/url", query, &answer)
 	if errors.Is(err, errStoreNotFound) {
@@ -142,9 +147,11 @@ func (c *StoreCatalog) ArtistOfChannel(ctx context.Context, channel core.Provide
 		return store.NoChannel, err
 	}
 	var artists []core.MusicBrainzID
-	for _, rel := range answer.Relations {
-		if rel.TargetType == "artist" && rel.Artist.ID != "" && !slices.Contains(artists, rel.Artist.ID) {
-			artists = append(artists, rel.Artist.ID)
+	for _, found := range answer.URLs {
+		for _, rel := range found.Relations {
+			if rel.TargetType == "artist" && rel.Artist.ID != "" && !slices.Contains(artists, rel.Artist.ID) {
+				artists = append(artists, rel.Artist.ID)
+			}
 		}
 	}
 	if len(artists) != 1 {
@@ -237,7 +244,7 @@ func (c *StoreCatalog) ReleaseGroup(ctx context.Context, id core.MusicBrainzID) 
 		return store.ReleaseGroup{}, err
 	}
 	return store.ReleaseGroup{
-		MusicBrainz: id, Title: g.Title, Release: releaseTypeOf(g.PrimaryType, g.SecondaryTypes), Year: yearOf(g.FirstDate),
+		MusicBrainz: id, Title: g.Title, Release: releaseTypeOf(g.PrimaryType, g.SecondaryTypes), Live: liveOf(g.SecondaryTypes), Year: yearOf(g.FirstDate),
 		Rating: ratingOf(g.Rating), Tags: tagsOf(g.Tags, g.Genres), Credits: creditsOf(g.Credits),
 	}, nil
 }
@@ -382,6 +389,10 @@ func tagsOf(tags, genres []storeCount) []store.Tag {
 		out = append(out, store.Tag{Name: g.Name, Votes: max(g.Count, 0), Genre: true})
 	}
 	return out
+}
+
+func liveOf(secondary []string) bool {
+	return slices.ContainsFunc(secondary, func(s string) bool { return strings.EqualFold(s, "live") })
 }
 
 func releaseTypeOf(primary string, secondary []string) core.RecordType {
