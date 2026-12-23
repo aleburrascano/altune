@@ -1,5 +1,5 @@
 import type { RowRefusal } from '@features/download/core/retry';
-import { refusalText, spokenWait } from '@features/download/core/retry';
+import { isWaitOver, refusalText } from '@features/download/core/retry';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { trackWords } from '@features/download/core/trackWords';
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
@@ -15,25 +15,14 @@ interface RefusalWordsProps {
 
 function RefusalWords({ refusal, spoken }: RefusalWordsProps) {
   const { now } = useDownloads();
-  const words = refusalText(refusal, now);
-  if (typeof refusal === 'string')
-    return (
-      <p role={spoken ? 'alert' : undefined} className="alert">
-        {words}
-      </p>
-    );
-  const aloud = spoken ? spokenWait(refusal, now) : '';
+  const isSpokenHere = spoken && typeof refusal === 'string';
   return (
-    <>
-      <p className="alert" aria-hidden={aloud !== ''}>
-        {words}
-      </p>
-      {spoken && (
-        <p role="alert" className="sr-only">
-          {aloud}
-        </p>
-      )}
-    </>
+    <p
+      role={isSpokenHere ? 'alert' : undefined}
+      className={isWaitOver(refusal, now) ? 'dl-reason' : 'alert'}
+    >
+      {refusalText(refusal, now)}
+    </p>
   );
 }
 

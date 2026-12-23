@@ -686,6 +686,7 @@ describe('watching the downloads on the screen', () => {
         return `This song was tried a moment ago. Retry in ${wait}.`;
       }
       const READY_WORDS = 'You can retry now.';
+      const OVER_WORDS = 'This song was tried a moment ago. You can retry now.';
 
       async function waiting() {
         const harness = await failedCard(fakeAcquisition(WAIT, { kind: 'started' }));
@@ -705,27 +706,35 @@ describe('watching the downloads on the screen', () => {
         const list = screen.getByRole('dialog');
 
         for (const wait of ['3 seconds', '2 seconds', '1 second']) {
-          expect(within(card).getAllByText(waitWords(wait)).length).toBeGreaterThan(0);
-          expect(within(list).getAllByText(waitWords(wait)).length).toBeGreaterThan(0);
+          expect(within(card).getByText(waitWords(wait))).toBeVisible();
+          expect(within(list).getByText(waitWords(wait))).toBeVisible();
           pass(SECOND_MS);
         }
 
-        expect(within(card).getAllByText(READY_WORDS).length).toBeGreaterThan(0);
-        expect(within(list).getAllByText(READY_WORDS).length).toBeGreaterThan(0);
+        expect(within(card).getByText(OVER_WORDS)).toBeVisible();
+        expect(within(list).getByText(OVER_WORDS)).toBeVisible();
         expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
       });
 
-      it('speaks the wait once, no number while it counts, and then that Retry is ready', async () => {
-        const { pass } = await waiting();
-        expect(screen.getByRole('alert')).toHaveTextContent(waitWords('3 seconds'));
+      it('speaks the wait once and later that Retry is ready, also when the list opens and closes', async () => {
+        const { user, pass } = await waiting();
+        const aloud = screen.getByRole('alert');
+        const heard = [aloud.textContent];
+        async function openAndClose(): Promise<void> {
+          await user.click(screen.getByRole('button', { name: 'See all' }));
+          expect(screen.getAllByRole('alert')).toEqual([aloud]);
+          await user.keyboard('{Escape}');
+          expect(screen.getAllByRole('alert')).toEqual([aloud]);
+          heard.push(aloud.textContent);
+        }
 
+        await openAndClose();
         pass(SECOND_MS);
-        expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-        pass(SECOND_MS);
-        expect(screen.getByRole('alert')).toBeEmptyDOMElement();
-        pass(SECOND_MS);
+        await openAndClose();
+        pass(THREE_SECONDS_MS - SECOND_MS);
+        await openAndClose();
 
-        expect(screen.getByRole('alert')).toHaveTextContent(READY_WORDS);
+        expect(heard).toEqual([waitWords('3 seconds'), waitWords('3 seconds'), '', READY_WORDS]);
       });
 
       it('takes another Retry before the wait is over', async () => {

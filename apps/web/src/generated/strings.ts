@@ -1024,9 +1024,6 @@ export const strings = {
           count: (a: DownloadRetryWaitMinutesCountArgs) =>
             a.count === 1 ? `${a.count} minute` : `${a.count} minutes`,
         },
-        over: {
-          status: 'You can retry now.',
-        },
         rateLimited: {
           failed: (a: DownloadRetryWaitRateLimitedFailedArgs) =>
             `Too many retries just now. Retry in ${a.wait}.`,
@@ -1034,6 +1031,15 @@ export const strings = {
         seconds: {
           count: (a: DownloadRetryWaitSecondsCountArgs) =>
             a.count === 1 ? `${a.count} second` : `${a.count} seconds`,
+        },
+      },
+      waitOver: {
+        coolingDown: {
+          status: 'This song was tried a moment ago. You can retry now.',
+        },
+        label: 'You can retry now.',
+        rateLimited: {
+          status: 'There were too many retries. You can retry now.',
         },
       },
     },

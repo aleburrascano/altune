@@ -123,11 +123,17 @@ describe('a wait as time passes', () => {
     { after: 999, words: inWords('45 seconds') },
     { after: 1_000, words: inWords('44 seconds') },
     { after: 44_999, words: inWords('1 second') },
-    { after: WAIT_MS, words: 'You can retry now.' },
-    { after: 3_600_000, words: 'You can retry now.' },
+    { after: WAIT_MS, words: 'This song was tried a moment ago. You can retry now.' },
+    { after: 3_600_000, words: 'This song was tried a moment ago. You can retry now.' },
     { after: -3_600_000, words: inWords('45 seconds') },
   ])('reads "$words" $after ms after the answer', ({ after, words }) => {
     expect(refusalText(waiting, NOW + after)).toBe(words);
+  });
+
+  it('says that too many retries are over in words of its own', () => {
+    const limited = { kind: 'rate-limited', waitMs: WAIT_MS, endsAt: NOW } as const;
+
+    expect(refusalText(limited, NOW)).toBe('There were too many retries. You can retry now.');
   });
 
   it.each([

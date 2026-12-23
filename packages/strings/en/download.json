@@ -58,8 +58,18 @@
     "platforms": ["web"],
     "why": "iOS does not read how long the server asks to wait"
   },
-  "download.retry.wait.over.status": {
+  "download.retry.waitOver.label": {
     "text": "You can retry now.",
+    "platforms": ["web"],
+    "why": "iOS does not read how long the server asks to wait"
+  },
+  "download.retry.waitOver.coolingDown.status": {
+    "text": "This song was tried a moment ago. You can retry now.",
+    "platforms": ["web"],
+    "why": "iOS does not read how long the server asks to wait"
+  },
+  "download.retry.waitOver.rateLimited.status": {
+    "text": "There were too many retries. You can retry now.",
     "platforms": ["web"],
     "why": "iOS does not read how long the server asks to wait"
   },

@@ -56,7 +56,7 @@ describe('a wait that the server asks for before the next retry', () => {
     harness.clock.sleep(WAIT_MS);
     harness.clock.advance(0);
 
-    expect(words(harness)).toBe('You can retry now.');
+    expect(words(harness)).toBe('This song was tried a moment ago. You can retry now.');
   });
 
   it('is told to the screen once a second, and never again once it is over', async () => {

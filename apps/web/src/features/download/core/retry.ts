@@ -130,18 +130,31 @@ function waitingText(kind: WaitingKind, seconds: number): string {
   }
 }
 
+function waitOverText(kind: WaitingKind): string {
+  switch (kind) {
+    case 'cooling-down':
+      return strings.download.retry.waitOver.coolingDown.status;
+    case 'rate-limited':
+      return strings.download.retry.waitOver.rateLimited.status;
+  }
+}
+
+export function isWaitOver(refusal: RowRefusal, now: number): boolean {
+  return typeof refusal !== 'string' && msLeft(refusal, now) === 0;
+}
+
 export function refusalText(refusal: RowRefusal, now: number): string {
   if (typeof refusal === 'string') return kindText(refusal);
-  const seconds = secondsOf(msLeft(refusal, now));
-  return seconds === 0
-    ? strings.download.retry.wait.over.status
-    : waitingText(refusal.kind, seconds);
+  const { kind } = refusal;
+  return isWaitOver(refusal, now)
+    ? waitOverText(kind)
+    : waitingText(kind, secondsOf(msLeft(refusal, now)));
 }
 
 export function spokenWait(refusal: TimedRefusal, now: number): string {
-  const seconds = secondsOf(msLeft(refusal, now));
-  const isCounting = seconds > 0 && seconds < secondsOf(refusal.waitMs);
-  return isCounting ? '' : refusalText(refusal, now);
+  if (isWaitOver(refusal, now)) return strings.download.retry.waitOver.label;
+  const isNew = secondsOf(msLeft(refusal, now)) === secondsOf(refusal.waitMs);
+  return isNew ? refusalText(refusal, now) : '';
 }
 
 function kindText(kind: RefusalKind): string {

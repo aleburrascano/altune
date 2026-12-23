@@ -2,6 +2,7 @@ import { barDisplayOf, spokenSummary } from '@features/download/core/barDisplay'
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { DockContext } from '@features/download/view/dockContext';
 import { ListSheet } from '@features/download/view/ListSheet';
+import { WaitAnnouncer } from '@features/download/view/WaitAnnouncer';
 import { strings } from '@generated/strings';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,6 +39,7 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
       <p ref={status} role="status" tabIndex={-1} className="sr-only">
         {interrupted ? `${summary} ${strings.download.bar.interrupted.status}` : summary}
       </p>
+      <WaitAnnouncer />
       {children}
       {isOpen && (
         <ListSheet
