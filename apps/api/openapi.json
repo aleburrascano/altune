@@ -15295,6 +15295,9 @@
           "kind": {
             "$ref": "#/components/schemas/ResultKindName"
           },
+          "musicbrainz_id": {
+            "type": "string"
+          },
           "record_type": {
             "$ref": "#/components/schemas/RecordType"
           },

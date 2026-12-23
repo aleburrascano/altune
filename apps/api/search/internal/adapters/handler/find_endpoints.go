@@ -100,6 +100,7 @@ func foundItemOf(result find.Result) FoundItemDTO {
 		Explicit:        result.Explicit,
 		ImageURL:        result.Image,
 		Sources:         sources,
+		MusicBrainzID:   result.MusicBrainz,
 	}
 }
 

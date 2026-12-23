@@ -127,6 +127,37 @@ func ytmSearch(ctx context.Context, client *http.Client, query string, filter yt
 	return parseYTMSearch(page), nil
 }
 
+func ytmQueueLengths(ctx context.Context, client *http.Client, videoIDs []string) (map[string]int, error) {
+	payload, err := json.Marshal(outbound.YouTubeMusicBody(map[string]any{"videoIds": videoIDs}))
+	if err != nil {
+		return nil, fmt.Errorf("ytmusic queue marshal: %w", err)
+	}
+	_, raw, err := outbound.PostBytesCappedOK(resilience.MarkRetrySafe(ctx), client, outbound.YouTubeMusicEndpointURL(outbound.YouTubeMusicBaseURL, "music/get_queue"), bytes.NewReader(payload), ytmResponseBodyCap,
+		outbound.WithHeader("Content-Type", "application/json; charset=utf-8"),
+		outbound.WithHeader("Referer", "https://music.youtube.com/search"),
+		outbound.WithHeader("User-Agent", outbound.YouTubeMusicUserAgent))
+	if err != nil {
+		return nil, fmt.Errorf("ytmusic queue do: %w", err)
+	}
+	var page any
+	if err := json.Unmarshal(raw, &page); err != nil {
+		return nil, fmt.Errorf("ytmusic queue decode: %w", err)
+	}
+	lengths := map[string]int{}
+	for _, entry := range ytmList(ytmGet(page, ytmPath{"queueDatas"})) {
+		content := ytmGet(entry, ytmPath{"content"})
+		if wrapped := ytmGet(content, ytmPath{"playlistPanelVideoWrapperRenderer", "primaryRenderer"}); wrapped != nil {
+			content = wrapped
+		}
+		video := ytmGet(content, ytmPath{"playlistPanelVideoRenderer"})
+		id := ytmStr(video, ytmPath{"videoId"})
+		if seconds := ytmDurationToSeconds(ytmStr(video, ytmPath{"lengthText", "runs", 0, "text"})); id != "" && seconds > 0 {
+			lengths[id] = seconds
+		}
+	}
+	return lengths, nil
+}
+
 type ytmPath []any
 
 func ytmGet(source any, path ytmPath) any {

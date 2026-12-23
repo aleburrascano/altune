@@ -81,7 +81,6 @@ type SearchSettings struct {
 	FactsWriteTimeout time.Duration
 	FactsQueueSize    int
 	ModelReload       time.Duration
-	StoreFill         time.Duration
 	StoreRead         time.Duration
 	StoreWrite        time.Duration
 }
@@ -208,6 +207,7 @@ type Module struct {
 	rankingOnly     *shell.SearchService
 	artist          *shell.GetArtistContentService
 	factFetchers    *shell.FactFetchers
+	store           storeParts
 }
 
 func (m *Module) FactFetcher() ports.FactFetcher { return m.factFetchers }
@@ -222,9 +222,9 @@ func (m *Module) ReleaseListings(ctx context.Context, provider, externalID strin
 
 func (m *Module) HasTrainingCapture() bool { return m.collector != nil }
 
-func (m *Module) HasStoreFill() bool { return false }
+func (m *Module) HasStoreFill() bool { return m.store.filler != nil }
 
-func (m *Module) FillStore(ctx context.Context) error { return nil }
+func (m *Module) FillStore(ctx context.Context) error { return m.store.fill(ctx) }
 
 func (m *Module) CaptureTraining(ctx context.Context) error {
 	if err := m.collector.Run(ctx); err != nil {
@@ -297,7 +297,11 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	findHandler, err := newFindHandler(d)
+	stored, err := newStoreParts(d)
+	if err != nil {
+		return nil, err
+	}
+	findHandler, err := newFindHandler(d, stored.memory)
 	if err != nil {
 		return nil, err
 	}
@@ -329,6 +333,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		rankingOnly:     rankingOnly,
 		artist:          services.Artist,
 		factFetchers:    t.factFetchers(),
+		store:           stored,
 	}, nil
 }
 

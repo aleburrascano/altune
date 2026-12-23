@@ -3,12 +3,14 @@ package store
 import (
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/logging"
 	"context"
 	"errors"
 	"log/slog"
 	"time"
 
 	findcore "altune/api/search/internal/core/find"
+	storecore "altune/api/search/internal/core/store"
 )
 
 var (
@@ -39,14 +41,52 @@ type Memory struct {
 }
 
 func NewMemory(d MemoryDeps) (*Memory, error) {
+	switch {
+	case d.Facts == nil:
+		return nil, ErrFactsRequired
+	case d.Queue == nil:
+		return nil, ErrQueueRequired
+	case d.Launcher == nil:
+		return nil, ErrLauncherRequired
+	case d.Now == nil:
+		return nil, ErrClockRequired
+	case d.Logger == nil:
+		return nil, ErrLoggerRequired
+	case d.ReadTimeout <= 0 || d.WriteTimeout <= 0:
+		return nil, ErrTimeoutRequired
+	}
 	return &Memory{d: d}, nil
 }
 
 func (m *Memory) Recall(ctx context.Context, copies findcore.Copies) (findcore.Copies, error) {
-	return copies, nil
+	keys := storecore.KeysOf(copies)
+	if len(keys) == 0 {
+		return copies, nil
+	}
+	readCtx, cancel := context.WithTimeout(ctx, m.d.ReadTimeout)
+	defer cancel()
+	recalled, err := m.d.Facts.Recall(readCtx, keys)
+	if err != nil {
+		m.d.Logger.WarnContext(ctx, "search.store.recall_failed", slog.Int("keys", len(keys)), slog.String(logging.KeyError, err.Error()))
+		return copies, nil
+	}
+	return storecore.Enrich(copies, recalled, m.d.Now()), nil
 }
 
 func (m *Memory) Remember(ctx context.Context, slate findcore.Slate) (findcore.Slate, error) {
+	wanted := storecore.WantedOf(slate)
+	if len(wanted) == 0 {
+		return slate, nil
+	}
+	m.d.Launcher.LaunchWithin(ctx, "search.store.remember", m.d.WriteTimeout, func(bgCtx context.Context) {
+		refused, err := m.d.Queue.Want(bgCtx, wanted, m.d.Now())
+		switch {
+		case err != nil:
+			m.d.Logger.WarnContext(bgCtx, "search.store.remember_failed", slog.Int("items", len(wanted)), slog.String(logging.KeyError, err.Error()))
+		case refused > 0:
+			m.d.Logger.InfoContext(bgCtx, "search.store.queue_full", slog.Int("refused", refused))
+		}
+	})
 	return slate, nil
 }
 

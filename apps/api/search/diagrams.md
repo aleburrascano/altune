@@ -7,13 +7,14 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|16| m_search["search"]
-  m_search -->|27| m_platform_outbound["platform/outbound"]
-  m_search -->|331| shared["shared"]
+  m_search -->|29| m_platform_outbound["platform/outbound"]
+  m_search -->|343| shared["shared"]
   m_search --> h_api_partner_spotify_com(["api-partner.spotify.com"])
   m_search --> h_api_v2_soundcloud_com(["api-v2.soundcloud.com"])
   m_search --> h_api_deezer_com(["api.deezer.com"])
   m_search --> h_api_discogs_com(["api.discogs.com"])
   m_search --> h_api_genius_com(["api.genius.com"])
+  m_search --> h_api_listenbrainz_org(["api.listenbrainz.org"])
   m_search --> h_api_music_apple_com(["api.music.apple.com"])
   m_search --> h_auth_deezer_com(["auth.deezer.com"])
   m_search --> h_clienttoken_spotify_com(["clienttoken.spotify.com"])
@@ -28,6 +29,7 @@ flowchart LR
   m_search --> h_soundcloud_com(["soundcloud.com"])
   m_search --> h_theaudiodb_com(["theaudiodb.com"])
   m_search --> h_webservice_fanart_tv(["webservice.fanart.tv"])
+  m_search --> h_www_youtube_com(["www.youtube.com"])
 ```
 
 | Shared package | Import lines |
@@ -35,18 +37,18 @@ flowchart LR
 | apierror | 11 |
 | apispec | 9 |
 | background | 26 |
-| clock | 56 |
+| clock | 59 |
 | correlation | 3 |
-| database | 6 |
+| database | 7 |
 | eventfields | 1 |
 | expiringcache | 2 |
 | httpserver | 12 |
 | ids | 39 |
 | logging | 43 |
-| music | 72 |
+| music | 78 |
 | parallel | 8 |
 | pipeline | 1 |
-| random | 5 |
+| random | 7 |
 | redact | 15 |
 | requestuser | 6 |
 | resilience | 9 |
@@ -60,21 +62,21 @@ flowchart LR
   door -->|1| shell["shell"]
   door -->|1| ports["ports"]
   door -->|1| core["core"]
-  door -->|4| adapters["adapters (23)"]
+  door -->|4| adapters["adapters (24)"]
   door -->|1| learning["learning"]
-  wiring -->|5| shell
-  wiring -->|4| ports
-  wiring -->|6| core
-  wiring -->|24| adapters
+  wiring -->|7| shell
+  wiring -->|5| ports
+  wiring -->|7| core
+  wiring -->|29| adapters
   wiring -->|4| learning
-  shell -->|41| ports
-  shell -->|61| core
-  ports -->|2| core
+  shell -->|43| ports
+  shell -->|66| core
+  ports -->|3| core
   adapters -->|15| shell
-  adapters -->|48| ports
-  adapters -->|106| core
-  contracttest["contracttest"] -->|8| ports
-  contracttest -->|9| core
+  adapters -->|50| ports
+  adapters -->|129| core
+  contracttest["contracttest"] -->|11| ports
+  contracttest -->|18| core
   contracttest -->|1| adapters
   learning -->|3| shell
   learning -->|4| ports
@@ -95,7 +97,10 @@ flowchart LR
 | ports.ArtistIdentityResolver | musicbrainz.MusicBrainzAdapter |
 | ports.ArtworkCache | cache.RedisArtworkCache, memory.FakeArtworkCache |
 | ports.ArtworkLookup | coverartarchive.CoverArtArchiveIdentityResolver, coverartarchive.CoverArtArchiveResolver, deezer.DeezerAdapter, discogs.DiscogsAdapter, fanarttv.FanartTvArtworkLookup, genius.GeniusArtworkLookup, itunes.ITunesAdapter, memory.ArtworkLookup, soundcloud.SoundCloudAPIAdapter, spotify.SpotifyArtworkLookup, theaudiodb.Adapter, ytmusic.YouTubeMusicArtworkLookup |
+| ports.Catalog | memory.Catalog, musicbrainz.StoreCatalog |
 | ports.ChartProvider | deezer.DeezerAdapter |
+| ports.Covers | coverartarchive.StoreCovers, memory.Covers |
+| ports.Credits | itunes.StoreCredits, memory.Credits |
 | ports.DeezerEnricher | deezer.DeezerAdapter, memory.DeezerEnricher |
 | ports.DeezerEnrichmentCache | none |
 | ports.DeletedUserDataEraser | persistence.PostgresEventStore, persistence.PostgresFavoritesRepository, persistence.PostgresSearchHistoryRepository |
@@ -110,12 +115,14 @@ flowchart LR
 | ports.FactsWriter | memory.FactsRepo, memory.FakeFacts, persistence.PostgresFactsRepository |
 | ports.FavoritesRepository | memory.FakeFavoritesRepo, memory.FavoritesRepo, persistence.PostgresFavoritesRepository |
 | ports.FetchLane | memory.FakeLane |
+| ports.FillLane | memory.FakeLane, memory.Lane |
 | ports.GeniusSongCatalog | genius.SongCatalog, memory.GeniusSongCatalog |
 | ports.HeldResultsCache | cache.RedisResultCache, memory.FakeResultCache |
 | ports.HistoryEraser | memory.FakeHistoryEraser, memory.HistoryRepo, persistence.PostgresSearchHistoryRepository |
 | ports.HistoryReader | memory.FakeHistoryReader, memory.HistoryRepo, persistence.PostgresSearchHistoryRepository |
 | ports.HistoryWriter | memory.FakeHistoryWriter, memory.HistoryRepo, persistence.PostgresSearchHistoryRepository |
 | ports.IdentityArtworkLookup | coverartarchive.CoverArtArchiveIdentityResolver, discogs.DiscogsAdapter, spotify.SpotifyArtworkLookup |
+| ports.Listens | listenbrainz.Listens, memory.Listens |
 | ports.LiveCatalog | memory.LiveCatalog, ytmusic.LiveCatalog |
 | ports.LyricsCache | none |
 | ports.LyricsProvider | deezer.DeezerLyricsAdapter, memory.LyricsProvider |
@@ -135,6 +142,8 @@ flowchart LR
 | ports.SpellingHintsReader | cache.RedisVocabularyStore, memory.FakeVocabularyStore |
 | ports.SpellingHintsStore | cache.RedisVocabularyStore, memory.FakeVocabularyStore |
 | ports.SpellingHintsWriter | cache.RedisVocabularyStore, memory.FakeVocabularyStore |
+| ports.StoreFacts | memory.StoreFacts, persistence.PostgresStoreFacts |
+| ports.StoreQueue | memory.StoreQueue, persistence.PostgresStoreQueue |
 | ports.TaggingArtworkLookup | artworkfallback.ChainedArtworkLookup, memory.ArtworkLookup |
 | ports.TapReader | persistence.PostgresEventStore |
 | ports.TrackNumberFiller | none |
@@ -150,14 +159,18 @@ flowchart LR
 flowchart LR
   p0(( )) -->|"find.Query"| p1["ask"]
   p1 -->|"find.Answer"| p2["join"]
-  p2 -->|"find.Copies"| p3["rank"]
-  p3 -->|"find.Ranked"| p4["slate"]
-  p4 -->|"find.Slate"| p5(( ))
+  p2 -->|"find.Copies"| p3["recall"]
+  p3 -->|"find.Copies"| p4["rank"]
+  p4 -->|"find.Ranked"| p5["slate"]
+  p5 -->|"find.Slate"| p6["remember"]
+  p6 -->|"find.Slate"| p7(( ))
 ```
 
 | Step | Takes | Gives | Tests |
 |---|---|---|---|
-| ask | find.Query | find.Answer | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestLiveCatalog_ALengthWhereTheArtistShouldBeIsTheLengthNotAnArtist, TestLiveCatalog_APageThatFoundNothingIsAnEmptyAnswer, TestLiveCatalog_APageWithoutSearchResultsIsASourceFailedErrorNotAnEmptyAnswer, TestLiveCatalog_ARefusedRequestIsASourceRefusedError, TestLiveCatalog_ARequestPastItsDeadlineIsASourceTimedOutError, TestLiveCatalog_AServerErrorIsASourceFailedError, TestLiveCatalog_AnAnswerOfAnotherShapeIsASourceFailedErrorNotAnEmptyAnswer, TestLiveCatalog_KeepsTheLiveCatalogContract, TestLiveCatalog_MapsTheSongsVideosAlbumsAndArtistsOfAYouTubeMusicAnswer, TestMemoryLiveCatalog_KeepsTheLiveCatalogContract, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
-| join | find.Answer | find.Copies | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestJoin_AFeatureCreditInTheTitleDoesNotKeepCopiesApart, TestJoin_AJoinedResultKeepsTheFirstCopysTitleAndFillsWhatItLacks, TestJoin_ASongAndItsVideoWithLengthsWithinFiveSecondsAreOneResult, TestJoin_AccentsAndCaseDoNotKeepCopiesApart, TestJoin_AnAlbumAndASingleOfOneTitleStayApart, TestJoin_TheSameSourceListedTwiceIsOneResult, TestJoin_TheSameTitleAndArtistWithLengthsAMinuteApartStayTwoResults, TestJoin_TheSameTitleByAnotherArtistStaysApart, TestJoin_TwoAlbumsOfOneTitleAndArtistAreOneResult, TestJoin_TwoArtistsOfOneNameFromOneSourceStayApart, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestRank_AResultWhoseTitleAndArtistAreTheWholeQueryComesBeforeOneThatOnlyHoldsItsWords, TestRank_AResultWithoutEveryTypedWordIsDroppedWhenOthersHaveThemAll, TestRank_ResultsOfEqualMatchAndPlaceGoArtistThenTrackThenAlbum, TestRank_TheFirstAlbumComesBeforeTheSecondTrack, TestRank_WhenNoResultHoldsEveryTypedWordAllAreKeptInYouTubesOrder, TestRank_WithinOneMatchYouTubesOrderOfEachKindDecides, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
-| rank | find.Copies | find.Ranked | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestRank_AResultWhoseTitleAndArtistAreTheWholeQueryComesBeforeOneThatOnlyHoldsItsWords, TestRank_AResultWithoutEveryTypedWordIsDroppedWhenOthersHaveThemAll, TestRank_ResultsOfEqualMatchAndPlaceGoArtistThenTrackThenAlbum, TestRank_TheFirstAlbumComesBeforeTheSecondTrack, TestRank_WhenNoResultHoldsEveryTypedWordAllAreKeptInYouTubesOrder, TestRank_WithinOneMatchYouTubesOrderOfEachKindDecides, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
-| slate | find.Ranked | find.Slate | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestNewSlate_ASectionShowsTenAndSaysThereIsMore, TestNewSlate_NothingFoundHasNoTopAndNoSection, TestNewSlate_TheFirstResultIsOnTopAndTheRestFormOneSectionPerKindInTheOrderTheyFirstAppear, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
+| ask | find.Query | find.Answer | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AFailingStoreStillAnswersWhatYouTubeFound, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestFind_TheStoreFillsTheCopiesBeforeRankingAndRemembersTheSlate, TestLiveCatalog_ALengthWhereTheArtistShouldBeIsTheLengthNotAnArtist, TestLiveCatalog_APageThatFoundNothingIsAnEmptyAnswer, TestLiveCatalog_APageWithoutSearchResultsIsASourceFailedErrorNotAnEmptyAnswer, TestLiveCatalog_ARefusedRequestIsASourceRefusedError, TestLiveCatalog_ARequestPastItsDeadlineIsASourceTimedOutError, TestLiveCatalog_AServerErrorIsASourceFailedError, TestLiveCatalog_ASongOrVideoWithoutALengthInTheSearchGetsItFromYouTubesQueue, TestLiveCatalog_AnAnswerOfAnotherShapeIsASourceFailedErrorNotAnEmptyAnswer, TestLiveCatalog_KeepsTheLiveCatalogContract, TestLiveCatalog_MapsTheSongsVideosAlbumsAndArtistsOfAYouTubeMusicAnswer, TestLiveCatalog_WhenTheQueueFailsTheAnswerKeepsItsItemsWithoutTheirLengths, TestMemoryLiveCatalog_KeepsTheLiveCatalogContract, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
+| join | find.Answer | find.Copies | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AFailingStoreStillAnswersWhatYouTubeFound, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestFind_TheStoreFillsTheCopiesBeforeRankingAndRemembersTheSlate, TestJoin_AFeatureCreditInTheTitleDoesNotKeepCopiesApart, TestJoin_AJoinedResultKeepsTheFirstCopysTitleAndFillsWhatItLacks, TestJoin_ASongAndItsVideoWithLengthsWithinFiveSecondsAreOneResult, TestJoin_AccentsAndCaseDoNotKeepCopiesApart, TestJoin_AnAlbumAndASingleOfOneTitleStayApart, TestJoin_TheSameSourceListedTwiceIsOneResult, TestJoin_TheSameTitleAndArtistWithLengthsAMinuteApartStayTwoResults, TestJoin_TheSameTitleByAnotherArtistStaysApart, TestJoin_TwoAlbumsOfOneTitleAndArtistAreOneResult, TestJoin_TwoArtistsOfOneNameFromOneSourceStayApart, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestRank_AResultWhoseTitleAndArtistAreTheWholeQueryComesBeforeOneThatOnlyHoldsItsWords, TestRank_AResultWithoutEveryTypedWordIsDroppedWhenOthersHaveThemAll, TestRank_ResultsOfEqualMatchAndPlaceGoArtistThenTrackThenAlbum, TestRank_TheFirstAlbumComesBeforeTheSecondTrack, TestRank_WhenNoResultHoldsEveryTypedWordAllAreKeptInYouTubesOrder, TestRank_WithinOneMatchYouTubesOrderOfEachKindDecides, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
+| recall | find.Copies | find.Copies | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AFailingStoreStillAnswersWhatYouTubeFound, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestFind_TheStoreFillsTheCopiesBeforeRankingAndRemembersTheSlate, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
+| rank | find.Copies | find.Ranked | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AFailingStoreStillAnswersWhatYouTubeFound, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestFind_TheStoreFillsTheCopiesBeforeRankingAndRemembersTheSlate, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestRank_AResultWhoseTitleAndArtistAreTheWholeQueryComesBeforeOneThatOnlyHoldsItsWords, TestRank_AResultWithoutEveryTypedWordIsDroppedWhenOthersHaveThemAll, TestRank_ResultsOfEqualMatchAndPlaceGoArtistThenTrackThenAlbum, TestRank_TheFirstAlbumComesBeforeTheSecondTrack, TestRank_WhenNoResultHoldsEveryTypedWordAllAreKeptInYouTubesOrder, TestRank_WithinOneMatchYouTubesOrderOfEachKindDecides, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
+| slate | find.Ranked | find.Slate | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AFailingStoreStillAnswersWhatYouTubeFound, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestFind_TheStoreFillsTheCopiesBeforeRankingAndRemembersTheSlate, TestNewSlate_ASectionShowsTenAndSaysThereIsMore, TestNewSlate_NothingFoundHasNoTopAndNoSection, TestNewSlate_TheFirstResultIsOnTopAndTheRestFormOneSectionPerKindInTheOrderTheyFirstAppear, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |
+| remember | find.Slate | find.Slate | TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestFind_AFailedSourceIsAProviderError, TestFind_AFailingStoreStillAnswersWhatYouTubeFound, TestFind_AMissingQueryIsQRequired, TestFind_AQueryOfOnlySpacesIsQRequired, TestFind_AQueryOfTwoHundredAndOneCharactersIsAnInvalidParam, TestFind_ARefusedSourceIsAProviderRateLimit, TestFind_ASearchOverTheUsersLimitIsRateLimited, TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID, TestFind_ATimedOutSourceIsAProviderTimeoutNotAnEmptyAnswer, TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery, TestFind_NothingFoundIsAnEmptyAnswerNotAnError, TestFind_TheStoreFillsTheCopiesBeforeRankingAndRemembersTheSlate, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn |

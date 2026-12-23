@@ -3,6 +3,8 @@ package store
 import (
 	"altune/api/search/internal/core"
 	"altune/api/shared/music"
+	"cmp"
+	"slices"
 )
 
 type Rating struct {
@@ -87,5 +89,14 @@ type Copyright struct {
 }
 
 func ReleasesOf(releases []Release) Releases {
-	return Releases{}
+	dated := slices.DeleteFunc(slices.Clone(releases), func(r Release) bool { return r.Year <= 0 })
+	slices.SortStableFunc(dated, func(a, b Release) int { return cmp.Compare(a.Year, b.Year) })
+	var out Releases
+	for _, r := range dated {
+		out.Label = cmp.Or(out.Label, r.Label)
+		if r.Barcode.Valid() {
+			out.Barcode = cmp.Or(out.Barcode, r.Barcode)
+		}
+	}
+	return out
 }

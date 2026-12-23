@@ -1,12 +1,20 @@
 package store
 
 import (
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/logging"
 	"altune/api/shared/random"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"sync"
+	"time"
+
+	findcore "altune/api/search/internal/core/find"
+	storecore "altune/api/search/internal/core/store"
 )
 
 var (
@@ -15,6 +23,7 @@ var (
 	ErrCoversRequired  = errors.New("search store fill: a cover source is required")
 	ErrCreditsRequired = errors.New("search store fill: a copyright source is required")
 	ErrLaneRequired    = errors.New("search store fill: a lane is required")
+	ErrJitterRequired  = errors.New("search store fill: a jitter source is required")
 )
 
 type FillerDeps struct {
@@ -31,13 +40,199 @@ type FillerDeps struct {
 }
 
 type Filler struct {
-	d FillerDeps
+	d           FillerDeps
+	mu          sync.Mutex
+	pausedUntil time.Time
+	refusals    int
 }
 
 func NewFiller(d FillerDeps) (*Filler, error) {
+	switch {
+	case d.Catalog == nil:
+		return nil, ErrCatalogRequired
+	case d.Listens == nil:
+		return nil, ErrListensRequired
+	case d.Covers == nil:
+		return nil, ErrCoversRequired
+	case d.Credits == nil:
+		return nil, ErrCreditsRequired
+	case d.Facts == nil:
+		return nil, ErrFactsRequired
+	case d.Queue == nil:
+		return nil, ErrQueueRequired
+	case d.Lane == nil:
+		return nil, ErrLaneRequired
+	case d.Now == nil:
+		return nil, ErrClockRequired
+	case d.Jitter == nil:
+		return nil, ErrJitterRequired
+	case d.Logger == nil:
+		return nil, ErrLoggerRequired
+	}
 	return &Filler{d: d}, nil
 }
 
 func (f *Filler) Fill(ctx context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now := f.d.Now()
+	if now.Before(f.pausedUntil) {
+		return nil
+	}
+	due, err := f.d.Queue.Due(ctx, now, 1)
+	if err != nil {
+		return fmt.Errorf("search store fill: read the queue: %w", err)
+	}
+	if len(due) == 0 {
+		return nil
+	}
+	item := due[0]
+	stored, err := f.d.Facts.Stored(ctx, item.Wanted.Key)
+	if err != nil {
+		return fmt.Errorf("search store fill: read the store: %w", err)
+	}
+	task := storecore.Next(item, stored, now)
+	if task.Kind == storecore.TaskDone {
+		return f.finish(ctx, item.Wanted.Key)
+	}
+	return f.settle(ctx, item, task, now, f.run(ctx, item, task, now))
+}
+
+func (f *Filler) settle(ctx context.Context, item storecore.Queued, task storecore.Task, now time.Time, err error) error {
+	var refused *storecore.RefusedError
+	switch {
+	case err == nil:
+		f.refusals = 0
+		return nil
+	case errors.Is(err, storecore.ErrBusy):
+		return nil
+	case errors.As(err, &refused):
+		f.refusals++
+		f.pausedUntil = storecore.RetryAt(now, refused.RetryAfter, f.refusals, f.d.Jitter())
+		f.d.Logger.InfoContext(ctx, "search.store.fill_refused", slog.Int("task", int(task.Kind)), slog.Time("until", f.pausedUntil))
+		return nil
+	}
+	tries := item.Tries + 1
+	key := item.Wanted.Key
+	f.d.Logger.WarnContext(ctx, "search.store.fill_failed", slog.Int("task", int(task.Kind)), slog.Int("tries", tries), slog.String(logging.KeyError, err.Error()))
+	if storecore.GiveUp(tries) {
+		return f.finish(ctx, key)
+	}
+	if err := f.d.Queue.Postpone(ctx, key, storecore.RetryAt(now, 0, tries, f.d.Jitter()), tries); err != nil {
+		return fmt.Errorf("search store fill: postpone: %w", err)
+	}
 	return nil
+}
+
+func (f *Filler) finish(ctx context.Context, key storecore.Key) error {
+	if err := f.d.Queue.Finish(ctx, key); err != nil {
+		return fmt.Errorf("search store fill: finish: %w", err)
+	}
+	return nil
+}
+
+func (f *Filler) run(ctx context.Context, item storecore.Queued, task storecore.Task, now time.Time) error {
+	outside := f.d.Lane.Enter(ctx)
+	switch task.Kind {
+	case storecore.TaskChannel:
+		return f.channel(ctx, outside, item.Wanted, now)
+	case storecore.TaskSearch:
+		return f.search(ctx, outside, item.Wanted, now)
+	case storecore.TaskDetail:
+		return f.detail(ctx, outside, item.Wanted.Key.Kind, task.Of[0], now)
+	case storecore.TaskReleases:
+		return f.releases(ctx, outside, task.Of[0], now)
+	case storecore.TaskListens:
+		return f.listens(ctx, outside, item.Wanted.Key.Kind, task.Of, now)
+	case storecore.TaskCover:
+		return f.cover(ctx, outside, task.Of[0], now)
+	case storecore.TaskCopyright:
+		return f.copyright(ctx, outside, task.Barcode, now)
+	case storecore.TaskDone:
+	}
+	return nil
+}
+
+func failed(step string, err error) error {
+	if err != nil {
+		return fmt.Errorf("%s: %w", step, err)
+	}
+	return nil
+}
+
+func (f *Filler) channel(ctx, outside context.Context, wanted storecore.Wanted, now time.Time) error {
+	channel, err := f.d.Catalog.ArtistOfChannel(outside, wanted.Key.YouTube)
+	if err != nil {
+		return failed("ask the artist of a channel", err)
+	}
+	if channel == storecore.NoChannel {
+		return failed("mark the channel checked", f.d.Queue.CheckedChannel(ctx, wanted.Key))
+	}
+	if err := f.d.Facts.SaveLink(ctx, wanted.Key, storecore.Decide(wanted, channel, nil), now); err != nil {
+		return failed("save the channel link", err)
+	}
+	return failed("mark the channel checked", f.d.Queue.CheckedChannel(ctx, wanted.Key))
+}
+
+func (f *Filler) search(ctx, outside context.Context, wanted storecore.Wanted, now time.Time) error {
+	candidates, err := f.d.Catalog.Candidates(outside, wanted)
+	if err != nil {
+		return failed("search the catalog", err)
+	}
+	return failed("save the link", f.d.Facts.SaveLink(ctx, wanted.Key, storecore.Decide(wanted, storecore.NoChannel, candidates), now))
+}
+
+func (f *Filler) releases(ctx, outside context.Context, group core.MusicBrainzID, now time.Time) error {
+	releases, err := f.d.Catalog.Releases(outside, group)
+	if err != nil {
+		return failed("ask the releases", err)
+	}
+	return failed("save the releases", f.d.Facts.SaveReleases(ctx, group, storecore.ReleasesOf(releases), now))
+}
+
+func (f *Filler) listens(ctx, outside context.Context, kind findcore.Kind, ids []core.MusicBrainzID, now time.Time) error {
+	counts, err := f.d.Listens.Counts(outside, kind, ids)
+	if err != nil {
+		return failed("ask the listen counts", err)
+	}
+	return failed("save the listen counts", f.d.Facts.SaveListens(ctx, counts, now))
+}
+
+func (f *Filler) cover(ctx, outside context.Context, group core.MusicBrainzID, now time.Time) error {
+	cover, err := f.d.Covers.Front(outside, group)
+	if err != nil {
+		return failed("ask the cover", err)
+	}
+	return failed("save the cover", f.d.Facts.SaveCover(ctx, group, cover, now))
+}
+
+func (f *Filler) copyright(ctx, outside context.Context, barcode storecore.Barcode, now time.Time) error {
+	copyright, err := f.d.Credits.Copyright(outside, barcode)
+	if err != nil {
+		return failed("ask the copyright", err)
+	}
+	return failed("save the copyright", f.d.Facts.SaveCopyright(ctx, barcode, copyright, now))
+}
+
+func (f *Filler) detail(ctx, outside context.Context, kind findcore.Kind, id core.MusicBrainzID, now time.Time) error {
+	switch kind {
+	case findcore.KindTrack:
+		recording, err := f.d.Catalog.Recording(outside, id)
+		if err != nil {
+			return failed("ask the recording", err)
+		}
+		return failed("save the recording", f.d.Facts.SaveRecording(ctx, recording, now))
+	case findcore.KindAlbum:
+		group, err := f.d.Catalog.ReleaseGroup(outside, id)
+		if err != nil {
+			return failed("ask the release group", err)
+		}
+		return failed("save the release group", f.d.Facts.SaveReleaseGroup(ctx, group, now))
+	case findcore.KindArtist:
+	}
+	artist, err := f.d.Catalog.Artist(outside, id)
+	if err != nil {
+		return failed("ask the artist", err)
+	}
+	return failed("save the artist", f.d.Facts.SaveArtist(ctx, artist, now))
 }

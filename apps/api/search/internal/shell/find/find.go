@@ -28,11 +28,16 @@ func New(catalog ports.LiveCatalog, memory Memory) (*Finder, error) {
 	if catalog == nil {
 		return nil, ErrCatalogRequired
 	}
+	if memory == nil {
+		return nil, ErrMemoryRequired
+	}
 	ask := pipeline.Start("ask", catalog.Search)
 	join := pipeline.ThenPure(ask, "join", findcore.Join)
-	rank := pipeline.ThenPure(join, "rank", findcore.Rank)
+	recall := pipeline.Then(join, "recall", memory.Recall)
+	rank := pipeline.ThenPure(recall, "rank", findcore.Rank)
 	slate := pipeline.ThenPure(rank, "slate", findcore.NewSlate)
-	return &Finder{steps: slate}, nil
+	remember := pipeline.Then(slate, "remember", memory.Remember)
+	return &Finder{steps: remember}, nil
 }
 
 func (f *Finder) Find(ctx context.Context, query findcore.Query) (findcore.Slate, error) {

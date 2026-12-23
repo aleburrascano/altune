@@ -2363,6 +2363,7 @@ export interface components {
       readonly explicit: boolean;
       readonly image_url?: string;
       readonly kind: components['schemas']['ResultKindName'];
+      readonly musicbrainz_id?: string;
       readonly record_type?: components['schemas']['RecordType'];
       readonly sources: readonly components['schemas']['ProviderLink'][];
       readonly title: string;

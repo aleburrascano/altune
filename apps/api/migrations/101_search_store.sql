@@ -9,13 +9,14 @@ CREATE TABLE IF NOT EXISTS search_store_wanted (
     length_ms       BIGINT      CHECK (length_ms > 0),
     release_type    TEXT        NOT NULL CHECK (release_type IN ('', 'album', 'single', 'ep', 'compilation')),
     wanted_at       TIMESTAMPTZ NOT NULL,
+    wanted_order    BIGINT      GENERATED ALWAYS AS IDENTITY,
     next_try_at     TIMESTAMPTZ NOT NULL,
     tries           BIGINT      NOT NULL DEFAULT 0 CHECK (tries >= 0),
     channel_checked BOOLEAN     NOT NULL DEFAULT false,
     PRIMARY KEY (kind, youtube_id)
 );
 
-CREATE INDEX IF NOT EXISTS search_store_wanted_due_idx ON search_store_wanted (next_try_at, wanted_at);
+CREATE INDEX IF NOT EXISTS search_store_wanted_due_idx ON search_store_wanted (next_try_at);
 
 CREATE TABLE IF NOT EXISTS search_youtube_links (
     kind         TEXT        NOT NULL CHECK (kind IN ('artist', 'track', 'album')),

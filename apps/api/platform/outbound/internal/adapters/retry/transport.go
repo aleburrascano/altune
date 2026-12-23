@@ -101,7 +101,7 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 	if err != nil {
 		return nil, attemptResult{err: err, cause: retryCause{errorClass: transportErrorClass(err)}}, false
 	}
-	t.pacer.Observe(req, resp.StatusCode, parseRetryAfter(resp.Header.Get("Retry-After"), t.now()))
+	t.pacer.Observe(req, resp.StatusCode, parseRetryAfterUpTo(resp.Header.Get("Retry-After"), t.now(), longestHold))
 	pacing.OnRefusal(req.Context(), func() { t.pacer.Refuse(req) })
 	if attempt < attempts-1 && core.RetryableStatus(resp.StatusCode) {
 		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"), t.now())

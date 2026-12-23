@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/music"
 	"altune/api/shared/random"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -43,7 +44,40 @@ func (c *LiveCatalog) Search(ctx context.Context, query find.Query) (find.Answer
 	if !result.Searched {
 		return find.Answer{}, &find.SourceError{Reason: find.SourceFailed, Err: errYTMNoSearchResults}
 	}
+	c.fillLengths(ctx, result)
 	return find.Answer{Query: query, Items: itemsOf(result)}, nil
+}
+
+func (c *LiveCatalog) fillLengths(ctx context.Context, result *ytmResult) {
+	missing := missingLengths(result)
+	if len(missing) == 0 {
+		return
+	}
+	lengths, err := ytmQueueLengths(ctx, c.client, missing)
+	if err != nil {
+		return
+	}
+	for _, t := range result.Tracks {
+		t.Duration = cmp.Or(t.Duration, lengths[t.VideoID])
+	}
+	for _, v := range result.Videos {
+		v.Duration = cmp.Or(v.Duration, lengths[v.VideoID])
+	}
+}
+
+func missingLengths(result *ytmResult) []string {
+	var missing []string
+	for _, t := range result.Tracks {
+		if t.Duration <= 0 && t.VideoID != "" {
+			missing = append(missing, t.VideoID)
+		}
+	}
+	for _, v := range result.Videos {
+		if v.Duration <= 0 && v.VideoID != "" {
+			missing = append(missing, v.VideoID)
+		}
+	}
+	return missing
 }
 
 type refusal interface{ Refused() bool }

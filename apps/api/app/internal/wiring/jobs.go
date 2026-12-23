@@ -144,8 +144,17 @@ func (a *jobStarter) startTrainingCapture(ctx context.Context, disc *search.Modu
 	a.startSimpleJob(ctx, jobs.TrainingCapture, interval, disc.CaptureTraining, "interval", interval.String())
 }
 
+func (a *jobStarter) startSearchStoreFill(ctx context.Context, disc *search.Module) {
+	interval := a.cfg.SearchStoreFillInterval
+	if !disc.HasStoreFill() || interval <= 0 {
+		return
+	}
+	a.startSimpleJob(ctx, jobs.SearchStoreFill, interval, disc.FillStore, "interval", interval.String())
+}
+
 func (a *jobStarter) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
 	a.startTrainingCapture(ctx, disc)
+	a.startSearchStoreFill(ctx, disc)
 	a.startUnreleasedRefresh(ctx, disc)
 	a.startDiscographyPrune(ctx, disc)
 	a.startVocabularyRefresh(ctx, disc.SpellingHints, disc.Charts)

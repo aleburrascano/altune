@@ -58,6 +58,7 @@ var jobTable = []jobSpec{
 	{name: RouteOutcomeFlush, alertable: false, switchable: true, everyInstance: true},
 	{name: TelemetryRefusalFlush, alertable: true, switchable: true, everyInstance: true},
 	{name: TrainingCapture, alertable: false, switchable: true},
+	{name: SearchStoreFill, alertable: false, switchable: true},
 }
 
 func AlertableJobs() []Name { return namesWhere(func(s jobSpec) bool { return s.alertable }) }

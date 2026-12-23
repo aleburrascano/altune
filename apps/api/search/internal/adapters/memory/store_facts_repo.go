@@ -2,56 +2,196 @@ package memory
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"context"
+	"fmt"
+	"slices"
+	"sync"
 	"time"
 )
 
+type dated[T any] struct {
+	value T
+	at    time.Time
+}
+
 type StoreFacts struct {
-	Err   error
-	Block bool
+	mu         sync.Mutex
+	links      map[store.Key]store.StoredLink
+	artists    map[core.MusicBrainzID]dated[store.Artist]
+	groups     map[core.MusicBrainzID]dated[store.ReleaseGroup]
+	recordings map[core.MusicBrainzID]dated[store.Recording]
+	releases   map[core.MusicBrainzID]dated[store.Releases]
+	listens    map[core.MusicBrainzID]dated[store.ListenCount]
+	covers     map[core.MusicBrainzID]dated[store.Cover]
+	copyrights map[store.Barcode]dated[store.Copyright]
+	Err        error
+	Block      bool
 }
 
 func NewStoreFacts() *StoreFacts {
-	return &StoreFacts{}
+	return &StoreFacts{
+		links:      map[store.Key]store.StoredLink{},
+		artists:    map[core.MusicBrainzID]dated[store.Artist]{},
+		groups:     map[core.MusicBrainzID]dated[store.ReleaseGroup]{},
+		recordings: map[core.MusicBrainzID]dated[store.Recording]{},
+		releases:   map[core.MusicBrainzID]dated[store.Releases]{},
+		listens:    map[core.MusicBrainzID]dated[store.ListenCount]{},
+		covers:     map[core.MusicBrainzID]dated[store.Cover]{},
+		copyrights: map[store.Barcode]dated[store.Copyright]{},
+	}
 }
 
 func (f *StoreFacts) Recall(ctx context.Context, keys []store.Key) (map[store.Key]store.Recalled, error) {
-	return map[store.Key]store.Recalled{}, nil
+	if f.Block {
+		<-ctx.Done()
+		return nil, f.refusal(ctx)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.refusal(ctx); err != nil {
+		return nil, err
+	}
+	out := map[store.Key]store.Recalled{}
+	for _, key := range keys {
+		link, ok := f.links[key]
+		if !ok {
+			continue
+		}
+		recalled := store.Recalled{Link: link}
+		for _, id := range link.Link.Members() {
+			recalled.Members = append(recalled.Members, f.memberOf(key.Kind, id))
+		}
+		out[key] = recalled
+	}
+	return out, nil
+}
+
+func (f *StoreFacts) memberOf(kind find.Kind, id core.MusicBrainzID) store.Member {
+	member := store.Member{MusicBrainz: id}
+	switch kind {
+	case find.KindArtist:
+	case find.KindTrack:
+		if r, ok := f.recordings[id]; ok {
+			member.Year, member.ISRCs = r.value.Year, slices.Clone(r.value.ISRCs)
+			for _, c := range r.value.Composers {
+				member.Composers = append(member.Composers, c.Name)
+			}
+			slices.Sort(member.Composers)
+			member.Composers = slices.Compact(member.Composers)
+		}
+	case find.KindAlbum:
+		if g, ok := f.groups[id]; ok {
+			member.Year, member.Release = g.value.Year, g.value.Release
+		}
+		if c, ok := f.covers[id]; ok && c.value.Found {
+			member.Cover = c.value.URL
+		}
+	}
+	return member
 }
 
 func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, error) {
-	return store.Stored{}, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.refusal(ctx); err != nil {
+		return store.Stored{}, err
+	}
+	link, ok := f.links[key]
+	if !ok {
+		return store.Stored{}, nil
+	}
+	stored := store.Stored{Link: link, HasLink: true, Details: map[core.MusicBrainzID]store.Fetched{}, Listens: map[core.MusicBrainzID]store.Fetched{}}
+	members := link.Link.Members()
+	for _, id := range members {
+		if at, ok := f.detailAt(key.Kind, id); ok {
+			stored.Details[id] = store.FetchedAt(at)
+		}
+		if l, ok := f.listens[id]; ok {
+			stored.Listens[id] = store.FetchedAt(l.at)
+		}
+	}
+	if key.Kind != find.KindAlbum || len(members) == 0 {
+		return stored, nil
+	}
+	group := members[0]
+	if r, ok := f.releases[group]; ok {
+		stored.Releases, stored.Barcode = store.FetchedAt(r.at), r.value.Barcode
+	}
+	if c, ok := f.covers[group]; ok {
+		stored.Cover = store.FetchedAt(c.at)
+	}
+	if c, ok := f.copyrights[stored.Barcode]; ok && stored.Barcode != "" {
+		stored.Copyright = store.FetchedAt(c.at)
+	}
+	return stored, nil
+}
+
+func (f *StoreFacts) detailAt(kind find.Kind, id core.MusicBrainzID) (time.Time, bool) {
+	switch kind {
+	case find.KindTrack:
+		r, ok := f.recordings[id]
+		return r.at, ok
+	case find.KindAlbum:
+		g, ok := f.groups[id]
+		return g.at, ok
+	case find.KindArtist:
+		a, ok := f.artists[id]
+		return a.at, ok
+	}
+	return time.Time{}, false
+}
+
+func (f *StoreFacts) save(ctx context.Context, write func()) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.refusal(ctx); err != nil {
+		return err
+	}
+	write()
+	return nil
 }
 
 func (f *StoreFacts) SaveLink(ctx context.Context, key store.Key, link store.Link, now time.Time) error {
-	return nil
+	return f.save(ctx, func() { f.links[key] = store.StoredLink{Link: link, Version: store.RuleVersion, At: now} })
 }
 
 func (f *StoreFacts) SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error {
-	return nil
+	return f.save(ctx, func() { f.artists[artist.MusicBrainz] = dated[store.Artist]{artist, now} })
 }
 
 func (f *StoreFacts) SaveReleaseGroup(ctx context.Context, group store.ReleaseGroup, now time.Time) error {
-	return nil
+	return f.save(ctx, func() { f.groups[group.MusicBrainz] = dated[store.ReleaseGroup]{group, now} })
 }
 
 func (f *StoreFacts) SaveReleases(ctx context.Context, releaseGroup core.MusicBrainzID, releases store.Releases, now time.Time) error {
-	return nil
+	return f.save(ctx, func() { f.releases[releaseGroup] = dated[store.Releases]{releases, now} })
 }
 
 func (f *StoreFacts) SaveRecording(ctx context.Context, recording store.Recording, now time.Time) error {
-	return nil
+	return f.save(ctx, func() { f.recordings[recording.MusicBrainz] = dated[store.Recording]{recording, now} })
 }
 
 func (f *StoreFacts) SaveListens(ctx context.Context, counts []store.ListenCount, now time.Time) error {
-	return nil
+	return f.save(ctx, func() {
+		for _, c := range counts {
+			f.listens[c.MusicBrainz] = dated[store.ListenCount]{c, now}
+		}
+	})
 }
 
 func (f *StoreFacts) SaveCover(ctx context.Context, releaseGroup core.MusicBrainzID, cover store.Cover, now time.Time) error {
-	return nil
+	return f.save(ctx, func() { f.covers[releaseGroup] = dated[store.Cover]{cover, now} })
 }
 
 func (f *StoreFacts) SaveCopyright(ctx context.Context, barcode store.Barcode, copyright store.Copyright, now time.Time) error {
-	return nil
+	return f.save(ctx, func() { f.copyrights[barcode] = dated[store.Copyright]{copyright, now} })
+}
+
+func (f *StoreFacts) refusal(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("memory store facts: %w", err)
+	}
+	return f.Err
 }
