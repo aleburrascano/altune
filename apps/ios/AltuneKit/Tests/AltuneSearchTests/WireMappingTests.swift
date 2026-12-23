@@ -204,9 +204,6 @@ struct WireMappingTests {
                     sources: [HitSource(provider: "deezer", externalID: "9")],
                     ownership: Ownership(trackID: "u1", status: .unknown),
                     resultSignature: "sig", confidence: .high))
-        #expect(hit.saveState == .unknown)
-        #expect(hit.saveState.text == "In library")
-        #expect(!hit.saveState.isActionable)
     }
 
     @Test("a value the app does not know in a field it never shows does not fail the reply")

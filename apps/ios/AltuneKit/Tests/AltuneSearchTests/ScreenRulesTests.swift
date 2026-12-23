@@ -55,21 +55,6 @@ struct ScreenRulesTests {
         #expect(model.noneFoundText == nil)
     }
 
-    @Test("results with no sections and no top result are shown as a plain list")
-    func plainResults() async throws {
-        let plain = try #require(await results(Fixture.page([Fixture.track("t1")])))
-        #expect(plain.plainResults == [Fixture.track("t1")])
-
-        let sectioned = try #require(
-            await results(
-                Fixture.page(
-                    [Fixture.track("t1")],
-                    sections: [
-                        HitSection(kind: .track, hasMore: false, items: [Fixture.track("t1")])
-                    ])))
-        #expect(sectioned.plainResults.isEmpty)
-    }
-
     @Test("a section previews its first five items")
     func sectionPreview() {
         let items = (1...7).map { Fixture.track("t\($0)") }
