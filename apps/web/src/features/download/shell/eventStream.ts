@@ -24,24 +24,25 @@ export interface EventStreamDeps {
   readonly onEventsLost: () => void;
 }
 
-function deliver({ onFrame, onEventsLost, log }: EventStreamDeps, block: ParsedBlock): void {
-  if (block.kind === 'tooLong') {
-    log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`);
-    onEventsLost();
-    return;
-  }
-  if (block.kind === 'malformed') {
-    const { event, length } = block;
-    log.warn(
-      `[download] dropped a frame with an unreadable payload (${event}, ${String(length)} chars)`,
-      block,
-    );
-    return;
-  }
-  try {
-    onFrame(block.frame);
-  } catch (error) {
-    log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
+function isDelivered({ onFrame, log }: EventStreamDeps, block: ParsedBlock): boolean {
+  switch (block.kind) {
+    case 'tooLong':
+      log.warn(`[download] dropped a frame longer than ${String(block.limit)} characters`);
+      return false;
+    case 'malformed':
+      log.warn(
+        `[download] dropped a frame with an unreadable payload (${block.event}, ${String(block.length)} chars)`,
+        block,
+      );
+      return false;
+    case 'frame':
+      try {
+        onFrame(block.frame);
+        return true;
+      } catch (error) {
+        log.warn(`[download] handling the ${frameName(block.frame)} failed`, error);
+        return false;
+      }
   }
 }
 
@@ -80,7 +81,9 @@ export function startEventStream(deps: EventStreamDeps): () => void {
       const read = readChunk(held, chunk);
       held = read.held;
       lastEventId = latestId(read.blocks, lastEventId);
-      for (const block of read.blocks) deliver(deps, block);
+      for (const block of read.blocks) {
+        if (!isDelivered(deps, block)) deps.onEventsLost();
+      }
     }
   }
 

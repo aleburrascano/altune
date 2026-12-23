@@ -12,6 +12,7 @@ import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
+  acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
   resyncFrameFactory,
 } from '@testing/factories';
@@ -151,6 +152,44 @@ describe('a running song whose events were lost', () => {
     stop();
 
     expect(clock.pending()).toBe(NO_CALLS);
+  });
+});
+
+describe('a frame whose news is lost', () => {
+  const CUT_COMPLETION = 'id: evt-9\nevent: track_acquisition_completed\ndata: {"track_id":\n\n';
+
+  async function readyByNow(harness: Connected): Promise<void> {
+    await harness.receive(acquisitionStartedFrameFactory.build());
+    await pass(harness, REFRESH_MS);
+    harness.refreshes.count = 0;
+    harness.script.reports.push(READY_REPORT);
+  }
+
+  it('is a gap when it cannot be read, so the song is asked about and the library reloads', async () => {
+    const harness = connected();
+    await readyByNow(harness);
+
+    harness.wire.streams.at(-1)?.push(CUT_COMPLETION);
+    await flushPromises();
+    await pass(harness, REFRESH_MS);
+
+    expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
+    expect(harness.refreshes.count).toBe(ONE_CALL);
+  });
+
+  it('is a gap when handling it breaks', async () => {
+    const harness = connected();
+    await readyByNow(harness);
+    const leave = harness.service.subscribe(() => {
+      leave();
+      throw new Error('the screen broke');
+    });
+
+    await harness.receive(acquisitionProgressFrameFactory.build());
+    await pass(harness, REFRESH_MS);
+
+    expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
+    expect(harness.refreshes.count).toBe(ONE_CALL);
   });
 });
 
