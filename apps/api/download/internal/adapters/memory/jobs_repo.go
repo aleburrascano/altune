@@ -127,6 +127,9 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind core.JobK
 		return nil
 	}
 	existing, queued := q.jobs[trackID]
+	if q.cannotUpgrade(trackID, kind) {
+		return refusedUpgrade(existing)
+	}
 	if queued && q.conflicts(existing, kind) {
 		return core.ErrJobKindConflict
 	}
@@ -151,6 +154,17 @@ func (q *Queue) upgradable() []core.TrackStatus {
 		return nil
 	}
 	return q.statuses.Upgradable()
+}
+
+func (q *Queue) cannotUpgrade(trackID ids.TrackId, kind core.JobKind) bool {
+	return kind == core.JobKindUpgrade && q.statuses != nil && !q.hasStatusIn(trackID, q.upgradable())
+}
+
+func refusedUpgrade(existing *job) error {
+	if existing != nil && existing.kind == core.JobKindUpgrade {
+		return nil
+	}
+	return core.ErrJobKindConflict
 }
 
 func (q *Queue) hasStatusIn(trackID ids.TrackId, statuses []core.TrackStatus) bool {

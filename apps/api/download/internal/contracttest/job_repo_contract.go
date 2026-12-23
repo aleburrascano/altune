@@ -694,6 +694,41 @@ func contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim(t *testing.T, q JobQ
 	}
 }
 
+func contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkFailed(t, trackID)
+
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); !errors.Is(err, core.ErrJobKindConflict) {
+		t.Errorf("Enqueue upgrade of a failed track = %v, want ErrJobKindConflict", err)
+	}
+
+	if got := q.Status(t, trackID); got != core.TrackFailed {
+		t.Errorf("status after a refused upgrade = %s, want failed", got)
+	}
+	if job, err := q.ClaimUpgrade(ctx, contractLease); !errors.Is(err, core.ErrNoJobAvailable) {
+		t.Errorf("ClaimUpgrade after a refused upgrade = %+v, %v, want ErrNoJobAvailable", job, err)
+	}
+}
+
+func contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady(t *testing.T, q JobQueueUnderTest) {
+	ctx := context.Background()
+	trackID := q.AddTrack(t, contractIDs.NewUserId())
+	q.MarkReady(t, trackID)
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Fatalf("Enqueue upgrade of a ready track: %v", err)
+	}
+	q.MarkFailed(t, trackID)
+
+	if err := q.Enqueue(ctx, trackID, core.JobKindUpgrade, 0); err != nil {
+		t.Errorf("Enqueue upgrade again = %v, want nil: the upgrade is already queued", err)
+	}
+
+	if got := q.Status(t, trackID); got != core.TrackFailed {
+		t.Errorf("status after the upgrade was asked again = %s, want failed", got)
+	}
+}
+
 var contractCases = []struct {
 	name string
 	run  func(t *testing.T, q JobQueueUnderTest)
@@ -745,6 +780,8 @@ var contractCases = []struct {
 	{"a release for an unknown cause under a lost claim is refused for its cause", contractAReleaseForAnUnknownCauseUnderALostClaimIsRefusedForItsCause},
 	{"an upgrade claim reads the streak", contractAnUpgradeClaimReadsTheStreak},
 	{"pending depth counts only the jobs a worker could claim", contractPendingDepthCountsOnlyTheJobsAWorkerCouldClaim},
+	{"an upgrade of a track that is not ready is refused and changes nothing", contractAnUpgradeOfATrackThatIsNotReadyIsRefusedAndChangesNothing},
+	{"an upgrade already queued is accepted again after its track stopped being ready", contractAnUpgradeAlreadyQueuedIsAcceptedAgainAfterItsTrackStoppedBeingReady},
 }
 
 func JobQueueContract(t *testing.T, newQueue func(t *testing.T) JobQueueUnderTest) {
