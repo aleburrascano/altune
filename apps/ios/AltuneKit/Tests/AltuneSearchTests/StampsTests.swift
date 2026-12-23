@@ -31,4 +31,14 @@ struct StampsTests {
         #expect(afterTheFirst == second)
         #expect(counter.oldestOpenRead == nil)
     }
+
+    @Test("a read through the shared counter is open while it runs, and settled once it ends")
+    func sharedReadSettles() async {
+        let counter = SharedReadCounter()
+
+        let openWhileReading = await counter.read { asked in counter.oldestOpenRead == asked }
+
+        #expect(openWhileReading)
+        #expect(counter.oldestOpenRead == nil)
+    }
 }
