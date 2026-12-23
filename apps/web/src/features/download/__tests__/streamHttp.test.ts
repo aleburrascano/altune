@@ -127,6 +127,30 @@ describe('opening the stream of events over HTTP', () => {
     await expect(opening).rejects.toBeInstanceOf(ContractError);
   });
 
+  it('closes the reply when its reader leaves before the end', async () => {
+    let isClosed = false;
+    const endless = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(new TextEncoder().encode(': hello\n\n'));
+      },
+      cancel: () => {
+        isClosed = true;
+      },
+    });
+    const { opener } = openerOver([new Response(endless, { status: OK })]);
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+    if (opening.kind !== 'open') throw new Error('the stream was refused');
+
+    const heard: string[] = [];
+    for await (const chunk of opening.chunks) {
+      heard.push(chunk);
+      break;
+    }
+
+    expect(heard).toEqual([': hello\n\n']);
+    expect(isClosed).toBe(true);
+  });
+
   it('leaves the one log line about a stream that breaks to the reader', async () => {
     const broken = new ReadableStream<Uint8Array>({
       pull: (controller) => {
