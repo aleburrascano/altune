@@ -1,5 +1,5 @@
 package struct ReadAsked: Equatable, Sendable {
-    package let number: Int
+    let number: Int
 
     fileprivate init(number: Int) {
         self.number = number

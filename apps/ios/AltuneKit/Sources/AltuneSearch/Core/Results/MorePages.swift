@@ -33,7 +33,7 @@ public enum MorePages: Equatable, Sendable {
         canLoad && NextPage.after(pages) != nil
     }
 
-    package func canLoad(after page: LibraryTrackPage?) -> Bool {
+    func canLoad(after page: LibraryTrackPage?) -> Bool {
         canLoad && page?.hasMore == true
     }
 

@@ -1,8 +1,8 @@
 import AltuneStrings
 
 package struct SaveAllOutcome: Equatable, Sendable {
-    package let saved: Int
-    package let failed: Int
+    let saved: Int
+    let failed: Int
 
     package init(saved: Int, failed: Int) {
         self.saved = saved
@@ -20,7 +20,7 @@ package struct SaveAllOutcome: Equatable, Sendable {
 }
 
 package enum SaveAll {
-    package static let maximumInFlight = 4
+    static let maximumInFlight = 4
 
     package static func unsaved(_ tracks: [Hit]) -> [Hit] {
         tracks.filter { $0.kind == .track && $0.ownership == nil }

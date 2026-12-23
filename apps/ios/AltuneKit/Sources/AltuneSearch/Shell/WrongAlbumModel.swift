@@ -5,7 +5,7 @@ import Observation
 @MainActor
 @Observable
 public final class WrongAlbumModel {
-    package typealias State = WrongAlbumState
+    typealias State = WrongAlbumState
 
     private var state = State.idle
     public private(set) var failure: String?

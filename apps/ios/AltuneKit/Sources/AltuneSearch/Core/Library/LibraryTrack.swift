@@ -1,10 +1,10 @@
 package struct LibraryTrack: Equatable, Sendable {
     public let id: TrackID
-    package let title: String
-    package let artist: String
-    package let album: String?
-    package let durationSeconds: Int?
-    package let status: OwnedStatus
+    let title: String
+    let artist: String
+    let album: String?
+    let durationSeconds: Int?
+    let status: OwnedStatus
 
     package init(
         id: TrackID,
@@ -24,8 +24,8 @@ package struct LibraryTrack: Equatable, Sendable {
 }
 
 public struct LibraryTrackPage: Equatable, Sendable {
-    package static let pageSize = 100
-    package static let maximumShown = 2000
+    static let pageSize = 100
+    static let maximumShown = 2000
 
     package let items: [LibraryTrack]
     package let total: Int

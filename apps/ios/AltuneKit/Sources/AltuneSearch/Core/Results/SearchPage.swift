@@ -1,13 +1,13 @@
 import AltuneStrings
 
 public struct SearchPage: Equatable, Sendable {
-    package let query: String
-    package let offset: Int
-    package let hasMore: Bool
-    package let isPartial: Bool
+    let query: String
+    let offset: Int
+    let hasMore: Bool
+    let isPartial: Bool
     public let searchID: SearchID?
-    package let correctedQuery: String?
-    package let originalQuery: String?
+    let correctedQuery: String?
+    let originalQuery: String?
     public let topResult: Hit?
     public let sections: [HitSection]
     public let results: [Hit]

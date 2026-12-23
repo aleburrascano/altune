@@ -44,7 +44,7 @@ public final class Loader<Value: Sendable> {
         state.value
     }
 
-    package func loadIfNeeded() async {
+    func loadIfNeeded() async {
         guard state.value == nil else { return }
         await load()
     }

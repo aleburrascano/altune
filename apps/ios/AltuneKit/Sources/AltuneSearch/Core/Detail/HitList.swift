@@ -5,10 +5,10 @@ package enum ProviderOutcome: Equatable, Sendable {
 }
 
 public struct HitList: Equatable, Sendable {
-    package static let unserved = HitList(items: [], outcome: .failed)
+    static let unserved = HitList(items: [], outcome: .failed)
 
-    package let items: [Hit]
-    package let outcome: ProviderOutcome
+    let items: [Hit]
+    let outcome: ProviderOutcome
 
     package init(items: [Hit], outcome: ProviderOutcome = .answered) {
         self.items = items
@@ -17,8 +17,8 @@ public struct HitList: Equatable, Sendable {
 }
 
 public struct ArtistContent: Equatable, Sendable {
-    package let topTracks: HitList
-    package let albums: HitList
+    let topTracks: HitList
+    let albums: HitList
 
     package var hits: [Hit] {
         topTracks.items + albums.items

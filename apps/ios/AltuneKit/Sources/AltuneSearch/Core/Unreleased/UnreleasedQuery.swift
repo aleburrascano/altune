@@ -2,12 +2,12 @@ import AltuneStrings
 import Foundation
 
 package enum UnreleasedQuery {
-    package static let maximumCodePoints = 200
-    package static let railLimit = 20
-    package static let searchDebounceSeconds: TimeInterval = 0.25
-    package static let pendingPollSeconds: TimeInterval = 10
-    package static let pendingBudgetSeconds: TimeInterval = 180
-    package static let maximumPendingPolls = Int(pendingBudgetSeconds / pendingPollSeconds)
+    static let maximumCodePoints = 200
+    static let railLimit = 20
+    static let searchDebounceSeconds: TimeInterval = 0.25
+    static let pendingPollSeconds: TimeInterval = 10
+    static let pendingBudgetSeconds: TimeInterval = 180
+    static let maximumPendingPolls = Int(pendingBudgetSeconds / pendingPollSeconds)
 
     package static func normalized(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

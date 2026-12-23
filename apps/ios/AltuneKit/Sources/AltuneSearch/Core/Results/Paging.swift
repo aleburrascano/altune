@@ -2,9 +2,9 @@ package struct NextPage: Equatable, Sendable {
     package let offset: Int
     package let searchID: SearchID?
 
-    package static let pageSize = 20
-    package static let maximumPages = 25
-    package static let maximumOffset = 200
+    static let pageSize = 20
+    static let maximumPages = 25
+    static let maximumOffset = 200
 
     package static func after(_ pages: [SearchPage]) -> NextPage? {
         guard let last = pages.last, last.hasMore, pages.count < maximumPages,

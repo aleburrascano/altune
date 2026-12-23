@@ -6,7 +6,7 @@ import Observation
 @Observable
 public final class ResultsModel {
     public let query: String
-    package private(set) var pages: Load<[SearchPage]> = .loading
+    private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
     @ObservationIgnored private let onRowsRead: @MainActor ([Hit], ReadAsked) -> Void
     public private(set) var hits: [Hit] = []
@@ -48,7 +48,7 @@ public final class ResultsModel {
         SearchView(query: query, pages: pages)
     }
 
-    package var loadedPages: [SearchPage] {
+    var loadedPages: [SearchPage] {
         pages.value ?? []
     }
 
@@ -108,7 +108,7 @@ public final class ResultsModel {
         self.filter = filter
     }
 
-    package func start() async {
+    func start() async {
         async let results: Void = loadFirstPage()
         async let released: Void = unreleased.load()
         _ = await (results, released)

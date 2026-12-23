@@ -5,7 +5,7 @@ import Observation
 @MainActor
 @Observable
 public final class SearchModel {
-    package static let suggestionDebounceSeconds: TimeInterval = 0.12
+    static let suggestionDebounceSeconds: TimeInterval = 0.12
 
     public private(set) var text = ""
     private var committed = ""
@@ -42,7 +42,7 @@ public final class SearchModel {
             search: feature.servers.search, readClock: feature.readClock, signals: feature.signals)
     }
 
-    package var typed: String {
+    var typed: String {
         SearchQuery.committable(text)
     }
 

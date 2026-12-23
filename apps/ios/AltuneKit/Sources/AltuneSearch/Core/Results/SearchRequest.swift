@@ -2,7 +2,7 @@ package struct SearchRequest: Equatable, Sendable {
     package let query: String
     package let offset: Int
     package let limit: Int
-    package let searchID: SearchID?
+    let searchID: SearchID?
     package let kinds: [HitKind]
 
     package init(

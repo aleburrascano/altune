@@ -23,7 +23,7 @@ public enum SaveState: Equatable, Sendable {
         }
     }
 
-    package func label(for title: String) -> String {
+    func label(for title: String) -> String {
         switch self {
         case .add:
             return Strings.Search.Save.Add.label(title: title)
@@ -74,7 +74,7 @@ extension Hit {
         SaveKey(identityKey?.value ?? favoriteKey?.value ?? "")
     }
 
-    package var isAcquiring: Bool {
+    var isAcquiring: Bool {
         ownership?.status == .pending
     }
 
@@ -104,11 +104,11 @@ extension Hit {
 }
 
 extension Sequence where Element == Hit {
-    package var anyAcquiring: Bool {
+    var anyAcquiring: Bool {
         contains { $0.isAcquiring }
     }
 
-    package var playableTracks: [PlayTrack] {
+    var playableTracks: [PlayTrack] {
         compactMap(\.playableTrack)
     }
 }

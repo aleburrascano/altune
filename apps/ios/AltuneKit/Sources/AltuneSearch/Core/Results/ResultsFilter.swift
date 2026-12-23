@@ -9,7 +9,7 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
 
     static let sectionPreviewCount = 5
     static let unreleasedPreviewCount = 3
-    package static let chipOrder: [ResultsFilter] = [.all, .album, .track, .artist]
+    static let chipOrder: [ResultsFilter] = [.all, .album, .track, .artist]
 
     package static func unreleasedPreview(of all: [UnreleasedHit]) -> [UnreleasedHit] {
         Array(all.prefix(unreleasedPreviewCount))
@@ -52,7 +52,7 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
         }
     }
 
-    package var kind: HitKind? {
+    var kind: HitKind? {
         switch self {
         case .track:
             return .track
@@ -65,7 +65,7 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
         }
     }
 
-    package init?(kind: HitKind) {
+    init?(kind: HitKind) {
         switch kind {
         case .track:
             self = .track

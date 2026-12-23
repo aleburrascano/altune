@@ -6,7 +6,7 @@ public enum FavoriteSection: CaseIterable, Equatable, Hashable, Sendable {
     case track
     case playlist
 
-    package init?(_ kind: HitKind) {
+    init?(_ kind: HitKind) {
         switch kind {
         case .artist:
             self = .artist
@@ -21,7 +21,7 @@ public enum FavoriteSection: CaseIterable, Equatable, Hashable, Sendable {
         }
     }
 
-    package var title: String {
+    var title: String {
         switch self {
         case .artist:
             return Strings.Favorites.Group.Artists.title
@@ -55,7 +55,7 @@ public struct FavoriteGroup: Equatable, Sendable, Identifiable {
     public var id: FavoriteSection { section }
     public var title: String { section.title }
 
-    package init(section: FavoriteSection, entries: [FavoriteEntry]) {
+    init(section: FavoriteSection, entries: [FavoriteEntry]) {
         self.section = section
         self.entries = entries
     }
@@ -106,7 +106,7 @@ extension FavoriteRef {
 }
 
 extension Hit {
-    package var favoriteSource: HitSource? {
+    var favoriteSource: HitSource? {
         sources.first
     }
 }

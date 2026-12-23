@@ -6,17 +6,17 @@ private struct ReadSite: Hashable {
 }
 
 @MainActor
-package final class ReadQueue {
+final class ReadQueue {
     private var waitingLine = ReadLine<ReadSite>()
     private var waiters: [Int: CheckedContinuation<Bool, Never>] = [:]
     private let readClock: ReadClock
 
-    package nonisolated init(readClock: ReadClock) {
+    nonisolated init(readClock: ReadClock) {
         self.readClock = readClock
     }
 
     @discardableResult
-    package func run<Result: SkippedRead>(
+    func run<Result: SkippedRead>(
         about subject: AnyHashable? = nil,
         fileID: String = #fileID,
         line: Int = #line,
@@ -72,7 +72,7 @@ package final class WriteMarks<Key: Hashable & Sendable> {
         await writeAll([key], body)
     }
 
-    package func writeAll<Result>(
+    func writeAll<Result>(
         _ keys: [Key], _ body: (Writing) async -> Result
     ) async -> Result {
         let writing = readClock.begin(keys, in: &order)
@@ -81,11 +81,11 @@ package final class WriteMarks<Key: Hashable & Sendable> {
         return result
     }
 
-    package func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {
+    func answered(by read: ReadAsked, among keys: [Key]) -> [Key] {
         order.answered(by: read, among: keys)
     }
 
-    package func shown(listed: Set<Key>, over shown: Set<Key>?, asked read: ReadAsked) -> Set<Key> {
+    func shown(listed: Set<Key>, over shown: Set<Key>?, asked read: ReadAsked) -> Set<Key> {
         order.shown(listed: listed, over: shown, asked: read)
     }
 }

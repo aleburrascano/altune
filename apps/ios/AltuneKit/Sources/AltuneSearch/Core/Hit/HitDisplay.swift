@@ -83,7 +83,7 @@ extension Hit {
             : Strings.Search.Line.Featuring.title(artist: artist, guests: NameList.joining(guests))
     }
 
-    package var lineWithDuration: String {
+    var lineWithDuration: String {
         guard let durationSeconds else { return line }
         return DetailLine.joining([line, DurationText.minutesAndSeconds(durationSeconds)])
     }

@@ -5,9 +5,9 @@ import Observation
 @MainActor
 @Observable
 public final class HitResolution {
-    package typealias Phase = ResolutionPhase
+    typealias Phase = ResolutionPhase
 
-    package let target: DetailTarget
+    let target: DetailTarget
     public private(set) var phase = ResolutionPhase.loading
 
     @ObservationIgnored private let search: any SearchServer
@@ -32,7 +32,7 @@ public final class HitResolution {
         phase.hit
     }
 
-    package func loadIfNeeded() async {
+    func loadIfNeeded() async {
         guard hit == nil else { return }
         await load()
     }

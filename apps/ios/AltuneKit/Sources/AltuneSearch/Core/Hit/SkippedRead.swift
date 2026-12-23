@@ -1,6 +1,6 @@
 import AltuneShared
 
-package protocol SkippedRead {
+protocol SkippedRead {
     static var skipped: Self { get }
 }
 
@@ -37,13 +37,13 @@ extension MorePages: ShowsLoading {
 }
 
 extension Optional: SkippedRead where Wrapped == RequestFailure {
-    package static var skipped: RequestFailure? {
+    static var skipped: RequestFailure? {
         .cancelled
     }
 }
 
 extension TopMatchOutcome: SkippedRead {
-    package static var skipped: TopMatchOutcome {
+    static var skipped: TopMatchOutcome {
         .cancelled
     }
 }

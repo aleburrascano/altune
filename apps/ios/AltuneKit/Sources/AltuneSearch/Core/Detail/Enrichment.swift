@@ -2,10 +2,10 @@ import AltuneShared
 import AltuneStrings
 
 package struct EnrichmentLookup: Equatable, Sendable {
-    package let kind: HitKind
+    let kind: HitKind
     package let title: String
-    package let subtitle: String?
-    package let mbid: String?
+    let subtitle: String?
+    let mbid: String?
 
     package init(kind: HitKind, title: String, subtitle: String?, mbid: String?) {
         self.kind = kind
@@ -29,8 +29,8 @@ package struct EnrichmentLookup: Equatable, Sendable {
 public struct Enrichment: Equatable, Sendable {
     package static let none = Enrichment(releaseYear: nil, lookedUpGuests: [])
 
-    package let releaseYear: Int?
-    package let lookedUpGuests: [String]
+    let releaseYear: Int?
+    let lookedUpGuests: [String]
 
     package init(releaseYear: Int?, lookedUpGuests: [String]) {
         self.releaseYear = releaseYear
@@ -49,7 +49,7 @@ public struct Enrichment: Equatable, Sendable {
         return failure == .cancelled
     }
 
-    package func year(of hit: Hit) -> Int? {
+    func year(of hit: Hit) -> Int? {
         releaseYear ?? hit.year
     }
 

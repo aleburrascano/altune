@@ -1,8 +1,8 @@
 import AltuneShared
 
 package struct ReadTicket: Equatable, Sendable {
-    package let number: Int
-    package let query: String
+    let number: Int
+    let query: String
 }
 
 package struct ReadTickets: Equatable, Sendable {

@@ -2,7 +2,7 @@ import AltuneShared
 import AltuneStrings
 
 extension Hit {
-    package func favoriteFailure(_ failure: RequestFailure, adding: Bool) -> String? {
+    func favoriteFailure(_ failure: RequestFailure, adding: Bool) -> String? {
         FailureMessage.text(failure) { reason in
             adding
                 ? Strings.Search.Favorite.Item.failed(title: title, reason: reason)
@@ -27,11 +27,11 @@ extension Hit {
 }
 
 extension FavoriteAddOutcome {
-    package var isFull: Bool {
+    var isFull: Bool {
         self == .full
     }
 
-    package var message: String? {
+    var message: String? {
         isFull ? Strings.Search.Favorite.Full.failed : nil
     }
 }

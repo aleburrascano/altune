@@ -7,7 +7,7 @@ public enum ResolutionPhase: Equatable, Sendable {
     case missing
     case ready(Hit)
 
-    package var hit: Hit? {
+    var hit: Hit? {
         guard case .ready(let hit) = self else { return nil }
         return hit
     }
@@ -28,7 +28,7 @@ public enum ResolutionPhase: Equatable, Sendable {
 }
 
 extension DetailTarget {
-    package static let lookupLimit = 20
+    static let lookupLimit = 20
 
     package func found(in page: SearchPage) -> Hit? {
         page.results.first(where: matches)

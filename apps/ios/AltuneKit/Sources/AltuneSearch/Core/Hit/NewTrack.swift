@@ -1,7 +1,7 @@
 import Foundation
 
 package struct NewTrack: Equatable, Sendable {
-    package static let maximumSources = 16
+    static let maximumSources = 16
 
     package var about: String? {
         sources.first?.reference

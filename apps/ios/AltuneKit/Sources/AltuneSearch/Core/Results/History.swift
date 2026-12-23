@@ -49,7 +49,7 @@ package struct HistoryClearing: Equatable, Sendable {
     }
 }
 
-package enum HistoryWrite: Hashable, Sendable {
+enum HistoryWrite: Hashable, Sendable {
     case record
     case clear
 }

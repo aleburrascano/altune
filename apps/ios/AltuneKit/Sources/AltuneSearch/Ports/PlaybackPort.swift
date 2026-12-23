@@ -2,7 +2,7 @@ import Foundation
 
 public struct PlayOutcome: Equatable, Sendable {
     package let started: Bool
-    package let notice: String?
+    let notice: String?
 
     public init(started: Bool, notice: String?) {
         self.started = started

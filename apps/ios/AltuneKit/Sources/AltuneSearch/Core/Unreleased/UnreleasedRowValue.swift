@@ -14,7 +14,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public let geniusURL: URL?
     public private(set) var error: String?
 
-    package static let minimumGroupedVersions = 2
+    static let minimumGroupedVersions = 2
 
     public init(_ hit: UnreleasedHit) {
         card = UnreleasedCard.state(for: hit, artistName: hit.artistName)
@@ -90,7 +90,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
 }
 
 extension UnreleasedHit {
-    package var saveHit: Hit {
+    var saveHit: Hit {
         UnreleasedRowValue(self).saveHit
     }
 }

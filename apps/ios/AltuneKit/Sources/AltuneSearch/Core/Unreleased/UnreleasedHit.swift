@@ -2,9 +2,9 @@ import AltuneStrings
 import Foundation
 
 package struct UnreleasedVersion: Equatable, Sendable {
-    package let title: String
-    package let label: String?
-    package let quality: String?
+    let title: String
+    let label: String?
+    let quality: String?
 
     package init(title: String, label: String? = nil, quality: String? = nil) {
         self.title = title
@@ -14,20 +14,20 @@ package struct UnreleasedVersion: Equatable, Sendable {
 }
 
 public struct UnreleasedHit: Equatable, Sendable {
-    package let identityKey: IdentityKey
+    let identityKey: IdentityKey
     public let title: String
-    package let artistName: String?
-    package let coverURL: URL?
-    package let releaseDate: String?
-    package let quality: String?
-    package let versions: [UnreleasedVersion]
-    package let openURL: URL?
-    package let openHost: String?
-    package let offStreaming: Bool
-    package let geniusURL: URL?
-    package let bestVersionTitle: String?
-    package let audioLinks: [HitSource]
-    package let ownership: Ownership?
+    let artistName: String?
+    let coverURL: URL?
+    let releaseDate: String?
+    let quality: String?
+    let versions: [UnreleasedVersion]
+    let openURL: URL?
+    let openHost: String?
+    let offStreaming: Bool
+    let geniusURL: URL?
+    let bestVersionTitle: String?
+    let audioLinks: [HitSource]
+    let ownership: Ownership?
 
     package init(
         identityKey: IdentityKey,
@@ -65,8 +65,8 @@ public struct UnreleasedHit: Equatable, Sendable {
 public struct UnreleasedList: Equatable, Sendable {
     package static let unserved = UnreleasedList(items: [], outcome: .failed)
 
-    package let items: [UnreleasedHit]
-    package let outcome: ProviderOutcome
+    let items: [UnreleasedHit]
+    let outcome: ProviderOutcome
 
     package init(items: [UnreleasedHit], outcome: ProviderOutcome = .answered) {
         self.items = items

@@ -52,7 +52,7 @@ public final class RowActions {
         SaveGuard.isSaving(hit, busy: busySaves, unread: unreadSaves)
     }
 
-    package func saveState(of hit: Hit) -> SaveState {
+    func saveState(of hit: Hit) -> SaveState {
         SaveGuard.state(of: hit, isSaving: isSaving(hit))
     }
 
@@ -141,13 +141,13 @@ public final class RowActions {
         SaveGuard.canSave(hit, isSaving: isSaving(hit))
     }
 
-    package func saveAll(_ hits: [Hit], _ send: (Writing) async -> [Hit]) async -> [Hit] {
+    func saveAll(_ hits: [Hit], _ send: (Writing) async -> [Hit]) async -> [Hit] {
         let added = await saves.writeAll(hits.map(\.saveKey), send)
         for key in SaveGuard.guarded(added, showsList: list.isShown()) { unreadSaves.insert(key) }
         return added
     }
 
-    package func rowsRead(_ hits: [Hit], asked: ReadAsked) {
+    func rowsRead(_ hits: [Hit], asked: ReadAsked) {
         for key in saves.answered(by: asked, among: hits.map(\.saveKey)) {
             unreadSaves.remove(key)
             awaitingRead.remove(key)
@@ -155,23 +155,23 @@ public final class RowActions {
         }
     }
 
-    package func rowsRead(unreleased hits: [UnreleasedHit], asked: ReadAsked) {
+    func rowsRead(unreleased hits: [UnreleasedHit], asked: ReadAsked) {
         rowsRead(hits.map(\.saveHit), asked: asked)
     }
 
-    package func rowsRead(_ hit: Hit, asked: ReadAsked) {
+    func rowsRead(_ hit: Hit, asked: ReadAsked) {
         rowsRead([hit], asked: asked)
     }
 
-    package func rowsRead(_ list: HitList, asked: ReadAsked) {
+    func rowsRead(_ list: HitList, asked: ReadAsked) {
         rowsRead(list.items, asked: asked)
     }
 
-    package func rowsRead(_ content: ArtistContent, asked: ReadAsked) {
+    func rowsRead(_ content: ArtistContent, asked: ReadAsked) {
         rowsRead(content.hits, asked: asked)
     }
 
-    package func rowsRead(_ list: UnreleasedList, asked: ReadAsked) {
+    func rowsRead(_ list: UnreleasedList, asked: ReadAsked) {
         rowsRead(unreleased: list.items, asked: asked)
     }
 

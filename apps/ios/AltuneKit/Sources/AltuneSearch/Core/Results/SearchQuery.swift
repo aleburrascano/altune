@@ -2,11 +2,11 @@ import AltuneStrings
 import Foundation
 
 package enum SearchQuery {
-    package static let minimumLength = 2
-    package static let searchDebounceSeconds: TimeInterval = 0.3
-    package static let maximumCodePoints = 200
-    package static let maximumWords = 32
-    package static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
+    static let minimumLength = 2
+    static let searchDebounceSeconds: TimeInterval = 0.3
+    static let maximumCodePoints = 200
+    static let maximumWords = 32
+    static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
 
     package static func isSearchable(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).count >= minimumLength

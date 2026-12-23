@@ -1,8 +1,8 @@
 import AltuneShared
 
 package struct AlbumHint: Equatable, Sendable {
-    package let title: String
-    package let artist: String?
+    let title: String
+    let artist: String?
 
     package init(title: String, artist: String?) {
         self.title = title

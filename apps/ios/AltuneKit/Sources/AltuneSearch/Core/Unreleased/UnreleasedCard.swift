@@ -12,7 +12,7 @@ public enum UnreleasedCardState: Equatable, Sendable {
 }
 
 package enum UnreleasedCard {
-    package static let albumName = "UNRELEASED"
+    static let albumName = "UNRELEASED"
 
     package static func asHit(_ track: UnreleasedHit, artistName: String?) -> Hit {
         Hit(
