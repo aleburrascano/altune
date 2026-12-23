@@ -1064,3 +1064,21 @@ describe('what the downloads service logs', () => {
     expect(about('track-1').map(({ details }) => details)).toEqual([[refusal]]);
   });
 });
+
+describe('a downloads service connected twice', () => {
+  it('follows one stream, and keeps its rows until both callers have left', async () => {
+    const { service, wire, stop, receive } = connected();
+    const stopSecond = service.connect();
+    await receive(acquisitionStartedFrameFactory.build());
+
+    stop();
+    stop();
+    await receive(acquisitionProgressFrameFactory.build());
+
+    expect(wire.requests).toHaveLength(ONE_CALL);
+    expect(phases(service)).toEqual({ 'track-1': 'downloading' });
+    stopSecond();
+    expect(phases(service)).toEqual({});
+    expect(wire.requests[0]?.signal.aborted).toBe(true);
+  });
+});

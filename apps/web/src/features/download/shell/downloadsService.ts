@@ -165,7 +165,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     store.reconnected();
   }
 
-  function connect(): () => void {
+  function follow(): () => void {
     const stopStream = startEventStream({
       opener: deps.opener,
       scheduler: deps.scheduler,
@@ -186,6 +186,21 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       cancelRefresh = null;
       session = newSession();
       store.reset();
+    };
+  }
+
+  const callers = new Set<symbol>();
+  let stopFollowing: (() => void) | null = null;
+
+  function connect(): () => void {
+    const caller = Symbol('caller');
+    callers.add(caller);
+    stopFollowing ??= follow();
+    return () => {
+      callers.delete(caller);
+      if (callers.size > 0) return;
+      stopFollowing?.();
+      stopFollowing = null;
     };
   }
 
