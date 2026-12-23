@@ -81,7 +81,6 @@ var (
 
 	NewDatabase = persistence.NewDatabase
 
-	ReadEvidence  = evidence.Read
 	WriteEvidence = evidence.Write
 
 	NewRecordingResolver  = wiring.NewRecordingResolver

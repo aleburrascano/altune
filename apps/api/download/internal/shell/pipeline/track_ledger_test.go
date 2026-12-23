@@ -5,8 +5,11 @@ import (
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/shell/pipeline"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
+	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 )
@@ -18,12 +21,23 @@ type libraryHalf struct {
 
 func (l libraryHalf) EvidenceAccepted(core.Completion) bool { return l.accepts }
 
+func (l libraryHalf) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion, alongside database.Step) error {
+	if err := l.Ledger.Complete(ctx, claim, c); err != nil {
+		return fmt.Errorf("complete: %w", err)
+	}
+	if err := alongside.Run(ctx, nil); err != nil {
+		return fmt.Errorf("write alongside: %w", err)
+	}
+	return nil
+}
+
 type ledgerFixture struct {
-	library *memory.Ledger
-	state   *memory.UpgradeState
-	ledger  *pipeline.TrackLedger
-	id      ids.TrackId
-	user    ids.UserId
+	library  *memory.Ledger
+	state    *memory.UpgradeState
+	evidence *memory.AcquisitionEvidence
+	ledger   *pipeline.TrackLedger
+	id       ids.TrackId
+	user     ids.UserId
 }
 
 func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)) ledgerFixture {
@@ -35,26 +49,39 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*core.TrackSnapshot)
 	}
 	library := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: snapshot})
 	state := memory.NewUpgradeState(downloadtest.FixedNow, snapshot.ID)
-	ledger, err := pipeline.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state)
+	evidence := memory.NewAcquisitionEvidence()
+	ledger, err := pipeline.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state, evidence)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ledgerFixture{library: library, state: state, ledger: ledger, id: snapshot.ID, user: user}
+	return ledgerFixture{library: library, state: state, evidence: evidence, ledger: ledger, id: snapshot.ID, user: user}
 }
 
-func TestGetOverlaysTheUpgradeStateOnTheTrackEvidence(t *testing.T) {
+func (f ledgerFixture) storedEvidence(t *testing.T) core.AcquisitionEvidence {
+	t.Helper()
+	got, err := f.evidence.Evidence(t.Context(), f.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestGetJoinsDownloadsOwnEvidenceAndUpgradeStateToTheLibraryHalf(t *testing.T) {
 	f := newLedgerFixture(t, true, func(s *core.TrackSnapshot) {
 		s.Evidence = core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: core.GradeB}, Upgrade: core.UpgradeProgress{Tries: 9}}
 	})
 	f.state.Seed(f.id, core.UpgradeStateSnapshot{Progress: core.UpgradeProgress{Tries: 2}, RejectedSourceKeys: []core.SourceKey{"bad"}})
+	if err := f.evidence.Stage(f.id, core.AcquisitionEvidence{Grade: core.GradeC, SourceKbps: 96}).Run(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
 
 	snap, err := f.ledger.Get(t.Context(), f.id, f.user)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got := snap.Evidence; got.Acquisition.Grade != core.GradeB || got.Upgrade.Tries != 2 {
-		t.Errorf("evidence = %+v, want the track's grade and the state's tries", got)
+	if got := snap.Evidence; got.Acquisition.Grade != core.GradeC || got.Acquisition.SourceKbps != 96 || got.Upgrade.Tries != 2 {
+		t.Errorf("evidence = %+v, want download's own grade C at 96 kbps and the state's tries, never the library half's", got)
 	}
 	if len(snap.RejectedSourceKeys) != 1 || snap.RejectedSourceKeys[0] != "bad" {
 		t.Errorf("rejected keys = %v, want the state's", snap.RejectedSourceKeys)
@@ -188,14 +215,17 @@ func TestCompleteByAnotherOwnerWritesNoUpgradeState(t *testing.T) {
 	}
 }
 
-func TestNewTrackLedgerRefusesAMissingLibraryHalfOrUpgradeState(t *testing.T) {
+func TestNewTrackLedgerRefusesAMissingLibraryHalfUpgradeStateOrEvidence(t *testing.T) {
 	library := libraryHalf{Ledger: memory.NewLedger()}
 	cases := map[string]func() (*pipeline.TrackLedger, error){
 		"no library half": func() (*pipeline.TrackLedger, error) {
-			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(downloadtest.FixedNow))
+			return pipeline.NewTrackLedger(nil, memory.NewUpgradeState(downloadtest.FixedNow), memory.NewAcquisitionEvidence())
 		},
 		"no upgrade state": func() (*pipeline.TrackLedger, error) {
-			return pipeline.NewTrackLedger(library, nil)
+			return pipeline.NewTrackLedger(library, nil, memory.NewAcquisitionEvidence())
+		},
+		"no acquisition evidence": func() (*pipeline.TrackLedger, error) {
+			return pipeline.NewTrackLedger(library, memory.NewUpgradeState(downloadtest.FixedNow), nil)
 		},
 	}
 	for name, build := range cases {
@@ -211,7 +241,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 	user := ids.NewUserId(ids.Real())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{ID: id, UserId: user, Status: core.TrackPending}}), accepts: true}
-	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(downloadtest.FixedNow, id))
+	ledger, err := pipeline.NewTrackLedger(library, memory.NewUpgradeState(downloadtest.FixedNow, id), memory.NewAcquisitionEvidence())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,5 +270,46 @@ func TestCompleteOfATrackDeletedBeforeItsStateIsSettledIsNotFound(t *testing.T) 
 	}
 	if track, _ := f.library.Track(f.id); track.Status != core.TrackPending {
 		t.Errorf("status = %v, want the library half untouched", track.Status)
+	}
+}
+
+func TestCompleteStoresTheAcceptedEvidenceInDownloadsOwnStoreWithTheTrackWrite(t *testing.T) {
+	cases := []struct {
+		name    string
+		accepts bool
+		want    core.AcquisitionEvidence
+	}{
+		{"evidence the library accepts", true, core.AcquisitionEvidence{Grade: core.GradeA, Verdict: "hard"}},
+		{"evidence the library refuses", false, core.AcquisitionEvidence{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newLedgerFixture(t, tc.accepts, nil)
+
+			err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim},
+				core.Completion{AudioRef: "ref-1", Confidence: 0.5, Evidence: &core.AcquisitionEvidence{Grade: core.GradeA, Verdict: "hard"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got := f.storedEvidence(t); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("stored evidence = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCompleteWhoseTrackWriteFailsStoresNoEvidence(t *testing.T) {
+	f := newLedgerFixture(t, true, nil)
+	f.library.FailWrites(errors.New("library down"))
+
+	err := f.ledger.Complete(t.Context(), core.TrackClaim{TrackID: f.id, UserID: f.user, Number: core.NoClaim},
+		core.Completion{AudioRef: "ref-1", Confidence: 0.5, Evidence: &core.AcquisitionEvidence{Grade: core.GradeA}})
+
+	if err == nil {
+		t.Fatal("Complete = nil, want the library write error")
+	}
+	if got := f.storedEvidence(t); !reflect.DeepEqual(got, core.AcquisitionEvidence{}) {
+		t.Errorf("stored evidence = %+v after a failed track write, want none", got)
 	}
 }

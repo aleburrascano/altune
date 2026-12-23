@@ -396,7 +396,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
-	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades)
+	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades, d.Database.AcquisitionEvidence())
 	if err != nil {
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}
