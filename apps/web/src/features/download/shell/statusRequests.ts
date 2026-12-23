@@ -2,6 +2,7 @@ import type { TrackStatusReport } from '@features/download/core/statusReport';
 import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
 
 const AT_ONCE = 6;
+const MOST_WAITING = 256;
 
 export interface StatusQuestion {
   readonly trackId: string;
@@ -54,10 +55,15 @@ export function createStatusRequests(deps: StatusRequestsDeps): StatusRequests {
     }
   }
 
+  function dropOldest(): void {
+    first.shift()?.onError(new Error(`more than ${String(MOST_WAITING)} status questions wait`));
+  }
+
   return {
     askFirst: (question) => {
       first.push(question);
       sendNext();
+      if (first.length > MOST_WAITING) dropOldest();
     },
     sendNext,
   };

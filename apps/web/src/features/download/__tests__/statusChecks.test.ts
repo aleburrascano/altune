@@ -28,6 +28,7 @@ const ROUND_MS = 10_000;
 const RECONNECT_MS = 1_000;
 const REFRESH_MS = 300;
 const AT_ONCE = 6;
+const MOST_WAITING = 256;
 const NO_CALLS = 0;
 const ONE_CALL = 1;
 const FIRST_AND_SECOND = 2;
@@ -472,6 +473,34 @@ describe('asking the server what became of a song', () => {
       await flushPromises();
 
       expect(harness.script.statusAsked).toEqual(ids.slice(0, AT_ONCE + 1));
+    });
+
+    it.each([
+      ['wait as long as no more than 256 of them do', MOST_WAITING, []],
+      [
+        'let the oldest go when one more would wait, and its finish is still reported',
+        MOST_WAITING + 1,
+        ['track-6'],
+      ],
+    ])('%s', async (_what, waiting, letGo) => {
+      const { script, receive, recorded, warnings } = connected();
+      const ids = Array.from({ length: AT_ONCE + waiting }, (_unused, at) => `track-${String(at)}`);
+      recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-6'));
+      const neverAnswered = ids.map(() => deferred<TrackStatusReport>().promise);
+      script.reports.push(...neverAnswered);
+
+      await receive(
+        ...ids.map((trackId) =>
+          acquisitionCompletedFrameFactory.build({ data: { track_id: trackId } }),
+        ),
+      );
+
+      expect(script.statusAsked).toEqual(ids.slice(0, AT_ONCE));
+      expect(warnings).toEqual(
+        letGo.map((id) => `[download] reading the status of track ${id} failed`),
+      );
+      const finishes = recorded.events.filter((event) => event.type === 'acquire_finished');
+      expect(finishes).toHaveLength(letGo.length);
     });
   });
 
