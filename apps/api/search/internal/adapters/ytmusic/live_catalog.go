@@ -66,9 +66,9 @@ func (c *LiveCatalog) ArtistPage(ctx context.Context, channel artist.Channel) (a
 	if err != nil {
 		return artist.Page{}, sourceError(err)
 	}
-	parsed, ok := parseYTMArtistPage(raw)
-	if !ok {
-		return artist.Page{}, artist.ErrUnknownArtist
+	parsed, err := parseYTMArtistPage(raw)
+	if err != nil {
+		return artist.Page{}, err
 	}
 	var albums, singles artist.Releases
 	var lengths map[string]int

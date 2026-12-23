@@ -10,7 +10,10 @@ import (
 	"strings"
 )
 
-var errYTMNoReleaseGrid = errors.New("ytmusic: the release list holds no grid")
+var (
+	errYTMNoReleaseGrid = errors.New("ytmusic: the release list holds no grid")
+	errYTMNoArtistName  = errors.New("ytmusic: the artist page has content but no header name")
+)
 
 var (
 	ytmBrowseSections = ytmPath{"contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents"}
@@ -45,14 +48,17 @@ type ytmArtistPage struct {
 	Fans         []find.Item
 }
 
-func parseYTMArtistPage(page any) (ytmArtistPage, bool) {
+func parseYTMArtistPage(page any) (ytmArtistPage, error) {
+	if ytmGet(page, ytmPath{"header"}) == nil && ytmGet(page, ytmPath{"contents"}) == nil {
+		return ytmArtistPage{}, artist.ErrUnknownArtist
+	}
 	header := ytmGet(page, ytmPath{"header", "musicImmersiveHeaderRenderer"})
 	if header == nil {
 		header = ytmGet(page, ytmPath{"header", "musicVisualHeaderRenderer"})
 	}
 	name := ytmRunsText(ytmGet(header, ytmPath{"title"}))
 	if name == "" {
-		return ytmArtistPage{}, false
+		return ytmArtistPage{}, &find.SourceError{Reason: find.SourceFailed, Err: errYTMNoArtistName}
 	}
 	parsed := ytmArtistPage{Header: artist.Header{
 		Name:  name,
@@ -64,7 +70,7 @@ func parseYTMArtistPage(page any) (ytmArtistPage, bool) {
 	for _, section := range ytmList(ytmGet(page, ytmBrowseSections)) {
 		parsed.addSection(section)
 	}
-	return parsed, true
+	return parsed, nil
 }
 
 func (p *ytmArtistPage) addSection(section any) {
