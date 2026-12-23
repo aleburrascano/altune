@@ -151,7 +151,8 @@ export function refusalText(refusal: RowRefusal, now: number): string {
     : waitingText(kind, secondsOf(msLeft(refusal, now)));
 }
 
-export function spokenWait(refusal: TimedRefusal, now: number): string {
+export function spokenRefusal(refusal: RowRefusal, now: number): string {
+  if (typeof refusal === 'string') return kindText(refusal);
   if (isWaitOver(refusal, now)) return strings.download.retry.waitOver.label;
   const isNew = secondsOf(msLeft(refusal, now)) === secondsOf(refusal.waitMs);
   return isNew ? refusalText(refusal, now) : '';

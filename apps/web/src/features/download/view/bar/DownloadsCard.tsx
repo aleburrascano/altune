@@ -29,10 +29,9 @@ interface CardRowProps {
 }
 
 function CardRowFoot({ item, focusHome }: CardRowProps) {
-  const { isOpen } = useDock();
   const { error } = item;
   if (error === null) return <Steps phase={item.phase} />;
-  return <DownloadError item={item} error={error} spoken={!isOpen} focusHome={focusHome} />;
+  return <DownloadError item={item} error={error} focusHome={focusHome} />;
 }
 
 function CardRow({ item, focusHome }: CardRowProps) {

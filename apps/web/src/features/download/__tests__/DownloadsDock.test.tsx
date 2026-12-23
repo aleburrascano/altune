@@ -34,6 +34,8 @@ const SECOND_SONG = 2;
 const OTHER_SONGS = 256;
 const CARD_AND_LIST = 2;
 const PAUSED_WORDS = 'Downloads are paused right now. Retry later.';
+const TIMEOUT_WORDS =
+  'That took too long, so the retry may or may not have started. Check your downloads before you retry again.';
 const OK = 200;
 const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
@@ -628,7 +630,7 @@ describe('watching the downloads on the screen', () => {
 
       await user.click(within(card).getByRole('button', { name: RETRY_NAME }));
 
-      expect(await within(card).findByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+      expect(await within(card).findByText(PAUSED_WORDS)).toBeVisible();
       expect(within(card).queryByText(REASON_WORDS)).not.toBeInTheDocument();
     });
 
@@ -652,7 +654,7 @@ describe('watching the downloads on the screen', () => {
         second.resolve({ kind: 'refused', refusal: 'paused' });
         await flushPromises();
       });
-      expect(within(card).getByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+      expect(within(card).getByText(PAUSED_WORDS)).toBeVisible();
     });
 
     it('says in the list only the newer of the two: the refusal, then the reason of a new failure', async () => {
@@ -689,20 +691,24 @@ describe('watching the downloads on the screen', () => {
       );
     });
 
+    function shownWords(place: HTMLElement): HTMLElement {
+      return within(place).getByText(PAUSED_WORDS, { ignore: '[role="alert"]' });
+    }
+
     it('says why a retry was refused in the card and in the list, also after the list was closed', async () => {
       const { user } = await failedCard(fakeAcquisition({ kind: 'refused', refusal: 'paused' }));
       const name = 'Retry downloading First Light';
       await user.click(screen.getByRole('button', { name: 'See all' }));
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
 
-      expect(within(screen.getByRole('dialog')).getByText(PAUSED_WORDS)).toBeVisible();
+      expect(shownWords(screen.getByRole('dialog'))).toBeVisible();
       expect(within(screen.getByRole('region')).getByText(PAUSED_WORDS)).toBeVisible();
       await user.keyboard('{Escape}');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(within(screen.getByRole('region')).getByText(PAUSED_WORDS)).toBeVisible();
       await user.click(screen.getByRole('button', { name: 'See all' }));
 
-      expect(within(screen.getByRole('dialog')).getByText(PAUSED_WORDS)).toBeVisible();
+      expect(shownWords(screen.getByRole('dialog'))).toBeVisible();
     });
 
     it('shows the same running retry on the button of the card and of the list', async () => {
@@ -739,7 +745,7 @@ describe('watching the downloads on the screen', () => {
         await flushPromises();
       });
       expect(within(card).getByText('Failed')).toBeVisible();
-      expect(within(card).getByRole('alert')).toHaveTextContent('may or may not have started');
+      expect(within(card).getByText(TIMEOUT_WORDS)).toBeVisible();
     });
 
     it.each(['card', 'list'] as const)(

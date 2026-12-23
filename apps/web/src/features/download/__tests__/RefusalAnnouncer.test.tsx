@@ -11,6 +11,8 @@ const THREE_SECONDS_MS = 3_000;
 const SECOND_MS = 1_000;
 const READY_WORDS = 'You can retry now.';
 const OVER_WORDS = 'This song was tried a moment ago. You can retry now.';
+const PAUSED: RetryOutcome = { kind: 'refused', refusal: 'paused' };
+const PAUSED_WORDS = 'Downloads are paused right now. Retry later.';
 const WAIT: RetryOutcome = {
   kind: 'refused',
   refusal: { kind: 'cooling-down', waitMs: THREE_SECONDS_MS },
@@ -75,6 +77,31 @@ describe('a wait that the server asks for before the next retry', () => {
 
     expect(retry.asked).toEqual(['track-1', 'track-1']);
     expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
+  });
+});
+
+describe('what a screen reader hears of a refusal that names no wait', () => {
+  it('is its words once, from one place, and not again when the list opens and closes', async () => {
+    const { card, openList, closeList, retryIn } = await failed(PAUSED);
+
+    await retryIn(card);
+    expect(screen.getByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+
+    await openList();
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    await closeList();
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+  });
+
+  it('is said again when the next retry is refused in the same words', async () => {
+    const { card, openList, retryIn } = await failed(PAUSED, PAUSED);
+    await retryIn(card);
+    const list = await openList();
+
+    await retryIn(list);
+
+    expect(within(list).getByRole('alert')).toHaveTextContent(PAUSED_WORDS);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 });
 

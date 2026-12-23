@@ -4,7 +4,7 @@ import {
   refusalOf,
   refusalText,
   refusedAt,
-  spokenWait,
+  spokenRefusal,
 } from '@features/download/core/retry';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import fc from 'fast-check';
@@ -152,7 +152,7 @@ describe('a wait as time passes', () => {
     { after: 44_999, words: '' },
     { after: WAIT_MS, words: 'You can retry now.' },
   ])('is spoken as "$words" $after ms after the answer', ({ after, words }) => {
-    expect(spokenWait(waiting, NOW + after)).toBe(words);
+    expect(spokenRefusal(waiting, NOW + after)).toBe(words);
   });
 
   it('changes its words once a second at most, and only then, for any wait up to 90 s', () => {

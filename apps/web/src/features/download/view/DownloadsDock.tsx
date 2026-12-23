@@ -2,7 +2,7 @@ import { barDisplayOf, spokenSummary } from '@features/download/core/barDisplay'
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { DockContext } from '@features/download/view/dockContext';
 import { ListSheet } from '@features/download/view/ListSheet';
-import { WaitAnnouncer } from '@features/download/view/WaitAnnouncer';
+import { RefusalAnnouncer } from '@features/download/view/RefusalAnnouncer';
 import { strings } from '@generated/strings';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +15,7 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
   const service = useDownloadsService();
   const { items, interrupted } = useDownloads();
   const [isOpen, setOpen] = useState(false);
-  const [saidWaits] = useState(() => new Map<string, string>());
+  const [saidRefusals] = useState(() => new Map<string, string>());
   const status = useRef<HTMLParagraphElement>(null);
   const focusHome = useCallback(() => status.current?.focus(), []);
   const display = useMemo(() => barDisplayOf(items), [items]);
@@ -23,13 +23,13 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
     () => ({
       display,
       isOpen,
-      saidWaits,
+      saidRefusals,
       openList: () => {
         setOpen(true);
       },
       focusHome,
     }),
-    [display, isOpen, saidWaits, focusHome],
+    [display, isOpen, saidRefusals, focusHome],
   );
 
   useEffect(() => service.connect(), [service]);
@@ -41,7 +41,7 @@ export function DownloadsDock({ children }: DownloadsDockProps) {
       <p ref={status} role="status" tabIndex={-1} className="sr-only">
         {interrupted ? `${summary} ${strings.download.bar.interrupted.status}` : summary}
       </p>
-      {!isOpen && <WaitAnnouncer />}
+      {!isOpen && <RefusalAnnouncer />}
       {children}
       {isOpen && (
         <ListSheet

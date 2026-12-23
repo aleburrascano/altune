@@ -6,9 +6,9 @@ import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { PHASE_LOOK } from '@features/download/view/phaseLook';
+import { RefusalAnnouncer } from '@features/download/view/RefusalAnnouncer';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
-import { WaitAnnouncer } from '@features/download/view/WaitAnnouncer';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
@@ -40,7 +40,7 @@ function DownloadRow({ item, focusHome }: DownloadRowProps) {
         {phaseLabel(item.phase)}
       </span>
       <Steps phase={item.phase} />
-      {error !== null && <DownloadError item={item} error={error} spoken focusHome={focusHome} />}
+      {error !== null && <DownloadError item={item} error={error} focusHome={focusHome} />}
     </li>
   );
 }
@@ -67,7 +67,7 @@ export function ListSheet({ onClose }: ListSheetProps) {
   return (
     <div ref={sheet} className="dl-sheet">
       <Dialog title={strings.download.list.title} onClose={onClose}>
-        <WaitAnnouncer />
+        <RefusalAnnouncer />
         <InterruptedNotice />
         <ul className="dl-list">
           {items.map((item) => (
