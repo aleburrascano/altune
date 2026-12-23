@@ -27,17 +27,17 @@ type ReadEvent = (trackId: string, fields: FrameFields) => LifecycleEvent | null
 
 const RESYNC: Schemas['ResyncFrame']['event'] = 'resync';
 
-const LIBRARY_EVENTS: readonly LibraryFrame['event'][] = [
-  'track_added_to_library',
-  'track_added_to_playlist',
-  'tracks_added_to_playlist',
-  'track_removed_from_playlist',
-  'tracks_removed_from_playlist',
-  'playlist_created',
-  'playlist_deleted',
-  'playlist_renamed',
-  'playlist_reordered',
-];
+const LIBRARY_EVENTS: Readonly<Record<LibraryFrame['event'], true>> = {
+  track_added_to_library: true,
+  track_added_to_playlist: true,
+  tracks_added_to_playlist: true,
+  track_removed_from_playlist: true,
+  tracks_removed_from_playlist: true,
+  playlist_created: true,
+  playlist_deleted: true,
+  playlist_renamed: true,
+  playlist_reordered: true,
+};
 
 const DOWNLOAD_EVENTS: Readonly<Record<DownloadEventName, ReadEvent>> = {
   track_acquisition_started: (trackId, fields) => ({
@@ -81,11 +81,14 @@ export function changesLibrary(event: LifecycleEvent): boolean {
   return event.type !== 'progressed';
 }
 
+function isLibraryEvent(event: string): event is LibraryFrame['event'] {
+  return Object.hasOwn(LIBRARY_EVENTS, event);
+}
+
 export function signalOf(frame: ServerFrame): Signal {
   if (frame.event === RESYNC) return { kind: 'eventsLost' };
-  const libraryEvent = LIBRARY_EVENTS.find((name) => name === frame.event);
-  if (libraryEvent !== undefined)
-    return { kind: 'library', frame: { event: libraryEvent, data: frame.data } };
+  if (isLibraryEvent(frame.event))
+    return { kind: 'library', frame: { event: frame.event, data: frame.data } };
   const known = Object.entries(DOWNLOAD_EVENTS).find(([name]) => name === frame.event);
   if (known === undefined) return { kind: 'unknown' };
   const [, readEvent] = known;
