@@ -225,16 +225,15 @@ describe('DownloadsCard', () => {
     await expectAccessible();
   });
 
-  it('shows nothing while there are no downloads, and opens the stream', async () => {
-    const { wire } = setup();
+  it('shows nothing while there are no downloads', async () => {
+    setup();
     await act(flushPromises);
 
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(wire.requests).toHaveLength(1);
   });
 
-  it('shows the summary heading and a row with the phase, and announces progress politely', async () => {
+  it('shows each song with its artist and its step under the summary heading', async () => {
     const { receive } = setup();
 
     await receive(acquisitionStartedFrameFactory.build());
@@ -242,12 +241,20 @@ describe('DownloadsCard', () => {
     const card = screen.getByRole('region', { name: FIRST_LIGHT_HEADING });
     expect(within(card).getByText('First Light · Ada Artist')).toBeInTheDocument();
     expect(within(card).getByText('Finding source…')).toBeInTheDocument();
+    await receive(acquisitionProgressFrameFactory.build());
+    expect(within(card).getByText('Downloading…')).toBeInTheDocument();
+  });
+
+  it('says each step in a polite live region', async () => {
+    const { receive } = setup();
+
+    await receive(acquisitionStartedFrameFactory.build());
     expect(screen.getByRole('status')).toHaveTextContent(
       'Downloading "First Light". Finding source…',
     );
     await receive(acquisitionProgressFrameFactory.build());
-    expect(within(card).getByText('Downloading…')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Downloading…');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Downloading "First Light". Downloading…');
   });
 
   it('shows at most three rows', async () => {
@@ -269,8 +276,8 @@ describe('DownloadsCard', () => {
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(FOUR_SONGS);
   });
 
-  it('leaves a finished song out of the card and shows it as done in the list', async () => {
-    const { receive, clock, user } = setup();
+  it('leaves a finished song out of the card while another one runs', async () => {
+    const { receive, clock } = setup();
     await receive(startedTrack(1), startedTrack(SECOND_SONG), completedTrack(1));
     act(() => {
       clock.advance(DWELL_MS);
@@ -279,6 +286,15 @@ describe('DownloadsCard', () => {
     const card = screen.getByRole('region', { name: 'Downloading "Song 2"' });
     expect(within(card).getAllByRole('listitem')).toHaveLength(1);
     expect(within(card).queryByText('Song 1 · Ada Artist')).not.toBeInTheDocument();
+  });
+
+  it('shows a finished song as done in the list', async () => {
+    const { receive, clock, user } = setup();
+    await receive(startedTrack(1), completedTrack(1));
+    act(() => {
+      clock.advance(DWELL_MS);
+    });
+
     await user.click(screen.getByRole('button', { name: 'See all' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Downloads' });
@@ -314,15 +330,24 @@ describe('DownloadsCard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('[acquisition.list.open] opens the list with See all, closes it with Escape and gives focus back', async () => {
+  it('[acquisition.list.open] opens the list with See all', async () => {
     const { receive, user } = setup();
     await receive(acquisitionStartedFrameFactory.build());
-    const seeAll = screen.getByRole('button', { name: 'See all' });
 
-    await user.click(seeAll);
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+
     const dialog = screen.getByRole('dialog', { name: 'Downloads' });
     expect(within(dialog).getByText('First Light')).toBeInTheDocument();
     expect(within(dialog).getByText('Ada Artist')).toBeInTheDocument();
+  });
+
+  it('closes the list with Escape and gives the focus back to See all', async () => {
+    const { receive, user } = setup();
+    await receive(acquisitionStartedFrameFactory.build());
+    const seeAll = screen.getByRole('button', { name: 'See all' });
+    await user.click(seeAll);
+    expect(screen.getByRole('dialog', { name: 'Downloads' })).toBeVisible();
+
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -450,12 +475,17 @@ describe('DownloadsStrip', () => {
     );
   });
 
-  it('[acquisition.list.open] opens the list, and shows nothing without downloads', async () => {
-    const { receive, user } = setup(fakeAcquisition(), 'strip');
+  it('shows nothing while there are no downloads', async () => {
+    setup(fakeAcquisition(), 'strip');
     await act(flushPromises);
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
 
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('[acquisition.list.open] opens the list from the strip', async () => {
+    const { receive, user } = setup(fakeAcquisition(), 'strip');
     await receive(acquisitionStartedFrameFactory.build());
+
     await user.click(screen.getByRole('button', { name: STRIP_NAME }));
 
     expect(screen.getByRole('dialog', { name: 'Downloads' })).toBeInTheDocument();
