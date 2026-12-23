@@ -1,3 +1,5 @@
+import AltuneShared
+import AltuneStrings
 import Foundation
 
 public struct Hit: Equatable, Sendable {
@@ -73,5 +75,90 @@ public struct Hit: Equatable, Sendable {
         self.ownership = ownership
         self.ownedCount = ownedCount
         self.resultSignature = resultSignature
+    }
+}
+
+extension Hit {
+    package var saveState: SaveState {
+        switch ownership?.status {
+        case nil:
+            return .add
+        case .pending:
+            return .saving
+        case .ready:
+            return .ready
+        case .failed:
+            return .failed
+        case .unknown:
+            return .unknown
+        }
+    }
+
+    public var saveKey: SaveKey {
+        SaveKey(identityKey?.value ?? favoriteKey?.value ?? "")
+    }
+
+    var isAcquiring: Bool {
+        ownership?.status == .pending
+    }
+
+    package var playableTrack: PlayTrack? {
+        guard let ownership, ownership.status == .ready else { return nil }
+        return PlayTrack(
+            trackID: ownership.trackID,
+            title: title,
+            artist: subtitle,
+            artworkURL: imageURL,
+            durationSeconds: durationSeconds,
+            resultSignature: resultSignature
+        )
+    }
+
+    package var canPlay: Bool {
+        playableTrack != nil || (kind == .track && previewURL != nil)
+    }
+
+    public var libraryCountText: String? {
+        guard kind.countsLibraryTracks, let owned = ownedCount, owned > 0 else { return nil }
+        if let count = trackCount, count > 0 {
+            return Strings.Search.Owned.Partial.body(owned: owned, total: count)
+        }
+        return Strings.Search.Owned.Count.body(count: owned)
+    }
+}
+
+extension HitKind {
+    fileprivate var countsLibraryTracks: Bool {
+        switch self {
+        case .album, .artist, .playlist, .other:
+            return true
+        case .track:
+            return false
+        }
+    }
+}
+
+extension Sequence where Element == Hit {
+    var anyAcquiring: Bool {
+        contains { $0.isAcquiring }
+    }
+
+    var playableTracks: [PlayTrack] {
+        compactMap(\.playableTrack)
+    }
+}
+
+extension Hit {
+    public var isRetry: Bool {
+        saveState == .failed && ownership != nil
+    }
+}
+
+extension Hit {
+    package func saveFailure(_ failure: RequestFailure) -> String? {
+        FailureMessage.text(
+            failure,
+            isRetry
+                ? Strings.Search.Save.Retry.failed(reason:) : Strings.Search.Save.failed(reason:))
     }
 }

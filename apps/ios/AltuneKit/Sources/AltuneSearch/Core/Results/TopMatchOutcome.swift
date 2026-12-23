@@ -48,3 +48,9 @@ package enum TopMatchOutcome: Equatable, Sendable {
         return message
     }
 }
+
+extension TopMatchOutcome: SkippedRead {
+    static var skipped: TopMatchOutcome {
+        .cancelled
+    }
+}

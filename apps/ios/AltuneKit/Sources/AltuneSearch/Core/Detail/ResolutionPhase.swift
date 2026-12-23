@@ -38,3 +38,9 @@ extension DetailTarget {
         query.map { SearchRequest(query: $0, limit: Self.lookupLimit, kinds: [kind.hitKind]) }
     }
 }
+
+extension ResolutionPhase: ShowsLoading {
+    package var showsLoading: Bool {
+        self == .loading
+    }
+}

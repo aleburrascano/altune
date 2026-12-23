@@ -69,3 +69,9 @@ public enum MorePages: Equatable, Sendable {
         }
     }
 }
+
+extension MorePages: ShowsLoading {
+    package var showsLoading: Bool {
+        self == .loading
+    }
+}

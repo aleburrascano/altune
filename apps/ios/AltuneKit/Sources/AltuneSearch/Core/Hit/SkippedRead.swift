@@ -41,26 +41,8 @@ extension Load: ShowsLoading {
     }
 }
 
-extension ResolutionPhase: ShowsLoading {
-    package var showsLoading: Bool {
-        self == .loading
-    }
-}
-
-extension MorePages: ShowsLoading {
-    package var showsLoading: Bool {
-        self == .loading
-    }
-}
-
 extension Optional: SkippedRead where Wrapped == RequestFailure {
     static var skipped: RequestFailure? {
-        .cancelled
-    }
-}
-
-extension TopMatchOutcome: SkippedRead {
-    static var skipped: TopMatchOutcome {
         .cancelled
     }
 }
