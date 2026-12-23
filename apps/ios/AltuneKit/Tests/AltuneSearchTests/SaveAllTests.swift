@@ -99,7 +99,8 @@ struct AlbumSaverTests {
 
         #expect(await added().count == 6)
         #expect(await rig.library.concurrency.highest == 4)
-        #expect(Set(await added().map(\.title)) == Set(tracks.map(\.title)))
+        let sent = await rig.library.log.calls.compactMap(\.sent).sorted { $0.title < $1.title }
+        #expect(sent == (1...6).map { SentTrack(fixtureSong: "t\($0)") })
         #expect(model.saver.message == "Saved 6 to your library.")
         #expect(!model.saver.isSaving)
     }
@@ -198,8 +199,10 @@ extension AlbumSaverTests {
         await single.finished()
         await all.finished()
 
-        let firstSent = await added().filter { $0.title == "Song t1" }.count
-        #expect(firstSent == 1)
+        #expect(
+            await rig.library.log.calls.compactMap(\.sent) == [
+                SentTrack(fixtureSong: "t1"), SentTrack(fixtureSong: "t2"),
+            ])
     }
 
     @Test("save all counts as failed every asked track that was not added, and keeps album order")

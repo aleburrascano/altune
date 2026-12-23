@@ -205,7 +205,11 @@ extension OpenAPIDetailServerTests {
 
         #expect(album == HitList(items: [], outcome: .failed))
         #expect(related == HitList(items: [], outcome: .failed))
-        #expect(artist == ArtistContent(topTracks: album, albums: album))
+        #expect(
+            artist
+                == ArtistContent(
+                    topTracks: HitList(items: [], outcome: .failed),
+                    albums: HitList(items: [], outcome: .failed)))
     }
 
     @Test(

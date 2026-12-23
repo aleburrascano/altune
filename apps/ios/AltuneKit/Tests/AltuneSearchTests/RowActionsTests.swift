@@ -170,11 +170,14 @@ struct RowActionsTests {
 
         await rows.toggleFavorite(hit)
 
-        let sent = await rig.favorites.log.calls.compactMap { call -> HitSource? in
-            if case .add(let ref) = call { return ref.source }
-            return nil
-        }
-        #expect(sent == [HitSource(provider: "itunes", externalID: "i9")])
+        let sent = await rig.favorites.log.calls.filter { $0 != .list }
+        #expect(
+            sent == [
+                .add(
+                    FavoriteRef(
+                        kind: .album, title: "Discovery", subtitle: nil, imageURL: nil,
+                        source: HitSource(provider: "itunes", externalID: "i9")))
+            ])
     }
 
     @Test("a hit with no source is favourited with no source")
@@ -185,11 +188,9 @@ struct RowActionsTests {
 
         await rows.toggleFavorite(hit)
 
-        let sent = await rig.favorites.log.calls.compactMap { call -> FavoriteRef? in
-            if case .add(let ref) = call { return ref }
-            return nil
-        }
-        #expect(sent.map(\.source) == [nil])
+        let sent = await rig.favorites.log.calls.filter { $0 != .list }
+        #expect(
+            sent == [.add(FavoriteRef(kind: .track, title: "Odd", subtitle: nil, imageURL: nil))])
     }
 
     @Test("a favourite the server refuses goes back and says so")
@@ -292,16 +293,12 @@ extension RowActionsTests {
         let afterAdd = rows.row(for: hit, at: 0).favorite.isOn
         await rows.toggleFavorite(hit)
 
-        let sent = await rig.favorites.log.calls.compactMap { call -> FavoriteRef? in
-            switch call {
-            case .add(let ref), .remove(let ref): return ref
-            case .list: return nil
-            }
-        }
+        let sent = await rig.favorites.log.calls.filter { $0 != .list }
+        let mix = FavoriteRef(
+            kind: .playlist, title: "Mix", subtitle: nil, imageURL: nil, section: .playlist)
         #expect(afterAdd)
         #expect(!rows.row(for: hit, at: 0).favorite.isOn)
-        #expect(sent.map(\.kind) == [.playlist, .playlist])
-        #expect(sent.map(\.section) == [.playlist, .playlist])
+        #expect(sent == [.add(mix), .remove(mix)])
     }
 }
 
