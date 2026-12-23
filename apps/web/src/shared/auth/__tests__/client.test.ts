@@ -407,6 +407,7 @@ describe('createAuthClient in cookie mode', () => {
     it('stops renewing once signed out', async () => {
       const { auth, wire } = await signedInPage(emptyReply());
       await auth.signOut();
+      expect(vi.getTimerCount()).toBe(0);
 
       await vi.advanceTimersByTimeAsync(ONE_HOUR_S * MS_PER_SECOND);
 

@@ -16,6 +16,7 @@ const NOT_OFFERED = 9;
 const QUIET = 0.4;
 const TOO_LOUD = 7;
 const TOO_QUIET = -1;
+const QUEUE_SAVE_URL_REFRESH_AND_PLAY_START = 3;
 
 async function settle(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
@@ -552,6 +553,22 @@ describe('saving and restoring the queue', () => {
 
     expect(harness.player.getSnapshot()).toMatchObject({ current: null, phase: 'idle', queue: [] });
     expect(harness.cached.size).toBe(0);
+  });
+
+  it.each([
+    ['while a song loads', false],
+    ['before a song has moved', true],
+  ])('leaves no timer waiting after a sign out %s', async (_when, isAudible) => {
+    const harness = harnessOf();
+    harness.player.warm(['a']);
+    harness.player.playTracks([trackOf('a')], 0);
+    await settle();
+    if (isAudible) harness.engine.emit({ type: 'playing' });
+    expect(vi.getTimerCount()).toBe(QUEUE_SAVE_URL_REFRESH_AND_PLAY_START);
+
+    harness.player.reset();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('puts speed and volume back to normal and full for the next person', () => {

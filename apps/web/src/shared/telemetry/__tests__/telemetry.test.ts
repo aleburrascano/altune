@@ -377,6 +377,24 @@ describe('the telemetry outbox', () => {
     });
   });
 
+  it.each([
+    ['first send', 0],
+    ['retry', FLUSH_DELAY_MS + SAVE_DELAY_MS],
+  ])('leaves no %s waiting after a sign-out or a dispose', async (_wait, afterMs) => {
+    for (const end of ['signOut', 'dispose'] as const) {
+      const { telemetry, time, failWith } = rig();
+      time.setRandom(1);
+      failWith(new NetworkFailure('unreachable', 'offline'));
+      telemetry.recordScreenView('home');
+      await time.advanceBy(afterMs);
+      expect(time.pending()).toBeGreaterThan(0);
+
+      telemetry[end]();
+
+      expect(time.pending(), end).toBe(0);
+    }
+  });
+
   it('does nothing after it is disposed', async () => {
     const { telemetry, sent, time } = rig();
     telemetry.setOwner('user-1');

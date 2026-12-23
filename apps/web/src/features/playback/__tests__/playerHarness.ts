@@ -31,6 +31,7 @@ interface Scheduled {
 
 export interface FakeTimers extends Scheduler {
   advance(ms: number): void;
+  waiting(): number;
 }
 
 interface FakeClock {
@@ -61,6 +62,7 @@ function timersOf(clock: FakeClock): FakeTimers {
       }
       clock.at = limit;
     },
+    waiting: () => scheduled.filter((entry) => !entry.cancelled).length,
   };
 }
 

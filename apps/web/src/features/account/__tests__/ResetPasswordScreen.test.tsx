@@ -8,7 +8,7 @@ import { expectAccessible } from '@testing/axe';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -81,6 +81,20 @@ describe('ResetPasswordScreen', () => {
         vi.advanceTimersByTime(1);
       });
       expect(screen.getByRole('heading', { name: "This link isn't valid" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops waiting for the five minutes once the person leaves the screen', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      renderReset(fakeAuthSource());
+      expect(vi.getTimerCount()).toBe(1);
+
+      cleanup();
+
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }

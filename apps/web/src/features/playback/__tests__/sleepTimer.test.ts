@@ -109,6 +109,7 @@ describe('the sleep timer', () => {
     harness.player.startSleep(SLEEP_MINUTES);
 
     harness.player.reset();
+    expect(harness.timers.waiting()).toBe(0);
     harness.timers.advance(SLEEP_MINUTES * MINUTE_MS);
 
     expect(harness.player.getSnapshot().sleepMinutesLeft).toBeNull();
