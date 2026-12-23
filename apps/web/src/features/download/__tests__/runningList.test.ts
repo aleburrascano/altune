@@ -348,6 +348,26 @@ describe('the songs that already run when the stream opens', () => {
       expect(phases(service)).toMatchObject({ 'track-1': 'failed' });
     });
 
+    it.each(['after', 'during'])(
+      'finds the missing songs again when an end that the gap hid is told %s the read',
+      async (moment) => {
+        const answer = deferred<RunningTracks>();
+        const { service, script, receive, comesBack } = await listedInPart();
+        const listed = { tracks: [SECOND, THIRD], hasMore: true, total: 3 };
+        script.lists.push(answer.promise, listed, listed);
+        await comesBack();
+        if (moment === 'during') await receive(failureOf('track-9'));
+        answer.resolve(listed);
+        await flushPromises();
+
+        await receive(failureOf('track-1'));
+
+        expect(script.listsAsked()).toBeGreaterThan(TWICE);
+        expect(phases(service)).toMatchObject({ 'track-2': 'finding', 'track-3': 'finding' });
+        expect(service.getState().hasMore).toBe(true);
+      },
+    );
+
     it('takes the answer of the new stream, not of a read from before it', async () => {
       const late = deferred<RunningTracks>();
       const { service, script, receive, comesBack } = await listedInPart();
