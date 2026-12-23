@@ -194,6 +194,29 @@ struct SearchSignalsTests {
         #expect(seen.suggestionsShown == 0)
     }
 
+    @Test("text cut too short during the suggestion pause asks for no suggestions")
+    func textCutShortAsksForNoSuggestions() async throws {
+        let model = feature.makeSearchModel()
+        await rig.search.onSuggest { _ in [] }
+
+        model.edit("daft")
+        try await rig.clock.waitForSleepers(2)
+        model.edit("d")
+        rig.clock.advance(by: 0.12)
+        await model.suggestionsSettled()
+        let suggestedWhenCut = await rig.search.log.calls.filter(\.isSuggest)
+        let toldWhenCut = seen.suggestRequests
+        model.edit("daft p")
+        try await rig.clock.waitForSleepers(2)
+        rig.clock.advance(by: 0.12)
+        await model.suggestionsSettled()
+
+        #expect(suggestedWhenCut == [])
+        #expect(toldWhenCut == 0)
+        #expect(await rig.search.log.calls.filter(\.isSuggest) == [.suggest("daft p")])
+        #expect(seen.suggestRequests == 1)
+    }
+
     @Test("[discover.query.submit] leaving the results, or searching again, is told once each")
     func searchLeft() async {
         let model = feature.makeSearchModel()
