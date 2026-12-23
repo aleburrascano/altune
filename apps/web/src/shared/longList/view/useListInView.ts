@@ -48,16 +48,24 @@ function topsOf(ids: readonly string[], heights: readonly number[], gap: number)
   return tops;
 }
 
-function hiddenAbove(box: Element, list: Element, tops: ReadonlyMap<string, number>): number {
+function rowOnScreen(box: Element, list: Element, isListed: (id: string) => boolean) {
   const screen = box.getBoundingClientRect();
-  for (const row of list.children) {
+  return Array.from(list.children).find((row) => {
     const { top, bottom } = row.getBoundingClientRect();
-    const place = tops.get(idOf(row) ?? '');
-    if (place !== undefined && bottom > screen.top && top < screen.bottom) {
-      return place + screen.top - top;
-    }
-  }
-  return screen.top - list.getBoundingClientRect().top;
+    return isListed(idOf(row) ?? '') && bottom > screen.top && top < screen.bottom;
+  });
+}
+
+function hiddenAbove(box: Element, list: Element, tops: ReadonlyMap<string, number>): number {
+  const row = rowOnScreen(box, list, (id) => tops.has(id)) ?? list;
+  const place = tops.get(idOf(row) ?? '') ?? 0;
+  return place + box.getBoundingClientRect().top - row.getBoundingClientRect().top;
+}
+
+function measureUnanchored(list: HTMLElement, sizes: Sizes): void {
+  list.style.setProperty('overflow-anchor', 'none');
+  measure(list, sizes);
+  list.style.removeProperty('overflow-anchor');
 }
 
 function rowWithFocus(list: HTMLElement, places: ReadonlyMap<string, number>): number | null {
@@ -75,17 +83,24 @@ export function useListInView(
   ids: readonly string[],
 ): TrackedList {
   const list = useRef<HTMLUListElement>(null);
+  const landedOnStrip = useRef(false);
   const sizes = useRef<Sizes>({ heights: new Map(), typical: FIRST_GUESS_PX, gap: 0 }).current;
   const places = useMemo(() => new Map(ids.map((id, index) => [id, index])), [ids]);
 
   const subscribe = useCallback(
     (changed: () => void) => {
       const box = scroller.current;
-      box?.addEventListener('scroll', changed, { passive: true });
+      function scrolled(): void {
+        if (box !== null && list.current !== null) {
+          landedOnStrip.current = !rowOnScreen(box, list.current, (id) => id !== '');
+        }
+        changed();
+      }
+      box?.addEventListener('scroll', scrolled, { passive: true });
       box?.addEventListener('focusin', changed);
       addEventListener('resize', changed);
       return () => {
-        box?.removeEventListener('scroll', changed);
+        box?.removeEventListener('scroll', scrolled);
         box?.removeEventListener('focusin', changed);
         removeEventListener('resize', changed);
       };
@@ -105,7 +120,10 @@ export function useListInView(
   );
 
   useLayoutEffect(() => {
-    if (list.current !== null) measure(list.current, sizes);
+    if (list.current === null) return;
+    if (landedOnStrip.current) measureUnanchored(list.current, sizes);
+    else measure(list.current, sizes);
+    landedOnStrip.current = false;
   });
 
   const to = from + seenHeight + SCROLL_STEP_PX;
