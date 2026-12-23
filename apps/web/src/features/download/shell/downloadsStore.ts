@@ -42,8 +42,8 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
   }
 
   function stop(trackId: string): void {
-    timers.get(trackId)?.();
-    timers.delete(trackId);
+    const cancel = timers.get(trackId);
+    if (timers.delete(trackId)) cancel?.();
   }
 
   function start(trackId: string, row: Row | undefined): void {
