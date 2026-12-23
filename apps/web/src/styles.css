@@ -3686,6 +3686,18 @@ button.back-link {
     text-align: start;
   }
 
+  .downloads ul {
+    gap: var(--spacing-3xl);
+  }
+
+  .downloads .hit-controls {
+    margin-top: calc(var(--spacing-xs) * -1);
+  }
+
+  .dl-item .hit-controls {
+    margin-top: calc(var(--spacing-sm) * -1);
+  }
+
   .dl-item .dl-wait {
     min-height: 2lh;
   }
