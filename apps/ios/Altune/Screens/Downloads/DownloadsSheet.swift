@@ -174,7 +174,10 @@ private struct DownloadRow: View {
         Task {
             let outcome = await service.retry(trackID: entry.trackID)
             isRetrying = false
-            if case .refused(let reason) = outcome { refusal = reason.message }
+            let phase = service.store.state.lifecycle.entries[entry.trackID]?.phase
+            if case .refused(let reason) = outcome, phase?.isFailed == true {
+                refusal = reason.message
+            }
         }
     }
 }
