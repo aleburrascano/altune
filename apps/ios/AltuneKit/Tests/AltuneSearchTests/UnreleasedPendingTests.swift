@@ -227,6 +227,7 @@ struct UnreleasedPendingTests: UnreleasedListSuite {
         await rig.detail.set(unreleased: .failure(.offline))
         rig.clock.advance(by: 10)
         try await eventually { model.view.failure != nil }
+        model.stop()
         await rig.detail.set(unreleased: .success(found([leak("b")], pending: true)))
 
         await model.load()
