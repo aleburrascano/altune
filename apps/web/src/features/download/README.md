@@ -49,7 +49,7 @@ Put `DownloadsDock` around signed-in screens only: the stream opens when it appe
   - A song that failed here runs again because of another device, and its row still says failed.
   - A list arrives while a failed song waits for the answer to its own retry.
   - A replace has failed, and the server has not settled it yet.
-  - A song that finished here is replaced from another device, and gets no row.
+  - A song that finished here is replaced from another device, and gets no row until its first progress step.
   - The last missing songs start by themselves, and no song ends.
 - A read that an end starts can still list the song that ended, so it never clears the failure that came with that end.
 - The server sends no artwork with its events, so no row has a cover.

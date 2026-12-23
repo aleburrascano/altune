@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -38,11 +39,13 @@ func (r *PostgresRunningJobs) FindRunning(ctx context.Context, userID ids.UserId
 	if err != nil {
 		return nil, 0, storeError("find the running jobs of a user", err)
 	}
-	var trackID uuid.UUID
-	var attempts int
-	_, err = pgx.ForEachRow(rows, []any{&trackID, &attempts, &total}, func() error {
-		found = append(found, core.RunningJob{TrackID: ids.TrackIdFromUUID(trackID), ClaimNumber: core.ClaimNumber(attempts)})
-		return nil
+	found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.RunningJob, error) {
+		var trackID uuid.UUID
+		var attempts int
+		if err := row.Scan(&trackID, &attempts, &total); err != nil {
+			return core.RunningJob{}, fmt.Errorf("scan running job: %w", err)
+		}
+		return core.RunningJob{TrackID: ids.TrackIdFromUUID(trackID), ClaimNumber: core.ClaimNumber(attempts)}, nil
 	})
 	if err != nil {
 		return nil, 0, storeError("read the running jobs of a user", err)
