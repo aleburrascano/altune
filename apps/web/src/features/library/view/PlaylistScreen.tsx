@@ -14,6 +14,7 @@ import { Cover } from '@features/library/view/Cover';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { NameDialog } from '@features/library/view/NameDialog';
 import { PlayControls } from '@features/library/view/PlayControls';
+import { RetryRefusals } from '@features/library/view/RetryRefusals';
 import type { TrackRowActions } from '@features/library/view/TrackRows';
 import { TrackRows } from '@features/library/view/TrackRows';
 import {
@@ -192,6 +193,7 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
       ) : (
         <EmptyState>{strings.library.playlist.empty}</EmptyState>
       )}
+      <RetryRefusals refusals={actions.refusals} />
       <ActionMessages
         failure={reorder.failure ?? actions.failure}
         notice={playNotice ?? actions.notice}

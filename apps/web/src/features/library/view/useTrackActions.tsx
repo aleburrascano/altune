@@ -5,6 +5,7 @@ import type { LibraryTrack, QueueRequest } from '@features/library/core/types';
 import { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
 import { DetailsSheet } from '@features/library/view/DetailsSheet';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
+import type { RetryRefusal } from '@features/library/view/RetryRefusals';
 import { SetNumberDialog } from '@features/library/view/SetNumberDialog';
 import type { TrackRowActions } from '@features/library/view/TrackRows';
 import { strings } from '@generated/strings';
@@ -20,6 +21,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const NO_IDS: readonly string[] = [];
+const NO_REFUSALS: readonly RetryRefusal[] = [];
 
 export interface DangerAction {
   readonly action: ActionName;
@@ -55,6 +57,7 @@ export interface TrackActions {
   readonly rows: TrackRowActions;
   readonly overlay: ReactNode;
   readonly failure: string | null;
+  readonly refusals: readonly RetryRefusal[];
   readonly notice: string | null;
 }
 
@@ -104,13 +107,14 @@ export function useTrackActions(
   tracks: readonly LibraryTrack[],
   danger: DangerAction,
 ): TrackActions {
-  const { library, playback } = useLibraryPorts();
+  const { library, downloads, playback } = useLibraryPorts();
   const client = useQueryClient();
   const perform = usePerformAction();
   const telemetry = useTelemetry();
   const inFlight = useInFlight();
   const [notice, setNotice] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(NO_IDS);
+  const [refusals, setRefusals] = useState(NO_REFUSALS);
   const [reacquiring, setReacquiring] = useState(NO_IDS);
   const [numbering, setNumbering] = useState<LibraryTrack | null>(null);
   const [asked, setAsked] = useState<LibraryTrack | null>(null);
@@ -132,9 +136,15 @@ export function useTrackActions(
   }
 
   const retry = useMutation({
-    mutationFn: (track: LibraryTrack) => library.retryDownload(track.id),
+    mutationFn: (track: LibraryTrack) => downloads.retry(track.id),
     onMutate: (track) => {
       setRetrying((ids) => [...ids, track.id]);
+      setRefusals((shown) => shown.filter(({ trackId }) => trackId !== track.id));
+    },
+    onSuccess: (answer, { id: trackId, title }) => {
+      if (answer.kind === 'started') return;
+      const text = strings.download.retry.named.failed({ title, reason: answer.why });
+      setRefusals((shown) => [...shown, { trackId, text }]);
     },
     onSettled: async (_reply, _error, track) => {
       inFlight.leave(`retry:${track.id}`);
@@ -288,9 +298,8 @@ export function useTrackActions(
   return {
     rows,
     overlay,
-    failure: retry.isError
-      ? strings.download.retry.failed({ reason: failureReason(failureKindOf(retry.error)) })
-      : reacquireFailure(reacquire.isError ? reacquire : null),
+    failure: reacquireFailure(reacquire.isError ? reacquire : null),
+    refusals,
     notice,
   };
 }

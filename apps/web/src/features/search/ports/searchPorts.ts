@@ -79,7 +79,14 @@ export interface FavoritesPort {
 
 export interface LibraryPort {
   addTrack(track: NewTrack): Promise<SavedTrack>;
-  retryDownload(trackId: string): Promise<void>;
+}
+
+export type RetryAnswer =
+  | { readonly kind: 'started' }
+  | { readonly kind: 'refused'; readonly why: string };
+
+export interface DownloadsPort {
+  retry(trackId: string): Promise<RetryAnswer>;
 }
 
 export interface PreviewRequest extends PlayOrigin {
@@ -121,6 +128,7 @@ export interface SearchPorts {
   readonly detail: DetailPort;
   readonly favorites: FavoritesPort;
   readonly library: LibraryPort;
+  readonly downloads: DownloadsPort;
   readonly playback: PlaybackPort;
   readonly newEventId: () => string;
   readonly watchVisibility: WatchVisibility;

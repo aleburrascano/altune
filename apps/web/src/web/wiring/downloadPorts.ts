@@ -3,8 +3,11 @@ import {
   createDownloadsService,
   createHttpAcquisitionPort,
   createHttpStreamOpener,
+  refusalWords,
 } from '@features/download';
+import type { LibraryPorts } from '@features/library';
 import { createHttpPlaylistsPort, createPlaylistEvents } from '@features/library';
+import type { SearchPorts } from '@features/search';
 import type { ApiClient } from '@shared/apiClient';
 import { warn } from '@shared/log';
 import type { Telemetry } from '@shared/telemetry';
@@ -39,4 +42,16 @@ export function createAppDownloads({
       void queries.invalidateQueries();
     },
   });
+}
+
+export function createRetryPort(
+  downloads: DownloadsService,
+): LibraryPorts['downloads'] & SearchPorts['downloads'] {
+  return {
+    retry: async (trackId) => {
+      const outcome = await downloads.retry(trackId);
+      if (outcome.kind === 'started') return outcome;
+      return { kind: 'refused', why: refusalWords(outcome.refusal) };
+    },
+  };
 }

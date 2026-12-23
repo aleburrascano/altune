@@ -180,6 +180,15 @@
     "platforms": ["web"],
     "why": "The iOS library says which song it could not retry, library.track.retryNamed.failed"
   },
+  "download.retry.named.failed": {
+    "text": "{title}: {reason}",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["web"],
+    "why": "The web library and search say which song was refused, then the words of the downloads list. iOS has no one owner of the retry yet"
+  },
   "download.retry.alreadyRunning.failed": "This song is already downloading. You can follow it in your downloads.",
   "download.retry.notFailed.failed": "This song is no longer marked as failed, so there is nothing to retry.",
   "download.retry.coolingDown.failed": "This song was tried a moment ago. Wait a little, then retry.",

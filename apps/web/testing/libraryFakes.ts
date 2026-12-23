@@ -170,10 +170,10 @@ export function fakeLibraryPorts(overrides: Partial<LibraryPorts> = {}): Library
       featuring: () => Promise.resolve({ items: [], total: 0 }),
       facts: () => Promise.resolve(null),
       deleteTrack: unscripted('library.deleteTrack'),
-      retryDownload: unscripted('library.retryDownload'),
       reacquire: unscripted('library.reacquire'),
       setTrackNumber: unscripted('library.setTrackNumber'),
     },
+    downloads: { retry: unscripted('downloads.retry') },
     playlists: {
       list: () => Promise.resolve({ items: [], total: 0 }),
       detail: unscripted('playlists.detail'),

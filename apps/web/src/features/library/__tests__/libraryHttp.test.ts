@@ -255,15 +255,13 @@ describe('the library port over HTTP', () => {
     });
   });
 
-  it('deletes a track and retries a download by its encoded id', async () => {
-    const { script, library } = wired([emptyReply(), acceptedReply()]);
+  it('deletes a track by its encoded id', async () => {
+    const { script, library } = wired([emptyReply()]);
 
     await library.deleteTrack('t/1');
-    await library.retryDownload('t/1');
 
     expect(script.requests.map((sent) => `${sent.method ?? ''} ${sent.url}`)).toEqual([
       `DELETE ${BASE}/v1/tracks/t%2F1`,
-      `POST ${BASE}/v1/tracks/t%2F1/retry`,
     ]);
   });
 

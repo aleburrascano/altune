@@ -4,6 +4,7 @@ import { LIBRARY_PATH } from '@features/library/core/routes';
 import type { FeaturedArtist, LibraryTrack } from '@features/library/core/types';
 import { BackLink as LibraryBackLink } from '@features/library/view/BackLink';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
+import { RetryRefusals } from '@features/library/view/RetryRefusals';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
@@ -68,6 +69,7 @@ function FeaturingTracks({ tracks, total }: FeaturingTracksProps) {
         {strings.library.tracks.count({ count: total })}
       </p>
       <TrackRows tracks={tracks} actions={actions.rows} />
+      <RetryRefusals refusals={actions.refusals} />
       <ActionMessages failure={actions.failure} notice={actions.notice} />
       {actions.overlay}
     </>

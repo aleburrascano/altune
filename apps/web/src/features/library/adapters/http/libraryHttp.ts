@@ -81,9 +81,6 @@ export function createHttpLibraryPort(client: ApiClient): LibraryPort {
     deleteTrack: async (trackId) => {
       await client.send('DELETE', route('/v1/tracks/{trackId}', { trackId }));
     },
-    retryDownload: async (trackId) => {
-      await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
-    },
     reacquire: async (trackId) => {
       await client.send('POST', route('/v1/tracks/{trackId}/reacquire', { trackId }));
     },

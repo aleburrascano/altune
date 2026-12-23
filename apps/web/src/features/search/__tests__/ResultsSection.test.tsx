@@ -253,7 +253,6 @@ describe('what a person can do with a result', () => {
               added.push(track.title);
               return reply.promise;
             },
-            retryDownload: () => Promise.resolve(),
           },
         },
       ),
@@ -276,7 +275,6 @@ describe('what a person can do with a result', () => {
         {
           library: {
             addTrack: () => Promise.reject(new Error('down')),
-            retryDownload: () => Promise.resolve(),
           },
         },
       ),
@@ -306,11 +304,10 @@ describe('what a person can do with a result', () => {
             ),
         },
         {
-          library: {
-            addTrack: () => Promise.reject(new Error('not used')),
-            retryDownload: (id) => {
+          downloads: {
+            retry: (id) => {
               retried.push(id);
-              return Promise.resolve();
+              return Promise.resolve({ kind: 'started' });
             },
           },
         },

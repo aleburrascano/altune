@@ -23,6 +23,7 @@ export const EFFECT_HOMES = {
   http: [AUTH_HTTP],
   console: [LOG],
   webStorage: [AUTH_STORAGE, PREFS_STORAGE],
+  retry: ['src/features/download/adapters/http/acquisitionHttp.ts'],
   credentials: [
     'src/shared/apiClient/adapters/http/apiClient.ts',
     'src/shared/auth/adapters/http/api/wire.ts',

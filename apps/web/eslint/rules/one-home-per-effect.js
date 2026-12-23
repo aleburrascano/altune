@@ -6,6 +6,8 @@ const MESSAGES = {
   http: 'Send HTTP only from the adapters/http home of its module, which owns the timeout, the headers and the failure mapping (see apps/web/src/README.md).',
   console:
     'Log through the logger in @shared/log (warn or error), so one place owns where warnings go and tests can record them.',
+  retry:
+    'Retry a download through the DownloadsPort that src/web fills. Only features/download sends the request, so one song has one retry at a time and its row follows it.',
   webStorage:
     'Keep a device setting through @shared/devicePrefs. Only the storage homes in apps/web/eslint/capabilityHomes.js read localStorage or sessionStorage.',
   credentials:
@@ -14,6 +16,7 @@ const MESSAGES = {
 
 const BEARER_TEXT = /^bearer\s/i;
 const AUTHORIZATION_NAME = /^authorization$/i;
+const RETRY_PATH = /^(\/v1\/tracks\/.*)?\/retry(\?.*)?$/;
 
 const GLOBAL_HOSTS = new Set(['globalThis', 'window', 'self']);
 const HTTP_NAMES = new Set(['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket']);
@@ -221,8 +224,12 @@ export default {
         if (BEARER_TEXT.test(node.value) || AUTHORIZATION_NAME.test(node.value)) {
           report(node, 'credentials');
         }
+        if (node.parent.type !== 'TSPropertySignature' && RETRY_PATH.test(node.value)) {
+          report(node, 'retry');
+        }
       },
       TemplateElement(node) {
+        if (RETRY_PATH.test(node.value.cooked ?? '')) report(node, 'retry');
         if (BEARER_TEXT.test(node.value.cooked ?? '')) report(node, 'credentials');
       },
       Property(node) {

@@ -3,6 +3,7 @@ import {
   msToNextSecond,
   refusalOf,
   refusalText,
+  refusalWords,
   refusedAt,
   spokenRefusal,
 } from '@features/download/core/retry';
@@ -204,5 +205,17 @@ describe('why a retry was refused, in words', () => {
     ['unknown', "Couldn't retry the download. Something went wrong. Try again."],
   ])('says for %s: %s', (refusal, words) => {
     expect(refusalText(refusal, 0)).toBe(words);
+  });
+});
+
+describe('the words of a refusal for a screen that does not count', () => {
+  it.each([
+    [
+      { kind: 'cooling-down', waitMs: 45_000 },
+      'This song was tried a moment ago. Retry in 45 seconds.',
+    ],
+    ['not-failed', 'This song is no longer marked as failed, so there is nothing to retry.'],
+  ] as const)('are those of the row at the moment of the refusal: %j', (refusal, words) => {
+    expect(refusalWords(refusal)).toBe(words);
   });
 });

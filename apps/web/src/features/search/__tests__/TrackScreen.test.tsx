@@ -251,10 +251,10 @@ describe('the song page', () => {
 
   it('says a download failed and retries it once for the owned track', async () => {
     const retried: string[] = [];
-    const retrying = deferred<undefined>();
+    const retrying = deferred<{ kind: 'started' }>();
     const ports = portsResolving(FAILED, {
-      library: {
-        retryDownload: (trackId) => {
+      downloads: {
+        retry: (trackId) => {
           retried.push(trackId);
           return retrying.promise;
         },

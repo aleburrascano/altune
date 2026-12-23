@@ -85,7 +85,6 @@ describe('discovery events from the search screen', () => {
               accept
                 ? Promise.resolve({ id: 't-1', status: 'pending' })
                 : Promise.reject(new Error('down')),
-            retryDownload: () => Promise.resolve(),
           },
         },
       ),
