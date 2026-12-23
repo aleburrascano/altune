@@ -139,7 +139,9 @@ enum WireBody {
         .init(extras: .init(), label: "Snippet", quality: "Low", title: "v2"),
     ]
 
-    static func unreleased(identity: String = "leak-1") -> Schema.UnreleasedItemDTO {
+    static func unreleased(
+        identity: String = "leak-1", title: String = "Leak"
+    ) -> Schema.UnreleasedItemDTO {
         Schema.UnreleasedItemDTO(
             audioLinks: [],
             bestVersionTitle: "Leak",
@@ -151,7 +153,7 @@ enum WireBody {
             quality: "Lossless",
             qualityRank: 0,
             releaseDate: "2027-01-01",
-            title: "Leak",
+            title: title,
             versions: versions
         )
     }

@@ -14,12 +14,30 @@ final class WireServer: @unchecked Sendable {
     private var refusal: Int?
     private var retryStatus = 202
     private var libraryTracks: [Schema.TrackDTO] = []
+    private var searchHits: [Schema.SearchResultDTO] = []
+    private var unreleasedSongs: [Schema.UnreleasedItemDTO] = []
 
     func fillFavorites() { lock.withLock { isFull = true } }
     func refuse(with status: Int?) { lock.withLock { refusal = status } }
     func answerRetries(with status: Int) { lock.withLock { retryStatus = status } }
     func stockLibrary(_ ids: [String]) {
         lock.withLock { libraryTracks = ids.map { WireBody.track(id: $0) } }
+    }
+
+    func stockSearch(_ hits: [(kind: Schema.ResultKindName, title: String)]) {
+        lock.withLock {
+            searchHits = hits.enumerated().map {
+                WireBody.hit(kind: $0.element.kind, title: $0.element.title, id: "h\($0.offset)")
+            }
+        }
+    }
+
+    func stockUnreleased(_ titles: [String]) {
+        lock.withLock {
+            unreleasedSongs = titles.enumerated().map {
+                WireBody.unreleased(identity: "leak-\($0.offset)", title: $0.element)
+            }
+        }
     }
 
     func reply(_ sent: StubTransport.Sent) -> StubTransport.Reply {
@@ -39,6 +57,10 @@ final class WireServer: @unchecked Sendable {
             return remove(sent.body)
         case ("GET", "/v1/tracks"):
             return .wire(200, libraryPage(sent.query))
+        case ("GET", "/v1/discovery/search"):
+            return .wire(200, searchPage(sent.query))
+        case ("GET", let path) where path.hasSuffix("/unreleased"):
+            return .wire(200, unreleased(matching: sent.query["q"] ?? ""))
         case ("POST", "/v1/tracks"):
             return .wire(201, WireBody.track(status: .pending, id: "saved-1"))
         case ("POST", let path) where path.hasSuffix("/retry"):
@@ -60,9 +82,26 @@ final class WireServer: @unchecked Sendable {
             limit: limit, offset: offset, total: libraryTracks.count)
     }
 
+    private func searchPage(_ query: [String: String]) -> Schema.DiscoverySearchResponse {
+        let kinds = (query["kinds"] ?? "").split(separator: ",").map(String.init)
+        let wanted = searchHits.filter { kinds.isEmpty || kinds.contains($0.kind.rawValue) }
+        let offset = min(Int(query["offset"] ?? "") ?? 0, wanted.count)
+        let limit = Int(query["limit"] ?? "") ?? 20
+        let end = min(offset + limit, wanted.count)
+        return WireBody.page(
+            Array(wanted[offset..<end]), hasMore: end < wanted.count, offset: offset)
+    }
+
+    private func unreleased(matching query: String) -> Schema.UnreleasedResponseDTO {
+        let needle = Self.normalized(query)
+        let kept = unreleasedSongs.filter {
+            needle.isEmpty || Self.normalized($0.title).contains(needle)
+        }
+        return WireBody.artistUnreleased(kept, pending: false)
+    }
+
     private static var emptyAnswers: [String: StubTransport.Reply] {
         [
-            "/v1/discovery/search": .wire(200, WireBody.page([])),
             "/v1/discovery/suggest": .wire(200, Schema.SuggestResponse(suggestions: [])),
             "/v1/discovery/search-history": .wire(200, WireBody.history([])),
             "/v1/discovery/unreleased/search": .wire(200, WireBody.unreleasedSearch([])),
@@ -83,7 +122,6 @@ final class WireServer: @unchecked Sendable {
                         topTracks: WireBody.content(items: []), albums: WireBody.content(items: []))
                 )
             ),
-            ("/unreleased", .wire(200, WireBody.artistUnreleased([], pending: false))),
             ("/tracks", .wire(200, WireBody.content(items: []))),
             ("/related", .wire(200, WireBody.content(items: []))),
         ]

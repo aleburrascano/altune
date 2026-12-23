@@ -141,10 +141,14 @@ public struct CannedSearchServer: SearchServer {
         let wanted =
             request.kinds.isEmpty
             ? everything : everything.filter { request.kinds.contains($0.kind) }
+        let start = min(request.offset, wanted.count)
+        let end = min(start + request.limit, wanted.count)
         return SearchPage(query: request.query.text) {
+            $0.offset = start
+            $0.hasMore = end < wanted.count
             $0.topResult = request.kinds.isEmpty ? ScreenFixtures.artist : nil
             $0.sections = request.kinds.isEmpty ? Self.sections : []
-            $0.results = wanted
+            $0.results = Array(wanted[start..<end])
         }
     }
 
@@ -210,18 +214,11 @@ struct CannedDetailServer: DetailServer {
         _ filter: LibraryFilter,
         _ page: LibraryPageRequest
     ) async throws(RequestFailure) -> LibraryTrackPage {
-        switch library {
-        case .short:
-            return LibraryTrackPage(
-                items: ScreenFixtures.shortLibrary, total: ScreenFixtures.shortLibrary.count)
-        case .nextPageFails where page.offset > 0:
-            throw .offline
-        case .paged, .nextPageFails:
-            let items = ScreenFixtures.pagedLibrary
-            let start = min(page.offset, items.count)
-            let end = min(start + page.limit, items.count)
-            return LibraryTrackPage(items: Array(items[start..<end]), total: items.count)
-        }
+        if library == .nextPageFails, page.offset > 0 { throw .offline }
+        let items = library == .short ? ScreenFixtures.shortLibrary : ScreenFixtures.pagedLibrary
+        let start = min(page.offset, items.count)
+        let end = min(start + page.limit, items.count)
+        return LibraryTrackPage(items: Array(items[start..<end]), total: items.count)
     }
 
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
