@@ -27,6 +27,7 @@ struct ScreenFixturesTests {
 
         #expect(results.view == .results)
         #expect(results.firstPage?.topResult?.title == ScreenFixtures.artistName)
+        #expect(results.plainResults == [])
         #expect(results.firstPage?.sections.map(\.kind) == [.album, .track, .artist])
         #expect(results.firstPage?.sections[1].seeAllFilter == .track)
         #expect(
