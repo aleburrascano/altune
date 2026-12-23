@@ -19,7 +19,7 @@ private enum TestWrites {
 }
 
 extension SearchServer {
-    package func record(query: String) async throws(RequestFailure) {
+    package func record(query: Query) async throws(RequestFailure) {
         try await TestWrites.run { writing throws(RequestFailure) in
             try await self.record(query: query, writing)
         }

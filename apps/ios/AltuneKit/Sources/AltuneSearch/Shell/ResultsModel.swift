@@ -40,7 +40,7 @@ public final class ResultsModel {
             report: ReadReport(
                 .refreshResultsUnreleased, about: nil, onRead: rows.rowsRead(unreleased:asked:)),
             fetch: Fetch { (_: [UnreleasedHit]?) async throws(RequestFailure) -> [UnreleasedHit] in
-                try await search.unreleased(matching: query.text)
+                try await search.unreleased(matching: query)
             })
     }
 

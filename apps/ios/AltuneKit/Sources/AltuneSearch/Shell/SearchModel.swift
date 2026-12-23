@@ -91,7 +91,7 @@ public final class SearchModel {
         guard let query = SearchQuery.query(raw) else { return }
         signals.typedSearch()
         commit(query)
-        await recent.record(query.text)
+        await recent.record(query)
         await resultsTask?.value
     }
 
@@ -163,7 +163,7 @@ public final class SearchModel {
     private func suggest(_ query: Query) async {
         signals.suggestRequested()
         let ticket = suggestionTickets.issue(for: query.text)
-        let found = (try? await search.suggest(query.text)) ?? []
+        let found = (try? await search.suggest(query)) ?? []
         suggestionTickets.end()
         guard suggestionTickets.shows(ticket, query: typed, isCancelled: Task.isCancelled) else {
             return

@@ -80,9 +80,9 @@ package actor FakeSearchServer: SearchServer {
         return try await searchReply(request).get()
     }
 
-    package func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
-        await log.record(.suggest(query))
-        return try await suggestReply(query).get()
+    package func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {
+        await log.record(.suggest(query.text))
+        return try await suggestReply(query.text).get()
     }
 
     package func history() async throws(RequestFailure) -> [HistoryEntry] {
@@ -90,9 +90,9 @@ package actor FakeSearchServer: SearchServer {
         return try await historyReply().get()
     }
 
-    package func record(query: String, _ writing: Writing) async throws(RequestFailure) {
-        await log.record(.record(query))
-        try await recordReply(query).get()
+    package func record(query: Query, _ writing: Writing) async throws(RequestFailure) {
+        await log.record(.record(query.text))
+        try await recordReply(query.text).get()
     }
 
     package func clearHistory(_ writing: Writing) async throws(RequestFailure) {
@@ -101,10 +101,10 @@ package actor FakeSearchServer: SearchServer {
     }
 
     package func unreleased(
-        matching query: String
+        matching query: Query
     ) async throws(RequestFailure) -> [UnreleasedHit] {
-        await log.record(.unreleased(query))
-        return try await unreleasedReply(query).get()
+        await log.record(.unreleased(query.text))
+        return try await unreleasedReply(query.text).get()
     }
 }
 

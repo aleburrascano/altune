@@ -17,11 +17,11 @@ package enum FavoriteAddOutcome: Equatable, Sendable {
 
 package protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
-    func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion]
+    func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion]
     func history() async throws(RequestFailure) -> [HistoryEntry]
-    func record(query: String, _ writing: Writing) async throws(RequestFailure)
+    func record(query: Query, _ writing: Writing) async throws(RequestFailure)
     func clearHistory(_ writing: Writing) async throws(RequestFailure)
-    func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit]
+    func unreleased(matching query: Query) async throws(RequestFailure) -> [UnreleasedHit]
 }
 
 package protocol DetailServer: Sendable {
