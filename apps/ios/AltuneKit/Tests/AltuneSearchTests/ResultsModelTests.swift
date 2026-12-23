@@ -35,7 +35,7 @@ struct ResultsModelTests {
         #expect(model.results?.view == .results)
     }
 
-    @Test("the first page asks for 20 results of every kind, without saving the search")
+    @Test("the first page asks for 20 results of every kind")
     func firstRequest() async {
         await rig.search.onSearch { _ in Fixture.page([]) }
 
@@ -65,6 +65,23 @@ struct ResultsModelTests {
         #expect(model?.view == .results)
         #expect(model?.plainResults == [Fixture.track("t1")])
         #expect(model?.showsLoadMore == false)
+    }
+
+    @Test("a page with sections or a top result lists none of its results as plain results")
+    func noPlainResultsBesideSectionsOrTop() async {
+        let sectioned = Fixture.page(
+            [Fixture.track("t1")], query: "daft",
+            sections: [HitSection(kind: .track, hasMore: false, items: [Fixture.track("t2")])])
+        let topped = Fixture.page([Fixture.track("t1")], query: "punk", top: Fixture.artist("r1"))
+        await rig.search.onSearch { $0.query == "daft" ? sectioned : topped }
+
+        let withSections = await results(for: "daft")
+        let withTop = await results(for: "punk")
+
+        #expect(withSections?.view == .results)
+        #expect(withSections?.plainResults == [])
+        #expect(withTop?.view == .results)
+        #expect(withTop?.plainResults == [])
     }
 
     @Test(

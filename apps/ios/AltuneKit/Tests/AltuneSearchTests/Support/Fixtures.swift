@@ -76,6 +76,7 @@ enum Fixture {
         hasMore: Bool = false,
         searchID: SearchID? = "search-1",
         partial: Bool = false,
+        top: Hit? = nil,
         sections: [HitSection]? = nil
     ) -> SearchPage {
         SearchPage(
@@ -84,6 +85,7 @@ enum Fixture {
             hasMore: hasMore,
             isPartial: partial,
             searchID: searchID,
+            topResult: top,
             sections: sections ?? [],
             results: results
         )
