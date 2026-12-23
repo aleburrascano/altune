@@ -92,7 +92,7 @@ describe('signing out while a change is being shown', () => {
     expectNothingLeft(harness);
   });
 
-  it('logs no answer that could not be taken in when the screen breaks as it leaves', async () => {
+  it('logs nothing when an answer makes the screen leave and break', async () => {
     const harness = connected();
     await harness.receive(acquisitionStartedFrameFactory.build());
     harness.script.reports.push(READY_REPORT);
