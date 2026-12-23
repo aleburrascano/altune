@@ -90,7 +90,7 @@ struct SearchSignalsTests {
     @Test("[discover.query.submit] a typed search that commits is told to the port once")
     func typedCommit() async throws {
         let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
@@ -104,7 +104,7 @@ struct SearchSignalsTests {
     @Test("[discover.query.submit] a submitted search is told to the port, a too short one is not")
     func submitSignals() async throws {
         let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         await model.submit("d")
         try #require(seen.typed == 0)
@@ -118,7 +118,7 @@ struct SearchSignalsTests {
     func firstPageShown() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query)
+            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query.text)
         }
 
         await model.submit("daft")
@@ -162,7 +162,7 @@ struct SearchSignalsTests {
     func suggestions() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSuggest { _ in [Suggestion(text: "daft punk", kind: .artist)] }
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
@@ -179,7 +179,7 @@ struct SearchSignalsTests {
     func noSuggestionsFound() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSuggest { _ in [] }
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
@@ -194,7 +194,7 @@ struct SearchSignalsTests {
     func searchLeft() async {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1")], query: request.query)
+            Fixture.page([Fixture.track("t1")], query: request.query.text)
         }
         await model.submit("daft")
         await model.submit("punk")

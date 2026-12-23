@@ -125,7 +125,7 @@ public struct CannedSearchServer: SearchServer {
             request.kinds.isEmpty
             ? everything : everything.filter { request.kinds.contains($0.kind) }
         return SearchPage(
-            query: request.query,
+            query: request.query.text,
             topResult: request.kinds.isEmpty ? ScreenFixtures.artist : nil,
             sections: request.kinds.isEmpty ? Self.sections : [],
             results: wanted)

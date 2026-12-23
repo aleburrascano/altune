@@ -1,6 +1,14 @@
 import AltuneStrings
 import Foundation
 
+package struct Query: Equatable, Hashable, Sendable {
+    package let text: String
+
+    fileprivate init(_ text: String) {
+        self.text = text
+    }
+}
+
 package enum SearchQuery {
     static let minimumLength = 2
     static let searchDebounceSeconds: TimeInterval = 0.3
@@ -36,6 +44,15 @@ package enum SearchQuery {
 
     package static func commits(typed: String, after committed: String) -> Bool {
         typed != committed && (typed.isEmpty || isSearchable(typed))
+    }
+
+    package static func query(_ raw: String) -> Query? {
+        let text = committable(raw)
+        return isSearchable(text) ? Query(text) : nil
+    }
+
+    package static func text(of query: Query?) -> String {
+        query?.text ?? ""
     }
 
     package static func committable(_ raw: String) -> String {

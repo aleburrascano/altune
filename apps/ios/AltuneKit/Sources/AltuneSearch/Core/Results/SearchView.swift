@@ -8,11 +8,7 @@ public enum SearchView: Equatable, Sendable {
     case empty
     case results
 
-    package init(query: String, pages: Load<[SearchPage]>) {
-        guard SearchQuery.isSearchable(query) else {
-            self = .idle
-            return
-        }
+    package init(pages: Load<[SearchPage]>) {
         switch pages {
         case .loading:
             self = .loading

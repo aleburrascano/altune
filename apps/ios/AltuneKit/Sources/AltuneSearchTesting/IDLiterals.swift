@@ -17,3 +17,12 @@ extension ReadMember: ExpressibleByIntegerLiteral {
         self.init(value)
     }
 }
+
+extension Query: ExpressibleByStringLiteral {
+    package init(stringLiteral value: String) {
+        guard let query = SearchQuery.query(value) else {
+            preconditionFailure("a test query must be searchable: \(value)")
+        }
+        self = query
+    }
+}

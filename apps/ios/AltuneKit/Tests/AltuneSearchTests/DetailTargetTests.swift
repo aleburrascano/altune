@@ -38,6 +38,9 @@ struct DetailTargetTests {
         let target = try #require(DetailTarget(hit: hit))
 
         let capped = (1...32).map { "w\($0)" }.joined(separator: " ")
-        #expect(target == DetailTarget(kind: .track, source: Fixture.source("1"), query: capped))
+        #expect(
+            target
+                == DetailTarget(
+                    kind: .track, source: Fixture.source("1"), query: SearchQuery.query(capped)))
     }
 }

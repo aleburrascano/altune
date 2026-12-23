@@ -32,7 +32,7 @@ struct DetailPageStateTests {
         await artistPage.load()
 
         await rig.search.onSearch { request in
-            Fixture.page([request.query.contains("Artist") ? artist : album])
+            Fixture.page([request.query.text.contains("Artist") ? artist : album])
         }
         await albumPage.retryLoad()
         await artistPage.retryLoad()

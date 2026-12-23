@@ -35,7 +35,6 @@ extension DetailTarget {
     }
 
     package var lookupRequest: SearchRequest? {
-        guard isResolvable else { return nil }
-        return SearchRequest(query: query, limit: Self.lookupLimit, kinds: [kind.hitKind])
+        query.map { SearchRequest(query: $0, limit: Self.lookupLimit, kinds: [kind.hitKind]) }
     }
 }

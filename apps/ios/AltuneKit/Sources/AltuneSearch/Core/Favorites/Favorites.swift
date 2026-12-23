@@ -98,10 +98,11 @@ public enum FavoriteOpening: Equatable, Sendable {
 
 extension FavoriteRef {
     public var opening: FavoriteOpening {
-        let query = SearchQuery.committable("\(title) \(subtitle ?? "")")
-        guard let kind = section?.detailKind, let source else { return .search(query) }
-        let target = DetailTarget(kind: kind, source: source, query: query)
-        return target.isResolvable ? .detail(target) : .search(query)
+        let text = SearchQuery.committable("\(title) \(subtitle ?? "")")
+        guard let kind = section?.detailKind, let source, let query = SearchQuery.query(text) else {
+            return .search(text)
+        }
+        return .detail(DetailTarget(kind: kind, source: source, query: query))
     }
 }
 

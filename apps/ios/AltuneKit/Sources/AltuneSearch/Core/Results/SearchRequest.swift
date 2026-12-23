@@ -1,12 +1,12 @@
 package struct SearchRequest: Equatable, Sendable {
-    package let query: String
+    package let query: Query
     package let offset: Int
     package let limit: Int
     let searchID: SearchID?
     package let kinds: [HitKind]
 
     package init(
-        query: String,
+        query: Query,
         offset: Int = 0,
         limit: Int,
         searchID: SearchID? = nil,

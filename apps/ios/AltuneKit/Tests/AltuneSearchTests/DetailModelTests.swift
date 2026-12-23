@@ -59,7 +59,7 @@ struct DetailModelTests {
 
     @Test("a page opened without enough to find it again says so and sends nothing")
     func unresolvable() async {
-        let blank = DetailTarget(kind: .track, source: Fixture.source("t1"), query: " ")
+        let blank = DetailTarget(kind: .track, source: Fixture.source("t1"), query: nil)
         let model = rig.feature.makeTrackDetail(blank)
 
         await model.load()

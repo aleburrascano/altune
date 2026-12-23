@@ -55,13 +55,12 @@ public final class TopMatchModel {
     }
 
     private func lookUp(_ name: String) async -> TopMatchOutcome {
-        let query = SearchQuery.committable(name)
-        guard SearchQuery.isSearchable(query) else { return .notSearchable(query) }
+        guard let query = SearchQuery.query(name) else { return .notSearchable(name) }
         do throws(RequestFailure) {
             let page = try await search.search(NextPage.topMatchRequest(query: query))
-            return TopMatchOutcome(page: page, name: query, isCancelled: Task.isCancelled)
+            return TopMatchOutcome(page: page, name: query.text, isCancelled: Task.isCancelled)
         } catch {
-            return TopMatchOutcome(failure: error, name: query)
+            return TopMatchOutcome(failure: error, name: query.text)
         }
     }
 }

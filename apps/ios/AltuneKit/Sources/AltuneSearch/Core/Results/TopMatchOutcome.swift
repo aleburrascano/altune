@@ -30,7 +30,7 @@ package enum TopMatchOutcome: Equatable, Sendable {
     }
 
     package static func notSearchable(_ name: String) -> TopMatchOutcome {
-        .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: name))
+        .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: SearchQuery.committable(name)))
     }
 
     package var match: DetailTarget? {

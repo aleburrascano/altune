@@ -10,14 +10,14 @@ struct SearchModelTests {
     let rig = Rig()
 
     private func answer(with hits: [Hit]) async {
-        await rig.search.onSearch { request in Fixture.page(hits, query: request.query) }
+        await rig.search.onSearch { request in Fixture.page(hits, query: request.query.text) }
     }
 
     private func searches() async -> [FakeSearchServer.Call] {
         await rig.search.log.calls.filter(\.isSearch)
     }
 
-    private func firstPage(_ query: String) -> FakeSearchServer.Call {
+    private func firstPage(_ query: Query) -> FakeSearchServer.Call {
         .search(SearchRequest(query: query, limit: 20))
     }
 
@@ -204,8 +204,8 @@ struct SearchModelTests {
         let model = rig.searchModel()
         let gate = Gate()
         await rig.search.onSearch { request in
-            if request.query == "first" { await gate.pass() }
-            return Fixture.page([Fixture.track(request.query)], query: request.query)
+            if request.query.text == "first" { await gate.pass() }
+            return Fixture.page([Fixture.track(request.query.text)], query: request.query.text)
         }
 
         let first = Task { await model.submit("first") }
@@ -398,14 +398,14 @@ struct SearchModelTests {
         let model = rig.feature(signals: seen.signals).makeSearchModel()
         let gate = Gate()
         let answer: SearchAnswer<SearchRequest, SearchPage> = { request in
-            if request.query == "first" {
+            if request.query.text == "first" {
                 await gate.pass()
                 guard !Task.isCancelled else { return .failure(.cancelled) }
             }
             return .success(
                 Fixture.page(
-                    [Fixture.track(request.query)], query: request.query,
-                    searchID: SearchID("\(request.query)-id")))
+                    [Fixture.track(request.query.text)], query: request.query.text,
+                    searchID: SearchID("\(request.query.text)-id")))
         }
         await rig.search.onSearch(answer)
 
@@ -424,8 +424,8 @@ struct SearchModelTests {
         let model = rig.searchModel()
         await rig.search.onSearch { request in
             Fixture.page(
-                [Fixture.track(request.query, owned: Fixture.owned(.pending))],
-                query: request.query)
+                [Fixture.track(request.query.text, owned: Fixture.owned(.pending))],
+                query: request.query.text)
         }
         await model.searchInstead(for: "first")
         let left = try #require(model.results)

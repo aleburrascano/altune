@@ -24,7 +24,7 @@ struct SearchResultAddedTests {
     func addOutsideSearchSignalsNothing() async {
         let outside = feature.makeTrackDetail(
             DetailTarget(
-                kind: .track, source: HitSource(provider: "d", externalID: "t1"), query: "q")
+                kind: .track, source: HitSource(provider: "d", externalID: "t1"), query: "q t1")
         ).rows
 
         await outside.save(Fixture.track("t1"))
@@ -37,7 +37,7 @@ struct SearchResultAddedTests {
     func refusedAddSignalsNothing() async {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1")], query: request.query)
+            Fixture.page([Fixture.track("t1")], query: request.query.text)
         }
         await model.submit("daft")
         await rig.library.fail(with: .offline)
@@ -54,7 +54,7 @@ struct SearchResultAddedTests {
         let issued = IssuedIDs()
         await rig.search.onSearch { request in
             Fixture.page(
-                [Fixture.track("t1"), Fixture.track("t2")], query: request.query,
+                [Fixture.track("t1"), Fixture.track("t2")], query: request.query.text,
                 searchID: issued.next())
         }
         await model.submit("daft")
@@ -76,7 +76,7 @@ struct SearchResultAddedTests {
         let issued = IssuedIDs()
         await rig.search.onSearch { request in
             Fixture.page(
-                [Fixture.track("t1"), Fixture.track("t2")], query: request.query,
+                [Fixture.track("t1"), Fixture.track("t2")], query: request.query.text,
                 searchID: issued.next())
         }
         await model.submit("daft")

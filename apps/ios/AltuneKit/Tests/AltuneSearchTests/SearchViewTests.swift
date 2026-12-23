@@ -9,12 +9,12 @@ struct SearchViewTests {
         let results = Fixture.page([Fixture.track("t1")])
         let none = Fixture.page([])
 
-        #expect(SearchView(query: "da", pages: .loading) == .loading)
+        #expect(SearchView(pages: .loading) == .loading)
         #expect(
-            SearchView(query: "da", pages: .failed(.offline))
+            SearchView(pages: .failed(.offline))
                 == .error("Couldn't search. You seem to be offline. Try again."))
-        #expect(SearchView(query: "da", pages: .loaded([none])) == .empty)
-        #expect(SearchView(query: "da", pages: .loaded([none, results])) == .results)
+        #expect(SearchView(pages: .loaded([none])) == .empty)
+        #expect(SearchView(pages: .loaded([none, results])) == .results)
     }
 
     @Test("a correction needs both the corrected and the original query")

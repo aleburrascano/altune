@@ -80,7 +80,7 @@ struct TopMatchTests {
         model.explore("Daft Punk")
         _ = await rig.search.log.calls
         await rig.search.onSearch { request in
-            Fixture.page([Fixture.track(request.query == "Air" ? "t3" : "t2")])
+            Fixture.page([Fixture.track(request.query.text == "Air" ? "t3" : "t2")])
         }
         await gate.open()
         try await eventually { !model.isSearching }
