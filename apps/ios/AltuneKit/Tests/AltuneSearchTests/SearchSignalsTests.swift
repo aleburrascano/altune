@@ -94,7 +94,7 @@ struct SearchSignalsTests {
 
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
-        #expect(seen.typed == 0)
+        try #require(seen.typed == 0)
         rig.clock.advance(by: 0.3)
         await model.settled()
 

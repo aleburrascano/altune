@@ -103,8 +103,6 @@ struct LibraryPagingTests {
         var page = LibraryTrackPage(items: Self.tracks(shown), total: total)
 
         let reread = LibraryPageRequest.rereading(page)
-        #expect(reread.offset == 0)
-        #expect(reread.limit == min(2000, max(100, shown)))
         var pagesRead = 0
         while let next = page.nextPage, pagesRead < Self.mostPagesToTheCap {
             pagesRead += 1
@@ -120,6 +118,8 @@ struct LibraryPagingTests {
 
         let shownCount = page.items.count
         let hasMore = page.hasMore
+        #expect(reread.offset == 0)
+        #expect(reread.limit == min(2000, max(100, shown)))
         #expect(shownCount == min(total, 2000))
         #expect(!hasMore)
     }

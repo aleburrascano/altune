@@ -27,7 +27,7 @@ struct ResultsModelTests {
 
         let submit = Task { await model.submit("daft") }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
-        #expect(model.results?.view == .loading)
+        try #require(model.results?.view == .loading)
         await gate.open()
         await submit.finished()
 
@@ -104,13 +104,13 @@ struct ResultsModelTests {
     }
 
     @Test("a first page with more behind it offers the next one, which continues the same search")
-    func loadsMore() async {
+    func loadsMore() async throws {
         let first = Fixture.page(
             [Fixture.track("t1"), Fixture.track("t2")], hasMore: true, searchID: "s-1")
         let second = Fixture.page([Fixture.track("t3")], offset: 2, hasMore: false, searchID: "s-1")
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         let model = await results()
-        #expect(model?.showsLoadMore == true)
+        try #require(model?.showsLoadMore == true)
 
         await model?.loadMore()
         model?.select(.track)
@@ -263,7 +263,7 @@ extension ResultsModelTests {
         await rig.search.onSearch { _ in Fixture.page([pending]) }
         let model = await results()
         try await rig.clock.waitForSleepers(1)
-        #expect(rig.clock.pendingDeadlines == [Rig.start.addingTimeInterval(5)])
+        try #require(rig.clock.pendingDeadlines == [Rig.start.addingTimeInterval(5)])
         await rig.search.onSearch { _ in Fixture.page([ready]) }
 
         rig.clock.advance(by: 5)
@@ -312,7 +312,7 @@ extension ResultsModelTests {
         try await rig.clock.waitForSleepers(1)
 
         model.disappear()
-        #expect(rig.clock.pendingDeadlines.isEmpty)
+        try #require(rig.clock.pendingDeadlines.isEmpty)
         await model.appear()
         try await rig.clock.waitForSleepers(1)
 

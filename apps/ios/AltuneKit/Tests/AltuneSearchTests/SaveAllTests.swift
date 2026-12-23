@@ -82,15 +82,15 @@ struct AlbumSaverTests {
         let tracks = (1...6).map { Fixture.track("t\($0)") }
         let owned = Fixture.track("t9", owned: Fixture.owned(.ready, id: "u9"))
         let model = try await page(tracks + [owned])
-        #expect(model.buttons.saveAllTitle == "Save 6")
+        try #require(model.buttons.saveAllTitle == "Save 6")
         let gate = Gate()
         await rig.library.hold(behind: gate)
 
         let saving = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(4)
-        #expect(model.saver.isSaving)
+        try #require(model.saver.isSaving)
         await ended { await model.saveAll() }
-        #expect(await added().count == 4)
+        try #require(await added().count == 4)
         await gate.open()
         await saving.finished()
 
@@ -105,7 +105,7 @@ struct AlbumSaverTests {
     @Test("the album's tracks are read again once saving ends")
     func refreshesAfterwards() async throws {
         let model = try await page([Fixture.track("t1")])
-        #expect(await albumCalls() == 1)
+        try #require(await albumCalls() == 1)
 
         await model.saveAll()
 
@@ -154,7 +154,7 @@ extension AlbumSaverTests {
 
         let saving = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(first)
-        #expect(await added().count == first)
+        try #require(await added().count == first)
         await gate.open()
         await saving.finished()
 

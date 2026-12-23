@@ -21,7 +21,7 @@ struct UnreleasedTypingTests: UnreleasedListSuite {
         await model.load()
 
         model.edit("  b ")
-        #expect(model.view.rows.count == 2)
+        try #require(model.view.rows.count == 2)
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 0.25)
         await model.settled()

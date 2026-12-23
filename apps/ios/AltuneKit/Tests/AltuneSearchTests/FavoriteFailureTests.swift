@@ -35,18 +35,17 @@ struct FavoriteFailureTests {
     func favouritesUnavailable() async {
         let rows = rig.rowActions()
         await rig.favorites.failList(with: .timedOut)
-
         let hit = Fixture.track("t1")
 
         await rows.toggleFavorite(hit)
 
-        #expect(
-            rows.row(for: hit, at: 0).error
-                == "Couldn't favourite Song t1. The server took too long to answer. Try again.")
         let changed = await rig.favorites.log.calls.contains {
             if case .list = $0 { return false }
             return true
         }
+        #expect(
+            rows.row(for: hit, at: 0).error
+                == "Couldn't favourite Song t1. The server took too long to answer. Try again.")
         #expect(!changed)
     }
 

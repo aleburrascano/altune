@@ -31,7 +31,7 @@ struct RecentClearFailureTests {
         await model.appear()
         await rig.search.onClear { .failure(.timedOut) }
         await model.recent.clear()
-        #expect(model.recent.clearFailure != nil)
+        try #require(model.recent.clearFailure != nil)
         let gate = Gate()
         await rig.search.onClear { await gate.pass() }
         await rig.search.onHistory { [] }
@@ -39,7 +39,7 @@ struct RecentClearFailureTests {
         let clearing = Task { await model.recent.clear() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .clearHistory })
 
-        #expect(model.recent.clearFailure == nil)
+        try #require(model.recent.clearFailure == nil)
 
         await gate.open()
         await clearing.finished()

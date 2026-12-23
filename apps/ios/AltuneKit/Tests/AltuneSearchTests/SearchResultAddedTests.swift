@@ -81,7 +81,7 @@ struct SearchResultAddedTests {
         }
         await model.submit("daft")
         await model.rows.save(Fixture.track("t1"))
-        #expect(seen.listed.map(\.searchID) == ["id-1", "id-2"])
+        try #require(seen.listed.map(\.searchID) == ["id-1", "id-2"])
         let hit = Fixture.track("t2")
         let target = DetailTarget(hit: hit, searchID: model.rows.originSearchID)
 

@@ -18,7 +18,7 @@ struct SearchTypingTests: SearchModelSuite {
         model.edit("daf")
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
-        #expect(model.results == nil)
+        try #require(model.results == nil)
         rig.clock.advance(by: 0.3)
         await model.settled()
 

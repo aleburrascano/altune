@@ -6,11 +6,11 @@ import Testing
 @Suite("Which reads may undo a write", .timeLimit(.minutes(1)))
 struct WriteOrderRuleTests {
     @Test("a read asked before a write lands does not answer for it")
-    func earlierReadDoesNotAnswer() async {
+    func earlierReadDoesNotAnswer() async throws {
         let moments = await Stamps.taken(2)
         var order = WriteOrder<String>()
         order.begin("a")
-        #expect(!order.answers(moments[0], for: "a"))
+        try #require(!order.answers(moments[0], for: "a"))
         order.land(["a"], at: moments[1], oldestOpenRead: moments[0])
         #expect(!order.answers(moments[0], for: "a"))
         #expect(order.answers(moments[0], for: "b"))

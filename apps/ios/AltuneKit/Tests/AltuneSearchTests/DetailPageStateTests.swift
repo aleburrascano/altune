@@ -57,8 +57,8 @@ struct DetailPageStateTests {
         let loading = Task { await model.load() }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
 
-        #expect(model.resolution.phase == .loading)
-        #expect(model.relatedView == .loading)
+        try #require(model.resolution.phase == .loading)
+        try #require(model.relatedView == .loading)
         await gate.open()
         await loading.finished()
         #expect(model.resolution.phase == .ready(wanted))
@@ -78,8 +78,8 @@ struct DetailPageStateTests {
         let loading = Task { await model.load() }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
 
-        #expect(model.resolution.phase == .loading)
-        #expect(model.tracksView == .loading)
+        try #require(model.resolution.phase == .loading)
+        try #require(model.tracksView == .loading)
         await gate.open()
         await loading.finished()
         #expect(model.tracksView == .empty)

@@ -119,7 +119,7 @@ struct FavoritesTests {
     }
 
     @Test("the model loads the groups and the total")
-    func modelLoads() async {
+    func modelLoads() async throws {
         await rig.favorites.holding([
             FavoriteEntry(
                 key: "k1",
@@ -129,7 +129,7 @@ struct FavoritesTests {
                 ref: FavoriteRef(kind: .artist, title: "Ada", subtitle: nil, imageURL: nil)),
         ])
         let model = rig.feature.makeFavoritesModel()
-        #expect(model.state == .loading)
+        try #require(model.state == .loading)
 
         await model.load()
 
@@ -138,12 +138,12 @@ struct FavoritesTests {
     }
 
     @Test("a failed load says so, and a retry loads")
-    func modelFailsThenRetries() async {
+    func modelFailsThenRetries() async throws {
         await rig.favorites.failList(with: .timedOut)
         let model = rig.feature.makeFavoritesModel()
 
         await model.load()
-        #expect(model.state == .failed(.timedOut))
+        try #require(model.state == .failed(.timedOut))
 
         await rig.favorites.failList(with: nil)
         await model.load()

@@ -30,7 +30,7 @@ struct RowActionsTests {
 
         let first = Task { await rows.save(hit) }
         try await rig.library.log.waitForCalls(1)
-        #expect(rows.isSaving(hit))
+        try #require(rows.isSaving(hit))
         await ended { await rows.save(hit) }
         await gate.open()
         await first.finished()
@@ -139,15 +139,15 @@ struct RowActionsTests {
         let rows = rig.rowActions()
         let hit = Fixture.track("t1")
         await rows.loadFavorites()
-        #expect(!rows.row(for: hit, at: 0).favorite.isOn)
+        try #require(!rows.row(for: hit, at: 0).favorite.isOn)
         let gate = Gate()
         await rig.favorites.holdChanges(behind: gate)
 
         let toggle = Task { await rows.toggleFavorite(hit) }
         try await rig.favorites.log.waitForCalls(2)
-        #expect(rows.row(for: hit, at: 0).favorite.isOn)
-        #expect(rows.row(for: hit, at: 0).favorite.isEnabled == false)
-        #expect(rows.row(for: hit, at: 0).favorite.isWorking)
+        try #require(rows.row(for: hit, at: 0).favorite.isOn)
+        try #require(rows.row(for: hit, at: 0).favorite.isEnabled == false)
+        try #require(rows.row(for: hit, at: 0).favorite.isWorking)
         await gate.open()
         await toggle.finished()
         #expect(!rows.row(for: hit, at: 0).favorite.isWorking)
@@ -223,7 +223,7 @@ struct RowActionsTests {
                     imageURL: nil))
         ])
         await rows.loadFavorites()
-        #expect(rows.row(for: hit, at: 0).favorite.isOn)
+        try #require(rows.row(for: hit, at: 0).favorite.isOn)
 
         await rows.toggleFavorite(hit)
 

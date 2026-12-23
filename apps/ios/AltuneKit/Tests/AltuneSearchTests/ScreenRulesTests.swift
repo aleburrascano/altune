@@ -119,7 +119,7 @@ struct ScreenRulesTests {
         let gate = Gate()
         await rig.library.hold(behind: gate)
         let hit = Fixture.track("t1")
-        #expect(rows.row(for: hit, at: 0).save?.state == .add)
+        try #require(rows.row(for: hit, at: 0).save?.state == .add)
 
         let save = Task { await rows.save(hit) }
         try await rig.library.log.waitForCalls(1)
@@ -138,8 +138,8 @@ struct ScreenRulesTests {
         let leak = UnreleasedHit(
             identityKey: "leak", title: "Leak", artistName: "Daft Punk",
             audioLinks: [Fixture.source("leak")])
-        #expect(rows.unreleasedRow(leak).card == .add)
-        #expect(rows.unreleasedRow(leak).saveTitle == Strings.Search.Unreleased.Save.action)
+        try #require(rows.unreleasedRow(leak).card == .add)
+        try #require(rows.unreleasedRow(leak).saveTitle == Strings.Search.Unreleased.Save.action)
 
         let save = Task { await rows.save(rows.unreleasedRow(leak).saveHit) }
         try await rig.library.log.waitForCalls(1)

@@ -190,8 +190,8 @@ struct WrongAlbumModelTests {
 
         let sending = Task { await model.wrongAlbum.report(hit) }
         try await rig.detail.log.waitForCalls(1, matching: { $0.isWrongAlbum })
-        #expect(model.wrongAlbum.isSending)
-        #expect(!model.wrongAlbum.canReport)
+        try #require(model.wrongAlbum.isSending)
+        try #require(!model.wrongAlbum.canReport)
         await ended { await model.wrongAlbum.report(hit) }
         await gate.open()
         await sending.finished()
@@ -213,9 +213,9 @@ struct WrongAlbumModelTests {
 
         await model.wrongAlbum.report(hit)
 
-        #expect(model.wrongAlbum.canReport)
-        #expect(model.wrongAlbum.actionText == "Wrong album?")
-        #expect(
+        try #require(model.wrongAlbum.canReport)
+        try #require(model.wrongAlbum.actionText == "Wrong album?")
+        try #require(
             model.wrongAlbum.failure == "Couldn't send that. You seem to be offline. Try again.")
 
         await rig.detail.set(wrongAlbum: .success(()))
