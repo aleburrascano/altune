@@ -41,7 +41,7 @@ export function useRowActions(searchId: string | null = null): RowActionsControl
   const favorites = useFavorites();
   const fromAddress = useOriginId();
   const origins = { searchId: searchId ?? fromAddress };
-  const saving = useSaveTrack(origins.searchId);
+  const saving = useSaveTrack(origins.searchId, 'catalogue');
   const playback = usePlayback();
   const openSheet = useOpenPlaylistSheet();
   return {

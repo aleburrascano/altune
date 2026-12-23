@@ -1,5 +1,6 @@
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
 import type { FavoriteEntry } from '@features/search/core/favorites';
+import type { Hit } from '@features/search/core/hit';
 import type { SavedTrack } from '@features/search/core/owned';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
@@ -68,6 +69,15 @@ function firstPage() {
     sections: [{ kind: 'track', hasMore: true, items: [TRACK] }],
     hasMore: true,
   });
+}
+
+function onePage(hit: Hit) {
+  return pageOf({ results: [hit], sections: [{ kind: 'track', hasMore: false, items: [hit] }] });
+}
+
+function loadsOnce<Reply>(reply: Reply): () => Promise<Reply> {
+  const replies = [Promise.resolve(reply)];
+  return () => replies.shift() ?? deferred<Reply>().promise;
 }
 
 function rowOf(title: string): HTMLElement {
@@ -322,6 +332,30 @@ describe('what a person can do with a result', () => {
     });
   });
 
+  it('offers Save for a song that is gone, though the unreleased songs are still loading', async () => {
+    const failed = hitOf({ ownedTrackId: 'track-9', ownedStatus: 'failed' });
+    const user = renderSearch(
+      portsWith(
+        {
+          search: scriptedSearch([onePage(failed), onePage(TRACK)]).search,
+          searchUnreleased: loadsOnce([]),
+        },
+        {
+          downloads: {
+            retry: () => Promise.resolve({ kind: 'refused', why: 'It is gone.' }),
+          },
+        },
+      ),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Retry saving First Light' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Save First Light to your library' }),
+    ).toBeEnabled();
+  });
+
   it('[discover.favorite.toggle] toggles a favourite at once and sends the change', async () => {
     const added: string[] = [];
     const stored: FavoriteEntry[] = [];
@@ -450,6 +484,31 @@ describe('the unreleased tracks', () => {
     await user.click(await screen.findByRole('button', { name: 'Unreleased' }));
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Lost Demo' })).toBeVisible();
+  });
+
+  it('offers Save for one that is gone, though the results are still loading', async () => {
+    const unsaved = unreleasedHitOf({
+      artistName: 'Ada Artist',
+      audioLinks: [{ provider: 'youtube', externalId: 'abc' }],
+    });
+    const failed: typeof unsaved = { ...unsaved, ownedTrackId: 'track-9', ownedStatus: 'failed' };
+    const lists = [[failed]];
+    const user = renderSearch(
+      portsWith(
+        {
+          search: loadsOnce(fullPage()),
+          searchUnreleased: () => Promise.resolve(lists.shift() ?? [unsaved]),
+        },
+        { downloads: { retry: () => Promise.resolve({ kind: 'refused', why: 'It is gone.' }) } },
+      ),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Retry saving Lost Demo' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Save Lost Demo to your library' }),
+    ).toBeEnabled();
   });
 
   it('only notes quietly that they are unavailable when their search fails', async () => {
