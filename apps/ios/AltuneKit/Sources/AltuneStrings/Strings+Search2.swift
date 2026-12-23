@@ -97,7 +97,6 @@ extension Strings.Search.Refresh {
 
 extension Strings.Search.Results {
     public enum Albums {}
-    public enum Announcement {}
     public enum Artists {}
     public enum Corrected {}
     public enum Loading {}
@@ -121,10 +120,6 @@ extension Strings.Search.Results.Albums {
 
 extension Strings.Search.Results.Albums.SeeAll {
     public static let label = "See all albums"
-}
-
-extension Strings.Search.Results.Announcement {
-    public static let failed = "Search failed"
 }
 
 extension Strings.Search.Results.Artists {

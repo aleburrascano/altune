@@ -96,6 +96,15 @@ struct ResultsModelTests {
         #expect(model?.view == .error("Couldn't search. The server had a problem. Try again."))
     }
 
+    @Test("a failed search is announced with the notice's words, so it says what to do next")
+    func failureAnnouncement() async {
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+
+        let model = await results()
+
+        #expect(model?.announcement == "Couldn't search. The server had a problem. Try again.")
+    }
+
     @Test("a failed search is tried again from the error")
     func retry() async {
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
@@ -251,11 +260,11 @@ extension ResultsModelTests {
     }
 
     @Test(
-        "a search announces nothing while idle or loading, that it failed, no matches, or its count",
+        "a search announces nothing while idle or loading, its error notice, no matches, or its count",
         arguments: [
             (SearchView.idle, 0, "" as String),
             (.loading, 0, ""),
-            (.error("Couldn't search."), 0, "Search failed"),
+            (.error("Couldn't search."), 0, "Couldn't search."),
             (.empty, 0, "No matches"),
             (.results, 0, "0 results"),
             (.results, 1, "1 result"),

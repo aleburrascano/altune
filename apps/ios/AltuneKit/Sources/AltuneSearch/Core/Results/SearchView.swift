@@ -25,8 +25,8 @@ extension SearchView {
         switch self {
         case .idle, .loading:
             return ""
-        case .error:
-            return Strings.Search.Results.Announcement.failed
+        case .error(let message):
+            return message
         case .empty:
             return Strings.Search.Results.None.status
         case .results:
