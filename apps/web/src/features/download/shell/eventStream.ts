@@ -1,8 +1,9 @@
 import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
 import { parseChunk } from '@features/download/core/frames';
 import type { StreamState } from '@features/download/core/stream';
-import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
+import { reconnectDelayMs } from '@features/download/core/stream';
 import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
+import { failureKindOf } from '@shared/failure';
 
 const SILENCE_LIMIT_MS = 60_000;
 
@@ -10,7 +11,6 @@ export interface EventStreamDeps {
   readonly opener: StreamOpener;
   readonly scheduler: Scheduler;
   readonly random: () => number;
-  readonly now: () => number;
   readonly log: DownloadLog;
   readonly onFrame: (frame: ServerFrame) => void;
   readonly onState: (state: StreamState) => void;
@@ -87,10 +87,10 @@ export function startEventStream(deps: EventStreamDeps): () => void {
       arm(SILENCE_LIMIT_MS, goneQuiet);
       const opening = await deps.opener.open({ lastEventId, signal });
       if (opening.kind === 'refused') {
-        minimumMs = retryAfterMs(opening.retryAfter, deps.now());
+        minimumMs = opening.waitMs;
         deps.log.warn(
-          `[download] the event stream was refused (status ${String(opening.status)})`,
-          opening,
+          `[download] the event stream was refused (${failureKindOf(opening.error)})`,
+          opening.error,
         );
       } else {
         await read(opening.chunks);

@@ -30,6 +30,7 @@ const CONFLICT = 409;
 const SERVER_ERROR = 500;
 const UNAVAILABLE = 503;
 const WAIT_MS = 1_000;
+const SEVEN_SECONDS_MS = 7_000;
 
 function clientOver(reply: ScriptedReply): ApiClient {
   return createApiClient(
@@ -42,7 +43,8 @@ function clientOver(reply: ScriptedReply): ApiClient {
   );
 }
 
-type Delivery = (parts: readonly string[], broken: Error | null) => StreamOpener;
+type Ending = 'ends' | 'breaks';
+type Delivery = (parts: readonly string[], ending: Ending) => StreamOpener;
 
 interface OpenerSubject {
   readonly name: string;
@@ -53,35 +55,39 @@ interface OpenerSubject {
   readonly isUnreachable: () => StreamOpener;
 }
 
-function fakeDelivery(parts: readonly string[], broken: Error | null): StreamOpener {
+function fakeDelivery(parts: readonly string[], ending: Ending): StreamOpener {
   const fake = fakeOpener({ kind: 'live' });
   return {
     open: async (request) => {
       const opening = await fake.opener.open(request);
       const [stream] = fake.streams;
       for (const part of parts) stream?.push(part);
-      if (broken === null) stream?.end();
-      else stream?.fail(broken);
+      if (ending === 'ends') stream?.end();
+      else stream?.fail(new NetworkFailure('unreachable', 'connection reset'));
       return opening;
     },
   };
 }
 
-function bodyOf(parts: readonly string[], broken: Error | null): Response {
+function bodyOf(parts: readonly string[], ending: Ending): Response {
   const unread = parts.map((part) => new TextEncoder().encode(part));
   const body = new ReadableStream<Uint8Array>({
     pull: (controller) => {
       const next = unread.shift();
       if (next !== undefined) controller.enqueue(next);
-      else if (broken === null) controller.close();
-      else controller.error(broken);
+      else if (ending === 'ends') controller.close();
+      else controller.error(new TypeError('connection reset'));
     },
   });
   return new Response(body, { status: OK });
 }
 
 function httpOpener(reply: ScriptedReply): StreamOpener {
-  return createHttpStreamOpener({ client: clientOver(reply) });
+  return createHttpStreamOpener({
+    client: clientOver(reply),
+    log: { warn: () => undefined },
+    now: () => 0,
+  });
 }
 
 const OPENERS: readonly OpenerSubject[] = [
@@ -90,13 +96,14 @@ const OPENERS: readonly OpenerSubject[] = [
     delivers: fakeDelivery,
     goesQuiet: () => fakeOpener({ kind: 'live' }).opener,
     neverAnswers: () => fakeOpener({ kind: 'hangs' }).opener,
-    refuses: () => fakeOpener({ kind: 'refused', status: UNAVAILABLE, retryAfter: '7' }).opener,
+    refuses: () =>
+      fakeOpener({ kind: 'refused', status: UNAVAILABLE, waitMs: SEVEN_SECONDS_MS }).opener,
     isUnreachable: () =>
       fakeOpener({ kind: 'throws', error: new NetworkFailure('unreachable', 'no network') }).opener,
   },
   {
     name: 'createHttpStreamOpener',
-    delivers: (parts, broken) => httpOpener(bodyOf(parts, broken)),
+    delivers: (parts, ending) => httpOpener(bodyOf(parts, ending)),
     goesQuiet: () => httpOpener(stalledBodyReply(OK)),
     neverAnswers: () => httpOpener(silentReply()),
     refuses: () =>
@@ -124,20 +131,20 @@ async function heardFrom(opener: StreamOpener, signal: AbortSignal): Promise<Hea
 
 describe.each(OPENERS)('a stream opener: $name', (subject) => {
   it('hands over the text in order and ends when the server does', async () => {
-    const opener = subject.delivers(['one ', 'two'], null);
+    const opener = subject.delivers(['one ', 'two'], 'ends');
 
     const heard = await heardFrom(opener, new AbortController().signal);
 
     expect(heard).toEqual({ text: 'one two', error: null });
   });
 
-  it('hands over what came before a break, then rejects', async () => {
-    const opener = subject.delivers(['one '], new TypeError('connection reset'));
+  it('hands over what came before a break, then rejects with a network failure', async () => {
+    const opener = subject.delivers(['one '], 'breaks');
 
     const heard = await heardFrom(opener, new AbortController().signal);
 
     expect(heard.text).toBe('one ');
-    expect(heard.error).toBeInstanceOf(TypeError);
+    expect(heard.error).toBeInstanceOf(NetworkFailure);
   });
 
   it.each([
@@ -152,12 +159,16 @@ describe.each(OPENERS)('a stream opener: $name', (subject) => {
     expect(isAbort((await heard).error)).toBe(true);
   });
 
-  it('answers a refusal with its status and Retry-After, and does not throw', async () => {
+  it('answers a refusal with its error and the wait in ms, and does not throw', async () => {
     const { signal } = new AbortController();
 
     const opening = await subject.refuses().open({ lastEventId: '', signal });
 
-    expect(opening).toEqual({ kind: 'refused', status: UNAVAILABLE, retryAfter: '7' });
+    expect(opening).toMatchObject({
+      kind: 'refused',
+      error: { status: UNAVAILABLE },
+      waitMs: SEVEN_SECONDS_MS,
+    });
   });
 
   it('rejects with a network failure when the server cannot be reached', async () => {

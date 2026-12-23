@@ -28,7 +28,6 @@ export interface DownloadsServiceDeps {
   readonly scheduler: Scheduler;
   readonly acquisition: AcquisitionPort;
   readonly random: () => number;
-  readonly now: () => number;
   readonly onLibraryChanged: () => void;
   readonly onLibraryFrame: (frame: ServerFrame) => boolean;
   readonly telemetry: Telemetry;
@@ -201,7 +200,6 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       opener: deps.opener,
       scheduler: deps.scheduler,
       random: deps.random,
-      now: deps.now,
       log: deps.log,
       onFrame: handle,
       onState: (state) => {

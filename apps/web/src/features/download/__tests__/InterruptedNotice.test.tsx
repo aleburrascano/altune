@@ -38,7 +38,6 @@ function setup(...steps: readonly OpenStep[]) {
     telemetry,
     log: { warn: () => undefined },
     random: () => 0,
-    now: () => 0,
     onLibraryChanged: () => undefined,
     onLibraryFrame: () => false,
   });

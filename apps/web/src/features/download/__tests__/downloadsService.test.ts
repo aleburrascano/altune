@@ -78,7 +78,6 @@ function connected(outcomes: readonly RetryAnswer[] = [], ...steps: readonly Ope
       },
     },
     random: () => 0,
-    now: () => 0,
     onLibraryFrame: (frame) => {
       refreshes.frames.push(frame.event);
       return refreshes.claim.has(frame.event);

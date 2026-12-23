@@ -50,7 +50,7 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-async function refusalOf(response: Response): Promise<ApiError> {
+export async function refusalOfReply(response: Response): Promise<ApiError> {
   const correlationId = correlationIdOfReply(response);
   try {
     const fields = fieldsOf(await readJson(response), 'problem');
@@ -65,7 +65,7 @@ async function refusalOf(response: Response): Promise<ApiError> {
 }
 
 async function replyOf(response: Response): Promise<unknown> {
-  if (!response.ok) throw await refusalOf(response);
+  if (!response.ok) throw await refusalOfReply(response);
   if (response.status === HTTP_NO_CONTENT || response.status === HTTP_ACCEPTED) return null;
   return readJson(response);
 }

@@ -29,13 +29,12 @@ export function createAppDownloads({
   });
   const log = { warn };
   return createDownloadsService({
-    opener: createHttpStreamOpener({ client }),
+    opener: createHttpStreamOpener({ client, log, now: wallNow }),
     scheduler: createBrowserScheduler(),
     acquisition: createHttpAcquisitionPort({ client, log }),
     telemetry,
     log,
     random: () => Math.random(),
-    now: wallNow,
     onLibraryFrame: (frame) => playlistEvents.handle(frame),
     onLibraryChanged: () => {
       void queries.invalidateQueries();

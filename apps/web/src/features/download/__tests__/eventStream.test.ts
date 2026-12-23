@@ -18,7 +18,6 @@ const FIRST_DELAY_MS = 1_000;
 const SECOND_DELAY_MS = 2_000;
 const THIRD_DELAY_MS = 4_000;
 const SILENCE_MS = 60_000;
-const RETRY_AFTER_S = 10;
 const RETRY_AFTER_MS = 10_000;
 const HTTP_UNAVAILABLE = 503;
 
@@ -42,7 +41,6 @@ function start(...steps: readonly OpenStep[]): Harness {
     scheduler: clock.scheduler,
     log: { warn: () => undefined },
     random: () => 0,
-    now: () => 0,
     onFrame: (frame) => {
       if (onFrameFails.fail) throw new Error('handler broke');
       frames.push(frame);
@@ -135,9 +133,9 @@ describe('startEventStream', () => {
     expect(harness.wire.requests).toHaveLength(THREE);
   });
 
-  it('waits at least as long as Retry-After when the server refuses', async () => {
+  it('waits at least as long as a refusal asks for', async () => {
     const harness = start(
-      { kind: 'refused', status: HTTP_UNAVAILABLE, retryAfter: String(RETRY_AFTER_S) },
+      { kind: 'refused', status: HTTP_UNAVAILABLE, waitMs: RETRY_AFTER_MS },
       { kind: 'live' },
     );
     await flushPromises();

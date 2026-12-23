@@ -64,7 +64,6 @@ function renderDock(ports: ServerPorts, part: Part) {
     telemetry: recorded.telemetry,
     log: { warn: () => undefined },
     random: () => 0,
-    now: () => 0,
     onLibraryChanged: () => undefined,
     onLibraryFrame: () => false,
   });
@@ -121,7 +120,11 @@ function overHttp(replies: readonly ScriptedReply[]) {
     },
   );
   const ports = {
-    opener: createHttpStreamOpener({ client }),
+    opener: createHttpStreamOpener({
+      client,
+      log: { warn: () => undefined },
+      now: () => 0,
+    }),
     acquisition: createHttpAcquisitionPort({ client, log: { warn: () => undefined } }),
   };
   return { ports, requests: wire.requests };

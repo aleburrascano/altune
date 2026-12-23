@@ -7,6 +7,7 @@ import type {
   StreamOpener,
   StreamRequest,
 } from '@features/download/ports/downloadPorts';
+import { ApiError } from '@shared/failure';
 
 export interface WireFrame {
   readonly id?: string;
@@ -128,7 +129,7 @@ export function liveStream(signal: AbortSignal): LiveStream {
 
 export type OpenStep =
   | { readonly kind: 'live' }
-  | { readonly kind: 'refused'; readonly status: number; readonly retryAfter: string | null }
+  | { readonly kind: 'refused'; readonly status: number; readonly waitMs: number }
   | { readonly kind: 'throws'; readonly error: Error }
   | { readonly kind: 'hangs' };
 
@@ -160,8 +161,8 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
         if (step.kind === 'refused') {
           return Promise.resolve({
             kind: 'refused',
-            status: step.status,
-            retryAfter: step.retryAfter,
+            error: new ApiError(step.status, 'refused', undefined),
+            waitMs: step.waitMs,
           });
         }
         const stream = liveStream(request.signal);

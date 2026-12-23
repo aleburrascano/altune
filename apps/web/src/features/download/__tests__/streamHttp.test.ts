@@ -1,7 +1,7 @@
 import { createHttpStreamOpener } from '@features/download';
 import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import { createApiClient } from '@shared/apiClient';
-import { isAbort, NetworkFailure } from '@shared/failure';
+import { ContractError, isAbort, NetworkFailure } from '@shared/failure';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ const OK = 200;
 const UTF8_LEAD_BYTE = 195;
 const UNAUTHORIZED = 401;
 const TOO_MANY = 429;
+const SEVEN_SECONDS_MS = 7_000;
 
 function openerOver(replies: readonly ScriptedReply[], token: string | null = 'access-1') {
   const wire = scriptedFetch(replies);
@@ -23,8 +24,13 @@ function openerOver(replies: readonly ScriptedReply[], token: string | null = 'a
       newCorrelationId: () => 'minted-1',
     },
   );
-  const opener: StreamOpener = createHttpStreamOpener({ client });
-  return { wire, opener };
+  const logged: string[] = [];
+  const opener: StreamOpener = createHttpStreamOpener({
+    client,
+    log: { warn: (message) => logged.push(message) },
+    now: () => 0,
+  });
+  return { wire, opener, logged };
 }
 
 function bodyOf(parts: readonly Uint8Array[]): Response {
@@ -86,28 +92,56 @@ describe('createHttpStreamOpener', () => {
 
     const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
 
-    expect(opening).toEqual({ kind: 'refused', status: UNAUTHORIZED, retryAfter: null });
+    expect(opening).toMatchObject({
+      kind: 'refused',
+      error: { status: UNAUTHORIZED },
+      waitMs: 0,
+    });
     expect(wire.requests).toEqual([]);
   });
 
-  it('reports the status and Retry-After when the server refuses', async () => {
-    const refusal = new Response('slow down', {
+  it('reports the code, the correlation id and the wait in ms when the server refuses', async () => {
+    const problem = JSON.stringify({ detail: 'slow down', code: 'eventstream.too_many_streams' });
+    const refusal = new Response(problem, {
       status: TOO_MANY,
-      headers: { 'Retry-After': '7' },
+      headers: { 'Retry-After': '7', 'X-Correlation-ID': 'corr-9' },
     });
     const { opener } = openerOver([refusal]);
 
     const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
 
-    expect(opening).toEqual({ kind: 'refused', status: TOO_MANY, retryAfter: '7' });
+    expect(opening).toMatchObject({
+      kind: 'refused',
+      error: { status: TOO_MANY, code: 'eventstream.too_many_streams', correlationId: 'corr-9' },
+      waitMs: SEVEN_SECONDS_MS,
+    });
   });
 
-  it('is refused when an answer has no body', async () => {
+  it('rejects an answer with no body as a broken reply, not as a refusal', async () => {
     const { opener } = openerOver([new Response(null, { status: OK })]);
 
-    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+    const opening = opener.open({ lastEventId: '', signal: new AbortController().signal });
 
-    expect(opening.kind).toBe('refused');
+    await expect(opening).rejects.toBeInstanceOf(ContractError);
+  });
+
+  it('leaves the one log line about a stream that breaks to the reader', async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        controller.error(new TypeError('connection reset'));
+      },
+    });
+    const { opener, logged } = openerOver([new Response(broken, { status: OK })]);
+
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+    const reading = opening.kind === 'open' ? collected(opening.chunks) : Promise.resolve('');
+
+    await expect(reading).rejects.toMatchObject({
+      name: 'NetworkFailure',
+      failure: 'unreachable',
+      message: 'connection reset',
+    });
+    expect(logged).toEqual([]);
   });
 
   it('is refused on a plain error page', async () => {
@@ -115,7 +149,7 @@ describe('createHttpStreamOpener', () => {
 
     const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
 
-    expect(opening).toMatchObject({ kind: 'refused', status: TOO_MANY });
+    expect(opening).toMatchObject({ kind: 'refused', error: { status: TOO_MANY } });
   });
 
   it('rejects with a network failure when the network is down so the caller can back off', async () => {

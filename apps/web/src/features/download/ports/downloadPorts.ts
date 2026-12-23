@@ -1,6 +1,7 @@
 import type { RetryOutcome } from '@features/download/core/retry';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import type { ApiError } from '@shared/failure';
 
 export interface StreamRequest {
   readonly lastEventId: string;
@@ -9,7 +10,7 @@ export interface StreamRequest {
 
 export type StreamOpening =
   | { readonly kind: 'open'; readonly chunks: AsyncIterable<string> }
-  | { readonly kind: 'refused'; readonly status: number; readonly retryAfter: string | null };
+  | { readonly kind: 'refused'; readonly error: ApiError; readonly waitMs: number };
 
 export interface StreamOpener {
   open(request: StreamRequest): Promise<StreamOpening>;
