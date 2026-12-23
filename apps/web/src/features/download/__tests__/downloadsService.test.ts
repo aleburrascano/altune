@@ -1012,6 +1012,16 @@ describe('DownloadsService telemetry', () => {
     );
   });
 
+  it('reports the reason of the live failure when the status call fails', async () => {
+    const { receive, script, recorded } = connected();
+    recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
+    script.reports.push(new Error('status down'));
+
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+
+    expect(finishesOf(recorded)).toMatchObject([{ payload: { failure_reason: 'no_source' } }]);
+  });
+
   it('waits for the server when the status says the track is still pending', async () => {
     const { receive, script, recorded } = connected();
     recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));

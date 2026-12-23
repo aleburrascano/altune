@@ -38,7 +38,7 @@ export function isEnd(event: LifecycleEvent): event is EndEvent {
 export function announcedEnd(event: EndEvent): EndReport {
   return event.type === 'completed'
     ? { status: 'ready', facts: null }
-    : { status: 'failed', reason: 'unknown', facts: null };
+    : { status: 'failed', reason: event.reason, facts: null };
 }
 
 export function endOf(report: TrackStatusReport, announced: EndEvent): EndReport | null {
