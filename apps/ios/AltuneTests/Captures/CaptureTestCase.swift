@@ -91,7 +91,12 @@ enum CaptureFixtures {
         .appEnvironment(services)
         return Shot(
             view, settling: settling,
-            ready: { discover.recent.entries.value != nil && ready() })
+            ready: {
+                switch discover.recent.list {
+                case .start, .entries: return ready()
+                case .loading, .failed: return false
+                }
+            })
     }
 
     static func isPlaying(_ services: AppServices) -> Bool {

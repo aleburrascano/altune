@@ -160,8 +160,8 @@ struct SearchModelTests {
         #expect(await searched() == ["daft punk"])
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(
-            model.recent.entries
-                == .loaded([HistoryEntry(query: "daft punk")]))
+            model.recent.list
+                == .entries([HistoryEntry(query: "daft punk")]))
         #expect(model.results?.view == .results)
     }
 
@@ -238,7 +238,7 @@ struct SearchModelTests {
 
         await model.appear()
 
-        #expect(model.recent.entries == .loaded(entries))
+        #expect(model.recent.list == .entries(entries))
     }
 
     @Test("no recent searches yet is an empty list, not an error")
@@ -247,7 +247,7 @@ struct SearchModelTests {
 
         await model.appear()
 
-        #expect(model.recent.entries == .loaded([]))
+        #expect(model.recent.list == .start)
     }
 
     @Test("recent searches that cannot be loaded say so and load again on request")
@@ -255,13 +255,15 @@ struct SearchModelTests {
         let model = rig.searchModel()
         await rig.search.onHistory { .failure(.refused(.server)) }
         await model.appear()
-        #expect(model.recent.entries == .failed(.refused(.server)))
+        #expect(
+            model.recent.list
+                == .failed("Couldn't load recent searches. The server had a problem. Try again."))
 
         await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
         await model.recent.reload()
 
         #expect(
-            model.recent.entries == .loaded([HistoryEntry(query: "daft punk")]))
+            model.recent.list == .entries([HistoryEntry(query: "daft punk")]))
     }
 
     @Test("clearing the history empties the list at once and asks the server")
@@ -274,7 +276,7 @@ struct SearchModelTests {
         await model.recent.clear()
 
         #expect(await rig.search.log.calls.contains(.clearHistory))
-        #expect(model.recent.entries == .loaded([]))
+        #expect(model.recent.list == .start)
         #expect(model.recent.clearFailure == nil)
     }
 
@@ -288,7 +290,7 @@ struct SearchModelTests {
 
         await model.recent.clear()
 
-        #expect(model.recent.entries == .loaded([entry]))
+        #expect(model.recent.list == .entries([entry]))
         #expect(
             model.recent.clearFailure
                 == "Couldn't clear history. The server took too long to answer. Try again.")

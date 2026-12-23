@@ -18,7 +18,7 @@ struct RecentClearFailureTests {
 
         await model.recent.clear()
 
-        #expect(model.recent.entries == .loaded([entry]))
+        #expect(model.recent.list == .entries([entry]))
         #expect(
             model.recent.clearFailure
                 == "Couldn't clear history. The server took too long to answer. Try again.")
@@ -45,6 +45,6 @@ struct RecentClearFailureTests {
         await clearing.finished()
 
         #expect(model.recent.clearFailure == nil)
-        #expect(model.recent.entries == .loaded([]))
+        #expect(model.recent.list == .start)
     }
 }

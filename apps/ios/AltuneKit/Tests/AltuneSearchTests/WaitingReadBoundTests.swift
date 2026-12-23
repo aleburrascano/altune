@@ -34,7 +34,7 @@ struct WaitingReadBoundTests {
         for reload in reloads { await ended(reload) }
 
         #expect(await rig.search.log.count(matching: { $0 == .history }) == 3)
-        #expect(model.recent.entries == .loaded([entry]))
+        #expect(model.recent.list == .entries([entry]))
     }
 
     @Test("a reload cancelled while it waits leaves no read behind")
@@ -58,7 +58,7 @@ struct WaitingReadBoundTests {
         await ended(reading)
 
         #expect(await rig.search.log.count(matching: { $0 == .history }) == 2)
-        #expect(model.recent.entries == .loaded([entry]))
+        #expect(model.recent.list == .entries([entry]))
     }
 
     @Test("the newest of two waiting reloads cancelled still lets the earlier one read")
@@ -86,7 +86,7 @@ struct WaitingReadBoundTests {
         await ended(earlier)
 
         #expect(await rig.search.log.count(matching: { $0 == .history }) == 3)
-        #expect(model.recent.entries == .loaded([new]))
+        #expect(model.recent.list == .entries([new]))
     }
 
     @Test("a reload cancelled while it reads hands the read to the reload that joined it")
@@ -120,7 +120,7 @@ struct WaitingReadBoundTests {
         await ended(reading)
 
         #expect(await rig.search.log.count(matching: { $0 == .history }) == 4)
-        #expect(model.recent.entries == .loaded([new]))
+        #expect(model.recent.list == .entries([new]))
     }
 
     @Test("two saves on different pages while a pull is held each read their own page")

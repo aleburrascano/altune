@@ -5,7 +5,7 @@ import Observation
 @MainActor
 @Observable
 public final class RecentSearchesModel {
-    public private(set) var entries: Load<[HistoryEntry]> = .loading
+    private var entries: Load<[HistoryEntry]> = .loading
 
     public var list: RecentList {
         RecentList(entries)

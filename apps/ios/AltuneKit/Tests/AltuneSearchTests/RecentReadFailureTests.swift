@@ -25,7 +25,9 @@ struct RecentReadFailureTests {
 
         await model.appear()
 
-        #expect(model.recent.entries == .failed(.offline))
+        #expect(
+            model.recent.list
+                == .failed("Couldn't load recent searches. You seem to be offline. Try again."))
         #expect(!seen.reports.contains(.readHistory))
         #expect(model.recent.refreshFailure == nil)
     }
@@ -40,7 +42,7 @@ struct RecentReadFailureTests {
 
         await model.refresh()
 
-        #expect(model.recent.entries == .loaded([entry]))
+        #expect(model.recent.list == .entries([entry]))
         #expect(seen.reports.filter { $0 == .readHistory }.count == 1)
         #expect(model.recent.refreshFailure != nil)
     }
@@ -55,7 +57,7 @@ struct RecentReadFailureTests {
 
         await model.refresh()
 
-        #expect(model.recent.entries == .loaded([entry]))
+        #expect(model.recent.list == .entries([entry]))
         #expect(!seen.reports.contains(.readHistory))
         #expect(model.recent.refreshFailure == nil)
     }

@@ -52,11 +52,11 @@ struct CancelledWaitTests {
         let reading = Task { await model.refresh() }
         try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
         let reloading = Task { await model.recent.reload() }
-        try await eventually { model.recent.entries == .loading }
+        try await eventually { model.recent.list == .loading("Loading recent searches…") }
         reloading.cancel()
         await ended(reloading)
 
-        #expect(model.recent.entries == .loaded([entry]))
+        #expect(model.recent.list == .entries([entry]))
         await gate.open()
         await ended(reading)
     }

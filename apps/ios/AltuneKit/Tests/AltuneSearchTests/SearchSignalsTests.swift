@@ -272,7 +272,7 @@ struct SearchSignalsTests {
         await model.recent.clear()
 
         #expect(model.recent.clearFailure != nil)
-        #expect(model.recent.entries == .loaded([HistoryEntry(query: "daft punk")]))
+        #expect(model.recent.list == .entries([HistoryEntry(query: "daft punk")]))
         #expect(!seen.history.contains { $0.hasSuffix("/true") })
     }
 

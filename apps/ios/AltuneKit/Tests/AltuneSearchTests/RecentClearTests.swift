@@ -22,11 +22,11 @@ struct RecentClearTests {
         let clearing = Task { await model.recent.clear() }
         try await rig.search.log.waitForCalls(1, matching: { $0 == .clearHistory })
 
-        #expect(model.recent.entries == .loaded([]))
+        #expect(model.recent.list == .start)
 
         await gate.open()
         await clearing.finished()
 
-        #expect(model.recent.entries == .loaded([after]))
+        #expect(model.recent.list == .entries([after]))
     }
 }

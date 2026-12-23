@@ -168,7 +168,7 @@ struct ListReadOrderTests {
         await reading.finished()
         await clearing.finished()
 
-        #expect(model.recent.entries == .loaded([]))
+        #expect(model.recent.list == .start)
     }
 
     @Test("an unreleased list left before its new text was read reads it on return")
