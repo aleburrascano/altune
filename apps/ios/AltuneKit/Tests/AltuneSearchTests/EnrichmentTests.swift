@@ -61,6 +61,16 @@ struct EnrichmentCoreTests {
                 == EnrichmentLookup(kind: .album, title: "RAM", subtitle: "Daft Punk", mbid: "mb-1")
         )
     }
+
+    @Test("a lookup is read again only when it is not the one already read")
+    func needsRead() throws {
+        let lookup = try #require(EnrichmentLookup(hit: Fixture.track("t1")))
+        let other = try #require(EnrichmentLookup(hit: Fixture.track("t2")))
+
+        #expect(lookup.needsRead(after: nil))
+        #expect(lookup.needsRead(after: other))
+        #expect(!lookup.needsRead(after: lookup))
+    }
 }
 
 @MainActor
@@ -114,27 +124,28 @@ struct EnrichmentModelTests {
         #expect(model.relatedView == .items(related))
     }
 
-    @Test("an album page asks as an album, and an artist page does not ask")
-    func albumAndArtist() async throws {
+    @Test("an album page asks as an album")
+    func album() async throws {
         let album = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([album]) }
-        let albumModel = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
 
-        await albumModel.load()
+        await model.load()
 
-        let calls = await rig.detail.log.calls
-        #expect(
-            calls.contains(
-                .releaseYear(
-                    EnrichmentLookup(
-                        kind: .album, title: "Album a1", subtitle: "Daft Punk", mbid: nil))))
+        let lookup = EnrichmentLookup(
+            kind: .album, title: "Album a1", subtitle: "Daft Punk", mbid: nil)
+        #expect(await rig.detail.log.calls.contains(.releaseYear(lookup)))
+    }
 
+    @Test("an artist page does not ask")
+    func artist() async throws {
         let artist = Fixture.artist("r1")
         await rig.search.onSearch { _ in Fixture.page([artist]) }
-        let artistModel = rig.feature.makeArtistDetail(try #require(DetailTarget(hit: artist)))
-        await artistModel.load()
-        let asked = await rig.detail.log.calls.filter(\.isEnrichment)
-        #expect(asked.count == 2)
+        let model = rig.feature.makeArtistDetail(try #require(DetailTarget(hit: artist)))
+
+        await model.load()
+
+        #expect(await rig.detail.log.calls.filter(\.isEnrichment).isEmpty)
     }
 }
 
@@ -189,13 +200,10 @@ struct WrongAlbumModelTests {
         #expect(model.wrongAlbum.actionText == "Thanks, noted")
         #expect(!model.wrongAlbum.canReport)
         #expect(model.wrongAlbum.failure == nil)
-        let sent = await reports()
-        #expect(sent.count == 1)
-        #expect(sent.first?.eventID == Rig.eventID)
-        #expect(sent.first?.occurredAt == Rig.start)
-        #expect(sent.first?.provider == Fixture.provider)
-        #expect(sent.first?.externalID == "t1")
-        #expect(sent.first?.kind == .track)
+        #expect(
+            await reports() == [
+                WrongAlbumReport(eventID: Rig.eventID, occurredAt: Rig.start, hit: hit)
+            ])
     }
 
     @Test("a report that fails says why, can be sent again, and keeps its id")
@@ -216,7 +224,8 @@ struct WrongAlbumModelTests {
         #expect(!model.wrongAlbum.canReport)
         #expect(model.wrongAlbum.actionText == "Thanks, noted")
         #expect(model.wrongAlbum.failure == nil)
-        #expect(await reports().map(\.eventID) == [Rig.eventID, Rig.eventID])
+        let report = WrongAlbumReport(eventID: Rig.eventID, occurredAt: Rig.start, hit: hit)
+        #expect(await reports() == [report, report])
     }
 
     @Test("a report the person left shows no error")

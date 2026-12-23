@@ -350,7 +350,7 @@ package actor FakeFavoritesServer: FavoritesServer {
 
 package actor FakeLibraryServer: LibraryServer {
     package enum Call: Equatable, Sendable {
-        case add(NewTrack)
+        case add(AddedTrack)
         case retry(TrackID)
     }
 
@@ -373,7 +373,7 @@ package actor FakeLibraryServer: LibraryServer {
         _ track: NewTrack, _ writing: Writing
     ) async throws(RequestFailure) -> SavedTrack {
         await concurrency.enter()
-        await log.record(.add(track))
+        await log.record(.add(AddedTrack(track)))
         await gate?.pass()
         await concurrency.leave()
         if let failure { throw failure }

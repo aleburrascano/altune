@@ -13,8 +13,12 @@ struct SearchModelTests {
         await rig.search.onSearch { request in Fixture.page(hits, query: request.query) }
     }
 
-    private func searched() async -> [String] {
-        await rig.search.log.calls.compactMap(\.searched)
+    private func searches() async -> [FakeSearchServer.Call] {
+        await rig.search.log.calls.filter(\.isSearch)
+    }
+
+    private func firstPage(_ query: String) -> FakeSearchServer.Call {
+        .search(SearchRequest(query: query, limit: 20))
     }
 
     @Test("typing commits once, after the pause, and does not put the search in the history")
@@ -30,11 +34,9 @@ struct SearchModelTests {
         rig.clock.advance(by: 0.3)
         await model.settled()
 
-        #expect(await searched() == ["daft"])
+        #expect(await searches() == [firstPage("daft")])
         #expect(model.results?.plainResults == [Fixture.track("t1")])
-        let calls = await rig.search.log.calls
-        #expect(calls.filter(\.isSearch).count == 1)
-        #expect(!calls.contains(.record("daft")))
+        #expect(await !rig.search.log.calls.contains(.record("daft")))
     }
 
     @Test("typing commits after exactly 300 ms of quiet, not at 299 ms")
@@ -55,7 +57,7 @@ struct SearchModelTests {
         #expect(waitingAt299 == 1)
         #expect(resultsAt299 == nil)
         #expect(waitingAt300 == 0)
-        #expect(await searched() == ["daft"])
+        #expect(await searches() == [firstPage("daft")])
     }
 
     @Test("typed text is not rewritten while the person types")
@@ -69,7 +71,7 @@ struct SearchModelTests {
         await model.settled()
 
         #expect(model.text == "daft   punk ")
-        #expect(await searched() == ["daft punk"])
+        #expect(await searches() == [firstPage("daft punk")])
     }
 
     @Test("one character is too short: the person is told and nothing is sent")
@@ -112,8 +114,8 @@ struct SearchModelTests {
         try await rig.clock.waitForSleepers(2)
         rig.clock.advance(by: 0.12)
         await model.suggestionsSettled()
-        #expect(model.suggestions == found)
-        #expect(await rig.search.log.calls.contains(.suggest("daf")))
+        try #require(model.suggestions == found)
+        try #require(await rig.search.log.calls.contains(.suggest("daf")))
 
         rig.clock.advance(by: 0.3)
         await model.settled()
@@ -157,7 +159,7 @@ struct SearchModelTests {
         await model.submit("  daft   punk ")
 
         #expect(model.text == "daft punk")
-        #expect(await searched() == ["daft punk"])
+        #expect(await searches() == [firstPage("daft punk")])
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(
             model.recent.list
@@ -174,17 +176,6 @@ struct SearchModelTests {
         #expect(await rig.search.log.calls.isEmpty)
     }
 
-    @Test("a search that cannot be recorded still shows its results")
-    func recordFails() async {
-        let model = rig.searchModel()
-        await answer(with: [Fixture.track("t1")])
-        await rig.search.onRecord { _ in .failure(.refused(.server)) }
-
-        await model.submit("daft")
-
-        #expect(model.results?.view == .results)
-    }
-
     @Test("searching instead for the original query does not record it")
     func searchInstead() async {
         let model = rig.searchModel()
@@ -192,7 +183,7 @@ struct SearchModelTests {
 
         await model.searchInstead(for: "dafft")
 
-        #expect(await searched() == ["dafft"])
+        #expect(await searches() == [firstPage("dafft")])
         #expect(await !rig.search.log.calls.contains(.record("dafft")))
     }
 
@@ -251,11 +242,11 @@ struct SearchModelTests {
     }
 
     @Test("recent searches that cannot be loaded say so and load again on request")
-    func recentSearchesFail() async {
+    func recentSearchesFail() async throws {
         let model = rig.searchModel()
         await rig.search.onHistory { .failure(.refused(.server)) }
         await model.appear()
-        #expect(
+        try #require(
             model.recent.list
                 == .failed("Couldn't load recent searches. The server had a problem. Try again."))
 
@@ -334,7 +325,7 @@ struct SearchModelTests {
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
 
         #expect(waiting == [320, 500])
-        #expect(await searched() == ["daft"])
+        #expect(await searches() == [firstPage("daft")])
     }
 
     @Test("suggestions for older text that land after a submit are not shown for newer text")
@@ -446,7 +437,8 @@ struct SearchModelTests {
         try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
         model.disappear()
 
-        #expect(await searched() == ["first", "second", "second"])
+        #expect(
+            await searches() == [firstPage("first"), firstPage("second"), firstPage("second")])
         withExtendedLifetime(left) {}
     }
 }

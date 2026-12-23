@@ -128,11 +128,10 @@ extension TopMatchTests {
         model.explore("  Daft   Punk ")
         try await eventually { model.missing != nil }
 
-        let queries = await rig.search.log.calls.compactMap { call -> String? in
-            if case .search(let request) = call { return request.query }
-            return nil
-        }
-        #expect(queries == ["Daft Punk"])
+        #expect(
+            await rig.search.log.calls.filter(\.isSearch) == [
+                .search(SearchRequest(query: "Daft Punk", limit: 1, kinds: [.artist, .track]))
+            ])
     }
 
     @Test("a name too short to search finds nothing and sends nothing")

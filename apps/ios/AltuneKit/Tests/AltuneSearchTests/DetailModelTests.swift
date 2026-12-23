@@ -174,7 +174,7 @@ struct DetailModelTests {
 
         await model.rows.save(hit)
 
-        #expect(await rig.library.log.calls.map(\.sent) == [SentTrack(fixtureSong: "t1")])
+        #expect(await rig.library.log.calls == [.add(.fixtureSong("t1"))])
         #expect(model.resolution.phase == .ready(saved))
         model.stopPolling()
     }

@@ -66,11 +66,8 @@ struct AlbumSaverTests {
         return model
     }
 
-    private func added() async -> [NewTrack] {
-        await rig.library.log.calls.compactMap {
-            if case .add(let track) = $0 { return track }
-            return nil
-        }
+    private func added() async -> [AddedTrack] {
+        await rig.library.log.calls.compactMap(\.added)
     }
 
     private func albumCalls() async -> Int {
@@ -99,8 +96,8 @@ struct AlbumSaverTests {
 
         #expect(await added().count == 6)
         #expect(await rig.library.concurrency.highest == 4)
-        let sent = await rig.library.log.calls.compactMap(\.sent).sorted { $0.title < $1.title }
-        #expect(sent == (1...6).map { SentTrack(fixtureSong: "t\($0)") })
+        let sent = await added().sorted { $0.title < $1.title }
+        #expect(sent == (1...6).map { AddedTrack.fixtureSong("t\($0)") })
         #expect(model.saver.message == "Saved 6 to your library.")
         #expect(!model.saver.isSaving)
     }
@@ -200,9 +197,7 @@ extension AlbumSaverTests {
         await all.finished()
 
         #expect(
-            await rig.library.log.calls.compactMap(\.sent) == [
-                SentTrack(fixtureSong: "t1"), SentTrack(fixtureSong: "t2"),
-            ])
+            await rig.library.log.calls == [.add(.fixtureSong("t1")), .add(.fixtureSong("t2"))])
     }
 
     @Test("save all counts as failed every asked track that was not added, and keeps album order")

@@ -9,13 +9,10 @@ import Testing
 struct SaveRefreshTests {
     let rig = Rig()
 
-    private var offsets: [Int] {
-        get async {
-            await rig.search.log.calls.compactMap { call -> Int? in
-                if case .search(let request) = call { return request.offset }
-                return nil
-            }
-        }
+    private let firstPage = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
+
+    private var searches: [FakeSearchServer.Call] {
+        get async { await rig.search.log.calls.filter(\.isSearch) }
     }
 
     @Test("a save asks again only for the results page that holds the saved hit")
@@ -31,7 +28,9 @@ struct SaveRefreshTests {
         await model.rows.save(Fixture.track("t2"))
         model.disappear()
 
-        #expect(await offsets == [0, 1, 1])
+        let secondPage = FakeSearchServer.Call.search(
+            SearchRequest(query: "daft", offset: 1, limit: 20, searchID: "search-1"))
+        #expect(await searches == [firstPage, secondPage, secondPage])
     }
 
     @Test("a save that ends while a look again runs is shown once that look ends")
@@ -56,7 +55,7 @@ struct SaveRefreshTests {
         await saving.finished()
         model.disappear()
 
-        #expect(await offsets == [0, 0, 0])
+        #expect(await searches == [firstPage, firstPage, firstPage])
         #expect(results.plainResults == [saved])
     }
 

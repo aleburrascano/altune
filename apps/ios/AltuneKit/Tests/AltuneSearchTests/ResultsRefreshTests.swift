@@ -27,9 +27,9 @@ struct ResultsRefreshTests {
         let firstEnd = try await pollEndsOrPausesAgain(model)
         let looked = await rig.search.log.calls.filter(\.isSearch).count
 
-        #expect(firstEnd == .ended)
-        #expect(looked == 37)
-        #expect(rig.clock.pendingDeadlines.isEmpty)
+        try #require(firstEnd == .ended)
+        try #require(looked == 37)
+        try #require(rig.clock.pendingDeadlines.isEmpty)
         await ended { await screen.refresh() }
         try await rig.clock.waitForSleepers(1)
         #expect(rig.clock.pendingDeadlines.count == 1)
@@ -63,11 +63,13 @@ struct ResultsRefreshTests {
         model.select(.track)
 
         #expect(model.filteredHits.map(\.title) == ["Song t1", "Song t2"])
-        let offsets = await rig.search.log.calls.compactMap { call -> Int? in
-            if case .search(let request) = call { return request.offset }
-            return nil
-        }
-        #expect(offsets == [0, 1, 0, 1])
+        let firstAsked = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
+        let nextAsked = FakeSearchServer.Call.search(
+            SearchRequest(query: "daft", offset: 1, limit: 20, searchID: "s-1"))
+        #expect(
+            await rig.search.log.calls.filter(\.isSearch) == [
+                firstAsked, nextAsked, firstAsked, nextAsked,
+            ])
     }
 
     @Test("a page loaded while a look again is running is kept when the look ends")
@@ -110,11 +112,11 @@ struct ResultsRefreshTests {
         try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
         screen.disappear()
 
-        let offsets = await rig.search.log.calls.compactMap { call -> Int? in
-            if case .search(let request) = call { return request.offset }
-            return nil
-        }
-        #expect(offsets == [0, 1, 1])
+        let firstAsked = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
+        let nextAsked = FakeSearchServer.Call.search(
+            SearchRequest(query: "daft", offset: 1, limit: 20, searchID: "s-1"))
+        #expect(
+            await rig.search.log.calls.filter(\.isSearch) == [firstAsked, nextAsked, nextAsked])
     }
 
     @Test("a second look again while one is running sends nothing")
