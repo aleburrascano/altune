@@ -86,12 +86,12 @@ describe('the wait the server asks for: the cases shared with the Swift app', ()
 describe('the state of the connection', () => {
   it.each<[string, readonly ConnectionEvent[], Connection]>([
     ['is live at the first bytes', ['heard'], { phase: 'live' }],
-    ['counts each failure in a row', ['broke', 'due', 'broke'], { phase: 'waiting', failures: 2 }],
-    ['opens again with that count', ['broke', 'due'], { phase: 'opening', failures: 1 }],
+    ['counts each failure in a row', ['broke', 'due', 'broke'], { phase: 'waiting', errors: 2 }],
+    ['opens again with that count', ['broke', 'due'], { phase: 'opening', errors: 1 }],
     [
       'counts afresh once it was live',
       ['broke', 'due', 'heard', 'broke'],
-      { phase: 'waiting', failures: 1 },
+      { phase: 'waiting', errors: 1 },
     ],
     ['stays stopped whatever comes', ['stopped', 'heard', 'broke', 'due'], { phase: 'stopped' }],
   ])('%s', (_what, events, expected) => {

@@ -3,8 +3,8 @@ import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frame
 import { frameName } from '@features/download/core/signals';
 import type { Connection } from '@features/download/core/stream';
 import {
+  errorsOf,
   FIRST_CONNECTION,
-  failuresOf,
   nextConnection,
   reconnectDelayMs,
 } from '@features/download/core/stream';
@@ -59,7 +59,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   }
 
   function goneQuiet(): void {
-    const name = `attempt ${String(failuresOf(connection) + 1)}`;
+    const name = `attempt ${String(errorsOf(connection) + 1)}`;
     log.warn(`[download] the event stream went quiet; reconnecting (${name})`);
     leave?.();
   }
@@ -67,21 +67,21 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   function heard(): void {
     arm(SILENCE_LIMIT_MS, goneQuiet);
     if (connection.phase === 'live') return;
-    const wasBroken = failuresOf(connection) > 0;
+    const wasBroken = errorsOf(connection) > 0;
     connection = nextConnection(connection, 'heard');
     deps.onLive();
     if (wasBroken && lastEventId === '') deps.onEventsLost();
   }
 
-  async function read(chunks: AsyncIterable<string>, signal: AbortSignal): Promise<void> {
+  async function deliverFrames(chunks: AsyncIterable<string>, signal: AbortSignal): Promise<void> {
     let held = NOTHING_HELD;
     for await (const chunk of chunks) {
       if (signal.aborted) return;
       heard();
-      const read = readChunk(held, chunk);
-      held = read.held;
-      lastEventId = latestId(read.blocks, lastEventId);
-      for (const block of read.blocks) {
+      const parsed = readChunk(held, chunk);
+      held = parsed.held;
+      lastEventId = latestId(parsed.blocks, lastEventId);
+      for (const block of parsed.blocks) {
         if (!isDelivered(deps, block)) deps.onEventsLost();
       }
     }
@@ -91,7 +91,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     try {
       const opening = await opener.open({ lastEventId, signal });
       if (opening.kind === 'open') {
-        await read(opening.chunks, signal);
+        await deliverFrames(opening.chunks, signal);
         return 0;
       }
       const { error, waitMs } = opening;
@@ -104,7 +104,7 @@ export function startEventStream(deps: EventStreamDeps): () => void {
   }
 
   function reconnectAfter(minimumMs: number): void {
-    const delay = reconnectDelayMs(failuresOf(connection), minimumMs, deps.random());
+    const delay = reconnectDelayMs(errorsOf(connection), minimumMs, deps.random());
     connection = nextConnection(connection, 'broke');
     deps.onDown();
     arm(delay, () => {

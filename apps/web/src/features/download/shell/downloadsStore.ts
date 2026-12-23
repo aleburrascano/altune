@@ -4,7 +4,7 @@ import type {
   Row,
   TimerCommand,
 } from '@features/download/core/lifecycle';
-import { EMPTY_LIFECYCLE, nextLifecycle, rowOf, waitMs } from '@features/download/core/lifecycle';
+import { EMPTY_LIFECYCLE, holdMs, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
 import type { DownloadsState, ShownDownload } from '@features/download/core/shownDownloads';
 import { shownDownloads, shownState } from '@features/download/core/shownDownloads';
 import type { Scheduler } from '@features/download/ports/downloadPorts';
@@ -40,7 +40,7 @@ export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
   function start(trackId: string, row: Row | undefined): void {
     stop(trackId);
     if (row?.phase !== 'completed' && row?.phase !== 'done' && row?.phase !== 'failed') return;
-    const cancel = scheduler.after(waitMs(row.phase), () => {
+    const cancel = scheduler.after(holdMs(row.phase), () => {
       send({ type: 'waitOver', trackId });
     });
     timers.set(trackId, cancel);

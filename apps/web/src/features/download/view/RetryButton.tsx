@@ -9,32 +9,32 @@ import { ActionButton, usePerformAction } from '@shared/actions';
 import { beginRetryTapped, holdStarted, useTelemetry } from '@shared/telemetry';
 
 interface RetryButtonProps {
-  entry: ShownDownload;
+  item: ShownDownload;
   refusal: RetryRefusal | null;
   spoken: boolean;
   focusHome: () => void;
 }
 
-export function RetryButton({ entry, refusal, spoken, focusHome }: RetryButtonProps) {
+export function RetryButton({ item, refusal, spoken, focusHome }: RetryButtonProps) {
   const controls = useFocusHome<HTMLDivElement>(focusHome);
   const service = useDownloadsService();
   const perform = usePerformAction();
   const telemetry = useTelemetry();
-  const retrying = entry.phase === 'retrying';
+  const retrying = item.phase === 'retrying';
   return (
     <div ref={controls} className="hit-controls">
       <ActionButton
         action="acquisition.track.retry"
         className="link"
-        aria-label={trackWords(entry.title).retry}
+        aria-label={trackWords(item.title).retry}
         aria-disabled={retrying}
         onGuardedAct={() => {
           if (retrying) return;
           perform(
             'acquisition.track.retry',
-            holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), entry.trackId),
+            holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), item.trackId),
           );
-          void service.retry(entry.trackId);
+          void service.retry(item.trackId);
         }}
       >
         {retrying ? strings.download.retry.pending.status : strings.download.retry.action}

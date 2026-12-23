@@ -1,6 +1,6 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { InFlightPhase } from '@features/download/core/phase';
-import { phaseRank } from '@features/download/core/phase';
+import { isSettled, phaseRank } from '@features/download/core/phase';
 import type { RetryRefusal } from '@features/download/core/retry';
 
 export interface TrackNames {
@@ -96,7 +96,7 @@ const FAILED_HOLD_MS = 4_000;
 const FINISHED_LIMIT = 256;
 const NO_NAME: TrackNames = { title: null, artist: null };
 
-export function waitMs(phase: 'completed' | 'done' | 'failed'): number {
+export function holdMs(phase: 'completed' | 'done' | 'failed'): number {
   switch (phase) {
     case 'completed':
       return FINISHING_DWELL_MS;
@@ -132,17 +132,13 @@ export function isUnended(row: Row): boolean {
   return isRunningRow(row) || row.phase === 'retrying';
 }
 
-function isSettled(row: Row): boolean {
-  return row.phase === 'done' || row.phase === 'failed' || row.phase === 'retrying';
-}
-
 function rankOf(row: Row): number {
   return phaseRank(row.phase === 'completed' ? 'finishing' : row.phase);
 }
 
 function isBehind(row: Row | undefined, next: InFlightPhase): boolean {
   if (row === undefined || row.phase === 'retrying') return false;
-  return isSettled(row) || phaseRank(next) < rankOf(row);
+  return isSettled(row.phase) || phaseRank(next) < rankOf(row);
 }
 
 function hasAudio(track: Track | undefined): boolean {
@@ -253,7 +249,7 @@ function waitOver(state: LifecycleState, trackId: string): LifecycleStep | null 
     case 'completed':
       return step(withRow(state, trackId, { ...row, phase: 'done' }), { kind: 'start', trackId });
     case 'failed':
-      return rowsOf(state).some(([, other]) => !isSettled(other))
+      return rowsOf(state).some(([, other]) => !isSettled(other.phase))
         ? step(state, { kind: 'start', trackId })
         : left(state, trackId);
     case 'done':

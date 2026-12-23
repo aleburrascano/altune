@@ -57,6 +57,6 @@ export function isRunning(phase: Phase): boolean {
   return IN_FLIGHT_PHASES.some((running) => running === phase);
 }
 
-export function isSettled(phase: Phase): boolean {
-  return phase === 'done' || isFailed(phase);
+export function isSettled(phase: Phase | 'completed'): boolean {
+  return phase === 'done' || phase === 'failed' || phase === 'retrying';
 }

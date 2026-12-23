@@ -1,13 +1,13 @@
 export type Connection =
-  | { readonly phase: 'opening' | 'waiting'; readonly failures: number }
+  | { readonly phase: 'opening' | 'waiting'; readonly errors: number }
   | { readonly phase: 'live' | 'stopped' };
 
 export type ConnectionEvent = 'heard' | 'broke' | 'due' | 'stopped';
 
-export const FIRST_CONNECTION: Connection = { phase: 'opening', failures: 0 };
+export const FIRST_CONNECTION: Connection = { phase: 'opening', errors: 0 };
 
-export function failuresOf(connection: Connection): number {
-  return 'failures' in connection ? connection.failures : 0;
+export function errorsOf(connection: Connection): number {
+  return 'errors' in connection ? connection.errors : 0;
 }
 
 export function nextConnection(connection: Connection, event: ConnectionEvent): Connection {
@@ -16,9 +16,9 @@ export function nextConnection(connection: Connection, event: ConnectionEvent): 
     case 'heard':
       return { phase: 'live' };
     case 'broke':
-      return { phase: 'waiting', failures: failuresOf(connection) + 1 };
+      return { phase: 'waiting', errors: errorsOf(connection) + 1 };
     case 'due':
-      return { phase: 'opening', failures: failuresOf(connection) };
+      return { phase: 'opening', errors: errorsOf(connection) };
     case 'stopped':
       return { phase: 'stopped' };
   }

@@ -9,7 +9,7 @@ import type {
   TimerCommand,
   TrackNames,
 } from '@features/download/core/lifecycle';
-import { nextLifecycle, rowOf, waitMs } from '@features/download/core/lifecycle';
+import { holdMs, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
 import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { shownPhase } from '@features/download/core/shownDownloads';
 import { fieldsOf, listOf, numberOf, textOf, textOrNull } from '@shared/apiClient';
@@ -206,7 +206,7 @@ function caseCommandsOf(
   if (phase !== 'completed' && phase !== 'done' && phase !== 'failed')
     throw new Error(`a timer was started for a row that is ${phase ?? 'gone'}`);
   const timer = phase === 'completed' ? 'dwell' : 'hold';
-  const start = { kind: 'start', trackId, timer, ms: waitMs(phase) };
+  const start = { kind: 'start', trackId, timer, ms: holdMs(phase) };
   return event.type === 'timer' ? [start] : [clear, start];
 }
 

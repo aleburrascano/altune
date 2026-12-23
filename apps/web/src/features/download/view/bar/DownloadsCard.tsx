@@ -15,41 +15,39 @@ import { useCallback, useId } from 'react';
 
 const SMALL_ICON_PX = 16;
 
-function titleAndArtist(entry: ShownDownload): string {
-  const { title } = trackWords(entry.title);
-  return entry.artist === null ? title : `${title} · ${entry.artist}`;
+function titleAndArtist(item: ShownDownload): string {
+  const { title } = trackWords(item.title);
+  return item.artist === null ? title : `${title} · ${item.artist}`;
 }
 
 interface CardRowProps {
-  entry: ShownDownload;
+  item: ShownDownload;
   focusHome: () => void;
 }
 
-function CardRowFoot({ entry, focusHome }: CardRowProps) {
+function CardRowFoot({ item, focusHome }: CardRowProps) {
   const { isOpen } = useDock();
-  const { error } = entry;
-  if (error === null) return <Steps phase={entry.phase} />;
+  const { error } = item;
+  if (error === null) return <Steps phase={item.phase} />;
   if (error.kind === 'replace') return <p className="dl-reason">{errorText(error)}</p>;
-  return (
-    <RetryButton entry={entry} refusal={error.refusal} spoken={!isOpen} focusHome={focusHome} />
-  );
+  return <RetryButton item={item} refusal={error.refusal} spoken={!isOpen} focusHome={focusHome} />;
 }
 
-function CardRow({ entry, focusHome }: CardRowProps) {
+function CardRow({ item, focusHome }: CardRowProps) {
   return (
     <li className="dl">
       <div className="dl-row">
-        <span>{titleAndArtist(entry)}</span>
-        {entry.error !== null ? (
+        <span>{titleAndArtist(item)}</span>
+        {item.error !== null ? (
           <span className="bad">
             <Icon name="errorCircle" size={SMALL_ICON_PX} />
-            {phaseLabel(entry.phase)}
+            {phaseLabel(item.phase)}
           </span>
         ) : (
-          <span>{phaseLabel(entry.phase)}</span>
+          <span>{phaseLabel(item.phase)}</span>
         )}
       </div>
-      <CardRowFoot entry={entry} focusHome={focusHome} />
+      <CardRowFoot item={item} focusHome={focusHome} />
     </li>
   );
 }
@@ -76,8 +74,8 @@ function Card({ heading }: CardProps) {
       </header>
       <InterruptedNotice />
       <ul>
-        {cardRows(items).map((entry) => (
-          <CardRow key={entry.trackId} entry={entry} focusHome={focusCard} />
+        {cardRows(items).map((item) => (
+          <CardRow key={item.trackId} item={item} focusHome={focusCard} />
         ))}
       </ul>
     </section>

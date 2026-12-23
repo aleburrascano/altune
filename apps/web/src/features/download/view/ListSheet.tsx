@@ -37,28 +37,28 @@ interface ListSheetProps {
 }
 
 interface DownloadRowProps {
-  entry: ShownDownload;
+  item: ShownDownload;
   focusHome: () => void;
 }
 
-function DownloadRow({ entry, focusHome }: DownloadRowProps) {
-  const look = PHASE_LOOK[entry.phase];
-  const { error } = entry;
+function DownloadRow({ item, focusHome }: DownloadRowProps) {
+  const look = PHASE_LOOK[item.phase];
+  const { error } = item;
   return (
     <li className="dl-item">
       <Thumb url={null} round="square" />
       <div className="dl-words">
-        <span className="name ellipsis">{trackWords(entry.title).title}</span>
-        <span className="sub ellipsis">{entry.artist ?? ''}</span>
+        <span className="name ellipsis">{trackWords(item.title).title}</span>
+        <span className="sub ellipsis">{item.artist ?? ''}</span>
       </div>
       <span className={`pill ${look.tone}`}>
         <Icon name={look.icon} size={PILL_ICON_PX} />
-        {phaseLabel(entry.phase)}
+        {phaseLabel(item.phase)}
       </span>
-      <Steps phase={entry.phase} />
+      <Steps phase={item.phase} />
       {error !== null && <p className="dl-reason">{errorText(error)}</p>}
       {error?.kind === 'download' && (
-        <RetryButton entry={entry} refusal={error.refusal} spoken focusHome={focusHome} />
+        <RetryButton item={item} refusal={error.refusal} spoken focusHome={focusHome} />
       )}
     </li>
   );
@@ -76,8 +76,8 @@ export function ListSheet({ onClose }: ListSheetProps) {
       <Dialog title={strings.download.list.title} onClose={onClose}>
         <InterruptedNotice />
         <ul className="dl-list">
-          {items.map((entry) => (
-            <DownloadRow key={entry.trackId} entry={entry} focusHome={focusDialog} />
+          {items.map((item) => (
+            <DownloadRow key={item.trackId} item={item} focusHome={focusDialog} />
           ))}
         </ul>
         <div className="dialog-actions">
