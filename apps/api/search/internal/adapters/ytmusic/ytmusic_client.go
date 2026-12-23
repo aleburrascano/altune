@@ -14,7 +14,15 @@ import (
 	"strings"
 )
 
-var errYTMUnexpectedShape = errors.New("ytmusic: response is not a JSON object")
+var (
+	errYTMUnexpectedShape = errors.New("ytmusic: response is not a JSON object")
+	errYTMNoSearchResults = errors.New("ytmusic: the page holds no search results")
+)
+
+var ytmSearchSections = ytmPath{
+	"contents", "tabbedSearchResultsRenderer", "tabs", 0, "tabRenderer",
+	"content", "sectionListRenderer", "contents",
+}
 
 const (
 	ytmResponseBodyCap = 16 << 20
@@ -81,10 +89,11 @@ type ytmArtistItem struct {
 }
 
 type ytmResult struct {
-	Tracks  []*ytmTrack
-	Videos  []*ytmVideo
-	Albums  []*ytmAlbum
-	Artists []*ytmArtistItem
+	Searched bool
+	Tracks   []*ytmTrack
+	Videos   []*ytmVideo
+	Albums   []*ytmAlbum
+	Artists  []*ytmArtistItem
 }
 
 func ytmSearch(ctx context.Context, client *http.Client, query string, filter ytmFilter) (*ytmResult, error) {
@@ -159,11 +168,9 @@ func ytmList(v any) []any {
 }
 
 func parseYTMSearch(page any) *ytmResult {
-	res := &ytmResult{}
-	sections := ytmList(ytmGet(page, ytmPath{
-		"contents", "tabbedSearchResultsRenderer", "tabs", 0, "tabRenderer",
-		"content", "sectionListRenderer", "contents",
-	}))
+	found := ytmGet(page, ytmSearchSections)
+	res := &ytmResult{Searched: found != nil}
+	sections := ytmList(found)
 
 	for _, sec := range sections {
 		if card := ytmGet(sec, ytmPath{"musicCardShelfRenderer"}); card != nil {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/types"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -204,19 +205,23 @@ func signatureTypes(sig *types.Signature, in int, unknown string) (string, strin
 	return takes, gives
 }
 
-func stepKey(info *types.Info, fnExpr ast.Expr) string {
-	var id *ast.Ident
+func stepIdent(fnExpr ast.Expr) *ast.Ident {
 	switch e := fnExpr.(type) {
 	case *ast.Ident:
-		id = e
+		return e
 	case *ast.SelectorExpr:
-		id = e.Sel
+		return e.Sel
 	}
+	return nil
+}
+
+func stepKey(info *types.Info, fnExpr ast.Expr) string {
+	id := stepIdent(fnExpr)
 	if id == nil {
 		return ""
 	}
 	if fn, ok := info.Uses[id].(*types.Func); ok {
-		return fn.FullName()
+		return fn.Origin().FullName()
 	}
 	return ""
 }
@@ -241,8 +246,14 @@ func (c *code) implementers(module string) map[string][]string {
 	return out
 }
 
+const runsAChain = "a pipeline chain is run"
+
 type callGraph struct {
-	uses map[string]map[string]bool
+	c        *code
+	concrete []concrete
+	impls    map[string][]string
+	uses     map[string]map[string]bool
+	builds   map[string]map[string]bool
 }
 
 func (g *callGraph) record(pkg *packages.Package, files []*ast.File) []string {
@@ -267,31 +278,107 @@ func (g *callGraph) recordFunc(info *types.Info, decl ast.Decl) (*ast.FuncDecl, 
 		return nil, "", false
 	}
 	key := obj.FullName()
-	g.uses[key] = funcsUsed(info, fn.Body)
+	g.uses[key], g.builds[key] = g.funcsUsed(info, fn.Body)
 	return fn, key, true
 }
 
-func funcsUsed(info *types.Info, body *ast.BlockStmt) map[string]bool {
-	used := map[string]bool{}
+func (g *callGraph) funcsUsed(info *types.Info, body *ast.BlockStmt) (map[string]bool, map[string]bool) {
+	steps := g.c.stepRefs(info, body)
+	used, built := map[string]bool{}, map[string]bool{}
 	ast.Inspect(body, func(n ast.Node) bool {
-		if name, ok := funcNamed(info, n); ok {
-			used[name] = true
+		id, isIdent := n.(*ast.Ident)
+		if !isIdent {
+			return true
+		}
+		into := used
+		if steps[id] {
+			into = built
+		}
+		for _, name := range g.funcsNamed(info, id) {
+			into[name] = true
 		}
 		return true
 	})
-	return used
+	return used, built
 }
 
-func funcNamed(info *types.Info, n ast.Node) (string, bool) {
-	id, ok := n.(*ast.Ident)
+func (c *code) stepRefs(info *types.Info, body *ast.BlockStmt) map[*ast.Ident]bool {
+	refs := map[*ast.Ident]bool{}
+	ast.Inspect(body, func(n ast.Node) bool {
+		if id := c.stepRefOf(info, n); id != nil {
+			refs[id] = true
+		}
+		return true
+	})
+	return refs
+}
+
+func (c *code) stepRefOf(info *types.Info, n ast.Node) *ast.Ident {
+	call, ok := n.(*ast.CallExpr)
 	if !ok {
-		return "", false
+		return nil
 	}
+	kind, ok := c.isPipelineCall(info, call)
+	if at := stepNameArg[kind] + 1; ok && at < len(call.Args) {
+		return stepIdent(ast.Unparen(call.Args[at]))
+	}
+	return nil
+}
+
+func (g *callGraph) funcsNamed(info *types.Info, id *ast.Ident) []string {
 	f, ok := info.Uses[id].(*types.Func)
 	if !ok {
+		return nil
+	}
+	if f.Pkg() != nil && f.Pkg().Path() == g.c.modulePath+"/shared/pipeline" && f.Name() == "Run" {
+		return []string{runsAChain}
+	}
+	return append([]string{f.Origin().FullName()}, g.implementersOf(f)...)
+}
+
+func (g *callGraph) implementersOf(f *types.Func) []string {
+	key := f.FullName()
+	if impls, ok := g.impls[key]; ok {
+		return impls
+	}
+	impls := g.methodsFilling(f)
+	g.impls[key] = impls
+	return impls
+}
+
+func (g *callGraph) methodsFilling(f *types.Func) []string {
+	iface := interfaceOf(f)
+	if iface == nil {
+		return nil
+	}
+	var impls []string
+	for _, t := range g.concrete {
+		if impl, ok := methodOf(t.typ, iface, f); ok {
+			impls = append(impls, impl)
+		}
+	}
+	return impls
+}
+
+func interfaceOf(f *types.Func) *types.Interface {
+	sig, ok := f.Type().(*types.Signature)
+	if !ok || sig.Recv() == nil {
+		return nil
+	}
+	iface, _ := sig.Recv().Type().Underlying().(*types.Interface)
+	return iface
+}
+
+func methodOf(t types.Type, iface *types.Interface, f *types.Func) (string, bool) {
+	if !fills(t, iface) {
 		return "", false
 	}
-	return f.FullName(), true
+	obj, _, _ := types.LookupFieldOrMethod(t, true, f.Pkg(), f.Name())
+	impl, ok := obj.(*types.Func)
+	if !ok {
+		return "", false
+	}
+	return impl.FullName(), true
 }
 
 func (g *callGraph) reachedFrom(test string) map[string]bool {
@@ -313,8 +400,28 @@ func (g *callGraph) reachedFrom(test string) map[string]bool {
 	return seen
 }
 
+func (g *callGraph) credited(test string) map[string]bool {
+	seen := g.reachedFrom(test)
+	if !seen[runsAChain] {
+		return seen
+	}
+	credited := maps.Clone(seen)
+	for at := range seen {
+		for step := range g.builds[at] {
+			credited[step] = true
+		}
+	}
+	return credited
+}
+
 func (c *code) testReach(module string) map[string][]string {
-	g := &callGraph{uses: map[string]map[string]bool{}}
+	g := &callGraph{
+		c:        c,
+		concrete: c.concreteTypes(module, func(string) bool { return true }),
+		impls:    map[string][]string{},
+		uses:     map[string]map[string]bool{},
+		builds:   map[string]map[string]bool{},
+	}
 	var tests []string
 	for _, pkg := range c.testsOf(module) {
 		tests = append(tests, g.record(pkg, testFiles(pkg))...)
@@ -325,7 +432,7 @@ func (c *code) testReach(module string) map[string][]string {
 	reach := map[string][]string{}
 	for _, test := range tests {
 		name := test[strings.LastIndex(test, ".")+1:]
-		for key := range g.reachedFrom(test) {
+		for key := range g.credited(test) {
 			reach[key] = append(reach[key], name)
 		}
 	}

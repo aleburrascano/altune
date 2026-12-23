@@ -23,14 +23,16 @@ function parseArtist(value: unknown, at: string): string {
 function parseFoundItem(value: unknown, at: string): Hit {
   const fields = fieldsOf(value, at);
   const artists = listOrNone(fields.artists, `${at}.artists`, parseArtist);
+  const sources = listOrNone(fields.sources, `${at}.sources`, parseSource);
+  const first = sources[0];
   return {
     kind: hitKindOf(fields.kind),
     title: textOf(fields.title, `${at}.title`),
     subtitle: artists.length === 0 ? null : artists.join(', '),
     imageUrl: webUrlOrNull(textOrNull(fields.image_url, `${at}.image_url`)),
-    identityKey: null,
+    identityKey: first === undefined ? null : `${first.provider}:${first.externalId}`,
     favoriteKey: '',
-    sources: listOrNone(fields.sources, `${at}.sources`, parseSource),
+    sources,
     year: numberOrNull(fields.year, `${at}.year`),
     durationSeconds: numberOrNull(fields.duration_seconds, `${at}.duration_seconds`),
     explicit: flagOf(fields.explicit, `${at}.explicit`),

@@ -40,6 +40,9 @@ func (c *LiveCatalog) Search(ctx context.Context, query find.Query) (find.Answer
 	if err != nil {
 		return find.Answer{}, sourceError(err)
 	}
+	if !result.Searched {
+		return find.Answer{}, &find.SourceError{Reason: find.SourceFailed, Err: errYTMNoSearchResults}
+	}
 	return find.Answer{Query: query, Items: itemsOf(result)}, nil
 }
 
