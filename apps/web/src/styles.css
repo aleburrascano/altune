@@ -1323,8 +1323,9 @@ kbd {
 
 .rail {
   grid-area: rail;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto minmax(auto, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-2xl);
   min-width: 0;
   min-height: 0;
@@ -1380,10 +1381,9 @@ kbd {
 
 .rail-group {
   display: grid;
-  flex: 0 999 auto;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, auto);
+  align-content: start;
   gap: var(--spacing-xs);
-  min-height: calc(var(--touch) * 2 + var(--spacing-xs));
 }
 
 .rail-group header {
@@ -1393,8 +1393,8 @@ kbd {
   padding: 0 var(--spacing-xs) 0 var(--spacing-md);
 }
 
-.rail-group:has(> .notice) {
-  flex-shrink: 0;
+.rail-group:has(> .rail-scroll) {
+  min-height: calc(var(--touch) * 2 + var(--spacing-xs));
 }
 
 .rail-scroll {
@@ -1434,13 +1434,11 @@ kbd {
 }
 
 .downloads {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
   gap: var(--spacing-sm);
   min-width: 0;
-  min-height: 0;
-  margin-top: auto;
   padding: var(--spacing-md);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -1462,16 +1460,14 @@ kbd {
 
 .dl-scroll {
   align-content: start;
-  min-height: 0;
+  min-height: calc(var(--text-style-caption-line-height) + var(--spacing-xs) * 4);
   margin: calc(var(--spacing-xs) * -1);
   padding: var(--spacing-xs);
   overflow-y: auto;
 }
 
-@media (max-height: 640px) {
-  .downloads {
-    min-height: calc(var(--touch) * 2 + var(--spacing-sm));
-  }
+.dl-scroll:has(button) {
+  min-height: calc(var(--touch) + var(--spacing-xs) * 2);
 }
 
 .dl-heading {
