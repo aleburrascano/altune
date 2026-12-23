@@ -110,6 +110,7 @@ describe('asking the server what became of a song', () => {
       await receive(acquisitionStartedFrameFactory.build());
       script.reports.push(STATUS_DOWN);
       await receive(resyncFrameFactory.build());
+      expect(script.statusAsked).toEqual(['track-1']);
       await receive(acquisitionFailedFrameFactory.build());
       script.statusAsked.length = 0;
 
@@ -567,12 +568,15 @@ describe('asking the server what became of a song', () => {
       await receive(...FAILED);
       script.statusAsked.length = 0;
 
+      await pass(harness, REFRESH_MS);
+      harness.refreshes.count = 0;
       const sent = service.retry('track-1');
       await receive(resyncFrameFactory.build());
       reply.resolve({ kind: 'refused', refusal: 'timeout' });
       await sent;
       await pass(harness, ROUND_MS);
 
+      expect(harness.refreshes.count).toBe(ONE_CALL);
       expect(script.statusAsked).toEqual([]);
     });
   });
@@ -614,6 +618,7 @@ describe('asking the server what became of a song', () => {
 
       await heard(harness);
 
+      expect(harness.wire.requests.map((request) => request.lastEventId)).toEqual(['', 'evt-41']);
       expect(harness.script.statusAsked).toEqual([]);
       expect(harness.refreshes.count).toBe(NO_CALLS);
     });
@@ -624,6 +629,7 @@ describe('asking the server what became of a song', () => {
 
       await heard(harness);
 
+      expect(harness.wire.streams).toHaveLength(ONE_CALL);
       expect(harness.refreshes.count).toBe(NO_CALLS);
     });
   });

@@ -258,6 +258,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionCompletedFrameFactory.build(),
       );
 
+      expect(clock.pending()).toBeGreaterThan(NO_CALLS);
       stop();
       await flushPromises();
 
@@ -307,6 +308,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionStartedFrameFactory.build(),
         acquisitionCompletedFrameFactory.build(),
       );
+      expect(script.statusAsked).toEqual(['track-1']);
       stop();
       const recordedBefore = recorded.events.length;
 
@@ -325,6 +327,7 @@ describe('following the downloads of the person who is signed in', () => {
         acquisitionStartedFrameFactory.build(),
         acquisitionCompletedFrameFactory.build(),
       );
+      expect(script.statusAsked).toEqual(['track-1']);
       stop();
       const recordedBefore = recorded.events.length;
 
@@ -502,7 +505,9 @@ describe('following the downloads of the person who is signed in', () => {
     });
 
     it('leaves no timer behind when the person signs out meanwhile', async () => {
-      const { clock, stop } = await cutOff();
+      const { clock, stop, script, pass } = await cutOff();
+      await pass(POLL_DOWN_MS);
+      expect(script.statusAsked).toEqual(['track-1']);
 
       stop();
 

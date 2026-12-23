@@ -246,3 +246,19 @@ describe('a running track while the stream is down', () => {
     expect(world.ask()).toBe('t0');
   });
 });
+
+describe('a running track whose question failed after the round', () => {
+  it('is asked about at once when events are lost again', () => {
+    const world = worldAfter([]);
+    world.row(ROW_EVENTS.started('t0'));
+    world.stream('eventsLost');
+    expect(world.ask()).toBe('t0');
+    world.stream('roundDue');
+    world.settle('errored');
+    expect(world.ask()).toBeNull();
+
+    world.stream('eventsLost');
+
+    expect(world.ask()).toBe('t0');
+  });
+});

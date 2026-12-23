@@ -1,6 +1,11 @@
 import { createDownloadsService, createHttpAcquisitionPort } from '@features/download';
 import type { Connected } from '@features/download/__tests__/connectedDownloads';
-import { connected, pass, phases } from '@features/download/__tests__/connectedDownloads';
+import {
+  connected,
+  pass,
+  phases,
+  READY_REPORT,
+} from '@features/download/__tests__/connectedDownloads';
 import { createApiClient } from '@shared/apiClient';
 import type { OpenStep, WireFrame } from '@testing/downloadFakes';
 import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
@@ -85,6 +90,19 @@ describe('signing out while a change is being shown', () => {
 
     expect(harness.wire.streams).toHaveLength(FIRST_AND_SECOND);
     expectNothingLeft(harness);
+  });
+
+  it('logs no answer that could not be taken in when the screen breaks as it leaves', async () => {
+    const harness = connected();
+    await harness.receive(acquisitionStartedFrameFactory.build());
+    harness.script.reports.push(READY_REPORT);
+    leaveAt(harness, 'finishing', new Error('the screen broke'));
+
+    await harness.receive(resyncFrameFactory.build());
+
+    expect(harness.script.statusAsked).toEqual(['track-1']);
+    expect(harness.service.getState().items).toEqual([]);
+    expect(harness.warnings).toEqual([]);
   });
 
   it('asks for no reload of the library when a retry is accepted', async () => {
