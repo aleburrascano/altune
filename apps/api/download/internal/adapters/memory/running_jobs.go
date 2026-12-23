@@ -28,7 +28,11 @@ func (r *RunningJobs) FindRunning(_ context.Context, userID ids.UserId, limit in
 		running = append(running, queue.runningOf(userID)...)
 	}
 	slices.SortFunc(running, func(a, b runningJob) int {
-		return cmp.Or(cmp.Compare(a.turn(), b.turn()), a.availableAt.Compare(b.availableAt))
+		return cmp.Or(
+			cmp.Compare(a.turn(), b.turn()),
+			a.availableAt.Compare(b.availableAt),
+			cmp.Compare(a.TrackID.UUID().String(), b.TrackID.UUID().String()),
+		)
 	})
 	found := make([]core.RunningJob, 0, min(limit, len(running)))
 	for _, job := range running[:min(limit, len(running))] {

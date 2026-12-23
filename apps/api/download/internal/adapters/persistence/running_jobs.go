@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"context"
 	"fmt"
 
@@ -34,7 +35,7 @@ func (r *PostgresRunningJobs) FindRunning(ctx context.Context, userID ids.UserId
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	rows, err := r.pool.Query(ctx, findRunningSQL, userID.UUID(), core.StatusWires([]core.TrackStatus{core.TrackPending}), limit)
+	rows, err := r.pool.Query(ctx, findRunningSQL, userID.UUID(), core.StatusWires(music.ClaimableStatuses()), limit)
 	if err != nil {
 		return nil, storeError("find the running jobs of a user", err)
 	}
