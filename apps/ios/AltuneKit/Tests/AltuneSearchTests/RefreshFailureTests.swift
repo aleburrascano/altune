@@ -1,6 +1,5 @@
 import AltuneSearch
 import AltuneShared
-import AltuneStrings
 import Testing
 
 @Suite(
@@ -22,6 +21,6 @@ struct RefreshFailureTests {
         #expect(FailureMessage.refresh(after: nil, shown: shown) == nil)
         #expect(
             FailureMessage.refresh(after: .offline, shown: nil)
-                == Strings.Search.Refresh.failed(reason: RequestFailure.offline.reason))
+                == "Couldn't refresh. You seem to be offline. Pull down to try again.")
     }
 }

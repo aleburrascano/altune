@@ -1,6 +1,5 @@
 import AltuneSearch
 import AltuneShared
-import AltuneStrings
 import Testing
 
 @Suite(
@@ -10,7 +9,7 @@ struct RowReadFailureTests {
     func shown() {
         #expect(
             SaveGuard.readFailureText(.offline, isRowUnread: true, hasMessage: false)
-                == Strings.Search.Save.Refresh.failed(reason: RequestFailure.offline.reason))
+                == "Saved. Couldn't show it yet. You seem to be offline. Pull down to refresh.")
     }
 
     @Test("a read row, a row with a message, a cancelled or no failure show nothing")

@@ -12,10 +12,10 @@ struct PageRequestTests {
 
         #expect(
             NextPage.request(forPageAt: 0, of: pages, query: "daft")
-                == NextPage.firstRequest(query: "daft"))
+                == SearchRequest(query: "daft", limit: 20))
         #expect(
             NextPage.request(forPageAt: 1, of: pages, query: "daft")
-                == NextPage.after([first])?.request(query: "daft"))
+                == SearchRequest(query: "daft", offset: 2, limit: 20, searchID: "s"))
     }
 
     @Test("a top match asks for one artist or song, never a page of results")

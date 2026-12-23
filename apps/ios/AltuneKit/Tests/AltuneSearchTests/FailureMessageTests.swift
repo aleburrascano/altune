@@ -25,7 +25,7 @@ struct FailureMessageTests {
 
         #expect(
             FailureMessage.shown(after: .offline, shown: "before", failed)
-                == failed(RequestFailure.offline.reason))
+                == "Couldn't load unreleased songs. You seem to be offline. Try again.")
         #expect(FailureMessage.shown(after: .cancelled, shown: "before", failed) == "before")
         #expect(FailureMessage.shown(after: .cancelled, shown: nil, failed) == nil)
     }

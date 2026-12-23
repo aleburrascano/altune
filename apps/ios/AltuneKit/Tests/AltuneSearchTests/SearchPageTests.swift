@@ -22,7 +22,8 @@ struct SearchPageTests {
     func partialNotice() {
         #expect(
             Fixture.page([], partial: true).partialNotice
-                == "Some results may be missing. A music source did not answer in time.")
+                == "Some results may be missing. A music source did not answer in time. "
+                + "Search again in a moment.")
         #expect(Fixture.page([]).partialNotice == nil)
     }
 

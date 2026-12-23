@@ -32,6 +32,6 @@ struct WrongAlbumStateTests {
         #expect(WrongAlbumState.message(.cancelled) == nil)
         #expect(
             WrongAlbumState.message(.offline)
-                == Strings.Search.WrongAlbum.failed(reason: RequestFailure.offline.reason))
+                == "Couldn't send that. You seem to be offline. Try again.")
     }
 }

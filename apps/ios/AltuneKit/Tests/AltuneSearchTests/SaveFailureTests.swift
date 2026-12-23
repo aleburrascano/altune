@@ -1,6 +1,5 @@
 import AltuneSearch
 import AltuneShared
-import AltuneStrings
 import Testing
 
 @Suite(
@@ -10,11 +9,11 @@ struct SaveFailureTests {
     @Test("a retried download's failure says the retry failed")
     func retryFailed() {
         let failed = Fixture.track("t1", owned: Fixture.owned(.failed))
-        let reason = RequestFailure.offline.reason
 
-        #expect(failed.saveFailure(.offline) == Strings.Search.Save.Retry.failed(reason: reason))
+        #expect(failed.saveFailure(.offline) == "Couldn't retry. You seem to be offline. Try again.")
         #expect(
-            Fixture.track("t2").saveFailure(.offline) == Strings.Search.Save.failed(reason: reason))
+            Fixture.track("t2").saveFailure(.offline)
+                == "Couldn't save. You seem to be offline. Try again.")
         #expect(failed.saveFailure(.cancelled) == nil)
     }
 

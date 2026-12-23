@@ -13,7 +13,7 @@ struct LibraryTracksViewTests {
             LibraryTracksView(.loading, more: .idle) == .loading(Strings.Library.Loading.status))
         #expect(
             LibraryTracksView(.failed(.offline), more: .idle)
-                == .failed(Strings.Search.Load.failed(reason: RequestFailure.offline.reason)))
+                == .failed("Couldn't load. You seem to be offline. Try again."))
     }
 
     @Test("an empty page says so, and a page with tracks counts the whole library")

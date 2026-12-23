@@ -55,21 +55,20 @@ struct FavoriteFailureTests {
     )
     func favouriteMessages() {
         let hit = Fixture.track("t1")
-        let reason = RequestFailure.offline.reason
 
         #expect(hit.favoriteMessage(added: .success(.added)) == nil)
         #expect(hit.favoriteMessage(added: .success(.full)) == Strings.Search.Favorite.Full.failed)
         #expect(
             hit.favoriteMessage(added: .failure(.offline))
-                == Strings.Search.Favorite.Item.failed(title: hit.title, reason: reason))
+                == "Couldn't favourite Song t1. You seem to be offline. Try again.")
         #expect(hit.favoriteMessage(added: .failure(.cancelled)) == nil)
         #expect(hit.favoriteMessage(removed: nil) == nil)
         #expect(
             hit.favoriteMessage(removed: .offline)
-                == Strings.Search.Favorite.Remove.failed(title: hit.title, reason: reason))
+                == "Couldn't remove Song t1 from favourites. You seem to be offline. Try again.")
         #expect(FailureMessage.favoriteRemove(.cancelled) == nil)
         #expect(
             FailureMessage.favoriteRemove(.offline)
-                == Strings.Favorites.Remove.failed(reason: reason))
+                == "Couldn't remove the favourite. You seem to be offline. Try again.")
     }
 }
