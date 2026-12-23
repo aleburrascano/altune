@@ -114,6 +114,7 @@ package actor FakeDetailServer: DetailServer {
         case related(HitSource)
         case artistContent(HitSource)
         case artistUnreleased(HitSource, String, matching: String)
+        case unreleasedCancelled(matching: String)
         case library(LibraryFilter)
         case releaseYear(EnrichmentLookup)
         case guestArtists(EnrichmentLookup)
@@ -228,6 +229,7 @@ package actor FakeDetailServer: DetailServer {
                 await held.gate.pass()
             }
         }
+        if Task.isCancelled { await log.record(.unreleasedCancelled(matching: query)) }
         return try (asked ?? unreleasedByQuery?(query) ?? unreleasedReply).get()
     }
 
