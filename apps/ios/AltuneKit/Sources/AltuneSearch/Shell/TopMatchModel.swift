@@ -44,6 +44,10 @@ public final class TopMatchModel {
         task = nil
     }
 
+    package func settled() async {
+        await task?.value
+    }
+
     private func find(_ name: String) async -> TopMatchOutcome {
         guard !isSearching else { return .busy }
         isSearching = true
