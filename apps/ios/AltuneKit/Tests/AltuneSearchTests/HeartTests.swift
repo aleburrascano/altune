@@ -19,7 +19,7 @@ struct HeartTests {
     }
 
     @Test(
-        "a heart add shows on first, then on unless full, off on failure; a remove from a row shows off first, one from the list does not"
+        "a heart add shows on first, then on unless full, off on failure; only a row's remove shows off first"
     )
     func heartWrites() {
         #expect(HeartWrite.add.shownFirst == true)
