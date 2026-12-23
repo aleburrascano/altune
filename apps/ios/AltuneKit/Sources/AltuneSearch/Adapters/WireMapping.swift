@@ -5,18 +5,17 @@ typealias Wire = Components.Schemas
 
 enum WireMapping {
     static func page(_ wire: Wire.DiscoverySearchResponse) -> SearchPage {
-        SearchPage(
-            query: wire.query,
-            offset: wire.offset,
-            hasMore: wire.hasMore,
-            isPartial: wire.partial,
-            searchID: id(wire.searchId),
-            correctedQuery: nonEmpty(wire.correctedQuery),
-            originalQuery: nonEmpty(wire.originalQuery),
-            topResult: wire.topResult.map(hit),
-            sections: wire.sections.map(section),
-            results: wire.results.map(hit)
-        )
+        SearchPage(query: wire.query) {
+            $0.offset = wire.offset
+            $0.hasMore = wire.hasMore
+            $0.isPartial = wire.partial
+            $0.searchID = id(wire.searchId)
+            $0.correctedQuery = nonEmpty(wire.correctedQuery)
+            $0.originalQuery = nonEmpty(wire.originalQuery)
+            $0.topResult = wire.topResult.map(hit)
+            $0.sections = wire.sections.map(section)
+            $0.results = wire.results.map(hit)
+        }
     }
 
     static func section(_ wire: Wire.ResultSectionDTO) -> HitSection {
@@ -25,31 +24,29 @@ enum WireMapping {
 
     static func hit(_ wire: Wire.SearchResultDTO) -> Hit {
         let extras = wire.extras
-        return Hit(
-            kind: kind(wire.kind),
-            title: wire.title,
-            subtitle: nonEmpty(wire.subtitle),
-            imageURL: webURL(wire.imageUrl),
-            identityKey: id(wire.identityKey),
-            favoriteKey: id(wire.favoriteKey),
-            sources: wire.sources.compactMap(source),
-            year: extras.year,
-            durationSeconds: extras.duration,
-            explicit: extras.explicit,
-            album: extras.album,
-            isrc: extras.isrc,
-            genre: extras.genre,
-            mbid: extras.mbid,
-            trackNumber: extras.trackNumber,
-            previewURL: webURL(extras.previewUrl),
-            featuredArtists: (extras.featuredArtists ?? []).map(\.name),
-            trackCount: extras.trackCount,
-            recordType: recordType(extras.recordType),
-            ownership: ownership(extras),
-            ownedCount: extras.ownedCount,
-            resultSignature: id(wire.resultSignature),
-            confidence: confidence(wire.confidence)
-        )
+        return Hit(kind: kind(wire.kind), title: wire.title) {
+            $0.subtitle = nonEmpty(wire.subtitle)
+            $0.imageURL = webURL(wire.imageUrl)
+            $0.identityKey = id(wire.identityKey)
+            $0.favoriteKey = id(wire.favoriteKey)
+            $0.sources = wire.sources.compactMap(source)
+            $0.year = extras.year
+            $0.durationSeconds = extras.duration
+            $0.explicit = extras.explicit
+            $0.album = extras.album
+            $0.isrc = extras.isrc.map(ISRC.init)
+            $0.genre = extras.genre
+            $0.mbid = extras.mbid.map(MBID.init)
+            $0.trackNumber = extras.trackNumber
+            $0.previewURL = webURL(extras.previewUrl)
+            $0.featuredArtists = (extras.featuredArtists ?? []).map(\.name)
+            $0.trackCount = extras.trackCount
+            $0.recordType = recordType(extras.recordType)
+            $0.ownership = ownership(extras)
+            $0.ownedCount = extras.ownedCount
+            $0.resultSignature = id(wire.resultSignature)
+            $0.confidence = confidence(wire.confidence)
+        }
     }
 
     static func audioLinks(_ wire: [Wire.AudioLinkDTO]) -> [HitSource] {

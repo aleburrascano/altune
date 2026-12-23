@@ -152,9 +152,11 @@ struct RowActionsTests {
         await toggle.finished()
         #expect(!rows.row(for: hit, at: 0).favorite.isWorking)
 
-        let ref = FavoriteRef(
-            kind: .track, title: "Song t1", subtitle: "Daft Punk",
-            imageURL: URL(string: "https://img.altune.test/t1.jpg"), source: Fixture.source("t1"))
+        let ref = FavoriteRef(kind: .track, title: "Song t1") {
+            $0.subtitle = "Daft Punk"
+            $0.imageURL = URL(string: "https://img.altune.test/t1.jpg")
+            $0.source = Fixture.source("t1")
+        }
         #expect(await rig.favorites.log.calls.contains(.add(ref)))
         #expect(rows.row(for: hit, at: 0).error == nil)
     }
@@ -162,12 +164,13 @@ struct RowActionsTests {
     @Test("a favourite is sent with the hit's first source")
     func favouriteSendsSource() async {
         let rows = rig.rowActions()
-        let hit = Hit(
-            kind: .album, title: "Discovery", favoriteKey: "fav-discovery",
-            sources: [
+        let hit = Hit(kind: .album, title: "Discovery") {
+            $0.favoriteKey = "fav-discovery"
+            $0.sources = [
                 HitSource(provider: "itunes", externalID: "i9"),
                 HitSource(provider: "deezer", externalID: "d2"),
-            ])
+            ]
+        }
         await rows.loadFavorites()
 
         await rows.toggleFavorite(hit)
@@ -176,23 +179,26 @@ struct RowActionsTests {
         #expect(
             sent == [
                 .add(
-                    FavoriteRef(
-                        kind: .album, title: "Discovery", subtitle: nil, imageURL: nil,
-                        source: HitSource(provider: "itunes", externalID: "i9")))
+                    FavoriteRef(kind: .album, title: "Discovery") {
+                        $0.source = HitSource(provider: "itunes", externalID: "i9")
+                    })
             ])
     }
 
     @Test("a hit with no source is favourited with no source")
     func favouriteWithoutSource() async {
         let rows = rig.rowActions()
-        let hit = Hit(kind: .track, title: "Odd", favoriteKey: "fav-odd")
+        let hit = Hit(kind: .track, title: "Odd") { $0.favoriteKey = "fav-odd" }
         await rows.loadFavorites()
 
         await rows.toggleFavorite(hit)
 
         let sent = await rig.favorites.log.calls.filter { $0 != .list }
         #expect(
-            sent == [.add(FavoriteRef(kind: .track, title: "Odd", subtitle: nil, imageURL: nil))])
+            sent == [
+                .add(
+                    FavoriteRef(kind: .track, title: "Odd"))
+            ])
     }
 
     @Test("a favourite the server refuses goes back and says so")
@@ -218,18 +224,18 @@ struct RowActionsTests {
         await rig.favorites.holding([
             FavoriteEntry(
                 key: "daft punk|song t1",
-                ref: FavoriteRef(
-                    kind: .track, title: hit.title, subtitle: nil,
-                    imageURL: nil))
+                ref: FavoriteRef(kind: .track, title: hit.title))
         ])
         await rows.loadFavorites()
         try #require(rows.row(for: hit, at: 0).favorite.isOn)
 
         await rows.toggleFavorite(hit)
 
-        let ref = FavoriteRef(
-            kind: .track, title: "Song t1", subtitle: "Daft Punk",
-            imageURL: URL(string: "https://img.altune.test/t1.jpg"), source: Fixture.source("t1"))
+        let ref = FavoriteRef(kind: .track, title: "Song t1") {
+            $0.subtitle = "Daft Punk"
+            $0.imageURL = URL(string: "https://img.altune.test/t1.jpg")
+            $0.source = Fixture.source("t1")
+        }
         #expect(await rig.favorites.log.calls.filter { $0 != .list } == [.remove(ref)])
     }
 
@@ -251,9 +257,11 @@ struct RowActionsTests {
 
         rows.play(hit)
 
-        let track = PlayTrack(
-            trackID: "u1", title: "Song t1", artist: "Daft Punk",
-            artworkURL: URL(string: "https://img.altune.test/t1.jpg"), durationSeconds: 245)
+        let track = PlayTrack(trackID: "u1", title: "Song t1") {
+            $0.artist = "Daft Punk"
+            $0.artworkURL = URL(string: "https://img.altune.test/t1.jpg")
+            $0.durationSeconds = 245
+        }
         #expect(rig.playback.requests == [.library(tracks: [track])])
         #expect(rows.notice == "player coming")
     }
@@ -284,9 +292,9 @@ extension RowActionsTests {
     @Test("a playlist hit is favourited and unfavourited under kind playlist")
     func playlistHitFavourite() async {
         let rows = rig.rowActions()
-        let hit = Hit(
-            kind: .playlist, title: "Mix",
-            favoriteKey: FakeFavoritesServer.key(kind: .playlist, title: "Mix", subtitle: nil))
+        let hit = Hit(kind: .playlist, title: "Mix") {
+            $0.favoriteKey = FakeFavoritesServer.key(kind: .playlist, title: "Mix", subtitle: nil)
+        }
         await rows.loadFavorites()
 
         await rows.toggleFavorite(hit)
@@ -294,8 +302,7 @@ extension RowActionsTests {
         await rows.toggleFavorite(hit)
 
         let sent = await rig.favorites.log.calls.filter { $0 != .list }
-        let mix = FavoriteRef(
-            kind: .playlist, title: "Mix", subtitle: nil, imageURL: nil, section: .playlist)
+        let mix = FavoriteRef(kind: .playlist, title: "Mix") { $0.section = .playlist }
         #expect(afterAdd)
         #expect(!rows.row(for: hit, at: 0).favorite.isOn)
         #expect(sent == [.add(mix), .remove(mix)])

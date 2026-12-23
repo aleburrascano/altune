@@ -72,7 +72,9 @@ struct SearchEventsTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: ExternalID(id))])
+        Hit(kind: kind, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+        }
     }
 
     @Test("a search failure is reported as a client error of a write or a read")
@@ -83,7 +85,8 @@ struct SearchEventsTests {
             reportError: { facts, source in reported.add(facts, source) })
 
         events.signals.failed(.recordSearch, nil, .offline)
-        events.signals.failed(.refreshRelated, "deezer:t1", .timedOut)
+        events.signals.failed(
+            .refreshRelated, .source(HitSource(provider: "deezer", externalID: "t1")), .timedOut)
 
         #expect(reported.all.map(\.source) == [.mutation, .query])
         #expect(reported.all.first?.message == "search record_search failed: offline")
@@ -96,7 +99,14 @@ struct SearchEventsTests {
         events.submitted(recorder.begin { ClientEvent.beginSearchSubmitted(env: $0) })
 
         events.signals.resultsShown(
-            "s-1", [ShownResult(resultSignature: "sig", provider: "deezer", confidence: "high")])
+            "s-1",
+            [
+                ShownResult {
+                    $0.resultSignature = "sig"
+                    $0.provider = "deezer"
+                    $0.confidence = "high"
+                }
+            ])
         events.signals.resultsShown("s-1", [])
 
         #expect(types == [.searchSubmitted, .resultsShown])

@@ -59,16 +59,16 @@ struct UnreleasedQueryTests {
     func showsLoading() {
         #expect(
             UnreleasedQuery.showsLoading(
-                isAsking: true, shownQuery: "", query: "b", askedByPerson: false))
+                isAsking: true, showsOther: true, askedByPerson: false))
         #expect(
             UnreleasedQuery.showsLoading(
-                isAsking: true, shownQuery: "", query: "", askedByPerson: true))
+                isAsking: true, showsOther: false, askedByPerson: true))
         #expect(
             !UnreleasedQuery.showsLoading(
-                isAsking: true, shownQuery: "", query: "", askedByPerson: false))
+                isAsking: true, showsOther: false, askedByPerson: false))
         #expect(
             !UnreleasedQuery.showsLoading(
-                isAsking: false, shownQuery: nil, query: "", askedByPerson: true))
+                isAsking: false, showsOther: true, askedByPerson: true))
     }
 
     @Test(

@@ -6,9 +6,11 @@ import Testing
 @Suite("An artist's releases are grouped by type", .timeLimit(.minutes(1)))
 struct ReleasesTests {
     private func release(_ id: String, _ type: RecordType) -> Hit {
-        Hit(
-            kind: .album, title: "Release \(id)", favoriteKey: "fav-\(id)",
-            sources: [Fixture.source(id)], recordType: type)
+        Hit(kind: .album, title: "Release \(id)") {
+            $0.favoriteKey = "fav-\(id)"
+            $0.sources = [Fixture.source(id)]
+            $0.recordType = type
+        }
     }
 
     private let expectedGroup: [RecordType: ReleaseGroup] = [

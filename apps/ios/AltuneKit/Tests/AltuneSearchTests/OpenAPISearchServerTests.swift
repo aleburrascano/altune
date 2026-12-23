@@ -40,8 +40,11 @@ struct OpenAPISearchServerTests {
 
         _ = try await firstPage(
             transport,
-            SearchRequest(
-                query: "daft", offset: 20, limit: 20, searchID: "s1", kinds: [.track, .album])
+            SearchRequest(query: "daft", limit: 20) {
+                $0.offset = 20
+                $0.searchID = "s1"
+                $0.kinds = [.track, .album]
+            }
         )
 
         let sent = try #require(transport.requests.first)
@@ -124,15 +127,19 @@ extension OpenAPISearchServerTests {
 
         #expect(
             hits == [
-                UnreleasedHit(
-                    identityKey: "leak-1", title: "Leak", artistName: "Daft Punk",
-                    releaseDate: "2027-01-01", quality: "Lossless",
-                    versions: [
+                UnreleasedHit(identityKey: "leak-1", title: "Leak") {
+                    $0.artistName = "Daft Punk"
+                    $0.releaseDate = "2027-01-01"
+                    $0.quality = "Lossless"
+                    $0.versions = [
                         UnreleasedVersion(title: "v1"),
                         UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
-                    ],
-                    openURL: URL(string: "https://open.test/leak"), openHost: "open.test",
-                    offStreaming: true, bestVersionTitle: "Leak")
+                    ]
+                    $0.openURL = URL(string: "https://open.test/leak")
+                    $0.openHost = "open.test"
+                    $0.offStreaming = true
+                    $0.bestVersionTitle = "Leak"
+                }
             ])
         #expect(transport.requests.first?.method == "GET")
         #expect(transport.requests.first?.path == "/v1/discovery/unreleased/search")

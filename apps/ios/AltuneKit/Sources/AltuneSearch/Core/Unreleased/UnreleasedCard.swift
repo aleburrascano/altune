@@ -15,17 +15,15 @@ package enum UnreleasedCard {
     static let albumName = "UNRELEASED"
 
     package static func asHit(_ track: UnreleasedHit, artistName: String?) -> Hit {
-        Hit(
-            kind: .track,
-            title: track.bestVersionTitle ?? track.title,
-            subtitle: artistName,
-            imageURL: track.coverURL,
-            identityKey: track.identityKey,
-            sources: track.audioLinks,
-            album: albumName,
-            ownership: track.ownership,
-            confidence: .medium
-        )
+        Hit(kind: .track, title: track.bestVersionTitle ?? track.title) {
+            $0.subtitle = artistName
+            $0.imageURL = track.coverURL
+            $0.identityKey = track.identityKey
+            $0.sources = track.audioLinks
+            $0.album = albumName
+            $0.ownership = track.ownership
+            $0.confidence = .medium
+        }
     }
 
     package static func state(

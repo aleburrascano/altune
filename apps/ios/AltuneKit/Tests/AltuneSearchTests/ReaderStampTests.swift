@@ -33,9 +33,7 @@ private func isAlbumTracks(_ call: FakeDetailServer.Call) -> Bool {
 
 private func favorite(_ title: String) -> FavoriteEntry {
     FakeFavoritesServer.entry(
-        FavoriteRef(
-            kind: .other, title: title, subtitle: nil, imageURL: nil, source: nil,
-            section: .track))
+        FavoriteRef(kind: .other, title: title) { $0.section = .track })
 }
 
 @MainActor
@@ -140,8 +138,10 @@ struct ReaderStampTests {
         await rig.search.onSearch { _ in Fixture.page([Fixture.artist("r1")]) }
         let model = rig.feature.makeUnreleasedList(
             try #require(DetailTarget(hit: Fixture.artist("r1"))))
-        let song = UnreleasedHit(identityKey: IdentityKey("a"), title: "Leak a", versions: [])
-        let list = UnreleasedList(items: [song], isPending: false)
+        let song = UnreleasedHit(identityKey: IdentityKey("a"), title: "Leak a") {
+            $0.versions = []
+        }
+        let list = UnreleasedList(items: [song])
         await rig.detail.set(unreleased: .success(list))
         await ended { await model.load() }
         let target = try #require(model.view.rows.first?.saveHit)
@@ -207,7 +207,9 @@ struct ReaderStampTests {
         try await rig.favorites.log.waitForCalls(2, matching: { $0 == .list })
         await rig.favorites.failList(with: .refused(.server))
         let adding = Task { await rows.toggleFavorite(Fixture.track("t2")) }
-        try await eventually { model.state.value?.groups.flatMap(\.entries).map(\.title).contains("Song t2") == true }
+        try await eventually {
+            model.state.value?.groups.flatMap(\.entries).map(\.title).contains("Song t2") == true
+        }
         await gate.open()
         await ended(pulling)
         await ended(adding)

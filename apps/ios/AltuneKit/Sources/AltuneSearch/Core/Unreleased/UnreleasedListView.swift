@@ -9,14 +9,20 @@ public struct UnreleasedListView: Equatable, Sendable {
     public let isStillFinding: Bool
     public let isBudgetSpent: Bool
 
+    package struct Reading: Equatable, Sendable {
+        package var failure: String?
+        package var isAsking = false
+        package var emptyText = ""
+        package var follow = PendingFollow.done
+    }
+
     package init(
-        list: UnreleasedList?,
-        rows: [UnreleasedRowValue],
-        failure: String?,
-        isAsking: Bool,
-        emptyText: String,
-        follow: PendingFollow
+        list: UnreleasedList?, rows: [UnreleasedRowValue], _ read: (inout Reading) -> Void
     ) {
+        var reading = Reading()
+        read(&reading)
+        let failure = reading.failure
+        let follow = reading.follow
         self.failure = failure
         guard let list else {
             isLoading = failure == nil
@@ -27,7 +33,7 @@ public struct UnreleasedListView: Equatable, Sendable {
             self.isBudgetSpent = false
             return
         }
-        isLoading = isAsking
+        isLoading = reading.isAsking
         guard list.isServed else {
             count = nil
             self.emptyText = nil
@@ -37,7 +43,7 @@ public struct UnreleasedListView: Equatable, Sendable {
             return
         }
         count = Strings.Library.Tracks.count(count: rows.count)
-        self.emptyText = rows.isEmpty && !list.isPending ? emptyText : nil
+        self.emptyText = rows.isEmpty && !list.isPending ? reading.emptyText : nil
         self.rows = rows
         isStillFinding = follow == .finding
         isBudgetSpent = follow == .budgetSpent

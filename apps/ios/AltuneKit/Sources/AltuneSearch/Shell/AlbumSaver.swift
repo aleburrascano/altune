@@ -83,6 +83,6 @@ public final class AlbumSaver {
 
 private struct TrackSaved: Sendable {
     let index: Int
-    let about: String?
+    let about: FailureSubject?
     let failure: RequestFailure?
 }

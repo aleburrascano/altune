@@ -5,8 +5,6 @@ import Observation
 @MainActor
 @Observable
 public final class HitResolution {
-    typealias Phase = ResolutionPhase
-
     let target: DetailTarget
     public private(set) var phase = ResolutionPhase.loading
 
@@ -68,7 +66,7 @@ public final class HitResolution {
             return nil
         } catch {
             if phase.reports(error) {
-                signals.report(.refreshHit, about: target.source.reference, error)
+                signals.report(.refreshHit, about: .source(target.source), error)
             }
             phase = phase.after(error)
             return error

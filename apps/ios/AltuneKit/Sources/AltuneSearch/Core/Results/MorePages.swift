@@ -12,7 +12,16 @@ public enum MorePages: Equatable, Sendable {
     }
 
     package func showsButton(hasMorePages: Bool) -> Bool {
-        hasMorePages || self != .idle
+        hasMorePages || !isIdle
+    }
+
+    private var isIdle: Bool {
+        switch self {
+        case .idle:
+            return true
+        case .loading, .failed:
+            return false
+        }
     }
 
     package func after(_ failure: RequestFailure) -> MorePages {
@@ -32,7 +41,12 @@ public enum MorePages: Equatable, Sendable {
     }
 
     public var canLoad: Bool {
-        self != .loading
+        switch self {
+        case .idle, .failed:
+            return true
+        case .loading:
+            return false
+        }
     }
 
     package func canLoad(after pages: [SearchPage]) -> Bool {
@@ -44,7 +58,7 @@ public enum MorePages: Equatable, Sendable {
     }
 
     package func asksNextPage(when row: TrackID, appearsIn page: LibraryTrackPage?) -> Bool {
-        self == .idle && page?.items.last?.id == row
+        isIdle && page?.items.last?.id == row
     }
 
     package var title: String {
@@ -53,5 +67,11 @@ public enum MorePages: Equatable, Sendable {
         case .failed: Strings.Search.LoadMore.Retry.action
         case .idle: Strings.Library.LoadMore.action
         }
+    }
+}
+
+extension MorePages: ShowsLoading {
+    package var showsLoading: Bool {
+        self == .loading
     }
 }

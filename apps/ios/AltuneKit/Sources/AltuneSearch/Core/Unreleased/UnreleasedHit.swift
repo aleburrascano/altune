@@ -16,49 +16,23 @@ package struct UnreleasedVersion: Equatable, Sendable {
 public struct UnreleasedHit: Equatable, Sendable {
     let identityKey: IdentityKey
     public let title: String
-    let artistName: String?
-    let coverURL: URL?
-    let releaseDate: String?
-    let quality: String?
-    let versions: [UnreleasedVersion]
-    let openURL: URL?
-    let openHost: String?
-    let offStreaming: Bool
-    let geniusURL: URL?
-    let bestVersionTitle: String?
-    let audioLinks: [HitSource]
-    let ownership: Ownership?
+    package var artistName: String?
+    package var coverURL: URL?
+    package var releaseDate: String?
+    package var quality: String?
+    package var versions: [UnreleasedVersion] = []
+    package var openURL: URL?
+    package var openHost: String?
+    package var offStreaming: Bool = false
+    package var geniusURL: URL?
+    package var bestVersionTitle: String?
+    package var audioLinks: [HitSource] = []
+    package var ownership: Ownership?
 
-    package init(
-        identityKey: IdentityKey,
-        title: String,
-        artistName: String? = nil,
-        coverURL: URL? = nil,
-        releaseDate: String? = nil,
-        quality: String? = nil,
-        versions: [UnreleasedVersion] = [],
-        openURL: URL? = nil,
-        openHost: String? = nil,
-        offStreaming: Bool = false,
-        geniusURL: URL? = nil,
-        bestVersionTitle: String? = nil,
-        audioLinks: [HitSource] = [],
-        ownership: Ownership? = nil
-    ) {
-        self.geniusURL = geniusURL
-        self.bestVersionTitle = bestVersionTitle
-        self.audioLinks = audioLinks
-        self.ownership = ownership
+    package init(identityKey: IdentityKey, title: String, _ fill: (inout Self) -> Void = { _ in }) {
         self.identityKey = identityKey
         self.title = title
-        self.artistName = artistName
-        self.coverURL = coverURL
-        self.releaseDate = releaseDate
-        self.quality = quality
-        self.versions = versions
-        self.openURL = openURL
-        self.openHost = openHost
-        self.offStreaming = offStreaming
+        fill(&self)
     }
 }
 
@@ -73,10 +47,6 @@ public struct UnreleasedList: Equatable, Sendable {
         self.outcome = outcome
     }
 
-    package init(items: [UnreleasedHit], isPending: Bool) {
-        self.init(items: items, outcome: isPending ? .pending : .answered)
-    }
-
     package var isPending: Bool {
         outcome == .pending
     }
@@ -86,6 +56,11 @@ public struct UnreleasedList: Equatable, Sendable {
     }
 
     package var isServed: Bool {
-        outcome != .failed
+        switch outcome {
+        case .answered, .pending:
+            return true
+        case .failed:
+            return false
+        }
     }
 }

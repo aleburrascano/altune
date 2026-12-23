@@ -13,7 +13,7 @@ struct OpenAPISearchServer: SearchServer {
             kinds: kinds.isEmpty ? nil : kinds,
             limit: request.limit,
             offset: request.offset > 0 ? request.offset : nil,
-            q: request.query,
+            q: request.query.text,
             saveHistory: "false",
             searchId: request.searchID?.value
         )

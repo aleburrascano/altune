@@ -20,12 +20,20 @@ struct OpenAPILibraryServerTests {
     func addTrack(status: Int) async throws {
         let transport = StubTransport(
             status: status, wire: WireBody.track(status: .pending, id: "u7"))
-        let hit = Hit(
-            kind: .track, title: "One More Time", subtitle: "Daft Punk",
-            imageURL: URL(string: "https://img.altune.test/omt.jpg"),
-            sources: [HitSource(provider: "deezer", externalID: "9")],
-            year: 2000, durationSeconds: 320, explicit: true, album: "Discovery", isrc: "FR1",
-            genre: "House", mbid: "mb-1", trackNumber: 1, featuredArtists: ["Romanthony"])
+        let hit = Hit(kind: .track, title: "One More Time") {
+            $0.subtitle = "Daft Punk"
+            $0.imageURL = URL(string: "https://img.altune.test/omt.jpg")
+            $0.sources = [HitSource(provider: "deezer", externalID: "9")]
+            $0.year = 2000
+            $0.durationSeconds = 320
+            $0.explicit = true
+            $0.album = "Discovery"
+            $0.isrc = "FR1"
+            $0.genre = "House"
+            $0.mbid = "mb-1"
+            $0.trackNumber = 1
+            $0.featuredArtists = ["Romanthony"]
+        }
 
         let saved = try await servers(transport).library.addTrack(NewTrack(hit: hit))
 

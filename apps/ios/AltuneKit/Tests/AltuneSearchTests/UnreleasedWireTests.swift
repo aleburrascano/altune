@@ -44,13 +44,14 @@ struct UnreleasedWireTests {
 
         #expect(
             hit
-                == UnreleasedHit(
-                    identityKey: "u-1", title: "Lost Demo", artistName: "Ada Artist",
-                    coverURL: URL(string: "https://img.test/c.jpg"),
-                    geniusURL: URL(string: "https://genius.test/lost-demo"),
-                    bestVersionTitle: "Lost Demo (Final)",
-                    audioLinks: [HitSource(provider: "youtube", externalID: "v1")],
-                    ownership: Ownership(trackID: "t-9", status: .pending)))
+                == UnreleasedHit(identityKey: "u-1", title: "Lost Demo") {
+                    $0.artistName = "Ada Artist"
+                    $0.coverURL = URL(string: "https://img.test/c.jpg")
+                    $0.geniusURL = URL(string: "https://genius.test/lost-demo")
+                    $0.bestVersionTitle = "Lost Demo (Final)"
+                    $0.audioLinks = [HitSource(provider: "youtube", externalID: "v1")]
+                    $0.ownership = Ownership(trackID: "t-9", status: .pending)
+                })
     }
 
     @Test("an unreleased hit with an empty release date or artist name has none")
@@ -97,9 +98,10 @@ struct UnreleasedWireTests {
 
         #expect(
             hit
-                == UnreleasedHit(
-                    identityKey: "u-1", title: "Lost Demo", artistName: "Ada Artist",
-                    versions: [UnreleasedVersion(title: "Take 1")]))
+                == UnreleasedHit(identityKey: "u-1", title: "Lost Demo") {
+                    $0.artistName = "Ada Artist"
+                    $0.versions = [UnreleasedVersion(title: "Take 1")]
+                })
     }
 
     @Test("an unreleased hit nobody owns has no ownership and no links")
@@ -111,15 +113,19 @@ struct UnreleasedWireTests {
 
         #expect(
             hit
-                == UnreleasedHit(
-                    identityKey: "leak-1", title: "Leak", artistName: "Daft Punk",
-                    releaseDate: "2027-01-01", quality: "Lossless",
-                    versions: [
+                == UnreleasedHit(identityKey: "leak-1", title: "Leak") {
+                    $0.artistName = "Daft Punk"
+                    $0.releaseDate = "2027-01-01"
+                    $0.quality = "Lossless"
+                    $0.versions = [
                         UnreleasedVersion(title: "v1"),
                         UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
-                    ],
-                    openURL: URL(string: "https://open.test/leak"), openHost: "open.test",
-                    offStreaming: true, bestVersionTitle: "Leak"))
+                    ]
+                    $0.openURL = URL(string: "https://open.test/leak")
+                    $0.openHost = "open.test"
+                    $0.offStreaming = true
+                    $0.bestVersionTitle = "Leak"
+                })
     }
 
     @Test(
@@ -134,14 +140,18 @@ struct UnreleasedWireTests {
 
         #expect(
             hits == [
-                UnreleasedHit(
-                    identityKey: "leak-1", title: "Leak", artistName: "Daft Punk",
-                    releaseDate: "2027-01-01", quality: "Lossless",
-                    versions: [
+                UnreleasedHit(identityKey: "leak-1", title: "Leak") {
+                    $0.artistName = "Daft Punk"
+                    $0.releaseDate = "2027-01-01"
+                    $0.quality = "Lossless"
+                    $0.versions = [
                         UnreleasedVersion(title: "v1"),
                         UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
-                    ],
-                    openHost: "open.test", offStreaming: true, bestVersionTitle: "Leak")
+                    ]
+                    $0.openHost = "open.test"
+                    $0.offStreaming = true
+                    $0.bestVersionTitle = "Leak"
+                }
             ])
     }
 }

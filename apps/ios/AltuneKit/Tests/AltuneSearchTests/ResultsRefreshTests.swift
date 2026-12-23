@@ -65,7 +65,10 @@ struct ResultsRefreshTests {
         #expect(model.filteredHits.map(\.title) == ["Song t1", "Song t2"])
         let firstAsked = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
         let nextAsked = FakeSearchServer.Call.search(
-            SearchRequest(query: "daft", offset: 1, limit: 20, searchID: "s-1"))
+            SearchRequest(query: "daft", limit: 20) {
+                $0.offset = 1
+                $0.searchID = "s-1"
+            })
         #expect(
             await rig.search.log.calls.filter(\.isSearch) == [
                 firstAsked, nextAsked, firstAsked, nextAsked,
@@ -114,7 +117,10 @@ struct ResultsRefreshTests {
 
         let firstAsked = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
         let nextAsked = FakeSearchServer.Call.search(
-            SearchRequest(query: "daft", offset: 1, limit: 20, searchID: "s-1"))
+            SearchRequest(query: "daft", limit: 20) {
+                $0.offset = 1
+                $0.searchID = "s-1"
+            })
         #expect(
             await rig.search.log.calls.filter(\.isSearch) == [firstAsked, nextAsked, nextAsked])
     }

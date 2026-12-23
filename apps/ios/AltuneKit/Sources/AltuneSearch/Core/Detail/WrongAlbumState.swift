@@ -7,11 +7,21 @@ package enum WrongAlbumState: Equatable, Sendable {
     case reported
 
     package var isSending: Bool {
-        self == .sending
+        switch self {
+        case .sending:
+            return true
+        case .idle, .reported:
+            return false
+        }
     }
 
     package var canReport: Bool {
-        self == .idle
+        switch self {
+        case .idle:
+            return true
+        case .sending, .reported:
+            return false
+        }
     }
 
     package static func after(_ failure: RequestFailure?) -> WrongAlbumState {
@@ -23,7 +33,11 @@ package enum WrongAlbumState: Equatable, Sendable {
     }
 
     package var actionText: String {
-        self == .reported
-            ? Strings.Search.WrongAlbum.Thanks.status : Strings.Search.WrongAlbum.action
+        switch self {
+        case .reported:
+            return Strings.Search.WrongAlbum.Thanks.status
+        case .idle, .sending:
+            return Strings.Search.WrongAlbum.action
+        }
     }
 }

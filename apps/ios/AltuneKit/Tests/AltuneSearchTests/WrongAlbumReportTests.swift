@@ -6,9 +6,10 @@ import Testing
 struct WrongAlbumReportTests {
     @Test("a report takes its time, the kind, the first source and the signature of the hit")
     func fromHit() {
-        let hit = Hit(
-            kind: .track, title: "Song t1",
-            sources: [Fixture.source("t1"), Fixture.source("t2")], resultSignature: "sig-1")
+        let hit = Hit(kind: .track, title: "Song t1") {
+            $0.sources = [Fixture.source("t1"), Fixture.source("t2")]
+            $0.resultSignature = "sig-1"
+        }
         let report = WrongAlbumReport(eventID: "e", occurredAt: Rig.start, hit: hit)
 
         #expect(report.occurredAt == Date(timeIntervalSince1970: 1_800_000_000))

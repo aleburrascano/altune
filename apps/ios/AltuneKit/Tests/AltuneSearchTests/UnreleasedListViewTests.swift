@@ -14,9 +14,12 @@ struct UnreleasedListViewTests {
         isAsking: Bool = false,
         follow: PendingFollow = .done
     ) -> UnreleasedListView {
-        UnreleasedListView(
-            list: list, rows: rows, failure: failure, isAsking: isAsking, emptyText: "None.",
-            follow: follow)
+        UnreleasedListView(list: list, rows: rows) { reading in
+            reading.failure = failure
+            reading.isAsking = isAsking
+            reading.emptyText = "None."
+            reading.follow = follow
+        }
     }
 
     @Test("before any list, it loads, unless the first read failed")
@@ -38,7 +41,7 @@ struct UnreleasedListViewTests {
 
     @Test("an answered empty list counts none and says why")
     func answeredEmpty() {
-        let shown = view(UnreleasedList(items: [], isPending: false))
+        let shown = view(UnreleasedList(items: []))
 
         #expect(shown.count == "0 songs")
         #expect(shown.emptyText == "None.")
@@ -46,7 +49,7 @@ struct UnreleasedListViewTests {
 
     @Test("a pending list says it is still finding, until its budget is spent")
     func pending() {
-        let pending = UnreleasedList(items: [], isPending: true)
+        let pending = UnreleasedList(items: [], outcome: .pending)
 
         #expect(view(pending, follow: .finding).isStillFinding)
         #expect(view(pending, follow: .finding).emptyText == nil)
@@ -57,7 +60,7 @@ struct UnreleasedListViewTests {
     @Test("a list with songs shows them, counts them, and shows loading while asked again")
     func withSongs() {
         let shown = view(
-            UnreleasedList(items: [], isPending: false), rows: [Self.leak], isAsking: true)
+            UnreleasedList(items: []), rows: [Self.leak], isAsking: true)
 
         #expect(shown.rows == [Self.leak])
         #expect(shown.count == "1 song")

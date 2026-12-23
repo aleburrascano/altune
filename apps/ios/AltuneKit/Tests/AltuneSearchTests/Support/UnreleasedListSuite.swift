@@ -11,13 +11,13 @@ protocol UnreleasedListSuite {
 
 extension UnreleasedListSuite {
     nonisolated func leak(_ id: String, versions: Int = 0) -> UnreleasedHit {
-        UnreleasedHit(
-            identityKey: IdentityKey(id), title: "Leak \(id)",
-            versions: (0..<versions).map { UnreleasedVersion(title: "v\($0)") })
+        UnreleasedHit(identityKey: IdentityKey(id), title: "Leak \(id)") {
+            $0.versions = (0..<versions).map { UnreleasedVersion(title: "v\($0)") }
+        }
     }
 
     nonisolated func found(_ items: [UnreleasedHit], pending: Bool = false) -> UnreleasedList {
-        UnreleasedList(items: items, isPending: pending)
+        UnreleasedList(items: items, outcome: pending ? .pending : .answered)
     }
 
     nonisolated func asked(_ query: String) -> FakeDetailServer.Call {

@@ -9,24 +9,31 @@ struct UnreleasedCardRowTests {
     @Test("a track with audio and an artist is offered to save, as the best version")
     func saveable() {
         let row = UnreleasedRowValue(
-            UnreleasedHit(
-                identityKey: "a", title: "Leak", artistName: "Daft Punk",
-                bestVersionTitle: "Leak v2", audioLinks: [link]))
+            UnreleasedHit(identityKey: "a", title: "Leak") {
+                $0.artistName = "Daft Punk"
+                $0.bestVersionTitle = "Leak v2"
+                $0.audioLinks = [link]
+            })
 
         #expect(row.card == .add)
         #expect(
             row.saveHit
-                == Hit(
-                    kind: .track, title: "Leak v2", subtitle: "Daft Punk", identityKey: "a",
-                    sources: [link], album: "UNRELEASED", confidence: .medium))
+                == Hit(kind: .track, title: "Leak v2") {
+                    $0.subtitle = "Daft Punk"
+                    $0.identityKey = "a"
+                    $0.sources = [link]
+                    $0.album = "UNRELEASED"
+                    $0.confidence = .medium
+                })
     }
 
     @Test("a track with no audio links to its Genius page")
     func genius() {
         let genius = UnreleasedRowValue(
-            UnreleasedHit(
-                identityKey: "b", title: "Demo", artistName: "Daft Punk",
-                geniusURL: URL(string: "https://genius.test/demo")))
+            UnreleasedHit(identityKey: "b", title: "Demo") {
+                $0.artistName = "Daft Punk"
+                $0.geniusURL = URL(string: "https://genius.test/demo")
+            })
 
         #expect(genius.geniusURL?.absoluteString == "https://genius.test/demo")
     }

@@ -31,9 +31,9 @@ package enum UnreleasedQuery {
     }
 
     package static func showsLoading(
-        isAsking: Bool, shownQuery: String?, query: String, askedByPerson: Bool
+        isAsking: Bool, showsOther: Bool, askedByPerson: Bool
     ) -> Bool {
-        isAsking && (shownQuery != query || askedByPerson)
+        isAsking && (showsOther || askedByPerson)
     }
 
     package static func emptyText(for query: String) -> String {

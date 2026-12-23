@@ -122,7 +122,7 @@ public final class SearchEvents {
         if let signature = shown.resultSignature, signature == hit.resultSignature { return true }
         guard let externalID = shown.externalID else { return false }
         return hit.sources.contains {
-            $0.provider.name == shown.provider && $0.externalID == externalID
+            $0.provider == shown.provider && $0.externalID == externalID
         }
     }
 
@@ -147,34 +147,36 @@ public final class SearchEvents {
     }
 
     public var signals: SearchSignals {
-        SearchSignals(
-            resultsShown: { [self] searchID, results in resultsShown(searchID.value, results) },
-            trackCreated: { [self] key, trackID in trackCreated(key.value, trackID.value) },
-            addFailed: { [self] key, failure in addFailed(key.value, failure) },
-            retryRequested: { [self] trackID in retryRequested(trackID.value) },
-            typedSearch: { [self] in
+        SearchSignals {
+            $0.resultsShown = { [self] searchID, results in resultsShown(searchID.value, results) }
+            $0.trackCreated = { [self] key, trackID in trackCreated(key.value, trackID.value) }
+            $0.addFailed = { [self] key, failure in addFailed(key.value, failure) }
+            $0.retryRequested = { [self] trackID in retryRequested(trackID.value) }
+            $0.typedSearch = { [self] in
                 submitted(recorder.begin { ClientEvent.beginSearchSubmitted(env: $0) })
-            },
-            rowShowsAdded: { [self] key in rowShowsAdded(key.value) },
-            suggestRequested: { [self] in suggestRequested() },
-            suggestionsShown: { [self] in suggestionsShown() },
-            suggestionPicked: { [self] position in suggestionPicked(position) },
-            searchLeft: { [self] searchID in searchLeft(searchID.value) },
-            pageRequested: { [self] searchID in pageRequested(searchID?.value) },
-            historyRead: { [self] reappeared, afterClear in
+            }
+            $0.rowShowsAdded = { [self] key in rowShowsAdded(key.value) }
+            $0.suggestRequested = { [self] in suggestRequested() }
+            $0.suggestionsShown = { [self] in suggestionsShown() }
+            $0.suggestionPicked = { [self] position in suggestionPicked(position) }
+            $0.searchLeft = { [self] searchID in searchLeft(searchID.value) }
+            $0.pageRequested = { [self] searchID in pageRequested(searchID?.value) }
+            $0.historyRead = { [self] reappeared, afterClear in
                 recorder.record(
                     ClientEvent.buildSearchHistoryRead(
                         reappeared: reappeared, afterClear: afterClear))
-            },
-            rowShowsBusy: { [self] key in rowShowsBusy(key.value) },
-            resultsListed: { [self] searchID, results in resultsListed(searchID.value, results) },
-            resultAdded: { [self] hit, searchID in resultAdded(hit, searchID.value) },
-            failed: { [reportError] work, about, failure in
-                let place = about.map { " for \($0)" } ?? ""
+            }
+            $0.rowShowsBusy = { [self] key in rowShowsBusy(key.value) }
+            $0.resultsListed = { [self] searchID, results in resultsListed(searchID.value, results)
+            }
+            $0.resultAdded = { [self] hit, searchID in resultAdded(hit, searchID.value) }
+            $0.failed = { [reportError] work, about, failure in
+                let place = about.map { " for \($0.text)" } ?? ""
                 reportError(
                     ErrorFacts(message: "search \(work.rawValue) failed\(place): \(failure)"),
                     work.isWrite ? .mutation : .query)
-            })
+            }
+        }
     }
 
     private func resultsShown(_ searchID: String, _ results: [ShownResult]) {
@@ -184,7 +186,7 @@ public final class SearchEvents {
                 journey: journey, searchID: searchID,
                 hits: results.map {
                     ImpressionHit(
-                        resultSignature: $0.resultSignature?.value, provider: $0.provider,
+                        resultSignature: $0.resultSignature?.value, provider: $0.provider?.name,
                         confidence: $0.confidence)
                 }))
         let open = recorder.companion(of: journey) { ClientEvent.beginResultsShown(env: $0) }

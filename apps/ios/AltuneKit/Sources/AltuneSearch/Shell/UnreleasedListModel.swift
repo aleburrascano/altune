@@ -43,9 +43,12 @@ public final class UnreleasedListModel {
     }
 
     public var view: UnreleasedListView {
-        UnreleasedListView(
-            list: list, rows: rows, failure: failure, isAsking: isLoading, emptyText: emptyText,
-            follow: follow)
+        UnreleasedListView(list: list, rows: rows) { reading in
+            reading.failure = failure
+            reading.isAsking = isLoading
+            reading.emptyText = emptyText
+            reading.follow = follow
+        }
     }
 
     private var rows: [UnreleasedRowValue] {
@@ -58,7 +61,8 @@ public final class UnreleasedListModel {
 
     private var isLoading: Bool {
         UnreleasedQuery.showsLoading(
-            isAsking: asking, shownQuery: listQuery, query: query, askedByPerson: askedByPerson)
+            isAsking: asking, showsOther: UnreleasedQuery.isOther(listQuery, than: query),
+            askedByPerson: askedByPerson)
     }
 
     private var isPending: Bool {
@@ -169,7 +173,7 @@ public final class UnreleasedListModel {
 
     private func answer(_ hit: Hit, ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {
         let answer = await read(hit, matching: ticket.query)
-        tickets.end(ticket)
+        tickets.end()
         let isNewest = tickets.isNewest(ticket, query: query)
         if isNewest { show(answer, for: ticket.query, asked: asked) }
         fetchEnded()

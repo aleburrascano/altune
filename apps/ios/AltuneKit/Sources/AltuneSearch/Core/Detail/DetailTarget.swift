@@ -18,14 +18,19 @@ public enum DetailKind: Equatable, Hashable, Sendable {
 public struct DetailTarget: Equatable, Hashable, Sendable {
     public let kind: DetailKind
     let source: HitSource
-    let query: String
-    let searchID: SearchID?
+    let query: Query?
+    private(set) var searchID: SearchID?
 
-    public init(kind: DetailKind, source: HitSource, query: String, searchID: SearchID? = nil) {
+    package init(kind: DetailKind, source: HitSource, query: Query?) {
         self.kind = kind
         self.source = source
         self.query = query
-        self.searchID = searchID
+    }
+
+    package func found(in searchID: SearchID?) -> DetailTarget {
+        var found = self
+        found.searchID = searchID
+        return found
     }
 
     public init?(hit: Hit, searchID: SearchID? = nil) {
@@ -42,13 +47,8 @@ public struct DetailTarget: Equatable, Hashable, Sendable {
         }
         guard let source = hit.sources.first else { return nil }
         let recovery = hit.subtitle.map { "\(hit.title) \($0)" } ?? hit.title
-        self.init(
-            kind: kind, source: source, query: SearchQuery.committable(recovery),
-            searchID: searchID)
-    }
-
-    var isResolvable: Bool {
-        SearchQuery.isSearchable(query)
+        self.init(kind: kind, source: source, query: SearchQuery.query(recovery))
+        self.searchID = searchID
     }
 
     func matches(_ hit: Hit) -> Bool {

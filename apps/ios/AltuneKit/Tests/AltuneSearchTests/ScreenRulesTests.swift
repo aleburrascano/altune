@@ -73,10 +73,13 @@ struct ScreenRulesTests {
 
     @Test("a pick names its place in the list, whether it is the top result, and the search")
     func pick() async throws {
-        let top = Hit(kind: .track, title: "Top", resultSignature: "sig-top")
-        let other = Hit(kind: .track, title: "Other", resultSignature: "sig-other")
-        let page = SearchPage(
-            query: "daft", searchID: "search-9", topResult: top, results: [other, top])
+        let top = Hit(kind: .track, title: "Top") { $0.resultSignature = "sig-top" }
+        let other = Hit(kind: .track, title: "Other") { $0.resultSignature = "sig-other" }
+        let page = SearchPage(query: "daft") {
+            $0.searchID = "search-9"
+            $0.topResult = top
+            $0.results = [other, top]
+        }
         let model = try #require(await results(page))
 
         let picked = model.pick(top)
@@ -89,9 +92,10 @@ struct ScreenRulesTests {
 
     @Test("the featuring fact carries the guests as links, the other facts carry none")
     func featuringLinks() {
-        let hit = Hit(
-            kind: .track, title: "Song", album: "Discovery",
-            featuredArtists: ["Romanthony", "Todd Edwards"])
+        let hit = Hit(kind: .track, title: "Song") {
+            $0.album = "Discovery"
+            $0.featuredArtists = ["Romanthony", "Todd Edwards"]
+        }
 
         let facts = hit.facts(enrichment: Enrichment(releaseYear: nil, lookedUpGuests: []))
 
@@ -121,9 +125,10 @@ struct ScreenRulesTests {
         let rows = rig.rowActions()
         let gate = Gate()
         await rig.library.hold(behind: gate)
-        let leak = UnreleasedHit(
-            identityKey: "leak", title: "Leak", artistName: "Daft Punk",
-            audioLinks: [Fixture.source("leak")])
+        let leak = UnreleasedHit(identityKey: "leak", title: "Leak") {
+            $0.artistName = "Daft Punk"
+            $0.audioLinks = [Fixture.source("leak")]
+        }
         try #require(rows.unreleasedRow(leak).card == .add)
         try #require(rows.unreleasedRow(leak).saveTitle == Strings.Search.Unreleased.Save.action)
 

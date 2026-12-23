@@ -7,11 +7,20 @@ struct NewTrackTests {
     @Test("a new track from a hit keeps every field the server gave")
     func newTrack() {
         let source = HitSource(provider: "deezer", externalID: "id1")
-        let hit = Hit(
-            kind: .track, title: "One More Time", subtitle: "Daft Punk",
-            imageURL: URL(string: "https://img.altune.test/omt.jpg"), sources: [source],
-            year: 2000, durationSeconds: 320, explicit: false, album: "Discovery", isrc: "FR1",
-            genre: "House", mbid: "mb", trackNumber: 1, featuredArtists: ["Romanthony"])
+        let hit = Hit(kind: .track, title: "One More Time") {
+            $0.subtitle = "Daft Punk"
+            $0.imageURL = URL(string: "https://img.altune.test/omt.jpg")
+            $0.sources = [source]
+            $0.year = 2000
+            $0.durationSeconds = 320
+            $0.explicit = false
+            $0.album = "Discovery"
+            $0.isrc = "FR1"
+            $0.genre = "House"
+            $0.mbid = "mb"
+            $0.trackNumber = 1
+            $0.featuredArtists = ["Romanthony"]
+        }
 
         let track = NewTrack(hit: hit)
 
@@ -42,7 +51,8 @@ struct NewTrackTests {
     func newTrackSourceEdge(sent: Int, kept: Int) {
         let sources = (1...sent).map { HitSource(provider: "deezer", externalID: "id\($0)") }
 
-        let track = NewTrack(hit: Hit(kind: .track, title: "x", sources: sources))
+        let track = NewTrack(
+            hit: Hit(kind: .track, title: "x") { $0.sources = sources })
 
         #expect(track.sources == Array(sources.prefix(kept)))
     }
@@ -54,7 +64,7 @@ struct NewTrackTests {
     func newTrackSourceProperties(count: Int) {
         let sources = (0..<count).map { HitSource(provider: "deezer", externalID: "id\($0)") }
 
-        let track = NewTrack(hit: Hit(kind: .track, title: "x", sources: sources))
+        let track = NewTrack(hit: Hit(kind: .track, title: "x") { $0.sources = sources })
 
         #expect(track.sources == Array(sources.prefix(16)))
     }
@@ -63,6 +73,6 @@ struct NewTrackTests {
     func about() {
         let track = NewTrack(hit: Fixture.track("t1"))
 
-        #expect(track.about == "deezer:t1")
+        #expect(track.about?.text == "deezer:t1")
     }
 }

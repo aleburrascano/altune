@@ -38,10 +38,13 @@ public final class RowActions {
     }
 
     public func row(for hit: Hit, at index: Int) -> ResultRowValue {
-        ResultRowValue(
-            hit: hit, at: index, saveState: saveState(of: hit),
-            favorite: FavoriteMark(isOn: isFavorite(hit), isBusy: marks.isBusy(hit.favoriteKey)),
-            detail: DetailTarget(hit: hit, searchID: list.originID()), error: error(for: hit))
+        ResultRowValue(hit: hit, at: index) { row in
+            row.saveState = saveState(of: hit)
+            row.favorite = FavoriteMark(
+                isOn: isFavorite(hit), isBusy: marks.isBusy(hit.favoriteKey))
+            row.detail = DetailTarget(hit: hit, searchID: list.originID())
+            row.error = error(for: hit)
+        }
     }
 
     private func isFavorite(_ hit: Hit) -> Bool {
@@ -71,12 +74,14 @@ public final class RowActions {
         errors.set(.favorite(key), nil)
         defer { marks.end(key) }
         if !marks.isLoaded, let failure = await marks.fetch() {
-            errors.set(.favorite(key), hit.favoriteFailure(failure, adding: true))
+            errors.set(.favorite(key), hit.favoriteAddFailure(failure))
             return
         }
-        let ref = FavoriteRef(
-            kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL,
-            source: hit.favoriteSource)
+        let ref = FavoriteRef(kind: hit.kind, title: hit.title) {
+            $0.subtitle = hit.subtitle
+            $0.imageURL = hit.imageURL
+            $0.source = hit.favoriteSource
+        }
         if isFavorite(hit) {
             let failure = await marks.remove(ref, key: key, showsFirst: true)
             errors.set(.favorite(key), hit.favoriteMessage(removed: failure))

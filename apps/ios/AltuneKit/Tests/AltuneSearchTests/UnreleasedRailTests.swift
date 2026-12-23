@@ -14,10 +14,10 @@ struct UnreleasedRailTests {
             (Load<UnreleasedList>.loading, UnreleasedRail.checking),
             (.failed(.timedOut), .unavailable),
             (.loaded(.unserved), .unavailable),
-            (.loaded(UnreleasedList(items: [], isPending: true)), .stillChecking),
-            (.loaded(UnreleasedList(items: [], isPending: false)), .hidden),
-            (.loaded(UnreleasedList(items: [leak], isPending: true)), .shown),
-            (.loaded(UnreleasedList(items: [leak], isPending: false)), .shown),
+            (.loaded(UnreleasedList(items: [], outcome: .pending)), .stillChecking),
+            (.loaded(UnreleasedList(items: [])), .hidden),
+            (.loaded(UnreleasedList(items: [leak], outcome: .pending)), .shown),
+            (.loaded(UnreleasedList(items: [leak])), .shown),
         ])
     func rail(load: Load<UnreleasedList>, rail: UnreleasedRail) {
         #expect(load.rail == rail)

@@ -6,6 +6,7 @@ import Observation
 @Observable
 public final class ResultsModel {
     public let query: String
+    @ObservationIgnored private let searched: Query
     private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
     @ObservationIgnored private let onRowsRead: @MainActor ([Hit], ReadAsked) -> Void
@@ -27,7 +28,7 @@ public final class ResultsModel {
     @ObservationIgnored private var shownFor: SearchID?
 
     init(
-        query: String,
+        query: Query,
         search: any SearchServer,
         poll: AcquisitionPoll,
         readClock: ReadClock,
@@ -35,7 +36,8 @@ public final class ResultsModel {
         onRowsRead: @escaping @MainActor ([Hit], ReadAsked) -> Void = { _, _ in },
         onUnreleasedRead: @escaping @MainActor ([UnreleasedHit], ReadAsked) -> Void = { _, _ in }
     ) {
-        self.query = query
+        self.query = query.text
+        searched = query
         self.onRowsRead = onRowsRead
         reads = ReadQueue(readClock: readClock)
         self.search = search
@@ -45,12 +47,12 @@ public final class ResultsModel {
             signals: signals, readClock: readClock, work: .refreshResultsUnreleased, about: nil,
             onRead: onUnreleasedRead
         ) { (_: [UnreleasedHit]?) async throws(RequestFailure) -> [UnreleasedHit] in
-            try await search.unreleased(matching: query)
+            try await search.unreleased(matching: query.text)
         }
     }
 
     public var view: SearchView {
-        SearchView(query: query, pages: pages)
+        SearchView(pages: pages)
     }
 
     var loadedPages: [SearchPage] {
@@ -151,7 +153,7 @@ public final class ResultsModel {
         }
         let finish = signals.pageRequested(firstPage?.searchID)
         do throws(RequestFailure) {
-            let page = try await search.search(next.request(query: query))
+            let page = try await search.search(next.request(query: searched))
             show(.loaded(loadedPages.adding(page)))
             onRowsRead(page.shownHits, asked)
             listLoaded()
@@ -179,12 +181,12 @@ public final class ResultsModel {
         }
         var fresh: [SearchPage] = []
         for index in current.indices {
-            guard let request = NextPage.request(forPageAt: index, of: fresh, query: query)
+            guard let request = NextPage.request(forPageAt: index, of: fresh, query: searched)
             else { break }
             do throws(RequestFailure) {
                 fresh.append(try await search.search(request))
             } catch {
-                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
                 return error
             }
         }
@@ -235,7 +237,7 @@ public final class ResultsModel {
     @discardableResult
     private func readFirstPage(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
-            let page = try await search.search(NextPage.firstRequest(query: query))
+            let page = try await search.search(NextPage.firstRequest(query: searched))
             showRead([page])
             onRowsRead(page.shownHits, asked)
             listLoaded()
@@ -243,7 +245,7 @@ public final class ResultsModel {
             return nil
         } catch {
             if pages.reports(error) {
-                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
             }
             show(pages.after(error))
             return error
@@ -293,13 +295,13 @@ extension ResultsModel {
         var updated = current
         var read: [Hit] = []
         for index in current.positions(where: wanted) {
-            guard let request = NextPage.request(forPageAt: index, of: current, query: query)
+            guard let request = NextPage.request(forPageAt: index, of: current, query: searched)
             else { continue }
             do throws(RequestFailure) {
                 updated[index] = try await search.search(request)
                 read.append(contentsOf: updated[index].shownHits)
             } catch {
-                signals.report(.refreshResults, about: firstPage?.searchID?.value, error)
+                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
                 return error
             }
         }

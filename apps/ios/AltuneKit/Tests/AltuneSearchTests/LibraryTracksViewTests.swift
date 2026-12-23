@@ -18,9 +18,12 @@ struct LibraryTracksViewTests {
 
     @Test("an empty page says so, and a page with tracks counts the whole library")
     func emptyAndCount() {
-        let track = LibraryTrack(
-            id: "u1", title: "Song", artist: "Daft Punk", album: "Discovery",
-            durationSeconds: 65, status: .failed)
+        let track = LibraryTrack(id: "u1", title: "Song") {
+            $0.artist = "Daft Punk"
+            $0.album = "Discovery"
+            $0.durationSeconds = 65
+            $0.status = .failed
+        }
 
         #expect(
             LibraryTracksView(.loaded(LibraryTrackPage(items: [], total: 0)), more: .idle)

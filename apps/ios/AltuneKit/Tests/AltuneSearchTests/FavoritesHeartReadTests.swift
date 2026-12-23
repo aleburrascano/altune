@@ -11,8 +11,7 @@ import Testing
 
 private func entry(_ title: String) -> FavoriteEntry {
     FakeFavoritesServer.entry(
-        FavoriteRef(
-            kind: .other, title: title, subtitle: nil, imageURL: nil, source: nil, section: .track))
+        FavoriteRef(kind: .other, title: title) { $0.section = .track })
 }
 
 @MainActor

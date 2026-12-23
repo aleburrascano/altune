@@ -39,36 +39,40 @@ final class Seen {
     var reportedAbout: [String?] = []
 
     var signals: SearchSignals {
-        SearchSignals(
-            resultsShown: { [self] searchID, results in
+        SearchSignals {
+            $0.resultsShown = { [self] searchID, results in
                 shown.append((searchID.value, results.count))
-            },
-            trackCreated: { [self] key, trackID in created.append("\(key.value)>\(trackID.value)")
-            },
-            addFailed: { [self] _, failure in failed.append(failure) },
-            retryRequested: { [self] trackID in retried.append(trackID.value) },
-            typedSearch: { [self] in typed += 1 },
-            rowShowsAdded: { [self] key in rowsShown.append(key.value) },
-            suggestRequested: { [self] in suggestRequests += 1 },
-            suggestionsShown: { [self] in suggestionsShown += 1 },
-            suggestionPicked: { [self] position in picked.append(position) },
-            searchLeft: { [self] searchID in left.append(searchID.value) },
-            pageRequested: { [self] searchID in
+            }
+            $0.trackCreated = { [self] key, trackID in
+                created.append("\(key.value)>\(trackID.value)")
+            }
+            $0.addFailed = { [self] _, failure in failed.append(failure) }
+            $0.retryRequested = { [self] trackID in retried.append(trackID.value) }
+            $0.typedSearch = { [self] in typed += 1 }
+            $0.rowShowsAdded = { [self] key in rowsShown.append(key.value) }
+            $0.suggestRequested = { [self] in suggestRequests += 1 }
+            $0.suggestionsShown = { [self] in suggestionsShown += 1 }
+            $0.suggestionPicked = { [self] position in picked.append(position) }
+            $0.searchLeft = { [self] searchID in left.append(searchID.value) }
+            $0.pageRequested = { [self] searchID in
                 pages.append(searchID?.value)
                 return { [self] in pagesFinished += 1 }
-            },
-            historyRead: { [self] reappeared, afterClear in
+            }
+            $0.historyRead = { [self] reappeared, afterClear in
                 history.append("\(reappeared)/\(afterClear)")
-            },
-            rowShowsBusy: { [self] key in busy.append(key.value) },
-            resultsListed: { [self] searchID, results in
+            }
+            $0.rowShowsBusy = { [self] key in busy.append(key.value) }
+            $0.resultsListed = { [self] searchID, results in
                 listed.append((searchID.value, results.count))
-            },
-            resultAdded: { [self] hit, searchID in added.append("\(hit.title)@\(searchID.value)") },
-            failed: { [self] work, about, _ in
+            }
+            $0.resultAdded = { [self] hit, searchID in
+                added.append("\(hit.title)@\(searchID.value)")
+            }
+            $0.failed = { [self] work, about, _ in
                 reports.append(work)
-                reportedAbout.append(about)
-            })
+                reportedAbout.append(about?.text)
+            }
+        }
     }
 }
 
@@ -90,7 +94,7 @@ struct SearchSignalsTests {
     @Test("[discover.query.submit] a typed search that commits is told to the port once")
     func typedCommit() async throws {
         let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daft")
         try await rig.clock.waitForSleepers(2)
@@ -104,7 +108,7 @@ struct SearchSignalsTests {
     @Test("[discover.query.submit] a submitted search is told to the port, a too short one is not")
     func submitSignals() async throws {
         let model = feature.makeSearchModel()
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         await model.submit("d")
         try #require(seen.typed == 0)
@@ -118,7 +122,7 @@ struct SearchSignalsTests {
     func firstPageShown() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query)
+            Fixture.page([Fixture.track("t1"), Fixture.track("t2")], query: request.query.text)
         }
 
         await model.submit("daft")
@@ -162,7 +166,7 @@ struct SearchSignalsTests {
     func suggestions() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSuggest { _ in [Suggestion(text: "daft punk", kind: .artist)] }
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
@@ -179,7 +183,7 @@ struct SearchSignalsTests {
     func noSuggestionsFound() async throws {
         let model = feature.makeSearchModel()
         await rig.search.onSuggest { _ in [] }
-        await rig.search.onSearch { request in Fixture.page([], query: request.query) }
+        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daf")
         try await rig.clock.waitForSleepers(2)
@@ -194,7 +198,7 @@ struct SearchSignalsTests {
     func searchLeft() async {
         let model = feature.makeSearchModel()
         await rig.search.onSearch { request in
-            Fixture.page([Fixture.track("t1")], query: request.query)
+            Fixture.page([Fixture.track("t1")], query: request.query.text)
         }
         await model.submit("daft")
         await model.submit("punk")

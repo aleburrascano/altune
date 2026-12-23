@@ -11,7 +11,10 @@ struct SearchPageTests {
         let plain = Fixture.page([hit])
         let sectioned = Fixture.page(
             [hit], sections: [HitSection(kind: .track, hasMore: false, items: [hit])])
-        let topped = SearchPage(query: "daft", topResult: hit, results: [hit])
+        let topped = SearchPage(query: "daft") {
+            $0.topResult = hit
+            $0.results = [hit]
+        }
 
         #expect(plain.plainResults == [hit])
         #expect(sectioned.plainResults.isEmpty)
@@ -29,25 +32,33 @@ struct SearchPageTests {
 
     @Test("the top result is the hit with the top result's signature")
     func isTop() {
-        let top = Hit(kind: .track, title: "Top", resultSignature: "sig-top")
-        let other = Hit(kind: .track, title: "Other", resultSignature: "sig-other")
+        let top = Hit(kind: .track, title: "Top") { $0.resultSignature = "sig-top" }
+        let other = Hit(kind: .track, title: "Other") { $0.resultSignature = "sig-other" }
         let unsigned = Hit(kind: .track, title: "Unsigned")
-        let page = SearchPage(query: "daft", topResult: top, results: [top, other])
+        let page = SearchPage(query: "daft") {
+            $0.topResult = top
+            $0.results = [top, other]
+        }
 
         #expect(page.isTop(top))
         #expect(!page.isTop(other))
         #expect(!Fixture.page([top]).isTop(top))
         #expect(
-            !SearchPage(query: "daft", topResult: unsigned, results: [unsigned]).isTop(unsigned))
+            !SearchPage(query: "daft") {
+                $0.topResult = unsigned
+                $0.results = [unsigned]
+            }.isTop(unsigned))
     }
 
     @Test("a page shows its results, top result and section items")
     func shownHits() {
         let top = Fixture.track("t1")
         let album = Fixture.album("a1")
-        let page = SearchPage(
-            query: "daft", topResult: top,
-            sections: [HitSection(kind: .album, hasMore: false, items: [album])], results: [top])
+        let page = SearchPage(query: "daft") {
+            $0.topResult = top
+            $0.sections = [HitSection(kind: .album, hasMore: false, items: [album])]
+            $0.results = [top]
+        }
 
         #expect(page.shownHits == [top, top, album])
     }

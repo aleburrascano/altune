@@ -36,23 +36,35 @@ struct WireMappingTests {
 
         #expect(
             page.results == [
-                Hit(
-                    kind: .track, title: "One More Time", subtitle: "Daft Punk",
-                    imageURL: URL(string: "https://img.altune.test/1.jpg"),
-                    identityKey: "identity-1", favoriteKey: "fav-1",
-                    sources: [HitSource(provider: "deezer", externalID: "1")], year: 2001,
-                    durationSeconds: 245, explicit: false, album: "Discovery", trackNumber: 3,
-                    previewURL: URL(string: "https://preview.altune.test/1.mp3"),
-                    featuredArtists: ["Romanthony"],
-                    ownership: Ownership(trackID: "u1", status: .ready), resultSignature: "sig",
-                    confidence: .high),
+                Hit(kind: .track, title: "One More Time") {
+                    $0.subtitle = "Daft Punk"
+                    $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
+                    $0.identityKey = "identity-1"
+                    $0.favoriteKey = "fav-1"
+                    $0.sources = [HitSource(provider: "deezer", externalID: "1")]
+                    $0.year = 2001
+                    $0.durationSeconds = 245
+                    $0.explicit = false
+                    $0.album = "Discovery"
+                    $0.trackNumber = 3
+                    $0.previewURL = URL(string: "https://preview.altune.test/1.mp3")
+                    $0.featuredArtists = ["Romanthony"]
+                    $0.ownership = Ownership(trackID: "u1", status: .ready)
+                    $0.resultSignature = "sig"
+                    $0.confidence = .high
+                },
                 MappedHit.plain(id: "2"),
-                Hit(
-                    kind: .album, title: "One More Time", subtitle: "Daft Punk",
-                    imageURL: URL(string: "https://img.altune.test/3.jpg"),
-                    identityKey: "identity-3", favoriteKey: "fav-3",
-                    sources: [HitSource(provider: "deezer", externalID: "3")], trackCount: 14,
-                    ownedCount: 4, resultSignature: "sig", confidence: .high),
+                Hit(kind: .album, title: "One More Time") {
+                    $0.subtitle = "Daft Punk"
+                    $0.imageURL = URL(string: "https://img.altune.test/3.jpg")
+                    $0.identityKey = "identity-3"
+                    $0.favoriteKey = "fav-3"
+                    $0.sources = [HitSource(provider: "deezer", externalID: "3")]
+                    $0.trackCount = 14
+                    $0.ownedCount = 4
+                    $0.resultSignature = "sig"
+                    $0.confidence = .high
+                },
             ])
     }
 
@@ -146,16 +158,20 @@ struct WireMappingTests {
 
         #expect(
             page
-                == SearchPage(
-                    query: "daft", searchID: "s1", correctedQuery: "daft punk",
-                    results: [
-                        Hit(
-                            kind: .track, title: "One More Time",
-                            imageURL: URL(string: "https://img.altune.test/1.jpg"),
-                            identityKey: "identity-1", favoriteKey: "fav-1",
-                            sources: [HitSource(provider: "deezer", externalID: "1")],
-                            resultSignature: "sig", confidence: .high)
-                    ]))
+                == SearchPage(query: "daft") {
+                    $0.searchID = "s1"
+                    $0.correctedQuery = "daft punk"
+                    $0.results = [
+                        Hit(kind: .track, title: "One More Time") {
+                            $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
+                            $0.identityKey = "identity-1"
+                            $0.favoriteKey = "fav-1"
+                            $0.sources = [HitSource(provider: "deezer", externalID: "1")]
+                            $0.resultSignature = "sig"
+                            $0.confidence = .high
+                        }
+                    ]
+                })
     }
 
     @Test("an empty corrected query from the server is no correction")
@@ -169,9 +185,11 @@ struct WireMappingTests {
 
         #expect(
             page
-                == SearchPage(
-                    query: "daft", searchID: "s1", originalQuery: "daft punk",
-                    results: [MappedHit.plain(id: "1")]))
+                == SearchPage(query: "daft") {
+                    $0.searchID = "s1"
+                    $0.originalQuery = "daft punk"
+                    $0.results = [MappedHit.plain(id: "1")]
+                })
     }
 
     @Test("an owned hit with a status the app does not know reads as in the library")
@@ -187,13 +205,16 @@ struct WireMappingTests {
         let hit = try #require(page.results.first)
         #expect(
             hit
-                == Hit(
-                    kind: .track, title: "One More Time", subtitle: "Daft Punk",
-                    imageURL: URL(string: "https://img.altune.test/9.jpg"),
-                    identityKey: "identity-9", favoriteKey: "fav-9",
-                    sources: [HitSource(provider: "deezer", externalID: "9")],
-                    ownership: Ownership(trackID: "u1", status: .unknown),
-                    resultSignature: "sig", confidence: .high))
+                == Hit(kind: .track, title: "One More Time") {
+                    $0.subtitle = "Daft Punk"
+                    $0.imageURL = URL(string: "https://img.altune.test/9.jpg")
+                    $0.identityKey = "identity-9"
+                    $0.favoriteKey = "fav-9"
+                    $0.sources = [HitSource(provider: "deezer", externalID: "9")]
+                    $0.ownership = Ownership(trackID: "u1", status: .unknown)
+                    $0.resultSignature = "sig"
+                    $0.confidence = .high
+                })
     }
 
     @Test("a value the app does not know in a field it never shows does not fail the reply")
@@ -215,12 +236,16 @@ struct WireMappingTests {
 
         #expect(
             page.results == [
-                Hit(
-                    kind: .track, title: "One More Time", subtitle: "Daft Punk",
-                    imageURL: URL(string: "https://img.altune.test/9.jpg"),
-                    identityKey: "identity-9", favoriteKey: "fav-9",
-                    sources: [HitSource(provider: "deezer", externalID: "9")],
-                    featuredArtists: ["X"], resultSignature: "sig", confidence: .low)
+                Hit(kind: .track, title: "One More Time") {
+                    $0.subtitle = "Daft Punk"
+                    $0.imageURL = URL(string: "https://img.altune.test/9.jpg")
+                    $0.identityKey = "identity-9"
+                    $0.favoriteKey = "fav-9"
+                    $0.sources = [HitSource(provider: "deezer", externalID: "9")]
+                    $0.featuredArtists = ["X"]
+                    $0.resultSignature = "sig"
+                    $0.confidence = .low
+                }
             ])
     }
 

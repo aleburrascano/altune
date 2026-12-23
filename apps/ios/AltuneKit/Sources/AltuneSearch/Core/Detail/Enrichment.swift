@@ -4,14 +4,13 @@ import AltuneStrings
 package struct EnrichmentLookup: Equatable, Sendable {
     let kind: HitKind
     package let title: String
-    let subtitle: String?
-    let mbid: String?
+    package var subtitle: String?
+    package var mbid: MBID?
 
-    package init(kind: HitKind, title: String, subtitle: String?, mbid: String?) {
+    package init(kind: HitKind, title: String, _ fill: (inout Self) -> Void = { _ in }) {
         self.kind = kind
         self.title = title
-        self.subtitle = subtitle
-        self.mbid = mbid
+        fill(&self)
     }
 
     package func needsRead(after loaded: EnrichmentLookup?) -> Bool {
@@ -19,10 +18,24 @@ package struct EnrichmentLookup: Equatable, Sendable {
     }
 
     package init?(hit: Hit) {
-        guard hit.kind == .track || hit.kind == .album,
+        guard hit.kind.hasEnrichment,
             !hit.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return nil }
-        self.init(kind: hit.kind, title: hit.title, subtitle: hit.subtitle, mbid: hit.mbid)
+        self.init(kind: hit.kind, title: hit.title) { lookup in
+            lookup.subtitle = hit.subtitle
+            lookup.mbid = hit.mbid
+        }
+    }
+}
+
+extension HitKind {
+    fileprivate var hasEnrichment: Bool {
+        switch self {
+        case .track, .album:
+            return true
+        case .artist, .playlist, .other:
+            return false
+        }
     }
 }
 

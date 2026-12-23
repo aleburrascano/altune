@@ -15,20 +15,23 @@ package struct NextPage: Equatable, Sendable {
         return NextPage(offset: offset, searchID: last.searchID)
     }
 
-    package static func firstRequest(query: String) -> SearchRequest {
+    package static func firstRequest(query: Query) -> SearchRequest {
         SearchRequest(query: query, limit: pageSize)
     }
 
-    package static func topMatchRequest(query: String) -> SearchRequest {
-        SearchRequest(query: query, limit: 1, kinds: [.artist, .track])
+    package static func topMatchRequest(query: Query) -> SearchRequest {
+        SearchRequest(query: query, limit: 1) { $0.kinds = [.artist, .track] }
     }
 
-    package func request(query: String) -> SearchRequest {
-        SearchRequest(query: query, offset: offset, limit: Self.pageSize, searchID: searchID)
+    package func request(query: Query) -> SearchRequest {
+        SearchRequest(query: query, limit: Self.pageSize) {
+            $0.offset = offset
+            $0.searchID = searchID
+        }
     }
 
     package static func request(
-        forPageAt index: Int, of pages: [SearchPage], query: String
+        forPageAt index: Int, of pages: [SearchPage], query: Query
     ) -> SearchRequest? {
         guard index > 0 else { return firstRequest(query: query) }
         return after(Array(pages.prefix(index)))?.request(query: query)

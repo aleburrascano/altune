@@ -7,9 +7,10 @@ struct ResultRowValueTests {
     private func row(
         _ hit: Hit, saveState: SaveState = .add, isOn: Bool = false, isBusy: Bool = false
     ) -> ResultRowValue {
-        ResultRowValue(
-            hit: hit, at: 0, saveState: saveState,
-            favorite: FavoriteMark(isOn: isOn, isBusy: isBusy), detail: nil, error: nil)
+        ResultRowValue(hit: hit, at: 0) { row in
+            row.saveState = saveState
+            row.favorite = FavoriteMark(isOn: isOn, isBusy: isBusy)
+        }
     }
 
     @Test("a saved track plays, and a track not saved offers a preview")

@@ -24,9 +24,11 @@ struct LibraryWireTests {
 
         #expect(
             page.items == [
-                LibraryTrack(
-                    id: "u1", title: "Song", artist: "Daft Punk", album: nil,
-                    durationSeconds: 245, status: .pending)
+                LibraryTrack(id: "u1", title: "Song") {
+                    $0.artist = "Daft Punk"
+                    $0.durationSeconds = 245
+                    $0.status = .pending
+                }
             ])
     }
 }

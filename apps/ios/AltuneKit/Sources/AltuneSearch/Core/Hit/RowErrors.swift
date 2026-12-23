@@ -5,21 +5,24 @@ package struct RowErrors: Equatable, Sendable {
         case favoriteList
     }
 
-    private var shown: [(key: Key, message: String)] = []
+    private struct Shown: Equatable, Sendable {
+        let message: String
+        let order: Int
+    }
+
+    private var shown: [Key: Shown] = [:]
+    private var lastOrder = 0
     private var readFailures: Set<SaveKey> = []
 
     package init() {}
 
     package func latest(listed view: FavoritesView?) -> String? {
-        let listed = Set((view?.groups ?? []).flatMap(\.entries).map(\.key))
-        return shown.last { shown in
-            guard case .favorite(let key) = shown.key else { return false }
-            return listed.contains(key)
-        }?.message
+        let listed = (view?.groups ?? []).flatMap(\.entries).map(\.key)
+        return listed.compactMap { shown[.favorite($0)] }.max { $0.order < $1.order }?.message
     }
 
     package func message(for key: Key) -> String? {
-        shown.last { $0.key == key }?.message
+        shown[key]?.message
     }
 
     package func message(save: SaveKey, favorite: FavoriteKey?) -> String? {
@@ -27,9 +30,11 @@ package struct RowErrors: Equatable, Sendable {
     }
 
     package mutating func set(_ key: Key, _ message: String?) {
-        shown.removeAll { $0.key == key }
+        shown[key] = nil
         if case .save(let save) = key { readFailures.remove(save) }
-        if let message { shown.append((key, message)) }
+        guard let message else { return }
+        lastOrder += 1
+        shown[key] = Shown(message: message, order: lastOrder)
     }
 
     package enum FavoriteSettled: Sendable {
@@ -38,19 +43,19 @@ package struct RowErrors: Equatable, Sendable {
     }
 
     package var favoriteKeys: [FavoriteKey] {
-        shown.compactMap { shown in
-            guard case .favorite(let key) = shown.key else { return nil }
-            return key
+        inOrder.compactMap { key, _ in
+            guard case .favorite(let favorite) = key else { return nil }
+            return favorite
         }
     }
 
     package mutating func keepFavorites(after settled: FavoriteSettled) {
-        shown.removeAll { shown in
-            guard case .favorite(let key) = shown.key else { return false }
+        shown = shown.filter { key, _ in
+            guard case .favorite(let favorite) = key else { return true }
             switch settled {
             case .read(let listed, let answering):
-                return answering.contains(key) && !listed.contains(key)
-            case .wrote(let written): return key == written
+                return !answering.contains(favorite) || listed.contains(favorite)
+            case .wrote(let written): return favorite != written
             }
         }
     }
@@ -66,9 +71,13 @@ package struct RowErrors: Equatable, Sendable {
         set(.save(save), nil)
     }
 
+    private var inOrder: [(key: Key, message: String)] {
+        shown.sorted { $0.value.order < $1.value.order }.map { ($0.key, $0.value.message) }
+    }
+
     package static func == (left: RowErrors, right: RowErrors) -> Bool {
-        left.shown.map(\.key) == right.shown.map(\.key)
-            && left.shown.map(\.message) == right.shown.map(\.message)
+        left.inOrder.map(\.key) == right.inOrder.map(\.key)
+            && left.inOrder.map(\.message) == right.inOrder.map(\.message)
             && left.readFailures == right.readFailures
     }
 }

@@ -28,9 +28,9 @@ struct WireSpellingTests {
         let entries = shown.enumerated().map { entry in
             FavoriteEntry(
                 key: FavoriteKey("k\(entry.offset)"),
-                ref: FavoriteRef(
-                    kind: entry.element.0, title: "T", subtitle: nil, imageURL: nil,
-                    section: entry.element.1))
+                ref: FavoriteRef(kind: entry.element.0, title: "T") {
+                    $0.section = entry.element.1
+                })
         }
         #expect(list == FavoriteList(entries: entries, total: 5))
     }
@@ -40,9 +40,11 @@ struct WireSpellingTests {
         let transport = StubTransport(wire: WireBody.page([]))
 
         _ = try await servers(transport).search.search(
-            SearchRequest(
-                query: "daft", offset: 20, limit: 20, searchID: "s1",
-                kinds: [.track, .album, .artist, .playlist, .other]))
+            SearchRequest(query: "daft", limit: 20) {
+                $0.offset = 20
+                $0.searchID = "s1"
+                $0.kinds = [.track, .album, .artist, .playlist, .other]
+            })
 
         let sent = try #require(transport.requests.first)
         #expect(sent.query["kinds"] == "track,album,artist,playlist,unknown")
@@ -56,8 +58,7 @@ struct WireSpellingTests {
         ])
     func sectionOut(section: FavoriteSection, name: String) async throws {
         let transport = StubTransport { _ in .empty(204) }
-        let ref = FavoriteRef(
-            kind: .other, title: "T", subtitle: nil, imageURL: nil, section: section)
+        let ref = FavoriteRef(kind: .other, title: "T") { $0.section = section }
 
         try await servers(transport).favorites.remove(ref)
 

@@ -21,23 +21,35 @@ public enum ScreenFixtures {
     }
 
     static let shortLibrary = [
-        LibraryTrack(
-            id: "u1", title: trackTitle, artist: artistName, album: "Random Access Memories",
-            durationSeconds: 248, status: .ready),
-        LibraryTrack(
-            id: "u2", title: "One More Time", artist: artistName, album: albumTitle,
-            durationSeconds: 320, status: .pending),
+        LibraryTrack(id: "u1", title: trackTitle) {
+            $0.artist = artistName
+            $0.album = "Random Access Memories"
+            $0.durationSeconds = 248
+            $0.status = .ready
+        },
+        LibraryTrack(id: "u2", title: "One More Time") {
+            $0.artist = artistName
+            $0.album = albumTitle
+            $0.durationSeconds = 320
+            $0.status = .pending
+        },
     ]
 
     static let pagedLibrary = (1...150).map {
-        LibraryTrack(
-            id: TrackID("p\($0)"), title: "Song \($0)", artist: artistName, album: albumTitle,
-            durationSeconds: 200, status: .ready)
+        LibraryTrack(id: TrackID("p\($0)"), title: "Song \($0)") {
+            $0.artist = artistName
+            $0.album = albumTitle
+            $0.durationSeconds = 200
+            $0.status = .ready
+        }
     }
 
-    static let artist = Hit(
-        kind: .artist, title: artistName, identityKey: "id-artist", favoriteKey: "fav-artist",
-        sources: [source("artist")], ownedCount: 2)
+    static let artist = Hit(kind: .artist, title: artistName) {
+        $0.identityKey = "id-artist"
+        $0.favoriteKey = "fav-artist"
+        $0.sources = [source("artist")]
+        $0.ownedCount = 2
+    }
 
     static let albums = [
         album("discovery", title: albumTitle, year: 2001, trackCount: 14, owned: 2),
@@ -52,19 +64,23 @@ public enum ScreenFixtures {
     ]
 
     static let unreleased = [
-        UnreleasedHit(
-            identityKey: "leak-1", title: unreleasedTitle, artistName: artistName,
-            releaseDate: "2027-03-01", quality: "Lossless",
-            versions: [
+        UnreleasedHit(identityKey: "leak-1", title: unreleasedTitle) {
+            $0.artistName = artistName
+            $0.releaseDate = "2027-03-01"
+            $0.quality = "Lossless"
+            $0.versions = [
                 UnreleasedVersion(title: "Lost Tape", label: "Original", quality: "Lossless"),
                 UnreleasedVersion(title: "Lost Tape (snippet)", label: "Snippet", quality: "Low"),
                 UnreleasedVersion(title: "Lost Tape (demo)", quality: "Medium"),
-            ],
-            openURL: URL(string: "https://example.com/lost-tape"), openHost: "example.com",
-            offStreaming: true),
-        UnreleasedHit(
-            identityKey: "leak-2", title: "Studio Sketch", artistName: artistName,
-            releaseDate: nil, versions: [UnreleasedVersion(title: "Studio Sketch")]),
+            ]
+            $0.openURL = URL(string: "https://example.com/lost-tape")
+            $0.openHost = "example.com"
+            $0.offStreaming = true
+        },
+        UnreleasedHit(identityKey: "leak-2", title: "Studio Sketch") {
+            $0.artistName = artistName
+            $0.versions = [UnreleasedVersion(title: "Studio Sketch")]
+        },
     ]
 
     static func source(_ id: String) -> HitSource {
@@ -74,19 +90,30 @@ public enum ScreenFixtures {
     private static func album(
         _ id: String, title: String, year: Int, trackCount: Int, owned: Int?
     ) -> Hit {
-        Hit(
-            kind: .album, title: title, subtitle: artistName, identityKey: "id-\(id)",
-            favoriteKey: "fav-\(id)", sources: [source(id)], year: year, trackCount: trackCount,
-            ownedCount: owned)
+        Hit(kind: .album, title: title) {
+            $0.subtitle = artistName
+            $0.identityKey = "id-\(id)"
+            $0.favoriteKey = "fav-\(id)"
+            $0.sources = [source(id)]
+            $0.year = year
+            $0.trackCount = trackCount
+            $0.ownedCount = owned
+        }
     }
 
     private static func track(_ id: String, title: String, owned: Ownership?) -> Hit {
-        Hit(
-            kind: .track, title: title, subtitle: artistName, identityKey: "id-\(id)",
-            favoriteKey: "fav-\(id)", sources: [source(id)], year: 2013, durationSeconds: 248,
-            album: id == "lucky" ? "Random Access Memories" : albumTitle,
-            featuredArtists: id == "lucky" ? ["Pharrell Williams", "Nile Rodgers"] : [],
-            ownership: owned, resultSignature: "sig-\(id)")
+        Hit(kind: .track, title: title) {
+            $0.subtitle = artistName
+            $0.identityKey = "id-\(id)"
+            $0.favoriteKey = "fav-\(id)"
+            $0.sources = [source(id)]
+            $0.year = 2013
+            $0.durationSeconds = 248
+            $0.album = id == "lucky" ? "Random Access Memories" : albumTitle
+            $0.featuredArtists = id == "lucky" ? ["Pharrell Williams", "Nile Rodgers"] : []
+            $0.ownership = owned
+            $0.resultSignature = "sig-\(id)"
+        }
     }
 }
 
@@ -124,11 +151,11 @@ public struct CannedSearchServer: SearchServer {
         let wanted =
             request.kinds.isEmpty
             ? everything : everything.filter { request.kinds.contains($0.kind) }
-        return SearchPage(
-            query: request.query,
-            topResult: request.kinds.isEmpty ? ScreenFixtures.artist : nil,
-            sections: request.kinds.isEmpty ? Self.sections : [],
-            results: wanted)
+        return SearchPage(query: request.query.text) {
+            $0.topResult = request.kinds.isEmpty ? ScreenFixtures.artist : nil
+            $0.sections = request.kinds.isEmpty ? Self.sections : []
+            $0.results = wanted
+        }
     }
 
     package func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
@@ -186,7 +213,7 @@ struct CannedDetailServer: DetailServer {
         let kept = ScreenFixtures.unreleased.filter {
             query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
         }
-        return UnreleasedList(items: kept, isPending: false)
+        return UnreleasedList(items: kept)
     }
 
     func libraryTracks(
@@ -227,9 +254,9 @@ struct CannedFavoritesServer: FavoritesServer {
             entries: [
                 FavoriteEntry(
                     key: "fav-lucky",
-                    ref: FavoriteRef(
-                        kind: .track, title: ScreenFixtures.trackTitle,
-                        subtitle: ScreenFixtures.artistName, imageURL: nil))
+                    ref: FavoriteRef(kind: .track, title: ScreenFixtures.trackTitle) {
+                        $0.subtitle = ScreenFixtures.artistName
+                    })
             ], total: 1)
     }
 

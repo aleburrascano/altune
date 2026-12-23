@@ -9,7 +9,7 @@ import Testing
 struct EnrichmentCoreTests {
     @Test("the guests are the result's own, else Deezer's")
     func guests() {
-        let own = Hit(kind: .track, title: "x", featuredArtists: ["Own"])
+        let own = Hit(kind: .track, title: "x") { $0.featuredArtists = ["Own"] }
         let bare = Hit(kind: .track, title: "x")
         let deezer = Enrichment(releaseYear: nil, lookedUpGuests: ["Pharrell", "Nile"])
 
@@ -20,9 +20,13 @@ struct EnrichmentCoreTests {
 
     @Test("a track page's facts and line use what the enrichment added")
     func facts() {
-        let hit = Hit(
-            kind: .track, title: "Get Lucky", subtitle: "Daft Punk", year: 2013,
-            durationSeconds: 369, album: "RAM", genre: "Disco")
+        let hit = Hit(kind: .track, title: "Get Lucky") {
+            $0.subtitle = "Daft Punk"
+            $0.year = 2013
+            $0.durationSeconds = 369
+            $0.album = "RAM"
+            $0.genre = "Disco"
+        }
         let enrichment = Enrichment(releaseYear: 2014, lookedUpGuests: ["Pharrell"])
 
         let facts = hit.facts(enrichment: enrichment).map { "\($0.label): \($0.value)" }
@@ -39,10 +43,13 @@ struct EnrichmentCoreTests {
         "an album's line shows MusicBrainz's year over the result's, and the result's when it has none"
     )
     func albumLineYear() {
-        let album = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk", year: 2001)
+        let album = Hit(kind: .album, title: "Discovery") {
+            $0.subtitle = "Daft Punk"
+            $0.year = 2001
+        }
         let corrected = Enrichment(releaseYear: 2002, lookedUpGuests: [])
         let silent = Enrichment(releaseYear: nil, lookedUpGuests: [])
-        let yearless = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk")
+        let yearless = Hit(kind: .album, title: "Discovery") { $0.subtitle = "Daft Punk" }
 
         #expect(album.line(enrichment: corrected) == "Album · Daft Punk · 2002")
         #expect(album.line(enrichment: silent) == "Album · Daft Punk · 2001")
@@ -52,20 +59,31 @@ struct EnrichmentCoreTests {
 
     @Test("only a track or an album with a title can be looked up")
     func lookup() {
-        #expect(EnrichmentLookup(hit: Hit(kind: .artist, title: "Daft Punk")) == nil)
-        #expect(EnrichmentLookup(hit: Hit(kind: .other, title: "x")) == nil)
-        #expect(EnrichmentLookup(hit: Hit(kind: .track, title: "  ")) == nil)
-        let album = Hit(kind: .album, title: "RAM", subtitle: "Daft Punk", mbid: "mb-1")
+        #expect(
+            EnrichmentLookup(hit: Hit(kind: .artist, title: "Daft Punk")) == nil)
+        #expect(
+            EnrichmentLookup(hit: Hit(kind: .other, title: "x")) == nil)
+        #expect(
+            EnrichmentLookup(hit: Hit(kind: .track, title: "  ")) == nil)
+        let album = Hit(kind: .album, title: "RAM") {
+            $0.subtitle = "Daft Punk"
+            $0.mbid = "mb-1"
+        }
         #expect(
             EnrichmentLookup(hit: album)
-                == EnrichmentLookup(kind: .album, title: "RAM", subtitle: "Daft Punk", mbid: "mb-1")
+                == EnrichmentLookup(kind: .album, title: "RAM") {
+                    $0.subtitle = "Daft Punk"
+                    $0.mbid = "mb-1"
+                }
         )
     }
 
     @Test("a lookup is read again only when it is not the one already read")
     func needsRead() throws {
-        let lookup = try #require(EnrichmentLookup(hit: Fixture.track("t1")))
-        let other = try #require(EnrichmentLookup(hit: Fixture.track("t2")))
+        let lookup = try #require(
+            EnrichmentLookup(hit: Fixture.track("t1")))
+        let other = try #require(
+            EnrichmentLookup(hit: Fixture.track("t2")))
 
         #expect(lookup.needsRead(after: nil))
         #expect(lookup.needsRead(after: other))
@@ -101,8 +119,7 @@ struct EnrichmentModelTests {
             model.enrichment.enrichment
                 == Enrichment(releaseYear: 2004, lookedUpGuests: ["Pharrell"])
         )
-        let lookup = EnrichmentLookup(
-            kind: .track, title: "Song t1", subtitle: "Daft Punk", mbid: nil)
+        let lookup = EnrichmentLookup(kind: .track, title: "Song t1") { $0.subtitle = "Daft Punk" }
         let calls = await rig.detail.log.calls
         #expect(calls.contains(.releaseYear(lookup)))
         #expect(calls.contains(.guestArtists(lookup)))
@@ -132,8 +149,7 @@ struct EnrichmentModelTests {
 
         await model.load()
 
-        let lookup = EnrichmentLookup(
-            kind: .album, title: "Album a1", subtitle: "Daft Punk", mbid: nil)
+        let lookup = EnrichmentLookup(kind: .album, title: "Album a1") { $0.subtitle = "Daft Punk" }
         #expect(await rig.detail.log.calls.contains(.releaseYear(lookup)))
     }
 
@@ -174,7 +190,7 @@ struct WrongAlbumModelTests {
     @Test("the report is offered only for a track with an album, and says what it will do")
     func offered() async throws {
         let (model, hit) = try await page()
-        let single = Hit(kind: .track, title: "Single", sources: [Fixture.source("s1")])
+        let single = Hit(kind: .track, title: "Single") { $0.sources = [Fixture.source("s1")] }
 
         #expect(hit.offersWrongAlbumReport)
         #expect(!single.offersWrongAlbumReport)

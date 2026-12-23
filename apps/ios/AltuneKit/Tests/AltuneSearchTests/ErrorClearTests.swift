@@ -20,8 +20,7 @@ import Testing
 }
 
 private let entry = FakeFavoritesServer.entry(
-    FavoriteRef(
-        kind: .other, title: "A", subtitle: nil, imageURL: nil, source: nil, section: .track))
+    FavoriteRef(kind: .other, title: "A") { $0.section = .track })
 
 @MainActor
 @Suite(

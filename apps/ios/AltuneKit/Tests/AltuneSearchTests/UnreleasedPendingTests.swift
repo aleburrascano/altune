@@ -16,7 +16,7 @@ private final class NumberedAnswers: @unchecked Sendable {
             return asked
         }
         let leak = UnreleasedHit(identityKey: IdentityKey("\(number)"), title: "Leak \(number)")
-        return .success(UnreleasedList(items: [leak], isPending: true))
+        return .success(UnreleasedList(items: [leak], outcome: .pending))
     }
 }
 

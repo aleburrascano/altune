@@ -21,7 +21,7 @@ package struct ReadTickets: Equatable, Sendable {
         return ReadTicket(number: latest, query: query)
     }
 
-    package mutating func end(_ ticket: ReadTicket) {
+    package mutating func end() {
         running -= 1
     }
 

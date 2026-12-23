@@ -17,20 +17,18 @@ enum Fixture {
         preview: Bool = false
     ) -> Hit {
         let name = title ?? "Song \(id)"
-        return Hit(
-            kind: .track,
-            title: name,
-            subtitle: artist,
-            imageURL: URL(string: "https://img.altune.test/\(id).jpg"),
-            identityKey: "identity-\(id)",
-            favoriteKey: FakeFavoritesServer.key(kind: .track, title: name, subtitle: artist),
-            sources: [source(id)],
-            year: 2001,
-            durationSeconds: 245,
-            album: "Discovery",
-            previewURL: preview ? URL(string: "https://preview.altune.test/\(id).mp3") : nil,
-            ownership: owned
-        )
+        return Hit(kind: .track, title: name) {
+            $0.subtitle = artist
+            $0.imageURL = URL(string: "https://img.altune.test/\(id).jpg")
+            $0.identityKey = "identity-\(id)"
+            $0.favoriteKey = FakeFavoritesServer.key(kind: .track, title: name, subtitle: artist)
+            $0.sources = [source(id)]
+            $0.year = 2001
+            $0.durationSeconds = 245
+            $0.album = "Discovery"
+            $0.previewURL = preview ? URL(string: "https://preview.altune.test/\(id).mp3") : nil
+            $0.ownership = owned
+        }
     }
 
     static func album(
@@ -40,29 +38,26 @@ enum Fixture {
         trackCount: Int? = nil
     ) -> Hit {
         let name = title ?? "Album \(id)"
-        return Hit(
-            kind: .album,
-            title: name,
-            subtitle: "Daft Punk",
-            identityKey: "identity-\(id)",
-            favoriteKey: FakeFavoritesServer.key(kind: .album, title: name, subtitle: "Daft Punk"),
-            sources: [source(id)],
-            year: 2001,
-            trackCount: trackCount,
-            ownedCount: ownedCount
-        )
+        return Hit(kind: .album, title: name) {
+            $0.subtitle = "Daft Punk"
+            $0.identityKey = "identity-\(id)"
+            $0.favoriteKey = FakeFavoritesServer.key(
+                kind: .album, title: name, subtitle: "Daft Punk")
+            $0.sources = [source(id)]
+            $0.year = 2001
+            $0.trackCount = trackCount
+            $0.ownedCount = ownedCount
+        }
     }
 
     static func artist(_ id: String = "r1", ownedCount: Int? = nil) -> Hit {
-        Hit(
-            kind: .artist,
-            title: "Artist \(id)",
-            identityKey: "identity-\(id)",
-            favoriteKey: FakeFavoritesServer.key(
-                kind: .artist, title: "Artist \(id)", subtitle: nil),
-            sources: [source(id)],
-            ownedCount: ownedCount
-        )
+        Hit(kind: .artist, title: "Artist \(id)") {
+            $0.identityKey = "identity-\(id)"
+            $0.favoriteKey = FakeFavoritesServer.key(
+                kind: .artist, title: "Artist \(id)", subtitle: nil)
+            $0.sources = [source(id)]
+            $0.ownedCount = ownedCount
+        }
     }
 
     static func owned(_ status: OwnedStatus, id: String = "u1") -> Ownership {
@@ -79,15 +74,14 @@ enum Fixture {
         top: Hit? = nil,
         sections: [HitSection]? = nil
     ) -> SearchPage {
-        SearchPage(
-            query: query,
-            offset: offset,
-            hasMore: hasMore,
-            isPartial: partial,
-            searchID: searchID,
-            topResult: top,
-            sections: sections ?? [],
-            results: results
-        )
+        SearchPage(query: query) {
+            $0.offset = offset
+            $0.hasMore = hasMore
+            $0.isPartial = partial
+            $0.searchID = searchID
+            $0.topResult = top
+            $0.sections = sections ?? []
+            $0.results = results
+        }
     }
 }

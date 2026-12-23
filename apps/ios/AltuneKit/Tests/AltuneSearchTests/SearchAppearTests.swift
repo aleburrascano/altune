@@ -91,9 +91,7 @@ struct SearchAppearTests: SearchModelSuite {
         await rig.favorites.holding([
             FavoriteEntry(
                 key: "daft punk|song t1",
-                ref: FavoriteRef(
-                    kind: .track, title: hit.title, subtitle: nil,
-                    imageURL: nil))
+                ref: FavoriteRef(kind: .track, title: hit.title))
         ])
 
         await model.appear()

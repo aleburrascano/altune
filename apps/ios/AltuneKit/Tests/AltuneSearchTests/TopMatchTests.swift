@@ -5,7 +5,8 @@ import Foundation
 import Testing
 
 private let songT1Page = DetailTarget(
-    kind: .track, source: Fixture.source("t1"), query: "Song t1 Daft Punk", searchID: "search-1")
+    kind: .track, source: Fixture.source("t1"), query: "Song t1 Daft Punk"
+).found(in: "search-1")
 
 @MainActor
 @Suite("A name opens the page of its top match", .timeLimit(.minutes(1)))
@@ -28,7 +29,8 @@ struct TopMatchTests {
         let searches = await rig.search.log.calls.filter(\.isSearch)
         #expect(
             searches == [
-                .search(SearchRequest(query: "Daft Punk", limit: 1, kinds: [.artist, .track]))
+                .search(
+                    SearchRequest(query: "Daft Punk", limit: 1) { $0.kinds = [.artist, .track] })
             ])
     }
 
@@ -80,7 +82,7 @@ struct TopMatchTests {
         model.explore("Daft Punk")
         _ = await rig.search.log.calls
         await rig.search.onSearch { request in
-            Fixture.page([Fixture.track(request.query == "Air" ? "t3" : "t2")])
+            Fixture.page([Fixture.track(request.query.text == "Air" ? "t3" : "t2")])
         }
         await gate.open()
         try await eventually { !model.isSearching }
@@ -92,8 +94,8 @@ struct TopMatchTests {
         #expect(
             model.match
                 == DetailTarget(
-                    kind: .track, source: Fixture.source("t3"), query: "Song t3 Daft Punk",
-                    searchID: "search-1"))
+                    kind: .track, source: Fixture.source("t3"), query: "Song t3 Daft Punk"
+                ).found(in: "search-1"))
     }
 
     @Test("a failed search says why and can be tried again")
@@ -126,7 +128,8 @@ extension TopMatchTests {
 
         #expect(
             await rig.search.log.calls.filter(\.isSearch) == [
-                .search(SearchRequest(query: "Daft Punk", limit: 1, kinds: [.artist, .track]))
+                .search(
+                    SearchRequest(query: "Daft Punk", limit: 1) { $0.kinds = [.artist, .track] })
             ])
     }
 

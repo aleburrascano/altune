@@ -91,21 +91,23 @@ public final class SearchModel {
     }
 
     public func submit(_ raw: String) async {
-        let query = SearchQuery.committable(raw)
-        guard SearchQuery.isSearchable(query) else { return }
+        guard let query = SearchQuery.query(raw) else { return }
         signals.typedSearch()
         commit(query)
-        await recent.record(query)
+        await recent.record(query.text)
         await resultsTask?.value
     }
 
     public func searchInstead(for query: String) async {
-        commit(SearchQuery.committable(query))
+        let shown = SearchQuery.committable(query)
+        commit(SearchQuery.query(shown))
+        text = shown
+        committed = shown
         await resultsTask?.value
     }
 
     public func clear() {
-        commit("")
+        commit(nil)
     }
 
     package func suggestionsSettled() async {
@@ -118,16 +120,16 @@ public final class SearchModel {
         await resultsTask?.finished()
     }
 
-    private func commit(_ query: String) {
+    private func commit(_ query: Query?) {
         leaveResults()
         commitTask?.cancel()
         suggestionTask?.cancel()
         resultsTask?.cancel()
         results?.stopPolling()
-        text = query
-        committed = query
+        text = SearchQuery.text(of: query)
+        committed = text
         fetchedSuggestions = []
-        guard SearchQuery.isSearchable(query) else {
+        guard let query else {
             results = nil
             resultsTask = nil
             return
@@ -152,27 +154,26 @@ public final class SearchModel {
         guard SearchQuery.commits(typed: wanted, after: committed) else { return }
         let keepText = text
         if SearchQuery.countsAsTyped(wanted) { signals.typedSearch() }
-        commit(wanted)
+        commit(SearchQuery.query(wanted))
         text = keepText
     }
 
     private func scheduleSuggestions() {
         suggestionTask?.cancel()
         suggestionTask = nil
-        let query = typed
-        guard SearchQuery.isSearchable(query) else {
+        guard let query = SearchQuery.query(typed) else {
             fetchedSuggestions = []
             return
         }
         suggestionTask = Task { [weak self] in await self?.suggest(query) }
     }
 
-    private func suggest(_ query: String) async {
+    private func suggest(_ query: Query) async {
         guard await clock.pause(seconds: Self.suggestionDebounceSeconds) else { return }
         signals.suggestRequested()
-        let ticket = suggestionTickets.issue(for: query)
-        let found = (try? await search.suggest(query)) ?? []
-        suggestionTickets.end(ticket)
+        let ticket = suggestionTickets.issue(for: query.text)
+        let found = (try? await search.suggest(query.text)) ?? []
+        suggestionTickets.end()
         guard suggestionTickets.shows(ticket, query: typed, isCancelled: Task.isCancelled) else {
             return
         }
