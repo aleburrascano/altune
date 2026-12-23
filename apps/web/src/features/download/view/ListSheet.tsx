@@ -65,13 +65,15 @@ function DownloadRow({ entry, focusHome }: DownloadRowProps) {
 
 export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
   const list = useRef<HTMLUListElement>(null);
-  const focusList = useCallback(() => list.current?.focus(), []);
+  const focusDialog = useCallback(() => {
+    list.current?.closest<HTMLElement>('[role="dialog"]')?.focus();
+  }, []);
   return (
     <Dialog title={strings.download.list.title} onClose={onClose}>
       <InterruptedNotice />
-      <ul ref={list} tabIndex={-1} className="dl-list">
+      <ul ref={list} className="dl-list">
         {items.map((entry) => (
-          <DownloadRow key={entry.trackId} entry={entry} focusHome={focusList} />
+          <DownloadRow key={entry.trackId} entry={entry} focusHome={focusDialog} />
         ))}
       </ul>
       <div className="dialog-actions">

@@ -554,6 +554,26 @@ describe('DownloadsCard retry', () => {
     },
   );
 
+  it.each([
+    ['Tab', false],
+    ['Shift+Tab', true],
+  ])('keeps %s inside the open list after a retry from the keyboard', async (_key, shift) => {
+    const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+    const list = screen.getByRole('dialog');
+    act(() => {
+      within(list).getByRole('button', { name: RETRY_NAME }).focus();
+    });
+    await user.keyboard('{Enter}');
+    expect(await within(list).findByText('Finding source…')).toBeVisible();
+
+    await user.tab({ shift });
+    expect(within(list).getByRole('button', { name: 'Close' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('closes the list with Escape after a retry from the keyboard', async () => {
     const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
     await user.click(screen.getByRole('button', { name: 'See all' }));
