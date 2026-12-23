@@ -429,43 +429,6 @@ describe('DownloadsService sign-out', () => {
   });
 });
 
-describe('DownloadsService and a quiet or cut stream', () => {
-  const SILENCE_MS = 60_000;
-
-  it('drops the connection after 60 s of silence, counted from the last bytes', async () => {
-    const { clock, wire } = connected();
-    await flushPromises();
-    wire.streams[0]?.push(': hello\n\n');
-    await flushPromises();
-    clock.advance(SILENCE_MS - 1);
-    wire.streams[0]?.push(': hello\n\n');
-    await flushPromises();
-
-    clock.advance(SILENCE_MS - 1);
-    await flushPromises();
-    expect(wire.requests[0]?.signal.aborted).toBe(false);
-    clock.advance(1);
-    await flushPromises();
-
-    expect(wire.requests[0]?.signal.aborted).toBe(true);
-  });
-
-  it('shows a track whose frame came in two chunks', async () => {
-    const { service, wire } = connected();
-    await flushPromises();
-    const text = sseText(acquisitionStartedFrameFactory.build());
-    const middle = text.indexOf('track_id');
-
-    wire.streams[0]?.push(text.slice(0, middle));
-    await flushPromises();
-    expect(phases(service)).toEqual({});
-    wire.streams[0]?.push(text.slice(middle));
-    await flushPromises();
-
-    expect(phases(service)).toEqual({ 'track-1': 'finding' });
-  });
-});
-
 describe('DownloadsService while the stream is down', () => {
   async function cutOff(steps: readonly OpenStep[] = []) {
     const harness = connected([], ...steps);

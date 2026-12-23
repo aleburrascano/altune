@@ -2,6 +2,7 @@ import type { Connected } from '@features/download/__tests__/connectedDownloads'
 import {
   connected,
   PENDING_REPORT,
+  pass,
   phases,
   READY_REPORT,
 } from '@features/download/__tests__/connectedDownloads';
@@ -27,11 +28,6 @@ const ONE_CALL = 1;
 const HEARTBEAT = ': ping\n\n';
 const LIVE: OpenStep = { kind: 'live' };
 const STATUS_DOWN = new Error('status down');
-
-async function pass(harness: Connected, ms: number): Promise<void> {
-  harness.clock.advance(ms);
-  await flushPromises();
-}
 
 describe('a running song whose events were lost', () => {
   it('is asked about every 10 s until one answer comes, and then no more', async () => {

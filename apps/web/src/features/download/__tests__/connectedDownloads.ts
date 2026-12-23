@@ -50,6 +50,7 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
     },
     random: () => 0,
     onLibraryFrame: (frame) => {
+      if (refreshes.fail) throw new Error('taking the library frame broke');
       refreshes.frames.push(frame.event);
       return refreshes.claim.has(frame.event);
     },
@@ -71,6 +72,11 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
 }
 
 export type Connected = ReturnType<typeof connected>;
+
+export async function pass(harness: Connected, ms: number): Promise<void> {
+  harness.clock.advance(ms);
+  await flushPromises();
+}
 
 export function phases(service: Connected['service']): Record<string, string> {
   return Object.fromEntries(service.getState().items.map((item) => [item.trackId, item.phase]));
