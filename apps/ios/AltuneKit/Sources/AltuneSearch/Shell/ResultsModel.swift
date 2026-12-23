@@ -9,7 +9,7 @@ public final class ResultsModel {
     private(set) var pages: Load<[SearchPage]> = .loading
     public private(set) var refreshFailure: String?
     @ObservationIgnored private let onRowsRead: @MainActor ([Hit], ReadAsked) -> Void
-    public private(set) var hits: [Hit] = []
+    private var hits: [Hit] = []
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
     public let unreleased: Loader<[UnreleasedHit]>
@@ -153,7 +153,7 @@ public final class ResultsModel {
         }
     }
 
-    package func refresh() async {
+    func refresh() async {
         guard !isLookingAgain else { return }
         isLookingAgain = true
         defer { isLookingAgain = false }
@@ -187,7 +187,7 @@ public final class ResultsModel {
     }
 
     @discardableResult
-    package func refresh(after hit: Hit) async -> RequestFailure? {
+    func refresh(after hit: Hit) async -> RequestFailure? {
         let key = hit.saveKey
         async let released = unreleased.refresh()
         let pagesFailure = await refreshPages(about: key) { $0.shows(key) }
@@ -201,7 +201,7 @@ public final class ResultsModel {
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
-    package func stopPolling() {
+    func stopPolling() {
         poll.stop()
     }
 
@@ -259,7 +259,7 @@ public final class ResultsModel {
         ShownResult(hit: hit, isTop: isTop(hit))
     }
 
-    package func followAcquisitions() {
+    func followAcquisitions() {
         poll.start(
             while: { [weak self] in self?.loadedPages.anyAcquiring == true },
             refresh: { [weak self] in await self?.refreshDownloadingPages() }

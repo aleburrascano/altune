@@ -26,7 +26,7 @@ public final class RecentSearchesModel {
         writes = WriteMarks(readClock: readClock)
     }
 
-    package func load() async {
+    func load() async {
         await readInTurn()
     }
 

@@ -37,7 +37,7 @@ public final class HitResolution {
         await load()
     }
 
-    package func retry() async {
+    func retry() async {
         let before = phase
         phase = .loading
         let ended = await reads.run { asked in
@@ -48,7 +48,7 @@ public final class HitResolution {
     }
 
     @discardableResult
-    package func load() async -> RequestFailure? {
+    func load() async -> RequestFailure? {
         await reads.run { asked in await lookUp(asked) }
     }
 

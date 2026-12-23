@@ -60,7 +60,7 @@ public final class Loader<Value: Sendable> {
     }
 
     @discardableResult
-    package func refresh() async -> RequestFailure? {
+    func refresh() async -> RequestFailure? {
         await read()
     }
 

@@ -17,7 +17,7 @@ public final class EnrichmentModel {
         reads = ReadQueue(readClock: readClock)
     }
 
-    package func load(for hit: Hit) async {
+    func load(for hit: Hit) async {
         guard let lookup = EnrichmentLookup(hit: hit) else { return }
         await reads.run { _ in
             await read(lookup, about: hit.sources.first?.reference)
