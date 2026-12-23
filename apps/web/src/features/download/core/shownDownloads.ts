@@ -3,7 +3,7 @@ import type { LifecycleState, Row, TrackNames } from '@features/download/core/li
 import { rowsOf } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
 import { isRunning } from '@features/download/core/phase';
-import type { RetryRefusal } from '@features/download/core/retry';
+import type { RowRefusal } from '@features/download/core/retry';
 import { strings } from '@generated/strings';
 
 const MAX_CARD_ROWS = 3;
@@ -12,7 +12,7 @@ export type ShownError =
   | {
       readonly kind: 'download';
       readonly reason: ErrorReason;
-      readonly refusal: RetryRefusal | null;
+      readonly refusal: RowRefusal | null;
     }
   | { readonly kind: 'replace' };
 
@@ -25,6 +25,7 @@ export interface ShownDownload extends TrackNames {
 export interface DownloadsState {
   readonly items: readonly ShownDownload[];
   readonly interrupted: boolean;
+  readonly now: number;
 }
 
 export function shownPhase(row: Row): Phase {
@@ -47,8 +48,18 @@ export function shownDownloads(state: LifecycleState): readonly ShownDownload[] 
   }));
 }
 
-export function shownState(items: readonly ShownDownload[], isCutOff: boolean): DownloadsState {
-  return { items, interrupted: isCutOff && items.some((item) => isRunning(item.phase)) };
+export function shownState(
+  items: readonly ShownDownload[],
+  isCutOff: boolean,
+  now: number,
+): DownloadsState {
+  return { items, interrupted: isCutOff && items.some((item) => isRunning(item.phase)), now };
+}
+
+export function refusalsOf(items: readonly ShownDownload[]): readonly RowRefusal[] {
+  return items
+    .map(({ error }) => (error?.kind === 'download' ? error.refusal : null))
+    .filter((refusal) => refusal !== null);
 }
 
 export function cardRows(items: readonly ShownDownload[]): readonly ShownDownload[] {

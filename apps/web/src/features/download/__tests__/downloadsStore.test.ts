@@ -61,7 +61,11 @@ describe('a screen that breaks when it is told of a change', () => {
 
     expect(harness.stop).not.toThrow();
 
-    expect(harness.service.getState()).toEqual({ items: [], interrupted: false });
+    expect(harness.service.getState()).toEqual({
+      items: [],
+      interrupted: false,
+      now: NOTICE_AFTER_MS,
+    });
     expect(harness.clock.pending()).toBe(NO_CALLS);
     expect(harness.warnings).toEqual([]);
   });

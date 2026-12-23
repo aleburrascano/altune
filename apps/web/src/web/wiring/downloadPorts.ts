@@ -31,6 +31,7 @@ export function createAppDownloads({
   return createDownloadsService({
     opener: createHttpStreamOpener({ client, log, now: wallNow }),
     scheduler: createBrowserScheduler(),
+    now: wallNow,
     acquisition: createHttpAcquisitionPort({ client, log }),
     telemetry,
     log,

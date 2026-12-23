@@ -1024,6 +1024,9 @@ export const strings = {
           count: (a: DownloadRetryWaitMinutesCountArgs) =>
             a.count === 1 ? `${a.count} minute` : `${a.count} minutes`,
         },
+        over: {
+          status: 'You can retry now.',
+        },
         rateLimited: {
           failed: (a: DownloadRetryWaitRateLimitedFailedArgs) =>
             `Too many retries just now. Retry in ${a.wait}.`,

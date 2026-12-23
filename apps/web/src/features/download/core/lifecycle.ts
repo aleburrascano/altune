@@ -1,7 +1,7 @@
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { InFlightPhase } from '@features/download/core/phase';
 import { isFailed, isRunning, isSettled, phaseRank } from '@features/download/core/phase';
-import type { RetryRefusal } from '@features/download/core/retry';
+import type { RowRefusal } from '@features/download/core/retry';
 
 export interface TrackNames {
   readonly title: string | null;
@@ -24,7 +24,7 @@ interface FinishedRow extends TrackNames {
 interface FailedRow extends TrackNames {
   readonly phase: 'failed';
   readonly error: RowError;
-  readonly refusal: RetryRefusal | null;
+  readonly refusal: RowRefusal | null;
 }
 
 interface RetryingRow extends TrackNames {
@@ -62,7 +62,7 @@ interface FailedEvent extends About<'failed'> {
 }
 
 interface RefusedEvent extends About<'retryRefused'> {
-  readonly refusal: RetryRefusal;
+  readonly refusal: RowRefusal;
 }
 
 export type LifecycleEvent =

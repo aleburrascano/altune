@@ -68,7 +68,7 @@ describe('the notice that updates are interrupted', () => {
     ['does not show when nothing downloads', ['failed', 'done', 'retrying'], true, false],
     ['does not show with no song at all', [], true, false],
   ])('%s', (_what, phases, isCutOff, isInterrupted) => {
-    expect(shownState(phases.map(inPhase), isCutOff).interrupted).toBe(isInterrupted);
+    expect(shownState(phases.map(inPhase), isCutOff, 0).interrupted).toBe(isInterrupted);
   });
 });
 

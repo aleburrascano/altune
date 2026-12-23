@@ -39,6 +39,7 @@ function setup(...steps: readonly OpenStep[]) {
     opener: wire.opener,
     acquisition: acquisition.port,
     scheduler: clock.scheduler,
+    now: clock.now,
     telemetry,
     log: { warn: () => undefined },
     random: () => 0,

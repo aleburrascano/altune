@@ -35,6 +35,7 @@ import { describe, expect, it } from 'vitest';
 const STRIP_NAME = /First Light/;
 const RETRY_NAME = /^Retry/;
 const ONE_FAILED = /1 failed/;
+const ANY_WAIT = /Retry in/;
 const FIRST_LIGHT_HEADING = 'Downloading "First Light"';
 const MAX_ROWS = 3;
 const FOUR_SONGS = 4;
@@ -62,6 +63,7 @@ function renderDock(ports: ServerPorts, part: Part) {
   const service = createDownloadsService({
     ...ports,
     scheduler: clock.scheduler,
+    now: clock.now,
     telemetry: recorded.telemetry,
     log: { warn: () => undefined },
     random: () => 0,
@@ -671,6 +673,69 @@ describe('watching the downloads on the screen', () => {
 
       expect(within(list).getByText(NEW_REASON)).toBeVisible();
       expect(within(list).queryByText(PAUSED_WORDS)).not.toBeInTheDocument();
+    });
+
+    describe('and the server asks to wait', () => {
+      const THREE_SECONDS_MS = 3_000;
+      const SECOND_MS = 1_000;
+      const WAIT: RetryOutcome = {
+        kind: 'refused',
+        refusal: { kind: 'cooling-down', waitMs: THREE_SECONDS_MS },
+      };
+      function waitWords(wait: string): string {
+        return `This song was tried a moment ago. Retry in ${wait}.`;
+      }
+      const READY_WORDS = 'You can retry now.';
+
+      async function waiting() {
+        const harness = await failedCard(fakeAcquisition(WAIT, { kind: 'started' }));
+        await harness.user.click(screen.getByRole('button', { name: RETRY_NAME }));
+        const card = screen.getByRole('region', { name: ONE_FAILED });
+        function pass(ms: number): void {
+          act(() => {
+            harness.clock.advance(ms);
+          });
+        }
+        return { ...harness, card, pass };
+      }
+
+      it('counts the seconds down on the card and in the list, and then says that Retry is ready', async () => {
+        const { user, card, pass } = await waiting();
+        await user.click(screen.getByRole('button', { name: 'See all' }));
+        const list = screen.getByRole('dialog');
+
+        for (const wait of ['3 seconds', '2 seconds', '1 second']) {
+          expect(within(card).getAllByText(waitWords(wait)).length).toBeGreaterThan(0);
+          expect(within(list).getAllByText(waitWords(wait)).length).toBeGreaterThan(0);
+          pass(SECOND_MS);
+        }
+
+        expect(within(card).getAllByText(READY_WORDS).length).toBeGreaterThan(0);
+        expect(within(list).getAllByText(READY_WORDS).length).toBeGreaterThan(0);
+        expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
+      });
+
+      it('speaks the wait once, no number while it counts, and then that Retry is ready', async () => {
+        const { pass } = await waiting();
+        expect(screen.getByRole('alert')).toHaveTextContent(waitWords('3 seconds'));
+
+        pass(SECOND_MS);
+        expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+        pass(SECOND_MS);
+        expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+        pass(SECOND_MS);
+
+        expect(screen.getByRole('alert')).toHaveTextContent(READY_WORDS);
+      });
+
+      it('takes another Retry before the wait is over', async () => {
+        const { user, retry } = await waiting();
+
+        await user.click(screen.getByRole('button', { name: RETRY_NAME }));
+
+        expect(retry.asked).toEqual(['track-1', 'track-1']);
+        expect(screen.queryByText(ANY_WAIT)).not.toBeInTheDocument();
+      });
     });
 
     it('says that something went wrong when the retry breaks on a bug', async () => {

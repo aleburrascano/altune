@@ -263,7 +263,7 @@ describe('following the downloads of the person who is signed in', () => {
       await flushPromises();
 
       expect(wire.requests[0]?.signal.aborted).toBe(true);
-      expect(service.getState()).toEqual({ items: [], interrupted: false });
+      expect(service.getState()).toEqual({ items: [], interrupted: false, now: 0 });
       expect(clock.pending()).toBe(NO_CALLS);
     });
 

@@ -25,6 +25,12 @@ interface WaitingRefusal {
 
 export type RetryRefusal = RefusalKind | WaitingRefusal;
 
+export interface TimedRefusal extends WaitingRefusal {
+  readonly endsAt: number;
+}
+
+export type RowRefusal = RefusalKind | TimedRefusal;
+
 export type RetryOutcome =
   | { readonly kind: 'started' }
   | { readonly kind: 'refused'; readonly refusal: RetryRefusal };
@@ -88,8 +94,25 @@ export function refusalName(refusal: RetryRefusal): string {
   return typeof refusal === 'string' ? refusal : refusal.kind;
 }
 
-function waitText(waitMs: number): string {
-  const seconds = Math.ceil(waitMs / MS_PER_SECOND);
+export function refusedAt(refusal: RetryRefusal, now: number): RowRefusal {
+  return typeof refusal === 'string' ? refusal : { ...refusal, endsAt: now + refusal.waitMs };
+}
+
+function msLeft({ endsAt, waitMs }: TimedRefusal, now: number): number {
+  return Math.min(Math.max(endsAt - now, 0), waitMs);
+}
+
+function secondsOf(ms: number): number {
+  return Math.ceil(ms / MS_PER_SECOND);
+}
+
+export function msToNextSecond(refusal: RowRefusal, now: number): number | null {
+  if (typeof refusal === 'string') return null;
+  const left = msLeft(refusal, now);
+  return left === 0 ? null : left - (secondsOf(left) - 1) * MS_PER_SECOND;
+}
+
+function waitText(seconds: number): string {
   return seconds <= MAX_SPOKEN_SECONDS
     ? strings.download.retry.wait.seconds.count({ count: seconds })
     : strings.download.retry.wait.minutes.count({
@@ -97,8 +120,8 @@ function waitText(waitMs: number): string {
       });
 }
 
-function waitingText({ kind, waitMs }: WaitingRefusal): string {
-  const wait = waitText(waitMs);
+function waitingText(kind: WaitingKind, seconds: number): string {
+  const wait = waitText(seconds);
   switch (kind) {
     case 'cooling-down':
       return strings.download.retry.wait.coolingDown.failed({ wait });
@@ -107,8 +130,18 @@ function waitingText({ kind, waitMs }: WaitingRefusal): string {
   }
 }
 
-export function refusalText(refusal: RetryRefusal): string {
-  return typeof refusal === 'string' ? kindText(refusal) : waitingText(refusal);
+export function refusalText(refusal: RowRefusal, now: number): string {
+  if (typeof refusal === 'string') return kindText(refusal);
+  const seconds = secondsOf(msLeft(refusal, now));
+  return seconds === 0
+    ? strings.download.retry.wait.over.status
+    : waitingText(refusal.kind, seconds);
+}
+
+export function spokenWait(refusal: TimedRefusal, now: number): string {
+  const seconds = secondsOf(msLeft(refusal, now));
+  const isCounting = seconds > 0 && seconds < secondsOf(refusal.waitMs);
+  return isCounting ? '' : refusalText(refusal, now);
 }
 
 function kindText(kind: RefusalKind): string {

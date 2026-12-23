@@ -202,6 +202,7 @@ describe('keeping the stream of download events open', () => {
       const service = createDownloadsService({
         opener: { open: () => opening.promise },
         scheduler: fakeScheduler().scheduler,
+        now: () => 0,
         acquisition: fakeAcquisition().port,
         telemetry: recordingTelemetry().telemetry,
         log: { warn: (message) => warnings.push(message) },

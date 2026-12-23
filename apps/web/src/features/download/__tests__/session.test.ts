@@ -134,6 +134,7 @@ describe('a reply that comes after sign-out', () => {
       opener: wire.opener,
       acquisition: createHttpAcquisitionPort({ client, log }),
       scheduler: fakeScheduler().scheduler,
+      now: () => 0,
       telemetry: recordingTelemetry().telemetry,
       log,
       random: () => 0,

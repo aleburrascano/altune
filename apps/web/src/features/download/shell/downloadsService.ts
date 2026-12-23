@@ -19,6 +19,7 @@ export interface DownloadsServiceDeps {
   readonly scheduler: Scheduler;
   readonly acquisition: AcquisitionPort;
   readonly random: () => number;
+  readonly now: () => number;
   readonly onLibraryChanged: () => void;
   readonly onLibraryFrame: (frame: LibraryFrame) => boolean;
   readonly telemetry: Telemetry;

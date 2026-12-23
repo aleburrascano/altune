@@ -37,6 +37,8 @@ interface Timer {
 }
 
 export interface FakeScheduler {
+  readonly now: () => number;
+  readonly sleep: (ms: number) => void;
   readonly scheduler: {
     after(ms: number, run: () => void): () => void;
   };
@@ -54,6 +56,10 @@ export function fakeScheduler(): FakeScheduler {
   }
   return {
     pending: () => timers.size,
+    now: () => now,
+    sleep: (ms) => {
+      now += ms;
+    },
     scheduler: {
       after: (ms, run) => {
         const timer: Timer = { at: now + ms, run };
@@ -67,7 +73,7 @@ export function fakeScheduler(): FakeScheduler {
       const limit = now + ms;
       for (let next = dueBy(limit); next !== undefined; next = dueBy(limit)) {
         timers.delete(next);
-        now = next.at;
+        now = Math.max(now, next.at);
         next.run();
       }
       now = limit;
@@ -217,6 +223,7 @@ export function fakeDownloadsService(): DownloadsService {
     opener: fakeOpener({ kind: 'hangs' }).opener,
     acquisition: fakeAcquisition({ kind: 'started' }).port,
     scheduler: fakeScheduler().scheduler,
+    now: () => 0,
     telemetry: recordingTelemetry().telemetry,
     log: { warn: () => undefined },
     random: () => 0,

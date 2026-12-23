@@ -19,6 +19,7 @@ import type { Telemetry } from '@shared/telemetry';
 export interface SessionDeps {
   readonly acquisition: AcquisitionPort;
   readonly scheduler: Scheduler;
+  readonly now: () => number;
   readonly log: DownloadLog;
   readonly onLibraryFrame: (frame: LibraryFrame) => boolean;
   readonly store: DownloadsStore;

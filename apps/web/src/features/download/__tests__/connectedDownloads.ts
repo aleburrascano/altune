@@ -62,6 +62,7 @@ export function connected(outcomes: readonly RetryAnswer[] = [], ...steps: reado
   const service = createDownloadsService({
     opener: wire.opener,
     scheduler: clock.scheduler,
+    now: clock.now,
     acquisition: script.port,
     telemetry: breakableTelemetry(recorded.telemetry, reporting),
     log: {

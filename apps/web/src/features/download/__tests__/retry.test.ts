@@ -1,5 +1,5 @@
-import type { RetryRefusal } from '@features/download/core/retry';
-import { refusalOf, refusalText } from '@features/download/core/retry';
+import type { RetryRefusal, RowRefusal } from '@features/download/core/retry';
+import { refusalOf, refusalText, refusedAt, spokenWait } from '@features/download/core/retry';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import { describe, expect, it } from 'vitest';
 
@@ -67,6 +67,7 @@ describe('why the server refused a retry', () => {
 
 describe('how long the server asks to wait before the next retry', () => {
   const WAIT_MS = 45_000;
+  const NOW = 1_000_000;
 
   function refusedWith(code: string | undefined, waitMs: number | undefined) {
     return refusalOf(new ApiError(TOO_MANY, 'x', code, undefined, { waitMs }));
@@ -101,17 +102,46 @@ describe('how long the server asks to wait before the next retry', () => {
     { waitMs: 120_000, wait: '2 minutes' },
     { waitMs: 120_001, wait: '3 minutes' },
   ])('is said for $waitMs ms as $wait', ({ waitMs, wait }) => {
-    expect(refusalText({ kind: 'cooling-down', waitMs })).toBe(
+    expect(refusalText(refusedAt({ kind: 'cooling-down', waitMs }, NOW), NOW)).toBe(
       `This song was tried a moment ago. Retry in ${wait}.`,
     );
-    expect(refusalText({ kind: 'rate-limited', waitMs })).toBe(
+    expect(refusalText(refusedAt({ kind: 'rate-limited', waitMs }, NOW), NOW)).toBe(
       `Too many retries just now. Retry in ${wait}.`,
     );
   });
 });
 
+describe('a wait as time passes', () => {
+  const NOW = 1_000_000;
+  const WAIT_MS = 45_000;
+  const waiting = { kind: 'cooling-down', waitMs: WAIT_MS, endsAt: NOW + WAIT_MS } as const;
+  function inWords(wait: string): string {
+    return `This song was tried a moment ago. Retry in ${wait}.`;
+  }
+
+  it.each([
+    { after: 999, words: inWords('45 seconds') },
+    { after: 1_000, words: inWords('44 seconds') },
+    { after: 44_999, words: inWords('1 second') },
+    { after: WAIT_MS, words: 'You can retry now.' },
+    { after: 3_600_000, words: 'You can retry now.' },
+    { after: -3_600_000, words: inWords('45 seconds') },
+  ])('reads "$words" $after ms after the answer', ({ after, words }) => {
+    expect(refusalText(waiting, NOW + after)).toBe(words);
+  });
+
+  it.each([
+    { after: 0, words: inWords('45 seconds') },
+    { after: 1_000, words: '' },
+    { after: 44_999, words: '' },
+    { after: WAIT_MS, words: 'You can retry now.' },
+  ])('is spoken as "$words" $after ms after the answer', ({ after, words }) => {
+    expect(spokenWait(waiting, NOW + after)).toBe(words);
+  });
+});
+
 describe('why a retry was refused, in words', () => {
-  it.each<[RetryRefusal, string]>([
+  it.each<[RowRefusal, string]>([
     ['already-running', 'This song is already downloading. You can follow it in your downloads.'],
     ['not-failed', 'This song is no longer marked as failed, so there is nothing to retry.'],
     ['cooling-down', 'This song was tried a moment ago. Wait a little, then retry.'],
@@ -131,6 +161,6 @@ describe('why a retry was refused, in words', () => {
     ['server', 'Something went wrong on our side. Retry in a moment.'],
     ['unknown', "Couldn't retry the download. Something went wrong. Try again."],
   ])('says for %s: %s', (refusal, words) => {
-    expect(refusalText(refusal)).toBe(words);
+    expect(refusalText(refusal, 0)).toBe(words);
   });
 });

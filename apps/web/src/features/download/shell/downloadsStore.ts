@@ -8,6 +8,7 @@ import { EMPTY_LIFECYCLE, holdMs, nextLifecycle, rowOf } from '@features/downloa
 import type { DownloadsState, ShownDownload } from '@features/download/core/shownDownloads';
 import { shownDownloads, shownState } from '@features/download/core/shownDownloads';
 import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPorts';
+import { createCountdown } from '@features/download/shell/countdown';
 
 export interface DownloadsStore {
   readonly getState: () => LifecycleState;
@@ -20,6 +21,7 @@ export interface DownloadsStore {
 
 export interface DownloadsStoreDeps {
   readonly scheduler: Scheduler;
+  readonly now: () => number;
   readonly log: DownloadLog;
 }
 
@@ -31,16 +33,23 @@ function kindOf(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
 
-export function createDownloadsStore({ scheduler, log }: DownloadsStoreDeps): DownloadsStore {
+export function createDownloadsStore({ scheduler, now, log }: DownloadsStoreDeps): DownloadsStore {
   let state = EMPTY_LIFECYCLE;
   let isCutOff = false;
   let account: Account = { hasLeft: false };
-  let shown = shownState([], isCutOff);
+  let shown = shownState([], isCutOff, now());
   const listeners = new Set<() => void>();
   const timers = new Map<string, () => void>();
+  const countdown = createCountdown({
+    scheduler,
+    onSecond: () => {
+      publish(shown.items);
+    },
+  });
 
   function publish(items: readonly ShownDownload[]): void {
-    shown = shownState(items, isCutOff);
+    shown = shownState(items, isCutOff, now());
+    countdown.follow(shown);
     const toldFor = account;
     listeners.forEach((listener) => {
       tell(listener, toldFor);

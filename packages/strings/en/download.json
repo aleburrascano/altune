@@ -58,6 +58,11 @@
     "platforms": ["web"],
     "why": "iOS does not read how long the server asks to wait"
   },
+  "download.retry.wait.over.status": {
+    "text": "You can retry now.",
+    "platforms": ["web"],
+    "why": "iOS does not read how long the server asks to wait"
+  },
   "download.bar.interrupted.status": "Live download updates are interrupted. Reconnecting…",
   "download.bar.summary.label": {
     "text": "{heading}. {phase}",
