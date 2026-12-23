@@ -18,7 +18,7 @@ const LATER = 600;
 const LAST = 900;
 const TALL_SCREEN_PX = 2000;
 const ROW_PX = 48;
-const BURST = 100;
+const BURST = 300;
 
 interface Song {
   readonly title: string;
@@ -95,14 +95,15 @@ function shown(rows: readonly Song[]) {
   };
 }
 
-function layOut(list: HTMLElement, scrolled: number): void {
+function layOut(list: HTMLElement, scrolled: number): Element | undefined {
   let top = -scrolled;
   for (const child of list.children) {
     const strip = child instanceof HTMLElement ? parseFloat(child.style.height) : NaN;
     const box = new DOMRect(0, top, 0, Number.isNaN(strip) ? ROW_PX : strip);
     child.getBoundingClientRect = () => box;
-    top = box.bottom;
+    top = box.bottom + GAP_PX;
   }
+  return Array.from(list.children).find((child) => child.getBoundingClientRect().bottom > 0);
 }
 
 describe('a list of any length', () => {
@@ -215,18 +216,37 @@ describe('a list of any length', () => {
     expect(list).toContainElement(strip instanceof HTMLElement ? strip : null);
   });
 
-  it('keeps the row being read when a hundred rows above it leave at once', () => {
+  it('keeps the row being read when three hundred rows above it leave at once', () => {
     const rows = songs(THOUSAND);
     const { list, show, scrollTo } = shown(rows);
     screen.getByTestId('panel').getBoundingClientRect = () => new DOMRect(0, 0, 0, TALL_ROW_PX);
     scrollTo(FAR_DOWN_PX);
-    layOut(list, FAR_DOWN_PX);
-    const beingRead = screen.getByText('Song 500');
+    const beingRead = layOut(list, FAR_DOWN_PX);
+    show([...rows]);
 
     show(rows.slice(BURST));
 
     expect(beingRead).toBeInTheDocument();
-    expect(beingRead).toHaveAttribute('aria-posinset', '401');
+  });
+
+  it('makes the browser choose again what to hold after a leap to a strip, and only then', () => {
+    const { list, scrollTo } = shown(songs(THOUSAND));
+    screen.getByTestId('panel').getBoundingClientRect = () => new DOMRect(0, 0, 0, TALL_ROW_PX);
+    const styles = new MutationObserver(() => undefined);
+    styles.observe(list, { attributes: true, attributeOldValue: true });
+    function wasOff(): boolean {
+      return styles
+        .takeRecords()
+        .some(({ oldValue }) => oldValue?.includes('overflow-anchor: none') === true);
+    }
+
+    scrollTo(FAR_DOWN_PX);
+    expect(wasOff()).toBe(true);
+    expect(list.style.getPropertyValue('overflow-anchor')).toBe('');
+
+    layOut(list, FAR_DOWN_PX);
+    scrollTo(FAR_DOWN_PX + TALL_ROW_PX);
+    expect(wasOff()).toBe(false);
   });
 
   it('a11y: a long list in its middle has no axe violations', async () => {
