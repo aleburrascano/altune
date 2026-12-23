@@ -89,6 +89,40 @@ struct WaitingReadBoundTests {
         #expect(model.recent.entries == .loaded([new]))
     }
 
+    @Test("a reload cancelled while it reads hands the read to the reload that joined it")
+    func joinedReloadReadsWhenTheReadingOneIsCancelled() async throws {
+        let old = HistoryEntry(query: "daft")
+        let new = HistoryEntry(query: "punk")
+        await rig.search.onHistory { [old] }
+        let model = rig.searchModel()
+        await model.refresh()
+        let held = Gate()
+        await rig.search.onHistory {
+            await held.pass()
+            return [old]
+        }
+        let reading = Task { await model.recent.load() }
+        try await rig.search.log.waitForCalls(2, matching: { $0 == .history })
+        let joined = started { await model.recent.reload() }
+        let newest = started { await model.recent.reload() }
+        let cancelled = Gate()
+        await rig.search.onHistory {
+            await cancelled.pass()
+            return [old]
+        }
+        await held.open()
+        try await rig.search.log.waitForCalls(3, matching: { $0 == .history })
+        await rig.search.onHistory { [new] }
+
+        newest.cancel()
+        await ended(newest)
+        await ended(joined)
+        await ended(reading)
+
+        #expect(await rig.search.log.count(matching: { $0 == .history }) == 4)
+        #expect(model.recent.entries == .loaded([new]))
+    }
+
     @Test("two saves on different pages while a pull is held each read their own page")
     func savesOfDifferentRowsKeepTheirOwnReads() async throws {
         let first = Fixture.track("t1")
