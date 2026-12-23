@@ -208,6 +208,28 @@ function progressed(state: LifecycleState, event: ProgressedEvent): LifecycleSte
   return step(withRow(state, trackId, next));
 }
 
+function listedRow(state: LifecycleState, { trackId, phase, names }: ListedTrack): Row | null {
+  const row = rowOf(state, trackId);
+  if (row === undefined) return state.has(trackId) ? null : { ...names, phase, hasAudio: false };
+  if (!isRunningRow(row)) return null;
+  const next: Row = {
+    title: row.title ?? names.title,
+    artist: row.artist ?? names.artist,
+    phase: isBehind(row, phase) ? row.phase : phase,
+    hasAudio: row.hasAudio,
+  };
+  const isSame = next.phase === row.phase && next.title === row.title && next.artist === row.artist;
+  return isSame ? null : next;
+}
+
+function listed(state: LifecycleState, tracks: readonly ListedTrack[]): LifecycleStep | null {
+  const next = tracks.reduce((before, track) => {
+    const row = listedRow(before, track);
+    return row === null ? before : withRow(before, track.trackId, row);
+  }, state);
+  return next === state ? null : step(next);
+}
+
 function oldestOver(
   limit: number,
   others: readonly string[],
@@ -324,7 +346,7 @@ function refused(state: LifecycleState, event: RefusedEvent): LifecycleStep | nu
 export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): LifecycleStep | null {
   switch (event.type) {
     case 'listed':
-      return null;
+      return listed(state, event.tracks);
     case 'started':
       return started(state, event);
     case 'progressed':

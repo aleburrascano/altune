@@ -10,6 +10,7 @@ import { createAcquisitionReporter } from '@features/download/shell/acquisitionR
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 import type { LibraryRefresh } from '@features/download/shell/libraryRefresh';
 import { createRetries } from '@features/download/shell/retries';
+import { createRunningList } from '@features/download/shell/runningList';
 import { createStatusChecks } from '@features/download/shell/statusChecks';
 import { createStatusRequests } from '@features/download/shell/statusRequests';
 import { createTrackChanges } from '@features/download/shell/trackChanges';
@@ -46,7 +47,11 @@ export function createSession(deps: SessionDeps): Session {
     reporter: createAcquisitionReporter({ ...deps, isOver }),
     askFirst: requests.askFirst,
     refreshLibrary,
+    onDeleted: (trackId) => {
+      running.trackDeleted(trackId);
+    },
   });
+  const running = createRunningList({ ...deps, isOver, onListed: changes.listed });
   const checks = createStatusChecks({
     ...deps,
     refreshLibrary,
@@ -91,7 +96,10 @@ export function createSession(deps: SessionDeps): Session {
     frameArrived,
     eventsLost: checks.eventsLost,
     streamDown: checks.streamDown,
-    streamLive: checks.streamLive,
+    streamLive: () => {
+      checks.streamLive();
+      running.ask();
+    },
     rowsChanged: checks.rowsChanged,
     retry: retries.retry,
     stop: () => {

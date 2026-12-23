@@ -1,10 +1,12 @@
 import { errorReasonOf } from '@features/download/core/errorReason';
+import type { ListedTrack } from '@features/download/core/lifecycle';
+import { phaseOfStage } from '@features/download/core/phase';
 import { refusalName, refusalOf } from '@features/download/core/retry';
 import type { AcquisitionFacts, TrackStatusReport } from '@features/download/core/statusReport';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
-import { fieldsOf, numberOrNull, route, textOrNull } from '@shared/apiClient';
+import { fieldsOf, listOf, numberOrNull, route, textOf, textOrNull } from '@shared/apiClient';
 import { ApiError, failureKindOf, NetworkFailure } from '@shared/failure';
 
 type KnownStatus = components['schemas']['AcquisitionStatusName'];
@@ -52,6 +54,18 @@ function parseReport(body: unknown, whenUnknown: (status: unknown) => void): Tra
   }
 }
 
+function parseRunning(item: unknown, at: string): ListedTrack {
+  const fields = fieldsOf(item, at);
+  return {
+    trackId: textOf(fields.track_id, `${at}.track_id`),
+    phase: phaseOfStage(fields.stage) ?? 'finding',
+    names: {
+      title: textOf(fields.title, `${at}.title`),
+      artist: textOf(fields.artist, `${at}.artist`),
+    },
+  };
+}
+
 interface AcquisitionHttpConfig {
   readonly client: ApiClient;
   readonly log: DownloadLog;
@@ -95,6 +109,9 @@ export function createHttpAcquisitionPort({ client, log }: AcquisitionHttpConfig
         throw error;
       }
     },
-    running: () => Promise.resolve([]),
+    running: async () => {
+      const body = await client.get(route('/v1/downloads'), {});
+      return listOf(fieldsOf(body, 'downloads').items, 'downloads.items', parseRunning);
+    },
   };
 }

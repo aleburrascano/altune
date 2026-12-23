@@ -13,6 +13,29 @@ interface RunningList {
   readonly trackDeleted: (trackId: string) => void;
 }
 
-export function createRunningList(_deps: RunningListDeps): RunningList {
-  return { ask: () => undefined, trackDeleted: () => undefined };
+export function createRunningList(deps: RunningListDeps): RunningList {
+  const { acquisition, log, isOver, onListed } = deps;
+  let deletedSinceAsked = new Set<string>();
+
+  async function read(deleted: ReadonlySet<string>): Promise<void> {
+    function isOutdated(): boolean {
+      return isOver() || deleted !== deletedSinceAsked;
+    }
+    try {
+      const tracks = await acquisition.running();
+      if (!isOutdated()) onListed(tracks.filter(({ trackId }) => !deleted.has(trackId)));
+    } catch (error) {
+      if (!isOutdated()) log.warn('[download] reading the running downloads failed', error);
+    }
+  }
+
+  return {
+    ask: () => {
+      deletedSinceAsked = new Set();
+      void read(deletedSinceAsked);
+    },
+    trackDeleted: (trackId) => {
+      deletedSinceAsked.add(trackId);
+    },
+  };
 }
