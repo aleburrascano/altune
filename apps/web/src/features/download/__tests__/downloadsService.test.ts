@@ -98,24 +98,20 @@ describe('following the downloads of the person who is signed in', () => {
       expect(reasons(service)).toEqual({});
     });
 
-    it('does not end a new download with the timer of the one that was deleted', async () => {
+    it('leaves no timer behind when a failed song is deleted', async () => {
       const { service, clock, receive } = connected();
-      await receive(
-        acquisitionStartedFrameFactory.build(),
-        acquisitionCompletedFrameFactory.build(),
-      );
-      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+      await receive(acquisitionStartedFrameFactory.build());
+      clock.advance(REFRESH_MS);
+      const timersBefore = clock.pending();
+      await receive(acquisitionFailedFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'failed' });
+      expect(clock.pending()).toBeGreaterThan(timersBefore);
 
-      await receive(
-        trackDeletedFrameFactory.build(),
-        acquisitionStartedFrameFactory.build(),
-        acquisitionProgressFrameFactory.build({
-          data: { track_id: 'track-1', title: 'First Light', artist: 'Ada Artist', stage: 'store' },
-        }),
-      );
-      clock.advance(DWELL_MS);
+      await receive(trackDeletedFrameFactory.build());
+      clock.advance(REFRESH_MS);
 
-      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+      expect(phases(service)).toEqual({});
+      expect(clock.pending()).toBe(timersBefore);
     });
 
     it('waits the whole dwell again after a repeated completion', async () => {
