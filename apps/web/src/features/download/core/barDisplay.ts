@@ -8,7 +8,8 @@ type BarItem = Pick<ShownDownload, 'phase' | 'title'>;
 
 export interface BarDisplay {
   readonly phase: Phase;
-  readonly heading: string;
+  readonly summary: string;
+  readonly alsoFailed: number;
 }
 
 function leastPhase(items: readonly BarItem[]): Phase {
@@ -20,27 +21,34 @@ function leastPhase(items: readonly BarItem[]): Phase {
   return items.some(({ phase }) => isFailed(phase)) ? 'failed' : 'done';
 }
 
-function withFailed(summary: string, failed: number): string {
-  return failed > 0 ? strings.download.bar.andFailed.title({ summary, count: failed }) : summary;
+function summaryOf(items: readonly BarItem[]): string {
+  const [first, ...others] = items.filter(({ phase }) => !isSettled(phase));
+  if (first === undefined) return strings.download.bar.done.title;
+  if (others.length === 0) return trackWords(first.title).heading;
+  return strings.download.bar.many.title({ count: others.length + 1 });
 }
 
-function headingOf(items: readonly BarItem[]): string {
-  const [first, ...others] = items.filter(({ phase }) => !isSettled(phase));
-  const failed = items.filter(({ phase }) => isFailed(phase)).length;
-  if (first !== undefined && others.length === 0)
-    return withFailed(trackWords(first.title).heading, failed);
-  if (first !== undefined)
-    return withFailed(strings.download.bar.many.title({ count: others.length + 1 }), failed);
-  if (failed === items.length) return strings.download.bar.allFailed.title({ count: failed });
-  return withFailed(strings.download.bar.done.title, failed);
+export function failedText(count: number): string {
+  return strings.download.bar.allFailed.title({ count });
 }
 
 export function barDisplayOf(items: readonly BarItem[]): BarDisplay | null {
   if (items.length === 0) return null;
-  return { phase: leastPhase(items), heading: headingOf(items) };
+  const phase = leastPhase(items);
+  const failed = items.filter((item) => isFailed(item.phase)).length;
+  if (failed === items.length) return { phase, summary: failedText(failed), alsoFailed: 0 };
+  return { phase, summary: summaryOf(items), alsoFailed: failed };
 }
 
-export function spokenSummary({ phase, heading }: BarDisplay): string {
+export function headingText({ summary, alsoFailed }: BarDisplay): string {
+  return alsoFailed > 0
+    ? strings.download.bar.andFailed.title({ summary, count: alsoFailed })
+    : summary;
+}
+
+export function spokenSummary(display: BarDisplay): string {
+  const { phase } = display;
+  const heading = headingText(display);
   if (isSettled(phase)) return heading;
   return strings.download.bar.summary.label({ heading, phase: phaseLabel(phase) });
 }

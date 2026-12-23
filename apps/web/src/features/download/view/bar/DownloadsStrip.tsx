@@ -1,5 +1,6 @@
 import type { BarDisplay } from '@features/download/core/barDisplay';
 import { openListLabel } from '@features/download/core/barDisplay';
+import { BarHeading } from '@features/download/view/bar/BarHeading';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
 import { PHASE_LOOK } from '@features/download/view/phaseLook';
@@ -28,7 +29,9 @@ function Strip({ display }: StripProps) {
         onAct={openList}
       >
         <Icon name={PHASE_LOOK[display.phase].icon} size={SMALL_ICON_PX} />
-        <span className="two-lines">{display.heading}</span>
+        <span className="dl-heading">
+          <BarHeading display={display} />
+        </span>
         <Steps phase={display.phase} />
       </ActionButton>
     </div>

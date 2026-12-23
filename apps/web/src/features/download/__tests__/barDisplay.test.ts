@@ -1,6 +1,11 @@
 import { barEntryOf, exactly, namedCases } from '@features/download/__tests__/sharedCases';
 import type { BarDisplay } from '@features/download/core/barDisplay';
-import { barDisplayOf, openListLabel, spokenSummary } from '@features/download/core/barDisplay';
+import {
+  barDisplayOf,
+  headingText,
+  openListLabel,
+  spokenSummary,
+} from '@features/download/core/barDisplay';
 import type { Phase } from '@features/download/core/phase';
 import { phaseLabel, phaseRank } from '@features/download/core/phase';
 import { listOf } from '@shared/apiClient';
@@ -13,8 +18,14 @@ function displayed(items: Parameters<typeof barDisplayOf>[0]): BarDisplay {
 }
 
 function caseDisplay(items: Parameters<typeof barDisplayOf>[0]) {
-  const { phase, heading } = displayed(items);
-  return { phase, heading, activeIndex: phaseRank(phase), label: phaseLabel(phase) };
+  const display = displayed(items);
+  const { phase } = display;
+  return {
+    phase,
+    heading: headingText(display),
+    activeIndex: phaseRank(phase),
+    label: phaseLabel(phase),
+  };
 }
 
 describe('what the bar says: the cases shared with the Swift app, all but the count', () => {

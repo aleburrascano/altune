@@ -1470,6 +1470,18 @@ kbd {
   }
 }
 
+.dl-heading {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--spacing-sm);
+  min-width: 0;
+}
+
+.dl-failed-count {
+  flex: none;
+  color: var(--color-danger);
+}
+
 .downloads .link {
   flex: none;
   font-size: var(--text-style-caption-font-size);
@@ -2111,7 +2123,7 @@ kbd {
     flex: 0 0 var(--spacing-5xl);
   }
 
-  .mini-dl .two-lines {
+  .mini-dl .dl-heading {
     flex: 1;
   }
 

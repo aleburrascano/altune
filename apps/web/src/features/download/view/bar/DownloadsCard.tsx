@@ -1,7 +1,10 @@
+import type { BarDisplay } from '@features/download/core/barDisplay';
+import { headingText } from '@features/download/core/barDisplay';
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { cardRows } from '@features/download/core/shownDownloads';
 import { trackWords } from '@features/download/core/trackWords';
+import { BarHeading } from '@features/download/view/bar/BarHeading';
 import { DownloadError } from '@features/download/view/DownloadError';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
@@ -11,7 +14,7 @@ import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
-import { useCallback, useId } from 'react';
+import { useCallback } from 'react';
 
 const SMALL_ICON_PX = 16;
 
@@ -52,20 +55,19 @@ function CardRow({ item, focusHome }: CardRowProps) {
 }
 
 interface CardProps {
-  heading: string;
+  display: BarDisplay;
 }
 
-function Card({ heading }: CardProps) {
+function Card({ display }: CardProps) {
   const { openList, focusHome } = useDock();
-  const headingId = useId();
   const card = useFocusHome<HTMLElement>(focusHome);
   const focusCard = useCallback(() => card.current?.focus(), [card]);
   const { items } = useDownloads();
   return (
-    <section ref={card} tabIndex={-1} className="downloads" aria-labelledby={headingId}>
+    <section ref={card} tabIndex={-1} className="downloads" aria-label={headingText(display)}>
       <header>
-        <h2 className="label two-lines" id={headingId}>
-          {heading}
+        <h2 className="label dl-heading">
+          <BarHeading display={display} />
         </h2>
         <ActionButton action="acquisition.list.open" className="link" onAct={openList}>
           {strings.download.card.seeAll.action}
@@ -85,5 +87,5 @@ function Card({ heading }: CardProps) {
 
 export function DownloadsCard() {
   const { display } = useDock();
-  return display === null ? null : <Card heading={display.heading} />;
+  return display === null ? null : <Card display={display} />;
 }

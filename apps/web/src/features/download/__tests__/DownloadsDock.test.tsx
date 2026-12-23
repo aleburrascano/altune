@@ -265,6 +265,19 @@ describe('watching the downloads on the screen', () => {
       );
     });
 
+    it.each(['card', 'strip'] as const)(
+      'says in the %s how many failed apart from the title, which can be cut off',
+      async (part) => {
+        const { receive } = setup(fakeAcquisition(), part);
+
+        await receive(startedTrack(SECOND_SONG), acquisitionStartedFrameFactory.build());
+        await receive(FAILED_TRACK);
+
+        expect(screen.getByText('1 failed')).toBeVisible();
+        expect(screen.getByText('Downloading "Song 2"')).toBeVisible();
+      },
+    );
+
     it('shows at most three rows', async () => {
       const { receive } = setup();
 
