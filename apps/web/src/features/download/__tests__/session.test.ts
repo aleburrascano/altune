@@ -29,6 +29,7 @@ const FIRST_AND_SECOND = 2;
 const NO_CALLS = 0;
 const OK = 200;
 const UNAVAILABLE = 503;
+const STATUS_URL = 'https://altune.test/v1/tracks/track-1/status';
 
 describe('signing out while a change is being shown', () => {
   const UNREADABLE = 'event: x\ndata: {"a\n\n';
@@ -120,12 +121,13 @@ describe('signing out while a change is being shown', () => {
 describe('a reply that comes after sign-out', () => {
   function overHttp(reply: Promise<Response>) {
     const wire = fakeOpener({ kind: 'live' });
+    const server = scriptedFetch([() => reply]);
     const warnings: string[] = [];
     const log = { warn: (message: string) => warnings.push(message) };
     const client = createApiClient(
       { baseUrl: 'https://altune.test' },
       {
-        fetch: scriptedFetch([() => reply]).fetch,
+        fetch: server.fetch,
         accessToken: () => Promise.resolve('access-1'),
         newCorrelationId: () => 'corr-1',
       },
@@ -146,14 +148,15 @@ describe('a reply that comes after sign-out', () => {
       wire.streams[0]?.push(sseText(frame));
       await flushPromises();
     }
-    return { service, stop: service.connect(), receive, warnings };
+    return { service, stop: service.connect(), receive, warnings, requests: server.requests };
   }
 
   it('is not logged when it holds a status that the app does not know', async () => {
     const reply = deferred<Response>();
-    const { stop, receive, warnings } = overHttp(reply.promise);
+    const { stop, receive, warnings, requests } = overHttp(reply.promise);
     await receive(acquisitionStartedFrameFactory.build());
     await receive(resyncFrameFactory.build());
+    expect(requests.map(({ url }) => url)).toEqual([STATUS_URL]);
 
     stop();
     reply.resolve(jsonReply(OK, { ...trackStatusFactory.build(), acquisition_status: 'paused' }));

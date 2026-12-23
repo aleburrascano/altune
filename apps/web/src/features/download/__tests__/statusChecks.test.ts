@@ -15,6 +15,7 @@ import { MISSING_TRACK } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
+  acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
   playlistRenamedFrameFactory,
   resyncFrameFactory,
@@ -29,6 +30,7 @@ const REFRESH_MS = 300;
 const AT_ONCE = 6;
 const NO_CALLS = 0;
 const ONE_CALL = 1;
+const FIRST_AND_SECOND = 2;
 const HEARTBEAT = ': ping\n\n';
 const LIVE: OpenStep = { kind: 'live' };
 const STATUS_DOWN = new Error('status down');
@@ -61,6 +63,8 @@ describe('asking the server what became of a song', () => {
       await receive(acquisitionStartedFrameFactory.build());
       script.reports.push(STATUS_DOWN, PENDING_REPORT);
       await receive(resyncFrameFactory.build());
+      expect(script.statusAsked).toEqual(['track-1']);
+      expect(harness.about('track-1')).toHaveLength(ONE_CALL);
 
       await receive(resyncFrameFactory.build());
       await pass(harness, ROUND_MS - 1);
@@ -111,6 +115,7 @@ describe('asking the server what became of a song', () => {
       script.reports.push(STATUS_DOWN);
       await receive(resyncFrameFactory.build());
       expect(script.statusAsked).toEqual(['track-1']);
+      expect(harness.about('track-1')).toHaveLength(ONE_CALL);
       await receive(acquisitionFailedFrameFactory.build());
       script.statusAsked.length = 0;
 
@@ -122,11 +127,12 @@ describe('asking the server what became of a song', () => {
     });
 
     it('is not asked about, and reports no usage, when it already completed and only waits to leave', async () => {
-      const { script, receive, recorded } = connected();
+      const { service, script, receive, recorded } = connected();
       await receive(
         acquisitionStartedFrameFactory.build(),
         acquisitionCompletedFrameFactory.build(),
       );
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
       script.statusAsked.length = 0;
       recorded.events.length = 0;
       script.reports.push(READY_REPORT);
@@ -229,9 +235,9 @@ describe('asking the server what became of a song', () => {
       harness.wire.streams.at(-1)?.end();
       await flushPromises();
       await pass(harness, RECONNECT_MS);
-      harness.wire.streams.at(-1)?.push(HEARTBEAT);
-      await flushPromises();
-      expect(phases(harness.service)).toEqual({ 'track-1': 'finding' });
+      await harness.receive(acquisitionProgressFrameFactory.build());
+      expect(harness.wire.streams).toHaveLength(FIRST_AND_SECOND);
+      expect(phases(harness.service)).toEqual({ 'track-1': 'downloading' });
       await pass(harness, ROUND_MS - RECONNECT_MS);
 
       expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
@@ -344,8 +350,10 @@ describe('asking the server what became of a song', () => {
       const harness = connected();
       const answers = await running(harness);
       await harness.receive(resyncFrameFactory.build());
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
 
       await harness.receive(acquisitionCompletedFrameFactory.build({ data: { track_id: LAST } }));
+      expect(phases(harness.service)[LAST]).toBe('finishing');
       await allAnswered(answers);
 
       expect(harness.script.statusAsked.filter((trackId) => trackId === LAST)).toEqual([LAST]);
@@ -355,10 +363,12 @@ describe('asking the server what became of a song', () => {
       const harness = connected([{ kind: 'started' }]);
       const answers = await running(harness);
       await harness.receive(resyncFrameFactory.build());
+      expect(harness.script.statusAsked).toHaveLength(AT_ONCE);
 
       await harness.receive(
         acquisitionFailedFrameFactory.build({ data: { track_id: LAST, reason: 'storage_failed' } }),
       );
+      expect(phases(harness.service)[LAST]).toBe('failed');
       await harness.service.retry(LAST);
       await allAnswered(answers);
 
@@ -426,7 +436,7 @@ describe('asking the server what became of a song', () => {
   describe('answers that break the app while they are taken in', () => {
     it('leave their places to the next questions', async () => {
       const harness = connected();
-      const { script, receive, recorded, reporting } = harness;
+      const { script, receive, recorded, reporting, warnings } = harness;
       const ends = Array.from({ length: AT_ONCE }, (_unused, index) => {
         const trackId = `track-${String(index)}`;
         recorded.telemetry.record(holdSaveRequested(recorded.telemetry, trackId));
@@ -442,6 +452,7 @@ describe('asking the server what became of a song', () => {
       });
       await flushPromises();
       reporting.isBroken = false;
+      expect(warnings).toHaveLength(AT_ONCE);
       const data = { track_id: 'track-new', title: 'Song', artist: 'Ada Artist' };
       await receive(acquisitionStartedFrameFactory.build({ data }), resyncFrameFactory.build());
 
@@ -469,6 +480,7 @@ describe('asking the server what became of a song', () => {
 
     it('count as answered, so the song can be asked about again after its retry', async () => {
       const harness = await brokenByTheScreen();
+      expect(harness.warnings).toHaveLength(ONE_CALL);
       await harness.service.retry('track-1');
       await pass(harness, ROUND_MS);
       harness.script.statusAsked.length = 0;
@@ -496,6 +508,7 @@ describe('asking the server what became of a song', () => {
       harness.reporting.isBroken = true;
 
       await pass(harness, ROUND_MS);
+      expect(harness.about('reporting the usage')).not.toEqual([]);
       expect(phases(harness.service)).toEqual({ 'track-1': 'finishing' });
       await pass(harness, ROUND_MS);
 
@@ -514,6 +527,7 @@ describe('asking the server what became of a song', () => {
       await pass(harness, ROUND_MS);
       await pass(harness, REFRESH_MS);
 
+      expect(harness.about('a screen broke')).toHaveLength(ONE_CALL);
       expect(harness.refreshes.count).toBe(ONE_CALL);
     });
   });
@@ -570,6 +584,7 @@ describe('asking the server what became of a song', () => {
       harness.refreshes.count = 0;
       const sent = service.retry('track-1');
       await receive(resyncFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'retrying' });
       reply.resolve({ kind: 'refused', refusal: 'timeout' });
       await sent;
       await pass(harness, ROUND_MS);
@@ -614,20 +629,22 @@ describe('asking the server what became of a song', () => {
       await harness.receive(acquisitionStartedFrameFactory.build({ id: 'evt-41' }));
       await dropped(harness);
 
-      await heard(harness);
+      await harness.receive(acquisitionProgressFrameFactory.build());
+      await pass(harness, REFRESH_MS);
 
       expect(harness.wire.requests.map((request) => request.lastEventId)).toEqual(['', 'evt-41']);
+      expect(phases(harness.service)).toEqual({ 'track-1': 'downloading' });
       expect(harness.script.statusAsked).toEqual([]);
       expect(harness.refreshes.count).toBe(NO_CALLS);
     });
 
     it('reloads no library when it is the very first', async () => {
       const harness = connected();
-      await flushPromises();
 
-      await heard(harness);
+      await harness.receive(acquisitionProgressFrameFactory.build());
+      await pass(harness, REFRESH_MS);
 
-      expect(harness.wire.streams).toHaveLength(ONE_CALL);
+      expect(phases(harness.service)).toEqual({ 'track-1': 'downloading' });
       expect(harness.refreshes.count).toBe(NO_CALLS);
     });
   });

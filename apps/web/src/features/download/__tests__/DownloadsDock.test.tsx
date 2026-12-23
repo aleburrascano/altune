@@ -171,7 +171,9 @@ describe('watching the downloads on the screen', () => {
         acquisitionFailedFrameFactory.build(),
       );
       await user.click(await screen.findByRole('button', { name: 'See all' }));
-      await screen.findByRole('dialog', { name: 'Downloads' });
+      const list = await screen.findByRole('dialog', { name: 'Downloads' });
+      expect(within(list).getByText('Finding source…')).toBeVisible();
+      expect(within(list).getByText('Failed')).toBeVisible();
 
       await expectAccessible();
     });
@@ -180,6 +182,7 @@ describe('watching the downloads on the screen', () => {
       setup();
       await act(flushPromises);
 
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
       expect(screen.queryByRole('region')).not.toBeInTheDocument();
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
@@ -245,6 +248,7 @@ describe('watching the downloads on the screen', () => {
     it('leaves a finished song out of the card while another one runs', async () => {
       const { receive, clock } = setup();
       await receive(startedTrack(1), startedTrack(SECOND_SONG), completedTrack(1));
+      expect(screen.getByText('Song 1 · Ada Artist')).toBeVisible();
       act(() => {
         clock.advance(DWELL_MS);
       });
@@ -295,6 +299,7 @@ describe('watching the downloads on the screen', () => {
       const { receive, clock, user } = setup();
       await receive(startedTrack(1), completedTrack(1));
       await user.click(screen.getByRole('button', { name: 'See all' }));
+      expect(within(screen.getByRole('dialog')).getByText('Song 1')).toBeVisible();
 
       act(() => {
         clock.advance(DWELL_MS);
@@ -406,6 +411,7 @@ describe('watching the downloads on the screen', () => {
     it('a11y: the phone strip has no axe violations', async () => {
       const { receive } = setup(fakeAcquisition(), 'strip');
       await receive(acquisitionStartedFrameFactory.build());
+      expect(screen.getByRole('button', { name: STRIP_NAME })).toBeVisible();
 
       await expectAccessible();
     });
@@ -492,6 +498,7 @@ describe('watching the downloads on the screen', () => {
       setup(fakeAcquisition(), 'strip');
       await act(flushPromises);
 
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
@@ -637,6 +644,7 @@ describe('watching the downloads on the screen', () => {
       expect(within(screen.getByRole('dialog')).getByText(PAUSED_WORDS)).toBeVisible();
       expect(within(screen.getByRole('region')).getByText(PAUSED_WORDS)).toBeVisible();
       await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(within(screen.getByRole('region')).getByText(PAUSED_WORDS)).toBeVisible();
       await user.click(screen.getByRole('button', { name: 'See all' }));
 
@@ -801,6 +809,7 @@ describe('watching the downloads on the screen', () => {
         acquisitionStartedFrameFactory.build(),
         acquisitionCompletedFrameFactory.build(),
       );
+      expect(screen.getByRole('region')).toBeVisible();
       elsewhere.focus();
 
       act(() => {
@@ -844,6 +853,9 @@ describe('watching the downloads on the screen', () => {
         ...Array.from({ length: OTHER_SONGS }, (_, index) => startedTrack(index + SECOND_SONG)),
       );
 
+      expect(screen.getByRole('heading')).toHaveTextContent(
+        `Downloading ${String(OTHER_SONGS)} songs`,
+      );
       expect(screen.queryByRole('button', { name: RETRY_NAME })).not.toBeInTheDocument();
       expect(screen.getByRole('region')).toHaveTextContent('The old audio still plays.');
     });

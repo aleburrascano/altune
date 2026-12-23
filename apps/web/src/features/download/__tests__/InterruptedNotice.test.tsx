@@ -27,6 +27,7 @@ const SECOND_MS = 1_000;
 const NOTICE_AFTER_MS = 3_000;
 const THIRD_RECONNECT_MS = 7_000;
 const STATUS_ASKED_MS = 10_000;
+const FIRST_AND_RECONNECT = 2;
 const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
 const LIVE: OpenStep = { kind: 'live' };
 
@@ -79,7 +80,7 @@ function setup(...steps: readonly OpenStep[]) {
       }
     });
   }
-  return { view, clock, acquisition, receive, cutOff, pass, user: userEvent.setup() };
+  return { view, clock, wire, acquisition, receive, cutOff, pass, user: userEvent.setup() };
 }
 
 function noticeInCard(): HTMLElement {
@@ -100,11 +101,12 @@ describe('the notice that live updates are interrupted', () => {
   });
 
   it('stays away when the stream is back within 3 s, and counts afresh the next time', async () => {
-    const { receive, cutOff, pass } = setup(LIVE, LOST, LOST);
+    const { receive, cutOff, pass, wire } = setup(LIVE, LOST, LOST);
     await receive(acquisitionStartedFrameFactory.build());
     await cutOff();
     await pass(SECOND_MS);
     await receive(playlistRenamedFrameFactory.build());
+    expect(wire.requests).toHaveLength(FIRST_AND_RECONNECT);
 
     await pass(NOTICE_AFTER_MS);
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
@@ -129,12 +131,15 @@ describe('the notice that live updates are interrupted', () => {
   });
 
   it('is not there while nothing downloads', async () => {
-    const { receive, cutOff, pass } = setup(LOST, LOST, LOST);
-    await receive(acquisitionStartedFrameFactory.build(), trackDeletedFrameFactory.build());
+    const { receive, cutOff, pass, wire } = setup(LOST, LOST, LOST);
+    await receive(acquisitionStartedFrameFactory.build());
+    expect(screen.getByRole('region')).toBeVisible();
+    await receive(trackDeletedFrameFactory.build());
     await cutOff();
 
     await pass(NOTICE_AFTER_MS);
 
+    expect(wire.requests.length).toBeGreaterThan(1);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
@@ -196,11 +201,12 @@ describe('the notice that live updates are interrupted', () => {
   });
 
   it('leaves no timer behind when the frame goes away after a failed reconnect', async () => {
-    const { receive, cutOff, pass, view, clock } = setup(LOST, LOST);
+    const { receive, cutOff, pass, view, clock, wire } = setup(LOST, LOST);
     await receive(acquisitionStartedFrameFactory.build());
     await cutOff();
     await pass(SECOND_MS);
 
+    expect(wire.requests).toHaveLength(FIRST_AND_RECONNECT);
     expect(clock.pending()).toBeGreaterThan(0);
     view.unmount();
 

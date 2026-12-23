@@ -174,12 +174,14 @@ describe('what is logged when a status or a retry goes wrong', () => {
   it('says once which status it does not know, however often it is asked', async () => {
     const odd = { ...trackStatusFactory.build(), acquisition_status: 'paused' };
     const replies = [jsonReply(OK, odd), jsonReply(OK, odd), jsonReply(OK, odd)];
-    const { port, logged } = loggingPortOver(scriptedFetch(replies).fetch);
+    const wire = scriptedFetch(replies);
+    const { port, logged } = loggingPortOver(wire.fetch);
 
     await port.status('track-7');
     await port.status('track-7');
     await port.status('track-8');
 
+    expect(wire.requests).toHaveLength(replies.length);
     expect(logged).toHaveLength(1);
     expect(logged[0]?.message).toContain('track-7');
     expect(logged[0]?.details).toEqual(['paused']);
@@ -214,7 +216,7 @@ describe('what is logged when a status or a retry goes wrong', () => {
     const replies = [jsonReply(OK, odd), jsonReply(OK, odd)];
     const { port, portOfOneWhoLeft, logged } = loggingPortOver(scriptedFetch(replies).fetch);
 
-    await portOfOneWhoLeft.status('track-7');
+    expect(await portOfOneWhoLeft.status('track-7')).toEqual({ status: 'unknown' });
     expect(logged).toEqual([]);
     await port.status('track-8');
 
@@ -226,7 +228,7 @@ describe('what is logged when a status or a retry goes wrong', () => {
       scriptedFetch([jsonReply(OK, trackStatusFactory.build())]).fetch,
     );
 
-    await port.status('track-7');
+    expect(await port.status('track-7')).toMatchObject({ status: 'ready' });
 
     expect(logged).toEqual([]);
   });

@@ -1,7 +1,7 @@
 import { createDownloadsService } from '@features/download';
 import type { Connected } from '@features/download/__tests__/connectedDownloads';
 import { connected, pass, phases } from '@features/download/__tests__/connectedDownloads';
-import type { StreamOpening } from '@features/download/ports/downloadPorts';
+import type { StreamOpening, StreamRequest } from '@features/download/ports/downloadPorts';
 import { ApiError } from '@shared/failure';
 import type { OpenStep } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeScheduler, sseText } from '@testing/downloadFakes';
@@ -183,10 +183,12 @@ describe('keeping the stream of download events open', () => {
     });
 
     it('is not read any more once the person left, even when it had already come', async () => {
-      const { service, clock, wire, stop } = connected();
-      await flushPromises();
+      const SECOND = { track_id: 'track-2', title: 'Second', artist: 'Ada Artist' };
+      const { service, clock, wire, receive, stop } = connected();
+      await receive(acquisitionStartedFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
 
-      wire.streams[0]?.push(sseText(acquisitionStartedFrameFactory.build()));
+      wire.streams[0]?.push(sseText(acquisitionStartedFrameFactory.build({ data: SECOND })));
       stop();
       await flushPromises();
 
@@ -199,8 +201,14 @@ describe('keeping the stream of download events open', () => {
     it('is not logged', async () => {
       const opening = deferred<StreamOpening>();
       const warnings: string[] = [];
+      const requests: StreamRequest[] = [];
       const service = createDownloadsService({
-        opener: { open: () => opening.promise },
+        opener: {
+          open: (request) => {
+            requests.push(request);
+            return opening.promise;
+          },
+        },
         scheduler: fakeScheduler().scheduler,
         now: () => 0,
         acquisition: fakeAcquisition().port,
@@ -211,6 +219,7 @@ describe('keeping the stream of download events open', () => {
         onLibraryChanged: () => undefined,
       });
       const stop = service.connect();
+      expect(requests).toHaveLength(1);
 
       stop();
       const error = new ApiError(HTTP_UNAVAILABLE, 'refused', undefined);
@@ -281,11 +290,12 @@ describe('keeping the stream of download events open', () => {
 
   describe('a frame that breaks the app while it is handled', () => {
     it('does not stop the frames after it', async () => {
-      const { service, refreshes, receive } = connected();
+      const { service, refreshes, receive, warnings } = connected();
       refreshes.fail = true;
 
       await receive(playlistRenamedFrameFactory.build(), acquisitionStartedFrameFactory.build());
 
+      expect(warnings).toHaveLength(1);
       expect(phases(service)).toEqual({ 'track-1': 'finding' });
     });
 
