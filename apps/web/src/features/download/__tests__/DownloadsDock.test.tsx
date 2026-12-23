@@ -210,6 +210,10 @@ describe('watching the downloads on the screen', () => {
     });
   }
 
+  const FAILED_TRACK = acquisitionFailedFrameFactory.build({
+    data: { track_id: 'track-1', reason: 'download_failed' },
+  });
+
   describe('the card', () => {
     it('a11y: the card with an in-flight and a failed download and its list have no axe violations', async () => {
       const { receive, user } = setup();
@@ -479,6 +483,34 @@ describe('watching the downloads on the screen', () => {
       });
 
       expect(screen.getByRole('button')).toHaveAccessibleName(name);
+    });
+
+    it.each<[string, readonly WireFrame[], string]>([
+      ['a finished song', [startedTrack(1), completedTrack(1)], 'Done'],
+      [
+        'a running song beside a finished one',
+        [startedTrack(1), completedTrack(1), startedTrack(SECOND_SONG)],
+        'Finding source…',
+      ],
+      ['a failed song', [startedTrack(1), FAILED_TRACK], 'Failed'],
+      [
+        'a failed song beside a finished one',
+        [startedTrack(1), FAILED_TRACK, startedTrack(SECOND_SONG), completedTrack(SECOND_SONG)],
+        'Failed',
+      ],
+    ])('draws the same mark for %s as the list does', async (_what, frames, step) => {
+      const { receive, clock, user } = setup(fakeAcquisition(), 'strip');
+      await receive(...frames);
+      act(() => {
+        clock.advance(DWELL_MS);
+      });
+      const strip = screen.getByRole('button');
+
+      await user.click(strip);
+
+      const mark = within(screen.getByRole('dialog')).getByText(step).querySelector('svg');
+      expect(mark).not.toBeNull();
+      expect(strip.querySelector('svg')?.innerHTML).toBe(mark?.innerHTML);
     });
 
     it('says that live updates are interrupted, above the button', async () => {

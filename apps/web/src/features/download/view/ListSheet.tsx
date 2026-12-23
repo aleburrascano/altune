@@ -1,4 +1,3 @@
-import type { Phase } from '@features/download/core/phase';
 import { phaseLabel } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import { errorText } from '@features/download/core/shownDownloads';
@@ -6,31 +5,17 @@ import { trackWords } from '@features/download/core/trackWords';
 import { useDownloads } from '@features/download/view/DownloadsProvider';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
+import { PHASE_LOOK } from '@features/download/view/phaseLook';
 import { RetryButton } from '@features/download/view/RetryButton';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
-import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
 import { Dialog } from '@shared/ui';
 import { useCallback, useEffect } from 'react';
 
 const PILL_ICON_PX = 16;
-
-interface PhaseLook {
-  readonly tone: 'ok' | 'bad' | 'busy';
-  readonly icon: IconName;
-}
-
-const PHASE_LOOK: Readonly<Record<Phase, PhaseLook>> = {
-  finding: { tone: 'busy', icon: 'download' },
-  downloading: { tone: 'busy', icon: 'download' },
-  finishing: { tone: 'busy', icon: 'download' },
-  done: { tone: 'ok', icon: 'checkCircle' },
-  failed: { tone: 'bad', icon: 'errorCircle' },
-  retrying: { tone: 'bad', icon: 'errorCircle' },
-};
 
 interface ListSheetProps {
   onClose: () => void;

@@ -2,6 +2,7 @@ import type { BarDisplay } from '@features/download/core/barDisplay';
 import { openListLabel } from '@features/download/core/barDisplay';
 import { useDock } from '@features/download/view/dockContext';
 import { InterruptedNotice } from '@features/download/view/InterruptedNotice';
+import { PHASE_LOOK } from '@features/download/view/phaseLook';
 import { Steps } from '@features/download/view/Steps';
 import { useFocusHome } from '@features/download/view/useFocusHome';
 import { ActionButton } from '@shared/actions';
@@ -26,7 +27,7 @@ function Strip({ display }: StripProps) {
         aria-label={openListLabel(display)}
         onAct={openList}
       >
-        <Icon name={display.phase === 'failed' ? 'errorCircle' : 'download'} size={SMALL_ICON_PX} />
+        <Icon name={PHASE_LOOK[display.phase].icon} size={SMALL_ICON_PX} />
         <span className="two-lines">{display.heading}</span>
         <Steps phase={display.phase} />
       </ActionButton>
