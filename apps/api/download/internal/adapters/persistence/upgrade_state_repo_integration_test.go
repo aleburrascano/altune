@@ -144,6 +144,27 @@ func TestPostgresUpgradeStore_CandidatesAreWorstGradeFirstAndNeverTheGradeA(t *t
 	}
 }
 
+func TestPostgresUpgradeStore_WithinAGradeTheNeverTriedComeFirstThenTheLongestWaiting(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
+	store := persistence.NewPostgresUpgradeStore(pool)
+	now := clock.Now()
+	triedAgo := func(ago time.Duration) *core.UpgradeProgress {
+		return &core.UpgradeProgress{TriedAt: now.Add(-ago), Tries: 1}
+	}
+
+	triedTwoDaysAgo := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), state: triedAgo(48 * time.Hour), sourceURL: sourceURL("two-days")})
+	neverTried := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("never")})
+	triedThreeDaysAgo := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), state: triedAgo(72 * time.Hour), sourceURL: sourceURL("three-days")})
+
+	got := among(candidatesOf(t, store, selectionOf(10)), triedTwoDaysAgo, neverTried, triedThreeDaysAgo)
+
+	if want := []sharedids.TrackId{neverTried, triedThreeDaysAgo, triedTwoDaysAgo}; !slices.Equal(got, want) {
+		t.Errorf("candidates of one grade = %v, want the never-tried track, then the one tried three days ago, then two days ago: %v", got, want)
+	}
+}
+
 func TestPostgresUpgradeStore_ATrackWithNoGradeIsPickedAsGradeD(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
