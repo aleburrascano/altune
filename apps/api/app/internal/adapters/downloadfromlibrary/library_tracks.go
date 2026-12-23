@@ -20,6 +20,7 @@ const maxAttempts = 5
 
 type TrackStore interface {
 	GetByID(ctx context.Context, id library.TrackId, userId ids.UserId) (*library.Track, error)
+	ListByIDs(ctx context.Context, userId ids.UserId, trackIDs []library.TrackId) ([]*library.Track, error)
 	Update(ctx context.Context, track *library.Track, expectedVersion int) error
 	UpdateFenced(ctx context.Context, track *library.Track, guard library.WriteGuard, alongside database.TxWork) error
 	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID library.TrackId) (bool, error)
@@ -93,6 +94,10 @@ func (l *LibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.User
 		return nil, download.ErrTrackNotFound
 	}
 	return snapshotOf(track), nil
+}
+
+func (l *LibraryTracks) NamesOf(context.Context, ids.UserId, []ids.TrackId) (map[ids.TrackId]download.TrackName, error) {
+	return map[ids.TrackId]download.TrackName{}, nil
 }
 
 func snapshotOf(track *library.Track) *download.TrackSnapshot {

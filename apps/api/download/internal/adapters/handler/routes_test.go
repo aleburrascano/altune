@@ -11,6 +11,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -22,6 +23,12 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+type nothingRunning struct{}
+
+func (nothingRunning) List(context.Context, ids.UserId) (core.RunningDownloads, error) {
+	return core.RunningDownloads{}, nil
+}
+
 func mountedRoutes(rt handler.Routes) []string {
 	r := chi.NewRouter()
 	rt.Bounded(r)
@@ -32,10 +39,11 @@ func mountedRoutes(rt handler.Routes) []string {
 	return mounted
 }
 
-func TestRoutes_BoundedMountsReacquireAndRetry(t *testing.T) {
+func TestRoutes_BoundedMountsTheListReacquireAndRetry(t *testing.T) {
 	repo := memory.NewLedger()
 	store := memory.MustNewCooldownStore(downloadtest.FixedNow)
 	rt := handler.NewRoutes(
+		handler.NewRunningDownloadsHandler(nothingRunning{}),
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store, clock.NewTimeout)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store, clock.NewTimeout)),
 		downloadtest.FixedNow,
@@ -43,7 +51,7 @@ func TestRoutes_BoundedMountsReacquireAndRetry(t *testing.T) {
 
 	got := mountedRoutes(rt)
 
-	want := map[string]bool{"/tracks/{trackId}/reacquire": true, "/tracks/{trackId}/retry": true}
+	want := map[string]bool{"/downloads": true, "/tracks/{trackId}/reacquire": true, "/tracks/{trackId}/retry": true}
 	if len(got) != len(want) {
 		t.Fatalf("mounted = %v, want exactly %v", got, want)
 	}
@@ -93,6 +101,7 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	repo := memory.NewLedger()
 	store := memory.MustNewCooldownStore(downloadtest.FixedNow)
 	rt := handler.NewRoutes(
+		handler.NewRunningDownloadsHandler(nothingRunning{}),
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store, clock.NewTimeout)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store, clock.NewTimeout)),
 		downloadtest.FixedNow,
@@ -129,6 +138,7 @@ func TestRoutes_TheThirtyFirstQuickRetryOrReacquireOfOneUserIsRefused(t *testing
 	store := memory.MustNewCooldownStore(downloadtest.FixedNow)
 	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	rt := handler.NewRoutes(
+		handler.NewRunningDownloadsHandler(nothingRunning{}),
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, jobs.NewRetryAdmission(store, clock.NewTimeout)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, jobs.NewReacquireAdmission(store, clock.NewTimeout)),
 		func() time.Time { return now },

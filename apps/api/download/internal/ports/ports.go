@@ -47,8 +47,13 @@ type LibraryTracks interface {
 	RevertAt(ctx context.Context, track core.TrackSnapshot) error
 }
 
+type TrackNames interface {
+	NamesOf(ctx context.Context, userID ids.UserId, trackIDs []ids.TrackId) (map[ids.TrackId]core.TrackName, error)
+}
+
 type TrackLibrary interface {
 	LibraryTracks
+	TrackNames
 	TrackRequeueStep
 	EvidenceAccepted(c core.Completion) bool
 }
@@ -100,8 +105,13 @@ type UnqueuedTrackFinder interface {
 	FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]core.UnqueuedTrack, error)
 }
 
+type RunningJobFinder interface {
+	FindRunning(ctx context.Context, userID ids.UserId, limit int) ([]core.RunningJob, error)
+}
+
 type Database interface {
 	UnqueuedTracks() UnqueuedTrackFinder
+	RunningJobs() RunningJobFinder
 	Rejections() RejectionStore
 	Outcomes() OutcomeRecorder
 	Upgrades() UpgradeRecords

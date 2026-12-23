@@ -106,6 +106,10 @@ func (l *Ledger) Get(_ context.Context, id ids.TrackId, userId ids.UserId) (*cor
 	return &snapshot, nil
 }
 
+func (l *Ledger) NamesOf(context.Context, ids.UserId, []ids.TrackId) (map[ids.TrackId]core.TrackName, error) {
+	return map[ids.TrackId]core.TrackName{}, nil
+}
+
 func (l *Ledger) AudioRefInUse(_ context.Context, audioRef core.AudioRef, excludeTrackID ids.TrackId) (bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

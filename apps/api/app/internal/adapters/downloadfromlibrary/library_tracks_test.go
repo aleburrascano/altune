@@ -31,6 +31,7 @@ type fakeStore struct {
 	updates   []int
 	refusals  []int
 	refuseErr error
+	listErr   error
 	gets      int
 	conflicts int
 	alongside database.TxWork
@@ -116,6 +117,19 @@ func (s *fakeStore) Requeue(context.Context, librarydoor.TrackId) error {
 func (s *fakeStore) RefuseAcquisition(_ context.Context, _ librarydoor.TrackId, _ ids.UserId, fence int) error {
 	s.refusals = append(s.refusals, fence)
 	return s.refuseErr
+}
+
+func (s *fakeStore) ListByIDs(_ context.Context, userId ids.UserId, trackIDs []librarydoor.TrackId) ([]*librarydoor.Track, error) {
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
+	var found []*librarydoor.Track
+	for _, id := range trackIDs {
+		if track, ok := s.tracks[id]; ok && track.UserId() == userId {
+			found = append(found, track)
+		}
+	}
+	return found, nil
 }
 
 func (s *fakeStore) RequeueStep([]librarydoor.TrackId) database.TxWork {

@@ -3,6 +3,7 @@ package jobs
 import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
+	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
 	"log/slog"
@@ -52,6 +53,8 @@ func (r *statusReporter) Status(ctx context.Context) core.SchedulerStatus {
 		Recent:           recent,
 	}
 }
+
+func (r *statusReporter) StageOf(ids.TrackId, core.ClaimNumber) string { return "" }
 
 func (r *statusReporter) pendingDepth(ctx context.Context) (int, time.Duration, bool) {
 	pending, oldestAge, err := r.deps.Queue.PendingDepth(ctx)

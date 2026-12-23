@@ -28,6 +28,7 @@ type (
 	TrackStatus     = core.TrackStatus
 	TrackEvent      = core.TrackEvent
 	TrackLabel      = core.TrackLabel
+	TrackName       = core.TrackName
 	CatalogSource   = core.CatalogSource
 	Completion      = core.Completion
 	ClaimNumber     = core.ClaimNumber
