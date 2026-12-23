@@ -77,8 +77,9 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
       return () => {
         callers.delete(caller);
         if (callers.size > 0) return;
-        stopFollowing?.();
+        const stop = stopFollowing;
         stopFollowing = null;
+        stop?.();
       };
     },
   };
