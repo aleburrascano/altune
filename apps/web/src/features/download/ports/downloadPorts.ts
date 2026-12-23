@@ -29,6 +29,11 @@ export interface AcquisitionPort {
   status(trackId: string): Promise<TrackStatusReport>;
 }
 
+export interface LibraryFrame {
+  readonly event: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
 export interface DownloadsState {
   readonly items: readonly ShownDownload[];
   readonly interrupted: boolean;

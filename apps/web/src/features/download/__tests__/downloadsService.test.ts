@@ -299,6 +299,18 @@ describe('DownloadsService library refresh', () => {
     expect(refreshes.count).toBe(NO_CALLS);
   });
 
+  it('hands the library no frame that is about a download', async () => {
+    const { refreshes, receive } = connected();
+
+    await receive(
+      acquisitionStartedFrameFactory.build(),
+      acquisitionProgressFrameFactory.build(),
+      acquisitionCompletedFrameFactory.build(),
+    );
+
+    expect(refreshes.frames).toEqual([]);
+  });
+
   it('still refreshes the library for a playlist frame the library does not claim', async () => {
     const { clock, refreshes, receive } = connected();
 

@@ -3,6 +3,7 @@ import type { ServerFrame } from '@features/download/core/frames';
 import type { DownloadEntry, LifecycleEvent } from '@features/download/core/lifecycle';
 import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
 import type { RetryOutcome } from '@features/download/core/retry';
+import type { Signal } from '@features/download/core/signals';
 import { saysEventsWereLost, signalOf } from '@features/download/core/signals';
 import type { Outcome, TrackStatusReport } from '@features/download/core/statusReport';
 import { confirms, expectedPhase, outcomeOf } from '@features/download/core/statusReport';
@@ -10,6 +11,7 @@ import type {
   AcquisitionPort,
   DownloadLog,
   DownloadsService,
+  LibraryFrame,
   Scheduler,
   StreamOpener,
 } from '@features/download/ports/downloadPorts';
@@ -29,7 +31,7 @@ export interface DownloadsServiceDeps {
   readonly acquisition: AcquisitionPort;
   readonly random: () => number;
   readonly onLibraryChanged: () => void;
-  readonly onLibraryFrame: (frame: ServerFrame) => boolean;
+  readonly onLibraryFrame: (frame: LibraryFrame) => boolean;
   readonly telemetry: Telemetry;
   readonly log: DownloadLog;
 }
@@ -97,6 +99,10 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     }
   }
 
+  function isAppliedByLibrary(frame: ServerFrame, signal: Signal): boolean {
+    return signal.lifecycle === null && deps.onLibraryFrame(frame);
+  }
+
   function handle(frame: ServerFrame): void {
     const signal = signalOf(frame);
     if (!signal.recognised)
@@ -104,8 +110,7 @@ export function createDownloadsService(deps: DownloadsServiceDeps): DownloadsSer
     if (signal.lifecycle !== null) apply(signal.lifecycle, 'sse');
     const note = failureNoteOf(frame);
     if (note !== null) store.noteReason(note.trackId, note.reason);
-    const claimed = deps.onLibraryFrame(frame);
-    if (signal.libraryChanged && !claimed) refreshLibrary();
+    if (signal.libraryChanged && !isAppliedByLibrary(frame, signal)) refreshLibrary();
     if (saysEventsWereLost(frame)) {
       running().forEach((entry) => {
         void checkAfresh(entry.trackId);
