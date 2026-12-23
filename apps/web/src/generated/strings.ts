@@ -1887,8 +1887,20 @@ export const strings = {
       compilations: {
         title: 'Compilations',
       },
+      eps: {
+        title: 'EPs',
+      },
+      live: {
+        title: 'Live',
+      },
       releases: {
         title: 'Albums',
+      },
+      similar: {
+        title: 'Fans also like',
+      },
+      singleReleases: {
+        title: 'Singles',
       },
       singles: {
         title: 'Singles and EPs',
@@ -1964,6 +1976,9 @@ export const strings = {
       },
       releaseDate: {
         title: 'Release date',
+      },
+      views: {
+        title: 'Views',
       },
       year: {
         title: 'Year',

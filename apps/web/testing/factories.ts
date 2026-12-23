@@ -458,6 +458,30 @@ export const artistContentFactory = Factory.define<Schemas['ArtistContentRespons
   top_tracks: contentFetchFactory.build(),
 }));
 
+export const artistAboutFactory = Factory.define<Schemas['ArtistAboutDTO']>(() => ({
+  genres: [],
+  name: 'Maple Sails',
+  sources: [
+    {
+      provider: 'youtube',
+      external_id: 'UCmapleSailsChannel00001',
+      url: 'https://music.youtube.com/channel/UCmapleSailsChannel00001',
+    },
+  ],
+}));
+
+export const artistSectionFactory = Factory.define<Schemas['ArtistSectionDTO']>(() => ({
+  has_more: false,
+  items: [],
+  kind: 'albums',
+}));
+
+export const artistPageResponseFactory = Factory.define<Schemas['ArtistPageResponse']>(() => ({
+  artist: artistAboutFactory.build(),
+  partial: [],
+  sections: [],
+}));
+
 export const providerStatusFactory = Factory.define<Schemas['ProviderStatusDTO']>(() => ({
   latency_ms: 0,
   provider: 'deezer',

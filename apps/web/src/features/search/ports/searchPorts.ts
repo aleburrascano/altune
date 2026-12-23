@@ -1,6 +1,7 @@
 import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { FavoriteList, FavoriteRef } from '@features/search/core/favorites';
 import type { HitKind, HitSource } from '@features/search/core/hit';
+import type { ArtistPage } from '@features/search/core/artistPage';
 import type { ArtistContent, HitList } from '@features/search/core/listView';
 import type { NewTrack } from '@features/search/core/newTrack';
 import type {
@@ -59,6 +60,7 @@ export interface DetailPort {
   albumTracks(source: HitSource, hint: EntityHint, signal?: AbortSignal): Promise<HitList>;
   relatedTracks(source: HitSource, signal?: AbortSignal): Promise<HitList>;
   artistContent(source: HitSource, signal?: AbortSignal): Promise<ArtistContent>;
+  artistPage(source: HitSource, signal?: AbortSignal): Promise<ArtistPage>;
   artistUnreleased(
     source: HitSource,
     artistName: string,

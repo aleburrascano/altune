@@ -11,6 +11,7 @@ import {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search';
+import type { ArtistPage } from '@features/search/core/artistPage';
 import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
@@ -170,6 +171,23 @@ export function hitListOf(items: readonly Hit[], overrides: Partial<HitList> = {
   return { items, outcome: 'ok', failure: null, partial: false, provider: null, ...overrides };
 }
 
+export function artistPageOf(overrides: Partial<ArtistPage> = {}): ArtistPage {
+  return {
+    about: {
+      name: 'Maple Sails',
+      imageUrl: null,
+      description: null,
+      audience: null,
+      views: null,
+      area: null,
+      genres: [],
+      rating: null,
+    },
+    sections: [],
+    ...overrides,
+  };
+}
+
 export function libraryPageOf(overrides: Partial<LibraryTrackPage> = {}): LibraryTrackPage {
   return { items: [], total: 0, hasMore: false, ...overrides };
 }
@@ -210,6 +228,7 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       albumTracks: () => Promise.resolve(hitListOf([])),
       relatedTracks: () => Promise.resolve(hitListOf([])),
       artistContent: () => Promise.resolve({ topTracks: hitListOf([]), albums: hitListOf([]) }),
+      artistPage: () => Promise.resolve(artistPageOf()),
       artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
       releaseFacts: () => Promise.resolve(releaseFactsOf()),

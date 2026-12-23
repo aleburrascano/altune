@@ -1,5 +1,6 @@
 import type { Enrichment } from '@features/search/core/enrichment';
 import { releasedYear } from '@features/search/core/enrichment';
+import type { ArtistAbout } from '@features/search/core/artistPage';
 import type { Hit } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
 import { formatDuration } from '@shared/ui';
@@ -91,6 +92,10 @@ export function albumFacts(hit: Hit, enrichment: Enrichment): readonly Fact[] {
     [strings.search.fact.rating.title, ratingOf(enrichment)],
     [strings.search.fact.copyright.title, hit.details.copyright],
   ]);
+}
+
+export function artistPageFacts(_about: ArtistAbout): readonly Fact[] {
+  return [];
 }
 
 export function artistFacts(hit: Hit): readonly Fact[] {

@@ -65,6 +65,13 @@ export const searchKeys = {
     source.provider,
     source.externalId,
   ],
+  artistPage: (source: HitSource) => [
+    'search',
+    'detail',
+    'artist-page',
+    source.provider,
+    source.externalId,
+  ],
   topMatch: (name: string) => ['search', 'top-match', name],
   enrichment: (need: 'release-facts' | 'credits', lookup: EnrichmentLookup) => [
     'search',
@@ -232,6 +239,14 @@ export function artistContentOptions(port: DetailPort, source: HitSource) {
   return queryOptions({
     queryKey: searchKeys.artistContent(source),
     queryFn: ({ signal }) => port.artistContent(source, signal),
+    staleTime: DETAIL_STALE_MS,
+  });
+}
+
+export function artistPageOptions(port: DetailPort, source: HitSource) {
+  return queryOptions({
+    queryKey: searchKeys.artistPage(source),
+    queryFn: ({ signal }) => port.artistPage(source, signal),
     staleTime: DETAIL_STALE_MS,
   });
 }
