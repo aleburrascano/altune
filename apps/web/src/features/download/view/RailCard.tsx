@@ -11,7 +11,7 @@ import { Steps } from '@features/download/view/Steps';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
-import { useId } from 'react';
+import { useCallback, useId, useRef } from 'react';
 
 const SMALL_ICON_PX = 16;
 
@@ -22,17 +22,20 @@ function nameOf(entry: ShownDownload): string {
 
 interface CardRowProps {
   entry: ShownDownload;
+  focusHome: () => void;
 }
 
-function CardRowFoot({ entry }: CardRowProps) {
+function CardRowFoot({ entry, focusHome }: CardRowProps) {
   const { isOpen } = useDownloadsList();
   const { failure } = entry;
   if (failure === null) return <Steps phase={entry.phase} />;
   if (failure.kind === 'replace') return <p className="dl-reason">{failureText(failure)}</p>;
-  return <RetryButton entry={entry} refusal={failure.refusal} spoken={!isOpen} />;
+  return (
+    <RetryButton entry={entry} refusal={failure.refusal} spoken={!isOpen} focusHome={focusHome} />
+  );
 }
 
-function CardRow({ entry }: CardRowProps) {
+function CardRow({ entry, focusHome }: CardRowProps) {
   return (
     <li className="dl">
       <div className="dl-row">
@@ -46,7 +49,7 @@ function CardRow({ entry }: CardRowProps) {
           <span>{phaseLabel(entry.phase)}</span>
         )}
       </div>
-      <CardRowFoot entry={entry} />
+      <CardRowFoot entry={entry} focusHome={focusHome} />
     </li>
   );
 }
@@ -55,10 +58,12 @@ export function DownloadsCard() {
   const { items } = useDownloads();
   const { openList } = useDownloadsList();
   const headingId = useId();
+  const card = useRef<HTMLElement>(null);
+  const focusCard = useCallback(() => card.current?.focus(), []);
   if (items.length === 0) return null;
   const { heading } = deriveBarDisplay(items);
   return (
-    <section className="downloads" aria-labelledby={headingId}>
+    <section ref={card} tabIndex={-1} className="downloads" aria-labelledby={headingId}>
       <header>
         <h2 className="label" id={headingId}>
           {heading}
@@ -70,7 +75,7 @@ export function DownloadsCard() {
       <InterruptedNotice />
       <ul className="grid gap-2">
         {cardRows(items).map((entry) => (
-          <CardRow key={entry.trackId} entry={entry} />
+          <CardRow key={entry.trackId} entry={entry} focusHome={focusCard} />
         ))}
       </ul>
     </section>

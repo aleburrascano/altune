@@ -404,6 +404,10 @@ describe('DownloadsStrip', () => {
   });
 });
 
+function focused(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+}
+
 describe('DownloadsCard retry', () => {
   const FAILED = acquisitionFailedFrameFactory.build();
 
@@ -520,7 +524,49 @@ describe('DownloadsCard retry', () => {
     expect(within(card).getByRole('alert')).toHaveTextContent('may or may not have started');
   });
 
-  it('disables the button while the retry runs, so it cannot be sent twice', async () => {
+  it.each(['card', 'list'] as const)(
+    'keeps the keyboard focus in the %s after Retry, while it runs and once it started',
+    async (place) => {
+      const reply = deferred<RetryOutcome>();
+      const { user } = await failedCard(fakeAcquisition(reply.promise));
+      if (place === 'list') await user.click(screen.getByRole('button', { name: 'See all' }));
+      const home = screen.getByRole(place === 'list' ? 'dialog' : 'region');
+      const button = within(home).getByRole('button', { name: RETRY_NAME });
+      act(() => {
+        button.focus();
+      });
+
+      await user.keyboard('{Enter}');
+      expect(button).toHaveTextContent('Retrying…');
+      expect(button).toBeEnabled();
+      expect(button).toHaveFocus();
+      await act(async () => {
+        reply.resolve({ kind: 'started' });
+        await flushPromises();
+      });
+
+      expect(button).not.toBeInTheDocument();
+      expect(document.body).not.toHaveFocus();
+      expect(home).toContainElement(focused());
+    },
+  );
+
+  it('closes the list with Escape after a retry from the keyboard', async () => {
+    const { user } = await failedCard(fakeAcquisition({ kind: 'started' }));
+    await user.click(screen.getByRole('button', { name: 'See all' }));
+    const list = screen.getByRole('dialog');
+    act(() => {
+      within(list).getByRole('button', { name: RETRY_NAME }).focus();
+    });
+    await user.keyboard('{Enter}');
+    expect(await within(list).findByText('Finding source…')).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('marks the button as busy while the retry runs, so it cannot be sent twice', async () => {
     const answer = deferred<RetryOutcome>();
     const retry = fakeAcquisition(answer.promise);
     const { user } = await failedCard(retry);
@@ -529,7 +575,7 @@ describe('DownloadsCard retry', () => {
     await user.click(button);
     await user.click(button);
 
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveTextContent('Retrying…');
     expect(retry.asked).toEqual(['track-1']);
     await act(async () => {

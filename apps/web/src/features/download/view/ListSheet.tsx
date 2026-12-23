@@ -10,6 +10,7 @@ import { ActionButton } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { Icon } from '@shared/icons';
 import { Dialog, Thumb } from '@shared/ui';
+import { useCallback, useRef } from 'react';
 
 const PILL_ICON_PX = 16;
 
@@ -34,9 +35,10 @@ interface DownloadsSheetProps {
 
 interface DownloadRowProps {
   entry: ShownDownload;
+  focusHome: () => void;
 }
 
-function DownloadRow({ entry }: DownloadRowProps) {
+function DownloadRow({ entry, focusHome }: DownloadRowProps) {
   const look = PHASE_LOOK[entry.phase];
   const { failure } = entry;
   return (
@@ -55,19 +57,21 @@ function DownloadRow({ entry }: DownloadRowProps) {
       </span>
       <Steps phase={entry.phase} />
       {failure?.kind === 'download' && (
-        <RetryButton entry={entry} refusal={failure.refusal} spoken />
+        <RetryButton entry={entry} refusal={failure.refusal} spoken focusHome={focusHome} />
       )}
     </li>
   );
 }
 
 export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
+  const list = useRef<HTMLUListElement>(null);
+  const focusList = useCallback(() => list.current?.focus(), []);
   return (
     <Dialog title={strings.download.list.title} onClose={onClose}>
       <InterruptedNotice />
-      <ul className="dl-list">
+      <ul ref={list} tabIndex={-1} className="dl-list">
         {items.map((entry) => (
-          <DownloadRow key={entry.trackId} entry={entry} />
+          <DownloadRow key={entry.trackId} entry={entry} focusHome={focusList} />
         ))}
       </ul>
       <div className="dialog-actions">
