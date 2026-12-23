@@ -35,7 +35,7 @@ func TestRunningJobs_SongsQueuedAtTheSameMomentComeInTheOrderOfTheirIds(t *testi
 	}
 	slices.Sort(want)
 
-	found, err := memory.NewRunningJobs(func() []*memory.Queue { return []*memory.Queue{queue} }).FindRunning(t.Context(), userID, 20)
+	found, _, err := memory.NewRunningJobs(func() []*memory.Queue { return []*memory.Queue{queue} }).FindRunning(t.Context(), userID, 20)
 	requireNoError(t, err)
 
 	var got []string

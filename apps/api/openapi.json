@@ -16348,7 +16348,8 @@
       "RunningDownloadsResponse": {
         "required": [
           "items",
-          "has_more"
+          "has_more",
+          "total"
         ],
         "properties": {
           "has_more": {
@@ -16359,6 +16360,9 @@
               "$ref": "#/components/schemas/RunningDownloadResponse"
             },
             "type": "array"
+          },
+          "total": {
+            "type": "integer"
           }
         },
         "type": "object"

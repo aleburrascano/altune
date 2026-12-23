@@ -23,7 +23,7 @@ const (
 
 func findRunning(t *testing.T, r RunningJobsUnderTest, userID ids.UserId, limit int) []core.RunningJob {
 	t.Helper()
-	found, err := r.FindRunning(context.Background(), userID, limit)
+	found, _, err := r.FindRunning(context.Background(), userID, limit)
 	if err != nil {
 		t.Fatalf("FindRunning: %v", err)
 	}

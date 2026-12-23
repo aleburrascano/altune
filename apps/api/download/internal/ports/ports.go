@@ -106,7 +106,7 @@ type UnqueuedTrackFinder interface {
 }
 
 type RunningJobFinder interface {
-	FindRunning(ctx context.Context, userID ids.UserId, limit int) ([]core.RunningJob, error)
+	FindRunning(ctx context.Context, userID ids.UserId, limit int) (found []core.RunningJob, total int, err error)
 }
 
 type Database interface {

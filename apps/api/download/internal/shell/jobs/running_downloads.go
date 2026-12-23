@@ -34,7 +34,7 @@ func NewRunningDownloads(jobs ports.RunningJobFinder, names ports.TrackNames, st
 }
 
 func (r *RunningDownloads) List(ctx context.Context, userID ids.UserId) (core.RunningDownloads, error) {
-	found, err := r.jobs.FindRunning(ctx, userID, core.RunningDownloadsLimit+1)
+	found, _, err := r.jobs.FindRunning(ctx, userID, core.RunningDownloadsLimit+1)
 	if err != nil {
 		return core.RunningDownloads{}, fmt.Errorf("find the running jobs: %w", err)
 	}

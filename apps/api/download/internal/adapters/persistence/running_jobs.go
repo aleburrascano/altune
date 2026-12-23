@@ -31,19 +31,19 @@ WHERE t.user_id = $1
 ORDER BY COALESCE(j.lease_until >= now(), false) DESC, j.available_at, j.track_id
 LIMIT $3`
 
-func (r *PostgresRunningJobs) FindRunning(ctx context.Context, userID ids.UserId, limit int) ([]core.RunningJob, error) {
+func (r *PostgresRunningJobs) FindRunning(ctx context.Context, userID ids.UserId, limit int) (found []core.RunningJob, total int, err error) {
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
 	rows, err := r.pool.Query(ctx, findRunningSQL, userID.UUID(), core.StatusWires(music.ClaimableStatuses()), limit)
 	if err != nil {
-		return nil, storeError("find the running jobs of a user", err)
+		return nil, 0, storeError("find the running jobs of a user", err)
 	}
-	found, err := pgx.CollectRows(rows, scanRunningJob)
+	found, err = pgx.CollectRows(rows, scanRunningJob)
 	if err != nil {
-		return nil, storeError("read the running jobs of a user", err)
+		return nil, 0, storeError("read the running jobs of a user", err)
 	}
-	return found, nil
+	return found, 0, nil
 }
 
 func scanRunningJob(row pgx.CollectableRow) (core.RunningJob, error) {

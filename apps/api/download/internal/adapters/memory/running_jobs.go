@@ -22,7 +22,7 @@ type runningJob struct {
 	availableAt time.Time
 }
 
-func (r *RunningJobs) FindRunning(_ context.Context, userID ids.UserId, limit int) ([]core.RunningJob, error) {
+func (r *RunningJobs) FindRunning(_ context.Context, userID ids.UserId, limit int) (found []core.RunningJob, total int, err error) {
 	var running []runningJob
 	for _, queue := range r.queues() {
 		running = append(running, queue.runningOf(userID)...)
@@ -34,11 +34,10 @@ func (r *RunningJobs) FindRunning(_ context.Context, userID ids.UserId, limit in
 			cmp.Compare(a.TrackID.UUID().String(), b.TrackID.UUID().String()),
 		)
 	})
-	found := make([]core.RunningJob, 0, min(limit, len(running)))
 	for _, job := range running[:min(limit, len(running))] {
 		found = append(found, job.RunningJob)
 	}
-	return found, nil
+	return found, 0, nil
 }
 
 func (j runningJob) turn() int {

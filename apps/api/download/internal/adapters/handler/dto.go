@@ -16,4 +16,5 @@ type RunningDownloadResponse struct {
 type RunningDownloadsResponse struct {
 	Items   []RunningDownloadResponse `json:"items"`
 	HasMore bool                      `json:"has_more"`
+	Total   int                       `json:"total"`
 }
