@@ -9,20 +9,39 @@ public enum UnreleasedResultsContent: Equatable, Sendable {
     case preview([UnreleasedHit], hasMore: Bool)
     case rows([UnreleasedHit])
 
-    package init(_ state: Load<[UnreleasedHit]>, isPreview: Bool) {
+    package init(previewOf state: Load<[UnreleasedHit]>) {
         switch state {
-        case .loading:
-            self = .loading(Strings.Search.Unreleased.Looking.status)
-        case .failed:
-            self = .failed(Strings.Search.Unreleased.Unavailable.failed)
         case .loaded(let hits) where hits.isEmpty:
-            self = isPreview ? .nothing : .empty(Strings.Search.Unreleased.empty)
-        case .loaded(let hits) where isPreview:
+            self = .nothing
+        case .loaded(let hits):
             self = .preview(
                 ResultsFilter.unreleasedPreview(of: hits),
                 hasMore: ResultsFilter.hasMoreUnreleased(than: hits))
+        case .loading:
+            self = .looking
+        case .failed:
+            self = .unavailable
+        }
+    }
+
+    package init(listOf state: Load<[UnreleasedHit]>) {
+        switch state {
+        case .loaded(let hits) where hits.isEmpty:
+            self = .empty(Strings.Search.Unreleased.empty)
         case .loaded(let hits):
             self = .rows(hits)
+        case .loading:
+            self = .looking
+        case .failed:
+            self = .unavailable
         }
+    }
+
+    private static var looking: Self {
+        .loading(Strings.Search.Unreleased.Looking.status)
+    }
+
+    private static var unavailable: Self {
+        .failed(Strings.Search.Unreleased.Unavailable.failed)
     }
 }

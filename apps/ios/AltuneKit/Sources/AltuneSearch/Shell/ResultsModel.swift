@@ -97,11 +97,11 @@ public final class ResultsModel {
     }
 
     public var unreleasedPreview: UnreleasedResultsContent {
-        UnreleasedResultsContent(unreleased.state, isPreview: true)
+        UnreleasedResultsContent(previewOf: unreleased.state)
     }
 
     public var unreleasedList: UnreleasedResultsContent {
-        UnreleasedResultsContent(unreleased.state, isPreview: false)
+        UnreleasedResultsContent(listOf: unreleased.state)
     }
 
     public func pick(_ hit: Hit) -> ResultPick {
