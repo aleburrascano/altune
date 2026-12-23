@@ -15,7 +15,7 @@ import { recordingTelemetry } from '@testing/telemetryFakes';
 import { act, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-export type Part = 'card' | 'strip';
+type Part = 'card' | 'strip';
 
 interface ServerPorts {
   readonly opener: StreamOpener;

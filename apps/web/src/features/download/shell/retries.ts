@@ -4,7 +4,7 @@ import { refusedAt } from '@features/download/core/retry';
 import type { AcquisitionPort, DownloadLog } from '@features/download/ports/downloadPorts';
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 
-export interface RetriesDeps {
+interface RetriesDeps {
   readonly store: DownloadsStore;
   readonly acquisition: AcquisitionPort;
   readonly now: () => number;
@@ -13,7 +13,7 @@ export interface RetriesDeps {
   readonly onAccepted: () => void;
 }
 
-export interface Retries {
+interface Retries {
   readonly retry: (trackId: string) => Promise<RetryOutcome>;
 }
 

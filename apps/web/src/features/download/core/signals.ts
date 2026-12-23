@@ -5,7 +5,7 @@ import { phaseOfStage } from '@features/download/core/phase';
 import type { LibraryFrame } from '@features/download/ports/downloadPorts';
 import type { components } from '@generated/wire.generated';
 
-export type Signal =
+type Signal =
   | { readonly kind: 'unknown' }
   | { readonly kind: 'ignored' }
   | { readonly kind: 'eventsLost' }

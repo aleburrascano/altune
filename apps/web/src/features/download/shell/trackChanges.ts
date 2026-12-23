@@ -19,7 +19,7 @@ import type {
 import type { DownloadsStore } from '@features/download/shell/downloadsStore';
 import type { StatusQuestion } from '@features/download/shell/statusRequests';
 
-export interface TrackChangesDeps {
+interface TrackChangesDeps {
   readonly store: DownloadsStore;
   readonly reporter: AcquisitionReporter;
   readonly askFirst: (question: StatusQuestion) => void;
@@ -27,7 +27,7 @@ export interface TrackChangesDeps {
   readonly log: DownloadLog;
 }
 
-export interface TrackChanges {
+interface TrackChanges {
   readonly live: (event: LifecycleEvent) => void;
   readonly checked: (trackId: string, report: TrackStatusReport) => void;
 }

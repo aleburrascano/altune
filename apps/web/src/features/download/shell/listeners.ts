@@ -4,7 +4,7 @@ interface Account {
   hasLeft: boolean;
 }
 
-export interface Listeners {
+interface Listeners {
   readonly subscribe: (listener: () => void) => () => void;
   readonly tellAll: () => void;
   readonly whileSigningOut: (act: () => void) => void;

@@ -12,13 +12,13 @@ export type ParsedBlock =
   | (FrameHead & { readonly kind: 'malformed'; readonly length: number })
   | (FrameHead & { readonly kind: 'tooLong'; readonly limit: number });
 
-export interface HeldText {
+interface HeldText {
   readonly text: string;
   readonly lineBreak: '' | '\n' | '\r';
   readonly isDropping: boolean;
 }
 
-export interface ReadChunk {
+interface ReadChunk {
   readonly blocks: readonly ParsedBlock[];
   readonly held: HeldText;
 }

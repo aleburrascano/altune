@@ -83,7 +83,7 @@ export type TimerCommand =
   | { readonly kind: 'stop'; readonly trackId: string }
   | { readonly kind: 'stopAll' };
 
-export interface LifecycleStep {
+interface LifecycleStep {
   readonly state: LifecycleState;
   readonly commands: readonly TimerCommand[];
 }

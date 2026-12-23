@@ -13,7 +13,7 @@ import type { DownloadLog, Scheduler, StreamOpener } from '@features/download/po
 import { createFrameReader, hasLeft } from '@features/download/shell/frameReader';
 import { failureKindOf } from '@shared/failure';
 
-export interface EventStreamDeps {
+interface EventStreamDeps {
   readonly opener: StreamOpener;
   readonly scheduler: Scheduler;
   readonly random: () => number;

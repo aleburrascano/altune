@@ -1,6 +1,6 @@
 import { strings } from '@generated/strings';
 
-export interface TrackWords {
+interface TrackWords {
   readonly title: string;
   readonly heading: string;
   readonly retry: string;

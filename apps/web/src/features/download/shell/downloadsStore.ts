@@ -20,7 +20,7 @@ export interface DownloadsStore {
   readonly signOut: () => void;
 }
 
-export interface DownloadsStoreDeps {
+interface DownloadsStoreDeps {
   readonly scheduler: Scheduler;
   readonly now: () => number;
   readonly log: DownloadLog;

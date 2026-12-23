@@ -52,7 +52,7 @@ function parseReport(body: unknown, whenUnknown: (status: unknown) => void): Tra
   }
 }
 
-export interface AcquisitionHttpConfig {
+interface AcquisitionHttpConfig {
   readonly client: ApiClient;
   readonly log: DownloadLog;
 }

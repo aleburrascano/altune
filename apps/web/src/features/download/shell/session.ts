@@ -16,7 +16,7 @@ import { createStatusRequests } from '@features/download/shell/statusRequests';
 import { createTrackChanges } from '@features/download/shell/trackChanges';
 import type { Telemetry } from '@shared/telemetry';
 
-export interface SessionDeps {
+interface SessionDeps {
   readonly acquisition: AcquisitionPort;
   readonly scheduler: Scheduler;
   readonly now: () => number;

@@ -3,7 +3,7 @@ import type { ApiClient } from '@shared/apiClient';
 import { refusalOfReply, route } from '@shared/apiClient';
 import { ApiError, ContractError, isAbort, NetworkFailure } from '@shared/failure';
 
-export interface StreamHttpConfig {
+interface StreamHttpConfig {
   readonly client: ApiClient;
   readonly log: DownloadLog;
 }

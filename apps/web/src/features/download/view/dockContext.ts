@@ -1,7 +1,7 @@
 import type { BarDisplay } from '@features/download/core/barDisplay';
 import { createContext, useContext } from 'react';
 
-export interface Dock {
+interface Dock {
   readonly display: BarDisplay | null;
   readonly isOpen: boolean;
   readonly saidRefusals: Map<string, string>;

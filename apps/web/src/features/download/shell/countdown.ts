@@ -4,12 +4,12 @@ import { refusalsOf } from '@features/download/core/shownDownloads';
 import type { Scheduler } from '@features/download/ports/downloadPorts';
 import { startLifetime } from '@shared/lifetime';
 
-export interface CountdownDeps {
+interface CountdownDeps {
   readonly scheduler: Scheduler;
   readonly onSecond: () => void;
 }
 
-export interface Countdown {
+interface Countdown {
   readonly follow: (shown: DownloadsState) => void;
 }
 

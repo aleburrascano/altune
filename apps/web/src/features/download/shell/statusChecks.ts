@@ -14,7 +14,7 @@ import type { StatusQuestion } from '@features/download/shell/statusRequests';
 
 const ROUND_MS = 10_000;
 
-export interface StatusChecksDeps {
+interface StatusChecksDeps {
   readonly store: DownloadsStore;
   readonly scheduler: Scheduler;
   readonly log: DownloadLog;
@@ -23,7 +23,7 @@ export interface StatusChecksDeps {
   readonly onAnswer: (trackId: string, report: TrackStatusReport) => void;
 }
 
-export interface StatusChecks {
+interface StatusChecks {
   readonly eventsLost: () => void;
   readonly streamDown: () => void;
   readonly streamLive: () => void;

@@ -32,7 +32,7 @@ export function exactly(
   return fields;
 }
 
-export function load(file: string): Fields {
+function load(file: string): Fields {
   const parsed: unknown = JSON.parse(readFileSync(`${CASES_DIRECTORY}${file}`, 'utf8'));
   return fieldsOf(parsed, file);
 }
@@ -68,7 +68,7 @@ const TIMERS = ['dwell', 'hold'] as const;
 
 type CaseStatus = (typeof STATUSES)[number];
 
-export interface CaseEntry extends TrackNames {
+interface CaseEntry extends TrackNames {
   readonly trackId: string;
   readonly phase: Phase;
 }
@@ -99,7 +99,7 @@ export type CaseEvent =
       readonly timer: (typeof TIMERS)[number];
     };
 
-export interface CaseStep {
+interface CaseStep {
   readonly state: CaseState;
   readonly commands: readonly unknown[];
 }

@@ -15,7 +15,7 @@ import type { Session } from '@features/download/shell/session';
 import { createSession } from '@features/download/shell/session';
 import type { Telemetry } from '@shared/telemetry';
 
-export interface DownloadsServiceDeps {
+interface DownloadsServiceDeps {
   readonly opener: StreamOpener;
   readonly scheduler: Scheduler;
   readonly acquisition: AcquisitionPort;

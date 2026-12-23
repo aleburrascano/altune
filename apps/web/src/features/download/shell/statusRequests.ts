@@ -9,13 +9,13 @@ export interface StatusQuestion {
   readonly onError: (error: unknown) => void;
 }
 
-export interface StatusRequestsDeps {
+interface StatusRequestsDeps {
   readonly acquisition: AcquisitionPort;
   readonly isOver: () => boolean;
   readonly nextCheck: () => StatusQuestion | null;
 }
 
-export interface StatusRequests {
+interface StatusRequests {
   readonly askFirst: (question: StatusQuestion) => void;
   readonly sendNext: () => void;
 }

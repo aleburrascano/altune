@@ -2,12 +2,12 @@ import type { Scheduler } from '@features/download/ports/downloadPorts';
 
 const CUT_OFF_AFTER_MS = 3_000;
 
-export interface CutOffDeps {
+interface CutOffDeps {
   readonly scheduler: Scheduler;
   readonly onChange: (isCutOff: boolean) => void;
 }
 
-export interface CutOff {
+interface CutOff {
   readonly streamDown: () => void;
   readonly streamLive: () => void;
 }

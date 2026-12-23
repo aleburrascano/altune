@@ -2,7 +2,7 @@ import type { DownloadLog, Scheduler } from '@features/download/ports/downloadPo
 
 const REFRESH_DELAY_MS = 300;
 
-export interface LibraryRefreshDeps {
+interface LibraryRefreshDeps {
   readonly scheduler: Scheduler;
   readonly log: DownloadLog;
   readonly onLibraryChanged: () => void;

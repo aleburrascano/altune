@@ -3,14 +3,14 @@ import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frame
 import { frameName } from '@features/download/core/signals';
 import type { DownloadLog } from '@features/download/ports/downloadPorts';
 
-export interface FrameReaderDeps {
+interface FrameReaderDeps {
   readonly log: DownloadLog;
   readonly onChunk: () => void;
   readonly onFrame: (frame: ServerFrame) => void;
   readonly onEventsLost: () => void;
 }
 
-export interface FrameReader {
+interface FrameReader {
   readonly lastEventId: () => string;
   readonly read: (chunks: AsyncIterable<string>, signal: AbortSignal) => Promise<void>;
 }

@@ -19,7 +19,7 @@ interface Settling {
   stillRunning(): void;
 }
 
-export interface AcquisitionReporterDeps {
+interface AcquisitionReporterDeps {
   readonly telemetry: Telemetry;
   readonly log: DownloadLog;
   readonly isOver: () => boolean;
