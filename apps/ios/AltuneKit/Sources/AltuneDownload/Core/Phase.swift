@@ -6,13 +6,14 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
     case finishing
     case done
     case failed
+    case retrying
 
     public var rank: Int {
         switch self {
         case .finding: 0
         case .downloading: 1
         case .finishing: 2
-        case .done, .failed: 3
+        case .done, .failed, .retrying: 3
         }
     }
 
@@ -21,8 +22,12 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
         return self != .failed && rank >= expected.rank
     }
 
+    public var isFailed: Bool {
+        self == .failed || self == .retrying
+    }
+
     public var isSettled: Bool {
-        self == .done || self == .failed
+        self == .done || isFailed
     }
 
     public var label: String {
@@ -31,7 +36,7 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
         case .downloading: Strings.Download.Phase.Downloading.status
         case .finishing: Strings.Download.Phase.Finishing.status
         case .done: Strings.Download.Phase.Done.status
-        case .failed: Strings.Download.Phase.Failed.status
+        case .failed, .retrying: Strings.Download.Phase.Failed.status
         }
     }
 

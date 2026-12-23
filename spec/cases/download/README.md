@@ -1,4 +1,4 @@
-Plain JSON cases for how a download is followed. They are the one source of the rules: the web tests (`apps/web/src/features/download/__tests__/frames.test.ts`, `lifecycle.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`) and the Swift tests (`AltuneDownloadTests/SharedCasesTests.swift`) load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
+Plain JSON cases for how a download is followed. They are the one source of the rules: the web tests that load them through `apps/web/src/features/download/__tests__/sharedCases.ts` and the Swift tests (`AltuneDownloadTests/SharedCasesTests.swift`) load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
 
 ## `frames.json`
 
@@ -11,6 +11,10 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 - `{ dropped: true }`: the last event is stale and changes nothing;
 - `{ state, commands }`: the state after the last event, and the timer commands it returned (`start` with `timer` and `ms`, `clear`, `clearAll`);
 - `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses.
+
+The phase `retrying` is a failed entry whose retry waits for the server. `retrySent` starts it, `retried` (accepted) or `retryRefused` ends it, and a reply that finds any other phase is dropped. It counts as settled, not running, and a person sees it as failed.
+
+A `started` always brings a `failed` or `retrying` entry back to `finding`, also when its status is `ready` after a failed replace. Any other `started` for a `ready` track is dropped, and so is a `progressed` for a `failed` entry.
 
 ## `signals.json`
 

@@ -40,6 +40,22 @@ interface DownloadRetryLabelArgs {
   readonly title: string;
 }
 
+interface DownloadRetryWaitCoolingDownFailedArgs {
+  readonly wait: string;
+}
+
+interface DownloadRetryWaitMinutesCountArgs {
+  readonly count: number;
+}
+
+interface DownloadRetryWaitRateLimitedFailedArgs {
+  readonly wait: string;
+}
+
+interface DownloadRetryWaitSecondsCountArgs {
+  readonly count: number;
+}
+
 interface FavoritesCountLabelArgs {
   readonly count: number;
 }
@@ -907,25 +923,28 @@ export const strings = {
     },
     failure: {
       cancelled: {
-        status: 'The download was cancelled',
+        status: 'The download was cancelled. Try again to get it.',
       },
       downloadFailed: {
-        status: 'The download failed',
+        status: 'The download failed. Try again.',
       },
       generic: {
-        status: "Couldn't get this song",
+        status: "Couldn't get this song. Try again.",
       },
       noMatch: {
-        status: "Couldn't find this song",
+        status: "Couldn't find this song. Try another version of it.",
       },
       refused: {
         status: 'Too busy to get this song. Try again.',
       },
+      replace: {
+        status: "Couldn't replace the audio. The old audio still plays.",
+      },
       sourceUnavailable: {
-        status: "Couldn't reach the music source. Try again.",
+        status: "Couldn't reach the music service. Try again.",
       },
       storageFailed: {
-        status: "Couldn't save this song",
+        status: "Couldn't save this song. Try again.",
       },
     },
     list: {
@@ -954,10 +973,10 @@ export const strings = {
     retry: {
       action: 'Retry',
       alreadyRunning: {
-        failed: 'This song is already being downloaded. Watch the downloads bar for progress.',
+        failed: 'This song is already downloading. You can follow it in your downloads.',
       },
       coolingDown: {
-        failed: 'This song was tried a moment ago and is cooling down. Wait a little, then retry.',
+        failed: 'This song was tried a moment ago. Wait a little, then retry.',
       },
       failed: (a: DownloadRetryFailedArgs) => `Couldn't retry the download. ${a.reason} Try again.`,
       gone: {
@@ -972,7 +991,7 @@ export const strings = {
           'You seem to be offline, so the retry may not have been sent. Check the connection, then retry.',
       },
       paused: {
-        failed: 'Downloads are paused or restarting on the server. Retry later.',
+        failed: 'Downloads are paused right now. Retry later.',
       },
       pending: {
         status: 'Retrying…',
@@ -981,20 +1000,47 @@ export const strings = {
         failed: 'Too many retries just now. Wait a moment, then retry.',
       },
       server: {
-        failed: 'The server could not restart this download. Retry in a moment.',
+        failed: 'Something went wrong on our side. Retry in a moment.',
       },
       signedOut: {
         failed: 'Your session has ended. Sign in again, then retry.',
       },
       timeout: {
         failed:
-          'The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.',
+          'That took too long, so the retry may or may not have started. Check your downloads before you retry again.',
       },
       unavailable: {
         failed: 'The service is unavailable right now. Retry in a moment.',
       },
       untitled: {
         label: 'Retry downloading this song',
+      },
+      wait: {
+        coolingDown: {
+          failed: (a: DownloadRetryWaitCoolingDownFailedArgs) =>
+            `This song was tried a moment ago. Retry in ${a.wait}.`,
+        },
+        minutes: {
+          count: (a: DownloadRetryWaitMinutesCountArgs) =>
+            a.count === 1 ? `${a.count} minute` : `${a.count} minutes`,
+        },
+        rateLimited: {
+          failed: (a: DownloadRetryWaitRateLimitedFailedArgs) =>
+            `Too many retries just now. Retry in ${a.wait}.`,
+        },
+        seconds: {
+          count: (a: DownloadRetryWaitSecondsCountArgs) =>
+            a.count === 1 ? `${a.count} second` : `${a.count} seconds`,
+        },
+      },
+      waitOver: {
+        coolingDown: {
+          status: 'This song was tried a moment ago. You can retry now.',
+        },
+        label: 'You can retry now.',
+        rateLimited: {
+          status: 'There were too many retries. You can retry now.',
+        },
       },
     },
   },

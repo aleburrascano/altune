@@ -122,6 +122,7 @@ struct EventShape: Decodable {
         case "failed": return .failed(trackID: id)
         case "replaceFailed": return .replaceFailed(trackID: id)
         case "deleted": return .deleted(trackID: id)
+        case "retrySent": return .retrySent(trackID: id)
         case "retried": return .retried(trackID: id)
         case "retryRefused": return .retryRefused(trackID: id)
         case "timer": return .timer(trackID: id, kind: timer == "dwell" ? .dwell : .hold)

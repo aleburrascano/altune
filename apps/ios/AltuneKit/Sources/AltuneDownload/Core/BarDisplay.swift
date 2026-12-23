@@ -12,7 +12,7 @@ public struct BarDisplay: Equatable, Sendable {
     public init(_ items: [DownloadEntry]) {
         let phase = Self.aggregate(items)
         let running = items.filter { !$0.phase.isSettled }
-        let failed = items.filter { $0.phase == .failed }.count
+        let failed = items.filter { $0.phase.isFailed }.count
         self.phase = phase
         self.label = phase.label
         if running.isEmpty && !items.isEmpty {
@@ -30,9 +30,10 @@ public struct BarDisplay: Equatable, Sendable {
         guard !items.isEmpty else { return .finding }
         let unfinished = items.filter { $0.phase != .done }
         guard let first = unfinished.first else { return .done }
-        return unfinished.dropFirst().reduce(first.phase) { lowest, entry in
+        let least = unfinished.dropFirst().reduce(first.phase) { lowest, entry in
             entry.phase.rank < lowest.rank ? entry.phase : lowest
         }
+        return least.isFailed ? .failed : least
     }
 
     private static func settledHeading(failed: Int, total: Int) -> String {

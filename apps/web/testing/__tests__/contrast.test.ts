@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const THEMES: readonly Theme[] = ['light', 'dark'];
 const TEXT_MIN_RATIO = 4.5;
+const SHAPE_MIN_RATIO = 3;
 const SAME_COLOUR_RATIO = 1;
 const ABOVE_ANY_RATIO = 22;
 const REPORT_DECIMALS = 2;
@@ -39,7 +40,7 @@ interface TextPair {
   readonly fill: string;
 }
 
-function textPairsBelow(minimum: number, pairs: readonly TextPair[]): string[] {
+function pairsBelow(minimum: number, pairs: readonly TextPair[]): string[] {
   return THEMES.flatMap((theme) =>
     pairs
       .map((pair) => ({ ...pair, theme, ratio: ratioOf(pair.text, pair.fill, theme) }))
@@ -50,6 +51,11 @@ function textPairsBelow(minimum: number, pairs: readonly TextPair[]): string[] {
       ),
   );
 }
+
+const DOWNLOAD_STEP_FILLS = [
+  { text: 'accent-text', fill: 'border' },
+  { text: 'danger', fill: 'border' },
+] as const;
 
 const USED_TEXT_PAIRS = [
   ...TEXT_ON_SURFACES.flatMap((text) => SURFACES.map((fill) => ({ text, fill }))),
@@ -70,11 +76,15 @@ describe('a11y: design token text colours meet the WCAG AA contrast ratio', () =
   });
 
   it('a11y: can fail, reporting every pair in both themes when the minimum is above any ratio', () => {
-    const reported = textPairsBelow(ABOVE_ANY_RATIO, USED_TEXT_PAIRS);
+    const reported = pairsBelow(ABOVE_ANY_RATIO, USED_TEXT_PAIRS);
     expect(reported).toHaveLength(USED_TEXT_PAIRS.length * THEMES.length);
   });
 
+  it('a11y: fills the steps of a download at 3:1 or more on their track in either theme', () => {
+    expect(pairsBelow(SHAPE_MIN_RATIO, DOWNLOAD_STEP_FILLS)).toEqual([]);
+  });
+
   it('a11y: has no text pair that styles.css draws under 4.5:1 in either theme', () => {
-    expect(textPairsBelow(TEXT_MIN_RATIO, USED_TEXT_PAIRS)).toEqual([]);
+    expect(pairsBelow(TEXT_MIN_RATIO, USED_TEXT_PAIRS)).toEqual([]);
   });
 });

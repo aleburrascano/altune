@@ -26,7 +26,13 @@ function wrapTab(event: KeyboardEvent, panel: HTMLElement): void {
   }
 }
 
-export function useDialogFocus(panelRef: RefObject<HTMLElement>, onClose: () => void): void {
+export type DialogStart = 'first-control' | 'panel';
+
+export function useDialogFocus(
+  panelRef: RefObject<HTMLElement>,
+  startsOn: DialogStart,
+  onClose: () => void,
+): void {
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -36,7 +42,8 @@ export function useDialogFocus(panelRef: RefObject<HTMLElement>, onClose: () => 
     const panel = panelRef.current;
     if (panel === null) return;
     const opener = document.activeElement;
-    (focusablesIn(panel)[0] ?? panel).focus();
+    const start = startsOn === 'panel' ? panel : (focusablesIn(panel)[0] ?? panel);
+    start.focus();
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
         event.stopPropagation();
@@ -50,5 +57,5 @@ export function useDialogFocus(panelRef: RefObject<HTMLElement>, onClose: () => 
       panel.removeEventListener('keydown', onKeyDown);
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
-  }, [panelRef]);
+  }, [panelRef, startsOn]);
 }

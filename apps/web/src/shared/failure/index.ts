@@ -18,3 +18,4 @@ export {
   HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
 } from '@shared/failure/core/httpStatus';
+export { waitMsOf } from '@shared/failure/core/retryAfter';

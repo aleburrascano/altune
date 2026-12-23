@@ -96,7 +96,7 @@
       }
     },
     {
-      "name": "CRLF line ends are accepted and several data lines are joined with a newline",
+      "name": "CRLF line ends are accepted and several data lines are read as one payload",
       "buffer": "",
       "chunk": "event: x\r\ndata: {\"a\":\r\ndata: 1}\r\n\r\n",
       "lastEventId": "",
@@ -118,7 +118,7 @@
       }
     },
     {
-      "name": "comment and heartbeat blocks that carry no data are skipped",
+      "name": "a heartbeat comment and a retry field, which carry no data, are skipped",
       "buffer": "",
       "chunk": ": heartbeat\n\nretry: 3000\n\n",
       "lastEventId": "",
@@ -246,7 +246,7 @@
       }
     },
     {
-      "name": "a malformed frame does not stop the next one, and its id is not remembered",
+      "name": "a malformed frame does not stop the next one, whose id is the last id",
       "buffer": "",
       "chunk": "id: 2\ndata: {broken\n\nid: 3\nevent: x\ndata: {\"ok\":true}\n\n",
       "lastEventId": "1",

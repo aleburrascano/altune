@@ -7,6 +7,7 @@ import {
 } from '@features/download';
 import { createHttpPlaylistsPort, createPlaylistEvents } from '@features/library';
 import type { ApiClient } from '@shared/apiClient';
+import { warn } from '@shared/log';
 import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 import type { QueryClient } from '@tanstack/react-query';
@@ -26,13 +27,15 @@ export function createAppDownloads({
     queries,
     playlists: createHttpPlaylistsPort(client),
   });
+  const log = { warn };
   return createDownloadsService({
-    opener: createHttpStreamOpener({ client }),
+    opener: createHttpStreamOpener({ client, log }),
     scheduler: createBrowserScheduler(),
-    acquisition: createHttpAcquisitionPort(client),
-    telemetry,
-    random: () => Math.random(),
     now: wallNow,
+    acquisition: createHttpAcquisitionPort({ client, log }),
+    telemetry,
+    log,
+    random: () => Math.random(),
     onLibraryFrame: (frame) => playlistEvents.handle(frame),
     onLibraryChanged: () => {
       void queries.invalidateQueries();

@@ -1,6 +1,15 @@
-import type { DownloadsService, StreamOpener, StreamRequest } from '@features/download';
+import type { DownloadsService } from '@features/download';
+import { createDownloadsService } from '@features/download';
 import type { ServerFrame } from '@features/download/core/frames';
+import type { RetryOutcome } from '@features/download/core/retry';
 import type { TrackStatusReport } from '@features/download/core/statusReport';
+import type {
+  AcquisitionPort,
+  StreamOpener,
+  StreamRequest,
+} from '@features/download/ports/downloadPorts';
+import { ApiError } from '@shared/failure';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 
 export interface WireFrame {
   readonly id?: string;
@@ -27,7 +36,10 @@ interface Timer {
   readonly run: () => void;
 }
 
-export interface FakeScheduler {
+interface FakeScheduler {
+  readonly now: () => number;
+  readonly sleep: (ms: number) => void;
+  readonly setBack: (ms: number) => void;
   readonly scheduler: {
     after(ms: number, run: () => void): () => void;
   };
@@ -37,6 +49,7 @@ export interface FakeScheduler {
 
 export function fakeScheduler(): FakeScheduler {
   let now = 0;
+  let behind = 0;
   const timers = new Set<Timer>();
   function dueBy(limit: number): Timer | undefined {
     return [...timers]
@@ -45,6 +58,13 @@ export function fakeScheduler(): FakeScheduler {
   }
   return {
     pending: () => timers.size,
+    now: () => now - behind,
+    sleep: (ms) => {
+      now += ms;
+    },
+    setBack: (ms) => {
+      behind += ms;
+    },
     scheduler: {
       after: (ms, run) => {
         const timer: Timer = { at: now + ms, run };
@@ -58,7 +78,7 @@ export function fakeScheduler(): FakeScheduler {
       const limit = now + ms;
       for (let next = dueBy(limit); next !== undefined; next = dueBy(limit)) {
         timers.delete(next);
-        now = next.at;
+        now = Math.max(now, next.at);
         next.run();
       }
       now = limit;
@@ -71,14 +91,14 @@ type Piece =
   | { readonly kind: 'end' }
   | { readonly kind: 'error'; readonly error: Error };
 
-export interface LiveStream {
+interface LiveStream {
   readonly chunks: AsyncIterable<string>;
   push(text: string): void;
   end(): void;
   fail(error: Error): void;
 }
 
-export function liveStream(signal: AbortSignal): LiveStream {
+function liveStream(signal: AbortSignal): LiveStream {
   const pieces: Piece[] = [];
   const wakers: (() => void)[] = [];
   function add(piece: Piece): void {
@@ -122,11 +142,11 @@ export function liveStream(signal: AbortSignal): LiveStream {
 
 export type OpenStep =
   | { readonly kind: 'live' }
-  | { readonly kind: 'refused'; readonly status: number; readonly retryAfter: string | null }
+  | { readonly kind: 'refused'; readonly status: number; readonly waitMs?: number }
   | { readonly kind: 'throws'; readonly error: Error }
   | { readonly kind: 'hangs' };
 
-export interface FakeOpener {
+interface FakeOpener {
   readonly opener: StreamOpener;
   readonly requests: StreamRequest[];
   readonly streams: LiveStream[];
@@ -147,15 +167,16 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
         if (step.kind === 'hangs') {
           return new Promise((_settle, fail) => {
             request.signal.addEventListener('abort', () => {
-              fail(new Error('the request was aborted'));
+              fail(new DOMException('aborted', 'AbortError'));
             });
           });
         }
         if (step.kind === 'refused') {
           return Promise.resolve({
             kind: 'refused',
-            status: step.status,
-            retryAfter: step.retryAfter,
+            error: new ApiError(step.status, 'refused', undefined, undefined, {
+              waitMs: step.waitMs,
+            }),
           });
         }
         const stream = liveStream(request.signal);
@@ -166,20 +187,53 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
   };
 }
 
-export function unknownStatus(): Promise<TrackStatusReport> {
-  return Promise.resolve({ status: 'unknown', failureReason: null, facts: null });
+export const MISSING_TRACK: TrackStatusReport = { status: 'missing' };
+
+export type RetryAnswer = RetryOutcome | Promise<RetryOutcome> | Error;
+type StatusAnswer = TrackStatusReport | Promise<TrackStatusReport> | Error;
+
+export interface FakeAcquisition {
+  readonly port: AcquisitionPort;
+  readonly asked: string[];
+  readonly reports: StatusAnswer[];
+  readonly statusAsked: string[];
+}
+
+export function fakeAcquisition(...outcomes: readonly RetryAnswer[]): FakeAcquisition {
+  const answers = [...outcomes];
+  const asked: string[] = [];
+  const reports: StatusAnswer[] = [];
+  const statusAsked: string[] = [];
+  return {
+    asked,
+    reports,
+    statusAsked,
+    port: {
+      retry: (trackId) => {
+        asked.push(trackId);
+        const answer = answers.shift() ?? { kind: 'refused', refusal: 'unknown' };
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+      },
+      status: (trackId) => {
+        statusAsked.push(trackId);
+        const report = reports.shift();
+        if (report instanceof Error) return Promise.reject(report);
+        return Promise.resolve(report ?? { status: 'unknown' });
+      },
+    },
+  };
 }
 
 export function fakeDownloadsService(): DownloadsService {
-  const state = {
-    lifecycle: { entries: {}, statuses: {} },
-    reasons: {},
-    stream: 'live',
-  } as const;
-  return {
-    getState: () => state,
-    subscribe: () => () => undefined,
-    connect: () => () => undefined,
-    retry: () => Promise.resolve({ kind: 'started' }),
-  };
+  return createDownloadsService({
+    opener: fakeOpener({ kind: 'hangs' }).opener,
+    acquisition: fakeAcquisition({ kind: 'started' }).port,
+    scheduler: fakeScheduler().scheduler,
+    now: () => 0,
+    telemetry: recordingTelemetry().telemetry,
+    log: { warn: () => undefined },
+    random: () => 0,
+    onLibraryFrame: () => false,
+    onLibraryChanged: () => undefined,
+  });
 }

@@ -149,12 +149,11 @@ extension Strings.Download.Retry {
 
 extension Strings.Download.Retry.AlreadyRunning {
     public static let failed =
-        "This song is already being downloaded. Watch the downloads bar for progress."
+        "This song is already downloading. You can follow it in your downloads."
 }
 
 extension Strings.Download.Retry.CoolingDown {
-    public static let failed =
-        "This song was tried a moment ago and is cooling down. Wait a little, then retry."
+    public static let failed = "This song was tried a moment ago. Wait a little, then retry."
 }
 
 extension Strings.Download.Retry.Gone {
@@ -174,7 +173,7 @@ extension Strings.Download.Retry.Offline {
 }
 
 extension Strings.Download.Retry.Paused {
-    public static let failed = "Downloads are paused or restarting on the server. Retry later."
+    public static let failed = "Downloads are paused right now. Retry later."
 }
 
 extension Strings.Download.Retry.Pending {
@@ -186,7 +185,7 @@ extension Strings.Download.Retry.RateLimited {
 }
 
 extension Strings.Download.Retry.Server {
-    public static let failed = "The server could not restart this download. Retry in a moment."
+    public static let failed = "Something went wrong on our side. Retry in a moment."
 }
 
 extension Strings.Download.Retry.SignedOut {
@@ -195,8 +194,8 @@ extension Strings.Download.Retry.SignedOut {
 
 extension Strings.Download.Retry.Timeout {
     public static let failed = """
-        The server took too long to answer, so the retry may or may not have started. Check the \
-        downloads bar before retrying again.
+        That took too long, so the retry may or may not have started. Check your downloads before \
+        you retry again.
         """
 }
 

@@ -1,10 +1,11 @@
-import { deriveBarDisplay } from '@features/download/core/barDisplay';
+import { barDisplayOf, spokenSummary } from '@features/download/core/barDisplay';
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
-import { ListControlContext } from '@features/download/view/ListControl';
-import { DownloadsSheet } from '@features/download/view/ListSheet';
+import { DockContext } from '@features/download/view/dockContext';
+import { ListSheet } from '@features/download/view/ListSheet';
+import { RefusalAnnouncer } from '@features/download/view/RefusalAnnouncer';
 import { strings } from '@generated/strings';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 interface DownloadsDockProps {
   children: ReactNode;
@@ -12,45 +13,43 @@ interface DownloadsDockProps {
 
 export function DownloadsDock({ children }: DownloadsDockProps) {
   const service = useDownloadsService();
-  const { items, stream } = useDownloads();
-  const [open, setOpen] = useState(false);
-  const hasItems = items.length > 0;
-  const control = useMemo(
+  const { items, interrupted } = useDownloads();
+  const [isOpen, setOpen] = useState(false);
+  const [saidRefusals] = useState(() => new Map<string, string>());
+  const status = useRef<HTMLParagraphElement>(null);
+  const focusHome = useCallback(() => status.current?.focus(), []);
+  const display = useMemo(() => barDisplayOf(items), [items]);
+  const dock = useMemo(
     () => ({
+      display,
+      isOpen,
+      saidRefusals,
       openList: () => {
         setOpen(true);
       },
+      focusHome,
     }),
-    [],
+    [display, isOpen, saidRefusals, focusHome],
   );
 
   useEffect(() => service.connect(), [service]);
-  useEffect(() => {
-    if (!hasItems) setOpen(false);
-  }, [hasItems]);
+  if (isOpen && display === null) setOpen(false);
 
-  const display = deriveBarDisplay(items);
+  const summary = display === null ? '' : spokenSummary(display);
   return (
-    <ListControlContext.Provider value={control}>
-      <p role="status" className="sr-only">
-        {hasItems
-          ? strings.download.bar.summary.label({ heading: display.heading, phase: display.label })
-          : ''}
+    <DockContext.Provider value={dock}>
+      <p ref={status} role="status" tabIndex={-1} className="sr-only">
+        {interrupted ? `${summary} ${strings.download.bar.interrupted.status}` : summary}
       </p>
-      {stream === 'down' && (
-        <p role="status" className="downloads-notice">
-          {strings.download.bar.interrupted.status}
-        </p>
-      )}
+      {!isOpen && <RefusalAnnouncer />}
       {children}
-      {open && hasItems && (
-        <DownloadsSheet
-          items={items}
+      {isOpen && (
+        <ListSheet
           onClose={() => {
             setOpen(false);
           }}
         />
       )}
-    </ListControlContext.Provider>
+    </DockContext.Provider>
   );
 }

@@ -154,6 +154,23 @@ describe('createApiClient', () => {
     expect(unstamped).toMatchObject({ correlationId: undefined });
   });
 
+  it('carries the wait of a refused reply in ms, whether or not its body is readable', async () => {
+    const waiting = { status: STATUS_SERVER_ERROR, headers: { 'Retry-After': '45' } };
+    const { client } = clientOver([
+      new Response(JSON.stringify({ detail: 'later' }), waiting),
+      new Response('oops', waiting),
+      textReply(STATUS_SERVER_ERROR, 'oops'),
+    ]);
+
+    const readable = await client.get('/v1/x', {}).catch((error: unknown) => error);
+    const unreadable = await client.get('/v1/x', {}).catch((error: unknown) => error);
+    const without = await client.get('/v1/x', {}).catch((error: unknown) => error);
+
+    expect(readable).toMatchObject({ waitMs: 45_000 });
+    expect(unreadable).toMatchObject({ waitMs: 45_000 });
+    expect(without).toMatchObject({ waitMs: undefined });
+  });
+
   it('classifies an unreadable error body by its status', async () => {
     const { client } = clientOver([textReply(STATUS_SERVER_ERROR, 'oops')]);
 

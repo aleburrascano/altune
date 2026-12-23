@@ -1,54 +1,55 @@
-import type { DownloadEntry } from '@features/download/core/lifecycle';
-import { refusalText } from '@features/download/core/retry';
-import { useDownloadsService } from '@features/download/view/DownloadsProvider';
+import type { RowRefusal } from '@features/download/core/retry';
+import { isWaitOver, refusalText } from '@features/download/core/retry';
+import type { ShownDownload } from '@features/download/core/shownDownloads';
+import { trackWords } from '@features/download/core/trackWords';
+import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
+import { useFocusHome } from '@features/download/view/useFocusHome';
 import { strings } from '@generated/strings';
 import { ActionButton, usePerformAction } from '@shared/actions';
-import { failureKindOf } from '@shared/failure';
 import { beginRetryTapped, holdStarted, useTelemetry } from '@shared/telemetry';
-import { failureReason } from '@shared/ui';
-import { useMutation } from '@tanstack/react-query';
 
-interface RetryButtonProps {
-  entry: DownloadEntry;
+interface RefusalWordsProps {
+  refusal: RowRefusal;
 }
 
-export function RetryButton({ entry }: RetryButtonProps) {
+function RefusalWords({ refusal }: RefusalWordsProps) {
+  const { now } = useDownloads();
+  const isWait = typeof refusal !== 'string';
+  const tone = isWaitOver(refusal, now) ? 'dl-reason' : 'alert';
+  return <p className={isWait ? `${tone} dl-wait` : tone}>{refusalText(refusal, now)}</p>;
+}
+
+interface RetryButtonProps {
+  item: ShownDownload;
+  refusal: RowRefusal | null;
+  focusHome: () => void;
+}
+
+export function RetryButton({ item, refusal, focusHome }: RetryButtonProps) {
+  const controls = useFocusHome<HTMLDivElement>(focusHome);
   const service = useDownloadsService();
   const perform = usePerformAction();
   const telemetry = useTelemetry();
-  const label =
-    entry.title === null
-      ? strings.download.retry.untitled.label
-      : strings.download.retry.label({ title: entry.title });
-  const retry = useMutation({ mutationFn: () => service.retry(entry.trackId) });
-  const refused = retry.data?.kind === 'refused' ? refusalText(retry.data.refusal) : null;
-  const failed = retry.isError
-    ? strings.download.retry.failed({ reason: failureReason(failureKindOf(retry.error)) })
-    : null;
-  const message = refused ?? failed;
+  const retrying = item.phase === 'retrying';
   return (
-    <div className="hit-controls">
+    <div ref={controls} className="hit-controls">
       <ActionButton
         action="acquisition.track.retry"
         className="link"
-        aria-label={label}
-        disabled={retry.isPending}
+        aria-label={trackWords(item.title).retry}
+        aria-disabled={retrying}
         onGuardedAct={() => {
-          if (retry.isPending) return;
+          if (retrying) return;
           perform(
             'acquisition.track.retry',
-            holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), entry.trackId),
+            holdStarted(telemetry, beginRetryTapped(telemetry.journeyEnv), item.trackId),
           );
-          retry.mutate();
+          void service.retry(item.trackId);
         }}
       >
-        {retry.isPending ? strings.download.retry.pending.status : strings.download.retry.action}
+        {retrying ? strings.download.retry.pending.status : strings.download.retry.action}
       </ActionButton>
-      {message !== null && (
-        <p role="alert" className="alert">
-          {message}
-        </p>
-      )}
+      {refusal !== null && <RefusalWords refusal={refusal} />}
     </div>
   );
 }

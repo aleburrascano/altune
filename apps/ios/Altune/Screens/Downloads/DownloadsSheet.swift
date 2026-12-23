@@ -91,7 +91,7 @@ private struct DownloadRow: View {
                         .foregroundStyle(phaseColor)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if entry.phase == .failed { retryButton }
+                if entry.phase.isFailed { retryButton }
             }
             if let refusal {
                 Text(refusal)
@@ -113,7 +113,7 @@ private struct DownloadRow: View {
     }
 
     private var phaseColor: Color {
-        entry.phase == .failed ? palette.danger : palette.accentText
+        entry.phase.isFailed ? palette.danger : palette.accentText
     }
 
     private var retryButton: some View {
