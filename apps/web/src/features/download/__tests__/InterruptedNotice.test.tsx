@@ -5,11 +5,13 @@ import {
   DownloadsProvider,
   DownloadsStrip,
 } from '@features/download';
+import { READY_REPORT } from '@features/download/__tests__/connectedDownloads';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { OpenStep, WireFrame } from '@testing/downloadFakes';
 import { fakeAcquisition, fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
+  acquisitionFailedFrameFactory,
   acquisitionStartedFrameFactory,
   playlistRenamedFrameFactory,
   trackDeletedFrameFactory,
@@ -24,16 +26,18 @@ const NOTICE = 'Live download updates are interrupted. Reconnecting…';
 const SECOND_MS = 1_000;
 const NOTICE_AFTER_MS = 3_000;
 const THIRD_RECONNECT_MS = 7_000;
+const STATUS_ASKED_MS = 10_000;
 const LOST: OpenStep = { kind: 'throws', error: new Error('network down') };
 const LIVE: OpenStep = { kind: 'live' };
 
 function setup(...steps: readonly OpenStep[]) {
   const clock = fakeScheduler();
   const wire = fakeOpener(LIVE, ...steps);
+  const acquisition = fakeAcquisition({ kind: 'started' });
   const { telemetry } = recordingTelemetry();
   const service = createDownloadsService({
     opener: wire.opener,
-    acquisition: fakeAcquisition().port,
+    acquisition: acquisition.port,
     scheduler: clock.scheduler,
     telemetry,
     log: { warn: () => undefined },
@@ -74,7 +78,7 @@ function setup(...steps: readonly OpenStep[]) {
       }
     });
   }
-  return { view, clock, receive, cutOff, pass, user: userEvent.setup() };
+  return { view, clock, acquisition, receive, cutOff, pass, user: userEvent.setup() };
 }
 
 function noticeInCard(): HTMLElement {
@@ -131,6 +135,36 @@ describe('the notice that live updates are interrupted', () => {
     await pass(NOTICE_AFTER_MS);
 
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
+  it('is not there while a failed song is all that is left, and comes when its retry runs', async () => {
+    const { receive, cutOff, pass, user } = setup(LOST, LOST, LOST);
+    await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
+    await cutOff();
+
+    await pass(NOTICE_AFTER_MS);
+    expect(screen.getByRole('region')).toBeVisible();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveTextContent(NOTICE);
+    await user.click(screen.getByRole('button', { name: 'Retry downloading First Light' }));
+    await act(flushPromises);
+
+    expect(noticeInCard()).toBeVisible();
+  });
+
+  it('leaves when the last running song ends, while its row is still there', async () => {
+    const { receive, cutOff, pass, acquisition } = setup(LOST, LOST, LOST, LOST);
+    await receive(acquisitionStartedFrameFactory.build());
+    acquisition.reports.push(READY_REPORT);
+    await cutOff();
+    await pass(STATUS_ASKED_MS - 1);
+    expect(noticeInCard()).toBeVisible();
+
+    await pass(1);
+    await pass(SECOND_MS);
+
+    expect(screen.getByRole('region', { name: 'Done' })).toBeVisible();
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 

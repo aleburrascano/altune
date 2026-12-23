@@ -1,6 +1,6 @@
 import type { LifecycleEvent, TimerCommand } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
-import { isFailed } from '@features/download/core/phase';
+import { isFailed, isRunning } from '@features/download/core/phase';
 import type { RetryRefusal } from '@features/download/core/retry';
 import type { FollowedDownloads } from '@features/download/core/shownDownloads';
 import { shownDownloads } from '@features/download/core/shownDownloads';
@@ -51,7 +51,7 @@ function stillRefused(
 
 function shownOf(state: FollowedState): DownloadsState {
   const items = shownDownloads(state);
-  return { items, interrupted: state.interrupted && items.length > 0 };
+  return { items, interrupted: state.interrupted && items.some((item) => isRunning(item.phase)) };
 }
 
 export function createDownloadsStore(scheduler: Scheduler): DownloadsStore {
