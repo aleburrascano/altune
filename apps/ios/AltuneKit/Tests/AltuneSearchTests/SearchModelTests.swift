@@ -26,6 +26,27 @@ struct SearchModelTests: SearchModelSuite {
         #expect(model.results?.view == .results)
     }
 
+    @Test("picking a recent search searches it at once and records it again")
+    func pickRecentSearch() async throws {
+        let model = rig.searchModel()
+        await answer(with: [Fixture.track("t1")])
+        await rig.search.onHistory {
+            [HistoryEntry(query: "get lucky"), HistoryEntry(query: "daft punk")]
+        }
+        await model.appear()
+        guard case .entries(let entries) = model.recent.list else {
+            Issue.record("the recent searches are not listed")
+            return
+        }
+
+        await model.submit(entries[1].query)
+
+        #expect(model.text == "daft punk")
+        #expect(await searches() == [firstPage("daft punk")])
+        #expect(await rig.search.log.calls.contains(.record("daft punk")))
+        #expect(model.results?.view == .results)
+    }
+
     @Test("submitting text that is too short does nothing")
     func submitTooShort() async {
         let model = rig.searchModel()

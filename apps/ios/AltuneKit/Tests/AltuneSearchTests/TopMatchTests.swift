@@ -118,6 +118,26 @@ struct TopMatchTests {
 }
 
 extension TopMatchTests {
+    @Test("the top match says it is searching while its search runs, and not once it ends")
+    func searchingWhileTheSearchRuns() async throws {
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([Fixture.track("t1")])
+        }
+        let model = rig.feature.makeTopMatch()
+
+        model.explore("Daft Punk")
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+        let whileRunning = model.isSearching
+        await gate.open()
+        try await eventually { model.match != nil }
+
+        #expect(whileRunning)
+        #expect(!model.isSearching)
+        #expect(model.match == songT1Page)
+    }
+
     @Test("the name is sent as a committed query, trimmed and single spaced like every lookup")
     func sendsACommittedQuery() async throws {
         await rig.search.onSearch { _ in Fixture.page([]) }
