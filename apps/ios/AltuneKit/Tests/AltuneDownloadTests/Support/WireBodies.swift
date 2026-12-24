@@ -23,15 +23,17 @@ enum WireBody {
     }
 
     static func running(
-        _ tracks: [(id: String, stage: Schema.AcquisitionStage?)]
+        _ tracks: [(id: String, stage: Schema.AcquisitionStage?)],
+        hasMore: Bool = false,
+        total: Int = 0
     ) -> Schema.RunningDownloadsResponse {
         Schema.RunningDownloadsResponse(
-            hasMore: false,
+            hasMore: hasMore,
             items: tracks.map {
                 Schema.RunningDownloadResponse(
                     artist: "Ada Artist", stage: $0.stage, title: "First Light", trackId: $0.id)
             },
-            total: tracks.count)
+            total: total)
     }
 
     static func problem(status: Int, code: Schema.Problem.CodePayload) -> Schema.Problem {

@@ -23,6 +23,7 @@ struct TrackChanges {
         _ news: TrackNews, about trackID: TrackID, from source: StateSource
     ) -> Bool {
         if news.changesLibrary { parts.refresh.ask() }
+        if news.endsRun { running.trackEnding() }
         guard let expected = news.reportedPhase else { return show(news, about: trackID) }
         let shown = hooks.reporting.onStateChanged(source)
         guard show(news, about: trackID) else { return false }

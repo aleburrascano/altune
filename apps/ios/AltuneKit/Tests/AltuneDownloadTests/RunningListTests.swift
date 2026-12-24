@@ -15,11 +15,7 @@ struct RunningListTests {
     private func answers(
         _ tracks: [ListedTrack]?, sourceLocation: SourceLocation = #_sourceLocation
     ) async {
-        await eventually("no list is asked for", sourceLocation: sourceLocation) {
-            acquisition.openLists > 0
-        }
-        acquisition.answerOldestList(tracks)
-        await rig.tasksRan()
+        await rig.listed(tracks, sourceLocation: sourceLocation)
     }
 
     @Test("each one shows with its title and artist, before any live update")

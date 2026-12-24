@@ -8,6 +8,7 @@ package final class DownloadsStore {
 
     @ObservationIgnored private(set) var tracks = LifecycleState.empty
     @ObservationIgnored private var isCutOff = false
+    @ObservationIgnored private var isPart = false
     @ObservationIgnored private let timers: any Timers
     @ObservationIgnored private var life: Lifetime<TrackID>
 
@@ -30,8 +31,13 @@ package final class DownloadsStore {
         show()
     }
 
+    package func setPart(_ isPart: Bool) {
+        self.isPart = isPart
+        show()
+    }
+
     private func show() {
-        let shown = DownloadsState(items: tracks.shown, isCutOff: isCutOff)
+        let shown = DownloadsState(items: tracks.shown, isCutOff: isCutOff, isPart: isPart)
         if shown != state { state = shown }
     }
 

@@ -71,6 +71,7 @@ public final class DownloadsService {
         following = .signedOut
         store.send(.signedOut)
         store.setCutOff(false)
+        store.setPart(false)
     }
 
     @discardableResult

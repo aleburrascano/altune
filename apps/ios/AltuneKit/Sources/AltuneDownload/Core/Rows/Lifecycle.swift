@@ -12,6 +12,13 @@ package enum TrackNews: Equatable, Sendable {
         case .started, .completed, .failed, .replaceFailed, .deleted: true
         }
     }
+
+    var endsRun: Bool {
+        switch self {
+        case .started, .progressed: false
+        case .completed, .failed, .replaceFailed, .deleted: true
+        }
+    }
 }
 
 package enum RetryStep: Equatable, Sendable {

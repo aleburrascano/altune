@@ -16,6 +16,7 @@ public enum DownloadFixtures {
         case trackGone
         case replaceFailed
         case interrupted
+        case more
     }
 
     @MainActor
@@ -49,6 +50,7 @@ public enum DownloadFixtures {
                 warn: { _ in }))
         for event in events(for: scene) { service.store.send(event) }
         service.store.setCutOff(scene == .interrupted)
+        service.store.setPart(scene == .more)
         return service
     }
 
@@ -96,7 +98,7 @@ public enum DownloadFixtures {
             ]
         case .replaceFailed:
             [cityStarted, .news(city, .replaceFailed)]
-        case .mixed, .retryWaits, .retryRefused, .trackGone:
+        case .mixed, .more, .retryWaits, .retryRefused, .trackGone:
             mixed + retries[scene, default: []]
         }
     }

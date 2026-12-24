@@ -50,10 +50,19 @@ public struct DownloadsState: Equatable, Sendable {
 
     public let items: [ShownDownload]
     public let isInterrupted: Bool
+    private let hasMore: Bool
 
-    package init(items: [ShownDownload], isCutOff: Bool) {
+    package init(items: [ShownDownload], isCutOff: Bool, isPart: Bool = false) {
+        let isAnyRunning = items.contains(where: \.phase.isRunning)
         self.items = items
-        self.isInterrupted = isCutOff && items.contains(where: \.phase.isRunning)
+        self.isInterrupted = isCutOff && isAnyRunning
+        self.hasMore = isPart && isAnyRunning
+    }
+
+    public var bar: BarDisplay? { BarDisplay(items, isPart: hasMore) }
+
+    public var moreText: String? {
+        hasMore ? Strings.Download.List.More.status(count: items.count) : nil
     }
 
     public var runningCount: Int {

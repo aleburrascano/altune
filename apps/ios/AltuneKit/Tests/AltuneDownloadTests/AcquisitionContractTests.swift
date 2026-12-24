@@ -80,7 +80,7 @@ struct AcquisitionContractTests {
 
     @Test("the songs that run are listed with their step and names", arguments: Port.allCases)
     func listing(port: Port) async {
-        let tracks = await port.listing().running()
+        let tracks = await port.listing().running()?.tracks
         #expect(tracks?.map(\.id) == ["t1"])
         #expect(tracks?.map(\.phase) == [.downloading])
         #expect(tracks?.map(\.names.title) == ["First Light"])

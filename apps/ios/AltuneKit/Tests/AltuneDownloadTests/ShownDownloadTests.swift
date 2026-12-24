@@ -80,6 +80,27 @@ struct ShownDownloadTests {
         #expect(state.isInterrupted == expected)
     }
 
+    @Test(
+        "a list that is a part counts its rows and says when the rest come, while a song runs",
+        arguments: [
+            (
+                [Row.Progress.running(.finding, hasAudio: false)], true,
+                "Showing 1 download. The rest appear as it finishes."
+            ),
+            (
+                [.running(.finding, hasAudio: false), .failed(.replace, refusal: nil)], true,
+                "Showing 2 downloads. The rest appear as these finish."
+            ),
+            ([.running(.finding, hasAudio: false)], false, nil),
+            ([.failed(.replace, refusal: nil)], true, nil),
+            ([], true, nil),
+        ])
+    func more(rows: [Row.Progress], isPart: Bool, words: String?) {
+        let state = DownloadsState(items: rows.map(shown), isCutOff: false, isPart: isPart)
+
+        #expect(state.moreText == words)
+    }
+
     @Test("a refusal is told once, when it comes, and again when the next retry is refused")
     func refusalsOnce() {
         let waiting = DownloadsState(

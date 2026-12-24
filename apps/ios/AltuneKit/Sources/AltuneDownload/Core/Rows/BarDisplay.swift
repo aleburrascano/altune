@@ -7,10 +7,10 @@ public struct BarDisplay: Equatable, Sendable {
     public let heading: String
     public let namedTrackID: TrackID?
 
-    public init?(_ items: [ShownDownload]) {
+    package init?(_ items: [ShownDownload], isPart: Bool = false) {
         guard !items.isEmpty else { return nil }
         self.phase = Self.leastPhase(items)
-        self.heading = Self.heading(items)
+        self.heading = Self.heading(items, isPart: isPart)
         self.namedTrackID = Self.named(items)?.trackID
     }
 
@@ -40,18 +40,20 @@ public struct BarDisplay: Equatable, Sendable {
         return items.contains(where: \.phase.isFailed) ? .failed : .done
     }
 
-    private static func heading(_ items: [ShownDownload]) -> String {
+    private static func heading(_ items: [ShownDownload], isPart: Bool) -> String {
         let failed = items.filter(\.phase.isFailed).count
         if failed == items.count { return Strings.Download.Bar.AllFailed.title(count: failed) }
-        let summary = summary(running: items.filter(\.phase.isRunning))
+        let summary = summary(running: items.filter(\.phase.isRunning), isPart: isPart)
         return failed > 0
             ? Strings.Download.Bar.AndFailed.title(summary: summary, count: failed) : summary
     }
 
-    private static func summary(running: [ShownDownload]) -> String {
+    private static func summary(running: [ShownDownload], isPart: Bool) -> String {
         guard let first = running.first else { return Strings.Download.Bar.Done.title }
         guard running.count == 1 else {
-            return Strings.Download.Bar.Many.title(count: running.count)
+            return isPart
+                ? Strings.Download.Bar.AtLeast.title(count: running.count)
+                : Strings.Download.Bar.Many.title(count: running.count)
         }
         guard let title = first.names.title else { return Strings.Download.Bar.Unnamed.title }
         return Strings.Download.Bar.One.title(title: title)

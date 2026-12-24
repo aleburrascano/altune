@@ -40,7 +40,7 @@ package struct ScriptedAcquisition: AcquisitionPort {
         report
     }
 
-    package func running() async -> [ListedTrack]? {
-        list
+    package func running() async -> RunningTracks? {
+        list.map { RunningTracks(tracks: $0) }
     }
 }

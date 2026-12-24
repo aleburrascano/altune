@@ -20,7 +20,7 @@ let downloads = LiveDownloads.service(
             onEnding: { acquisitions.ending($0) })))
 
 downloads.connect()
-let bar = BarDisplay(downloads.state.items)
+let bar = downloads.state.bar
 await downloads.retry(trackID)
 downloads.disconnect()
 ```
@@ -34,7 +34,7 @@ The web module `apps/web/src/features/download` follows the same rules, and its 
 - One `Session` lives for one sign-in. It owns the stream, the retries, the status checks and their timers. Sign-out ends its `Lifetime`, so none of them starts again and a late answer finds it over. The timers that move a finished row on belong to `DownloadsStore`, which outlives a sign-in. The `signedOut` event stops them with the rows.
 - In the background the stream stops and no running song is asked about, because iOS suspends the app and music can keep it awake for hours. The rows stay. Back in front, the stream goes on from the last event, and each running song is owed one answer.
 - After lost events each running song is owed one answer too. It is asked again every 10 seconds after an error. More events that are lost within 10 seconds wait for the next round, or a server that sends broken frames would cost a request for each song and each frame.
-- The songs that already run are asked for each time the stream is live: after a sign-in, a reconnect and a return to the front. The web's README gives the rules for the answer, but iOS does not yet say when there are more songs than the list. Here a row has no identity to compare, so `RunningList` notes which failures were shown at the question and strikes out each one that changes before the answer.
+- The songs that already run are asked for each time the stream is live: after a sign-in, a reconnect and a return to the front. The web's README gives the rules for the answer, for a list that is only a part of the running songs, and for the cases where the line about more downloads stays too long. Here a row has no identity to compare, so `RunningList` notes which failures were shown at the question and strikes out each one that changes before the answer.
 - An answer counts only if nothing changed that song since the question. If something did, the song is asked about again. The app has no other way to see that the answer is old.
 - At most six questions are open. A song that has just ended goes first, because its usage event waits for the answer. At most 256 of those wait, and the oldest one then ends as its event said.
 - A live completion always calls `onAudioReplaced`, also when the row drops it as out of date. A second download of an offline file costs less than old audio that stays.

@@ -9,7 +9,7 @@ private struct DownloadsSession: ViewModifier {
 
     func body(content: Content) -> some View {
         let shown = downloads?.state
-        let display = BarDisplay(shown?.items ?? [])
+        let display = shown?.bar
         content
             .onChange(of: display?.spokenSummary) { _, summary in
                 if let summary { announce(summary) }

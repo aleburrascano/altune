@@ -23,7 +23,7 @@ private struct HeldAcquisition: AcquisitionPort {
 
     func status(trackID: AltuneDownload.TrackID) async -> StatusReport { .pending }
 
-    func running() async -> [ListedTrack]? { [] }
+    func running() async -> RunningTracks? { RunningTracks(tracks: []) }
 }
 
 enum RetryPlace: String, CaseIterable, Sendable {

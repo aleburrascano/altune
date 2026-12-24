@@ -72,6 +72,18 @@ final class ServiceRig {
         }
     }
 
+    func listed(
+        _ tracks: [ListedTrack]?,
+        partOf: Int? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await eventually("no list is asked for", sourceLocation: sourceLocation) {
+            acquisition.openLists > 0
+        }
+        acquisition.answerOldestList(tracks, partOf: partOf)
+        await tasksRan()
+    }
+
     func comesBack(sourceLocation: SourceLocation = #_sourceLocation) async {
         let streams = opener.streams.count
         opener.end(streams - 1)
