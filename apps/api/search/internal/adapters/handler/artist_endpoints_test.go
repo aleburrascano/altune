@@ -75,10 +75,10 @@ func maplePage(t *testing.T) artist.Page {
 			Name: "Maple Sails", Image: "https://lh3.googleusercontent.com/maple", Audience: "1.77M monthly audience", Views: 205716768,
 			Description: "Maple Sails is a band.\n\nFrom Wikipedia under Creative Commons Attribution CC-BY-SA 3.0",
 		},
-		TopSongs:     songs,
-		Albums:       artist.Releases{Items: []find.Item{release("Low Water", "MPREb_lowWater", core.RecordTypeAlbum), release("Live at the Pier", "MPREb_pier", core.RecordTypeAlbum), release("Best Of", "MPREb_best", core.RecordTypeAlbum)}},
-		Singles:      artist.Releases{Items: []find.Item{release("Shore EP", "MPREb_shore", core.RecordTypeEP), release("Tide", "MPREb_tide", core.RecordTypeSingle)}},
-		Fans:         []find.Item{{Kind: find.KindArtist, Title: "Quiet Ferry", Image: "https://lh3.googleusercontent.com/ferry", Source: browseLink("UCquietFerryChannel00001")}},
+		TopSongs: songs,
+		Albums:   artist.Releases{Items: []find.Item{release("Low Water", "MPREb_lowWater", core.RecordTypeAlbum), release("Live at the Pier", "MPREb_pier", core.RecordTypeAlbum), release("Best Of", "MPREb_best", core.RecordTypeAlbum)}},
+		Singles:  artist.Releases{Items: []find.Item{release("Shore EP", "MPREb_shore", core.RecordTypeEP), release("Tide", "MPREb_tide", core.RecordTypeSingle)}},
+		Fans:     []find.Item{{Kind: find.KindArtist, Title: "Quiet Ferry", Image: "https://lh3.googleusercontent.com/ferry", Source: browseLink("UCquietFerryChannel00001")}},
 	}
 }
 

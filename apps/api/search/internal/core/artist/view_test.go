@@ -57,12 +57,12 @@ func fans(n int) []find.Item {
 func basicPage(t *testing.T) artist.Page {
 	t.Helper()
 	return artist.Page{
-		Channel:      viewChannel(t),
-		Header:       artist.Header{Name: "Maple Sails", Image: "https://lh3.googleusercontent.com/maple", Description: "About the band.", Audience: "1.77M monthly audience", Views: 205716768},
-		TopSongs:     songs(5),
-		Albums:       artist.Releases{Items: []find.Item{album("Low Water", "MPREb_lowWater", core.RecordTypeAlbum), album("Live at the Pier", "MPREb_pier", core.RecordTypeAlbum), album("Best Of", "MPREb_best", core.RecordTypeAlbum)}},
-		Singles:      artist.Releases{Items: []find.Item{album("Tide", "MPREb_tide", core.RecordTypeSingle), album("Shore EP", "MPREb_shore", core.RecordTypeEP)}},
-		Fans:         fans(3),
+		Channel:  viewChannel(t),
+		Header:   artist.Header{Name: "Maple Sails", Image: "https://lh3.googleusercontent.com/maple", Description: "About the band.", Audience: "1.77M monthly audience", Views: 205716768},
+		TopSongs: songs(5),
+		Albums:   artist.Releases{Items: []find.Item{album("Low Water", "MPREb_lowWater", core.RecordTypeAlbum), album("Live at the Pier", "MPREb_pier", core.RecordTypeAlbum), album("Best Of", "MPREb_best", core.RecordTypeAlbum)}},
+		Singles:  artist.Releases{Items: []find.Item{album("Tide", "MPREb_tide", core.RecordTypeSingle), album("Shore EP", "MPREb_shore", core.RecordTypeEP)}},
+		Fans:     fans(3),
 	}
 }
 
