@@ -157,6 +157,59 @@ func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind
 	}
 }
 
+func meAnswering(reg *shell.Registry, status int, user, reason string) http.Handler {
+	r := chi.NewRouter()
+	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
+	r.Get("/v1/me", func(w http.ResponseWriter, req *http.Request) {
+		if user != "" {
+			httpserver.RecordRequestUser(req.Context(), user)
+		}
+		if reason != "" {
+			httpserver.RecordRejectReason(req.Context(), reason)
+		}
+		w.WriteHeader(status)
+	})
+	return r
+}
+
+func rowsByRoute(deltas []core.OutcomeDelta) map[string]core.OutcomeDelta {
+	rows := map[string]core.OutcomeDelta{}
+	for _, d := range deltas {
+		rows[d.Route] = d
+	}
+	return rows
+}
+
+func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testing.T) {
+	cases := map[string]struct {
+		status      int
+		user        string
+		reason      string
+		wantCounted bool
+	}{
+		"a signed-in request counts":                       {status: http.StatusOK, user: "user-1", wantCounted: true},
+		"a request with an expired token counts":           {status: http.StatusUnauthorized, reason: "expired", wantCounted: true},
+		"a request with no user and no reason is left out": {status: http.StatusTooManyRequests},
+		"a request with no bearer token is left out":       {status: http.StatusUnauthorized, reason: "missing"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			reg := shell.New()
+
+			meAnswering(reg, c.status, c.user, c.reason).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
+
+			rows := rowsByRoute(reg.Drain())
+			if me := rows["GET /v1/me"]; me.Count2xx+me.Count4xx != 1 {
+				t.Fatalf("GET /v1/me = %+v, want the one request recorded", me)
+			}
+			auth, counted := rows[shell.AuthenticatedRoute]
+			if counted != c.wantCounted || (counted && auth.Count2xx+auth.Count4xx != 1) {
+				t.Errorf("%s row = %+v (present %v), want present %v with the one request", shell.AuthenticatedRoute, auth, counted, c.wantCounted)
+			}
+		})
+	}
+}
+
 func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
 	reg := shell.New()
 	r := chi.NewRouter()
