@@ -5,6 +5,7 @@ import (
 	"altune/api/app/internal/server"
 	"altune/api/app/internal/shutdown"
 	"altune/api/download"
+	platformauth "altune/api/platform/auth"
 	"altune/api/platform/leader"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
@@ -208,7 +209,7 @@ func (s *composed) Shutdown(ctx context.Context) []shutdown.Outcome {
 
 func (a *Module) attach(ctx context.Context, h handles) {
 	a.pool = h.Pool
-	a.latency = requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(h.Pool)})
+	a.latency = requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(h.Pool), CarriedToken: platformauth.CarriedToken})
 	a.clientEvents = monitoring.NewPostgresClientEventStore(h.Pool)
 	a.openEvents = monitoring.NewPostgresOpenClientEventStore(h.Pool)
 	a.refusalStore = monitoring.NewPostgresRefusalStore(h.Pool)

@@ -3,6 +3,7 @@ package wiring
 import (
 	"altune/api/app/internal/jobs"
 	"altune/api/app/internal/shutdown"
+	platformauth "altune/api/platform/auth"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
 	"altune/api/platform/requestmetrics/requestmetricstest"
@@ -46,7 +47,7 @@ func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
 
 func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool)})}}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), CarriedToken: platformauth.CarriedToken})}}
 	if err := o.startSLOEvaluator(ctx); err != nil {
 		return nil, err
 	}

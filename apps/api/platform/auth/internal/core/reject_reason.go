@@ -14,3 +14,7 @@ const (
 	ReasonClaimInvalidIAT  TokenRejectReason = "claim_invalid_iat"
 	ReasonRevoked          TokenRejectReason = "revoked"
 )
+
+func CarriedToken(rejectReason string) bool {
+	return rejectReason != "" && TokenRejectReason(rejectReason) != ReasonMissing
+}

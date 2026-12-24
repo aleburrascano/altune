@@ -3,6 +3,7 @@ package wiring_test
 import (
 	"altune/api/app/internal/shutdown"
 	"altune/api/app/internal/wiring"
+	"altune/api/platform/auth"
 	"altune/api/platform/requestmetrics"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -95,7 +96,7 @@ func TestAssemblyShutdown_WritesTheRouteOutcomesRecordedSinceTheLastFlush(t *tes
 	}
 	clearRow(t.Context())
 	t.Cleanup(func() { clearRow(timingtest.CleanupContext(t)) })
-	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool)})
+	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), CarriedToken: auth.CarriedToken})
 	flush, err := wiring.StartRouteOutcomeFlush(t.Context(), jwksConfig(t), pool, latency, testTracker(t))
 	if err != nil {
 		t.Fatalf("StartRouteOutcomeFlush: %v", err)

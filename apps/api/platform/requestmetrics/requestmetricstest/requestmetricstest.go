@@ -9,14 +9,20 @@ import (
 )
 
 type Deps struct {
-	Now   clock.Func
-	Store ports.OutcomeStore
+	Now          clock.Func
+	Store        ports.OutcomeStore
+	CarriedToken func(rejectReason string) bool
 }
 
+func noRejectedRequestCarriedAToken(string) bool { return false }
+
 func New(d Deps) *requestmetrics.Module {
-	store := d.Store
-	if store == nil {
-		store = memory.NewOutcomeStore()
+	parts := wiring.Parts{Now: d.Now, Store: d.Store, CarriedToken: d.CarriedToken}
+	if parts.Store == nil {
+		parts.Store = memory.NewOutcomeStore()
 	}
-	return wiring.Build(d.Now, store)
+	if parts.CarriedToken == nil {
+		parts.CarriedToken = noRejectedRequestCarriedAToken
+	}
+	return wiring.Build(parts)
 }

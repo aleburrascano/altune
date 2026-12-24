@@ -14,8 +14,15 @@ import (
 )
 
 type Deps struct {
-	Now      clock.Func
-	Database persistence.Database
+	Now          clock.Func
+	Database     persistence.Database
+	CarriedToken func(rejectReason string) bool
+}
+
+type Parts struct {
+	Now          clock.Func
+	Store        ports.OutcomeStore
+	CarriedToken func(rejectReason string) bool
 }
 
 type Module struct {
@@ -30,16 +37,16 @@ func New(d Deps) *Module {
 	if outcomes == nil {
 		panic("requestmetrics: New needs a database to store the route outcomes in")
 	}
-	return Build(d.Now, outcomes)
+	return Build(Parts{Now: d.Now, Store: outcomes, CarriedToken: d.CarriedToken})
 }
 
-func Build(now clock.Func, store ports.OutcomeStore) *Module {
-	registry := shell.New(now)
-	flusher, err := shell.NewFlusher(registry, store)
+func Build(p Parts) *Module {
+	registry := shell.New(p.Now)
+	flusher, err := shell.NewFlusher(registry, p.Store)
 	if err != nil {
 		panic(err.Error())
 	}
-	return &Module{registry: registry, flusher: flusher, store: store, observe: observer.New(registry.Record)}
+	return &Module{registry: registry, flusher: flusher, store: p.Store, observe: observer.New(registry.Record, p.CarriedToken)}
 }
 
 func (m *Module) Observe(r *http.Request) (*http.Request, func(httpserver.Outcome)) {

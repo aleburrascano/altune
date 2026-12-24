@@ -19,8 +19,12 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+func onlyAnExpiredTokenWasCarried(rejectReason string) bool {
+	return rejectReason == "expired"
+}
+
 func routerRecordingWith(record func(core.Request), status int) http.Handler {
-	return routerWith(httpserver.ObserveRequests(clock.Now, observer.New(record)), status)
+	return routerWith(httpserver.ObserveRequests(clock.Now, observer.New(record, onlyAnExpiredTokenWasCarried)), status)
 }
 
 func routerWith(mw func(http.Handler) http.Handler, status int) http.Handler {
@@ -78,11 +82,20 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 }
 
 func TestNew_RefusesAnObserverWithNothingToRecordInto(t *testing.T) {
-	err := background.Try("new observer", func() { observer.New(nil) })
+	err := background.Try("new observer", func() { observer.New(nil, onlyAnExpiredTokenWasCarried) })
 
 	var panicked *background.PanicError
 	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: an observer needs a record func" {
 		t.Errorf("New(nil) gave %v, want a panic that names the missing record func", err)
+	}
+}
+
+func TestNew_RefusesAnObserverThatCannotTellWhichRejectedRequestsCarriedAToken(t *testing.T) {
+	err := background.Try("new observer", func() { observer.New(func(core.Request) {}, nil) })
+
+	var panicked *background.PanicError
+	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: an observer needs to know which rejected requests carried a token" {
+		t.Errorf("New with no token rule gave %v, want a panic that names the missing rule", err)
 	}
 }
 
@@ -98,7 +111,7 @@ func observeOnce(observe httpserver.Observer, req *http.Request) {
 }
 
 func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
-	recording := observer.New(shell.New(clock.Now).Record)
+	recording := observer.New(shell.New(clock.Now).Record, onlyAnExpiredTokenWasCarried)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", http.NoBody)
 	observeOnce(recording, req)
 
@@ -115,7 +128,7 @@ func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind
 	routes := chi.NewRouter()
 	routes.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	surface := chi.NewRouter()
-	surface.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
+	surface.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
 	surface.Mount("/", routes)
 	root := chi.NewRouter()
 	root.Mount("/auth/v1", surface)
@@ -130,7 +143,7 @@ func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind
 
 func meAnswering(reg *shell.Registry, status int, user, reason string) http.Handler {
 	r := chi.NewRouter()
-	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
+	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
 	r.Get("/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		if user != "" {
 			httpserver.RecordRequestUser(req.Context(), user)
@@ -184,7 +197,7 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
 	reg := shell.New(clock.Now)
 	r := chi.NewRouter()
-	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
+	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
 	r.Route("/auth/v1", func(r chi.Router) {
 		r.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	})
