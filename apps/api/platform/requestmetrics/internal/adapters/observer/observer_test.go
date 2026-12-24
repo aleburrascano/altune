@@ -10,11 +10,11 @@ import (
 	"altune/api/shared/logging"
 	"errors"
 	"log/slog"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -86,27 +86,24 @@ func TestNew_RefusesAnObserverWithNothingToRecordInto(t *testing.T) {
 	}
 }
 
-const allocTrials = 40
-
-func steadyStateAllocs(f func()) float64 {
-	fewest := math.MaxFloat64
-	for range allocTrials {
-		fewest = min(fewest, testing.AllocsPerRun(1, f))
-	}
-	return fewest
-}
+const allocRuns = 200
 
 func capturingObserver(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 	return r, func(httpserver.Outcome) { _ = r }
 }
 
-func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
-	recording := routerWith(httpserver.ObserveRequests(clock.Now, observer.New(shell.New(clock.Now).Record)), http.StatusOK)
-	measuringOnly := routerWith(httpserver.ObserveRequests(clock.Now, capturingObserver), http.StatusOK)
-	serveTrack(t, recording)
+func observeOnce(observe httpserver.Observer, req *http.Request) {
+	_, done := observe(req)
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: time.Millisecond})
+}
 
-	withRegistry := steadyStateAllocs(func() { serveTrack(t, recording) })
-	withoutRegistry := steadyStateAllocs(func() { serveTrack(t, measuringOnly) })
+func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
+	recording := observer.New(shell.New(clock.Now).Record)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", http.NoBody)
+	observeOnce(recording, req)
+
+	withRegistry := testing.AllocsPerRun(allocRuns, func() { observeOnce(recording, req) })
+	withoutRegistry := testing.AllocsPerRun(allocRuns, func() { observeOnce(capturingObserver, req) })
 
 	if withRegistry != withoutRegistry {
 		t.Fatalf("a request recorded into a registry = %v allocs, one that is only measured = %v, want the same", withRegistry, withoutRegistry)
