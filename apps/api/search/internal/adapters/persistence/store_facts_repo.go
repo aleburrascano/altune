@@ -610,6 +610,7 @@ func (r *PostgresStoreFacts) SaveCopyright(ctx context.Context, barcode store.Ba
 
 var appearanceOutcomeTexts = map[artist.AppearanceOutcome]string{
 	artist.AppearancePending: "pending", artist.AppearanceLinked: "linked", artist.AppearanceNone: "none", artist.AppearanceAmbiguous: "ambiguous",
+	artist.AppearanceFailed: "failed",
 }
 
 const (

@@ -231,7 +231,7 @@ func (f *Filler) appearances(ctx, outside context.Context, wanted storecore.Want
 	if err != nil {
 		return failed("ask the artist's Apple songs", err)
 	}
-	return failed("save the appearances", f.d.Facts.SaveAppearances(ctx, wanted.Key.YouTube, storecore.CandidatesOf(wanted.Title, songs), now))
+	return failed("save the appearances", f.d.Facts.SaveAppearances(ctx, wanted.Key.YouTube, storecore.CandidatesOf(apple, wanted.Title, songs), now))
 }
 
 func (f *Filler) appearanceLink(ctx, outside context.Context, channel core.ProviderExternalID, candidate storecore.AppearanceCandidate, now time.Time) error {

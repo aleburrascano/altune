@@ -13,12 +13,17 @@ import (
 	"strings"
 )
 
+var ErrStoreAlbumsClientRequired = errors.New("ytmusic store albums: an HTTP client is required")
+
 type StoreAlbums struct {
 	client *http.Client
 }
 
-func NewStoreAlbums(transport http.RoundTripper) *StoreAlbums {
-	return &StoreAlbums{client: ytmHTTPClient(transport)}
+func NewStoreAlbums(client *http.Client) (*StoreAlbums, error) {
+	if client == nil {
+		return nil, ErrStoreAlbumsClientRequired
+	}
+	return &StoreAlbums{client: ytmHTTPClient(client.Transport)}, nil
 }
 
 func (a *StoreAlbums) FindAlbums(ctx context.Context, query string) ([]artist.AlbumHit, error) {

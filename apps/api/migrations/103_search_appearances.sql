@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS search_appearances (
     title               TEXT        NOT NULL CHECK (title <> ''),
     lead                TEXT        NOT NULL CHECK (lead <> ''),
     release_type        TEXT        NOT NULL CHECK (release_type IN ('', 'album', 'single', 'ep', 'compilation')),
-    outcome             TEXT        NOT NULL CHECK (outcome IN ('pending', 'linked', 'none', 'ambiguous')),
+    outcome             TEXT        NOT NULL CHECK (outcome IN ('pending', 'linked', 'none', 'ambiguous', 'failed')),
     youtube_album_id    TEXT        CHECK (youtube_album_id ~ '^MPREb_[0-9A-Za-z_-]{11}$'),
     youtube_url         TEXT        CHECK (youtube_url = 'https://music.youtube.com/browse/' || youtube_album_id),
     youtube_title       TEXT        CHECK (youtube_title <> ''),

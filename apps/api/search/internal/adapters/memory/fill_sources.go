@@ -170,7 +170,7 @@ type Credits struct {
 	mu         sync.Mutex
 	songCalls  int
 	Copyrights map[store.Barcode]string
-	Songs      map[store.AppleArtistID][]store.AppearanceCandidate
+	Songs      map[store.AppleArtistID][]store.AppleSong
 	Err        error
 }
 
@@ -180,7 +180,7 @@ func (c *Credits) SongCalls() int {
 	return c.songCalls
 }
 
-func (c *Credits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error) {
+func (c *Credits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppleSong, error) {
 	c.mu.Lock()
 	c.songCalls++
 	c.mu.Unlock()
@@ -194,6 +194,7 @@ type Albums struct {
 	mu      sync.Mutex
 	queries []string
 	Found   map[string][]artist.AlbumHit
+	Failing map[string]error
 	Err     error
 }
 
@@ -207,7 +208,7 @@ func (a *Albums) FindAlbums(ctx context.Context, query string) ([]artist.AlbumHi
 	a.mu.Lock()
 	a.queries = append(a.queries, query)
 	a.mu.Unlock()
-	if err := refusal(ctx, a.Err); err != nil {
+	if err := refusal(ctx, cmp.Or(a.Failing[query], a.Err)); err != nil {
 		return nil, err
 	}
 	return slices.Clone(a.Found[query]), nil

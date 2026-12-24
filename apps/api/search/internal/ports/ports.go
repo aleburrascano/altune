@@ -48,7 +48,7 @@ type Covers interface {
 
 type Credits interface {
 	Copyright(ctx context.Context, barcode store.Barcode) (store.Copyright, error)
-	ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error)
+	ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppleSong, error)
 }
 
 type AlbumFinder interface {

@@ -69,8 +69,12 @@ func newFiller(d Deps, facts ports.StoreFacts, queue ports.StoreQueue) (*shellst
 	if err != nil {
 		return nil, fmt.Errorf("build the search store credits: %w", err)
 	}
+	albums, err := ytmusic.NewStoreAlbums(client)
+	if err != nil {
+		return nil, fmt.Errorf("build the search store albums: %w", err)
+	}
 	filler, err := shellstore.NewFiller(shellstore.FillerDeps{
-		Catalog: catalog, Listens: listens, Covers: covers, Credits: credits, Albums: ytmusic.NewStoreAlbums(d.Transport), Facts: facts, Queue: queue,
+		Catalog: catalog, Listens: listens, Covers: covers, Credits: credits, Albums: albums, Facts: facts, Queue: queue,
 		Lane: BackgroundLane{}, Now: clock.Now, Jitter: random.Real, Logger: d.Logger,
 	})
 	if err != nil {

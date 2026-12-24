@@ -78,7 +78,7 @@ var (
 	releaseSuffix  = map[string]core.RecordType{" - Single": core.RecordTypeSingle, " - EP": core.RecordTypeEP}
 )
 
-func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error) {
+func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppleSong, error) {
 	query := url.Values{"id": {string(apple)}, "entity": {"song"}, "limit": {artistSongsLimit}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, itunesAPIBaseURL+"/lookup?"+query.Encode(), http.NoBody)
 	if err != nil {
@@ -96,18 +96,18 @@ func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistI
 	if err := json.Unmarshal(answer.Body, &found); err != nil {
 		return nil, fmt.Errorf("decode itunes artist songs: %w", err)
 	}
-	var songs []store.AppearanceCandidate
+	var songs []store.AppleSong
 	for _, r := range found.Results {
 		if r.WrapperType != "track" || r.CollectionID <= 0 {
 			continue
 		}
 		title, release := releaseOf(strings.TrimSpace(r.CollectionName))
-		songs = append(songs, store.AppearanceCandidate{
+		songs = append(songs, store.AppleSong{Candidate: store.AppearanceCandidate{
 			Collection: store.AppleCollectionID(strconv.FormatInt(r.CollectionID, 10)),
 			Title:      title,
 			Lead:       leadOf(cmp.Or(strings.TrimSpace(r.CollectionArtistName), strings.TrimSpace(r.ArtistName))),
 			Release:    release,
-		})
+		}})
 	}
 	return songs, nil
 }

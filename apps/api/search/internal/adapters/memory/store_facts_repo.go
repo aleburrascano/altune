@@ -19,19 +19,20 @@ type dated[T any] struct {
 }
 
 type StoreFacts struct {
-	mu         sync.Mutex
-	links      map[store.Key]store.StoredLink
-	artists    map[core.MusicBrainzID]dated[store.Artist]
-	groups     map[core.MusicBrainzID]dated[store.ReleaseGroup]
-	recordings map[core.MusicBrainzID]dated[store.Recording]
-	releases   map[core.MusicBrainzID]dated[store.Releases]
-	listens    map[core.MusicBrainzID]dated[store.ListenCount]
-	covers     map[core.MusicBrainzID]dated[store.Cover]
-	copyrights map[store.Barcode]dated[store.Copyright]
-	checks     map[core.ProviderExternalID]time.Time
-	appears    map[core.ProviderExternalID][]appearance
-	Err        error
-	Block      bool
+	mu             sync.Mutex
+	links          map[store.Key]store.StoredLink
+	artists        map[core.MusicBrainzID]dated[store.Artist]
+	groups         map[core.MusicBrainzID]dated[store.ReleaseGroup]
+	recordings     map[core.MusicBrainzID]dated[store.Recording]
+	releases       map[core.MusicBrainzID]dated[store.Releases]
+	listens        map[core.MusicBrainzID]dated[store.ListenCount]
+	covers         map[core.MusicBrainzID]dated[store.Cover]
+	copyrights     map[store.Barcode]dated[store.Copyright]
+	checks         map[core.ProviderExternalID]time.Time
+	appears        map[core.ProviderExternalID][]appearance
+	Err            error
+	AppearancesErr error
+	Block          bool
 }
 
 type appearance struct {

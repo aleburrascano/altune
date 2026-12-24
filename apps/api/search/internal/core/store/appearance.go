@@ -50,9 +50,15 @@ type StoredAppearances struct {
 
 const variousArtists = "Various Artists"
 
-func CandidatesOf(artistName string, songs []AppearanceCandidate) []AppearanceCandidate {
+type AppleSong struct {
+	Candidate AppearanceCandidate
+	LeadApple AppleArtistID
+}
+
+func CandidatesOf(apple AppleArtistID, artistName string, songs []AppleSong) []AppearanceCandidate {
 	var kept []AppearanceCandidate
-	for _, song := range songs {
+	for _, s := range songs {
+		song := s.Candidate
 		if len(kept) == AppearancesKept {
 			break
 		}
@@ -74,7 +80,7 @@ func sameCandidate(a, b AppearanceCandidate) bool {
 	return a.Collection == b.Collection || (find.SameTitle(a.Title, b.Title) && find.SameArtist(a.Lead, b.Lead))
 }
 
-func appearanceDue(a StoredAppearance, now time.Time) bool {
+func AppearanceDue(a StoredAppearance, now time.Time) bool {
 	at, checked := a.Checked.At()
 	if !checked {
 		return true

@@ -134,7 +134,7 @@ func appearancesTask(appearances StoredAppearances, now time.Time) Task {
 		return Task{Kind: TaskAppearances, Apple: appearances.Apple}
 	}
 	for _, a := range appearances.Candidates {
-		if appearanceDue(a, now) {
+		if AppearanceDue(a, now) {
 			return Task{Kind: TaskAppearanceLink, Appearance: a.Candidate}
 		}
 	}

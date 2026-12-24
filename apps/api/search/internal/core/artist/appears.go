@@ -29,6 +29,7 @@ const (
 	AppearanceLinked
 	AppearanceNone
 	AppearanceAmbiguous
+	AppearanceFailed
 )
 
 type AppearanceLink struct {
@@ -84,8 +85,9 @@ func QueryOf(candidate store.AppearanceCandidate) string {
 }
 
 type Appearances struct {
-	Checked store.Fetched
-	Linked  []AlbumHit
+	Checked    store.Fetched
+	Linked     []AlbumHit
+	Candidates []store.StoredAppearance
 }
 
 func appearsOn(page Page, linked []AlbumHit) []find.Result {
