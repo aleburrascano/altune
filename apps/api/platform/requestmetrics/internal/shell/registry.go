@@ -73,10 +73,10 @@ func New() *Registry {
 }
 
 func (reg *Registry) Observe(route string, d time.Duration, status int) {
-	reg.Record(Request{Route: route, Duration: d, Status: status})
+	reg.Record(core.Request{Route: route, Duration: d, Status: status})
 }
 
-func (reg *Registry) Record(req Request) {
+func (reg *Registry) Record(req core.Request) {
 	if req.Route == "" {
 		req.Route = unmatchedRoute
 	}

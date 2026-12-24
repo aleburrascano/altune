@@ -228,8 +228,8 @@ func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route string) core.Outcom
 
 func TestRegistry_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
 	reg := shell.New()
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
 
 	first := deltaOf(t, reg.Drain(), "GET /r")
 	second := reg.Drain()
@@ -244,12 +244,12 @@ func TestRegistry_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T
 
 func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	reg := shell.New()
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 503})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 503})
 	failed := reg.Drain()
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 
 	reg.Restore(failed)
 
@@ -265,9 +265,9 @@ func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 func TestRegistry_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
 	reg := shell.New()
 	for i := range 300 {
-		reg.Record(shell.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
+		reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
 	}
-	reg.Record(shell.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
+	reg.Record(core.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
 
 	got := deltaOf(t, reg.Drain(), shell.AuthenticatedRoute)
 

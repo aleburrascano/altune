@@ -26,7 +26,7 @@ func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			reg := shell.New()
-			reg.Record(shell.Request{Method: "GET", Route: "/r", Status: c.status, RejectReason: c.reason})
+			reg.Record(core.Request{Method: "GET", Route: "/r", Status: c.status, RejectReason: c.reason})
 
 			got := deltaOf(t, reg.Drain(), "GET /r").Reasons
 
@@ -68,7 +68,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			reg := shell.New()
 			for i := range c.routes {
-				reg.Record(shell.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+				reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 			}
 
 			deltas := reg.Drain()
@@ -81,7 +81,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 	}
 }
 
-func reasonsAfter(t *testing.T, requests []shell.Request) map[string]uint64 {
+func reasonsAfter(t *testing.T, requests []core.Request) map[string]uint64 {
 	t.Helper()
 	reg := shell.New()
 	for _, req := range requests {
@@ -90,18 +90,18 @@ func reasonsAfter(t *testing.T, requests []shell.Request) map[string]uint64 {
 	return deltaOf(t, reg.Drain(), "GET /one").Reasons
 }
 
-func distinctStatuses(n int) []shell.Request {
-	requests := make([]shell.Request, n)
+func distinctStatuses(n int) []core.Request {
+	requests := make([]core.Request, n)
 	for i := range n {
-		requests[i] = shell.Request{Method: "GET", Route: "/one", Status: 400 + i}
+		requests[i] = core.Request{Method: "GET", Route: "/one", Status: 400 + i}
 	}
 	return requests
 }
 
-func distinctReasons(n int) []shell.Request {
-	requests := make([]shell.Request, n)
+func distinctReasons(n int) []core.Request {
+	requests := make([]core.Request, n)
 	for i := range n {
-		requests[i] = shell.Request{Method: "GET", Route: "/one", Status: 401, RejectReason: "reason" + strconv.Itoa(i)}
+		requests[i] = core.Request{Method: "GET", Route: "/one", Status: 401, RejectReason: "reason" + strconv.Itoa(i)}
 	}
 	return requests
 }
@@ -159,7 +159,7 @@ type tally struct {
 	failed  uint64
 }
 
-func (s *tally) add(req shell.Request) {
+func (s *tally) add(req core.Request) {
 	switch req.Status / 100 {
 	case 2:
 		s.classes[0]++
@@ -184,8 +184,8 @@ func (s *tally) addRow(d core.OutcomeDelta) {
 
 var drawnStatuses = []int{0, 200, 204, 301, 399, 400, 401, 404, 429, 499, 500, 503, 599, 600}
 
-func drawRequest(r *rapid.T) shell.Request {
-	req := shell.Request{
+func drawRequest(r *rapid.T) core.Request {
+	req := core.Request{
 		Method:        rapid.SampledFrom([]string{"GET", "POST"}).Draw(r, "method"),
 		Route:         "/r" + strconv.Itoa(rapid.IntRange(0, 300).Draw(r, "route")),
 		Status:        rapid.SampledFrom(drawnStatuses).Draw(r, "status"),
@@ -242,7 +242,7 @@ func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 	for range goroutines {
 		wg.Go(t.Context(), func() {
 			for range perG {
-				reg.Record(shell.Request{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
+				reg.Record(core.Request{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
 			}
 		})
 	}

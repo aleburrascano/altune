@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 )
 
 const (
@@ -18,15 +17,6 @@ const (
 	maxReasons         = 32
 	failureFloor       = 400
 )
-
-type Request struct {
-	Method        string
-	Route         string
-	Duration      time.Duration
-	Status        int
-	RejectReason  string
-	Authenticated bool
-}
 
 type cellKey struct {
 	method string
@@ -67,7 +57,7 @@ func bucketIndex(ms int64) int {
 	return sort.Search(len(bucketUpperBoundsMs), func(i int) bool { return ms <= bucketUpperBoundsMs[i] })
 }
 
-func (l *ledger) add(req Request, ms int64) {
+func (l *ledger) add(req core.Request, ms int64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.cell(cellKey{method: req.Method, route: req.Route}).record(ms, req)
@@ -88,7 +78,7 @@ func (l *ledger) cell(key cellKey) *cell {
 	return c
 }
 
-func (c *cell) record(ms int64, req Request) {
+func (c *cell) record(ms int64, req core.Request) {
 	if i := statusClassIndex(req.Status); i >= 0 {
 		c.count[i]++
 	}

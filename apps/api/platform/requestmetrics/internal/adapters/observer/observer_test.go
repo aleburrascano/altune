@@ -17,7 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func routerRecordingWith(record func(shell.Request), status int) http.Handler {
+func routerRecordingWith(record func(core.Request), status int) http.Handler {
 	return routerWith(httpserver.ObserveRequests(clock.Now, observer.New(record)), status)
 }
 
@@ -38,7 +38,7 @@ func serveTrack(t *testing.T, h http.Handler) *httptest.ResponseRecorder {
 }
 
 func TestObserver_RecordPanicDoesNotFailRequest(t *testing.T) {
-	panicRec := func(shell.Request) { panic("boom") }
+	panicRec := func(core.Request) { panic("boom") }
 
 	rec := serveTrack(t, routerRecordingWith(panicRec, http.StatusTeapot))
 
@@ -52,7 +52,7 @@ func TestObserver_RecordPanicDoesNotFailRequest(t *testing.T) {
 
 func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
-	panicRec := func(shell.Request) { panic("histogram exploded") }
+	panicRec := func(core.Request) { panic("histogram exploded") }
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", nil)
 	req = req.WithContext(logging.ContextWithCorrelationID(t.Context(), "corr-reqm-3"))
 

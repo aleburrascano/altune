@@ -36,8 +36,8 @@ func countsOf(t *testing.T, store *memory.OutcomeStore, route string) core.Outco
 func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 	reg := shell.New()
 	store := memory.NewOutcomeStore()
-	reg.Record(shell.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
-	reg.Record(shell.Request{Method: "POST", Route: "/auth/v1/token", Status: 429})
+	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
+	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 429})
 	f := newFlusher(t, reg, store)
 
 	for range 2 {
@@ -54,7 +54,7 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 	reg := shell.New()
 	store := memory.NewOutcomeStore()
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
 	f := newFlusher(t, reg, store)
 	boom := errors.New("database down")
 	store.FailWith(boom)
