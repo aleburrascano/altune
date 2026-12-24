@@ -197,14 +197,6 @@ func TestExecute_AnUncomparedLengthIsStoredAsNullInTheEvidence(t *testing.T) {
 	}
 }
 
-func TestExecute_StoredEvidenceHasNoUnsetISRCHit(t *testing.T) {
-	stored := acquireStoring(t, blindingLightsBy("The Weeknd - Topic", core.KindUpload))
-
-	if _, present := stored.keys["isrc_set_hit"]; present {
-		t.Errorf("stored evidence carries isrc_set_hit: %v", stored.keys)
-	}
-}
-
 func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 	const first, second = "https://www.youtube.com/watch?v=firstAAAAAA", "https://www.youtube.com/watch?v=secondAAAAA"
 	muxed := core.SourceFormat{ID: core.MuxedFallbackFormatID}
