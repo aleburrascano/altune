@@ -4,7 +4,6 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
-	"altune/api/shared/music"
 )
 
 type Release int
@@ -19,20 +18,19 @@ const (
 )
 
 type About struct {
-	ID          ID
-	Title       string
-	Artists     []string
-	Year        int
-	Release     Release
-	Explicit    bool
-	Image       string
-	Label       string
-	Genres      []string
-	Rating      store.Rating
-	Copyright   string
-	Source      core.ProviderLink
-	IdentityKey string
-	Stored      bool
+	ID        ID
+	Title     string
+	Artists   []string
+	Year      int
+	Release   Release
+	Explicit  bool
+	Image     string
+	Label     string
+	Genres    []string
+	Rating    store.Rating
+	Copyright string
+	Source    core.ProviderLink
+	Stored    bool
 }
 
 type Row struct {
@@ -52,7 +50,7 @@ func ViewOf(known Known) View {
 	about := About{
 		ID: page.ID, Title: page.Header.Title, Artists: page.Header.Artists, Year: result.Year, Release: releaseOf(result.Release, fact),
 		Explicit: page.Header.Explicit, Image: result.Image, Genres: []string{}, Source: page.Source,
-		IdentityKey: music.AlbumIdentityKey(page.Header.Title, leadArtist(page.Header.Artists)), Stored: result.Stored,
+		Stored: result.Stored,
 	}
 	if result.Stored && fact.MusicBrainz != "" {
 		about = withStored(about, known.Stored)
