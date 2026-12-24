@@ -5,6 +5,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -209,6 +210,64 @@ func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) 
 
 	if got := countsOf(t, store, "GET /r").Total; got != 2 {
 		t.Errorf("total of one request whose write committed and then timed out = %d, want 2: a flush counts at least once, and this case twice", got)
+	}
+}
+
+type refusing struct {
+	*memory.OutcomeStore
+}
+
+func (refusing) Add(context.Context, []core.OutcomeDelta) error {
+	return fmt.Errorf("add route outcomes: a count past the range of a bigint: %w", core.ErrOutcomeRefused)
+}
+
+func TestFlusher_DropsABatchTheStoreRefusesInsteadOfRetryingItEveryMinute(t *testing.T) {
+	reg := shell.New(fixedNow)
+	store := memory.NewOutcomeStore()
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	refused, err := shell.NewFlusher(reg, refusing{store})
+	if err != nil {
+		t.Fatalf("NewFlusher: %v", err)
+	}
+
+	err = refused.Flush(t.Context())
+
+	if !errors.Is(err, core.ErrOutcomeRefused) || !strings.Contains(err.Error(), "dropped") {
+		t.Errorf("Flush of a refused batch = %v, want ErrOutcomeRefused that says the rows were dropped", err)
+	}
+	if again := reg.Drain(); len(again) != 0 {
+		t.Errorf("rows kept after a refused flush = %d, want 0: a refusal fails the same way on every retry", len(again))
+	}
+}
+
+type neverAnswers struct {
+	*memory.OutcomeStore
+}
+
+func (neverAnswers) Add(ctx context.Context, _ []core.OutcomeDelta) error {
+	<-ctx.Done()
+	return fmt.Errorf("add route outcomes: %w", ctx.Err())
+}
+
+func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *testing.T) {
+	reg := shell.New(fixedNow)
+	store := memory.NewOutcomeStore()
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	hung, err := shell.NewFlusher(reg, neverAnswers{store})
+	if err != nil {
+		t.Fatalf("NewFlusher: %v", err)
+	}
+	ctx := timingtest.CancelAfter(t.Context(), t, 50*time.Millisecond)
+
+	if err := hung.Flush(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Flush against a store that never answers = %v, want it to end with the context", err)
+	}
+
+	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+	if got := countsOf(t, store, "GET /r").Total; got != 1 {
+		t.Errorf("total after a flush that hung until its deadline = %d, want the one request kept", got)
 	}
 }
 

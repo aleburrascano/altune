@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"pgregory.net/rapid"
 )
@@ -144,6 +145,30 @@ func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
 	}
 }
 
+func TestLedger_ADrainHandsOverAtMost10000RowsOldestHoursFirstAndKeepsTheRest(t *testing.T) {
+	var now time.Time
+	reg := shell.New(func() time.Time { return now })
+	const hours, routes = 50, 256
+	for h := range hours {
+		now = flushAt.Add(time.Duration(h) * time.Hour)
+		for i := range routes {
+			reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+		}
+	}
+
+	first := reg.Drain()
+	rest := reg.Drain()
+
+	lastOfFirst, firstOfRest := first[len(first)-1].Hour, time.Time{}
+	if len(rest) > 0 {
+		firstOfRest = rest[0].Hour
+	}
+	if len(first) > 10000 || !lastOfFirst.Before(firstOfRest) || totalOf(first)+totalOf(rest) != hours*routes {
+		t.Errorf("two drains of %d rows = %d and %d rows, %d requests, the first ending at %s and the second starting at %s, want at most 10000 rows in the first, its hours before the rest, and all %d requests",
+			hours*routes, len(first), len(rest), totalOf(first)+totalOf(rest), lastOfFirst, firstOfRest, hours*routes)
+	}
+}
+
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
 	reg := shell.New(fixedNow)
 	for i := range 300 {
@@ -244,21 +269,25 @@ func TestLedger_MadeUpMethodsDoNotPushARealRouteIntoOverflow(t *testing.T) {
 
 func TestLedger_ARowNameTooLongForTheRouteColumnFoldsIntoOverflow(t *testing.T) {
 	cases := map[string]struct {
+		letter      string
 		routeLength int
 		want        string
 	}{
-		"a name of 200 characters keeps its row": {routeLength: 196, want: "GET /" + strings.Repeat("a", 195)},
-		"a name of 201 characters is overflow":   {routeLength: 197, want: "overflow"},
+		"a name of 200 characters keeps its row":                  {letter: "a", routeLength: 196, want: "GET /" + strings.Repeat("a", 195)},
+		"a name of 201 characters is overflow":                    {letter: "a", routeLength: 197, want: "overflow"},
+		"a name of 200 two-byte characters keeps its row":         {letter: "é", routeLength: 196, want: "GET /" + strings.Repeat("é", 195)},
+		"a name of 201 two-byte characters is overflow":           {letter: "é", routeLength: 197, want: "overflow"},
+		"a name of 200 characters in four bytes each keeps a row": {letter: "𝄞", routeLength: 196, want: "GET /" + strings.Repeat("𝄞", 195)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			reg := shell.New(fixedNow)
-			reg.Record(core.Request{Method: "GET", Route: "/" + strings.Repeat("a", c.routeLength-1), Status: 200})
+			reg.Record(core.Request{Method: "GET", Route: "/" + strings.Repeat(c.letter, c.routeLength-1), Status: 200})
 
 			got := rowNames(reg.Drain())
 
-			if !slices.Equal(got, []string{c.want}) || len(got[0]) > 200 {
-				t.Errorf("rows of a %d-character route = %d rows, the first %d characters long, want only %.30q", c.routeLength, len(got), len(got[0]), c.want)
+			if !slices.Equal(got, []string{c.want}) || utf8.RuneCountInString(got[0]) > 200 {
+				t.Errorf("rows of a %d-character route = %d rows, the first %d characters long, want only %.30q", c.routeLength, len(got), utf8.RuneCountInString(got[0]), c.want)
 			}
 		})
 	}
