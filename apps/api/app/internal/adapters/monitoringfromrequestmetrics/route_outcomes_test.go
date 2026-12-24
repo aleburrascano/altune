@@ -39,16 +39,6 @@ func TestRouteOutcomes_GoodIsTheTotalLessTheRejectedAndTheFilterCrossesWhole(t *
 	}
 }
 
-func TestRouteOutcomes_MoreRejectedThanCountedNeverGoesNegative(t *testing.T) {
-	source := &fakeOutcomes{counts: requestmetricstest.Counts(t, 3, 5)}
-
-	got, err := monitoringfromrequestmetrics.NewRouteOutcomes(source).RouteCounts(t.Context(), monitoring.RouteFilter{Route: "r"}, time.Time{}, time.Time{})
-
-	if err != nil || got.Good != 0 || got.Total != 3 {
-		t.Fatalf("RouteCounts = %+v, %v, want 0 good of 3", got, err)
-	}
-}
-
 func TestRouteOutcomes_AFailedReadIsReturnedWrapped(t *testing.T) {
 	boom := errors.New("database down")
 

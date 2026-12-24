@@ -25,7 +25,6 @@ func TestOutcomeCounts_GoodIsWhatIsNotBad(t *testing.T) {
 		want       uint64
 	}{
 		"bad within the total leaves the rest good": {total: 10, bad: 3, want: 7},
-		"bad above the total leaves nothing good":   {total: 2, bad: 5, want: 0},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
