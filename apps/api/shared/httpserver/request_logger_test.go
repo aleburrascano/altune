@@ -104,6 +104,42 @@ func TestRequestLogger_WorkThatOutlivesItsRequestLogsThatRequestsRouteAfterChiRe
 	}
 }
 
+func TestRequestLogger_LinesLoggedAsTheirRequestsEndReadTheRouteUnderTheScopeLock(t *testing.T) {
+	const requests = 50
+	ring := captureLogs(t)
+	router := chi.NewRouter()
+	router.Use(httpserver.RequestLogger(clock.Now))
+	logged := make(chan struct{}, requests)
+	router.Get("/tracks/{trackId}", func(_ http.ResponseWriter, r *http.Request) {
+		detached, cancel := background.Detach(r.Context(), time.Minute)
+		running := make(chan struct{})
+		go func() {
+			defer func() { logged <- struct{}{} }()
+			defer cancel()
+			close(running)
+			slog.InfoContext(detached, "as.the.request.ends")
+		}()
+		<-running
+	})
+
+	for range requests {
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/abc-123", nil))
+	}
+	for range requests {
+		<-logged
+	}
+
+	ending := recordsNamed(ring, "as.the.request.ends")
+	if len(ending) != requests {
+		t.Fatalf("as.the.request.ends records = %d, want %d", len(ending), requests)
+	}
+	for _, record := range ending {
+		if record.Attrs["route"] != "/tracks/{trackId}" {
+			t.Errorf("as.the.request.ends route = %q, want /tracks/{trackId}", record.Attrs["route"])
+		}
+	}
+}
+
 func withRouteContext(t *testing.T, rctx *chi.Context, path string) *http.Request {
 	t.Helper()
 	return httptest.NewRequestWithContext(context.WithValue(t.Context(), chi.RouteCtxKey, rctx), http.MethodGet, path, nil)
