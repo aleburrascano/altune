@@ -304,6 +304,22 @@ func TestRouteOutcomes_TheTableRefusesEveryRowThatBreaksItsRules(t *testing.T) {
 	}
 }
 
+func TestPostgresOutcomeStore_AnAddOntoAStoredBucketCountThatIsNotACountIsRefusedAndLeavesTheRow(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	route := testRoutePrefix + "-bad-bucket"
+	if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, route, testHour, 3, `{"5": "three"}`, `{}`); err != nil {
+		t.Fatalf("store a row whose bucket count is not a count: %v", err)
+	}
+
+	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Route: route, Count4xx: 1, Buckets: map[string]uint64{"5": 1}}})
+
+	got, countsErr := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)})
+	if !errors.Is(err, core.ErrOutcomeRefused) || holdsADriverError(err) || countsErr != nil || got.Total != 3 {
+		t.Errorf("an Add onto the stored buckets {\"5\": \"three\"} = %v with %d stored in all (counts: %v), want ErrOutcomeRefused, no pgconn error and the row's 3 kept",
+			err, got.Total, countsErr)
+	}
+}
+
 func TestPostgresOutcomeStore_ARefusedRowIsRefusedWithItsRouteAndHourAndKeepsTheDriverErrorInside(t *testing.T) {
 	store, _ := storeOnTheTestDatabase(t)
 	tooLong := testRoutePrefix + "-" + strings.Repeat("r", 200)
