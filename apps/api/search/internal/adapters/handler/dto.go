@@ -648,3 +648,45 @@ type ArtistSectionDTO struct {
 	Kind  ArtistSectionKind `json:"kind"`
 	Items []FoundItemDTO    `json:"items"`
 }
+
+type artistUnreleasedPageQuery struct {
+	Q     string `query:"q" maxLength:"200" description:"Keeps only the songs whose title contains this text, ignoring case, accents and punctuation. Empty means no filter."`
+	Limit int    `query:"limit" minimum:"1" maximum:"1000" description:"The most songs to send. Absent sends every song; count is the number before the limit."`
+}
+
+type UnreleasedPageResponse struct {
+	Items   []UnreleasedSongDTO `json:"items"`
+	Count   int                 `json:"count"`
+	Pending bool                `json:"pending"`
+}
+
+type UnreleasedHitsResponse struct {
+	Items []UnreleasedSongDTO `json:"items"`
+}
+
+type UnreleasedSongDTO struct {
+	Title            string                  `json:"title"`
+	IdentityKey      string                  `json:"identity_key"`
+	BestVersionTitle string                  `json:"best_version_title"`
+	ArtistName       string                  `json:"artist_name,omitempty"`
+	AudioLinks       []AudioLinkDTO          `json:"audio_links"`
+	OpenURL          string                  `json:"open_url,omitempty"`
+	OpenHost         string                  `json:"open_host,omitempty"`
+	GeniusURL        string                  `json:"genius_url,omitempty"`
+	HasMedia         bool                    `json:"has_media"`
+	ReleaseDate      string                  `json:"release_date,omitempty"`
+	Quality          string                  `json:"quality,omitempty" format:"text"`
+	OffStreaming     bool                    `json:"off_streaming"`
+	CoverURL         string                  `json:"cover_url,omitempty"`
+	Versions         []UnreleasedSongVersion `json:"versions"`
+	Owned            *OwnedTrackDTO          `json:"owned,omitempty"`
+}
+
+type UnreleasedSongVersion struct {
+	Title      string         `json:"title"`
+	Label      string         `json:"label,omitempty"`
+	Quality    string         `json:"quality,omitempty" format:"text"`
+	OpenURL    string         `json:"open_url,omitempty"`
+	OpenHost   string         `json:"open_host,omitempty"`
+	AudioLinks []AudioLinkDTO `json:"audio_links"`
+}

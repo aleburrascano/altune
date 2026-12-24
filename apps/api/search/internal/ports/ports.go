@@ -6,6 +6,7 @@ import (
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
+	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -57,6 +58,52 @@ type AlbumFinder interface {
 
 type FillLane interface {
 	Enter(ctx context.Context) context.Context
+}
+
+type ArtistLinks interface {
+	ArtistFacts(ctx context.Context, channel core.ProviderExternalID) (store.ArtistFacts, error)
+}
+
+type ReleasedTitles interface {
+	Released(ctx context.Context, channel artist.Channel) (unreleased.Catalog, error)
+}
+
+type CreditedSongs interface {
+	CreditedTitles(ctx context.Context, apple store.AppleArtistID) ([]string, error)
+}
+
+type GeniusPages interface {
+	GeniusPageOf(ctx context.Context, item store.WikidataID) (store.GeniusPage, error)
+}
+
+type GeniusSongs interface {
+	FindArtist(ctx context.Context, name string, page store.GeniusPage) (unreleased.GeniusArtistID, bool, error)
+	ArtistSongs(ctx context.Context, artist unreleased.GeniusArtistID) ([]unreleased.GeniusSong, error)
+	SongDetail(ctx context.Context, song core.GeniusID) (unreleased.Detail, error)
+	Budget() unreleased.Budget
+}
+
+type FanSheets interface {
+	SheetSongs(ctx context.Context, artistName string) (songs []unreleased.Song, complete bool, err error)
+}
+
+type GeniusDetails interface {
+	Details(ctx context.Context, songs []core.GeniusID, now time.Time) (map[core.GeniusID]unreleased.Detail, error)
+	SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error
+}
+
+type UnreleasedBuilds interface {
+	Want(ctx context.Context, channel artist.Channel, now time.Time) error
+	Build(ctx context.Context, channel artist.Channel) (unreleased.Build, bool, error)
+	Songs(ctx context.Context, channel artist.Channel) ([]unreleased.Song, error)
+	Due(ctx context.Context, now time.Time) (artist.Channel, unreleased.Build, bool, error)
+	SaveBuild(ctx context.Context, channel artist.Channel, build unreleased.Build, songs []unreleased.Song) error
+	SaveTry(ctx context.Context, channel artist.Channel, build unreleased.Build) error
+	Search(ctx context.Context, query string, limit int) ([]unreleased.Hit, error)
+}
+
+type OwnedSongs interface {
+	Owned(ctx context.Context, listener ids.UserId) (map[string]album.Owned, bool)
 }
 
 type StoreQueue interface {

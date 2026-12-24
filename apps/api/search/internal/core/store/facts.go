@@ -37,6 +37,8 @@ type Artist struct {
 	Rating      Rating
 	Tags        []Tag
 	Apple       AppleArtistID
+	Genius      GeniusPage
+	Wikidata    WikidataID
 }
 
 type ReleaseGroup struct {
@@ -57,6 +59,10 @@ type ArtistFacts struct {
 	Area        string
 	Genres      []string
 	Rating      Rating
+	Detailed    bool
+	Apple       AppleArtistID
+	Genius      GeniusPage
+	Wikidata    WikidataID
 }
 
 type AlbumFacts struct {

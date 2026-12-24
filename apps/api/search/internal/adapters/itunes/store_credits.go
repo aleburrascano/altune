@@ -114,6 +114,10 @@ func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistI
 	return songs, nil
 }
 
+func (c *StoreCredits) CreditedTitles(ctx context.Context, apple store.AppleArtistID) ([]string, error) {
+	return nil, nil
+}
+
 func releaseOf(name string) (string, core.RecordType) {
 	for suffix, release := range releaseSuffix {
 		if title, ok := strings.CutSuffix(name, suffix); ok {

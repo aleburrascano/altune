@@ -67,6 +67,10 @@ func (l *Library) OwnAlbum(ctx context.Context, known albumcore.Known) (albumcor
 	return known, nil
 }
 
+func (l *Library) Owned(ctx context.Context, listener ids.UserId) (map[string]albumcore.Owned, bool) {
+	return nil, false
+}
+
 func ownedOf(row ports.OwnedTrack) (albumcore.Owned, error) {
 	track, err := ids.ParseTrackId(row.TrackID)
 	if err != nil {

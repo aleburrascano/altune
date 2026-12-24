@@ -1,0 +1,10 @@
+package unreleased
+
+import "errors"
+
+var (
+	ErrNotReady        = errors.New("the store has not linked the channel to a MusicBrainz artist and its details yet")
+	ErrBudgetSpent     = errors.New("fewer Genius calls are left in the window than the floor keeps")
+	ErrStoreFailed     = errors.New("the unreleased store could not be read")
+	ErrLimitOutOfRange = errors.New("the limit is not a whole number from 1 to 1000")
+)

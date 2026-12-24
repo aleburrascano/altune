@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	unreleasedcore "altune/api/search/internal/core/unreleased"
 )
 
 const (
@@ -27,7 +29,10 @@ const (
 	apiKeyHeader   = "X-Goog-Api-Key"
 )
 
-var _ ports.TrackerSongs = (*Client)(nil)
+var (
+	_ ports.TrackerSongs = (*Client)(nil)
+	_ ports.FanSheets    = (*Client)(nil)
+)
 
 type Client struct {
 	http    *http.Client
@@ -66,6 +71,10 @@ func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]core.Unr
 		return nil, fmt.Errorf("tracker sheet: %w", err)
 	}
 	return songsFromRows(artistName, rows), err
+}
+
+func (c *Client) SheetSongs(ctx context.Context, artistName string) ([]unreleasedcore.Song, bool, error) {
+	return nil, false, nil
 }
 
 func (c *Client) Artists(ctx context.Context) ([]string, error) {
