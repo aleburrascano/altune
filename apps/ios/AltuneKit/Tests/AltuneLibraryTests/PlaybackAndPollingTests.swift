@@ -15,6 +15,7 @@ struct PlaybackAndPollingTests {
         LibraryFeature(
             servers: LibraryServers(
                 library: rig.library, playlists: rig.playlists, maintenance: rig.maintenance),
+            downloads: rig.downloads,
             clock: rig.clock,
             newKey: { UUID().uuidString },
             playback: player

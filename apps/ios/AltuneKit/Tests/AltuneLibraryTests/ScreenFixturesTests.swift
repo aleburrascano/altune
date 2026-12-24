@@ -10,6 +10,7 @@ struct LibraryScreenFixturesTests {
     private var feature: LibraryFeature {
         LibraryFeature(
             servers: LibraryScreenFixtures.servers(),
+            downloads: FakeLibraryDownloads(),
             clock: ManualWallClock(start: Rig.start),
             newKey: { UUID().uuidString })
     }

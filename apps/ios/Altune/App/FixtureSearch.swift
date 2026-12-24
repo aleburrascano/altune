@@ -9,6 +9,7 @@
         @MainActor
         static func makeFeature(
             playback: any PlaybackPort,
+            downloads: any DownloadsPort,
             environment: [String: String]
         ) -> SearchFeature {
             let name = environment[libraryVariable] ?? ScreenFixtures.LibraryScene.short.rawValue
@@ -17,7 +18,8 @@
             }
             return SearchFeature(
                 servers: ScreenFixtures.servers(library: library),
-                device: SearchDevice(playback: playback, clock: SystemWallClock()),
+                device: SearchDevice(
+                    playback: playback, downloads: downloads, clock: SystemWallClock()),
                 reporting: SearchReporting())
         }
 

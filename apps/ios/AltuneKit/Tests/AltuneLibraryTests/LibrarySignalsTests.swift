@@ -49,7 +49,7 @@ struct LibrarySignalsTests {
         LibraryFeature(
             servers: LibraryServers(
                 library: rig.library, playlists: rig.playlists, maintenance: rig.maintenance),
-            clock: rig.clock, newKey: { "key" }, signals: seen.signals)
+            downloads: rig.downloads, clock: rig.clock, newKey: { "key" }, signals: seen.signals)
     }
 
     @Test("[playlists.create] [playlists.delete] a change starts, then ends with its result")

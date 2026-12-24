@@ -9,6 +9,7 @@ struct Rig {
     let library = FakeLibraryContentServer()
     let playlists = FakePlaylistsServer()
     let maintenance = FakeMaintenanceServer()
+    let downloads = FakeLibraryDownloads()
     let clock = ManualWallClock(start: start)
 
     var feature: LibraryFeature {
@@ -19,6 +20,7 @@ struct Rig {
         LibraryFeature(
             servers: LibraryServers(
                 library: library, playlists: playlists, maintenance: maintenance),
+            downloads: downloads,
             clock: clock,
             newKey: newKey
         )

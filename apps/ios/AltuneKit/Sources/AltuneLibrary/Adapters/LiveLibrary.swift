@@ -30,6 +30,7 @@ public enum LiveLibrary {
         serverURL: URL,
         transport: any ClientTransport,
         tokens: any AccessTokenSource,
+        downloads: any LibraryDownloads,
         clock: any WallClock,
         playback: any LibraryPlayback = NoLibraryPlayback(),
         signals: LibrarySignals = .silent,
@@ -37,6 +38,7 @@ public enum LiveLibrary {
     ) -> LibraryFeature {
         LibraryFeature(
             servers: servers(serverURL: serverURL, transport: transport, tokens: tokens),
+            downloads: downloads,
             clock: clock,
             newKey: newKey,
             playback: playback,

@@ -79,14 +79,18 @@ enum AppComposition {
             if case .fixture(let signedIn) = launchMode(environment: environment) {
                 let invalidator = LibraryInvalidator()
                 let (player, lyrics) = FixturePlayer.make(environment: environment)
+                let downloads = FixtureDownloads.makeService(
+                    environment: environment, invalidator: invalidator)
                 return AppServices(
                     authModel: FixtureAuth.makeModel(signedIn: signedIn),
                     search: FixtureSearch.makeFeature(
-                        playback: SearchPlayback(player: player), environment: environment),
-                    downloads: FixtureDownloads.makeService(
-                        environment: environment, invalidator: invalidator),
+                        playback: SearchPlayback(player: player),
+                        downloads: SearchRetries(downloads: downloads), environment: environment),
+                    downloads: downloads,
                     libraryInvalidator: invalidator,
-                    library: FixtureLibrary.makeFeature(playback: LibraryPlayer(player: player)),
+                    library: FixtureLibrary.makeFeature(
+                        playback: LibraryPlayer(player: player),
+                        downloads: LibraryRetries(downloads: downloads)),
                     appearance: FixtureLibrary.makeAppearance(),
                     player: player,
                     lyrics: lyrics,
@@ -128,20 +132,24 @@ enum AppComposition {
         let player = playback.makePlayer(engine: AVPlayerEngine())
         let navTaps = NavTaps(recorder: telemetry.recorder)
         bindPlayerTelemetry(player: player, telemetry: telemetry, authModel: authModel)
+        let downloads = DownloadsComposition.live(
+            LiveDownloads.Server(url: baseURL, transport: transport, tokens: service),
+            clock: clock,
+            hooks: downloadHooks(invalidator, offline?.session, telemetry.acquisitions))
         return AppServices(
             authModel: authModel,
             search: SearchFeature(
                 servers: LiveSearch.servers(
                     serverURL: baseURL, transport: transport, tokens: service),
-                device: SearchDevice(playback: SearchPlayback(player: player), clock: clock),
+                device: SearchDevice(
+                    playback: SearchPlayback(player: player),
+                    downloads: SearchRetries(downloads: downloads), clock: clock),
                 reporting: SearchReporting(signals: telemetry.searchEvents.signals)),
-            downloads: DownloadsComposition.live(
-                LiveDownloads.Server(url: baseURL, transport: transport, tokens: service),
-                clock: clock,
-                hooks: downloadHooks(invalidator, offline?.session, telemetry.acquisitions)),
+            downloads: downloads,
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
-                serverURL: baseURL, transport: transport, tokens: service, clock: clock,
+                serverURL: baseURL, transport: transport, tokens: service,
+                downloads: LibraryRetries(downloads: downloads), clock: clock,
                 playback: LibraryPlayer(player: player),
                 signals: telemetry.libraryEvents.signals),
             appearance: AppearanceModel(store: UserDefaultsAppearanceStore(defaults: .standard)),

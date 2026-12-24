@@ -20,17 +20,20 @@ public struct LibraryFeature: Sendable {
     let servers: LibraryServers
     let clock: any WallClock
     let newKey: @Sendable () -> String
+    let downloads: any LibraryDownloads
     let playback: any LibraryPlayback
     let signals: LibrarySignals
 
     public init(
         servers: LibraryServers,
+        downloads: any LibraryDownloads,
         clock: any WallClock,
         newKey: @escaping @Sendable () -> String,
         playback: any LibraryPlayback = NoLibraryPlayback(),
         signals: LibrarySignals = .silent
     ) {
         self.servers = servers
+        self.downloads = downloads
         self.clock = clock
         self.newKey = newKey
         self.playback = playback

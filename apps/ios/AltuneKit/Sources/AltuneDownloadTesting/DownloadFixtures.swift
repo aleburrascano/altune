@@ -23,6 +23,17 @@ public enum DownloadFixtures {
         scene: Scene,
         onLibraryChanged: @escaping @MainActor @Sendable () -> Void = {}
     ) -> DownloadsService {
+        service(
+            scene: scene, acquisition: ScriptedAcquisition(outcome: .refused(.coolingDown)),
+            onLibraryChanged: onLibraryChanged)
+    }
+
+    @MainActor
+    package static func service(
+        scene: Scene,
+        acquisition: any AcquisitionPort,
+        onLibraryChanged: @escaping @MainActor @Sendable () -> Void = {}
+    ) -> DownloadsService {
         let service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
@@ -31,7 +42,7 @@ public enum DownloadFixtures {
                     random: { 0 },
                     now: { Date(timeIntervalSince1970: 0) }
                 ),
-                acquisition: ScriptedAcquisition(outcome: .refused(.coolingDown)),
+                acquisition: acquisition,
                 hooks: DownloadHooks(
                     onLibraryChanged: onLibraryChanged, onAudioReplaced: { _ in },
                     reporting: .silent),
