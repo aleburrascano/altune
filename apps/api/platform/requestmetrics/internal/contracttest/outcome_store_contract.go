@@ -37,6 +37,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"a status and a reason are told apart":             contractBadByStatusAndReason,
 		"a route nothing was added for counts zero":        contractUnknownRoute,
 		"a window starting inside an hour reads that hour": contractSinceInsideAnHour,
+		"a window ending inside an hour reads that hour":   contractUntilInsideAnHour,
 		"every status class counts toward the total":       contractEveryClassCounts,
 		"one add writes each delta into its own hour":      contractEachDeltaKeepsItsHour,
 		"the milliseconds of two adds add up":              contractSumsAdd,
@@ -155,6 +156,17 @@ func contractSinceInsideAnHour(t *testing.T, s ReadableOutcomeStore) {
 
 	if got.Total != 6 {
 		t.Errorf("total of a window that starts inside the hour = %d, want the whole hour's 6", got.Total)
+	}
+}
+
+func contractUntilInsideAnHour(t *testing.T, s ReadableOutcomeStore) {
+	route := ContractRoutePrefix + "-until-inside"
+	addOrFail(t, s, traffic{ok: 6}.at(route, contractHour), traffic{ok: 4}.at(route, contractHour.Add(time.Hour)))
+
+	got := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(contractWindowEnd)})
+
+	if got.Total != 10 {
+		t.Errorf("total of a window that ends inside the second hour = %d, want both hours' 10", got.Total)
 	}
 }
 
