@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
+	"fmt"
 	"maps"
 	"sync"
 	"time"
@@ -32,7 +33,10 @@ func (s *OutcomeStore) FailWith(err error) {
 	s.fail = err
 }
 
-func (s *OutcomeStore) Add(_ context.Context, deltas []core.OutcomeDelta) error {
+func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("add %d route outcomes: %w", len(deltas), err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail != nil {
@@ -50,7 +54,10 @@ func (s *OutcomeStore) Add(_ context.Context, deltas []core.OutcomeDelta) error 
 	return nil
 }
 
-func (s *OutcomeStore) Counts(_ context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
+func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
+	if err := ctx.Err(); err != nil {
+		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Route, err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail != nil {
