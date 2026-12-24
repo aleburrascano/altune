@@ -465,22 +465,19 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+Account.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/LinkCompleter.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/SystemScheduler.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/URLSessionAcquisition.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/URLSessionStreamOpener.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/*.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/AltuneDownload.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/BarDisplay.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Frames.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/JSONValue.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Lifecycle.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Phase.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Retry.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Signals.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/StreamTiming.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Stream/*.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Ports/Ports.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsService.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsStore.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/EventStream.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/Lifetime.swift
   - apps/ios/AltuneKit/Sources/AltuneIcons/Icon.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LibraryAPI.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LiveLibrary.swift
@@ -531,7 +528,6 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/OpenAPIQueueStateServer.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/PlaybackAPI.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/SystemMonotonicClock.swift
-  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/SystemTimers.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/AudioSessionSignals.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/AudioURL.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/Interruption.swift
@@ -549,7 +545,7 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/SavedQueue.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/SeededShuffle.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/SleepRules.swift
-  - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/Clocks.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/PlayProbes.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/LocalAudio.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/PlayerEngine.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/Servers.swift
@@ -575,7 +571,10 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/**/*.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/AccessTokenSource.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/FailureKind.swift
+  - apps/ios/AltuneKit/Sources/AltuneShared/JSONValue.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/RequestFailure.swift
+  - apps/ios/AltuneKit/Sources/AltuneShared/SystemTimers.swift
+  - apps/ios/AltuneKit/Sources/AltuneShared/Timers.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/WallClock.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Adapters/FileOutboxStore.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Adapters/LiveTelemetry.swift
@@ -584,7 +583,6 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ClientEvent.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/DiscoveryEvents.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/Impressions.swift
-  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/JSONValue.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ListenSignals.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/OutboxRules.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/SendRetry.swift
