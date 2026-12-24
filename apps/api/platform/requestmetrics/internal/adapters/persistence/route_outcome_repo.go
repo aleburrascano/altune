@@ -53,8 +53,18 @@ func encodeCounts(counts map[string]uint64) ([]byte, error) {
 	return raw, nil
 }
 
-func signed(n uint64) int64 {
-	return int64(min(n, math.MaxInt64))
+func pastTheLargestBigint(d core.OutcomeDelta) bool {
+	if max(d.Count2xx, d.Count4xx, d.Count5xx, d.SumMs) > math.MaxInt64 {
+		return true
+	}
+	for _, counts := range [...]map[string]uint64{d.Buckets, d.Reasons} {
+		for _, n := range counts {
+			if n > math.MaxInt64 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, count_5xx, sum_ms, latency_buckets, reject_reasons)
@@ -89,6 +99,9 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	c2, c4, c5, sums := make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n)
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
 	for _, d := range deltas {
+		if pastTheLargestBigint(d) {
+			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Route, hourText(d.Hour), core.ErrOutcomeRefused)
+		}
 		b, err := encodeCounts(d.Buckets)
 		if err != nil {
 			return fmt.Errorf("encode latency buckets of %s: %w", d.Route, err)
@@ -98,7 +111,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 			return fmt.Errorf("encode reject reasons of %s: %w", d.Route, err)
 		}
 		hours, routes = append(hours, core.HourOf(d.Hour)), append(routes, d.Route)
-		c2, c4, c5, sums = append(c2, signed(d.Count2xx)), append(c4, signed(d.Count4xx)), append(c5, signed(d.Count5xx)), append(sums, signed(d.SumMs))
+		c2, c4, c5, sums = append(c2, int64(d.Count2xx)), append(c4, int64(d.Count4xx)), append(c5, int64(d.Count5xx)), append(sums, int64(d.SumMs))
 		buckets, reasons = append(buckets, string(b)), append(reasons, string(r))
 	}
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)

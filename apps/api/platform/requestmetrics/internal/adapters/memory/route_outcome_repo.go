@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -43,7 +44,7 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	if s.fail != nil {
 		return s.fail
 	}
-	if err := refusedIn(deltas); err != nil {
+	if err := s.refusedIn(deltas); err != nil {
 		return err
 	}
 	for _, d := range deltas {
@@ -58,9 +59,12 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	return nil
 }
 
-const maxRouteChars = 200
+const (
+	maxRouteChars = 200
+	maxBigint     = math.MaxInt64
+)
 
-func refusedIn(deltas []core.OutcomeDelta) error {
+func (s *OutcomeStore) refusedIn(deltas []core.OutcomeDelta) error {
 	seen := make(map[outcomeKey]bool, len(deltas))
 	for _, d := range deltas {
 		key := outcomeKey{route: d.Route, hour: core.HourOf(d.Hour)}
@@ -72,8 +76,31 @@ func refusedIn(deltas []core.OutcomeDelta) error {
 			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Route, key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
 		}
 		seen[key] = true
+		if s.passesTheLargestBigint(key, d) {
+			return fmt.Errorf("add route outcomes: route %q at %s would hold a count past the largest bigint: %w", d.Route, key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
+		}
 	}
 	return nil
+}
+
+func (s *OutcomeStore) passesTheLargestBigint(key outcomeKey, d core.OutcomeDelta) bool {
+	stored, ok := s.rows[key]
+	if !ok {
+		stored = &core.OutcomeDelta{}
+	}
+	sums := [][2]uint64{{stored.Count2xx, d.Count2xx}, {stored.Count4xx, d.Count4xx}, {stored.Count5xx, d.Count5xx}, {stored.SumMs, d.SumMs}}
+	for label, n := range d.Buckets {
+		sums = append(sums, [2]uint64{stored.Buckets[label], n})
+	}
+	for reason, n := range d.Reasons {
+		sums = append(sums, [2]uint64{stored.Reasons[reason], n})
+	}
+	for _, sum := range sums {
+		if sum[1] > maxBigint || sum[0] > maxBigint-sum[1] {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
