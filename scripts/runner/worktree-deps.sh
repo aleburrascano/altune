@@ -64,7 +64,30 @@ find_node_bin() {
   fi
 }
 
+all_paths_under() {
+  FOLDER="$1/" awk 'index($0, ENVIRON["FOLDER"]) != 1 { outside = 1 } END { exit outside }'
+}
+
+links_stay_inside() {
+  local folder
+  folder=$(cd "$1" && pwd -P) || return 1
+  [ -z "$(find "$folder" -type l -lname '/*' -print -quit)" ] || return 1
+  find "$folder" -type l -print0 | xargs -0 -r readlink -e | all_paths_under "$folder" || return 1
+  find "$folder" -type l -printf '%h/%l\0' | xargs -0 -r realpath -ms | all_paths_under "$folder"
+}
+
+node_modules_is_intact() {
+  if [ -e "$1/node_modules/.modules.yaml" ]; then
+    log "$1/node_modules was written by pnpm, so its versions may differ from package-lock.json"
+    return 1
+  fi
+  links_stay_inside "$1/node_modules" && return 0
+  log "$1/node_modules has a link that is broken, absolute or goes through another folder"
+  return 1
+}
+
 node_modules_matches_lockfile() {
+  node_modules_is_intact "$1" || return 1
   if [ -f "$1/node_modules/.package-lock.json" ] && cmp -s "$1/package-lock.json" "$1/node_modules/.package-lock.json"; then
     return 0
   fi
@@ -73,12 +96,21 @@ node_modules_matches_lockfile() {
 
 lockfile_same_as_main() { cmp -s "$1/package-lock.json" "$main_tree/$1/package-lock.json"; }
 
-symlink_shared_node_modules() {
-  rm -rf "$1/node_modules"
-  ln -sfnT "$main_tree/$1/node_modules" "$1/node_modules" || return 1
-  local exclude
-  exclude="$(git rev-parse --git-common-dir)/info/exclude"
-  grep -qx 'node_modules' "$exclude" 2>/dev/null || echo 'node_modules' >>"$exclude"
+borrow_node_modules() {
+  local shared=$main_tree/$1/node_modules own=$1/node_modules staging
+  staging=$(mktemp -d "$1/.deps.XXXXXX") || return 1
+  if ! cp -al "$shared/." "$staging/node_modules" ||
+    ! find "$staging/node_modules" -mindepth 1 -maxdepth 1 -name '.*' -type d ! -name .bin -exec rm -rf {} + ||
+    ! find "$shared" -mindepth 1 -maxdepth 1 -name '.*' -type f -exec cp -p --remove-destination -t "$staging/node_modules" {} +; then
+    rm -rf "$staging"
+    return 1
+  fi
+  if [ -e "$own" ] || [ -L "$own" ]; then
+    mkdir "$staging/replaced" && mv -t "$staging/replaced" "$own"
+  fi
+  mv -T "$staging/node_modules" "$own"
+  rm -rf "$staging"
+  is_own_folder "$own"
 }
 
 want_major=$(wanted_node_major)
@@ -94,8 +126,10 @@ borrow_allowed() {
   [ -n "$main_tree" ] && [ "$(cd "$main_tree" && pwd -P)" != "$(pwd -P)" ]
 }
 
+is_own_folder() { [ -d "$1" ] && ! { [ -L "$1" ] && borrow_allowed; }; }
+
 for dir in "$@"; do
-  if [ -f "$dir/pnpm-lock.yaml" ]; then
+  if [ -f "$dir/pnpm-lock.yaml" ] && [ ! -f "$dir/package-lock.json" ]; then
     if [ -f "$dir/node_modules/.altune-pnpm-lock" ] && cmp -s "$dir/pnpm-lock.yaml" "$dir/node_modules/.altune-pnpm-lock"; then
       log "$dir: pnpm node_modules already complete"
       continue
@@ -105,14 +139,14 @@ for dir in "$@"; do
     continue
   fi
   [ -f "$dir/package-lock.json" ] || continue
-  if [ -d "$dir/node_modules" ] && node_modules_matches_lockfile "$dir"; then
+  if is_own_folder "$dir/node_modules" && node_modules_matches_lockfile "$dir"; then
     log "$dir: node_modules already complete"
     continue
   fi
   if borrow_allowed && [ -d "$main_tree/$dir/node_modules" ] && lockfile_same_as_main "$dir" && node_modules_matches_lockfile "$main_tree/$dir"; then
     log "$dir: borrowing node_modules from $main_tree/$dir"
-    symlink_shared_node_modules "$dir" || { log "$dir: could not link node_modules (a real directory appeared there)"; exit 1; }
-    continue
+    borrow_node_modules "$dir" && continue
+    log "$dir: could not hard-link node_modules from $main_tree/$dir"
   fi
   [ -L "$dir/node_modules" ] && rm "$dir/node_modules"
   log "$dir: running npm ci --ignore-scripts"
