@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -28,13 +29,18 @@ func (f *Flusher) Flush(ctx context.Context) error {
 	if len(deltas) == 0 {
 		return nil
 	}
-	if err := f.store.Add(ctx, deltas); err != nil {
-		f.source.Restore(deltas)
-		first, last := hoursOf(deltas)
-		return fmt.Errorf("flush %d route outcome rows of the hours %s to %s, kept for the next flush: %w",
+	err := f.store.Add(ctx, deltas)
+	if err == nil {
+		return nil
+	}
+	first, last := hoursOf(deltas)
+	if errors.Is(err, core.ErrOutcomeRefused) {
+		return fmt.Errorf("flush %d route outcome rows of the hours %s to %s, dropped since the store refuses them: %w",
 			len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err)
 	}
-	return nil
+	f.source.Restore(deltas)
+	return fmt.Errorf("flush %d route outcome rows of the hours %s to %s, kept for the next flush: %w",
+		len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err)
 }
 
 func hoursOf(deltas []core.OutcomeDelta) (first, last time.Time) {
