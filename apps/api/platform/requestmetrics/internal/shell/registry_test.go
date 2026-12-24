@@ -1,6 +1,7 @@
 package shell_test
 
 import (
+	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/background"
 	"altune/api/shared/timingtest"
@@ -12,13 +13,17 @@ import (
 
 var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
+func record(reg *shell.Registry, route string, d time.Duration, status int) {
+	reg.Record(core.Request{Method: "GET", Route: route, Duration: d, Status: status})
+}
+
 func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
 	t.Helper()
 	reg := shell.New(fixedNow)
-	reg.Observe("/r", d, status)
+	record(reg, "/r", d, status)
 	got, ok := reg.Snapshot().Routes["/r"]
 	if !ok {
-		t.Fatalf("route /r missing after Observe(%v, %d)", d, status)
+		t.Fatalf("route /r missing after Record(%v, %d)", d, status)
 	}
 	return got
 }
@@ -62,7 +67,7 @@ func TestRegistry_ObservationLandsInTheFirstBucketItFits(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			if got := filledBucket(t, observedOnce(t, c.d, 200)); got != c.want {
-				t.Errorf("Observe(%v) filled bucket %q, want %q", c.d, got, c.want)
+				t.Errorf("Record(%v) filled bucket %q, want %q", c.d, got, c.want)
 			}
 		})
 	}
@@ -82,7 +87,7 @@ func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
 		for _, label := range bucketLabels[:len(bucketLabels)-1] {
 			at := boundOf(t, label)
 			if got := filledBucket(t, observedOnce(t, at, 200)); got != label {
-				t.Errorf("Observe(%v) filled bucket %q, want %q", at, got, label)
+				t.Errorf("Record(%v) filled bucket %q, want %q", at, got, label)
 			}
 		}
 	})
@@ -90,7 +95,7 @@ func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
 		for i, label := range bucketLabels[:len(bucketLabels)-1] {
 			past := boundOf(t, label) + time.Millisecond
 			if got := filledBucket(t, observedOnce(t, past, 200)); got != bucketLabels[i+1] {
-				t.Errorf("Observe(%v) filled bucket %q, want %q", past, got, bucketLabels[i+1])
+				t.Errorf("Record(%v) filled bucket %q, want %q", past, got, bucketLabels[i+1])
 			}
 		}
 	})
@@ -136,7 +141,7 @@ func TestRegistry_NegativeDurationCountsAsZero(t *testing.T) {
 
 func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
 	reg := shell.New(fixedNow)
-	reg.Observe("", time.Millisecond, 404)
+	record(reg, "", time.Millisecond, 404)
 
 	snap := reg.Snapshot()
 	if snap.Routes["unmatched"].Count != 1 {
@@ -171,7 +176,7 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	const maxRoutes, observed = 256, 1024
 	reg := shell.New(fixedNow)
 	for i := range observed {
-		reg.Observe("/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 	}
 
 	snap := reg.Snapshot()
@@ -181,7 +186,7 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	if got := snap.Routes["overflow"].Count; got != observed-maxRoutes {
 		t.Fatalf("overflow count = %d, want %d", got, observed-maxRoutes)
 	}
-	reg.Observe("/r/0", time.Millisecond, 200)
+	record(reg, "/r/0", time.Millisecond, 200)
 	if got := reg.Snapshot().Routes["/r/0"].Count; got != 2 {
 		t.Fatalf("a route admitted before the cap counted %d, want 2: it keeps its own key", got)
 	}
@@ -195,8 +200,8 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	for g := range goroutines {
 		wg.Go(t.Context(), func() {
 			for i := range perG {
-				reg.Observe("/shared", time.Millisecond, statuses[i%len(statuses)])
-				reg.Observe("/g/"+strconv.Itoa(g), 2*time.Millisecond, 200)
+				record(reg, "/shared", time.Millisecond, statuses[i%len(statuses)])
+				record(reg, "/g/"+strconv.Itoa(g), 2*time.Millisecond, 200)
 			}
 		})
 	}
@@ -211,24 +216,24 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	}
 }
 
-func TestRegistry_ObserveOnAKnownRouteAllocatesNothing(t *testing.T) {
+func TestRegistry_RecordOnAKnownRouteAllocatesNothing(t *testing.T) {
 	reg := shell.New(fixedNow)
-	reg.Observe("/v1/tracks/{trackId}", time.Millisecond, 200)
+	record(reg, "/v1/tracks/{trackId}", time.Millisecond, 200)
 
 	allocs := testing.AllocsPerRun(1000, func() {
-		reg.Observe("/v1/tracks/{trackId}", 3*time.Millisecond, 200)
+		record(reg, "/v1/tracks/{trackId}", 3*time.Millisecond, 200)
 	})
 
 	if allocs != 0 {
-		t.Fatalf("Observe hot path = %v allocs/op, want 0", allocs)
+		t.Fatalf("Record hot path = %v allocs/op, want 0", allocs)
 	}
 }
 
-func BenchmarkRegistryObserve(b *testing.B) {
+func BenchmarkRegistryRecord(b *testing.B) {
 	reg := shell.New(fixedNow)
-	reg.Observe("/v1/tracks/{trackId}", time.Millisecond, 200)
+	record(reg, "/v1/tracks/{trackId}", time.Millisecond, 200)
 	b.ReportAllocs()
 	for b.Loop() {
-		reg.Observe("/v1/tracks/{trackId}", 3*time.Millisecond, 200)
+		record(reg, "/v1/tracks/{trackId}", 3*time.Millisecond, 200)
 	}
 }

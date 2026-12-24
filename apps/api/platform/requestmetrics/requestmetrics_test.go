@@ -3,13 +3,17 @@ package requestmetrics_test
 import (
 	"altune/api/platform/requestmetrics"
 	"altune/api/shared/clock"
+	"altune/api/shared/httpserver"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
 
 func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherRegistrySaw(t *testing.T) {
 	used := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
-	used.Observe("/v1/used/{id}", time.Millisecond, 200)
+	_, done := requestmetrics.Observer(used.Record)(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/used/1", http.NoBody))
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/used/{id}", Status: http.StatusOK, Duration: time.Millisecond})
 
 	routes := requestmetrics.New(requestmetrics.Deps{Now: clock.Now}).Snapshot().Routes
 

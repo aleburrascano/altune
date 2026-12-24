@@ -6,7 +6,6 @@ import (
 	"altune/api/shared/telemetry"
 	"sync"
 	"sync/atomic"
-	"time"
 )
 
 var bucketUpperBoundsMs = []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
@@ -75,10 +74,6 @@ func New(now clock.Func) *Registry {
 	reg.routes.Store(unmatchedRoute, newRouteHist())
 	reg.routes.Store(overflowRoute, newRouteHist())
 	return reg
-}
-
-func (reg *Registry) Observe(route string, d time.Duration, status int) {
-	reg.Record(core.Request{Route: route, Duration: d, Status: status})
 }
 
 func (reg *Registry) Record(req core.Request) {
