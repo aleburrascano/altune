@@ -3,7 +3,9 @@ package shell_test
 import (
 	"altune/api/platform/requestmetrics/internal/adapters/memory"
 	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/clock"
 	"errors"
 	"testing"
 	"time"
@@ -71,7 +73,20 @@ func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 }
 
 func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
-	if _, err := shell.NewFlusher(nil, memory.NewOutcomeStore(), fixedNow); !errors.Is(err, core.ErrFlusherConfig) {
-		t.Errorf("NewFlusher without a source = %v, want ErrFlusherConfig", err)
+	cases := map[string]struct {
+		source ports.OutcomeSource
+		store  ports.OutcomeStore
+		now    clock.Func
+	}{
+		"no source": {store: memory.NewOutcomeStore(), now: fixedNow},
+		"no store":  {source: shell.New(), now: fixedNow},
+		"no clock":  {source: shell.New(), store: memory.NewOutcomeStore()},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := shell.NewFlusher(c.source, c.store, c.now); !errors.Is(err, core.ErrFlusherConfig) {
+				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig", name, err)
+			}
+		})
 	}
 }
