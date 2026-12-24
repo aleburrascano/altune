@@ -24,6 +24,7 @@ func TestPostgresStoreFacts_KeepsTheStoreFactsContract(t *testing.T) {
 		emptyStoreTables(t, pool)
 		return persistence.NewPostgresStoreFacts(pool)
 	})
+	emptyStoreTables(t, pool)
 }
 
 const (
