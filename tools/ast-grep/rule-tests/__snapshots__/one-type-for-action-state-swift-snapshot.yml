@@ -204,6 +204,78 @@ snapshots:
       style: secondary
       start: 48
       end: 76
+  "final class Reporter {\n    public private(set) var state = ReportState.idle\n    public private(set) var failure: String?\n}\n":
+    labels:
+    - source: public private(set) var state = ReportState.idle
+      style: primary
+      start: 27
+      end: 75
+    - source: var
+      style: secondary
+      start: 47
+      end: 50
+    - source: state
+      style: secondary
+      start: 51
+      end: 56
+    - source: ReportState.idle
+      style: secondary
+      start: 59
+      end: 75
+    - source: var
+      style: secondary
+      start: 100
+      end: 103
+    - source: failure
+      style: secondary
+      start: 104
+      end: 111
+    - source: ": String?"
+      style: secondary
+      start: 111
+      end: 120
+    - source: failure
+      style: secondary
+      start: 104
+      end: 111
+    - source: "public private(set) var failure: String?"
+      style: secondary
+      start: 80
+      end: 120
+  "final class Saver {\n    public private(set) var isSaving = false\n    public private(set) var message: String?\n}\n":
+    labels:
+    - source: public private(set) var isSaving = false
+      style: primary
+      start: 24
+      end: 64
+    - source: var
+      style: secondary
+      start: 44
+      end: 47
+    - source: isSaving
+      style: secondary
+      start: 48
+      end: 56
+    - source: "false"
+      style: secondary
+      start: 59
+      end: 64
+    - source: var
+      style: secondary
+      start: 89
+      end: 92
+    - source: message
+      style: secondary
+      start: 93
+      end: 100
+    - source: ": String?"
+      style: secondary
+      start: 100
+      end: 109
+    - source: "public private(set) var message: String?"
+      style: secondary
+      start: 69
+      end: 109
   "struct Sheet {\n    @State private var isWorking: Bool\n    let title: String\n    @State private var saveError: RequestFailure?\n}\n":
     labels:
     - source: "@State private var isWorking: Bool"
