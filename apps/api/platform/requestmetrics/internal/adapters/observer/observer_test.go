@@ -4,9 +4,11 @@ import (
 	"altune/api/platform/requestmetrics/internal/adapters/observer"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
+	"errors"
 	"log/slog"
 	"math"
 	"net/http"
@@ -60,18 +62,27 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 
 	var found []logging.CapturedRecord
 	for _, r := range ring.Snapshot() {
-		if r.Message == "reqmetrics.record_panic" {
+		if r.Message == "requestmetrics.record_panic" {
 			found = append(found, r)
 		}
 	}
 	if len(found) != 1 {
-		t.Fatalf("captured %d reqmetrics.record_panic records, want exactly 1: a metrics panic must not be silent", len(found))
+		t.Fatalf("captured %d requestmetrics.record_panic records, want exactly 1: a metrics panic must not be silent", len(found))
 	}
 	if found[0].Level != slog.LevelError.String() || found[0].Attrs["corr_id"] != "corr-reqm-3" {
 		t.Errorf("record = level %s corr_id %q, want ERROR with the request's corr_id", found[0].Level, found[0].Attrs["corr_id"])
 	}
 	if !strings.Contains(found[0].Attrs["panic"], "histogram exploded") {
 		t.Errorf("panic = %q, want the recovered value", found[0].Attrs["panic"])
+	}
+}
+
+func TestNew_RefusesAnObserverWithNothingToRecordInto(t *testing.T) {
+	err := background.Try("new observer", func() { observer.New(nil) })
+
+	var panicked *background.PanicError
+	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: an observer needs a record func" {
+		t.Errorf("New(nil) gave %v, want a panic that names the missing record func", err)
 	}
 }
 
