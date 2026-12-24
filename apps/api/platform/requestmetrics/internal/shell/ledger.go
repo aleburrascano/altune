@@ -4,7 +4,6 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -61,19 +60,6 @@ type ledger struct {
 
 func newLedger() *ledger {
 	return &ledger{hours: map[time.Time]hourCells{}}
-}
-
-func bucketIndex(ms int64) int {
-	return sort.Search(len(bucketUpperBoundsMs), func(i int) bool { return ms <= bucketUpperBoundsMs[i] })
-}
-
-func bucketOfLabel(label string) int {
-	for i := range bucketUpperBoundsMs {
-		if bucketLabel(i) == label {
-			return i
-		}
-	}
-	return len(bucketUpperBoundsMs)
 }
 
 func (l *ledger) cellsOf(hour time.Time) hourCells {

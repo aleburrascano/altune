@@ -8,19 +8,10 @@ import (
 	"sync/atomic"
 )
 
-var bucketUpperBoundsMs = []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
-
 const (
 	unmatchedRoute = "unmatched"
 	overflowRoute  = "overflow"
 	maxRoutes      = 256
-)
-
-const (
-	class2xx = iota
-	class4xx
-	class5xx
-	numStatusClasses
 )
 
 type routeHist struct {
@@ -39,23 +30,21 @@ func (h *routeHist) observe(ms int64, status int) {
 	}
 }
 
-const (
-	statusClassDivisor = 100
-	statusClassOK      = 2
-	statusClassClient  = 4
-	statusClassServer  = 5
-)
-
-func statusClassIndex(status int) int {
-	switch status / statusClassDivisor {
-	case statusClassOK:
-		return class2xx
-	case statusClassClient:
-		return class4xx
-	case statusClassServer:
-		return class5xx
-	default:
-		return -1
+func readRoute(h *routeHist) RouteLatency {
+	latency := h.latency.Snapshot()
+	buckets := make([]BucketCount, len(latency.Buckets))
+	for i, count := range latency.Buckets {
+		buckets[i] = BucketCount{LeMs: bucketLabel(i), Count: count}
+	}
+	return RouteLatency{
+		Count:   latency.Count,
+		SumMs:   latency.Sum,
+		Buckets: buckets,
+		Status: StatusClasses{
+			Count2xx: atomic.LoadUint64(&h.statusClass[class2xx]),
+			Count4xx: atomic.LoadUint64(&h.statusClass[class4xx]),
+			Count5xx: atomic.LoadUint64(&h.statusClass[class5xx]),
+		},
 	}
 }
 
