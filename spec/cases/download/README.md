@@ -13,6 +13,8 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 - `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses;
 - `{ entryCount, entriesInclude, entriesAbsent }`: only for the bound on failed entries. `entriesInclude` maps a track to its phase.
 
+`attemptCases` holds what the attempt number adds: each `{ name, events, expect: { phase } }`. Apply `events` to an empty state; each may carry `attempt`, the number of the attempt that the server names. `phase` is the phase of `t1` after the last event, or `none` when it is not listed. The rule: news of an older attempt changes nothing, and news of an attempt that already ended changes nothing. News of a newer attempt shows an ended song running again. News without an attempt, from a server that sends none, follows `cases`. An accepted retry (`retried`) waits for the next number.
+
 The phase `retrying` is a failed entry whose retry waits for the server. `retrySent` starts it, `retried` (accepted) or `retryRefused` ends it, and a reply that finds any other phase is dropped. It counts as settled, not running, and a person sees it as failed.
 
 A `started` always brings a `failed` or `retrying` entry back to `finding`, also when its status is `ready` after a failed replace. Any other `started` for a `ready` track is dropped, and so is a `progressed` for a `failed` entry.
@@ -26,6 +28,14 @@ A `failed` entry has no timer. It leaves when its retry starts, when its track i
 ## `signals.json`
 
 `{ cases }`, each `{ name, frame, expect: { recognised, lifecycle, libraryChanged } }`: what one frame means. `lifecycle` is a lifecycle event or `null`.
+
+- `lostCases`: each `{ name, frame, expect: { isLost } }`. A start, an end or a deletion that names no song is lost news: the app asks the server again, as after a `resync`. A progress frame without a song is ignored, because the next one brings the step again.
+- `attemptCases`: each `{ name, attempt, expect }`: the attempt an app reads from a frame or a status, or `null`.
+- `statusCases`: each `{ name, answer, expect: { status } }`: what `GET /v1/tracks/{id}/status` means. A `ready` song whose replace still runs (`is_running`) is not finished.
+
+## Not on iOS yet
+
+The Swift tests read only `cases`. The lists `attemptCases`, `lostCases` and `statusCases` wait for the iOS part of #4544.
 
 ## `bar-display.json`
 

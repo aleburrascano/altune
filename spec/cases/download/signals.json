@@ -119,13 +119,13 @@
       }
     },
     {
-      "name": "an acquisition frame with no track id is ignored, quietly",
-      "frame": { "id": "4", "event": "track_acquisition_started", "data": { "title": "x" } },
+      "name": "a progress frame with no track id is ignored, quietly",
+      "frame": { "id": "4", "event": "track_acquisition_progress", "data": { "stage": "download" } },
       "expect": { "recognised": true, "lifecycle": null, "libraryChanged": false }
     },
     {
-      "name": "an acquisition frame with an empty track id is ignored, quietly",
-      "frame": { "id": "4", "event": "track_acquisition_completed", "data": { "track_id": "" } },
+      "name": "a progress frame with an empty track id is ignored, quietly",
+      "frame": { "id": "4", "event": "track_acquisition_progress", "data": { "track_id": "", "stage": "download" } },
       "expect": { "recognised": true, "lifecycle": null, "libraryChanged": false }
     },
     {
@@ -187,6 +187,92 @@
       "name": "an event type that is new and carries nothing is not recognised",
       "frame": { "id": "9", "event": "message", "data": {} },
       "expect": { "recognised": false, "lifecycle": null, "libraryChanged": false }
+    }
+  ],
+  "lostCases": [
+    {
+      "name": "a start with no track id",
+      "frame": { "id": "4", "event": "track_acquisition_started", "data": { "title": "x" } },
+      "expect": { "isLost": true }
+    },
+    {
+      "name": "a completion with no track id",
+      "frame": { "id": "4", "event": "track_acquisition_completed", "data": {} },
+      "expect": { "isLost": true }
+    },
+    {
+      "name": "a completion with an empty track id",
+      "frame": { "id": "4", "event": "track_acquisition_completed", "data": { "track_id": "" } },
+      "expect": { "isLost": true }
+    },
+    {
+      "name": "a failure with no track id",
+      "frame": { "id": "4", "event": "track_acquisition_failed", "data": { "reason": "no_match_found" } },
+      "expect": { "isLost": true }
+    },
+    {
+      "name": "a failed replace with no track id",
+      "frame": { "id": "4", "event": "track_replace_failed", "data": {} },
+      "expect": { "isLost": true }
+    },
+    {
+      "name": "a deletion with no track id",
+      "frame": { "id": "4", "event": "track_deleted", "data": {} },
+      "expect": { "isLost": true }
+    },
+    {
+      "name": "a progress frame with no track id, as the next one brings it again",
+      "frame": { "id": "4", "event": "track_acquisition_progress", "data": { "stage": "download" } },
+      "expect": { "isLost": false }
+    },
+    {
+      "name": "a completion with a track id",
+      "frame": { "id": "4", "event": "track_acquisition_completed", "data": { "track_id": "track-1" } },
+      "expect": { "isLost": false }
+    }
+  ],
+  "attemptCases": [
+    {
+      "name": "the number of the attempt",
+      "attempt": 3,
+      "expect": 3
+    },
+    {
+      "name": "no attempt when it is zero",
+      "attempt": 0,
+      "expect": null
+    },
+    {
+      "name": "no attempt when it is not a whole number",
+      "attempt": 1.5,
+      "expect": null
+    },
+    {
+      "name": "no attempt when it is not a number",
+      "attempt": "3",
+      "expect": null
+    }
+  ],
+  "statusCases": [
+    {
+      "name": "a ready song whose replace still runs is not finished",
+      "answer": { "acquisition_status": "ready", "attempt": 3, "is_running": true },
+      "expect": { "status": "pending" }
+    },
+    {
+      "name": "a ready song whose attempt ended is finished",
+      "answer": { "acquisition_status": "ready", "attempt": 3 },
+      "expect": { "status": "ready" }
+    },
+    {
+      "name": "a ready song is finished when the server says nothing about its attempt",
+      "answer": { "acquisition_status": "ready" },
+      "expect": { "status": "ready" }
+    },
+    {
+      "name": "a pending song still runs",
+      "answer": { "acquisition_status": "pending", "attempt": 3, "is_running": true },
+      "expect": { "status": "pending" }
     }
   ]
 }

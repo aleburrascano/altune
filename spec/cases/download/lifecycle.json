@@ -933,5 +933,186 @@
       "generate": { "type": "completed", "prefix": "t", "count": 300 },
       "expect": { "statusCount": 256, "statusesInclude": { "t299": "ready", "t44": "ready" }, "statusesAbsent": ["t0", "t43"] }
     }
+  ],
+  "attemptCases": [
+    {
+      "name": "a late failure of an older attempt leaves the newer run as it is",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "finding" }
+    },
+    {
+      "name": "a late failure of a replace that a newer attempt took over leaves the newer run as it is",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "replaceFailed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "finding" }
+    },
+    {
+      "name": "a late completion of an older attempt does not finish the newer run",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "completed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "finding" }
+    },
+    {
+      "name": "a late step of an older attempt does not move the newer run",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "progressed", "trackId": "t1", "phase": "finishing", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 }
+      ],
+      "expect": { "phase": "finding" }
+    },
+    {
+      "name": "a late start of the attempt that failed does not start the song again",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 },
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 }
+      ],
+      "expect": { "phase": "failed" }
+    },
+    {
+      "name": "a late step of the attempt that failed does not start the song again",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 },
+        { "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 }
+      ],
+      "expect": { "phase": "failed" }
+    },
+    {
+      "name": "a failure that is told twice does not fail the retry that waits",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 },
+        { "type": "retrySent", "trackId": "t1" },
+        { "type": "failed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "retrying" }
+    },
+    {
+      "name": "a late failure of the first attempt does not fail the accepted retry",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 },
+        { "type": "retrySent", "trackId": "t1" },
+        { "type": "retried", "trackId": "t1" },
+        { "type": "failed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "finding" }
+    },
+    {
+      "name": "the failure of the accepted retry itself is shown",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 },
+        { "type": "retrySent", "trackId": "t1" },
+        { "type": "retried", "trackId": "t1" },
+        { "type": "failed", "trackId": "t1", "attempt": 2 }
+      ],
+      "expect": { "phase": "failed" }
+    },
+    {
+      "name": "the completion of the accepted retry itself is shown",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 },
+        { "type": "retrySent", "trackId": "t1" },
+        { "type": "retried", "trackId": "t1" },
+        { "type": "completed", "trackId": "t1", "attempt": 2 }
+      ],
+      "expect": { "phase": "finishing" }
+    },
+    {
+      "name": "a step of a newer attempt shows a failed song running again",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 },
+        { "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 }
+      ],
+      "expect": { "phase": "downloading" }
+    },
+    {
+      "name": "a start of a newer attempt shows a finished song running again",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "completed", "trackId": "t1", "attempt": 1 },
+        { "type": "timer", "trackId": "t1", "timer": "dwell" },
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 }
+      ],
+      "expect": { "phase": "finding" }
+    },
+    {
+      "name": "a step of a newer attempt shows a song that left the list running again",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "completed", "trackId": "t1", "attempt": 1 },
+        { "type": "timer", "trackId": "t1", "timer": "dwell" },
+        { "type": "timer", "trackId": "t1", "timer": "hold" },
+        { "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 }
+      ],
+      "expect": { "phase": "downloading" }
+    },
+    {
+      "name": "a completion that is told twice does not bring a song that left the list back",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "completed", "trackId": "t1", "attempt": 1 },
+        { "type": "timer", "trackId": "t1", "timer": "dwell" },
+        { "type": "timer", "trackId": "t1", "timer": "hold" },
+        { "type": "completed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "none" }
+    },
+    {
+      "name": "the end of a newer attempt is shown when its start was lost",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "completed", "trackId": "t1", "attempt": 1 },
+        { "type": "timer", "trackId": "t1", "timer": "dwell" },
+        { "type": "replaceFailed", "trackId": "t1", "attempt": 2 }
+      ],
+      "expect": { "phase": "failed" }
+    },
+    {
+      "name": "a server that tries again keeps the step that is shown",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 }
+      ],
+      "expect": { "phase": "downloading" }
+    },
+    {
+      "name": "the attempt of a start that changes no step still counts",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 1 },
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "failed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "downloading" }
+    },
+    {
+      "name": "news without an attempt follows the rules for a server that sends none",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "failed", "trackId": "t1" }
+      ],
+      "expect": { "phase": "failed" }
+    },
+    {
+      "name": "an attempt is taken in when the song was shown without one",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } },
+        { "type": "failed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "failed" }
+    }
   ]
 }

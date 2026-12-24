@@ -1,8 +1,9 @@
 import { createHttpAcquisitionPort } from '@features/download';
 import { READY_REPORT } from '@features/download/__tests__/connectedDownloads';
+import { namedCases } from '@features/download/__tests__/sharedCases';
 import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
 import type { ApiFetch } from '@shared/apiClient';
-import { createApiClient } from '@shared/apiClient';
+import { createApiClient, fieldsOf } from '@shared/apiClient';
 import { ContractError, failureKindOf } from '@shared/failure';
 import { problemFactory, runningDownloadFactory, trackStatusFactory } from '@testing/factories';
 import { acceptedReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
@@ -123,6 +124,7 @@ describe('asking the server for the status of a song', () => {
 
     expect(await portOver(wire.fetch).status('track-1')).toEqual({
       status: 'failed',
+      attempt: null,
       reason: 'no_match_found',
       facts: null,
     });
@@ -158,6 +160,26 @@ describe('asking the server for the status of a song', () => {
     await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
 
     expect(await answer).toBe('timeout');
+  });
+});
+
+describe('what a status answer means: the shared cases', () => {
+  const shapes = [['name', 'answer', 'expect']];
+
+  it.each(namedCases('signals.json', { key: 'statusCases', shapes }))('%s', async (_name, test) => {
+    const body = { id: 'track-1', ...fieldsOf(test.answer, 'answer') };
+    const wire = scriptedFetch([jsonReply(OK, body)]);
+
+    const report = await portOver(wire.fetch).status('track-1');
+
+    expect(report).toMatchObject(fieldsOf(test.expect, 'expect'));
+  });
+
+  it.each(['ready', 'failed'])('names the attempt that ended as %s', async (status) => {
+    const body = { id: 'track-1', acquisition_status: status, attempt: 5 };
+    const wire = scriptedFetch([jsonReply(OK, body)]);
+
+    expect(await portOver(wire.fetch).status('track-1')).toMatchObject({ status, attempt: 5 });
   });
 });
 
