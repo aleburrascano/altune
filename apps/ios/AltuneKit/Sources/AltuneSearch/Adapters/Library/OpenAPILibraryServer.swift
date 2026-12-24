@@ -26,20 +26,6 @@ struct OpenAPILibraryServer: LibraryServer {
         return SavedTrack(id: TrackID(wire.id), status: WireMapping.status(wire.acquisitionStatus))
     }
 
-    func retryDownload(
-        trackID: TrackID, _ writing: Writing
-    ) async throws(RequestFailure) -> RetryOutcome {
-        let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID.value))
-        do throws(RequestFailure) {
-            _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
-            return .started
-        } catch .refused(.conflict) {
-            return .notFailed
-        } catch .refused(.notFound) {
-            return .gone
-        }
-    }
-
     private static func body(_ track: NewTrack) -> Wire.CreateTrackRequest {
         Wire.CreateTrackRequest(
             album: track.album,

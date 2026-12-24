@@ -13,7 +13,10 @@ public struct SearchRetries: DownloadsPort {
     public func retry(
         _ trackID: AltuneSearch.TrackID, _ writing: Writing
     ) async -> AltuneSearch.RetryAnswer {
-        .started
+        switch await downloads.retry(TrackID(trackID.value)) {
+        case .started: .started
+        case .refused(let refusal): .refused(why: refusal.text)
+        }
     }
 }
 
@@ -26,6 +29,9 @@ public struct LibraryRetries: LibraryDownloads {
 
     @MainActor
     public func retry(trackID: String) async -> AltuneLibrary.RetryAnswer {
-        .started
+        switch await downloads.retry(TrackID(trackID)) {
+        case .started: .started
+        case .refused(let refusal): .refused(why: refusal.text)
+        }
     }
 }

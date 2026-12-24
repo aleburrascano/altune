@@ -99,12 +99,6 @@ extension Strings.Library.Track.Retry {
     public static let action = "Retry download"
 }
 
-extension Strings.Library.Track.RetryNamed {
-    public static func failed(title: String, reason: String) -> String {
-        "Couldn't retry \(title). \(reason) Try again."
-    }
-}
-
 extension Strings.Library.Track.Working {
     public static func label(title: String) -> String {
         "Working on \(title)"

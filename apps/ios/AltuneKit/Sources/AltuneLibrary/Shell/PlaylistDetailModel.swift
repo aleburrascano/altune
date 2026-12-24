@@ -19,17 +19,17 @@ public final class PlaylistDetailModel {
     init(
         id: String,
         server: any PlaylistsServer,
-        library: any LibraryContentServer,
         playlists: PlaylistsModel,
         clock: any WallClock,
+        actions: TrackActions,
         playback: PlaybackActions
     ) {
         self.id = id
         self.server = server
         self.playlists = playlists
+        self.actions = actions
         self.playback = playback
         poll = AcquisitionPoll(clock: clock)
-        actions = TrackActions(library: library)
         actions.onRetried = { [weak self] _ in await self?.refresh() }
     }
 

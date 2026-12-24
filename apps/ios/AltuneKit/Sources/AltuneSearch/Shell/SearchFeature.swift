@@ -53,7 +53,9 @@ public struct SearchFeature: Sendable {
     }
 
     private var rowParts: RowParts {
-        RowParts(marks: marks, library: servers.collection.library, playback: device.playback)
+        RowParts(
+            marks: marks, library: servers.collection.library, downloads: device.downloads,
+            playback: device.playback)
     }
 
     @MainActor

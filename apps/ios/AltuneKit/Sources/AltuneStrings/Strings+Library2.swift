@@ -246,7 +246,6 @@ extension Strings.Library.Track {
     public enum RemoveDialog {}
     public enum RemoveNamed {}
     public enum Retry {}
-    public enum RetryNamed {}
     public enum Working {}
 }
 

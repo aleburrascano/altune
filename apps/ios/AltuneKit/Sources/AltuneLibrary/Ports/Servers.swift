@@ -10,7 +10,6 @@ public protocol LibraryContentServer: Sendable {
     func featuring(_ artist: FeaturedArtist) async throws(RequestFailure) -> FeaturingList
     func facts(trackID: String) async throws(RequestFailure) -> TrackFacts?
     func deleteTrack(id: String) async throws(RequestFailure)
-    func retryDownload(trackID: String) async throws(RequestFailure)
     func reacquire(trackID: String) async throws(RequestFailure)
     func setTrackNumber(id: String, to number: Int) async throws(RequestFailure)
 }

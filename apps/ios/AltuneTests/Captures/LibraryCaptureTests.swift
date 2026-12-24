@@ -56,6 +56,23 @@ final class LibraryCaptureTests: CaptureTestCase {
         }
     }
 
+    func testCapturesARefusedRetryInTheTracksList() async throws {
+        try await capture("library-retry-refused") { _ in
+            let services = CaptureFixtures.services()
+            services.downloads.connect()
+            let model = await loaded(services, chip: .tracks)
+            let tracks = try readyTrack(in: model)
+            let failed = try XCTUnwrap(
+                tracks.list.items.first { $0.title == LibraryScreenFixtures.failedTitle })
+
+            await tracks.actions.retry(failed)
+
+            let refusal = try XCTUnwrap(tracks.actions.failure, "the refused retry says nothing")
+            XCTAssertTrue(refusal.hasPrefix("\(failed.title): "), refusal)
+            return Shot(tab(services, model: model), settling: .moving)
+        }
+    }
+
     func testCapturesTheSelectionBarAndItsDeleteConfirmation() async throws {
         try await capture("library-selection") { _ in
             let services = CaptureFixtures.services()

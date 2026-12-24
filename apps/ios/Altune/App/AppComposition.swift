@@ -138,13 +138,9 @@ enum AppComposition {
             hooks: downloadHooks(invalidator, offline?.session, telemetry.acquisitions))
         return AppServices(
             authModel: authModel,
-            search: SearchFeature(
-                servers: LiveSearch.servers(
-                    serverURL: baseURL, transport: transport, tokens: service),
-                device: SearchDevice(
-                    playback: SearchPlayback(player: player),
-                    downloads: SearchRetries(downloads: downloads), clock: clock),
-                reporting: SearchReporting(signals: telemetry.searchEvents.signals)),
+            search: makeSearch(
+                LiveSearch.servers(serverURL: baseURL, transport: transport, tokens: service),
+                player: player, downloads: downloads, clock: clock, telemetry: telemetry),
             downloads: downloads,
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
@@ -164,6 +160,22 @@ enum AppComposition {
             navTaps: navTaps,
             lifecycle: telemetry.makeLifecycle(navTaps: navTaps)
         )
+    }
+
+    @MainActor
+    private static func makeSearch(
+        _ servers: SearchServers,
+        player: PlayerController,
+        downloads: DownloadsService,
+        clock: SystemWallClock,
+        telemetry: AppTelemetry
+    ) -> SearchFeature {
+        SearchFeature(
+            servers: servers,
+            device: SearchDevice(
+                playback: SearchPlayback(player: player),
+                downloads: SearchRetries(downloads: downloads), clock: clock),
+            reporting: SearchReporting(signals: telemetry.searchEvents.signals))
     }
 
     @MainActor

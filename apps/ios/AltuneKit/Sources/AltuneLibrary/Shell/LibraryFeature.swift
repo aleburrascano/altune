@@ -53,7 +53,7 @@ public struct LibraryFeature: Sendable {
 
     @MainActor
     public func makeTrackActions() -> TrackActions {
-        TrackActions(library: servers.library)
+        TrackActions(library: servers.library, downloads: downloads)
     }
 
     @MainActor
@@ -76,9 +76,9 @@ public struct LibraryFeature: Sendable {
         PlaylistDetailModel(
             id: id,
             server: servers.playlists,
-            library: servers.library,
             playlists: playlists,
             clock: clock,
+            actions: makeTrackActions(),
             playback: makePlaybackActions()
         )
     }
@@ -92,7 +92,7 @@ public struct LibraryFeature: Sendable {
     public func makeFeaturing(_ artist: FeaturedArtist) -> FeaturingModel {
         FeaturingModel(
             artist: artist, library: servers.library, clock: clock,
-            playback: makePlaybackActions())
+            actions: makeTrackActions(), playback: makePlaybackActions())
     }
 
     @MainActor
