@@ -41,6 +41,37 @@ func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) 
 	}
 }
 
+func recordedIn(reg *shell.Registry, milliseconds ...int64) {
+	for _, ms := range milliseconds {
+		reg.Record(core.Request{Method: "GET", Route: "/r", Duration: time.Duration(ms) * time.Millisecond, Status: 200})
+	}
+}
+
+func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T) {
+	reg := shell.New(fixedNow)
+	recordedIn(reg, 0, 1, 2, 5, 6, 5000, 5001)
+
+	got := deltaOf(t, reg.Drain(), "GET /r")
+
+	if want := map[string]uint64{"1": 2, "5": 2, "10": 1, "5000": 1, "+Inf": 1}; got.SumMs != 10015 || !maps.Equal(got.Buckets, want) {
+		t.Errorf("sum_ms and buckets of 0, 1, 2, 5, 6, 5000 and 5001 ms = %d and %v, want 10015 and %v: a request on a bound counts in that bound", got.SumMs, got.Buckets, want)
+	}
+}
+
+func TestLedger_RestoreKeepsTheLatencySumAndTheBuckets(t *testing.T) {
+	reg := shell.New(fixedNow)
+	recordedIn(reg, 3, 700)
+	failed := reg.Drain()
+	recordedIn(reg, 4)
+
+	reg.Restore(failed)
+
+	got := deltaOf(t, reg.Drain(), "GET /r")
+	if want := map[string]uint64{"5": 2, "1000": 1}; got.SumMs != 707 || !maps.Equal(got.Buckets, want) {
+		t.Errorf("sum_ms and buckets after a restore = %d and %v, want 707 and %v: the restored ones and the new one", got.SumMs, got.Buckets, want)
+	}
+}
+
 func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	reg := shell.New(fixedNow)
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
