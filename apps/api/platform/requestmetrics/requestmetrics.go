@@ -10,6 +10,7 @@ import (
 
 type (
 	Registry      = shell.Registry
+	Flusher       = shell.Flusher
 	Snapshot      = shell.Snapshot
 	OutcomeQuery  = core.OutcomeQuery
 	OutcomeCounts = core.OutcomeCounts

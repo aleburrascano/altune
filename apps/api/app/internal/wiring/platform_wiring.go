@@ -47,6 +47,7 @@ type observeWiring struct {
 	sloEval       *monitoring.SLOEvaluator
 	refusals      *monitoring.RefusalCounter
 	refusalStore  monitoring.RefusalStore
+	outcomeFlush  *requestmetrics.Flusher
 }
 
 func (a *observeWiring) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {
@@ -84,6 +85,7 @@ func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("route outcome flush: %w", err)
 	}
+	a.outcomeFlush = flusher
 	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, flusher.Flush))
 	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(outcomes), clock.Now)
 	if err != nil {
