@@ -498,6 +498,14 @@ export const albumTrackFactory = Factory.define<Schemas['AlbumTrackDTO']>(() => 
   title: 'Opening',
 }));
 
+export const problemFactory = Factory.define<Schemas['Problem']>(() => ({
+  code: 'discovery.content_unserved',
+  detail: 'YouTube Music has no album page for the id',
+  status: 404,
+  title: 'Not Found',
+  type: 'about:blank',
+}));
+
 export const albumPageResponseFactory = Factory.define<Schemas['AlbumPageResponse']>(() => ({
   album: albumFactory.build(),
   tracks: [],
