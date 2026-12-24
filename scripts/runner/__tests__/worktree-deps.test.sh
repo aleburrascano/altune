@@ -34,15 +34,11 @@ cat >"$stubbin/corepack" <<'EOF'
 echo "$*" >>"$STUB_PNPM_LOG"
 exit "${STUB_PNPM_EXIT:-0}"
 EOF
-cat >"$stubbin/rm" <<'STUB'
+cat >"$stubbin/cp" <<'STUB'
 #!/usr/bin/env bash
-/bin/rm "$@"; rc=$?
-if [ -n "${STUB_RACE_LINK:-}" ]; then
-  for a in "$@"; do
-    case $a in */node_modules) [ -e "$a" ] || ln -s "$STUB_RACE_LINK" "$a" ;; esac
-  done
-fi
-exit $rc
+[ -z "${STUB_CP_FAIL:-}" ] || exit 1
+/bin/cp "$@" || exit
+[ -z "${STUB_RACE_LINK:-}" ] || [ -e apps/web/node_modules ] || ln -s "$STUB_RACE_LINK" apps/web/node_modules
 STUB
 chmod +x "$stubbin"/*
 sysbin="$scratch/sysbin"; mkdir -p "$sysbin"
@@ -73,6 +69,12 @@ check() {
   }
 }
 
+borrowed() {
+  if [ -L "$wt/node_modules" ] || [ ! -f "$wt/node_modules/.complete" ]; then
+    echo "FAIL $1 should be a folder of the worktree's own, not a link to the main checkout"; fail=1
+  fi
+}
+
 rm -rf "$wt/node_modules"
 mkdir -p "$wt/node_modules" && : >"$wt/node_modules/.complete"
 export STUB_NPM_CI_EXIT=1
@@ -84,13 +86,78 @@ unset STUB_NPM_CI_EXIT
 rm -rf "$wt/node_modules" "$main/node_modules"
 mkdir -p "$main/node_modules" && : >"$main/node_modules/.complete"
 run .
-check 0 "a complete main-checkout node_modules is symlinked"
-[ -L "$wt/node_modules" ] || { echo "FAIL borrowing should symlink node_modules"; fail=1; }
-[ "$(readlink -f "$wt/node_modules")" = "$(readlink -f "$main/node_modules")" ] \
-  || { echo "FAIL symlink should point at the main checkout's node_modules"; fail=1; }
-grep -qx node_modules "$main/.git/info/exclude" 2>/dev/null \
-  || { echo "FAIL node_modules should be added to git info/exclude"; fail=1; }
+check 0 "a complete main-checkout node_modules is borrowed"
+borrowed "a borrowed node_modules"
 rm -rf "$main/node_modules"
+
+complete_main() {
+  rm -rf "$wt/node_modules" "$main/node_modules"
+  mkdir -p "$main/node_modules/.bin" "$main/node_modules/.vite" "$main/node_modules/react"
+  : >"$main/node_modules/.complete"
+  echo shared >"$main/node_modules/react/index.js"
+  echo shared >"$main/node_modules/.package-lock.json"
+  echo shared >"$main/node_modules/.vite/results.json"
+  ln -s ../react/index.js "$main/node_modules/.bin/react"
+}
+
+complete_main
+before=$(cd "$main/node_modules" && find . -type f -exec grep -H '' {} + | sort; find "$main/node_modules" -printf '%y %P %l\n' | sort)
+run .
+check 0 "borrows a complete main-checkout node_modules"
+mkdir -p "$wt/node_modules/.vite"
+echo installer >"$wt/node_modules/.package-lock.json"
+echo runner >"$wt/node_modules/.vite/results.json"
+mv "$wt/node_modules/react" "$wt/node_modules/.ignored_react"
+mkdir "$wt/node_modules/react" && echo installer >"$wt/node_modules/react/index.js"
+/bin/rm "$wt/node_modules/.bin/react"
+: >"$wt/node_modules/.modules.yaml"
+after=$(cd "$main/node_modules" && find . -type f -exec grep -H '' {} + | sort; find "$main/node_modules" -printf '%y %P %l\n' | sort)
+[ "$before" = "$after" ] || { echo "FAIL an install in a worktree must not change the main checkout's node_modules"; diff <(echo "$before") <(echo "$after") | sed 's/^/    /'; fail=1; }
+
+run .
+check 0 "runs again after pnpm wrote into the worktree's node_modules"
+[ "$(cat "$wt/node_modules/react/index.js")" = shared ] || { echo "FAIL a node_modules that pnpm wrote is not complete, and should be borrowed again"; fail=1; }
+
+rm -rf "$wt/node_modules"
+ln -s "$main/node_modules" "$wt/node_modules"
+run .
+check 0 "runs in a worktree that an older script linked to the main checkout"
+borrowed "a link an older script made"
+
+complete_main
+mv "$main/node_modules" "$scratch/cached" && ln -s "$scratch/cached" "$main/node_modules"
+run .
+check 0 "borrows when the main checkout's node_modules is itself a link"
+borrowed "a copy of a linked main folder"
+rm -rf "$scratch/cached"
+
+export STUB_NPM_CI_EXIT=0
+refuses_main() {
+  run .
+  check 0 "$1"
+  if [ -L "$wt/node_modules" ] || [ -e "$wt/node_modules/react" ] || [ ! -f "$wt/node_modules/.complete" ]; then
+    echo "FAIL $1: should run npm ci, not borrow"; fail=1
+  fi
+}
+complete_main
+ln -s "$scratch/removed-worktree/node_modules/vitest" "$main/node_modules/vitest"
+refuses_main "the main checkout's node_modules has a broken link"
+complete_main
+mkdir -p "$wt/other/vitest"
+ln -s "$wt/other/vitest" "$main/node_modules/vitest"
+refuses_main "the main checkout's node_modules has a link into a worktree"
+rm -rf "$wt/other"
+complete_main
+STUB_CP_FAIL=1 refuses_main "the worktree is on another disk, where hard links fail"
+[ -z "$(find "$wt" -maxdepth 1 -name '.deps.*')" ] || { echo "FAIL a failed borrow should leave no staging folder"; fail=1; }
+complete_main
+: >"$main/node_modules/.modules.yaml"
+refuses_main "pnpm wrote the main checkout's node_modules"
+rm -rf "$wt/node_modules" "$main/node_modules"
+mkdir -p "$wt/node_modules/react" && : >"$wt/node_modules/.complete"
+ln -s "$scratch/removed-worktree/node_modules/vitest" "$wt/node_modules/vitest"
+refuses_main "the worktree's own node_modules has a broken link"
+unset STUB_NPM_CI_EXIT
 
 rm -rf "$wt/node_modules" "$main/node_modules"
 mkdir -p "$main/node_modules"
@@ -217,17 +284,18 @@ rm -rf "$wt/node_modules"
 mkdir -p "$wt/node_modules" && : >"$wt/node_modules/.complete"
 OUT=$(cd "$wt/sub/dir" && bash "$wd" 2>"$wt/err.log"); CODE=$?
 check 0 "runs from a subdirectory of the worktree"
-[ -L "$wt/apps/dashboard/node_modules" ] || { echo "FAIL the default set should link apps/dashboard too"; fail=1; }
-[ -L "$wt/apps/web/node_modules" ] || { echo "FAIL the default set should link apps/web too"; fail=1; }
+[ -f "$wt/apps/dashboard/node_modules/.complete" ] || { echo "FAIL the default set should borrow apps/dashboard too"; fail=1; }
+[ -f "$wt/apps/web/node_modules/.complete" ] || { echo "FAIL the default set should borrow apps/web too"; fail=1; }
 [ -e "$wt/sub/dir/node_modules" ] && { echo "FAIL nothing should be linked into the current directory"; fail=1; }
 
 rm -rf "$wt/apps/web/node_modules"
 STUB_RACE_LINK="$main/apps/web/node_modules" run apps/web
-check 0 "a borrowed link made by a concurrent run between rm and ln is replaced"
+check 0 "a link made by a concurrent run of an older script is replaced"
 { [ -e "$main/apps/web/node_modules/node_modules" ] || [ -L "$main/apps/web/node_modules/node_modules" ]; } \
   && { echo "FAIL linking over an existing link must not create node_modules/node_modules in the main checkout"; fail=1; }
-[ "$(readlink "$wt/apps/web/node_modules")" = "$main/apps/web/node_modules" ] \
-  || { echo "FAIL apps/web node_modules should still point at the main checkout"; fail=1; }
+{ [ ! -L "$wt/apps/web/node_modules" ] && [ -f "$wt/apps/web/node_modules/.complete" ]; } \
+  || { echo "FAIL apps/web node_modules should be the worktree's own folder"; fail=1; }
+[ -d "$main/apps/web/node_modules" ] || { echo "FAIL replacing a link must leave the main checkout's node_modules"; fail=1; }
 /bin/rm -rf "$main/apps/web/node_modules/node_modules"
 
 OUT=$(cd "$main" && bash "$wd" apps/web 2>"$wt/err.log"); CODE=$?
