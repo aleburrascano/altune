@@ -5,6 +5,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -58,6 +59,38 @@ func TestPostgresOutcomeStore_AnUnreachableStoreIsUnavailableAndKeepsTheDriverEr
 		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
 			t.Errorf("%s on an unreachable store = %v, want ErrOutcomeStoreUnavailable and no pgconn error in the chain", call, err)
 		}
+	}
+}
+
+const (
+	shortCallTimeout = 200 * time.Millisecond
+	callerPatience   = 5 * time.Second
+)
+
+func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t *testing.T) {
+	_, pool := storeOnTheTestDatabase(t)
+	store := persistence.NewPostgresOutcomeStore(pool, persistence.WithCallTimeout(shortCallTimeout))
+	route := testRoutePrefix + "-locked"
+	if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Route: route, Count2xx: 1}}); err != nil {
+		t.Fatalf("seed the row: %v", err)
+	}
+	holder := dbtest.TxOn(t.Context(), t, pool)
+	if _, err := holder.Exec(t.Context(), `LOCK TABLE route_outcomes IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatalf("lock route_outcomes: %v", err)
+	}
+	caller, cancel := context.WithTimeout(t.Context(), callerPatience)
+	defer cancel()
+
+	addErr := store.Add(caller, []core.OutcomeDelta{{Hour: testHour, Route: route, Count2xx: 1}})
+	_, countsErr := store.Counts(caller, core.OutcomeQuery{Route: route, NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)})
+
+	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
+		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
+			t.Errorf("%s on a locked table = %v, want ErrOutcomeStoreUnavailable once its %s limit passed, before the caller's %s", call, err, shortCallTimeout, callerPatience)
+		}
+	}
+	if caller.Err() != nil {
+		t.Errorf("the caller's %s passed before the store gave up, want the store's own %s limit to end each call", callerPatience, shortCallTimeout)
 	}
 }
 
