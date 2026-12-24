@@ -230,6 +230,80 @@ func TestPostgresOutcomeStore_ARefusedRowInALaterStatementLeavesNothingOfTheAdd(
 	}
 }
 
+const (
+	sqlStateNotNullViolation = "23502"
+	sqlStateUniqueViolation  = "23505"
+	sqlStateCheckViolation   = "23514"
+)
+
+const insertWholeRouteOutcomeSQL = `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, count_5xx, sum_ms, latency_buckets, reject_reasons)
+	VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)`
+
+type storedRow struct {
+	route                   any
+	hour                    any
+	count2xx, count4xx      any
+	count5xx, sumMs         any
+	latencyBuckets, reasons any
+}
+
+func validRow() storedRow {
+	return storedRow{
+		route: testRoutePrefix + "-constraint", hour: testHour, count2xx: 1, count4xx: 1, count5xx: 1, sumMs: 1,
+		latencyBuckets: `{"5": 3}`, reasons: `{"expired": 1}`,
+	}
+}
+
+func TestRouteOutcomes_TheTableRefusesEveryRowThatBreaksItsRules(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	cases := map[string]struct {
+		change func(*storedRow)
+		state  string
+	}{
+		"an empty route":                     {change: func(r *storedRow) { r.route = "" }, state: sqlStateCheckViolation},
+		"a route of 201 characters":          {change: func(r *storedRow) { r.route = strings.Repeat("r", 201) }, state: sqlStateCheckViolation},
+		"an hour not on the hour":            {change: func(r *storedRow) { r.hour = testHour.Add(30 * time.Minute) }, state: sqlStateCheckViolation},
+		"a negative 2xx count":               {change: func(r *storedRow) { r.count2xx = -1 }, state: sqlStateCheckViolation},
+		"a negative 4xx count":               {change: func(r *storedRow) { r.count4xx = -1 }, state: sqlStateCheckViolation},
+		"a negative 5xx count":               {change: func(r *storedRow) { r.count5xx = -1 }, state: sqlStateCheckViolation},
+		"a negative sum of milliseconds":     {change: func(r *storedRow) { r.sumMs = -1 }, state: sqlStateCheckViolation},
+		"latency buckets that are not a map": {change: func(r *storedRow) { r.latencyBuckets = `[3]` }, state: sqlStateCheckViolation},
+		"reject reasons that are not a map":  {change: func(r *storedRow) { r.reasons = `"expired"` }, state: sqlStateCheckViolation},
+		"no route":                           {change: func(r *storedRow) { r.route = nil }, state: sqlStateNotNullViolation},
+		"no hour":                            {change: func(r *storedRow) { r.hour = nil }, state: sqlStateNotNullViolation},
+		"no 2xx count":                       {change: func(r *storedRow) { r.count2xx = nil }, state: sqlStateNotNullViolation},
+		"no 4xx count":                       {change: func(r *storedRow) { r.count4xx = nil }, state: sqlStateNotNullViolation},
+		"no 5xx count":                       {change: func(r *storedRow) { r.count5xx = nil }, state: sqlStateNotNullViolation},
+		"no sum of milliseconds":             {change: func(r *storedRow) { r.sumMs = nil }, state: sqlStateNotNullViolation},
+		"no latency buckets":                 {change: func(r *storedRow) { r.latencyBuckets = nil }, state: sqlStateNotNullViolation},
+		"no reject reasons":                  {change: func(r *storedRow) { r.reasons = nil }, state: sqlStateNotNullViolation},
+		"the same route and hour twice":      {change: func(*storedRow) {}, state: sqlStateUniqueViolation},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			tx := dbtest.TxOn(t.Context(), t, pool)
+			kept := validRow()
+			if _, err := tx.Exec(t.Context(), insertWholeRouteOutcomeSQL, kept.route, kept.hour, kept.count2xx, kept.count4xx, kept.count5xx, kept.sumMs, kept.latencyBuckets, kept.reasons); err != nil {
+				t.Fatalf("insert a row that breaks no rule: %v", err)
+			}
+			row := validRow()
+			row.hour = testHour.Add(time.Hour)
+			if c.state == sqlStateUniqueViolation {
+				row.hour = testHour
+			}
+			c.change(&row)
+
+			_, err := tx.Exec(t.Context(), insertWholeRouteOutcomeSQL, row.route, row.hour, row.count2xx, row.count4xx, row.count5xx, row.sumMs, row.latencyBuckets, row.reasons)
+
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != c.state {
+				t.Errorf("insert of a row with %s = %v, want the table to refuse it with SQLSTATE %s", name, err, c.state)
+			}
+		})
+	}
+}
+
 func TestPostgresOutcomeStore_ARefusedRowIsRefusedWithItsRouteAndHourAndKeepsTheDriverErrorInside(t *testing.T) {
 	store, _ := storeOnTheTestDatabase(t)
 	tooLong := testRoutePrefix + "-" + strings.Repeat("r", 200)
