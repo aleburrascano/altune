@@ -126,14 +126,24 @@ struct ShownDownloadTests {
         #expect(live.announcements(since: cutOff).isEmpty)
     }
 
-    @Test("a completed song that still shows Finishing up counts as running")
-    func runningCount() {
-        let rows: [Row.Progress] = [
-            .running(.downloading, hasAudio: false), .completed, .done,
-            .failed(.replace, refusal: nil), .retrying(.replace),
-        ]
+    @Test(
+        "the header counts the songs in progress, Finishing up included, with a plus for more",
+        arguments: [
+            (
+                [
+                    Row.Progress.running(.downloading, hasAudio: false), .completed, .done,
+                    .failed(.replace, refusal: nil), .retrying(.replace),
+                ], false, "2 in progress"
+            ),
+            ([.running(.finding, hasAudio: false), .completed], true, "2+ in progress"),
+            ([.running(.finding, hasAudio: false)], true, "1+ in progress"),
+            ([.failed(.replace, refusal: nil)], true, "None in progress"),
+            ([], false, "None in progress"),
+        ])
+    func header(rows: [Row.Progress], isPart: Bool, words: String) {
+        let state = DownloadsState(items: rows.map(shown), isCutOff: false, isPart: isPart)
 
-        #expect(DownloadsState(items: rows.map(shown), isCutOff: false).runningCount == 2)
+        #expect(state.runningText == words)
     }
 
     @Test("every shared case offers Clear failed the same")
