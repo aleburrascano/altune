@@ -85,9 +85,10 @@ final class StatusChecks {
         open -= 1
         switch (question, report) {
         case (.ended(let track), _): track.onReport(report)
-        case (.owed(let trackID), .unknown): owed.unsettled(trackID)
+        case (.owed(let trackID), .unknown), (.owed(let trackID), .replacing):
+            owed.unsettled(trackID)
         case (.owed(let trackID), .ended), (.owed(let trackID), .pending),
-            (.owed(let trackID), .replacing), (.owed(let trackID), .missing):
+            (.owed(let trackID), .missing):
             if owed.answered(trackID) { onAnswer(report, trackID) }
         }
         goOn()

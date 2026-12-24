@@ -26,10 +26,14 @@ package struct OpenAPIAcquisition: AcquisitionPort {
         do {
             let wire = try await client.getV1TracksTrackIdStatus(input).ok.body.json
             let stages = wire.serverFacts.map(Self.stages) ?? AcquisitionStages()
+            let attempt = Attempt(wire.attempt)
             switch wire.acquisitionStatus {
             case .pending: return .pending
-            case .ready: return .ended(.ready(stages))
-            case .failed: return .ended(.failed(ErrorReason(sent: wire.failureReason), stages))
+            case .ready where wire.isRunning == true: return .replacing
+            case .ready: return .ended(.ready(stages), attempt: attempt)
+            case .failed:
+                let reason = ErrorReason(sent: wire.failureReason)
+                return .ended(.failed(reason, stages), attempt: attempt)
             }
         } catch {
             if RequestFailure(from: error).isGone { return .missing }

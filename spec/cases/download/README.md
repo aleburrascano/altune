@@ -47,10 +47,6 @@ A `failed` entry has no timer. It leaves when its retry starts, when its track i
 - `attemptCases`: each `{ name, attempt, expect }`: the attempt an app reads from a frame or a status, or `null`.
 - `statusCases`: each `{ name, answer, expect: { status } }`: what `GET /v1/tracks/{id}/status` means. A `ready` song whose replace still runs (`is_running`) is `replacing`: not finished, and the app asks again. The server can still say so for a moment after the replace ended, so this answer never settles the question.
 
-## Not on iOS yet
-
-The lists `attemptCases`, `lostCases` and `statusCases` wait for the iOS part of #4544.
-
 ## `bar-display.json`
 
 `{ cases }`, each `{ name, entries, expect }`. `entries` is the live entries in order, each `{ trackId, phase, title }` (no artist). `expect` is `{ phase, activeIndex, heading, label }`: the aggregate phase of the bar, the filled segment (3 when everything settled), the heading and the phase label. `partCases` has the same shape, for a list that shows only some of the running songs.

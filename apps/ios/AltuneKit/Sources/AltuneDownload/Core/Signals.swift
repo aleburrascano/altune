@@ -21,9 +21,11 @@ extension Signal {
         "playlist_reordered",
     ]
 
+    private static let progress = "track_acquisition_progress"
+
     private static let newsReaders: [String: @Sendable (ServerFrame) -> TrackNews?] = [
         "track_acquisition_started": { .started($0.names) },
-        "track_acquisition_progress": { frame in
+        progress: { frame in
             InFlightPhase(stage: frame.text("stage")).map { .progressed($0, frame.names) }
         },
         "track_acquisition_completed": { _ in .completed },
@@ -38,8 +40,11 @@ extension Signal {
         } else if Self.libraryEvents.contains(frame.event) {
             self = .library
         } else if let readNews = Self.newsReaders[frame.event] {
-            let trackID = frame.text("track_id").map(TrackID.init)
-            self = trackID.flatMap { id in readNews(frame).map { .news(id, $0) } } ?? .ignored
+            guard let trackID = frame.text("track_id").map(TrackID.init) else {
+                self = frame.event == Self.progress ? .ignored : .eventsLost
+                return
+            }
+            self = readNews(frame).map { .news(trackID, $0, attempt: frame.attempt) } ?? .ignored
         } else {
             self = .unknown
         }
@@ -49,6 +54,11 @@ extension Signal {
 extension ServerFrame {
     fileprivate var names: TrackNames {
         TrackNames(title: text("title"), artist: text("artist"))
+    }
+
+    fileprivate var attempt: Attempt? {
+        guard case .number(let number) = data["attempt"] else { return nil }
+        return Attempt(Int(exactly: number))
     }
 
     fileprivate func text(_ field: String) -> String? {

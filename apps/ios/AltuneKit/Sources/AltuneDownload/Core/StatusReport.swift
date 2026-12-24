@@ -50,6 +50,13 @@ package enum StatusReport: Equatable, Sendable {
         }
     }
 
+    var attempt: Attempt? {
+        switch self {
+        case .ended(_, let attempt): attempt
+        case .pending, .replacing, .missing, .unknown: nil
+        }
+    }
+
     package func end(announced: EndReport) -> EndReport? {
         switch self {
         case .ended(let end, _): end
