@@ -24,7 +24,7 @@ func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *
 
 func countsOf(t *testing.T, store *memory.OutcomeStore, route string) core.OutcomeCounts {
 	t.Helper()
-	got, err := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Add(time.Hour)})
+	got, err := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)})
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
