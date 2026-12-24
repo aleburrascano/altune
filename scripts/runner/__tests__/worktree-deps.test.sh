@@ -151,7 +151,7 @@ refuses_main() {
   fi
 }
 complete_main
-ln -s "$scratch/removed-worktree/node_modules/vitest" "$main/node_modules/vitest"
+ln -s ../gone/cli.js "$main/node_modules/.bin/gone"
 refuses_main "the main checkout's node_modules has a broken link"
 complete_main
 mkdir -p "$wt/other/vitest"
@@ -175,8 +175,8 @@ complete_main
 : >"$main/node_modules/.modules.yaml"
 refuses_main "pnpm wrote the main checkout's node_modules"
 rm -rf "$wt/node_modules" "$main/node_modules"
-mkdir -p "$wt/node_modules/react" && : >"$wt/node_modules/.complete"
-ln -s "$scratch/removed-worktree/node_modules/vitest" "$wt/node_modules/vitest"
+mkdir -p "$wt/node_modules/react" "$wt/node_modules/.bin" && : >"$wt/node_modules/.complete"
+ln -s ../gone/cli.js "$wt/node_modules/.bin/gone"
 refuses_main "the worktree's own node_modules has a broken link"
 unset STUB_NPM_CI_EXIT
 
