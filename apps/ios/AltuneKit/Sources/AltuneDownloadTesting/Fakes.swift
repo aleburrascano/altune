@@ -1,11 +1,12 @@
 import AltuneDownload
+import AltuneShared
 
-public struct FrozenScheduler: Scheduler {
+public struct FrozenTimers: Timers {
     public init() {}
 
     @MainActor
     public func after(
-        milliseconds: Double,
+        milliseconds: Int,
         _ run: @escaping @MainActor () -> Void
     ) -> @MainActor () -> Void {
         Self.cancelNothing

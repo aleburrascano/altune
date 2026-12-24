@@ -128,7 +128,7 @@ let package = Package(
         ),
         .target(
             name: "AltuneDownloadTesting",
-            dependencies: ["AltuneDownload"]
+            dependencies: ["AltuneDownload", "AltuneShared"]
         ),
         .target(
             name: "AltunePlayback",

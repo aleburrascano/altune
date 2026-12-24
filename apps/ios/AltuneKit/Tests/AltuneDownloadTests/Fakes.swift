@@ -1,26 +1,27 @@
 import AltuneDownload
+import AltuneShared
 import Foundation
 import Testing
 
 @MainActor
-final class ManualScheduler: Scheduler {
+final class ManualScheduler: Timers {
     private struct Job {
         let id: Int
-        let due: Double
+        let due: Int
         let run: @MainActor () -> Void
     }
 
-    private var now = 0.0
+    private var now = 0
     private var nextID = 0
     private var jobs: [Job] = []
-    private(set) var delays: [Double] = []
+    private(set) var delays: [Int] = []
 
     var pending: Int {
         jobs.count
     }
 
     func after(
-        milliseconds: Double,
+        milliseconds: Int,
         _ run: @escaping @MainActor () -> Void
     ) -> @MainActor () -> Void {
         nextID += 1
@@ -30,7 +31,7 @@ final class ManualScheduler: Scheduler {
         return { [weak self] in self?.jobs.removeAll { $0.id == id } }
     }
 
-    func advance(_ milliseconds: Double) {
+    func advance(_ milliseconds: Int) {
         let target = now + milliseconds
         while let job = jobs.filter({ $0.due <= target }).min(by: { $0.due < $1.due }) {
             jobs.removeAll { $0.id == job.id }

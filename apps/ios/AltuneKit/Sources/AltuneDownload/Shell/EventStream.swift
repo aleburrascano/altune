@@ -1,21 +1,22 @@
+import AltuneShared
 import Foundation
 
 @MainActor
 public final class EventStream {
     public struct Dependencies: Sendable {
         public let opener: any StreamOpener
-        public let scheduler: any Scheduler
+        public let timers: any Timers
         public let random: @Sendable () -> Double
         public let now: @Sendable () -> Date
 
         public init(
             opener: any StreamOpener,
-            scheduler: any Scheduler,
+            timers: any Timers,
             random: @escaping @Sendable () -> Double,
             now: @escaping @Sendable () -> Date
         ) {
             self.opener = opener
-            self.scheduler = scheduler
+            self.timers = timers
             self.random = random
             self.now = now
         }
@@ -77,7 +78,7 @@ public final class EventStream {
 
     private func arm(_ milliseconds: Double, _ run: @escaping @MainActor () -> Void) {
         cancelTimer()
-        cancelTimer = deps.scheduler.after(milliseconds: milliseconds, run)
+        cancelTimer = deps.timers.after(milliseconds: Int(milliseconds.rounded()), run)
     }
 
     private func armSilence() {

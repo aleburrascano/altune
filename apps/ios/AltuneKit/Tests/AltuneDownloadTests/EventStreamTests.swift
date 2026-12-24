@@ -26,7 +26,7 @@ struct EventStreamTests {
         self.warnings = warnings
         stream = EventStream(
             EventStream.Dependencies(
-                opener: opener, scheduler: clock, random: { 0 },
+                opener: opener, timers: clock, random: { 0 },
                 now: { Date(timeIntervalSince1970: 0) }
             ),
             onFrame: { frames.add($0) },

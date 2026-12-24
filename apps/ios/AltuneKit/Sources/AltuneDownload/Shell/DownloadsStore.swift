@@ -1,3 +1,4 @@
+import AltuneShared
 import Observation
 
 public struct DownloadsState: Equatable, Sendable {
@@ -12,10 +13,10 @@ public struct DownloadsState: Equatable, Sendable {
 public final class DownloadsStore {
     public private(set) var state = DownloadsState.initial
 
-    @ObservationIgnored private let scheduler: any Scheduler
+    @ObservationIgnored private let scheduler: any Timers
     @ObservationIgnored private var timers: [String: @MainActor () -> Void] = [:]
 
-    public init(scheduler: any Scheduler) {
+    public init(scheduler: any Timers) {
         self.scheduler = scheduler
     }
 
@@ -44,7 +45,7 @@ public final class DownloadsStore {
             timers.removeAll()
         case .start(let trackID, let timer, let milliseconds):
             cancel(trackID)
-            timers[trackID] = scheduler.after(milliseconds: Double(milliseconds)) { [weak self] in
+            timers[trackID] = scheduler.after(milliseconds: milliseconds) { [weak self] in
                 self?.timers[trackID] = nil
                 self?.send(.timer(trackID: trackID, kind: timer))
             }

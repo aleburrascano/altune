@@ -16,7 +16,7 @@ struct DownloadsServiceLateReplyTests {
         service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
-                    opener: opener, scheduler: clock, random: { 0 },
+                    opener: opener, timers: clock, random: { 0 },
                     now: { Date(timeIntervalSince1970: 0) }),
                 acquisition: acquisition,
                 onLibraryChanged: { libraryRefreshes.add(1) },

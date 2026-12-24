@@ -1,11 +1,3 @@
-public protocol Timers: Sendable {
-    @MainActor
-    func after(
-        milliseconds: Int,
-        _ run: @escaping @MainActor () -> Void
-    ) -> @MainActor () -> Void
-}
-
 public struct PlayProbes: Sendable {
     public let launchedAtMs: Int
     public let isSessionRenewing: @Sendable @MainActor () -> Bool

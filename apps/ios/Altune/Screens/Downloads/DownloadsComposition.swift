@@ -25,7 +25,7 @@ enum DownloadsComposition {
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
                     opener: URLSessionStreamOpener(baseURL: baseURL, tokens: tokens),
-                    scheduler: SystemScheduler(),
+                    timers: SystemTimers(),
                     random: { Double.random(in: 0..<1) },
                     now: { Date() }
                 ),
