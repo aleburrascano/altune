@@ -31,7 +31,7 @@ A `failed` entry has no timer. It leaves when its retry starts, when its track i
 
 - `lostCases`: each `{ name, frame, expect: { isLost } }`. A start, an end or a deletion that names no song is lost news: the app asks the server again, as after a `resync`. A progress frame without a song is ignored, because the next one brings the step again.
 - `attemptCases`: each `{ name, attempt, expect }`: the attempt an app reads from a frame or a status, or `null`.
-- `statusCases`: each `{ name, answer, expect: { status } }`: what `GET /v1/tracks/{id}/status` means. A `ready` song whose replace still runs (`is_running`) is not finished.
+- `statusCases`: each `{ name, answer, expect: { status } }`: what `GET /v1/tracks/{id}/status` means. A `ready` song whose replace still runs (`is_running`) is `replacing`: not finished, and the app asks again. The server can still say so for a moment after the replace ended, so this answer never settles the question.
 
 ## Not on iOS yet
 

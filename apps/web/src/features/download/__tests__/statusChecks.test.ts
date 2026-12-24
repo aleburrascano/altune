@@ -111,6 +111,19 @@ describe('asking the server what became of a song', () => {
       expect(reasons(service)).toEqual(rowReasons);
     });
 
+    it('is asked about again while the server says that its replace still runs, until it ended', async () => {
+      const harness = connected();
+      const { service, script, receive } = harness;
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push({ status: 'replacing' }, READY_REPORT);
+
+      await receive(resyncFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
+      await expectNextQuestionAfter10s(harness);
+
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
+    });
+
     it('is settled by the answer that comes after a failed question', async () => {
       const harness = connected();
       const { script, receive, service } = harness;

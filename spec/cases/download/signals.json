@@ -257,7 +257,7 @@
     {
       "name": "a ready song whose replace still runs is not finished",
       "answer": { "acquisition_status": "ready", "attempt": 3, "is_running": true },
-      "expect": { "status": "pending" }
+      "expect": { "status": "replacing" }
     },
     {
       "name": "a ready song whose attempt ended is finished",
