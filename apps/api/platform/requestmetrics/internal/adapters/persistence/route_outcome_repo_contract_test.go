@@ -5,6 +5,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/contracttest"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/dbtest"
+	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -40,9 +41,13 @@ func TestPostgresOutcomeStore_KeepsTheStoreContract(t *testing.T) {
 	contracttest.OutcomeStoreContract(t, func(t *testing.T) contracttest.ReadableOutcomeStore {
 		dbtest.RequireIntegration(t)
 		pool := dbtest.Pool(t)
-		if _, err := pool.Exec(t.Context(), `DELETE FROM route_outcomes WHERE route LIKE $1`, contracttest.ContractRoutePrefix+"%"); err != nil {
-			t.Fatalf("clear the contract rows of route_outcomes: %v", err)
+		deleteContractRows := func() {
+			if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM route_outcomes WHERE route LIKE $1`, contracttest.ContractRoutePrefix+"%"); err != nil {
+				t.Errorf("delete the contract rows of route_outcomes: %v", err)
+			}
 		}
+		deleteContractRows()
+		t.Cleanup(deleteContractRows)
 		return readableStore{PostgresOutcomeStore: persistence.NewPostgresOutcomeStore(pool), pool: pool}
 	})
 }
