@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	apierror "altune/api/shared/apierror"
 
@@ -89,6 +90,7 @@ func foundItemOf(result find.Result) FoundItemDTO {
 	if artists == nil {
 		artists = []string{}
 	}
+	named := foundNameOf(result.Kind, result.Title, artists)
 	return FoundItemDTO{
 		Kind:            foundKindOf(result.Kind),
 		Title:           result.Title,
@@ -99,7 +101,25 @@ func foundItemOf(result find.Result) FoundItemDTO {
 		Explicit:        result.Explicit,
 		ImageURL:        result.Image,
 		Sources:         sources,
+		IdentityKey:     identityKeyOf(named),
+		FavoriteKey:     core.FavoriteKeyOf(named),
 	}
+}
+
+func foundNameOf(kind find.Kind, title string, artists []string) core.SearchResult {
+	return core.SearchResult{Kind: foundResultKindOf(kind), Title: title, Subtitle: strings.Join(artists, ", ")}
+}
+
+func foundResultKindOf(kind find.Kind) core.ResultKind {
+	switch kind {
+	case find.KindArtist:
+		return core.ResultKindArtist
+	case find.KindTrack:
+		return core.ResultKindTrack
+	case find.KindAlbum:
+		return core.ResultKindAlbum
+	}
+	return core.ResultKindUnknown
 }
 
 func foundKindOf(kind find.Kind) ResultKindName {

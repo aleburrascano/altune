@@ -2405,6 +2405,8 @@ export interface components {
       readonly artists: readonly string[];
       readonly duration_seconds?: number;
       readonly explicit: boolean;
+      readonly favorite_key: string;
+      readonly identity_key: string;
       readonly image_url?: string;
       readonly kind: components['schemas']['ResultKindName'];
       readonly sources: readonly components['schemas']['ProviderLink'][];

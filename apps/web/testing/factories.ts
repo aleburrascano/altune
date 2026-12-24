@@ -87,6 +87,8 @@ export const discoverySearchResponseFactory = Factory.define<Schemas['DiscoveryS
 export const foundItemFactory = Factory.define<Schemas['FoundItemDTO']>(() => ({
   artists: ['Ada Artist'],
   explicit: false,
+  favorite_key: 'ada artist|first light',
+  identity_key: 'first light|ada artist',
   kind: 'track',
   sources: [
     { provider: 'youtube', external_id: 'v1', url: 'https://music.youtube.com/watch?v=v1' },

@@ -21,14 +21,13 @@ export function parseFoundItem(value: unknown, at: string): Hit {
   const fields = fieldsOf(value, at);
   const artists = listOrNone(fields.artists, `${at}.artists`, parseArtist);
   const sources = listOrNone(fields.sources, `${at}.sources`, parseSource);
-  const first = sources[0];
   return {
     kind: hitKindOf(fields.kind),
     title: textOf(fields.title, `${at}.title`),
     subtitle: artists.length === 0 ? null : artists.join(', '),
     imageUrl: webUrlOrNull(textOrNull(fields.image_url, `${at}.image_url`)),
-    identityKey: first === undefined ? null : `${first.provider}:${first.externalId}`,
-    favoriteKey: '',
+    identityKey: textOf(fields.identity_key, `${at}.identity_key`),
+    favoriteKey: textOf(fields.favorite_key, `${at}.favorite_key`),
     sources,
     year: numberOrNull(fields.year, `${at}.year`),
     durationSeconds: numberOrNull(fields.duration_seconds, `${at}.duration_seconds`),

@@ -15624,7 +15624,9 @@
           "title",
           "artists",
           "explicit",
-          "sources"
+          "sources",
+          "identity_key",
+          "favorite_key"
         ],
         "properties": {
           "album": {
@@ -15641,6 +15643,12 @@
           },
           "explicit": {
             "type": "boolean"
+          },
+          "favorite_key": {
+            "type": "string"
+          },
+          "identity_key": {
+            "type": "string"
           },
           "image_url": {
             "type": "string"

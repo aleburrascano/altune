@@ -579,6 +579,8 @@ type FoundItemDTO struct {
 	Explicit        bool           `json:"explicit"`
 	ImageURL        string         `json:"image_url,omitempty"`
 	Sources         []ProviderLink `json:"sources"`
+	IdentityKey     string         `json:"identity_key"`
+	FavoriteKey     string         `json:"favorite_key"`
 }
 
 type ArtistPageResponse struct {

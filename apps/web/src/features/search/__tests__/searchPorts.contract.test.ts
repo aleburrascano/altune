@@ -92,8 +92,8 @@ const NEW_TRACK = {
 } as const;
 const DOWN = new Error('down');
 const FOUND_HIT = hitOf({
-  identityKey: 'youtube:v1',
-  favoriteKey: '',
+  identityKey: 'first light|ada artist',
+  favoriteKey: 'ada artist|first light',
   explicit: false,
   sources: [{ provider: 'youtube', externalId: 'v1' }],
   links: [{ provider: 'youtube', url: 'https://music.youtube.com/watch?v=v1' }],
