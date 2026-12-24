@@ -85,6 +85,54 @@ func TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery(t *testing.T) 
 	}
 }
 
+type foundKeys struct {
+	Title       string `json:"title"`
+	IdentityKey string `json:"identity_key"`
+	FavoriteKey string `json:"favorite_key"`
+}
+
+func TestFind_EachFoundItemCarriesTheKeysTheLibraryAndFavouritesMatch(t *testing.T) {
+	catalog := &memory.LiveCatalog{Items: []find.Item{
+		{Kind: find.KindArtist, Title: "Sombr", Source: ytLink("UCyI0V6RmULLsRxegMTCmkWQ")},
+		{Kind: find.KindTrack, Title: "Back To Friends", Artists: []string{"sombr", "Ada"}, Length: music.KnownTrackLength(200), Source: ytLink("song")},
+		{Kind: find.KindAlbum, Title: "I Barely Know Her", Artists: []string{"sombr"}, Year: 2025, Release: core.RecordTypeAlbum, Source: ytLink("MPREb_Va0lfSWvZTo")},
+	}}
+
+	rec := discServe(t, findRouter(t, catalog, roomyLimit), http.MethodGet, findPath("sombr"), nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	var body struct {
+		TopResult foundKeys `json:"top_result"`
+		Sections  []struct {
+			Items []foundKeys `json:"items"`
+		} `json:"sections"`
+	}
+	discDecodeJSON(t, rec, &body)
+	if len(body.Sections) != 2 || len(body.Sections[0].Items) != 1 || len(body.Sections[1].Items) != 1 {
+		t.Fatalf("sections = %+v, want one track and one album", body.Sections)
+	}
+	artist, track, album := body.TopResult, body.Sections[0].Items[0], body.Sections[1].Items[0]
+	if artist.IdentityKey != music.ArtistIdentityKey("sombr") {
+		t.Errorf("artist identity_key = %q, want the library's key for sombr %q", artist.IdentityKey, music.ArtistIdentityKey("sombr"))
+	}
+	if !music.AlbumKeyMatches(album.IdentityKey, "I Barely Know Her", "", "sombr") {
+		t.Errorf("album identity_key = %q, want a key the library matches to I Barely Know Her by sombr", album.IdentityKey)
+	}
+	if track.IdentityKey != music.TrackIdentityKey("Back To Friends", "sombr, Ada") {
+		t.Errorf("track identity_key = %q, want the library's key for Back To Friends by sombr, Ada", track.IdentityKey)
+	}
+	wantFavorites := map[string]string{
+		artist.Title: core.FavoriteKey(core.ResultKindArtist, "Sombr", ""),
+		track.Title:  core.FavoriteKey(core.ResultKindTrack, "Back To Friends", "sombr, Ada"),
+		album.Title:  core.FavoriteKey(core.ResultKindAlbum, "I Barely Know Her", "sombr"),
+	}
+	for _, item := range []foundKeys{artist, track, album} {
+		if item.FavoriteKey != wantFavorites[item.Title] {
+			t.Errorf("%s favorite_key = %q, want the key a favourite of its title and artists is stored under %q", item.Title, item.FavoriteKey, wantFavorites[item.Title])
+		}
+	}
+}
+
 func TestFind_AMissingQueryIsQRequired(t *testing.T) {
 	rec := discServe(t, findRouter(t, &memory.LiveCatalog{}, roomyLimit), http.MethodGet, "/search", nil)
 

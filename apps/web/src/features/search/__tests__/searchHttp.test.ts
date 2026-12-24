@@ -56,30 +56,38 @@ describe('the search port over HTTP', () => {
     expect(page).toMatchObject({ searchId: null, hasMore: false, offset: 0, total: 2 });
   });
 
-  it('keys each found hit by its first source, so two hits never share a key', async () => {
-    const other = foundItemFactory.build({
-      title: 'Second Light',
-      sources: [
-        { provider: 'youtube', external_id: 'v2', url: 'https://music.youtube.com/watch?v=v2' },
-      ],
+  it('keys each found hit by the library and favourite keys the server sent', async () => {
+    const artist = foundItemFactory.build({
+      kind: 'artist',
+      title: 'Ada Artist',
+      artists: [],
+      identity_key: 'ada artist',
+      favorite_key: 'ada artist',
+    });
+    const song = foundItemFactory.build({
+      identity_key: 'first light|ada artist',
+      favorite_key: 'ada artist|first light',
     });
     const body = findResponseFactory.build({
-      top_result: foundItemFactory.build(),
-      sections: [
-        findSectionFactory.build({ items: [other, foundItemFactory.build({ sources: [] })] }),
-      ],
+      top_result: artist,
+      sections: [findSectionFactory.build({ items: [song] })],
     });
     const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
 
     const page = await search.search({
-      q: 'light',
+      q: 'ada',
       offset: 0,
       limit: PAGE_SIZE,
       searchId: null,
       kinds: [],
     });
 
-    expect(page.results.map((hit) => hit.identityKey)).toEqual(['youtube:v1', 'youtube:v2', null]);
+    expect(
+      page.results.map(({ identityKey, favoriteKey }) => ({ identityKey, favoriteKey })),
+    ).toEqual([
+      { identityKey: 'ada artist', favoriteKey: 'ada artist' },
+      { identityKey: 'first light|ada artist', favoriteKey: 'ada artist|first light' },
+    ]);
   });
 
   it('keeps only the kinds it was asked for', async () => {
