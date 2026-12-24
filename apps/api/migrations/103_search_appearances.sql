@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS search_appearances (
     youtube_url         TEXT        CHECK (youtube_url = 'https://music.youtube.com/browse/' || youtube_album_id),
     youtube_title       TEXT        CHECK (youtube_title <> ''),
     artists             TEXT[],
+    youtube_release_type TEXT       CHECK (youtube_release_type IN ('', 'album', 'single', 'ep', 'compilation')),
     year                BIGINT      CHECK (year > 0),
     image_url           TEXT        CHECK (image_url <> ''),
     explicit            BOOLEAN,
@@ -27,8 +28,8 @@ CREATE TABLE IF NOT EXISTS search_appearances (
     fetched_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (channel, apple_collection_id),
     CHECK ((outcome = 'pending') = (checked_at IS NULL)),
-    CHECK (outcome <> 'linked' OR num_nulls(youtube_album_id, youtube_url, youtube_title, artists, explicit) = 0),
-    CHECK (outcome = 'linked' OR num_nonnulls(youtube_album_id, youtube_url, youtube_title, artists, year, image_url, explicit) = 0)
+    CHECK (outcome <> 'linked' OR num_nulls(youtube_album_id, youtube_url, youtube_title, artists, youtube_release_type, explicit) = 0),
+    CHECK (outcome = 'linked' OR num_nonnulls(youtube_album_id, youtube_url, youtube_title, artists, youtube_release_type, year, image_url, explicit) = 0)
 );
 
 ALTER TABLE search_appearance_checks ENABLE ROW LEVEL SECURITY;
@@ -39,6 +40,7 @@ COMMENT ON COLUMN search_appearances.youtube_album_id IS 'NULL: the outcome is n
 COMMENT ON COLUMN search_appearances.youtube_url IS 'NULL: the outcome is not linked, so no YouTube Music album is known.';
 COMMENT ON COLUMN search_appearances.youtube_title IS 'NULL: the outcome is not linked, so no YouTube Music album is known.';
 COMMENT ON COLUMN search_appearances.artists IS 'NULL: the outcome is not linked, so no YouTube Music album is known.';
+COMMENT ON COLUMN search_appearances.youtube_release_type IS 'NULL: the outcome is not linked, so no YouTube Music album is known.';
 COMMENT ON COLUMN search_appearances.year IS 'NULL: the outcome is not linked, or YouTube Music gives no year for the linked album.';
 COMMENT ON COLUMN search_appearances.image_url IS 'NULL: the outcome is not linked, or YouTube Music gives no cover for the linked album.';
 COMMENT ON COLUMN search_appearances.explicit IS 'NULL: the outcome is not linked, so no YouTube Music album is known.';

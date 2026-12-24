@@ -115,12 +115,55 @@ type storeArea struct {
 }
 
 type storeArtist struct {
-	ID     core.MusicBrainzID `json:"id"`
-	Name   string             `json:"name"`
-	Area   *storeArea         `json:"area"`
-	Rating storeRating        `json:"rating"`
-	Tags   []storeCount       `json:"tags"`
-	Genres []storeCount       `json:"genres"`
+	ID        core.MusicBrainzID `json:"id"`
+	Name      string             `json:"name"`
+	Area      *storeArea         `json:"area"`
+	Rating    storeRating        `json:"rating"`
+	Tags      []storeCount       `json:"tags"`
+	Genres    []storeCount       `json:"genres"`
+	Relations []storeURLRelation `json:"relations"`
+}
+
+type storeURLRelation struct {
+	URL *struct {
+		Resource string `json:"resource"`
+	} `json:"url"`
+}
+
+var appleArtistHosts = []string{"music.apple.com", "itunes.apple.com"}
+
+func appleArtistOf(relations []storeURLRelation) store.AppleArtistID {
+	var found store.AppleArtistID
+	for _, rel := range relations {
+		if rel.URL == nil {
+			continue
+		}
+		id := appleArtistIn(rel.URL.Resource)
+		switch {
+		case id == "" || id == found:
+		case found != "":
+			return ""
+		default:
+			found = id
+		}
+	}
+	return found
+}
+
+func appleArtistIn(resource string) store.AppleArtistID {
+	u, err := url.Parse(resource)
+	if err != nil || !slices.Contains(appleArtistHosts, u.Hostname()) {
+		return ""
+	}
+	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if !slices.Contains(segments, "artist") {
+		return ""
+	}
+	id := store.AppleArtistID(strings.TrimPrefix(segments[len(segments)-1], "id"))
+	if !id.Valid() {
+		return ""
+	}
+	return id
 }
 
 type storeRelease struct {
@@ -228,10 +271,10 @@ func (c *StoreCatalog) artistCandidates(ctx context.Context, wanted store.Wanted
 
 func (c *StoreCatalog) Artist(ctx context.Context, id core.MusicBrainzID) (store.Artist, error) {
 	var a storeArtist
-	if err := c.get(ctx, "/artist/"+url.PathEscape(string(id)), url.Values{"inc": {"tags genres ratings"}}, &a); err != nil {
+	if err := c.get(ctx, "/artist/"+url.PathEscape(string(id)), url.Values{"inc": {"tags genres ratings url-rels"}}, &a); err != nil {
 		return store.Artist{}, err
 	}
-	artist := store.Artist{MusicBrainz: id, Name: a.Name, Rating: ratingOf(a.Rating), Tags: tagsOf(a.Tags, a.Genres)}
+	artist := store.Artist{MusicBrainz: id, Name: a.Name, Rating: ratingOf(a.Rating), Tags: tagsOf(a.Tags, a.Genres), Apple: appleArtistOf(a.Relations)}
 	if a.Area != nil {
 		artist.Area = a.Area.Name
 	}

@@ -28,8 +28,16 @@ type StoreFacts struct {
 	listens    map[core.MusicBrainzID]dated[store.ListenCount]
 	covers     map[core.MusicBrainzID]dated[store.Cover]
 	copyrights map[store.Barcode]dated[store.Copyright]
+	checks     map[core.ProviderExternalID]time.Time
+	appears    map[core.ProviderExternalID][]appearance
 	Err        error
 	Block      bool
+}
+
+type appearance struct {
+	candidate store.AppearanceCandidate
+	link      artist.AppearanceLink
+	checkedAt time.Time
 }
 
 func NewStoreFacts() *StoreFacts {
@@ -42,6 +50,8 @@ func NewStoreFacts() *StoreFacts {
 		listens:    map[core.MusicBrainzID]dated[store.ListenCount]{},
 		covers:     map[core.MusicBrainzID]dated[store.Cover]{},
 		copyrights: map[store.Barcode]dated[store.Copyright]{},
+		checks:     map[core.ProviderExternalID]time.Time{},
+		appears:    map[core.ProviderExternalID][]appearance{},
 	}
 }
 
@@ -193,6 +203,9 @@ func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, e
 			stored.Listens[id] = store.FetchedAt(l.at)
 		}
 	}
+	if key.Kind == find.KindArtist {
+		stored.Appearances = f.storedAppearances(key.YouTube, members)
+	}
 	if key.Kind != find.KindAlbum || len(members) == 0 {
 		return stored, nil
 	}
@@ -270,16 +283,76 @@ func (f *StoreFacts) SaveCopyright(ctx context.Context, barcode store.Barcode, c
 	return f.save(ctx, func() { f.copyrights[barcode] = dated[store.Copyright]{copyright, now} })
 }
 
+func (f *StoreFacts) storedAppearances(channel core.ProviderExternalID, members []core.MusicBrainzID) store.StoredAppearances {
+	var out store.StoredAppearances
+	if len(members) == 1 {
+		out.Apple = f.artists[members[0]].value.Apple
+	}
+	at, ok := f.checks[channel]
+	if !ok {
+		return out
+	}
+	out.Checked = store.FetchedAt(at)
+	for _, a := range f.appears[channel] {
+		s := store.StoredAppearance{Candidate: a.candidate, Linked: a.link.Outcome() == artist.AppearanceLinked}
+		if a.link.Outcome() != artist.AppearancePending {
+			s.Checked = store.FetchedAt(a.checkedAt)
+		}
+		out.Candidates = append(out.Candidates, s)
+	}
+	return out
+}
+
 func (f *StoreFacts) Appearances(ctx context.Context, channel core.ProviderExternalID) (artist.Appearances, error) {
-	return artist.Appearances{}, nil
+	if f.Block {
+		<-ctx.Done()
+		return artist.Appearances{}, f.refusal(ctx)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.refusal(ctx); err != nil {
+		return artist.Appearances{}, err
+	}
+	at, ok := f.checks[channel]
+	if !ok {
+		return artist.Appearances{}, nil
+	}
+	out := artist.Appearances{Checked: store.FetchedAt(at)}
+	for _, a := range f.appears[channel] {
+		if a.link.Outcome() == artist.AppearanceLinked {
+			out.Linked = append(out.Linked, a.link.Album())
+		}
+	}
+	return out, nil
 }
 
 func (f *StoreFacts) SaveAppearances(ctx context.Context, channel core.ProviderExternalID, candidates []store.AppearanceCandidate, now time.Time) error {
-	return nil
+	pending, err := artist.NewAppearanceLink(artist.AppearancePending, artist.AlbumHit{})
+	if err != nil {
+		return fmt.Errorf("memory store facts: %w", err)
+	}
+	return f.save(ctx, func() {
+		before := f.appears[channel]
+		next := make([]appearance, 0, len(candidates))
+		for _, c := range candidates {
+			kept := appearance{candidate: c, link: pending}
+			if i := slices.IndexFunc(before, func(a appearance) bool { return a.candidate.Collection == c.Collection }); i >= 0 && before[i].candidate == c {
+				kept = before[i]
+			}
+			next = append(next, kept)
+		}
+		f.appears[channel], f.checks[channel] = next, now
+	})
 }
 
 func (f *StoreFacts) SaveAppearanceLink(ctx context.Context, channel core.ProviderExternalID, collection store.AppleCollectionID, link artist.AppearanceLink, now time.Time) error {
-	return nil
+	return f.save(ctx, func() {
+		for i, a := range f.appears[channel] {
+			if a.candidate.Collection == collection {
+				f.appears[channel][i].link, f.appears[channel][i].checkedAt = link, now
+			}
+		}
+	})
 }
 
 func (f *StoreFacts) refusal(ctx context.Context) error {

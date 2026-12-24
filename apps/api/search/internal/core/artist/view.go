@@ -68,7 +68,9 @@ func ViewOf(known Known) View {
 			sections = append(sections, s)
 		}
 	}
-	return View{Artist: aboutOf(page, known.Stored.Artist, now), Sections: sections, Partial: partialOf(page)}
+	about := aboutOf(page, known.Stored.Artist, now)
+	due := about.Stored && known.Stored.Artist.MusicBrainz != "" && !known.Stored.Appearances.Checked.FreshAt(now)
+	return View{Artist: about, Sections: sections, Partial: partialOf(page), AppearancesDue: due}
 }
 
 func sortReleases(page Page, recalled map[store.Key]store.Recalled, now time.Time) sorted {
@@ -130,11 +132,11 @@ func aboutOf(page Page, facts store.ArtistFacts, now time.Time) About {
 
 func WantedOf(view View) []store.Wanted {
 	var wanted []store.Wanted
-	if !view.Artist.Stored && view.Artist.Name != "" {
+	if (!view.Artist.Stored || view.AppearancesDue) && view.Artist.Name != "" {
 		wanted = append(wanted, store.Wanted{Key: store.Key{Kind: find.KindArtist, YouTube: view.Artist.Channel.ID()}, Title: view.Artist.Name})
 	}
 	for _, s := range view.Sections {
-		if s.Kind == SectionTopSongs || s.Kind == SectionFansAlsoLike {
+		if s.Kind == SectionTopSongs || s.Kind == SectionFansAlsoLike || s.Kind == SectionAppearsOn {
 			continue
 		}
 		wanted = append(wanted, store.WantedOfResults(s.Results)...)

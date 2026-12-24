@@ -181,7 +181,13 @@ func (c *Credits) SongCalls() int {
 }
 
 func (c *Credits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error) {
-	return nil, nil
+	c.mu.Lock()
+	c.songCalls++
+	c.mu.Unlock()
+	if err := refusal(ctx, c.Err); err != nil {
+		return nil, err
+	}
+	return slices.Clone(c.Songs[apple]), nil
 }
 
 type Albums struct {
@@ -198,7 +204,13 @@ func (a *Albums) Queries() []string {
 }
 
 func (a *Albums) FindAlbums(ctx context.Context, query string) ([]artist.AlbumHit, error) {
-	return nil, nil
+	a.mu.Lock()
+	a.queries = append(a.queries, query)
+	a.mu.Unlock()
+	if err := refusal(ctx, a.Err); err != nil {
+		return nil, err
+	}
+	return slices.Clone(a.Found[query]), nil
 }
 
 func (c *Credits) Copyright(ctx context.Context, barcode store.Barcode) (store.Copyright, error) {

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	artistcore "altune/api/search/internal/core/artist"
 	findcore "altune/api/search/internal/core/find"
 	storecore "altune/api/search/internal/core/store"
 )
@@ -223,11 +224,23 @@ func (f *Filler) copyright(ctx, outside context.Context, barcode storecore.Barco
 }
 
 func (f *Filler) appearances(ctx, outside context.Context, wanted storecore.Wanted, apple storecore.AppleArtistID, now time.Time) error {
-	return nil
+	if !apple.Valid() {
+		return failed("save the appearances", f.d.Facts.SaveAppearances(ctx, wanted.Key.YouTube, nil, now))
+	}
+	songs, err := f.d.Credits.ArtistSongs(outside, apple)
+	if err != nil {
+		return failed("ask the artist's Apple songs", err)
+	}
+	return failed("save the appearances", f.d.Facts.SaveAppearances(ctx, wanted.Key.YouTube, storecore.CandidatesOf(wanted.Title, songs), now))
 }
 
 func (f *Filler) appearanceLink(ctx, outside context.Context, channel core.ProviderExternalID, candidate storecore.AppearanceCandidate, now time.Time) error {
-	return nil
+	hits, err := f.d.Albums.FindAlbums(outside, artistcore.QueryOf(candidate))
+	if err != nil {
+		return failed("search the albums of an appearance", err)
+	}
+	link := artistcore.DecideAppearance(candidate, hits)
+	return failed("save the link of an appearance", f.d.Facts.SaveAppearanceLink(ctx, channel, candidate.Collection, link, now))
 }
 
 func (f *Filler) detail(ctx, outside context.Context, kind findcore.Kind, id core.MusicBrainzID, now time.Time) error {

@@ -1,6 +1,11 @@
 package store
 
-import "altune/api/search/internal/core"
+import (
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
+	"slices"
+	"time"
+)
 
 const AppearancesKept = 20
 
@@ -43,6 +48,40 @@ type StoredAppearances struct {
 	Candidates []StoredAppearance
 }
 
+const variousArtists = "Various Artists"
+
 func CandidatesOf(artistName string, songs []AppearanceCandidate) []AppearanceCandidate {
-	return nil
+	var kept []AppearanceCandidate
+	for _, song := range songs {
+		if len(kept) == AppearancesKept {
+			break
+		}
+		if !song.Collection.Valid() || song.Title == "" || song.Lead == "" {
+			continue
+		}
+		if find.SameArtist(song.Lead, artistName) || find.SameArtist(song.Lead, variousArtists) {
+			continue
+		}
+		if slices.ContainsFunc(kept, func(k AppearanceCandidate) bool { return sameCandidate(k, song) }) {
+			continue
+		}
+		kept = append(kept, song)
+	}
+	return kept
+}
+
+func sameCandidate(a, b AppearanceCandidate) bool {
+	return a.Collection == b.Collection || (find.SameTitle(a.Title, b.Title) && find.SameArtist(a.Lead, b.Lead))
+}
+
+func appearanceDue(a StoredAppearance, now time.Time) bool {
+	at, checked := a.Checked.At()
+	if !checked {
+		return true
+	}
+	last := UnknownLast
+	if a.Linked {
+		last = FactsLast
+	}
+	return now.Sub(at) >= last
 }

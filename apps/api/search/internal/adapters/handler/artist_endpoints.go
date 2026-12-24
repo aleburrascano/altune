@@ -108,6 +108,8 @@ func artistSectionKindOf(kind artist.SectionKind) ArtistSectionKind {
 		return ArtistSectionKindLive
 	case artist.SectionCompilations:
 		return ArtistSectionKindCompilations
+	case artist.SectionAppearsOn:
+		return ArtistSectionKindAppearsOn
 	case artist.SectionFansAlsoLike:
 		return ArtistSectionKindFansAlsoLike
 	}

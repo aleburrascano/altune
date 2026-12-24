@@ -105,6 +105,9 @@ func (m *Memory) RecallArtist(ctx context.Context, page artistcore.Page) (artist
 	if err == nil {
 		known.Stored.Artist, err = m.d.Facts.ArtistFacts(readCtx, page.Channel.ID())
 	}
+	if err == nil {
+		known.Stored.Appearances, err = m.d.Facts.Appearances(readCtx, page.Channel.ID())
+	}
 	if err != nil {
 		m.d.Logger.WarnContext(ctx, "search.store.recall_artist_failed", slog.Int("keys", len(keys)+1), slog.String(logging.KeyError, err.Error()))
 		return artistcore.Known{Page: page, Stored: artistcore.Stored{At: known.Stored.At}}, nil

@@ -2,13 +2,16 @@ package itunes
 
 import (
 	"altune/api/search/internal/adapters/providers"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/store"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -58,6 +61,69 @@ func (c *StoreCredits) Copyright(ctx context.Context, barcode store.Barcode) (st
 	return store.Copyright{}, nil
 }
 
+const artistSongsLimit = "200"
+
+type songsAnswer struct {
+	Results []struct {
+		WrapperType          string `json:"wrapperType"`
+		CollectionID         int64  `json:"collectionId"`
+		CollectionName       string `json:"collectionName"`
+		CollectionArtistName string `json:"collectionArtistName"`
+		ArtistName           string `json:"artistName"`
+	} `json:"results"`
+}
+
+var (
+	leadSeparators = []string{" & ", ", ", " x "}
+	releaseSuffix  = map[string]core.RecordType{" - Single": core.RecordTypeSingle, " - EP": core.RecordTypeEP}
+)
+
 func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error) {
-	return nil, nil
+	query := url.Values{"id": {string(apple)}, "entity": {"song"}, "limit": {artistSongsLimit}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, itunesAPIBaseURL+"/lookup?"+query.Encode(), http.NoBody)
+	if err != nil {
+		return nil, fmt.Errorf("itunes artist songs: %w", err)
+	}
+	req.Header.Set("User-Agent", itunesUserAgent)
+	answer, err := providers.FillCall(c.client, req)
+	if err != nil {
+		return nil, fmt.Errorf("itunes artist songs: %w", err)
+	}
+	if answer.Status == http.StatusNotFound {
+		return nil, nil
+	}
+	var found songsAnswer
+	if err := json.Unmarshal(answer.Body, &found); err != nil {
+		return nil, fmt.Errorf("decode itunes artist songs: %w", err)
+	}
+	var songs []store.AppearanceCandidate
+	for _, r := range found.Results {
+		if r.WrapperType != "track" || r.CollectionID <= 0 {
+			continue
+		}
+		title, release := releaseOf(strings.TrimSpace(r.CollectionName))
+		songs = append(songs, store.AppearanceCandidate{
+			Collection: store.AppleCollectionID(strconv.FormatInt(r.CollectionID, 10)),
+			Title:      title,
+			Lead:       leadOf(cmp.Or(strings.TrimSpace(r.CollectionArtistName), strings.TrimSpace(r.ArtistName))),
+			Release:    release,
+		})
+	}
+	return songs, nil
+}
+
+func releaseOf(name string) (string, core.RecordType) {
+	for suffix, release := range releaseSuffix {
+		if title, ok := strings.CutSuffix(name, suffix); ok {
+			return title, release
+		}
+	}
+	return name, core.RecordTypeAlbum
+}
+
+func leadOf(artist string) string {
+	for _, separator := range leadSeparators {
+		artist, _, _ = strings.Cut(artist, separator)
+	}
+	return strings.TrimSpace(artist)
 }

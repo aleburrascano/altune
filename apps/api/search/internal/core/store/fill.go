@@ -114,6 +114,9 @@ func Next(queued Queued, stored Stored, now time.Time) Task {
 	if stale := allStale(members, stored.Listens, now); len(stale) > 0 {
 		return Task{Kind: TaskListens, Of: stale}
 	}
+	if kind == find.KindArtist {
+		return appearancesTask(stored.Appearances, now)
+	}
 	if kind != find.KindAlbum {
 		return Task{Kind: TaskDone}
 	}
@@ -122,6 +125,18 @@ func Next(queued Queued, stored Stored, now time.Time) Task {
 	}
 	if stored.Barcode != "" && !stored.Copyright.FreshAt(now) {
 		return Task{Kind: TaskCopyright, Barcode: stored.Barcode}
+	}
+	return Task{Kind: TaskDone}
+}
+
+func appearancesTask(appearances StoredAppearances, now time.Time) Task {
+	if !appearances.Checked.FreshAt(now) {
+		return Task{Kind: TaskAppearances, Apple: appearances.Apple}
+	}
+	for _, a := range appearances.Candidates {
+		if appearanceDue(a, now) {
+			return Task{Kind: TaskAppearanceLink, Appearance: a.Candidate}
+		}
 	}
 	return Task{Kind: TaskDone}
 }
