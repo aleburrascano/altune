@@ -118,16 +118,58 @@ func (f *StoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExter
 		return facts, nil
 	}
 	facts.Area, facts.Rating = a.value.Area, a.value.Rating
-	genres := slices.DeleteFunc(slices.Clone(a.value.Tags), func(t store.Tag) bool { return !t.Genre })
-	slices.SortFunc(genres, func(x, y store.Tag) int { return cmp.Or(cmp.Compare(y.Votes, x.Votes), cmp.Compare(x.Name, y.Name)) })
-	for _, g := range genres {
-		facts.Genres = append(facts.Genres, g.Name)
+	if genres := genresOf(a.value.Tags); len(genres) > 0 {
+		facts.Genres = genres
 	}
 	return facts, nil
 }
 
 func (f *StoreFacts) AlbumFacts(ctx context.Context, id core.ProviderExternalID) (store.AlbumFacts, error) {
-	return store.AlbumFacts{}, nil
+	if f.Block {
+		<-ctx.Done()
+		return store.AlbumFacts{}, f.refusal(ctx)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.refusal(ctx); err != nil {
+		return store.AlbumFacts{}, err
+	}
+	link, ok := f.links[store.Key{Kind: find.KindAlbum, YouTube: id}]
+	if !ok {
+		return store.AlbumFacts{}, nil
+	}
+	facts := store.AlbumFacts{Link: link, Found: true}
+	members := link.Link.Members()
+	if len(members) != 1 {
+		return facts, nil
+	}
+	facts.MusicBrainz = members[0]
+	if g, ok := f.groups[members[0]]; ok {
+		facts.Release, facts.Live, facts.Year, facts.Rating = g.value.Release, g.value.Live, g.value.Year, g.value.Rating
+		facts.Genres = genresOf(g.value.Tags)
+	}
+	if c, ok := f.covers[members[0]]; ok {
+		facts.Cover = c.value.URL
+	}
+	r, ok := f.releases[members[0]]
+	if !ok {
+		return facts, nil
+	}
+	facts.Label = r.value.Label
+	if c, ok := f.copyrights[r.value.Barcode]; ok {
+		facts.Copyright = c.value.Text
+	}
+	return facts, nil
+}
+
+func genresOf(tags []store.Tag) []string {
+	genres := slices.DeleteFunc(slices.Clone(tags), func(t store.Tag) bool { return !t.Genre })
+	slices.SortFunc(genres, func(x, y store.Tag) int { return cmp.Or(cmp.Compare(y.Votes, x.Votes), cmp.Compare(x.Name, y.Name)) })
+	names := make([]string, 0, len(genres))
+	for _, g := range genres {
+		names = append(names, g.Name)
+	}
+	return names
 }
 
 func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, error) {

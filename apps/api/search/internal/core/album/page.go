@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/core/store"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
+	"strings"
 	"time"
 )
 
@@ -52,5 +53,5 @@ type Known struct {
 }
 
 func OwnershipKey(track Track) string {
-	return ""
+	return music.TrackIdentityKey(track.Title, strings.Join(track.Artists, ", "))
 }

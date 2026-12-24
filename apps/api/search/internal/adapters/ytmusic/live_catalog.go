@@ -92,7 +92,13 @@ func (c *LiveCatalog) ArtistPage(ctx context.Context, channel artist.Channel) (a
 }
 
 func (c *LiveCatalog) AlbumPage(ctx context.Context, id album.ID) (album.Page, error) {
-	return parseYTMAlbumPage(nil, id)
+	ctx, cancel := context.WithTimeout(ctx, ytmusicSearchTimeout)
+	defer cancel()
+	raw, err := ytmBrowseRetry(ctx, c.client, c.pause, ytmBrowseEndpoint{BrowseID: string(id.ExternalID())})
+	if err != nil {
+		return album.Page{}, sourceError(err)
+	}
+	return parseYTMAlbumPage(raw, id)
 }
 
 func (c *LiveCatalog) fullList(ctx context.Context, shelf ytmReleaseShelf, kind core.RecordType, artistName string) artist.Releases {

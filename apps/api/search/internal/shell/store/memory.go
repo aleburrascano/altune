@@ -130,10 +130,20 @@ func (m *Memory) RememberArtist(ctx context.Context, view artistcore.View) (arti
 }
 
 func (m *Memory) RecallAlbum(ctx context.Context, known albumcore.Known) (albumcore.Known, error) {
+	known.At = m.d.Now()
+	readCtx, cancel := context.WithTimeout(ctx, m.d.ReadTimeout)
+	defer cancel()
+	facts, err := m.d.Facts.AlbumFacts(readCtx, known.Page.ID.ExternalID())
+	if err != nil {
+		m.d.Logger.WarnContext(ctx, "search.store.recall_album_failed", slog.String(logging.KeyError, err.Error()))
+		return known, nil
+	}
+	known.Stored = facts
 	return known, nil
 }
 
 func (m *Memory) RememberAlbum(ctx context.Context, view albumcore.View) (albumcore.View, error) {
+	m.queue(ctx, "search.store.remember_album", albumcore.WantedOf(view))
 	return view, nil
 }
 

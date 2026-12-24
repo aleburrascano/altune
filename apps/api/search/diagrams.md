@@ -7,8 +7,8 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|16| m_search["search"]
-  m_search -->|30| m_platform_outbound["platform/outbound"]
-  m_search -->|353| shared["shared"]
+  m_search -->|31| m_platform_outbound["platform/outbound"]
+  m_search -->|366| shared["shared"]
   m_search --> h_api_partner_spotify_com(["api-partner.spotify.com"])
   m_search --> h_api_v2_soundcloud_com(["api-v2.soundcloud.com"])
   m_search --> h_api_deezer_com(["api.deezer.com"])
@@ -34,23 +34,23 @@ flowchart LR
 
 | Shared package | Import lines |
 |---|---|
-| apierror | 12 |
-| apispec | 10 |
+| apierror | 13 |
+| apispec | 11 |
 | background | 26 |
-| clock | 60 |
+| clock | 61 |
 | correlation | 3 |
 | database | 7 |
 | eventfields | 1 |
 | expiringcache | 2 |
-| httpserver | 13 |
-| ids | 39 |
-| logging | 46 |
-| music | 78 |
+| httpserver | 14 |
+| ids | 41 |
+| logging | 47 |
+| music | 82 |
 | parallel | 9 |
-| pipeline | 2 |
+| pipeline | 3 |
 | random | 7 |
 | redact | 16 |
-| requestuser | 6 |
+| requestuser | 7 |
 | resilience | 9 |
 | telemetry | 7 |
 
@@ -64,19 +64,19 @@ flowchart LR
   door -->|1| core["core"]
   door -->|4| adapters["adapters (24)"]
   door -->|1| learning["learning"]
-  wiring -->|7| shell
+  wiring -->|8| shell
   wiring -->|5| ports
   wiring -->|7| core
   wiring -->|29| adapters
   wiring -->|4| learning
-  shell -->|44| ports
-  shell -->|68| core
-  ports -->|4| core
+  shell -->|46| ports
+  shell -->|71| core
+  ports -->|5| core
   adapters -->|15| shell
   adapters -->|50| ports
-  adapters -->|137| core
-  contracttest["contracttest"] -->|12| ports
-  contracttest -->|20| core
+  adapters -->|145| core
+  contracttest["contracttest"] -->|13| ports
+  contracttest -->|21| core
   contracttest -->|1| adapters
   learning -->|3| shell
   learning -->|4| ports
@@ -91,6 +91,7 @@ flowchart LR
 | Port | Filled by |
 |---|---|
 | ports.ActivityFeed | memory.RecordingActivityFeed |
+| ports.AlbumCatalog | memory.AlbumCatalog, ytmusic.LiveCatalog |
 | ports.AlbumContentProvider | applemusic.AppleMusicAdapter, deezer.DeezerAdapter, itunes.ITunesAdapter, memory.AlbumContentProvider, memory.CountingAlbumTracksProvider, soundcloud.SoundCloudAPIAdapter, spotify.SpotifyAdapter |
 | ports.ArtistCatalog | memory.ArtistCatalog, ytmusic.LiveCatalog |
 | ports.ArtistCatalogTitles | memory.ArtistCatalogTitles |
@@ -153,6 +154,26 @@ flowchart LR
 | ports.TrainingStore | memory.TrainingStore, persistence.PostgresTrainingStore |
 | ports.UnreleasedCache | cache.RedisUnreleasedCache |
 | ports.UnreleasedStore | memory.UnreleasedStore, persistence.PostgresUnreleasedStore |
+
+## Pipeline album.New
+
+```mermaid
+flowchart LR
+  p0(( )) -->|"album.Request"| p1["ask"]
+  p1 -->|"album.Known"| p2["recall"]
+  p2 -->|"album.Known"| p3["own"]
+  p3 -->|"album.Known"| p4["view"]
+  p4 -->|"album.View"| p5["remember"]
+  p5 -->|"album.View"| p6(( ))
+```
+
+| Step | Takes | Gives | Tests |
+|---|---|---|---|
+| ask | album.Request | album.Known | none |
+| recall | album.Known | album.Known | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered |
+| own | album.Known | album.Known | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered |
+| view | album.Known | album.View | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestMemory_RememberAlbumQueuesTheAlbumAndNoTrackOffTheRequestWithinItsWriteTimeout, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestViewOf_ALiveReleaseGroupIsLiveWhateverEitherTypeSays, TestViewOf_AStaleStoredLinkShowsYouTubeOnly, TestViewOf_AStoredAlbumShowsItsLabelGenresRatingAndCopyright, TestViewOf_AStoredCompilationIsACompilation, TestViewOf_ATrackTheListenerOwnsCarriesItsLibraryTrackAndStatus, TestViewOf_AYearOrCoverYouTubeLacksComesFromTheStoreAndYouTubesWinOtherwise, TestViewOf_AnAlbumTheStoreFoundNothingForShowsYouTubeOnly, TestViewOf_TheAlbumShowsYouTubesTitleArtistsYearTypeExplicitFlagCoverAndLink, TestViewOf_TheIdentityKeyFindsTheLibrarysSongsOfTheAlbumByItsLeadArtist, TestViewOf_TheStoresMusicBrainzTypeWinsOverYouTubes, TestViewOf_TheTracksComeInYouTubesOrderWithTheirNumbersLengthsArtistsAndLinks, TestViewOf_YouTubesTypeStandsWhenTheStoreKnowsNone, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered, TestWantedOf_AStoredAlbumIsQueuedAgainOnlyOnceItsLinkIsStale, TestWantedOf_QueuesTheAlbumOnlyNeverItsTracks |
+| remember | album.View | album.View | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestContent_EachSwitchedOnProviderServesItsJobs, TestEnrichment_AsksArtworkProvidersInChainOrder, TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider, TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout, TestSearchSettings_ProviderResultsAreCachedForTheConfiguredTTL, TestSearch_ActivityHearsOfEachStoredSearch, TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered, TestSearch_WithRedisFillsMissingArtworkThroughTheChain, TestSearch_WithoutADatabaseOrRedisStillAnswers, TestUnreleased_AsksOnlyTheSourcesThatAreOn, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered |
 
 ## Pipeline artist.New
 

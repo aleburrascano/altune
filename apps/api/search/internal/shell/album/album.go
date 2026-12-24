@@ -30,8 +30,27 @@ type Viewer struct {
 }
 
 func New(catalog ports.AlbumCatalog, memory Memory, shelf Shelf) (*Viewer, error) {
-	ask := pipeline.Start("ask", func(context.Context, albumcore.Request) (albumcore.Known, error) { return albumcore.Known{}, nil })
-	return &Viewer{steps: pipeline.ThenPure(ask, "view", albumcore.ViewOf)}, nil
+	if catalog == nil {
+		return nil, ErrCatalogRequired
+	}
+	if memory == nil {
+		return nil, ErrMemoryRequired
+	}
+	if shelf == nil {
+		return nil, ErrLibraryRequired
+	}
+	ask := pipeline.Start("ask", func(ctx context.Context, request albumcore.Request) (albumcore.Known, error) {
+		page, err := catalog.AlbumPage(ctx, request.Album)
+		if err != nil {
+			return albumcore.Known{}, fmt.Errorf("ask youtube music: %w", err)
+		}
+		return albumcore.Known{Listener: request.Listener, Page: page}, nil
+	})
+	recall := pipeline.Then(ask, "recall", memory.RecallAlbum)
+	own := pipeline.Then(recall, "own", shelf.OwnAlbum)
+	view := pipeline.ThenPure(own, "view", albumcore.ViewOf)
+	remember := pipeline.Then(view, "remember", memory.RememberAlbum)
+	return &Viewer{steps: remember}, nil
 }
 
 func (v *Viewer) View(ctx context.Context, request albumcore.Request) (albumcore.View, error) {

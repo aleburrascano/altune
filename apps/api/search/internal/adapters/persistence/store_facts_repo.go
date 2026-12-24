@@ -229,8 +229,54 @@ func (r *PostgresStoreFacts) ArtistFacts(ctx context.Context, channel core.Provi
 	return facts, nil
 }
 
+const albumFactsSQL = `
+	SELECT l.outcome, l.rule_version, l.linked_at, COALESCE(m.ids, '{}'),
+		COALESCE(g.release_type, ''), COALESCE(g.live, false), COALESCE(g.first_release_year, 0),
+		g.rating::float8, COALESCE(g.rating_votes, 0), COALESCE(g.label, ''), COALESCE(t.genres, '{}'),
+		COALESCE(c.url, ''), COALESCE(a.copyright, '')
+	FROM search_youtube_links l
+	LEFT JOIN LATERAL (
+		SELECT array_agg(musicbrainz_id::text ORDER BY musicbrainz_id) AS ids FROM search_youtube_link_members
+		WHERE kind = l.kind AND youtube_id = l.youtube_id
+	) m ON true
+	LEFT JOIN musicbrainz_release_groups g ON cardinality(m.ids) = 1 AND g.musicbrainz_id = m.ids[1]::uuid
+	LEFT JOIN LATERAL (
+		SELECT array_agg(name ORDER BY votes DESC, name) AS genres FROM musicbrainz_release_group_tags WHERE release_group_id = g.musicbrainz_id AND genre
+	) t ON true
+	LEFT JOIN coverart_covers c ON cardinality(m.ids) = 1 AND c.release_group_id = m.ids[1]::uuid
+	LEFT JOIN apple_copyrights a ON a.barcode = g.barcode
+	WHERE l.kind = 'album' AND l.youtube_id = $1`
+
 func (r *PostgresStoreFacts) AlbumFacts(ctx context.Context, id core.ProviderExternalID) (store.AlbumFacts, error) {
-	return store.AlbumFacts{}, nil
+	var outcome, release string
+	var facts store.AlbumFacts
+	var members []string
+	var rating *float64
+	err := r.pool.QueryRow(ctx, albumFactsSQL, string(id)).Scan(
+		&outcome, &facts.Link.Version, &facts.Link.At, &members, &release, &facts.Live, &facts.Year,
+		&rating, &facts.Rating.Votes, &facts.Label, &facts.Genres, &facts.Cover, &facts.Copyright)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.AlbumFacts{}, nil
+	}
+	if err != nil {
+		return store.AlbumFacts{}, fmt.Errorf("read the stored facts of an album: %w", err)
+	}
+	ids := make([]core.MusicBrainzID, len(members))
+	for i, m := range members {
+		ids[i] = core.MusicBrainzID(m)
+	}
+	link, err := store.NewLink(outcomeOf(outcome), ids)
+	if err != nil {
+		return store.AlbumFacts{}, fmt.Errorf("read the stored facts of an album: %w", err)
+	}
+	facts.Link.Link, facts.Found, facts.Release = link, true, core.ParseRecordType(release)
+	if len(ids) == 1 {
+		facts.MusicBrainz = ids[0]
+	}
+	if rating != nil {
+		facts.Rating.Value, facts.Rating.Known = *rating, true
+	}
+	return facts, nil
 }
 
 const storedLinkSQL = `

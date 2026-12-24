@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/shared/apierror"
@@ -51,6 +52,16 @@ func findProblem(err error) error {
 		return err
 	}
 	return &mappedError{coded: coded, cause: err}
+}
+
+func albumProblem(err error) error {
+	switch {
+	case errors.Is(err, album.ErrNotAnAlbum):
+		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryInvalidParam, album.ErrNotAnAlbum.Error()), cause: err}
+	case errors.Is(err, album.ErrUnknownAlbum):
+		return &mappedError{coded: errContentUnserved, cause: err}
+	}
+	return findProblem(err)
 }
 
 func artistProblem(err error) error {
