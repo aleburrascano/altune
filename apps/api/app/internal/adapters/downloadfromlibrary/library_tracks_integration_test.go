@@ -14,6 +14,7 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -96,7 +97,7 @@ func TestTrackLedger_OnPostgresARolledBackCompletionLeavesNoOutboxRow(t *testing
 	current := reclaimTrack(t.Context(), t, pool, track.ID())
 
 	t.Run("a lost lease rolls the events back with the refused completion", func(t *testing.T) {
-		err := downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: outbox}).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: old}, download.Completion{AudioRef: "old-ref", Events: events})
+		err := downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: outbox}).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: old}, download.Completion{AudioRef: "old-ref", Events: events}, noStep())
 		if !errors.Is(err, download.ErrLeaseLost) {
 			t.Fatalf("old owner Complete = %v, want ErrLeaseLost", err)
 		}
@@ -106,7 +107,7 @@ func TestTrackLedger_OnPostgresARolledBackCompletionLeavesNoOutboxRow(t *testing
 	})
 	t.Run("a staging failure rolls the track update back with it", func(t *testing.T) {
 		boom := errors.New("outbox unavailable")
-		err := downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: failingStager{err: boom}}).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: current}, download.Completion{AudioRef: "new-ref", Events: events})
+		err := downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: failingStager{err: boom}}).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: current}, download.Completion{AudioRef: "new-ref", Events: events}, noStep())
 		if !errors.Is(err, boom) {
 			t.Fatalf("Complete = %v, want the staging error", err)
 		}
@@ -115,7 +116,7 @@ func TestTrackLedger_OnPostgresARolledBackCompletionLeavesNoOutboxRow(t *testing
 		}
 	})
 	t.Run("the owner's completion commits the outcome and its events together", func(t *testing.T) {
-		if err := downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: outbox}).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: current}, download.Completion{AudioRef: "new-ref", Events: events}); err != nil {
+		if err := downloadfromlibrary.NewLibraryTracks(downloadfromlibrary.Deps{Store: repo, Now: clock.Now, IDs: ids.Real, Outbox: outbox}).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: current}, download.Completion{AudioRef: "new-ref", Events: events}, noStep()); err != nil {
 			t.Fatalf("Complete: %v", err)
 		}
 		if got := outboxRows(t.Context(), t, pool, track.ID()); got != 1 {
@@ -136,7 +137,7 @@ func TestTrackLedger_OnPostgresAReclaimedTrackRefusesTheOldOwnerAndAcceptsTheNew
 	old := reclaimTrack(ctx, t, pool, track.ID())
 	current := reclaimTrack(ctx, t, pool, track.ID())
 
-	if err := ledger.Complete(ctx, download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: old}, download.Completion{AudioRef: "old-owner-ref"}); !errors.Is(err, download.ErrLeaseLost) {
+	if err := ledger.Complete(ctx, download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: old}, download.Completion{AudioRef: "old-owner-ref"}, noStep()); !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("old owner Complete = %v, want ErrLeaseLost", err)
 	}
 	if err := ledger.Fail(ctx, download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: old}, "boom"); !errors.Is(err, download.ErrLeaseLost) {
@@ -147,7 +148,7 @@ func TestTrackLedger_OnPostgresAReclaimedTrackRefusesTheOldOwnerAndAcceptsTheNew
 		t.Fatalf("row = %s %v %v, want pending with no audio_ref and no failure_reason", status, audioRef, reason)
 	}
 
-	if err := ledger.Complete(ctx, download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: current}, download.Completion{AudioRef: "new-owner-ref"}); err != nil {
+	if err := ledger.Complete(ctx, download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: current}, download.Completion{AudioRef: "new-owner-ref"}, noStep()); err != nil {
 		t.Fatalf("current owner Complete = %v, want nil", err)
 	}
 	status, audioRef, _ = rowState(t, pool, track.ID())
@@ -177,7 +178,7 @@ func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateShutsOutTheWriter(t *te
 	held := reclaimTrack(t.Context(), t, pool, track.ID())
 	store := &claimDuringUpdateStore{PostgresTrackRepository: library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), pool: pool, t: t}
 
-	err := newLibraryTracks(store).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: held}, download.Completion{AudioRef: "old-owner-ref"})
+	err := newLibraryTracks(store).Complete(t.Context(), download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: held}, download.Completion{AudioRef: "old-owner-ref"}, noStep())
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost from the write under an old claim", err)
@@ -191,6 +192,10 @@ func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateShutsOutTheWriter(t *te
 type postgresLedger struct {
 	*downloadfromlibrary.LibraryTracks
 	store *library.PostgresTrackRepository
+}
+
+func (l postgresLedger) Complete(ctx context.Context, claim download.TrackClaim, c download.Completion) error {
+	return errtest.Surface(l.LibraryTracks.Complete(ctx, claim, c, noStep()))
 }
 
 func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) {
@@ -227,7 +232,7 @@ func TestLibraryTracks_OnPostgresACompletionStoresTheEvidenceBytesStoredToday(t 
 	track := insertUnqueuedTrack(t, pool)
 	claim := download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: reclaimTrack(t.Context(), t, pool, track.ID())}
 
-	if err := ledger.Complete(t.Context(), claim, download.Completion{AudioRef: "evidence-ref", Confidence: 0.9, Evidence: completedEvidence()}); err != nil {
+	if err := ledger.Complete(t.Context(), claim, download.Completion{AudioRef: "evidence-ref", Confidence: 0.9, Evidence: completedEvidence()}, noStep()); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
 
@@ -246,5 +251,45 @@ func completedEvidence() *download.AcquisitionEvidence {
 		Verdict: "hard", FingerprintScore: 0.93, DurationDeltaSeconds: &delta, Channel: "Artist - Topic", Qualifiers: []string{"live"},
 		Resolved: true, SourceTitle: "Song", ISRCSource: "catalog", SourceKind: "art_track", PipelineGeneration: 3,
 		Grade: "A", SourceFormatID: "251", SourceKbps: 128, CompletedAt: time.Date(2026, 12, 1, 10, 0, 0, 500_000_000, time.UTC),
+	}
+}
+
+func TestLibraryTracks_OnPostgresACompletionWritesDownloadsEvidenceInTheTrackWriteWithNoTriggerToHelp(t *testing.T) {
+	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
+	ledger := newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()))
+	evidence := download.NewDatabase(pool).AcquisitionEvidence()
+	track := insertUnqueuedTrack(t, pool)
+	claim := download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: reclaimTrack(t.Context(), t, pool, track.ID())}
+	completed := completedEvidence()
+
+	err := ledger.Complete(t.Context(), claim, download.Completion{AudioRef: "evidence-ref", Confidence: 0.9, Evidence: completed}, evidence.Stage(track.ID(), *completed))
+	if err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+
+	got, err := evidence.Evidence(t.Context(), track.ID())
+	if err != nil {
+		t.Fatalf("read the evidence: %v", err)
+	}
+	if !reflect.DeepEqual(got, *completed) {
+		t.Errorf("download_acquisition_evidence = %+v, want %+v", got, *completed)
+	}
+}
+
+func TestLibraryTracks_OnPostgresAFailingAlongsideWriteRollsBackTheCompletion(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ledger := newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()))
+	track := insertUnqueuedTrack(t, pool)
+	claim := download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: reclaimTrack(t.Context(), t, pool, track.ID())}
+	boom := errors.New("evidence write failed")
+
+	err := ledger.Complete(t.Context(), claim, download.Completion{AudioRef: "new-ref", Confidence: 0.9, Evidence: completedEvidence()},
+		database.StepOf(func(context.Context, pgx.Tx) error { return boom }))
+
+	if !errors.Is(err, boom) {
+		t.Fatalf("Complete = %v, want the evidence write error", err)
+	}
+	if status, audioRef := trackStatus(t.Context(), t, pool, track.ID()); status != "pending" || audioRef != nil {
+		t.Errorf("track = %q with audio %v, want it still pending: the track write must not outlive its evidence", status, audioRef)
 	}
 }

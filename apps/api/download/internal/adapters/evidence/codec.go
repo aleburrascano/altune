@@ -32,13 +32,13 @@ func Write(evidence core.AcquisitionEvidence) (json.RawMessage, error) {
 	return raw, nil
 }
 
-func Read(raw []byte) core.StoredEvidence {
+func Read(raw []byte) (core.AcquisitionEvidence, error) {
 	var stored acquisitionRecord
 	if len(raw) == 0 {
-		return core.StoredEvidence{}
+		return core.AcquisitionEvidence{}, nil
 	}
 	if err := json.Unmarshal(raw, &stored); err != nil {
-		return core.StoredEvidence{Unreadable: fmt.Errorf("read acquisition evidence: %w", err)}
+		return core.AcquisitionEvidence{}, fmt.Errorf("read acquisition evidence: %w", err)
 	}
-	return core.StoredEvidence{Acquisition: core.AcquisitionEvidence(stored)}
+	return core.AcquisitionEvidence(stored), nil
 }

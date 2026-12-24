@@ -363,6 +363,23 @@ test_sync_copies_rejections_of_synced_tracks() {
     check "a second sync replaces the rows instead of colliding" "prod-src-2" "$(staging_value "SELECT string_agg(source_key, ',') FROM download_rejections WHERE track_uuid = '$T1'")"
 }
 
+test_sync_brings_the_acquisition_evidence_of_synced_tracks() {
+    reset_databases
+    write_env
+    sql prod -c "UPDATE tracks SET acquisition_evidence = '{\"grade\":\"B\",\"verdict\":\"hard\"}' WHERE id = '$T1'"
+    sql staging -c "UPDATE tracks SET acquisition_evidence = '{\"grade\":\"C\"}' WHERE id = '$T_STALE'"
+    check "the stale staging track starts with an evidence row" 1 "$(staging_value "SELECT count(*) FROM download_acquisition_evidence WHERE track_id = '$T_STALE'")"
+    run_sync
+    check "a sync of a track with evidence exits 0" 0 "$?"
+    check "the synced track's evidence row holds prod's grade" "B" "$(staging_value "SELECT grade FROM download_acquisition_evidence WHERE track_id = '$T1'")"
+    check "a replaced staging track loses its evidence row" 0 "$(staging_value "SELECT count(*) FROM download_acquisition_evidence WHERE track_id = '$T_STALE'")"
+
+    sql prod -c "UPDATE tracks SET acquisition_evidence = '{\"grade\":\"A\",\"verdict\":\"hard\"}' WHERE id = '$T1'"
+    run_sync
+    check "a second sync of a track with evidence exits 0" 0 "$?"
+    check "a second sync brings prod's new grade" "A" "$(staging_value "SELECT grade FROM download_acquisition_evidence WHERE track_id = '$T1'")"
+}
+
 test_reset_clears_only_matched_users_orphaned_audio() {
     reset_databases
     write_env
@@ -744,6 +761,7 @@ test_copied_events_are_flagged_and_staging_own_events_are_not
 test_a_matched_account_keeps_its_own_events_across_syncs
 test_a_copy_made_before_the_flag_existed_is_replaced_not_duplicated
 test_sync_copies_rejections_of_synced_tracks
+test_sync_brings_the_acquisition_evidence_of_synced_tracks
 test_reset_clears_only_matched_users_orphaned_audio
 test_manifest_rule_for_a_table_on_one_tier_only_syncs
 test_missing_manifest_aborts_sync

@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/errtest"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -175,5 +176,23 @@ func TestStep_RunsTheWorkItWasMadeOf(t *testing.T) {
 	want := errors.New("the work ran")
 	if err := database.StepOf(func(context.Context, pgx.Tx) error { return want }).Run(t.Context(), nil); !errors.Is(err, want) {
 		t.Errorf("StepOf(work).Run = %v, want the work's own error", err)
+	}
+}
+
+func TestStepThen_RunsBothInOrderAndStopsAtTheFirstError(t *testing.T) {
+	var ran []string
+	step := func(name string, err error) database.Step {
+		return database.StepOf(func(context.Context, pgx.Tx) error {
+			ran = append(ran, name)
+			return err
+		})
+	}
+	if err := step("first", nil).Then(step("second", nil)).Run(t.Context(), nil); err != nil || !slices.Equal(ran, []string{"first", "second"}) {
+		t.Errorf("Then.Run = %v after %v, want nil after first then second", err, ran)
+	}
+	ran = nil
+	boom := errors.New("first failed")
+	if err := step("first", boom).Then(step("second", nil)).Run(t.Context(), nil); !errors.Is(err, boom) || !slices.Equal(ran, []string{"first"}) {
+		t.Errorf("Then.Run = %v after %v, want the first error and the second never run", err, ran)
 	}
 }

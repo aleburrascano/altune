@@ -36,21 +36,22 @@ func trackWriteError(op string, err error) error {
 }
 
 const upgradeCandidatesSQL = `
-SELECT t.id, t.user_id, COALESCE(t.grade, $9::text)
+SELECT t.id, t.user_id, COALESCE(e.grade, $9::text)
 FROM library_track_acquisition t
+LEFT JOIN download_acquisition_evidence e ON e.track_id = t.id
 LEFT JOIN download_upgrade_state s ON s.track_id = t.id
 LEFT JOIN download_jobs j ON j.track_id = t.id
 WHERE t.acquisition_status = ANY($8::text[])
 	AND t.has_audio
 	AND (t.has_source_url OR ($5::boolean AND COALESCE(s.in_place_generation, 0) < $2))
 	AND j.available_at IS NULL
-	AND COALESCE(t.grade, $9::text) <> ALL($10::text[])
+	AND COALESCE(e.grade, $9::text) <> ALL($10::text[])
 	AND (
-		COALESCE(t.grade, $9::text) <> $11::text
+		COALESCE(e.grade, $9::text) <> $11::text
 		OR ($5::boolean AND COALESCE(s.in_place_generation, 0) < $2)
 		OR ($6::int > 0 AND (
-			t.source_format_id = $12::text
-			OR COALESCE(t.source_kbps, 0) BETWEEN 1 AND $6::int - 1))
+			e.source_format_id = $12::text
+			OR COALESCE(e.source_kbps, 0) BETWEEN 1 AND $6::int - 1))
 	)
 	AND COALESCE(s.best_available_generation, 0) < $2
 	AND COALESCE(s.upgrade_tried_at, '-infinity') < now() - make_interval(secs => $3)
@@ -58,7 +59,7 @@ WHERE t.acquisition_status = ANY($8::text[])
 		SELECT count(*) FROM download_jobs q
 		WHERE q.job_kind = 'upgrade' AND q.available_at IS NOT NULL
 	) < $4
-ORDER BY array_position($7::text[], COALESCE(t.grade, $9::text)) ASC NULLS FIRST,
+ORDER BY array_position($7::text[], COALESCE(e.grade, $9::text)) ASC NULLS FIRST,
 	s.upgrade_tried_at ASC NULLS FIRST,
 	t.id
 LIMIT $1`

@@ -52,9 +52,16 @@ type TrackNames interface {
 }
 
 type TrackLibrary interface {
-	LibraryTracks
+	AudioRefLookup
+	TrackRequeuer
 	TrackNames
 	TrackRequeueStep
+	StatusRules
+	Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error)
+	Complete(ctx context.Context, claim core.TrackClaim, c core.Completion, alongside database.Step) error
+	Fail(ctx context.Context, claim core.TrackClaim, reason string) error
+	Refuse(ctx context.Context, claim core.TrackClaim) error
+	RevertAt(ctx context.Context, track core.TrackSnapshot) error
 	EvidenceAccepted(c core.Completion) bool
 }
 
@@ -120,6 +127,7 @@ type Database interface {
 	JobNotifier(sleep clock.Sleeper) JobNotifier
 	Retention() (outcomes, rejections RetentionPruner)
 	EventOutbox() EventOutbox
+	AcquisitionEvidence() AcquisitionEvidence
 }
 
 type UpgradeJobQueue interface {
@@ -217,6 +225,12 @@ type PipelineEventRecorder interface {
 	Record(ctx context.Context, events ...core.PipelineEvent) error
 }
 
+type AcquisitionEvidence interface {
+	Evidence(ctx context.Context, trackID ids.TrackId) (core.AcquisitionEvidence, error)
+	Stage(trackID ids.TrackId, evidence core.AcquisitionEvidence) database.Step
+	RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord, library InPlaceVerdicts) (recorded bool, err error)
+}
+
 type EventOutbox interface {
 	RetentionPruner
 	Stage(events []core.PipelineEvent) database.Step
@@ -246,7 +260,8 @@ type InPlaceStore interface {
 }
 
 type InPlaceVerdicts interface {
-	RecordInPlaceVerdict(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) (recorded bool, err error)
+	LockCheckedFile(trackID ids.TrackId, audioRef core.AudioRef) database.Step
+	MirrorInPlaceVerdict(trackID ids.TrackId, record core.InPlaceRecord, grade core.Grade) database.Step
 }
 
 type InPlaceState interface {

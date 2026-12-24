@@ -3,55 +3,54 @@ package downloadfromlibrary_test
 import (
 	"altune/api/app/internal/adapters/downloadfromlibrary"
 	"altune/api/download"
-	"altune/api/download/downloadtest"
 	"altune/api/library"
-	"altune/api/library/librarytest"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
-	"context"
-	"errors"
 	"reflect"
 	"testing"
 )
 
 type fakeVerdicts struct {
-	recorded bool
-	err      error
-	gotID    ids.TrackId
-	gotRef   string
-	got      library.InPlaceVerdict
+	lockedID  ids.TrackId
+	lockedRef string
+	gotID     ids.TrackId
+	gotRef    string
+	got       library.InPlaceVerdict
 }
 
-func (f *fakeVerdicts) RecordInPlaceVerdict(_ context.Context, id ids.TrackId, audioRef string, v library.InPlaceVerdict) (bool, error) {
+func (f *fakeVerdicts) LockCheckedFile(id ids.TrackId, audioRef string) database.Step {
+	f.lockedID, f.lockedRef = id, audioRef
+	return database.StepOf(database.NoTxWork)
+}
+
+func (f *fakeVerdicts) InPlaceVerdictStep(id ids.TrackId, audioRef string, v library.InPlaceVerdict) database.Step {
 	f.gotID, f.gotRef, f.got = id, audioRef, v
-	return f.recorded, f.err
+	return database.StepOf(database.NoTxWork)
 }
 
-func TestInPlaceVerdicts_HandsTheRecordToTheLibraryAndReturnsWhetherItWasRecorded(t *testing.T) {
-	verdicts := &fakeVerdicts{recorded: true}
-
-	recorded, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), ids.NewTrackId(),
-		download.InPlaceRecord{AudioRef: "ref", Verdict: "hard", Grade: "A", Basis: "acoustid", Score: 0.97, MayLower: true})
-
-	if err != nil || !recorded {
-		t.Fatalf("RecordInPlaceVerdict = %v, %v, want recorded", recorded, err)
-	}
-	if verdicts.gotRef != "ref" || verdicts.got.Verdict != "hard" || verdicts.got.Score != 0.97 {
-		t.Errorf("library got ref %q and verdict %+v, want the record's fields", verdicts.gotRef, verdicts.got)
-	}
-}
-
-func TestInPlaceVerdicts_CarriesEveryFactTheLibraryStores(t *testing.T) {
-	verdicts := &fakeVerdicts{recorded: true}
+func TestInPlaceVerdicts_LocksTheCheckedFileOfTheTrack(t *testing.T) {
+	verdicts := &fakeVerdicts{}
 	trackID := ids.NewTrackId()
 
-	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), trackID, download.InPlaceRecord{
-		AudioRef: "ref", Generation: 4, Verdict: "hard", Basis: "acoustid", Score: 0.97, BitErrorRate: 0.12,
-		Grade: "B", UserUploadMismatch: true, MayLower: true,
-	})
+	_ = downloadfromlibrary.NewInPlaceVerdicts(verdicts).LockCheckedFile(trackID, "ref")
 
-	want := library.InPlaceVerdict{Verdict: "hard", Score: 0.97, Grade: "B", UserUploadMismatch: true, MayLower: true}
-	if err != nil || verdicts.gotID != trackID || verdicts.gotRef != "ref" || verdicts.got != want {
-		t.Errorf("library got track %v, ref %q and %+v, err %v; want %v, ref and %+v", verdicts.gotID, verdicts.gotRef, verdicts.got, err, trackID, want)
+	if verdicts.lockedID != trackID || verdicts.lockedRef != "ref" {
+		t.Errorf("library locked track %v ref %q, want %v and ref", verdicts.lockedID, verdicts.lockedRef, trackID)
+	}
+}
+
+func TestInPlaceVerdicts_MirrorsEveryFactTheLibraryStoresWithDownloadsGrade(t *testing.T) {
+	verdicts := &fakeVerdicts{}
+	trackID := ids.NewTrackId()
+
+	_ = downloadfromlibrary.NewInPlaceVerdicts(verdicts).MirrorInPlaceVerdict(trackID, download.InPlaceRecord{
+		AudioRef: "ref", Generation: 4, Verdict: "hard", Basis: "acoustid", Score: 0.97, BitErrorRate: 0.12,
+		Grade: "A", UserUploadMismatch: true, MayLower: true,
+	}, "B")
+
+	want := library.InPlaceVerdict{Verdict: "hard", Score: 0.97, Grade: "B", UserUploadMismatch: true}
+	if verdicts.gotID != trackID || verdicts.gotRef != "ref" || verdicts.got != want {
+		t.Errorf("library got track %v, ref %q and %+v; want %v, ref and %+v", verdicts.gotID, verdicts.gotRef, verdicts.got, trackID, want)
 	}
 	for i := 0; i < reflect.TypeOf(want).NumField(); i++ {
 		if name := reflect.TypeOf(want).Field(i).Name; name != "DropScore" && reflect.ValueOf(want).Field(i).IsZero() {
@@ -61,92 +60,12 @@ func TestInPlaceVerdicts_CarriesEveryFactTheLibraryStores(t *testing.T) {
 }
 
 func TestInPlaceVerdicts_APreviewVerdictDropsTheScore(t *testing.T) {
-	verdicts := &fakeVerdicts{recorded: true}
+	verdicts := &fakeVerdicts{}
 
-	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), ids.NewTrackId(),
-		download.InPlaceRecord{AudioRef: "ref", Verdict: "preview", Score: 0.4})
+	_ = downloadfromlibrary.NewInPlaceVerdicts(verdicts).MirrorInPlaceVerdict(ids.NewTrackId(),
+		download.InPlaceRecord{AudioRef: "ref", Verdict: "preview", Score: 0.4}, "")
 
-	if err != nil || !verdicts.got.DropScore {
-		t.Errorf("library got %+v, err %v; want DropScore for a preview", verdicts.got, err)
-	}
-}
-
-func TestInPlaceVerdicts_AFileThatChangedMeanwhileIsReportedNotRecorded(t *testing.T) {
-	recorded, err := downloadfromlibrary.NewInPlaceVerdicts(&fakeVerdicts{recorded: false}).
-		RecordInPlaceVerdict(t.Context(), ids.NewTrackId(), download.InPlaceRecord{AudioRef: "old"})
-
-	if err != nil || recorded {
-		t.Errorf("RecordInPlaceVerdict = %v, %v, want not recorded and no error", recorded, err)
-	}
-}
-
-func TestInPlaceVerdicts_ALibraryErrorIsReturned(t *testing.T) {
-	verdicts := &fakeVerdicts{err: errors.New("library down")}
-
-	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), ids.NewTrackId(), download.InPlaceRecord{})
-
-	if !errors.Is(err, verdicts.err) {
-		t.Errorf("RecordInPlaceVerdict = %v, want the library error", err)
-	}
-}
-
-type gradeCase struct {
-	wire  string
-	grade downloadtest.Grade
-}
-
-func knownGradeCases() []gradeCase {
-	grades := append(downloadtest.WorstFirst(), downloadtest.BestAvailable)
-	cases := make([]gradeCase, 0, len(grades))
-	for _, g := range grades {
-		cases = append(cases, gradeCase{wire: string(g), grade: g})
-	}
-	return cases
-}
-
-func storedGradeCases() []gradeCase {
-	return append([]gradeCase{{wire: "", grade: downloadtest.Ungraded}}, knownGradeCases()...)
-}
-
-func proposedGradeCases() []gradeCase {
-	return append([]gradeCase{{wire: ""}}, knownGradeCases()...)
-}
-
-func TestInPlaceVerdicts_LibraryRaisesAGradeExactlyWhenDownloadBeatsIt(t *testing.T) {
-	t.Parallel()
-
-	for _, stored := range storedGradeCases() {
-		for _, proposed := range proposedGradeCases() {
-			got := librarytest.ResolveEvidenceGrade(stored.wire, proposed.wire, false)
-			raised := got != ""
-			wantRaise := proposed.grade.Beats(stored.grade)
-
-			if raised != wantRaise || (raised && got != proposed.wire) {
-				t.Errorf("stored %q, proposed %q: library kept or raised to %q, download raises = %v",
-					stored.wire, proposed.wire, got, wantRaise)
-			}
-		}
-	}
-}
-
-func TestInPlaceVerdicts_TheStoredGradeIsTheGradeDownloadKeeps(t *testing.T) {
-	t.Parallel()
-
-	for _, mayLower := range []bool{false, true} {
-		for _, stored := range storedGradeCases() {
-			for _, proposed := range proposedGradeCases() {
-				got := librarytest.ResolveEvidenceGrade(stored.wire, proposed.wire, mayLower)
-				libraryAfter := stored.grade
-				if got != "" {
-					libraryAfter = downloadtest.Grade(got)
-				}
-				downloadAfter := downloadtest.GradeAfterInPlace(stored.grade, download.InPlaceRecord{Grade: proposed.wire, MayLower: mayLower})
-
-				if libraryAfter != downloadAfter {
-					t.Errorf("stored %q, proposed %q, mayLower %v: library stores %q, download keeps %q",
-						stored.wire, proposed.wire, mayLower, libraryAfter, downloadAfter)
-				}
-			}
-		}
+	if !verdicts.got.DropScore {
+		t.Errorf("library got %+v, want DropScore for a preview", verdicts.got)
 	}
 }

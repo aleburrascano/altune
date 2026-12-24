@@ -1,8 +1,6 @@
 package pipeline
 
 import (
-	"altune/api/download/internal/core"
-	"altune/api/download/internal/core/matching"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/redact"
@@ -25,15 +23,3 @@ func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac
 }
 
 var ErrInPlaceUnavailable = errors.New("the stored file cannot be checked in place: no stored-audio reader or identifier is wired")
-
-func storedEvidenceOf(ctx context.Context, track *core.TrackSnapshot) core.AcquisitionEvidence {
-	if err := track.Evidence.Unreadable; err != nil {
-		slog.ErrorContext(ctx, "acquisition.stored_evidence_unreadable",
-			logging.KeyTrackID, track.ID.String(), logging.KeyError, redact.LogError(err))
-	}
-	return track.Evidence.Acquisition
-}
-
-func storedSourceOf(ctx context.Context, track *core.TrackSnapshot) matching.JudgedSource {
-	return matching.StoredSourceOf(track, storedEvidenceOf(ctx, track))
-}

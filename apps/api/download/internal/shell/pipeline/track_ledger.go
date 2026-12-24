@@ -11,19 +11,20 @@ import (
 )
 
 type TrackLedger struct {
-	library ports.TrackLibrary
-	state   ports.UpgradeState
+	library  ports.TrackLibrary
+	state    ports.UpgradeState
+	evidence ports.AcquisitionEvidence
 }
 
 var _ ports.LibraryTracks = (*TrackLedger)(nil)
 
-var errLedgerPortMissing = errors.New("download: the track ledger needs the library half and the upgrade state, or rejected source keys are silently dropped")
+var errLedgerPortMissing = errors.New("download: the track ledger needs the library half, the upgrade state and the acquisition evidence, or rejected source keys and evidence are silently dropped")
 
-func NewTrackLedger(library ports.TrackLibrary, state ports.UpgradeState) (*TrackLedger, error) {
-	if library == nil || state == nil {
+func NewTrackLedger(library ports.TrackLibrary, state ports.UpgradeState, evidence ports.AcquisitionEvidence) (*TrackLedger, error) {
+	if library == nil || state == nil || evidence == nil {
 		return nil, errLedgerPortMissing
 	}
-	return &TrackLedger{library: library, state: state}, nil
+	return &TrackLedger{library: library, state: state, evidence: evidence}, nil
 }
 
 func (l *TrackLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*core.TrackSnapshot, error) {
@@ -35,26 +36,35 @@ func (l *TrackLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId
 	if err != nil {
 		return nil, fmt.Errorf("read upgrade state: %w", err)
 	}
+	acquired, err := l.evidence.Evidence(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read acquisition evidence: %w", err)
+	}
 	snapshot.RejectedSourceKeys = state.RejectedSourceKeys
-	snapshot.Evidence.Upgrade = state.Progress
+	snapshot.Evidence = core.StoredEvidence{Acquisition: acquired, Upgrade: state.Progress}
 	return snapshot, nil
 }
 
 func (l *TrackLedger) Complete(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
-	if err := l.settleUpgradeState(ctx, claim, c); err != nil {
+	accepted := l.library.EvidenceAccepted(c)
+	fate := core.KeepEvidence
+	if accepted {
+		fate = core.ResetEvidence
+	}
+	if err := l.settleUpgradeState(ctx, claim, c, fate); err != nil {
 		return err
 	}
-	if err := l.library.Complete(ctx, claim, c); err != nil {
+	alongside := database.StepOf(database.NoTxWork)
+	if accepted && c.Evidence != nil {
+		alongside = l.evidence.Stage(claim.TrackID, *c.Evidence)
+	}
+	if err := l.library.Complete(ctx, claim, c, alongside); err != nil {
 		return fmt.Errorf("complete track: %w", err)
 	}
 	return nil
 }
 
-func (l *TrackLedger) settleUpgradeState(ctx context.Context, claim core.TrackClaim, c core.Completion) error {
-	evidence := core.KeepEvidence
-	if l.library.EvidenceAccepted(c) {
-		evidence = core.ResetEvidence
-	}
+func (l *TrackLedger) settleUpgradeState(ctx context.Context, claim core.TrackClaim, c core.Completion, evidence core.EvidenceFate) error {
 	if len(c.RejectedSourceKeys) == 0 && evidence == core.KeepEvidence {
 		return nil
 	}

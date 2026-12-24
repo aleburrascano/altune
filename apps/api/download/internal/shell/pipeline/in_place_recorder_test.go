@@ -6,10 +6,13 @@ import (
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type fakeVerdicts struct {
@@ -18,14 +21,28 @@ type fakeVerdicts struct {
 	calls    int
 }
 
-func (f *fakeVerdicts) RecordInPlaceVerdict(context.Context, ids.TrackId, core.InPlaceRecord) (bool, error) {
-	f.calls++
-	return f.recorded, f.err
+func (f *fakeVerdicts) LockCheckedFile(ids.TrackId, core.AudioRef) database.Step {
+	return database.StepOf(func(context.Context, pgx.Tx) error {
+		switch {
+		case f.err != nil:
+			return f.err
+		case !f.recorded:
+			return database.ErrRowChanged
+		}
+		return nil
+	})
+}
+
+func (f *fakeVerdicts) MirrorInPlaceVerdict(ids.TrackId, core.InPlaceRecord, core.Grade) database.Step {
+	return database.StepOf(func(context.Context, pgx.Tx) error {
+		f.calls++
+		return nil
+	})
 }
 
 func newInPlaceRecorder(t *testing.T, verdicts ports.InPlaceVerdicts, state ports.InPlaceState) *pipeline.InPlaceRecorder {
 	t.Helper()
-	recorder, err := pipeline.NewInPlaceRecorder(verdicts, state)
+	recorder, err := pipeline.NewInPlaceRecorder(verdicts, memory.NewAcquisitionEvidence(), state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,12 +94,17 @@ func TestInPlaceRecorder_AVerdictErrorWritesNoState(t *testing.T) {
 	}
 }
 
-func TestNewInPlaceRecorderRefusesAMissingVerdictsOrState(t *testing.T) {
+func TestNewInPlaceRecorderRefusesAMissingVerdictsEvidenceOrState(t *testing.T) {
 	cases := map[string]func() (*pipeline.InPlaceRecorder, error){
 		"no verdicts": func() (*pipeline.InPlaceRecorder, error) {
-			return pipeline.NewInPlaceRecorder(nil, memory.NewUpgradeState(downloadtest.FixedNow))
+			return pipeline.NewInPlaceRecorder(nil, memory.NewAcquisitionEvidence(), memory.NewUpgradeState(downloadtest.FixedNow))
 		},
-		"no state": func() (*pipeline.InPlaceRecorder, error) { return pipeline.NewInPlaceRecorder(&fakeVerdicts{}, nil) },
+		"no evidence": func() (*pipeline.InPlaceRecorder, error) {
+			return pipeline.NewInPlaceRecorder(&fakeVerdicts{}, nil, memory.NewUpgradeState(downloadtest.FixedNow))
+		},
+		"no state": func() (*pipeline.InPlaceRecorder, error) {
+			return pipeline.NewInPlaceRecorder(&fakeVerdicts{}, memory.NewAcquisitionEvidence(), nil)
+		},
 	}
 	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {
