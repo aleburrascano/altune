@@ -2,6 +2,7 @@ import type { CaseEvent, CaseState, Fields } from '@features/download/__tests__/
 import {
   commandsWhereAStartStops,
   EMPTY_CASE,
+  entryOf,
   eventOf,
   exactly,
   generatedEvents,
@@ -12,9 +13,12 @@ import {
   stateOf,
   stepCase,
 } from '@features/download/__tests__/sharedCases';
-import type { LifecycleEvent, LifecycleState, TrackNames } from '@features/download/core/lifecycle';
+import type {
+  LifecycleEvent,
+  LifecycleState,
+  ListedTrack,
+} from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
-import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { IN_FLIGHT_PHASES, phaseRank } from '@features/download/core/phase';
 import { shownPhase } from '@features/download/core/shownDownloads';
 import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
@@ -168,72 +172,43 @@ describe('news of an attempt: the shared cases', () => {
   });
 });
 
-describe('a song the server lists as running', () => {
-  function listedAt(
-    phase: InFlightPhase,
-    state: LifecycleState,
-    shownWhenAsked = state,
-  ): LifecycleState | null {
-    const tracks = [{ trackId: 't1', phase, names: NAMES }];
-    const event = { type: 'listed', tracks, shownWhenAsked } as const;
-    return nextLifecycle(state, event)?.state ?? null;
+describe('a song the server lists as running: the shared cases', () => {
+  const shapes = [['name', 'state', 'failedWhenAsked', 'listed', 'expect']];
+
+  function listedTrackOf(value: unknown, at: string): ListedTrack {
+    const { trackId, phase, title, artist } = entryOf(value, at);
+    const listedPhase = IN_FLIGHT_PHASES.find((known) => known === phase);
+    if (listedPhase === undefined) throw new Error(`${at}: no list has a song at ${phase}`);
+    return { trackId, phase: listedPhase, names: { title, artist } };
   }
 
-  function shownAt(phase: Phase, names: TrackNames = NO_NAMES, status?: 'ready'): LifecycleState {
-    const statuses = status === undefined ? EMPTY_CASE.statuses : { t1: status };
-    return sharedState({ entries: { t1: { trackId: 't1', phase, ...names } }, statuses });
-  }
+  it.each(namedCases('lifecycle.json', { key: 'listedCases', shapes }))('%s', (_name, test) => {
+    const state = sharedState(stateOf(test.state, 'state'));
+    const failed = listOf(test.failedWhenAsked, 'failedWhenAsked', textOf);
+    const shownWhenAsked = new Map([...state].filter(([trackId]) => failed.includes(trackId)));
+    const tracks = listOf(test.listed, 'listed', listedTrackOf);
 
-  function rowIn(state: LifecycleState | null) {
-    const row = state === null ? undefined : rowOf(state, 't1');
-    return row === undefined ? null : { phase: row.phase, title: row.title, artist: row.artist };
-  }
+    const step = nextLifecycle(state, { type: 'listed', tracks, shownWhenAsked });
 
-  it.each(IN_FLIGHT_PHASES)('is added at its step, %s, when it is new', (phase) => {
-    expect(rowIn(listedAt(phase, EMPTY_LIFECYCLE))).toEqual({ phase, ...NAMES });
+    const expected = exactly(test.expect, 'expect', ['dropped'], ['state']);
+    if ('dropped' in expected) expect(step === null).toBe(expected.dropped);
+    else
+      expect(step).toEqual({
+        state: sharedState(stateOf(expected.state, 'expect.state')),
+        commands: [],
+      });
   });
 
-  it.each<[InFlightPhase, InFlightPhase, InFlightPhase]>([
-    ['finding', 'finishing', 'finishing'],
-    ['finishing', 'finding', 'finishing'],
-    ['downloading', 'downloading', 'downloading'],
-  ])(
-    'shown at %s and listed at %s is at %s, and gets the title it had not',
-    (shown, listed, after) => {
-      expect(rowIn(listedAt(listed, shownAt(shown)))).toEqual({ phase: after, ...NAMES });
-    },
-  );
+  it('stays failed when another failure was shown at the question, though both look the same', () => {
+    function failed(): LifecycleState {
+      const entry = { trackId: 't1', phase: 'failed', ...NAMES } as const;
+      return sharedState({ entries: { t1: entry }, statuses: {} });
+    }
+    const tracks = [{ trackId: 't1', phase: 'downloading', names: NAMES }] as const;
 
-  it('keeps the title it has', () => {
-    const own = { title: 'First Light (Live)', artist: 'Ada Artist' };
+    const step = nextLifecycle(failed(), { type: 'listed', tracks, shownWhenAsked: failed() });
 
-    expect(rowIn(listedAt('finishing', shownAt('finding', own)))).toEqual({
-      phase: 'finishing',
-      ...own,
-    });
-  });
-
-  it.each(IN_FLIGHT_PHASES)('runs at its step, %s, when its failure was shown before', (phase) => {
-    expect(rowIn(listedAt(phase, shownAt('failed')))).toEqual({ phase, ...NAMES });
-  });
-
-  it.each<[string, LifecycleState]>([
-    ['running', shownAt('finding')],
-    ['an earlier failure', shownAt('failed')],
-    ['not there', EMPTY_LIFECYCLE],
-  ])('stays failed when it was %s at the question', (_what, shownWhenAsked) => {
-    expect(listedAt('downloading', shownAt('failed'), shownWhenAsked)).toBeNull();
-  });
-
-  it.each<[string, LifecycleState]>([
-    ['further along, with its title', shownAt('finishing', NAMES)],
-    ['completed', shownAt('finishing', NAMES, 'ready')],
-    ['done', shownAt('done')],
-    ['waiting for its retry', shownAt('retrying')],
-    ['ready and gone from the list', sharedState({ entries: {}, statuses: { t1: 'ready' } })],
-    ['failed and gone from the list', sharedState({ entries: {}, statuses: { t1: 'failed' } })],
-  ])('changes nothing when it is already %s', (_what, state) => {
-    expect(listedAt('downloading', state)).toBeNull();
+    expect(step).toBeNull();
   });
 });
 

@@ -22,6 +22,7 @@ package enum RetryStep: Equatable, Sendable {
 
 package enum LifecycleEvent: Equatable, Sendable {
     case news(TrackID, TrackNews)
+    case listed([ListedTrack], failedWhenAsked: Set<TrackID>)
     case retry(TrackID, RetryStep)
     case timeUp(TrackID)
     case dismissed(TrackID)
@@ -49,6 +50,8 @@ package enum Lifecycle {
     package static func next(_ state: LifecycleState, _ event: LifecycleEvent) -> LifecycleStep? {
         switch event {
         case .news(let id, let news): heard(news, about: id, in: state)
+        case .listed(let tracks, let failedWhenAsked):
+            listed(tracks, failedWhenAsked, in: state)
         case .retry(let id, let step): retried(step, id, in: state)
         case .timeUp(let id): timeUp(id, in: state)
         case .dismissed(let id):
@@ -69,6 +72,18 @@ package enum Lifecycle {
         case .replaceFailed: listedAsFailed(id, .failed(.replace, refusal: nil), in: state)
         case .deleted: LifecycleStep(state: state.without([id]), commands: [.stop(id)])
         }
+    }
+
+    private static func listed(
+        _ tracks: [ListedTrack], _ failedWhenAsked: Set<TrackID>, in state: LifecycleState
+    ) -> LifecycleStep? {
+        var next = state
+        for track in tracks {
+            let isKnownFailure = failedWhenAsked.contains(track.id)
+            let row = track.row(over: next[track.id], failedWhenAsked: isKnownFailure)
+            if let row { next.set(row, for: track.id) }
+        }
+        return next == state ? nil : LifecycleStep(state: next, commands: [])
     }
 
     private static func started(
@@ -150,7 +165,7 @@ package enum Lifecycle {
     }
 
     private static func failedCleared(in state: LifecycleState) -> LifecycleStep? {
-        let ids = failedIDs(in: state)
+        let ids = state.failedIDs
         return ids.isEmpty ? nil : left(ids, in: state)
     }
 
@@ -159,7 +174,7 @@ package enum Lifecycle {
     ) -> LifecycleStep {
         let row = Row(names: state.row(id)?.names ?? .unknown, progress: progress)
         let listed = state.setting(row, for: id)
-        let others = failedIDs(in: listed).filter { $0 != id }
+        let others = listed.failedIDs.filter { $0 != id }
         let next = left(oldest(of: others, over: failedLimit - 1), in: listed)
         return LifecycleStep(state: next.state, commands: [.stop(id)] + next.commands)
     }
@@ -185,10 +200,6 @@ package enum Lifecycle {
 
     private static func oldest(of ids: [TrackID], over limit: Int) -> [TrackID] {
         Array(ids.prefix(max(ids.count - limit, 0)))
-    }
-
-    private static func failedIDs(in state: LifecycleState) -> [TrackID] {
-        state.ids { $0.row?.phase == .failed }
     }
 
     private static func isBehind(_ row: Row?, _ next: InFlightPhase) -> Bool {

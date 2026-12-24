@@ -294,7 +294,7 @@ function namesOf(fields: Fields, at: string): TrackNames {
   };
 }
 
-function entryOf(value: unknown, at: string): CaseEntry {
+export function entryOf(value: unknown, at: string): CaseEntry {
   const fields = exactly(value, at, ['trackId', 'phase', 'title', 'artist']);
   return {
     trackId: textOf(fields.trackId, `${at}.trackId`),

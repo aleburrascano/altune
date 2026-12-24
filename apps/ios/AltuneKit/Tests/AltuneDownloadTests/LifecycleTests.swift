@@ -40,6 +40,23 @@ private struct LifecycleCase: Decodable {
     }
 }
 
+private struct ListedCase: Decodable {
+    struct Expect: Decodable {
+        let dropped: Bool?
+        let state: StateShape?
+    }
+
+    let name: String
+    let state: StateShape
+    let failedWhenAsked: [String]
+    let listed: [EntryShape]
+    let expect: Expect
+}
+
+private struct ListedCaseFile: Decodable {
+    let listedCases: [ListedCase]
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct LifecycleTests {
     private let trackID = TrackID("t1")
@@ -83,6 +100,29 @@ struct LifecycleTests {
                 #expect(state.row(TrackID(id))?.phase == phase, "\(test.name) \(id)")
             }
             for id in try #require(expect.entriesAbsent) { #expect(state.row(TrackID(id)) == nil) }
+        }
+    }
+
+    @Test("every shared case of the server's list of running songs steps the same")
+    func sharedListed() throws {
+        let file = try TestCases.decode(ListedCaseFile.self, at: "download/lifecycle.json")
+        #expect(!file.listedCases.isEmpty)
+        for test in file.listedCases {
+            let tracks = try test.listed.map { entry in
+                ListedTrack(
+                    id: TrackID(entry.trackId),
+                    phase: try #require(InFlightPhase(rawValue: entry.phase.rawValue)),
+                    names: TrackNames(title: entry.title, artist: entry.artist))
+            }
+            let failed = Set(test.failedWhenAsked.map { TrackID($0) })
+
+            let step = Lifecycle.next(test.state.parsed, .listed(tracks, failedWhenAsked: failed))
+
+            #expect(
+                step?.state.byIDWithoutRefusals == test.expect.state?.parsed.byIDWithoutRefusals,
+                "\(test.name)")
+            #expect((step == nil) == (test.expect.dropped == true), "\(test.name)")
+            #expect(step?.commands.isEmpty != false, "\(test.name)")
         }
     }
 

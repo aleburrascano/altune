@@ -33,6 +33,7 @@ public protocol APIProtocol: Sendable {
     func getV1DiscoverySuggest(_ input: Operations.GetV1DiscoverySuggest.Input) async throws -> Operations.GetV1DiscoverySuggest.Output
     func getV1DiscoveryTracksProviderExternalIdRelated(_ input: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input) async throws -> Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output
     func getV1DiscoveryUnreleasedSearch(_ input: Operations.GetV1DiscoveryUnreleasedSearch.Input) async throws -> Operations.GetV1DiscoveryUnreleasedSearch.Output
+    func getV1Downloads(_ input: Operations.GetV1Downloads.Input) async throws -> Operations.GetV1Downloads.Output
     func getV1Events(_ input: Operations.GetV1Events.Input) async throws -> Operations.GetV1Events.Output
     func getV1LibraryAlbums(_ input: Operations.GetV1LibraryAlbums.Input) async throws -> Operations.GetV1LibraryAlbums.Output
     func getV1LibraryArtists(_ input: Operations.GetV1LibraryArtists.Input) async throws -> Operations.GetV1LibraryArtists.Output
@@ -294,6 +295,9 @@ extension APIProtocol {
             query: query,
             headers: headers
         ))
+    }
+    public func getV1Downloads(headers: Operations.GetV1Downloads.Input.Headers = .init()) async throws -> Operations.GetV1Downloads.Output {
+        try await getV1Downloads(Operations.GetV1Downloads.Input(headers: headers))
     }
     public func getV1Events(headers: Operations.GetV1Events.Input.Headers = .init()) async throws -> Operations.GetV1Events.Output {
         try await getV1Events(Operations.GetV1Events.Input(headers: headers))

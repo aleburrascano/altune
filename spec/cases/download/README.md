@@ -13,6 +13,8 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 - `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses;
 - `{ entryCount, entriesInclude, entriesAbsent }`: only for the bound on failed entries. `entriesInclude` maps a track to its phase.
 
+`listedCases` holds what the list of running songs (`GET /v1/downloads`) does to the rows: each `{ name, state, failedWhenAsked, listed, expect }`. `failedWhenAsked` names the tracks whose failure was shown when the app asked for the list and has not changed since. `listed` is the list, each `{ trackId, phase, title, artist }`. `expect` holds `{ dropped: true }` when nothing changes, or `{ state }`. The list can be older than the rows. So it adds a new song, moves a running one forward but never back, and fills in the names it lacks. A failure leaves only when `failedWhenAsked` names it.
+
 `attemptCases` holds what the attempt number adds: each `{ name, events, expect: { phase } }`. Apply `events` to an empty state; each may carry `attempt`, the number of the attempt that the server names. `phase` is the phase of `t1` after the last event, or `none` when it is not listed. The rule: news of an older attempt changes nothing, and news of an attempt that already ended changes nothing. News of a newer attempt shows an ended song running again. News without an attempt, from a server that sends none, follows `cases`. An accepted retry (`retried`) waits for the next number.
 
 The phase `retrying` is a failed entry whose retry waits for the server. `retrySent` starts it, `retried` (accepted) or `retryRefused` ends it, and a reply that finds any other phase is dropped. It counts as settled, not running, and a person sees it as failed.

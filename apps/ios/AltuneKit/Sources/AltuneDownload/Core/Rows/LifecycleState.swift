@@ -52,18 +52,31 @@ package struct LifecycleState: Equatable, Sendable {
         places[id].map { tracks[$0].state }
     }
 
+    var failedIDs: [TrackID] {
+        ids { $0.row?.phase == .failed }
+    }
+
     func ids(where matches: (TrackState) -> Bool) -> [TrackID] {
         tracks.filter { matches($0.state) }.map(\.id)
     }
 
     func setting(_ row: Row, for id: TrackID) -> LifecycleState {
-        let track = Track(id: id, state: .row(row))
-        guard let place = places[id], tracks[place].state.row != nil else {
-            return LifecycleState(tracks: without([id]).tracks + [track])
-        }
         var next = self
-        next.tracks[place] = track
+        next.set(row, for: id)
         return next
+    }
+
+    mutating func set(_ row: Row, for id: TrackID) {
+        let track = Track(id: id, state: .row(row))
+        switch places[id] {
+        case nil:
+            places[id] = tracks.count
+            tracks.append(track)
+        case .some(let place) where tracks[place].state.row != nil:
+            tracks[place] = track
+        case .some:
+            self = LifecycleState(tracks: without([id]).tracks + [track])
+        }
     }
 
     func without(_ ids: [TrackID]) -> LifecycleState {

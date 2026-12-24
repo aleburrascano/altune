@@ -22,10 +22,14 @@ struct SilentStreamOpener: StreamOpener {
 package struct ScriptedAcquisition: AcquisitionPort {
     private let outcome: RetryOutcome
     private let report: StatusReport
+    private let list: [ListedTrack]?
 
-    package init(outcome: RetryOutcome, report: StatusReport = .pending) {
+    package init(
+        outcome: RetryOutcome, report: StatusReport = .pending, list: [ListedTrack]? = []
+    ) {
         self.outcome = outcome
         self.report = report
+        self.list = list
     }
 
     package func retry(trackID: TrackID) async -> RetryOutcome {
@@ -34,5 +38,9 @@ package struct ScriptedAcquisition: AcquisitionPort {
 
     package func status(trackID: TrackID) async -> StatusReport {
         report
+    }
+
+    package func running() async -> [ListedTrack]? {
+        list
     }
 }

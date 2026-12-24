@@ -64,6 +64,25 @@ final class ServiceRig {
         await eventually { opener.streams.count == 1 }
     }
 
+    func speaks(sourceLocation: SourceLocation = #_sourceLocation) async {
+        let before = acquisition.listsAsked
+        push(text: ": hi\n\n")
+        await eventually("the list was not asked for", sourceLocation: sourceLocation) {
+            acquisition.listsAsked == before + 1
+        }
+    }
+
+    func comesBack(sourceLocation: SourceLocation = #_sourceLocation) async {
+        let streams = opener.streams.count
+        opener.end(streams - 1)
+        await tasksRan()
+        clock.advance(1_000)
+        await eventually("the stream did not come back", sourceLocation: sourceLocation) {
+            opener.streams.count == streams + 1
+        }
+        await speaks(sourceLocation: sourceLocation)
+    }
+
     func push(_ event: String, _ trackID: TrackID = "t1") {
         framesSent += 1
         let json = WireBody.payload(of: event, about: trackID.value)

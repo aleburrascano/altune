@@ -32,10 +32,7 @@
       "id": "GET /v1/tracks/{trackId}/status"
     },
     {
-      "id": "GET /v1/downloads",
-      "absent": {
-        "ios": "the app still builds its downloads list from live events alone; it reads this route once ticket #4543 reaches iOS"
-      }
+      "id": "GET /v1/downloads"
     },
     {
       "id": "POST /v1/tracks/{trackId}/retry"
