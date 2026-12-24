@@ -26,6 +26,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ports.Outcom
 		"a status and a reason are told apart":             contractBadByStatusAndReason,
 		"a route nothing was added for counts zero":        contractUnknownRoute,
 		"a window starting inside an hour reads that hour": contractSinceInsideAnHour,
+		"every status class counts toward the total":       contractEveryClassCounts,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newStore(t)) })
@@ -114,5 +115,16 @@ func contractSinceInsideAnHour(t *testing.T, s ports.OutcomeStore) {
 
 	if got.Total != 6 {
 		t.Errorf("total of a window that starts inside the hour = %d, want the whole hour's 6", got.Total)
+	}
+}
+
+func contractEveryClassCounts(t *testing.T, s ports.OutcomeStore) {
+	route := ContractRoutePrefix + "-classes"
+	addOrFail(t, s, contractHour, core.OutcomeDelta{Route: route, Count2xx: 1, Count4xx: 2, Count5xx: 4})
+
+	got := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 500, Since: contractHour, Until: contractHour.Add(time.Hour)})
+
+	if got.Total != 7 {
+		t.Errorf("total of one 2xx, two 4xx and four 5xx = %d, want 7", got.Total)
 	}
 }
