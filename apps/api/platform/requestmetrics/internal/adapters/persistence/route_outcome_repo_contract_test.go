@@ -24,9 +24,9 @@ type readableStore struct {
 	pool *pgxpool.Pool
 }
 
-func (s readableStore) Stored(ctx context.Context, route string, hour time.Time) (core.OutcomeDelta, error) {
-	row := core.OutcomeDelta{Hour: core.HourOf(hour), Route: route}
-	err := s.pool.QueryRow(ctx, readRouteOutcomeSQL, route, row.Hour).
+func (s readableStore) Stored(ctx context.Context, route core.RowName, hour time.Time) (core.OutcomeDelta, error) {
+	row := core.OutcomeDelta{Hour: core.HourOf(hour), Row: route}
+	err := s.pool.QueryRow(ctx, readRouteOutcomeSQL, string(route), row.Hour).
 		Scan(&row.Count2xx, &row.Count4xx, &row.Count5xx, &row.SumMs, &row.Buckets, &row.Reasons)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, nil
@@ -42,7 +42,7 @@ func TestPostgresOutcomeStore_KeepsTheStoreContract(t *testing.T) {
 		dbtest.RequireIntegration(t)
 		pool := dbtest.Pool(t)
 		deleteContractRows := func() {
-			if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM route_outcomes WHERE route LIKE $1`, contracttest.ContractRoutePrefix+"%"); err != nil {
+			if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM route_outcomes WHERE route LIKE $1`, string(contracttest.ContractRoutePrefix)+"%"); err != nil {
 				t.Errorf("delete the contract rows of route_outcomes: %v", err)
 			}
 		}

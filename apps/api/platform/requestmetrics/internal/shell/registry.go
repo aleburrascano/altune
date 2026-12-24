@@ -8,11 +8,7 @@ import (
 	"sync/atomic"
 )
 
-const (
-	unmatchedRoute = "unmatched"
-	overflowRoute  = "overflow"
-	maxRoutes      = 256
-)
+const maxRoutes = 256
 
 type routeHist struct {
 	latency     *telemetry.Histogram
@@ -60,22 +56,15 @@ func New(now clock.Func) *Registry {
 		panic("requestmetrics: a registry needs a clock")
 	}
 	reg := &Registry{ledger: newLedger(), now: now}
-	reg.routes.Store(unmatchedRoute, newRouteHist())
-	reg.routes.Store(overflowRoute, newRouteHist())
+	reg.routes.Store(core.UnmatchedRoute, newRouteHist())
+	reg.routes.Store(core.OverflowRoute, newRouteHist())
 	return reg
 }
 
 func (reg *Registry) Record(req core.Request) {
-	if req.Route == "" {
-		req.Route = unmatchedRoute
-	}
-	ms := req.Duration.Milliseconds()
-	if ms < 0 {
-		ms = 0
-	}
-	class := statusClassIndex(req.Status)
-	reg.hist(req.Route).observe(ms, class)
-	reg.ledger.add(req, core.HourOf(reg.now()), ms, class)
+	class := statusClassIndex(req.Status())
+	reg.hist(req.Route()).observe(req.LatencyMs(), class)
+	reg.ledger.add(req, core.HourOf(reg.now()), class)
 }
 
 func (reg *Registry) Drain() []core.OutcomeDelta {
@@ -86,12 +75,12 @@ func (reg *Registry) Restore(deltas []core.OutcomeDelta) {
 	reg.ledger.restore(deltas)
 }
 
-func (reg *Registry) hist(route string) *routeHist {
+func (reg *Registry) hist(route core.Route) *routeHist {
 	if v, ok := reg.routes.Load(route); ok {
 		return v.(*routeHist)
 	}
 	if !reg.reserveRoute() {
-		return reg.mustLoad(overflowRoute)
+		return reg.mustLoad(core.OverflowRoute)
 	}
 	h, loaded := reg.routes.LoadOrStore(route, newRouteHist())
 	if loaded {
@@ -112,7 +101,7 @@ func (reg *Registry) reserveRoute() bool {
 	}
 }
 
-func (reg *Registry) mustLoad(route string) *routeHist {
+func (reg *Registry) mustLoad(route core.Route) *routeHist {
 	v, _ := reg.routes.Load(route)
 	return v.(*routeHist)
 }
@@ -120,7 +109,7 @@ func (reg *Registry) mustLoad(route string) *routeHist {
 func (reg *Registry) Snapshot() Snapshot {
 	routes := map[string]RouteLatency{}
 	reg.routes.Range(func(key, value any) bool {
-		routes[key.(string)] = readRoute(value.(*routeHist))
+		routes[string(key.(core.Route))] = readRoute(value.(*routeHist))
 		return true
 	})
 	return Snapshot{Routes: routes}

@@ -136,7 +136,7 @@ func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind
 	root.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/v1/token", nil))
 
 	deltas := reg.Drain()
-	if len(deltas) != 1 || deltas[0].Route != "POST /auth/v1/token" {
+	if len(deltas) != 1 || deltas[0].Row != "POST /auth/v1/token" {
 		t.Fatalf("outcome rows = %+v, want the one row POST /auth/v1/token the SLO reads", deltas)
 	}
 }
@@ -156,10 +156,10 @@ func meAnswering(reg *shell.Registry, status int, user, reason string) http.Hand
 	return r
 }
 
-func rowsByRoute(deltas []core.OutcomeDelta) map[string]core.OutcomeDelta {
-	rows := map[string]core.OutcomeDelta{}
+func rowsByRoute(deltas []core.OutcomeDelta) map[core.RowName]core.OutcomeDelta {
+	rows := map[core.RowName]core.OutcomeDelta{}
 	for _, d := range deltas {
-		rows[d.Route] = d
+		rows[d.Row] = d
 	}
 	return rows
 }
@@ -214,9 +214,9 @@ func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthent
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), call.method, call.path, nil))
 	}
 
-	got := map[string]core.OutcomeDelta{}
+	got := map[core.RowName]core.OutcomeDelta{}
 	for _, d := range reg.Drain() {
-		got[d.Route] = d
+		got[d.Row] = d
 	}
 	if d := got["POST /auth/v1/token"]; d.Count4xx != 1 || d.Reasons["status_429"] != 1 {
 		t.Errorf("POST /auth/v1/token = %+v, want one 4xx counted as status_429", d)

@@ -14,6 +14,7 @@ type (
 	RouteLatency  = shell.RouteLatency
 	BucketCount   = shell.BucketCount
 	StatusClasses = shell.StatusClasses
+	RowName       = core.RowName
 	OutcomeQuery  = core.OutcomeQuery
 	OutcomeCounts = core.OutcomeCounts
 )

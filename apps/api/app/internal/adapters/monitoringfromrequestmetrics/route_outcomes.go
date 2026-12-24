@@ -22,7 +22,7 @@ func NewRouteOutcomes(source OutcomeSource) monitoring.RouteOutcomeReader {
 
 func (r routeOutcomes) RouteCounts(ctx context.Context, f monitoring.RouteFilter, since, until time.Time) (monitoring.WindowCounts, error) {
 	counts, err := r.source.Counts(ctx, requestmetrics.OutcomeQuery{
-		Route: f.Route, NotStatus: f.NotStatus, NotReason: f.NotRejectReason, Since: since, Until: until,
+		Row: requestmetrics.RowName(f.Route), NotStatus: f.NotStatus, NotReason: f.NotRejectReason, Since: since, Until: until,
 	})
 	if err != nil {
 		return monitoring.WindowCounts{}, fmt.Errorf("route outcomes %q: %w", f.Route, err)

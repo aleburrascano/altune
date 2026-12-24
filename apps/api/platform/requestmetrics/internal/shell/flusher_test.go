@@ -27,9 +27,9 @@ func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *
 	return f
 }
 
-func countsOf(t *testing.T, store *memory.OutcomeStore, route string) core.OutcomeCounts {
+func countsOf(t *testing.T, store *memory.OutcomeStore, route core.RowName) core.OutcomeCounts {
 	t.Helper()
-	got, err := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)})
+	got, err := store.Counts(t.Context(), core.OutcomeQuery{Row: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)})
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -39,8 +39,8 @@ func countsOf(t *testing.T, store *memory.OutcomeStore, route string) core.Outco
 func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
-	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 429})
+	recordSeen(reg, core.Seen{Method: "POST", Route: "/auth/v1/token", Status: 200})
+	recordSeen(reg, core.Seen{Method: "POST", Route: "/auth/v1/token", Status: 429})
 	f := newFlusher(t, reg, store)
 
 	for range 2 {
@@ -57,7 +57,7 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	f := newFlusher(t, reg, store)
 	boom := errors.New("database down")
 	store.FailWith(boom)
@@ -75,9 +75,9 @@ func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 	}
 }
 
-func totalIn(t *testing.T, store *memory.OutcomeStore, route string, hour time.Time) uint64 {
+func totalIn(t *testing.T, store *memory.OutcomeStore, route core.RowName, hour time.Time) uint64 {
 	t.Helper()
-	got, err := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotStatus: 429, Since: hour, Until: hour.Add(time.Hour)})
+	got, err := store.Counts(t.Context(), core.OutcomeQuery{Row: route, NotStatus: 429, Since: hour, Until: hour.Add(time.Hour)})
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestFlusher_WritesEachCountIntoTheHourItWasRecordedIn(t *testing.T) {
 			f := newFlusher(t, reg, store)
 			for _, at := range c.recordedAt {
 				now = at
-				reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+				recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 			}
 			if !c.failedFlushAt.IsZero() {
 				now = c.failedFlushAt
@@ -168,8 +168,8 @@ func TestFlusher_AFailedWriteSaysHowManyRowsOfWhichHoursItKept(t *testing.T) {
 	f := newFlusher(t, reg, store)
 	for _, at := range []time.Time{flushAt, flushAt.Add(time.Hour)} {
 		now = at
-		reg.Record(core.Request{Method: "GET", Route: "/a", Status: 200})
-		reg.Record(core.Request{Method: "GET", Route: "/b", Status: 200})
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/a", Status: 200})
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/b", Status: 200})
 	}
 	store.FailWith(errors.New("database down"))
 
@@ -195,7 +195,7 @@ func (s committedThenTimedOut) Add(ctx context.Context, deltas []core.OutcomeDel
 func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) {
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	late, err := shell.NewFlusher(reg, committedThenTimedOut{store})
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
@@ -224,7 +224,7 @@ func (refusing) Add(context.Context, []core.OutcomeDelta) error {
 func TestFlusher_DropsABatchTheStoreRefusesInsteadOfRetryingItEveryMinute(t *testing.T) {
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	refused, err := shell.NewFlusher(reg, refusing{store})
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
@@ -252,7 +252,7 @@ func (neverAnswers) Add(ctx context.Context, _ []core.OutcomeDelta) error {
 func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *testing.T) {
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	hung, err := shell.NewFlusher(reg, neverAnswers{store})
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
@@ -284,9 +284,9 @@ func (s recordsWhileFailing) Add(context.Context, []core.OutcomeDelta) error {
 func TestFlusher_ARequestRecordedWhileAWriteFailsIsCountedOnce(t *testing.T) {
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	failing, err := shell.NewFlusher(reg, recordsWhileFailing{OutcomeStore: store, during: func() {
-		reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	}})
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)

@@ -8,7 +8,7 @@ import (
 
 type OutcomeDelta struct {
 	Hour     time.Time
-	Route    string
+	Row      RowName
 	Count2xx uint64
 	Count4xx uint64
 	Count5xx uint64
@@ -31,7 +31,7 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 }
 
 type OutcomeQuery struct {
-	Route     string
+	Row       RowName
 	NotStatus int
 	NotReason string
 	Since     time.Time

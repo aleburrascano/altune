@@ -7,30 +7,15 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 )
 
 const (
-	authenticatedRoute = "any authenticated"
-	otherReason        = "other"
-	maxStatusReasons   = 16
-	maxReasons         = 32
-	errorFloor         = 400
-	maxBatchRows       = 10000
+	otherReason      = "other"
+	maxStatusReasons = 16
+	maxReasons       = 32
+	errorFloor       = 400
+	maxBatchRows     = 10000
 )
-
-type cellKey struct {
-	method string
-	route  string
-}
-
-func authenticatedKey() cellKey {
-	return cellKey{route: authenticatedRoute}
-}
-
-func overflowKey() cellKey {
-	return cellKey{route: overflowRoute}
-}
 
 type reasonKey struct {
 	reason string
@@ -50,7 +35,7 @@ func newCell() *cell {
 	return &cell{buckets: make([]uint64, len(bucketUpperBoundsMs)+1), reasons: map[reasonKey]uint64{}}
 }
 
-type hourCells map[cellKey]*cell
+type hourCells map[core.Row]*cell
 
 type ledger struct {
 	mu    sync.Mutex
@@ -70,31 +55,31 @@ func (l *ledger) cellsOf(hour time.Time) hourCells {
 	return cells
 }
 
-func (l *ledger) add(req core.Request, hour time.Time, ms int64, class int) {
+func (l *ledger) add(req core.Request, hour time.Time, class int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	cells := l.cellsOf(hour)
-	cells.cell(cellKey{method: core.KnownMethod(req.Method), route: req.Route}).record(ms, class, req)
-	if req.Authenticated {
-		cells.cell(authenticatedKey()).record(ms, class, req)
+	cells.cell(core.RowOf(req.Method(), req.Route())).record(class, req)
+	if req.Authenticated() {
+		cells.cell(core.AuthenticatedRow()).record(class, req)
 	}
 }
 
-func (h hourCells) cell(key cellKey) *cell {
-	if _, ok := h[key]; !ok && (h.routeRows() >= maxRoutes || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
-		key = overflowKey()
+func (h hourCells) cell(row core.Row) *cell {
+	if _, ok := h[row]; !ok && (h.routeRows() >= maxRoutes || row.NameLen() > core.MaxRowNameLen) && row != core.AuthenticatedRow() {
+		row = core.OverflowRow()
 	}
-	if c, ok := h[key]; ok {
+	if c, ok := h[row]; ok {
 		return c
 	}
 	c := newCell()
-	h[key] = c
+	h[row] = c
 	return c
 }
 
 func (h hourCells) routeRows() int {
 	rows := len(h)
-	for _, special := range []cellKey{authenticatedKey(), overflowKey()} {
+	for _, special := range []core.Row{core.AuthenticatedRow(), core.OverflowRow()} {
 		if _, ok := h[special]; ok {
 			rows--
 		}
@@ -102,18 +87,18 @@ func (h hourCells) routeRows() int {
 	return rows
 }
 
-func (c *cell) record(ms int64, class int, req core.Request) {
+func (c *cell) record(class int, req core.Request) {
 	if class >= 0 {
 		c.count[class]++
 	}
-	c.sumMs += uint64(ms)
-	c.buckets[bucketIndex(ms)]++
-	if req.RejectReason == "" && req.Status < errorFloor {
+	c.sumMs += uint64(req.LatencyMs())
+	c.buckets[bucketIndex(req.LatencyMs())]++
+	if req.RejectReason() == "" && req.Status() < errorFloor {
 		return
 	}
-	key := reasonKey{reason: req.RejectReason}
+	key := reasonKey{reason: req.RejectReason()}
 	if key.reason == "" {
-		key.status = req.Status
+		key.status = req.Status()
 	}
 	c.addReason(key, 1)
 }
@@ -138,20 +123,6 @@ func (c *cell) admit(key reasonKey) reasonKey {
 	return key
 }
 
-func (k cellKey) nameLen() int {
-	if k.method == "" {
-		return utf8.RuneCountInString(k.route)
-	}
-	return utf8.RuneCountInString(k.method) + 1 + utf8.RuneCountInString(k.route)
-}
-
-func (k cellKey) name() string {
-	if k.method == "" {
-		return k.route
-	}
-	return k.method + " " + k.route
-}
-
 func (k reasonKey) name() string {
 	if k.reason != "" {
 		return k.reason
@@ -159,9 +130,9 @@ func (k reasonKey) name() string {
 	return core.StatusReason(k.status)
 }
 
-func (c *cell) delta(hour time.Time, route string) core.OutcomeDelta {
+func (c *cell) delta(hour time.Time, row core.RowName) core.OutcomeDelta {
 	d := core.OutcomeDelta{
-		Hour: hour, Route: route, Count2xx: c.count[class2xx], Count4xx: c.count[class4xx], Count5xx: c.count[class5xx],
+		Hour: hour, Row: row, Count2xx: c.count[class2xx], Count4xx: c.count[class4xx], Count5xx: c.count[class5xx],
 		SumMs: c.sumMs, Buckets: map[string]uint64{}, Reasons: map[string]uint64{},
 	}
 	for i, n := range c.buckets {
@@ -181,15 +152,15 @@ func (l *ledger) drain() []core.OutcomeDelta {
 	l.mu.Unlock()
 	var out []core.OutcomeDelta
 	for hour, cells := range hours {
-		for key, c := range cells {
-			out = append(out, c.delta(hour, key.name()))
+		for row, c := range cells {
+			out = append(out, c.delta(hour, row.Name()))
 		}
 	}
 	slices.SortFunc(out, func(a, b core.OutcomeDelta) int {
 		if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
 			return byHour
 		}
-		return strings.Compare(a.Route, b.Route)
+		return strings.Compare(string(a.Row), string(b.Row))
 	})
 	return out
 }
@@ -213,15 +184,8 @@ func (l *ledger) restore(deltas []core.OutcomeDelta) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, d := range deltas {
-		l.cellsOf(d.Hour).cell(keyOfRow(d.Route)).restore(d)
+		l.cellsOf(d.Hour).cell(core.RowNamed(d.Row)).restore(d)
 	}
-}
-
-func keyOfRow(name string) cellKey {
-	if method, route, ok := strings.Cut(name, " "); ok && core.KnownMethod(method) == method {
-		return cellKey{method: method, route: route}
-	}
-	return cellKey{route: name}
 }
 
 func reasonKeyOf(name string) reasonKey {

@@ -17,14 +17,14 @@ func New(record func(core.Request), carriedToken func(rejectReason string) bool)
 	return func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 		return r, func(o httpserver.Outcome) {
 			defer background.RecoverContext(r.Context(), "requestmetrics.record_panic")
-			record(core.Request{
+			record(core.ParseRequest(core.Seen{
 				Method:        o.Method,
 				Route:         o.Route,
 				Duration:      o.Duration,
 				Status:        o.Status,
 				RejectReason:  o.RejectReason,
 				Authenticated: o.UserID != "" || carriedToken(o.RejectReason),
-			})
+			}))
 		}
 	}
 }

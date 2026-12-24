@@ -13,8 +13,12 @@ import (
 
 var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
+func recordSeen(reg *shell.Registry, seen core.Seen) {
+	reg.Record(core.ParseRequest(seen))
+}
+
 func record(reg *shell.Registry, route string, d time.Duration, status int) {
-	reg.Record(core.Request{Method: "GET", Route: route, Duration: d, Status: status})
+	recordSeen(reg, core.Seen{Method: "GET", Route: route, Duration: d, Status: status})
 }
 
 func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
