@@ -67,6 +67,11 @@ public final class FeaturingModel {
         )
     }
 
+    public func disappear() {
+        stopPolling()
+        actions.forgetRefusals()
+    }
+
     public func stopPolling() {
         poll.stop()
     }

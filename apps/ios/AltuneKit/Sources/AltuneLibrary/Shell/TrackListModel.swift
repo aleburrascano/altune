@@ -92,6 +92,11 @@ public final class TrackListModel {
         )
     }
 
+    public func disappear() {
+        stopPolling()
+        actions.forgetRefusals()
+    }
+
     public func stopPolling() {
         poll.stop()
     }

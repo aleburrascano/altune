@@ -94,6 +94,10 @@ public final class LibraryModel {
         }
     }
 
+    public func disappear() {
+        tracks?.disappear()
+    }
+
     public func stopPolling() {
         tracks?.stopPolling()
     }
