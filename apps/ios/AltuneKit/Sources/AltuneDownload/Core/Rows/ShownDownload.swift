@@ -66,13 +66,11 @@ public struct DownloadsState: Equatable, Sendable {
     }
 
     public var runningText: String {
-        runningCount == 0
-            ? Strings.Download.List.Idle.status
-            : Strings.Download.List.Running.count(count: runningCount)
-    }
-
-    public var runningCount: Int {
-        items.filter(\.phase.isRunning).count
+        let count = items.filter(\.phase.isRunning).count
+        if count == 0 { return Strings.Download.List.Idle.status }
+        return hasMore
+            ? Strings.Download.List.RunningAtLeast.count(count: count)
+            : Strings.Download.List.Running.count(count: count)
     }
 
     public var offersClearFailed: Bool {

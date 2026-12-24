@@ -147,6 +147,7 @@ extension Strings.Download.List {
     public enum Idle {}
     public enum More {}
     public enum Running {}
+    public enum RunningAtLeast {}
     public static let title = "Downloads"
 }
 
@@ -173,6 +174,12 @@ extension Strings.Download.List.More {
 extension Strings.Download.List.Running {
     public static func count(count: Int) -> String {
         "\(count) in progress"
+    }
+}
+
+extension Strings.Download.List.RunningAtLeast {
+    public static func count(count: Int) -> String {
+        "\(count)+ in progress"
     }
 }
 
