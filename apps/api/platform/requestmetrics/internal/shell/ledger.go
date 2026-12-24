@@ -34,10 +34,12 @@ type reasonKey struct {
 }
 
 type cell struct {
-	count   [numStatusClasses]uint64
-	sumMs   uint64
-	buckets []uint64
-	reasons map[reasonKey]uint64
+	count    [numStatusClasses]uint64
+	sumMs    uint64
+	buckets  []uint64
+	reasons  map[reasonKey]uint64
+	named    int
+	statuses int
 }
 
 func newCell() *cell {
@@ -104,14 +106,27 @@ func (c *cell) record(ms int64, req core.Request) {
 	if key.reason == "" {
 		key.status = req.Status
 	}
-	limit := maxStatusReasons
-	if key.reason != "" {
-		limit = maxReasons
+	c.addReason(key, 1)
+}
+
+func (c *cell) addReason(key reasonKey, n uint64) {
+	c.reasons[c.admit(key)] += n
+}
+
+func (c *cell) admit(key reasonKey) reasonKey {
+	other := reasonKey{reason: otherReason}
+	if _, known := c.reasons[key]; known || key == other {
+		return key
 	}
-	if _, known := c.reasons[key]; !known && len(c.reasons) >= limit {
-		key = reasonKey{reason: otherReason}
+	isStatus := key.reason == ""
+	if c.named >= maxReasons || isStatus && c.statuses >= maxStatusReasons {
+		return other
 	}
-	c.reasons[key]++
+	c.named++
+	if isStatus {
+		c.statuses++
+	}
+	return key
 }
 
 func (k cellKey) nameLen() int {
