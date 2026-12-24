@@ -7,9 +7,74 @@ import (
 	"maps"
 	"strconv"
 	"testing"
+	"time"
 
 	"pgregory.net/rapid"
 )
+
+func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route string) core.OutcomeDelta {
+	t.Helper()
+	for _, d := range deltas {
+		if d.Route == route {
+			return d
+		}
+	}
+	t.Fatalf("route %q missing from %+v", route, deltas)
+	return core.OutcomeDelta{}
+}
+
+func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
+	reg := shell.New()
+	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
+
+	first := deltaOf(t, reg.Drain(), "GET /r")
+	second := reg.Drain()
+
+	if first.Count2xx != 1 || first.Count5xx != 1 || first.SumMs != 703 || first.Buckets["5"] != 1 || first.Buckets["1000"] != 1 || first.Reasons["status_503"] != 1 {
+		t.Errorf("first drain = %+v, want one 2xx, one 5xx as status_503, 703 ms and the 5 and 1000 buckets", first)
+	}
+	if len(second) != 0 {
+		t.Errorf("second drain = %+v, want nothing: a drained count must not be handed over twice", second)
+	}
+}
+
+func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
+	reg := shell.New()
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 503})
+	failed := reg.Drain()
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+
+	reg.Restore(failed)
+
+	got := deltaOf(t, reg.Drain(), "GET /r")
+	if got.Count2xx != 2 || got.Count4xx != 2 || got.Count5xx != 1 {
+		t.Errorf("2xx, 4xx, 5xx after restore = %d, %d, %d, want 2, 2, 1: the restored ones and the new ones", got.Count2xx, got.Count4xx, got.Count5xx)
+	}
+	if want := map[string]uint64{"expired": 2, "status_503": 1}; !maps.Equal(got.Reasons, want) {
+		t.Errorf("reasons after restore = %v, want %v", got.Reasons, want)
+	}
+}
+
+func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
+	reg := shell.New()
+	for i := range 300 {
+		reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
+	}
+	reg.Record(core.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
+
+	got := deltaOf(t, reg.Drain(), shell.AuthenticatedRoute)
+
+	if got.Reasons["expired"] != 1 {
+		t.Errorf("authenticated reasons = %v, want expired counted once, never folded into other", got.Reasons)
+	}
+	if got.Count4xx != 301 {
+		t.Errorf("authenticated 4xx = %d, want all 301", got.Count4xx)
+	}
+}
 
 func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 	cases := map[string]struct {
