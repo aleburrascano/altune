@@ -169,6 +169,33 @@ func TestLedger_ADrainHandsOverAtMost10000RowsOldestHoursFirstAndKeepsTheRest(t 
 	}
 }
 
+func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
+	cases := map[string]struct {
+		authenticatedFrom int
+	}{
+		"every request carries a token":           {authenticatedFrom: 0},
+		"the first token comes after 256 routes":  {authenticatedFrom: 256},
+		"the first token comes on the last route": {authenticatedFrom: 299},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			reg := shell.New(fixedNow)
+			for i := range 300 {
+				reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, Authenticated: i >= c.authenticatedFrom})
+			}
+
+			deltas := reg.Drain()
+
+			own, overflow := routeRowsAndOverflow(t, deltas)
+			authenticated := deltaOf(t, deltas, "any authenticated").Count2xx
+			if own != 256 || overflow != 44 || authenticated != uint64(300-c.authenticatedFrom) {
+				t.Errorf("300 routes, tokens from route %d = %d own rows, %d in overflow, %d in any authenticated, want 256, 44 and %d",
+					c.authenticatedFrom, own, overflow, authenticated, 300-c.authenticatedFrom)
+			}
+		})
+	}
+}
+
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
 	reg := shell.New(fixedNow)
 	for i := range 300 {
