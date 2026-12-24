@@ -48,33 +48,41 @@ func newCell() *cell {
 
 type hourCells map[cellKey]*cell
 
-type rowKey struct {
-	hour  time.Time
-	route string
-}
-
 type ledger struct {
 	mu    sync.Mutex
 	hours map[time.Time]hourCells
-	carry map[rowKey]*core.OutcomeDelta
 }
 
 func newLedger() *ledger {
-	return &ledger{hours: map[time.Time]hourCells{}, carry: map[rowKey]*core.OutcomeDelta{}}
+	return &ledger{hours: map[time.Time]hourCells{}}
 }
 
 func bucketIndex(ms int64) int {
 	return sort.Search(len(bucketUpperBoundsMs), func(i int) bool { return ms <= bucketUpperBoundsMs[i] })
 }
 
-func (l *ledger) add(req core.Request, hour time.Time, ms int64) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+func bucketOfLabel(label string) int {
+	for i := range bucketUpperBoundsMs {
+		if bucketLabel(i) == label {
+			return i
+		}
+	}
+	return len(bucketUpperBoundsMs)
+}
+
+func (l *ledger) cellsOf(hour time.Time) hourCells {
 	cells, ok := l.hours[hour]
 	if !ok {
 		cells = hourCells{}
 		l.hours[hour] = cells
 	}
+	return cells
+}
+
+func (l *ledger) add(req core.Request, hour time.Time, ms int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	cells := l.cellsOf(hour)
 	cells.cell(cellKey{method: core.KnownMethod(req.Method), route: req.Route}).record(ms, req)
 	if req.Authenticated {
 		cells.cell(authenticatedKey()).record(ms, req)
@@ -168,24 +176,14 @@ func (c *cell) delta(hour time.Time, route string) core.OutcomeDelta {
 
 func (l *ledger) drain() []core.OutcomeDelta {
 	l.mu.Lock()
-	hours, carry := l.hours, l.carry
-	l.hours, l.carry = map[time.Time]hourCells{}, map[rowKey]*core.OutcomeDelta{}
+	hours := l.hours
+	l.hours = map[time.Time]hourCells{}
 	l.mu.Unlock()
-	merged := carry
+	var out []core.OutcomeDelta
 	for hour, cells := range hours {
 		for key, c := range cells {
-			d := c.delta(hour, key.name())
-			into, ok := merged[rowKey{hour: hour, route: d.Route}]
-			if !ok {
-				merged[rowKey{hour: hour, route: d.Route}] = &d
-				continue
-			}
-			into.Merge(d)
+			out = append(out, c.delta(hour, key.name()))
 		}
-	}
-	out := make([]core.OutcomeDelta, 0, len(merged))
-	for _, d := range merged {
-		out = append(out, *d)
 	}
 	slices.SortFunc(out, func(a, b core.OutcomeDelta) int {
 		if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
@@ -200,12 +198,33 @@ func (l *ledger) restore(deltas []core.OutcomeDelta) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, d := range deltas {
-		key := rowKey{hour: d.Hour, route: d.Route}
-		into, ok := l.carry[key]
-		if !ok {
-			into = &core.OutcomeDelta{Hour: d.Hour, Route: d.Route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
-			l.carry[key] = into
-		}
-		into.Merge(d)
+		l.cellsOf(d.Hour).cell(keyOfRow(d.Route)).restore(d)
+	}
+}
+
+func keyOfRow(name string) cellKey {
+	if method, route, ok := strings.Cut(name, " "); ok && core.KnownMethod(method) == method {
+		return cellKey{method: method, route: route}
+	}
+	return cellKey{route: name}
+}
+
+func reasonKeyOf(name string) reasonKey {
+	if status, ok := core.ParseStatusReason(name); ok {
+		return reasonKey{status: status}
+	}
+	return reasonKey{reason: name}
+}
+
+func (c *cell) restore(d core.OutcomeDelta) {
+	c.count[class2xx] += d.Count2xx
+	c.count[class4xx] += d.Count4xx
+	c.count[class5xx] += d.Count5xx
+	c.sumMs += d.SumMs
+	for label, n := range d.Buckets {
+		c.buckets[bucketOfLabel(label)] += n
+	}
+	for name, n := range d.Reasons {
+		c.addReason(reasonKeyOf(name), n)
 	}
 }
