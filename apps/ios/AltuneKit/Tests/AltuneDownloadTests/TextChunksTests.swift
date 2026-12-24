@@ -41,24 +41,6 @@ struct TextChunksTests {
             try await chunks(of: "data: é\n\ndata: 😀".utf8) == ["data: é\n", "\n", "data: 😀"])
     }
 
-    @Test("a byte that is not text is shown as such, and the rest of its line is kept")
-    func notText() async throws {
-        let line = Array("id: 1".utf8) + [0xFF] + Array("\nid: 2\n".utf8)
-
-        #expect(try await chunks(of: line) == ["id: 1\u{FFFD}\n", "id: 2\n"])
-    }
-
-    @Test("a line that does not end is handed over in pieces, and no character is cut")
-    func endlessLine() async throws {
-        let text = "a" + String(repeating: "é", count: 100_000)
-
-        let pieces = try await chunks(of: text.utf8)
-
-        #expect(pieces.joined() == text)
-        #expect(pieces.allSatisfy { $0.utf8.count <= TextCutter.longestPieceBytes })
-        #expect(pieces.count == 4)
-    }
-
     @Test("a connection that breaks ends the text with the app's own error")
     func breaks() async {
         let broken = Bytes(

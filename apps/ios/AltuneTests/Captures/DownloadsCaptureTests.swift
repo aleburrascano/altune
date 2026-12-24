@@ -13,8 +13,9 @@ final class DownloadsCaptureTests: CaptureTestCase {
         }
     }
 
-    func testCapturesFailedSongsThatCanBeDismissed() async throws {
+    func testCapturesTheListInEachOfItsStates() async throws {
         for (screen, scene) in [
+            ("downloads-list-done", "done"),
             ("downloads-list-one-failed", "failed"),
             ("downloads-list-three-failed", "threeFailed"),
             ("downloads-list-retry-refused", "retryRefused"),
