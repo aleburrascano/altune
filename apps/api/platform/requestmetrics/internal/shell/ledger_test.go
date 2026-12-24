@@ -61,6 +61,58 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	}
 }
 
+func totalOf(deltas []core.OutcomeDelta) uint64 {
+	var total uint64
+	for _, d := range deltas {
+		total += d.Count2xx + d.Count4xx + d.Count5xx
+	}
+	return total
+}
+
+func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
+	reg := shell.New(fixedNow)
+	for i := range 256 {
+		reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+	}
+	failed := reg.Drain()
+	reg.Record(core.Request{Method: "GET", Route: "/new", Status: 200})
+
+	reg.Restore(failed)
+
+	got := reg.Drain()
+	overflow := uint64(0)
+	for _, d := range got {
+		if d.Route == "overflow" {
+			overflow = d.Count2xx
+		}
+	}
+	if len(got) != 257 || overflow != 1 || totalOf(got) != 257 {
+		t.Errorf("after a restore beside a new route: %d rows, %d in overflow, %d requests, want 257 rows: 256 own and overflow holding 1, with all 257 requests kept", len(got), overflow, totalOf(got))
+	}
+}
+
+func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
+	reg := shell.New(fixedNow)
+	for i := range 20 {
+		reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "old" + strconv.Itoa(i)})
+	}
+	failed := reg.Drain()
+	for i := range 20 {
+		reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "new" + strconv.Itoa(i)})
+	}
+
+	reg.Restore(failed)
+
+	got := deltaOf(t, reg.Drain(), "GET /r").Reasons
+	var all uint64
+	for _, n := range got {
+		all += n
+	}
+	if len(got) != 33 || got["other"] != 8 || all != 40 {
+		t.Errorf("after a restore beside new reasons: %d reasons, %d under other, %d in all, want 32 named and 8 under other, all 40 kept", len(got), got["other"], all)
+	}
+}
+
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
 	reg := shell.New(fixedNow)
 	for i := range 300 {
