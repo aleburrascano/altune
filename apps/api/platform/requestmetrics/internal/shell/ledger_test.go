@@ -203,7 +203,7 @@ func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testi
 	}
 	reg.Record(core.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
 
-	got := deltaOf(t, reg.Drain(), shell.AuthenticatedRoute)
+	got := deltaOf(t, reg.Drain(), "any authenticated")
 
 	if got.Reasons["expired"] != 1 {
 		t.Errorf("authenticated reasons = %v, want expired counted once, never folded into other", got.Reasons)
@@ -525,7 +525,7 @@ func tallyRows(r *rapid.T, deltas []core.OutcomeDelta) (routes, authenticated ta
 		if len(d.Reasons) > 33 {
 			r.Fatalf("row %s holds %d reasons, want at most 32 named and other", d.Route, len(d.Reasons))
 		}
-		if d.Route == shell.AuthenticatedRoute {
+		if d.Route == "any authenticated" {
 			authenticated.addRow(d)
 			continue
 		}
@@ -570,7 +570,7 @@ func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 
 	deltas := reg.Drain()
 
-	for _, route := range []string{"GET /shared", shell.AuthenticatedRoute} {
+	for _, route := range []string{"GET /shared", "any authenticated"} {
 		if got := deltaOf(t, deltas, route); got.Count5xx != goroutines*perG || got.Reasons["status_500"] != goroutines*perG {
 			t.Errorf("%s = %d 5xx and %d status_500, want %d of each", route, got.Count5xx, got.Reasons["status_500"], goroutines*perG)
 		}

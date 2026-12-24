@@ -165,9 +165,9 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 			if me := rows["GET /v1/me"]; me.Count2xx+me.Count4xx != 1 {
 				t.Fatalf("GET /v1/me = %+v, want the one request recorded", me)
 			}
-			auth, counted := rows[shell.AuthenticatedRoute]
+			auth, counted := rows["any authenticated"]
 			if counted != c.wantCounted || (counted && auth.Count2xx+auth.Count4xx != 1) {
-				t.Errorf("%s row = %+v (present %v), want present %v with the one request", shell.AuthenticatedRoute, auth, counted, c.wantCounted)
+				t.Errorf("any authenticated row = %+v (present %v), want present %v with the one request", auth, counted, c.wantCounted)
 			}
 		})
 	}
@@ -203,7 +203,7 @@ func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthent
 	if d := got["GET /v1/me"]; d.Count4xx != 1 || d.Reasons["expired"] != 1 {
 		t.Errorf("GET /v1/me = %+v, want one 4xx counted as expired", d)
 	}
-	if d := got[shell.AuthenticatedRoute]; d.Count2xx != 1 || d.Count4xx != 1 || d.Reasons["expired"] != 1 {
-		t.Errorf("%s = %+v, want the signed-in 2xx and the expired 4xx, and not the token route", shell.AuthenticatedRoute, d)
+	if d := got["any authenticated"]; d.Count2xx != 1 || d.Count4xx != 1 || d.Reasons["expired"] != 1 {
+		t.Errorf("any authenticated = %+v, want the signed-in 2xx and the expired 4xx, and not the token route", d)
 	}
 }

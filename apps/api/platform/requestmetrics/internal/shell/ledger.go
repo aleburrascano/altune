@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	AuthenticatedRoute = "any authenticated"
+	authenticatedRoute = "any authenticated"
 	overflowOutcome    = "overflow"
 	otherReason        = "other"
 	maxOutcomeKeys     = 256
@@ -28,7 +28,7 @@ type cellKey struct {
 }
 
 func authenticatedKey() cellKey {
-	return cellKey{route: AuthenticatedRoute}
+	return cellKey{route: authenticatedRoute}
 }
 
 func overflowKey() cellKey {
