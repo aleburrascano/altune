@@ -69,6 +69,7 @@ public final class AcquisitionJourneys {
     }
 
     public func ending(_ trackID: TrackID) -> DownloadReporting.EndKnown {
+        _ = namedEarly.take(trackID.value)
         let retry = retries.take(trackID.value)
         return { [self] news in
             switch news {

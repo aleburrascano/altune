@@ -294,6 +294,20 @@ struct SearchEventsTests {
         #expect(types.filter { $0 == .downloadBarShowsTrackName }.count == 1)
     }
 
+    @Test("a bar that named an earlier download of a song does not end the next save of it")
+    func barNamedAnEarlierDownload() {
+        let song = AltuneDownload.TrackID("t9")
+        acquisitions.barShowsName(song)
+        acquisitions.ending(song)(.ended(.failed(.noMatchFound, AcquisitionStages())))
+        events.added(key: "k", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
+
+        events.signals.trackCreated("k", "t9")
+
+        #expect(!types.contains(.downloadBarShowsTrackName))
+        acquisitions.barShowsName(song)
+        #expect(types.last == .downloadBarShowsTrackName)
+    }
+
     @Test("held journeys are bounded and cleared, and an expired one sends nothing")
     func journeysExpire() {
         for index in 0...JourneyBook<Int>.capacity {
