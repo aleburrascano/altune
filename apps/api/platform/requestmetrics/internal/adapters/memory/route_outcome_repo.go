@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
+	"maps"
 	"sync"
 	"time"
 )
@@ -15,19 +16,14 @@ type outcomeKey struct {
 	hour  time.Time
 }
 
-type outcomeRow struct {
-	total   uint64
-	reasons map[string]uint64
-}
-
 type OutcomeStore struct {
 	mu   sync.Mutex
-	rows map[outcomeKey]*outcomeRow
+	rows map[outcomeKey]*core.OutcomeDelta
 	fail error
 }
 
 func NewOutcomeStore() *OutcomeStore {
-	return &OutcomeStore{rows: map[outcomeKey]*outcomeRow{}}
+	return &OutcomeStore{rows: map[outcomeKey]*core.OutcomeDelta{}}
 }
 
 func (s *OutcomeStore) FailWith(err error) {
@@ -46,12 +42,14 @@ func (s *OutcomeStore) Add(_ context.Context, deltas []core.OutcomeDelta) error 
 		key := outcomeKey{route: d.Route, hour: core.HourOf(d.Hour)}
 		row, ok := s.rows[key]
 		if !ok {
-			row = &outcomeRow{reasons: map[string]uint64{}}
+			row = &core.OutcomeDelta{Hour: key.hour, Route: key.route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
 			s.rows[key] = row
 		}
-		row.total += d.Count2xx + d.Count4xx + d.Count5xx
+		row.Count2xx += d.Count2xx
+		row.Count4xx += d.Count4xx
+		row.Count5xx += d.Count5xx
 		for reason, n := range d.Reasons {
-			row.reasons[reason] += n
+			row.Reasons[reason] += n
 		}
 	}
 	return nil
@@ -69,8 +67,20 @@ func (s *OutcomeStore) Counts(_ context.Context, q core.OutcomeQuery) (core.Outc
 		if key.route != q.Route || key.hour.Before(from) || !key.hour.Before(q.Until) {
 			continue
 		}
-		counts.Total += row.total
-		counts.Bad += row.reasons[q.BadReason()]
+		counts.Total += row.Count2xx + row.Count4xx + row.Count5xx
+		counts.Bad += row.Reasons[q.BadReason()]
 	}
 	return counts, nil
+}
+
+func (s *OutcomeStore) Stored(_ context.Context, route string, hour time.Time) (core.OutcomeDelta, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	row, ok := s.rows[outcomeKey{route: route, hour: core.HourOf(hour)}]
+	if !ok {
+		return core.OutcomeDelta{Hour: core.HourOf(hour), Route: route}, nil
+	}
+	stored := *row
+	stored.Buckets, stored.Reasons = maps.Clone(row.Buckets), maps.Clone(row.Reasons)
+	return stored, nil
 }

@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
+	"context"
 	"testing"
 	"time"
 )
@@ -18,9 +19,14 @@ const (
 
 var contractHour = time.Date(2001, 3, 1, 10, 0, 0, 0, time.UTC)
 
-func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ports.OutcomeStore) {
+type ReadableOutcomeStore interface {
+	ports.OutcomeStore
+	Stored(ctx context.Context, route string, hour time.Time) (core.OutcomeDelta, error)
+}
+
+func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutcomeStore) {
 	t.Helper()
-	contracts := map[string]func(*testing.T, ports.OutcomeStore){
+	contracts := map[string]func(*testing.T, ReadableOutcomeStore){
 		"two adds to the same hour add up":                 contractAddsAdd,
 		"counts cover the hours from since to until only":  contractCountsCoverTheRange,
 		"a status and a reason are told apart":             contractBadByStatusAndReason,
@@ -69,7 +75,7 @@ func countsOrFail(t *testing.T, s ports.OutcomeStore, q core.OutcomeQuery) core.
 	return got
 }
 
-func contractAddsAdd(t *testing.T, s ports.OutcomeStore) {
+func contractAddsAdd(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-add"
 	addOrFail(t, s, traffic{ok: 8, rejected: 2, reasons: map[string]uint64{"expired": 2}}.at(route, contractHour))
 	addOrFail(t, s, traffic{ok: 4, rejected: 1, reasons: map[string]uint64{"expired": 1, "revoked": 0}}.at(route, contractHour.Add(contractSecondAdd)))
@@ -81,7 +87,7 @@ func contractAddsAdd(t *testing.T, s ports.OutcomeStore) {
 	}
 }
 
-func contractCountsCoverTheRange(t *testing.T, s ports.OutcomeStore) {
+func contractCountsCoverTheRange(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-range"
 	for i := range 3 {
 		addOrFail(t, s, traffic{ok: 10}.at(route, contractHour.Add(time.Duration(i)*time.Hour)))
@@ -94,7 +100,7 @@ func contractCountsCoverTheRange(t *testing.T, s ports.OutcomeStore) {
 	}
 }
 
-func contractBadByStatusAndReason(t *testing.T, s ports.OutcomeStore) {
+func contractBadByStatusAndReason(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-bad"
 	addOrFail(t, s, traffic{ok: 7, rejected: 3, reasons: map[string]uint64{"status_429": 2, "expired": 1}}.at(route, contractHour))
 	window := core.OutcomeQuery{Route: route, Since: contractHour, Until: contractHour.Add(time.Hour)}
@@ -112,7 +118,7 @@ func contractBadByStatusAndReason(t *testing.T, s ports.OutcomeStore) {
 	}
 }
 
-func contractUnknownRoute(t *testing.T, s ports.OutcomeStore) {
+func contractUnknownRoute(t *testing.T, s ReadableOutcomeStore) {
 	got := countsOrFail(t, s, core.OutcomeQuery{Route: ContractRoutePrefix + "-none", NotStatus: 429, Since: contractHour, Until: contractHour.Add(time.Hour)})
 
 	if got != (core.OutcomeCounts{}) {
@@ -120,7 +126,7 @@ func contractUnknownRoute(t *testing.T, s ports.OutcomeStore) {
 	}
 }
 
-func contractSinceInsideAnHour(t *testing.T, s ports.OutcomeStore) {
+func contractSinceInsideAnHour(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-inside"
 	addOrFail(t, s, traffic{ok: 6}.at(route, contractHour))
 
@@ -131,7 +137,7 @@ func contractSinceInsideAnHour(t *testing.T, s ports.OutcomeStore) {
 	}
 }
 
-func contractEveryClassCounts(t *testing.T, s ports.OutcomeStore) {
+func contractEveryClassCounts(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-classes"
 	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Route: route, Count2xx: 1, Count4xx: 2, Count5xx: 4})
 
@@ -142,7 +148,7 @@ func contractEveryClassCounts(t *testing.T, s ports.OutcomeStore) {
 	}
 }
 
-func contractEachDeltaKeepsItsHour(t *testing.T, s ports.OutcomeStore) {
+func contractEachDeltaKeepsItsHour(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-hours"
 	addOrFail(t, s, traffic{ok: 3}.at(route, contractHour), traffic{ok: 5}.at(route, contractHour.Add(time.Hour)))
 
