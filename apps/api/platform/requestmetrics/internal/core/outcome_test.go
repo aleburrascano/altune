@@ -2,7 +2,9 @@ package core_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
+	"errors"
 	"testing"
+	"time"
 
 	"pgregory.net/rapid"
 )
@@ -37,4 +39,36 @@ func TestOutcomeCounts_GoodNeverExceedsTheTotalAndAddsUpWithBad(t *testing.T) {
 			r.Fatalf("Good of %+v = %d, want good and bad to add up to the total", counts, good)
 		}
 	})
+}
+
+func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {
+	since := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	until := since.Add(time.Hour)
+	cases := map[string]struct {
+		filter core.OutcomeFilter
+		ok     bool
+	}{
+		"a status to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Since: since, Until: until}, ok: true},
+		"a reason to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", NotReason: "expired", Since: since, Until: until}, ok: true},
+		"a window of no time is answered":     {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Since: since, Until: since}, ok: true},
+		"both a status and a reason":          {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, NotReason: "expired", Since: since, Until: until}},
+		"neither a status nor a reason":       {filter: core.OutcomeFilter{Row: "r", Since: since, Until: until}},
+		"no row":                              {filter: core.OutcomeFilter{NotStatus: 429, Since: since, Until: until}},
+		"no start":                            {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Until: until}},
+		"no end":                              {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Since: since}},
+		"an end before the start":             {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Since: until, Until: since}},
+		"a status that is not a rejected one": {filter: core.OutcomeFilter{Row: "r", NotStatus: 200, Since: since, Until: until}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := core.ParseOutcomeQuery(c.filter)
+
+			if c.ok && err != nil {
+				t.Errorf("ParseOutcomeQuery(%+v) = %v, want it answered", c.filter, err)
+			}
+			if !c.ok && !errors.Is(err, core.ErrInvalidOutcomeQuery) {
+				t.Errorf("ParseOutcomeQuery(%+v) = error %v, want ErrInvalidOutcomeQuery", c.filter, err)
+			}
+		})
+	}
 }
