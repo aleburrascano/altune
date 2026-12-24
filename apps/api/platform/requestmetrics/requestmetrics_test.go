@@ -1,14 +1,138 @@
 package requestmetrics_test
 
 import (
+	"altune/api/platform/requestmetrics"
 	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
+	"bytes"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 )
+
+type routeSource struct {
+	Route           string `yaml:"route"`
+	NotStatus       int    `yaml:"notStatus"`
+	NotRejectReason string `yaml:"notRejectReason"`
+}
+
+func goodRouteSourceOf(t *testing.T, node map[string]any) (routeSource, bool) {
+	t.Helper()
+	source, ok := node["metricSource"].(map[string]any)
+	if !ok || source["metricSourceRef"] != "api-routes" {
+		return routeSource{}, false
+	}
+	raw, err := yaml.Marshal(source["spec"])
+	var spec routeSource
+	if err == nil {
+		err = yaml.Unmarshal(raw, &spec)
+	}
+	if err != nil {
+		t.Fatalf("read the api-routes spec %v: %v", source["spec"], err)
+	}
+	return spec, spec.NotStatus != 0 || spec.NotRejectReason != ""
+}
+
+func goodRouteSourcesIn(t *testing.T, node any) []routeSource {
+	t.Helper()
+	var found []routeSource
+	switch v := node.(type) {
+	case map[string]any:
+		if spec, ok := goodRouteSourceOf(t, v); ok {
+			found = append(found, spec)
+		}
+		for _, child := range v {
+			found = append(found, goodRouteSourcesIn(t, child)...)
+		}
+	case []any:
+		for _, child := range v {
+			found = append(found, goodRouteSourcesIn(t, child)...)
+		}
+	}
+	return found
+}
+
+func sloRouteSources(t *testing.T) []routeSource {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "spec", "slo", "*.yaml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("find the SLO specs: %d files, %v", len(files), err)
+	}
+	var sources []routeSource
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("read %s: %v", file, err)
+		}
+		decoder := yaml.NewDecoder(bytes.NewReader(raw))
+		var doc any
+		err = decoder.Decode(&doc)
+		for ; err == nil; err = decoder.Decode(&doc) {
+			sources = append(sources, goodRouteSourcesIn(t, doc)...)
+			doc = nil
+		}
+		if !errors.Is(err, io.EOF) {
+			t.Fatalf("parse %s: %v", file, err)
+		}
+	}
+	if len(sources) == 0 {
+		t.Fatal("the SLO specs name no api-routes source with a status or reason to leave out")
+	}
+	return sources
+}
+
+func outcomesFor(source routeSource) (good, bad httpserver.Outcome) {
+	good = httpserver.Outcome{Method: http.MethodGet, Route: "/v1/me", Status: http.StatusOK, UserID: "user-1"}
+	if method, route, ok := strings.Cut(source.Route, " "); ok && strings.HasPrefix(route, "/") {
+		good = httpserver.Outcome{Method: method, Route: route, Status: http.StatusOK}
+	}
+	bad = good
+	bad.UserID = ""
+	bad.Status, bad.RejectReason = http.StatusUnauthorized, source.NotRejectReason
+	if source.NotStatus != 0 {
+		bad.Status, bad.RejectReason = source.NotStatus, ""
+	}
+	return good, bad
+}
+
+func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+	for _, source := range sloRouteSources(t) {
+		t.Run(source.Route, func(t *testing.T) {
+			module := requestmetricstest.New(requestmetricstest.Deps{
+				Now:          func() time.Time { return at },
+				CarriedToken: func(rejectReason string) bool { return rejectReason != "" },
+			})
+			good, bad := outcomesFor(source)
+			for _, outcome := range []httpserver.Outcome{good, good, bad} {
+				_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), outcome.Method, "/", http.NoBody))
+				done(outcome)
+			}
+			if err := module.Flush(t.Context()); err != nil {
+				t.Fatalf("Flush: %v", err)
+			}
+
+			got, err := module.Counts(t.Context(), requestmetrics.OutcomeFilter{
+				Row: requestmetrics.RowName(source.Route), NotStatus: source.NotStatus, NotReason: source.NotRejectReason,
+				Since: at.Truncate(time.Hour), Until: at.Truncate(time.Hour).Add(time.Hour),
+			})
+
+			if err != nil || got.Total() != 3 || got.Good() != 2 {
+				t.Errorf("counts of the SLO row %q leaving out status %d and reason %q = %d in all and %d good, %v; want 3 in all and 2 good",
+					source.Route, source.NotStatus, source.NotRejectReason, got.Total(), got.Good(), err)
+			}
+		})
+	}
+}
 
 func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherRegistrySaw(t *testing.T) {
 	used := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
