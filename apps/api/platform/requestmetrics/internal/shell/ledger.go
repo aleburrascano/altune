@@ -2,6 +2,7 @@ package shell
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -18,6 +19,7 @@ const (
 	maxStatusReasons   = 16
 	maxReasons         = 32
 	failureFloor       = 400
+	maxBatchRows       = 10000
 )
 
 type cellKey struct {
@@ -177,8 +179,7 @@ func (c *cell) delta(hour time.Time, route string) core.OutcomeDelta {
 
 func (l *ledger) drain() []core.OutcomeDelta {
 	l.mu.Lock()
-	hours := l.hours
-	l.hours = map[time.Time]hourCells{}
+	hours := l.takeOldestHours(maxBatchRows)
 	l.mu.Unlock()
 	var out []core.OutcomeDelta
 	for hour, cells := range hours {
@@ -193,6 +194,21 @@ func (l *ledger) drain() []core.OutcomeDelta {
 		return strings.Compare(a.Route, b.Route)
 	})
 	return out
+}
+
+func (l *ledger) takeOldestHours(limit int) map[time.Time]hourCells {
+	taken := map[time.Time]hourCells{}
+	rows := 0
+	for _, hour := range slices.SortedFunc(maps.Keys(l.hours), time.Time.Compare) {
+		cells := l.hours[hour]
+		if rows > 0 && rows+len(cells) > limit {
+			break
+		}
+		taken[hour] = cells
+		rows += len(cells)
+		delete(l.hours, hour)
+	}
+	return taken
 }
 
 func (l *ledger) restore(deltas []core.OutcomeDelta) {
