@@ -99,7 +99,7 @@ struct EventShape: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, trackId, phase, names
+        case type, trackId, phase, names, attempt
     }
 
     let event: LifecycleEvent
@@ -112,7 +112,10 @@ struct EventShape: Decodable {
             return
         }
         let id = TrackID(try fields.decode(String.self, forKey: .trackId))
-        event = try Self.news(kind, fields).map { .news(id, $0) } ?? Self.other(kind, id)
+        let attempt = Attempt(try fields.decodeIfPresent(Int.self, forKey: .attempt))
+        event =
+            try Self.news(kind, fields).map { .news(id, $0, attempt: attempt) }
+            ?? Self.other(kind, id)
     }
 
     private static func news(

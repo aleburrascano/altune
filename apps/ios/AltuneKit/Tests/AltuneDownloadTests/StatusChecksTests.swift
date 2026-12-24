@@ -6,13 +6,15 @@ import Testing
 struct StatusChecksTests {
     nonisolated private static let resync = "id: 90\nevent: resync\ndata: {}\n\n"
     nonisolated private static let unreadable = "id: 91\nevent: x\ndata: {broken\n\n"
+    nonisolated private static let nameless =
+        "id: 92\nevent: track_acquisition_completed\ndata: {}\n\n"
 
     private let rig = ServiceRig()
     private var acquisition: FakeAcquisition { rig.acquisition }
 
     @Test(
         "after lost events each running song is asked about, and the library is read again",
-        arguments: [resync, unreadable])
+        arguments: [resync, unreadable, nameless])
     func afterLostEvents(lost: String) async {
         await rig.started("t1", "t2")
         rig.clock.advance(300)
@@ -86,6 +88,41 @@ struct StatusChecksTests {
         await rig.tasksRan()
         rig.clock.advance(30_000)
         await rig.asked(["t1", "t1"])
+        rig.service.disconnect()
+    }
+
+    @Test("while a replace runs, says the server, the song is asked about again until it ended")
+    func replaceStillRuns() async {
+        await rig.started("t1")
+        rig.push(text: Self.resync)
+        await rig.asked(["t1"])
+
+        for questions in 2...3 {
+            acquisition.answer("t1", .replacing)
+            await rig.tasksRan()
+            #expect(rig.phase() == .finding)
+            rig.clock.advance(10_000)
+            await rig.asked(Array(repeating: "t1", count: questions))
+        }
+
+        acquisition.answer("t1", .ended(.ready(AcquisitionStages())))
+        await eventually { rig.phase() == .finishing }
+        rig.service.disconnect()
+    }
+
+    @Test("an answer about an older attempt neither ends the song nor reports an end")
+    func olderAttempt() async {
+        await rig.connected()
+        rig.push("track_acquisition_started", attempt: 2)
+        await eventually { rig.phase() == .finding }
+        rig.push(text: Self.resync)
+        await rig.asked(["t1"])
+
+        acquisition.answer("t1", .ended(.ready(AcquisitionStages()), attempt: Attempt(1)))
+        await rig.tasksRan()
+
+        #expect(rig.phase() == .finding)
+        #expect(rig.ends.values.isEmpty)
         rig.service.disconnect()
     }
 

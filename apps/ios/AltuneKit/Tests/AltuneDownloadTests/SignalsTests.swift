@@ -17,6 +17,27 @@ private struct SignalCase: Decodable {
     let expect: Expect
 }
 
+private struct LostCase: Decodable {
+    struct Expect: Decodable {
+        let isLost: Bool
+    }
+
+    let name: String
+    let frame: FrameShape
+    let expect: Expect
+}
+
+private struct AttemptCase: Decodable {
+    let name: String
+    let attempt: JSONValue
+    let expect: Int?
+}
+
+private struct ExtraCaseFile: Decodable {
+    let lostCases: [LostCase]
+    let attemptCases: [AttemptCase]
+}
+
 extension Signal {
     fileprivate var lifecycle: LifecycleEvent? {
         switch self {
@@ -67,6 +88,34 @@ struct SignalsTests {
             #expect((signal != .unknown) == test.expect.recognised, "\(test.name)")
             #expect(signal.lifecycle == test.expect.lifecycle?.event, "\(test.name)")
             #expect(signal.changesLibrary == test.expect.libraryChanged, "\(test.name)")
+        }
+    }
+
+    @Test("every shared case says the same about which frames are lost news")
+    func lost() throws {
+        let file = try TestCases.decode(ExtraCaseFile.self, at: "download/signals.json")
+        #expect(!file.lostCases.isEmpty)
+        for test in file.lostCases {
+            let isLost = Signal(test.frame.parsed) == .eventsLost
+            #expect(isLost == test.expect.isLost, "\(test.name)")
+        }
+    }
+
+    @Test(
+        "every shared case reads the same attempt from a start and from each end",
+        arguments: [
+            ("track_acquisition_started", TrackNews.started(.unknown)),
+            ("track_acquisition_completed", .completed),
+            ("track_acquisition_failed", .failed(.unknown)),
+            ("track_replace_failed", .replaceFailed),
+        ])
+    func attempts(event: String, news: TrackNews) throws {
+        let file = try TestCases.decode(ExtraCaseFile.self, at: "download/signals.json")
+        #expect(!file.attemptCases.isEmpty)
+        for test in file.attemptCases {
+            let data = ["track_id": .string("t1"), "attempt": test.attempt]
+            let signal = Signal(ServerFrame(id: "1", event: event, data: data))
+            #expect(signal == .news("t1", news, attempt: Attempt(test.expect)), "\(test.name)")
         }
     }
 

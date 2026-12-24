@@ -40,20 +40,25 @@ enum WireBody {
         Schema.Problem(code: code, detail: "no", status: status, title: "no", _type: "about:blank")
     }
 
-    static func payload(of event: String, about id: String) -> String {
+    static func payload(of event: String, about id: String, attempt: Int? = nil) -> String {
         switch event {
         case "track_acquisition_started":
             encoded(
                 Schema.TrackAcquisitionStarted(
-                    artist: "Ada Artist", title: "First Light", trackId: id))
+                    artist: "Ada Artist", attempt: attempt, title: "First Light", trackId: id))
         case "track_acquisition_progress":
             encoded(
                 Schema.TrackAcquisitionProgress(
                     artist: "Ada Artist", stage: .download, title: "First Light", trackId: id))
         case "track_acquisition_completed":
-            encoded(Schema.TrackAcquisitionCompleted(trackId: id))
+            encoded(Schema.TrackAcquisitionCompleted(attempt: attempt, trackId: id))
         case "track_acquisition_failed":
-            encoded(Schema.TrackAcquisitionFailed(reason: "storage_failed", trackId: id))
+            encoded(
+                Schema.TrackAcquisitionFailed(
+                    attempt: attempt, reason: "storage_failed", trackId: id))
+        case "track_replace_failed":
+            encoded(
+                Schema.TrackReplaceFailed(attempt: attempt, reason: "storage_failed", trackId: id))
         case "playlist_created":
             encoded(Schema.PlaylistCreated(name: "Night drive", playlistId: id))
         default:

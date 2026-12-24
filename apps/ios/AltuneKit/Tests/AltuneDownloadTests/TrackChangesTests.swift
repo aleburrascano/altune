@@ -34,12 +34,27 @@ struct TrackChangesTests {
         rig.service.disconnect()
     }
 
-    @Test("a song that still runs, says the server, is not reported as ended")
-    func stillRunning() async {
+    @Test("late news of an older attempt changes nothing and reports nothing")
+    func olderAttempt() async {
+        await rig.connected()
+        rig.push("track_acquisition_started", attempt: 2)
+        rig.push("track_acquisition_failed", attempt: 1)
+        rig.push("track_acquisition_started", "t2")
+        await eventually { rig.phase("t2") == .finding }
+
+        #expect(rig.phase() == .finding)
+        await rig.asked([])
+        rig.service.disconnect()
+    }
+
+    @Test(
+        "a song that still runs, says the server, is not reported as ended",
+        arguments: [StatusReport.pending, .replacing])
+    func stillRunning(report: StatusReport) async {
         await rig.failed()
         await rig.asked(["t1"])
 
-        rig.acquisition.answer("t1", .pending)
+        rig.acquisition.answer("t1", report)
         await rig.tasksRan()
 
         #expect(rig.ends.values.isEmpty)
