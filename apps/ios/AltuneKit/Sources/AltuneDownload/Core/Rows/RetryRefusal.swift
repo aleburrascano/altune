@@ -23,7 +23,7 @@ public enum RetryOutcome: Equatable, Sendable {
     var changesLibrary: Bool {
         switch self {
         case .started: true
-        case .refused(let refusal): refusal.isSongGone
+        case .refused(let refusal): refusal.isTrackGone
         }
     }
 }
@@ -73,7 +73,7 @@ extension RetryRefusal {
         }
     }
 
-    var isSongGone: Bool { self == .notFound }
+    var isTrackGone: Bool { self == .notFound }
 
     package var text: String {
         switch self {

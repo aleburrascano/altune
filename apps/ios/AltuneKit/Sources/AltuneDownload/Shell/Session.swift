@@ -34,7 +34,7 @@ final class Session {
     }
     private lazy var changes = TrackChanges(parts: parts, checks: checks)
     private lazy var retries: Retries = Retries(parts) { [weak self] in
-        self?.checks.songChanged($0)
+        self?.checks.trackChanged($0)
     }
 
     init(_ deps: DownloadsService.Dependencies, store: DownloadsStore) {
@@ -81,15 +81,22 @@ final class Session {
 
     private func streamIs(_ state: StreamState) {
         switch state {
+        case .connecting:
+            parts.store.setCutOff(false)
+            planNotice()
         case .down:
-            guard !parts.life.has(.interruptedNotice) else { return }
-            let store = parts.store
-            parts.life.after(.interruptedNotice, milliseconds: Self.noticeDelayMilliseconds) {
-                store.setCutOff(true)
-            }
-        case .connecting, .live:
+            planNotice()
+        case .live:
             parts.life.stop(.interruptedNotice)
             parts.store.setCutOff(false)
+        }
+    }
+
+    private func planNotice() {
+        guard !parts.life.has(.interruptedNotice) else { return }
+        let store = parts.store
+        parts.life.after(.interruptedNotice, milliseconds: Self.noticeDelayMilliseconds) {
+            store.setCutOff(true)
         }
     }
 }

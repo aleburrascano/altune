@@ -12,36 +12,36 @@ package struct OwedAnswers {
         case waitsForRound
     }
 
-    private struct Song {
-        let trackID: TrackID
+    private struct OwedTrack {
+        let id: TrackID
         var asking: Asking
     }
 
-    private var songs: [Song] = []
+    private var tracks: [OwedTrack] = []
     private var loss = Loss.none
 
     package init() {}
 
     package var needsRound: Bool {
-        loss != .none || songs.contains { $0.asking == .waitsForRound }
+        loss != .none || tracks.contains { $0.asking == .waitsForRound }
     }
 
-    package mutating func eventsLost(in tracks: LifecycleState) -> Bool {
+    package mutating func eventsLost(in state: LifecycleState) -> Bool {
         guard loss == .none else {
             loss = .waitsForRound
             return false
         }
-        takeLoss(in: tracks)
+        takeLoss(in: state)
         return true
     }
 
-    package mutating func roundCame(in tracks: LifecycleState) -> Bool {
-        for index in songs.indices where songs[index].asking == .waitsForRound {
-            songs[index].asking = .due
+    package mutating func roundCame(in state: LifecycleState) -> Bool {
+        for index in tracks.indices where tracks[index].asking == .waitsForRound {
+            tracks[index].asking = .due
         }
         let isLostAgain = loss == .waitsForRound
         loss = .none
-        if isLostAgain { takeLoss(in: tracks) }
+        if isLostAgain { takeLoss(in: state) }
         return isLostAgain
     }
 
@@ -49,48 +49,49 @@ package struct OwedAnswers {
         loss = .none
     }
 
-    package mutating func next(in tracks: LifecycleState) -> TrackID? {
-        songs.removeAll { $0.asking == .due && tracks.row($0.trackID)?.isUnended != true }
-        let next = songs.firstIndex {
-            $0.asking == .due && tracks.row($0.trackID)?.isRunning == true
+    package mutating func next(in state: LifecycleState) -> TrackID? {
+        tracks.removeAll { $0.asking == .due && state.row($0.id)?.isUnended != true }
+        let next = tracks.firstIndex {
+            $0.asking == .due && state.row($0.id)?.isRunning == true
         }
         guard let next else { return nil }
-        songs[next].asking = .sent
-        return songs[next].trackID
+        tracks[next].asking = .sent
+        return tracks[next].id
     }
 
-    package mutating func songChanged(_ trackID: TrackID) {
-        guard let index = index(of: trackID), songs[index].asking == .sent else { return }
-        songs[index].asking = .outdated
+    package mutating func trackChanged(_ id: TrackID) {
+        guard let index = index(of: id), tracks[index].asking == .sent else { return }
+        tracks[index].asking = .outdated
     }
 
-    package mutating func answered(_ trackID: TrackID) -> Bool {
-        guard let index = index(of: trackID) else { return false }
-        let asking = songs.remove(at: index).asking
-        if asking != .sent { songs.append(Song(trackID: trackID, asking: .due)) }
+    package mutating func answered(_ id: TrackID) -> Bool {
+        guard let index = index(of: id) else { return false }
+        let asking = tracks.remove(at: index).asking
+        if asking != .sent { tracks.append(OwedTrack(id: id, asking: .due)) }
         return asking == .sent
     }
 
-    package mutating func errored(_ trackID: TrackID) {
-        guard let index = index(of: trackID) else { return }
-        songs.remove(at: index)
-        songs.append(Song(trackID: trackID, asking: .waitsForRound))
+    package mutating func errored(_ id: TrackID) {
+        guard let index = index(of: id) else { return }
+        tracks.remove(at: index)
+        tracks.append(OwedTrack(id: id, asking: .waitsForRound))
     }
 
-    private mutating func takeLoss(in tracks: LifecycleState) {
+    private mutating func takeLoss(in state: LifecycleState) {
         loss = .taken
-        for index in songs.indices {
-            switch songs[index].asking {
-            case .sent: songs[index].asking = .outdated
-            case .waitsForRound: songs[index].asking = .due
+        for index in tracks.indices {
+            switch tracks[index].asking {
+            case .sent: tracks[index].asking = .outdated
+            case .waitsForRound: tracks[index].asking = .due
             case .due, .outdated: break
             }
         }
-        let new = tracks.ids { $0.row?.isUnended == true }.filter { index(of: $0) == nil }
-        songs += new.map { Song(trackID: $0, asking: .due) }
+        let known = Set(tracks.map(\.id))
+        let new = state.ids { $0.row?.isUnended == true }.filter { !known.contains($0) }
+        tracks += new.map { OwedTrack(id: $0, asking: .due) }
     }
 
-    private func index(of trackID: TrackID) -> Int? {
-        songs.firstIndex { $0.trackID == trackID }
+    private func index(of id: TrackID) -> Int? {
+        tracks.firstIndex { $0.id == id }
     }
 }

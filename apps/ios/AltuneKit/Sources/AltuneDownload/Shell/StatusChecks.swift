@@ -4,18 +4,18 @@ final class StatusChecks {
     private static let mostEndedWaiting = 256
     private static let roundMilliseconds = 10_000
 
-    private struct EndedSong {
+    private struct EndedTrack {
         let trackID: TrackID
         let onReport: @MainActor (StatusReport) -> Void
     }
 
     private enum Question {
-        case ended(EndedSong)
+        case ended(EndedTrack)
         case owed(TrackID)
 
         var trackID: TrackID {
             switch self {
-            case .ended(let song): song.trackID
+            case .ended(let track): track.trackID
             case .owed(let trackID): trackID
             }
         }
@@ -24,7 +24,7 @@ final class StatusChecks {
     private let parts: SessionParts
     private let onAnswer: @MainActor (StatusReport, TrackID) -> Void
     private var owed = OwedAnswers()
-    private var ended: [EndedSong] = []
+    private var ended: [EndedTrack] = []
     private var open = 0
     private var isPaused = false
 
@@ -36,7 +36,7 @@ final class StatusChecks {
     func askAboutEnd(
         of trackID: TrackID, _ onReport: @escaping @MainActor (StatusReport) -> Void
     ) {
-        ended.append(EndedSong(trackID: trackID, onReport: onReport))
+        ended.append(EndedTrack(trackID: trackID, onReport: onReport))
         goOn()
         if ended.count > Self.mostEndedWaiting { ended.removeFirst().onReport(.unknown) }
     }
@@ -57,8 +57,8 @@ final class StatusChecks {
         goOn()
     }
 
-    func songChanged(_ trackID: TrackID) {
-        owed.songChanged(trackID)
+    func trackChanged(_ trackID: TrackID) {
+        owed.trackChanged(trackID)
         goOn()
     }
 
@@ -84,7 +84,7 @@ final class StatusChecks {
         guard !parts.life.isOver else { return }
         open -= 1
         switch (question, report) {
-        case (.ended(let song), _): song.onReport(report)
+        case (.ended(let track), _): track.onReport(report)
         case (.owed(let trackID), .unknown): owed.errored(trackID)
         case (.owed(let trackID), .ended), (.owed(let trackID), .pending),
             (.owed(let trackID), .missing):

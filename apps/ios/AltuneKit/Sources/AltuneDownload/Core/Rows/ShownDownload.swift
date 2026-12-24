@@ -21,7 +21,7 @@ public struct ShownDownload: Equatable, Identifiable, Sendable {
 
     public var retry: RetryState {
         switch row.progress {
-        case .failed(.download, let refusal): refusal?.isSongGone == true ? .none : .offered
+        case .failed(.download, let refusal): refusal?.isTrackGone == true ? .none : .offered
         case .retrying: .waiting
         case .failed(.replace, _), .running, .completed, .done: .none
         }

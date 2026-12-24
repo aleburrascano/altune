@@ -195,10 +195,10 @@ package final class EventStream {
         if let reason = ending.reason {
             listener.warn("the event stream \(reason); reconnecting (attempt \(errors + 1))")
         }
-        let delay = StreamTiming.reconnectDelayMilliseconds(
+        let delayMilliseconds = StreamTiming.reconnectDelayMilliseconds(
             attempt: errors, minimumMilliseconds: ending.waitMilliseconds, random: deps.random())
         link = .waiting(errors: errors + 1)
-        life.after(.nextStep, milliseconds: Int(delay.rounded())) { [weak self] in
+        life.after(.nextStep, milliseconds: Int(delayMilliseconds.rounded())) { [weak self] in
             self?.connect(errors: errors + 1)
         }
         listener.onState(.down)

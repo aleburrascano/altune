@@ -73,6 +73,20 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
+    @Test("back in front, a server that does not answer shows as interrupted after 3 seconds")
+    func interruptedAfterResume() async {
+        await rig.started("t1")
+        service.pause()
+        service.resume()
+
+        rig.clock.advance(2_999)
+        #expect(!service.state.isInterrupted)
+        rig.clock.advance(1)
+
+        #expect(service.state.isInterrupted)
+        service.disconnect()
+    }
+
     @Test("a failed song stays until it is dismissed")
     func dismiss() async {
         await rig.failed()

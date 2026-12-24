@@ -9,7 +9,7 @@ struct TrackChanges {
         if news == .completed { hooks.onAudioReplaced(trackID) }
         guard apply(news, about: trackID, from: .sse) else { return }
         if let announced = news.announcedEnd { confirm(announced, of: trackID) }
-        checks.songChanged(trackID)
+        checks.trackChanged(trackID)
     }
 
     func checked(_ report: StatusReport, about trackID: TrackID) {

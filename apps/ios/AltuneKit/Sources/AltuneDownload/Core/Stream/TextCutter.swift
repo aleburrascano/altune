@@ -19,8 +19,9 @@ package struct TextCutter {
     }
 
     private func isFull(before byte: UInt8) -> Bool {
-        let room = Self.longestPieceBytes - held.count
-        return room == 0 || (room < Self.longestCharacterBytes && !UTF8.isContinuation(byte))
+        let freeBytes = Self.longestPieceBytes - held.count
+        return freeBytes == 0
+            || (freeBytes < Self.longestCharacterBytes && !UTF8.isContinuation(byte))
     }
 
     private static func text(_ bytes: [UInt8]) -> String {

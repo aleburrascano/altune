@@ -35,7 +35,7 @@ struct OwedAnswersTests {
         var owed = OwedAnswers()
         _ = owed.eventsLost(in: tracks)
         _ = askAll(&owed, tracks)
-        owed.songChanged("a")
+        owed.trackChanged("a")
 
         let outdatedCounts = owed.answered("a")
         let askedAgain = askAll(&owed, tracks)

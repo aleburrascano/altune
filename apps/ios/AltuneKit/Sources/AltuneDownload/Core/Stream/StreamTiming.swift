@@ -19,22 +19,23 @@ package enum StreamTiming {
     package static func reconnectDelayMilliseconds(
         attempt: Int, minimumMilliseconds: Double, random: Double
     ) -> Double {
-        let base = min(baseMilliseconds * pow(backoffFactor, Double(attempt)), maxMilliseconds)
-        return max(base + base * jitterShare * random, minimumMilliseconds)
+        let backoffMilliseconds = min(
+            baseMilliseconds * pow(backoffFactor, Double(attempt)), maxMilliseconds)
+        return max(backoffMilliseconds * (1 + jitterShare * random), minimumMilliseconds)
     }
 
     package static func retryAfterMilliseconds(header: String?, now: Date) -> Double {
         guard let header else { return 0 }
         let text = header.trimmingCharacters(in: .whitespaces)
-        let wait: Double
+        let waitSeconds: Double
         if !text.isEmpty, text.allSatisfy({ $0 >= "0" && $0 <= "9" }), let seconds = Double(text) {
-            wait = seconds * millisecondsPerSecond
+            waitSeconds = seconds
         } else if let date = httpDate(text) {
-            wait = date.timeIntervalSince(now) * millisecondsPerSecond
+            waitSeconds = date.timeIntervalSince(now)
         } else {
             return 0
         }
-        return min(max(wait, 0), maxRetryAfterMilliseconds)
+        return min(max(waitSeconds * millisecondsPerSecond, 0), maxRetryAfterMilliseconds)
     }
 
     private static func httpDate(_ text: String) -> Date? {
