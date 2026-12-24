@@ -41,7 +41,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
   const [typed, setTyped] = useState('');
   const q = useDebouncedValue(committableQuery(typed), SEARCH_DEBOUNCE_MS);
   const client = useQueryClient();
-  const options = artistUnreleasedOptions(detail, source, hit.title, q);
+  const options = artistUnreleasedOptions(detail, source, q, null);
   const list = useQuery({ ...options, placeholderData: keepPreviousData });
   const updates = usePollUpdates(options.queryKey);
   const artistPath = detailPath(hit);

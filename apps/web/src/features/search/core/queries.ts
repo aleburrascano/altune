@@ -238,12 +238,12 @@ function pollPage(page: AlbumPage | null | undefined): number | false {
 export function artistUnreleasedOptions(
   port: DetailPort,
   source: HitSource,
-  artistName: string,
   q: string,
+  limit: number | null,
 ) {
   return queryOptions({
-    queryKey: [...searchKeys.artistUnreleased(source), q],
-    queryFn: ({ signal }) => port.artistUnreleased(source, artistName, q, signal),
+    queryKey: [...searchKeys.artistUnreleased(source), q, limit],
+    queryFn: ({ signal }) => port.artistUnreleased(source, q, limit, signal),
     staleTime: DETAIL_STALE_MS,
     retry: false,
     notifyOnChangeProps: ['data', 'dataUpdatedAt', 'isLoading', 'error', 'isError'],

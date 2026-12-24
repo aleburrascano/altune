@@ -19,7 +19,7 @@ interface ArtistUnreleasedProps {
 export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnreleasedProps) {
   const { detail } = useSearchPorts();
   const headingId = useId();
-  const unreleased = useQuery(artistUnreleasedOptions(detail, source, artistName, ''));
+  const unreleased = useQuery(artistUnreleasedOptions(detail, source, '', null));
   if (unreleased.isError) {
     return (
       <UnreleasedUnavailable

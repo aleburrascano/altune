@@ -114,8 +114,8 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
         ),
       ),
     albumPage: (source, signal) => albumPage(client, source, signal),
-    artistUnreleased: (source, artistName, q, signal) =>
-      artistUnreleased(client, { source, artistName, q }, signal),
+    artistUnreleased: (source, q, limit, signal) =>
+      artistUnreleased(client, { source, q, limit }, signal),
     libraryTracks: (filter, signal) => libraryTracks(client, filter, signal),
   };
 }

@@ -13,7 +13,6 @@ import {
   flagOrNull,
   listOf,
   listOrNone,
-  numberOrNull,
   route,
   textOf,
   textOrNull,
@@ -22,7 +21,6 @@ import { webUrlOrNull } from '@shared/ui';
 
 function parseVersion(value: unknown, at: string): UnreleasedVersion {
   const fields = fieldsOf(value, at);
-  const extras = optionalFields(fields.extras, `${at}.extras`);
   return {
     title: textOf(fields.title, `${at}.title`),
     label: textOrNull(fields.label, `${at}.label`),
@@ -30,8 +28,6 @@ function parseVersion(value: unknown, at: string): UnreleasedVersion {
     openUrl: webUrlOrNull(textOrNull(fields.open_url, `${at}.open_url`)),
     openHost: textOrNull(fields.open_host, `${at}.open_host`),
     audioLinks: parseLinks(fields.audio_links, `${at}.audio_links`),
-    durationSeconds: numberOrNull(extras.duration, `${at}.extras.duration`),
-    releaseDate: textOrNull(extras.release_date, `${at}.extras.release_date`),
   };
 }
 
@@ -85,6 +81,7 @@ function parseUnreleasedList(value: unknown): UnreleasedList {
   const fields = fieldsOf(value, 'unreleased');
   return {
     items: listOf(fields.items, 'unreleased.items', parseUnreleasedHit),
+    count: 0,
     pending: flagOf(fields.pending, 'unreleased.pending'),
   };
 }
@@ -101,19 +98,19 @@ export async function searchUnreleased(
 
 export interface ArtistUnreleasedRequest {
   readonly source: HitSource;
-  readonly artistName: string;
   readonly q: string;
+  readonly limit: number | null;
 }
 
 export async function artistUnreleased(
   client: ApiClient,
-  { source, artistName, q }: ArtistUnreleasedRequest,
+  { source, q }: ArtistUnreleasedRequest,
   signal: AbortSignal | undefined,
 ): Promise<UnreleasedList> {
   return parseUnreleasedList(
     await client.get(
       route('/v1/discovery/artists/{provider}/{externalId}/unreleased', source),
-      { name: artistName, q: q === '' ? undefined : q },
+      { q: q === '' ? undefined : q },
       signal,
     ),
   );

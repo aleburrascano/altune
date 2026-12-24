@@ -58,8 +58,8 @@ export interface DetailPort {
   albumPage(source: HitSource, signal?: AbortSignal): Promise<AlbumPage | null>;
   artistUnreleased(
     source: HitSource,
-    artistName: string,
     q: string,
+    limit: number | null,
     signal?: AbortSignal,
   ): Promise<UnreleasedList>;
   releaseFacts(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<ReleaseFacts>;
