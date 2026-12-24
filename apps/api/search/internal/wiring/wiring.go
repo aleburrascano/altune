@@ -385,15 +385,18 @@ func (m *Module) RankingOnlySearch() *shell.SearchService {
 }
 
 func (m *Module) Routes() handler.Routes {
-	return handler.NewRoutes(m.handler, m.live.find, m.live.artist)
+	return handler.NewRoutes(m.handler, m.live.find, m.live.artist, m.live.album)
 }
 
 func (m *Module) PublicRoutes(r chi.Router) {
 	m.handler.PublicRoutes(r, handler.DefaultAuthFailureLimit)
 }
 
-func (m *Module) AttachOwnership(o handler.OwnershipStamper) error {
+func (m *Module) AttachOwnership(o handler.OwnershipStamper, owned ports.OwnershipReader) error {
 	if err := m.handler.AttachOwnership(o); err != nil {
+		return fmt.Errorf("attach ownership: %w", err)
+	}
+	if err := m.live.library.Attach(owned); err != nil {
 		return fmt.Errorf("attach ownership: %w", err)
 	}
 	return nil

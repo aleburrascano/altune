@@ -229,6 +229,10 @@ func (r *PostgresStoreFacts) ArtistFacts(ctx context.Context, channel core.Provi
 	return facts, nil
 }
 
+func (r *PostgresStoreFacts) AlbumFacts(ctx context.Context, id core.ProviderExternalID) (store.AlbumFacts, error) {
+	return store.AlbumFacts{}, nil
+}
+
 const storedLinkSQL = `
 	SELECT l.outcome, l.rule_version, l.linked_at, COALESCE(array_agg(m.musicbrainz_id::text ORDER BY m.musicbrainz_id) FILTER (WHERE m.musicbrainz_id IS NOT NULL), '{}')
 	FROM search_youtube_links l

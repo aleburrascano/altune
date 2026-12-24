@@ -126,6 +126,10 @@ func (f *StoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExter
 	return facts, nil
 }
 
+func (f *StoreFacts) AlbumFacts(ctx context.Context, id core.ProviderExternalID) (store.AlbumFacts, error) {
+	return store.AlbumFacts{}, nil
+}
+
 func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

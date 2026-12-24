@@ -30,6 +30,16 @@ const (
 	ArtistSectionKindFansAlsoLike ArtistSectionKind = "fans_also_like"
 )
 
+type AlbumReleaseType string
+
+const (
+	AlbumReleaseTypeAlbum       AlbumReleaseType = "album"
+	AlbumReleaseTypeEP          AlbumReleaseType = "ep"
+	AlbumReleaseTypeSingle      AlbumReleaseType = "single"
+	AlbumReleaseTypeLive        AlbumReleaseType = "live"
+	AlbumReleaseTypeCompilation AlbumReleaseType = "compilation"
+)
+
 type ConfidenceName string
 
 const (

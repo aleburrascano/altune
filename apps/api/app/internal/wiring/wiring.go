@@ -321,11 +321,12 @@ func (a *Module) wireFeatures(ctx context.Context, transport http.RoundTripper) 
 	if err != nil {
 		return features{}, fmt.Errorf("playback: %w", err)
 	}
-	ownership, err := newOwnershipEnrichment(cat, a.background)
+	owned := ownedTracksOf(cat)
+	ownership, err := newOwnershipEnrichment(cat, owned, a.background)
 	if err != nil {
 		return features{}, fmt.Errorf("ownership enrichment: %w", err)
 	}
-	if err := disc.AttachOwnership(ownership); err != nil {
+	if err := disc.AttachOwnership(ownership, owned); err != nil {
 		return features{}, fmt.Errorf("ownership enrichment: %w", err)
 	}
 	return features{discovery: disc, catalog: cat, playback: playbackModule}, nil

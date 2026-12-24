@@ -2,6 +2,7 @@ package ytmusic
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/shared/clock"
@@ -88,6 +89,10 @@ func (c *LiveCatalog) ArtistPage(ctx context.Context, channel artist.Channel) (a
 		Channel: channel, Header: parsed.Header, TopSongs: songs,
 		Albums: albums, Singles: singles, Fans: parsed.Fans,
 	}, nil
+}
+
+func (c *LiveCatalog) AlbumPage(ctx context.Context, id album.ID) (album.Page, error) {
+	return parseYTMAlbumPage(nil, id)
 }
 
 func (c *LiveCatalog) fullList(ctx context.Context, shelf ytmReleaseShelf, kind core.RecordType, artistName string) artist.Releases {

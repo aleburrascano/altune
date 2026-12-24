@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	albumcore "altune/api/search/internal/core/album"
 	artistcore "altune/api/search/internal/core/artist"
 	findcore "altune/api/search/internal/core/find"
 	storecore "altune/api/search/internal/core/store"
@@ -128,7 +129,23 @@ func (m *Memory) RememberArtist(ctx context.Context, view artistcore.View) (arti
 	return view, nil
 }
 
+func (m *Memory) RecallAlbum(ctx context.Context, known albumcore.Known) (albumcore.Known, error) {
+	return known, nil
+}
+
+func (m *Memory) RememberAlbum(ctx context.Context, view albumcore.View) (albumcore.View, error) {
+	return view, nil
+}
+
 type NoMemory struct{}
+
+func (NoMemory) RecallAlbum(_ context.Context, known albumcore.Known) (albumcore.Known, error) {
+	return known, nil
+}
+
+func (NoMemory) RememberAlbum(_ context.Context, view albumcore.View) (albumcore.View, error) {
+	return view, nil
+}
 
 func (NoMemory) RecallArtist(_ context.Context, page artistcore.Page) (artistcore.Known, error) {
 	return artistcore.Known{Page: page}, nil

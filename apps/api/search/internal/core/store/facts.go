@@ -58,6 +58,20 @@ type ArtistFacts struct {
 	Rating      Rating
 }
 
+type AlbumFacts struct {
+	Link        StoredLink
+	Found       bool
+	MusicBrainz core.MusicBrainzID
+	Release     core.RecordType
+	Live        bool
+	Year        int
+	Rating      Rating
+	Label       string
+	Genres      []string
+	Cover       string
+	Copyright   string
+}
+
 type Release struct {
 	Year    int
 	Barcode Barcode

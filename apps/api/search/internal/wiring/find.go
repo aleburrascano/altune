@@ -3,6 +3,7 @@ package wiring
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/ytmusic"
+	"altune/api/search/internal/shell/album"
 	"altune/api/search/internal/shell/artist"
 	"altune/api/search/internal/shell/find"
 	"altune/api/shared/clock"
@@ -13,11 +14,14 @@ import (
 type storeMemory interface {
 	find.Memory
 	artist.Memory
+	album.Memory
 }
 
 type liveHandlers struct {
-	find   *handler.FindHandler
-	artist *handler.ArtistHandler
+	find    *handler.FindHandler
+	artist  *handler.ArtistHandler
+	album   *handler.AlbumHandler
+	library *album.Library
 }
 
 func newLiveHandlers(d Deps, memory storeMemory) (liveHandlers, error) {
@@ -41,5 +45,17 @@ func newLiveHandlers(d Deps, memory storeMemory) (liveHandlers, error) {
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build the artist page handler: %w", err)
 	}
-	return liveHandlers{find: findHandler, artist: artistHandler}, nil
+	library, err := album.NewLibrary(d.Logger)
+	if err != nil {
+		return liveHandlers{}, fmt.Errorf("build the album library: %w", err)
+	}
+	albums, err := album.New(catalog, memory, library)
+	if err != nil {
+		return liveHandlers{}, fmt.Errorf("build view an album: %w", err)
+	}
+	albumHandler, err := handler.NewAlbumHandler(albums, d.RateLimits.Content, clock.Now)
+	if err != nil {
+		return liveHandlers{}, fmt.Errorf("build the album page handler: %w", err)
+	}
+	return liveHandlers{find: findHandler, artist: artistHandler, album: albumHandler, library: library}, nil
 }

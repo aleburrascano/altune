@@ -69,10 +69,14 @@ func (a *searchWiring) discoveryDeps(ctx context.Context, transport http.RoundTr
 	return deps
 }
 
-func newOwnershipEnrichment(cat catalogWiring, bg *background.Tracker) (*search.OwnershipEnrichmentService, error) {
+func ownedTracksOf(cat catalogWiring) search.OwnershipReader {
+	return search.NewOwnershipReader(searchfromlibrary.NewOwnedTracks(cat.trackRepo))
+}
+
+func newOwnershipEnrichment(cat catalogWiring, owned search.OwnershipReader, bg *background.Tracker) (*search.OwnershipEnrichmentService, error) {
 	r0, err := search.NewOwnershipEnrichmentService(
 		bg,
-		search.NewOwnershipReader(searchfromlibrary.NewOwnedTracks(cat.trackRepo)),
+		owned,
 		searchfromlibrary.NewTrackNumberFiller(cat.setTrackNumberSvc),
 	)
 	if err != nil {

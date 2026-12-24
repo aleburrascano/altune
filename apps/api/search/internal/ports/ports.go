@@ -2,6 +2,7 @@ package ports
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
@@ -22,6 +23,10 @@ type LiveCatalog interface {
 
 type ArtistCatalog interface {
 	ArtistPage(ctx context.Context, channel artist.Channel) (artist.Page, error)
+}
+
+type AlbumCatalog interface {
+	AlbumPage(ctx context.Context, id album.ID) (album.Page, error)
 }
 
 type Catalog interface {
@@ -60,6 +65,7 @@ type StoreQueue interface {
 type StoreFacts interface {
 	Recall(ctx context.Context, keys []store.Key) (map[store.Key]store.Recalled, error)
 	ArtistFacts(ctx context.Context, channel core.ProviderExternalID) (store.ArtistFacts, error)
+	AlbumFacts(ctx context.Context, id core.ProviderExternalID) (store.AlbumFacts, error)
 	Stored(ctx context.Context, key store.Key) (store.Stored, error)
 	SaveLink(ctx context.Context, key store.Key, link store.Link, now time.Time) error
 	SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error

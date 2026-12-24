@@ -604,6 +604,46 @@ type ArtistRatingDTO struct {
 	Votes int     `json:"votes"`
 }
 
+type AlbumPageResponse struct {
+	Album  AlbumDTO        `json:"album"`
+	Tracks []AlbumTrackDTO `json:"tracks"`
+}
+
+type AlbumDTO struct {
+	Title       string           `json:"title"`
+	Artists     []string         `json:"artists"`
+	Year        int              `json:"year,omitempty"`
+	ReleaseType AlbumReleaseType `json:"release_type,omitempty"`
+	Explicit    bool             `json:"explicit"`
+	ImageURL    string           `json:"image_url,omitempty"`
+	Label       string           `json:"label,omitempty"`
+	Genres      []string         `json:"genres"`
+	Rating      *AlbumRatingDTO  `json:"rating,omitempty"`
+	Copyright   string           `json:"copyright,omitempty"`
+	Sources     []ProviderLink   `json:"sources"`
+	IdentityKey string           `json:"identity_key"`
+}
+
+type AlbumRatingDTO struct {
+	Value float64 `json:"value"`
+	Votes int     `json:"votes"`
+}
+
+type AlbumTrackDTO struct {
+	Title           string         `json:"title"`
+	Artists         []string       `json:"artists"`
+	DurationSeconds int            `json:"duration_seconds,omitempty"`
+	TrackNumber     int            `json:"track_number,omitempty"`
+	Explicit        bool           `json:"explicit"`
+	Sources         []ProviderLink `json:"sources"`
+	Owned           *OwnedTrackDTO `json:"owned,omitempty"`
+}
+
+type OwnedTrackDTO struct {
+	TrackID core.OwnedTrackID           `json:"track_id"`
+	Status  music.AcquisitionStatusName `json:"status"`
+}
+
 type ArtistSectionDTO struct {
 	Kind  ArtistSectionKind `json:"kind"`
 	Items []FoundItemDTO    `json:"items"`

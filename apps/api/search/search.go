@@ -25,6 +25,7 @@ type (
 	SearchResult               = core.SearchResult
 	OwnedTrack                 = ports.OwnedTrack
 	OwnedTrackLister           = ports.OwnedTrackLister
+	OwnershipReader            = ports.OwnershipReader
 	TrackNumberFiller          = ports.TrackNumberFiller
 	DiscographyQualityReader   = ports.DiscographyQualityReader
 	SpellingHintsStore         = ports.SpellingHintsStore
