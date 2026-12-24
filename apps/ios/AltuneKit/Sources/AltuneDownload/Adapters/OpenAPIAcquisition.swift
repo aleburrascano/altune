@@ -1,51 +1,63 @@
 import AltuneAPI
 import AltuneShared
-import Foundation
-import OpenAPIRuntime
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
-public struct LiveAcquisition: AcquisitionPort {
-    private let retrier: URLSessionAcquisition
+public struct OpenAPIAcquisition: AcquisitionPort {
     private let client: any APIProtocol
+    private let warn: @Sendable (String) -> Void
 
-    public init(
-        baseURL: URL,
-        transport: any ClientTransport,
-        tokens: any AccessTokenSource,
-        session: URLSession = .shared
-    ) {
-        retrier = URLSessionAcquisition(baseURL: baseURL, tokens: tokens, session: session)
-        client = Client.forServer(
-            at: baseURL,
-            transport: transport,
-            middlewares: [
-                AccessTokenMiddleware(tokens: tokens),
-                RefusalMiddleware(),
-                EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
-            ]
-        )
+    public init(client: any APIProtocol, warn: @escaping @Sendable (String) -> Void) {
+        self.client = client
+        self.warn = warn
     }
 
     public func retry(trackID: String) async -> RetryOutcome {
-        await retrier.retry(trackID: trackID)
+        let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID))
+        do {
+            _ = try await client.postV1TracksTrackIdRetry(input)
+            return .started
+        } catch {
+            return .refused(refusal(for: error, during: "the retry of track \(trackID)"))
+        }
     }
 
     public func status(trackID: String) async -> StatusOutcome {
         let input = Operations.GetV1TracksTrackIdStatus.Input(path: .init(trackId: trackID))
         do {
             let wire = try await client.getV1TracksTrackIdStatus(input).ok.body.json
-            guard let status = TrackStatus(rawValue: wire.acquisitionStatus.rawValue) else {
-                return .unavailable(.unknown)
-            }
             return .reported(
                 ServerStatus(
-                    trackID: trackID, status: status, failureReason: wire.failureReason,
-                    stages: wire.serverFacts.map(Self.stages)))
+                    trackID: trackID, status: Self.status(wire.acquisitionStatus),
+                    failureReason: wire.failureReason, stages: wire.serverFacts.map(Self.stages)))
         } catch {
-            return .unavailable(Self.refusal(RequestFailure(from: error)))
+            return .unavailable(refusal(for: error, during: "the status check of track \(trackID)"))
+        }
+    }
+
+    private func refusal(for error: any Error, during call: String) -> RetryRefusal {
+        let code = RefusedByServer(from: error)?.code
+        let failure = RequestFailure(from: error)
+        if failure != .cancelled {
+            let details = [Self.name(of: failure), code].compactMap(\.self)
+            warn("\(call) failed (\(details.joined(separator: ", ")))")
+        }
+        switch failure {
+        case .offline: return RetryRefusal(.offline)
+        case .timedOut: return RetryRefusal(.noAnswer)
+        case .refused(let kind): return RetryRefusal(.answered(code: code, kind: kind))
+        case .unreadableReply, .cancelled: return .unknown
+        }
+    }
+
+    private static func name(of failure: RequestFailure) -> String {
+        guard case .refused(let kind) = failure else { return "\(failure)" }
+        return "\(kind)"
+    }
+
+    private static func status(_ wire: Components.Schemas.AcquisitionStatusName) -> TrackStatus {
+        switch wire {
+        case .pending: .pending
+        case .ready: .ready
+        case .failed: .failed
         }
     }
 
@@ -56,14 +68,5 @@ public struct LiveAcquisition: AcquisitionPort {
             queueWaitMs: facts.queueWaitMs, searchMs: facts.searchMs, selectMs: facts.selectMs,
             downloadMs: facts.downloadMs, verifyMs: facts.verifyMs, tagMs: facts.tagMs,
             storeMs: facts.storeMs, updateTrackMs: facts.updateTrackMs)
-    }
-
-    private static func refusal(_ failure: RequestFailure) -> RetryRefusal {
-        switch failure {
-        case .offline: RetryRefusal(.offline)
-        case .timedOut: RetryRefusal(.noAnswer)
-        case .refused(let kind): RetryRefusal(.answered(code: nil, kind: kind))
-        case .unreadableReply, .cancelled: .unknown
-        }
     }
 }

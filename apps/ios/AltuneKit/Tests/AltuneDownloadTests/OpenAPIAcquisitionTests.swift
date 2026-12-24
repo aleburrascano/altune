@@ -1,121 +1,125 @@
 import AltuneDownload
 import AltuneShared
 import Foundation
-import HTTPTypes
-import OpenAPIRuntime
 import Testing
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 private struct FixedToken: AccessTokenSource {
     func accessToken() async -> String? { "tok" }
 }
 
-private final class StatusTransport: ClientTransport, @unchecked Sendable {
-    enum Reply {
-        case json(Int, String)
-        case failure(any Error)
+extension OpenAPIAcquisition {
+    static func over(
+        _ transport: StubTransport, warnings: Recorder<String> = Recorder()
+    ) -> OpenAPIAcquisition {
+        OpenAPIAcquisition(
+            client: LiveDownloads.client(
+                serverURL: URL(fileURLWithPath: "/"), transport: transport, tokens: FixedToken()),
+            warn: { warnings.add($0) })
     }
 
-    struct Seen {
-        let method: String
-        let path: String
-        let authorization: String?
-    }
-
-    private let lock = NSLock()
-    private var seen: [Seen] = []
-    private let reply: Reply
-
-    init(_ reply: Reply) {
-        self.reply = reply
-    }
-
-    var requests: [Seen] {
-        lock.withLock { seen }
-    }
-
-    func send(
-        _ request: HTTPRequest,
-        body: HTTPBody?,
-        baseURL: URL,
-        operationID: String
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        lock.withLock {
-            seen.append(
-                Seen(
-                    method: request.method.rawValue, path: request.path ?? "",
-                    authorization: request.headerFields[.authorization]))
-        }
-        switch reply {
-        case .failure(let error):
-            throw error
-        case .json(let status, let json):
-            var headers = HTTPFields()
-            headers[.contentType] = "application/json"
-            let response = HTTPResponse(status: .init(code: status), headerFields: headers)
-            return (response, HTTPBody(json))
-        }
+    static func over(_ reply: StubTransport.Reply) -> OpenAPIAcquisition {
+        over(StubTransport(reply))
     }
 }
 
-@Suite(.timeLimit(.minutes(1)))
-struct LiveAcquisitionTests {
-    private func adapter(_ transport: StatusTransport) -> LiveAcquisition {
-        LiveAcquisition(
-            baseURL: URL(string: "https://api.example.test/") ?? URL(fileURLWithPath: "/"),
-            transport: transport, tokens: FixedToken())
-    }
+@Suite("Asking the server for a retry and a status", .timeLimit(.minutes(1)))
+struct OpenAPIAcquisitionTests {
+    @Test(
+        "a retry is a POST by the signed-in person, and every kind of yes starts the download",
+        arguments: [202, 200])
+    func retryStarts(status: Int) async {
+        let transport = StubTransport(.text(status, ""))
 
-    @Test("the status is a GET of the track's status path, and its answer is read")
-    func statusRead() async {
-        let transport = StatusTransport(
-            .json(
-                200,
-                #"{"id":"t1","acquisition_status":"failed","failure_reason":"no match"}"#))
+        let outcome = await OpenAPIAcquisition.over(transport).retry(trackID: "a/b")
 
-        let outcome = await adapter(transport).status(trackID: "t 1")
-
+        #expect(outcome == .started)
         #expect(
-            outcome
-                == .reported(
-                    ServerStatus(trackID: "t 1", status: .failed, failureReason: "no match")))
-        #expect(transport.requests.first?.method == "GET")
-        #expect(transport.requests.first?.path == "/v1/tracks/t%201/status")
-        #expect(transport.requests.first?.authorization == "Bearer tok")
+            transport.sent.values == [
+                StubTransport.Sent(
+                    method: "POST", path: "/v1/tracks/a%2Fb/retry", authorization: "Bearer tok")
+            ])
     }
 
-    @Test("the stage times the server measured come with a ready status")
-    func statusStages() async {
-        let transport = StatusTransport(
-            .json(
-                200,
-                #"""
-                {"id":"t1","acquisition_status":"ready","server_facts":{
-                "completed_at":"2026-12-11T10:00:00Z","elapsed_ms":1200,"queue_wait_ms":5,
-                "search_ms":7,"download_ms":900,"store_ms":40}}
-                """#))
+    @Test("a refused retry is named by the server's code, and by its status without one")
+    func retryRefused() async {
+        let coded = OpenAPIAcquisition.over(
+            .wire(409, WireBody.problem(status: 409, code: .acquisition_jobInFlight)))
+        #expect(await coded.retry(trackID: "t1") == .refused(.alreadyRunning))
 
-        let outcome = await adapter(transport).status(trackID: "t1")
+        let uncoded = OpenAPIAcquisition.over(.text(503, "<html>"))
+        #expect(await uncoded.retry(trackID: "t1") == .refused(.server))
+    }
+
+    @Test(
+        "a retry with no answer may have started, and only a lost connection is offline",
+        arguments: [
+            (StubTransport.Reply.text(504, ""), RetryRefusal.timeout),
+            (.failure(URLError(.timedOut)), .timeout),
+            (.failure(URLError(.notConnectedToInternet)), .offline),
+            (.failure(URLError(.cancelled)), .unknown),
+        ])
+    func retryUnanswered(reply: StubTransport.Reply, refusal: RetryRefusal) async {
+        #expect(await OpenAPIAcquisition.over(reply).retry(trackID: "t1") == .refused(refusal))
+    }
+
+    @Test("the status is a GET, and is read with its reason and the times the server measured")
+    func statusRead() async {
+        let facts = WireBody.facts {
+            $0.queueWaitMs = 5
+            $0.downloadMs = 900
+        }
+        let transport = StubTransport(
+            .wire(
+                200,
+                WireBody.status(.failed) {
+                    $0.failureReason = "no match"
+                    $0.serverFacts = facts
+                }))
+
+        let outcome = await OpenAPIAcquisition.over(transport).status(trackID: "t 1")
 
         #expect(
             outcome
                 == .reported(
                     ServerStatus(
-                        trackID: "t1", status: .ready,
-                        stages: AcquisitionStages(
-                            queueWaitMs: 5, searchMs: 7, downloadMs: 900, storeMs: 40))))
+                        trackID: "t 1", status: .failed, failureReason: "no match",
+                        stages: AcquisitionStages(queueWaitMs: 5, downloadMs: 900))))
+        #expect(
+            transport.sent.values == [
+                StubTransport.Sent(
+                    method: "GET", path: "/v1/tracks/t%201/status", authorization: "Bearer tok")
+            ])
     }
 
-    @Test("a refusal and no connection are unavailable, and an unknown status reads as pending")
-    func statusUnavailable() async {
-        let gone = StatusTransport(.json(404, #"{"code":"catalog.track_not_found"}"#))
-        #expect(await adapter(gone).status(trackID: "t1") == .unavailable(.notFound))
+    @Test("a status word the app does not know reads as pending")
+    func unknownStatus() async {
+        let body = WireBody.encoded(WireBody.status(.ready))
+            .replacingOccurrences(of: "\"ready\"", with: "\"odd\"")
 
-        let offline = StatusTransport(.failure(URLError(.notConnectedToInternet)))
-        #expect(await adapter(offline).status(trackID: "t1") == .unavailable(.offline))
-
-        let odd = StatusTransport(.json(200, #"{"id":"t1","acquisition_status":"odd"}"#))
         #expect(
-            await adapter(odd).status(trackID: "t1")
+            await OpenAPIAcquisition.over(.text(200, body)).status(trackID: "t1")
                 == .reported(ServerStatus(trackID: "t1", status: .pending)))
+    }
+
+    @Test("an error is logged once, with its track, its kind and its code, and a cancel is not")
+    func logs() async {
+        let warnings = Recorder<String>()
+        let refused = StubTransport(
+            .wire(409, WireBody.problem(status: 409, code: .acquisition_jobInFlight)))
+        _ = await OpenAPIAcquisition.over(refused, warnings: warnings).retry(trackID: "t1")
+        let offline = StubTransport(.failure(URLError(.notConnectedToInternet)))
+        _ = await OpenAPIAcquisition.over(offline, warnings: warnings).status(trackID: "t2")
+        let cancelled = StubTransport(.failure(CancellationError()))
+        _ = await OpenAPIAcquisition.over(cancelled, warnings: warnings).status(trackID: "t3")
+
+        #expect(
+            warnings.values == [
+                "the retry of track t1 failed (conflict, acquisition.job_in_flight)",
+                "the status check of track t2 failed (offline)",
+            ])
     }
 }

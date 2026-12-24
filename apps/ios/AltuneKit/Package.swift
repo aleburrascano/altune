@@ -255,7 +255,11 @@ let package = Package(
         .testTarget(
             name: "AltuneDownloadTests",
             dependencies: [
-                "AltuneDownload", "AltuneDownloadTesting", "AltuneShared", "AltuneTestCases",
+                "AltuneAPI",
+                "AltuneDownload",
+                "AltuneDownloadTesting",
+                "AltuneShared",
+                "AltuneTestCases",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ]

@@ -21,6 +21,7 @@ enum DownloadsComposition {
         invalidator: LibraryInvalidator,
         hooks: Hooks
     ) -> DownloadsService {
+        let warn: @Sendable (String) -> Void = { logger.warning("\($0, privacy: .public)") }
         let service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
@@ -30,11 +31,13 @@ enum DownloadsComposition {
                     random: { Double.random(in: 0..<1) },
                     now: { Date() }
                 ),
-                acquisition: LiveAcquisition(
-                    baseURL: baseURL, transport: transport, tokens: tokens),
+                acquisition: OpenAPIAcquisition(
+                    client: LiveDownloads.client(
+                        serverURL: baseURL, transport: transport, tokens: tokens),
+                    warn: warn),
                 onLibraryChanged: { invalidator.invalidate() },
                 onAudioReplaced: hooks.onAudioReplaced,
-                warn: { logger.warning("\($0, privacy: .public)") }
+                warn: warn
             )
         )
         service.onSettled = hooks.onSettled
