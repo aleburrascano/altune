@@ -109,9 +109,6 @@ func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.Ou
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.fail != nil {
-		return core.OutcomeCounts{}, s.fail
-	}
 	var counts core.OutcomeCounts
 	from := core.HourOf(q.Since)
 	for key, row := range s.rows {
