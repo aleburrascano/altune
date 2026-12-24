@@ -124,7 +124,7 @@ borrow_allowed() {
 is_own_folder() { [ -d "$1" ] && ! { [ -L "$1" ] && borrow_allowed; }; }
 
 for dir in "$@"; do
-  if [ -f "$dir/pnpm-lock.yaml" ]; then
+  if [ -f "$dir/pnpm-lock.yaml" ] && [ ! -f "$dir/package-lock.json" ]; then
     if [ -f "$dir/node_modules/.altune-pnpm-lock" ] && cmp -s "$dir/pnpm-lock.yaml" "$dir/node_modules/.altune-pnpm-lock"; then
       log "$dir: pnpm node_modules already complete"
       continue

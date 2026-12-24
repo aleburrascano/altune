@@ -120,6 +120,17 @@ check 0 "runs again after pnpm wrote into the worktree's node_modules"
 
 rm -rf "$wt/node_modules"
 ln -s "$main/node_modules" "$wt/node_modules"
+: >"$wt/pnpm-lock.yaml"
+export STUB_PNPM_LOG="$scratch/stray.log"
+run .
+check 0 "runs where an earlier pnpm command left a pnpm-lock.yaml beside package-lock.json"
+[ ! -e "$STUB_PNPM_LOG" ] || { echo "FAIL a folder with package-lock.json is an npm package: pnpm must not install into it"; fail=1; }
+borrowed "an npm package with a stray pnpm-lock.yaml"
+rm -f "$wt/pnpm-lock.yaml"
+unset STUB_PNPM_LOG
+
+rm -rf "$wt/node_modules"
+ln -s "$main/node_modules" "$wt/node_modules"
 run .
 check 0 "runs in a worktree that an older script linked to the main checkout"
 borrowed "a link an older script made"
