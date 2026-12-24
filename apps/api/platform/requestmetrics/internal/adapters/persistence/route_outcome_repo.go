@@ -98,7 +98,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	hours, routes := make([]time.Time, 0, n), make([]string, 0, n)
 	c2, c4, c5, sums := make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n)
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
-	for _, d := range deltas {
+	for _, d := range slices.SortedFunc(slices.Values(deltas), byHourThenRoute) {
 		if pastTheLargestBigint(d) {
 			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Route, hourText(d.Hour), core.ErrOutcomeRefused)
 		}
@@ -121,6 +121,13 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 			storeError(ctx, err, core.ErrOutcomeRefused))
 	}
 	return nil
+}
+
+func byHourThenRoute(a, b core.OutcomeDelta) int {
+	if byHour := core.HourOf(a.Hour).Compare(core.HourOf(b.Hour)); byHour != 0 {
+		return byHour
+	}
+	return strings.Compare(a.Route, b.Route)
 }
 
 func hourText(hour time.Time) string {
