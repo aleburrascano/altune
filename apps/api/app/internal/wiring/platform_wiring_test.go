@@ -801,7 +801,8 @@ func TestFeatureMetrics_NamesEveryFeaturesSnapshot(t *testing.T) {
 
 func TestContract_MetricsLiveMatchesFixture(t *testing.T) {
 	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
-	latency.Observe("/v1/tracks/{trackId}", 5*time.Millisecond, 200)
+	_, done := requestmetrics.Observer(latency.Record)(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
 	s := withRegistry(t, liveSources(t), telemetry.NewRegistry(), latency)
 
 	jsoncontract.AssertMatchesFixture(t, filepath.Join("testdata", "contract", "observe_metrics_live.json"), servedLive(t, s))
