@@ -16,13 +16,14 @@ public final class FeaturingModel {
         artist: FeaturedArtist,
         library: any LibraryContentServer,
         clock: any WallClock,
+        actions: TrackActions,
         playback: PlaybackActions
     ) {
         self.artist = artist
         self.library = library
+        self.actions = actions
         self.playback = playback
         poll = AcquisitionPoll(clock: clock)
-        actions = TrackActions(library: library)
         actions.onDeleted = { [weak self] id in self?.drop(id) }
         actions.onRetried = { [weak self] _ in await self?.refresh() }
     }
@@ -64,6 +65,11 @@ public final class FeaturingModel {
             while: { [weak self] in self?.tracks.contains { $0.status == .pending } ?? false },
             refresh: { [weak self] in await self?.refresh() }
         )
+    }
+
+    public func disappear() {
+        stopPolling()
+        actions.forgetRefusals()
     }
 
     public func stopPolling() {

@@ -60,10 +60,4 @@ extension LibraryServer {
             try await self.addTrack(track, writing)
         }
     }
-
-    package func retryDownload(trackID: TrackID) async throws(RequestFailure) -> RetryOutcome {
-        try await TestWrites.run { writing throws(RequestFailure) in
-            try await self.retryDownload(trackID: trackID, writing)
-        }
-    }
 }

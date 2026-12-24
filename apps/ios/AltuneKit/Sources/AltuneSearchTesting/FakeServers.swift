@@ -351,7 +351,6 @@ package actor FakeFavoritesServer: FavoritesServer {
 package actor FakeLibraryServer: LibraryServer {
     package enum Call: Equatable, Sendable {
         case add(AddedTrack)
-        case retry(TrackID)
     }
 
     package let log = CallLog<Call>()
@@ -360,14 +359,12 @@ package actor FakeLibraryServer: LibraryServer {
     private var failure: RequestFailure?
     private var failingTitles: Set<String> = []
     private var gate: Gate?
-    private var retryOutcome = RetryOutcome.started
 
     package init() {}
 
     package func fail(with failure: RequestFailure?) { self.failure = failure }
     package func failAdding(titles: Set<String>) { failingTitles = titles }
     package func hold(behind gate: Gate) { self.gate = gate }
-    package func answerRetries(with outcome: RetryOutcome) { retryOutcome = outcome }
 
     package func addTrack(
         _ track: NewTrack, _ writing: Writing
@@ -379,14 +376,5 @@ package actor FakeLibraryServer: LibraryServer {
         if let failure { throw failure }
         if failingTitles.contains(track.title) { throw .refused(.server) }
         return SavedTrack(id: "saved-1", status: .pending)
-    }
-
-    package func retryDownload(
-        trackID: TrackID, _ writing: Writing
-    ) async throws(RequestFailure) -> RetryOutcome {
-        await log.record(.retry(trackID))
-        await gate?.pass()
-        if let failure { throw failure }
-        return retryOutcome
     }
 }

@@ -235,28 +235,61 @@ struct SelectionTests {
         #expect(removed.value == ["b"])
     }
 
-    @Test("retry asks the server once and then lets the list look again")
+    @Test("a retry goes through the downloads once, and then the list looks again")
     func retry() async {
         let actions = rig.feature.makeTrackActions()
         let retried = Recorder()
         actions.onRetried = { retried.set([$0]) }
 
         await actions.retry(Fixture.track("a", status: .failed))
-        #expect(await rig.library.log.calls == [.retry("a")])
-        #expect(retried.value == ["a"])
 
-        await rig.library.onRetry { _ in .failure(.refused(.conflict)) }
+        #expect(await rig.downloads.log.calls == ["a"])
+        #expect(await rig.library.log.calls.isEmpty)
+        #expect(retried.value == ["a"])
+        #expect(actions.failure == nil)
+    }
+
+    @Test("a refused retry names the song and says why, and the list looks again")
+    func retryRefused() async {
+        let actions = rig.feature.makeTrackActions()
+        let retried = Recorder()
+        actions.onRetried = { retried.set([$0]) }
+        await rig.downloads.onRetry { _ in .refused(why: "Downloads are paused.") }
+
         await actions.retry(Fixture.track("b", status: .failed))
-        #expect(
-            actions.failure == "Couldn't retry Song b. That is not allowed right now. Try again.")
-        #expect(retried.value == ["a"])
 
-        await rig.library.onRetry { _ in .failure(.refused(.notFound)) }
-        await actions.retry(Fixture.track("c", status: .failed))
+        #expect(actions.failure == "Song b: Downloads are paused.")
+        #expect(retried.value == ["b"])
+    }
+
+    @Test("each song keeps its own refusal until that song is retried")
+    func refusalsStayApart() async {
+        let actions = rig.feature.makeTrackActions()
+        await rig.downloads.onRetry { .refused(why: "No \($0).") }
+        await actions.retry(Fixture.track("a", status: .failed))
+        await actions.retry(Fixture.track("b", status: .failed))
+        #expect(await actions.delete(Fixture.track("c")))
+        #expect(actions.failure == "Song a: No a.\nSong b: No b.")
+
+        await rig.downloads.onRetry { _ in .started }
+        await actions.retry(Fixture.track("a", status: .failed))
+
+        #expect(actions.failure == "Song b: No b.")
+    }
+
+    @Test("a refusal does not hide the failure of a later delete")
+    func refusalBesideAFailure() async {
+        let actions = rig.feature.makeTrackActions()
+        await rig.downloads.onRetry { _ in .refused(why: "Downloads are paused.") }
+        await rig.library.onDelete { _ in .failure(.offline) }
+
+        await actions.retry(Fixture.track("a", status: .failed))
+        _ = await actions.delete(Fixture.track("b"))
+
         #expect(
             actions.failure
-                == "Song c: This song is no longer in your library. Save it again to get it.")
-        #expect(retried.value == ["c"])
+                == "Song a: Downloads are paused.\n"
+                + "Couldn't remove Song b. You seem to be offline. Try again.")
     }
 
     @Test("a retry of a song that is no longer in the library takes it off the list")
@@ -264,7 +297,7 @@ struct SelectionTests {
         await rig.library.onTracks { _, _ in
             .success(Fixture.page([Fixture.track("a", status: .failed)]))
         }
-        await rig.library.onRetry { _ in .failure(.refused(.notFound)) }
+        await rig.downloads.onRetry { _ in .refused(why: "Gone.") }
         let tracks = rig.feature.makeTrackList(scope: .album(identityKey: "i1"))
         await tracks.load()
         await rig.library.onTracks { _, _ in .success(Fixture.page([])) }
@@ -272,6 +305,7 @@ struct SelectionTests {
         await tracks.actions.retry(Fixture.track("a", status: .failed))
 
         #expect(tracks.list.items.isEmpty)
+        #expect(tracks.actions.failure == "Song a: Gone.")
     }
 }
 

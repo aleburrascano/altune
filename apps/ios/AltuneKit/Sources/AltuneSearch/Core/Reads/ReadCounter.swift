@@ -6,7 +6,7 @@ package struct ReadAsked: Equatable, Sendable {
     }
 }
 
-package struct Writing: Sendable {
+public struct Writing: Sendable {
     fileprivate init() {}
 }
 

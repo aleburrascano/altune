@@ -284,11 +284,4 @@ struct CannedLibraryServer: LibraryServer {
     ) async throws(RequestFailure) -> SavedTrack {
         SavedTrack(id: "saved", status: .pending)
     }
-
-    func retryDownload(
-        trackID: TrackID,
-        _ writing: Writing
-    ) async throws(RequestFailure) -> RetryOutcome {
-        .started
-    }
 }

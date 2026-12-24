@@ -84,11 +84,6 @@ struct OpenAPILibraryServer: LibraryContentServer {
         _ = try await api.call { try await api.client.deleteV1TracksTrackId(input).noContent }
     }
 
-    func retryDownload(trackID: String) async throws(RequestFailure) {
-        let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID))
-        _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
-    }
-
     func reacquire(trackID: String) async throws(RequestFailure) {
         let input = Operations.PostV1TracksTrackIdReacquire.Input(path: .init(trackId: trackID))
         _ = try await api.call { try await api.client.postV1TracksTrackIdReacquire(input).accepted }

@@ -106,20 +106,21 @@ struct RowActionsTests {
 
         await rows.save(hit)
 
-        #expect(await rig.library.log.calls == [.retry("u9")])
+        #expect(await rig.downloads.log.calls == ["u9"])
+        #expect(await rig.library.log.calls.isEmpty)
     }
 
-    @Test("a failed retry says retry, not save")
-    func retryFailureWords() async {
+    @Test("a refused retry says why, in the words of the downloads")
+    func retryRefusalWords() async {
         let rows = rig.rowActions()
         let hit = Fixture.track("t1", owned: Fixture.owned(.failed))
-        await rig.library.fail(with: .refused(.conflict))
+        await rig.downloads.answerRetries(
+            with: .refused(why: "Downloads are paused right now. Retry later."))
 
         await rows.save(hit)
 
         #expect(
-            rows.row(for: hit, at: 0).error
-                == "Couldn't retry. That is not allowed right now. Try again.")
+            rows.row(for: hit, at: 0).error == "Downloads are paused right now. Retry later.")
     }
 
     @Test(

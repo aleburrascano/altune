@@ -16,7 +16,6 @@ public actor FakeLibraryContentServer: LibraryContentServer {
         case featuring(FeaturedArtist)
         case facts(String)
         case delete(String)
-        case retry(String)
         case reacquire(String)
         case trackNumber(String, Int)
     }
@@ -37,7 +36,6 @@ public actor FakeLibraryContentServer: LibraryContentServer {
     }
     private var factsReply: Answer<String, TrackFacts?> = { _ in .success(nil) }
     private var deleteReply: Answer<String, Void> = { _ in .success(()) }
-    private var retryReply: Answer<String, Void> = { _ in .success(()) }
     private var reacquireReply: Answer<String, Void> = { _ in .success(()) }
     private var trackNumberReply: Answer2<String, Int, Void> = { _, _ in .success(()) }
 
@@ -75,10 +73,6 @@ public actor FakeLibraryContentServer: LibraryContentServer {
         deleteReply = reply
     }
 
-    public func onRetry(_ reply: @escaping Answer<String, Void>) {
-        retryReply = reply
-    }
-
     public func tracks(
         in scope: TrackScope,
         _ request: PageRequest
@@ -114,11 +108,6 @@ public actor FakeLibraryContentServer: LibraryContentServer {
     public func deleteTrack(id: String) async throws(RequestFailure) {
         await log.record(.delete(id))
         try await deleteReply(id).get()
-    }
-
-    public func retryDownload(trackID: String) async throws(RequestFailure) {
-        await log.record(.retry(trackID))
-        try await retryReply(trackID).get()
     }
 
     public func reacquire(trackID: String) async throws(RequestFailure) {

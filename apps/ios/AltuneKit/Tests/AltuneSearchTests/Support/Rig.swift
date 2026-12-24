@@ -13,6 +13,7 @@ struct Rig {
     let detail = FakeDetailServer()
     let favorites = FakeFavoritesServer()
     let library = FakeLibraryServer()
+    let downloads = FakeDownloads()
     let playback = RecordingPlayback()
     let clock = ManualWallClock(start: start)
 
@@ -22,7 +23,8 @@ struct Rig {
         clock: any WallClock = ManualWallClock(start: start)
     ) -> SearchFeature {
         feature(
-            servers: servers, device: SearchDevice(playback: playback, clock: clock),
+            servers: servers,
+            device: SearchDevice(playback: playback, downloads: FakeDownloads(), clock: clock),
             signals: .silent)
     }
 
@@ -52,7 +54,8 @@ struct Rig {
     func feature(signals: SearchSignals, clock: (any WallClock)? = nil) -> SearchFeature {
         Self.feature(
             servers: servers,
-            device: SearchDevice(playback: playback, clock: clock ?? self.clock),
+            device: SearchDevice(
+                playback: playback, downloads: downloads, clock: clock ?? self.clock),
             signals: signals)
     }
 

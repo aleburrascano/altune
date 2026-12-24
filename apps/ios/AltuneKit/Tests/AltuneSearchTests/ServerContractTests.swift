@@ -15,7 +15,6 @@ struct ServerWorld {
     let servers: SearchServers
     let fillFavorites: @Sendable () async -> Void
     let refuse: @Sendable (Bool) async -> Void
-    let answerRetries: @Sendable (RetryOutcome) async -> Void
     let stockLibrary: @Sendable ([String]) async -> Void
 
     static func make(_ kind: ServerKind) -> ServerWorld {
@@ -40,7 +39,6 @@ struct ServerWorld {
                     albumTracks: failure.map { .failure($0) } ?? .success(HitList(items: [])))
                 await rig.search.onSearch { _ in .failure(failure ?? .refused(.server)) }
             },
-            answerRetries: { await rig.library.answerRetries(with: $0) },
             stockLibrary: { ids in
                 let tracks = ids.map {
                     LibraryTrack(id: TrackID($0), title: "Song") {
@@ -61,16 +59,6 @@ struct ServerWorld {
             servers: Rig.liveServers(transport),
             fillFavorites: { server.fillFavorites() },
             refuse: { server.refuse(with: $0 ? 503 : nil) },
-            answerRetries: { outcome in
-                switch outcome {
-                case .started:
-                    server.answerRetries(with: 202)
-                case .notFailed:
-                    server.answerRetries(with: 409)
-                case .gone:
-                    server.answerRetries(with: 404)
-                }
-            },
             stockLibrary: { server.stockLibrary($0) }
         )
     }
@@ -214,17 +202,6 @@ struct ServerContractTests {
 
         #expect(saved.status == .pending)
         #expect(!saved.id.value.isEmpty)
-    }
-
-    @Test(
-        "a retry says whether it started, the track was not failed, or it is gone",
-        arguments: ServerKind.allCases, [RetryOutcome.started, .notFailed, .gone]
-    )
-    func retryOutcomes(kind: ServerKind, outcome: RetryOutcome) async throws {
-        let world = ServerWorld.make(kind)
-        await world.answerRetries(outcome)
-
-        #expect(try await world.servers.collection.library.retryDownload(trackID: "u1") == outcome)
     }
 
     @Test(

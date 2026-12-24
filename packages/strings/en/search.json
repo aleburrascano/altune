@@ -513,14 +513,6 @@
     "platforms": ["ios"],
     "why": "The web page reloads its results after a save, so a row never waits on that read"
   },
-  "search.save.retry.failed": {
-    "text": "Couldn't retry. {reason} Try again.",
-    "args": {
-      "reason": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web page names the song and says why it was refused, download.retry.named.failed"
-  },
   "search.wrongAlbum.failed": {
     "text": "Couldn't send that. {reason} Try again.",
     "args": {

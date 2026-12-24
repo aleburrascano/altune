@@ -218,9 +218,6 @@ extension Strings.Search.Save.Refresh {
 
 extension Strings.Search.Save.Retry {
     public static let action = "Retry"
-    public static func failed(reason: String) -> String {
-        "Couldn't retry. \(reason) Try again."
-    }
     public static func label(title: String) -> String {
         "Retry saving \(title)"
     }
@@ -279,4 +276,26 @@ extension Strings.Search.Track.Featuring {
 extension Strings.Search.Track.Related {
     public static let empty = "No related songs found."
     public static let title = "Related songs"
+}
+
+extension Strings.Search.Unreleased {
+    public enum Checking {}
+    public enum GeniusLookup {}
+    public enum List {}
+    public enum Looking {}
+    public enum NoRelease {}
+    public enum OffStreaming {}
+    public enum Open {}
+    public enum OpenWeb {}
+    public enum Retry {}
+    public enum Save {}
+    public enum Saved {}
+    public enum Screen {}
+    public enum Search {}
+    public enum SeeAll {}
+    public enum SeeAllCount {}
+    public enum StillChecking {}
+    public enum Unavailable {}
+    public static let empty = "No unreleased songs found."
+    public static let title = "Unreleased"
 }

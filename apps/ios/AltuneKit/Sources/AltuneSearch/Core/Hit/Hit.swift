@@ -124,10 +124,7 @@ extension Hit {
 
 extension Hit {
     package func saveFailure(_ failure: RequestFailure) -> String? {
-        FailureMessage.text(
-            failure,
-            isRetry
-                ? Strings.Search.Save.Retry.failed(reason:) : Strings.Search.Save.failed(reason:))
+        FailureMessage.text(failure, Strings.Search.Save.failed(reason:))
     }
 }
 

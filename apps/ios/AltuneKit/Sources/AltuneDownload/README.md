@@ -47,6 +47,7 @@ The web module `apps/web/src/features/download` follows the same rules, and its 
 - Keep a second guard for stale events outside `Lifecycle.next`.
 - Start a timer outside a `Lifetime`.
 - Let an answer that arrives after `disconnect` change anything for the next account.
+- Let another module send a retry. The library and the search ask through their own ports, which the app fills from `DownloadsService` (`DownloadRetries.swift` in `AltunePlayerWiring`). `RetrySenderTests` fails on a second sender.
 - Send one retry twice: calls for the same song share the running one. Once the song has failed again, a retry is a new one, and only its own answer counts.
 - Report a usage event, or ask for a status, for an event that the table drops.
 - Hand the store or an adapter to the app: screens read `DownloadsService.state`.

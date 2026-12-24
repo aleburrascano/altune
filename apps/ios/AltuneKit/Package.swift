@@ -301,7 +301,9 @@ let package = Package(
             name: "AltunePlayerWiringTests",
             dependencies: [
                 "AltuneDownload",
+                "AltuneDownloadTesting",
                 "AltuneLibrary",
+                "AltuneLibraryTesting",
                 "AltuneOffline",
                 "AltunePlayerWiring",
                 "AltunePlayback",

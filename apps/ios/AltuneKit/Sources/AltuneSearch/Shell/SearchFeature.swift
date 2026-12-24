@@ -3,10 +3,14 @@ import Foundation
 
 public struct SearchDevice: Sendable {
     let playback: any PlaybackPort
+    let downloads: any DownloadsPort
     let clock: any WallClock
 
-    public init(playback: any PlaybackPort, clock: any WallClock) {
+    public init(
+        playback: any PlaybackPort, downloads: any DownloadsPort, clock: any WallClock
+    ) {
         self.playback = playback
+        self.downloads = downloads
         self.clock = clock
     }
 }
@@ -49,7 +53,9 @@ public struct SearchFeature: Sendable {
     }
 
     private var rowParts: RowParts {
-        RowParts(marks: marks, library: servers.collection.library, playback: device.playback)
+        RowParts(
+            marks: marks, library: servers.collection.library, downloads: device.downloads,
+            playback: device.playback)
     }
 
     @MainActor

@@ -799,15 +799,6 @@
     "platforms": ["ios"],
     "why": "The web hands an empty list to the player, which answers app.nothingToPlay.status"
   },
-  "library.track.retryNamed.failed": {
-    "text": "Couldn't retry {title}. {reason} Try again.",
-    "args": {
-      "title": "string",
-      "reason": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web library uses the words of the downloads list, download.retry.named.failed"
-  },
   "library.track.reacquire.action": "Re-acquire audio",
   "library.track.reacquire.status": {
     "text": "Re-acquiring…",

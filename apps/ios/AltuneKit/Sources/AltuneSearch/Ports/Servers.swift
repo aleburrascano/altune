@@ -50,8 +50,6 @@ package protocol FavoritesServer: Sendable {
 
 package protocol LibraryServer: Sendable {
     func addTrack(_ track: NewTrack, _ writing: Writing) async throws(RequestFailure) -> SavedTrack
-    func retryDownload(trackID: TrackID, _ writing: Writing) async throws(RequestFailure)
-        -> RetryOutcome
 }
 
 public struct CatalogServers: Sendable {

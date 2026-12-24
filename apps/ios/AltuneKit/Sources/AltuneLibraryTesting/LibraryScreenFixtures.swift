@@ -101,8 +101,6 @@ struct CannedLibraryContentServer: LibraryContentServer {
 
     func deleteTrack(id: String) async throws(RequestFailure) {}
 
-    func retryDownload(trackID: String) async throws(RequestFailure) {}
-
     func reacquire(trackID: String) async throws(RequestFailure) {}
 
     func setTrackNumber(id: String, to number: Int) async throws(RequestFailure) {}

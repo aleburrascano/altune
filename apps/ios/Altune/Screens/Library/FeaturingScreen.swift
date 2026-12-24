@@ -56,7 +56,7 @@ struct FeaturingScreen: View {
             if let target { onOpen(target) }
         }
         .onDisappear {
-            model.stopPolling()
+            model.disappear()
             topMatch.cancel()
         }
         .confirmationDialog(

@@ -14,6 +14,7 @@ public final class RowActions {
 
     @ObservationIgnored private let marks: FavoriteMarks
     @ObservationIgnored private let library: any LibraryServer
+    @ObservationIgnored private let downloads: any DownloadsPort
     @ObservationIgnored private let playback: any PlaybackPort
     private var busySaves: Set<SaveKey> = []
     private var unreadSaves: Set<SaveKey> = []
@@ -24,6 +25,7 @@ public final class RowActions {
         saves = WriteMarks(readCounter: setup.counter)
         marks = parts.marks
         library = parts.library
+        downloads = parts.downloads
         playback = parts.playback
         signals = setup.signals
         self.list = list
@@ -113,14 +115,13 @@ public final class RowActions {
     }
 
     private func send(_ hit: Hit, key: SaveKey, _ writing: Writing) async -> SaveSent {
+        if hit.isRetry, let ownership = hit.ownership {
+            signals.retryRequested(ownership.trackID)
+            let answer = await downloads.retry(ownership.trackID, writing)
+            errors.set(.save(key), answer.refusal)
+            return SaveSent(added: false, wrote: true)
+        }
         do throws(RequestFailure) {
-            if hit.isRetry, let ownership = hit.ownership {
-                signals.retryRequested(ownership.trackID)
-                errors.set(
-                    .save(key),
-                    try await library.retryDownload(trackID: ownership.trackID, writing).message)
-                return SaveSent(added: false, wrote: true)
-            }
             let saved = try await addTrack(hit, key: key, writing)
             signals.trackCreated(key, saved.id)
             if let searchID = list.originID() { signals.resultAdded(hit, searchID) }
@@ -189,6 +190,7 @@ public final class RowActions {
 struct RowParts: Sendable {
     let marks: FavoriteMarks
     let library: any LibraryServer
+    let downloads: any DownloadsPort
     let playback: any PlaybackPort
 }
 

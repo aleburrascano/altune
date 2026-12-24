@@ -78,25 +78,23 @@ struct RowFailureTests {
         #expect(rows.row(for: Fixture.track("t1"), at: 0).error == nil)
     }
 
-    @Test(
-        "a retry the server does not need says why",
-        arguments: [
-            (
-                RetryOutcome.notFailed,
-                "This song is no longer marked as failed, so there is nothing to retry."
-            ),
-            (.gone, "This song is no longer in your library. Save it again to get it."),
-        ]
-    )
-    func retryNotNeeded(outcome: RetryOutcome, words: String) async {
-        let rows = rig.rowActions()
-        await rig.library.answerRetries(with: outcome)
+    @Test("a song that left the library says so, and offers a save in place of the retry")
+    func retryOfAGoneSong() async throws {
+        let gone = "This song is no longer in your library. Save it again to get it."
+        let model = rig.searchModel()
+        await rig.search.onSearch { _ in
+            Fixture.page([Fixture.track("t1", owned: Fixture.owned(.failed))])
+        }
+        await model.submit("daft")
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
+        await rig.downloads.answerRetries(with: .refused(why: gone))
 
-        let hit = Fixture.track("t1", owned: Fixture.owned(.failed))
+        await model.rows.save(Fixture.track("t1", owned: Fixture.owned(.failed)))
+        let shown = try #require(model.results?.firstPage?.results.first)
+        model.disappear()
 
-        await rows.save(hit)
-
-        #expect(rows.row(for: hit, at: 0).error == words)
+        #expect(model.rows.row(for: shown, at: 0).error == gone)
+        #expect(model.rows.row(for: shown, at: 0).save?.state == .add)
     }
 
     @Test("a favourite that does not fit goes back and says the favourites are full")
