@@ -55,6 +55,8 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"an empty set of appearances is still checked":                        contractAppearancesEmpty,
 		"a channel never checked has no appearances but its Apple artist":     contractAppearancesUnknown,
 		"the appearances of one channel are not another's":                    contractAppearanceOfAnotherChannel,
+		"the page reads every candidate with its check":                       contractAppearancesReadEveryCandidateWithItsCheck,
+		"a failed search is checked, not linked and not shown":                contractAppearanceFailed,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newFacts(t)) })

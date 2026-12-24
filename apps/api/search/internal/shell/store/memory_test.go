@@ -8,9 +8,12 @@ import (
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	shellstore "altune/api/search/internal/shell/store"
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -234,6 +237,39 @@ func TestMemory_RecallArtistReadsTheLinkedAppearancesOfTheChannel(t *testing.T) 
 	got := known.Stored.Appearances
 	if err != nil || len(got.Linked) != 1 || got.Linked[0].Title != "Harder Than Ever" || !fetched(got.Checked) {
 		t.Errorf("appearances = %+v, %v; want Harder Than Ever, checked", got, err)
+	}
+}
+
+func TestMemory_AFailingAppearancesReadLeavesTheArtistPageYouTubeOnlyAndIsLogged(t *testing.T) {
+	facts := memory.NewStoreFacts()
+	link, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{who})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := errors.Join(
+		facts.SaveLink(ctx, artistKey, link, fillStart),
+		facts.SaveArtist(ctx, store.Artist{MusicBrainz: who, Name: "sombr", Area: "United States"}, fillStart),
+		facts.SaveAppearances(ctx, artistKey.YouTube, []store.AppearanceCandidate{{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum}}, fillStart),
+	); err != nil {
+		t.Fatal(err)
+	}
+	facts.AppearancesErr = errors.New("connection refused")
+	var logs bytes.Buffer
+	deps := memoryDeps(facts, memory.NewStoreQueue(store.QueueCap), &nowLauncher{})
+	deps.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	m, err := shellstore.NewMemory(deps)
+	if err != nil {
+		t.Fatalf("NewMemory: %v", err)
+	}
+
+	known, err := m.RecallArtist(ctx, artistPage(t))
+
+	if err != nil || known.Stored.Artist.Found || len(known.Stored.Releases) != 0 || fetched(known.Stored.Appearances.Checked) || len(known.Page.Albums.Items) != 1 {
+		t.Errorf("RecallArtist = %+v, %v; want the page with nothing from the store and no error", known, err)
+	}
+	if line := logs.String(); !strings.Contains(line, "level=WARN") || !strings.Contains(line, "search.store.recall_artist_failed") || !strings.Contains(line, "connection refused") {
+		t.Errorf("logs = %q, want the failed read logged as a warning", line)
 	}
 }
 

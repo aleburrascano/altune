@@ -89,13 +89,29 @@ func TestStoreCredits_EachSongGivesItsAlbumWithTheAlbumArtistsLeadAndTheTypeOfIt
 
 	got, err := creditsAt(t, http.StatusOK, string(answer), nil).ArtistSongs(t.Context(), "271256")
 
-	want := []store.AppearanceCandidate{
-		{Collection: "1017053934", Title: "DS2 (Deluxe)", Lead: "Future", Release: core.RecordTypeAlbum},
-		{Collection: "472627106", Title: "Round of Applause (feat. Drake)", Lead: "Waka Flocka Flame", Release: core.RecordTypeSingle},
-		{Collection: "1418213110", Title: "Scorpion", Lead: "Drake", Release: core.RecordTypeAlbum},
-		{Collection: "399911435", Title: "Deuces Remix", Lead: "Chris Brown", Release: core.RecordTypeEP},
-		{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum},
-		{Collection: "1358772949", Title: "Lemon (feat. Drake) [Drake Remix]", Lead: "N.E.R.D", Release: core.RecordTypeSingle},
+	want := []store.AppleSong{
+		{Candidate: store.AppearanceCandidate{Collection: "1017053934", Title: "DS2 (Deluxe)", Lead: "Future", Release: core.RecordTypeAlbum}, LeadApple: "128050210"},
+		{Candidate: store.AppearanceCandidate{Collection: "472627106", Title: "Round of Applause (feat. Drake)", Lead: "Waka Flocka Flame", Release: core.RecordTypeSingle}, LeadApple: "342826213"},
+		{Candidate: store.AppearanceCandidate{Collection: "1418213110", Title: "Scorpion", Lead: "Drake", Release: core.RecordTypeAlbum}, LeadApple: "271256"},
+		{Candidate: store.AppearanceCandidate{Collection: "399911435", Title: "Deuces Remix", Lead: "Chris Brown", Release: core.RecordTypeEP}, LeadApple: "95705522"},
+		{Candidate: store.AppearanceCandidate{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum}, LeadApple: "1276656483"},
+		{Candidate: store.AppearanceCandidate{Collection: "1358772949", Title: "Lemon (feat. Drake) [Drake Remix]", Lead: "N.E.R.D & Rihanna", Release: core.RecordTypeSingle}, LeadApple: "626510"},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("ArtistSongs = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestStoreCredits_AnAlbumArtistIsKeptWholeWithTheAppleIDOfTheAlbumsArtist(t *testing.T) {
+	answer := `{"resultCount":2,"results":[` +
+		`{"wrapperType":"track","artistId":420368335,"artistName":"Tyler, The Creator","collectionId":1576150680,"collectionName":"Call Me If You Get Lost"},` +
+		`{"wrapperType":"track","artistId":271256,"artistName":"Drake","collectionArtistId":420368335,"collectionArtistName":"Tyler, The Creator","collectionId":1576150681,"collectionName":"Igor"}]}`
+
+	got, err := creditsAt(t, http.StatusOK, answer, nil).ArtistSongs(t.Context(), "271256")
+
+	want := []store.AppleSong{
+		{Candidate: store.AppearanceCandidate{Collection: "1576150680", Title: "Call Me If You Get Lost", Lead: "Tyler, The Creator", Release: core.RecordTypeAlbum}, LeadApple: "420368335"},
+		{Candidate: store.AppearanceCandidate{Collection: "1576150681", Title: "Igor", Lead: "Tyler, The Creator", Release: core.RecordTypeAlbum}, LeadApple: "420368335"},
 	}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("ArtistSongs = %+v, %v; want %+v", got, err, want)

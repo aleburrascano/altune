@@ -200,6 +200,38 @@ func contractAppearancesUnknown(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
+func contractAppearancesReadEveryCandidateWithItsCheck(t *testing.T, f ports.StoreFacts) {
+	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
+	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, harderThanEverHit(t), storeNow.Add(time.Minute))
+	mustLinkAppearance(t, f, "1017053934", artist.AppearanceNone, artist.AlbumHit{}, storeNow.Add(2*time.Minute))
+
+	got := mustAppearances(t, f).Candidates
+
+	if len(got) != 3 || got[0].Candidate != appearanceCandidates()[0] || got[1].Candidate != appearanceCandidates()[1] || got[2].Candidate != appearanceCandidates()[2] {
+		t.Fatalf("candidates = %+v, want the three in the order saved", got)
+	}
+	if !got[0].Linked || !checkedAt(got[0].Checked).Equal(storeNow.Add(time.Minute)) {
+		t.Errorf("first = %+v, want linked at the link time", got[0])
+	}
+	if got[1].Linked || !checkedAt(got[1].Checked).Equal(storeNow.Add(2*time.Minute)) {
+		t.Errorf("second = %+v, want checked as none at its time", got[1])
+	}
+	if got[2].Linked || fetchedAt(got[2].Checked) {
+		t.Errorf("third = %+v, want pending", got[2])
+	}
+}
+
+func contractAppearanceFailed(t *testing.T, f ports.StoreFacts) {
+	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
+	mustLinkAppearance(t, f, "1384782173", artist.AppearanceFailed, artist.AlbumHit{}, storeNow.Add(time.Minute))
+
+	got := mustAppearances(t, f)
+
+	if len(got.Linked) != 0 || len(got.Candidates) != 3 || got.Candidates[0].Linked || !checkedAt(got.Candidates[0].Checked).Equal(storeNow.Add(time.Minute)) {
+		t.Errorf("appearances = %+v, want the failed candidate checked, not linked and not shown", got)
+	}
+}
+
 func contractAppearanceOfAnotherChannel(t *testing.T, f ports.StoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, harderThanEverHit(t), storeNow)

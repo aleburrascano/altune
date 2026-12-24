@@ -53,6 +53,46 @@ func TestDecideAppearance_TheTitleAndLeadAreComparedPlainAndFolded(t *testing.T)
 	}
 }
 
+func TestDecideAppearance_ALeadOfSeveralArtistsLinksTheAlbumWhoseArtistLineNamesThemAll(t *testing.T) {
+	cases := map[string]struct {
+		lead    string
+		artists []string
+	}{
+		"two":   {"N.E.R.D & Rihanna", []string{"N.E.R.D", "Rihanna"}},
+		"three": {"21 Savage, Offset & Metro Boomin", []string{"21 Savage", "Offset", "Metro Boomin"}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			candidate := store.AppearanceCandidate{Collection: "1358772949", Title: "Without Warning", Lead: c.lead, Release: core.RecordTypeAlbum}
+			hits := []artist.AlbumHit{hit(t, "MPREb_tL52sjnpJ76", "Without Warning", core.RecordTypeAlbum, 2017, c.artists...)}
+
+			if got := artist.DecideAppearance(candidate, hits); got.Outcome() != artist.AppearanceLinked {
+				t.Errorf("DecideAppearance = %+v, want linked", got)
+			}
+		})
+	}
+}
+
+func TestDecideAppearance_ALeadOfSeveralArtistsDoesNotLinkAnAlbumOfOnlyOneOfThem(t *testing.T) {
+	candidate := store.AppearanceCandidate{Collection: "1358772949", Title: "Without Warning", Lead: "21 Savage, Offset & Metro Boomin", Release: core.RecordTypeAlbum}
+	hits := []artist.AlbumHit{hit(t, "MPREb_tL52sjnpJ76", "Without Warning", core.RecordTypeAlbum, 2017, "Offset")}
+
+	if got := artist.DecideAppearance(candidate, hits); got.Outcome() != artist.AppearanceNone {
+		t.Errorf("DecideAppearance = %+v, want none", got)
+	}
+}
+
+func TestNewAppearanceLink_AFailedSearchHoldsNoAlbum(t *testing.T) {
+	got, err := artist.NewAppearanceLink(artist.AppearanceFailed, artist.AlbumHit{})
+	if err != nil || got.Outcome() != artist.AppearanceFailed {
+		t.Errorf("NewAppearanceLink = %+v, %v; want a failed link", got, err)
+	}
+	right := hit(t, "MPREb_harderEver1", "Harder Than Ever", core.RecordTypeAlbum, 2018, "Lil Baby")
+	if _, err := artist.NewAppearanceLink(artist.AppearanceFailed, right); !errors.Is(err, artist.ErrAlbumWithoutLink) {
+		t.Errorf("NewAppearanceLink = %v, want %v", err, artist.ErrAlbumWithoutLink)
+	}
+}
+
 func TestDecideAppearance_TwoAlbumsThatBothMatchAreAmbiguous(t *testing.T) {
 	hits := []artist.AlbumHit{
 		hit(t, "MPREb_harderEver1", "Harder Than Ever", core.RecordTypeAlbum, 2018, "Lil Baby"),

@@ -452,6 +452,35 @@ func TestWantedOf_AStoredArtistWhoseAppearancesAreUncheckedOrStaleIsQueued(t *te
 	}
 }
 
+func storedAppearance(linked bool, age time.Duration) store.StoredAppearance {
+	return store.StoredAppearance{
+		Candidate: store.AppearanceCandidate{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum},
+		Checked:   store.FetchedAt(viewNow.Add(-age)), Linked: linked,
+	}
+}
+
+func TestWantedOf_AFreshSetWithACandidateDueAgainQueuesTheArtist(t *testing.T) {
+	cases := map[string]struct {
+		candidate store.StoredAppearance
+		queued    int
+	}{
+		"none, six days":   {storedAppearance(false, 6*24*time.Hour), 0},
+		"none, seven days": {storedAppearance(false, store.UnknownLast), 1},
+		"linked, 29 days":  {storedAppearance(true, 29*24*time.Hour), 0},
+		"linked, 30 days":  {storedAppearance(true, store.FactsLast), 1},
+		"pending":          {store.StoredAppearance{Candidate: storedAppearance(false, 0).Candidate}, 1},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			linked := artist.Appearances{Checked: store.FetchedAt(viewNow.Add(-time.Hour)), Candidates: []store.StoredAppearance{c.candidate}}
+
+			if n := artistKeys(artist.WantedOf(appearsView(t, basicPage(t), linked))); n != c.queued {
+				t.Errorf("artist queued %d times, want %d", n, c.queued)
+			}
+		})
+	}
+}
+
 func TestWantedOf_AnArtistLinkedToNoMusicBrainzArtistIsNotQueuedForItsAppearances(t *testing.T) {
 	none, err := store.NewLink(store.OutcomeNone, nil)
 	if err != nil {

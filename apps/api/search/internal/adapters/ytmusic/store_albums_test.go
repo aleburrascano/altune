@@ -6,6 +6,7 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,7 +60,27 @@ func storeAlbumsAnswering(t *testing.T, status int, answer string) (*ytmusic.Sto
 		_, _ = w.Write([]byte(answer))
 	}))
 	t.Cleanup(srv.Close)
-	return ytmusic.NewStoreAlbums(&contracttest.RedirectTransport{TargetURL: srv.URL}), seen
+	albums, err := ytmusic.NewStoreAlbums(contracttest.NewClient(srv.URL))
+	if err != nil {
+		t.Fatalf("NewStoreAlbums: %v", err)
+	}
+	return albums, seen
+}
+
+func TestNewStoreAlbums_RefusesAMissingClient(t *testing.T) {
+	if _, err := ytmusic.NewStoreAlbums(nil); !errors.Is(err, ytmusic.ErrStoreAlbumsClientRequired) {
+		t.Errorf("err = %v, want a client required", err)
+	}
+}
+
+func TestStoreAlbums_AFailedSearchIsAskedOnceWithTheClientItIsGiven(t *testing.T) {
+	albums, seen := storeAlbumsAnswering(t, http.StatusServiceUnavailable, "")
+
+	_, err := albums.FindAlbums(t.Context(), "Without Warning 21 Savage")
+
+	if err == nil || len(seen.seen()) != 1 {
+		t.Errorf("FindAlbums = %v after %d requests, want an error after one request", err, len(seen.seen()))
+	}
 }
 
 func TestStoreAlbums_KeepsTheAlbumFinderContract(t *testing.T) {
