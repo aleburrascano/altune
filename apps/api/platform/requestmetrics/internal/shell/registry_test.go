@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/timingtest"
+	"maps"
 	"strconv"
 	"testing"
 	"time"
@@ -257,13 +258,20 @@ func TestRegistry_ARejectReasonWinsOverTheStatusAndASuccessHasNone(t *testing.T)
 func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	reg := shell.New()
 	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 503})
 	failed := reg.Drain()
 	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
+	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 
 	reg.Restore(failed)
 
-	if got := deltaOf(t, reg.Drain(), "GET /r"); got.Count2xx != 2 {
-		t.Errorf("2xx after restore = %d, want the restored one and the new one", got.Count2xx)
+	got := deltaOf(t, reg.Drain(), "GET /r")
+	if got.Count2xx != 2 || got.Count4xx != 2 || got.Count5xx != 1 {
+		t.Errorf("2xx, 4xx, 5xx after restore = %d, %d, %d, want 2, 2, 1: the restored ones and the new ones", got.Count2xx, got.Count4xx, got.Count5xx)
+	}
+	if want := map[string]uint64{"expired": 2, "status_503": 1}; !maps.Equal(got.Reasons, want) {
+		t.Errorf("reasons after restore = %v, want %v", got.Reasons, want)
 	}
 }
 
