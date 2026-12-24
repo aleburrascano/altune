@@ -92,6 +92,40 @@ struct OpenAPIAcquisitionTests {
             ])
     }
 
+    @Test("the running songs are a GET, and one with no step or an unknown one is being found")
+    func listRead() async {
+        let body = WireBody.encoded(
+            WireBody.running([("t1", .download), ("t2", nil), ("t3", .tag)])
+        ).replacingOccurrences(of: "\"tag\"", with: "\"odd\"")
+        let transport = StubTransport(.text(200, body))
+
+        let tracks = await OpenAPIAcquisition.over(transport).running()
+
+        let names = TrackNames(title: "First Light", artist: "Ada Artist")
+        #expect(
+            tracks == [
+                ListedTrack(id: "t1", phase: .downloading, names: names),
+                ListedTrack(id: "t2", phase: .finding, names: names),
+                ListedTrack(id: "t3", phase: .finding, names: names),
+            ])
+        #expect(
+            transport.sent.values == [
+                StubTransport.Sent(
+                    method: "GET", path: "/v1/downloads", authorization: "Bearer tok")
+            ])
+    }
+
+    @Test("a list that cannot be read is no list, and is logged once; a cancel is not")
+    func listFails() async {
+        let warnings = Recorder<String>()
+        let offline = StubTransport(.failure(URLError(.notConnectedToInternet)))
+        #expect(await OpenAPIAcquisition.over(offline, warnings: warnings).running() == nil)
+        let cancelled = StubTransport(.failure(CancellationError()))
+        #expect(await OpenAPIAcquisition.over(cancelled, warnings: warnings).running() == nil)
+
+        #expect(warnings.values == ["the list of running downloads failed (offline)"])
+    }
+
     @Test("a status word the app does not know reads as pending, and is logged")
     func unknownStatus() async {
         let warnings = Recorder<String>()

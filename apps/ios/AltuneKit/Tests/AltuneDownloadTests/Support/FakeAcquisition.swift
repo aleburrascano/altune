@@ -31,6 +31,8 @@ final class FakeAcquisition: AcquisitionPort {
         return await withCheckedContinuation { lists.append($0) }
     }
 
+    var openLists: Int { lists.count }
+
     func answerOldestList(_ tracks: [ListedTrack]?) {
         guard !lists.isEmpty else { return }
         lists.removeFirst().resume(returning: tracks)

@@ -1,4 +1,236 @@
 {
+  "listedCases": [
+    {
+      "name": "a new song is added while the server still looks for it",
+      "state": { "entries": {}, "statuses": {} },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a new song is added while it downloads",
+      "state": { "entries": {}, "statuses": {} },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a new song is added while it finishes",
+      "state": { "entries": {}, "statuses": {} },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a song that runs moves forward and gets the title it had not",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": null, "artist": null } },
+        "statuses": { "t1": "pending" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a song that runs never moves back, and still gets its title",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": null, "artist": null } },
+        "statuses": { "t1": "pending" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a song that runs keeps the title it has",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light (Live)", "artist": null } },
+        "statuses": { "t1": "pending" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light (Live)", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a song that replaces its audio stays one that has audio",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        }
+      }
+    },
+    {
+      "name": "a failure that was shown at the question goes, because the song was retried on another device",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": null, "artist": null } },
+        "statuses": { "t1": "failed" }
+      },
+      "failedWhenAsked": ["t1"],
+      "listed": [{ "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a failure that was shown at the question goes, and the song shows at the step the server names",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "failed" }
+      },
+      "failedWhenAsked": ["t1"],
+      "listed": [{ "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "pending" }
+        }
+      }
+    },
+    {
+      "name": "a failed replace that was shown at the question goes, and the song still has its old audio",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "ready" }
+      },
+      "failedWhenAsked": ["t1"],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        }
+      }
+    },
+    {
+      "name": "a failure that came after the question stays",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": null, "artist": null } },
+        "statuses": { "t1": "failed" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a song that is further along and has its names changes nothing",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "pending" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a song that is downloaded stays so",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": null, "artist": null } },
+        "statuses": { "t1": "ready" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a song that is done stays so",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "done", "title": null, "artist": null } },
+        "statuses": { "t1": "ready" }
+      },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a song whose own retry waits for its answer goes on waiting",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": null, "artist": null } },
+        "statuses": { "t1": "failed" }
+      },
+      "failedWhenAsked": ["t1"],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a song that was done and left does not come back",
+      "state": { "entries": {}, "statuses": { "t1": "ready" } },
+      "failedWhenAsked": [],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "a song that was dismissed stays away",
+      "state": { "entries": {}, "statuses": { "t1": "failed" } },
+      "failedWhenAsked": ["t1"],
+      "listed": [{ "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" }],
+      "expect": { "dropped": true }
+    },
+    {
+      "name": "each song of the list is judged alone, and one it leaves out stays",
+      "state": {
+        "entries": {
+          "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" },
+          "t2": { "trackId": "t2", "phase": "finding", "title": "Second Wind", "artist": "Ada Artist" }
+        },
+        "statuses": { "t1": "failed", "t2": "pending" }
+      },
+      "failedWhenAsked": [],
+      "listed": [
+        { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" },
+        { "trackId": "t3", "phase": "finding", "title": "Third Rail", "artist": "Ada Artist" }
+      ],
+      "expect": {
+        "state": {
+          "entries": {
+            "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" },
+            "t2": { "trackId": "t2", "phase": "finding", "title": "Second Wind", "artist": "Ada Artist" },
+            "t3": { "trackId": "t3", "phase": "finding", "title": "Third Rail", "artist": "Ada Artist" }
+          },
+          "statuses": { "t1": "failed", "t2": "pending", "t3": "pending" }
+        }
+      }
+    }
+  ],
   "cases": [
     {
       "name": "a start for a track already ready is dropped",

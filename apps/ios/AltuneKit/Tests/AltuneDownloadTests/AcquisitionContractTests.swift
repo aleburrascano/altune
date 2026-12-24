@@ -36,6 +36,15 @@ struct AcquisitionContractTests {
             }
         }
 
+        func listing() -> any AcquisitionPort {
+            let names = TrackNames(title: "First Light", artist: "Ada Artist")
+            let track = ListedTrack(id: "t1", phase: .downloading, names: names)
+            return switch self {
+            case .fake: ScriptedAcquisition(outcome: .started, list: [track])
+            case .real: OpenAPIAcquisition.over(.wire(200, WireBody.running([("t1", .download)])))
+            }
+        }
+
         func withoutTheTrack() -> any AcquisitionPort {
             switch self {
             case .fake: ScriptedAcquisition(outcome: .refused(.notFound), report: .missing)
@@ -45,7 +54,8 @@ struct AcquisitionContractTests {
 
         func offline() -> any AcquisitionPort {
             switch self {
-            case .fake: ScriptedAcquisition(outcome: .refused(.offline), report: .unknown)
+            case .fake:
+                ScriptedAcquisition(outcome: .refused(.offline), report: .unknown, list: nil)
             case .real: OpenAPIAcquisition.over(.failure(URLError(.notConnectedToInternet)))
             }
         }
@@ -68,8 +78,17 @@ struct AcquisitionContractTests {
         #expect(await port.withoutTheTrack().status(trackID: "t1") == .missing)
     }
 
+    @Test("the songs that run are listed with their step and names", arguments: Port.allCases)
+    func listing(port: Port) async {
+        let tracks = await port.listing().running()
+        #expect(tracks?.map(\.id) == ["t1"])
+        #expect(tracks?.map(\.phase) == [.downloading])
+        #expect(tracks?.map(\.names.title) == ["First Light"])
+    }
+
     @Test("with no connection a retry is offline and a status is unknown", arguments: Port.allCases)
     func offline(port: Port) async {
+        #expect(await port.offline().running() == nil)
         #expect(await port.offline().retry(trackID: "t1") == .refused(.offline))
         #expect(await port.offline().status(trackID: "t1") == .unknown)
     }
