@@ -3,11 +3,31 @@ import AltuneTestCases
 import Foundation
 import Testing
 
+private struct TimingCases: Decodable {
+    struct Delay: Decodable {
+        let name: String
+        let attempt: Int
+        let minimumMs: Double
+        let random: Double
+        let expectMs: Double
+    }
+
+    struct RetryAfter: Decodable {
+        let name: String
+        let header: String?
+        let nowMs: Double
+        let expectMs: Double
+    }
+
+    let reconnectDelay: [Delay]
+    let retryAfter: [RetryAfter]
+}
+
 @Suite(.timeLimit(.minutes(1)))
-struct SharedCasesTests {
+struct StreamTimingTests {
     @Test("every shared reconnect delay and Retry-After case waits the same")
-    func timing() throws {
-        let file = try TestCases.decode(StreamCaseFile.self, at: "download/stream.json")
+    func shared() throws {
+        let file = try TestCases.decode(TimingCases.self, at: "download/stream.json")
         #expect(!file.reconnectDelay.isEmpty && !file.retryAfter.isEmpty)
         for test in file.reconnectDelay {
             let delay = StreamTiming.reconnectDelayMilliseconds(

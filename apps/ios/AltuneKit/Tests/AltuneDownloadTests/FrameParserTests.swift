@@ -2,6 +2,33 @@ import AltuneDownload
 import AltuneTestCases
 import Testing
 
+private struct FrameCase: Decodable {
+    struct Expect: Decodable {
+        let blocks: [BlockShape]
+        let remainder: String
+        let lastEventId: String
+    }
+
+    let name: String
+    let buffer: String
+    let chunk: String
+    let lastEventId: String
+    let expect: Expect
+}
+
+private struct BlockShape: Decodable {
+    let kind: String
+    let frame: FrameShape?
+    let id: String?
+    let event: String?
+    let length: Int?
+
+    var parsed: ParsedBlock {
+        if let frame { return .frame(frame.parsed) }
+        return .malformed(id: id ?? "", event: event ?? "", length: length ?? -1)
+    }
+}
+
 @Suite("The text of the stream is read into frames", .timeLimit(.minutes(1)))
 struct FrameParserTests {
     private static let mixedText =
