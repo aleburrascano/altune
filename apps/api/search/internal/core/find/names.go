@@ -10,7 +10,6 @@ var (
 	creditBracket   = regexp.MustCompile(`(?i)[\(\[]\s*(feat\.?|ft\.?|featuring|with|explicit|clean|edited|prod)(\s[^\)\]]*)?[\)\]]`)
 	trailingCredit  = regexp.MustCompile(`(?i)\s(feat\.|ft\.|featuring)\s.*$`)
 	remasterBracket = regexp.MustCompile(`(?i)[\(\[][^\)\]]*remaster[^\)\]]*[\)\]]|\s-\s[^-]*remaster.*$`)
-	deluxeWording   = regexp.MustCompile(`\bdeluxe( edition| version| album)?\b`)
 )
 
 func fold(text string) string {
@@ -22,7 +21,7 @@ func plain(title string) string {
 	stripped = creditBracket.ReplaceAllString(stripped, "")
 	stripped = trailingCredit.ReplaceAllString(stripped, "")
 	stripped = remasterBracket.ReplaceAllString(stripped, "")
-	if folded := deluxeWording.ReplaceAllString(fold(stripped), "deluxe"); folded != "" {
+	if folded := music.ShortenEditionLabels(fold(stripped)); folded != "" {
 		return folded
 	}
 	return fold(title)

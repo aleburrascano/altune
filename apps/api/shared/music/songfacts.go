@@ -59,3 +59,9 @@ func isReleaseMarker(text string) bool {
 func isEditionLabel(text string) bool {
 	return editionLabelRe.MatchString(text)
 }
+
+var editionWordingRe = regexp.MustCompile(fmt.Sprintf(`(?i)\b(%s)\s+(?:%s)\b`, editionKinds, editionNouns))
+
+func ShortenEditionLabels(text string) string {
+	return editionWordingRe.ReplaceAllString(text, "$1")
+}

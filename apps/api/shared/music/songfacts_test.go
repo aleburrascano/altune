@@ -142,6 +142,31 @@ func TestTrackIdentityKey_StripsEditionLabelsAndReleaseMarkersOnly(t *testing.T)
 	}
 }
 
+func TestShortenEditionLabels_KeepsTheKindAndDropsTheNoun(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{"Deluxe Edition", "Deluxe"},
+		{"damn deluxe version", "damn deluxe"},
+		{"Bonus Track Edition", "Bonus Track"},
+		{"Album Version", "Album"},
+		{"Deluxe", "Deluxe"},
+		{"Version", "Version"},
+		{"Limited Edition", "Limited Edition"},
+		{"Piano Version", "Piano Version"},
+		{"Deluxe Editions", "Deluxe Editions"},
+		{"Mydeluxe Edition", "Mydeluxe Edition"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			if got := music.ShortenEditionLabels(tt.input); got != tt.want {
+				t.Fatalf("ShortenEditionLabels(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
 var copiedSongFactDefinitionRe = regexp.MustCompile(`func (?:canonicalISRC|normalizeName|isCanonicalISRC)\(`)
 
 var compiledPatternLiteralRe = regexp.MustCompile("regexp\\.MustCompile\\(`([^`]*)`\\)")
