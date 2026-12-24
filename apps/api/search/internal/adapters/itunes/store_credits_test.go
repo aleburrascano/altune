@@ -118,6 +118,21 @@ func TestStoreCredits_AnAlbumArtistIsKeptWholeWithTheAppleIDOfTheAlbumsArtist(t 
 	}
 }
 
+func TestStoreCredits_ASongWithNoAlbumIsLeftOutAndOneWithNoArtistIDHasNoAppleLead(t *testing.T) {
+	answer := `{"resultCount":2,"results":[` +
+		`{"wrapperType":"track","artistId":271256,"artistName":"Drake","collectionName":"Loose Song"},` +
+		`{"wrapperType":"track","artistName":"Lil Baby","collectionId":1384782173,"collectionName":"Harder Than Ever"}]}`
+
+	got, err := creditsAt(t, http.StatusOK, answer, nil).ArtistSongs(t.Context(), "271256")
+
+	want := []store.AppleSong{
+		{Candidate: store.AppearanceCandidate{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum}},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("ArtistSongs = %+v, %v; want %+v", got, err, want)
+	}
+}
+
 func TestStoreCredits_AnArtistAppleDoesNotKnowHasNoSongs(t *testing.T) {
 	got, err := creditsAt(t, http.StatusNotFound, "", nil).ArtistSongs(t.Context(), "271256")
 

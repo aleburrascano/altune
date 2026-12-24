@@ -371,6 +371,23 @@ func (r *fillRig) appearances(t *testing.T) artistcore.Appearances {
 	return got
 }
 
+func TestFiller_AnAlbumAppleNamesTheArtistsOwnByItsIDIsNotSearched(t *testing.T) {
+	rig := newFillRig(t)
+	appearingArtist(rig, "271256")
+	own := store.AppearanceCandidate{Collection: "1418213110", Title: "Together", Lead: "sombr & Friends", Release: core.RecordTypeAlbum}
+	rig.credits.Songs = map[store.AppleArtistID][]store.AppleSong{"271256": {
+		{Candidate: own, LeadApple: "271256"},
+		{Candidate: harderThanEver(), LeadApple: "1276656483"},
+	}}
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
+
+	rig.tick(t, 8)
+
+	if want := []string{"Harder Than Ever Lil Baby"}; !slices.Equal(rig.albums.Queries(), want) {
+		t.Errorf("album searches = %v, want %v: the album Apple gives the artist's own id is not searched", rig.albums.Queries(), want)
+	}
+}
+
 func TestFiller_ALinkedArtistGetsItsAppleSongsOnceThenOneAlbumSearchPerCandidateThenLeavesTheQueue(t *testing.T) {
 	rig := newFillRig(t)
 	appearingArtist(rig, "271256", sombrAlbum(), harderThanEver(), ds2())
