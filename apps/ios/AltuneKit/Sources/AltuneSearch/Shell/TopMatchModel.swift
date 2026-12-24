@@ -5,7 +5,6 @@ import Observation
 @MainActor
 @Observable
 public final class TopMatchModel {
-    public private(set) var isSearching = false
     private var outcome: TopMatchOutcome?
 
     @ObservationIgnored private let search: any SearchServer
@@ -16,6 +15,10 @@ public final class TopMatchModel {
     init(search access: SearchAccess) {
         search = access.search
         reads = ReadQueue(readCounter: access.setup.counter)
+    }
+
+    public var isSearching: Bool {
+        outcome?.isSearching == true
     }
 
     public var match: DetailTarget? {
@@ -49,12 +52,10 @@ public final class TopMatchModel {
     }
 
     private func find(_ name: String) async -> TopMatchOutcome {
-        guard !isSearching else { return .busy }
-        isSearching = true
-        outcome = nil
+        guard !isSearching else { return .searching }
+        outcome = .searching
         let found = await reads.run(at: finds) { _ in await lookUp(name) }
         outcome = found
-        isSearching = false
         return found
     }
 

@@ -11,7 +11,7 @@ public final class ResultsModel {
         didSet { hits = loadedPages.allResults }
     }
     private var hits: [Hit] = []
-    public private(set) var refreshFailure: String?
+    private var refreshAction = RepeatableAction.idle
     @ObservationIgnored private let rows: RowActions
     public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
@@ -20,7 +20,6 @@ public final class ResultsModel {
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let poll: Poll
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private var isLookingAgain = false
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let reloads = ReadSite<ReadEnded>()
     @ObservationIgnored private let moreLoads = ReadSite<ReadEnded>()
@@ -46,6 +45,10 @@ public final class ResultsModel {
             fetch: Fetch { (_: [UnreleasedHit]?) async throws(RequestFailure) -> [UnreleasedHit] in
                 try await search.unreleased(matching: query)
             })
+    }
+
+    public var refreshFailure: String? {
+        refreshAction.failure
     }
 
     public var view: SearchView {
@@ -162,13 +165,17 @@ public final class ResultsModel {
     }
 
     func refresh() async {
-        guard !isLookingAgain else { return }
-        isLookingAgain = true
-        defer { isLookingAgain = false }
+        guard !refreshAction.isRunning else { return }
+        refreshAction = refreshAction.started
         async let released = unreleased.refresh()
         let pagesFailure = await reads.run(at: refreshes) { asked in await lookAgain(asked) }
-        let failure = FailureMessage.chosen([pagesFailure, await released])
-        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
+        showRefresh(FailureMessage.chosen([pagesFailure, await released]))
+        refreshAction = refreshAction.ended
+    }
+
+    private func showRefresh(_ failure: RequestFailure?) {
+        refreshAction = refreshAction.showing(
+            FailureMessage.refresh(after: failure, shown: refreshFailure))
     }
 
     private func lookAgain(_ asked: ReadAsked) async -> RequestFailure? {
@@ -205,8 +212,7 @@ public final class ResultsModel {
     }
 
     private func refreshDownloadingPages() async {
-        let failure = await refreshPages { $0.isAcquiring }
-        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
+        showRefresh(await refreshPages { $0.isAcquiring })
     }
 
     package func waitForPollingToEnd() async {

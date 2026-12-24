@@ -11,9 +11,8 @@ public final class UnreleasedListModel: DetailPageModel {
     public private(set) var text = ""
     private var query = ""
     private var list: UnreleasedList?
-    private var failure: String?
+    private var personAction = RepeatableAction.idle
     private var pendingPolls = 0
-    private var askedByPerson = false
     private var listQuery: String?
 
     @ObservationIgnored private let frame: DetailFrame
@@ -41,8 +40,7 @@ public final class UnreleasedListModel: DetailPageModel {
 
     public var view: UnreleasedListView {
         UnreleasedListView(list: list, rows: rowValues) { reading in
-            reading.failure = failure
-            reading.isAsking = isLoading
+            reading.action = RepeatableAction(isRunning: isLoading, failure: personAction.failure)
             reading.emptyText = emptyText
             reading.follow = follow
         }
@@ -59,7 +57,7 @@ public final class UnreleasedListModel: DetailPageModel {
     private var isLoading: Bool {
         UnreleasedQuery.showsLoading(
             isAsking: asking, showsOther: UnreleasedQuery.isOther(listQuery, than: query),
-            askedByPerson: askedByPerson)
+            askedByPerson: personAction.isRunning)
     }
 
     private var isPending: Bool {
@@ -96,13 +94,13 @@ public final class UnreleasedListModel: DetailPageModel {
     }
 
     public func retry() async {
-        guard !askedByPerson else { return }
-        failure = nil
+        guard !personAction.isRunning else { return }
+        personAction = personAction.showing(nil)
         await fetchForPerson()
     }
 
     public func checkAgain() async {
-        guard !askedByPerson else { return }
+        guard !personAction.isRunning else { return }
         pendingPolls = 0
         await fetchForPerson()
     }
@@ -118,9 +116,9 @@ public final class UnreleasedListModel: DetailPageModel {
     }
 
     private func fetchForPerson() async {
-        askedByPerson = true
-        defer { askedByPerson = false }
+        personAction = personAction.started
         await refresh()
+        personAction = personAction.ended
     }
 
     public func stop() {
@@ -181,13 +179,15 @@ public final class UnreleasedListModel: DetailPageModel {
             newestFailure = nil
             list = found
             listQuery = query
-            failure = found.unservedText
+            personAction = personAction.showing(found.unservedText)
             rows.rowsRead(unreleased: found.items, asked: asked)
             followPending()
         } catch {
             newestFailure = error
-            failure = FailureMessage.shown(
-                after: error, shown: failure, Strings.Search.Unreleased.List.failed(reason:))
+            personAction = personAction.showing(
+                FailureMessage.shown(
+                    after: error, shown: personAction.failure,
+                    Strings.Search.Unreleased.List.failed(reason:)))
         }
     }
 

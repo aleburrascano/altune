@@ -10,9 +10,16 @@ public final class RecentSearchesModel {
     public var list: RecentList {
         RecentList(entries)
     }
-    public private(set) var isClearing = false
-    public private(set) var clearFailure: String?
+    private var clearAction = RepeatableAction.idle
     public private(set) var refreshFailure: String?
+
+    public var isClearing: Bool {
+        clearAction.isRunning
+    }
+
+    public var clearFailure: String? {
+        clearAction.failure
+    }
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let signals: SearchSignals
@@ -68,23 +75,24 @@ public final class RecentSearchesModel {
 
     public func clear() async {
         guard let before = entries.clearable(isClearing: isClearing) else { return }
-        isClearing = true
+        clearAction = clearAction.started
         await reads.run(at: clears) { _ in
             await clearThenRead(before)
             return ReadEnded.read
         }
-        isClearing = false
+        clearAction = clearAction.ended
     }
 
     private func clearThenRead(_ before: [HistoryEntry]) async {
-        clearFailure = nil
+        clearAction = clearAction.showing(nil)
         let clearing = HistoryClearing(before: before)
         entries = clearing.shownFirst
         let failure = await writes.write(.clear) { writing in await clear(writing) }
         let cleared = failure == nil
         if let failure {
             entries = clearing.shownOnFailure
-            clearFailure = FailureMessage.text(failure, Strings.Search.Recent.Clear.failed(reason:))
+            clearAction = clearAction.showing(
+                FailureMessage.text(failure, Strings.Search.Recent.Clear.failed(reason:)))
         }
         await read()
         if cleared { signals.historyRead(entries.value?.count ?? 0, true) }
