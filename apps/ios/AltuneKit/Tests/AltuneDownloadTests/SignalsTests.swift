@@ -20,8 +20,8 @@ private struct SignalCase: Decodable {
 extension Signal {
     fileprivate var lifecycle: LifecycleEvent? {
         switch self {
-        case .news(let id, .failed): .news(id, .failed(.unknown))
-        case .news(let id, let news): .news(id, news)
+        case .news(let id, .failed, let attempt): .news(id, .failed(.unknown), attempt: attempt)
+        case .news(let id, let news, let attempt): .news(id, news, attempt: attempt)
         case .unknown, .ignored, .eventsLost, .library: nil
         }
     }
@@ -30,7 +30,7 @@ extension Signal {
         switch self {
         case .unknown, .ignored: false
         case .eventsLost, .library: true
-        case .news(_, let news): news.changesLibrary
+        case .news(_, let news, _): news.changesLibrary
         }
     }
 }

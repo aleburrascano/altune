@@ -16,7 +16,7 @@ struct TrackChanges {
     func checked(_ report: StatusReport, about trackID: TrackID) {
         guard let news = report.news, apply(news, about: trackID, from: .poll) else { return }
         if news == .completed { hooks.onAudioReplaced(trackID) }
-        if case .ended(let end) = report { hooks.reporting.onEnding(trackID)(.ended(end)) }
+        if case .ended(let end, _) = report { hooks.reporting.onEnding(trackID)(.ended(end)) }
     }
 
     private func apply(

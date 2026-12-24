@@ -28,7 +28,7 @@ package enum RetryStep: Equatable, Sendable {
 }
 
 package enum LifecycleEvent: Equatable, Sendable {
-    case news(TrackID, TrackNews)
+    case news(TrackID, TrackNews, attempt: Attempt? = nil)
     case listed([ListedTrack], failedWhenAsked: Set<TrackID>)
     case retry(TrackID, RetryStep)
     case timeUp(TrackID)
@@ -56,7 +56,7 @@ package enum Lifecycle {
 
     package static func next(_ state: LifecycleState, _ event: LifecycleEvent) -> LifecycleStep? {
         switch event {
-        case .news(let id, let news): heard(news, about: id, in: state)
+        case .news(let id, let news, _): heard(news, about: id, in: state)
         case .listed(let tracks, let failedWhenAsked):
             listed(tracks, failedWhenAsked, in: state)
         case .retry(let id, let step): retried(step, id, in: state)

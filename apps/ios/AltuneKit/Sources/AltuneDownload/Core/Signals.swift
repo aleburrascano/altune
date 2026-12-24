@@ -5,7 +5,7 @@ package enum Signal: Equatable, Sendable {
     case ignored
     case eventsLost
     case library
-    case news(TrackID, TrackNews)
+    case news(TrackID, TrackNews, attempt: Attempt? = nil)
 }
 
 extension Signal {

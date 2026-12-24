@@ -71,7 +71,7 @@ package struct OwedAnswers {
         return asking == .sent
     }
 
-    package mutating func errored(_ id: TrackID) {
+    package mutating func unsettled(_ id: TrackID) {
         guard let index = index(of: id) else { return }
         tracks.remove(at: index)
         tracks.append(OwedTrack(id: id, asking: .waitsForRound))

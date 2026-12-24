@@ -79,7 +79,7 @@ final class Session {
         case .ignored: break
         case .eventsLost: checks.eventsLost()
         case .library: parts.refresh.ask()
-        case .news(let trackID, let news): changes.heard(news, about: trackID)
+        case .news(let trackID, let news, _): changes.heard(news, about: trackID)
         }
     }
 
