@@ -19,7 +19,10 @@ struct DownloadFixturesTests {
             (.done, "Done"),
             (.failed, "1 failed"),
             (.threeFailed, "3 failed"),
+            (.replaceFailed, "1 failed"),
+            (.interrupted, "Downloading \"Midnight City\""),
             (.mixed, "Downloading 2 songs, 1 failed"),
+            (.retryWaits, "Downloading 2 songs, 1 failed"),
             (.retryRefused, "Downloading 2 songs, 1 failed"),
             (.songGone, "Downloading 2 songs, 1 failed"),
         ])

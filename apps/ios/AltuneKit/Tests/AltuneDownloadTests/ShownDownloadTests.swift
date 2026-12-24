@@ -94,6 +94,18 @@ struct ShownDownloadTests {
         #expect(state.isInterrupted == expected)
     }
 
+    @Test("a refusal is told once, when it comes, and again when the next retry is refused")
+    func refusalsOnce() {
+        let waiting = DownloadsState(
+            items: [shown(.retrying(.download(.unknown)))], isCutOff: false)
+        let refused = DownloadsState(
+            items: [shown(.failed(.download(.unknown), refusal: .paused))], isCutOff: false)
+
+        #expect(refused.refusals(since: waiting) == [RetryRefusal.paused.text])
+        #expect(refused.refusals(since: refused).isEmpty)
+        #expect(waiting.refusals(since: refused).isEmpty)
+    }
+
     @Test("a completed song that still shows Finishing up counts as running")
     func runningCount() {
         let rows: [Row.Progress] = [

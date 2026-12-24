@@ -27,35 +27,30 @@ private struct DownloadsBarContent: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.acquisitions) private var acquisitions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var display: BarDisplay? { BarDisplay(downloads.items) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if downloads.isInterrupted { streamNotice }
+            if downloads.isInterrupted {
+                InterruptedNotice()
+                    .padding(.horizontal, Tokens.Spacing.lg)
+                    .padding(.vertical, Tokens.Spacing.sm)
+                    .background(palette.surface)
+            }
             if let display {
                 DownloadsBarButton(display: display) { isListOpen = true }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.easeOut(duration: 0.24), value: display == nil)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: display == nil)
         .onChange(of: display == nil) { _, isEmpty in
             if isEmpty { isListOpen = false }
         }
         .onChange(of: display?.namedTrackID, initial: true) { _, trackID in
             if let trackID { acquisitions?.barShowsName(trackID) }
         }
-    }
-
-    private var streamNotice: some View {
-        Text(Strings.Download.Bar.Interrupted.status)
-            .textStyle(.caption)
-            .foregroundStyle(palette.textSecondary)
-            .padding(.horizontal, Tokens.Spacing.lg)
-            .padding(.vertical, Tokens.Spacing.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface)
-            .accessibilityIdentifier("downloads-stream-notice")
     }
 }
 
@@ -82,9 +77,9 @@ private struct DownloadsBarButton: View {
                     }
                     Text(verbatim: display.label)
                         .textStyle(.caption)
-                        .foregroundStyle(palette.accentText)
+                        .foregroundStyle(display.isFailed ? palette.danger : palette.accentText)
                         .lineLimit(1)
-                    DownloadSegments(activeIndex: display.activeIndex)
+                    DownloadSegments(display: display)
                         .padding(.top, Tokens.Spacing._2xs)
                 }
             }
@@ -103,19 +98,21 @@ private struct DownloadsBarButton: View {
 }
 
 private struct DownloadSegments: View {
-    let activeIndex: Int
+    let display: BarDisplay
 
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDim = false
 
+    private var reached: Color { display.isFailed ? palette.danger : palette.accent }
+
     var body: some View {
         HStack(spacing: Tokens.Spacing.xs) {
             ForEach(0..<BarDisplay.segmentCount, id: \.self) { index in
                 Capsule()
-                    .fill(index <= activeIndex ? palette.accent : palette.border)
+                    .fill(index <= display.activeIndex ? reached : palette.border)
                     .frame(height: 4)
-                    .opacity(index == activeIndex && isDim ? 0.45 : 1)
+                    .opacity(index == display.activeIndex && isDim ? 0.45 : 1)
             }
         }
         .accessibilityHidden(true)

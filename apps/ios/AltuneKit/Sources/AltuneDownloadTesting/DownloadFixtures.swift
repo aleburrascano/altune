@@ -11,8 +11,11 @@ public enum DownloadFixtures {
         case failed
         case threeFailed
         case mixed
+        case retryWaits
         case retryRefused
         case songGone
+        case replaceFailed
+        case interrupted
     }
 
     @MainActor
@@ -35,6 +38,7 @@ public enum DownloadFixtures {
                     reporting: .silent),
                 warn: { _ in }))
         for event in events(for: scene) { service.store.send(event) }
+        service.store.setCutOff(scene == .interrupted)
         return service
     }
 
@@ -54,13 +58,19 @@ public enum DownloadFixtures {
         lightsStarted, .news(lights, .failed(.noMatchFound)),
     ]
 
+    private static let retries: [Scene: [LifecycleEvent]] = [
+        .retryWaits: [.retry(lights, .sent)],
+        .retryRefused: [.retry(lights, .sent), .retry(lights, .refused(.coolingDown))],
+        .songGone: [.retry(lights, .sent), .retry(lights, .refused(.notFound))],
+    ]
+
     private static func events(for scene: Scene) -> [LifecycleEvent] {
         switch scene {
         case .idle:
             []
         case .finding:
             [cityStarted]
-        case .downloading:
+        case .downloading, .interrupted:
             [cityStarted, .news(city, .progressed(.downloading, .unknown))]
         case .finishing:
             [cityStarted, .news(city, .progressed(.finishing, .unknown))]
@@ -74,12 +84,10 @@ public enum DownloadFixtures {
                 luckyStarted, .news(lucky, .failed(.sourceUnavailable)),
                 .news(TrackID("untitled"), .failed(.unknown)),
             ]
-        case .mixed:
-            mixed
-        case .retryRefused:
-            mixed + [.retry(lights, .sent), .retry(lights, .refused(.coolingDown))]
-        case .songGone:
-            mixed + [.retry(lights, .sent), .retry(lights, .refused(.notFound))]
+        case .replaceFailed:
+            [cityStarted, .news(city, .replaceFailed)]
+        case .mixed, .retryWaits, .retryRefused, .songGone:
+            mixed + retries[scene, default: []]
         }
     }
 }

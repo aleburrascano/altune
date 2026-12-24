@@ -63,6 +63,10 @@ public struct DownloadsState: Equatable, Sendable {
     public var offersClearFailed: Bool {
         items.filter { $0.phase == .failed }.count >= Self.clearFailedFrom
     }
+
+    public func refusals(since older: DownloadsState) -> [String] {
+        items.filter { !older.items.contains($0) }.compactMap(\.refusalText)
+    }
 }
 
 extension LifecycleState {

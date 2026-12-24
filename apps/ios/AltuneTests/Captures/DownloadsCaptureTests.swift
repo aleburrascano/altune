@@ -19,11 +19,22 @@ final class DownloadsCaptureTests: CaptureTestCase {
             ("downloads-list-three-failed", "threeFailed"),
             ("downloads-list-retry-refused", "retryRefused"),
             ("downloads-list-retry-song-gone", "songGone"),
+            ("downloads-list-retry-waits", "retryWaits"),
+            ("downloads-list-replace-failed", "replaceFailed"),
+            ("downloads-list-interrupted", "interrupted"),
         ] {
             try await capture(screen) { _ in
                 let services = CaptureFixtures.services(downloads: scene)
                 return Shot(DownloadsSheet(service: services.downloads).appEnvironment(services))
             }
+        }
+    }
+
+    func testCapturesTheInterruptedNoticeInTheBar() async throws {
+        try await capture("downloads-bar-interrupted") { _ in
+            let services = CaptureFixtures.services(downloads: "interrupted")
+            XCTAssertTrue(services.downloads.state.isInterrupted)
+            return Shot(DownloadsBar().appEnvironment(services), settling: .moving)
         }
     }
 }

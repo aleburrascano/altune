@@ -14,6 +14,7 @@ public struct BarDisplay: Equatable, Sendable {
         self.namedTrackID = Self.named(items)?.trackID
     }
 
+    public var isFailed: Bool { phase.isFailed }
     public var activeIndex: Int { phase.rank }
     public var label: String { phase.label }
 
