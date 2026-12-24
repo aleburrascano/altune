@@ -95,6 +95,9 @@ type OutcomeCounts struct {
 }
 
 func NewOutcomeCounts(total, bad uint64) (OutcomeCounts, error) {
+	if bad > total {
+		return OutcomeCounts{}, fmt.Errorf("%d bad of %d in all: %w", bad, total, ErrOutcomeUnreadable)
+	}
 	return OutcomeCounts{total: total, bad: bad}, nil
 }
 
@@ -103,7 +106,7 @@ func (c OutcomeCounts) Total() uint64 { return c.total }
 func (c OutcomeCounts) Bad() uint64 { return c.bad }
 
 func (c OutcomeCounts) Good() uint64 {
-	return c.total - min(c.bad, c.total)
+	return c.total - c.bad
 }
 
 const statusReasonPrefix = "status_"
