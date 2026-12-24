@@ -188,17 +188,6 @@ func TestViewOf_AnAlbumTheStoreFoundNothingForShowsYouTubeOnly(t *testing.T) {
 	}
 }
 
-func TestViewOf_TheIdentityKeyFindsTheLibrarysSongsOfTheAlbumByItsLeadArtist(t *testing.T) {
-	key := viewOf(t, lowWater(t), store.AlbumFacts{}, nil).Album.IdentityKey
-
-	if !music.AlbumKeyMatches(key, "Low Water", "", "Maple Sails") {
-		t.Errorf("identity key %q, want it to match a saved song of Low Water by Maple Sails", key)
-	}
-	if music.AlbumKeyMatches(key, "Low Water", "", "Dune Lanterns") || music.AlbumKeyMatches(key, "High Water", "", "Maple Sails") {
-		t.Errorf("identity key %q, want no match for another lead artist or another album", key)
-	}
-}
-
 func TestViewOf_ATrackTheListenerOwnsCarriesItsLibraryTrackAndStatus(t *testing.T) {
 	page := lowWater(t)
 	song := ids.NewTrackId()

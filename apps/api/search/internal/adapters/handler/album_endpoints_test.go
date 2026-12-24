@@ -147,8 +147,8 @@ func TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube(t *testing.T) {
 	if len(a.Sources) != 1 || a.Sources[0] != (handler.ProviderLink{Provider: core.ProviderYouTube, ExternalID: lowWaterID, URL: "https://music.youtube.com/browse/" + lowWaterID}) {
 		t.Errorf("sources = %+v, want the album link", a.Sources)
 	}
-	if a.IdentityKey == "" || !music.AlbumKeyMatches(a.IdentityKey, "Low Water", "", "Maple Sails") {
-		t.Errorf("identity key = %q, want the key the library finds Low Water by Maple Sails with", a.IdentityKey)
+	if want := music.AlbumIdentityKey("Low Water", "Maple Sails"); a.IdentityKey != want || !music.AlbumKeyMatches(a.IdentityKey, "Low Water", "", "Maple Sails") {
+		t.Errorf("identity key = %q, want %q: the key /search sends for Low Water by its lead artist, which the library finds it with", a.IdentityKey, want)
 	}
 	if len(body.Tracks) != 2 {
 		t.Fatalf("tracks = %+v, want two", body.Tracks)
