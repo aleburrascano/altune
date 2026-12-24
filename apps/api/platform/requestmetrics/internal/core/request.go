@@ -90,17 +90,22 @@ type Request struct {
 	method        Method
 	route         Route
 	latencyMs     int64
+	bucket        int
 	status        int
+	class         StatusClass
 	rejectReason  string
 	authenticated bool
 }
 
 func ParseRequest(s Seen) Request {
+	latencyMs := max(s.Duration.Milliseconds(), 0)
 	return Request{
 		method:        ParseMethod(s.Method),
 		route:         ParseRoute(s.Route),
-		latencyMs:     max(s.Duration.Milliseconds(), 0),
+		latencyMs:     latencyMs,
+		bucket:        BucketIndex(latencyMs),
 		status:        s.Status,
+		class:         ClassOf(s.Status),
 		rejectReason:  reasonOf(s.Status, s.RejectReason),
 		authenticated: s.Authenticated,
 	}
@@ -124,7 +129,11 @@ func (r Request) Route() Route { return r.route }
 
 func (r Request) LatencyMs() int64 { return r.latencyMs }
 
+func (r Request) Bucket() int { return r.bucket }
+
 func (r Request) Status() int { return r.status }
+
+func (r Request) Class() StatusClass { return r.class }
 
 func (r Request) RejectReason() string { return r.rejectReason }
 

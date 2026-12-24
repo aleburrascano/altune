@@ -10,7 +10,7 @@ import (
 
 type routeHist struct {
 	latency     *telemetry.Histogram
-	statusClass [core.NumStatusClasses]uint64
+	statusClass [core.NumStatusClasses]telemetry.Counter
 }
 
 func newRouteHist() *routeHist {
@@ -18,11 +18,15 @@ func newRouteHist() *routeHist {
 	return &routeHist{latency: telemetry.NewHistogram(bounds[:])}
 }
 
-func (h *routeHist) observe(ms int64, class core.StatusClass) {
-	h.latency.Observe(ms)
-	if class != core.NoClass {
-		atomic.AddUint64(&h.statusClass[class], 1)
+func (h *routeHist) observe(req core.Request) {
+	h.latency.Observe(req.LatencyMs())
+	if class := req.Class(); class != core.NoClass {
+		h.statusClass[class].Add(1)
 	}
+}
+
+func classCount(c *telemetry.Counter) uint64 {
+	return uint64(max(c.Value(), 0))
 }
 
 func readRoute(h *routeHist) RouteLatency {
@@ -36,9 +40,9 @@ func readRoute(h *routeHist) RouteLatency {
 		SumMs:   latency.Sum,
 		Buckets: buckets,
 		Status: StatusClasses{
-			Count2xx: atomic.LoadUint64(&h.statusClass[core.Class2xx]),
-			Count4xx: atomic.LoadUint64(&h.statusClass[core.Class4xx]),
-			Count5xx: atomic.LoadUint64(&h.statusClass[core.Class5xx]),
+			Count2xx: classCount(&h.statusClass[core.Class2xx]),
+			Count4xx: classCount(&h.statusClass[core.Class4xx]),
+			Count5xx: classCount(&h.statusClass[core.Class5xx]),
 		},
 	}
 }
@@ -62,7 +66,7 @@ func New(now clock.Func) *Registry {
 }
 
 func (reg *Registry) Record(req core.Request) {
-	reg.hist(req.Route()).observe(req.LatencyMs(), core.ClassOf(req.Status()))
+	reg.hist(req.Route()).observe(req)
 	hour := core.HourOf(reg.now())
 	reg.mu.Lock()
 	defer reg.mu.Unlock()

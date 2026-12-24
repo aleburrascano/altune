@@ -83,11 +83,11 @@ func (h hourCells) routeRows() int {
 }
 
 func (c *cell) record(req Request) {
-	if class := ClassOf(req.Status()); class != NoClass {
+	if class := req.Class(); class != NoClass {
 		c.count[class]++
 	}
 	c.sumMs += uint64(req.LatencyMs())
-	c.buckets[BucketIndex(req.LatencyMs())]++
+	c.buckets[req.Bucket()]++
 	if key, failed := failureOf(req); failed {
 		c.addReason(key, 1)
 	}
