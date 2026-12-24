@@ -57,13 +57,5 @@ struct DownloadsSheet: View {
         .padding(.top, Tokens.Spacing.xl)
         .padding(.bottom, Tokens.Spacing.lg)
         .background(palette.canvas.ignoresSafeArea())
-        .onChange(of: downloads.items.isEmpty) { _, isEmpty in
-            if isEmpty { dismiss() }
-        }
-        .onChange(of: downloads) { older, newer in
-            for refusal in newer.refusals(since: older) {
-                AccessibilityNotification.Announcement(refusal).post()
-            }
-        }
     }
 }

@@ -58,7 +58,7 @@ extension Strings.Download.Bar.One {
 
 extension Strings.Download.Bar.Open {
     public static func label(summary: String) -> String {
-        "\(summary). Tap to open the downloads list."
+        "\(summary) Tap to open the downloads list."
     }
 }
 

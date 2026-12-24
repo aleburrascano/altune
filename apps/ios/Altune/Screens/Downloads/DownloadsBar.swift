@@ -1,7 +1,5 @@
 import AltuneDownload
 import AltuneIcons
-import AltunePlayerWiring
-import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
 
@@ -26,12 +24,10 @@ private struct DownloadsBarContent: View {
     @Binding var isListOpen: Bool
 
     @Environment(\.palette) private var palette
-    @Environment(\.acquisitions) private var acquisitions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var display: BarDisplay? { BarDisplay(downloads.items) }
-
     var body: some View {
+        let display = BarDisplay(downloads.items)
         VStack(spacing: 0) {
             if downloads.isInterrupted {
                 InterruptedNotice()
@@ -47,9 +43,6 @@ private struct DownloadsBarContent: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: display == nil)
         .onChange(of: display == nil) { _, isEmpty in
             if isEmpty { isListOpen = false }
-        }
-        .onChange(of: display?.namedTrackID, initial: true) { _, trackID in
-            if let trackID { acquisitions?.barShowsName(trackID) }
         }
     }
 }
@@ -92,7 +85,7 @@ private struct DownloadsBarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Strings.Download.Bar.Open.label(summary: display.spokenSummary))
+        .accessibilityLabel(display.openLabel)
         .accessibilityIdentifier("downloads-bar")
     }
 }

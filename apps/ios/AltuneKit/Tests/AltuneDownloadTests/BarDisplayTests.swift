@@ -57,6 +57,16 @@ struct BarDisplayTests {
         #expect(BarDisplay(rows.map { song("a", "Song", $0) })?.spokenSummary == words)
     }
 
+    @Test(
+        "the bar says how to open the list, with no full stop after the dots of a step",
+        arguments: [
+            (finding, "Downloading \"Song\". Finding source… Tap to open the downloads list."),
+            (failed, "1 failed. Tap to open the downloads list."),
+        ])
+    func openLabel(row: Row.Progress, words: String) {
+        #expect(BarDisplay([song("a", "Song", row)])?.openLabel == words)
+    }
+
     @Test("the heading names the one running song, and no song whose title is part of its words")
     func named() {
         let titled = song("a", "Midnight City", finding)

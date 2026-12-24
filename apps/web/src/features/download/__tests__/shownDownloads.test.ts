@@ -1,7 +1,9 @@
 import {
+  choice,
   eventOf,
   lifecycleEventOf,
   namedCases,
+  PHASES,
   REFUSALS,
   refusalNamed,
   sharedState,
@@ -12,6 +14,7 @@ import type { Phase } from '@features/download/core/phase';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import {
   cardRows,
+  offersClearFailed,
   offersRetry,
   shownDownloads,
   shownState,
@@ -82,7 +85,17 @@ describe('the notice that updates are interrupted', () => {
   });
 });
 
-describe('whether a failed song offers Retry: the cases shared with the Swift app', () => {
+describe('whether Clear failed is offered: the cases shared with the Swift app', () => {
+  const shapes = [['name', 'phases', 'offered']];
+
+  it.each(namedCases('clear-failed.json', { shapes }))('%s', (_name, test) => {
+    const phases = listOf(test.phases, 'phases', (phase, at) => choice(phase, PHASES, at));
+
+    expect(offersClearFailed(shownIn(...phases))).toBe(test.offered);
+  });
+});
+
+describe('whether a failed song offers Retry:the cases shared with the Swift app', () => {
   const cases = namedCases('refusal.json', {
     shapes: [['name', 'refusal', 'events', 'offersRetry']],
   });

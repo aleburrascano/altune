@@ -64,8 +64,11 @@ public struct DownloadsState: Equatable, Sendable {
         items.filter { $0.phase == .failed }.count >= Self.clearFailedFrom
     }
 
-    public func refusals(since older: DownloadsState) -> [String] {
-        items.filter { !older.items.contains($0) }.compactMap(\.refusalText)
+    public func announcements(since older: DownloadsState) -> [String] {
+        let refusals = items.filter { $0.refusalText != nil && !older.items.contains($0) }
+            .compactMap(\.refusalText)
+        let isNewlyInterrupted = isInterrupted && !older.isInterrupted
+        return refusals + (isNewlyInterrupted ? [Strings.Download.Bar.Interrupted.status] : [])
     }
 }
 

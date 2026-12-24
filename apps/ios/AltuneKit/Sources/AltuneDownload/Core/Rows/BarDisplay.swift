@@ -23,6 +23,11 @@ public struct BarDisplay: Equatable, Sendable {
             ? Strings.Download.Bar.Summary.label(heading: heading, phase: label) : heading
     }
 
+    public var openLabel: String {
+        let end = spokenSummary.hasSuffix("…") ? "" : "."
+        return Strings.Download.Bar.Open.label(summary: spokenSummary + end)
+    }
+
     private static func named(_ items: [ShownDownload]) -> ShownDownload? {
         let running = items.filter(\.phase.isRunning)
         guard running.count == 1, running[0].names.title != nil else { return nil }

@@ -109,7 +109,7 @@
     "why": "The iOS bar speaks its summary and the tap instruction as one label, download.bar.open.label"
   },
   "download.bar.open.label": {
-    "text": "{summary}. Tap to open the downloads list.",
+    "text": "{summary} Tap to open the downloads list.",
     "args": {
       "summary": "string"
     },

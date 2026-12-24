@@ -1,0 +1,8 @@
+{
+  "cases": [
+    { "name": "one failed song has its own Dismiss", "phases": ["failed", "finding"], "offered": false },
+    { "name": "two failed songs can be cleared together", "phases": ["failed", "done", "failed"], "offered": true },
+    { "name": "a song whose retry waits does not count", "phases": ["failed", "retrying"], "offered": false },
+    { "name": "no song at all", "phases": [], "offered": false }
+  ]
+}

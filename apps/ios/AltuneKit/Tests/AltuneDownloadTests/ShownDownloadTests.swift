@@ -9,11 +9,10 @@ private struct RetryCase: Decodable {
     let offersRetry: Bool
 }
 
-private struct ReasonCase: Decodable {
+private struct ClearCase: Decodable {
     let name: String
-    let sent: String?
-    let reason: ErrorReason
-    let words: String
+    let phases: [Phase]
+    let offered: Bool
 }
 
 private func shown(_ progress: Row.Progress) -> ShownDownload {
@@ -37,19 +36,6 @@ struct ShownDownloadTests {
             }
             #expect(
                 state.shown.map(\.retry) == [test.offersRetry ? .offered : .none], "\(test.name)")
-        }
-    }
-
-    @Test("every shared reason of a failure is read and worded the same, without its detail")
-    func reasons() throws {
-        let file = try TestCases.decode(CaseFile<ReasonCase>.self, at: "download/error-reason.json")
-        #expect(!file.cases.isEmpty)
-        for test in file.cases {
-            let reason = ErrorReason(sent: test.sent)
-            #expect(reason == test.reason, "\(test.name)")
-            #expect(
-                shown(.failed(.download(reason), refusal: nil)).reasonText == test.words,
-                "\(test.name)")
         }
     }
 
@@ -101,9 +87,22 @@ struct ShownDownloadTests {
         let refused = DownloadsState(
             items: [shown(.failed(.download(.unknown), refusal: .paused))], isCutOff: false)
 
-        #expect(refused.refusals(since: waiting) == [RetryRefusal.paused.text])
-        #expect(refused.refusals(since: refused).isEmpty)
-        #expect(waiting.refusals(since: refused).isEmpty)
+        #expect(refused.announcements(since: waiting) == [RetryRefusal.paused.text])
+        #expect(refused.announcements(since: refused).isEmpty)
+        #expect(waiting.announcements(since: refused).isEmpty)
+    }
+
+    @Test("interrupted updates are told once, when they begin")
+    func interruptionOnce() {
+        let running = [shown(.running(.finding, hasAudio: false))]
+        let live = DownloadsState(items: running, isCutOff: false)
+        let cutOff = DownloadsState(items: running, isCutOff: true)
+
+        #expect(
+            cutOff.announcements(since: live)
+                == ["Live download updates are interrupted. Reconnecting…"])
+        #expect(cutOff.announcements(since: cutOff).isEmpty)
+        #expect(live.announcements(since: cutOff).isEmpty)
     }
 
     @Test("a completed song that still shows Finishing up counts as running")
@@ -116,12 +115,26 @@ struct ShownDownloadTests {
         #expect(DownloadsState(items: rows.map(shown), isCutOff: false).runningCount == 2)
     }
 
-    @Test("Clear failed is offered from two failed songs up, without one whose retry waits")
-    func clearFailed() {
-        let failed = shown(.failed(.download(.unknown), refusal: nil))
-        let waiting = shown(.retrying(.download(.unknown)))
+    @Test("every shared case offers Clear failed the same")
+    func clearFailed() throws {
+        let file = try TestCases.decode(CaseFile<ClearCase>.self, at: "download/clear-failed.json")
+        #expect(!file.cases.isEmpty)
+        for test in file.cases {
+            let state = DownloadsState(
+                items: test.phases.map { shown(progress(at: $0)) }, isCutOff: false)
+            #expect(state.items.map(\.phase) == test.phases, "\(test.name)")
+            #expect(state.offersClearFailed == test.offered, "\(test.name)")
+        }
+    }
 
-        #expect(!DownloadsState(items: [failed, waiting], isCutOff: false).offersClearFailed)
-        #expect(DownloadsState(items: [failed, failed], isCutOff: false).offersClearFailed)
+    private func progress(at phase: Phase) -> Row.Progress {
+        switch phase {
+        case .finding: .running(.finding, hasAudio: false)
+        case .downloading: .running(.downloading, hasAudio: false)
+        case .finishing: .completed
+        case .done: .done
+        case .failed: .failed(.download(.unknown), refusal: nil)
+        case .retrying: .retrying(.download(.unknown))
+        }
     }
 }

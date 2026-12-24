@@ -7,14 +7,19 @@ private struct DownloadsSession: ViewModifier {
     @Environment(\.acquisitions) private var acquisitions
     @Environment(\.scenePhase) private var scenePhase
 
-    private var spoken: String? {
-        BarDisplay(downloads?.state.items ?? [])?.spokenSummary
-    }
-
     func body(content: Content) -> some View {
+        let shown = downloads?.state
+        let display = BarDisplay(shown?.items ?? [])
         content
-            .onChange(of: spoken) { _, text in
-                if let text { AccessibilityNotification.Announcement(text).post() }
+            .onChange(of: display?.spokenSummary) { _, summary in
+                if let summary { announce(summary) }
+            }
+            .onChange(of: shown) { older, newer in
+                guard let older, let newer else { return }
+                newer.announcements(since: older).forEach(announce)
+            }
+            .onChange(of: display?.namedTrackID, initial: true) { _, trackID in
+                if let trackID { acquisitions?.barShowsName(trackID) }
             }
             .onAppear {
                 if scenePhase != .background { downloads?.connect() }
@@ -31,6 +36,10 @@ private struct DownloadsSession: ViewModifier {
                 @unknown default: break
                 }
             }
+    }
+
+    private func announce(_ words: String) {
+        AccessibilityNotification.Announcement(words).post()
     }
 }
 
