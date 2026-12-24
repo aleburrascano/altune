@@ -7,6 +7,8 @@ import (
 	"net/http"
 )
 
+const noBearerToken = "missing"
+
 func New(record func(shell.Request)) httpserver.Observer {
 	return func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 		return r, func(o httpserver.Outcome) {
@@ -17,7 +19,7 @@ func New(record func(shell.Request)) httpserver.Observer {
 				Duration:      o.Duration,
 				Status:        o.Status,
 				RejectReason:  o.RejectReason,
-				Authenticated: o.UserID != "" || o.RejectReason != "",
+				Authenticated: o.UserID != "" || (o.RejectReason != "" && o.RejectReason != noBearerToken),
 			})
 		}
 	}
