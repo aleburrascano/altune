@@ -2,7 +2,9 @@ package shell_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/background"
 	"altune/api/shared/timingtest"
+	"errors"
 	"strconv"
 	"testing"
 	"time"
@@ -12,7 +14,7 @@ var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "10
 
 func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
 	t.Helper()
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Observe("/r", d, status)
 	got, ok := reg.Snapshot().Routes["/r"]
 	if !ok {
@@ -133,7 +135,7 @@ func TestRegistry_NegativeDurationCountsAsZero(t *testing.T) {
 }
 
 func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Observe("", time.Millisecond, 404)
 
 	snap := reg.Snapshot()
@@ -146,7 +148,7 @@ func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
 }
 
 func TestRegistry_FreshSnapshotHoldsOnlyTheEmptyReservedRoutes(t *testing.T) {
-	snap := shell.New().Snapshot()
+	snap := shell.New(fixedNow).Snapshot()
 
 	if len(snap.Routes) != 2 || snap.Routes["unmatched"].Count != 0 || snap.Routes["overflow"].Count != 0 {
 		t.Fatalf("fresh snapshot = %+v, want only empty unmatched and overflow", snap.Routes)
@@ -156,9 +158,18 @@ func TestRegistry_FreshSnapshotHoldsOnlyTheEmptyReservedRoutes(t *testing.T) {
 	}
 }
 
+func TestNew_RefusesARegistryWithNoClock(t *testing.T) {
+	err := background.Try("new registry", func() { shell.New(nil) })
+
+	var panicked *background.PanicError
+	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: a registry needs a clock" {
+		t.Errorf("New(nil) gave %v, want a panic that names the missing clock", err)
+	}
+}
+
 func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	const maxRoutes, observed = 256, 1024
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	for i := range observed {
 		reg.Observe("/r/"+strconv.Itoa(i), time.Millisecond, 200)
 	}
@@ -177,7 +188,7 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 }
 
 func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	const goroutines, perG = 32, 500
 	statuses := [...]int{200, 404, 500}
 	wg := timingtest.NewGroup(t)
@@ -201,7 +212,7 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 }
 
 func TestRegistry_ObserveOnAKnownRouteAllocatesNothing(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Observe("/v1/tracks/{trackId}", time.Millisecond, 200)
 
 	allocs := testing.AllocsPerRun(1000, func() {
@@ -214,7 +225,7 @@ func TestRegistry_ObserveOnAKnownRouteAllocatesNothing(t *testing.T) {
 }
 
 func BenchmarkRegistryObserve(b *testing.B) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Observe("/v1/tracks/{trackId}", time.Millisecond, 200)
 	b.ReportAllocs()
 	for b.Loop() {

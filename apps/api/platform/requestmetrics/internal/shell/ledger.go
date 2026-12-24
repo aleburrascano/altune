@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -131,7 +132,7 @@ func (c *cell) delta(route string) core.OutcomeDelta {
 	return d
 }
 
-func (l *ledger) drain() []core.OutcomeDelta {
+func (l *ledger) drain(hour time.Time) []core.OutcomeDelta {
 	l.mu.Lock()
 	cells, carry := l.cells, l.carry
 	l.cells, l.carry = map[cellKey]*cell{}, map[string]*core.OutcomeDelta{}
@@ -148,6 +149,7 @@ func (l *ledger) drain() []core.OutcomeDelta {
 	}
 	out := make([]core.OutcomeDelta, 0, len(merged))
 	for _, d := range merged {
+		d.Hour = hour
 		out = append(out, *d)
 	}
 	slices.SortFunc(out, func(a, b core.OutcomeDelta) int { return strings.Compare(a.Route, b.Route) })

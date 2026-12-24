@@ -5,7 +5,6 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
-	"altune/api/shared/clock"
 	"errors"
 	"testing"
 	"time"
@@ -17,7 +16,7 @@ func fixedNow() time.Time { return flushAt }
 
 func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *shell.Flusher {
 	t.Helper()
-	f, err := shell.NewFlusher(reg, store, fixedNow)
+	f, err := shell.NewFlusher(reg, store)
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -34,7 +33,7 @@ func countsOf(t *testing.T, store *memory.OutcomeStore, route string) core.Outco
 }
 
 func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
 	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 429})
@@ -52,7 +51,7 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 }
 
 func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
 	f := newFlusher(t, reg, store)
@@ -76,15 +75,13 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 	cases := map[string]struct {
 		source ports.OutcomeSource
 		store  ports.OutcomeStore
-		now    clock.Func
 	}{
-		"no source": {store: memory.NewOutcomeStore(), now: fixedNow},
-		"no store":  {source: shell.New(), now: fixedNow},
-		"no clock":  {source: shell.New(), store: memory.NewOutcomeStore()},
+		"no source": {store: memory.NewOutcomeStore()},
+		"no store":  {source: shell.New(fixedNow)},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := shell.NewFlusher(c.source, c.store, c.now); !errors.Is(err, core.ErrFlusherConfig) {
+			if _, err := shell.NewFlusher(c.source, c.store); !errors.Is(err, core.ErrFlusherConfig) {
 				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig", name, err)
 			}
 		})

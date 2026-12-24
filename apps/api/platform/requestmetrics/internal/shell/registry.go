@@ -2,6 +2,7 @@ package shell
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"sync"
 	"sync/atomic"
@@ -63,10 +64,14 @@ type Registry struct {
 	routes sync.Map
 	n      atomic.Int32
 	ledger *ledger
+	now    clock.Func
 }
 
-func New() *Registry {
-	reg := &Registry{ledger: newLedger()}
+func New(now clock.Func) *Registry {
+	if now == nil {
+		panic("requestmetrics: a registry needs a clock")
+	}
+	reg := &Registry{ledger: newLedger(), now: now}
 	reg.routes.Store(unmatchedRoute, newRouteHist())
 	reg.routes.Store(overflowRoute, newRouteHist())
 	return reg
@@ -89,7 +94,7 @@ func (reg *Registry) Record(req core.Request) {
 }
 
 func (reg *Registry) Drain() []core.OutcomeDelta {
-	return reg.ledger.drain()
+	return reg.ledger.drain(core.HourOf(reg.now()))
 }
 
 func (reg *Registry) Restore(deltas []core.OutcomeDelta) {

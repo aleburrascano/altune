@@ -80,7 +80,7 @@ const (
 
 func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
 	outcomes := requestmetrics.NewPostgresOutcomeStore(a.pool)
-	flusher, err := requestmetrics.NewFlusher(a.latency, outcomes, clock.Now)
+	flusher, err := requestmetrics.NewFlusher(a.latency, outcomes)
 	if err != nil {
 		return fmt.Errorf("route outcome flush: %w", err)
 	}

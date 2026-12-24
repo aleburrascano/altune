@@ -4,12 +4,13 @@ import (
 	"altune/api/app/internal/adapters/monitoringfromrequestmetrics"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
+	"altune/api/shared/clock"
 	"testing"
 	"time"
 )
 
 func TestRequestLatency_CarriesEveryCountBucketAndStatusClassOfARoute(t *testing.T) {
-	registry := requestmetrics.New()
+	registry := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
 	registry.Observe("/v1/tracks/{id}", 5*time.Millisecond, 200)
 	registry.Observe("/v1/tracks/{id}", 7*time.Millisecond, 404)
 	registry.Observe("/v1/tracks/{id}", 9*time.Millisecond, 503)
@@ -38,7 +39,7 @@ func TestRequestLatency_CarriesEveryCountBucketAndStatusClassOfARoute(t *testing
 }
 
 func TestRequestLatency_AnEmptyRegistryObservedNoRequests(t *testing.T) {
-	got := monitoringfromrequestmetrics.NewRequestLatency(requestmetrics.New()).RequestLatency()
+	got := monitoringfromrequestmetrics.NewRequestLatency(requestmetrics.New(requestmetrics.Deps{Now: clock.Now})).RequestLatency()
 
 	for route, latency := range got.Routes {
 		if latency.Count != 0 {

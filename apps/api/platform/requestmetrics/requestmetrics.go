@@ -5,6 +5,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/adapters/persistence"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/clock"
 )
 
 type (
@@ -20,6 +21,10 @@ var (
 	NewPostgresOutcomeStore = persistence.NewPostgresOutcomeStore
 )
 
-func New() *Registry {
-	return shell.New()
+type Deps struct {
+	Now clock.Func
+}
+
+func New(d Deps) *Registry {
+	return shell.New(d.Now)
 }

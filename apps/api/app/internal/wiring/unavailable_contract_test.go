@@ -388,7 +388,7 @@ func routerOnAnUnreachableDatabase(t *testing.T, f jwksFixture) http.Handler {
 	if err != nil {
 		t.Fatalf("auth.New: %v", err)
 	}
-	surface := server.BuildOpenRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: requestmetrics.New()})
+	surface := server.BuildOpenRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now})})
 	surface.Mount("/", authRoutes)
 	root := chi.NewRouter()
 	root.Mount(authMount, surface)

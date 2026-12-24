@@ -102,7 +102,7 @@ func New(deps Deps) *Module {
 	a := &Module{
 		infra: infra{
 			cfg:     deps.Config,
-			latency: requestmetrics.New(),
+			latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now}),
 			metrics: telemetry.NewRegistry(),
 			jobs:    &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker},
 		},

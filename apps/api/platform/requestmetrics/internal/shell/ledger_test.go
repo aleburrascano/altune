@@ -24,7 +24,7 @@ func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route string) core.Outcom
 }
 
 func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
 	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
 
@@ -40,7 +40,7 @@ func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) 
 }
 
 func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 503})
@@ -60,7 +60,7 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 }
 
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	for i := range 300 {
 		reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
 	}
@@ -90,7 +90,7 @@ func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New()
+			reg := shell.New(fixedNow)
 			reg.Record(core.Request{Method: "GET", Route: "/r", Status: c.status, RejectReason: c.reason})
 
 			got := deltaOf(t, reg.Drain(), "GET /r").Reasons
@@ -131,7 +131,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New()
+			reg := shell.New(fixedNow)
 			for i := range c.routes {
 				reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 			}
@@ -148,7 +148,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 
 func reasonsAfter(t *testing.T, requests []core.Request) map[string]uint64 {
 	t.Helper()
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	for _, req := range requests {
 		reg.Record(req)
 	}
@@ -281,7 +281,7 @@ func tallyRows(r *rapid.T, deltas []core.OutcomeDelta) (routes, authenticated ta
 
 func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		reg := shell.New()
+		reg := shell.New(fixedNow)
 		var wantRoutes, wantAuthenticated tally
 		for range rapid.IntRange(0, 700).Draw(r, "requests") {
 			req := drawRequest(r)
@@ -301,7 +301,7 @@ func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 }
 
 func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	const goroutines, perG = 32, 200
 	wg := timingtest.NewGroup(t)
 	for range goroutines {

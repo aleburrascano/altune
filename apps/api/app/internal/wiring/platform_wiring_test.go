@@ -759,7 +759,7 @@ func liveSources(t *testing.T) monitoring.LiveSources {
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
-	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetrics.New())
+	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetrics.New(requestmetrics.Deps{Now: clock.Now}))
 	s.PoolStats = func() database.PoolStats { return database.PoolStats{} }
 	s.EventBus = bus
 	s.EventTap = monitoringtest.MustNewEventTap(bus, clock.Now)
@@ -800,7 +800,7 @@ func TestFeatureMetrics_NamesEveryFeaturesSnapshot(t *testing.T) {
 }
 
 func TestContract_MetricsLiveMatchesFixture(t *testing.T) {
-	latency := requestmetrics.New()
+	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
 	latency.Observe("/v1/tracks/{trackId}", 5*time.Millisecond, 200)
 	s := withRegistry(t, liveSources(t), telemetry.NewRegistry(), latency)
 
@@ -828,7 +828,7 @@ type counterWire struct {
 func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 	metrics := telemetry.NewRegistry()
 	s := liveSources(t)
-	s = withRegistry(t, s, metrics, requestmetrics.New())
+	s = withRegistry(t, s, metrics, requestmetrics.New(requestmetrics.Deps{Now: clock.Now}))
 	var before counterWire
 	decodeLive(t, servedLive(t, s), &before)
 
@@ -904,7 +904,7 @@ type providerWire struct {
 
 func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 	metrics := telemetry.NewRegistry()
-	latency := requestmetrics.New()
+	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
 	s := withRegistry(t, liveSources(t), metrics, latency)
 	var before providerWire
 	decodeLive(t, servedLive(t, s), &before)

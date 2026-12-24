@@ -90,7 +90,7 @@ func capturingObserver(r *http.Request) (*http.Request, func(httpserver.Outcome)
 }
 
 func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
-	recording := routerWith(httpserver.ObserveRequests(clock.Now, observer.New(shell.New().Record)), http.StatusOK)
+	recording := routerWith(httpserver.ObserveRequests(clock.Now, observer.New(shell.New(clock.Now).Record)), http.StatusOK)
 	measuringOnly := routerWith(httpserver.ObserveRequests(clock.Now, capturingObserver), http.StatusOK)
 	serveTrack(t, recording)
 
@@ -103,7 +103,7 @@ func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t
 }
 
 func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(clock.Now)
 	routes := chi.NewRouter()
 	routes.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	surface := chi.NewRouter()
@@ -157,7 +157,7 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New()
+			reg := shell.New(clock.Now)
 
 			meAnswering(reg, c.status, c.user, c.reason).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
 
@@ -174,7 +174,7 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 }
 
 func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(clock.Now)
 	r := chi.NewRouter()
 	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
 	r.Route("/auth/v1", func(r chi.Router) {
