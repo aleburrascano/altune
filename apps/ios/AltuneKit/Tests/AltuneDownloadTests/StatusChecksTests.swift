@@ -63,7 +63,7 @@ struct StatusChecksTests {
 
         await eventually { !rig.ends.values.isEmpty }
 
-        let end = EndReport.failed(.unknown, AcquisitionStages())
+        let end = EndReport.failed(.storageFailed, AcquisitionStages())
         #expect(rig.ends.values == [ServiceRig.Ended(trackID: "t6", end: end)])
         #expect(acquisition.asked.count == 6)
         rig.service.disconnect()
@@ -112,7 +112,7 @@ struct StatusChecksTests {
         await rig.asked(["t1"])
 
         await eventually { rig.opener.streams.count == 2 }
-        rig.push("track_acquisition_progress", fields: ",\"stage\":\"download\"")
+        rig.push("track_acquisition_progress")
         await eventually { rig.phase() == .downloading }
         acquisition.answer("t1", .ended(.failed(.noMatchFound, AcquisitionStages())))
         await rig.asked(["t1", "t1"])
@@ -165,7 +165,7 @@ struct StatusChecksTests {
         rig.service.resume()
         await rig.asked(["t1"])
         rig.clock.advance(300)
-        let end = EndReport.ready(AcquisitionStages(searchMs: 7))
+        let end = EndReport.ready(AcquisitionStages(searchMilliseconds: 7))
 
         acquisition.answer("t1", .ended(end))
         await eventually { rig.phase() == .finishing }

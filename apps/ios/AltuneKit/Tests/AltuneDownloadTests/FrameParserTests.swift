@@ -16,6 +16,12 @@ private struct FrameCase: Decodable {
     let expect: Expect
 }
 
+private struct LengthCase: Decodable {
+    let name: String
+    let characters: Int
+    let read: Bool
+}
+
 private struct BlockShape: Decodable {
     let kind: String
     let frame: FrameShape?
@@ -25,7 +31,7 @@ private struct BlockShape: Decodable {
 
     var parsed: ParsedBlock {
         if let frame { return .frame(frame.parsed) }
-        return .malformed(id: id ?? "", event: event ?? "", length: length ?? -1)
+        return .malformed(id: EventID(id ?? ""), event: event ?? "", length: length ?? -1)
     }
 }
 
@@ -49,10 +55,10 @@ struct FrameParserTests {
             var parser = FrameParser()
             _ = parser.read(test.buffer)
             let read = parser.read(test.chunk)
-            let lastEventID = read.reduce(test.lastEventId) { $1.lastEventID(after: $0) }
+            let lastEventID = read.reduce(EventID(test.lastEventId)) { $1.lastEventID(after: $0) }
 
             #expect(read == test.expect.blocks.map(\.parsed), "\(test.name)")
-            #expect(lastEventID == test.expect.lastEventId, "\(test.name)")
+            #expect(lastEventID.value == test.expect.lastEventId, "\(test.name)")
             #expect(
                 parser.read("\n\n") == blocks(of: test.expect.remainder, "\n\n"), "\(test.name)")
         }
@@ -80,17 +86,19 @@ struct FrameParserTests {
     }
 
     @Test(
-        "a frame is dropped from a million characters on, however it is cut",
+        "every shared length is read or dropped the same, however the frame is cut",
         arguments: [1_000_000, 500_000, 999_999, 1])
-    func tooLong(cut: Int) {
-        let longest = frame(ofLength: 999_999) + "\n\n"
-        let tooLong = frame(ofLength: 1_000_000) + "\n\n"
-        func read(_ text: String) -> [ParsedBlock] {
-            blocks(of: String(text.prefix(cut)), String(text.dropFirst(cut)))
-        }
+    func tooLong(cut: Int) throws {
+        let file = try TestCases.decode(
+            CaseFile<LengthCase>.self, at: "download/frame-length.json")
+        #expect(!file.cases.isEmpty)
+        for test in file.cases {
+            let text = frame(ofLength: test.characters) + "\n\n"
+            let read = blocks(of: String(text.prefix(cut)), String(text.dropFirst(cut)))
 
-        #expect(read(longest).map { $0.lastEventID(after: "") } == ["9"])
-        #expect(read(tooLong) == [.tooLong(id: "9", event: "x")])
+            #expect(read.count == 1, "\(test.name)")
+            #expect((read != [.tooLong(id: "9", event: "x")]) == test.read, "\(test.name)")
+        }
     }
 
     @Test("a frame that never ends is dropped once, and the next frame is read alone")

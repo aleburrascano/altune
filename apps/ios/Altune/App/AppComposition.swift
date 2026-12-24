@@ -137,6 +137,7 @@ enum AppComposition {
                 reporting: SearchReporting(signals: telemetry.searchEvents.signals)),
             downloads: DownloadsComposition.live(
                 LiveDownloads.Server(url: baseURL, transport: transport, tokens: service),
+                clock: clock,
                 hooks: downloadHooks(invalidator, offline?.session, telemetry.acquisitions)),
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(

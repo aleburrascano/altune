@@ -55,7 +55,7 @@ struct DownloadsServiceTests {
     func interrupted() async {
         await rig.started("t1")
         rig.opener.end()
-        await eventually { rig.clock.delays.contains(1_000) }
+        await rig.tasksRan()
         rig.clock.advance(1_000)
         await eventually { rig.opener.streams.count == 2 }
         rig.opener.end(1)
@@ -65,9 +65,11 @@ struct DownloadsServiceTests {
 
         rig.clock.advance(1)
         #expect(service.state.isInterrupted)
-        rig.service.pause()
-        rig.service.resume()
-        #expect(!service.state.isInterrupted)
+        await eventually { rig.opener.streams.count == 3 }
+        rig.push(text: ": hi\n\n")
+        await eventually("the notice stays after the stream is back") {
+            !service.state.isInterrupted
+        }
         service.disconnect()
     }
 

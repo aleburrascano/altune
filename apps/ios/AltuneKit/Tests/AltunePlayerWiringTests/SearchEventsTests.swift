@@ -152,7 +152,7 @@ struct SearchEventsTests {
         acquisitions.barShowsName(song)
         #expect(types.count == 6)
 
-        acquisitions.ending(song)(.ended(.ready(AcquisitionStages(searchMs: 7))))
+        acquisitions.ending(song)(.ended(.ready(AcquisitionStages(searchMilliseconds: 7))))
 
         #expect(types.suffix(2) == [.trackPlayable, .acquireFinished])
         #expect(sent.events[6].payload?["search_ms"] == .int(7))

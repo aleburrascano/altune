@@ -64,7 +64,7 @@ struct EventStreamFramesTests {
     @Test("a stop while a frame is handled holds back the next ones, and resume asks for them")
     func stopsWhileHandling() async {
         let opener = FakeOpener()
-        let handled = Recorder<String>()
+        let handled = Recorder<EventID>()
         let running = Recorder<EventStream>()
         let stream = EventStream(
             EventStream.Dependencies(

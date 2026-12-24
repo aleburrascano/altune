@@ -1,7 +1,7 @@
 import { namedCases, parseChunk } from '@features/download/__tests__/sharedCases';
 import type { ParsedBlock } from '@features/download/core/frames';
 import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frames';
-import { fieldsOf, textOf } from '@shared/apiClient';
+import { fieldsOf, numberOf, textOf } from '@shared/apiClient';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +16,20 @@ describe('the text of the stream, read into frames: the cases shared with the Sw
     );
 
     expect(parsed).toEqual(fieldsOf(test.expect, 'expect'));
+  });
+});
+
+describe('the longest frame that is read: the cases shared with the Swift app', () => {
+  const shapes = [['name', 'characters', 'read']];
+
+  it.each(namedCases('frame-length.json', { shapes }))('%s', (_name, test) => {
+    const start = 'id: 9\nevent: x\ndata: {"title":"';
+    const end = '"}';
+    const fill = numberOf(test.characters, 'characters') - start.length - end.length;
+
+    const { blocks } = readChunk(NOTHING_HELD, `${start}${'y'.repeat(fill)}${end}\n\n`);
+
+    expect(blocks.map(({ kind }) => kind)).toEqual([test.read === true ? 'frame' : 'tooLong']);
   });
 });
 

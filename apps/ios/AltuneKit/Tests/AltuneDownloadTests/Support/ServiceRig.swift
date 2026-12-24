@@ -64,9 +64,9 @@ final class ServiceRig {
         await eventually { opener.streams.count == 1 }
     }
 
-    func push(_ event: String, _ trackID: TrackID = "t1", fields: String = "") {
+    func push(_ event: String, _ trackID: TrackID = "t1") {
         framesSent += 1
-        let json = "{\"track_id\":\"\(trackID.value)\"\(fields)}"
+        let json = WireBody.payload(of: event, about: trackID.value)
         push(text: frameText(id: "\(framesSent)", event: event, json: json))
     }
 
@@ -82,7 +82,7 @@ final class ServiceRig {
 
     func failed(_ trackID: TrackID = "t1") async {
         await connected()
-        push("track_acquisition_failed", trackID, fields: ",\"reason\":\"storage_failed\"")
+        push("track_acquisition_failed", trackID)
         await eventually { phase(trackID) == .failed }
     }
 
@@ -95,6 +95,6 @@ final class ServiceRig {
     }
 
     func tasksRan() async {
-        for _ in 0..<20 { await startedTasksRan() }
+        await AltuneDownloadTests.tasksRan()
     }
 }

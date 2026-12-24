@@ -77,7 +77,7 @@ package final class EventStream {
     private let listener: Listener
     private let life: Lifetime<Timer>
     private var link = Link.stopped
-    private var lastEventID = ""
+    private var lastEventID = EventID.none
 
     package init(_ deps: Dependencies, listener: Listener) {
         self.deps = deps
@@ -86,7 +86,7 @@ package final class EventStream {
     }
 
     package func start() {
-        begin(from: "")
+        begin(from: .none)
     }
 
     package func resume() {
@@ -99,7 +99,7 @@ package final class EventStream {
         life.stop(.nextStep)
     }
 
-    private func begin(from eventID: String) {
+    private func begin(from eventID: EventID) {
         guard case .stopped = link else { return }
         lastEventID = eventID
         connect(errors: 0)
@@ -167,7 +167,7 @@ package final class EventStream {
         guard case .opening(let connection, let errors) = link else { return }
         link = .live(connection)
         listener.onState(.live)
-        if errors > 0 && lastEventID.isEmpty { listener.onEventsLost() }
+        if errors > 0 && lastEventID == .none { listener.onEventsLost() }
     }
 
     private func deliver(_ block: ParsedBlock) {
@@ -183,8 +183,9 @@ package final class EventStream {
         }
     }
 
-    private func drop(_ event: String, _ id: String, because reason: String) {
-        let name = id.isEmpty ? "a \(event) frame with no id" : "the \(event) frame \(id)"
+    private func drop(_ event: String, _ id: EventID, because reason: String) {
+        let name =
+            id == .none ? "a \(event) frame with no id" : "the \(event) frame \(id.value)"
         listener.warn("dropped \(name): \(reason)")
         listener.onEventsLost()
     }

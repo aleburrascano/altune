@@ -17,8 +17,10 @@ private final class Sent {
 @Suite("The journey of a save or a retry ends with the download", .timeLimit(.minutes(1)))
 struct AcquisitionJourneysTests {
     private let song = TrackID("t1")
-    private let noMatch = EndReport.failed(.noMatchFound, AcquisitionStages(queueWaitMs: 5))
-    private let ready = EndReport.ready(AcquisitionStages(queueWaitMs: 5, downloadMs: 900))
+    private let noMatch = EndReport.failed(
+        .noMatchFound, AcquisitionStages(queueWaitMilliseconds: 5))
+    private let ready = EndReport.ready(
+        AcquisitionStages(queueWaitMilliseconds: 5, downloadMilliseconds: 900))
     private let sent: Sent
     private let recorder: TelemetryRecorder
     private let acquisitions: AcquisitionJourneys

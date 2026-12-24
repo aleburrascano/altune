@@ -7,14 +7,14 @@ enum DownloadEvents {
     ) -> ClientEvent? {
         ClientEvent.endTrackPlayable(
             journey: journey,
-            queueWaitMs: stages.queueWaitMs,
-            searchMs: stages.searchMs,
-            selectMs: stages.selectMs,
-            downloadMs: stages.downloadMs,
-            verifyMs: stages.verifyMs,
-            tagMs: stages.tagMs,
-            storeMs: stages.storeMs,
-            updateTrackMs: stages.updateTrackMs)
+            queueWaitMs: stages.queueWaitMilliseconds,
+            searchMs: stages.searchMilliseconds,
+            selectMs: stages.selectMilliseconds,
+            downloadMs: stages.downloadMilliseconds,
+            verifyMs: stages.verifyMilliseconds,
+            tagMs: stages.tagMilliseconds,
+            storeMs: stages.storeMilliseconds,
+            updateTrackMs: stages.updateTrackMilliseconds)
     }
 
     static func finished<Start: AcquireFinishedStarts>(
@@ -24,11 +24,11 @@ enum DownloadEvents {
         case .ready(let stages):
             ClientEvent.endAcquireFinished(
                 journey: journey, playable: true, failed: false, failureReason: .some(nil),
-                queueWaitMs: .some(stages.queueWaitMs))
+                queueWaitMs: .some(stages.queueWaitMilliseconds))
         case .failed(let reason, let stages):
             ClientEvent.endAcquireFinished(
                 journey: journey, playable: false, failed: true, failureReason: wire(reason),
-                queueWaitMs: .some(stages.queueWaitMs))
+                queueWaitMs: .some(stages.queueWaitMilliseconds))
         }
     }
 

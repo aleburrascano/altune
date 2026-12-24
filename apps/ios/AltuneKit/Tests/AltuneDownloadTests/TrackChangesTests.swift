@@ -10,7 +10,7 @@ struct TrackChangesTests {
     func ended() async {
         await rig.failed()
         await rig.asked(["t1"])
-        let end = EndReport.failed(.noMatchFound, AcquisitionStages(searchMs: 7))
+        let end = EndReport.failed(.noMatchFound, AcquisitionStages(searchMilliseconds: 7))
 
         rig.acquisition.answer("t1", .ended(end))
         await eventually { !rig.ends.values.isEmpty }

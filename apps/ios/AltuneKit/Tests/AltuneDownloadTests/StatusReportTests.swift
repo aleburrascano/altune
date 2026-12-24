@@ -12,7 +12,7 @@ private struct ShownCase: Decodable {
 @Suite(.timeLimit(.minutes(1)))
 struct StatusReportTests {
     private let failure = StatusReport.ended(.failed(.storageFailed, AcquisitionStages()))
-    private let ready = StatusReport.ended(.ready(AcquisitionStages(searchMs: 7)))
+    private let ready = StatusReport.ended(.ready(AcquisitionStages(searchMilliseconds: 7)))
 
     @Test("every shared case says the same about whether what is shown matches the server")
     func shown() throws {
@@ -40,7 +40,7 @@ struct StatusReportTests {
     func end() {
         let announced = EndReport.failed(.noMatchFound, AcquisitionStages())
 
-        #expect(ready.end(announced: announced) == .ready(AcquisitionStages(searchMs: 7)))
+        #expect(ready.end(announced: announced) == .ready(AcquisitionStages(searchMilliseconds: 7)))
         #expect(StatusReport.missing.end(announced: announced) == announced)
         #expect(StatusReport.unknown.end(announced: announced) == announced)
         #expect(StatusReport.pending.end(announced: announced) == nil)

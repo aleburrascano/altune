@@ -4,7 +4,8 @@ import Foundation
 @MainActor
 struct StreamRig {
     nonisolated static let started = frameText(
-        id: "evt-41", event: "track_acquisition_started", json: #"{"track_id":"t1"}"#)
+        id: "evt-41", event: "track_acquisition_started",
+        json: WireBody.payload(of: "track_acquisition_started", about: "t1"))
 
     let opener: FakeOpener
     let clock = ManualScheduler()
@@ -36,4 +37,9 @@ struct StreamRig {
 @MainActor
 func startedTasksRan() async {
     await Task {}.value
+}
+
+@MainActor
+func tasksRan() async {
+    for _ in 0..<20 { await startedTasksRan() }
 }

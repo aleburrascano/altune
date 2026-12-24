@@ -168,7 +168,7 @@ struct EventStreamTests {
 
         clock.advance(40_000)
         opener.push(": hi\n\n")
-        await eventually { clock.delays.count == 3 }
+        await tasksRan()
         clock.advance(40_000)
 
         #expect(states.values.last == .live)

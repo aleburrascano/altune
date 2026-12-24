@@ -64,8 +64,13 @@ package struct OpenAPIAcquisition: AcquisitionPort {
         _ facts: Components.Schemas.AcquisitionFactsResponse
     ) -> AcquisitionStages {
         AcquisitionStages(
-            queueWaitMs: facts.queueWaitMs, searchMs: facts.searchMs, selectMs: facts.selectMs,
-            downloadMs: facts.downloadMs, verifyMs: facts.verifyMs, tagMs: facts.tagMs,
-            storeMs: facts.storeMs, updateTrackMs: facts.updateTrackMs)
+            queueWaitMilliseconds: facts.queueWaitMs,
+            searchMilliseconds: facts.searchMs,
+            selectMilliseconds: facts.selectMs,
+            downloadMilliseconds: facts.downloadMs,
+            verifyMilliseconds: facts.verifyMs,
+            tagMilliseconds: facts.tagMs,
+            storeMilliseconds: facts.storeMs,
+            updateTrackMilliseconds: facts.updateTrackMs)
     }
 }

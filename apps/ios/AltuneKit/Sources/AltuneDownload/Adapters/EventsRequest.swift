@@ -12,8 +12,8 @@ extension StreamRequest {
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue(
             CorrelationScope.idForRequest(), forHTTPHeaderField: CorrelationScope.headerName)
-        if !lastEventID.isEmpty {
-            request.setValue(lastEventID, forHTTPHeaderField: "Last-Event-ID")
+        if lastEventID != .none {
+            request.setValue(lastEventID.value, forHTTPHeaderField: "Last-Event-ID")
         }
         return request
     }

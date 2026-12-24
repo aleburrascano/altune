@@ -10,6 +10,12 @@ extension TrackID: ExpressibleByStringLiteral {
     }
 }
 
+extension EventID: ExpressibleByStringLiteral {
+    public init(stringLiteral value: String) {
+        self.init(value)
+    }
+}
+
 struct UnreadableCase: Error {
     let what: String
 }

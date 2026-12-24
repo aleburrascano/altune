@@ -13,7 +13,7 @@ package enum InFlightPhase: String, CaseIterable, Equatable, Sendable {
         }
     }
 
-    init?(stage: String?) {
+    package init?(stage: String?) {
         switch stage {
         case "search", "select": self = .finding
         case "download": self = .downloading

@@ -1,12 +1,12 @@
 import AltuneShared
 import Foundation
 
-public struct ServerFrame: Equatable, Sendable {
-    public let id: String
-    public let event: String
-    public let data: [String: JSONValue]
+package struct ServerFrame: Equatable, Sendable {
+    package let id: EventID
+    package let event: String
+    package let data: [String: JSONValue]
 
-    public init(id: String, event: String, data: [String: JSONValue]) {
+    package init(id: EventID, event: String, data: [String: JSONValue]) {
         self.id = id
         self.event = event
         self.data = data
@@ -15,11 +15,11 @@ public struct ServerFrame: Equatable, Sendable {
 
 package enum ParsedBlock: Equatable, Sendable {
     case frame(ServerFrame)
-    case malformed(id: String, event: String, length: Int)
-    case tooLong(id: String, event: String)
+    case malformed(id: EventID, event: String, length: Int)
+    case tooLong(id: EventID, event: String)
 
-    package func lastEventID(after previous: String) -> String {
-        guard case .frame(let frame) = self, !frame.id.isEmpty else { return previous }
+    package func lastEventID(after previous: EventID) -> EventID {
+        guard case .frame(let frame) = self, frame.id != .none else { return previous }
         return frame.id
     }
 }
@@ -89,9 +89,9 @@ package struct FrameParser {
         return .frame(ServerFrame(id: id, event: event, data: payload))
     }
 
-    private static func head(of fields: [Field]) -> (id: String, event: String) {
+    private static func head(of fields: [Field]) -> (id: EventID, event: String) {
         (
-            values(of: "id", in: fields).last ?? "",
+            values(of: "id", in: fields).last.map(EventID.init) ?? .none,
             values(of: "event", in: fields).last ?? defaultEvent
         )
     }

@@ -18,7 +18,7 @@ extension OpenAPIAcquisition {
         OpenAPIAcquisition(
             client: LiveDownloads.Server(
                 url: URL(fileURLWithPath: "/"), transport: transport, tokens: FixedToken()
-            ).client,
+            ).client { warnings.add($0) },
             warn: { warnings.add($0) })
     }
 
@@ -83,7 +83,7 @@ struct OpenAPIAcquisitionTests {
 
         let report = await OpenAPIAcquisition.over(transport).status(trackID: "t 1")
 
-        let stages = AcquisitionStages(queueWaitMs: 5, downloadMs: 900)
+        let stages = AcquisitionStages(queueWaitMilliseconds: 5, downloadMilliseconds: 900)
         #expect(report == .ended(.failed(.noMatchFound, stages)))
         #expect(
             transport.sent.values == [
@@ -92,13 +92,17 @@ struct OpenAPIAcquisitionTests {
             ])
     }
 
-    @Test("a status word the app does not know reads as pending")
+    @Test("a status word the app does not know reads as pending, and is logged")
     func unknownStatus() async {
+        let warnings = Recorder<String>()
         let body = WireBody.encoded(WireBody.status(.ready))
             .replacingOccurrences(of: "\"ready\"", with: "\"odd\"")
+        let acquisition = OpenAPIAcquisition.over(
+            StubTransport(.text(200, body)), warnings: warnings)
 
-        #expect(
-            await OpenAPIAcquisition.over(.text(200, body)).status(trackID: "t1") == .pending)
+        #expect(await acquisition.status(trackID: "t1") == .pending)
+
+        #expect(warnings.values == ["read an unknown acquisition_status, odd, as pending"])
     }
 
     @Test("an error is logged once, with its track, its kind and its code; a cancel or 404 is not")

@@ -1,31 +1,31 @@
 public struct AcquisitionStages: Equatable, Sendable {
-    public let queueWaitMs: Int?
-    public let searchMs: Int?
-    public let selectMs: Int?
-    public let downloadMs: Int?
-    public let verifyMs: Int?
-    public let tagMs: Int?
-    public let storeMs: Int?
-    public let updateTrackMs: Int?
+    public let queueWaitMilliseconds: Int?
+    public let searchMilliseconds: Int?
+    public let selectMilliseconds: Int?
+    public let downloadMilliseconds: Int?
+    public let verifyMilliseconds: Int?
+    public let tagMilliseconds: Int?
+    public let storeMilliseconds: Int?
+    public let updateTrackMilliseconds: Int?
 
-    public init(
-        queueWaitMs: Int? = nil,
-        searchMs: Int? = nil,
-        selectMs: Int? = nil,
-        downloadMs: Int? = nil,
-        verifyMs: Int? = nil,
-        tagMs: Int? = nil,
-        storeMs: Int? = nil,
-        updateTrackMs: Int? = nil
+    package init(
+        queueWaitMilliseconds: Int? = nil,
+        searchMilliseconds: Int? = nil,
+        selectMilliseconds: Int? = nil,
+        downloadMilliseconds: Int? = nil,
+        verifyMilliseconds: Int? = nil,
+        tagMilliseconds: Int? = nil,
+        storeMilliseconds: Int? = nil,
+        updateTrackMilliseconds: Int? = nil
     ) {
-        self.queueWaitMs = queueWaitMs
-        self.searchMs = searchMs
-        self.selectMs = selectMs
-        self.downloadMs = downloadMs
-        self.verifyMs = verifyMs
-        self.tagMs = tagMs
-        self.storeMs = storeMs
-        self.updateTrackMs = updateTrackMs
+        self.queueWaitMilliseconds = queueWaitMilliseconds
+        self.searchMilliseconds = searchMilliseconds
+        self.selectMilliseconds = selectMilliseconds
+        self.downloadMilliseconds = downloadMilliseconds
+        self.verifyMilliseconds = verifyMilliseconds
+        self.tagMilliseconds = tagMilliseconds
+        self.storeMilliseconds = storeMilliseconds
+        self.updateTrackMilliseconds = updateTrackMilliseconds
     }
 }
 

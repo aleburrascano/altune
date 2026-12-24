@@ -9,13 +9,15 @@ It also runs `GET /v1/events`, the one event stream of the app, and says when th
 ```swift
 let downloads = LiveDownloads.service(
     LiveDownloads.Server(url: baseURL, transport: transport, tokens: tokens),
+    on: LiveDownloads.Device(
+        session: .shared, clock: clock, timers: SystemTimers(),
+        warn: { logger.warning("\($0)") }),
     hooks: DownloadHooks(
         onLibraryChanged: { invalidator.invalidate() },
         onAudioReplaced: { offline.audioReplaced(trackID: $0.value) },
         reporting: DownloadReporting(
             onStateChanged: { acquisitions.stateChanged($0) },
-            onEnding: { acquisitions.ending($0) })),
-    warn: { logger.warning("\($0)") })
+            onEnding: { acquisitions.ending($0) })))
 
 downloads.connect()
 let bar = BarDisplay(downloads.state.items)
@@ -29,7 +31,7 @@ Call `connect` when the signed-in screens appear and `disconnect` when they leav
 
 The web module `apps/web/src/features/download` follows the same rules, and its README gives the reasons for them. `spec/cases/download/` holds the rules that both apps run: change a rule there first. What follows is only true here, or easy to break here.
 
-- One `Session` lives for one sign-in. It owns the stream, the retries, the status checks and every timer. Sign-out ends its `Lifetime`, so no timer starts again and a late answer finds it over.
+- One `Session` lives for one sign-in. It owns the stream, the retries, the status checks and their timers. Sign-out ends its `Lifetime`, so none of them starts again and a late answer finds it over. The timers that move a finished row on belong to `DownloadsStore`, which outlives a sign-in. The `signedOut` event stops them with the rows.
 - In the background the stream stops and no running song is asked about, because iOS suspends the app and music can keep it awake for hours. The rows stay. Back in front, the stream goes on from the last event, and each running song is owed one answer.
 - After lost events each running song is owed one answer too. It is asked again every 10 seconds after an error. More events that are lost within 10 seconds wait for the next round, or a server that sends broken frames would cost a request for each song and each frame.
 - An answer counts only if nothing changed that song since the question. If something did, the song is asked about again. The app has no other way to see that the answer is old.

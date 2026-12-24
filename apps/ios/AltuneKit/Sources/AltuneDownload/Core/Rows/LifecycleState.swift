@@ -36,9 +36,12 @@ package struct LifecycleState: Equatable, Sendable {
     package static let empty = LifecycleState(tracks: [])
 
     package private(set) var tracks: [Track]
+    private var places: [TrackID: Int]
 
     package init(tracks: [Track]) {
         self.tracks = tracks
+        places = Dictionary(
+            zip(tracks.map(\.id), tracks.indices), uniquingKeysWith: { first, _ in first })
     }
 
     package func row(_ id: TrackID) -> Row? {
@@ -46,7 +49,7 @@ package struct LifecycleState: Equatable, Sendable {
     }
 
     subscript(id: TrackID) -> TrackState? {
-        tracks.first { $0.id == id }?.state
+        places[id].map { tracks[$0].state }
     }
 
     func ids(where matches: (TrackState) -> Bool) -> [TrackID] {
@@ -54,14 +57,12 @@ package struct LifecycleState: Equatable, Sendable {
     }
 
     func setting(_ row: Row, for id: TrackID) -> LifecycleState {
-        var next = self
         let track = Track(id: id, state: .row(row))
-        if let index = tracks.firstIndex(where: { $0.id == id && $0.state.row != nil }) {
-            next.tracks[index] = track
-        } else {
-            next = without([id])
-            next.tracks.append(track)
+        guard let place = places[id], tracks[place].state.row != nil else {
+            return LifecycleState(tracks: without([id]).tracks + [track])
         }
+        var next = self
+        next.tracks[place] = track
         return next
     }
 

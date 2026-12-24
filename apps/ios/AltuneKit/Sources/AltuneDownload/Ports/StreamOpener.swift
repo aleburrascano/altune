@@ -1,9 +1,9 @@
 import AltuneShared
 
 package struct StreamRequest: Equatable, Sendable {
-    package let lastEventID: String
+    package let lastEventID: EventID
 
-    package init(lastEventID: String) {
+    package init(lastEventID: EventID) {
         self.lastEventID = lastEventID
     }
 }

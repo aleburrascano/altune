@@ -11,6 +11,6 @@ struct FrameShape: Decodable {
     let data: [String: JSONValue]
 
     var parsed: ServerFrame {
-        ServerFrame(id: id, event: event, data: data)
+        ServerFrame(id: EventID(id), event: event, data: data)
     }
 }
