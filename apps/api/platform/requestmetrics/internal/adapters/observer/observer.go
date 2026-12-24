@@ -15,7 +15,7 @@ func New(record func(core.Request)) httpserver.Observer {
 	}
 	return func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 		return r, func(o httpserver.Outcome) {
-			defer background.RecoverContext(r.Context(), "reqmetrics.record_panic")
+			defer background.RecoverContext(r.Context(), "requestmetrics.record_panic")
 			record(core.Request{
 				Method:        o.Method,
 				Route:         o.Route,
