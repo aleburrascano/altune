@@ -16,6 +16,8 @@ import (
 const (
 	lastMigrationBeforeTheEvidenceTable = "102_download_upgrade_state_drop_columns_trigger.sql"
 	evidenceTableMigration              = "103_download_acquisition_evidence.sql"
+	lastMigrationBeforeTheCopyDrop      = "106_download_upgrade_state_drop_evidence.sql"
+	copyTriggerDrop                     = "107_download_acquisition_evidence_drop_copy_trigger.sql"
 )
 
 var evidenceTableMigrations = []string{
@@ -213,8 +215,8 @@ func TestAcquisitionEvidenceTable_TakesEveryGradeDownloadKnows(t *testing.T) {
 func TestAcquisitionEvidenceTable_DeletingTheTrackDeletesItsEvidence(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	every := storedEvidenceShapes()[0].stored
-	id := insertTrackWithEvidence(t, pool, &every)
+	id := insertTrackWithEvidence(t, pool, nil)
+	storeEvidenceRow(t.Context(), t, pool, id, storedEvidenceShapes()[0].want)
 
 	if _, err := pool.Exec(t.Context(), `DELETE FROM tracks WHERE id = $1`, id.UUID()); err != nil {
 		t.Fatalf("delete the track: %v", err)
@@ -222,5 +224,31 @@ func TestAcquisitionEvidenceTable_DeletingTheTrackDeletesItsEvidence(t *testing.
 
 	if rows := evidenceRows(t, pool, id); rows != 0 {
 		t.Errorf("a deleted track keeps %d evidence rows, want 0", rows)
+	}
+}
+
+func TestAcquisitionEvidenceCopyDrop_RunsTwiceKeepsEveryRowAndLeavesTheTableToDownload(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.PoolMigratedThrough(t, lastMigrationBeforeTheCopyDrop)
+	copied := storedEvidenceShapes()[0]
+	id := insertTrackWithEvidence(t, pool, &copied.stored)
+
+	dbtest.RunMigration(t, pool, copyTriggerDrop)
+	dbtest.RunMigration(t, pool, copyTriggerDrop)
+
+	if triggerExists(t, pool, "tracks", "tracks_copy_acquisition_evidence") {
+		t.Error("the trigger tracks_copy_acquisition_evidence is still on tracks")
+	}
+	for _, function := range []string{"tracks_copy_acquisition_evidence", "download_acquisition_evidence_of"} {
+		if functionExists(t, pool, function) {
+			t.Errorf("%s() is still there", function)
+		}
+	}
+	checkCopiedShape(t, pool, id, copied)
+	if _, err := pool.Exec(t.Context(), `UPDATE tracks SET acquisition_evidence = '{"grade": "F"}' WHERE id = $1`, id.UUID()); err != nil {
+		t.Fatalf("write library's JSON after the drop: %v", err)
+	}
+	if got := storedEvidenceOf(t, pool, id); got.Grade != copied.want.Grade {
+		t.Errorf("grade after a JSON write = %q, want %q: nothing copies the JSON into download's row any more", got.Grade, copied.want.Grade)
 	}
 }

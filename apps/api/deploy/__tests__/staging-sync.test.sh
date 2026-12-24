@@ -366,15 +366,15 @@ test_sync_copies_rejections_of_synced_tracks() {
 test_sync_brings_the_acquisition_evidence_of_synced_tracks() {
     reset_databases
     write_env
-    sql prod -c "UPDATE tracks SET acquisition_evidence = '{\"grade\":\"B\",\"verdict\":\"hard\"}' WHERE id = '$T1'"
-    sql staging -c "UPDATE tracks SET acquisition_evidence = '{\"grade\":\"C\"}' WHERE id = '$T_STALE'"
+    sql prod -c "INSERT INTO download_acquisition_evidence (track_id, grade, verdict) VALUES ('$T1', 'B', 'hard')"
+    sql staging -c "INSERT INTO download_acquisition_evidence (track_id, grade) VALUES ('$T_STALE', 'C')"
     check "the stale staging track starts with an evidence row" 1 "$(staging_value "SELECT count(*) FROM download_acquisition_evidence WHERE track_id = '$T_STALE'")"
     run_sync
     check "a sync of a track with evidence exits 0" 0 "$?"
     check "the synced track's evidence row holds prod's grade" "B" "$(staging_value "SELECT grade FROM download_acquisition_evidence WHERE track_id = '$T1'")"
     check "a replaced staging track loses its evidence row" 0 "$(staging_value "SELECT count(*) FROM download_acquisition_evidence WHERE track_id = '$T_STALE'")"
 
-    sql prod -c "UPDATE tracks SET acquisition_evidence = '{\"grade\":\"A\",\"verdict\":\"hard\"}' WHERE id = '$T1'"
+    sql prod -c "UPDATE download_acquisition_evidence SET grade = 'A' WHERE track_id = '$T1'"
     run_sync
     check "a second sync of a track with evidence exits 0" 0 "$?"
     check "a second sync brings prod's new grade" "A" "$(staging_value "SELECT grade FROM download_acquisition_evidence WHERE track_id = '$T1'")"

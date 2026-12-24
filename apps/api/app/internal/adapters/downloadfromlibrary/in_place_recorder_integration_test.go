@@ -109,9 +109,10 @@ func readEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) record
 	return evidence
 }
 
-func TestInPlaceRecorder_WithNoTriggerDownloadGradesFromItsOwnRowAndNotFromLibrarysStaleJSON(t *testing.T) {
+func TestInPlaceRecorder_DownloadGradesFromItsOwnRowAndNotFromLibrarysStaleJSON(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
+	pool := dbtest.Pool(t)
+	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{
 		staleLibraryJSON: `{"grade":"A","verdict":"unknown","channel":"topic"}`,
