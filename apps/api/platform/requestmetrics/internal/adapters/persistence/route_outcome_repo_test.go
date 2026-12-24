@@ -320,6 +320,55 @@ func TestPostgresOutcomeStore_AnAddOntoAStoredBucketCountThatIsNotACountIsRefuse
 	}
 }
 
+const brokenRouteOutcomesSQL = `SELECT route, hour FROM route_outcomes
+	WHERE route LIKE $1 AND EXISTS (
+		SELECT 1 FROM jsonb_each_text(latency_buckets) AS e WHERE e.value !~ '^[0-9]+$'
+		UNION ALL
+		SELECT 1 FROM jsonb_each_text(reject_reasons) AS e WHERE e.value !~ '^[0-9]+$')`
+
+func brokenRows(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), brokenRouteOutcomesSQL, testRoutePrefix+"%")
+	if err != nil {
+		t.Fatalf("run the data check: %v", err)
+	}
+	broken, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
+		var route string
+		var hour time.Time
+		if err := row.Scan(&route, &hour); err != nil {
+			return "", fmt.Errorf("scan a row the data check found: %w", err)
+		}
+		return route + " at " + hour.UTC().Format(time.RFC3339), nil
+	})
+	if err != nil {
+		t.Fatalf("read the data check: %v", err)
+	}
+	return broken
+}
+
+func TestRouteOutcomes_TheDataCheckFindsNoCountThatIsNotAWholeNumberInRowsTheStoreWrote(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	deltas := []core.OutcomeDelta{
+		{Hour: testHour, Route: testRoutePrefix + "-checked-a", Count2xx: 3, SumMs: 9, Buckets: map[string]uint64{"5": 2, "+Inf": 1}, Reasons: map[string]uint64{}},
+		{Hour: testHour, Route: testRoutePrefix + "-checked-b", Count4xx: 2, Buckets: map[string]uint64{"10": 2}, Reasons: map[string]uint64{"expired": 1, "status_401": 1}},
+	}
+	for range 2 {
+		if err := store.Add(t.Context(), deltas); err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+	}
+	if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, testRoutePrefix+"-hand-edited", testHour, 1, `{}`, `{"expired": -1}`); err != nil {
+		t.Fatalf("store a hand-edited row: %v", err)
+	}
+
+	got := brokenRows(t, pool)
+
+	want := []string{testRoutePrefix + "-hand-edited at 2001-03-01T10:00:00Z"}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows the data check finds = %q, want only the hand-edited row %q: every row the store wrote holds whole counts", got, want)
+	}
+}
+
 func TestPostgresOutcomeStore_ARefusedRowIsRefusedWithItsRouteAndHourAndKeepsTheDriverErrorInside(t *testing.T) {
 	store, _ := storeOnTheTestDatabase(t)
 	tooLong := testRoutePrefix + "-" + strings.Repeat("r", 200)
