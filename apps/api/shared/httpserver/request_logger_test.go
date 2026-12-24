@@ -1,11 +1,13 @@
 package httpserver_test
 
 import (
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -70,6 +72,41 @@ func TestRequestLogger_EveryLineOfARequestCarriesTheUserAndRouteOnceRecorded(t *
 	if deep.Attrs["user_id"] != "user-7" || deep.Attrs["route"] != "/tracks/{trackId}" {
 		t.Errorf("deep.in.the.service attrs = %v, want user_id user-7 and route /tracks/{trackId} bound by the request logger", deep.Attrs)
 	}
+}
+
+func TestRequestLogger_WorkThatOutlivesItsRequestLogsThatRequestsRouteAfterChiRecyclesTheRouteContext(t *testing.T) {
+	ring := captureLogs(t)
+	router := chi.NewRouter()
+	router.Use(httpserver.RequestLogger(clock.Now))
+	nextRequestServed := make(chan struct{})
+	logged := make(chan struct{})
+	router.Get("/tracks/{trackId}", func(_ http.ResponseWriter, r *http.Request) {
+		detached, cancel := background.Detach(r.Context(), time.Minute)
+		go func() {
+			defer close(logged)
+			defer cancel()
+			<-nextRequestServed
+			slog.InfoContext(detached, "after.the.request")
+		}()
+	})
+	router.Get("/playlists/{playlistId}", func(http.ResponseWriter, *http.Request) {})
+	pooled := chi.NewRouteContext()
+
+	router.ServeHTTP(httptest.NewRecorder(), withRouteContext(t, pooled, "/tracks/abc-123"))
+	pooled.Reset()
+	router.ServeHTTP(httptest.NewRecorder(), withRouteContext(t, pooled, "/playlists/p-1"))
+	close(nextRequestServed)
+	<-logged
+
+	late := onlyRecord(t, ring, "after.the.request")
+	if late.Attrs["route"] != "/tracks/{trackId}" {
+		t.Errorf("after.the.request route = %q, want /tracks/{trackId}, the route of the request that started the work", late.Attrs["route"])
+	}
+}
+
+func withRouteContext(t *testing.T, rctx *chi.Context, path string) *http.Request {
+	t.Helper()
+	return httptest.NewRequestWithContext(context.WithValue(t.Context(), chi.RouteCtxKey, rctx), http.MethodGet, path, nil)
 }
 
 func TestRequestLogger_AnUnmatchedRouteIsOneBucketAndAnAnonymousRequestHasNoUser(t *testing.T) {
