@@ -975,6 +975,25 @@ func TestTrackStatus_AnEndedAttemptIsNamedAndNotSaidToRun(t *testing.T) {
 	}
 }
 
+func TestTrackStatus_ReadsTheAttemptBeforeTheStatusSoOldNewsNeverCarriesANewerNumber(t *testing.T) {
+	repo, attempts := memory.NewTrackRepo(), memory.NewDownloadAttempts()
+	track := librarytest.SeedTrack(t, repo, librarytest.UserId(), "Title", "Artist", "Album")
+	attempts.Attempts[track.ID()] = core.DownloadAttempt{Number: 6, IsRunning: true}
+	attempts.OnRead = func() {
+		if err := track.MarkReady("audio/ok.opus", ids.Real); err != nil {
+			t.Errorf("MarkReady: %v", err)
+		}
+	}
+
+	rec := request(t, trackRoutesWith(repo, trackDeps{attempts: attempts}), http.MethodGet, "/tracks/"+track.ID().String()+"/status", nil)
+
+	var body map[string]any
+	decodeJSON(t, rec, &body)
+	if body["acquisition_status"] != "ready" {
+		t.Errorf("acquisition_status = %v, want ready, which the song became just after its attempt was read", body["acquisition_status"])
+	}
+}
+
 func TestTrackStatus_WithNoKnownAttemptAnswersAsBefore(t *testing.T) {
 	for name, readErr := range map[string]error{"never downloaded": nil, "a failed read": errors.New("jobs table unavailable")} {
 		t.Run(name, func(t *testing.T) {
