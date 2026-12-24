@@ -21,6 +21,7 @@ func TestCarriedToken_TellsWhichRejectedRequestsCarriedABearerToken(t *testing.T
 		"a token with a bad subject carried one":   {reason: "claim_invalid_sub", want: true},
 		"a token issued later carried one":         {reason: "claim_invalid_iat", want: true},
 		"a revoked token carried one":              {reason: "revoked", want: true},
+		"a reason auth does not give carried none": {reason: "no_token_sent", want: false},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
