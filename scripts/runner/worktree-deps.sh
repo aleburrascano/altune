@@ -64,11 +64,16 @@ find_node_bin() {
   fi
 }
 
+all_paths_under() {
+  FOLDER="$1/" awk 'index($0, ENVIRON["FOLDER"]) != 1 { outside = 1 } END { exit outside }'
+}
+
 links_stay_inside() {
   local folder
   folder=$(cd "$1" && pwd -P) || return 1
-  find "$folder" -type l -print0 | xargs -0 -r readlink -e |
-    FOLDER="$folder/" awk 'index($0, ENVIRON["FOLDER"]) != 1 { outside = 1 } END { exit outside }'
+  [ -z "$(find "$folder" -type l -lname '/*' -print -quit)" ] || return 1
+  find "$folder" -type l -print0 | xargs -0 -r readlink -e | all_paths_under "$folder" || return 1
+  find "$folder" -type l -printf '%h/%l\0' | xargs -0 -r realpath -ms | all_paths_under "$folder"
 }
 
 node_modules_is_intact() {
@@ -77,7 +82,7 @@ node_modules_is_intact() {
     return 1
   fi
   links_stay_inside "$1/node_modules" && return 0
-  log "$1/node_modules has a link that is broken or leaves the folder"
+  log "$1/node_modules has a link that is broken, absolute or goes through another folder"
   return 1
 }
 

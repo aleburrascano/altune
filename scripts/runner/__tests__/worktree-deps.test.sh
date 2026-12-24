@@ -158,6 +158,16 @@ mkdir -p "$wt/other/vitest"
 ln -s "$wt/other/vitest" "$main/node_modules/vitest"
 refuses_main "the main checkout's node_modules has a link into a worktree"
 rm -rf "$wt/other"
+for through in ../../wt/node_modules "$wt/node_modules"; do
+  complete_main
+  ln -s "$main/node_modules" "$wt/node_modules"
+  ln -s "$through/react" "$main/node_modules/vitest"
+  [ "$(readlink -e "$main/node_modules/vitest")" = "$main/node_modules/react" ] || { echo "FAIL the setup link should resolve back into the main checkout"; fail=1; }
+  refuses_main "a link of the main checkout goes through a worktree and back, as $through"
+done
+complete_main
+ln -s "$main/node_modules/react" "$main/node_modules/vitest"
+refuses_main "the main checkout's node_modules has an absolute link, which a copy would follow back to it"
 complete_main
 STUB_CP_FAIL=1 refuses_main "the worktree is on another disk, where hard links fail"
 [ -z "$(find "$wt" -maxdepth 1 -name '.deps.*')" ] || { echo "FAIL a failed borrow should leave no staging folder"; fail=1; }
