@@ -42,6 +42,8 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"a channel never linked has no artist facts":                          contractFactsArtistUnknown,
 		"a channel linked to none has its link but no artist":                 contractFactsArtistNone,
 		"a linked artist not yet fetched has its id and no details":           contractFactsArtistNotFetched,
+		"a fetched artist reads back its Apple id, Genius page and Wikidata":  contractFactsArtistCatalogLinks,
+		"a fetched artist without catalog links reads back none":              contractFactsArtistWithoutCatalogLinks,
 		"a linked album reads back every fact of its release group":           contractFactsAlbum,
 		"an album never linked has no album facts":                            contractFactsAlbumUnknown,
 		"an album linked to none has its link but no release group":           contractFactsAlbumNone,
@@ -359,8 +361,35 @@ func contractFactsArtistNotFetched(t *testing.T, f ports.StoreFacts) {
 
 	facts := mustArtistFacts(t, f, storeChannel)
 
-	if !facts.Found || facts.MusicBrainz != StoreArtist || facts.Area != "" || len(facts.Genres) != 0 || facts.Rating.Known {
+	if !facts.Found || facts.MusicBrainz != StoreArtist || facts.Area != "" || len(facts.Genres) != 0 || facts.Rating.Known || facts.Detailed {
 		t.Errorf("facts = %+v, want the artist's id and no details", facts)
+	}
+}
+
+func contractFactsArtistCatalogLinks(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+	artist := store.Artist{MusicBrainz: StoreArtist, Name: "sombr", Apple: storeAppleArtist, Genius: "Sombr", Wikidata: "Q118206591"}
+	if err := f.SaveArtist(t.Context(), artist, storeNow); err != nil {
+		t.Fatalf("SaveArtist: %v", err)
+	}
+
+	facts := mustArtistFacts(t, f, storeChannel)
+
+	if !facts.Detailed || facts.Apple != storeAppleArtist || facts.Genius != "Sombr" || facts.Wikidata != "Q118206591" {
+		t.Errorf("facts = %+v, want the detailed artist with its Apple id, Genius page and Wikidata item", facts)
+	}
+}
+
+func contractFactsArtistWithoutCatalogLinks(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+	if err := f.SaveArtist(t.Context(), store.Artist{MusicBrainz: StoreArtist, Name: "sombr"}, storeNow); err != nil {
+		t.Fatalf("SaveArtist: %v", err)
+	}
+
+	facts := mustArtistFacts(t, f, storeChannel)
+
+	if !facts.Detailed || facts.Apple != "" || facts.Genius != "" || facts.Wikidata != "" {
+		t.Errorf("facts = %+v, want the detailed artist with no catalog links", facts)
 	}
 }
 

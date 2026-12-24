@@ -318,6 +318,52 @@ func TestClient_KeepsTheUnreleasedSongsWhenTheReleasedTabFails(t *testing.T) {
 	}
 }
 
+func sheetClient(t *testing.T, srv *sheetsServer) *fansheets.Client {
+	t.Helper()
+	return newTrackersClient(t, srv.httpClient(), fansheets.NoIndexCache{})
+}
+
+func TestClient_SheetSongsGivesEachBaseTitleWithItsVersionsFromTheSheet(t *testing.T) {
+	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
+	srv.released, srv.releasedCode = offStreamingSheet(t), http.StatusOK
+
+	songs, complete, err := sheetClient(t, srv).SheetSongs(t.Context(), "Ken Carson")
+	if err != nil || !complete || len(songs) != 5 {
+		t.Fatalf("SheetSongs = %d songs complete %v, %v; want 5 songs, complete", len(songs), complete, err)
+	}
+
+	dream := songs[0]
+	if dream.Title != "Dream" || !dream.Sheet || dream.Genius != 0 || dream.Quality != "High Quality" || len(dream.Versions) == 0 ||
+		dream.AudioLinks[0].URL != "https://pixeldrain.com/u/ozSpSjn7" || !dream.HasMedia {
+		t.Errorf("Dream = %+v, want the sheet's song with its best version's link and quality", dream)
+	}
+	if last := songs[4]; last.Title != "Do You Want" || !last.OffStreaming || songs[0].OffStreaming {
+		t.Errorf("songs = %+v, want only Do You Want off streaming", songs)
+	}
+}
+
+func TestClient_SheetSongsOfAFailedReleasedTabAreKeptAsPartial(t *testing.T) {
+	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
+	srv.released, srv.releasedCode = []byte(`{}`), http.StatusInternalServerError
+
+	songs, complete, err := sheetClient(t, srv).SheetSongs(t.Context(), "Ken Carson")
+
+	if err != nil || complete || len(songs) != 4 {
+		t.Errorf("SheetSongs = %d songs complete %v, %v; want the 4 unreleased songs, partial", len(songs), complete, err)
+	}
+}
+
+func TestClient_SheetSongsOfAnArtistNotOnTheHubAreNoneAndCompleteAndAnOutageIsAnError(t *testing.T) {
+	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), nil)
+	if songs, complete, err := sheetClient(t, srv).SheetSongs(t.Context(), "Nobody Known"); err != nil || !complete || len(songs) != 0 {
+		t.Errorf("not on the hub: %d songs complete %v, %v; want none, complete", len(songs), complete, err)
+	}
+	srv.artistCode = http.StatusInternalServerError
+	if _, _, err := sheetClient(t, srv).SheetSongs(t.Context(), "Ken Carson"); err == nil {
+		t.Error("a failed sheet: err = nil, want an error")
+	}
+}
+
 func TestClient_ReadsOnlyTheUnreleasedTabWhenThereIsNoReleasedTab(t *testing.T) {
 	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
 	srv.tabs = tabsBody("Unreleased", "Released [old]")

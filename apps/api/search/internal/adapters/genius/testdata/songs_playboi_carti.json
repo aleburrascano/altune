@@ -1,0 +1,63 @@
+{
+ "meta": {"status": 200},
+ "response": {
+  "songs": [
+   {
+    "id": 4535557,
+    "title": "EARFQUAKE",
+    "url": "https://genius.com/Tyler-the-creator-earfquake-lyrics",
+    "song_art_image_url": "https://images.genius.com/99d79385685ab3a4b7a7ccbc6fd27310.1000x1000x1.png",
+    "header_image_url": "https://images.genius.com/99d79385685ab3a4b7a7ccbc6fd27310.1000x1000x1.png",
+    "release_date_components": {"year": 2019, "month": 5, "day": 17},
+    "primary_artist": {"id": 685, "name": "Tyler, The Creator", "url": "https://genius.com/artists/Tyler-the-creator", "image_url": "https://images.genius.com/2176aa296dd5789661b3d7eb6a239bcf.720x720x1.jpg", "header_image_url": "https://images.genius.com/9d5928cc34c6341bdc3bd0bdd12e7ff7.1000x563x1.jpg"},
+    "primary_artists": [{"id": 685, "name": "Tyler, The Creator"}],
+    "featured_artists": []
+   },
+   {
+    "id": 10035948,
+    "title": "CARNIVAL",
+    "url": "https://genius.com/Kanye-west-and-ty-dolla-sign-carnival-lyrics",
+    "song_art_image_url": "https://images.genius.com/417e5b985d42ee571934985d7904b63b.1000x1000x1.png",
+    "header_image_url": "https://images.genius.com/417e5b985d42ee571934985d7904b63b.1000x1000x1.png",
+    "release_date_components": {"year": 2024, "month": 2, "day": 9},
+    "primary_artist": {"id": 3688827, "name": "¥$, Kanye West & Ty Dolla $ign", "url": "https://genius.com/artists/Kanye-west-and-ty-dolla-sign", "image_url": "https://images.genius.com/a90686fa3d1ded8b86451e94e4baa93a.770x770x1.png", "header_image_url": "https://images.genius.com/dc5ed5824746b1100bd72630f3e5e465.1000x563x1.jpg"},
+    "primary_artists": [{"id": 3688827, "name": "¥$, Kanye West & Ty Dolla $ign"}],
+    "featured_artists": [{"id": 65109, "name": "Rich The Kid"}, {"id": 289976, "name": "Playboi Carti"}]
+   },
+   {
+    "id": 3029830,
+    "title": "Magnolia",
+    "url": "https://genius.com/Playboi-carti-magnolia-lyrics",
+    "song_art_image_url": "https://images.genius.com/cbe7d40e5f814ff27f232fe7ed3b2120.1000x1000x1.png",
+    "header_image_url": "https://images.genius.com/cbe7d40e5f814ff27f232fe7ed3b2120.1000x1000x1.png",
+    "release_date_components": {"year": 2017, "month": 4, "day": 14},
+    "primary_artist": {"id": 289976, "name": "Playboi Carti", "url": "https://genius.com/artists/Playboi-carti", "image_url": "https://images.genius.com/5db114a27643faa9e45e9fb95d810eff.880x880x1.jpg", "header_image_url": "https://images.genius.com/875caedd4a785aa5edbcf89c925dc8c6.1000x429x1.png"},
+    "primary_artists": [{"id": 289976, "name": "Playboi Carti"}],
+    "featured_artists": []
+   },
+   {
+    "id": 10857594,
+    "title": "Timeless",
+    "url": "https://genius.com/The-weeknd-and-playboi-carti-timeless-lyrics",
+    "song_art_image_url": "https://images.genius.com/519e51e8e7d3fa18a78dacd83ff39a10.1000x1000x1.png",
+    "header_image_url": "https://images.genius.com/519e51e8e7d3fa18a78dacd83ff39a10.1000x1000x1.png",
+    "release_date_components": {"year": 2024, "month": 9, "day": 27},
+    "primary_artist": {"id": 2358, "name": "The Weeknd", "url": "https://genius.com/artists/The-weeknd", "image_url": "https://images.genius.com/f81165c1ef2601f62dc1f591c356de99.1000x1000x1.png", "header_image_url": "https://images.genius.com/4f53cc8d9d521bf6a1c5b37b8867ccef.1000x333x1.jpg"},
+    "primary_artists": [{"id": 2358, "name": "The Weeknd"}, {"id": 289976, "name": "Playboi Carti"}],
+    "featured_artists": []
+   },
+   {
+    "id": 4073713,
+    "title": "Not Real (Version 1)",
+    "url": "https://genius.com/Playboi-carti-not-real-version-1-lyrics",
+    "song_art_image_url": "https://images.genius.com/5db114a27643faa9e45e9fb95d810eff.880x880x1.jpg",
+    "header_image_url": "https://images.genius.com/5db114a27643faa9e45e9fb95d810eff.880x880x1.jpg",
+    "release_date_components": null,
+    "primary_artist": {"id": 289976, "name": "Playboi Carti", "url": "https://genius.com/artists/Playboi-carti", "image_url": "https://images.genius.com/5db114a27643faa9e45e9fb95d810eff.880x880x1.jpg", "header_image_url": "https://images.genius.com/875caedd4a785aa5edbcf89c925dc8c6.1000x429x1.png"},
+    "primary_artists": [{"id": 289976, "name": "Playboi Carti"}],
+    "featured_artists": []
+   }
+  ],
+  "next_page": null
+ }
+}

@@ -1,0 +1,347 @@
+package unreleased_test
+
+import (
+	"altune/api/search/internal/adapters/memory"
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/artist"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
+	"altune/api/search/internal/core/unreleased"
+	"errors"
+	"io"
+	"log/slog"
+	"slices"
+	"testing"
+	"time"
+
+	shellunreleased "altune/api/search/internal/shell/unreleased"
+)
+
+const (
+	radioheadMB  core.MusicBrainzID        = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
+	radioheadID  unreleased.GeniusArtistID = 604
+	radioheadPg  store.GeniusPage          = "Radiohead"
+	radioheadQ   store.WikidataID          = "Q44190"
+	radioheadApl store.AppleArtistID       = "657515"
+)
+
+var (
+	buildStart = time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	radiohead  = mustChannel("UCr_iyUANcn9OX_yy9piYoLw")
+)
+
+func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+
+func mustChannel(text string) artist.Channel {
+	c, err := artist.NewChannel(text)
+	if err != nil {
+		panic(err)
+	}
+	return c
+}
+
+func youtube(id string) core.AudioLink {
+	return core.AudioLink{Provider: core.AudioProviderYouTube, ExternalID: core.ProviderExternalID(id), URL: "https://www.youtube.com/watch?v=" + id}
+}
+
+type buildRig struct {
+	facts   *memory.StoreFacts
+	sources *memory.UnreleasedSources
+	details *memory.GeniusDetails
+	builder *shellunreleased.Builder
+}
+
+func newBuildRig(t *testing.T) *buildRig {
+	t.Helper()
+	rig := &buildRig{facts: memory.NewStoreFacts(), details: memory.NewGeniusDetails(), sources: &memory.UnreleasedSources{
+		Catalogs:      map[artist.Channel]unreleased.Catalog{radiohead: {Name: "Radiohead", Titles: []string{"Creep", "Karma Police"}, Albums: []string{"OK Computer"}}},
+		Credited:      map[store.AppleArtistID][]string{radioheadApl: {"Hot Boy"}},
+		GeniusArtists: map[store.GeniusPage]unreleased.GeniusArtistID{radioheadPg: radioheadID},
+		GeniusLists: map[unreleased.GeniusArtistID][]unreleased.GeniusSong{radioheadID: {
+			{Song: unreleased.Song{Genius: 1, Title: "Lift", GeniusURL: "https://genius.com/Radiohead-lift-lyrics", Released: unreleased.Date{Year: 1996}}, Lead: radioheadID},
+			{Song: unreleased.Song{Genius: 2, Title: "Hot Boy"}, Lead: 77, Featured: []unreleased.GeniusArtistID{radioheadID}},
+			{Song: unreleased.Song{Genius: 3, Title: "Creep (Demo)"}, Lead: radioheadID},
+			{Song: unreleased.Song{Genius: 4, Title: "Lucky"}, Lead: radioheadID},
+			{Song: unreleased.Song{Genius: 5, Title: "Bishop's Robes (Collab)"}, Lead: 77, Featured: []unreleased.GeniusArtistID{radioheadID}},
+			{Song: unreleased.Song{Genius: 6, Title: "Not Theirs"}, Lead: 77},
+		}},
+		Details: map[core.GeniusID]unreleased.Detail{
+			1: {HasMedia: true, AudioLinks: []core.AudioLink{youtube("aBcDeFgHiJk")}},
+			4: {Album: "OK Computer"},
+			5: {},
+		},
+		Sheets: map[string][]unreleased.Song{"Radiohead": {
+			{Title: "Lift", Sheet: true, Versions: []unreleased.Version{{Title: "Lift [V1]", Label: "V1", Quality: "CD Quality"}}},
+			{Title: "Creep", Sheet: true, Versions: []unreleased.Version{{Title: "Creep [V1]", Label: "V1"}, {Title: "Creep [V2]", Label: "V2"}}},
+			{Title: "Big Boots", Sheet: true, Versions: []unreleased.Version{{Title: "Big Boots [V1]", Label: "V1"}}},
+		}},
+	}}
+	builder, err := shellunreleased.NewBuilder(shellunreleased.BuilderDeps{
+		Links: rig.facts, Released: rig.sources, Credited: rig.sources, Pages: rig.sources, Genius: rig.sources,
+		Details: rig.details, Sheets: rig.sources, Lane: memory.Lane{}, Now: func() time.Time { return buildStart }, Logger: quietLogger(),
+	})
+	if err != nil {
+		t.Fatalf("NewBuilder: %v", err)
+	}
+	rig.builder = builder
+	return rig
+}
+
+func (rig *buildRig) linked(t *testing.T, a store.Artist) {
+	t.Helper()
+	link, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{a.MusicBrainz})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rig.facts.SaveLink(t.Context(), store.Key{Kind: find.KindArtist, YouTube: radiohead.ID()}, link, buildStart); err != nil {
+		t.Fatal(err)
+	}
+	if err := rig.facts.SaveArtist(t.Context(), a, buildStart); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func fullArtist() store.Artist {
+	return store.Artist{MusicBrainz: radioheadMB, Name: "Radiohead", Apple: radioheadApl, Genius: radioheadPg, Wikidata: radioheadQ}
+}
+
+func songTitles(songs []unreleased.Song) []string {
+	out := make([]string, len(songs))
+	for i, s := range songs {
+		out[i] = s.Title
+	}
+	return out
+}
+
+func TestBuilder_JoinsGeniusAndTheSheetsAndDropsEverySongTheReleasedListsName(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if want := []string{"Lift", "Bishop's Robes (Collab)", "Big Boots"}; !slices.Equal(songTitles(built.Songs), want) {
+		t.Errorf("songs = %v, want %v: Hot Boy is on Apple, Creep on YouTube, Lucky on OK Computer, Not Theirs is another artist's", songTitles(built.Songs), want)
+	}
+	if built.Name != "Radiohead" || !built.Complete {
+		t.Errorf("built = %q complete %v, want Radiohead and complete", built.Name, built.Complete)
+	}
+	lift := built.Songs[0]
+	if lift.Genius != 1 || !lift.Sheet || lift.Quality != "CD Quality" || !lift.HasMedia || lift.Released != (unreleased.Date{Year: 1996}) {
+		t.Errorf("Lift = %+v, want Genius and its sheet row joined, with the detail's audio", lift)
+	}
+	if rig.sources.CallsOutsideLane() != 0 {
+		t.Errorf("%d outside calls left the background lane, want none", rig.sources.CallsOutsideLane())
+	}
+	if rig.sources.Calls(memory.CallPage) != 0 {
+		t.Error("MusicBrainz named the Genius page, want no Wikidata call")
+	}
+}
+
+func TestBuilder_AsksForTheDetailOfOnlyTheGeniusSongsNoReleasedTitleDrops(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+
+	if _, err := rig.builder.Build(t.Context(), radiohead); err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if got := rig.sources.Calls(memory.CallDetail); got != 3 {
+		t.Errorf("detail calls = %d, want 3: Lift, Lucky and Bishop's Robes", got)
+	}
+}
+
+func TestBuilder_AStoredDetailIsReadInsteadOfAskedAndANewOneIsStored(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	if err := rig.details.SaveDetail(t.Context(), 4, unreleased.Detail{Album: "OK Computer"}, buildStart.Add(-24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := rig.builder.Build(t.Context(), radiohead); err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if got := rig.sources.Calls(memory.CallDetail); got != 2 {
+		t.Errorf("detail calls = %d, want 2: Lucky's detail is stored", got)
+	}
+	stored, err := rig.details.Details(t.Context(), []core.GeniusID{1, 5}, buildStart)
+	if err != nil || len(stored) != 2 {
+		t.Errorf("stored details = %v, %v; want the two details just asked", stored, err)
+	}
+}
+
+func TestBuilder_TheGeniusPageComesFromTheWikidataItemWhenMusicBrainzNamesNone(t *testing.T) {
+	rig := newBuildRig(t)
+	a := fullArtist()
+	a.Genius = ""
+	rig.linked(t, a)
+	rig.sources.Pages = map[store.WikidataID]store.GeniusPage{radioheadQ: radioheadPg}
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if rig.sources.Calls(memory.CallPage) != 1 || !slices.Contains(songTitles(built.Songs), "Bishop's Robes (Collab)") {
+		t.Errorf("songs = %v after %d Wikidata calls, want one call and the Genius songs", songTitles(built.Songs), rig.sources.Calls(memory.CallPage))
+	}
+}
+
+func TestBuilder_AnArtistWithNoGeniusPageGetsItsSheetsOnlyAndIsComplete(t *testing.T) {
+	rig := newBuildRig(t)
+	a := fullArtist()
+	a.Genius, a.Wikidata = "", ""
+	rig.linked(t, a)
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if want := []string{"Lift", "Big Boots"}; !slices.Equal(songTitles(built.Songs), want) || !built.Complete {
+		t.Errorf("built = %v complete %v, want %v and complete", songTitles(built.Songs), built.Complete, want)
+	}
+	if rig.sources.Calls(memory.CallFind)+rig.sources.Calls(memory.CallPage) != 0 {
+		t.Error("want no Genius or Wikidata call")
+	}
+}
+
+func TestBuilder_AGeniusSearchWithoutThePagesArtistGetsSheetsOnly(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.GeniusArtists = nil
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if want := []string{"Lift", "Big Boots"}; !slices.Equal(songTitles(built.Songs), want) || !built.Complete || rig.sources.Calls(memory.CallList) != 0 {
+		t.Errorf("built = %v complete %v, want %v, complete and no song list", songTitles(built.Songs), built.Complete, want)
+	}
+}
+
+func TestBuilder_AChannelLinkedToNoMusicBrainzArtistGetsItsSheetsOnly(t *testing.T) {
+	rig := newBuildRig(t)
+	none, err := store.NewLink(store.OutcomeNone, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rig.facts.SaveLink(t.Context(), store.Key{Kind: find.KindArtist, YouTube: radiohead.ID()}, none, buildStart); err != nil {
+		t.Fatal(err)
+	}
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if want := []string{"Lift", "Big Boots"}; !slices.Equal(songTitles(built.Songs), want) || !built.Complete || rig.sources.Calls(memory.CallCredited) != 0 {
+		t.Errorf("built = %v complete %v, want %v, complete and no Apple call", songTitles(built.Songs), built.Complete, want)
+	}
+}
+
+func TestBuilder_AChannelTheStoreHasNotLinkedOrDetailedYetIsNotReady(t *testing.T) {
+	unlinked := newBuildRig(t)
+	if _, err := unlinked.builder.Build(t.Context(), radiohead); !errors.Is(err, unreleased.ErrNotReady) {
+		t.Errorf("no link: err = %v, want not ready", err)
+	}
+	undetailed := newBuildRig(t)
+	link, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{radioheadMB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := undetailed.facts.SaveLink(t.Context(), store.Key{Kind: find.KindArtist, YouTube: radiohead.ID()}, link, buildStart); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := undetailed.builder.Build(t.Context(), radiohead); !errors.Is(err, unreleased.ErrNotReady) {
+		t.Errorf("linked, no details: err = %v, want not ready", err)
+	}
+	if unlinked.sources.Calls(memory.CallReleased)+undetailed.sources.Calls(memory.CallReleased) != 0 {
+		t.Error("want no outside call before the store is ready")
+	}
+}
+
+func TestBuilder_FailedReleasedTitlesFailTheBuildBeforeAnyGeniusCall(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.CatalogErr = errors.New("youtube music answered 500")
+
+	_, err := rig.builder.Build(t.Context(), radiohead)
+
+	if err == nil || errors.Is(err, unreleased.ErrNotReady) {
+		t.Errorf("err = %v, want the build to fail", err)
+	}
+	if rig.sources.Calls(memory.CallFind)+rig.sources.Calls(memory.CallSheet) != 0 {
+		t.Error("want no Genius or sheet call without the released titles")
+	}
+}
+
+func TestBuilder_AnAppleFailureBuildsWithoutTheFeaturesAsPartial(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.CreditedErr = errors.New("itunes answered 500")
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if !slices.Contains(songTitles(built.Songs), "Hot Boy") || built.Complete {
+		t.Errorf("built = %v complete %v, want Hot Boy kept and the build partial", songTitles(built.Songs), built.Complete)
+	}
+}
+
+func TestBuilder_AFailedSongDetailKeepsTheSongUnfilteredAsPartial(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.DetailErrs = map[core.GeniusID]error{4: errors.New("genius answered 500")}
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if !slices.Contains(songTitles(built.Songs), "Lucky") || built.Complete {
+		t.Errorf("built = %v complete %v, want Lucky kept and the build partial", songTitles(built.Songs), built.Complete)
+	}
+}
+
+func TestBuilder_AFanSheetFailureBuildsFromGeniusAsPartial(t *testing.T) {
+	failed := newBuildRig(t)
+	failed.linked(t, fullArtist())
+	failed.sources.SheetsErr = errors.New("sheets answered 500")
+	built, err := failed.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if want := []string{"Lift", "Bishop's Robes (Collab)"}; !slices.Equal(songTitles(built.Songs), want) || built.Complete {
+		t.Errorf("sheet failed: built = %v complete %v, want %v and partial", songTitles(built.Songs), built.Complete, want)
+	}
+
+	partial := newBuildRig(t)
+	partial.linked(t, fullArtist())
+	partial.sources.SheetsPartial = true
+	if built, err := partial.builder.Build(t.Context(), radiohead); err != nil || built.Complete {
+		t.Errorf("sheet partly read: complete %v, %v; want partial", built.Complete, err)
+	}
+}
+
+func TestBuilder_StopsWithARefusalUntilTheResetWhenTheGeniusBudgetFallsUnderTheFloor(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.Left = unreleased.Budget{Remaining: 2500, Reset: 20 * time.Minute, Known: true}
+
+	_, err := rig.builder.Build(t.Context(), radiohead)
+
+	var refused *store.RefusedError
+	if !errors.Is(err, unreleased.ErrBudgetSpent) || !errors.As(err, &refused) || refused.RetryAfter != 20*time.Minute {
+		t.Errorf("err = %v, want a budget refusal that retries after the 20 minute reset", err)
+	}
+	if rig.sources.Calls(memory.CallFind) != 0 {
+		t.Error("want no Genius call once the budget is under the floor")
+	}
+}

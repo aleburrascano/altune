@@ -323,6 +323,32 @@ func TestStoreCatalog_TheAppleArtistIsTheOneAnAppleMusicOrITunesURLNames(t *test
 	}
 }
 
+func TestStoreCatalog_TheGeniusPageAndWikidataItemAreTheOnesTheURLsName(t *testing.T) {
+	cases := map[string]struct {
+		urls     []string
+		genius   store.GeniusPage
+		wikidata store.WikidataID
+	}{
+		"both":                         {[]string{"https://genius.com/artists/Drake", "https://www.wikidata.org/wiki/Q33240"}, "Drake", "Q33240"},
+		"a trailing slash":             {[]string{"https://genius.com/artists/Playboi-carti/"}, "Playboi-carti", ""},
+		"two Genius pages":             {[]string{"https://genius.com/artists/Drake", "https://genius.com/artists/Drizzy"}, "", ""},
+		"a Genius song, not an artist": {[]string{"https://genius.com/Drake-gods-plan-lyrics"}, "", ""},
+		"a Wikidata property":          {[]string{"https://www.wikidata.org/wiki/Property:P2373"}, "", ""},
+		"another host":                 {[]string{"https://genius.com.example.org/artists/Drake", "https://wikidata.example.org/wiki/Q33240"}, "", ""},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/artist/" + storeSombrArtist: {answer: artistWithURLs(c.urls...)}}, nil)
+
+			got, err := catalog.Artist(t.Context(), storeSombrArtist)
+
+			if err != nil || got.Genius != c.genius || got.Wikidata != c.wikidata {
+				t.Errorf("Artist = %+v, %v; want Genius %q and Wikidata %q", got, err, c.genius, c.wikidata)
+			}
+		})
+	}
+}
+
 func TestStoreCatalog_AReleaseGroupsDetailsHoldItsTypeYearRatingAndCredits(t *testing.T) {
 	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/release-group/" + storeIbkhGroup: {answer: storeGroupLookup}}, nil)
 

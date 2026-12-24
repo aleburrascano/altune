@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -130,6 +131,37 @@ func TestStoreCredits_ASongWithNoAlbumIsLeftOutAndOneWithNoArtistIDHasNoAppleLea
 	}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("ArtistSongs = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestStoreCredits_CreditedTitlesAreTheTrackNamesOfEverySongTheArtistIsOn(t *testing.T) {
+	answer, err := os.ReadFile(filepath.Join("testdata", "itunes_artist_songs_drake.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen []string
+
+	got, err := creditsAt(t, http.StatusOK, string(answer), &seen).CreditedTitles(t.Context(), "271256")
+
+	want := []string{
+		"Where Ya At (feat. Drake)", "Round of Applause (feat. Drake)", "In My Feelings",
+		"Deuces (Remix) [feat. Drake, T.I., Kanye West, Fabolous, Rick Ross & André 3000]", "Yes Indeed", "Lemon (feat. Drake) [Drake Remix]",
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("CreditedTitles = %q, %v; want %q", got, err, want)
+	}
+	if len(seen) != 1 || !strings.Contains(seen[0], "id=271256") || !strings.Contains(seen[0], "entity=song") || !strings.Contains(seen[0], "limit=200") {
+		t.Errorf("requests = %v, want one song lookup of the artist, 200 at most", seen)
+	}
+}
+
+func TestStoreCredits_CreditedTitlesOfAnUnknownArtistAreNoneAndARateLimitIsARefusal(t *testing.T) {
+	if got, err := creditsAt(t, http.StatusNotFound, "", nil).CreditedTitles(t.Context(), "271256"); err != nil || len(got) != 0 {
+		t.Errorf("unknown: CreditedTitles = %q, %v; want none", got, err)
+	}
+	var refused *store.RefusedError
+	if _, err := creditsAt(t, http.StatusTooManyRequests, "", nil).CreditedTitles(t.Context(), "271256"); !errors.As(err, &refused) {
+		t.Errorf("rate limited: err = %v, want a refusal", err)
 	}
 }
 

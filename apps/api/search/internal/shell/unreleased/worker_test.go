@@ -1,0 +1,161 @@
+package unreleased_test
+
+import (
+	"altune/api/search/internal/adapters/memory"
+	"altune/api/search/internal/core/artist"
+	"altune/api/search/internal/core/store"
+	"altune/api/search/internal/core/unreleased"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	shellunreleased "altune/api/search/internal/shell/unreleased"
+)
+
+type scriptedBuilder struct {
+	built  []artist.Channel
+	answer func(artist.Channel) (shellunreleased.Built, error)
+}
+
+func (s *scriptedBuilder) Build(_ context.Context, channel artist.Channel) (shellunreleased.Built, error) {
+	s.built = append(s.built, channel)
+	return s.answer(channel)
+}
+
+type workRig struct {
+	now     time.Time
+	builds  *memory.UnreleasedBuilds
+	builder *scriptedBuilder
+	worker  *shellunreleased.Worker
+}
+
+func newWorkRig(t *testing.T, answer func(artist.Channel) (shellunreleased.Built, error)) *workRig {
+	t.Helper()
+	rig := &workRig{now: buildStart, builds: memory.NewUnreleasedBuilds(), builder: &scriptedBuilder{answer: answer}}
+	worker, err := shellunreleased.NewWorker(shellunreleased.WorkerDeps{
+		Builds: rig.builds, Builder: rig.builder, Now: func() time.Time { return rig.now },
+		Jitter: func() float64 { return 0.5 }, Logger: quietLogger(),
+	})
+	if err != nil {
+		t.Fatalf("NewWorker: %v", err)
+	}
+	rig.worker = worker
+	return rig
+}
+
+func (rig *workRig) work(t *testing.T) {
+	t.Helper()
+	if err := rig.worker.Work(t.Context()); err != nil {
+		t.Fatalf("Work: %v", err)
+	}
+}
+
+func (rig *workRig) build(t *testing.T, channel artist.Channel) unreleased.Build {
+	t.Helper()
+	b, found, err := rig.builds.Build(t.Context(), channel)
+	if err != nil || !found {
+		t.Fatalf("Build(%v) = found %v, %v; want a stored build", channel.ID(), found, err)
+	}
+	return b
+}
+
+func liftAndBigBoots(artist.Channel) (shellunreleased.Built, error) {
+	return shellunreleased.Built{Name: "Radiohead", Complete: true, Songs: []unreleased.Song{{Title: "Lift"}, {Title: "Big Boots"}}}, nil
+}
+
+func TestWorker_BuildsTheNextDueArtistOnceAndSavesItsSongs(t *testing.T) {
+	rig := newWorkRig(t, liftAndBigBoots)
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+
+	rig.work(t)
+	rig.work(t)
+
+	if len(rig.builder.built) != 1 {
+		t.Errorf("builds = %d, want one: a fresh artist is not due", len(rig.builder.built))
+	}
+	b := rig.build(t, radiohead)
+	if b.State != unreleased.StateBuilt || b.Name != "Radiohead" || !b.Complete || !b.NextAt.Equal(rig.now.Add(unreleased.BuildLasts)) {
+		t.Errorf("build = %+v, want built, complete, due again in seven days", b)
+	}
+	songs, err := rig.builds.Songs(t.Context(), radiohead)
+	if err != nil || !slices.Equal(songTitles(songs), []string{"Lift", "Big Boots"}) {
+		t.Errorf("songs = %v, %v; want Lift and Big Boots", songTitles(songs), err)
+	}
+}
+
+func TestWorker_AFailedRebuildChargesATryAndKeepsTheStoredSongs(t *testing.T) {
+	fail := false
+	rig := newWorkRig(t, func(c artist.Channel) (shellunreleased.Built, error) {
+		if fail {
+			return shellunreleased.Built{}, errors.New("youtube music answered 500")
+		}
+		return liftAndBigBoots(c)
+	})
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+	rig.work(t)
+	fail, rig.now = true, rig.now.Add(unreleased.BuildLasts)
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+
+	rig.work(t)
+
+	if b := rig.build(t, radiohead); b.Tries != 1 || b.State != unreleased.StateBuilt || !b.NextAt.After(rig.now) {
+		t.Errorf("build = %+v, want one try charged and a later retry", b)
+	}
+	if songs, err := rig.builds.Songs(t.Context(), radiohead); err != nil || len(songs) != 2 {
+		t.Errorf("songs = %v, %v; want the last build's two songs kept", songTitles(songs), err)
+	}
+}
+
+func TestWorker_ARefusalPausesEveryBuildUntilItsRetryWithoutATry(t *testing.T) {
+	refused := true
+	rig := newWorkRig(t, func(c artist.Channel) (shellunreleased.Built, error) {
+		if refused {
+			return shellunreleased.Built{}, fmt.Errorf("ask genius: %w", &store.RefusedError{RetryAfter: 10 * time.Minute, Err: unreleased.ErrBudgetSpent})
+		}
+		return liftAndBigBoots(c)
+	})
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+
+	rig.work(t)
+	refused = false
+	rig.now = rig.now.Add(9 * time.Minute)
+	rig.work(t)
+
+	if len(rig.builder.built) != 1 {
+		t.Fatalf("builds = %d, want the worker paused after the refusal", len(rig.builder.built))
+	}
+	if b := rig.build(t, radiohead); b.Tries != 0 || b.State != unreleased.StateWanted {
+		t.Errorf("build = %+v, want still wanted with no try", b)
+	}
+	rig.now = rig.now.Add(2 * time.Minute)
+	rig.work(t)
+	if len(rig.builder.built) != 2 || rig.build(t, radiohead).State != unreleased.StateBuilt {
+		t.Errorf("after the pause: builds = %d, want it built", len(rig.builder.built))
+	}
+}
+
+func TestWorker_AnArtistTheStoreHasNotLinkedYetWaitsAnHourWithoutATry(t *testing.T) {
+	rig := newWorkRig(t, func(artist.Channel) (shellunreleased.Built, error) {
+		return shellunreleased.Built{}, fmt.Errorf("read the links: %w", unreleased.ErrNotReady)
+	})
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+
+	rig.work(t)
+
+	if b := rig.build(t, radiohead); b.Tries != 0 || !b.NextAt.Equal(rig.now.Add(unreleased.NotReadyWait)) || b.State != unreleased.StateWanted {
+		t.Errorf("build = %+v, want wanted again in an hour with no try", b)
+	}
+}
