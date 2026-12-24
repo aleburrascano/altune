@@ -2,13 +2,16 @@ package wiring
 
 import (
 	"altune/api/app/internal/jobs"
+	"altune/api/app/internal/shutdown"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
 	"altune/api/shared/telemetry"
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -37,7 +40,7 @@ func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
 
 func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New()}}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now})}}
 	if err := o.startSLOEvaluator(ctx); err != nil {
 		return nil, err
 	}
@@ -46,6 +49,41 @@ func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Po
 		names = append(names, h.Name)
 	}
 	return names, nil
+}
+
+type OutcomeShutdown struct {
+	observe *observeWiring
+	cancel  context.CancelFunc
+}
+
+func neverTicks(time.Duration) (<-chan time.Time, func()) {
+	return make(chan time.Time), func() {}
+}
+
+func StartRouteOutcomeFlush(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, latency *requestmetrics.Registry, tracker *background.Tracker) (*OutcomeShutdown, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	runner := &jobs.Runner{Now: clock.Now, NewTicker: neverTicks}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: latency, background: tracker}}
+	if err := o.startSLOEvaluator(ctx); err != nil {
+		cancel()
+		return nil, err
+	}
+	return &OutcomeShutdown{observe: o, cancel: cancel}, nil
+}
+
+func (s *OutcomeShutdown) FirstFlushDone() bool {
+	for _, h := range s.observe.jobs.Health() {
+		if h.Name == string(jobs.RouteOutcomeFlush) {
+			return !h.LastSuccess.IsZero()
+		}
+	}
+	return false
+}
+
+func (s *OutcomeShutdown) Shutdown(ctx context.Context) []shutdown.Outcome {
+	s.cancel()
+	plan := &shutdownPlan{infra: s.observe.infra, observeWiring: s.observe}
+	return plan.runShutdownSequence(ctx)
 }
 
 func LiveSourcesOf(metrics *telemetry.Registry, latency *requestmetrics.Registry) monitoring.LiveSources {

@@ -41,9 +41,9 @@ func signed(n uint64) int64 {
 }
 
 const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, count_5xx, sum_ms, latency_buckets, reject_reasons)
-	SELECT t.route, $1::timestamptz, t.c2, t.c4, t.c5, t.sum_ms, t.buckets::jsonb, t.reasons::jsonb
-	FROM unnest($2::text[], $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[], $7::text[], $8::text[])
-		AS t(route, c2, c4, c5, sum_ms, buckets, reasons)
+	SELECT t.route, t.hour, t.c2, t.c4, t.c5, t.sum_ms, t.buckets::jsonb, t.reasons::jsonb
+	FROM unnest($1::timestamptz[], $2::text[], $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[], $7::text[], $8::text[])
+		AS t(hour, route, c2, c4, c5, sum_ms, buckets, reasons)
 	ON CONFLICT (route, hour) DO UPDATE SET
 		count_2xx = route_outcomes.count_2xx + EXCLUDED.count_2xx,
 		count_4xx = route_outcomes.count_4xx + EXCLUDED.count_4xx,
@@ -66,9 +66,9 @@ const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx,
 				) u GROUP BY k
 			) s)`
 
-func (s *PostgresOutcomeStore) Add(ctx context.Context, hour time.Time, deltas []core.OutcomeDelta) error {
+func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
 	n := len(deltas)
-	routes := make([]string, 0, n)
+	hours, routes := make([]time.Time, 0, n), make([]string, 0, n)
 	c2, c4, c5, sums := make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n)
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
 	for _, d := range deltas {
@@ -80,11 +80,11 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, hour time.Time, deltas [
 		if err != nil {
 			return fmt.Errorf("encode reject reasons of %s: %w", d.Route, err)
 		}
-		routes = append(routes, d.Route)
+		hours, routes = append(hours, core.HourOf(d.Hour)), append(routes, d.Route)
 		c2, c4, c5, sums = append(c2, signed(d.Count2xx)), append(c4, signed(d.Count4xx)), append(c5, signed(d.Count5xx)), append(sums, signed(d.SumMs))
 		buckets, reasons = append(buckets, string(b)), append(reasons, string(r))
 	}
-	if _, err := s.pool.Exec(ctx, addRouteOutcomesSQL, core.HourOf(hour), routes, c2, c4, c5, sums, buckets, reasons); err != nil {
+	if _, err := s.pool.Exec(ctx, addRouteOutcomesSQL, hours, routes, c2, c4, c5, sums, buckets, reasons); err != nil {
 		return fmt.Errorf("add route_outcomes: %w", err)
 	}
 	return nil

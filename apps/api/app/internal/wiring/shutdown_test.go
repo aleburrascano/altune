@@ -3,12 +3,22 @@ package wiring_test
 import (
 	"altune/api/app/internal/shutdown"
 	"altune/api/app/internal/wiring"
+	"altune/api/platform/requestmetrics"
+	"altune/api/shared/clock"
+	"altune/api/shared/dbtest"
+	"altune/api/shared/httpserver"
+	"altune/api/shared/timingtest"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const allShutdownSteps = 5
+const allShutdownSteps = 6
 
 func byComponent(outcomes []shutdown.Outcome) map[string]shutdown.Outcome {
 	got := make(map[string]shutdown.Outcome, len(outcomes))
@@ -60,6 +70,46 @@ func TestAssemblyShutdown_ADetachedTaskHeldOpenTimesOutOnlyTheDetachedStep(t *te
 	}
 	if b := got[shutdown.Background].Budget; b != 5*time.Second {
 		t.Errorf("%q ran with budget %v, want BACKGROUND_DRAIN_BUDGET_SECONDS (5s)", shutdown.Background, b)
+	}
+}
+
+const shutdownProbeRoute = "/v1/shutdown-flush-probe"
+
+func storedRequests(t *testing.T, pool *pgxpool.Pool, row string) int64 {
+	t.Helper()
+	var n int64
+	if err := pool.QueryRow(t.Context(), `SELECT COALESCE(sum(count_2xx + count_4xx + count_5xx), 0)::bigint FROM route_outcomes WHERE route = $1`, row).Scan(&n); err != nil {
+		t.Fatalf("read route_outcomes of %s: %v", row, err)
+	}
+	return n
+}
+
+func TestAssemblyShutdown_WritesTheRouteOutcomesRecordedSinceTheLastFlush(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	row := "GET " + shutdownProbeRoute
+	clearRow := func(ctx context.Context) {
+		if _, err := pool.Exec(ctx, `DELETE FROM route_outcomes WHERE route = $1`, row); err != nil {
+			t.Errorf("clear route_outcomes of %s: %v", row, err)
+		}
+	}
+	clearRow(t.Context())
+	t.Cleanup(func() { clearRow(timingtest.CleanupContext(t)) })
+	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
+	flush, err := wiring.StartRouteOutcomeFlush(t.Context(), jwksConfig(t), pool, latency, testTracker(t))
+	if err != nil {
+		t.Fatalf("StartRouteOutcomeFlush: %v", err)
+	}
+	timingtest.Until(t, 10*time.Second, "the first route outcome flush", flush.FirstFlushDone)
+	router := chi.NewRouter()
+	router.Use(httpserver.ObserveRequests(clock.Now, requestmetrics.Observer(latency.Record)))
+	router.Get(shutdownProbeRoute, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, shutdownProbeRoute, nil))
+
+	flush.Shutdown(t.Context())
+
+	if got := storedRequests(t, pool, row); got != 1 {
+		t.Errorf("requests of %s stored after shutdown = %d, want 1: the last minute is flushed on the way out", row, got)
 	}
 }
 

@@ -5,9 +5,12 @@ import (
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/timingtest"
 	"maps"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"pgregory.net/rapid"
 )
@@ -24,7 +27,7 @@ func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route string) core.Outcom
 }
 
 func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
 	reg.Record(core.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
 
@@ -39,8 +42,39 @@ func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) 
 	}
 }
 
+func recordedIn(reg *shell.Registry, milliseconds ...int64) {
+	for _, ms := range milliseconds {
+		reg.Record(core.Request{Method: "GET", Route: "/r", Duration: time.Duration(ms) * time.Millisecond, Status: 200})
+	}
+}
+
+func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T) {
+	reg := shell.New(fixedNow)
+	recordedIn(reg, 0, 1, 2, 5, 6, 5000, 5001)
+
+	got := deltaOf(t, reg.Drain(), "GET /r")
+
+	if want := map[string]uint64{"1": 2, "5": 2, "10": 1, "5000": 1, "+Inf": 1}; got.SumMs != 10015 || !maps.Equal(got.Buckets, want) {
+		t.Errorf("sum_ms and buckets of 0, 1, 2, 5, 6, 5000 and 5001 ms = %d and %v, want 10015 and %v: a request on a bound counts in that bound", got.SumMs, got.Buckets, want)
+	}
+}
+
+func TestLedger_RestoreKeepsTheLatencySumAndTheBuckets(t *testing.T) {
+	reg := shell.New(fixedNow)
+	recordedIn(reg, 3, 700)
+	failed := reg.Drain()
+	recordedIn(reg, 4)
+
+	reg.Restore(failed)
+
+	got := deltaOf(t, reg.Drain(), "GET /r")
+	if want := map[string]uint64{"5": 2, "1000": 1}; got.SumMs != 707 || !maps.Equal(got.Buckets, want) {
+		t.Errorf("sum_ms and buckets after a restore = %d and %v, want 707 and %v: the restored ones and the new one", got.SumMs, got.Buckets, want)
+	}
+}
+
 func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 503})
@@ -59,14 +93,117 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	}
 }
 
+func totalOf(deltas []core.OutcomeDelta) uint64 {
+	var total uint64
+	for _, d := range deltas {
+		total += d.Count2xx + d.Count4xx + d.Count5xx
+	}
+	return total
+}
+
+func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
+	reg := shell.New(fixedNow)
+	for i := range 256 {
+		reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+	}
+	failed := reg.Drain()
+	reg.Record(core.Request{Method: "GET", Route: "/new", Status: 200})
+
+	reg.Restore(failed)
+
+	got := reg.Drain()
+	overflow := uint64(0)
+	for _, d := range got {
+		if d.Route == "overflow" {
+			overflow = d.Count2xx
+		}
+	}
+	if len(got) != 257 || overflow != 1 || totalOf(got) != 257 {
+		t.Errorf("after a restore beside a new route: %d rows, %d in overflow, %d requests, want 257 rows: 256 own and overflow holding 1, with all 257 requests kept", len(got), overflow, totalOf(got))
+	}
+}
+
+func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
+	reg := shell.New(fixedNow)
+	for i := range 20 {
+		reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "old" + strconv.Itoa(i)})
+	}
+	failed := reg.Drain()
+	for i := range 20 {
+		reg.Record(core.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "new" + strconv.Itoa(i)})
+	}
+
+	reg.Restore(failed)
+
+	got := deltaOf(t, reg.Drain(), "GET /r").Reasons
+	var all uint64
+	for _, n := range got {
+		all += n
+	}
+	if len(got) != 33 || got["other"] != 8 || all != 40 {
+		t.Errorf("after a restore beside new reasons: %d reasons, %d under other, %d in all, want 32 named and 8 under other, all 40 kept", len(got), got["other"], all)
+	}
+}
+
+func TestLedger_ADrainHandsOverAtMost10000RowsOldestHoursFirstAndKeepsTheRest(t *testing.T) {
+	var now time.Time
+	reg := shell.New(func() time.Time { return now })
+	const hours, routes = 50, 256
+	for h := range hours {
+		now = flushAt.Add(time.Duration(h) * time.Hour)
+		for i := range routes {
+			reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+		}
+	}
+
+	first := reg.Drain()
+	rest := reg.Drain()
+
+	lastOfFirst, firstOfRest := first[len(first)-1].Hour, time.Time{}
+	if len(rest) > 0 {
+		firstOfRest = rest[0].Hour
+	}
+	if len(first) > 10000 || !lastOfFirst.Before(firstOfRest) || totalOf(first)+totalOf(rest) != hours*routes {
+		t.Errorf("two drains of %d rows = %d and %d rows, %d requests, the first ending at %s and the second starting at %s, want at most 10000 rows in the first, its hours before the rest, and all %d requests",
+			hours*routes, len(first), len(rest), totalOf(first)+totalOf(rest), lastOfFirst, firstOfRest, hours*routes)
+	}
+}
+
+func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
+	cases := map[string]struct {
+		authenticatedFrom int
+	}{
+		"every request carries a token":           {authenticatedFrom: 0},
+		"the first token comes after 256 routes":  {authenticatedFrom: 256},
+		"the first token comes on the last route": {authenticatedFrom: 299},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			reg := shell.New(fixedNow)
+			for i := range 300 {
+				reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, Authenticated: i >= c.authenticatedFrom})
+			}
+
+			deltas := reg.Drain()
+
+			own, overflow := routeRowsAndOverflow(t, deltas)
+			authenticated := deltaOf(t, deltas, "any authenticated").Count2xx
+			if own != 256 || overflow != 44 || authenticated != uint64(300-c.authenticatedFrom) {
+				t.Errorf("300 routes, tokens from route %d = %d own rows, %d in overflow, %d in any authenticated, want 256, 44 and %d",
+					c.authenticatedFrom, own, overflow, authenticated, 300-c.authenticatedFrom)
+			}
+		})
+	}
+}
+
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	for i := range 300 {
 		reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
 	}
 	reg.Record(core.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
 
-	got := deltaOf(t, reg.Drain(), shell.AuthenticatedRoute)
+	got := deltaOf(t, reg.Drain(), "any authenticated")
 
 	if got.Reasons["expired"] != 1 {
 		t.Errorf("authenticated reasons = %v, want expired counted once, never folded into other", got.Reasons)
@@ -90,13 +227,94 @@ func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New()
+			reg := shell.New(fixedNow)
 			reg.Record(core.Request{Method: "GET", Route: "/r", Status: c.status, RejectReason: c.reason})
 
 			got := deltaOf(t, reg.Drain(), "GET /r").Reasons
 
 			if !maps.Equal(got, c.want) {
 				t.Errorf("reasons of status %d with reason %q = %v, want %v", c.status, c.reason, got, c.want)
+			}
+		})
+	}
+}
+
+func rowNames(deltas []core.OutcomeDelta) []string {
+	names := make([]string, 0, len(deltas))
+	for _, d := range deltas {
+		names = append(names, d.Route)
+	}
+	return names
+}
+
+func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T) {
+	cases := map[string]struct {
+		method string
+		want   string
+	}{
+		"GET is its own":                   {method: "GET", want: "GET /r"},
+		"HEAD is its own":                  {method: "HEAD", want: "HEAD /r"},
+		"POST is its own":                  {method: "POST", want: "POST /r"},
+		"PUT is its own":                   {method: "PUT", want: "PUT /r"},
+		"PATCH is its own":                 {method: "PATCH", want: "PATCH /r"},
+		"DELETE is its own":                {method: "DELETE", want: "DELETE /r"},
+		"OPTIONS is its own":               {method: "OPTIONS", want: "OPTIONS /r"},
+		"CONNECT is its own":               {method: "CONNECT", want: "CONNECT /r"},
+		"TRACE is its own":                 {method: "TRACE", want: "TRACE /r"},
+		"a made-up method is _OTHER":       {method: "PROPFIND", want: "_OTHER /r"},
+		"a method in lower case is _OTHER": {method: "get", want: "_OTHER /r"},
+		"no method is _OTHER":              {method: "", want: "_OTHER /r"},
+		"a 300-character method is _OTHER": {method: strings.Repeat("X", 300), want: "_OTHER /r"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			reg := shell.New(fixedNow)
+			reg.Record(core.Request{Method: c.method, Route: "/r", Status: 200})
+
+			got := rowNames(reg.Drain())
+
+			if !slices.Equal(got, []string{c.want}) {
+				t.Errorf("rows of method %.20q = %q, want [%q]", c.method, got, c.want)
+			}
+		})
+	}
+}
+
+func TestLedger_MadeUpMethodsDoNotPushARealRouteIntoOverflow(t *testing.T) {
+	reg := shell.New(fixedNow)
+	for i := range 300 {
+		reg.Record(core.Request{Method: "M" + strconv.Itoa(i), Route: "/r", Status: 200})
+	}
+	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
+
+	got := rowNames(reg.Drain())
+
+	if want := []string{"POST /auth/v1/token", "_OTHER /r"}; !slices.Equal(got, want) {
+		t.Errorf("rows after 300 made-up methods = %d rows, first %q, want %q", len(got), got[:min(len(got), 2)], want)
+	}
+}
+
+func TestLedger_ARowNameTooLongForTheRouteColumnFoldsIntoOverflow(t *testing.T) {
+	cases := map[string]struct {
+		letter      string
+		routeLength int
+		want        string
+	}{
+		"a name of 200 characters keeps its row":                  {letter: "a", routeLength: 196, want: "GET /" + strings.Repeat("a", 195)},
+		"a name of 201 characters is overflow":                    {letter: "a", routeLength: 197, want: "overflow"},
+		"a name of 200 two-byte characters keeps its row":         {letter: "é", routeLength: 196, want: "GET /" + strings.Repeat("é", 195)},
+		"a name of 201 two-byte characters is overflow":           {letter: "é", routeLength: 197, want: "overflow"},
+		"a name of 200 characters in four bytes each keeps a row": {letter: "𝄞", routeLength: 196, want: "GET /" + strings.Repeat("𝄞", 195)},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			reg := shell.New(fixedNow)
+			reg.Record(core.Request{Method: "GET", Route: "/" + strings.Repeat(c.letter, c.routeLength-1), Status: 200})
+
+			got := rowNames(reg.Drain())
+
+			if !slices.Equal(got, []string{c.want}) || utf8.RuneCountInString(got[0]) > 200 {
+				t.Errorf("rows of a %d-character route = %d rows, the first %d characters long, want only %.30q", c.routeLength, len(got), utf8.RuneCountInString(got[0]), c.want)
 			}
 		})
 	}
@@ -131,7 +349,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New()
+			reg := shell.New(fixedNow)
 			for i := range c.routes {
 				reg.Record(core.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 			}
@@ -148,7 +366,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 
 func reasonsAfter(t *testing.T, requests []core.Request) map[string]uint64 {
 	t.Helper()
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	for _, req := range requests {
 		reg.Record(req)
 	}
@@ -169,6 +387,43 @@ func distinctReasons(n int) []core.Request {
 		requests[i] = core.Request{Method: "GET", Route: "/one", Status: 401, RejectReason: "reason" + strconv.Itoa(i)}
 	}
 	return requests
+}
+
+func TestLedger_The16CapCountsStatusReasonsOnlyAndThe32CapCountsEveryReason(t *testing.T) {
+	cases := map[string]struct {
+		requests  []core.Request
+		wantNamed int
+		wantOther uint64
+	}{
+		"16 named reasons then a status keep all 17 named": {
+			requests: slices.Concat(distinctReasons(16), distinctStatuses(1)), wantNamed: 17, wantOther: 0,
+		},
+		"16 statuses and 16 named reasons keep all 32 named": {
+			requests: slices.Concat(distinctStatuses(16), distinctReasons(16)), wantNamed: 32, wantOther: 0,
+		},
+		"17 statuses then 16 named reasons keep 32 named and fold one status": {
+			requests: slices.Concat(distinctStatuses(17), distinctReasons(16)), wantNamed: 32, wantOther: 1,
+		},
+		"the 33rd reason of any kind goes to other": {
+			requests: slices.Concat(distinctStatuses(16), distinctReasons(17)), wantNamed: 32, wantOther: 1,
+		},
+		"a status past 32 reasons in all goes to other": {
+			requests: slices.Concat(distinctReasons(20), distinctStatuses(13)), wantNamed: 32, wantOther: 1,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := reasonsAfter(t, c.requests)
+
+			named := len(got)
+			if _, ok := got["other"]; ok {
+				named--
+			}
+			if named != c.wantNamed || got["other"] != c.wantOther {
+				t.Errorf("reasons hold %d named and %d under other, want %d named and %d under other: %v", named, got["other"], c.wantNamed, c.wantOther, got)
+			}
+		})
+	}
 }
 
 func TestLedger_ARouteNamesAt16StatusReasonsAndFoldsTheRestIntoOther(t *testing.T) {
@@ -270,7 +525,7 @@ func tallyRows(r *rapid.T, deltas []core.OutcomeDelta) (routes, authenticated ta
 		if len(d.Reasons) > 33 {
 			r.Fatalf("row %s holds %d reasons, want at most 32 named and other", d.Route, len(d.Reasons))
 		}
-		if d.Route == shell.AuthenticatedRoute {
+		if d.Route == "any authenticated" {
 			authenticated.addRow(d)
 			continue
 		}
@@ -281,7 +536,7 @@ func tallyRows(r *rapid.T, deltas []core.OutcomeDelta) (routes, authenticated ta
 
 func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		reg := shell.New()
+		reg := shell.New(fixedNow)
 		var wantRoutes, wantAuthenticated tally
 		for range rapid.IntRange(0, 700).Draw(r, "requests") {
 			req := drawRequest(r)
@@ -301,7 +556,7 @@ func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 }
 
 func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(fixedNow)
 	const goroutines, perG = 32, 200
 	wg := timingtest.NewGroup(t)
 	for range goroutines {
@@ -315,7 +570,7 @@ func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 
 	deltas := reg.Drain()
 
-	for _, route := range []string{"GET /shared", shell.AuthenticatedRoute} {
+	for _, route := range []string{"GET /shared", "any authenticated"} {
 		if got := deltaOf(t, deltas, route); got.Count5xx != goroutines*perG || got.Reasons["status_500"] != goroutines*perG {
 			t.Errorf("%s = %d 5xx and %d status_500, want %d of each", route, got.Count5xx, got.Reasons["status_500"], goroutines*perG)
 		}

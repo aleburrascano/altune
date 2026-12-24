@@ -4,15 +4,17 @@ import (
 	"altune/api/platform/requestmetrics/internal/adapters/observer"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
+	"errors"
 	"log/slog"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -60,12 +62,12 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 
 	var found []logging.CapturedRecord
 	for _, r := range ring.Snapshot() {
-		if r.Message == "reqmetrics.record_panic" {
+		if r.Message == "requestmetrics.record_panic" {
 			found = append(found, r)
 		}
 	}
 	if len(found) != 1 {
-		t.Fatalf("captured %d reqmetrics.record_panic records, want exactly 1: a metrics panic must not be silent", len(found))
+		t.Fatalf("captured %d requestmetrics.record_panic records, want exactly 1: a metrics panic must not be silent", len(found))
 	}
 	if found[0].Level != slog.LevelError.String() || found[0].Attrs["corr_id"] != "corr-reqm-3" {
 		t.Errorf("record = level %s corr_id %q, want ERROR with the request's corr_id", found[0].Level, found[0].Attrs["corr_id"])
@@ -75,27 +77,33 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 	}
 }
 
-const allocTrials = 40
+func TestNew_RefusesAnObserverWithNothingToRecordInto(t *testing.T) {
+	err := background.Try("new observer", func() { observer.New(nil) })
 
-func steadyStateAllocs(f func()) float64 {
-	fewest := math.MaxFloat64
-	for range allocTrials {
-		fewest = min(fewest, testing.AllocsPerRun(1, f))
+	var panicked *background.PanicError
+	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: an observer needs a record func" {
+		t.Errorf("New(nil) gave %v, want a panic that names the missing record func", err)
 	}
-	return fewest
 }
+
+const allocRuns = 200
 
 func capturingObserver(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 	return r, func(httpserver.Outcome) { _ = r }
 }
 
-func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
-	recording := routerWith(httpserver.ObserveRequests(clock.Now, observer.New(shell.New().Record)), http.StatusOK)
-	measuringOnly := routerWith(httpserver.ObserveRequests(clock.Now, capturingObserver), http.StatusOK)
-	serveTrack(t, recording)
+func observeOnce(observe httpserver.Observer, req *http.Request) {
+	_, done := observe(req)
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: time.Millisecond})
+}
 
-	withRegistry := steadyStateAllocs(func() { serveTrack(t, recording) })
-	withoutRegistry := steadyStateAllocs(func() { serveTrack(t, measuringOnly) })
+func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
+	recording := observer.New(shell.New(clock.Now).Record)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", http.NoBody)
+	observeOnce(recording, req)
+
+	withRegistry := testing.AllocsPerRun(allocRuns, func() { observeOnce(recording, req) })
+	withoutRegistry := testing.AllocsPerRun(allocRuns, func() { observeOnce(capturingObserver, req) })
 
 	if withRegistry != withoutRegistry {
 		t.Fatalf("a request recorded into a registry = %v allocs, one that is only measured = %v, want the same", withRegistry, withoutRegistry)
@@ -103,7 +111,7 @@ func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t
 }
 
 func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(clock.Now)
 	routes := chi.NewRouter()
 	routes.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	surface := chi.NewRouter()
@@ -157,7 +165,7 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New()
+			reg := shell.New(clock.Now)
 
 			meAnswering(reg, c.status, c.user, c.reason).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
 
@@ -165,16 +173,16 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 			if me := rows["GET /v1/me"]; me.Count2xx+me.Count4xx != 1 {
 				t.Fatalf("GET /v1/me = %+v, want the one request recorded", me)
 			}
-			auth, counted := rows[shell.AuthenticatedRoute]
+			auth, counted := rows["any authenticated"]
 			if counted != c.wantCounted || (counted && auth.Count2xx+auth.Count4xx != 1) {
-				t.Errorf("%s row = %+v (present %v), want present %v with the one request", shell.AuthenticatedRoute, auth, counted, c.wantCounted)
+				t.Errorf("any authenticated row = %+v (present %v), want present %v with the one request", auth, counted, c.wantCounted)
 			}
 		})
 	}
 }
 
 func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
-	reg := shell.New()
+	reg := shell.New(clock.Now)
 	r := chi.NewRouter()
 	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
 	r.Route("/auth/v1", func(r chi.Router) {
@@ -203,7 +211,7 @@ func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthent
 	if d := got["GET /v1/me"]; d.Count4xx != 1 || d.Reasons["expired"] != 1 {
 		t.Errorf("GET /v1/me = %+v, want one 4xx counted as expired", d)
 	}
-	if d := got[shell.AuthenticatedRoute]; d.Count2xx != 1 || d.Count4xx != 1 || d.Reasons["expired"] != 1 {
-		t.Errorf("%s = %+v, want the signed-in 2xx and the expired 4xx, and not the token route", shell.AuthenticatedRoute, d)
+	if d := got["any authenticated"]; d.Count2xx != 1 || d.Count4xx != 1 || d.Reasons["expired"] != 1 {
+		t.Errorf("any authenticated = %+v, want the signed-in 2xx and the expired 4xx, and not the token route", d)
 	}
 }

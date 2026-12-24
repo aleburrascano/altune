@@ -2,10 +2,12 @@ package core
 
 import (
 	"strconv"
+	"strings"
 	"time"
 )
 
 type OutcomeDelta struct {
+	Hour     time.Time
 	Route    string
 	Count2xx uint64
 	Count4xx uint64
@@ -45,8 +47,19 @@ func (c OutcomeCounts) Good() uint64 {
 	return c.Total - min(c.Bad, c.Total)
 }
 
+const statusReasonPrefix = "status_"
+
 func StatusReason(status int) string {
-	return "status_" + strconv.Itoa(status)
+	return statusReasonPrefix + strconv.Itoa(status)
+}
+
+func ParseStatusReason(name string) (int, bool) {
+	digits, ok := strings.CutPrefix(name, statusReasonPrefix)
+	if !ok {
+		return 0, false
+	}
+	status, err := strconv.Atoi(digits)
+	return status, err == nil
 }
 
 func (q OutcomeQuery) BadReason() string {

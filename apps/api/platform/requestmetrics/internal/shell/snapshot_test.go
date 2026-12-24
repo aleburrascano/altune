@@ -21,12 +21,12 @@ func bucketOf(ms int64) int {
 
 func TestSnapshot_EveryRequestLandsInOneBucketAndTheSumAddsItsMilliseconds(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		reg := shell.New()
+		reg := shell.New(fixedNow)
 		wantBuckets := make([]uint64, len(bucketBoundsMs)+1)
 		var wantSum uint64
 		durations := rapid.SliceOfN(rapid.Int64Range(-50, 20000), 1, 200).Draw(r, "milliseconds")
 		for _, ms := range durations {
-			reg.Observe("/r", time.Duration(ms)*time.Millisecond, 200)
+			record(reg, "/r", time.Duration(ms)*time.Millisecond, 200)
 			counted := max(ms, 0)
 			wantSum += uint64(counted)
 			wantBuckets[bucketOf(counted)]++

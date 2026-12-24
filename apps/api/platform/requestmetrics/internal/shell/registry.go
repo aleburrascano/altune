@@ -2,25 +2,16 @@ package shell
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"sync"
 	"sync/atomic"
-	"time"
 )
-
-var bucketUpperBoundsMs = []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
 
 const (
 	unmatchedRoute = "unmatched"
 	overflowRoute  = "overflow"
 	maxRoutes      = 256
-)
-
-const (
-	class2xx = iota
-	class4xx
-	class5xx
-	numStatusClasses
 )
 
 type routeHist struct {
@@ -32,48 +23,46 @@ func newRouteHist() *routeHist {
 	return &routeHist{latency: telemetry.NewHistogram(bucketUpperBoundsMs)}
 }
 
-func (h *routeHist) observe(ms int64, status int) {
+func (h *routeHist) observe(ms int64, class int) {
 	h.latency.Observe(ms)
-	if i := statusClassIndex(status); i >= 0 {
-		atomic.AddUint64(&h.statusClass[i], 1)
+	if class >= 0 {
+		atomic.AddUint64(&h.statusClass[class], 1)
 	}
 }
 
-const (
-	statusClassDivisor = 100
-	statusClassOK      = 2
-	statusClassClient  = 4
-	statusClassServer  = 5
-)
-
-func statusClassIndex(status int) int {
-	switch status / statusClassDivisor {
-	case statusClassOK:
-		return class2xx
-	case statusClassClient:
-		return class4xx
-	case statusClassServer:
-		return class5xx
-	default:
-		return -1
+func readRoute(h *routeHist) RouteLatency {
+	latency := h.latency.Snapshot()
+	buckets := make([]BucketCount, len(latency.Buckets))
+	for i, count := range latency.Buckets {
+		buckets[i] = BucketCount{LeMs: bucketLabel(i), Count: count}
+	}
+	return RouteLatency{
+		Count:   latency.Count,
+		SumMs:   latency.Sum,
+		Buckets: buckets,
+		Status: StatusClasses{
+			Count2xx: atomic.LoadUint64(&h.statusClass[class2xx]),
+			Count4xx: atomic.LoadUint64(&h.statusClass[class4xx]),
+			Count5xx: atomic.LoadUint64(&h.statusClass[class5xx]),
+		},
 	}
 }
 
 type Registry struct {
-	routes sync.Map
-	n      atomic.Int32
-	ledger *ledger
+	routes         sync.Map
+	admittedRoutes atomic.Int32
+	ledger         *ledger
+	now            clock.Func
 }
 
-func New() *Registry {
-	reg := &Registry{ledger: newLedger()}
+func New(now clock.Func) *Registry {
+	if now == nil {
+		panic("requestmetrics: a registry needs a clock")
+	}
+	reg := &Registry{ledger: newLedger(), now: now}
 	reg.routes.Store(unmatchedRoute, newRouteHist())
 	reg.routes.Store(overflowRoute, newRouteHist())
 	return reg
-}
-
-func (reg *Registry) Observe(route string, d time.Duration, status int) {
-	reg.Record(core.Request{Route: route, Duration: d, Status: status})
 }
 
 func (reg *Registry) Record(req core.Request) {
@@ -84,8 +73,9 @@ func (reg *Registry) Record(req core.Request) {
 	if ms < 0 {
 		ms = 0
 	}
-	reg.hist(req.Route).observe(ms, req.Status)
-	reg.ledger.add(req, ms)
+	class := statusClassIndex(req.Status)
+	reg.hist(req.Route).observe(ms, class)
+	reg.ledger.add(req, core.HourOf(reg.now()), ms, class)
 }
 
 func (reg *Registry) Drain() []core.OutcomeDelta {
@@ -100,14 +90,26 @@ func (reg *Registry) hist(route string) *routeHist {
 	if v, ok := reg.routes.Load(route); ok {
 		return v.(*routeHist)
 	}
-	if reg.n.Load() >= maxRoutes {
+	if !reg.reserveRoute() {
 		return reg.mustLoad(overflowRoute)
 	}
 	h, loaded := reg.routes.LoadOrStore(route, newRouteHist())
-	if !loaded {
-		reg.n.Add(1)
+	if loaded {
+		reg.admittedRoutes.Add(-1)
 	}
 	return h.(*routeHist)
+}
+
+func (reg *Registry) reserveRoute() bool {
+	for {
+		admitted := reg.admittedRoutes.Load()
+		if admitted >= maxRoutes {
+			return false
+		}
+		if reg.admittedRoutes.CompareAndSwap(admitted, admitted+1) {
+			return true
+		}
+	}
 }
 
 func (reg *Registry) mustLoad(route string) *routeHist {
