@@ -1,3 +1,4 @@
+import { attemptOf } from '@features/download/core/attempt';
 import { errorReasonOf } from '@features/download/core/errorReason';
 import type { ListedTrack } from '@features/download/core/lifecycle';
 import { phaseOfStage } from '@features/download/core/phase';
@@ -52,10 +53,12 @@ function parseReport(body: unknown, whenUnknown: (status: unknown) => void): Tra
     case 'pending':
       return { status };
     case 'ready':
-      return { status, facts: parseFacts(fields.server_facts) };
+      if (fields.is_running === true) return { status: 'replacing' };
+      return { status, attempt: attemptOf(fields.attempt), facts: parseFacts(fields.server_facts) };
     case 'failed':
       return {
         status,
+        attempt: attemptOf(fields.attempt),
         reason: errorReasonOf(textOrNull(fields.failure_reason, 'status.failure_reason')),
         facts: parseFacts(fields.server_facts),
       };

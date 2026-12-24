@@ -24,15 +24,16 @@ const NOBODY: readonly string[] = [];
 const NO_NAMES = { title: null, artist: null };
 
 const ROW_EVENTS = {
-  started: (trackId) => ({ type: 'started', trackId, names: NO_NAMES }),
+  started: (trackId) => ({ type: 'started', trackId, names: NO_NAMES, attempt: null }),
   progressed: (trackId) => ({
     type: 'progressed',
     trackId,
     phase: 'downloading',
     names: NO_NAMES,
+    attempt: null,
   }),
-  completed: (trackId) => ({ type: 'completed', trackId }),
-  failed: (trackId) => ({ type: 'failed', trackId, reason: 'unknown' }),
+  completed: (trackId) => ({ type: 'completed', trackId, attempt: null }),
+  failed: (trackId) => ({ type: 'failed', trackId, reason: 'unknown', attempt: null }),
   deleted: (trackId) => ({ type: 'deleted', trackId }),
   retrySent: (trackId) => ({ type: 'retrySent', trackId }),
   retried: (trackId) => ({ type: 'retried', trackId }),
@@ -128,7 +129,7 @@ class World {
     return trackId;
   }
 
-  settle(type: 'answered' | 'errored'): void {
+  settle(type: 'answered' | 'unsettled'): void {
     const question = this.sent.shift();
     if (question === undefined) return;
     if (type === 'answered' && !question.isFromBeforeGap) {
@@ -160,7 +161,7 @@ const anyStep = fc.oneof(
   fc.constant((world: World) => {
     world.ask();
   }),
-  fc.constantFrom('answered', 'errored').map((type) => (world: World) => {
+  fc.constantFrom('answered', 'unsettled').map((type) => (world: World) => {
     world.settle(type);
   }),
 );
@@ -190,7 +191,7 @@ describe('a track whose events were lost, over any order of events', () => {
         fc.property(fc.array(anyStep, { maxLength: LONGEST, size: 'max' }), (steps) => {
           const world = worldAfter(steps);
           world.stream('streamLive');
-          while (world.sent.length > 0) world.settle('errored');
+          while (world.sent.length > 0) world.settle('unsettled');
           TRACKS.forEach((trackId) => {
             world.row({ type: 'retried', trackId });
           });
@@ -268,7 +269,7 @@ describe('a running track whose question failed after the round', () => {
     world.stream('eventsLost');
     expect(world.ask()).toBe('t0');
     world.stream('roundDue');
-    world.settle('errored');
+    world.settle('unsettled');
     expect(world.ask()).toBeNull();
 
     world.stream('eventsLost');

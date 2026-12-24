@@ -95,7 +95,7 @@ describe('asking the server what became of a song', () => {
     it.each([
       [
         'fails with the reason the server gives',
-        { status: 'failed', reason: 'storage_failed', facts: null } as const,
+        { status: 'failed', reason: 'storage_failed', attempt: null, facts: null } as const,
         { 'track-1': 'failed' },
         { 'track-1': 'storage_failed' },
       ],
@@ -109,6 +109,19 @@ describe('asking the server what became of a song', () => {
 
       expect(phases(service)).toEqual(rows);
       expect(reasons(service)).toEqual(rowReasons);
+    });
+
+    it('is asked about again while the server says that its replace still runs, until it ended', async () => {
+      const harness = connected();
+      const { service, script, receive } = harness;
+      await receive(acquisitionStartedFrameFactory.build());
+      script.reports.push({ status: 'replacing' }, READY_REPORT);
+
+      await receive(resyncFrameFactory.build());
+      expect(phases(service)).toEqual({ 'track-1': 'finding' });
+      await expectNextQuestionAfter10s(harness);
+
+      expect(phases(service)).toEqual({ 'track-1': 'finishing' });
     });
 
     it('is settled by the answer that comes after a failed question', async () => {
@@ -198,6 +211,12 @@ describe('asking the server what became of a song', () => {
         async ({ wire }) => {
           wire.streams.at(-1)?.push(CUT_COMPLETION);
           await flushPromises();
+        },
+      ],
+      [
+        'it names no song',
+        async ({ receive }) => {
+          await receive({ event: 'track_acquisition_completed', data: {} });
         },
       ],
       [
@@ -533,7 +552,12 @@ describe('asking the server what became of a song', () => {
     async function brokenByTheScreen(): Promise<Connected> {
       const harness = connected([{ kind: 'started' }]);
       await harness.receive(acquisitionStartedFrameFactory.build());
-      harness.script.reports.push({ status: 'failed', reason: 'storage_failed', facts: null });
+      harness.script.reports.push({
+        status: 'failed',
+        reason: 'storage_failed',
+        attempt: null,
+        facts: null,
+      });
       const leave = harness.service.subscribe(() => {
         leave();
         throw new Error('the screen broke');

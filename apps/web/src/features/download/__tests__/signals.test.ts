@@ -1,4 +1,9 @@
-import { caseEventOf, frameOf, namedCases } from '@features/download/__tests__/sharedCases';
+import {
+  caseEventOf,
+  exactly,
+  frameOf,
+  namedCases,
+} from '@features/download/__tests__/sharedCases';
 import type { ServerFrame } from '@features/download/core/frames';
 import { changesLibrary, signalOf as readSignal } from '@features/download/core/signals';
 import { fieldsOf } from '@shared/apiClient';
@@ -27,6 +32,42 @@ describe('what a frame means: the cases shared with the Swift app', () => {
   );
 });
 
+describe('news that is lost: the cases for a frame without its song', () => {
+  const shapes = [['name', 'frame', 'expect']];
+
+  it.each(namedCases('signals.json', { key: 'lostCases', shapes }))('%s', (_name, test) => {
+    const { isLost } = exactly(test.expect, 'expect', ['isLost']);
+
+    expect(readSignal(frameOf(test.frame, 'frame')).kind === 'eventsLost').toBe(isLost);
+  });
+});
+
+describe('the attempt a frame names: the shared cases', () => {
+  const shapes = [['name', 'attempt', 'expect']];
+
+  it.each(namedCases('signals.json', { key: 'attemptCases', shapes }))(
+    'reads %s',
+    (_name, test) => {
+      const frame = serverFrameOf(acquisitionFailedFrameFactory.build());
+
+      const signal = readSignal({ ...frame, data: { ...frame.data, attempt: test.attempt } });
+
+      expect(signal).toMatchObject({ kind: 'lifecycle', event: { attempt: test.expect } });
+    },
+  );
+
+  it.each([
+    'track_acquisition_started',
+    'track_acquisition_completed',
+    'track_acquisition_failed',
+    'track_replace_failed',
+  ])('is read from %s', (event) => {
+    const signal = readSignal({ id: '1', event, data: { track_id: 'track-1', attempt: 4 } });
+
+    expect(signal).toMatchObject({ kind: 'lifecycle', event: { attempt: 4 } });
+  });
+});
+
 describe('what a frame means', () => {
   it.each([
     ['with its detail left out', 'storage_failed: disk full', 'storage_failed'],
@@ -39,7 +80,7 @@ describe('what a frame means', () => {
 
     expect(signal).toEqual({
       kind: 'lifecycle',
-      event: { type: 'failed', trackId: 'track-1', reason },
+      event: { type: 'failed', trackId: 'track-1', reason, attempt: null },
     });
   });
 });

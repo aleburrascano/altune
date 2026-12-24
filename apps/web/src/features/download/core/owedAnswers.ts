@@ -22,7 +22,7 @@ export interface OwedAnswers {
   readonly askings: ReadonlyMap<string, Asking>;
 }
 
-type TrackMove = 'asked' | 'answered' | 'errored';
+type TrackMove = 'asked' | 'answered' | 'unsettled';
 type Move = TrackMove | 'gap' | 'live' | 'round' | 'ended';
 
 export type OwedEvent =
@@ -49,12 +49,12 @@ const NEXT: Readonly<Record<Asking, Readonly<Partial<Record<Move, Asking | 'noth
     gap: 'sentBeforeGap',
     ended: 'sentOwingNothing',
     answered: 'nothing',
-    errored: 'waitsForRound',
+    unsettled: 'waitsForRound',
   },
-  sentBeforeGap: { ended: 'sentOwingNothing', answered: 'due', errored: 'waitsForRound' },
+  sentBeforeGap: { ended: 'sentOwingNothing', answered: 'due', unsettled: 'waitsForRound' },
   waitsForRound: { gap: 'due', round: 'due', ended: 'nothing' },
   dueWhileDown: { gap: 'due', live: 'nothing', ended: 'nothing', asked: 'sentOwingNothing' },
-  sentOwingNothing: { gap: 'sentBeforeGap', answered: 'nothing', errored: 'nothing' },
+  sentOwingNothing: { gap: 'sentBeforeGap', answered: 'nothing', unsettled: 'nothing' },
 };
 
 function waitsForTurn(asking: Asking): boolean {
@@ -124,7 +124,7 @@ export function nextOwed(
     }
     case 'asked':
     case 'answered':
-    case 'errored':
+    case 'unsettled':
       return moved(owed, event.type, (trackId) => trackId === event.trackId);
     case 'rowsChanged':
       return owed;

@@ -64,11 +64,11 @@ export function createStatusChecks(deps: StatusChecksDeps): StatusChecks {
       trackId,
       onAnswer: (report) => {
         if (isStillAbout(asked, store.getState())) deps.onAnswer(trackId, report);
-        tell({ type: 'answered', trackId });
+        tell({ type: report.status === 'replacing' ? 'unsettled' : 'answered', trackId });
       },
       onError: (error) => {
         log.warn(`[download] polling the status of track ${trackId} failed`, error);
-        tell({ type: 'errored', trackId });
+        tell({ type: 'unsettled', trackId });
       },
     };
   }

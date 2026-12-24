@@ -112,7 +112,7 @@ describe('whether a failed song offers Retry: the cases shared with the Swift ap
     const trackId = 't1';
     const refusal = refusalNamed(test.refusal);
     const refused: readonly LifecycleEvent[] = [
-      { type: 'failed', trackId, reason: 'unknown' },
+      { type: 'failed', trackId, reason: 'unknown', attempt: null },
       { type: 'retrySent', trackId },
       { type: 'retryRefused', trackId, refusal },
     ];

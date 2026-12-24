@@ -216,7 +216,8 @@ const ACQUISITIONS: readonly AcquisitionSubject[] = [
     name: 'fakeAcquisition',
     grants: () => fakeAcquisition({ kind: 'started' }).port,
     refuses: () => fakeAcquisition({ kind: 'refused', refusal: 'already-running' }).port,
-    reportsFailed: () => fakeReporting({ status: 'failed', reason: 'storage_failed', facts: null }),
+    reportsFailed: () =>
+      fakeReporting({ status: 'failed', reason: 'storage_failed', attempt: null, facts: null }),
     knowsNoTrack: () => fakeReporting(MISSING_TRACK),
     breaks: () => fakeReporting(new Error('status down')),
     runsOne: () =>

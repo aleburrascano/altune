@@ -1,3 +1,4 @@
+import { attemptOf } from '@features/download/core/attempt';
 import { errorReasonOf } from '@features/download/core/errorReason';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { LifecycleEvent, TrackNames } from '@features/download/core/lifecycle';
@@ -43,20 +44,33 @@ const DOWNLOAD_EVENTS: Readonly<Record<DownloadEventName, ReadEvent>> = {
     type: 'started',
     trackId,
     names: namesOf(frame),
+    attempt: attemptOf(frame.data.attempt),
   }),
   track_acquisition_progress: (trackId, frame) => {
     const phase = phaseOfStage(frame.data.stage);
-    return phase === null ? null : { type: 'progressed', trackId, phase, names: namesOf(frame) };
+    if (phase === null) return null;
+    return { type: 'progressed', trackId, phase, names: namesOf(frame), attempt: null };
   },
-  track_acquisition_completed: (trackId) => ({ type: 'completed', trackId }),
+  track_acquisition_completed: (trackId, frame) => ({
+    type: 'completed',
+    trackId,
+    attempt: attemptOf(frame.data.attempt),
+  }),
   track_acquisition_failed: (trackId, frame) => ({
     type: 'failed',
     trackId,
     reason: errorReasonOf(frame.data.reason),
+    attempt: attemptOf(frame.data.attempt),
   }),
-  track_replace_failed: (trackId) => ({ type: 'replaceFailed', trackId }),
+  track_replace_failed: (trackId, frame) => ({
+    type: 'replaceFailed',
+    trackId,
+    attempt: attemptOf(frame.data.attempt),
+  }),
   track_deleted: (trackId) => ({ type: 'deleted', trackId }),
 };
+
+const PROGRESS: DownloadEventName = 'track_acquisition_progress';
 
 function nonEmptyText(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
@@ -90,8 +104,9 @@ export function signalOf(frame: ServerFrame): Signal {
     return { kind: 'library', frame: { event: frame.event, data: frame.data } };
   const known = Object.entries(DOWNLOAD_EVENTS).find(([name]) => name === frame.event);
   if (known === undefined) return { kind: 'unknown' };
-  const [, readEvent] = known;
+  const [name, readEvent] = known;
   const trackId = trackIdOf(frame);
-  const event = trackId === null ? null : readEvent(trackId, frame);
+  if (trackId === null) return { kind: name === PROGRESS ? 'ignored' : 'eventsLost' };
+  const event = readEvent(trackId, frame);
   return event === null ? { kind: 'ignored' } : { kind: 'lifecycle', event };
 }

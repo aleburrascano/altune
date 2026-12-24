@@ -5,16 +5,18 @@ import {
   eventOf,
   exactly,
   generatedEvents,
+  lifecycleEventOf,
   namedCases,
   sameMeaning,
   sharedState,
   stateOf,
   stepCase,
 } from '@features/download/__tests__/sharedCases';
-import type { LifecycleState, TrackNames } from '@features/download/core/lifecycle';
+import type { LifecycleEvent, LifecycleState, TrackNames } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
 import type { InFlightPhase, Phase } from '@features/download/core/phase';
 import { IN_FLIGHT_PHASES, phaseRank } from '@features/download/core/phase';
+import { shownPhase } from '@features/download/core/shownDownloads';
 import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -94,6 +96,75 @@ describe('where each song stands: the cases shared with the Swift app', () => {
     listOf(expected.statusesAbsent, 'absent', textOf).forEach((id) => {
       expect(run.state.statuses).not.toHaveProperty(id);
     });
+  });
+});
+
+describe('news of an attempt: the shared cases', () => {
+  const shapes = [['name', 'events', 'expect']];
+
+  function numbered(value: unknown, at: string): LifecycleEvent {
+    const { attempt, ...event } = fieldsOf(value, at);
+    const known = attempt === undefined ? null : numberOf(attempt, `${at}.attempt`);
+    return lifecycleEventOf(eventOf(event, at), known);
+  }
+
+  it.each(namedCases('lifecycle.json', { key: 'attemptCases', shapes }))('%s', (_name, test) => {
+    const { phase } = exactly(test.expect, 'expect', ['phase']);
+
+    const state = listOf(test.events, 'events', numbered).reduce<LifecycleState>(
+      (before, event) => nextLifecycle(before, event)?.state ?? before,
+      EMPTY_LIFECYCLE,
+    );
+
+    const row = rowOf(state, 't1');
+    expect(row === undefined ? 'none' : shownPhase(row)).toBe(phase);
+  });
+
+  it('keeps the title of an ended song when a newer attempt runs', () => {
+    const failed: LifecycleState = new Map([
+      ['t1', { phase: 'failed', error: { kind: 'replace' }, refusal: null, attempt: 1, ...NAMES }],
+    ]);
+    const event = { type: 'started', trackId: 't1', names: NO_NAMES, attempt: 2 } as const;
+
+    expect(nextLifecycle(failed, event)?.state.get('t1')).toMatchObject({ ...NAMES, attempt: 2 });
+  });
+
+  it.each<[string, LifecycleState]>([
+    ['runs', new Map([['t1', { phase: 'finding', hasAudio: false, attempt: 3, ...NAMES }]])],
+    [
+      'failed',
+      new Map([
+        [
+          't1',
+          { phase: 'failed', error: { kind: 'replace' }, refusal: null, attempt: 3, ...NAMES },
+        ],
+      ]),
+    ],
+  ])('keeps the attempt of a song that %s when the server lists it', (_what, state) => {
+    const tracks = [{ trackId: 't1', phase: 'finishing', names: NAMES }] as const;
+
+    const step = nextLifecycle(state, { type: 'listed', tracks, shownWhenAsked: state });
+
+    expect(step?.state.get('t1')).toMatchObject({ phase: 'finishing', attempt: 3 });
+  });
+
+  it('stops the timer of a finished song that runs again', () => {
+    const ended = [
+      numbered({ type: 'completed', trackId: 't1', attempt: 1 }, 'completed'),
+    ].reduce<LifecycleState>(
+      (before, event) => nextLifecycle(before, event)?.state ?? before,
+      EMPTY_LIFECYCLE,
+    );
+
+    const step = nextLifecycle(ended, {
+      type: 'progressed',
+      trackId: 't1',
+      phase: 'downloading',
+      names: NO_NAMES,
+      attempt: 2,
+    });
+
+    expect(step?.commands).toEqual([{ kind: 'stop', trackId: 't1' }]);
   });
 });
 
