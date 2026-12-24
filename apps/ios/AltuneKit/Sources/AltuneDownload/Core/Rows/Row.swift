@@ -38,6 +38,20 @@ package struct Row: Equatable, Sendable {
         }
     }
 
+    var isRunning: Bool {
+        switch progress {
+        case .running: true
+        case .completed, .done, .failed, .retrying: false
+        }
+    }
+
+    var isUnended: Bool {
+        switch progress {
+        case .running, .retrying: true
+        case .completed, .done, .failed: false
+        }
+    }
+
     var isFinished: Bool {
         switch progress {
         case .completed, .done: true

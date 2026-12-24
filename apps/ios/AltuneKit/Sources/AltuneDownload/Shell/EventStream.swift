@@ -2,14 +2,14 @@ import AltuneShared
 import Foundation
 
 @MainActor
-public final class EventStream {
-    public struct Dependencies: Sendable {
-        public let opener: any StreamOpener
-        public let timers: any Timers
-        public let random: @Sendable () -> Double
-        public let now: @Sendable () -> Date
+package final class EventStream {
+    package struct Dependencies: Sendable {
+        let opener: any StreamOpener
+        let timers: any Timers
+        let random: @Sendable () -> Double
+        let now: @Sendable () -> Date
 
-        public init(
+        package init(
             opener: any StreamOpener,
             timers: any Timers,
             random: @escaping @Sendable () -> Double,

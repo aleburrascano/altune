@@ -34,7 +34,7 @@ public enum EndReport: Equatable, Sendable {
     case failed(ErrorReason, AcquisitionStages)
 }
 
-public enum StatusReport: Equatable, Sendable {
+package enum StatusReport: Equatable, Sendable {
     case ended(EndReport)
     case pending
     case missing

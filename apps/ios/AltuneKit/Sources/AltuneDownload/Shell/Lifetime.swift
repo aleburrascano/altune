@@ -14,6 +14,13 @@ package final class Lifetime<Key: Hashable> {
         self.timers = timers
     }
 
+    package var isOver: Bool {
+        switch state {
+        case .going: false
+        case .ended: true
+        }
+    }
+
     package func after(
         _ key: Key, milliseconds: Int, _ run: @escaping @MainActor () -> Void
     ) {

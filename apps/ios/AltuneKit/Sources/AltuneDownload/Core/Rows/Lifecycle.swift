@@ -5,6 +5,13 @@ package enum TrackNews: Equatable, Sendable {
     case failed(ErrorReason)
     case replaceFailed
     case deleted
+
+    package var changesLibrary: Bool {
+        switch self {
+        case .progressed: false
+        case .started, .completed, .failed, .replaceFailed, .deleted: true
+        }
+    }
 }
 
 package enum RetryStep: Equatable, Sendable {

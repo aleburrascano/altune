@@ -30,10 +30,10 @@ public enum DownloadFixtures {
                     now: { Date(timeIntervalSince1970: 0) }
                 ),
                 acquisition: ScriptedAcquisition(outcome: retry),
-                onLibraryChanged: onLibraryChanged,
-                onAudioReplaced: { _ in }
-            )
-        )
+                hooks: DownloadHooks(
+                    onLibraryChanged: onLibraryChanged, onAudioReplaced: { _ in },
+                    reporting: .silent),
+                warn: { _ in }))
         for event in events(for: scene) { service.store.send(event) }
         return service
     }

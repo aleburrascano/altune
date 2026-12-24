@@ -23,6 +23,14 @@ extension Signal {
         case .unknown, .ignored, .eventsLost, .library: nil
         }
     }
+
+    fileprivate var changesLibrary: Bool {
+        switch self {
+        case .unknown, .ignored: false
+        case .eventsLost, .library: true
+        case .news(_, let news): news.changesLibrary
+        }
+    }
 }
 
 @Suite(.timeLimit(.minutes(1)))

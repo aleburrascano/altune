@@ -108,39 +108,6 @@ final class FakeOpener: StreamOpener {
     }
 }
 
-@MainActor
-final class FakeAcquisition: AcquisitionPort {
-    private(set) var calls: [String] = []
-    private var waiting: [CheckedContinuation<RetryOutcome, Never>] = []
-
-    func retry(trackID: String) async -> RetryOutcome {
-        calls.append(trackID)
-        return await withCheckedContinuation { waiting.append($0) }
-    }
-
-    var reported: StatusReport = .unknown
-    private(set) var statusCalls: [String] = []
-
-    func status(trackID: String) async -> StatusReport {
-        statusCalls.append(trackID)
-        return reported
-    }
-
-    var isWaiting: Bool {
-        !waiting.isEmpty
-    }
-
-    func answer(_ outcome: RetryOutcome) {
-        waiting.removeFirst().resume(returning: outcome)
-    }
-}
-
-extension DownloadsStore {
-    func shown(_ trackID: TrackID) -> ShownDownload? {
-        state.items.first { $0.trackID == trackID }
-    }
-}
-
 func frameText(id: String, event: String, json: String) -> String {
     "id: \(id)\nevent: \(event)\ndata: \(json)\n\n"
 }

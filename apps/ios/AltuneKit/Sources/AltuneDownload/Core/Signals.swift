@@ -6,13 +6,6 @@ package enum Signal: Equatable, Sendable {
     case eventsLost
     case library
     case news(TrackID, TrackNews)
-
-    package var changesLibrary: Bool {
-        switch self {
-        case .unknown, .ignored, .news(_, .progressed): false
-        case .eventsLost, .library, .news: true
-        }
-    }
 }
 
 extension Signal {

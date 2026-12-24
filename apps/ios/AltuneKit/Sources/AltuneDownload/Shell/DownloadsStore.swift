@@ -3,62 +3,49 @@ import Observation
 
 @MainActor
 @Observable
-public final class DownloadsStore {
-    public private(set) var state = DownloadsState.empty
+package final class DownloadsStore {
+    private(set) var state = DownloadsState.empty
 
-    @ObservationIgnored private var lifecycle = LifecycleState.empty
-    @ObservationIgnored private var stream = StreamState.connecting
-    @ObservationIgnored private let scheduler: any Timers
-    @ObservationIgnored private var timers: [TrackID: @MainActor () -> Void] = [:]
+    @ObservationIgnored private(set) var tracks = LifecycleState.empty
+    @ObservationIgnored private var isCutOff = false
+    @ObservationIgnored private let timers: any Timers
+    @ObservationIgnored private var life: Lifetime<TrackID>
 
-    package init(scheduler: any Timers) {
-        self.scheduler = scheduler
+    init(timers: any Timers) {
+        self.timers = timers
+        life = Lifetime(timers: timers)
     }
 
-    package func row(_ trackID: TrackID) -> Row? {
-        lifecycle.row(trackID)
-    }
-
-    package func send(_ event: LifecycleEvent) {
-        guard let step = Lifecycle.next(lifecycle, event) else { return }
+    @discardableResult
+    package func send(_ event: LifecycleEvent) -> Bool {
+        guard let step = Lifecycle.next(tracks, event) else { return false }
         for command in step.commands { run(command) }
-        lifecycle = step.state
+        tracks = step.state
         show()
+        return true
     }
 
-    func setStream(_ stream: StreamState) {
-        guard stream != self.stream else { return }
-        self.stream = stream
+    package func setCutOff(_ isCutOff: Bool) {
+        self.isCutOff = isCutOff
         show()
-    }
-
-    func reset() {
-        send(.signedOut)
-        setStream(.connecting)
     }
 
     private func show() {
-        let shown = DownloadsState(items: lifecycle.shown, isCutOff: stream == .down)
+        let shown = DownloadsState(items: tracks.shown, isCutOff: isCutOff)
         if shown != state { state = shown }
     }
 
     private func run(_ command: TimerCommand) {
         switch command {
         case .stop(let trackID):
-            cancel(trackID)
+            life.stop(trackID)
         case .stopAll:
-            for stop in timers.values { stop() }
-            timers.removeAll()
+            life.end()
+            life = Lifetime(timers: timers)
         case .start(let trackID, let milliseconds):
-            cancel(trackID)
-            timers[trackID] = scheduler.after(milliseconds: milliseconds) { [weak self] in
-                self?.timers[trackID] = nil
+            life.after(trackID, milliseconds: milliseconds) { [weak self] in
                 self?.send(.timeUp(trackID))
             }
         }
-    }
-
-    private func cancel(_ trackID: TrackID) {
-        timers.removeValue(forKey: trackID)?()
     }
 }

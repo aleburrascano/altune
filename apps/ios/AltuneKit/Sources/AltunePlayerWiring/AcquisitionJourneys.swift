@@ -20,7 +20,7 @@ public final class AcquisitionJourneys {
         namedEarly.clear()
     }
 
-    public func stateChanged(_ source: DownloadsService.StateSource) -> @MainActor (Bool) -> Void {
+    public func stateChanged(_ source: StateSource) -> @MainActor (Bool) -> Void {
         let started = recorder.begin {
             ClientEvent.beginServerStateChanged(env: $0, source: Self.wire(source))
         }
@@ -31,7 +31,7 @@ public final class AcquisitionJourneys {
     }
 
     private static func wire(
-        _ source: DownloadsService.StateSource
+        _ source: StateSource
     ) -> EventServerStateChangedSource {
         switch source {
         case .sse: .sse

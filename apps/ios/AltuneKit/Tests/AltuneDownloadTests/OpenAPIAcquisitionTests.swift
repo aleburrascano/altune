@@ -16,8 +16,9 @@ extension OpenAPIAcquisition {
         _ transport: StubTransport, warnings: Recorder<String> = Recorder()
     ) -> OpenAPIAcquisition {
         OpenAPIAcquisition(
-            client: LiveDownloads.client(
-                serverURL: URL(fileURLWithPath: "/"), transport: transport, tokens: FixedToken()),
+            client: LiveDownloads.Server(
+                url: URL(fileURLWithPath: "/"), transport: transport, tokens: FixedToken()
+            ).client,
             warn: { warnings.add($0) })
     }
 

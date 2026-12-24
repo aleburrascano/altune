@@ -4,20 +4,20 @@
     import AltuneShared
     import Foundation
 
-    public struct URLSessionStreamOpener: StreamOpener {
+    package struct URLSessionStreamOpener: StreamOpener {
         private static let unauthorizedStatus = 401
 
         private let serverURL: URL
         private let tokens: any AccessTokenSource
         private let session: URLSession
 
-        public init(serverURL: URL, tokens: any AccessTokenSource, session: URLSession) {
+        package init(serverURL: URL, tokens: any AccessTokenSource, session: URLSession) {
             self.serverURL = serverURL
             self.tokens = tokens
             self.session = session
         }
 
-        public func open(_ request: StreamRequest) async throws(RequestFailure) -> StreamOpening {
+        package func open(_ request: StreamRequest) async throws(RequestFailure) -> StreamOpening {
             guard let token = await tokens.accessToken() else {
                 return .refused(status: Self.unauthorizedStatus, retryAfter: nil)
             }

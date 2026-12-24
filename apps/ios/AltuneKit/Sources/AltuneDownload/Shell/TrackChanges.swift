@@ -1,0 +1,40 @@
+@MainActor
+struct TrackChanges {
+    let parts: SessionParts
+    let checks: StatusChecks
+
+    private var hooks: DownloadHooks { parts.hooks }
+
+    func heard(_ news: TrackNews, about trackID: TrackID) {
+        if news == .completed { hooks.onAudioReplaced(trackID) }
+        guard apply(news, about: trackID, from: .sse) else { return }
+        if let announced = news.announcedEnd { confirm(announced, of: trackID) }
+        checks.songChanged(trackID)
+    }
+
+    func checked(_ report: StatusReport, about trackID: TrackID) {
+        guard let news = report.news, apply(news, about: trackID, from: .poll) else { return }
+        if news == .completed { hooks.onAudioReplaced(trackID) }
+        if case .ended(let end) = report { hooks.reporting.onEnding(trackID)(.ended(end)) }
+    }
+
+    private func apply(
+        _ news: TrackNews, about trackID: TrackID, from source: StateSource
+    ) -> Bool {
+        if news.changesLibrary { parts.refresh.ask() }
+        guard let expected = news.reportedPhase else {
+            return parts.store.send(.news(trackID, news))
+        }
+        let shown = hooks.reporting.onStateChanged(source)
+        guard parts.store.send(.news(trackID, news)) else { return false }
+        shown(expected.isShown(by: parts.store.tracks.row(trackID)?.phase))
+        return true
+    }
+
+    private func confirm(_ announced: EndReport, of trackID: TrackID) {
+        let known = hooks.reporting.onEnding(trackID)
+        checks.askAboutEnd(of: trackID) { report in
+            known(report.end(announced: announced).map(EndNews.ended) ?? .stillRunning)
+        }
+    }
+}

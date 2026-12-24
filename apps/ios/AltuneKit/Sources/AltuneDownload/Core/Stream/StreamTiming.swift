@@ -1,13 +1,13 @@
 import Foundation
 
-public enum StreamState: Equatable, Sendable {
+package enum StreamState: Equatable, Sendable {
     case connecting
     case live
     case down
 }
 
-public enum StreamTiming {
-    public static let silenceLimitMilliseconds = 60_000
+package enum StreamTiming {
+    package static let silenceLimitMilliseconds = 60_000
 
     private static let baseMilliseconds = 1_000.0
     private static let maxMilliseconds = 30_000.0
@@ -16,14 +16,14 @@ public enum StreamTiming {
     private static let maxRetryAfterMilliseconds = 300_000.0
     private static let millisecondsPerSecond = 1_000.0
 
-    public static func reconnectDelayMilliseconds(
+    package static func reconnectDelayMilliseconds(
         attempt: Int, minimumMilliseconds: Double, random: Double
     ) -> Double {
         let base = min(baseMilliseconds * pow(backoffFactor, Double(attempt)), maxMilliseconds)
         return max(base + base * jitterShare * random, minimumMilliseconds)
     }
 
-    public static func retryAfterMilliseconds(header: String?, now: Date) -> Double {
+    package static func retryAfterMilliseconds(header: String?, now: Date) -> Double {
         guard let header else { return 0 }
         let text = header.trimmingCharacters(in: .whitespaces)
         let wait: Double

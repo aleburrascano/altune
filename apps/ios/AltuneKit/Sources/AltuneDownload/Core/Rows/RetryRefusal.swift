@@ -19,6 +19,13 @@ public enum RetryRefusal: Equatable, Sendable, CaseIterable {
 public enum RetryOutcome: Equatable, Sendable {
     case started
     case refused(RetryRefusal)
+
+    var changesLibrary: Bool {
+        switch self {
+        case .started: true
+        case .refused(let refusal): refusal.isSongGone
+        }
+    }
 }
 
 package enum RetryError: Equatable, Sendable {
