@@ -81,16 +81,12 @@ struct HitTests {
         #expect(!Fixture.track("t1", owned: Fixture.owned(.pending)).isRetry)
     }
 
-    @Test("a retried download's failure says the retry failed")
-    func retryFailed() {
-        let failed = Fixture.track("t1", owned: Fixture.owned(.failed))
-
-        #expect(
-            failed.saveFailure(.offline) == "Couldn't retry. You seem to be offline. Try again.")
+    @Test("a failed save says why, and one that the person left says nothing")
+    func saveFailed() {
         #expect(
             Fixture.track("t2").saveFailure(.offline)
                 == "Couldn't save. You seem to be offline. Try again.")
-        #expect(failed.saveFailure(.cancelled) == nil)
+        #expect(Fixture.track("t2").saveFailure(.cancelled) == nil)
     }
 }
 

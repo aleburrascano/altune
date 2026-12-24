@@ -102,17 +102,12 @@ struct OpenAPIServersTests {
         #expect(list.total == 1)
     }
 
-    @Test("a delete and a retry go to the track's own path, with the id encoded")
-    func trackWrites() async throws {
+    @Test("a delete goes to the track's own path, with the id encoded")
+    func trackDelete() async throws {
         let deleted = StubTransport(status: 204, json: "")
         try await servers(deleted).library.deleteTrack(id: "t 1")
         #expect(deleted.requests.first?.method == "DELETE")
         #expect(deleted.requests.first?.path == "/v1/tracks/t%201")
-
-        let retried = StubTransport(status: 202, json: "")
-        try await servers(retried).library.retryDownload(trackID: "t1")
-        #expect(retried.requests.first?.method == "POST")
-        #expect(retried.requests.first?.path == "/v1/tracks/t1/retry")
     }
 
     @Test("a refusal becomes a failure the screen can word, and a 404 on delete is 'gone'")

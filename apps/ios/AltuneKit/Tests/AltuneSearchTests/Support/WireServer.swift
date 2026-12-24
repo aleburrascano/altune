@@ -12,14 +12,12 @@ final class WireServer: @unchecked Sendable {
     private var favorites: [Stored] = []
     private var isFull = false
     private var refusal: Int?
-    private var retryStatus = 202
     private var libraryTracks: [Schema.TrackDTO] = []
     private var searchHits: [Schema.SearchResultDTO] = []
     private var unreleasedSongs: [Schema.UnreleasedItemDTO] = []
 
     func fillFavorites() { lock.withLock { isFull = true } }
     func refuse(with status: Int?) { lock.withLock { refusal = status } }
-    func answerRetries(with status: Int) { lock.withLock { retryStatus = status } }
     func stockLibrary(_ ids: [String]) {
         lock.withLock { libraryTracks = ids.map { WireBody.track(id: $0) } }
     }
@@ -65,9 +63,6 @@ final class WireServer: @unchecked Sendable {
             return .wire(200, unreleased(matching: sent.query["q"] ?? ""))
         case ("POST", "/v1/tracks"):
             return .wire(201, WireBody.track(status: .pending, id: "saved-1"))
-        case ("POST", let path) where path.hasSuffix("/retry"):
-            return retryStatus == 202
-                ? .empty(202) : .wire(retryStatus, WireBody.problem(status: retryStatus))
         case ("GET", let path):
             return Self.emptyAnswer(path)
         default:

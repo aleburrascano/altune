@@ -60,15 +60,4 @@ struct OpenAPILibraryServerTests {
 
         #expect(result == .refused(.rejected))
     }
-
-    @Test("a retry posts to the track's own address")
-    func retryDownload() async throws {
-        let transport = StubTransport(emptyReply: 202)
-
-        _ = try await Rig.liveServers(transport).collection.library.retryDownload(trackID: "a b")
-
-        let sent = try #require(transport.requests.first)
-        #expect(sent.method == "POST")
-        #expect(sent.path == "/v1/tracks/a%20b/retry")
-    }
 }
