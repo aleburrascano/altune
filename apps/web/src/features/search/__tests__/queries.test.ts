@@ -1,7 +1,7 @@
 import type { DetailPort, SearchPort } from '@features/search';
 import type { RowSource } from '@features/search/core/queries';
 import {
-  albumTracksOptions,
+  albumPageOptions,
   enrichmentOptions,
   historyOptions,
   resolveHitOptions,
@@ -16,7 +16,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { fakeSearchPorts, hitListOf, hitOf, pageOf } from '@testing/searchFakes';
+import { albumPageOf, fakeSearchPorts, hitListOf, hitOf, pageOf } from '@testing/searchFakes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SAME_QUERY = 'first light ada artist';
@@ -29,7 +29,7 @@ const RETRY_WINDOW_MS = 60_000;
 const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
 const FIRST_PAGE = { offset: 0, searchId: null };
 const SOURCE = { provider: 'deezer', externalId: '1' };
-const HINT = { title: 'Dawn', artist: null };
+const ALBUM_SOURCE = { provider: 'youtube', externalId: 'MPREb_dawnAlbum01' };
 const PENDING_HIT = hitOf({ ownedTrackId: 'lib-1', ownedStatus: 'pending' });
 
 function recordingSearch(pages: readonly SearchPage[]) {
@@ -153,18 +153,18 @@ describe('asking again while something downloads', () => {
     expect([first, afterPoll, requests.length]).toEqual([1, TWO_ASKS, TWO_ASKS]);
   });
 
-  it('asks the album tracks again every five seconds only while a track is downloading', async () => {
+  it('asks the album page again every five seconds only while a track is downloading', async () => {
     vi.useFakeTimers();
-    const answers = [hitListOf([PENDING_HIT]), hitListOf([hitOf()])];
+    const answers = [albumPageOf({ tracks: [PENDING_HIT] }), albumPageOf({ tracks: [hitOf()] })];
     const asked: number[] = [];
     const detail: DetailPort = {
       ...fakeSearchPorts().detail,
-      albumTracks: () => {
+      albumPage: () => {
         asked.push(asked.length);
-        return Promise.resolve(answers[asked.length - 1] ?? hitListOf([]));
+        return Promise.resolve(answers[asked.length - 1] ?? null);
       },
     };
-    const observer = new QueryObserver(new QueryClient(), albumTracksOptions(detail, SOURCE, HINT));
+    const observer = new QueryObserver(new QueryClient(), albumPageOptions(detail, ALBUM_SOURCE));
 
     const stop = observer.subscribe(() => undefined);
     await vi.advanceTimersByTimeAsync(0);

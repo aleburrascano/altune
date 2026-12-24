@@ -18,7 +18,7 @@
   "actions": [
     {"id": "album-detail.tracks.save-all", "screen": "album", "event": "action_performed"},
     {"id": "album-detail.load.retry", "screen": "album", "event": "action_performed"},
-    {"id": "album-detail.list.retry", "screen": "album", "event": "action_performed"},
+    {"id": "album-detail.list.retry", "screen": "album", "event": "action_performed", "absent": {"web": "the web album page gets its tracks with the album from /v1/search/albums, so its load retry asks both again"}},
     {"id": "album-detail.tracks.play-all", "screen": "album", "event": "action_performed"}
   ],
   "routes": [

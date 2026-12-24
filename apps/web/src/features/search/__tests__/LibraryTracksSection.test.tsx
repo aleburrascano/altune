@@ -16,7 +16,7 @@ const ALBUM = hitOf({
 describe('the library tracks listed on an album page', () => {
   it('opens the playlist sheet with the library track to add', async () => {
     const user = renderDetail(
-      '/album/deezer/100?q=dawn+ada+artist',
+      '/album/youtube/MPREb_dawnAlbum01?q=dawn+ada+artist',
       portsResolving(ALBUM, {
         detail: {
           libraryTracks: () =>
@@ -56,7 +56,7 @@ describe('the library tracks listed on an album page', () => {
       status: 'ready',
     } as const;
     renderDetail(
-      '/album/deezer/100?q=dawn+ada+artist',
+      '/album/youtube/MPREb_dawnAlbum01?q=dawn+ada+artist',
       portsResolving(ALBUM, {
         detail: {
           libraryTracks: () =>

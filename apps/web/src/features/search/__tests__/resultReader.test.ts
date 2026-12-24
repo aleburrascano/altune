@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const SOURCE = { provider: 'deezer', externalId: '1' };
-const HINT = { title: 'Dawn', artist: 'Ada' };
 const FANS = 5300;
 const DISC = 2;
 const HISTORY_COUNT = 2;
@@ -45,14 +44,14 @@ describe('a list the server fetched from one source', () => {
       jsonReply(STATUS_OK, { ...contentFetchFactory.build(), code: 'discovery.something_new' }),
     ]);
 
-    expect(await detail.albumTracks(SOURCE, HINT)).toMatchObject({
+    expect(await detail.relatedTracks(SOURCE)).toMatchObject({
       failure: 'timeout',
       partial: true,
       provider: 'deezer',
     });
-    expect((await detail.albumTracks(SOURCE, HINT)).failure).toBe('rate_limited');
-    expect((await detail.albumTracks(SOURCE, HINT)).failure).toBe('unserved');
-    expect((await detail.albumTracks(SOURCE, HINT)).failure).toBe('unknown');
+    expect((await detail.relatedTracks(SOURCE)).failure).toBe('rate_limited');
+    expect((await detail.relatedTracks(SOURCE)).failure).toBe('unserved');
+    expect((await detail.relatedTracks(SOURCE)).failure).toBe('unknown');
   });
 
   it('names no source when the server could not tell which one answered', async () => {
@@ -60,7 +59,7 @@ describe('a list the server fetched from one source', () => {
       jsonReply(STATUS_OK, contentFetchFactory.build({ provider_name: 'unknown' })),
     ]);
 
-    expect((await detail.albumTracks(SOURCE, HINT)).provider).toBeNull();
+    expect((await detail.relatedTracks(SOURCE)).provider).toBeNull();
   });
 
   it('has no failure when the server sent no code', async () => {

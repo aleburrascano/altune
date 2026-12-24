@@ -1,10 +1,14 @@
-import { ContractError } from '@shared/failure';
+import { ApiError, ContractError, HTTP_CLIENT_ERROR_STATUS } from '@shared/failure';
 import {
+  albumFactory,
+  albumPageResponseFactory,
+  albumTrackFactory,
   artistAboutFactory,
   artistPageResponseFactory,
   artistSectionFactory,
   contentFetchFactory,
   foundItemFactory,
+  problemFactory,
 } from '@testing/factories';
 import { emptyReply, jsonReply } from '@testing/scriptedFetch';
 import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
@@ -18,6 +22,13 @@ const CHANNEL_SOURCE = { provider: 'youtube', externalId: CHANNEL };
 const VIEWS = 205716768;
 const RATING = 4.5;
 const VOTES = 3;
+const ALBUM = 'MPREb_dawnAlbum01';
+const ALBUM_SOURCE = { provider: 'youtube', externalId: ALBUM };
+const YEAR = 2019;
+const LENGTH = 255;
+const COVER = 'https://lh3.googleusercontent.com/lowWater=w544-h544-l90-rj';
+const HTTP_NOT_FOUND = 404;
+const HTTP_BAD_GATEWAY = 502;
 
 describe('the lists and the wrong-album report of a detail page over HTTP', () => {
   it('asks the related tracks of a track by its source', async () => {
@@ -108,20 +119,137 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
     expect(failure).toMatchObject({ at: 'artist-page.sections' });
   });
 
-  it('encodes the ids in the path and maps a provider that is still working', async () => {
-    const { script, detail } = httpSearchPorts([
+  it('maps a provider that is still working to pending', async () => {
+    const { detail } = httpSearchPorts([
       jsonReply(STATUS_OK, contentFetchFactory.build({ status: 'pending' })),
     ]);
 
-    const list = await detail.albumTracks(SLASHED_SOURCE, {
-      title: 'Dawn',
-      artist: null,
-    });
+    const list = await detail.relatedTracks(SLASHED_SOURCE);
 
-    expect(script.requests[0]?.url).toBe(
-      `${API_BASE}/v1/discovery/albums/deezer/a%2F1/tracks?title=Dawn`,
-    );
     expect(list.outcome).toBe('pending');
+  });
+
+  it('asks the album page of a YouTube Music album by its id', async () => {
+    const { script, detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, albumPageResponseFactory.build()),
+    ]);
+
+    await detail.albumPage(ALBUM_SOURCE);
+
+    expect(script.requests[0]?.url).toBe(`${API_BASE}/v1/search/albums/${ALBUM}`);
+  });
+
+  it('reads the album and its tracks in the order the server sent, each track filled from the album', async () => {
+    const body = albumPageResponseFactory.build({
+      album: albumFactory.build({
+        title: 'Low Water',
+        artists: ['Maple Sails', 'Dune Lanterns'],
+        year: YEAR,
+        release_type: 'live',
+        explicit: true,
+        image_url: COVER,
+        label: 'Harbour Records',
+        genres: ['surf rock'],
+        rating: { value: RATING, votes: VOTES },
+        copyright: '2019 Harbour Records',
+        identity_key: 'low water|maple sails dune lanterns',
+      }),
+      tracks: [
+        albumTrackFactory.build({
+          title: 'Tide Pool (feat. Guest Tide)',
+          artists: ['Maple Sails', 'Guest Tide'],
+          duration_seconds: LENGTH,
+          track_number: 2,
+          explicit: true,
+          owned: { track_id: 'lib-2', status: 'pending' },
+        }),
+        albumTrackFactory.build({ title: 'Harbour Song 3', track_number: 3 }),
+      ],
+    });
+    const { detail } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await detail.albumPage(ALBUM_SOURCE);
+
+    expect(page?.about).toEqual({
+      title: 'Low Water',
+      artists: ['Maple Sails', 'Dune Lanterns'],
+      year: YEAR,
+      releaseType: 'live',
+      explicit: true,
+      imageUrl: COVER,
+      label: 'Harbour Records',
+      genres: ['surf rock'],
+      rating: { value: RATING, votes: VOTES },
+      copyright: '2019 Harbour Records',
+      sources: [{ provider: 'youtube', externalId: 'MPREb_dawnAlbum01' }],
+      links: [{ provider: 'youtube', url: 'https://music.youtube.com/browse/MPREb_dawnAlbum01' }],
+      identityKey: 'low water|maple sails dune lanterns',
+    });
+    expect(page?.tracks[0]).toMatchObject({
+      kind: 'track',
+      title: 'Tide Pool (feat. Guest Tide)',
+      subtitle: 'Maple Sails, Guest Tide',
+      album: 'Low Water',
+      year: YEAR,
+      imageUrl: COVER,
+      durationSeconds: LENGTH,
+      trackNumber: 2,
+      explicit: true,
+      sources: [{ provider: 'youtube', externalId: 'dawnSong001' }],
+      ownedTrackId: 'lib-2',
+      ownedStatus: 'pending',
+    });
+    expect(page?.tracks[1]).toMatchObject({
+      title: 'Harbour Song 3',
+      durationSeconds: null,
+      ownedTrackId: null,
+      ownedStatus: null,
+    });
+  });
+
+  it('leaves a release type it does not know out', async () => {
+    const body = {
+      ...albumPageResponseFactory.build(),
+      album: { ...albumFactory.build(), release_type: 'mixtape' },
+    };
+    const { detail } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await detail.albumPage(ALBUM_SOURCE);
+
+    expect(page?.about.releaseType).toBeNull();
+  });
+
+  it('answers no page for an album the server has no page for, or an id it refuses', async () => {
+    const { detail } = httpSearchPorts([
+      jsonReply(HTTP_NOT_FOUND, problemFactory.build()),
+      jsonReply(
+        HTTP_CLIENT_ERROR_STATUS,
+        problemFactory.build({ code: 'discovery.invalid_param', status: HTTP_CLIENT_ERROR_STATUS }),
+      ),
+    ]);
+
+    expect(await detail.albumPage(ALBUM_SOURCE)).toBeNull();
+    expect(await detail.albumPage(ALBUM_SOURCE)).toBeNull();
+  });
+
+  it('rejects when YouTube fails, so the page can offer a retry', async () => {
+    const { detail } = httpSearchPorts([
+      jsonReply(
+        HTTP_BAD_GATEWAY,
+        problemFactory.build({ code: 'discovery.provider_error', status: HTTP_BAD_GATEWAY }),
+      ),
+    ]);
+
+    await expect(detail.albumPage(ALBUM_SOURCE)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('refuses an album page without its tracks, naming the field', async () => {
+    const { detail } = httpSearchPorts([jsonReply(STATUS_OK, { album: albumFactory.build() })]);
+
+    const failure = await detail.albumPage(ALBUM_SOURCE).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ContractError);
+    expect(failure).toMatchObject({ at: 'album-page.tracks' });
   });
 
   it('maps any other provider status, even a new one, to failed', async () => {

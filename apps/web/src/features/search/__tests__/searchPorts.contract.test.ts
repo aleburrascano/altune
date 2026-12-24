@@ -7,6 +7,7 @@ import type {
 } from '@features/search';
 import { HTTP_SERVER_ERROR_STATUS } from '@shared/failure';
 import {
+  albumPageResponseFactory,
   artistPageResponseFactory,
   contentFetchFactory,
   deezerEnrichmentFactory,
@@ -17,6 +18,7 @@ import {
   findResponseFactory,
   foundItemFactory,
   listTracksResponseFactory,
+  problemFactory,
   searchHistoryResponseFactory,
   suggestResponseFactory,
   trackDtoFactory,
@@ -26,6 +28,7 @@ import {
 import type { ScriptedReply } from '@testing/scriptedFetch';
 import { emptyReply, jsonReply } from '@testing/scriptedFetch';
 import {
+  albumPageOf,
   artistPageOf,
   creditsOf,
   fakeSearchPorts,
@@ -64,7 +67,8 @@ interface FailureCase {
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
 const SOURCE = { provider: 'deezer', externalId: '1' };
-const HINT = { title: 'Dawn', artist: 'Ada' };
+const ALBUM_SOURCE = { provider: 'youtube', externalId: 'MPREb_dawnAlbum01' };
+const HTTP_NOT_FOUND = 404;
 const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
 const REQUEST = { q: 'dawn', offset: 0, limit: 20, searchId: null, kinds: [] } as const;
 const ALBUM_FILTER = { by: 'album', identityKey: 'album-key' } as const;
@@ -169,10 +173,17 @@ const CASES: readonly ContractCase[] = [
     expected: [],
   },
   {
-    name: 'an album with no tracks is an empty list the source answered',
-    wire: [jsonReply(STATUS_OK, contentFetchFactory.build({ provider_name: 'unknown' }))],
-    act: (ports) => ports.detail.albumTracks(SOURCE, HINT),
-    expected: hitListOf([]),
+    name: 'an album with no tracks is the album and an empty track list',
+    wire: [jsonReply(STATUS_OK, albumPageResponseFactory.build())],
+    act: (ports) => ports.detail.albumPage(ALBUM_SOURCE),
+    expected: albumPageOf(),
+  },
+  {
+    name: 'an album the server has no page for is no page',
+    wire: [jsonReply(HTTP_NOT_FOUND, problemFactory.build())],
+    fake: { detail: { albumPage: () => Promise.resolve(null) } },
+    act: (ports) => ports.detail.albumPage(ALBUM_SOURCE),
+    expected: null,
   },
   {
     name: 'a list the source is still fetching is pending with no items',
@@ -300,9 +311,9 @@ const FAILURES: readonly FailureCase[] = [
     act: (ports) => ports.search.suggest('da'),
   },
   {
-    name: 'a failed album track list',
-    fake: { detail: { albumTracks: rejecting } },
-    act: (ports) => ports.detail.albumTracks(SOURCE, HINT),
+    name: 'a failed album page',
+    fake: { detail: { albumPage: rejecting } },
+    act: (ports) => ports.detail.albumPage(ALBUM_SOURCE),
   },
   {
     name: 'a failed favourite change',
