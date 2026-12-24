@@ -5,10 +5,14 @@ import (
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -85,9 +89,59 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		buckets, reasons = append(buckets, string(b)), append(reasons, string(r))
 	}
 	if _, err := s.pool.Exec(ctx, addRouteOutcomesSQL, hours, routes, c2, c4, c5, sums, buckets, reasons); err != nil {
-		return fmt.Errorf("add route_outcomes: %w", err)
+		return fmt.Errorf("add %d rows to route_outcomes, %s, routes %s: %w", n, hoursText(hours), namedRoutes(routes),
+			storeError(ctx, err, core.ErrOutcomeRefused))
 	}
 	return nil
+}
+
+func hourText(hour time.Time) string {
+	return hour.UTC().Format(time.RFC3339)
+}
+
+func hoursText(hours []time.Time) string {
+	if len(hours) == 0 {
+		return "no hour"
+	}
+	return "hours " + hourText(slices.MinFunc(hours, time.Time.Compare)) + " to " + hourText(slices.MaxFunc(hours, time.Time.Compare))
+}
+
+const routesNamedInAnError = 3
+
+func namedRoutes(routes []string) string {
+	if len(routes) <= routesNamedInAnError {
+		return fmt.Sprintf("%q", routes)
+	}
+	return fmt.Sprintf("%q and %d more", routes[:routesNamedInAnError], len(routes)-routesNamedInAnError)
+}
+
+const (
+	sqlStateCardinalityViolation = "21000"
+	sqlStateClassDataException   = "22"
+	sqlStateClassIntegrity       = "23"
+)
+
+func refusedByTheTable(pgErr *pgconn.PgError) bool {
+	return pgErr.Code == sqlStateCardinalityViolation || strings.HasPrefix(pgErr.Code, sqlStateClassDataException) ||
+		strings.HasPrefix(pgErr.Code, sqlStateClassIntegrity)
+}
+
+func storeError(ctx context.Context, err, refusal error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return fmt.Errorf("%w: %s", ctxErr, err.Error())
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return fmt.Errorf("%w: %s", core.ErrOutcomeStoreUnavailable, err.Error())
+	}
+	kind, text := core.ErrOutcomeStoreUnavailable, err.Error()
+	if refusedByTheTable(pgErr) {
+		kind = refusal
+	}
+	if pgErr.Detail != "" {
+		text += " (" + pgErr.Detail + ")"
+	}
+	return fmt.Errorf("%w: %s", kind, text)
 }
 
 const countRouteOutcomesSQL = `SELECT
@@ -99,7 +153,8 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	var total, bad int64
 	err := s.pool.QueryRow(ctx, countRouteOutcomesSQL, q.Route, core.HourOf(q.Since), q.Until.UTC(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes: %w", err)
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Route,
+			hourText(core.HourOf(q.Since)), hourText(q.Until), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
 	return core.OutcomeCounts{Total: uint64(max(total, 0)), Bad: uint64(max(bad, 0))}, nil
 }

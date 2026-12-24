@@ -8,6 +8,7 @@ import (
 	"maps"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 var _ ports.OutcomeStore = (*OutcomeStore)(nil)
@@ -42,6 +43,9 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	if s.fail != nil {
 		return s.fail
 	}
+	if err := refusedIn(deltas); err != nil {
+		return err
+	}
 	for _, d := range deltas {
 		key := outcomeKey{route: d.Route, hour: core.HourOf(d.Hour)}
 		row, ok := s.rows[key]
@@ -50,6 +54,24 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 			s.rows[key] = row
 		}
 		row.Merge(d)
+	}
+	return nil
+}
+
+const maxRouteChars = 200
+
+func refusedIn(deltas []core.OutcomeDelta) error {
+	seen := make(map[outcomeKey]bool, len(deltas))
+	for _, d := range deltas {
+		key := outcomeKey{route: d.Route, hour: core.HourOf(d.Hour)}
+		if chars := utf8.RuneCountInString(d.Route); chars < 1 || chars > maxRouteChars {
+			return fmt.Errorf("add route outcomes: route %q at %s has %d characters, not 1 to %d: %w",
+				d.Route, key.hour.Format(time.RFC3339), chars, maxRouteChars, core.ErrOutcomeRefused)
+		}
+		if seen[key] {
+			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Route, key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
+		}
+		seen[key] = true
 	}
 	return nil
 }
