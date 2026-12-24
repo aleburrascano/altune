@@ -60,10 +60,10 @@ func statusClassIndex(status int) int {
 }
 
 type Registry struct {
-	routes sync.Map
-	n      atomic.Int32
-	ledger *ledger
-	now    clock.Func
+	routes         sync.Map
+	admittedRoutes atomic.Int32
+	ledger         *ledger
+	now            clock.Func
 }
 
 func New(now clock.Func) *Registry {
@@ -100,12 +100,12 @@ func (reg *Registry) hist(route string) *routeHist {
 	if v, ok := reg.routes.Load(route); ok {
 		return v.(*routeHist)
 	}
-	if reg.n.Load() >= maxRoutes {
+	if reg.admittedRoutes.Load() >= maxRoutes {
 		return reg.mustLoad(overflowRoute)
 	}
 	h, loaded := reg.routes.LoadOrStore(route, newRouteHist())
 	if !loaded {
-		reg.n.Add(1)
+		reg.admittedRoutes.Add(1)
 	}
 	return h.(*routeHist)
 }

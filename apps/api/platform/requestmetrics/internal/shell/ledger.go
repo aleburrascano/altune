@@ -13,12 +13,11 @@ import (
 
 const (
 	authenticatedRoute = "any authenticated"
-	overflowOutcome    = "overflow"
 	otherReason        = "other"
-	maxOutcomeKeys     = 256
+	maxRouteRows       = 256
 	maxStatusReasons   = 16
 	maxReasons         = 32
-	failureFloor       = 400
+	errorFloor         = 400
 	maxBatchRows       = 10000
 )
 
@@ -32,7 +31,7 @@ func authenticatedKey() cellKey {
 }
 
 func overflowKey() cellKey {
-	return cellKey{route: overflowOutcome}
+	return cellKey{route: overflowRoute}
 }
 
 type reasonKey struct {
@@ -97,7 +96,7 @@ func (l *ledger) add(req core.Request, hour time.Time, ms int64) {
 }
 
 func (h hourCells) cell(key cellKey) *cell {
-	if _, ok := h[key]; !ok && (h.routeRows() >= maxOutcomeKeys || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
+	if _, ok := h[key]; !ok && (h.routeRows() >= maxRouteRows || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
 		key = overflowKey()
 	}
 	if c, ok := h[key]; ok {
@@ -124,7 +123,7 @@ func (c *cell) record(ms int64, req core.Request) {
 	}
 	c.sumMs += uint64(ms)
 	c.buckets[bucketIndex(ms)]++
-	if req.RejectReason == "" && req.Status < failureFloor {
+	if req.RejectReason == "" && req.Status < errorFloor {
 		return
 	}
 	key := reasonKey{reason: req.RejectReason}
