@@ -41,11 +41,6 @@ export interface SearchPort {
   searchUnreleased(q: string, signal?: AbortSignal): Promise<readonly UnreleasedHit[]>;
 }
 
-export interface EntityHint {
-  readonly title: string;
-  readonly artist: string | null;
-}
-
 export interface EnrichmentLookup {
   readonly kind: 'track' | 'album';
   readonly title: string;
@@ -58,7 +53,6 @@ export type LibraryFilter =
   | { readonly by: 'artist'; readonly identityKey: string };
 
 export interface DetailPort {
-  albumTracks(source: HitSource, hint: EntityHint, signal?: AbortSignal): Promise<HitList>;
   relatedTracks(source: HitSource, signal?: AbortSignal): Promise<HitList>;
   artistPage(source: HitSource, signal?: AbortSignal): Promise<ArtistPage>;
   albumPage(source: HitSource, signal?: AbortSignal): Promise<AlbumPage | null>;

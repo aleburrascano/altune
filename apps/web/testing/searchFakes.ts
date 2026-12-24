@@ -247,7 +247,6 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       searchUnreleased: () => Promise.resolve([]),
     },
     detail: {
-      albumTracks: () => Promise.resolve(hitListOf([])),
       relatedTracks: () => Promise.resolve(hitListOf([])),
       artistPage: () => Promise.resolve(artistPageOf()),
       albumPage: () => Promise.resolve(albumPageOf()),

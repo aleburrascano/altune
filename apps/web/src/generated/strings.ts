@@ -360,16 +360,8 @@ interface PlaybackSourcePlaylistLabelArgs {
   readonly name: string;
 }
 
-interface SearchAlbumDiscTitleArgs {
-  readonly number: number;
-}
-
 interface SearchAlbumPlayAllActionArgs {
   readonly count: number;
-}
-
-interface SearchAlbumReleasedBodyArgs {
-  readonly year: string;
 }
 
 interface SearchAlbumSaveAllActionArgs {
@@ -1849,14 +1841,8 @@ export const strings = {
   },
   search: {
     album: {
-      disc: {
-        title: (a: SearchAlbumDiscTitleArgs) => `Disc ${a.number}`,
-      },
       playAll: {
         action: (a: SearchAlbumPlayAllActionArgs) => `Play ${a.count}`,
-      },
-      released: {
-        body: (a: SearchAlbumReleasedBodyArgs) => `Released ${a.year}`,
       },
       saveAll: {
         action: (a: SearchAlbumSaveAllActionArgs) => `Save ${a.count}`,
@@ -1967,9 +1953,6 @@ export const strings = {
       },
       rating: {
         title: 'Rating',
-      },
-      releaseDate: {
-        title: 'Release date',
       },
       views: {
         title: 'Views',

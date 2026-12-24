@@ -364,14 +364,6 @@
       "count": "int"
     }
   },
-  "search.album.released.body": {
-    "text": "Released {year}",
-    "args": {
-      "year": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS album screen has no release year line"
-  },
   "search.album.saveToPlay.body": "Save songs to your library to play them here.",
   "search.album.tracks.empty": "No songs found for this album.",
   "search.album.saved.status": {
@@ -777,11 +769,6 @@
     "platforms": ["web"],
     "why": "The iOS results do not show collapsed artists yet"
   },
-  "search.fact.releaseDate.title": {
-    "text": "Release date",
-    "platforms": ["web"],
-    "why": "The iOS album page does not show the full date yet"
-  },
   "search.fact.label.title": {
     "text": "Label",
     "platforms": ["web"],
@@ -869,14 +856,6 @@
     "text": "About",
     "platforms": ["web"],
     "why": "The iOS artist page does not show the biography yet"
-  },
-  "search.album.disc.title": {
-    "text": "Disc {number}",
-    "args": {
-      "number": "int"
-    },
-    "platforms": ["web"],
-    "why": "The iOS album track list is not grouped by disc yet"
   },
   "search.enrichment.degraded.status": {
     "text": "Some details could not be loaded right now.",

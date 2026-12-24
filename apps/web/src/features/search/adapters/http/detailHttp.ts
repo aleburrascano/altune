@@ -1,8 +1,11 @@
+import { parseAlbumPage } from '@features/search/adapters/http/albumReader';
 import { parseArtistPage } from '@features/search/adapters/http/artistReader';
 import { getCredits, getReleaseFacts } from '@features/search/adapters/http/enrichmentHttp';
 import { libraryTracks } from '@features/search/adapters/http/libraryHttp';
 import { parseHit } from '@features/search/adapters/http/resultReader';
 import { artistUnreleased } from '@features/search/adapters/http/unreleasedHttp';
+import type { AlbumPage } from '@features/search/core/albumPage';
+import type { HitSource } from '@features/search/core/hit';
 import type { HitList, ProviderOutcome } from '@features/search/core/listView';
 import type { ContentFailure } from '@features/search/core/providers';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
@@ -11,6 +14,7 @@ import { buildWrongAlbum } from '@generated/events.generated';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
 import { fieldsOf, flagOrNull, listOrNone, route, textOrNull } from '@shared/apiClient';
+import { ApiError, failureKindOf } from '@shared/failure';
 import { wrongAlbumPayload } from '@shared/telemetry';
 
 type Schemas = components['schemas'];
@@ -46,6 +50,30 @@ function parseHitList(value: unknown, at: string): HitList {
   };
 }
 
+function noSuchAlbum(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  const kind = failureKindOf(error);
+  return kind === 'not-found' || kind === 'rejected';
+}
+
+async function albumPage(
+  client: ApiClient,
+  source: HitSource,
+  signal?: AbortSignal,
+): Promise<AlbumPage | null> {
+  try {
+    const body = await client.get(
+      route('/v1/search/albums/{album}', { album: source.externalId }),
+      {},
+      signal,
+    );
+    return parseAlbumPage(body);
+  } catch (error) {
+    if (noSuchAlbum(error)) return null;
+    throw error;
+  }
+}
+
 export interface EventClock {
   readonly now: () => number;
 }
@@ -68,15 +96,6 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     reportWrongAlbum: async (report) => {
       await client.send('POST', route('/v1/discovery/events'), wrongAlbumBody(report, clock));
     },
-    albumTracks: async (source, hint, signal) =>
-      parseHitList(
-        await client.get(
-          route('/v1/discovery/albums/{provider}/{externalId}/tracks', source),
-          { title: hint.title, artist: hint.artist ?? undefined },
-          signal,
-        ),
-        'album-tracks',
-      ),
     relatedTracks: async (source, signal) =>
       parseHitList(
         await client.get(
@@ -94,7 +113,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
           signal,
         ),
       ),
-    albumPage: () => Promise.resolve(null),
+    albumPage: (source, signal) => albumPage(client, source, signal),
     artistUnreleased: (source, artistName, q, signal) =>
       artistUnreleased(client, { source, artistName, q }, signal),
     libraryTracks: (filter, signal) => libraryTracks(client, filter, signal),

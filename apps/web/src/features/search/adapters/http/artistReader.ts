@@ -1,34 +1,17 @@
 import { parseFoundItem } from '@features/search/adapters/http/findReader';
+import { parseRating } from '@features/search/adapters/http/readers';
 import type {
   ArtistAbout,
   ArtistPage,
-  ArtistRating,
   ArtistSection,
   ArtistSectionKind,
 } from '@features/search/core/artistPage';
 import { ARTIST_SECTION_KINDS } from '@features/search/core/artistPage';
-import {
-  fieldsOf,
-  listOf,
-  listOrNone,
-  numberOf,
-  numberOrNull,
-  textOf,
-  textOrNull,
-} from '@shared/apiClient';
+import { fieldsOf, listOf, listOrNone, numberOrNull, textOf, textOrNull } from '@shared/apiClient';
 import { webUrlOrNull } from '@shared/ui';
 
 function kindOf(value: unknown): ArtistSectionKind | null {
   return ARTIST_SECTION_KINDS.find((kind) => kind === value) ?? null;
-}
-
-function parseRating(value: unknown, at: string): ArtistRating | null {
-  if (value === undefined || value === null) return null;
-  const fields = fieldsOf(value, at);
-  return {
-    value: numberOf(fields.value, `${at}.value`),
-    votes: numberOf(fields.votes, `${at}.votes`),
-  };
 }
 
 function parseAbout(value: unknown, at: string): ArtistAbout {

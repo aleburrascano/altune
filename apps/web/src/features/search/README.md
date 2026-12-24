@@ -19,7 +19,7 @@ The playlist sheet, the player behind `PlaybackPort` and the featuring page that
 
 ## Addresses
 
-The query lives in the address (`searchPath(query)` from `@shared/routes`, `/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>[&sid=<search id>]`: the page finds its result again with one search of that `q`, of that kind, and picks the result whose source matches the ids in the path. A link from a result carries the search it came from as `sid`, so the page can send it with `library_add` and `wrong_album`. An artist page of `/artist/youtube/:externalId` asks `/v1/search/artists/{channel}` with that id as the channel, and shows the sections the server sent, in its order.
+The query lives in the address (`searchPath(query)` from `@shared/routes`, `/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>[&sid=<search id>]`: a song or artist page finds its result again with one search of that `q`, of that kind, and picks the result whose source matches the ids in the path. A link from a result carries the search it came from as `sid`, so the page can send it with `library_add` and `wrong_album`. An artist page of `/artist/youtube/:externalId` asks `/v1/search/artists/{channel}` with that id as the channel, and shows the sections the server sent, in its order. An album page of `/album/youtube/:externalId` searches nothing: it asks `/v1/search/albums/{album}` with that id, and shows the album and its tracks the server sent, in its order. An album page of another provider is missing.
 
 ## Words in the code
 
@@ -33,7 +33,7 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 
 ## Must not
 
-- Decide who owns what. A track is in the library when the server sent `owned_track_id`; an album or artist shows the server's `owned_count`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the entity's `identity_key`. Never compare names.
+- Decide who owns what. A track is in the library when the server sent `owned_track_id`; an artist, or an album in a list, shows the server's `owned_count`, and the album page counts its tracks the server marks `owned`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the entity's `identity_key`. Never compare names.
 - Sort or filter by text. Sections, order and the top result are the server's; the only client filter is by result kind.
 - Record a search in the history unless the person submitted it or picked a suggestion. Typing alone would fill the history with half-typed queries.
 - Send a query the server rejects. `core/searchQuery.ts` owns the minimum length and the word and character caps, and every query, typed or read from the address, goes through it once.

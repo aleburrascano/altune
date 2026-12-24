@@ -201,9 +201,7 @@
     }
   },
   "DeezerEnrichmentResponseDTO.explicit": {
-    "absent": {
-      "ios": "iOS reads only the guest artists of the Deezer enrichment"
-    }
+    "retire": "#4439"
   },
   "DeezerEnrichmentResponseDTO.gain": {
     "retire": "#4439"
@@ -211,12 +209,13 @@
   "DeezerEnrichmentResponseDTO.genres": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
     }
   },
   "DeezerEnrichmentResponseDTO.label": {
-    "absent": {
-      "ios": "iOS reads only the guest artists of the Deezer enrichment"
-    }
+    "retire": "#4439"
   },
   "DeezerEnrichmentResponseDTO.record_type": {
     "retire": "#4439"
@@ -247,9 +246,7 @@
     }
   },
   "EnrichmentResponseDTO.artwork_url": {
-    "absent": {
-      "ios": "iOS reads only the year of an enrichment"
-    }
+    "retire": "#4439"
   },
   "EnrichmentResponseDTO.degraded": {
     "pending": {
@@ -262,6 +259,9 @@
   "EnrichmentResponseDTO.genres": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
     }
   },
   "EnrichmentResponseDTO.mbid": {
@@ -273,6 +273,9 @@
   "EnrichmentResponseDTO.primary_type": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
     }
   },
   "EnrichmentResponseDTO.rating": {
@@ -283,11 +286,17 @@
   "EnrichmentResponseDTO.rating_votes": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
     }
   },
   "EnrichmentResponseDTO.secondary_types": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
     }
   },
   "ErrorBody.code": {
@@ -336,9 +345,7 @@
     }
   },
   "ExtrasDTO.copyright": {
-    "absent": {
-      "ios": "iOS shows the copyright on the lyrics sheet only, from the lyrics response"
-    }
+    "retire": "#4439"
   },
   "ExtrasDTO.disambiguation": {
     "pending": {
@@ -348,6 +355,9 @@
   "ExtrasDTO.disc_number": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web lists an album's tracks from /v1/search/albums, in one list, as YouTube Music sends them"
     }
   },
   "ExtrasDTO.genre_id": {
@@ -364,6 +374,9 @@
   "ExtrasDTO.mb_tags": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web reads this album fact from /v1/search/albums, and no web row shows it"
     }
   },
   "ExtrasDTO.nb_fan": {
@@ -386,6 +399,9 @@
   "ExtrasDTO.record_label": {
     "pending": {
       "ios": "#4436"
+    },
+    "absent": {
+      "web": "the web reads this album fact from /v1/search/albums, and no web row shows it"
     }
   },
   "ExtrasDTO.record_type": {

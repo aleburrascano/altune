@@ -7,7 +7,7 @@ import type {
 } from '@features/search/core/hit';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
 import type { Fields } from '@shared/apiClient';
-import { fieldsOf, listOrNone, oneOf, textOf, textOrNull } from '@shared/apiClient';
+import { fieldsOf, listOrNone, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
 import type { AcquisitionStatus } from '@shared/ui';
 import { webUrlOrNull } from '@shared/ui';
 
@@ -59,6 +59,20 @@ export function acquisitionStatusOf(value: unknown): AcquisitionStatus {
 export function ownedStatusOf(extras: Fields, at: string): AcquisitionStatus | null {
   if (textOrNull(extras.owned_track_id, `${at}.owned_track_id`) === null) return null;
   return acquisitionStatusOf(extras.owned_acquisition_status);
+}
+
+export interface Rating {
+  readonly value: number;
+  readonly votes: number;
+}
+
+export function parseRating(value: unknown, at: string): Rating | null {
+  if (value === undefined || value === null) return null;
+  const fields = fieldsOf(value, at);
+  return {
+    value: numberOf(fields.value, `${at}.value`),
+    votes: numberOf(fields.votes, `${at}.votes`),
+  };
 }
 
 export function optionalFields(value: unknown, at: string): Fields {

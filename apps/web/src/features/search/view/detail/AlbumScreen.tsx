@@ -1,32 +1,27 @@
+import type { AlbumPage } from '@features/search/core/albumPage';
+import { albumHitOf } from '@features/search/core/albumPage';
 import { hitLine } from '@features/search/core/display';
-import { guestsOf } from '@features/search/core/enrichment';
-import {
-  albumFacts,
-  artworkOf,
-  detailsDegraded,
-  isExplicit,
-  originalYearNote,
-} from '@features/search/core/facts';
-import type { Hit, HitSource } from '@features/search/core/hit';
-import { listViewOf } from '@features/search/core/listView';
+import { albumPageFacts } from '@features/search/core/facts';
+import type { Hit } from '@features/search/core/hit';
+import type { ListView } from '@features/search/core/listView';
+import { groupView } from '@features/search/core/listView';
 import type { PlayTrack } from '@features/search/core/owned';
 import { libraryCountText, playableTracks } from '@features/search/core/owned';
-import { albumTracksOptions } from '@features/search/core/queries';
 import { FactList } from '@features/search/view/detail/FactList';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
 import { LibraryTracksSection } from '@features/search/view/detail/LibraryTracksSection';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
-import { TrackSections } from '@features/search/view/detail/TrackSections';
-import { useDetailHit } from '@features/search/view/detail/useDetailHit';
-import { useEnrichment } from '@features/search/view/detail/useEnrichment';
+import { useAlbumPage } from '@features/search/view/detail/useAlbumPage';
+import type { DetailState } from '@features/search/view/detail/useDetailHit';
+import { useSourceInPath } from '@features/search/view/detail/useDetailHit';
 import type { SaveAllControl } from '@features/search/view/detail/useSaveAll';
 import { useSaveAll } from '@features/search/view/detail/useSaveAll';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
-import { HitNotes } from '@features/search/view/hit/Notes';
-import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { HitListSection } from '@features/search/view/hit/ListSection';
+import type { SettledContent } from '@features/search/view/useDiscoverySignals';
 import {
   subjectOf,
   useDetailSession,
@@ -39,11 +34,9 @@ import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Icon } from '@shared/icons';
 import { ActionMessages } from '@shared/ui';
-import { useQuery } from '@tanstack/react-query';
 
 const ICON_PX = 18;
-const NO_PLAYABLE: readonly PlayTrack[] = [];
-const NO_TRACKS: readonly Hit[] = [];
+const NO_TRACKS: ListView = { kind: 'empty', why: null };
 
 interface AlbumMarksProps {
   explicit: boolean;
@@ -92,14 +85,14 @@ function SaveAllButton({ saveAll, primary }: SaveAllButtonProps) {
 }
 
 interface AlbumActionsProps {
-  hit: Hit;
+  album: Hit;
   actions: RowActions;
   playable: readonly PlayTrack[];
   saveAll: SaveAllControl;
   onPlay: () => void;
 }
 
-function AlbumActions({ hit, actions, playable, saveAll, onPlay }: AlbumActionsProps) {
+function AlbumActions({ album, actions, playable, saveAll, onPlay }: AlbumActionsProps) {
   const nothingToPlay = playable.length === 0;
   return (
     <div className="detail-actions">
@@ -115,50 +108,44 @@ function AlbumActions({ hit, actions, playable, saveAll, onPlay }: AlbumActionsP
           : strings.search.album.playAll.action({ count: playable.length })}
       </ActionButton>
       <SaveAllButton saveAll={saveAll} primary={nothingToPlay} />
-      <HitControls hit={hit} actions={actions} size="hero" />
+      <HitControls hit={album} actions={actions} size="hero" />
       {nothingToPlay && <p className="caption sx-wide">{strings.search.album.saveToPlay.body}</p>}
     </div>
   );
 }
 
 interface AlbumBodyProps {
-  hit: Hit;
-  source: HitSource;
+  page: AlbumPage;
   backTo: string;
 }
 
-function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
-  const { detail } = useSearchPorts();
+function noRetry(): void {
+  return undefined;
+}
+
+function tracksView(tracks: readonly Hit[]): ListView {
+  return tracks.length === 0 ? NO_TRACKS : groupView(tracks);
+}
+
+function AlbumBody({ page, backTo }: AlbumBodyProps) {
   const { actions, failed, notice } = useRowActions();
   const playback = usePlayback();
-  const tracks = useQuery(
-    albumTracksOptions(detail, source, { title: hit.title, artist: hit.subtitle }),
-  );
-  const subject = subjectOf(source);
-  useDetailSession(hit.kind, subject);
-  useDetailSettled(subject, {
-    kind: 'album_tracks',
-    status: tracks.status,
-    count: tracks.data?.items.length ?? 0,
-  });
-  const playable = tracks.data === undefined ? NO_PLAYABLE : playableTracks(tracks.data.items);
-  const enrichment = useEnrichment(hit);
-  const saveAll = useSaveAll(hit, tracks.data?.items ?? NO_TRACKS);
-  const originalYear = originalYearNote(hit, enrichment);
+  const album = albumHitOf(page);
+  const playable = playableTracks(page.tracks);
+  const saveAll = useSaveAll(album, page.tracks);
   return (
     <div className="sx-wrap">
       <DetailHeader
-        title={hit.title}
-        line={hitLine(hit, guestsOf(hit, enrichment))}
-        imageUrl={artworkOf(hit, enrichment)}
+        title={album.title}
+        line={hitLine(album)}
+        imageUrl={album.imageUrl}
         shape="square"
         backTo={backTo}
       >
-        <AlbumMarks explicit={isExplicit(hit, enrichment)} owned={libraryCountText(hit)} />
-        <HitNotes hit={hit} variant="line" />
-        <SourceLinks links={hit.links} />
+        <AlbumMarks explicit={page.about.explicit} owned={libraryCountText(album)} />
+        <SourceLinks links={page.about.links} />
         <AlbumActions
-          hit={hit}
+          album={album}
           actions={actions}
           playable={playable}
           saveAll={saveAll}
@@ -166,43 +153,44 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
             playback.play({ kind: 'library', tracks: playable });
           }}
         />
-        {originalYear !== null && <p className="muted">{originalYear}</p>}
         {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
         <ActionMessages failure={null} notice={playback.notice ?? notice} />
         <FailedActionNotices failed={failed} />
       </DetailHeader>
-      <FactList facts={albumFacts(hit, enrichment)} />
-      {detailsDegraded(enrichment) && (
-        <p role="status" className="muted">
-          {strings.search.enrichment.degraded.status}
-        </p>
-      )}
-      <TrackSections
-        view={listViewOf({ status: tracks.status, list: tracks.data, error: tracks.error })}
+      <FactList facts={albumPageFacts(page.about)} />
+      <HitListSection
+        title={strings.library.chip.tracks.title}
+        view={tracksView(page.tracks)}
         emptyText={strings.search.album.tracks.empty}
         actions={actions}
-        retryAction="album-detail.list.retry"
-        onRetry={() => {
-          void tracks.refetch();
-        }}
+        retryAction="album-detail.load.retry"
+        onRetry={noRetry}
       />
-      <LibraryTracksSection by="album" identityKey={hit.identityKey} />
+      <LibraryTracksSection by="album" identityKey={page.about.identityKey} />
     </div>
   );
 }
 
+function settledOf(detail: DetailState<AlbumPage>): SettledContent {
+  switch (detail.status) {
+    case 'ready':
+      return { kind: 'album_tracks', status: 'success', count: detail.value.tracks.length };
+    case 'failed':
+      return { kind: 'album_tracks', status: 'error', count: 0 };
+    case 'loading':
+    case 'missing':
+      return { kind: 'album_tracks', status: 'pending', count: 0 };
+  }
+}
+
 export function AlbumScreen() {
-  const detail = useDetailHit('album');
+  const detail = useAlbumPage();
+  const subject = subjectOf(useSourceInPath() ?? undefined);
+  useDetailSession('album', subject);
+  useDetailSettled(subject, settledOf(detail));
   return (
     <DetailGate detail={detail} retryAction="album-detail.load.retry">
-      {(hit, source, backTo) => (
-        <AlbumBody
-          key={`${source.provider}:${source.externalId}`}
-          hit={hit}
-          source={source}
-          backTo={backTo}
-        />
-      )}
+      {(page, source, backTo) => <AlbumBody key={subjectOf(source)} page={page} backTo={backTo} />}
     </DetailGate>
   );
 }

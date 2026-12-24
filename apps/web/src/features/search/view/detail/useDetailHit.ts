@@ -13,28 +13,54 @@ import { useParams } from 'react-router-dom';
 
 const NO_SOURCE: HitSource = { provider: '', externalId: '' };
 
-export type DetailState =
+export type DetailState<T> =
   | { readonly status: 'loading' }
   | { readonly status: 'failed'; readonly text: string; readonly retry: () => void }
   | { readonly status: 'missing'; readonly backTo: string }
   | {
       readonly status: 'ready';
-      readonly hit: Hit;
+      readonly value: T;
       readonly source: HitSource;
       readonly backTo: string;
     };
 
-function sourceFromPath(provider: string | undefined, externalId: string | undefined) {
+export interface AskedDetail<T> {
+  readonly isError: boolean;
+  readonly error: unknown;
+  readonly data: T | null | undefined;
+  readonly refetch: () => Promise<unknown>;
+}
+
+export function detailStateOf<T>(
+  asked: AskedDetail<T>,
+  source: HitSource,
+  backTo: string,
+): DetailState<T> {
+  if (asked.isError) {
+    return {
+      status: 'failed',
+      text: strings.search.load.failed({ reason: failureReason(failureKindOf(asked.error)) }),
+      retry: () => {
+        void asked.refetch();
+      },
+    };
+  }
+  if (asked.data === undefined) return { status: 'loading' };
+  if (asked.data === null) return { status: 'missing', backTo };
+  return { status: 'ready', value: asked.data, source, backTo };
+}
+
+export function useSourceInPath(): HitSource | null {
+  const { provider, externalId } = useParams();
   if (provider === undefined || externalId === undefined) return null;
   if (provider === '' || externalId === '') return null;
   return { provider, externalId };
 }
 
-export function useDetailHit(kind: DetailKind): DetailState {
+export function useDetailHit(kind: DetailKind): DetailState<Hit> {
   const { search } = useSearchPorts();
-  const { provider, externalId } = useParams();
   const query = useAddressQuery();
-  const source = sourceFromPath(provider, externalId);
+  const source = useSourceInPath();
   const backTo = searchPath(query);
   const resolved = useQuery({
     ...resolveHitOptions(search, kind, source ?? NO_SOURCE, query),
@@ -42,16 +68,5 @@ export function useDetailHit(kind: DetailKind): DetailState {
   });
 
   if (source === null || !isSearchableQuery(query)) return { status: 'missing', backTo };
-  if (resolved.isError) {
-    return {
-      status: 'failed',
-      text: strings.search.load.failed({ reason: failureReason(failureKindOf(resolved.error)) }),
-      retry: () => {
-        void resolved.refetch();
-      },
-    };
-  }
-  if (resolved.data === undefined) return { status: 'loading' };
-  if (resolved.data === null) return { status: 'missing', backTo };
-  return { status: 'ready', hit: resolved.data, source, backTo };
+  return detailStateOf(resolved, source, backTo);
 }

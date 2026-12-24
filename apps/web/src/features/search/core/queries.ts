@@ -1,6 +1,5 @@
 import type { AlbumPage } from '@features/search/core/albumPage';
 import type { HitKind, HitSource } from '@features/search/core/hit';
-import type { HitList } from '@features/search/core/listView';
 import { anyAcquiring } from '@features/search/core/owned';
 import type { SearchPage } from '@features/search/core/resultPage';
 import { detailPath, sameSource } from '@features/search/core/routes';
@@ -9,7 +8,6 @@ import { pendingPollInterval } from '@features/search/core/unreleased';
 import type {
   DetailPort,
   EnrichmentLookup,
-  EntityHint,
   FavoritesPort,
   LibraryFilter,
   SearchPort,
@@ -44,13 +42,6 @@ export const searchKeys = {
     source.provider,
     source.externalId,
     q,
-  ],
-  albumTracks: (source: HitSource) => [
-    'search',
-    'detail',
-    'album-tracks',
-    source.provider,
-    source.externalId,
   ],
   related: (source: HitSource) => [
     'search',
@@ -211,20 +202,6 @@ export function resolveHitOptions(port: SearchPort, kind: HitKind, source: HitSo
     },
     enabled: isSearchableQuery(q),
     staleTime: DETAIL_STALE_MS,
-  });
-}
-
-function pollList(list: HitList | undefined): number | false {
-  if (list === undefined) return false;
-  return anyAcquiring(list.items) ? ACQUISITION_POLL_MS : false;
-}
-
-export function albumTracksOptions(port: DetailPort, source: HitSource, hint: EntityHint) {
-  return queryOptions({
-    queryKey: searchKeys.albumTracks(source),
-    queryFn: ({ signal }) => port.albumTracks(source, hint, signal),
-    staleTime: DETAIL_STALE_MS,
-    refetchInterval: (query) => pollList(query.state.data),
   });
 }
 
