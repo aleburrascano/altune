@@ -18,15 +18,28 @@ import (
 
 var _ ports.OutcomeStore = (*PostgresOutcomeStore)(nil)
 
+const defaultCallTimeout = 5 * time.Second
+
 type PostgresOutcomeStore struct {
-	pool *pgxpool.Pool
+	pool        *pgxpool.Pool
+	callTimeout time.Duration
 }
 
-func NewPostgresOutcomeStore(pool *pgxpool.Pool) *PostgresOutcomeStore {
+type StoreOption func(*PostgresOutcomeStore)
+
+func WithCallTimeout(timeout time.Duration) StoreOption {
+	return func(s *PostgresOutcomeStore) { s.callTimeout = timeout }
+}
+
+func NewPostgresOutcomeStore(pool *pgxpool.Pool, opts ...StoreOption) *PostgresOutcomeStore {
 	if pool == nil {
 		panic("persistence.NewPostgresOutcomeStore: a pool is required")
 	}
-	return &PostgresOutcomeStore{pool: pool}
+	s := &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func encodeCounts(counts map[string]uint64) ([]byte, error) {
