@@ -57,6 +57,7 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"the appearances of one channel are not another's":                    contractAppearanceOfAnotherChannel,
 		"the page reads every candidate with its check":                       contractAppearancesReadEveryCandidateWithItsCheck,
 		"a failed search is checked, not linked and not shown":                contractAppearanceFailed,
+		"a linked appearance keeps the release type of its YouTube album":     contractAppearanceLinkedKeepsItsReleaseType,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newFacts(t)) })

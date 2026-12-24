@@ -68,6 +68,14 @@ func storedCandidates(stored store.Stored) []store.AppearanceCandidate {
 	return out
 }
 
+func candidateAt(t *testing.T, stored store.Stored, i int) store.StoredAppearance {
+	t.Helper()
+	if len(stored.Appearances.Candidates) <= i {
+		t.Fatalf("candidates = %+v, want at least %d", stored.Appearances.Candidates, i+1)
+	}
+	return stored.Appearances.Candidates[i]
+}
+
 func checkedAt(f store.Fetched) time.Time {
 	at, _ := f.At()
 	return at
@@ -116,9 +124,22 @@ func contractAppearanceLinked(t *testing.T, f ports.StoreFacts) {
 	if !checkedAt(got.Checked).Equal(storeNow) {
 		t.Errorf("checked = %v, want the time the set was saved", got.Checked)
 	}
-	first := stored.Appearances.Candidates[0]
+	first := candidateAt(t, stored, 0)
 	if !first.Linked || !checkedAt(first.Checked).Equal(storeNow.Add(time.Minute)) {
 		t.Errorf("candidate = %+v, want linked at the link time", first)
+	}
+}
+
+func contractAppearanceLinkedKeepsItsReleaseType(t *testing.T, f ports.StoreFacts) {
+	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
+	hit := harderThanEverHit(t)
+	hit.Release = core.RecordTypeEP
+	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, hit, storeNow)
+
+	got := mustAppearances(t, f)
+
+	if len(got.Linked) != 1 || got.Linked[0].Release != core.RecordTypeEP {
+		t.Errorf("linked = %+v, want the one album read back as an EP", got.Linked)
 	}
 }
 
@@ -137,7 +158,7 @@ func contractAppearanceNoneIsChecked(t *testing.T, f ports.StoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1017053934", artist.AppearanceNone, artist.AlbumHit{}, storeNow)
 
-	second := mustStored(t, f, storeArtistKey).Appearances.Candidates[1]
+	second := candidateAt(t, mustStored(t, f, storeArtistKey), 1)
 
 	if second.Linked || !checkedAt(second.Checked).Equal(storeNow) {
 		t.Errorf("candidate = %+v, want checked and not linked", second)

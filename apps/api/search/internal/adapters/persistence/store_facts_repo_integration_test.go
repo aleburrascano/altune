@@ -4,11 +4,14 @@ import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/album"
+	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/dbtest"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -236,4 +239,56 @@ func TestPostgresStoreFacts_ALinkWhoseMembersFailToWriteIsNotStoredAtAll(t *test
 	if err == nil || stored != 0 {
 		t.Errorf("SaveLink = %v with %d links stored, want an error and no link", err, stored)
 	}
+}
+
+func appearanceFactsWith(t *testing.T, pool *pgxpool.Pool, outcome artist.AppearanceOutcome, hit artist.AlbumHit) *persistence.PostgresStoreFacts {
+	t.Helper()
+	emptyStoreTables(t, pool)
+	facts := persistence.NewPostgresStoreFacts(pool)
+	candidates := []store.AppearanceCandidate{{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum}}
+	if err := facts.SaveAppearances(t.Context(), appearanceChannel, candidates, ruleNow); err != nil {
+		t.Fatalf("SaveAppearances: %v", err)
+	}
+	link, err := artist.NewAppearanceLink(outcome, hit)
+	if err != nil {
+		t.Fatalf("NewAppearanceLink: %v", err)
+	}
+	if err := facts.SaveAppearanceLink(t.Context(), appearanceChannel, "1384782173", link, ruleNow); err != nil {
+		t.Fatalf("SaveAppearanceLink: %v", err)
+	}
+	return facts
+}
+
+func TestPostgresStoreFacts_AFailedSearchIsStoredAsFailed(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	appearanceFactsWith(t, pool, artist.AppearanceFailed, artist.AlbumHit{})
+
+	var outcome string
+	if err := pool.QueryRow(t.Context(), `SELECT outcome FROM search_appearances WHERE channel = $1`, appearanceChannel).Scan(&outcome); err != nil {
+		t.Fatalf("read the outcome: %v", err)
+	}
+
+	if outcome != "failed" {
+		t.Errorf("outcome = %q, want failed, so a failed search is told apart from none", outcome)
+	}
+	emptyStoreTables(t, pool)
+}
+
+func TestPostgresStoreFacts_ALinkedAlbumKeepsNoEmptyArtistName(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	id, err := album.NewID("MPREb_harderEver1")
+	if err != nil {
+		t.Fatalf("NewID: %v", err)
+	}
+	hit := artist.AlbumHit{ID: id, URL: "https://music.youtube.com/browse/MPREb_harderEver1", Title: "Harder Than Ever", Artists: []string{"Lil Baby", ""}, Release: core.RecordTypeAlbum}
+	facts := appearanceFactsWith(t, pool, artist.AppearanceLinked, hit)
+
+	got, err := facts.Appearances(t.Context(), appearanceChannel)
+
+	if err != nil || len(got.Linked) != 1 || !slices.Equal(got.Linked[0].Artists, []string{"Lil Baby"}) {
+		t.Errorf("Appearances = %+v, %v; want the one album with only its named artist", got.Linked, err)
+	}
+	emptyStoreTables(t, pool)
 }
