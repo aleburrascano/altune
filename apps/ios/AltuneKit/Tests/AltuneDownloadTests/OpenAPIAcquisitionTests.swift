@@ -115,6 +115,18 @@ struct OpenAPIAcquisitionTests {
             ])
     }
 
+    @Test(
+        "a list with more songs says how many run in all, and a whole one does not",
+        arguments: [(true, 700), (false, nil)])
+    func listInPart(hasMore: Bool, partOf: Int?) async {
+        let body = WireBody.running([("t1", .download)], hasMore: hasMore, total: 700)
+
+        let list = await OpenAPIAcquisition.over(.wire(200, body)).running()
+
+        #expect(list?.partOf == partOf)
+        #expect(list?.tracks.count == 1)
+    }
+
     @Test("a list that cannot be read is no list, and is logged once; a cancel is not")
     func listFails() async {
         let warnings = Recorder<String>()

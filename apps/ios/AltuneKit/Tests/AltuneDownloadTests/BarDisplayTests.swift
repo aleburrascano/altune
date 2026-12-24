@@ -15,6 +15,10 @@ private struct BarCase: Decodable {
     let expect: Expect
 }
 
+private struct PartCaseFile: Decodable {
+    let partCases: [BarCase]
+}
+
 private func shown(_ id: String, _ title: String?, _ progress: Row.Progress) -> ShownDownload {
     ShownDownload(
         trackID: TrackID(id),
@@ -32,6 +36,21 @@ struct BarDisplayTests {
         #expect(!file.cases.isEmpty)
         for test in file.cases {
             let bar = try #require(BarDisplay(test.entries.map { $0.shown() }), "\(test.name)")
+            #expect(bar.phase == test.expect.phase, "\(test.name)")
+            #expect(bar.activeIndex == test.expect.activeIndex, "\(test.name)")
+            #expect(bar.heading == test.expect.heading, "\(test.name)")
+            #expect(bar.label == test.expect.label, "\(test.name)")
+        }
+    }
+
+    @Test("every shared case of a list that is a part reads the same in the state's bar")
+    func sharedPart() throws {
+        let file = try TestCases.decode(PartCaseFile.self, at: "download/bar-display.json")
+        #expect(!file.partCases.isEmpty)
+        for test in file.partCases {
+            let state = DownloadsState(
+                items: test.entries.map { $0.shown() }, isCutOff: false, isPart: true)
+            let bar = try #require(state.bar, "\(test.name)")
             #expect(bar.phase == test.expect.phase, "\(test.name)")
             #expect(bar.activeIndex == test.expect.activeIndex, "\(test.name)")
             #expect(bar.heading == test.expect.heading, "\(test.name)")

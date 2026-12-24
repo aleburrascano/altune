@@ -1,4 +1,28 @@
 {
+  "partCases": [
+    {
+      "name": "the count ends in a plus",
+      "entries": [
+        { "trackId": "a", "phase": "finding", "title": "Song" },
+        { "trackId": "b", "phase": "downloading", "title": "Song" }
+      ],
+      "expect": { "phase": "finding", "activeIndex": 0, "heading": "Downloading 2+ songs", "label": "Finding source…" }
+    },
+    {
+      "name": "the failures beside it are counted as they are",
+      "entries": [
+        { "trackId": "a", "phase": "finding", "title": "Song" },
+        { "trackId": "b", "phase": "downloading", "title": "Song" },
+        { "trackId": "c", "phase": "failed", "title": "Song" }
+      ],
+      "expect": { "phase": "finding", "activeIndex": 0, "heading": "Downloading 2+ songs, 1 failed", "label": "Finding source…" }
+    },
+    {
+      "name": "the only song that is shown running is still named",
+      "entries": [{ "trackId": "a", "phase": "downloading", "title": "Midnight City" }],
+      "expect": { "phase": "downloading", "activeIndex": 1, "heading": "Downloading \"Midnight City\"", "label": "Downloading…" }
+    }
+  ],
   "cases": [
     {
       "name": "names the single track that is downloading",

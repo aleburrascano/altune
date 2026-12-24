@@ -23,6 +23,7 @@ final class DownloadsCaptureTests: CaptureTestCase {
             ("downloads-list-retry-waits", "retryWaits"),
             ("downloads-list-replace-failed", "replaceFailed"),
             ("downloads-list-interrupted", "interrupted"),
+            ("downloads-list-more", "more"),
         ] {
             try await capture(screen) { _ in
                 let services = CaptureFixtures.services(downloads: scene)
@@ -35,6 +36,14 @@ final class DownloadsCaptureTests: CaptureTestCase {
         try await capture("downloads-bar-interrupted") { _ in
             let services = CaptureFixtures.services(downloads: "interrupted")
             XCTAssertTrue(services.downloads.state.isInterrupted)
+            return Shot(DownloadsBar().appEnvironment(services), settling: .moving)
+        }
+    }
+
+    func testCapturesTheBarWhenThereAreMoreDownloads() async throws {
+        try await capture("downloads-bar-more") { _ in
+            let services = CaptureFixtures.services(downloads: "more")
+            XCTAssertNotNil(services.downloads.state.moreText)
             return Shot(DownloadsBar().appEnvironment(services), settling: .moving)
         }
     }

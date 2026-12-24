@@ -6,7 +6,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct DownloadFixturesTests {
     private func heading(_ scene: DownloadFixtures.Scene) -> String? {
-        BarDisplay(DownloadFixtures.service(scene: scene).state.items)?.heading
+        DownloadFixtures.service(scene: scene).state.bar?.heading
     }
 
     @Test(
@@ -22,6 +22,7 @@ struct DownloadFixturesTests {
             (.replaceFailed, "1 failed"),
             (.interrupted, "Downloading \"Midnight City\""),
             (.mixed, "Downloading 2 songs, 1 failed"),
+            (.more, "Downloading 2+ songs, 1 failed"),
             (.retryWaits, "Downloading 2 songs, 1 failed"),
             (.retryRefused, "Downloading 2 songs, 1 failed"),
             (.trackGone, "Downloading 2 songs, 1 failed"),

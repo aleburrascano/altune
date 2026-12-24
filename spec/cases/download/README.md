@@ -49,11 +49,11 @@ A `failed` entry has no timer. It leaves when its retry starts, when its track i
 
 ## Not on iOS yet
 
-The Swift tests read only `cases`. The lists `attemptCases`, `lostCases` and `statusCases` wait for the iOS part of #4544.
+The lists `attemptCases`, `lostCases` and `statusCases` wait for the iOS part of #4544.
 
 ## `bar-display.json`
 
-`{ cases }`, each `{ name, entries, expect }`. `entries` is the live entries in order, each `{ trackId, phase, title }` (no artist). `expect` is `{ phase, activeIndex, heading, label }`: the aggregate phase of the bar, the filled segment (3 when everything settled), the heading and the phase label.
+`{ cases }`, each `{ name, entries, expect }`. `entries` is the live entries in order, each `{ trackId, phase, title }` (no artist). `expect` is `{ phase, activeIndex, heading, label }`: the aggregate phase of the bar, the filled segment (3 when everything settled), the heading and the phase label. `partCases` has the same shape, for a list that shows only some of the running songs.
 
 ## `stream.json`
 

@@ -11,14 +11,14 @@ import { phaseLabel, phaseRank } from '@features/download/core/phase';
 import { listOf } from '@shared/apiClient';
 import { describe, expect, it } from 'vitest';
 
-function displayed(items: Parameters<typeof barDisplayOf>[0]): BarDisplay {
-  const display = barDisplayOf(items);
+function displayed(...given: Parameters<typeof barDisplayOf>): BarDisplay {
+  const display = barDisplayOf(...given);
   if (display === null) throw new Error('nothing is displayed for no songs');
   return display;
 }
 
-function caseDisplay(items: Parameters<typeof barDisplayOf>[0]) {
-  const display = displayed(items);
+function caseDisplay(...given: Parameters<typeof barDisplayOf>) {
+  const display = displayed(...given);
   const { phase } = display;
   return {
     phase,
@@ -36,6 +36,14 @@ describe('what the bar says: the cases shared with the Swift app', () => {
     const items = listOf(test.entries, 'entries', barEntryOf);
 
     expect(caseDisplay(items)).toEqual(exactly(test.expect, 'expect', answer));
+  });
+
+  const part = namedCases('bar-display.json', { key: 'partCases', shapes });
+
+  it.each(part)('of a list that is a part: %s', (_name, test) => {
+    const items = listOf(test.entries, 'entries', barEntryOf);
+
+    expect(caseDisplay(items, 'part')).toEqual(exactly(test.expect, 'expect', answer));
   });
 });
 
