@@ -175,7 +175,16 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	if got := snap.Routes["overflow"].Count; got != observed-maxRoutes {
 		t.Fatalf("overflow count = %d, want %d", got, observed-maxRoutes)
 	}
+}
+
+func TestRegistry_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
+	reg := shell.New(fixedNow)
+	for i := range 300 {
+		record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+	}
+
 	record(reg, "/r/0", time.Millisecond, 200)
+
 	if got := reg.Snapshot().Routes["/r/0"].Count; got != 2 {
 		t.Fatalf("a route admitted before the cap counted %d, want 2: it keeps its own key", got)
 	}
