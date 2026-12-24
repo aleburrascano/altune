@@ -1,3 +1,4 @@
+import type { Attempt } from '@features/download/core/attempt';
 import type { ErrorReason } from '@features/download/core/errorReason';
 import type { LifecycleEvent } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
@@ -16,11 +17,13 @@ export interface AcquisitionFacts {
 
 interface ReadyReport {
   readonly status: 'ready';
+  readonly attempt: Attempt;
   readonly facts: AcquisitionFacts | null;
 }
 
 interface FailedReport {
   readonly status: 'failed';
+  readonly attempt: Attempt;
   readonly reason: ErrorReason;
   readonly facts: AcquisitionFacts | null;
 }
@@ -40,9 +43,10 @@ export function endsRun(event: LifecycleEvent): boolean {
 }
 
 export function announcedEnd(event: EndEvent): EndReport {
+  const { attempt } = event;
   return event.type === 'completed'
-    ? { status: 'ready', facts: null }
-    : { status: 'failed', reason: event.reason, facts: null };
+    ? { status: 'ready', attempt, facts: null }
+    : { status: 'failed', attempt, reason: event.reason, facts: null };
 }
 
 export function endOf(report: TrackStatusReport, announced: EndEvent): EndReport | null {
@@ -61,9 +65,9 @@ export function endOf(report: TrackStatusReport, announced: EndEvent): EndReport
 export function checkedEvent(trackId: string, report: TrackStatusReport): LifecycleEvent | null {
   switch (report.status) {
     case 'ready':
-      return { type: 'completed', trackId };
+      return { type: 'completed', trackId, attempt: report.attempt };
     case 'failed':
-      return { type: 'failed', trackId, reason: report.reason };
+      return { type: 'failed', trackId, reason: report.reason, attempt: report.attempt };
     case 'missing':
       return { type: 'deleted', trackId };
     case 'pending':

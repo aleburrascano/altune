@@ -19,11 +19,26 @@ describe('whether what is shown matches the server', () => {
   });
 });
 
-const READY: EndReport = { status: 'ready', facts: null };
-const FAILED: EndReport = { status: 'failed', reason: 'storage_failed', facts: null };
-const COMPLETED_EVENT: EndEvent = { type: 'completed', trackId: 'track-1' };
-const FAILED_EVENT: EndEvent = { type: 'failed', trackId: 'track-1', reason: 'no_match_found' };
-const UNREAD: EndReport = { status: 'failed', reason: 'no_match_found', facts: null };
+const READY: EndReport = { status: 'ready', attempt: null, facts: null };
+const FAILED: EndReport = {
+  status: 'failed',
+  reason: 'storage_failed',
+  attempt: null,
+  facts: null,
+};
+const COMPLETED_EVENT: EndEvent = { type: 'completed', trackId: 'track-1', attempt: null };
+const FAILED_EVENT: EndEvent = {
+  type: 'failed',
+  trackId: 'track-1',
+  reason: 'no_match_found',
+  attempt: null,
+};
+const UNREAD: EndReport = {
+  status: 'failed',
+  reason: 'no_match_found',
+  attempt: null,
+  facts: null,
+};
 
 describe('how a download ended, from its status and the event that announced it', () => {
   it.each<[string, TrackStatusReport, EndReport, EndReport]>([

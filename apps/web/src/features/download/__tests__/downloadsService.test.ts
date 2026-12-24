@@ -98,7 +98,7 @@ describe('following the downloads of the person who is signed in', () => {
 
     it('lists no row when a reconnect repeats the completion a poll already showed', async () => {
       const { service, clock, wire, script, receive } = connected([], { kind: 'live' });
-      script.reports.push({ status: 'ready', facts: null });
+      script.reports.push({ status: 'ready', attempt: null, facts: null });
       await receive(acquisitionStartedFrameFactory.build());
       wire.streams[0]?.fail(new Error('stream broke'));
       await flushPromises();
@@ -514,7 +514,7 @@ describe('following the downloads of the person who is signed in', () => {
       ['an unknown reason when the answer says so', 'unknown'],
     ] as const)('fails a track the server says has failed, with %s', async (_what, reason) => {
       const { service, script, pass } = await cutOff();
-      script.reports.push({ status: 'failed', reason, facts: null });
+      script.reports.push({ status: 'failed', reason, attempt: null, facts: null });
 
       await pass(POLL_DOWN_MS);
 
@@ -658,7 +658,7 @@ describe('following the downloads of the person who is signed in', () => {
       await receive(acquisitionFailedFrameFactory.build());
       await service.retry('track-1');
 
-      answer.resolve({ status: 'failed', reason: 'download_failed', facts: null });
+      answer.resolve({ status: 'failed', reason: 'download_failed', attempt: null, facts: null });
       await flushPromises();
 
       expect(phases(service)).toEqual({ 'track-1': 'finding' });
@@ -873,7 +873,12 @@ describe('following the downloads of the person who is signed in', () => {
     it('sends acquire_finished as failed with the reason in the words of the event, and no track_playable', async () => {
       const { receive, script, recorded } = connected();
       recorded.telemetry.record(holdSaveRequested(recorded.telemetry, 'track-1'));
-      script.reports.push({ status: 'failed', reason: 'no_match_found', facts: null });
+      script.reports.push({
+        status: 'failed',
+        reason: 'no_match_found',
+        attempt: null,
+        facts: null,
+      });
 
       await receive(acquisitionStartedFrameFactory.build(), acquisitionFailedFrameFactory.build());
 
@@ -1008,7 +1013,7 @@ describe('following the downloads of the person who is signed in', () => {
       expect(phases(service)).toEqual({ 'track-1': 'finding' });
       expect(script.statusAsked).toEqual(['track-1']);
 
-      answer.resolve({ status: 'failed', reason: 'download_failed', facts: null });
+      answer.resolve({ status: 'failed', reason: 'download_failed', attempt: null, facts: null });
       await flushPromises();
       await expectOnlyTheNextEndCounts(harness);
     });

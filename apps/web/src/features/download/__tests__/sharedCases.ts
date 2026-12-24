@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Attempt } from '@features/download/core/attempt';
 import type { ServerFrame } from '@features/download/core/frames';
 import { latestId, NOTHING_HELD, readChunk } from '@features/download/core/frames';
 import type {
@@ -81,15 +82,7 @@ export interface CaseState {
 type SameEvent = Extract<
   LifecycleEvent,
   {
-    type:
-      | 'completed'
-      | 'replaceFailed'
-      | 'deleted'
-      | 'dismissed'
-      | 'failedCleared'
-      | 'retrySent'
-      | 'retried'
-      | 'signedOut';
+    type: 'deleted' | 'dismissed' | 'failedCleared' | 'retrySent' | 'retried' | 'signedOut';
   }
 >;
 
@@ -102,7 +95,10 @@ export type CaseEvent =
       readonly phase: InFlightPhase;
       readonly meta: TrackNames;
     }
-  | { readonly type: 'failed' | 'retryRefused'; readonly trackId: string }
+  | {
+      readonly type: 'completed' | 'failed' | 'replaceFailed' | 'retryRefused';
+      readonly trackId: string;
+    }
   | {
       readonly type: 'timer';
       readonly trackId: string;
@@ -118,7 +114,7 @@ export const EMPTY_CASE: CaseState = { entries: {}, statuses: {} };
 
 function rowOfCase(entry: CaseEntry, status: CaseStatus | undefined): Row {
   const { title, artist, phase } = entry;
-  const names = { title, artist };
+  const names = { title, artist, attempt: null };
   const error =
     status === 'ready'
       ? ({ kind: 'replace' } as const)
@@ -140,9 +136,13 @@ function rowOfCase(entry: CaseEntry, status: CaseStatus | undefined): Row {
 }
 
 export function sharedState({ entries, statuses }: CaseState): LifecycleState {
-  const tracks = new Map<string, Row | { phase: 'left'; ended: 'ready' | 'failed' }>();
+  const tracks = new Map<
+    string,
+    Row | { phase: 'left'; ended: 'ready' | 'failed'; attempt: null }
+  >();
   for (const [trackId, ended] of Object.entries(statuses))
-    if (ended !== 'pending' && !(trackId in entries)) tracks.set(trackId, { phase: 'left', ended });
+    if (ended !== 'pending' && !(trackId in entries))
+      tracks.set(trackId, { phase: 'left', ended, attempt: null });
   for (const [trackId, entry] of Object.entries(entries))
     tracks.set(trackId, rowOfCase(entry, statuses[trackId]));
   return tracks;
@@ -181,20 +181,27 @@ export function sameMeaning(state: CaseState): CaseState {
   return caseStateOf(sharedState(state));
 }
 
-export function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
+export function lifecycleEventOf(event: CaseEvent, attempt: Attempt = null): LifecycleEvent {
   switch (event.type) {
     case 'started':
-      return { type: event.type, trackId: event.trackId, names: event.meta };
+      return { type: event.type, trackId: event.trackId, names: event.meta, attempt };
     case 'progressed':
-      return { type: event.type, trackId: event.trackId, phase: event.phase, names: event.meta };
+      return {
+        type: event.type,
+        trackId: event.trackId,
+        phase: event.phase,
+        names: event.meta,
+        attempt,
+      };
     case 'failed':
-      return { type: event.type, trackId: event.trackId, reason: 'unknown' };
+      return { type: event.type, trackId: event.trackId, reason: 'unknown', attempt };
+    case 'completed':
+    case 'replaceFailed':
+      return { type: event.type, trackId: event.trackId, attempt };
     case 'retryRefused':
       return { type: event.type, trackId: event.trackId, refusal: 'unknown' };
     case 'timer':
       return { type: 'timer', trackId: event.trackId };
-    case 'completed':
-    case 'replaceFailed':
     case 'deleted':
     case 'dismissed':
     case 'failedCleared':
@@ -243,14 +250,14 @@ export function caseEventOf(event: LifecycleEvent): CaseEvent {
       return { type: event.type, trackId: event.trackId, meta: event.names };
     case 'progressed':
       return { type: event.type, trackId: event.trackId, phase: event.phase, meta: event.names };
+    case 'completed':
     case 'failed':
+    case 'replaceFailed':
     case 'retryRefused':
       return { type: event.type, trackId: event.trackId };
     case 'timer':
     case 'listed':
       throw new Error(`no frame says ${event.type}`);
-    case 'completed':
-    case 'replaceFailed':
     case 'deleted':
     case 'dismissed':
     case 'failedCleared':

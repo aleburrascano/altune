@@ -8,6 +8,7 @@ import { recordingTelemetry } from '@testing/telemetryFakes';
 
 export const READY_REPORT: TrackStatusReport = {
   status: 'ready',
+  attempt: null,
   facts: {
     queueWaitMs: 11,
     searchMs: 12,
