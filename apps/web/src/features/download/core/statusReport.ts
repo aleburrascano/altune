@@ -30,7 +30,9 @@ interface FailedReport {
 
 export type EndReport = ReadyReport | FailedReport;
 
-export type TrackStatusReport = EndReport | { readonly status: 'pending' | 'missing' | 'unknown' };
+export type TrackStatusReport =
+  | EndReport
+  | { readonly status: 'pending' | 'replacing' | 'missing' | 'unknown' };
 
 export type EndEvent = Extract<LifecycleEvent, { type: 'completed' | 'failed' }>;
 
@@ -55,6 +57,7 @@ export function endOf(report: TrackStatusReport, announced: EndEvent): EndReport
     case 'failed':
       return report;
     case 'pending':
+    case 'replacing':
       return null;
     case 'missing':
     case 'unknown':
@@ -71,6 +74,7 @@ export function checkedEvent(trackId: string, report: TrackStatusReport): Lifecy
     case 'missing':
       return { type: 'deleted', trackId };
     case 'pending':
+    case 'replacing':
     case 'unknown':
       return null;
   }
