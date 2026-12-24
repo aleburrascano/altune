@@ -1113,6 +1113,38 @@
         { "type": "failed", "trackId": "t1", "attempt": 1 }
       ],
       "expect": { "phase": "failed" }
+    },
+    {
+      "name": "a late failure of an older attempt does not bring a song that left the list back",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "completed", "trackId": "t1", "attempt": 2 },
+        { "type": "timer", "trackId": "t1", "timer": "dwell" },
+        { "type": "timer", "trackId": "t1", "timer": "hold" },
+        { "type": "failed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "none" }
+    },
+    {
+      "name": "a failed replace that is told twice does not bring a dismissed song back",
+      "events": [
+        { "type": "replaceFailed", "trackId": "t1", "attempt": 1 },
+        { "type": "dismissed", "trackId": "t1" },
+        { "type": "replaceFailed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "none" }
+    },
+    {
+      "name": "a step without an attempt does not make a song that left the list forget its own",
+      "events": [
+        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" }, "attempt": 2 },
+        { "type": "completed", "trackId": "t1", "attempt": 2 },
+        { "type": "timer", "trackId": "t1", "timer": "dwell" },
+        { "type": "timer", "trackId": "t1", "timer": "hold" },
+        { "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": "First Light", "artist": "Ada Artist" } },
+        { "type": "failed", "trackId": "t1", "attempt": 1 }
+      ],
+      "expect": { "phase": "downloading" }
     }
   ]
 }

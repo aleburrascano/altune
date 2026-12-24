@@ -1,6 +1,8 @@
+import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
+import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
 import type { EndEvent, EndReport, TrackStatusReport } from '@features/download/core/statusReport';
-import { confirms, endOf } from '@features/download/core/statusReport';
+import { checkedEvent, confirms, endOf } from '@features/download/core/statusReport';
 import { describe, expect, it } from 'vitest';
 
 describe('whether what is shown matches the server', () => {
@@ -62,9 +64,33 @@ describe('how a download ended, from its status and the event that announced it'
   });
 
   it.each([COMPLETED_EVENT, FAILED_EVENT])(
-    'is not known yet when the song is pending after a $type event',
+    'is not known yet when the song is pending or being replaced after a $type event',
     (announced) => {
       expect(endOf({ status: 'pending' }, announced)).toBeNull();
+      expect(endOf({ status: 'replacing' }, announced)).toBeNull();
     },
   );
+});
+
+describe('the attempt that a status answer names', () => {
+  const trackId = 'track-1';
+  const names = { title: 'First Light', artist: 'Ada Artist' };
+  const START_1: LifecycleEvent = { type: 'started', trackId, names, attempt: 1 };
+  const LATE_FAILURE_2: LifecycleEvent = { ...FAILED_EVENT, attempt: 2 };
+  const LATE_START_2: LifecycleEvent = { ...START_1, attempt: 2 };
+
+  function after(state: LifecycleState, event: LifecycleEvent | null): LifecycleState {
+    return event === null ? state : (nextLifecycle(state, event)?.state ?? state);
+  }
+
+  it.each<[EndReport, LifecycleEvent, Phase | 'completed']>([
+    [READY, LATE_FAILURE_2, 'completed'],
+    [FAILED, LATE_START_2, 'failed'],
+  ])('keeps late news of an older attempt away: %j', (report, late, phase) => {
+    const answer = checkedEvent(trackId, { ...report, attempt: 3 });
+
+    const state = [START_1, answer, late].reduce(after, EMPTY_LIFECYCLE);
+
+    expect(state.get(trackId)).toMatchObject({ phase, attempt: 3 });
+  });
 });

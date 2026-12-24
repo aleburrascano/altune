@@ -120,6 +120,31 @@ describe('news of an attempt: the shared cases', () => {
     expect(row === undefined ? 'none' : shownPhase(row)).toBe(phase);
   });
 
+  it('keeps the title of an ended song when a newer attempt runs', () => {
+    const failed: LifecycleState = new Map([
+      ['t1', { phase: 'failed', error: { kind: 'replace' }, refusal: null, attempt: 1, ...META }],
+    ]);
+    const event = { type: 'started', trackId: 't1', names: NO_META, attempt: 2 } as const;
+
+    expect(nextLifecycle(failed, event)?.state.get('t1')).toMatchObject({ ...META, attempt: 2 });
+  });
+
+  it.each<[string, LifecycleState]>([
+    ['runs', new Map([['t1', { phase: 'finding', hasAudio: false, attempt: 3, ...META }]])],
+    [
+      'failed',
+      new Map([
+        ['t1', { phase: 'failed', error: { kind: 'replace' }, refusal: null, attempt: 3, ...META }],
+      ]),
+    ],
+  ])('keeps the attempt of a song that %s when the server lists it', (_what, state) => {
+    const tracks = [{ trackId: 't1', phase: 'finishing', names: META }] as const;
+
+    const step = nextLifecycle(state, { type: 'listed', tracks, shownWhenAsked: state });
+
+    expect(step?.state.get('t1')).toMatchObject({ phase: 'finishing', attempt: 3 });
+  });
+
   it('stops the timer of a finished song that runs again', () => {
     const ended = [
       numbered({ type: 'completed', trackId: 't1', attempt: 1 }, 'completed'),
