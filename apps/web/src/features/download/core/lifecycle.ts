@@ -184,9 +184,10 @@ function hasAudio(track: Track | undefined): boolean {
   }
 }
 
-function about(row: Row | undefined, names: TrackNames, attempt: Attempt): RowAbout {
+function about(track: Track | undefined, names: TrackNames, attempt: Attempt): RowAbout {
+  const row = track?.phase === 'left' ? undefined : track;
   return {
-    attempt: attempt ?? row?.attempt ?? null,
+    attempt: attempt ?? track?.attempt ?? null,
     title: names.title ?? row?.title ?? null,
     artist: names.artist ?? row?.artist ?? null,
   };
@@ -211,7 +212,7 @@ function started(state: LifecycleState, event: StartedEvent): LifecycleStep | nu
   const isStale = hasAudio(state.get(trackId)) || isBehind(row, 'finding');
   if (isStale && !isFailed(row?.phase)) return null;
   const next: Row = {
-    ...about(row, event.names, event.attempt),
+    ...about(state.get(trackId), event.names, event.attempt),
     phase: 'finding',
     hasAudio: false,
   };
@@ -222,7 +223,7 @@ function progressed(state: LifecycleState, event: ProgressedEvent): LifecycleSte
   const { trackId, phase } = event;
   const row = rowOf(state, trackId);
   if (isBehind(row, phase)) return null;
-  const known = about(row, event.names, event.attempt);
+  const known = about(state.get(trackId), event.names, event.attempt);
   const next: Row =
     row?.phase === 'completed'
       ? { ...row, ...known }
@@ -300,7 +301,7 @@ function completed(
   const track = state.get(trackId);
   const isRepeated = track?.phase === 'left' ? track.ended === 'ready' : track?.phase === 'done';
   if (isRepeated) return null;
-  const row: Row = { ...about(rowOf(state, trackId), NO_NAME, attempt), phase: 'completed' };
+  const row: Row = { ...about(state.get(trackId), NO_NAME, attempt), phase: 'completed' };
   const next = step(withRow(state, trackId, row), { kind: 'start', trackId });
   return forgettingOldest(next, [trackId]);
 }
@@ -313,7 +314,7 @@ function failed(
   const track = state.get(trackId);
   const isRepeated = track?.phase === 'left' && track.ended === 'failed';
   if (isRepeated && error.kind === 'download') return null;
-  const known = about(rowOf(state, trackId), NO_NAME, attempt);
+  const known = about(state.get(trackId), NO_NAME, attempt);
   const row: FailedRow = { ...known, phase: 'failed', error, refusal: null };
   return listedAsFailed(state, trackId, row);
 }
