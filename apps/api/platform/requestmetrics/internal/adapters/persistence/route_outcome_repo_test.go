@@ -94,6 +94,33 @@ func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t
 	}
 }
 
+const insertRouteOutcomeSQL = `INSERT INTO route_outcomes (route, hour, count_4xx, latency_buckets, reject_reasons) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)`
+
+func TestPostgresOutcomeStore_AStoredReasonCountThatIsNotACountIsUnreadable(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	cases := map[string]string{
+		"a negative count":             `{"expired": -2}`,
+		"a count that is not a number": `{"expired": "two"}`,
+	}
+	for name, reasons := range cases {
+		t.Run(name, func(t *testing.T) {
+			route := testRoutePrefix + "-unreadable-" + strings.ReplaceAll(name, " ", "-")
+			if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, route, testHour, 3, `{}`, reasons); err != nil {
+				t.Fatalf("store a row with the reasons %s: %v", reasons, err)
+			}
+
+			got, err := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotReason: "expired", Since: testHour, Until: testHour.Add(time.Hour)})
+
+			if !errors.Is(err, core.ErrOutcomeUnreadable) || holdsADriverError(err) {
+				t.Errorf("Counts over the stored reasons %s = %+v, %v, want ErrOutcomeUnreadable and no pgconn error in the chain", reasons, got, err)
+			}
+			if err == nil || !strings.Contains(err.Error(), route) || !strings.Contains(err.Error(), `"expired"`) || !strings.Contains(err.Error(), "2001-03-01T11:00:00Z") {
+				t.Errorf("Counts over an unreadable row = %v, want the error to name the route, the reason \"expired\" and the window up to 2001-03-01T11:00:00Z", err)
+			}
+		})
+	}
+}
+
 func TestPostgresOutcomeStore_ARefusedRowIsRefusedWithItsRouteAndHourAndKeepsTheDriverErrorInside(t *testing.T) {
 	store, _ := storeOnTheTestDatabase(t)
 	tooLong := testRoutePrefix + "-" + strings.Repeat("r", 200)
