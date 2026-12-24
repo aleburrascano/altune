@@ -1,11 +1,13 @@
 package httpserver_test
 
 import (
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -70,6 +72,77 @@ func TestRequestLogger_EveryLineOfARequestCarriesTheUserAndRouteOnceRecorded(t *
 	if deep.Attrs["user_id"] != "user-7" || deep.Attrs["route"] != "/tracks/{trackId}" {
 		t.Errorf("deep.in.the.service attrs = %v, want user_id user-7 and route /tracks/{trackId} bound by the request logger", deep.Attrs)
 	}
+}
+
+func TestRequestLogger_WorkThatOutlivesItsRequestLogsThatRequestsRouteAfterChiRecyclesTheRouteContext(t *testing.T) {
+	ring := captureLogs(t)
+	router := chi.NewRouter()
+	router.Use(httpserver.RequestLogger(clock.Now))
+	nextRequestServed := make(chan struct{})
+	logged := make(chan struct{})
+	router.Get("/tracks/{trackId}", func(_ http.ResponseWriter, r *http.Request) {
+		detached, cancel := background.Detach(r.Context(), time.Minute)
+		go func() {
+			defer close(logged)
+			defer cancel()
+			<-nextRequestServed
+			slog.InfoContext(detached, "after.the.request")
+		}()
+	})
+	router.Get("/playlists/{playlistId}", func(http.ResponseWriter, *http.Request) {})
+	pooled := chi.NewRouteContext()
+
+	router.ServeHTTP(httptest.NewRecorder(), withRouteContext(t, pooled, "/tracks/abc-123"))
+	pooled.Reset()
+	router.ServeHTTP(httptest.NewRecorder(), withRouteContext(t, pooled, "/playlists/p-1"))
+	close(nextRequestServed)
+	<-logged
+
+	late := onlyRecord(t, ring, "after.the.request")
+	if late.Attrs["route"] != "/tracks/{trackId}" {
+		t.Errorf("after.the.request route = %q, want /tracks/{trackId}, the route of the request that started the work", late.Attrs["route"])
+	}
+}
+
+func TestRequestLogger_LinesLoggedAsTheirRequestsEndReadTheRouteUnderTheScopeLock(t *testing.T) {
+	const requests = 50
+	ring := captureLogs(t)
+	router := chi.NewRouter()
+	router.Use(httpserver.RequestLogger(clock.Now))
+	logged := make(chan struct{}, requests)
+	router.Get("/tracks/{trackId}", func(_ http.ResponseWriter, r *http.Request) {
+		detached, cancel := background.Detach(r.Context(), time.Minute)
+		running := make(chan struct{})
+		go func() {
+			defer func() { logged <- struct{}{} }()
+			defer cancel()
+			close(running)
+			slog.InfoContext(detached, "as.the.request.ends")
+		}()
+		<-running
+	})
+
+	for range requests {
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/abc-123", nil))
+	}
+	for range requests {
+		<-logged
+	}
+
+	ending := recordsNamed(ring, "as.the.request.ends")
+	if len(ending) != requests {
+		t.Fatalf("as.the.request.ends records = %d, want %d", len(ending), requests)
+	}
+	for _, record := range ending {
+		if record.Attrs["route"] != "/tracks/{trackId}" {
+			t.Errorf("as.the.request.ends route = %q, want /tracks/{trackId}", record.Attrs["route"])
+		}
+	}
+}
+
+func withRouteContext(t *testing.T, rctx *chi.Context, path string) *http.Request {
+	t.Helper()
+	return httptest.NewRequestWithContext(context.WithValue(t.Context(), chi.RouteCtxKey, rctx), http.MethodGet, path, nil)
 }
 
 func TestRequestLogger_AnUnmatchedRouteIsOneBucketAndAnAnonymousRequestHasNoUser(t *testing.T) {
