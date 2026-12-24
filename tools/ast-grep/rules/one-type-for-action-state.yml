@@ -5,8 +5,6 @@ message: A stored busy flag sits beside a stored failure or a second busy flag h
 files:
   - apps/ios/Altune/**/*.swift
   - apps/ios/AltuneKit/Sources/**/*.swift
-ignores:
-  - apps/ios/AltuneKit/Sources/AltuneSearch/**
 utils:
   stored-var:
     kind: property_declaration

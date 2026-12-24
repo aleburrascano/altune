@@ -10,8 +10,7 @@ public struct UnreleasedListView: Equatable, Sendable {
     public let isBudgetSpent: Bool
 
     package struct Reading: Equatable, Sendable {
-        package var failure: String?
-        package var isAsking = false
+        package var action = RepeatableAction.idle
         package var emptyText = ""
         package var follow = PendingFollow.done
     }
@@ -21,10 +20,10 @@ public struct UnreleasedListView: Equatable, Sendable {
     ) {
         var reading = Reading()
         read(&reading)
-        let failure = reading.failure
+        let failure = reading.action.failure
         let follow = reading.follow
         self.failure = failure
-        isLoading = list == nil ? failure == nil : reading.isAsking
+        isLoading = list == nil ? failure == nil : reading.action.isRunning
         guard let list, list.isServed else {
             count = nil
             self.emptyText = nil
