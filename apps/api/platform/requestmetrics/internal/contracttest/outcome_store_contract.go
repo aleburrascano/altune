@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
+	"errors"
 	"maps"
 	"testing"
 	"time"
@@ -37,6 +38,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"one add writes each delta into its own hour":      contractEachDeltaKeepsItsHour,
 		"the milliseconds of two adds add up":              contractSumsAdd,
 		"latency buckets merge label by label":             contractBucketsMerge,
+		"a cancelled call writes nothing and says so":      contractCancelledCall,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newStore(t)) })
@@ -194,5 +196,23 @@ func contractBucketsMerge(t *testing.T, s ReadableOutcomeStore) {
 	want := map[string]uint64{"5": 13, "50": 2, "+Inf": 1}
 	if !maps.Equal(got.Buckets, want) {
 		t.Errorf("latency_buckets after two adds = %v, want %v: each label adds up, and a label of one add alone is kept", got.Buckets, want)
+	}
+}
+
+func contractCancelledCall(t *testing.T, s ReadableOutcomeStore) {
+	route := ContractRoutePrefix + "-cancelled"
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	addErr := s.Add(cancelled, []core.OutcomeDelta{traffic{ok: 4}.at(route, contractHour)})
+	_, countsErr := s.Counts(cancelled, core.OutcomeQuery{Route: route, NotStatus: 500, Since: contractHour, Until: contractHour.Add(time.Hour)})
+
+	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
+		if !errors.Is(err, context.Canceled) || errors.Is(err, core.ErrOutcomeStoreUnavailable) {
+			t.Errorf("%s on a cancelled call = %v, want the caller's cancel and no outage", call, err)
+		}
+	}
+	if got := storedInContractHourOrFail(t, s, route); got.Count2xx != 0 {
+		t.Errorf("2xx stored by a cancelled Add = %d, want 0", got.Count2xx)
 	}
 }
