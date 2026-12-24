@@ -16,5 +16,13 @@ const (
 )
 
 func CarriedToken(rejectReason string) bool {
-	return rejectReason != "" && TokenRejectReason(rejectReason) != ReasonMissing
+	switch TokenRejectReason(rejectReason) {
+	case ReasonMalformed, ReasonSignatureInvalid, ReasonExpired, ReasonClaimMissingEXP, ReasonClaimInvalidISS,
+		ReasonClaimInvalidAUD, ReasonClaimInvalidSUB, ReasonClaimInvalidIAT, ReasonRevoked:
+		return true
+	case ReasonMissing:
+		return false
+	default:
+		return false
+	}
 }
