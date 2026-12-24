@@ -23,6 +23,12 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 	d.Count4xx += from.Count4xx
 	d.Count5xx += from.Count5xx
 	d.SumMs += from.SumMs
+	if d.Buckets == nil {
+		d.Buckets = make(map[string]uint64, len(from.Buckets))
+	}
+	if d.Reasons == nil {
+		d.Reasons = make(map[string]uint64, len(from.Reasons))
+	}
 	for label, n := range from.Buckets {
 		d.Buckets[label] += n
 	}
