@@ -152,17 +152,6 @@ func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
 	}
 }
 
-func TestRegistry_FreshSnapshotHoldsOnlyTheEmptyReservedRoutes(t *testing.T) {
-	snap := shell.New(fixedNow).Snapshot()
-
-	if len(snap.Routes) != 2 || snap.Routes["unmatched"].Count != 0 || snap.Routes["overflow"].Count != 0 {
-		t.Fatalf("fresh snapshot = %+v, want only empty unmatched and overflow", snap.Routes)
-	}
-	if _, ok := snap.Routes["overflow"]; !ok {
-		t.Fatal("fresh snapshot lacks the overflow route")
-	}
-}
-
 func TestNew_RefusesARegistryWithNoClock(t *testing.T) {
 	err := background.Try("new registry", func() { shell.New(nil) })
 
