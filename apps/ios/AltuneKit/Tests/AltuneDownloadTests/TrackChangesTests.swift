@@ -102,10 +102,25 @@ struct TrackChangesTests {
         rig.service.disconnect()
     }
 
+    @Test("a completion that the list drops still tells that the audio was replaced")
+    func replacedThoughDropped() async {
+        await rig.started("t1")
+        rig.push("track_acquisition_completed")
+        await eventually { rig.phase() == .finishing }
+        rig.clock.advance(1_700)
+        rig.push("track_acquisition_completed")
+        rig.push("track_acquisition_started", "t2")
+        await eventually { rig.phase("t2") == .finding }
+
+        #expect(rig.phase() == nil)
+        #expect(rig.replaced.values == ["t1", "t1"])
+        rig.service.disconnect()
+    }
+
     @Test("a burst of frames shares one library refresh")
     func refreshIsShared() async {
         await rig.connected()
-        rig.push(text: frameText(id: "1", event: "playlist_created", json: "{}"))
+        rig.push("playlist_created")
         rig.push("track_acquisition_started")
         await eventually { rig.phase() == .finding }
         #expect(rig.refreshes.values.isEmpty)

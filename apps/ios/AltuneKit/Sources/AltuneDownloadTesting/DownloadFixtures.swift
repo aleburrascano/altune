@@ -21,7 +21,6 @@ public enum DownloadFixtures {
     @MainActor
     public static func service(
         scene: Scene,
-        retry: RetryOutcome = .refused(.coolingDown),
         onLibraryChanged: @escaping @MainActor @Sendable () -> Void = {}
     ) -> DownloadsService {
         let service = DownloadsService(
@@ -32,7 +31,7 @@ public enum DownloadFixtures {
                     random: { 0 },
                     now: { Date(timeIntervalSince1970: 0) }
                 ),
-                acquisition: ScriptedAcquisition(outcome: retry),
+                acquisition: ScriptedAcquisition(outcome: .refused(.coolingDown)),
                 hooks: DownloadHooks(
                     onLibraryChanged: onLibraryChanged, onAudioReplaced: { _ in },
                     reporting: .silent),

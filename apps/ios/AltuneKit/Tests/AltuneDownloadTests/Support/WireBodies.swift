@@ -40,6 +40,8 @@ enum WireBody {
             encoded(Schema.TrackAcquisitionCompleted(trackId: id))
         case "track_acquisition_failed":
             encoded(Schema.TrackAcquisitionFailed(reason: "storage_failed", trackId: id))
+        case "playlist_created":
+            encoded(Schema.PlaylistCreated(name: "Night drive", playlistId: id))
         default:
             encoded(["track_id": id])
         }

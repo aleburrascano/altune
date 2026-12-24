@@ -19,6 +19,12 @@
             case fails(URLError.Code)
         }
 
+        public enum Answer: Equatable, Sendable {
+            case text(String?)
+            case refused(status: Int, retryAfter: String?)
+            case failed(RequestFailure?)
+        }
+
         private static let url = URL(string: "https://events.altune.test") ?? URL(filePath: "/")
         private static let lock = NSLock()
         nonisolated(unsafe) private static var reply = Reply.fails(.unknown)
@@ -45,27 +51,39 @@
             return URLSession(configuration: configuration)
         }
 
-        package static func opener(
-            replying reply: Reply, token: String? = "tok"
-        ) -> URLSessionStreamOpener {
-            URLSessionStreamOpener(
-                serverURL: url, tokens: FixedToken(token: token),
-                session: session(replying: reply))
+        public static func answer(replying reply: Reply, token: String? = "tok") async -> Answer {
+            await answer(
+                of: URLSessionStreamOpener(
+                    serverURL: url, tokens: FixedToken(token: token),
+                    session: session(replying: reply)))
+        }
+
+        package static func answer(of opener: any StreamOpener) async -> Answer {
+            do {
+                switch try await opener.open(StreamRequest(lastEventID: .none)) {
+                case .refused(let status, let retryAfter):
+                    return .refused(status: status, retryAfter: retryAfter)
+                case .open(let chunks):
+                    var texts = chunks.makeAsyncIterator()
+                    return .text(try await texts.next())
+                }
+            } catch {
+                return .failed(error as? RequestFailure)
+            }
         }
 
         @MainActor
         public static func downloads(
             replying reply: Reply,
             transport: any ClientTransport,
-            clock: any WallClock,
             onStateShown: @escaping @MainActor @Sendable () -> Void
         ) -> DownloadsService {
             LiveDownloads.service(
                 LiveDownloads.Server(
                     url: url, transport: transport, tokens: FixedToken(token: "tok")),
                 on: LiveDownloads.Device(
-                    session: session(replying: reply), clock: clock, timers: FrozenTimers(),
-                    warn: { _ in }),
+                    session: session(replying: reply), clock: SystemWallClock(),
+                    timers: FrozenTimers(), warn: { _ in }),
                 hooks: DownloadHooks(
                     onLibraryChanged: {}, onAudioReplaced: { _ in },
                     reporting: DownloadReporting(
