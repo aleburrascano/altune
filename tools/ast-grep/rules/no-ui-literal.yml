@@ -371,12 +371,7 @@ files:
   - apps/ios/Altune/Screens/Components/Notices.swift
   - apps/ios/Altune/Screens/Components/PillButtonStyle.swift
   - apps/ios/Altune/Screens/Components/SearchBox.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsBar.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsComposition.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsEnvironment.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsSession.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsSheet.swift
-  - apps/ios/Altune/Screens/Downloads/FixtureDownloads.swift
+  - apps/ios/Altune/Screens/Downloads/*.swift
   - apps/ios/Altune/Screens/EmptyStateView.swift
   - apps/ios/Altune/Screens/Library/AddToPlaylistSheet.swift
   - apps/ios/Altune/Screens/Library/AddTracksSheet.swift
@@ -465,19 +460,7 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+Account.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/LinkCompleter.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/*.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/AltuneDownload.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/BarDisplay.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Lifecycle.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Phase.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Retry.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Signals.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Stream/*.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Ports/Ports.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsService.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/EventStream.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/Lifetime.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/**/*.swift
   - apps/ios/AltuneKit/Sources/AltuneIcons/Icon.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LibraryAPI.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LiveLibrary.swift
