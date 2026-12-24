@@ -64,7 +64,11 @@ func (m *Module) Flush(ctx context.Context) error {
 	return nil
 }
 
-func (m *Module) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
+func (m *Module) Counts(ctx context.Context, f core.OutcomeFilter) (core.OutcomeCounts, error) {
+	q, err := core.ParseOutcomeQuery(f)
+	if err != nil {
+		return core.OutcomeCounts{}, fmt.Errorf("requestmetrics: %w", err)
+	}
 	counts, err := m.store.Counts(ctx, q)
 	if err != nil {
 		return core.OutcomeCounts{}, fmt.Errorf("requestmetrics: %w", err)

@@ -2,6 +2,7 @@ package shell_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/adapters/memory"
+	"altune/api/platform/requestmetrics/internal/contracttest"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
@@ -29,7 +30,7 @@ func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *
 
 func countsOf(t *testing.T, store *memory.OutcomeStore, route core.RowName) core.OutcomeCounts {
 	t.Helper()
-	got, err := store.Counts(t.Context(), core.OutcomeQuery{Row: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)})
+	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)}))
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -77,7 +78,7 @@ func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 
 func totalIn(t *testing.T, store *memory.OutcomeStore, route core.RowName, hour time.Time) uint64 {
 	t.Helper()
-	got, err := store.Counts(t.Context(), core.OutcomeQuery{Row: route, NotStatus: 429, Since: hour, Until: hour.Add(time.Hour)})
+	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotStatus: 429, Since: hour, Until: hour.Add(time.Hour)}))
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}

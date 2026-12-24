@@ -208,14 +208,14 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	var total, bad int64
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
-	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row), core.HourOf(q.Since), q.Until.UTC(), q.BadReason()).Scan(&total, &bad)
+	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour(), q.Until(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row,
-			hourText(core.HourOf(q.Since)), hourText(q.Until), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row(),
+			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
 	if total < 0 || bad < 0 {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %d in all and %d bad: %w", q.Row,
-			hourText(core.HourOf(q.Since)), hourText(q.Until), q.BadReason(), total, bad, core.ErrOutcomeUnreadable)
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %d in all and %d bad: %w", q.Row(),
+			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), total, bad, core.ErrOutcomeUnreadable)
 	}
 	return core.OutcomeCounts{Total: uint64(total), Bad: uint64(bad)}, nil
 }

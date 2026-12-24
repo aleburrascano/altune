@@ -13,10 +13,10 @@ import (
 type fakeOutcomes struct {
 	counts requestmetrics.OutcomeCounts
 	err    error
-	asked  requestmetrics.OutcomeQuery
+	asked  requestmetrics.OutcomeFilter
 }
 
-func (f *fakeOutcomes) Counts(_ context.Context, q requestmetrics.OutcomeQuery) (requestmetrics.OutcomeCounts, error) {
+func (f *fakeOutcomes) Counts(_ context.Context, q requestmetrics.OutcomeFilter) (requestmetrics.OutcomeCounts, error) {
 	f.asked = q
 	return f.counts, f.err
 }
@@ -32,7 +32,7 @@ func TestRouteOutcomes_GoodIsTheTotalLessTheRejectedAndTheFilterCrossesWhole(t *
 	if err != nil || got != (monitoring.WindowCounts{Good: 96, Total: 100}) {
 		t.Fatalf("RouteCounts = %+v, %v, want 96 good of 100", got, err)
 	}
-	want := requestmetrics.OutcomeQuery{Row: "any authenticated", NotReason: "expired", NotStatus: 429, Since: since, Until: until}
+	want := requestmetrics.OutcomeFilter{Row: "any authenticated", NotReason: "expired", NotStatus: 429, Since: since, Until: until}
 	if source.asked != want {
 		t.Errorf("asked = %+v, want %+v", source.asked, want)
 	}

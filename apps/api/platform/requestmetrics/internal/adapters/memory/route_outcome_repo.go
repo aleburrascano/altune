@@ -105,14 +105,13 @@ func (s *OutcomeStore) passesTheLargestBigint(key outcomeKey, d core.OutcomeDelt
 
 func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
 	if err := ctx.Err(); err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row, err)
+		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row(), err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var counts core.OutcomeCounts
-	from := core.HourOf(q.Since)
 	for key, row := range s.rows {
-		if key.row != q.Row || key.hour.Before(from) || !key.hour.Before(q.Until) {
+		if key.row != q.Row() || key.hour.Before(q.FirstHour()) || !key.hour.Before(q.Until()) {
 			continue
 		}
 		counts.Total += row.Count2xx + row.Count4xx + row.Count5xx

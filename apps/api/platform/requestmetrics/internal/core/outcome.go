@@ -30,13 +30,36 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 	}
 }
 
-type OutcomeQuery struct {
+type OutcomeFilter struct {
 	Row       RowName
 	NotStatus int
 	NotReason string
 	Since     time.Time
 	Until     time.Time
 }
+
+type OutcomeQuery struct {
+	row       RowName
+	badReason string
+	firstHour time.Time
+	until     time.Time
+}
+
+func ParseOutcomeQuery(f OutcomeFilter) (OutcomeQuery, error) {
+	badReason := f.NotReason
+	if badReason == "" {
+		badReason = StatusReason(f.NotStatus)
+	}
+	return OutcomeQuery{row: f.Row, badReason: badReason, firstHour: HourOf(f.Since), until: f.Until.UTC()}, nil
+}
+
+func (q OutcomeQuery) Row() RowName { return q.row }
+
+func (q OutcomeQuery) BadReason() string { return q.badReason }
+
+func (q OutcomeQuery) FirstHour() time.Time { return q.firstHour }
+
+func (q OutcomeQuery) Until() time.Time { return q.until }
 
 type OutcomeCounts struct {
 	Total uint64
@@ -60,13 +83,6 @@ func ParseStatusReason(name string) (int, bool) {
 	}
 	status, err := strconv.Atoi(digits)
 	return status, err == nil
-}
-
-func (q OutcomeQuery) BadReason() string {
-	if q.NotReason != "" {
-		return q.NotReason
-	}
-	return StatusReason(q.NotStatus)
 }
 
 func HourOf(t time.Time) time.Time {
