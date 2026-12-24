@@ -43,7 +43,12 @@ func (r *RunningJobs) FindRunning(_ context.Context, userID ids.UserId, limit in
 	return found, len(running), nil
 }
 
-func (r *RunningJobs) AttemptOf(context.Context, ids.TrackId) (core.Attempt, error) {
+func (r *RunningJobs) AttemptOf(_ context.Context, trackID ids.TrackId) (core.Attempt, error) {
+	for _, queue := range r.queues() {
+		if attempt, ok := queue.attemptOf(trackID); ok {
+			return attempt, nil
+		}
+	}
 	return core.Attempt{}, nil
 }
 

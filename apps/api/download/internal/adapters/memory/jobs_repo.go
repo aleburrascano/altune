@@ -353,6 +353,21 @@ func (q *Queue) runningOf(userID ids.UserId) []runningJob {
 	return running
 }
 
+func (q *Queue) attemptOf(trackID ids.TrackId) (core.Attempt, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.forgetDeletedTracks()
+	j, ok := q.jobs[trackID]
+	if !ok {
+		return core.Attempt{}, false
+	}
+	number, isRunning := j.claimNumber, q.isClaimableUserJob(trackID, j)
+	if isRunning && !j.leased {
+		number++
+	}
+	return core.Attempt{Number: number.AttemptNumber(), IsRunning: isRunning}, true
+}
+
 func (q *Queue) findClaimable(now time.Time, match func(ids.TrackId, *job) bool) (ids.TrackId, *job) {
 	var bestID ids.TrackId
 	var best *job

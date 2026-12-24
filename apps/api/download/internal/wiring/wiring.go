@@ -193,8 +193,11 @@ func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.Tr
 }
 
 func (m *Module) AttemptOf(ctx context.Context, trackId ids.TrackId) (core.Attempt, error) {
-	_, _ = m.attempts.AttemptOf(ctx, trackId)
-	return core.Attempt{}, nil
+	attempt, err := m.attempts.AttemptOf(ctx, trackId)
+	if err != nil {
+		return core.Attempt{}, fmt.Errorf("find the attempt of track %s: %w", trackId, err)
+	}
+	return attempt, nil
 }
 
 func (m *Module) Status(ctx context.Context) core.SchedulerStatus {
