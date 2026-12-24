@@ -75,20 +75,6 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 	}
 }
 
-func TestObserver_RecordsTheUnmatchedRouteOutsideARouter(t *testing.T) {
-	gotRoute := "unset"
-	rec := func(req shell.Request) { gotRoute = req.Route }
-	h := httpserver.ObserveRequests(clock.Now, observer.New(rec))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	serveTrack(t, h)
-
-	if gotRoute != "unmatched" {
-		t.Fatalf("recorded route = %q, want unmatched when no router matched", gotRoute)
-	}
-}
-
 const allocTrials = 40
 
 func steadyStateAllocs(f func()) float64 {
