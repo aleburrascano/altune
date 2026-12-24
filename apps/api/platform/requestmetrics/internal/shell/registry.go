@@ -90,14 +90,26 @@ func (reg *Registry) hist(route string) *routeHist {
 	if v, ok := reg.routes.Load(route); ok {
 		return v.(*routeHist)
 	}
-	if reg.admittedRoutes.Load() >= maxRoutes {
+	if !reg.reserveRoute() {
 		return reg.mustLoad(overflowRoute)
 	}
 	h, loaded := reg.routes.LoadOrStore(route, newRouteHist())
-	if !loaded {
-		reg.admittedRoutes.Add(1)
+	if loaded {
+		reg.admittedRoutes.Add(-1)
 	}
 	return h.(*routeHist)
+}
+
+func (reg *Registry) reserveRoute() bool {
+	for {
+		admitted := reg.admittedRoutes.Load()
+		if admitted >= maxRoutes {
+			return false
+		}
+		if reg.admittedRoutes.CompareAndSwap(admitted, admitted+1) {
+			return true
+		}
+	}
 }
 
 func (reg *Registry) mustLoad(route string) *routeHist {
