@@ -42,7 +42,7 @@ private struct LifecycleCase: Decodable {
 
 @Suite(.timeLimit(.minutes(1)))
 struct LifecycleTests {
-    private let song = TrackID("t1")
+    private let trackID = TrackID("t1")
 
     private func state(
         after events: [LifecycleEvent], from initial: LifecycleState = .empty
@@ -89,11 +89,11 @@ struct LifecycleTests {
     @Test("a dismissed song stays away when its failure is sent again, however many songs run")
     func dismissedStaysAway() {
         let others = (0..<300).map { LifecycleEvent.news(TrackID("run\($0)"), .started(.unknown)) }
-        let failure = LifecycleEvent.news(song, .failed(.downloadFailed))
+        let failure = LifecycleEvent.news(trackID, .failed(.downloadFailed))
 
-        let after = state(after: [failure] + others + [.dismissed(song), failure])
+        let after = state(after: [failure] + others + [.dismissed(trackID), failure])
 
-        #expect(after.row(song) == nil)
+        #expect(after.row(trackID) == nil)
     }
 
     @Test("at most 256 finished songs are listed, and no running or failed one leaves for them")
@@ -101,7 +101,7 @@ struct LifecycleTests {
         let running = TrackID("running")
         let first = [
             LifecycleEvent.news(running, .started(.unknown)),
-            .news(song, .failed(.downloadFailed)),
+            .news(trackID, .failed(.downloadFailed)),
         ]
         let finished = (0..<300).map { LifecycleEvent.news(TrackID("f\($0)"), .completed) }
 
@@ -109,7 +109,7 @@ struct LifecycleTests {
 
         #expect(after.shown.count == 258)
         #expect(after.row(running)?.phase == .finding)
-        #expect(after.row(song)?.phase == .failed)
+        #expect(after.row(trackID)?.phase == .failed)
         #expect(after.row(TrackID("f43")) == nil)
         #expect(after.row(TrackID("f44"))?.phase == .finishing)
     }

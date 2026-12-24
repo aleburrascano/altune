@@ -25,11 +25,11 @@ struct ShownDownloadTests {
     func offersRetry() throws {
         let file = try TestCases.decode(CaseFile<RetryCase>.self, at: "download/refusal.json")
         #expect(Set(file.cases.map(\.refusal.parsed)) == Set(RetryRefusal.allCases))
-        let song = TrackID("t1")
+        let trackID = TrackID("t1")
         for test in file.cases {
             let refused: [LifecycleEvent] = [
-                .news(song, .failed(.unknown)), .retry(song, .sent),
-                .retry(song, .refused(test.refusal.parsed)),
+                .news(trackID, .failed(.unknown)), .retry(trackID, .sent),
+                .retry(trackID, .refused(test.refusal.parsed)),
             ]
             let state = (refused + test.events.map(\.event)).reduce(LifecycleState.empty) {
                 Lifecycle.next($0, $1)?.state ?? $0

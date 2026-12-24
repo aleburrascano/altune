@@ -174,12 +174,12 @@ package final class EventStream {
         switch block {
         case .frame(let frame):
             listener.onFrame(frame)
-        case .malformed(let id, let event, let length):
-            drop(event, id, because: "its payload of \(length) characters cannot be read")
+        case .malformed(let id, let event, let utf16Count):
+            drop(event, id, because: "its payload of \(utf16Count) characters cannot be read")
         case .tooLong(let id, let event):
             drop(
                 event, id,
-                because: "it has \(FrameParser.tooManyCharacters) characters or more")
+                because: "it has \(FrameParser.tooLongUTF16Count) characters or more")
         }
     }
 

@@ -24,7 +24,7 @@ struct DownloadFixturesTests {
             (.mixed, "Downloading 2 songs, 1 failed"),
             (.retryWaits, "Downloading 2 songs, 1 failed"),
             (.retryRefused, "Downloading 2 songs, 1 failed"),
-            (.songGone, "Downloading 2 songs, 1 failed"),
+            (.trackGone, "Downloading 2 songs, 1 failed"),
         ])
     func scenes(scene: DownloadFixtures.Scene, expected: String?) {
         #expect(heading(scene) == expected)

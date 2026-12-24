@@ -13,7 +13,7 @@ public enum DownloadFixtures {
         case mixed
         case retryWaits
         case retryRefused
-        case songGone
+        case trackGone
         case replaceFailed
         case interrupted
     }
@@ -60,7 +60,7 @@ public enum DownloadFixtures {
     private static let retries: [Scene: [LifecycleEvent]] = [
         .retryWaits: [.retry(lights, .sent)],
         .retryRefused: [.retry(lights, .sent), .retry(lights, .refused(.coolingDown))],
-        .songGone: [.retry(lights, .sent), .retry(lights, .refused(.notFound))],
+        .trackGone: [.retry(lights, .sent), .retry(lights, .refused(.notFound))],
     ]
 
     private static func events(for scene: Scene) -> [LifecycleEvent] {
@@ -85,7 +85,7 @@ public enum DownloadFixtures {
             ]
         case .replaceFailed:
             [cityStarted, .news(city, .replaceFailed)]
-        case .mixed, .retryWaits, .retryRefused, .songGone:
+        case .mixed, .retryWaits, .retryRefused, .trackGone:
             mixed + retries[scene, default: []]
         }
     }

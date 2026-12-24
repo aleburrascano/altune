@@ -36,7 +36,7 @@ struct AcquisitionContractTests {
             }
         }
 
-        func withoutTheSong() -> any AcquisitionPort {
+        func withoutTheTrack() -> any AcquisitionPort {
             switch self {
             case .fake: ScriptedAcquisition(outcome: .refused(.notFound), report: .missing)
             case .real: OpenAPIAcquisition.over(.text(404, ""))
@@ -64,8 +64,8 @@ struct AcquisitionContractTests {
 
     @Test("a song the server does not know is missing", arguments: Port.allCases)
     func missing(port: Port) async {
-        #expect(await port.withoutTheSong().retry(trackID: "t1") == .refused(.notFound))
-        #expect(await port.withoutTheSong().status(trackID: "t1") == .missing)
+        #expect(await port.withoutTheTrack().retry(trackID: "t1") == .refused(.notFound))
+        #expect(await port.withoutTheTrack().status(trackID: "t1") == .missing)
     }
 
     @Test("with no connection a retry is offline and a status is unknown", arguments: Port.allCases)

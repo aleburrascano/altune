@@ -27,30 +27,30 @@ struct StatusChecksTests {
 
     @Test("at most six questions are open, and every running song is asked about in the end")
     func sixAtOnce() async {
-        let songs = (1...8).map { TrackID("t\($0)") }
+        let trackIDs = (1...8).map { TrackID("t\($0)") }
         await rig.connected()
-        for song in songs { rig.push("track_acquisition_started", song) }
+        for trackID in trackIDs { rig.push("track_acquisition_started", trackID) }
         rig.push(text: Self.resync)
 
-        await rig.asked(Array(songs.prefix(6)))
-        for song in songs.prefix(6) { acquisition.answer(song, .pending) }
-        await rig.asked(songs)
+        await rig.asked(Array(trackIDs.prefix(6)))
+        for trackID in trackIDs.prefix(6) { acquisition.answer(trackID, .pending) }
+        await rig.asked(trackIDs)
         rig.service.disconnect()
     }
 
     @Test("a song that has just ended is asked about before those that wait")
     func endedFirst() async {
-        let songs = (1...8).map { TrackID("t\($0)") }
+        let trackIDs = (1...8).map { TrackID("t\($0)") }
         await rig.connected()
-        for song in songs { rig.push("track_acquisition_started", song) }
+        for trackID in trackIDs { rig.push("track_acquisition_started", trackID) }
         rig.push(text: Self.resync)
-        await rig.asked(Array(songs.prefix(6)))
+        await rig.asked(Array(trackIDs.prefix(6)))
 
         rig.push("track_acquisition_completed", "t8")
         await eventually { rig.phase("t8") == .finishing }
         acquisition.answer("t1", .pending)
 
-        await rig.asked(songs.prefix(6) + ["t8"])
+        await rig.asked(trackIDs.prefix(6) + ["t8"])
         rig.service.disconnect()
     }
 

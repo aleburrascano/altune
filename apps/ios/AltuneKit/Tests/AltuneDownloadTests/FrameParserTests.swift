@@ -31,7 +31,7 @@ private struct BlockShape: Decodable {
 
     var parsed: ParsedBlock {
         if let frame { return .frame(frame.parsed) }
-        return .malformed(id: EventID(id ?? ""), event: event ?? "", length: length ?? -1)
+        return .malformed(id: EventID(id ?? ""), event: event ?? "", utf16Count: length ?? -1)
     }
 }
 

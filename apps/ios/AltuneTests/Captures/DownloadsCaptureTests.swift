@@ -19,7 +19,7 @@ final class DownloadsCaptureTests: CaptureTestCase {
             ("downloads-list-one-failed", "failed"),
             ("downloads-list-three-failed", "threeFailed"),
             ("downloads-list-retry-refused", "retryRefused"),
-            ("downloads-list-retry-song-gone", "songGone"),
+            ("downloads-list-retry-track-gone", "trackGone"),
             ("downloads-list-retry-waits", "retryWaits"),
             ("downloads-list-replace-failed", "replaceFailed"),
             ("downloads-list-interrupted", "interrupted"),

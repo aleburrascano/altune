@@ -15,7 +15,7 @@ private struct BarCase: Decodable {
     let expect: Expect
 }
 
-private func song(_ id: String, _ title: String?, _ progress: Row.Progress) -> ShownDownload {
+private func shown(_ id: String, _ title: String?, _ progress: Row.Progress) -> ShownDownload {
     ShownDownload(
         trackID: TrackID(id),
         row: Row(names: TrackNames(title: title, artist: nil), progress: progress))
@@ -54,7 +54,7 @@ struct BarDisplayTests {
             ([.done, failed], "Done, 1 failed"),
         ])
     func spoken(rows: [Row.Progress], words: String) {
-        #expect(BarDisplay(rows.map { song("a", "Song", $0) })?.spokenSummary == words)
+        #expect(BarDisplay(rows.map { shown("a", "Song", $0) })?.spokenSummary == words)
     }
 
     @Test(
@@ -64,18 +64,18 @@ struct BarDisplayTests {
             (failed, "1 failed. Tap to open the downloads list."),
         ])
     func openLabel(row: Row.Progress, words: String) {
-        #expect(BarDisplay([song("a", "Song", row)])?.openLabel == words)
+        #expect(BarDisplay([shown("a", "Song", row)])?.openLabel == words)
     }
 
     @Test("the heading names the one running song, and no song whose title is part of its words")
     func named() {
-        let titled = song("a", "Midnight City", finding)
-        let lookalike = song("b", "2", finding)
-        let failure = song("c", "failed", failed)
+        let titled = shown("a", "Midnight City", finding)
+        let lookalike = shown("b", "2", finding)
+        let failure = shown("c", "failed", failed)
 
         #expect(BarDisplay([failure, titled])?.namedTrackID == TrackID("a"))
         #expect(BarDisplay([titled, lookalike])?.namedTrackID == nil)
         #expect(BarDisplay([failure])?.namedTrackID == nil)
-        #expect(BarDisplay([song("d", nil, finding)])?.namedTrackID == nil)
+        #expect(BarDisplay([shown("d", nil, finding)])?.namedTrackID == nil)
     }
 }
