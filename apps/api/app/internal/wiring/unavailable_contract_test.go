@@ -189,6 +189,8 @@ func pathValue(name string) string {
 		return "1234"
 	case "channel":
 		return "UCmapleSailsChannel00001"
+	case "album":
+		return "MPREb_mapleLow001"
 	}
 	return probeUUID
 }

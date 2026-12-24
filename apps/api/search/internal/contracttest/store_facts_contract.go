@@ -42,6 +42,11 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"a channel never linked has no artist facts":                          contractFactsArtistUnknown,
 		"a channel linked to none has its link but no artist":                 contractFactsArtistNone,
 		"a linked artist not yet fetched has its id and no details":           contractFactsArtistNotFetched,
+		"a linked album reads back every fact of its release group":           contractFactsAlbum,
+		"an album never linked has no album facts":                            contractFactsAlbumUnknown,
+		"an album linked to none has its link but no release group":           contractFactsAlbumNone,
+		"a linked album not yet fetched has its id and no details":            contractFactsAlbumNotFetched,
+		"a cover or copyright known absent reads back as none":                contractFactsAlbumAbsent,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newFacts(t)) })
@@ -344,5 +349,99 @@ func contractFactsArtistNotFetched(t *testing.T, f ports.StoreFacts) {
 
 	if !facts.Found || facts.MusicBrainz != StoreArtist || facts.Area != "" || len(facts.Genres) != 0 || facts.Rating.Known {
 		t.Errorf("facts = %+v, want the artist's id and no details", facts)
+	}
+}
+
+func mustAlbumFacts(t *testing.T, f ports.StoreFacts) store.AlbumFacts {
+	t.Helper()
+	facts, err := f.AlbumFacts(t.Context(), storeAlbumKey.YouTube)
+	if err != nil {
+		t.Fatalf("AlbumFacts: %v", err)
+	}
+	return facts
+}
+
+func mustSaveAll(t *testing.T, steps ...error) {
+	t.Helper()
+	for i, err := range steps {
+		if err != nil {
+			t.Fatalf("save %d: %v", i, err)
+		}
+	}
+}
+
+func contractFactsAlbum(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	group := store.ReleaseGroup{
+		MusicBrainz: StoreGroup, Title: "I Barely Know Her", Release: core.RecordTypeEP, Live: true, Year: 2024,
+		Rating: store.Rating{Value: 3.5, Votes: 4, Known: true},
+		Tags:   []store.Tag{{Name: "indie pop", Votes: 2, Genre: true}, {Name: "seen live", Votes: 9}, {Name: "bedroom pop", Votes: 5, Genre: true}, {Name: "alt-pop", Votes: 2, Genre: true}},
+	}
+	mustSaveAll(t,
+		f.SaveReleaseGroup(t.Context(), group, storeNow),
+		f.SaveReleases(t.Context(), StoreGroup, store.Releases{Label: "Warner", Barcode: storeBarcode}, storeNow),
+		f.SaveCover(t.Context(), StoreGroup, store.Cover{URL: "https://coverartarchive.org/release-group/c1d2e3f4/front-500", Found: true}, storeNow),
+		f.SaveCopyright(t.Context(), storeBarcode, store.Copyright{Text: "2024 Warner Records", Found: true}, storeNow),
+	)
+
+	facts := mustAlbumFacts(t, f)
+
+	if !facts.Found || facts.MusicBrainz != StoreGroup || facts.Release != core.RecordTypeEP || !facts.Live || facts.Year != 2024 ||
+		facts.Rating != (store.Rating{Value: 3.5, Votes: 4, Known: true}) || facts.Label != "Warner" {
+		t.Errorf("facts = %+v, want a live EP of 2024 on Warner, rated 3.5 by 4", facts)
+	}
+	if want := []string{"bedroom pop", "alt-pop", "indie pop"}; !slices.Equal(facts.Genres, want) {
+		t.Errorf("genres = %v, want %v: genres only, most votes first, then by name", facts.Genres, want)
+	}
+	if facts.Cover != "https://coverartarchive.org/release-group/c1d2e3f4/front-500" || facts.Copyright != "2024 Warner Records" {
+		t.Errorf("facts = %+v, want the Cover Art Archive front and the copyright of the barcode", facts)
+	}
+	if facts.Link.Link.Outcome() != store.OutcomeLinked || facts.Link.Version != store.RuleVersion || !facts.Link.At.Equal(storeNow) {
+		t.Errorf("link = %+v, want linked at the rule version and the save time", facts.Link)
+	}
+}
+
+func contractFactsAlbumUnknown(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA)
+
+	if facts := mustAlbumFacts(t, f); facts.Found {
+		t.Errorf("facts = %+v, want not found", facts)
+	}
+}
+
+func contractFactsAlbumNone(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeNone)
+
+	facts := mustAlbumFacts(t, f)
+
+	if !facts.Found || facts.Link.Link.Outcome() != store.OutcomeNone || facts.MusicBrainz != "" || !facts.Link.At.Equal(storeNow) {
+		t.Errorf("facts = %+v, want the none link and no release group", facts)
+	}
+}
+
+func contractFactsAlbumNotFetched(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+
+	facts := mustAlbumFacts(t, f)
+
+	if !facts.Found || facts.MusicBrainz != StoreGroup || facts.Release != core.RecordTypeUnknown || facts.Year != 0 || facts.Label != "" ||
+		len(facts.Genres) != 0 || facts.Rating.Known || facts.Cover != "" || facts.Copyright != "" {
+		t.Errorf("facts = %+v, want the release group's id and no details", facts)
+	}
+}
+
+func contractFactsAlbumAbsent(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	mustSaveAll(t,
+		f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow),
+		f.SaveReleases(t.Context(), StoreGroup, store.Releases{Label: "Warner", Barcode: storeBarcode}, storeNow),
+		f.SaveCover(t.Context(), StoreGroup, store.Cover{}, storeNow),
+		f.SaveCopyright(t.Context(), storeBarcode, store.Copyright{}, storeNow),
+	)
+
+	facts := mustAlbumFacts(t, f)
+
+	if facts.Release != core.RecordTypeAlbum || facts.Year != 2025 || facts.Label != "Warner" || facts.Cover != "" || facts.Copyright != "" {
+		t.Errorf("facts = %+v, want an album of 2025 on Warner with no cover and no copyright", facts)
 	}
 }

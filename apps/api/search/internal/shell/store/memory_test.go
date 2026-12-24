@@ -3,6 +3,7 @@ package store_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	albumcore "altune/api/search/internal/core/album"
 	artistcore "altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
@@ -243,5 +244,90 @@ func TestMemory_RememberArtistQueuesTheArtistAndItsReleasesOffTheRequestWithinIt
 	want := []store.Key{artistKey, lpKey, {Kind: find.KindAlbum, YouTube: "MPREb_btfSingle"}}
 	if err != nil || !slices.Equal(keys, want) {
 		t.Errorf("queued = %v, %v; want the artist, the album and the single", keys, err)
+	}
+}
+
+func albumKnown(t *testing.T) albumcore.Known {
+	t.Helper()
+	id, err := albumcore.NewID(string(lpKey.YouTube))
+	if err != nil {
+		t.Fatalf("NewID: %v", err)
+	}
+	track := albumcore.Track{Title: "back to friends", Artists: []string{"sombr"}, Number: 1, Source: youtube("btfSong0001")[0]}
+	page := albumcore.Page{ID: id, Source: youtube(lpKey.YouTube)[0], Header: albumcore.Header{Title: "I Barely Know Her", Artists: []string{"sombr"}, Release: core.RecordTypeAlbum}, Tracks: []albumcore.Track{track}}
+	return albumcore.Known{Page: page}
+}
+
+func TestMemory_RecallAlbumReadsTheStoredFactsOfTheAlbum(t *testing.T) {
+	rig := newMemoryRig(t)
+	ctx := t.Context()
+	link, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{group})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(
+		rig.facts.SaveLink(ctx, lpKey, link, fillStart),
+		rig.facts.SaveReleaseGroup(ctx, store.ReleaseGroup{MusicBrainz: group, Title: "I Barely Know Her", Release: core.RecordTypeAlbum, Live: true}, fillStart),
+		rig.facts.SaveReleases(ctx, group, store.Releases{Label: "Warner"}, fillStart),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	known, err := rig.memory.RecallAlbum(ctx, albumKnown(t))
+	if err != nil {
+		t.Fatalf("RecallAlbum: %v", err)
+	}
+
+	if s := known.Stored; !s.Found || s.MusicBrainz != group || !s.Live || s.Label != "Warner" {
+		t.Errorf("stored = %+v, want the live release group on Warner", s)
+	}
+	if !known.At.Equal(fillStart) || known.Page.Header.Title != "I Barely Know Her" || len(known.Page.Tracks) != 1 {
+		t.Errorf("known = %+v, want the page as given, read at the clock's time", known)
+	}
+}
+
+func TestMemory_AStoreSlowerThanTheReadTimeoutLeavesTheAlbumPageYouTubeOnly(t *testing.T) {
+	rig := newMemoryRig(t)
+	rig.facts.Block = true
+
+	known, err := rig.memory.RecallAlbum(t.Context(), albumKnown(t))
+
+	if err != nil || known.Stored.Found || len(known.Page.Tracks) != 1 || !known.At.Equal(fillStart) {
+		t.Errorf("RecallAlbum = %+v, %v; want the page read at the clock's time with nothing from the store and no error", known, err)
+	}
+}
+
+func TestMemory_AFailingStoreLeavesTheAlbumPageYouTubeOnly(t *testing.T) {
+	rig := newMemoryRig(t)
+	rig.facts.Err = errors.New("connection refused")
+
+	known, err := rig.memory.RecallAlbum(t.Context(), albumKnown(t))
+
+	if err != nil || known.Stored.Found || len(known.Page.Tracks) != 1 || !known.At.Equal(fillStart) {
+		t.Errorf("RecallAlbum = %+v, %v; want the page read at the clock's time with nothing from the store and no error", known, err)
+	}
+}
+
+func TestMemory_RememberAlbumQueuesTheAlbumAndNoTrackOffTheRequestWithinItsWriteTimeout(t *testing.T) {
+	rig := newMemoryRig(t)
+	known := albumKnown(t)
+	known.At = fillStart
+	view := albumcore.ViewOf(known)
+
+	got, err := rig.memory.RememberAlbum(t.Context(), view)
+
+	if err != nil || got.Album.Title != "I Barely Know Her" {
+		t.Errorf("RememberAlbum = %+v, %v; want the view as it was", got, err)
+	}
+	if len(rig.launcher.runs) != 1 || rig.launcher.runs[0].budget != writeTimeout {
+		t.Errorf("launched = %+v, want one run off the request with the write timeout", rig.launcher.runs)
+	}
+	due, err := rig.queue.Due(t.Context(), fillStart, 10)
+	keys := make([]store.Key, 0, len(due))
+	for _, d := range due {
+		keys = append(keys, d.Wanted.Key)
+	}
+	if err != nil || !slices.Equal(keys, []store.Key{lpKey}) {
+		t.Errorf("queued = %v, %v; want the album only", keys, err)
 	}
 }

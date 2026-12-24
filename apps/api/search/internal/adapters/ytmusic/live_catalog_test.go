@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/ports"
@@ -506,5 +507,167 @@ func TestLiveCatalog_AnArtistPagePastItsDeadlineIsTheSourceTimedOutError(t *test
 	var source *find.SourceError
 	if !errors.As(err, &source) || source.Reason != find.SourceTimedOut {
 		t.Errorf("ArtistPage error = %v, want a SourceError for a timeout", err)
+	}
+}
+
+const (
+	lowWaterAlbum = "MPREb_mapleLow001"
+	shoreEPAlbum  = "MPREb_shoreEP0001"
+)
+
+type albumServer struct {
+	page  string
+	mu    sync.Mutex
+	calls []string
+}
+
+func (s *albumServer) serve(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			BrowseID string `json:"browseId"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		s.mu.Lock()
+		s.calls = append(s.calls, body.BrowseID)
+		s.mu.Unlock()
+		name := "ytmusic_album_unknown.json"
+		switch body.BrowseID {
+		case lowWaterAlbum:
+			name = cmp.Or(s.page, "ytmusic_album_page.json")
+		case shoreEPAlbum:
+			name = "ytmusic_album_ep.json"
+		}
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Error(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(data)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func (s *albumServer) catalog(t *testing.T) *ytmusic.LiveCatalog {
+	t.Helper()
+	return liveCatalog(t, &contracttest.RedirectTransport{TargetURL: s.serve(t).URL})
+}
+
+func albumIDOf(t *testing.T, text string) album.ID {
+	t.Helper()
+	id, err := album.NewID(text)
+	if err != nil {
+		t.Fatalf("NewID: %v", err)
+	}
+	return id
+}
+
+func askAlbum(t *testing.T, catalog *ytmusic.LiveCatalog, text string) album.Page {
+	t.Helper()
+	page, err := catalog.AlbumPage(t.Context(), albumIDOf(t, text))
+	if err != nil {
+		t.Fatalf("AlbumPage: %v", err)
+	}
+	return page
+}
+
+func TestLiveCatalog_KeepsTheAlbumCatalogContract(t *testing.T) {
+	contracttest.AlbumCatalogContract(t, func(t *testing.T) ports.AlbumCatalog { return (&albumServer{}).catalog(t) })
+}
+
+func TestLiveCatalog_AnAlbumPageGivesTheTitleArtistsYearTypeExplicitFlagLargestCoverAndLink(t *testing.T) {
+	page := askAlbum(t, (&albumServer{}).catalog(t), lowWaterAlbum)
+
+	h := page.Header
+	if h.Title != "Low Water" || !slices.Equal(h.Artists, []string{"Maple Sails", "Dune Lanterns"}) || h.Year != 2019 || h.Release != core.RecordTypeAlbum ||
+		!h.Explicit || h.Image != "https://lh3.googleusercontent.com/lowWater=w544-h544-l90-rj" {
+		t.Errorf("header = %+v, want Low Water by Maple Sails and Dune Lanterns, an explicit album of 2019 with the 544 cover", h)
+	}
+	if page.ID != albumIDOf(t, lowWaterAlbum) || page.Source != (core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: lowWaterAlbum, URL: "https://music.youtube.com/browse/" + lowWaterAlbum}) {
+		t.Errorf("page = %+v, want the album asked with its browse link", page.Source)
+	}
+}
+
+func TestLiveCatalog_AnAlbumPageGivesEveryTrackInOrderWithItsNumberLengthExplicitFlagAndWatchLink(t *testing.T) {
+	tracks := askAlbum(t, (&albumServer{}).catalog(t), lowWaterAlbum).Tracks
+
+	if len(tracks) != 3 {
+		t.Fatalf("tracks = %+v, want three", tracks)
+	}
+	first, second, third := tracks[0], tracks[1], tracks[2]
+	if first.Title != "Harbour Song 1" || first.Number != 1 || first.Length.WholeSeconds() != 181 || first.Explicit ||
+		first.Source != (core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: "mapleSong01", URL: "https://music.youtube.com/watch?v=mapleSong01"}) {
+		t.Errorf("first track = %+v, want Harbour Song 1, number 1, 3:01, clean, with its watch link", first)
+	}
+	if second.Number != 2 || second.Length.WholeSeconds() != 255 || !second.Explicit {
+		t.Errorf("second track = %+v, want number 2, 4:15, explicit", second)
+	}
+	if third.Title != "Low Water" || third.Number != 3 || third.Length.WholeSeconds() != 3723 || third.Source.ExternalID != "mapleSong03" {
+		t.Errorf("third track = %+v, want Low Water, number 3, 1:02:03, with the video id of its row", third)
+	}
+}
+
+func TestLiveCatalog_ATrackThatNamesNoArtistHasTheAlbumsArtists(t *testing.T) {
+	tracks := askAlbum(t, (&albumServer{}).catalog(t), lowWaterAlbum).Tracks
+
+	if len(tracks) != 3 || !slices.Equal(tracks[0].Artists, []string{"Maple Sails", "Dune Lanterns"}) || !slices.Equal(tracks[2].Artists, []string{"Maple Sails", "Dune Lanterns"}) {
+		t.Errorf("tracks = %+v, want the first and third by the album's Maple Sails and Dune Lanterns", tracks)
+	}
+}
+
+func TestLiveCatalog_ArtistNamesWithoutALinkAreKeptAndTheSeparatorsLeftOut(t *testing.T) {
+	low := askAlbum(t, (&albumServer{}).catalog(t), lowWaterAlbum)
+	ep := askAlbum(t, (&albumServer{}).catalog(t), shoreEPAlbum)
+
+	if len(low.Tracks) != 3 || !slices.Equal(low.Tracks[1].Artists, []string{"Maple Sails", "Guest Tide"}) {
+		t.Errorf("second track of Low Water = %+v, want Maple Sails and the unlinked Guest Tide", low.Tracks)
+	}
+	if !slices.Equal(ep.Header.Artists, []string{"Various Artists"}) || ep.Header.Release != core.RecordTypeEP || ep.Header.Year != 2022 || ep.Header.Explicit {
+		t.Errorf("header = %+v, want a clean EP of 2022 by the unlinked Various Artists", ep.Header)
+	}
+	if len(ep.Tracks) != 2 || !slices.Equal(ep.Tracks[0].Artists, []string{"Quiet Ferry"}) || !slices.Equal(ep.Tracks[1].Artists, []string{"Dune Lanterns", "Maple Sails"}) {
+		t.Errorf("tracks = %+v, want Shore by Quiet Ferry and Gulls by Dune Lanterns and Maple Sails", ep.Tracks)
+	}
+}
+
+func TestLiveCatalog_AnAlbumPageMakesOneYouTubeCall(t *testing.T) {
+	server := &albumServer{}
+
+	askAlbum(t, server.catalog(t), lowWaterAlbum)
+
+	if !slices.Equal(server.calls, []string{lowWaterAlbum}) {
+		t.Errorf("calls = %v, want one browse call for the album", server.calls)
+	}
+}
+
+func TestLiveCatalog_AnAlbumPageYouTubeRefusesIsTheSourceRefusedErrorSearchGives(t *testing.T) {
+	transport := &cannedRoundTripper{status: http.StatusTooManyRequests, body: `{"error":{"code":429}}`}
+
+	_, err := liveCatalog(t, alreadyRetrying{transport}).AlbumPage(t.Context(), albumIDOf(t, lowWaterAlbum))
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceRefused {
+		t.Errorf("AlbumPage error = %v, want a SourceError for a refusal", err)
+	}
+}
+
+func TestLiveCatalog_AnAlbumPagePastItsDeadlineIsTheSourceTimedOutError(t *testing.T) {
+	_, err := liveCatalog(t, deadlineTransport{}).AlbumPage(t.Context(), albumIDOf(t, lowWaterAlbum))
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceTimedOut {
+		t.Errorf("AlbumPage error = %v, want a SourceError for a timeout", err)
+	}
+}
+
+func TestLiveCatalog_AnAlbumPageThatFailsIsTheSourceFailedError(t *testing.T) {
+	transport := &cannedRoundTripper{status: http.StatusInternalServerError, body: `{"error":{"code":500}}`}
+
+	_, err := liveCatalog(t, alreadyRetrying{transport}).AlbumPage(t.Context(), albumIDOf(t, lowWaterAlbum))
+
+	var source *find.SourceError
+	if !errors.As(err, &source) || source.Reason != find.SourceFailed {
+		t.Errorf("AlbumPage error = %v, want a SourceError for a failure", err)
 	}
 }
