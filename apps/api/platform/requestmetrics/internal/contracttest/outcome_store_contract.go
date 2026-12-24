@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
+	"maps"
 	"testing"
 	"time"
 )
@@ -34,6 +35,8 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"a window starting inside an hour reads that hour": contractSinceInsideAnHour,
 		"every status class counts toward the total":       contractEveryClassCounts,
 		"one add writes each delta into its own hour":      contractEachDeltaKeepsItsHour,
+		"the milliseconds of two adds add up":              contractSumsAdd,
+		"latency buckets merge label by label":             contractBucketsMerge,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newStore(t)) })
@@ -71,6 +74,15 @@ func countsOrFail(t *testing.T, s ports.OutcomeStore, q core.OutcomeQuery) core.
 	got, err := s.Counts(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
+	}
+	return got
+}
+
+func storedInContractHourOrFail(t *testing.T, s ReadableOutcomeStore, route string) core.OutcomeDelta {
+	t.Helper()
+	got, err := s.Stored(t.Context(), route, contractHour)
+	if err != nil {
+		t.Fatalf("Stored: %v", err)
 	}
 	return got
 }
@@ -157,5 +169,30 @@ func contractEachDeltaKeepsItsHour(t *testing.T, s ReadableOutcomeStore) {
 
 	if inEarly.Total != 3 || inLate.Total != 5 {
 		t.Errorf("totals of the two hours = %d and %d, want 3 and 5: each delta in its own hour", inEarly.Total, inLate.Total)
+	}
+}
+
+func contractSumsAdd(t *testing.T, s ReadableOutcomeStore) {
+	route := ContractRoutePrefix + "-sum"
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Route: route, Count2xx: 2, SumMs: 30})
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour.Add(contractSecondAdd), Route: route, Count4xx: 1, SumMs: 12})
+
+	got := storedInContractHourOrFail(t, s, route)
+
+	if got.SumMs != 42 {
+		t.Errorf("sum_ms after adds of 30 and 12 ms = %d, want 42", got.SumMs)
+	}
+}
+
+func contractBucketsMerge(t *testing.T, s ReadableOutcomeStore) {
+	route := ContractRoutePrefix + "-buckets"
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Route: route, Count2xx: 12, Buckets: map[string]uint64{"5": 10, "50": 2}})
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour.Add(contractSecondAdd), Route: route, Count2xx: 4, Buckets: map[string]uint64{"5": 3, "+Inf": 1}})
+
+	got := storedInContractHourOrFail(t, s, route)
+
+	want := map[string]uint64{"5": 13, "50": 2, "+Inf": 1}
+	if !maps.Equal(got.Buckets, want) {
+		t.Errorf("latency_buckets after two adds = %v, want %v: each label adds up, and a label of one add alone is kept", got.Buckets, want)
 	}
 }
