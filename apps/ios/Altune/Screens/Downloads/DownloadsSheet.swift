@@ -28,6 +28,12 @@ struct DownloadsSheet: View {
                     .foregroundStyle(palette.textSecondary)
             }
             if downloads.isInterrupted { InterruptedNotice() }
+            if let more = downloads.moreText {
+                Text(more)
+                    .textStyle(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .accessibilityIdentifier("downloads-more")
+            }
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(downloads.items) { download in

@@ -52,6 +52,10 @@ package struct LifecycleState: Equatable, Sendable {
         places[id].map { tracks[$0].state }
     }
 
+    var runningCount: Int {
+        tracks.count { $0.state.row?.isRunning == true }
+    }
+
     var failedIDs: [TrackID] {
         ids { $0.row?.phase == .failed }
     }

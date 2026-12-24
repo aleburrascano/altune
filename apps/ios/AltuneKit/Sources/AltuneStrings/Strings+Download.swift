@@ -15,6 +15,7 @@ extension Strings.Download {
 extension Strings.Download.Bar {
     public enum AllFailed {}
     public enum AndFailed {}
+    public enum AtLeast {}
     public enum Done {}
     public enum Interrupted {}
     public enum Many {}
@@ -33,6 +34,12 @@ extension Strings.Download.Bar.AllFailed {
 extension Strings.Download.Bar.AndFailed {
     public static func title(summary: String, count: Int) -> String {
         "\(summary), \(count) failed"
+    }
+}
+
+extension Strings.Download.Bar.AtLeast {
+    public static func title(count: Int) -> String {
+        "Downloading \(count)+ songs"
     }
 }
 
@@ -138,6 +145,7 @@ extension Strings.Download.List {
     public enum ClearFailed {}
     public enum Close {}
     public enum Idle {}
+    public enum More {}
     public enum Running {}
     public static let title = "Downloads"
 }
@@ -152,6 +160,14 @@ extension Strings.Download.List.Close {
 
 extension Strings.Download.List.Idle {
     public static let status = "None in progress"
+}
+
+extension Strings.Download.List.More {
+    public static func status(count: Int) -> String {
+        count == 1
+            ? "Showing \(count) download. The rest appear as it finishes."
+            : "Showing \(count) downloads. The rest appear as these finish."
+    }
 }
 
 extension Strings.Download.List.Running {

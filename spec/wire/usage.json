@@ -575,16 +575,6 @@
       "ios": "#4436"
     }
   },
-  "RunningDownloadsResponse.has_more": {
-    "pending": {
-      "ios": "#4543"
-    }
-  },
-  "RunningDownloadsResponse.total": {
-    "pending": {
-      "ios": "#4543"
-    }
-  },
   "SearchFeaturedArtistDTO.deezer_id": {
     "retire": "#4439"
   },
