@@ -45,12 +45,7 @@ func (s *OutcomeStore) Add(_ context.Context, deltas []core.OutcomeDelta) error 
 			row = &core.OutcomeDelta{Hour: key.hour, Route: key.route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
 			s.rows[key] = row
 		}
-		row.Count2xx += d.Count2xx
-		row.Count4xx += d.Count4xx
-		row.Count5xx += d.Count5xx
-		for reason, n := range d.Reasons {
-			row.Reasons[reason] += n
-		}
+		row.Merge(d)
 	}
 	return nil
 }
