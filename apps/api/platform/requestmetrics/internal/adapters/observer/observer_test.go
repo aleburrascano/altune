@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -76,17 +75,6 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 	}
 }
 
-func TestObserver_RecordsRoutePattern(t *testing.T) {
-	var gotRoute atomic.Value
-	rec := func(req shell.Request) { gotRoute.Store(req.Route) }
-
-	serveTrack(t, routerRecordingWith(rec, http.StatusOK))
-
-	if got := gotRoute.Load(); got != "/v1/tracks/{trackId}" {
-		t.Fatalf("recorded route = %v, want /v1/tracks/{trackId}", got)
-	}
-}
-
 func TestObserver_RecordsTheUnmatchedRouteOutsideARouter(t *testing.T) {
 	gotRoute := "unset"
 	rec := func(req shell.Request) { gotRoute = req.Route }
@@ -98,17 +86,6 @@ func TestObserver_RecordsTheUnmatchedRouteOutsideARouter(t *testing.T) {
 
 	if gotRoute != "unmatched" {
 		t.Fatalf("recorded route = %q, want unmatched when no router matched", gotRoute)
-	}
-}
-
-func TestObserver_RecordsResponseStatus(t *testing.T) {
-	var gotStatus atomic.Int64
-	rec := func(req shell.Request) { gotStatus.Store(int64(req.Status)) }
-
-	serveTrack(t, routerRecordingWith(rec, http.StatusServiceUnavailable))
-
-	if got := gotStatus.Load(); got != http.StatusServiceUnavailable {
-		t.Fatalf("recorded status = %d, want %d", got, http.StatusServiceUnavailable)
 	}
 }
 

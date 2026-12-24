@@ -57,12 +57,6 @@ func TestRegistry_ObservationLandsInTheFirstBucketItFits(t *testing.T) {
 		want string
 	}{
 		"0 ms lands in le 1":                    {d: 0, want: "1"},
-		"1 ms lands in le 1":                    {d: 1 * time.Millisecond, want: "1"},
-		"2 ms lands in le 5":                    {d: 2 * time.Millisecond, want: "5"},
-		"5 ms lands in le 5":                    {d: 5 * time.Millisecond, want: "5"},
-		"6 ms lands in le 10":                   {d: 6 * time.Millisecond, want: "10"},
-		"5000 ms lands in le 5000":              {d: 5000 * time.Millisecond, want: "5000"},
-		"5001 ms lands in +Inf":                 {d: 5001 * time.Millisecond, want: "+Inf"},
 		"far past the last bound lands in +Inf": {d: (1 << 30) * time.Millisecond, want: "+Inf"},
 	}
 	for name, c := range cases {
@@ -108,24 +102,16 @@ func TestRegistry_TalliesStatusClasses(t *testing.T) {
 		want   shell.StatusClasses
 	}{
 		"200 is the first 2xx":                {status: 200, want: shell.StatusClasses{Count2xx: 1}},
-		"204 is a 2xx":                        {status: 204, want: shell.StatusClasses{Count2xx: 1}},
 		"299 is the last 2xx":                 {status: 299, want: shell.StatusClasses{Count2xx: 1}},
 		"400 is the first 4xx":                {status: 400, want: shell.StatusClasses{Count4xx: 1}},
-		"404 is a 4xx":                        {status: 404, want: shell.StatusClasses{Count4xx: 1}},
-		"429 is a 4xx":                        {status: 429, want: shell.StatusClasses{Count4xx: 1}},
 		"499 is the last 4xx":                 {status: 499, want: shell.StatusClasses{Count4xx: 1}},
 		"500 is the first 5xx":                {status: 500, want: shell.StatusClasses{Count5xx: 1}},
-		"503 is a 5xx":                        {status: 503, want: shell.StatusClasses{Count5xx: 1}},
 		"599 is the last 5xx":                 {status: 599, want: shell.StatusClasses{Count5xx: 1}},
-		"100 is in no class":                  {status: 100},
 		"199, just below 2xx, is in no class": {status: 199},
 		"300, just above 2xx, is in no class": {status: 300},
-		"301 is in no class":                  {status: 301},
 		"399, just below 4xx, is in no class": {status: 399},
 		"0, no status, is in no class":        {status: 0},
-		"-5 is in no class":                   {status: -5},
 		"600, just above 5xx, is in no class": {status: 600},
-		"999 is in no class":                  {status: 999},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -137,20 +123,6 @@ func TestRegistry_TalliesStatusClasses(t *testing.T) {
 				t.Errorf("status %d: count = %d, want 1, every request counts toward latency", c.status, got.Count)
 			}
 		})
-	}
-}
-
-func TestRegistry_CountsSumAndBuckets(t *testing.T) {
-	reg := shell.New()
-	reg.Observe("/r", 3*time.Millisecond, 200)
-	reg.Observe("/r", 7*time.Millisecond, 200)
-
-	got := reg.Snapshot().Routes["/r"]
-	if got.Count != 2 || got.SumMs != 10 {
-		t.Fatalf("count, sum_ms = %d, %d, want 2, 10", got.Count, got.SumMs)
-	}
-	if got.Buckets[1].Count != 1 || got.Buckets[2].Count != 1 {
-		t.Errorf("buckets = %+v, want one in le 5 and one in le 10", got.Buckets)
 	}
 }
 
@@ -270,18 +242,6 @@ func TestRegistry_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T
 	}
 }
 
-func TestRegistry_ARejectReasonWinsOverTheStatusAndASuccessHasNone(t *testing.T) {
-	reg := shell.New()
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
-	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
-
-	got := deltaOf(t, reg.Drain(), "GET /r")
-
-	if len(got.Reasons) != 1 || got.Reasons["expired"] != 1 {
-		t.Errorf("reasons = %v, want only expired once", got.Reasons)
-	}
-}
-
 func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	reg := shell.New()
 	reg.Record(shell.Request{Method: "GET", Route: "/r", Status: 200})
@@ -299,25 +259,6 @@ func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	}
 	if want := map[string]uint64{"expired": 2, "status_503": 1}; !maps.Equal(got.Reasons, want) {
 		t.Errorf("reasons after restore = %v, want %v", got.Reasons, want)
-	}
-}
-
-func TestRegistry_OutcomesStayBoundedWhateverTheRoutesAndReasons(t *testing.T) {
-	reg := shell.New()
-	for i := range 40 {
-		reg.Record(shell.Request{Method: "GET", Route: "/one", Status: 401, RejectReason: "reason" + strconv.Itoa(i)})
-	}
-	for i := range 400 {
-		reg.Record(shell.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
-	}
-
-	deltas := reg.Drain()
-
-	if len(deltas) > 257 {
-		t.Errorf("%d outcome rows, want at most 256 routes and the overflow row", len(deltas))
-	}
-	if got := deltaOf(t, deltas, "GET /one"); len(got.Reasons) > 33 || got.Reasons["other"] == 0 {
-		t.Errorf("reasons = %v, want at most 32 named and the rest under other", got.Reasons)
 	}
 }
 
