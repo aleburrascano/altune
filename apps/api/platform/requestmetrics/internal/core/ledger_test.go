@@ -116,6 +116,22 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	}
 }
 
+func TestLedger_ARestoredAuthenticatedRowKeepsItsOwnRowWhenEveryRouteRowIsTaken(t *testing.T) {
+	reg := newLedger(fixedNow)
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
+	failed := reg.Drain()
+	for i := range core.MaxRoutes {
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/r/" + strconv.Itoa(i), Status: 200})
+	}
+
+	reg.Restore(failed)
+
+	got := deltaOf(t, reg.Drain(), "any authenticated")
+	if got.Count4xx != 1 || got.Reasons["expired"] != 1 {
+		t.Errorf("the restored any authenticated row = %+v, want its one expired 401 in its own row, not in overflow", got)
+	}
+}
+
 func totalOf(deltas []core.OutcomeDelta) uint64 {
 	var total uint64
 	for _, d := range deltas {
