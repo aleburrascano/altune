@@ -54,7 +54,6 @@ func TestPostgresJobQueue_AJobRowRefusesANegativeAttemptCount(t *testing.T) {
 }
 
 type storedUpgradeState struct {
-	json         string
 	columnsSet   []string
 	rejectedKeys []string
 }
@@ -63,9 +62,9 @@ func upgradeStateOf(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) stor
 	t.Helper()
 	var state storedUpgradeState
 	if err := pool.QueryRow(t.Context(), `
-		SELECT s.evidence::text, s.rejected_source_keys,
-			ARRAY(SELECT key FROM jsonb_each(to_jsonb(s) - 'track_id' - 'evidence' - 'rejected_source_keys') WHERE jsonb_typeof(value) <> 'null' ORDER BY key)
-		FROM download_upgrade_state s WHERE s.track_id = $1`, id.UUID()).Scan(&state.json, &state.rejectedKeys, &state.columnsSet); err != nil {
+		SELECT s.rejected_source_keys,
+			ARRAY(SELECT key FROM jsonb_each(to_jsonb(s) - 'track_id' - 'rejected_source_keys') WHERE jsonb_typeof(value) <> 'null' ORDER BY key)
+		FROM download_upgrade_state s WHERE s.track_id = $1`, id.UUID()).Scan(&state.rejectedKeys, &state.columnsSet); err != nil {
 		t.Fatalf("read the upgrade state: %v", err)
 	}
 	return state
@@ -97,9 +96,6 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 	wantSet := []string{"best_available_at", "best_available_generation", "best_available_reason", "in_place_failures", "upgrade_last_outcome", "upgrade_tried_at", "upgrade_tries"}
 	if !slices.Equal(state.columnsSet, wantSet) {
 		t.Errorf("progress columns set = %v, want %v", state.columnsSet, wantSet)
-	}
-	if state.json != "{}" {
-		t.Errorf("upgrade state JSON = %s, want {}: the progress lives in its columns and the JSON is no longer written", state.json)
 	}
 
 	var ledger string

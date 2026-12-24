@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/dbtest"
 	"encoding/json"
@@ -16,6 +17,8 @@ const (
 	lastMigrationBeforeTheUpgradeColumns = "095_download_rejections_drop_track_uuid_index.sql"
 	rowsPastOneBackfillBatch             = 1500
 	floatNeedingEveryDigit               = 0.30000000000000004
+	lastMigrationBeforeTheEvidenceDrops  = "105_download_acquisition_evidence_backfill.sql"
+	upgradeStateEvidenceDrop             = "106_download_upgrade_state_drop_evidence.sql"
 )
 
 var upgradeColumnsMigrations = []string{
@@ -204,7 +207,29 @@ func TestUpgradeStateColumnsTrigger_IsGone(t *testing.T) {
 	if functionExists(t, pool, "download_upgrade_state_columns_from_evidence") {
 		t.Error("download_upgrade_state_columns_from_evidence() is still there")
 	}
-	if !columnExists(t, pool, "download_upgrade_state", "evidence") {
-		t.Error("download_upgrade_state.evidence is gone, but bffb8913e still writes it while it drains")
+}
+
+func TestUpgradeStateEvidenceDrop_RunsTwiceOnAStateTheOldReleaseLeftAndKeepsItsProgress(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.PoolMigratedThrough(t, lastMigrationBeforeTheEvidenceDrops)
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("dropped")})
+	tried := time.Date(2026, 12, 2, 8, 15, 30, 0, time.UTC)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence, upgrade_tries, upgrade_tried_at, rejected_source_keys)
+		VALUES ($1, '{"upgrade_tries": 7}'::jsonb, 2, $2, '{yt:a}')`, id.UUID(), tried); err != nil {
+		t.Fatalf("store a state with the JSON the old release left: %v", err)
+	}
+
+	dbtest.RunMigration(t, pool, upgradeStateEvidenceDrop)
+	dbtest.RunMigration(t, pool, upgradeStateEvidenceDrop)
+
+	if columnExists(t, pool, "download_upgrade_state", "evidence") {
+		t.Error("download_upgrade_state.evidence is still there")
+	}
+	state, err := persistence.NewPostgresUpgradeStore(pool).State(t.Context(), id)
+	if err != nil {
+		t.Fatalf("State = %v", err)
+	}
+	if state.Progress.Tries != 2 || !state.Progress.TriedAt.Equal(tried) || len(state.RejectedSourceKeys) != 1 {
+		t.Errorf("state after the drop = %+v, want 2 tries at %v and the rejected key kept", state, tried)
 	}
 }
