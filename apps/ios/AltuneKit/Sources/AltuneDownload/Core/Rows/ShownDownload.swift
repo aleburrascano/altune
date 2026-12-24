@@ -51,10 +51,14 @@ public struct DownloadsState: Equatable, Sendable {
     public let items: [ShownDownload]
     public let isInterrupted: Bool
 
-    package init(items: [ShownDownload], isCutOff: Bool) {
+    package init(items: [ShownDownload], isCutOff: Bool, isPart: Bool = false) {
         self.items = items
         self.isInterrupted = isCutOff && items.contains(where: \.phase.isRunning)
     }
+
+    public var bar: BarDisplay? { BarDisplay(items) }
+
+    public var moreText: String? { nil }
 
     public var runningCount: Int {
         items.filter(\.phase.isRunning).count

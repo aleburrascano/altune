@@ -99,7 +99,7 @@ struct OpenAPIAcquisitionTests {
         ).replacingOccurrences(of: "\"tag\"", with: "\"odd\"")
         let transport = StubTransport(.text(200, body))
 
-        let tracks = await OpenAPIAcquisition.over(transport).running()
+        let tracks = await OpenAPIAcquisition.over(transport).running()?.tracks
 
         let names = TrackNames(title: "First Light", artist: "Ada Artist")
         #expect(

@@ -34,11 +34,11 @@ final class RunningList {
         question?.failed.remove(trackID)
     }
 
-    private func take(_ tracks: [ListedTrack]?, for number: Int) {
+    private func take(_ list: RunningTracks?, for number: Int) {
         guard !parts.life.isOver, let question, question.number == number else { return }
         self.question = nil
-        guard let tracks else { return }
-        let kept = tracks.filter { !question.deleted.contains($0.id) }
+        guard let list else { return }
+        let kept = list.tracks.filter { !question.deleted.contains($0.id) }
         let before = parts.store.tracks
         parts.store.send(.listed(kept, failedWhenAsked: question.failed))
         for track in kept where parts.store.tracks.row(track.id) != before.row(track.id) {

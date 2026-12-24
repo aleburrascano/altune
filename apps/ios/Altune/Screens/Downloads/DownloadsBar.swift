@@ -27,7 +27,7 @@ private struct DownloadsBarContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let display = BarDisplay(downloads.items)
+        let display = downloads.bar
         VStack(spacing: 0) {
             if downloads.isInterrupted {
                 InterruptedNotice()

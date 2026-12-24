@@ -20,7 +20,7 @@ let downloads = LiveDownloads.service(
             onEnding: { acquisitions.ending($0) })))
 
 downloads.connect()
-let bar = BarDisplay(downloads.state.items)
+let bar = downloads.state.bar
 await downloads.retry(trackID)
 downloads.disconnect()
 ```

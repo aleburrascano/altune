@@ -30,6 +30,8 @@ package final class DownloadsStore {
         show()
     }
 
+    package func setPart(_ isPart: Bool) {}
+
     private func show() {
         let shown = DownloadsState(items: tracks.shown, isCutOff: isCutOff)
         if shown != state { state = shown }

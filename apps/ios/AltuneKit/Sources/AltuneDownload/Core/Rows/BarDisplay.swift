@@ -7,7 +7,7 @@ public struct BarDisplay: Equatable, Sendable {
     public let heading: String
     public let namedTrackID: TrackID?
 
-    public init?(_ items: [ShownDownload]) {
+    package init?(_ items: [ShownDownload], isPart: Bool = false) {
         guard !items.isEmpty else { return nil }
         self.phase = Self.leastPhase(items)
         self.heading = Self.heading(items)

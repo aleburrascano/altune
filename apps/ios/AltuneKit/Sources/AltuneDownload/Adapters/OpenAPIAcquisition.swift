@@ -38,9 +38,10 @@ package struct OpenAPIAcquisition: AcquisitionPort {
         }
     }
 
-    package func running() async -> [ListedTrack]? {
+    package func running() async -> RunningTracks? {
         do {
-            return try await client.getV1Downloads(.init()).ok.body.json.items.map(Self.listed)
+            let wire = try await client.getV1Downloads(.init()).ok.body.json
+            return RunningTracks(tracks: wire.items.map(Self.listed))
         } catch {
             log(error, during: "the list of running downloads")
             return nil
