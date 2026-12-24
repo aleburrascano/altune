@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 const ContractRoutePrefix = "contract-route"
@@ -39,6 +41,8 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"the milliseconds of two adds add up":              contractSumsAdd,
 		"latency buckets merge label by label":             contractBucketsMerge,
 		"a cancelled call writes nothing and says so":      contractCancelledCall,
+		"a route the table cannot hold is refused":         contractRouteBounds,
+		"one route and hour twice in one add is refused":   contractOneRowTwiceInOneAdd,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newStore(t)) })
@@ -48,6 +52,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 const (
 	contractRequestMs     = 5
 	contractRequestBucket = "5"
+	contractRouteChars    = 200
 )
 
 type traffic struct {
@@ -214,5 +219,48 @@ func contractCancelledCall(t *testing.T, s ReadableOutcomeStore) {
 	}
 	if got := storedInContractHourOrFail(t, s, route); got.Count2xx != 0 {
 		t.Errorf("2xx stored by a cancelled Add = %d, want 0", got.Count2xx)
+	}
+}
+
+func contractRouteOf(characters int, filler string) string {
+	head := ContractRoutePrefix + "-"
+	return head + strings.Repeat(filler, characters-len(head))
+}
+
+func contractRouteBounds(t *testing.T, s ReadableOutcomeStore) {
+	cases := map[string]struct {
+		route string
+		kept  bool
+	}{
+		"an empty route is refused":                         {route: "", kept: false},
+		"a route of 200 characters is kept":                 {route: contractRouteOf(contractRouteChars, "a"), kept: true},
+		"a route of 200 characters in 2 bytes each is kept": {route: contractRouteOf(contractRouteChars, "é"), kept: true},
+		"a route of 201 characters is refused":              {route: contractRouteOf(contractRouteChars+1, "a"), kept: false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			beside := ContractRoutePrefix + "-beside-" + name
+
+			err := s.Add(t.Context(), []core.OutcomeDelta{traffic{ok: 1}.at(beside, contractHour), traffic{ok: 2}.at(c.route, contractHour)})
+
+			besideStored := storedInContractHourOrFail(t, s, beside).Count2xx
+			switch {
+			case c.kept && (err != nil || besideStored != 1 || storedInContractHourOrFail(t, s, c.route).Count2xx != 2):
+				t.Errorf("an add with a route of %d characters = %v, want both deltas stored", utf8.RuneCountInString(c.route), err)
+			case !c.kept && (!errors.Is(err, core.ErrOutcomeRefused) || besideStored != 0):
+				t.Errorf("an add with a route of %d characters = %v with %d stored beside it, want ErrOutcomeRefused and nothing of the add stored",
+					utf8.RuneCountInString(c.route), err, besideStored)
+			}
+		})
+	}
+}
+
+func contractOneRowTwiceInOneAdd(t *testing.T, s ReadableOutcomeStore) {
+	route := ContractRoutePrefix + "-twice"
+
+	err := s.Add(t.Context(), []core.OutcomeDelta{traffic{ok: 1}.at(route, contractHour), traffic{ok: 2}.at(route, contractHour.Add(contractSecondAdd))})
+
+	if stored := storedInContractHourOrFail(t, s, route).Count2xx; !errors.Is(err, core.ErrOutcomeRefused) || stored != 0 {
+		t.Errorf("an add with two deltas for one route and hour = %v with %d stored, want ErrOutcomeRefused and nothing stored", err, stored)
 	}
 }
