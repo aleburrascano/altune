@@ -27,7 +27,10 @@ func (f *Flusher) Flush(ctx context.Context) error {
 	if len(deltas) == 0 {
 		return nil
 	}
-	if err := f.store.Add(ctx, hour, deltas); err != nil {
+	for i := range deltas {
+		deltas[i].Hour = hour
+	}
+	if err := f.store.Add(ctx, deltas); err != nil {
 		f.source.Restore(deltas)
 		return fmt.Errorf("flush route outcomes: %w", err)
 	}

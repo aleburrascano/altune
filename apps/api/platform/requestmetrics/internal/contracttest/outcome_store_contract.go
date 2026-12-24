@@ -27,6 +27,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ports.Outcom
 		"a route nothing was added for counts zero":        contractUnknownRoute,
 		"a window starting inside an hour reads that hour": contractSinceInsideAnHour,
 		"every status class counts toward the total":       contractEveryClassCounts,
+		"one add writes each delta into its own hour":      contractEachDeltaKeepsItsHour,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newStore(t)) })
@@ -42,7 +43,8 @@ func delta(route string, ok, rejected uint64, reasons map[string]uint64) core.Ou
 
 func addOrFail(t *testing.T, s ports.OutcomeStore, hour time.Time, d core.OutcomeDelta) {
 	t.Helper()
-	if err := s.Add(t.Context(), hour, []core.OutcomeDelta{d}); err != nil {
+	d.Hour = hour
+	if err := s.Add(t.Context(), []core.OutcomeDelta{d}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 }
@@ -126,5 +128,21 @@ func contractEveryClassCounts(t *testing.T, s ports.OutcomeStore) {
 
 	if got.Total != 7 {
 		t.Errorf("total of one 2xx, two 4xx and four 5xx = %d, want 7", got.Total)
+	}
+}
+
+func contractEachDeltaKeepsItsHour(t *testing.T, s ports.OutcomeStore) {
+	route := ContractRoutePrefix + "-hours"
+	early, late := delta(route, 3, 0, nil), delta(route, 5, 0, nil)
+	early.Hour, late.Hour = contractHour, contractHour.Add(time.Hour)
+	if err := s.Add(t.Context(), []core.OutcomeDelta{early, late}); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	inEarly := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(time.Hour)})
+	inLate := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
+
+	if inEarly.Total != 3 || inLate.Total != 5 {
+		t.Errorf("totals of the two hours = %d and %d, want 3 and 5: each delta in its own hour", inEarly.Total, inLate.Total)
 	}
 }

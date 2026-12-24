@@ -6,6 +6,7 @@ import (
 )
 
 type OutcomeDelta struct {
+	Hour     time.Time
 	Route    string
 	Count2xx uint64
 	Count4xx uint64

@@ -36,14 +36,14 @@ func (s *OutcomeStore) FailWith(err error) {
 	s.fail = err
 }
 
-func (s *OutcomeStore) Add(_ context.Context, hour time.Time, deltas []core.OutcomeDelta) error {
+func (s *OutcomeStore) Add(_ context.Context, deltas []core.OutcomeDelta) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail != nil {
 		return s.fail
 	}
 	for _, d := range deltas {
-		key := outcomeKey{route: d.Route, hour: core.HourOf(hour)}
+		key := outcomeKey{route: d.Route, hour: core.HourOf(d.Hour)}
 		row, ok := s.rows[key]
 		if !ok {
 			row = &outcomeRow{reasons: map[string]uint64{}}
