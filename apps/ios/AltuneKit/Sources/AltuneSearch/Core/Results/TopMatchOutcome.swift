@@ -2,11 +2,11 @@ import AltuneShared
 import AltuneStrings
 
 package enum TopMatchOutcome: Equatable, Sendable {
+    case searching
     case found(DetailTarget)
     case noMatch(String)
     case failed(String)
     case cancelled
-    case busy
 
     package init(page: SearchPage, name: String, isCancelled: Bool = false) {
         guard !isCancelled else {
@@ -31,6 +31,10 @@ package enum TopMatchOutcome: Equatable, Sendable {
 
     package static func notSearchable(_ name: String) -> TopMatchOutcome {
         .noMatch(Strings.Search.TopMatch.NoMatch.empty(name: SearchQuery.committable(name)))
+    }
+
+    package var isSearching: Bool {
+        self == .searching
     }
 
     package var match: DetailTarget? {

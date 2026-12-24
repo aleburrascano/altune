@@ -21,13 +21,13 @@ struct UnreleasedListViewTests {
     @Test("before any list, it loads, unless the first read failed")
     func beforeAList() {
         #expect(view(nil).isLoading)
-        #expect(!view(nil) { $0.failure = "Couldn't load." }.isLoading)
+        #expect(!view(nil) { $0.action = .failed("Couldn't load.") }.isLoading)
         #expect(view(nil).count == nil)
     }
 
     @Test("an unserved list shows its failure with no count, no empty text and no songs")
     func unserved() {
-        let shown = view(.unserved) { $0.failure = "Unavailable." }
+        let shown = view(.unserved) { $0.action = .failed("Unavailable.") }
 
         #expect(shown.failure == "Unavailable.")
         #expect(shown.count == nil)
@@ -55,7 +55,9 @@ struct UnreleasedListViewTests {
 
     @Test("a list with songs shows them, counts them, and shows loading while asked again")
     func withSongs() {
-        let shown = view(UnreleasedList(items: []), rows: [Self.leak]) { $0.isAsking = true }
+        let shown = view(UnreleasedList(items: []), rows: [Self.leak]) {
+            $0.action = .running(lastFailure: nil)
+        }
 
         #expect(shown.rows == [Self.leak])
         #expect(shown.count == "1 song")
