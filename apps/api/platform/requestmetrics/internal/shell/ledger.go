@@ -13,7 +13,6 @@ import (
 const (
 	authenticatedRoute = "any authenticated"
 	otherReason        = "other"
-	maxRouteRows       = 256
 	maxStatusReasons   = 16
 	maxReasons         = 32
 	errorFloor         = 400
@@ -82,7 +81,7 @@ func (l *ledger) add(req core.Request, hour time.Time, ms int64, class int) {
 }
 
 func (h hourCells) cell(key cellKey) *cell {
-	if _, ok := h[key]; !ok && (h.routeRows() >= maxRouteRows || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
+	if _, ok := h[key]; !ok && (h.routeRows() >= maxRoutes || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
 		key = overflowKey()
 	}
 	if c, ok := h[key]; ok {
