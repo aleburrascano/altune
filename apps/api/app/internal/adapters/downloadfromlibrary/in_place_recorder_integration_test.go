@@ -346,11 +346,11 @@ func TestInPlaceRecorder_RecordInPlaceClearsAStaleAcoustIDScoreOnAPreviewVerdict
 }
 
 const (
-	oldReleaseStoredGradeForVerdictSQL = `
-SELECT COALESCE(acquisition_evidence->>'grade', '') FROM tracks
-WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
+	oldReleaseLockCheckedFileSQL = `
+SELECT 1 FROM tracks WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
 FOR NO KEY UPDATE`
-	oldReleaseRecordInPlaceVerdictSQL = `
+	oldReleaseStoredGradeSQL   = `SELECT COALESCE(grade, '') FROM download_acquisition_evidence WHERE track_id = $1`
+	oldReleaseMirrorVerdictSQL = `
 UPDATE tracks
 SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE WHEN $6::boolean
 			THEN ARRAY['acoustid_score'] ELSE '{}'::text[] END) || jsonb_strip_nulls(jsonb_build_object(
@@ -360,18 +360,29 @@ SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE W
 		'user_upload_mismatch', CASE WHEN $7::boolean THEN true END)),
 	version = version + 1
 WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $8`
+	oldReleaseRecordVerdictSQL = `
+INSERT INTO download_acquisition_evidence AS e (track_id, verdict, fingerprint_score, grade, user_upload_mismatch)
+VALUES ($1, $2, $3, NULLIF($4::text, ''), $5)
+ON CONFLICT (track_id) DO UPDATE SET
+	verdict = CASE WHEN $2::text = '' THEN e.verdict ELSE $2::text END,
+	fingerprint_score = CASE WHEN $3::float8 <> 0 THEN $3::float8 WHEN $6::boolean THEN 0 ELSE e.fingerprint_score END,
+	grade = COALESCE(NULLIF($4::text, ''), e.grade),
+	user_upload_mismatch = e.user_upload_mismatch OR $5::boolean`
 )
 
 func oldReleaseRaisingVerdict(ctx context.Context, pool *pgxpool.Pool, id sharedids.TrackId, audioRef string, proposed download.Grade) (bool, error) {
 	recorded := false
 	err := database.InTx(ctx, pool, func(tx pgx.Tx) error {
-		var stored string
-		err := tx.QueryRow(ctx, oldReleaseStoredGradeForVerdictSQL, id.UUID(), audioRef, "ready").Scan(&stored)
-		if errors.Is(err, pgx.ErrNoRows) {
+		tag, err := tx.Exec(ctx, oldReleaseLockCheckedFileSQL, id.UUID(), audioRef, "ready")
+		if err != nil {
+			return fmt.Errorf("lock the checked file as 9dafdc2c6 does: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
 			return nil
 		}
-		if err != nil {
-			return fmt.Errorf("read the stored grade as bffb8913e does: %w", err)
+		var stored string
+		if err := tx.QueryRow(ctx, oldReleaseStoredGradeSQL, id.UUID()).Scan(&stored); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read the stored grade as 9dafdc2c6 does: %w", err)
 		}
 		current := download.Grade(stored)
 		if current == "" {
@@ -381,11 +392,13 @@ func oldReleaseRaisingVerdict(ctx context.Context, pool *pgxpool.Pool, id shared
 		if proposed.Beats(current) {
 			grade = string(proposed)
 		}
-		tag, err := tx.Exec(ctx, oldReleaseRecordInPlaceVerdictSQL, id.UUID(), audioRef, "soft", 0.0, grade, false, false, "ready")
-		if err != nil {
-			return fmt.Errorf("write the verdict as bffb8913e does: %w", err)
+		if _, err := tx.Exec(ctx, oldReleaseMirrorVerdictSQL, id.UUID(), audioRef, "soft", 0.0, grade, false, false, "ready"); err != nil {
+			return fmt.Errorf("mirror the verdict as 9dafdc2c6 does: %w", err)
 		}
-		recorded = tag.RowsAffected() == 1
+		if _, err := tx.Exec(ctx, oldReleaseRecordVerdictSQL, id.UUID(), "soft", 0.0, grade, false, false); err != nil {
+			return fmt.Errorf("write the verdict as 9dafdc2c6 does: %w", err)
+		}
+		recorded = true
 		return nil
 	})
 	return recorded, errtest.Surface(err)
@@ -409,7 +422,7 @@ func lockFailure(err error) string {
 	return "an error"
 }
 
-func TestInPlaceRecorder_ConcurrentVerdictsOfBothReleasesAndACompletionNeverDeadlockAndEndAsSomeSerialOrder(t *testing.T) {
+func TestInPlaceRecorder_VerdictsOfBothReleasesRacingEachOtherAfterACompletionNeverDeadlockAndEndAsSomeSerialOrder(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -438,7 +451,7 @@ func TestInPlaceRecorder_ConcurrentVerdictsOfBothReleasesAndACompletionNeverDead
 			return
 		}
 		recorded, err := oldReleaseRaisingVerdict(t.Context(), pool, track.ID(), audioRef, proposed)
-		note(concurrentWrite{writer: "bffb8913e's verdict SQL", proposed: proposed, recorded: recorded, err: err})
+		note(concurrentWrite{writer: "9dafdc2c6's verdict SQL", proposed: proposed, recorded: recorded, err: err})
 	}
 
 	completedOnce := make(chan struct{})
@@ -471,7 +484,7 @@ func TestInPlaceRecorder_ConcurrentVerdictsOfBothReleasesAndACompletionNeverDead
 			want = w.proposed
 		}
 	}
-	if recordedBy["download's in-place verdict"] == 0 || recordedBy["bffb8913e's verdict SQL"] == 0 {
+	if recordedBy["download's in-place verdict"] == 0 || recordedBy["9dafdc2c6's verdict SQL"] == 0 {
 		t.Fatalf("recorded verdicts by writer = %v, want both releases to have recorded some, or the race proves nothing", recordedBy)
 	}
 	got := readEvidence(t, pool, track.ID())
