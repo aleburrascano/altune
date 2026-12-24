@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -46,11 +47,32 @@ type OutcomeQuery struct {
 }
 
 func ParseOutcomeQuery(f OutcomeFilter) (OutcomeQuery, error) {
-	badReason := f.NotReason
-	if badReason == "" {
-		badReason = StatusReason(f.NotStatus)
+	badReason, err := badReasonOf(f)
+	if err != nil {
+		return OutcomeQuery{}, err
+	}
+	switch {
+	case f.Row == "":
+		return OutcomeQuery{}, fmt.Errorf("a count names no row: %w", ErrInvalidOutcomeQuery)
+	case f.Since.IsZero() || f.Until.IsZero():
+		return OutcomeQuery{}, fmt.Errorf("a count of %q runs from %s to %s, and both must be set: %w", f.Row, f.Since, f.Until, ErrInvalidOutcomeQuery)
+	case f.Until.Before(f.Since):
+		return OutcomeQuery{}, fmt.Errorf("a count of %q ends at %s, before its start at %s: %w", f.Row, f.Until, f.Since, ErrInvalidOutcomeQuery)
 	}
 	return OutcomeQuery{row: f.Row, badReason: badReason, firstHour: HourOf(f.Since), until: f.Until.UTC()}, nil
+}
+
+func badReasonOf(f OutcomeFilter) (string, error) {
+	switch {
+	case f.NotReason != "" && f.NotStatus != 0:
+		return "", fmt.Errorf("a count of %q leaves out both status %d and reason %q, and can leave out one: %w", f.Row, f.NotStatus, f.NotReason, ErrInvalidOutcomeQuery)
+	case f.NotReason != "":
+		return f.NotReason, nil
+	case f.NotStatus >= firstRejectedStatus && f.NotStatus < pastTheLastStatus:
+		return StatusReason(f.NotStatus), nil
+	default:
+		return "", fmt.Errorf("a count of %q leaves out status %d and no reason, and must leave out a rejected status or a reason: %w", f.Row, f.NotStatus, ErrInvalidOutcomeQuery)
+	}
 }
 
 func (q OutcomeQuery) Row() RowName { return q.row }
