@@ -5,135 +5,213 @@ import Observation
 
 @MainActor
 @Observable
-public final class UnreleasedListModel {
+public final class UnreleasedListModel: DetailPageModel {
+    public let rows: RowActions
     public let resolution: HitResolution
-    public let actions: RowActions
     public private(set) var text = ""
-    public private(set) var query = ""
-    public private(set) var list: UnreleasedList?
-    public private(set) var failure: String?
-    public private(set) var isLoading = false
+    private var query = ""
+    private var list: UnreleasedList?
+    private var failure: String?
+    private var pendingPolls = 0
+    private var askedByPerson = false
+    private var listQuery: String?
 
+    @ObservationIgnored private let frame: DetailFrame
     @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let clock: any WallClock
+    @ObservationIgnored private let readCounter: ReadCounter
     @ObservationIgnored private let source: HitSource
-    @ObservationIgnored private var pendingPolls = 0
-    @ObservationIgnored private var debounceTask: Task<Void, Never>?
+    @ObservationIgnored private let edits: Debounce
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private let pendingLook: Poll
+    @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
+    private var tickets = NewestReadTickets()
+    @ObservationIgnored private var newestFailure: RequestFailure?
 
-    init(target: DetailTarget, feature: SearchFeature) {
-        detail = feature.servers.detail
-        clock = feature.clock
-        source = target.source
-        actions = feature.makeRowActions(searchID: target.searchID)
-        resolution = HitResolution(target: target, search: feature.servers.search)
-        actions.onLibraryChange = { [weak self] in await self?.retry() }
+    init(frame: DetailFrame, detail access: DetailAccess, clock: any WallClock) {
+        self.frame = frame
+        rows = frame.rows
+        resolution = frame.resolution
+        detail = access.detail
+        pendingLook = Poll(clock: clock, budget: .pendingUnreleased)
+        edits = Debounce(clock: clock, seconds: UnreleasedQuery.searchDebounceSeconds)
+        readCounter = access.setup.counter
+        source = frame.source
+        frame.serve(self)
     }
 
-    public var rows: [UnreleasedRowValue] {
-        (list?.items ?? []).map(UnreleasedRowValue.init)
+    public var view: UnreleasedListView {
+        UnreleasedListView(list: list, rows: rowValues) { reading in
+            reading.failure = failure
+            reading.isAsking = isLoading
+            reading.emptyText = emptyText
+            reading.follow = follow
+        }
     }
 
-    public var isPending: Bool {
+    private var rowValues: [UnreleasedRowValue] {
+        (list?.items ?? []).map(rows.unreleasedRow)
+    }
+
+    private var asking: Bool {
+        tickets.isReading
+    }
+
+    private var isLoading: Bool {
+        UnreleasedQuery.showsLoading(
+            isAsking: asking, showsOther: UnreleasedQuery.isOther(listQuery, than: query),
+            askedByPerson: askedByPerson)
+    }
+
+    private var isPending: Bool {
         list?.isPending == true
     }
 
-    public var isBudgetSpent: Bool {
-        isPending && pendingPolls >= UnreleasedQuery.maximumPendingPolls
+    private var follow: PendingFollow {
+        PendingFollow(isPending: isPending, polls: pendingPolls)
     }
 
-    public var isStillFinding: Bool {
-        isPending && !isBudgetSpent
+    private var isStillFinding: Bool {
+        follow.isFinding
     }
 
-    public var emptyText: String {
+    private var emptyText: String {
         UnreleasedQuery.emptyText(for: query)
     }
 
     public func load() async {
         await resolution.loadIfNeeded()
-        guard resolution.hit != nil, list == nil else { return }
-        await fetch()
+        let step = UnreleasedLoad(hasArtist: resolution.hit != nil, hasList: list != nil)
+        if step.readsFirst { await fetch() }
+        guard step.goesOn else { return }
+        commit(UnreleasedQuery.normalized(text))
+        if UnreleasedQuery.needsRead(isReading: fetchTask != nil, shown: listQuery, query: query) {
+            await fetch()
+        }
+        lookWhilePending()
     }
 
     public func edit(_ newText: String) {
         text = newText
-        debounceTask?.cancel()
-        debounceTask = Task { [weak self, clock] in
-            guard await Self.pause(clock, UnreleasedQuery.searchDebounceSeconds) else { return }
-            self?.commit(UnreleasedQuery.normalized(newText))
-        }
+        edits.run { [weak self] in self?.commit(UnreleasedQuery.normalized(newText)) }
     }
 
     public func retry() async {
-        await fetch()
+        guard !askedByPerson else { return }
+        failure = nil
+        await fetchForPerson()
     }
 
     public func checkAgain() async {
+        guard !askedByPerson else { return }
         pendingPolls = 0
-        await fetch()
+        await fetchForPerson()
+    }
+
+    @discardableResult
+    public func refresh() async -> RequestFailure? {
+        await readsEnded()
+        return await fetch()
+    }
+
+    package func readsEnded() async {
+        while asking { await withCheckedContinuation { fetchWaiters.append($0) } }
+    }
+
+    private func fetchForPerson() async {
+        askedByPerson = true
+        defer { askedByPerson = false }
+        await refresh()
     }
 
     public func stop() {
-        debounceTask?.cancel()
+        edits.cancel()
         fetchTask?.cancel()
-        pollTask?.cancel()
-        debounceTask = nil
+        pendingLook.stop()
         fetchTask = nil
-        pollTask = nil
     }
 
-    public func settled() async {
-        await debounceTask?.value
-        await fetchTask?.value
+    package func settled() async {
+        await edits.settled()
+        await fetchTask?.finished()
     }
 
     private func commit(_ wanted: String) {
-        guard wanted != query, resolution.hit != nil else { return }
+        guard UnreleasedQuery.commits(wanted, over: query, hasArtist: resolution.hit != nil) else {
+            return
+        }
         query = wanted
         pendingPolls = 0
-        pollTask?.cancel()
+        pendingLook.stop()
         fetchTask?.cancel()
         fetchTask = Task { [weak self] in await self?.fetch() }
     }
 
-    private func fetch() async {
-        guard let hit = resolution.hit else { return }
-        let asked = query
-        isLoading = true
+    @discardableResult
+    private func fetch() async -> RequestFailure? {
+        guard let hit = resolution.hit else { return nil }
+        let ticket = tickets.issue(for: query)
+        return await readCounter.read { asked in await answer(hit, ticket: ticket, asked: asked) }
+    }
+
+    private func answer(_ hit: Hit, ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {
+        let answer = await read(hit, matching: ticket.query)
+        tickets.end()
+        let isNewest = tickets.isNewest(ticket, query: query)
+        if isNewest { show(answer, for: ticket.query, asked: asked) }
+        fetchEnded()
+        if tickets.waitsForNewest(ticket, query: query) { await readsEnded() }
+        return tickets.failure(of: ticket, query: query, newest: newestFailure)
+    }
+
+    private func read(
+        _ hit: Hit, matching asked: String
+    ) async -> Result<UnreleasedList, RequestFailure> {
+        await Result(asking: { () async throws(RequestFailure) in
+            try await detail.artistUnreleased(of: source, artistName: hit.title, matching: asked)
+        })
+    }
+
+    private func show(
+        _ answer: Result<UnreleasedList, RequestFailure>,
+        for query: String,
+        asked: ReadAsked
+    ) {
         do throws(RequestFailure) {
-            let found = try await detail.artistUnreleased(
-                of: source, artistName: hit.title, matching: asked)
-            guard asked == query else { return }
+            let found = try answer.get()
+            newestFailure = nil
             list = found
-            failure = nil
-            isLoading = false
+            listQuery = query
+            failure = found.unservedText
+            rows.rowsRead(unreleased: found.items, asked: asked)
             followPending()
         } catch {
-            guard asked == query else { return }
-            isLoading = false
-            if error != .cancelled {
-                failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
-            }
+            newestFailure = error
+            failure = FailureMessage.shown(
+                after: error, shown: failure, Strings.Search.Unreleased.List.failed(reason:))
         }
+    }
+
+    private func fetchEnded() {
+        let done = fetchWaiters
+        fetchWaiters = []
+        for waiter in done { waiter.resume() }
     }
 
     private func followPending() {
-        pollTask?.cancel()
-        pollTask = nil
-        guard isStillFinding else { return }
-        pollTask = Task { [weak self, clock] in
-            guard await Self.pause(clock, UnreleasedQuery.pendingPollSeconds) else { return }
-            guard let self else { return }
-            pendingPolls += 1
-            await fetch()
-        }
+        pendingLook.stop()
+        lookWhilePending()
     }
 
-    private static func pause(_ clock: any WallClock, _ seconds: TimeInterval) async -> Bool {
-        let deadline = clock.now().addingTimeInterval(seconds)
-        guard (try? await clock.sleep(until: deadline)) != nil else { return false }
-        return !Task.isCancelled
+    private func lookWhilePending() {
+        pendingLook.start(
+            while: { [weak self] in self?.isStillFinding == true },
+            refresh: { [weak self] in await self?.lookAgain() })
+    }
+
+    private func lookAgain() async {
+        pendingPolls += 1
+        await readsEnded()
+        guard !Task.isCancelled else { return }
+        await fetch()
     }
 }

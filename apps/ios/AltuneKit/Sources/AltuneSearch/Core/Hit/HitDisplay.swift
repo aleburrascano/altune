@@ -1,0 +1,96 @@
+import AltuneStrings
+
+extension HitKind {
+    package var singularTitle: String {
+        switch self {
+        case .track:
+            return Strings.Search.Kind.Track.title
+        case .album:
+            return Strings.Search.Kind.Album.title
+        case .artist:
+            return Strings.Search.Kind.Artist.title
+        case .playlist:
+            return Strings.Search.Kind.Playlist.title
+        case .other:
+            return Strings.Search.Kind.Other.title
+        }
+    }
+
+    public var pluralTitle: String {
+        switch self {
+        case .track:
+            return Strings.Library.Chip.Tracks.title
+        case .album:
+            return Strings.Library.Chip.Albums.title
+        case .artist:
+            return Strings.Library.Chip.Artists.title
+        case .playlist:
+            return Strings.Library.Chip.Playlists.title
+        case .other:
+            return Strings.Search.Results.More.title
+        }
+    }
+
+    public var seeAllLabel: String {
+        switch self {
+        case .track:
+            return Strings.Search.Results.Tracks.SeeAll.label
+        case .album:
+            return Strings.Search.Results.Albums.SeeAll.label
+        case .artist:
+            return Strings.Search.Results.Artists.SeeAll.label
+        case .playlist, .other:
+            return Strings.Search.SeeAll.action
+        }
+    }
+
+    package var noneFoundText: String? {
+        switch self {
+        case .track:
+            return Strings.Search.Results.Tracks.empty
+        case .album:
+            return Strings.Search.Results.Albums.empty
+        case .artist:
+            return Strings.Search.Results.Artists.empty
+        case .playlist, .other:
+            return nil
+        }
+    }
+}
+
+extension Hit {
+    public var line: String {
+        line(guests: featuredArtists)
+    }
+
+    public func line(guests: [String]) -> String {
+        line(guests: guests, year: year)
+    }
+
+    func line(guests: [String], year: Int?) -> String {
+        var parts = [kind.singularTitle]
+        if kind == .artist { return DetailLine.joining(parts) }
+        if let subtitle {
+            parts.append(kind == .track ? Self.featuring(subtitle, guests: guests) : subtitle)
+        }
+        if kind == .album, let year { parts.append(String(year)) }
+        return DetailLine.joining(parts)
+    }
+
+    private static func featuring(_ artist: String, guests: [String]) -> String {
+        guests.isEmpty
+            ? artist
+            : Strings.Search.Line.Featuring.title(artist: artist, guests: NameList.joining(guests))
+    }
+
+    var lineWithDuration: String {
+        guard let durationSeconds else { return line }
+        return DetailLine.joining([line, DurationText.minutesAndSeconds(durationSeconds)])
+    }
+
+    package func listID(at index: Int) -> RowID {
+        let source = sources.first
+        let identity = source?.externalID.value ?? "\(title)-\(index)"
+        return RowID("\(kind)-\(source?.provider.name ?? "none")-\(identity)-\(index)")
+    }
+}

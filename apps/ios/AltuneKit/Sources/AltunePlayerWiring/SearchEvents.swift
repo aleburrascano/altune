@@ -25,15 +25,22 @@ public final class SearchEvents {
     private var listings: [String: [ShownResult]] = [:]
     private var listingOrder: [String] = []
 
-    public init(recorder: TelemetryRecorder, acquisitions: AcquisitionJourneys) {
+    private let reportError: @Sendable (ErrorFacts, ClientErrorSource) -> Void
+
+    public init(
+        recorder: TelemetryRecorder,
+        acquisitions: AcquisitionJourneys,
+        reportError: @escaping @Sendable (ErrorFacts, ClientErrorSource) -> Void = { _, _ in }
+    ) {
         self.recorder = recorder
         self.acquisitions = acquisitions
+        self.reportError = reportError
         details = DetailJourneys(recorder: recorder)
     }
 
     public static func subject(of hit: Hit) -> String {
         let source = hit.sources.first
-        return "\(source?.provider ?? ""):\(source?.externalID ?? "")"
+        return "\(source?.provider.name ?? ""):\(source?.externalID.value ?? "")"
     }
 
     public func clear() {
@@ -52,19 +59,24 @@ public final class SearchEvents {
         searches.hold(journey, key: "search")
     }
 
-    public func added(key: String, journey: Journey<AddTappedStart>) {
+    public func added(_ hit: Hit, journey: Journey<AddTappedStart>) {
+        added(key: hit.saveKey, journey: journey)
+    }
+
+    public func added(key: SaveKey, journey: Journey<AddTappedStart>) {
         let shown = recorder.companion(of: journey) { ClientEvent.beginAddTapped(env: $0) }
         adds.hold(
             AddJourneys(
                 created: journey, shown: shown, busyShown: shown.startTimer(.tapToStateMs)),
-            key: key)
+            key: key.value)
     }
 
-    public func resultTapped(_ journey: Journey<ResultTappedStart>, hit: Hit, searchID: String?) {
-        details.resultTapped(journey, subject: Self.subject(of: hit), searchID: searchID)
+    public func resultTapped(_ journey: Journey<ResultTappedStart>, hit: Hit, searchID: SearchID?) {
+        details.resultTapped(journey, subject: Self.subject(of: hit), searchID: searchID?.value)
     }
 
-    public func resultPicked(hit: Hit, position: Int, wasTopResult: Bool, searchID: String?) {
+    public func resultPicked(hit: Hit, position: Int, wasTopResult: Bool, searchID: SearchID?) {
+        let searchID = searchID?.value
         recordPick(
             hit: hit, position: position, wasTopResult: wasTopResult, via: .click,
             searchID: searchID)
@@ -79,10 +91,12 @@ public final class SearchEvents {
         recorder.record(
             ClientEvent.buildResultPicked(
                 position: position,
-                kind: EventResultPickedKind(rawValue: hit.kind.rawValue).map { .some($0) },
+                kind: EventResultPickedKind(rawValue: EventSpelling.kind(hit.kind)).map {
+                    .some($0)
+                },
                 wasTopResult: wasTopResult,
                 via: via,
-                resultSignature: hit.resultSignature.map { .some($0) },
+                resultSignature: hit.resultSignature.map { .some($0.value) },
                 searchID: searchID))
     }
 
@@ -107,11 +121,21 @@ public final class SearchEvents {
     private static func matches(_ shown: ShownResult, _ hit: Hit) -> Bool {
         if let signature = shown.resultSignature, signature == hit.resultSignature { return true }
         guard let externalID = shown.externalID else { return false }
-        return hit.sources.contains { $0.provider == shown.provider && $0.externalID == externalID }
+        return hit.sources.contains {
+            $0.provider == shown.provider && $0.externalID == externalID
+        }
     }
 
     public func detailShown(hit: Hit, kind: EventDetailShownKind) {
         details.shown(subject: Self.subject(of: hit), kind: kind)
+    }
+
+    public func listShown(
+        _ list: ListView, settles kind: EventDetailSettledContentKind?, on hit: Hit?
+    ) {
+        guard let kind, let hit, let settlement = DetailSettlement(kind: kind, list: list)
+        else { return }
+        detailSettled(hit: hit, settlement)
     }
 
     public func detailSettled(hit: Hit, _ settlement: DetailSettlement) {
@@ -123,28 +147,36 @@ public final class SearchEvents {
     }
 
     public var signals: SearchSignals {
-        SearchSignals(
-            resultsShown: { [self] searchID, results in resultsShown(searchID, results) },
-            trackCreated: { [self] key, trackID in trackCreated(key, trackID) },
-            addFailed: { [self] key, failure in addFailed(key, failure) },
-            retryRequested: { [self] trackID in retryRequested(trackID) },
-            typedSearch: { [self] in
+        SearchSignals {
+            $0.resultsShown = { [self] searchID, results in resultsShown(searchID.value, results) }
+            $0.trackCreated = { [self] key, trackID in trackCreated(key.value, trackID.value) }
+            $0.addFailed = { [self] key, failure in addFailed(key.value, failure) }
+            $0.retryRequested = { [self] trackID in retryRequested(trackID.value) }
+            $0.typedSearch = { [self] in
                 submitted(recorder.begin { ClientEvent.beginSearchSubmitted(env: $0) })
-            },
-            rowShowsAdded: { [self] key in rowShowsAdded(key) },
-            suggestRequested: { [self] in suggestRequested() },
-            suggestionsShown: { [self] in suggestionsShown() },
-            suggestionPicked: { [self] position in suggestionPicked(position) },
-            searchLeft: { [self] searchID in searchLeft(searchID) },
-            pageRequested: { [self] searchID in pageRequested(searchID) },
-            historyRead: { [self] reappeared, afterClear in
+            }
+            $0.rowShowsAdded = { [self] key in rowShowsAdded(key.value) }
+            $0.suggestRequested = { [self] in suggestRequested() }
+            $0.suggestionsShown = { [self] in suggestionsShown() }
+            $0.suggestionPicked = { [self] position in suggestionPicked(position) }
+            $0.searchLeft = { [self] searchID in searchLeft(searchID.value) }
+            $0.pageRequested = { [self] searchID in pageRequested(searchID?.value) }
+            $0.historyRead = { [self] reappeared, afterClear in
                 recorder.record(
                     ClientEvent.buildSearchHistoryRead(
                         reappeared: reappeared, afterClear: afterClear))
-            },
-            rowShowsBusy: { [self] key in rowShowsBusy(key) },
-            resultsListed: { [self] searchID, results in resultsListed(searchID, results) },
-            resultAdded: { [self] hit, searchID in resultAdded(hit, searchID) })
+            }
+            $0.rowShowsBusy = { [self] key in rowShowsBusy(key.value) }
+            $0.resultsListed = { [self] searchID, results in resultsListed(searchID.value, results)
+            }
+            $0.resultAdded = { [self] hit, searchID in resultAdded(hit, searchID.value) }
+            $0.failed = { [reportError] work, about, failure in
+                let place = about.map { " for \($0.text)" } ?? ""
+                reportError(
+                    ErrorFacts(message: "search \(work.rawValue) failed\(place): \(failure)"),
+                    work.isWrite ? .mutation : .query)
+            }
+        }
     }
 
     private func resultsShown(_ searchID: String, _ results: [ShownResult]) {
@@ -154,7 +186,7 @@ public final class SearchEvents {
                 journey: journey, searchID: searchID,
                 hits: results.map {
                     ImpressionHit(
-                        resultSignature: $0.resultSignature, provider: $0.provider,
+                        resultSignature: $0.resultSignature?.value, provider: $0.provider?.name,
                         confidence: $0.confidence)
                 }))
         let open = recorder.companion(of: journey) { ClientEvent.beginResultsShown(env: $0) }

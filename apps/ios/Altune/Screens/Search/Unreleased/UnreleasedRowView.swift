@@ -24,6 +24,9 @@ struct UnreleasedRowView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 openLink
                 cardAction
+                if let error = row.error {
+                    ErrorNotice(message: error)
+                }
                 versionsButton
             }
             Spacer(minLength: 0)
@@ -43,39 +46,27 @@ struct UnreleasedRowView: View {
         }
     }
 
-    private var cardState: UnreleasedCardState {
-        actions.isSaving(row.saveHit) ? .saving : row.card
-    }
-
-    private var saveTitle: String {
-        cardState == .failed
-            ? Strings.Search.Unreleased.Retry.action : Strings.Search.Unreleased.Save.action
-    }
-
     @ViewBuilder private var cardAction: some View {
-        switch cardState {
+        switch row.card {
         case .play:
             ActionButton(
                 Strings.Library.Track.Play.action, action: .artistUnreleasedVersionPlay
             ) {
                 actions.play(row.saveHit)
             }
-            .buttonStyle(PillButtonStyle(kind: .primary))
+            .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityLabel(Strings.Library.Track.Play.label(title: row.title))
             .accessibilityIdentifier("unreleased-play-\(row.title)")
         case .add, .failed:
             ActionButton(
-                saveTitle,
+                row.saveTitle,
                 action: .artistUnreleasedVersionSave
             ) {
                 Task { await actions.save(row.saveHit) }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
-            .accessibilityLabel(
-                cardState == .failed
-                    ? Strings.Search.Unreleased.Retry.label(title: row.title)
-                    : Strings.Search.Unreleased.Save.label(title: row.title)
-            )
+            .disabled(actions.isSaving(row.saveHit))
+            .accessibilityLabel(row.saveLabel)
             .accessibilityIdentifier("unreleased-save-\(row.title)")
         case .saving:
             HStack(spacing: Tokens.Spacing.sm) {

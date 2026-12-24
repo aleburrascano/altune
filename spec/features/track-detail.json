@@ -6,6 +6,7 @@
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneSearch",
+      "apps/ios/AltuneKit/Sources/AltunePlayerWiring",
       "apps/ios/Altune/Screens/Search/Detail"
     ],
     "server": [

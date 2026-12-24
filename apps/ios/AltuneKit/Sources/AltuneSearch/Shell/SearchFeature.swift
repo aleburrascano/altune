@@ -1,90 +1,101 @@
 import AltuneShared
 import Foundation
 
-public struct SearchServers: Sendable {
-    public let search: any SearchServer
-    public let detail: any DetailServer
-    public let favorites: any FavoritesServer
-    public let library: any LibraryServer
+public struct SearchDevice: Sendable {
+    let playback: any PlaybackPort
+    let clock: any WallClock
+
+    public init(playback: any PlaybackPort, clock: any WallClock) {
+        self.playback = playback
+        self.clock = clock
+    }
+}
+
+public struct SearchReporting: Sendable {
+    let signals: SearchSignals
+    let makeEventID: @Sendable () -> EventID
 
     public init(
-        search: any SearchServer,
-        detail: any DetailServer,
-        favorites: any FavoritesServer,
-        library: any LibraryServer
+        signals: SearchSignals = .silent,
+        makeEventID: @escaping @Sendable () -> EventID = { EventID(UUID()) }
     ) {
-        self.search = search
-        self.detail = detail
-        self.favorites = favorites
-        self.library = library
+        self.signals = signals
+        self.makeEventID = makeEventID
     }
 }
 
 public struct SearchFeature: Sendable {
-    let servers: SearchServers
-    let playback: any PlaybackPort
-    let clock: any WallClock
-    let makeEventID: @Sendable () -> String
-    let signals: SearchSignals
+    private let servers: SearchServers
+    private let device: SearchDevice
+    private let reporting: SearchReporting
+    private let setup: ReadSetup
+    private let marks: FavoriteMarks
 
-    public init(
-        servers: SearchServers,
-        playback: any PlaybackPort = PlayerComingSoon(),
-        clock: any WallClock,
-        signals: SearchSignals = .silent,
-        makeEventID: @escaping @Sendable () -> String = { UUID().uuidString }
-    ) {
+    public init(servers: SearchServers, device: SearchDevice, reporting: SearchReporting) {
         self.servers = servers
-        self.playback = playback
-        self.clock = clock
-        self.signals = signals
-        self.makeEventID = makeEventID
+        self.device = device
+        self.reporting = reporting
+        let counter = ReadCounter()
+        setup = ReadSetup(counter: counter, signals: reporting.signals)
+        marks = FavoriteMarks(favorites: servers.collection.favorites, readCounter: counter)
+    }
+
+    private var searchAccess: SearchAccess {
+        SearchAccess(search: servers.catalog.search, setup: setup)
+    }
+
+    private var detailAccess: DetailAccess {
+        DetailAccess(detail: servers.catalog.detail, setup: setup)
+    }
+
+    private var rowParts: RowParts {
+        RowParts(marks: marks, library: servers.collection.library, playback: device.playback)
     }
 
     @MainActor
-    func makeRowActions(searchID: String? = nil) -> RowActions {
-        let actions = RowActions(
-            favorites: servers.favorites,
-            library: servers.library,
-            playback: playback
-        )
-        actions.originID = { searchID }
-        actions.signals = signals
-        return actions
+    private func frame(_ target: DetailTarget) -> DetailFrame {
+        DetailFrame(
+            target: target, search: searchAccess,
+            parts: DetailFrame.Parts(
+                rows: rowParts, detail: servers.catalog.detail, clock: device.clock))
     }
 
     @MainActor
     public func makeSearchModel() -> SearchModel {
-        SearchModel(feature: self)
+        SearchModel(search: searchAccess, clock: device.clock, rows: rowParts)
     }
 
     @MainActor
     public func makeFavoritesModel() -> FavoritesModel {
-        FavoritesModel(favorites: servers.favorites)
+        FavoritesModel(marks: marks, signals: reporting.signals)
     }
 
     @MainActor
     public func makeTopMatch() -> TopMatchModel {
-        TopMatchModel(search: servers.search)
+        TopMatchModel(search: searchAccess)
     }
 
     @MainActor
     public func makeTrackDetail(_ target: DetailTarget) -> TrackDetailModel {
-        TrackDetailModel(target: target, feature: self)
+        TrackDetailModel(
+            frame: frame(target), detail: detailAccess,
+            wrongAlbum: WrongAlbumModel(
+                detail: detailAccess, clock: device.clock, eventID: reporting.makeEventID()))
     }
 
     @MainActor
     public func makeAlbumDetail(_ target: DetailTarget) -> AlbumDetailModel {
-        AlbumDetailModel(target: target, feature: self)
+        AlbumDetailModel(
+            frame: frame(target), detail: detailAccess, library: servers.collection.library)
     }
 
     @MainActor
     public func makeArtistDetail(_ target: DetailTarget) -> ArtistDetailModel {
-        ArtistDetailModel(target: target, feature: self)
+        ArtistDetailModel(frame: frame(target), detail: detailAccess)
     }
 
     @MainActor
     public func makeUnreleasedList(_ target: DetailTarget) -> UnreleasedListModel {
-        UnreleasedListModel(target: target, feature: self)
+        UnreleasedListModel(frame: frame(target), detail: detailAccess, clock: device.clock)
     }
 }

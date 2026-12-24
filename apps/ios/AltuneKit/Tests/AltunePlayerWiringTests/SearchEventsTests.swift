@@ -1,6 +1,7 @@
 import AltuneDownload
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTelemetry
 import Foundation
@@ -31,6 +32,19 @@ private final class Counter: @unchecked Sendable {
     }
 }
 
+private final class Reported: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [(message: String, source: ClientErrorSource)] = []
+
+    var all: [(message: String, source: ClientErrorSource)] {
+        lock.withLock { stored }
+    }
+
+    func add(_ facts: ErrorFacts, _ source: ClientErrorSource) {
+        lock.withLock { stored.append((facts.message, source)) }
+    }
+}
+
 private struct FrozenClock: MonotonicClock {
     func nowMs() -> Int { 1_000 }
 }
@@ -58,7 +72,26 @@ struct SearchEventsTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: id)])
+        Hit(kind: kind, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+        }
+    }
+
+    @Test("a search failure is reported as a client error of a write or a read")
+    func failuresReported() {
+        let reported = Reported()
+        let events = SearchEvents(
+            recorder: recorder, acquisitions: acquisitions,
+            reportError: { facts, source in reported.add(facts, source) })
+
+        events.signals.failed(.recordSearch, nil, .offline)
+        events.signals.failed(
+            .refreshRelated, .source(HitSource(provider: "deezer", externalID: "t1")), .timedOut)
+
+        #expect(reported.all.map(\.source) == [.mutation, .query])
+        #expect(reported.all.first?.message == "search record_search failed: offline")
+        #expect(
+            reported.all.last?.message == "search refresh_related failed for deezer:t1: timedOut")
     }
 
     @Test("[discover.query.submit] a submitted search ends as results shown with the search id")
@@ -66,7 +99,14 @@ struct SearchEventsTests {
         events.submitted(recorder.begin { ClientEvent.beginSearchSubmitted(env: $0) })
 
         events.signals.resultsShown(
-            "s-1", [ShownResult(resultSignature: "sig", provider: "deezer", confidence: "high")])
+            "s-1",
+            [
+                ShownResult {
+                    $0.resultSignature = "sig"
+                    $0.provider = "deezer"
+                    $0.confidence = "high"
+                }
+            ])
         events.signals.resultsShown("s-1", [])
 
         #expect(types == [.searchSubmitted, .resultsShown])

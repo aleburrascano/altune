@@ -20,14 +20,12 @@ struct UnreleasedScreen: View {
             }
         }
         .task { await model.load() }
+        .refreshable { await model.refresh() }
         .onDisappear { model.stop() }
     }
 
     private func retry() {
-        Task {
-            await model.resolution.retry()
-            await model.load()
-        }
+        Task { await model.retryLoad() }
     }
 }
 
@@ -52,41 +50,42 @@ private struct UnreleasedBody: View {
                 prompt: Strings.Search.Unreleased.Search.title,
                 text: Binding(get: { model.text }, set: { model.edit($0) }),
                 onSubmit: {},
-                onClear: { model.edit("") }
+                onClear: { model.edit("") },
+                clearAction: .discoverQueryClear
             )
-            ActionMessages(failure: model.actions.failure, notice: model.actions.notice)
+            ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
             content
         }
     }
 
     @ViewBuilder private var content: some View {
-        if let failure = model.failure {
+        let view = model.view
+        if let failure = view.failure {
             ErrorNotice(
                 message: failure, onRetry: { Task { await model.retry() } },
                 retryAction: .artistUnreleasedListRetry)
-        } else if model.list == nil {
+        }
+        if view.isLoading {
             LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
-        } else {
-            loaded
         }
-    }
-
-    @ViewBuilder private var loaded: some View {
-        let rows = model.rows
-        Text(Strings.Library.Tracks.count(count: rows.count))
-            .textStyle(.label)
-            .foregroundStyle(palette.textSecondary)
-            .accessibilityAddTraits(.updatesFrequently)
-        if rows.isEmpty && !model.isPending {
-            MutedText(model.emptyText)
+        if let count = view.count {
+            Text(count)
+                .textStyle(.label)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityAddTraits(.updatesFrequently)
         }
-        ForEach(rows) { row in
-            UnreleasedRowView(row: row, actions: model.actions)
+        if let emptyText = view.emptyText {
+            MutedText(emptyText)
         }
-        if model.isStillFinding {
+        LazyVStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
+            ForEach(view.rows) { row in
+                UnreleasedRowView(row: row, actions: model.rows)
+            }
+        }
+        if view.isStillFinding {
             MutedText(Strings.Search.Unreleased.List.Finding.status)
         }
-        if model.isBudgetSpent {
+        if view.isBudgetSpent {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 MutedText(Strings.Search.Unreleased.List.Slow.status)
                 ActionButton(
@@ -94,6 +93,7 @@ private struct UnreleasedBody: View {
                     perform: { Task { await model.checkAgain() } }
                 )
                 .buttonStyle(PillButtonStyle(kind: .secondary))
+                .disabled(view.isLoading)
             }
         }
     }

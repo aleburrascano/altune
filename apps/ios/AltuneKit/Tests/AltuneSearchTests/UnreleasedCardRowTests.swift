@@ -2,34 +2,39 @@ import AltuneSearch
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("An unreleased card offers save or open", .timeLimit(.minutes(1)))
 struct UnreleasedCardRowTests {
     private let link = HitSource(provider: "youtube", externalID: "v1")
 
     @Test("a track with audio and an artist is offered to save, as the best version")
     func saveable() {
         let row = UnreleasedRowValue(
-            UnreleasedHit(
-                identityKey: "a", title: "Leak", artistName: "Daft Punk",
-                bestVersionTitle: "Leak v2", audioLinks: [link]))
+            UnreleasedHit(identityKey: "a", title: "Leak") {
+                $0.artistName = "Daft Punk"
+                $0.bestVersionTitle = "Leak v2"
+                $0.audioLinks = [link]
+            })
 
         #expect(row.card == .add)
-        #expect(row.saveHit.title == "Leak v2")
-        #expect(row.saveHit.subtitle == "Daft Punk")
-        #expect(row.saveHit.album == "UNRELEASED")
+        #expect(
+            row.saveHit
+                == Hit(kind: .track, title: "Leak v2") {
+                    $0.subtitle = "Daft Punk"
+                    $0.identityKey = "a"
+                    $0.sources = [link]
+                    $0.album = "UNRELEASED"
+                    $0.confidence = .medium
+                })
     }
 
-    @Test("a track with no audio goes to Genius when it can, and a nameless one is not offered")
-    func fallbacks() {
+    @Test("a track with no audio links to its Genius page")
+    func genius() {
         let genius = UnreleasedRowValue(
-            UnreleasedHit(
-                identityKey: "b", title: "Demo", artistName: "Daft Punk",
-                geniusURL: URL(string: "https://genius.test/demo")))
-        let unnamed = UnreleasedRowValue(
-            UnreleasedHit(identityKey: "c", title: "Snip", audioLinks: [link]))
+            UnreleasedHit(identityKey: "b", title: "Demo") {
+                $0.artistName = "Daft Punk"
+                $0.geniusURL = URL(string: "https://genius.test/demo")
+            })
 
-        #expect(genius.card == .genius)
         #expect(genius.geniusURL?.absoluteString == "https://genius.test/demo")
-        #expect(unnamed.card == .disabled)
     }
 }

@@ -1,0 +1,73 @@
+import AltuneSearch
+import AltuneShared
+import Foundation
+import Testing
+
+@Suite("Favourites are added and removed through the favourites API", .timeLimit(.minutes(1)))
+struct OpenAPIFavoritesServerTests {
+
+    @Test("adding and removing a favourite send the same body")
+    func favouritesChange() async throws {
+        let transport = StubTransport { sent in
+            sent.method == "PUT"
+                ? .wire(200, WireBody.favorite(key: "fav-1", title: "Song"))
+                : .empty(204)
+        }
+        let ref = FavoriteRef(kind: .track, title: "Song") {
+            $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
+        }
+
+        _ = try await Rig.liveServers(transport).collection.favorites.add(ref)
+        try await Rig.liveServers(transport).collection.favorites.remove(ref)
+
+        let sent = transport.requests
+        #expect(sent.map(\.method) == ["PUT", "DELETE"])
+        #expect(sent.map(\.path) == ["/v1/discovery/favorites", "/v1/discovery/favorites"])
+        let body = try #require(
+            try JSONSerialization.jsonObject(with: Data(sent[0].body.utf8)) as? [String: String])
+        #expect(
+            body == [
+                "kind": "track", "title": "Song", "subtitle": "",
+                "image_url": "https://img.altune.test/1.jpg",
+            ])
+        #expect(sent[0].body == sent[1].body)
+    }
+
+    @Test("a favourite sends its provider and external id, and one with no source sends neither")
+    func favouriteSendsSource() async throws {
+        let transport = StubTransport { _ in
+            .wire(200, WireBody.favorite(key: "k", title: "A") { $0.kind = .album })
+        }
+        let known = FavoriteRef(kind: .album, title: "A") {
+            $0.source = HitSource(provider: "deezer", externalID: "42")
+        }
+        let sourceless = FavoriteRef(kind: .album, title: "A")
+
+        _ = try await Rig.liveServers(transport).collection.favorites.add(known)
+        _ = try await Rig.liveServers(transport).collection.favorites.add(sourceless)
+
+        let bodies = try transport.requests.map {
+            try #require(
+                try JSONSerialization.jsonObject(with: Data($0.body.utf8)) as? [String: String])
+        }
+        #expect(bodies[0]["provider"] == "deezer")
+        #expect(bodies[0]["external_id"] == "42")
+        #expect(bodies[1]["provider"] == nil)
+        #expect(bodies[1]["external_id"] == nil)
+    }
+
+    @Test("a playlist hit is sent as kind playlist when favourited")
+    func playlistHitAdd() async throws {
+        let transport = StubTransport { _ in
+            .wire(200, WireBody.favorite(key: "k", title: "Mix") { $0.kind = .playlist })
+        }
+        let ref = FavoriteRef(kind: .playlist, title: "Mix")
+
+        _ = try await Rig.liveServers(transport).collection.favorites.add(ref)
+
+        let body = try #require(transport.requests.first?.body)
+        let sent = try #require(
+            try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String])
+        #expect(sent["kind"] == "playlist")
+    }
+}

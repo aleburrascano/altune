@@ -1,47 +1,25 @@
 import AltuneShared
 
-public struct SearchRequest: Equatable, Sendable {
-    public let query: String
-    public let offset: Int
-    public let limit: Int
-    public let searchID: String?
-    public let kinds: [HitKind]
+package struct AlbumHint: Equatable, Sendable {
+    let title: String
+    let artist: String?
 
-    public init(
-        query: String,
-        offset: Int = 0,
-        limit: Int,
-        searchID: String? = nil,
-        kinds: [HitKind] = []
-    ) {
-        self.query = query
-        self.offset = offset
-        self.limit = limit
-        self.searchID = searchID
-        self.kinds = kinds
-    }
-}
-
-public struct AlbumHint: Equatable, Sendable {
-    public let title: String
-    public let artist: String?
-
-    public init(title: String, artist: String?) {
+    package init(title: String, artist: String?) {
         self.title = title
         self.artist = artist
     }
 }
 
-public protocol SearchServer: Sendable {
+package protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
-    func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion]
+    func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion]
     func history() async throws(RequestFailure) -> [HistoryEntry]
-    func record(query: String) async throws(RequestFailure)
-    func clearHistory() async throws(RequestFailure)
-    func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit]
+    func record(query: Query, _ writing: Writing) async throws(RequestFailure)
+    func clearHistory(_ writing: Writing) async throws(RequestFailure)
+    func unreleased(matching query: Query) async throws(RequestFailure) -> [UnreleasedHit]
 }
 
-public protocol DetailServer: Sendable {
+package protocol DetailServer: Sendable {
     func albumTracks(
         of source: HitSource,
         hint: AlbumHint
@@ -53,19 +31,55 @@ public protocol DetailServer: Sendable {
         artistName: String,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList
-    func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage
+    func libraryTracks(
+        _ filter: LibraryFilter,
+        _ page: LibraryPageRequest
+    ) async throws(RequestFailure) -> LibraryTrackPage
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int?
     func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String]
-    func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure)
+    func reportWrongAlbum(_ report: WrongAlbumReport, _ writing: Writing)
+        async throws(RequestFailure)
 }
 
-public protocol FavoritesServer: Sendable {
+package protocol FavoritesServer: Sendable {
     func list() async throws(RequestFailure) -> FavoriteList
-    func add(_ ref: FavoriteRef) async throws(RequestFailure)
-    func remove(_ ref: FavoriteRef) async throws(RequestFailure)
+    func add(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure)
+        -> FavoriteAddOutcome
+    func remove(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure)
 }
 
-public protocol LibraryServer: Sendable {
-    func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack
-    func retryDownload(trackID: String) async throws(RequestFailure)
+package protocol LibraryServer: Sendable {
+    func addTrack(_ track: NewTrack, _ writing: Writing) async throws(RequestFailure) -> SavedTrack
+    func retryDownload(trackID: TrackID, _ writing: Writing) async throws(RequestFailure)
+        -> RetryOutcome
+}
+
+public struct CatalogServers: Sendable {
+    package let search: any SearchServer
+    package let detail: any DetailServer
+
+    package init(search: any SearchServer, detail: any DetailServer) {
+        self.search = search
+        self.detail = detail
+    }
+}
+
+public struct CollectionServers: Sendable {
+    package let favorites: any FavoritesServer
+    package let library: any LibraryServer
+
+    package init(favorites: any FavoritesServer, library: any LibraryServer) {
+        self.favorites = favorites
+        self.library = library
+    }
+}
+
+public struct SearchServers: Sendable {
+    package let catalog: CatalogServers
+    package let collection: CollectionServers
+
+    package init(catalog: CatalogServers, collection: CollectionServers) {
+        self.catalog = catalog
+        self.collection = collection
+    }
 }

@@ -1,0 +1,77 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import Testing
+
+@Suite(
+    "A favourites list shows the entries still favourited, with the adds that landed",
+    .timeLimit(.minutes(1)))
+struct FavoriteListTests {
+    @Test(
+        "a favourites list keeps the shown keys, adds the landed adds it did not list, and counts both"
+    )
+    func favouritesKept() {
+        let first = FavoriteFixtures.entry("A", .track)
+        let second = FavoriteFixtures.entry("B", .track)
+        let list = FavoriteList(entries: [first, second], total: 5)
+
+        let none = FavoriteAdds()
+        #expect(
+            list.shown(keys: [second.key], adds: none) == FavoriteList(entries: [second], total: 4))
+        #expect(list.shown(keys: nil, adds: none) == list)
+        let third = FavoriteFixtures.entry("C", .track)
+        let landed = none.after(.added, adding: third)
+        #expect(
+            list.shown(keys: [second.key, third.key], adds: landed)
+                == FavoriteList(entries: [third, second], total: 5))
+        #expect(
+            list.shown(keys: [second.key], adds: landed)
+                == FavoriteList(entries: [second], total: 4))
+        #expect(landed.dropping([third.key]) == none)
+        #expect(
+            list.shown(keys: [first.key], adds: none.after(.added, adding: first))
+                == FavoriteList(entries: [first], total: 4))
+    }
+
+    @Test("an add landing again for a key keeps one entry for it, the newest, at the front")
+    func addLandsAgain() {
+        let key = FavoriteKey("k")
+        let older = FavoriteEntry(
+            key: key,
+            ref: FavoriteRef(kind: .other, title: "Old") { $0.section = .track })
+        let newer = FavoriteEntry(
+            key: key,
+            ref: FavoriteRef(kind: .other, title: "New") { $0.section = .track })
+        let other = FavoriteEntry(
+            key: FavoriteKey("o"),
+            ref: FavoriteRef(kind: .other, title: "O") { $0.section = .track })
+        let list = FavoriteList(entries: [other], total: 3)
+
+        let adds = FavoriteAdds().after(.added, adding: older).after(.added, adding: newer)
+
+        #expect(adds.keys == [key])
+        #expect(
+            list.shown(keys: [key, other.key], adds: adds)
+                == FavoriteList(entries: [newer, other], total: 4))
+    }
+
+    @Test("adds that landed show newest first, ahead of the entries the list kept")
+    func newestAddFirst() {
+        func entry(_ key: String) -> FavoriteEntry {
+            FavoriteEntry(
+                key: FavoriteKey(key),
+                ref: FavoriteRef(kind: .other, title: key) { $0.section = .track })
+        }
+        let first = entry("a")
+        let second = entry("b")
+        let kept = entry("o")
+        let list = FavoriteList(entries: [kept], total: 3)
+
+        let adds = FavoriteAdds().after(.added, adding: first).after(.added, adding: second)
+
+        #expect(adds.keys == [second.key, first.key])
+        #expect(
+            list.shown(keys: [first.key, second.key, kept.key], adds: adds)
+                == FavoriteList(entries: [second, first, kept], total: 5))
+    }
+}

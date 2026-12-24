@@ -26,10 +26,7 @@ struct ArtistScreen: View {
     }
 
     private func retry() {
-        Task {
-            await model.resolution.retry()
-            await model.load()
-        }
+        Task { await model.retryLoad() }
     }
 }
 
@@ -49,7 +46,10 @@ private struct ArtistBody: View {
                         .foregroundStyle(palette.accentText)
                 }
                 FavoriteButton(row: model.rows.row(for: hit, at: 0), actions: model.rows)
-                ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
+                ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
+                if let failure = model.refreshFailure {
+                    ErrorNotice(message: failure)
+                }
             }
             HitListSection(
                 title: Strings.Search.Artist.TopTracks.title,
@@ -71,7 +71,7 @@ private struct ArtistBody: View {
                 )
             }
             UnreleasedRail(model: model, target: target)
-            LibraryTracksSection(loader: model.library)
+            LibraryTracksSection(library: model.library.tracks)
         }
     }
 }
@@ -84,38 +84,37 @@ private struct UnreleasedRail: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if let loader = model.unreleased {
-            switch loader.state {
-            case .loading:
-                MutedText(Strings.Search.Unreleased.Checking.status)
-            case .failed:
-                MutedText(Strings.Search.Unreleased.Unavailable.failed)
-            case .loaded(let list):
-                loaded(list)
-            }
+        switch model.unreleasedRailState {
+        case .checking:
+            MutedText(Strings.Search.Unreleased.Checking.status)
+        case .unavailable:
+            ErrorNotice(
+                message: Strings.Search.Unreleased.Unavailable.failed,
+                onRetry: { Task { await model.unreleased?.load() } },
+                retryAction: .artistDetailListRetry)
+        case .stillChecking:
+            MutedText(Strings.Search.Unreleased.StillChecking.status)
+        case .hidden:
+            EmptyView()
+        case .shown:
+            rail
         }
     }
 
-    @ViewBuilder private func loaded(_ list: UnreleasedList) -> some View {
-        if list.items.isEmpty {
-            if list.isPending {
-                MutedText(Strings.Search.Unreleased.StillChecking.status)
+    private var rail: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            SectionTitle(Strings.Search.Unreleased.title)
+            ActionButton(.artistDetailUnreleasedOpen) {
+                openRoute(.unreleased(target))
+            } label: {
+                Text(Strings.Search.Unreleased.SeeAllCount.action(count: model.unreleasedTotal))
+                    .textStyle(.bodyStrong)
+                    .foregroundStyle(palette.accentText)
+                    .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
             }
-        } else {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-                SectionTitle(Strings.Search.Unreleased.title)
-                ActionButton(.artistDetailUnreleasedOpen) {
-                    openRoute(.unreleased(target))
-                } label: {
-                    Text(Strings.Search.Unreleased.SeeAllCount.action(count: model.unreleasedTotal))
-                        .textStyle(.bodyStrong)
-                        .foregroundStyle(palette.accentText)
-                        .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
-                }
-                .accessibilityIdentifier("unreleased-see-all")
-                ForEach(model.unreleasedRail) { row in
-                    UnreleasedRowView(row: row, actions: model.rows)
-                }
+            .accessibilityIdentifier("unreleased-see-all")
+            ForEach(model.unreleasedRail) { row in
+                UnreleasedRowView(row: row, actions: model.rows)
             }
         }
     }

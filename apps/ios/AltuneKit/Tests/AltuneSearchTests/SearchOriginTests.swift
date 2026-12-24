@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite("A play remembers the search it came from", .timeLimit(.minutes(1)))
 struct SearchOriginTests {
     let rig = Rig()
 
@@ -16,14 +16,18 @@ struct SearchOriginTests {
     func playFromResults() async {
         let model = rig.searchModel()
         let hit = Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1"))
-        await rig.search.onSearch { _ in Fixture.page([hit], searchID: "search-7") }
+        await rig.search.onSearch { _ in Fixture.page([hit]) { $0.searchID = "search-7" } }
         await model.submit("daft")
 
         model.rows.play(hit)
 
         #expect(played().map(\.trackID) == ["u1"])
         #expect(played().map(\.searchID) == ["search-7"])
-        #expect(model.rows.row(for: hit, at: 0).detail?.searchID == "search-7")
+        #expect(
+            model.rows.row(for: hit, at: 0).detail
+                == DetailTarget(
+                    kind: .track, source: Fixture.source("t1"), query: "Song t1 Daft Punk"
+                ).found(in: "search-7"))
     }
 
     @Test("a play with no search behind it has no search id")
@@ -48,12 +52,5 @@ struct SearchOriginTests {
         model.playAll()
 
         #expect(played().map(\.searchID) == ["search-3"])
-    }
-
-    @Test("a blank search id counts as none")
-    func blankSearchID() throws {
-        let target = try #require(DetailTarget(hit: Fixture.track("t1"), searchID: ""))
-
-        #expect(target.searchID == nil)
     }
 }

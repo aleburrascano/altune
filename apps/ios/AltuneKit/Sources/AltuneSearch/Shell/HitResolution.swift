@@ -5,61 +5,72 @@ import Observation
 @MainActor
 @Observable
 public final class HitResolution {
-    public enum Phase: Equatable, Sendable {
-        case loading
-        case failed(String)
-        case missing
-        case ready(Hit)
-    }
-
-    public static let lookupLimit = 20
-
-    public let target: DetailTarget
-    public private(set) var phase = Phase.loading
+    let target: DetailTarget
+    public private(set) var phase = ResolutionPhase.loading
 
     @ObservationIgnored private let search: any SearchServer
+    @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let onFound: @MainActor (Hit, ReadAsked) -> Void
 
-    init(target: DetailTarget, search: any SearchServer) {
+    init(
+        target: DetailTarget,
+        search access: SearchAccess,
+        onFound: @escaping @MainActor (Hit, ReadAsked) -> Void
+    ) {
         self.target = target
-        self.search = search
+        self.onFound = onFound
+        search = access.search
+        signals = access.setup.signals
+        reads = ReadQueue(readCounter: access.setup.counter)
     }
 
-    public var hit: Hit? {
-        guard case .ready(let hit) = phase else { return nil }
-        return hit
+    @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let retries = ReadSite<ReadEnded>()
+    @ObservationIgnored private let loads = ReadSite<RequestFailure?>()
+
+    var hit: Hit? {
+        phase.hit
     }
 
-    public func loadIfNeeded() async {
+    func loadIfNeeded() async {
         guard hit == nil else { return }
         await load()
     }
 
-    public func load() async {
-        guard target.isResolvable else {
-            phase = .missing
-            return
+    func retry() async {
+        let before = phase
+        phase = .loading
+        let ended = await reads.run(at: retries) { asked in
+            await lookUp(asked)
+            return ReadEnded.read
         }
-        let request = SearchRequest(
-            query: target.query,
-            limit: Self.lookupLimit,
-            kinds: [target.kind.hitKind]
-        )
+        phase = ended.shown(phase, before: before)
+    }
+
+    @discardableResult
+    func load() async -> RequestFailure? {
+        await reads.run(at: loads) { asked in await lookUp(asked) }
+    }
+
+    @discardableResult
+    private func lookUp(_ asked: ReadAsked) async -> RequestFailure? {
+        guard let request = target.lookupRequest else {
+            phase = phase.after(Hit?.none)
+            return nil
+        }
         do throws(RequestFailure) {
             let page = try await search.search(request)
-            if let found = page.results.first(where: target.matches) {
-                phase = .ready(found)
-            } else {
-                phase = .missing
-            }
-        } catch .cancelled {
-            return
+            let found = target.found(in: page)
+            phase = phase.after(found)
+            if let found { onFound(found, asked) }
+            return nil
         } catch {
-            if hit == nil { phase = .failed(Strings.Search.Load.failed(reason: error.reason)) }
+            if phase.reports(error) {
+                signals.report(.refreshHit, about: .source(target.source), error)
+            }
+            phase = phase.after(error)
+            return error
         }
     }
 
-    public func retry() async {
-        phase = .loading
-        await load()
-    }
 }

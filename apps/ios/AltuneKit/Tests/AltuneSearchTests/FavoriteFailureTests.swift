@@ -1,0 +1,71 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import AltuneStrings
+import AltuneTestSupport
+import Testing
+
+@MainActor
+@Suite("A favourite that fails says what failed", .timeLimit(.minutes(1)))
+struct FavoriteFailureTests {
+    let rig = Rig()
+
+    @Test("a removal the server refuses says it could not remove, not that it could not add")
+    func removalFailureWords() async throws {
+        let rows = rig.rowActions()
+        let hit = Fixture.track("t1")
+        await rig.favorites.holding([
+            FavoriteEntry(
+                key: "daft punk|song t1",
+                ref: FavoriteRef(kind: .track, title: hit.title))
+        ])
+        await rows.loadFavorites()
+        await rig.favorites.failChanges(with: .refused(.server))
+
+        await rows.toggleFavorite(hit)
+
+        #expect(rows.row(for: hit, at: 0).favorite.isOn)
+        #expect(
+            rows.row(for: hit, at: 0).error
+                == "Couldn't remove \(hit.title) from favourites. The server had a problem. Try again."
+        )
+    }
+
+    @Test("when the favourites cannot be read, nothing is changed and the person is told")
+    func favouritesUnavailable() async {
+        let rows = rig.rowActions()
+        await rig.favorites.failList(with: .timedOut)
+        let hit = Fixture.track("t1")
+
+        await rows.toggleFavorite(hit)
+
+        let changed = await rig.favorites.log.calls.contains {
+            if case .list = $0 { return false }
+            return true
+        }
+        #expect(
+            rows.row(for: hit, at: 0).error
+                == "Couldn't favourite Song t1. The server took too long to answer. Try again.")
+        #expect(!changed)
+    }
+
+    @Test(
+        "an add that fails says why, and a remove says why"
+    )
+    func favouriteMessages() {
+        let hit = Fixture.track("t1")
+
+        #expect(
+            hit.favoriteMessage(added: .failure(.offline))
+                == "Couldn't favourite Song t1. You seem to be offline. Try again.")
+        #expect(hit.favoriteMessage(added: .failure(.cancelled)) == nil)
+        #expect(hit.favoriteMessage(removed: nil) == nil)
+        #expect(
+            hit.favoriteMessage(removed: .offline)
+                == "Couldn't remove Song t1 from favourites. You seem to be offline. Try again.")
+        #expect(FailureMessage.favoriteRemove(.cancelled) == nil)
+        #expect(
+            FailureMessage.favoriteRemove(.offline)
+                == "Couldn't remove the favourite. You seem to be offline. Try again.")
+    }
+}

@@ -5,8 +5,6 @@ import AltuneTelemetry
 import SwiftUI
 
 struct ResultsView: View {
-    private static let chipOrder: [ResultsFilter] = [.all, .album, .track, .artist]
-
     let model: ResultsModel
     let actions: RowActions
     let onSearchInstead: (String) -> Void
@@ -22,15 +20,18 @@ struct ResultsView: View {
                 EmptyView()
             case .loading:
                 LoadingRow(label: Strings.Search.Results.Loading.status)
-            case .error(let failure):
+            case .error(let message):
                 ErrorNotice(
-                    message: Strings.Search.Results.Search.failed(reason: failure.reason),
+                    message: message,
                     onRetry: { Task { await model.reload() } },
                     retryAction: .discoverRetry
                 )
             case .empty:
                 emptyNotice
             case .results:
+                if let failure = model.refreshFailure {
+                    ErrorNotice(message: failure)
+                }
                 loaded
             }
         }
@@ -39,13 +40,9 @@ struct ResultsView: View {
         }
         .environment(\.rowAppeared) { [model] in model.rowAppeared() }
         .environment(\.resultTapped) { [telemetry, searchEvents, model] hit in
-            DetailEntryEvents.resultTapped(
-                telemetry, searchEvents, hit: hit, searchID: model.firstPage?.searchID)
-            DetailEntryEvents.resultPicked(
-                searchEvents, hit: hit, among: model.hits, page: model.firstPage)
-            telemetry.record(
-                ResultClicks.event(
-                    tapped: hit, among: model.hits, searchID: model.firstPage?.searchID))
+            ResultTaps.record(
+                model.pick(hit), firstSearchID: model.firstPage?.searchID, telemetry: telemetry,
+                events: searchEvents)
         }
     }
 
@@ -59,18 +56,20 @@ struct ResultsView: View {
     private var loaded: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
             correction
-            if model.firstPage?.isPartial == true {
-                MutedText(Strings.Search.Results.Partial.failed)
+            if let partial = model.firstPage?.partialNotice {
+                MutedText(partial)
             }
-            FilterChips(filters: chips, selected: model.filter, onSelect: { model.select($0) })
-            ActionMessages(failure: actions.failure, notice: actions.notice)
+            FilterChips(
+                filters: model.chips, selected: model.filter, onSelect: { model.select($0) })
+            ActionMessages(failure: actions.listFailure, notice: actions.notice)
             switch model.filter {
             case .all:
                 AllResultsView(model: model, actions: actions)
             case .unreleased:
-                UnreleasedResultsView(model: model, actions: actions, isPreview: false)
+                UnreleasedResultsView(
+                    model: model, actions: actions, content: model.unreleasedList)
             case .track, .album, .artist:
-                KindResultsView(model: model, actions: actions, filter: model.filter)
+                KindResultsView(model: model, actions: actions)
             }
         }
     }
@@ -92,11 +91,5 @@ struct ResultsView: View {
                 .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
             }
         }
-    }
-
-    private var chips: [ResultsFilter] {
-        let hasUnreleased = model.unreleased.value?.isEmpty == false
-        return hasUnreleased || model.filter == .unreleased
-            ? Self.chipOrder + [.unreleased] : Self.chipOrder
     }
 }

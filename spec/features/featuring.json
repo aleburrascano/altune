@@ -8,6 +8,7 @@
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneLibrary",
+      "apps/ios/AltuneKit/Sources/AltuneSearch",
       "apps/ios/Altune/Screens/Library"
     ],
     "server": [

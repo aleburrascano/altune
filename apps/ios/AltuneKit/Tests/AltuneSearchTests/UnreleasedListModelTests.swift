@@ -1,189 +1,138 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
 
-private func leak(_ id: String, versions: Int = 0) -> UnreleasedHit {
-    UnreleasedHit(
-        identityKey: id, title: "Leak \(id)",
-        versions: (0..<versions).map { UnreleasedVersion(title: "v\($0)") })
-}
-
-private func found(_ items: [UnreleasedHit], pending: Bool = false) -> UnreleasedList {
-    UnreleasedList(items: items, isPending: pending)
-}
-
-private func asked(_ query: String) -> FakeDetailServer.Call {
-    .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: query)
-}
-
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
-struct UnreleasedListModelTests {
+@Suite("An artist's unreleased songs load, fail and are tried again", .timeLimit(.minutes(1)))
+struct UnreleasedListModelTests: UnreleasedListSuite {
     let rig = Rig()
     let artist = Fixture.artist("r1")
-
-    private func makeModel() async throws -> UnreleasedListModel {
-        await rig.search.onSearch { _ in Fixture.page([Fixture.artist("r1")]) }
-        return rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
-    }
-
-    private func unreleasedCalls() async -> [FakeDetailServer.Call] {
-        await rig.detail.log.calls.filter {
-            if case .artistUnreleased = $0 { return true }
-            return false
-        }
-    }
-
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<1000 where !condition() {
-            await Task.yield()
-        }
-        try #require(condition())
-    }
 
     @Test("the full list is the server's list for the artist, with no filter")
     func loadsTheFullList() async throws {
         let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a"), leak("b", versions: 2)])))
+        await rig.detail.set(
+            unreleased: .success(found([Fixture.leak("a"), Fixture.leak("b", versions: 2)])))
 
         await model.load()
 
-        #expect(model.rows.map(\.id) == ["a", "b"])
-        #expect(model.rows.map(\.versionsText) == [nil, "2 versions"])
+        #expect(model.view.rows.map(\.id) == ["a", "b"])
         #expect(await unreleasedCalls() == [asked("")])
-        #expect(!model.isLoading)
-        #expect(model.failure == nil)
+        #expect(!model.view.isLoading)
+        #expect(model.view.failure == nil)
     }
 
-    @Test("typing sends the text as q once the person pauses, and the old list stays meanwhile")
-    func searchesAfterThePause() async throws {
+    @Test("an artist that could not be found is looked up again on retry, then its list loads")
+    func retryLoadFindsTheArtist() async throws {
+        await rig.search.onSearch { _ in .failure(.timedOut) }
+        let model = rig.feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")])))
+        await model.load()
+        try #require(model.view.rows.isEmpty)
+        await rig.search.onSearch { _ in Fixture.page([Fixture.artist("r1")]) }
+
+        await model.retryLoad()
+
+        #expect(model.view.rows.map(\.id) == ["a"])
+    }
+
+    @Test("a source that does not serve unreleased songs shows a failure, not an empty list")
+    func unservedIsAFailure() async throws {
         let model = try await makeModel()
-        await rig.detail.onUnreleased { query in
-            .success(found(query.isEmpty ? [leak("a"), leak("b")] : [leak("b")]))
-        }
+        await rig.detail.set(unreleased: .success(.unserved))
+
         await model.load()
 
-        model.edit("  b ")
-        #expect(model.rows.count == 2)
-        try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
-        await model.settled()
-
-        #expect(model.query == "b")
-        #expect(model.rows.map(\.id) == ["b"])
-        #expect(await unreleasedCalls() == [asked(""), asked("b")])
-        #expect(model.emptyText == "No matches for “b”.")
+        #expect(model.view.failure == Strings.Search.Unreleased.Unavailable.failed)
+        #expect(model.view.count == nil)
+        #expect(model.view.emptyText == nil)
     }
 
-    @Test("typing again before the pause ends sends only the last text")
-    func debounces() async throws {
+    @Test("a second retry while the first is asked sends nothing")
+    func retryOnce() async throws {
         let model = try await makeModel()
+        await rig.detail.set(unreleased: .failure(.offline))
         await model.load()
-
-        model.edit("l")
-        try await rig.clock.waitForSleepers(1)
-        model.edit("le")
-        model.edit("lea")
-        try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
-        await model.settled()
-
-        #expect(await unreleasedCalls() == [asked(""), asked("lea")])
-    }
-
-    @Test("a query is no longer than the server takes")
-    func capsTheQuery() {
-        let long = String(repeating: "a", count: 300)
-
-        #expect(UnreleasedQuery.normalized(long).count == UnreleasedQuery.maximumLength)
-        #expect(UnreleasedQuery.normalized("  x\n") == "x")
-        #expect(UnreleasedQuery.emptyText(for: "") == "No playable songs for this artist.")
-    }
-
-    @Test("an answer for a text that was replaced is not shown")
-    func ignoresStaleAnswers() async throws {
-        let model = try await makeModel()
         let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+
+        let first = Task { await model.retry() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        await ended { await model.retry() }
+        await gate.open()
+        await first.finished()
+
+        #expect(await unreleasedCalls().count == 2)
+    }
+
+    @Test("a retry after a failure shows as loading, with the error put away, while it is asked")
+    func retryShowsWorking() async throws {
+        let model = try await makeModel()
+        await rig.detail.set(unreleased: .failure(.offline))
+        await model.load()
+        let gate = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: gate)
+        await rig.detail.set(unreleased: .success(found([Fixture.leak("a")])))
+
+        let retrying = Task { await model.retry() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        try #require(model.view.isLoading)
+        try #require(model.view.failure == nil)
+
+        await gate.open()
+        await retrying.finished()
+
+        #expect(!model.view.isLoading)
+        #expect(model.view.rows.map(\.id) == ["a"])
+    }
+
+    @Test("a retry while two reads run waits for both, so the newer one's answer shows first")
+    func retryWaitsForEveryRead() async throws {
+        let model = try await makeModel()
         await rig.detail.onUnreleased { query in
-            .success(found([leak(query.isEmpty ? "all" : "match")]))
+            .success(found([Fixture.leak(query.isEmpty ? "a" : "x")]))
         }
         await model.load()
-        await rig.detail.holdUnreleased(matching: "x", behind: gate)
-
+        let older = Gate()
+        await rig.detail.holdUnreleased(matching: "", behind: older)
+        let refreshing = Task { await model.refresh() }
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("") })
+        let newer = Gate()
+        await rig.detail.holdUnreleased(matching: "x", behind: newer)
         model.edit("x")
         try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        rig.clock.advance(by: 0.25)
         try await rig.detail.log.waitForCalls(1, matching: { $0 == asked("x") })
-        model.edit("")
-        try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
-        await model.settled()
-        await gate.open()
-        for _ in 0..<200 { await Task.yield() }
+        let retried = Gate()
+        await rig.detail.holdUnreleased(matching: "x", behind: retried)
 
-        #expect(model.query == "")
-        #expect(model.rows.map(\.id) == ["all"])
-    }
+        let retrying = started { await model.retry() }
+        await older.open()
+        await ended(refreshing)
+        await newer.open()
+        try await rig.detail.log.waitForCalls(2, matching: { $0 == asked("x") })
 
-    @Test("a list that is still pending is asked again every 10 seconds, until it is not pending")
-    func pollsWhilePending() async throws {
-        let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([leak("a")], pending: true)))
-        await model.load()
-        #expect(model.isStillFinding)
-
-        try await rig.clock.waitForSleepers(1)
-        await rig.detail.set(unreleased: .success(found([leak("a"), leak("b")])))
-        rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
-        try await waitUntil { model.rows.count == 2 }
-
-        #expect(!model.isStillFinding)
-        #expect(!model.isBudgetSpent)
-        #expect(await unreleasedCalls() == [asked(""), asked("")])
-        #expect(rig.clock.pendingDeadlines.isEmpty)
-    }
-
-    @Test("after 3 minutes of pending the person can check again, which starts the 3 minutes over")
-    func pollBudget() async throws {
-        let model = try await makeModel()
-        await rig.detail.set(unreleased: .success(found([], pending: true)))
-        await model.load()
-
-        for round in 1...UnreleasedQuery.maximumPendingPolls {
-            try await rig.clock.waitForSleepers(1)
-            rig.clock.advance(by: UnreleasedQuery.pendingPollSeconds)
-            try await rig.detail.log.waitForCalls(round + 1, matching: { $0 == asked("") })
-        }
-        try await waitUntil { model.isBudgetSpent }
-
-        #expect(!model.isStillFinding)
-        #expect(rig.clock.pendingDeadlines.isEmpty)
-        #expect(await unreleasedCalls().count == UnreleasedQuery.maximumPendingPolls + 1)
-
-        await model.checkAgain()
-
-        #expect(!model.isBudgetSpent)
-        #expect(model.isStillFinding)
+        #expect(model.view.rows.map(\.id) == ["x"])
+        await retried.open()
+        await ended(retrying)
         model.stop()
     }
 
-    @Test("a list that cannot be loaded says why and loads again on request")
-    func failsThenRetries() async throws {
+    @Test("a list that cannot be loaded says why")
+    func fails() async throws {
         let model = try await makeModel()
         await rig.detail.set(unreleased: .failure(.timedOut))
+
         await model.load()
+
         let text = "Couldn't load unreleased songs. The server took too long to answer. Try again."
-        #expect(model.failure == text)
-        #expect(model.list == nil)
-
-        await rig.detail.set(unreleased: .success(found([leak("a")])))
-        await model.retry()
-
-        #expect(model.failure == nil)
-        #expect(model.rows.map(\.id) == ["a"])
+        #expect(model.view.failure == text)
+        #expect(model.view.rows.isEmpty)
+        #expect(model.view.count == nil)
     }
 
     @Test("a page that cannot find its artist asks for nothing")

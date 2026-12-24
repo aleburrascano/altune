@@ -5,30 +5,37 @@ import Observation
 @MainActor
 @Observable
 public final class TopMatchModel {
-    public static let kinds: [HitKind] = [.artist, .track]
-
     public private(set) var isSearching = false
-    public private(set) var failure: String?
-    public private(set) var missing: String?
-    public private(set) var match: DetailTarget?
+    private var outcome: TopMatchOutcome?
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let finds = ReadSite<TopMatchOutcome>()
 
-    init(search: any SearchServer) {
-        self.search = search
+    init(search access: SearchAccess) {
+        search = access.search
+        reads = ReadQueue(readCounter: access.setup.counter)
+    }
+
+    public var match: DetailTarget? {
+        outcome?.match
+    }
+
+    public var failure: String? {
+        outcome?.failure
+    }
+
+    public var missing: String? {
+        outcome?.missing
     }
 
     public func explore(_ name: String) {
         guard task == nil else { return }
-        match = nil
         task = Task { [weak self] in
             guard let self else { return }
-            let target = await find(name)
-            if !Task.isCancelled {
-                match = target
-                task = nil
-            }
+            _ = await find(name)
+            if !Task.isCancelled { task = nil }
         }
     }
 
@@ -37,28 +44,27 @@ public final class TopMatchModel {
         task = nil
     }
 
-    public func find(_ name: String) async -> DetailTarget? {
-        guard !isSearching else { return nil }
+    package func settled() async {
+        await task?.value
+    }
+
+    private func find(_ name: String) async -> TopMatchOutcome {
+        guard !isSearching else { return .busy }
         isSearching = true
-        failure = nil
-        missing = nil
-        defer { isSearching = false }
+        outcome = nil
+        let found = await reads.run(at: finds) { _ in await lookUp(name) }
+        outcome = found
+        isSearching = false
+        return found
+    }
+
+    private func lookUp(_ name: String) async -> TopMatchOutcome {
+        guard let query = SearchQuery.query(name) else { return .notSearchable(name) }
         do throws(RequestFailure) {
-            let page = try await search.search(
-                SearchRequest(query: name, limit: 1, kinds: Self.kinds))
-            if Task.isCancelled { return nil }
-            guard let hit = page.results.first,
-                let target = DetailTarget(hit: hit, searchID: page.searchID)
-            else {
-                missing = Strings.Search.TopMatch.NoMatch.empty(name: name)
-                return nil
-            }
-            return target
-        } catch .cancelled {
-            return nil
+            let page = try await search.search(NextPage.topMatchRequest(query: query))
+            return TopMatchOutcome(page: page, name: query.text, isCancelled: Task.isCancelled)
         } catch {
-            failure = Strings.Search.TopMatch.failed(name: name, reason: error.reason)
-            return nil
+            return TopMatchOutcome(failure: error, name: query.text)
         }
     }
 }

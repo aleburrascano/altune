@@ -1,3 +1,77 @@
+extension Strings.Search.Unreleased {
+    public enum Checking {}
+    public enum GeniusLookup {}
+    public enum List {}
+    public enum Looking {}
+    public enum NoRelease {}
+    public enum OffStreaming {}
+    public enum Open {}
+    public enum OpenWeb {}
+    public enum Retry {}
+    public enum Save {}
+    public enum Saved {}
+    public enum Screen {}
+    public enum Search {}
+    public enum SeeAll {}
+    public enum SeeAllCount {}
+    public enum StillChecking {}
+    public enum Unavailable {}
+    public static let empty = "No unreleased songs found."
+    public static let title = "Unreleased"
+}
+
+extension Strings.Search.Unreleased.Checking {
+    public static let status = "Checking for unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.GeniusLookup {
+    public static let action = "Look it up on Genius"
+    public static func label(title: String) -> String {
+        "Look up \(title) on Genius"
+    }
+}
+
+extension Strings.Search.Unreleased.List {
+    public enum Finding {}
+    public enum Loading {}
+    public enum NoMatch {}
+    public enum Slow {}
+    public static let empty = "No playable songs for this artist."
+    public static func failed(reason: String) -> String {
+        "Couldn't load unreleased songs. \(reason) Try again."
+    }
+}
+
+extension Strings.Search.Unreleased.List.Finding {
+    public static let status = "Still finding more…"
+}
+
+extension Strings.Search.Unreleased.List.Loading {
+    public static let status = "Loading unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.List.NoMatch {
+    public static func empty(query: String) -> String {
+        "No matches for “\(query)”."
+    }
+}
+
+extension Strings.Search.Unreleased.List.Slow {
+    public static let status = "This is taking longer than usual."
+}
+
+extension Strings.Search.Unreleased.Looking {
+    public static let status = "Looking for unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.NoRelease {
+    public static let status = "Release date not known"
+}
+
+extension Strings.Search.Unreleased.OffStreaming {
+    public static let status = "Not on streaming services"
+}
+
 extension Strings.Search.Unreleased.Open {
     public static func label(title: String, host: String) -> String {
         "Open \(title) on \(host)"
@@ -51,7 +125,7 @@ extension Strings.Search.Unreleased.StillChecking {
 }
 
 extension Strings.Search.Unreleased.Unavailable {
-    public static let failed = "Unreleased songs aren't available right now."
+    public static let failed = "Unreleased songs aren't available right now. Try again in a moment."
 }
 
 extension Strings.Search.Versions {

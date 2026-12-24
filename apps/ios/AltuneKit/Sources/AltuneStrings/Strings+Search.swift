@@ -14,13 +14,16 @@ extension Strings.Search {
     public enum Hit {}
     public enum Kind {}
     public enum Library {}
+    public enum Line {}
     public enum List {}
     public enum Load {}
     public enum LoadMore {}
+    public enum Names {}
     public enum Owned {}
     public enum Ownership {}
     public enum Query {}
     public enum Recent {}
+    public enum Refresh {}
     public enum Results {}
     public enum Save {}
     public enum SeeAll {}
@@ -143,10 +146,9 @@ extension Strings.Search.Fact.Year {
 extension Strings.Search.Favorite {
     public enum Add {}
     public enum Added {}
+    public enum Full {}
+    public enum Item {}
     public enum Remove {}
-    public static func failed(reason: String) -> String {
-        "Couldn't favourite. \(reason) Try again."
-    }
 }
 
 extension Strings.Search.Favorite.Add {
@@ -160,7 +162,20 @@ extension Strings.Search.Favorite.Added {
     public static let status = "Favourited"
 }
 
+extension Strings.Search.Favorite.Full {
+    public static let failed = "Your favourites are full. Remove one to add another."
+}
+
+extension Strings.Search.Favorite.Item {
+    public static func failed(title: String, reason: String) -> String {
+        "Couldn't favourite \(title). \(reason) Try again."
+    }
+}
+
 extension Strings.Search.Favorite.Remove {
+    public static func failed(title: String, reason: String) -> String {
+        "Couldn't remove \(title) from favourites. \(reason) Try again."
+    }
     public static func label(title: String) -> String {
         "Remove \(title) from favourites"
     }
@@ -214,11 +229,33 @@ extension Strings.Search.Kind.Track {
 }
 
 extension Strings.Search.Library {
+    public enum Failed {}
     public static func count(count: Int) -> String {
         count == 1 ? "\(count) song in your library" : "\(count) songs in your library"
     }
     public static let empty = "Nothing from here is in your library yet."
     public static let title = "In your library"
+}
+
+extension Strings.Search.Library.Failed {
+    public static let status = "Download failed. Retry it in your library."
+}
+
+extension Strings.Search.Line {
+    public enum Featuring {}
+    public enum Next {}
+}
+
+extension Strings.Search.Line.Featuring {
+    public static func title(artist: String, guests: String) -> String {
+        "\(artist) feat. \(guests)"
+    }
+}
+
+extension Strings.Search.Line.Next {
+    public static func title(line: String, next: String) -> String {
+        "\(line) · \(next)"
+    }
 }
 
 extension Strings.Search.List {
@@ -256,42 +293,6 @@ extension Strings.Search.LoadMore.Retry {
     public static let action = "Try loading more again"
 }
 
-extension Strings.Search.Owned {
-    public enum Count {}
-    public enum Partial {}
-}
-
-extension Strings.Search.Owned.Count {
-    public static func body(count: Int) -> String {
-        "\(count) in your library"
-    }
-}
-
-extension Strings.Search.Owned.Partial {
-    public static func body(owned: Int, total: Int) -> String {
-        "\(owned) of \(total) in your library"
-    }
-}
-
-extension Strings.Search.Ownership {
-    public enum Add {}
-    public enum Download {}
-    public enum Ready {}
-    public enum Saving {}
-}
-
-extension Strings.Search.Ownership.Add {
-    public static let status = "Not in your library yet. Save it to download it."
-}
-
-extension Strings.Search.Ownership.Download {
-    public static let failed = "The download failed. Press Retry to try again."
-}
-
-extension Strings.Search.Ownership.Ready {
-    public static let status = "In your library."
-}
-
-extension Strings.Search.Ownership.Saving {
-    public static let status = "Downloading to your library…"
+extension Strings.Search.Names {
+    public enum Next {}
 }

@@ -3,6 +3,7 @@ import AltunePlayback
 import AltunePlaybackTesting
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTelemetry
 import AltuneTelemetryTesting
@@ -36,11 +37,14 @@ private struct Rig {
 }
 
 private func playTrack(
-    _ id: String, signature: String? = nil, searchID: String? = nil
+    _ id: String, signature: ResultSignature? = nil, searchID: SearchID? = nil
 ) -> PlayTrack {
-    PlayTrack(
-        trackID: id, title: "Song \(id)", artist: "Artist", artworkURL: nil, durationSeconds: 200,
-        resultSignature: signature, searchID: searchID)
+    PlayTrack(trackID: TrackID(id), title: "Song \(id)") {
+        $0.artist = "Artist"
+        $0.durationSeconds = 200
+        $0.resultSignature = signature
+        $0.searchID = searchID
+    }
 }
 
 @MainActor

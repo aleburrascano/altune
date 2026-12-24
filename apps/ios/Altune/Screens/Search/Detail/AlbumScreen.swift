@@ -26,10 +26,7 @@ struct AlbumScreen: View {
     }
 
     private func retry() {
-        Task {
-            await model.resolution.retry()
-            await model.load()
-        }
+        Task { await model.retryLoad() }
     }
 }
 
@@ -64,7 +61,7 @@ private struct AlbumBody: View {
                 settles: .albumTracks,
                 onRetry: { Task { await model.tracks?.load() } }
             )
-            LibraryTracksSection(loader: model.library)
+            LibraryTracksSection(library: model.library.tracks)
         }
     }
 
@@ -79,20 +76,18 @@ private struct AlbumBody: View {
         ActionButton(.albumDetailTracksPlayAll) {
             model.playAll()
         } label: {
-            Label(playTitle, systemImage: Icon.play.systemName)
+            Label(model.buttons.playTitle, systemImage: Icon.play.systemName)
         }
         .buttonStyle(PillButtonStyle(kind: .primary))
-        .disabled(model.playable.isEmpty)
+        .disabled(!model.buttons.canPlay)
         .accessibilityIdentifier("play-album")
-        if !model.unsavedTracks.isEmpty {
+        if let saveAllTitle = model.buttons.saveAllTitle {
             ActionButton(saveAllTitle, action: .albumDetailTracksSaveAll) {
                 Task { await model.saveAll() }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
-            .disabled(model.saver.isSaving)
-            .accessibilityLabel(
-                Strings.Search.Album.SaveAll.label(count: model.unsavedTracks.count)
-            )
+            .disabled(!model.buttons.canSaveAll)
+            .accessibilityLabel(model.buttons.saveAllLabel)
             .accessibilityIdentifier("save-all")
         }
         FavoriteButton(row: model.rows.row(for: hit, at: 0), actions: model.rows)
@@ -106,24 +101,15 @@ private struct AlbumBody: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.updatesFrequently)
         }
-        if model.playable.isEmpty {
-            Text(Strings.Search.Album.SaveToPlay.body)
+        if let note = model.buttons.saveToPlayNote {
+            Text(note)
                 .textStyle(.label)
                 .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
         }
-        ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
-    }
-
-    private var playTitle: String {
-        model.playable.isEmpty
-            ? Strings.Library.Track.Play.action
-            : Strings.Search.Album.PlayAll.action(count: model.playable.count)
-    }
-
-    private var saveAllTitle: String {
-        model.saver.isSaving
-            ? Strings.Search.Save.Saving.status
-            : Strings.Search.Album.SaveAll.action(count: model.unsavedTracks.count)
+        ActionMessages(failure: model.rows.listFailure, notice: model.rows.notice)
+        if let failure = model.refreshFailure {
+            ErrorNotice(message: failure)
+        }
     }
 }

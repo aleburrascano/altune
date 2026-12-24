@@ -1,5 +1,4 @@
 import AltuneShared
-import AltuneStrings
 import Observation
 
 @MainActor
@@ -8,66 +7,50 @@ public final class EnrichmentModel {
     public private(set) var enrichment = Enrichment.none
 
     @ObservationIgnored private let detail: any DetailServer
+    @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var loadedFor: EnrichmentLookup?
+    @ObservationIgnored private let reads: ReadQueue
+    @ObservationIgnored private let loads = ReadSite<ReadEnded>()
 
-    init(detail: any DetailServer) {
-        self.detail = detail
+    init(detail access: DetailAccess) {
+        detail = access.detail
+        signals = access.setup.signals
+        reads = ReadQueue(readCounter: access.setup.counter)
     }
 
-    public func load(for hit: Hit) async {
-        guard let lookup = EnrichmentLookup(hit: hit), lookup != loadedFor else { return }
-        loadedFor = lookup
-        async let year = detail.quietYear(of: lookup)
-        async let guests = detail.quietGuests(of: lookup)
-        enrichment = Enrichment(releaseYear: await year, deezerGuests: await guests)
-    }
-}
-
-extension DetailServer {
-    fileprivate func quietYear(of lookup: EnrichmentLookup) async -> Int? {
-        try? await releaseYear(of: lookup)
-    }
-
-    fileprivate func quietGuests(of lookup: EnrichmentLookup) async -> [String] {
-        (try? await guestArtists(of: lookup)) ?? []
-    }
-}
-
-@MainActor
-@Observable
-public final class WrongAlbumModel {
-    public enum State: Equatable, Sendable {
-        case idle
-        case sending
-        case reported
-    }
-
-    public private(set) var state = State.idle
-    public private(set) var failure: String?
-
-    @ObservationIgnored private let detail: any DetailServer
-    @ObservationIgnored private let clock: any WallClock
-    @ObservationIgnored private let eventID: String
-
-    init(detail: any DetailServer, clock: any WallClock, eventID: String) {
-        self.detail = detail
-        self.clock = clock
-        self.eventID = eventID
-    }
-
-    public func report(_ hit: Hit) async {
-        guard state == .idle else { return }
-        state = .sending
-        failure = nil
-        let report = WrongAlbumReport(eventID: eventID, occurredAt: clock.now(), hit: hit)
-        do throws(RequestFailure) {
-            try await detail.reportWrongAlbum(report)
-            state = .reported
-        } catch {
-            state = .idle
-            if error != .cancelled {
-                failure = Strings.Search.WrongAlbum.failed(reason: error.reason)
-            }
+    func load(for hit: Hit) async {
+        guard let lookup = EnrichmentLookup(hit: hit) else { return }
+        await reads.run(at: loads) { _ in
+            await read(lookup, about: hit.sources.first.map(FailureSubject.source))
+            return ReadEnded.read
         }
+    }
+
+    private func read(_ lookup: EnrichmentLookup, about: FailureSubject?) async {
+        guard lookup.needsRead(after: loadedFor) else { return }
+        async let year = yearOutcome(of: lookup)
+        async let guests = guestsOutcome(of: lookup)
+        let (yearRead, guestsRead) = await (year, guests)
+        if let failure = yearRead.failure { signals.report(.readYear, about: about, failure) }
+        if let failure = guestsRead.failure { signals.report(.readGuests, about: about, failure) }
+        guard let read = Enrichment.read(year: yearRead, guests: guestsRead) else { return }
+        enrichment = read
+        loadedFor = lookup
+    }
+
+    nonisolated private func yearOutcome(
+        of lookup: EnrichmentLookup
+    ) async -> Result<Int?, RequestFailure> {
+        await Result(asking: { () async throws(RequestFailure) in
+            try await detail.releaseYear(of: lookup)
+        })
+    }
+
+    nonisolated private func guestsOutcome(
+        of lookup: EnrichmentLookup
+    ) async -> Result<[String], RequestFailure> {
+        await Result(asking: { () async throws(RequestFailure) in
+            try await detail.guestArtists(of: lookup)
+        })
     }
 }

@@ -1,0 +1,27 @@
+import AltuneSearch
+import AltuneShared
+import Testing
+
+@Suite("A detail page's hit is looked up, found, missing or failed", .timeLimit(.minutes(1)))
+struct ResolutionPhaseTests {
+    private let track = Fixture.track("t1")
+
+    @Test("a found hit is ready, and a lookup that finds none keeps a ready hit")
+    func found() throws {
+        let page = Fixture.page([Fixture.album("a1"), track])
+
+        #expect(try Rig.target(track).found(in: page) == track)
+        #expect(ResolutionPhase.loading.after(track) == .ready(track))
+        #expect(ResolutionPhase.loading.after(nil) == .missing)
+        #expect(ResolutionPhase.ready(track).after(nil) == .ready(track))
+    }
+
+    @Test("a failure shows only while no hit is ready, and a cancelled one changes nothing")
+    func failed() {
+        #expect(
+            ResolutionPhase.loading.after(.offline)
+                == .failed("Couldn't load. You seem to be offline. Try again."))
+        #expect(ResolutionPhase.ready(track).after(.offline) == .ready(track))
+        #expect(ResolutionPhase.loading.after(.cancelled) == .loading)
+    }
+}

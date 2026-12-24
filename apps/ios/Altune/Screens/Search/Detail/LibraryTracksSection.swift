@@ -3,40 +3,65 @@ import AltuneStrings
 import SwiftUI
 
 struct LibraryTracksSection: View {
-    let loader: Loader<LibraryTrackPage>?
+    let library: LibraryTracks?
 
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if let loader {
+        if let library {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 SectionTitle(Strings.Search.Library.title)
-                switch loader.state {
-                case .loading:
-                    LoadingRow(label: Strings.Library.Loading.status)
-                case .failed(let failure):
+                switch library.view {
+                case .loading(let label):
+                    LoadingRow(label: label)
+                case .failed(let message):
                     ErrorNotice(
-                        message: Strings.Search.Load.failed(reason: failure.reason),
-                        onRetry: { Task { await loader.load() } },
+                        message: message,
+                        onRetry: { Task { await library.load() } },
                         retryAction: .discoverLibraryRetry
                     )
-                case .loaded(let page):
-                    loaded(page)
+                case .empty(let text):
+                    MutedText(text)
+                case .rows(let count, let rows, let end):
+                    loaded(library, count: count, rows: rows, end: end)
                 }
             }
         }
     }
 
-    @ViewBuilder private func loaded(_ page: LibraryTrackPage) -> some View {
-        if page.items.isEmpty {
-            MutedText(Strings.Search.Library.empty)
-        } else {
-            Text(Strings.Search.Library.count(count: page.total))
-                .textStyle(.label)
-                .foregroundStyle(palette.textSecondary)
-            ForEach(page.items.map(LibraryRowValue.init)) { row in
+    @ViewBuilder private func loaded(
+        _ library: LibraryTracks,
+        count: String,
+        rows: [LibraryRowValue],
+        end: LibraryListEnd
+    ) -> some View {
+        Text(count)
+            .textStyle(.label)
+            .foregroundStyle(palette.textSecondary)
+        LazyVStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            ForEach(rows) { row in
                 libraryRow(row)
+                    .onAppear { Task { await library.rowAppeared(row.id) } }
             }
+            listEnd(end, of: library)
+        }
+    }
+
+    @ViewBuilder private func listEnd(
+        _ end: LibraryListEnd,
+        of library: LibraryTracks
+    ) -> some View {
+        switch end {
+        case .nothing:
+            EmptyView()
+        case .loading(let label):
+            LoadingRow(label: label)
+        case .retry(let message):
+            ErrorNotice(
+                message: message,
+                onRetry: { Task { await library.retryNextPage() } },
+                retryAction: .discoverLibraryRetry
+            )
         }
     }
 
@@ -45,11 +70,11 @@ struct LibraryTracksSection: View {
             Text(row.title)
                 .textStyle(.bodyStrong)
                 .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
+                .lineLimit(2)
             Text(row.line)
                 .textStyle(.label)
                 .foregroundStyle(palette.textSecondary)
-                .lineLimit(1)
+                .lineLimit(2)
             Text(row.status)
                 .textStyle(.caption)
                 .foregroundStyle(palette.textSecondary)

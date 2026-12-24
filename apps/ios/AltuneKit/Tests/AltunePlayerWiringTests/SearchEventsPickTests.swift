@@ -1,6 +1,7 @@
 import AltuneDownload
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTelemetry
 import Foundation
@@ -60,13 +61,17 @@ struct SearchEventsPickTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: id)])
+        Hit(kind: kind, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+        }
     }
 
     private func listed(_ externalID: String, isTop: Bool = false) -> ShownResult {
-        ShownResult(
-            resultSignature: nil, provider: "d", confidence: nil, externalID: externalID,
-            isTop: isTop)
+        ShownResult {
+            $0.provider = "d"
+            $0.externalID = ExternalID(externalID)
+            $0.isTop = isTop
+        }
     }
 
     @Test("[discover.result.add] an add from results sends result_picked via library_add")
@@ -106,7 +111,7 @@ struct SearchEventsPickTests {
     @Test("a detail opened, left, then returned to after three adds still sends its add")
     func detailSurvivesThreeAdds() {
         for id in ["opened", "add-1", "add-2", "add-3"] {
-            events.signals.resultsListed(id, [listed("1")])
+            events.signals.resultsListed(SearchID(id), [listed("1")])
         }
 
         events.signals.resultAdded(hit(.track, "1"), "opened")
@@ -124,9 +129,10 @@ struct SearchEventsPickTests {
     }
 
     private func signed(_ id: String, _ signature: String) -> Hit {
-        Hit(
-            kind: .track, title: id, sources: [HitSource(provider: "d", externalID: id)],
-            resultSignature: signature)
+        Hit(kind: .track, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+            $0.resultSignature = ResultSignature(signature)
+        }
     }
 
     @Test("a click names the picked result by its signature, whatever position it sends")

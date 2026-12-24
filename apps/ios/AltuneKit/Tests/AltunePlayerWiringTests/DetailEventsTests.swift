@@ -1,5 +1,6 @@
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneShared
 import AltuneTelemetry
 import Foundation
@@ -55,7 +56,9 @@ struct DetailEventsTests {
     }
 
     private func hit(_ kind: HitKind, _ id: String) -> Hit {
-        Hit(kind: kind, title: id, sources: [HitSource(provider: "d", externalID: id)])
+        Hit(kind: kind, title: id) {
+            $0.sources = [HitSource(provider: "d", externalID: ExternalID(id))]
+        }
     }
 
     @Test("[track-detail.result.open] a detail settles and is left once, on the same journey")
@@ -75,6 +78,20 @@ struct DetailEventsTests {
         #expect(sent.events[1].payload?["content_kind"] == .string("album_tracks"))
         #expect(sent.events[1].payload?["shown_count"] == .int(9))
         #expect(Set(sent.events.map(\.correlationID)).count == 1)
+    }
+
+    @Test("a shown list settles its detail once it has an answer, and only when it settles one")
+    func listShownSettles() {
+        let album = hit(.album, "1")
+        events.detailShown(hit: album, kind: .album)
+
+        events.listShown(.loading, settles: .albumTracks, on: album)
+        events.listShown(.items([hit(.track, "2")]), settles: nil, on: album)
+        events.listShown(.items([hit(.track, "2")]), settles: .albumTracks, on: nil)
+        events.listShown(.items([hit(.track, "2")]), settles: .albumTracks, on: album)
+
+        #expect(types == [.detailShown, .detailSettled])
+        #expect(sent.events[1].payload?["shown_count"] == .int(1))
     }
 
     @Test("a list view settles a detail only once it has an answer")

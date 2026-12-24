@@ -29,7 +29,12 @@ final class AppTelemetry {
         let acquisitions = AcquisitionJourneys(recorder: recorder)
         self.recorder = recorder
         self.acquisitions = acquisitions
-        searchEvents = SearchEvents(recorder: recorder, acquisitions: acquisitions)
+        searchEvents = SearchEvents(
+            recorder: recorder, acquisitions: acquisitions,
+            reportError: { facts, source in
+                guard let telemetry else { return }
+                Task { await telemetry.reportClientError(facts, source: source) }
+            })
         libraryEvents = LibraryEvents(recorder: recorder)
     }
 

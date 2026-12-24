@@ -5,55 +5,85 @@ import Observation
 @MainActor
 @Observable
 public final class FavoritesModel {
-    public private(set) var state: Load<FavoritesView> = .loading
-    public private(set) var removeFailure: String?
+    private var asked: Load<FavoriteList> = .loading
+    public private(set) var refreshFailure: String?
 
-    @ObservationIgnored public var onRemoved: (@MainActor @Sendable () async -> Void)?
-    @ObservationIgnored private let favorites: any FavoritesServer
-    private var removing: Set<String> = []
+    @ObservationIgnored private var removed: @MainActor @Sendable () async -> Void = {}
+    @ObservationIgnored private let marks: FavoriteMarks
+    @ObservationIgnored private let signals: SearchSignals
+    @ObservationIgnored private let pulls = ReadSite<RequestFailure?>()
+    @ObservationIgnored private let fetches = ReadSite<ReadEnded>()
+    init(marks: FavoriteMarks, signals: SearchSignals) {
+        self.marks = marks
+        self.signals = signals
+    }
 
-    init(favorites: any FavoritesServer) {
-        self.favorites = favorites
+    public var onRemoved: (@MainActor @Sendable () async -> Void)? {
+        get { removed }
+        set {
+            guard let newValue else {
+                removed = {}
+                return
+            }
+            removed = newValue
+        }
+    }
+
+    public var removeFailure: String? {
+        marks.removeFailures.latest(listed: state.value)
+    }
+
+    public var state: Load<FavoritesView> {
+        marks.favorites(asked)
     }
 
     public func load() async {
-        state = .loading
-        await fetch()
+        let before = asked
+        asked = .loading
+        let ended = await fetch()
+        asked = ended.shown(asked, before: before)
     }
 
     public func refresh() async {
-        guard state.value != nil else { return await load() }
-        await fetch()
-    }
-
-    public func isRemoving(_ entry: FavoriteEntry) -> Bool {
-        removing.contains(entry.key)
+        guard asked.refreshable != nil else { return await load() }
+        let failure = await pull()
+        refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
     }
 
     public func remove(_ entry: FavoriteEntry) async {
-        guard !removing.contains(entry.key) else { return }
-        removing.insert(entry.key)
-        removeFailure = nil
-        defer { removing.remove(entry.key) }
-        do throws(RequestFailure) {
-            try await favorites.remove(FavoriteRef(entry))
-        } catch {
-            if error != .cancelled {
-                removeFailure = Strings.Favorites.Remove.failed(reason: error.reason)
-            }
-            return
-        }
-        await fetch()
-        await onRemoved?()
+        guard marks.begin(entry.key) else { return }
+        marks.setRemoveFailure(entry.key, nil)
+        defer { marks.end(entry.key) }
+        let failure = await marks.remove(entry.ref, key: entry.key, .removeFromList)
+        marks.setRemoveFailure(entry.key, FailureMessage.favoriteRemove(failure))
+        guard failure == nil else { return }
+        let unread = await pull()
+        refreshFailure = FailureMessage.refresh(after: unread, shown: refreshFailure)
+        await removed()
     }
 
-    private func fetch() async {
+    private func pull() async -> RequestFailure? {
+        await marks.read(at: pulls) { answer in
+            show(answer)
+            return answer.failure
+        }
+    }
+
+    @discardableResult
+    private func fetch() async -> ReadEnded {
+        await marks.read(at: fetches) { answer in
+            show(answer)
+            return ReadEnded.read
+        }
+    }
+
+    private func show(_ answer: Result<FavoriteList, RequestFailure>) {
         do throws(RequestFailure) {
-            state = .loaded(FavoritesView(list: try await favorites.list()))
-        } catch .cancelled {
-            if state.value == nil { state = .loading }
+            asked = .loaded(try answer.get())
+            refreshFailure = nil
         } catch {
-            if state.value == nil { state = .failed(error) }
+            if asked.reports(error) { signals.report(.readFavorites, error) }
+            asked = asked.after(error)
         }
     }
 }

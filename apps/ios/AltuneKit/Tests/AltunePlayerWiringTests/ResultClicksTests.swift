@@ -1,15 +1,20 @@
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneSearchTesting
 import AltuneTelemetry
 import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct ResultClicksTests {
-    private func hit(_ id: String, signature: String? = nil, confidence: Confidence? = nil) -> Hit {
-        Hit(
-            kind: .track, title: "Title \(id)", subtitle: "Sub \(id)",
-            sources: [HitSource(provider: "spotify", externalID: id)],
-            resultSignature: signature, confidence: confidence)
+    private func hit(
+        _ id: String, signature: ResultSignature? = nil, confidence: Confidence? = nil
+    ) -> Hit {
+        Hit(kind: .track, title: "Title \(id)") {
+            $0.subtitle = "Sub \(id)"
+            $0.sources = [HitSource(provider: "spotify", externalID: ExternalID(id))]
+            $0.resultSignature = signature
+            $0.confidence = confidence
+        }
     }
 
     @Test("the click says where the tapped result stood in the whole list, and which search")
@@ -30,8 +35,11 @@ struct ResultClicksTests {
 
     @Test("a result found only by its signature is still placed in the list")
     func rankBySignature() {
-        let tapped = Hit(kind: .album, title: "T", resultSignature: "sig")
-        let list = [hit("a"), Hit(kind: .album, title: "T2", resultSignature: "sig")]
+        let tapped = Hit(kind: .album, title: "T") { $0.resultSignature = "sig" }
+        let list = [
+            hit("a"),
+            Hit(kind: .album, title: "T2") { $0.resultSignature = "sig" },
+        ]
         let event = ResultClicks.event(tapped: tapped, among: list, searchID: nil)
 
         #expect(event.payload?["position"] == .int(1))

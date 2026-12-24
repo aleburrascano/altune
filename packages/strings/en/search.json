@@ -387,6 +387,11 @@
   "search.artist.compilations.title": "Compilations",
   "search.library.title": "In your library",
   "search.library.empty": "Nothing from here is in your library yet.",
+  "search.library.failed.status": {
+    "text": "Download failed. Retry it in your library.",
+    "platforms": ["ios"],
+    "why": "The web's album and artist pages still show the library's shared download status here"
+  },
   "search.library.count": {
     "one": "{count} song in your library",
     "other": "{count} songs in your library",
@@ -448,8 +453,12 @@
       "reason": "string"
     }
   },
-  "search.results.announcement.failed": "Search failed",
-  "search.results.partial.failed": "Some results may be missing. A music source did not answer in time.",
+  "search.results.announcement.failed": {
+    "text": "Search failed",
+    "platforms": ["web"],
+    "why": "On iOS the error notice announces its own words, so a failed search adds no results announcement"
+  },
+  "search.results.partial.failed": "Some results may be missing. A music source did not answer in time. Search again in a moment.",
   "search.unreleased.list.failed": {
     "text": "Couldn't load unreleased songs. {reason} Try again.",
     "args": {
@@ -457,7 +466,7 @@
     }
   },
   "search.unreleased.unavailable.failed": {
-    "text": "Unreleased songs aren't available right now.",
+    "text": "Unreleased songs aren't available right now. Try again in a moment.",
     "platforms": ["ios"],
     "why": "The web rail and results word the failure with a reason and a retry, search.unreleased.load.failed"
   },
@@ -480,14 +489,6 @@
     "platforms": ["ios"],
     "why": "The web list shows one fixed sentence with no reason, search.recent.failed"
   },
-  "search.favorite.failed": {
-    "text": "Couldn't favourite. {reason} Try again.",
-    "args": {
-      "reason": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web page names the item in each failed favourite, search.favorite.item.failed and search.favorite.remove.failed"
-  },
   "search.save.failed": {
     "text": "Couldn't save. {reason} Try again.",
     "args": {
@@ -495,6 +496,22 @@
     },
     "platforms": ["ios"],
     "why": "The web page names the song in each failed save, search.save.item.failed"
+  },
+  "search.refresh.failed": {
+    "text": "Couldn't refresh. {reason} Pull down to try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web search pages have no pull to refresh, so they never fail one"
+  },
+  "search.save.refresh.failed": {
+    "text": "Saved. Couldn't show it yet. {reason} Pull down to refresh.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web page reloads its results after a save, so a row never waits on that read"
   },
   "search.save.retry.failed": {
     "text": "Couldn't retry. {reason} Try again.",
@@ -863,18 +880,14 @@
     "args": {
       "title": "string",
       "reason": "string"
-    },
-    "platforms": ["web"],
-    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+    }
   },
   "search.favorite.remove.failed": {
     "text": "Couldn't remove {title} from favourites. {reason} Try again.",
     "args": {
       "title": "string",
       "reason": "string"
-    },
-    "platforms": ["web"],
-    "why": "A web page can show several failed favourites at once, so each names its item; iOS words it with search.favorite.failed"
+    }
   },
   "search.unreleased.list.searching.status": {
     "text": "Searching these songs…",
@@ -957,5 +970,28 @@
     },
     "platforms": ["web"],
     "why": "Only the web hit line joins several artist names into one text"
+  },
+  "search.favorite.full.failed": {
+    "text": "Your favourites are full. Remove one to add another.",
+    "platforms": ["ios"],
+    "why": "The web favourite button does not read the full answer yet"
+  },
+  "search.line.featuring.title": {
+    "text": "{artist} feat. {guests}",
+    "args": { "artist": "string", "guests": "string" },
+    "platforms": ["ios"],
+    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
+  },
+  "search.line.next.title": {
+    "text": "{line} · {next}",
+    "args": { "line": "string", "next": "string" },
+    "platforms": ["ios"],
+    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
+  },
+  "search.names.next.title": {
+    "text": "{names}, {next}",
+    "args": { "names": "string", "next": "string" },
+    "platforms": ["ios"],
+    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
   }
 }

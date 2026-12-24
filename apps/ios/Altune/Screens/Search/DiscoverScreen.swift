@@ -2,6 +2,7 @@ import AltuneLibrary
 import AltunePlayerWiring
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct DiscoverTab: View {
@@ -40,9 +41,6 @@ struct DiscoverTab: View {
 struct DiscoverScreen: View {
     let model: SearchModel
 
-    @Environment(\.telemetry) private var telemetry
-    @Environment(\.searchEvents) private var searchEvents
-
     var body: some View {
         ScreenScaffold(title: Strings.Search.Discover.title) {
             ScrollView {
@@ -51,7 +49,8 @@ struct DiscoverScreen: View {
                         prompt: Strings.Search.Query.placeholder,
                         text: Binding(get: { model.text }, set: { model.edit($0) }),
                         onSubmit: { submit(model.text) },
-                        onClear: { model.clear() }
+                        onClear: { model.clear() },
+                        clearAction: .discoverQueryClear
                     )
                     if let hint = model.hint {
                         MutedText(hint)
@@ -61,6 +60,7 @@ struct DiscoverScreen: View {
                 .padding(.top, Tokens.Spacing.sm)
                 .padding(.bottom, Tokens.Spacing._3xl)
             }
+            .refreshable { await model.refresh() }
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -70,28 +70,27 @@ struct DiscoverScreen: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !model.suggestions.isEmpty {
+        switch model.pane {
+        case .suggestions:
             SuggestionsList(suggestions: model.suggestions) { index, text in
-                model.suggestionPicked(at: index)
-                submit(text)
+                Task { await model.pick(suggestion: text, at: index) }
             }
-        } else if let results = model.results {
-            ResultsView(
-                model: results,
-                actions: model.rows,
-                onSearchInstead: { query in Task { await model.searchInstead(for: query) } }
-            )
-        } else {
-            RecentSearchesView(model: model.recent) { query in
-                submit(query)
+        case .results:
+            if let results = model.results {
+                ResultsView(
+                    model: results,
+                    actions: model.rows,
+                    onSearchInstead: { query in Task { await model.searchInstead(for: query) } }
+                )
+            }
+        case .recent:
+            RecentSearchesView(model: model.recent) { entry in
+                Task { await model.pick(recent: entry) }
             }
         }
     }
 
     private func submit(_ text: String) {
-        if SearchQuery.isSearchable(SearchQuery.committable(text)) {
-            SearchTaps.submitted(telemetry, searchEvents)
-        }
         Task { await model.submit(text) }
     }
 }

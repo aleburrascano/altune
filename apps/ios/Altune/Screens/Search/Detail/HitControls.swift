@@ -13,6 +13,9 @@ struct HitControls: View {
             HStack(spacing: Tokens.Spacing.sm) { buttons }
             VStack(spacing: Tokens.Spacing.sm) { buttons }
         }
+        if let error = row.error {
+            ErrorNotice(message: error)
+        }
     }
 
     @ViewBuilder private var buttons: some View {
@@ -47,10 +50,15 @@ struct FavoriteButton: View {
         ActionButton(.discoverFavoriteToggle) {
             Task { await actions.toggleFavorite(row.hit) }
         } label: {
-            Label(
-                row.favorite.text,
-                systemImage: (row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite).systemName
-            )
+            if row.favorite.isWorking {
+                ProgressView()
+            } else {
+                Label(
+                    row.favorite.text,
+                    systemImage: (row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite)
+                        .systemName
+                )
+            }
         }
         .buttonStyle(PillButtonStyle(kind: .secondary))
         .disabled(!row.favorite.isEnabled)

@@ -6,31 +6,29 @@ import SwiftUI
 
 struct RecentSearchesView: View {
     let model: RecentSearchesModel
-    let onPick: (String) -> Void
+    let onPick: (HistoryEntry) -> Void
 
     @Environment(\.palette) private var palette
     @State private var confirmingClear = false
 
     var body: some View {
-        switch model.entries {
-        case .loading:
-            LoadingRow(label: Strings.Search.Recent.Loading.status)
-        case .failed(let failure):
+        switch model.list {
+        case .loading(let label):
+            LoadingRow(label: label)
+        case .failed(let message):
             ErrorNotice(
-                message: Strings.Search.Recent.Load.failed(reason: failure.reason),
+                message: message,
                 onRetry: { Task { await model.reload() } },
                 retryAction: .discoverRecentRetry
             )
-        case .loaded(let entries):
-            if entries.isEmpty {
-                EmptyStateView(
-                    icon: Icon.search,
-                    title: Strings.Search.Recent.Start.title,
-                    message: Strings.Search.Recent.Start.body
-                )
-            } else {
-                list(entries)
-            }
+        case .start:
+            EmptyStateView(
+                icon: Icon.search,
+                title: Strings.Search.Recent.Start.title,
+                message: Strings.Search.Recent.Start.body
+            )
+        case .entries(let entries):
+            list(entries)
         }
     }
 
@@ -50,6 +48,9 @@ struct RecentSearchesView: View {
             if let failure = model.clearFailure {
                 ActionMessages(failure: failure, notice: nil)
             }
+            if let failure = model.refreshFailure {
+                ErrorNotice(message: failure)
+            }
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 row(entry)
             }
@@ -63,12 +64,13 @@ struct RecentSearchesView: View {
             ) {
                 Task { await model.clear() }
             }
+            .disabled(model.isClearing)
         }
     }
 
     private func row(_ entry: HistoryEntry) -> some View {
         ActionButton(.discoverRecentPick) {
-            onPick(entry.query)
+            onPick(entry)
         } label: {
             HStack(spacing: Tokens.Spacing.md) {
                 Image(systemName: Icon.recent.systemName)
@@ -77,7 +79,7 @@ struct RecentSearchesView: View {
                 Text(entry.query)
                     .textStyle(.body)
                     .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: Tokens.Size.minInteractiveHeight)

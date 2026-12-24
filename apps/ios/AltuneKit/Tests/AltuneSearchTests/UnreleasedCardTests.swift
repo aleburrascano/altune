@@ -47,7 +47,7 @@ private struct ResultRow: Decodable {
     let expect: ResultExpect
 }
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite("An unreleased song's card follows the cases shared with the web", .timeLimit(.minutes(1)))
 struct UnreleasedCardTests {
     private static func status(_ text: String?) throws -> OwnedStatus? {
         switch text {
@@ -57,6 +57,15 @@ struct UnreleasedCardTests {
         case "failed": return .failed
         case "unknown": return .unknown
         default: throw TestCases.Failure.invalidPath("status \(text ?? "")")
+        }
+    }
+
+    private static func confidence(_ text: String) throws -> Confidence {
+        switch text {
+        case "low": return .low
+        case "medium": return .medium
+        case "high": return .high
+        default: throw TestCases.Failure.invalidPath("confidence \(text)")
         }
     }
 
@@ -76,24 +85,20 @@ struct UnreleasedCardTests {
         for row in file.state {
             let spec = row.track
             let ownership = try Self.status(spec.ownedStatus).flatMap { status in
-                spec.ownedTrackId.map { Ownership(trackID: $0, status: status) }
+                spec.ownedTrackId.map { Ownership(trackID: TrackID($0), status: status) }
             }
-            let track = UnreleasedHit(
-                identityKey: "u", title: "t",
-                openURL: spec.openUrl.flatMap(URL.init(string:)),
-                geniusURL: spec.geniusUrl.flatMap(URL.init(string:)),
-                audioLinks: (0..<spec.audioLinks).map {
+            let track = UnreleasedHit(identityKey: "u", title: "t") {
+                $0.openURL = spec.openUrl.flatMap(URL.init(string:))
+                $0.geniusURL = spec.geniusUrl.flatMap(URL.init(string:))
+                $0.audioLinks = (0..<spec.audioLinks).map {
                     HitSource(provider: "youtube", externalID: "v\($0)")
-                },
-                ownership: ownership)
+                }
+                $0.ownership = ownership
+            }
 
             let state = UnreleasedCard.state(for: track, artistName: row.artistName)
 
             #expect(state == (try Self.state(row.expect)), "\(row.name)")
-            if state == .play {
-                let hit = UnreleasedCard.asHit(track, artistName: row.artistName)
-                #expect(hit.playableTrack != nil, "a Play button with nothing to play: \(row.name)")
-            }
         }
     }
 
@@ -103,12 +108,12 @@ struct UnreleasedCardTests {
         for status in states {
             for links in [0, 1] {
                 for artist in [nil, "", "Ann"] {
-                    let track = UnreleasedHit(
-                        identityKey: "u", title: "t",
-                        audioLinks: (0..<links).map {
+                    let track = UnreleasedHit(identityKey: "u", title: "t") {
+                        $0.audioLinks = (0..<links).map {
                             HitSource(provider: "youtube", externalID: "v\($0)")
-                        },
-                        ownership: status.map { Ownership(trackID: "t1", status: $0) })
+                        }
+                        $0.ownership = status.map { Ownership(trackID: "t1", status: $0) }
+                    }
 
                     guard UnreleasedCard.state(for: track, artistName: artist) == .play else {
                         continue
@@ -121,26 +126,30 @@ struct UnreleasedCardTests {
         }
     }
 
-    @Test("every shared saved result reads the same")
+    @Test("a saved unreleased song becomes the track the shared cases give")
     func results() throws {
         let file = try TestCases.decode(CaseFile.self, at: "search/unreleased-card.json")
         #expect(!file.asResult.isEmpty)
         for row in file.asResult {
             let track = UnreleasedHit(
-                identityKey: row.track.identityKey, title: row.track.title,
-                coverURL: row.track.coverUrl.flatMap(URL.init(string:)),
-                bestVersionTitle: row.track.bestVersionTitle)
+                identityKey: IdentityKey(row.track.identityKey), title: row.track.title
+            ) {
+                $0.coverURL = row.track.coverUrl.flatMap(URL.init(string:))
+                $0.bestVersionTitle = row.track.bestVersionTitle
+            }
 
             let hit = UnreleasedCard.asHit(track, artistName: row.artistName)
 
-            #expect(hit.kind == .track, "\(row.name)")
             #expect(row.expect.kind == "track", "\(row.name)")
-            #expect(hit.title == row.expect.title, "\(row.name)")
-            #expect(hit.subtitle == row.expect.subtitle, "\(row.name)")
-            #expect(hit.album == row.expect.album, "\(row.name)")
-            #expect(hit.identityKey == row.expect.identityKey, "\(row.name)")
-            #expect(hit.imageURL?.absoluteString == row.expect.imageUrl, "\(row.name)")
-            #expect(hit.confidence?.rawValue == row.expect.confidence, "\(row.name)")
+            let confidence = try Self.confidence(row.expect.confidence)
+            let expected = Hit(kind: .track, title: row.expect.title) {
+                $0.subtitle = row.expect.subtitle
+                $0.imageURL = row.expect.imageUrl.flatMap(URL.init(string:))
+                $0.identityKey = IdentityKey(row.expect.identityKey)
+                $0.album = row.expect.album
+                $0.confidence = confidence
+            }
+            #expect(hit == expected, "\(row.name)")
         }
     }
 }

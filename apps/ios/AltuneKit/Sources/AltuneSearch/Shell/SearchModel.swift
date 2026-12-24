@@ -5,61 +5,79 @@ import Observation
 @MainActor
 @Observable
 public final class SearchModel {
-    public static let searchDebounceSeconds: TimeInterval = 0.3
-    public static let suggestionDebounceSeconds: TimeInterval = 0.12
-
     public private(set) var text = ""
-    public private(set) var committed = ""
+    private var committed = ""
     public private(set) var results: ResultsModel?
     public let recent: RecentSearchesModel
-    public let rows: RowActions
+    @ObservationIgnored public private(set) lazy var rows: RowActions = RowActions(
+        parts: rowParts, setup: access.setup,
+        list: RowList(
+            originID: { [weak self] in self?.results?.firstPage?.searchID },
+            isShown: { [weak self] in self?.results != nil },
+            readAfterChange: { [weak self] hit in await self?.results?.refresh(after: hit) }))
 
+    @ObservationIgnored private let access: SearchAccess
+    @ObservationIgnored private let rowParts: RowParts
     @ObservationIgnored private let search: any SearchServer
-    @ObservationIgnored private let clock: any WallClock
-    @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private let poll: Poll
     @ObservationIgnored private let signals: SearchSignals
-    @ObservationIgnored private var commitTask: Task<Void, Never>?
-    @ObservationIgnored private var suggestionTask: Task<Void, Never>?
+    @ObservationIgnored private let commits: Debounce
+    @ObservationIgnored private let suggestionWait: Debounce
+    @ObservationIgnored private var suggestionTickets = NewestReadTickets()
     @ObservationIgnored private var resultsTask: Task<Void, Never>?
     private var fetchedSuggestions: [Suggestion] = []
 
-    init(feature: SearchFeature) {
-        search = feature.servers.search
-        clock = feature.clock
-        poll = AcquisitionPoll(clock: feature.clock)
-        signals = feature.signals
-        recent = RecentSearchesModel(search: feature.servers.search, signals: feature.signals)
-        rows = feature.makeRowActions()
-        rows.onLibraryChange = { [weak self] in await self?.results?.refresh() }
-        rows.originID = { [weak self] in self?.results?.firstPage?.searchID }
+    init(search access: SearchAccess, clock: any WallClock, rows: RowParts) {
+        self.access = access
+        rowParts = rows
+        search = access.search
+        poll = Poll(clock: clock, budget: .acquisition)
+        commits = Debounce(clock: clock, seconds: SearchQuery.searchDebounceSeconds)
+        suggestionWait = Debounce(clock: clock, seconds: SearchQuery.suggestionDebounceSeconds)
+        signals = access.setup.signals
+        recent = RecentSearchesModel(search: access)
     }
 
-    public var typed: String {
+    var typed: String {
         SearchQuery.committable(text)
     }
 
     public var hint: String? {
-        typed.isEmpty || SearchQuery.isSearchable(typed) ? nil : SearchQuery.tooShortHint
+        SearchQuery.hint(for: typed)
     }
 
     public var suggestions: [Suggestion] {
-        SearchQuery.isSearchable(typed) && typed != committed ? fetchedSuggestions : []
+        SearchQuery.suggestions(fetchedSuggestions, typed: typed, committed: committed)
+    }
+
+    public var pane: DiscoverPane {
+        DiscoverPane(suggestions: suggestions, hasResults: results != nil)
+    }
+
+    public func refresh() async {
+        guard let results else { return await recent.load() }
+        await results.refresh()
     }
 
     public func appear() async {
-        results?.resumePolling()
+        results?.followAcquisitions()
         async let history: Void = recent.load()
         async let favorites: Void = rows.loadFavorites()
         _ = await (history, favorites)
     }
 
     public func disappear() {
-        results?.stopPolling()
+        poll.stop()
         leaveResults()
     }
 
-    public func suggestionPicked(at position: Int) {
+    public func pick(suggestion text: String, at position: Int) async {
         signals.suggestionPicked(position)
+        await submit(text)
+    }
+
+    public func pick(recent entry: HistoryEntry) async {
+        await submit(entry.query)
     }
 
     private func leaveResults() {
@@ -74,91 +92,87 @@ public final class SearchModel {
     }
 
     public func submit(_ raw: String) async {
-        let query = SearchQuery.committable(raw)
-        guard SearchQuery.isSearchable(query) else { return }
+        guard let query = SearchQuery.query(raw) else { return }
+        signals.typedSearch()
         commit(query)
         await recent.record(query)
         await resultsTask?.value
     }
 
     public func searchInstead(for query: String) async {
-        commit(SearchQuery.committable(query))
+        let shown = SearchQuery.committable(query)
+        commit(SearchQuery.query(shown))
+        text = shown
+        committed = shown
         await resultsTask?.value
     }
 
     public func clear() {
-        commit("")
+        commit(nil)
     }
 
-    public func suggestionsSettled() async {
-        await suggestionTask?.value
+    package func suggestionsSettled() async {
+        await suggestionWait.settled()
     }
 
-    public func settled() async {
-        await commitTask?.value
-        await suggestionTask?.value
-        await resultsTask?.value
+    package func settled() async {
+        await commits.settled()
+        await suggestionWait.settled()
+        await resultsTask?.finished()
     }
 
-    private func commit(_ query: String) {
+    private func commit(_ query: Query?) {
         leaveResults()
-        commitTask?.cancel()
-        suggestionTask?.cancel()
+        commits.cancel()
+        suggestionWait.cancel()
         resultsTask?.cancel()
-        results?.stopPolling()
-        text = query
-        committed = query
+        poll.stop()
+        text = SearchQuery.text(of: query)
+        committed = text
         fetchedSuggestions = []
-        guard SearchQuery.isSearchable(query) else {
+        guard let query else {
             results = nil
             resultsTask = nil
             return
         }
-        let model = ResultsModel(query: query, search: search, poll: poll, signals: signals)
+        let model = ResultsModel(
+            query: query, parts: ResultsModel.Parts(search: access, poll: poll), rows: rows)
         results = model
         resultsTask = Task { await model.start() }
     }
 
     private func scheduleCommit() {
-        commitTask?.cancel()
-        commitTask = Task { [weak self, clock] in
-            guard await Self.pause(clock, Self.searchDebounceSeconds) else { return }
-            self?.commitTypedText()
-        }
+        commits.run { [weak self] in self?.commitTypedText() }
     }
 
     private func commitTypedText() {
         let wanted = typed
-        guard wanted != committed, wanted.isEmpty || SearchQuery.isSearchable(wanted) else {
-            return
-        }
+        guard SearchQuery.commits(typed: wanted, after: committed) else { return }
         let keepText = text
-        if !wanted.isEmpty { signals.typedSearch() }
-        commit(wanted)
+        if SearchQuery.countsAsTyped(wanted) { signals.typedSearch() }
+        commit(SearchQuery.query(wanted))
         text = keepText
     }
 
     private func scheduleSuggestions() {
-        suggestionTask?.cancel()
-        suggestionTask = nil
-        let query = typed
-        guard SearchQuery.isSearchable(query) else {
-            fetchedSuggestions = []
-            return
-        }
-        suggestionTask = Task { [weak self, search, clock, signals] in
-            guard await Self.pause(clock, Self.suggestionDebounceSeconds) else { return }
-            signals.suggestRequested()
-            let found = (try? await search.suggest(query)) ?? []
-            guard !Task.isCancelled else { return }
-            self?.fetchedSuggestions = found
-            if !found.isEmpty { signals.suggestionsShown() }
-        }
+        suggestionWait.cancel()
+        guard let query = SearchQuery.query(typed) else { return clearSuggestions() }
+        suggestionWait.run { [weak self] in await self?.suggest(query) }
     }
 
-    private static func pause(_ clock: any WallClock, _ seconds: TimeInterval) async -> Bool {
-        let deadline = clock.now().addingTimeInterval(seconds)
-        guard (try? await clock.sleep(until: deadline)) != nil else { return false }
-        return !Task.isCancelled
+    private func clearSuggestions() {
+        fetchedSuggestions = []
+    }
+
+    private func suggest(_ query: Query) async {
+        signals.suggestRequested()
+        let ticket = suggestionTickets.issue(for: query.text)
+        let found = (try? await search.suggest(query)) ?? []
+        suggestionTickets.end()
+        guard suggestionTickets.shows(ticket, query: typed, isCancelled: Task.isCancelled) else {
+            return
+        }
+        fetchedSuggestions = found
+        if SearchQuery.announces(found) { signals.suggestionsShown() }
     }
 }

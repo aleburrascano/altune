@@ -7,51 +7,72 @@ public final class AlbumSaver {
     public private(set) var isSaving = false
     public private(set) var message: String?
 
-    @ObservationIgnored public var onFinished: (@MainActor @Sendable () async -> Void)?
-    @ObservationIgnored private let library: any LibraryServer
+    @ObservationIgnored private let send: AlbumSend
+    @ObservationIgnored private let rows: RowActions
 
-    init(library: any LibraryServer) {
-        self.library = library
+    init(send: AlbumSend, rows: RowActions) {
+        self.send = send
+        self.rows = rows
     }
 
-    public func saveAll(_ tracks: [Hit], from album: Hit) async {
-        let batch = SaveAll.unsaved(tracks).map { SaveAll.newTrack($0, from: album) }
-        guard !isSaving, !batch.isEmpty else { return }
+    func saveAll(
+        _ tracks: [Hit], from album: Hit, then finish: @MainActor () async -> Void
+    ) async {
+        let unsaved = SaveAll.unsaved(tracks)
+        let batch = SaveAll.batch(unsaved, from: album)
+        guard SaveAll.starts(isSaving: isSaving, batch: batch) else { return }
         isSaving = true
         message = nil
-        let outcome = await Self.save(batch, to: library)
-        message = outcome.text
+        let added = await rows.saveAll(unsaved) { [send] writing in
+            SaveAll.added(await send.save(batch, writing), of: unsaved)
+        }
+        message = SaveAllOutcome(asked: batch.count, added: added.count).text
+        await finish()
         isSaving = false
-        await onFinished?()
     }
+}
 
-    private static func save(
-        _ tracks: [NewTrack],
-        to library: any LibraryServer
-    ) async -> SaveAllOutcome {
-        let saved = await withTaskGroup(of: Bool.self) { group in
-            for track in tracks.prefix(SaveAll.maximumInFlight) {
-                group.addTask { await Self.saveOne(track, to: library) }
+struct AlbumSend: Sendable {
+    let library: any LibraryServer
+    let signals: SearchSignals
+
+    @MainActor
+    func save(_ tracks: [NewTrack], _ writing: Writing) async -> [Int] {
+        let numbered = Array(tracks.enumerated())
+        return await withTaskGroup(of: TrackSaved.self) { group in
+            for (index, track) in numbered.prefix(SaveAll.maximumInFlight) {
+                group.addTask { await saveOne(track, at: index, writing) }
             }
-            var waiting = tracks.dropFirst(SaveAll.maximumInFlight)
-            var count = 0
-            for await done in group {
-                if done { count += 1 }
-                if let track = waiting.popFirst() {
-                    group.addTask { await Self.saveOne(track, to: library) }
+            var waiting = numbered.dropFirst(SaveAll.maximumInFlight)
+            var added: [Int] = []
+            for await saved in group {
+                if let failure = saved.failure {
+                    signals.report(.saveAllTrack, about: saved.about, failure)
+                } else {
+                    added.append(saved.index)
+                }
+                if let next = waiting.popFirst() {
+                    group.addTask { await saveOne(next.element, at: next.offset, writing) }
                 }
             }
-            return count
+            return added
         }
-        return SaveAllOutcome(saved: saved, failed: tracks.count - saved)
     }
 
-    private static func saveOne(_ track: NewTrack, to library: any LibraryServer) async -> Bool {
+    @MainActor
+    private func saveOne(_ track: NewTrack, at index: Int, _ writing: Writing) async -> TrackSaved {
+        let about = track.about
         do throws(RequestFailure) {
-            _ = try await library.addTrack(track)
-            return true
+            _ = try await library.addTrack(track, writing)
+            return TrackSaved(index: index, about: about, failure: nil)
         } catch {
-            return false
+            return TrackSaved(index: index, about: about, failure: error)
         }
     }
+}
+
+private struct TrackSaved: Sendable {
+    let index: Int
+    let about: FailureSubject?
+    let failure: RequestFailure?
 }

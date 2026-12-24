@@ -5,140 +5,45 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
-struct SearchModelTests {
+@Suite("A person submits and clears a search, and the newest search wins", .timeLimit(.minutes(1)))
+struct SearchModelTests: SearchModelSuite {
     let rig = Rig()
-
-    private func answer(with hits: [Hit]) async {
-        await rig.search.onSearch { request in Fixture.page(hits, query: request.query) }
-    }
-
-    @Test("typing commits once, after the pause, and does not put the search in the history")
-    func typingCommitsAfterThePause() async throws {
-        let model = rig.searchModel()
-        await answer(with: [Fixture.track("t1")])
-
-        model.edit("da")
-        model.edit("daf")
-        model.edit("daft")
-        try await rig.clock.waitForSleepers(2)
-        #expect(model.committed == "")
-        rig.clock.advance(by: SearchModel.searchDebounceSeconds)
-        await model.settled()
-
-        #expect(model.committed == "daft")
-        #expect(model.results?.hits == [Fixture.track("t1")])
-        let calls = await rig.search.log.calls
-        #expect(calls.filter(\.isSearch).count == 1)
-        #expect(!calls.contains(.record("daft")))
-    }
-
-    @Test("typed text is not rewritten while the person types")
-    func typedTextIsKept() async throws {
-        let model = rig.searchModel()
-        await answer(with: [])
-
-        model.edit("daft   punk ")
-        try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.searchDebounceSeconds)
-        await model.settled()
-
-        #expect(model.text == "daft   punk ")
-        #expect(model.committed == "daft punk")
-    }
-
-    @Test("one character is too short: the person is told and nothing is sent")
-    func tooShort() async throws {
-        let model = rig.searchModel()
-
-        model.edit("d")
-        try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: SearchModel.searchDebounceSeconds)
-        await model.settled()
-
-        #expect(model.hint == "Type at least 2 characters to search.")
-        #expect(model.committed == "")
-        #expect(model.results == nil)
-        #expect(await rig.search.log.calls.isEmpty)
-    }
-
-    @Test("emptying the box clears the results")
-    func emptyingClears() async throws {
-        let model = rig.searchModel()
-        await answer(with: [Fixture.track("t1")])
-        await model.submit("daft")
-
-        model.edit("")
-        try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: SearchModel.searchDebounceSeconds)
-        await model.settled()
-
-        #expect(model.committed == "")
-        #expect(model.results == nil)
-        #expect(model.hint == nil)
-    }
-
-    @Test("suggestions arrive after a short pause and hide once the search is committed")
-    func suggestions() async throws {
-        let model = rig.searchModel()
-        let found = [Suggestion(text: "daft punk", kind: .artist)]
-        await rig.search.onSuggest { _ in found }
-        await answer(with: [])
-
-        model.edit("daf")
-        try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
-        await model.suggestionsSettled()
-        #expect(model.suggestions == found)
-        #expect(await rig.search.log.calls.contains(.suggest("daf")))
-
-        rig.clock.advance(by: SearchModel.searchDebounceSeconds)
-        await model.settled()
-        #expect(model.suggestions.isEmpty)
-    }
-
-    @Test("a suggestion request is sent for the committable text, not for every key")
-    func suggestionsAreDebounced() async throws {
-        let model = rig.searchModel()
-
-        model.edit("da")
-        model.edit("daf")
-        model.edit("daft")
-        try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
-        await model.suggestionsSettled()
-
-        let suggested = await rig.search.log.calls.filter(\.isSuggest)
-        #expect(suggested == [.suggest("daft")])
-    }
-
-    @Test("suggestions that cannot be fetched leave the box without any, and nothing breaks")
-    func suggestionsFail() async throws {
-        let model = rig.searchModel()
-        await rig.search.onSuggest { _ in .failure(.timedOut) }
-
-        model.edit("daf")
-        try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: SearchModel.suggestionDebounceSeconds)
-        await model.suggestionsSettled()
-
-        #expect(model.suggestions.isEmpty)
-    }
 
     @Test("submitting searches, records the search and shows it in the recent searches")
     func submitRecords() async {
         let model = rig.searchModel()
         await answer(with: [Fixture.track("t1")])
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "2026-12-01")] }
+        await rig.search.onHistory { [HistoryEntry(query: "daft punk")] }
 
         await model.submit("  daft   punk ")
 
         #expect(model.text == "daft punk")
-        #expect(model.committed == "daft punk")
+        #expect(await searches() == [firstPage("daft punk")])
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(
-            model.recent.entries
-                == .loaded([HistoryEntry(query: "daft punk", executedAt: "2026-12-01")]))
+            model.recent.list
+                == .entries([HistoryEntry(query: "daft punk")]))
+        #expect(model.results?.view == .results)
+    }
+
+    @Test("picking a recent search searches it at once and records it again")
+    func pickRecentSearch() async throws {
+        let model = rig.searchModel()
+        await answer(with: [Fixture.track("t1")])
+        await rig.search.onHistory {
+            [HistoryEntry(query: "get lucky"), HistoryEntry(query: "daft punk")]
+        }
+        await model.appear()
+        guard case .entries(let entries) = model.recent.list else {
+            Issue.record("the recent searches are not listed")
+            return
+        }
+
+        await model.pick(recent: entries[1])
+
+        #expect(model.text == "daft punk")
+        #expect(await searches() == [firstPage("daft punk")])
+        #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(model.results?.view == .results)
     }
 
@@ -148,19 +53,7 @@ struct SearchModelTests {
 
         await model.submit(" a ")
 
-        #expect(model.committed == "")
         #expect(await rig.search.log.calls.isEmpty)
-    }
-
-    @Test("a search that cannot be recorded still shows its results")
-    func recordFails() async {
-        let model = rig.searchModel()
-        await answer(with: [Fixture.track("t1")])
-        await rig.search.onRecord { _ in .failure(.refused(.server)) }
-
-        await model.submit("daft")
-
-        #expect(model.results?.view == .results)
     }
 
     @Test("searching instead for the original query does not record it")
@@ -170,7 +63,7 @@ struct SearchModelTests {
 
         await model.searchInstead(for: "dafft")
 
-        #expect(model.committed == "dafft")
+        #expect(await searches() == [firstPage("dafft")])
         #expect(await !rig.search.log.calls.contains(.record("dafft")))
     }
 
@@ -183,7 +76,6 @@ struct SearchModelTests {
         model.clear()
 
         #expect(model.text == "")
-        #expect(model.committed == "")
         #expect(model.results == nil)
     }
 
@@ -192,116 +84,67 @@ struct SearchModelTests {
         let model = rig.searchModel()
         let gate = Gate()
         await rig.search.onSearch { request in
-            if request.query == "first" { await gate.pass() }
-            return Fixture.page([Fixture.track(request.query)], query: request.query)
+            if request.query.text == "first" { await gate.pass() }
+            return Fixture.page([Fixture.track(request.query.text)], query: request.query.text)
         }
 
         let first = Task { await model.submit("first") }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
-        await model.submit("second")
+        await ended { await model.submit("second") }
         await gate.open()
-        await first.value
+        await first.finished()
 
-        #expect(model.committed == "second")
-        #expect(model.results?.hits == [Fixture.track("second")])
+        #expect(model.results?.query == "second")
+        #expect(model.results?.plainResults == [Fixture.track("second")])
     }
 
-    @Test("the recent searches load when the screen appears")
-    func recentSearchesLoad() async {
-        let model = rig.searchModel()
-        let entries = [
-            HistoryEntry(query: "daft punk", executedAt: "2026-12-01"),
-            HistoryEntry(query: "justice", executedAt: "2026-11-30"),
-        ]
-        await rig.search.onHistory { entries }
-
-        await model.appear()
-
-        #expect(model.recent.entries == .loaded(entries))
-    }
-
-    @Test("no recent searches yet is an empty list, not an error")
-    func recentSearchesEmpty() async {
-        let model = rig.searchModel()
-
-        await model.appear()
-
-        #expect(model.recent.entries == .loaded([]))
-    }
-
-    @Test("recent searches that cannot be loaded say so and load again on request")
-    func recentSearchesFail() async {
-        let model = rig.searchModel()
-        await rig.search.onHistory { .failure(.refused(.server)) }
-        await model.appear()
-        #expect(model.recent.entries == .failed(.refused(.server)))
-
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
-        await model.recent.reload()
-
-        #expect(
-            model.recent.entries == .loaded([HistoryEntry(query: "daft punk", executedAt: "now")]))
-    }
-
-    @Test("clearing the history empties the list at once and asks the server")
-    func clearHistory() async {
-        let model = rig.searchModel()
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
-        await model.appear()
-        await rig.search.onHistory { [] }
-
-        await model.recent.clear()
-
-        #expect(await rig.search.log.calls.contains(.clearHistory))
-        #expect(model.recent.entries == .loaded([]))
-        #expect(model.recent.clearFailure == nil)
-    }
-
-    @Test("a history the server would not clear comes back, with the reason")
-    func clearHistoryFails() async {
-        let model = rig.searchModel()
-        let entry = HistoryEntry(query: "daft punk", executedAt: "now")
-        await rig.search.onHistory { [entry] }
-        await model.appear()
-        await rig.search.onClear { .failure(.timedOut) }
-
-        await model.recent.clear()
-
-        #expect(model.recent.entries == .loaded([entry]))
-        #expect(
-            model.recent.clearFailure
-                == "Couldn't clear history. The server took too long to answer. Try again.")
-        #expect(!model.recent.isClearing)
-    }
-
-    @Test("a second clear while the first is running sends nothing")
-    func clearHistoryOnce() async throws {
-        let model = rig.searchModel()
-        await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
-        await model.appear()
+    @Test("a newer search stops the older one's request, so its late answer is never listed")
+    func newerSearchStopsTheOlder() async throws {
+        let seen = Seen()
+        let model = rig.feature(signals: seen.signals).makeSearchModel()
         let gate = Gate()
-        await rig.search.onClear { await gate.pass() }
+        let answer: SearchAnswer<SearchRequest, SearchPage> = { request in
+            if request.query.text == "first" {
+                await gate.pass()
+                guard !Task.isCancelled else { return .failure(.cancelled) }
+            }
+            return .success(
+                Fixture.page([Fixture.track(request.query.text)], query: request.query.text) {
+                    $0.searchID = SearchID("\(request.query.text)-id")
+                })
+        }
+        await rig.search.onSearch(answer)
 
-        let first = Task { await model.recent.clear() }
-        try await rig.search.log.waitForCalls(1, matching: { $0 == .clearHistory })
-        await model.recent.clear()
+        let first = Task { await model.searchInstead(for: "first") }
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+        await ended { await model.searchInstead(for: "second") }
         await gate.open()
-        await first.value
+        await ended(first)
 
-        #expect(await rig.search.log.calls.filter { $0 == .clearHistory }.count == 1)
+        #expect(seen.listed.map(\.searchID) == ["second-id"])
+        #expect(model.results?.plainResults == [Fixture.track("second")])
     }
 
-    @Test("favourites are loaded when the screen appears")
-    func favouritesLoad() async {
+    @Test("a newer search stops polling the older one and polls its own downloads")
+    func newerSearchPollsItsOwnDownloads() async throws {
         let model = rig.searchModel()
-        let hit = Fixture.track("t1")
-        await rig.favorites.holding([
-            FavoriteEntry(
-                key: hit.favoriteKey, kind: .track, title: hit.title, subtitle: nil, imageURL: nil)
-        ])
+        await rig.search.onSearch { request in
+            Fixture.page(
+                [Fixture.track(request.query.text, owned: Fixture.owned(.pending))],
+                query: request.query.text)
+        }
+        await model.searchInstead(for: "first")
+        let left = try #require(model.results)
+        try await rig.clock.waitForSleepers(1)
 
-        await model.appear()
+        await model.searchInstead(for: "second")
+        try await rig.clock.waitForSleepers(1)
+        rig.clock.advance(by: 5)
+        try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
+        model.disappear()
 
-        #expect(model.rows.isFavorite(hit))
+        #expect(
+            await searches() == [firstPage("first"), firstPage("second"), firstPage("second")])
+        withExtendedLifetime(left) {}
     }
 }

@@ -3,26 +3,23 @@ import AltuneShared
 import Foundation
 import Testing
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(
+    "Extras and wrong-album reports reach the enrichment and events API", .timeLimit(.minutes(1)))
 struct OpenAPIEnrichmentServerTests {
-    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
-
-    private func servers(_ transport: StubTransport) -> SearchServers {
-        LiveSearch.servers(
-            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
-    }
 
     @Test("MusicBrainz's year is used only when it has content and a real year")
     func releaseYear() async throws {
-        let lookup = EnrichmentLookup(
-            kind: .album, title: "Discovery", subtitle: "Daft Punk", mbid: "mb-1")
+        let lookup = EnrichmentLookup(kind: .album, title: "Discovery") {
+            $0.subtitle = "Daft Punk"
+            $0.mbid = "mb-1"
+        }
 
-        let found = StubTransport(json: Json.musicBrainz(year: 2001))
-        let year = try await servers(found).detail.releaseYear(of: lookup)
-        let empty = StubTransport(json: Json.musicBrainz(year: 2001, hasContent: false))
-        let none = try await servers(empty).detail.releaseYear(of: lookup)
-        let zero = StubTransport(json: Json.musicBrainz(year: 0))
-        let unknown = try await servers(zero).detail.releaseYear(of: lookup)
+        let found = StubTransport(wire: WireBody.musicBrainz(year: 2001))
+        let year = try await Rig.liveServers(found).catalog.detail.releaseYear(of: lookup)
+        let empty = StubTransport(wire: WireBody.musicBrainz(year: 2001, hasContent: false))
+        let none = try await Rig.liveServers(empty).catalog.detail.releaseYear(of: lookup)
+        let zero = StubTransport(wire: WireBody.musicBrainz(year: 0))
+        let unknown = try await Rig.liveServers(zero).catalog.detail.releaseYear(of: lookup)
 
         #expect(year == 2001)
         #expect(none == nil)
@@ -37,12 +34,13 @@ struct OpenAPIEnrichmentServerTests {
 
     @Test("Deezer's guests are used only when it has content")
     func guestArtists() async throws {
-        let lookup = EnrichmentLookup(kind: .track, title: "Get Lucky", subtitle: nil, mbid: nil)
+        let lookup = EnrichmentLookup(kind: .track, title: "Get Lucky")
 
-        let found = StubTransport(json: Json.deezer(guests: ["Pharrell Williams", "Nile Rodgers"]))
-        let guests = try await servers(found).detail.guestArtists(of: lookup)
-        let empty = StubTransport(json: Json.deezer(guests: ["Someone"], hasContent: false))
-        let none = try await servers(empty).detail.guestArtists(of: lookup)
+        let found = StubTransport(
+            wire: WireBody.deezer(guests: ["Pharrell Williams", "Nile Rodgers"]))
+        let guests = try await Rig.liveServers(found).catalog.detail.guestArtists(of: lookup)
+        let empty = StubTransport(wire: WireBody.deezer(guests: ["Someone"], hasContent: false))
+        let none = try await Rig.liveServers(empty).catalog.detail.guestArtists(of: lookup)
 
         #expect(guests == ["Pharrell Williams", "Nile Rodgers"])
         #expect(none.isEmpty)
@@ -53,16 +51,16 @@ struct OpenAPIEnrichmentServerTests {
 
     @Test("a wrong-album report is one wrong_album event with its id and the result's details")
     func wrongAlbum() async throws {
-        let transport = StubTransport(status: 204, json: "")
-        let hit = Hit(
-            kind: .track, title: "Get Lucky",
-            sources: [HitSource(provider: "deezer", externalID: "100")],
-            resultSignature: "sig-1")
+        let transport = StubTransport(emptyReply: 204)
+        let hit = Hit(kind: .track, title: "Get Lucky") {
+            $0.sources = [HitSource(provider: "deezer", externalID: "100")]
+            $0.resultSignature = "sig-1"
+        }
         let report = WrongAlbumReport(
             eventID: "0a1b2c3d-0000-4000-8000-000000000001",
             occurredAt: Date(timeIntervalSince1970: 1_800_000_000), hit: hit)
 
-        try await servers(transport).detail.reportWrongAlbum(report)
+        try await Rig.liveServers(transport).catalog.detail.reportWrongAlbum(report)
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
@@ -83,12 +81,12 @@ struct OpenAPIEnrichmentServerTests {
 
     @Test("a wrong-album report the server refuses says why")
     func wrongAlbumRefused() async {
-        let transport = StubTransport(status: 429, json: "{}")
+        let transport = StubTransport(refusing: 429)
         let hit = Hit(kind: .track, title: "x")
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await servers(transport).detail.reportWrongAlbum(
-                WrongAlbumReport(eventID: "e", occurredAt: Date(), hit: hit))
+            try await Rig.liveServers(transport).catalog.detail.reportWrongAlbum(
+                WrongAlbumReport(eventID: "e", occurredAt: Rig.start, hit: hit))
         }
 
         #expect(result == .refused(.rateLimited))
