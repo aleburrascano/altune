@@ -28,14 +28,14 @@ function caseDisplay(items: Parameters<typeof barDisplayOf>[0]) {
   };
 }
 
-describe('what the bar says: the cases shared with the Swift app, all but the count', () => {
+describe('what the bar says: the cases shared with the Swift app', () => {
   const shapes = [['name', 'entries', 'expect']];
-  const answer = ['phase', 'activeIndex', 'count', 'heading', 'label'];
+  const answer = ['phase', 'activeIndex', 'heading', 'label'];
 
   it.each(namedCases('bar-display.json', { shapes }))('%s', (_name, test) => {
     const items = listOf(test.entries, 'entries', barEntryOf);
 
-    expect(exactly(test.expect, 'expect', answer)).toMatchObject(caseDisplay(items));
+    expect(caseDisplay(items)).toEqual(exactly(test.expect, 'expect', answer));
   });
 });
 

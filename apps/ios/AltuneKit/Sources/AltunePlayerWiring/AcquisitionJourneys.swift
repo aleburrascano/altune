@@ -3,7 +3,7 @@ import AltuneTelemetry
 
 @MainActor
 public final class AcquisitionJourneys {
-    private typealias Ending = @MainActor (ServerStatus) -> [ClientEvent?]
+    private typealias Ending = @MainActor (EndReport) -> [ClientEvent?]
 
     private let recorder: TelemetryRecorder
     private let open = JourneyBook<Ending>()
@@ -59,20 +59,20 @@ public final class AcquisitionJourneys {
             bars.hold(bar, key: trackID)
         }
         open.hold(
-            { status in
+            { end in
                 [
-                    DownloadEvents.playable(playable, status: status),
-                    DownloadEvents.finished(finished, status: status),
+                    DownloadEvents.playable(playable, end: end),
+                    DownloadEvents.finished(finished, end: end),
                 ]
             }, key: trackID)
     }
 
     public func retried(trackID: String, journey: Journey<RetryTappedStart>) {
-        open.hold({ status in [DownloadEvents.finished(journey, status: status)] }, key: trackID)
+        open.hold({ end in [DownloadEvents.finished(journey, end: end)] }, key: trackID)
     }
 
-    public func settled(_ status: ServerStatus) {
-        guard status.status != .pending, let ending = open.take(status.trackID) else { return }
-        for event in ending(status) { recorder.record(event) }
+    public func settled(_ trackID: TrackID, _ end: EndReport) {
+        guard let ending = open.take(trackID.value) else { return }
+        for event in ending(end) { recorder.record(event) }
     }
 }

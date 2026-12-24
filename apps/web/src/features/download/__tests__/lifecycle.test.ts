@@ -20,8 +20,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 const STATUS_LIMIT = 256;
-const NO_META = { title: null, artist: null };
-const META = { title: 'First Light', artist: 'Ada Artist' };
+const NO_NAMES = { title: null, artist: null };
+const NAMES = { title: 'First Light', artist: 'Ada Artist' };
 
 function apply(state: CaseState, event: CaseEvent): CaseState {
   return stepCase(state, event)?.state ?? state;
@@ -98,8 +98,6 @@ describe('where each song stands: the cases shared with the Swift app', () => {
 });
 
 describe('a song the server lists as running', () => {
-  const NAMES = { title: 'First Light', artist: 'Ada Artist' };
-
   function listedAt(
     phase: InFlightPhase,
     state: LifecycleState,
@@ -110,7 +108,7 @@ describe('a song the server lists as running', () => {
     return nextLifecycle(state, event)?.state ?? null;
   }
 
-  function shownAt(phase: Phase, names: TrackNames = NO_META, status?: 'ready'): LifecycleState {
+  function shownAt(phase: Phase, names: TrackNames = NO_NAMES, status?: 'ready'): LifecycleState {
     const statuses = status === undefined ? EMPTY_CASE.statuses : { t1: status };
     return sharedState({ entries: { t1: { trackId: 't1', phase, ...names } }, statuses });
   }
@@ -184,12 +182,12 @@ describe('how many songs are remembered', () => {
     expect(Object.keys(entries)).toHaveLength(STATUS_LIMIT);
     expect(entries).not.toHaveProperty('t0');
     expect(entries).toHaveProperty('one-more');
-    expect(stepCase(full, oneMore)?.commands).toContainEqual({ kind: 'clear', trackId: 't0' });
+    expect(stepCase(full, oneMore)?.commands).toContainEqual({ kind: 'stop', trackId: 't0' });
   });
 
   it('keeps every running and failed song listed, however many finish after it', () => {
     const waiting: readonly CaseEvent[] = [
-      { type: 'started', trackId: 'running', meta: META },
+      { type: 'started', trackId: 'running', names: NAMES },
       { type: 'failed', trackId: 'failed' },
     ];
 
@@ -221,14 +219,14 @@ describe('where each song stands, in any order of events', () => {
   const MORE_TRACKS = 600;
 
   function eventsAbout(trackId: fc.Arbitrary<string>): fc.Arbitrary<CaseEvent> {
-    const meta = fc.constant(NO_META);
+    const names = fc.constant(NO_NAMES);
     return fc.oneof(
-      fc.record({ type: fc.constant('started' as const), trackId, meta }),
+      fc.record({ type: fc.constant('started' as const), trackId, names }),
       fc.record({
         type: fc.constant('progressed' as const),
         trackId,
         phase: fc.constantFrom(...IN_FLIGHT_PHASES),
-        meta,
+        names,
       }),
       fc.record({
         type: fc.constantFrom(

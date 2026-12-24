@@ -2,6 +2,28 @@ import AltuneDownload
 import AltuneTestCases
 import Testing
 
+private struct BarCase: Decodable {
+    struct Expect: Decodable {
+        let phase: Phase
+        let activeIndex: Int
+        let heading: String
+        let label: String
+    }
+
+    let name: String
+    let entries: [EntryShape]
+    let expect: Expect
+}
+
+private func song(_ id: String, _ title: String?, _ progress: Row.Progress) -> ShownDownload {
+    ShownDownload(
+        trackID: TrackID(id),
+        row: Row(names: TrackNames(title: title, artist: nil), progress: progress))
+}
+
+private let finding = Row.Progress.running(.finding, hasAudio: false)
+private let failed = Row.Progress.failed(.download(.unknown), refusal: nil)
+
 @Suite(.timeLimit(.minutes(1)))
 struct BarDisplayTests {
     @Test("every shared bar case reads the same")
@@ -9,33 +31,41 @@ struct BarDisplayTests {
         let file = try TestCases.decode(CaseFile<BarCase>.self, at: "download/bar-display.json")
         #expect(!file.cases.isEmpty)
         for test in file.cases {
-            let bar = BarDisplay(test.entries.map(\.parsed))
-            #expect(bar.phase.rawValue == test.expect.phase, "\(test.name)")
+            let bar = try #require(BarDisplay(test.entries.map { $0.shown() }), "\(test.name)")
+            #expect(bar.phase == test.expect.phase, "\(test.name)")
             #expect(bar.activeIndex == test.expect.activeIndex, "\(test.name)")
-            #expect(bar.count == test.expect.count, "\(test.name)")
             #expect(bar.heading == test.expect.heading, "\(test.name)")
             #expect(bar.label == test.expect.label, "\(test.name)")
         }
     }
 
-    @Test("an empty bar does not crash and counts nothing")
+    @Test("with no song there is no bar")
     func empty() {
-        let bar = BarDisplay([])
-        #expect(bar.count < 1)
-        #expect(bar.phase == .finding)
+        #expect(BarDisplay([]) == nil)
     }
 
-    @Test("the list keeps the order tracks first appeared in, and a removed track leaves it")
-    func order() throws {
-        var state = LifecycleState.empty
-        for id in ["b", "a", "c"] {
-            state = try #require(Lifecycle.next(state, .started(trackID: id, meta: .none))).state
-        }
-        #expect(state.items.map(\.trackID) == ["b", "a", "c"])
-        let progressed = LifecycleEvent.progressed(trackID: "b", phase: .downloading, meta: .none)
-        state = try #require(Lifecycle.next(state, progressed)).state
-        #expect(state.items.map(\.trackID) == ["b", "a", "c"])
-        state = try #require(Lifecycle.next(state, .deleted(trackID: "b"))).state
-        #expect(state.items.map(\.trackID) == ["a", "c"])
+    @Test(
+        "a running bar speaks its heading and its step, and a settled one says its heading once",
+        arguments: [
+            ([finding], "Downloading \"Song\". Finding source…"),
+            ([finding, failed], "Downloading \"Song\", 1 failed. Finding source…"),
+            ([.done], "Done"),
+            ([failed], "1 failed"),
+            ([.done, failed], "Done, 1 failed"),
+        ])
+    func spoken(rows: [Row.Progress], words: String) {
+        #expect(BarDisplay(rows.map { song("a", "Song", $0) })?.spokenSummary == words)
+    }
+
+    @Test("the heading names the one running song, and no song whose title is part of its words")
+    func named() {
+        let titled = song("a", "Midnight City", finding)
+        let lookalike = song("b", "2", finding)
+        let failure = song("c", "failed", failed)
+
+        #expect(BarDisplay([failure, titled])?.namedTrackID == TrackID("a"))
+        #expect(BarDisplay([titled, lookalike])?.namedTrackID == nil)
+        #expect(BarDisplay([failure])?.namedTrackID == nil)
+        #expect(BarDisplay([song("d", nil, finding)])?.namedTrackID == nil)
     }
 }

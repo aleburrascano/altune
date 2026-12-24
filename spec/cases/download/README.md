@@ -1,4 +1,4 @@
-Plain JSON cases for how a download is followed. They are the one source of the rules: the web tests that load them through `apps/web/src/features/download/__tests__/sharedCases.ts` and the Swift tests (`AltuneDownloadTests/SharedCasesTests.swift`) load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
+Plain JSON cases for how a download is followed. They are the one source of the rules: the web tests that load them through `apps/web/src/features/download/__tests__/sharedCases.ts` and the Swift tests (`apps/ios/AltuneKit/Tests/AltuneDownloadTests`) load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
 
 ## `frames.json`
 
@@ -9,7 +9,7 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 `{ cases }`, each `{ name, state?, events | generate, expect }`. `state` is `{ entries, statuses }` (empty when absent). Apply `events` in order; `generate` is `{ type, prefix, count }` and makes `count` events of that type for tracks `prefix0` upward. `expect` holds one of:
 
 - `{ dropped: true }`: the last event is stale and changes nothing;
-- `{ state, commands }`: the state after the last event, and the timer commands it returned (`start` with `timer` and `ms`, `clear`, `clearAll`);
+- `{ state, commands }`: the state after the last event, and the timer commands it returned (`start` with `timer` and `ms`, `stop`, `stopAll`);
 - `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses;
 - `{ entryCount, entriesInclude, entriesAbsent }`: only for the bound on failed entries. `entriesInclude` maps a track to its phase.
 
@@ -21,7 +21,19 @@ A `failed` entry has no timer. It leaves when its retry starts, when its track i
 
 ## `refusal.json`
 
-`{ cases }`, each `{ name, refusal, events, offersRetry }`. A song has failed and its retry got `refusal`. Apply `events`, then `offersRetry` says whether its row offers Retry. `not-found` means the song is no longer in the library, so a new retry could never work: the row keeps its Dismiss and says to save the song again. A new failure clears the refusal, so Retry is offered as usual. Every refusal has a case.
+`{ cases }`, each `{ name, refusal, events, offersRetry }`. A song has failed and its retry got `refusal`. Apply `events`, then `offersRetry` says whether its row offers Retry. `not-found` means the song is no longer in the library, so a new retry could never work: the row keeps its Dismiss and says to save the song again. A new failure clears the refusal, so Retry is offered as usual. A failed replace never offers Retry. Every refusal has a case.
+
+## `refusal-codes.json`
+
+`cases` rows `{ name, code, kind, refusal }`: which refusal an answer to a retry means. A known `code` decides, else the `kind` of the answer does. `words` rows `{ refusal, words }`: what a person reads. Every refusal has words.
+
+## `error-reason.json`
+
+`{ cases }`, each `{ name, sent, reason, words }`: `sent` is the reason as the server sends it, with or without a detail after `: `, and `null` when it sends none. `reason` is what it is read as, and `words` is what a person reads.
+
+## `status-shown.json`
+
+`{ cases }`, each `{ name, shown, expected, matches }`: whether the phase a row shows (`null` when there is no row) agrees with the `expected` one the server reported. A row further than the server agrees, and a failure agrees only with a failure.
 
 ## `signals.json`
 
@@ -29,7 +41,7 @@ A `failed` entry has no timer. It leaves when its retry starts, when its track i
 
 ## `bar-display.json`
 
-`{ cases }`, each `{ name, entries, expect }`. `entries` is the live entries in order, each `{ trackId, phase, title }` (no artist). `expect` is `{ phase, activeIndex, count, heading, label }`: the aggregate phase of the bar, the filled segment (3 when everything settled), the number of running tracks (all of them when everything settled), the heading and the phase label.
+`{ cases }`, each `{ name, entries, expect }`. `entries` is the live entries in order, each `{ trackId, phase, title }` (no artist). `expect` is `{ phase, activeIndex, heading, label }`: the aggregate phase of the bar, the filled segment (3 when everything settled), the heading and the phase label.
 
 ## `stream.json`
 

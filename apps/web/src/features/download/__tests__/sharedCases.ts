@@ -10,7 +10,8 @@ import type {
   TrackNames,
 } from '@features/download/core/lifecycle';
 import { holdMs, nextLifecycle, rowOf } from '@features/download/core/lifecycle';
-import type { InFlightPhase, Phase } from '@features/download/core/phase';
+import type { Phase } from '@features/download/core/phase';
+import type { RetryRefusal } from '@features/download/core/retry';
 import { shownPhase } from '@features/download/core/shownDownloads';
 import { fieldsOf, listOf, numberOf, textOf, textOrNull } from '@shared/apiClient';
 
@@ -47,14 +48,33 @@ export function namedCases(file: string, { key = 'cases', shapes }: CaseList) {
   return rows.map((row) => [textOf(row.name, 'name'), row] as const);
 }
 
-function choice<T extends string>(value: unknown, allowed: readonly T[], at: string): T {
+export function choice<T extends string>(value: unknown, allowed: readonly T[], at: string): T {
   const found = allowed.find((candidate) => candidate === value);
   if (found === undefined)
     throw new Error(`${at}: ${String(value)} is not one of ${allowed.join(', ')}`);
   return found;
 }
 
-const PHASES: readonly Phase[] = [
+export const REFUSALS = [
+  'already-running',
+  'not-failed',
+  'cooling-down',
+  'rate-limited',
+  'paused',
+  'unavailable',
+  'not-found',
+  'signed-out',
+  'offline',
+  'timeout',
+  'server',
+  'unknown',
+] as const satisfies readonly RetryRefusal[];
+
+export function refusalNamed(value: unknown): (typeof REFUSALS)[number] {
+  return choice(value, REFUSALS, 'refusal');
+}
+
+export const PHASES: readonly Phase[] = [
   'finding',
   'downloading',
   'finishing',
@@ -82,6 +102,8 @@ type SameEvent = Extract<
   LifecycleEvent,
   {
     type:
+      | 'started'
+      | 'progressed'
       | 'completed'
       | 'replaceFailed'
       | 'deleted'
@@ -95,13 +117,6 @@ type SameEvent = Extract<
 
 export type CaseEvent =
   | SameEvent
-  | { readonly type: 'started'; readonly trackId: string; readonly meta: TrackNames }
-  | {
-      readonly type: 'progressed';
-      readonly trackId: string;
-      readonly phase: InFlightPhase;
-      readonly meta: TrackNames;
-    }
   | { readonly type: 'failed' | 'retryRefused'; readonly trackId: string }
   | {
       readonly type: 'timer';
@@ -183,16 +198,14 @@ export function sameMeaning(state: CaseState): CaseState {
 
 export function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
   switch (event.type) {
-    case 'started':
-      return { type: event.type, trackId: event.trackId, names: event.meta };
-    case 'progressed':
-      return { type: event.type, trackId: event.trackId, phase: event.phase, names: event.meta };
     case 'failed':
       return { type: event.type, trackId: event.trackId, reason: 'unknown' };
     case 'retryRefused':
       return { type: event.type, trackId: event.trackId, refusal: 'unknown' };
     case 'timer':
       return { type: 'timer', trackId: event.trackId };
+    case 'started':
+    case 'progressed':
     case 'completed':
     case 'replaceFailed':
     case 'deleted':
@@ -208,10 +221,9 @@ export function lifecycleEventOf(event: CaseEvent): LifecycleEvent {
 const COMMAND_SHAPES = [['kind'], ['kind', 'trackId'], ['kind', 'trackId', 'timer', 'ms']];
 
 function caseCommandOf(command: TimerCommand, state: LifecycleState): unknown {
-  if (command.kind === 'stopAll') return { kind: 'clearAll' };
+  if (command.kind !== 'start') return command;
   const { trackId } = command;
   const phase = rowOf(state, trackId)?.phase;
-  if (command.kind === 'stop') return { kind: 'clear', trackId };
   if (phase !== 'completed' && phase !== 'done')
     throw new Error(`a timer was started for a row that is ${phase ?? 'gone'}`);
   const timer = phase === 'completed' ? 'dwell' : 'hold';
@@ -224,7 +236,7 @@ export function commandsWhereAStartStops(value: unknown, at: string): readonly F
   );
   return commands.filter(({ kind, trackId }, index) => {
     const next = commands[index + 1];
-    return kind !== 'clear' || next?.kind !== 'start' || next.trackId !== trackId;
+    return kind !== 'stop' || next?.kind !== 'start' || next.trackId !== trackId;
   });
 }
 
@@ -239,16 +251,14 @@ export function stepCase(state: CaseState, event: CaseEvent): CaseStep | null {
 
 export function caseEventOf(event: LifecycleEvent): CaseEvent {
   switch (event.type) {
-    case 'started':
-      return { type: event.type, trackId: event.trackId, meta: event.names };
-    case 'progressed':
-      return { type: event.type, trackId: event.trackId, phase: event.phase, meta: event.names };
     case 'failed':
     case 'retryRefused':
       return { type: event.type, trackId: event.trackId };
     case 'timer':
     case 'listed':
       throw new Error(`no frame says ${event.type}`);
+    case 'started':
+    case 'progressed':
     case 'completed':
     case 'replaceFailed':
     case 'deleted':
@@ -307,11 +317,11 @@ const EVENT_SHAPES = [
   ['type'],
   ['type', 'trackId'],
   ['type', 'trackId', 'timer'],
-  ['type', 'trackId', 'meta'],
-  ['type', 'trackId', 'phase', 'meta'],
+  ['type', 'trackId', 'names'],
+  ['type', 'trackId', 'phase', 'names'],
 ];
 
-function metaOf(value: unknown, at: string): TrackNames {
+function eventNamesOf(value: unknown, at: string): TrackNames {
   return namesOf(exactly(value, at, ['title', 'artist']), at);
 }
 
@@ -322,13 +332,13 @@ export function eventOf(value: unknown, at: string): CaseEvent {
   const trackId = textOf(fields.trackId, `${at}.trackId`);
   switch (type) {
     case 'started':
-      return { type, trackId, meta: metaOf(fields.meta, `${at}.meta`) };
+      return { type, trackId, names: eventNamesOf(fields.names, `${at}.names`) };
     case 'progressed':
       return {
         type,
         trackId,
         phase: choice(fields.phase, IN_FLIGHT, `${at}.phase`),
-        meta: metaOf(fields.meta, `${at}.meta`),
+        names: eventNamesOf(fields.names, `${at}.names`),
       };
     case 'timer':
       return { type, trackId, timer: choice(fields.timer, TIMERS, `${at}.timer`) };

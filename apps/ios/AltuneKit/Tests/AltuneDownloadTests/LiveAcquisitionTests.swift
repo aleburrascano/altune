@@ -70,14 +70,11 @@ struct LiveAcquisitionTests {
         let transport = StatusTransport(
             .json(
                 200,
-                #"{"id":"t1","acquisition_status":"failed","failure_reason":"no match"}"#))
+                #"{"id":"t1","acquisition_status":"failed","failure_reason":"no_match_found: x"}"#))
 
-        let outcome = await adapter(transport).status(trackID: "t 1")
+        let report = await adapter(transport).status(trackID: "t 1")
 
-        #expect(
-            outcome
-                == .reported(
-                    ServerStatus(trackID: "t 1", status: .failed, failureReason: "no match")))
+        #expect(report == .ended(.failed(.noMatchFound, AcquisitionStages())))
         #expect(transport.requests.first?.method == "GET")
         #expect(transport.requests.first?.path == "/v1/tracks/t%201/status")
         #expect(transport.requests.first?.authorization == "Bearer tok")
@@ -94,28 +91,21 @@ struct LiveAcquisitionTests {
                 "search_ms":7,"download_ms":900,"store_ms":40}}
                 """#))
 
-        let outcome = await adapter(transport).status(trackID: "t1")
+        let report = await adapter(transport).status(trackID: "t1")
 
-        #expect(
-            outcome
-                == .reported(
-                    ServerStatus(
-                        trackID: "t1", status: .ready,
-                        stages: AcquisitionStages(
-                            queueWaitMs: 5, searchMs: 7, downloadMs: 900, storeMs: 40))))
+        let stages = AcquisitionStages(queueWaitMs: 5, searchMs: 7, downloadMs: 900, storeMs: 40)
+        #expect(report == .ended(.ready(stages)))
     }
 
-    @Test("a refusal and no connection are unavailable, and an unknown status reads as pending")
-    func statusUnavailable() async {
+    @Test("a 404 is missing, no connection is unknown, and an unknown status reads as pending")
+    func statusNotRead() async {
         let gone = StatusTransport(.json(404, #"{"code":"catalog.track_not_found"}"#))
-        #expect(await adapter(gone).status(trackID: "t1") == .unavailable(.notFound))
+        #expect(await adapter(gone).status(trackID: "t1") == .missing)
 
         let offline = StatusTransport(.failure(URLError(.notConnectedToInternet)))
-        #expect(await adapter(offline).status(trackID: "t1") == .unavailable(.offline))
+        #expect(await adapter(offline).status(trackID: "t1") == .unknown)
 
         let odd = StatusTransport(.json(200, #"{"id":"t1","acquisition_status":"odd"}"#))
-        #expect(
-            await adapter(odd).status(trackID: "t1")
-                == .reported(ServerStatus(trackID: "t1", status: .pending)))
+        #expect(await adapter(odd).status(trackID: "t1") == .pending)
     }
 }

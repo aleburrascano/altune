@@ -187,8 +187,8 @@ enum AppComposition {
         offline: OfflineSession?, telemetry: AppTelemetry
     ) -> DownloadsComposition.Hooks {
         DownloadsComposition.Hooks(
-            onAudioReplaced: { offline?.audioReplaced(trackID: $0) },
-            onSettled: { telemetry.acquisitions.settled($0) },
+            onAudioReplaced: { offline?.audioReplaced(trackID: $0.value) },
+            onSettled: { telemetry.acquisitions.settled($0, $1) },
             onStateChanged: { telemetry.acquisitions.stateChanged($0) })
     }
 

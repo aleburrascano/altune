@@ -3,7 +3,7 @@
     {
       "name": "a start for a track already ready is dropped",
       "state": { "entries": {}, "statuses": { "t1": "ready" } },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": "First Light", "artist": "Ada Artist" } }],
       "expect": { "dropped": true }
     },
     {
@@ -12,7 +12,7 @@
         "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "pending" }
       },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": "First Light", "artist": "Ada Artist" } }],
       "expect": { "dropped": true }
     },
     {
@@ -21,13 +21,13 @@
         "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "failed" }
       },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -36,13 +36,13 @@
         "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "ready" }
       },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -52,7 +52,7 @@
         "statuses": { "t1": "failed" }
       },
       "events": [
-        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } },
+        { "type": "started", "trackId": "t1", "names": { "title": "First Light", "artist": "Ada Artist" } },
         { "type": "failed", "trackId": "t1" }
       ],
       "expect": {
@@ -60,7 +60,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -71,14 +71,14 @@
       },
       "events": [
         { "type": "retryRefused", "trackId": "t1" },
-        { "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }
+        { "type": "started", "trackId": "t1", "names": { "title": null, "artist": null } }
       ],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -87,7 +87,7 @@
         "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "failed" }
       },
-      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "names": { "title": null, "artist": null } }],
       "expect": { "dropped": true }
     },
     {
@@ -96,7 +96,7 @@
         "entries": { "t1": { "trackId": "t1", "phase": "done", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "ready" }
       },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": "First Light", "artist": "Ada Artist" } }],
       "expect": { "dropped": true }
     },
     {
@@ -105,7 +105,7 @@
         "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "pending" }
       },
-      "events": [{ "type": "progressed", "trackId": "t1", "phase": "finding", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "finding", "names": { "title": null, "artist": null } }],
       "expect": { "dropped": true }
     },
     {
@@ -114,7 +114,7 @@
         "entries": { "t1": { "trackId": "t1", "phase": "done", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "ready" }
       },
-      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "names": { "title": null, "artist": null } }],
       "expect": { "dropped": true }
     },
     {
@@ -144,13 +144,13 @@
     {
       "name": "a start from nothing lists the track at finding with its title and artist",
       "state": { "entries": {}, "statuses": {} },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": "First Light", "artist": "Ada Artist" } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -159,25 +159,25 @@
         "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "pending" }
       },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
       "name": "a start after a failure whose entry is gone shows the retry at finding",
       "state": { "entries": {}, "statuses": { "t1": "failed" } },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": "First Light", "artist": "Ada Artist" } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -186,7 +186,7 @@
         "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "pending" }
       },
-      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
@@ -198,7 +198,7 @@
     {
       "name": "a track first seen in progress is listed at that phase, and has not ended",
       "state": { "entries": {}, "statuses": {} },
-      "events": [{ "type": "progressed", "trackId": "t9", "phase": "finishing", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "progressed", "trackId": "t9", "phase": "finishing", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t9": { "trackId": "t9", "phase": "finishing", "title": null, "artist": null } },
@@ -220,7 +220,7 @@
           "statuses": { "t1": "ready" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
         ]
       }
@@ -256,7 +256,7 @@
       ],
       "expect": {
         "state": { "entries": {}, "statuses": { "t1": "ready" } },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -271,7 +271,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "ready" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -283,7 +283,7 @@
       "events": [{ "type": "deleted", "trackId": "t1" }],
       "expect": {
         "state": { "entries": {}, "statuses": {} },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -298,7 +298,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -328,7 +328,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -361,7 +361,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -388,13 +388,13 @@
         "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "failed" }
       },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -403,13 +403,13 @@
         "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "ready" }
       },
-      "events": [{ "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "started", "trackId": "t1", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -418,7 +418,7 @@
         "entries": { "t1": { "trackId": "t1", "phase": "retrying", "title": "First Light", "artist": "Ada Artist" } },
         "statuses": { "t1": "failed" }
       },
-      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
@@ -440,7 +440,7 @@
           "statuses": { "t1": "ready" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
         ]
       }
@@ -457,7 +457,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -472,7 +472,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "ready" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -484,7 +484,7 @@
       "events": [{ "type": "deleted", "trackId": "t1" }],
       "expect": {
         "state": { "entries": {}, "statuses": {} },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -496,7 +496,7 @@
       "events": [{ "type": "signedOut" }],
       "expect": {
         "state": { "entries": {}, "statuses": {} },
-        "commands": [{ "kind": "clearAll" }]
+        "commands": [{ "kind": "stopAll" }]
       }
     },
     {
@@ -520,7 +520,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -547,7 +547,7 @@
           "entries": { "t2": { "trackId": "t2", "phase": "failed", "title": "Other", "artist": null } },
           "statuses": { "t1": "failed", "t2": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -559,7 +559,7 @@
       "events": [{ "type": "dismissed", "trackId": "t1" }],
       "expect": {
         "state": { "entries": {}, "statuses": { "t1": "ready" } },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -595,7 +595,7 @@
       "events": [{ "type": "dismissed", "trackId": "t1" }],
       "expect": {
         "state": { "entries": {}, "statuses": { "t1": "failed" } },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -618,14 +618,14 @@
       },
       "events": [
         { "type": "dismissed", "trackId": "t1" },
-        { "type": "started", "trackId": "t1", "meta": { "title": "First Light", "artist": "Ada Artist" } }
+        { "type": "started", "trackId": "t1", "names": { "title": "First Light", "artist": "Ada Artist" } }
       ],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "finding", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "pending" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -675,8 +675,8 @@
           "statuses": { "t1": "failed", "t2": "ready", "t3": "pending", "t4": "ready", "t5": "failed" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
-          { "kind": "clear", "trackId": "t2" }
+          { "kind": "stop", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t2" }
         ]
       }
     },
@@ -714,7 +714,7 @@
       "events": [{ "type": "signedOut" }],
       "expect": {
         "state": { "entries": {}, "statuses": {} },
-        "commands": [{ "kind": "clearAll" }]
+        "commands": [{ "kind": "stopAll" }]
       }
     },
     {
@@ -751,7 +751,7 @@
           "statuses": { "t1": "ready" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
         ]
       }
@@ -766,7 +766,7 @@
           "statuses": { "t1": "ready" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
         ]
       }
@@ -780,7 +780,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": null, "artist": null } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -795,7 +795,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -811,7 +811,7 @@
           "statuses": { "t1": "ready" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
         ]
       }
@@ -834,7 +834,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": null, "artist": null } },
           "statuses": { "t1": "ready" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
@@ -847,7 +847,7 @@
           "statuses": { "t1": "ready" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
         ]
       }
@@ -861,13 +861,13 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": null, "artist": null } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {
       "name": "progress of a ready track no longer listed lists it at that phase and keeps it ready",
       "state": { "entries": {}, "statuses": { "t1": "ready" } },
-      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "meta": { "title": null, "artist": null } }],
+      "events": [{ "type": "progressed", "trackId": "t1", "phase": "downloading", "names": { "title": null, "artist": null } }],
       "expect": {
         "state": {
           "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": null, "artist": null } },
@@ -889,9 +889,46 @@
           "statuses": { "t1": "ready" }
         },
         "commands": [
-          { "kind": "clear", "trackId": "t1" },
+          { "kind": "stop", "trackId": "t1" },
           { "kind": "start", "trackId": "t1", "timer": "dwell", "ms": 500 }
         ]
+      }
+    },
+    {
+      "name": "progress at finishing that arrives after the completion leaves the track ready and its dwell running",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "pending" }
+      },
+      "events": [
+        { "type": "completed", "trackId": "t1" },
+        { "type": "progressed", "trackId": "t1", "phase": "finishing", "names": { "title": null, "artist": null } }
+      ],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "finishing", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": []
+      }
+    },
+    {
+      "name": "progress at finishing that arrives after the completion does not stop the track from ending in done",
+      "state": {
+        "entries": { "t1": { "trackId": "t1", "phase": "downloading", "title": "First Light", "artist": "Ada Artist" } },
+        "statuses": { "t1": "pending" }
+      },
+      "events": [
+        { "type": "completed", "trackId": "t1" },
+        { "type": "progressed", "trackId": "t1", "phase": "finishing", "names": { "title": null, "artist": null } },
+        { "type": "timer", "trackId": "t1", "timer": "dwell" }
+      ],
+      "expect": {
+        "state": {
+          "entries": { "t1": { "trackId": "t1", "phase": "done", "title": "First Light", "artist": "Ada Artist" } },
+          "statuses": { "t1": "ready" }
+        },
+        "commands": [{ "kind": "start", "trackId": "t1", "timer": "hold", "ms": 1200 }]
       }
     },
     {
@@ -906,7 +943,7 @@
           "entries": { "t1": { "trackId": "t1", "phase": "failed", "title": "First Light", "artist": "Ada Artist" } },
           "statuses": { "t1": "failed" }
         },
-        "commands": [{ "kind": "clear", "trackId": "t1" }]
+        "commands": [{ "kind": "stop", "trackId": "t1" }]
       }
     },
     {

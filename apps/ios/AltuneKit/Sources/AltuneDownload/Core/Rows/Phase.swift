@@ -1,6 +1,29 @@
 import AltuneStrings
 
-public enum Phase: String, Equatable, Sendable, CaseIterable {
+package enum InFlightPhase: String, CaseIterable, Equatable, Sendable {
+    case finding
+    case downloading
+    case finishing
+
+    package var phase: Phase {
+        switch self {
+        case .finding: .finding
+        case .downloading: .downloading
+        case .finishing: .finishing
+        }
+    }
+
+    init?(stage: String?) {
+        switch stage {
+        case "search", "select": self = .finding
+        case "download": self = .downloading
+        case "tag", "store", "update_track": self = .finishing
+        default: return nil
+        }
+    }
+}
+
+public enum Phase: String, Equatable, Sendable {
     case finding
     case downloading
     case finishing
@@ -8,7 +31,7 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
     case failed
     case retrying
 
-    public var rank: Int {
+    var rank: Int {
         switch self {
         case .finding: 0
         case .downloading: 1
@@ -17,17 +40,12 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
         }
     }
 
-    public func confirms(_ expected: Phase) -> Bool {
-        guard expected != .failed else { return self == .failed }
-        return self != .failed && rank >= expected.rank
-    }
-
     public var isFailed: Bool {
         self == .failed || self == .retrying
     }
 
-    public var isSettled: Bool {
-        self == .done || isFailed
+    var isRunning: Bool {
+        rank < Self.done.rank
     }
 
     public var label: String {
@@ -37,15 +55,6 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
         case .finishing: Strings.Download.Phase.Finishing.status
         case .done: Strings.Download.Phase.Done.status
         case .failed, .retrying: Strings.Download.Phase.Failed.status
-        }
-    }
-
-    public static func ofStage(_ stage: String?) -> Phase? {
-        switch stage {
-        case "search", "select": .finding
-        case "download": .downloading
-        case "tag", "store", "update_track": .finishing
-        default: nil
         }
     }
 }

@@ -8,8 +8,8 @@ enum DownloadsComposition {
     private static let logger = Logger(subsystem: "com.altune.app.native", category: "downloads")
 
     struct Hooks {
-        let onAudioReplaced: @MainActor @Sendable (String) -> Void
-        let onSettled: @MainActor (ServerStatus) -> Void
+        let onAudioReplaced: @MainActor @Sendable (TrackID) -> Void
+        let onSettled: @MainActor (TrackID, EndReport) -> Void
         let onStateChanged: @MainActor (DownloadsService.StateSource) -> @MainActor (Bool) -> Void
     }
 

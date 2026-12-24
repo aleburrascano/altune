@@ -1,0 +1,13 @@
+{
+  "cases": [
+    { "name": "the same step", "shown": "finishing", "expected": "finishing", "matches": true },
+    { "name": "a step further", "shown": "downloading", "expected": "finding", "matches": true },
+    { "name": "done after finishing", "shown": "done", "expected": "finishing", "matches": true },
+    { "name": "a step behind", "shown": "downloading", "expected": "finishing", "matches": false },
+    { "name": "failed where the server goes on", "shown": "failed", "expected": "finishing", "matches": false },
+    { "name": "failed on both sides", "shown": "failed", "expected": "failed", "matches": true },
+    { "name": "done where the server failed", "shown": "done", "expected": "failed", "matches": false },
+    { "name": "running where the server failed", "shown": "downloading", "expected": "failed", "matches": false },
+    { "name": "no row", "shown": null, "expected": "finishing", "matches": false }
+  ]
+}

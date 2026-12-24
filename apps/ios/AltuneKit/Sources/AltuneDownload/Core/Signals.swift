@@ -1,18 +1,19 @@
-public struct Signal: Equatable, Sendable {
-    public let recognised: Bool
-    public let lifecycle: LifecycleEvent?
-    public let libraryChanged: Bool
-    public let audioReplacedTrackID: String?
+package enum Signal: Equatable, Sendable {
+    case unknown
+    case ignored
+    case eventsLost
+    case library
+    case news(TrackID, TrackNews)
 
-    static let unknown = Signal(
-        recognised: false, lifecycle: nil, libraryChanged: false, audioReplacedTrackID: nil)
-    static let ignored = Signal(
-        recognised: true, lifecycle: nil, libraryChanged: false, audioReplacedTrackID: nil)
-    static let libraryOnly = Signal(
-        recognised: true, lifecycle: nil, libraryChanged: true, audioReplacedTrackID: nil)
+    package var changesLibrary: Bool {
+        switch self {
+        case .unknown, .ignored, .news(_, .progressed): false
+        case .eventsLost, .library, .news: true
+        }
+    }
 }
 
-public enum Signals {
+extension Signal {
     private static let libraryEvents: Set<String> = [
         "track_added_to_library",
         "track_added_to_playlist",
@@ -23,63 +24,40 @@ public enum Signals {
         "playlist_deleted",
         "playlist_renamed",
         "playlist_reordered",
-        "resync",
     ]
 
-    private static let acquisitionEvents: Set<String> = [
-        "track_acquisition_started",
-        "track_acquisition_progress",
-        "track_acquisition_completed",
-        "track_acquisition_failed",
-        "track_replace_failed",
-        "track_deleted",
+    private static let newsReaders: [String: @Sendable (ServerFrame) -> TrackNews?] = [
+        "track_acquisition_started": { .started($0.names) },
+        "track_acquisition_progress": { frame in
+            InFlightPhase(stage: frame.text("stage")).map { .progressed($0, frame.names) }
+        },
+        "track_acquisition_completed": { _ in .completed },
+        "track_acquisition_failed": { .failed(ErrorReason(sent: $0.text("reason"))) },
+        "track_replace_failed": { _ in .replaceFailed },
+        "track_deleted": { _ in .deleted },
     ]
 
-    public static func of(_ frame: ServerFrame) -> Signal {
-        if libraryEvents.contains(frame.event) { return .libraryOnly }
-        guard let trackID = text(frame.data["track_id"]) else {
-            return acquisitionEvents.contains(frame.event) ? .ignored : .unknown
-        }
-        switch frame.event {
-        case "track_acquisition_started":
-            return changing(.started(trackID: trackID, meta: meta(frame)))
-        case "track_acquisition_completed":
-            return changing(.completed(trackID: trackID), audioReplaced: trackID)
-        case "track_acquisition_failed":
-            return changing(.failed(trackID: trackID))
-        case "track_replace_failed":
-            return changing(.replaceFailed(trackID: trackID))
-        case "track_deleted":
-            return changing(.deleted(trackID: trackID))
-        case "track_acquisition_progress":
-            return progress(frame, trackID)
-        default:
-            return .unknown
+    package init(_ frame: ServerFrame) {
+        if frame.event == "resync" {
+            self = .eventsLost
+        } else if Self.libraryEvents.contains(frame.event) {
+            self = .library
+        } else if let readNews = Self.newsReaders[frame.event] {
+            let trackID = frame.text("track_id").map(TrackID.init)
+            self = trackID.flatMap { id in readNews(frame).map { .news(id, $0) } } ?? .ignored
+        } else {
+            self = .unknown
         }
     }
+}
 
-    private static func changing(_ event: LifecycleEvent, audioReplaced: String? = nil) -> Signal {
-        Signal(
-            recognised: true, lifecycle: event, libraryChanged: true,
-            audioReplacedTrackID: audioReplaced)
+extension ServerFrame {
+    fileprivate var names: TrackNames {
+        TrackNames(title: text("title"), artist: text("artist"))
     }
 
-    private static func progress(_ frame: ServerFrame, _ trackID: String) -> Signal {
-        guard let phase = Phase.ofStage(text(frame.data["stage"])) else { return .ignored }
-        return Signal(
-            recognised: true,
-            lifecycle: .progressed(trackID: trackID, phase: phase, meta: meta(frame)),
-            libraryChanged: false,
-            audioReplacedTrackID: nil
-        )
-    }
-
-    private static func meta(_ frame: ServerFrame) -> Meta {
-        Meta(title: text(frame.data["title"]), artist: text(frame.data["artist"]))
-    }
-
-    private static func text(_ value: JSONValue?) -> String? {
-        guard let text = value?.text, !text.isEmpty else { return nil }
+    fileprivate func text(_ field: String) -> String? {
+        guard let text = data[field]?.text, !text.isEmpty else { return nil }
         return text
     }
 }

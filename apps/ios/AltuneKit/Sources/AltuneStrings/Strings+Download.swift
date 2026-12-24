@@ -6,6 +6,7 @@ extension Strings.Download {
     public enum Bar {}
     public enum Dismiss {}
     public enum Entry {}
+    public enum Failure {}
     public enum List {}
     public enum Phase {}
     public enum Retry {}
@@ -90,6 +91,49 @@ extension Strings.Download.Entry.Untitled {
     public static let title = "Song"
 }
 
+extension Strings.Download.Failure {
+    public enum Cancelled {}
+    public enum DownloadFailed {}
+    public enum Generic {}
+    public enum NoMatch {}
+    public enum Refused {}
+    public enum Replace {}
+    public enum SourceUnavailable {}
+    public enum StorageFailed {}
+}
+
+extension Strings.Download.Failure.Cancelled {
+    public static let status = "The download was cancelled. Try again to get it."
+}
+
+extension Strings.Download.Failure.DownloadFailed {
+    public static let status = "The download failed. Try again."
+}
+
+extension Strings.Download.Failure.Generic {
+    public static let status = "Couldn't get this song. Try again."
+}
+
+extension Strings.Download.Failure.NoMatch {
+    public static let status = "Couldn't find this song. Try another version of it."
+}
+
+extension Strings.Download.Failure.Refused {
+    public static let status = "Too busy to get this song. Try again."
+}
+
+extension Strings.Download.Failure.Replace {
+    public static let status = "Couldn't replace the audio. The old audio still plays."
+}
+
+extension Strings.Download.Failure.SourceUnavailable {
+    public static let status = "Couldn't reach the music service. Try again."
+}
+
+extension Strings.Download.Failure.StorageFailed {
+    public static let status = "Couldn't save this song. Try again."
+}
+
 extension Strings.Download.List {
     public enum ClearFailed {}
     public enum Close {}
@@ -160,6 +204,9 @@ extension Strings.Download.Retry {
     public enum Unavailable {}
     public enum Untitled {}
     public static let action = "Retry"
+    public static func failed(reason: String) -> String {
+        "Couldn't retry the download. \(reason) Try again."
+    }
     public static func label(title: String) -> String {
         "Retry downloading \(title)"
     }

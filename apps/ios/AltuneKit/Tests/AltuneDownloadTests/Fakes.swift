@@ -101,10 +101,10 @@ final class FakeAcquisition: AcquisitionPort {
         return await withCheckedContinuation { waiting.append($0) }
     }
 
-    var reported: StatusOutcome = .unavailable(.unknown)
+    var reported: StatusReport = .unknown
     private(set) var statusCalls: [String] = []
 
-    func status(trackID: String) async -> StatusOutcome {
+    func status(trackID: String) async -> StatusReport {
         statusCalls.append(trackID)
         return reported
     }
@@ -115,6 +115,12 @@ final class FakeAcquisition: AcquisitionPort {
 
     func answer(_ outcome: RetryOutcome) {
         waiting.removeFirst().resume(returning: outcome)
+    }
+}
+
+extension DownloadsStore {
+    func shown(_ trackID: TrackID) -> ShownDownload? {
+        state.items.first { $0.trackID == trackID }
     }
 }
 

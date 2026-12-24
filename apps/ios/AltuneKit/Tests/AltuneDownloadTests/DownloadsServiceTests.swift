@@ -9,7 +9,7 @@ struct DownloadsServiceTests {
     private let clock = ManualScheduler()
     private let acquisition = FakeAcquisition()
     private let libraryRefreshes = Recorder<Int>()
-    private let replaced = Recorder<String>()
+    private let replaced = Recorder<TrackID>()
     private let warnings = Recorder<String>()
     private let service: DownloadsService
 
@@ -40,7 +40,7 @@ struct DownloadsServiceTests {
     }
 
     private var phase: Phase? {
-        service.store.state.lifecycle.entries["t1"]?.phase
+        service.store.shown("t1")?.phase
     }
 
     @Test("a start frame shows the track on the bar and one library refresh follows")
@@ -50,8 +50,7 @@ struct DownloadsServiceTests {
             frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))
         await eventually { phase == .finding }
 
-        #expect(service.store.state.lifecycle.entries["t1"]?.title == "First Light")
-        #expect(service.store.state.stream == .live)
+        #expect(service.store.shown("t1")?.names.title == "First Light")
         #expect(libraryRefreshes.values.isEmpty)
         clock.advance(300)
         #expect(libraryRefreshes.values.count == 1)
@@ -88,46 +87,16 @@ struct DownloadsServiceTests {
         await connected()
         opener.push(frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))
         await eventually { phase == .finding }
-        acquisition.reported = .reported(ServerStatus(trackID: "t1", status: .ready))
+        clock.advance(300)
+        let before = libraryRefreshes.values.count
+        acquisition.reported = .ended(.ready(AcquisitionStages()))
 
-        let outcome = await service.check(trackID: "t1")
+        await service.check(trackID: "t1")
 
         #expect(acquisition.statusCalls == ["t1"])
-        #expect(outcome == .reported(ServerStatus(trackID: "t1", status: .ready)))
         #expect(phase == .finishing)
-        service.disconnect()
-    }
-
-    @Test("a status that settles a track is handed on once, and a pending one is not")
-    func statusSettledIsHandedOn() async {
-        await connected()
-        var handed: [ServerStatus] = []
-        service.onSettled = { handed.append($0) }
-        let ready = ServerStatus(
-            trackID: "t1", status: .ready, stages: AcquisitionStages(searchMs: 7))
-
-        acquisition.reported = .reported(ServerStatus(trackID: "t1", status: .pending))
-        _ = await service.check(trackID: "t1")
-        acquisition.reported = .reported(ready)
-        _ = await service.check(trackID: "t1")
-
-        #expect(handed == [ready])
-        service.disconnect()
-    }
-
-    @Test("a status check that finds the track still pending, or cannot ask, changes nothing")
-    func statusChangesNothing() async {
-        await connected()
-        opener.push(frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))
-        await eventually { phase == .finding }
-
-        acquisition.reported = .reported(ServerStatus(trackID: "t1", status: .pending))
-        _ = await service.check(trackID: "t1")
-        #expect(phase == .finding)
-
-        acquisition.reported = .unavailable(.offline)
-        #expect(await service.check(trackID: "t1") == .unavailable(.offline))
-        #expect(phase == .finding)
+        clock.advance(300)
+        #expect(libraryRefreshes.values.count == before + 1)
         service.disconnect()
     }
 
@@ -185,7 +154,6 @@ struct DownloadsServiceTests {
         #expect(phase == .done)
         clock.advance(1_200)
         #expect(phase == nil)
-        #expect(service.store.state.lifecycle.statuses["t1"] == .ready)
         service.disconnect()
     }
 
@@ -199,10 +167,9 @@ struct DownloadsServiceTests {
         #expect(phase == .failed)
         service.dismiss(trackID: "t1")
         #expect(phase == nil)
-        #expect(service.store.state.lifecycle.statuses["t1"] == .failed)
         opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#, id: "2"))
         opener.push(frame("track_acquisition_failed", #"{"track_id":"t2"}"#, id: "3"))
-        await eventually { service.store.state.lifecycle.entries["t2"]?.phase == .failed }
+        await eventually { service.store.shown("t2")?.phase == .failed }
         #expect(phase == nil)
         service.disconnect()
     }
@@ -212,7 +179,7 @@ struct DownloadsServiceTests {
         await connected()
         opener.push(frame("track_teleported", #"{"track_id":"t1"}"#))
         opener.push(frame("track_acquisition_started", #"{"track_id":"t2"}"#, id: "2"))
-        await eventually { service.store.state.lifecycle.entries["t2"] != nil }
+        await eventually { service.store.shown("t2") != nil }
 
         #expect(phase == nil)
         #expect(warnings.values.contains { $0.contains("track_teleported") })
@@ -231,7 +198,6 @@ struct DownloadsServiceTests {
 
         #expect(await outcome.value == .started)
         #expect(phase == .finding)
-        #expect(service.store.state.lifecycle.statuses["t1"] == .pending)
         clock.advance(300)
         #expect(libraryRefreshes.values.count == 1)
         service.disconnect()

@@ -1,6 +1,5 @@
 import AltuneDownload
 import AltunePlayerWiring
-import AltuneStrings
 import SwiftUI
 
 private struct DownloadsSession: ViewModifier {
@@ -9,9 +8,7 @@ private struct DownloadsSession: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
     private var spoken: String? {
-        guard let items = downloads?.store.state.lifecycle.items, !items.isEmpty else { return nil }
-        let display = BarDisplay(items)
-        return Strings.Download.Bar.Summary.label(heading: display.heading, phase: display.label)
+        BarDisplay(downloads?.store.state.items ?? [])?.spokenSummary
     }
 
     func body(content: Content) -> some View {

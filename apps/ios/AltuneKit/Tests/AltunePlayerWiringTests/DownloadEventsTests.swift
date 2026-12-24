@@ -23,11 +23,9 @@ struct DownloadEventsTests {
     func playable() throws {
         let started = ClientEvent.beginTrackSaveRequested(env: env)
         clock.now += 4_000
-        let status = ServerStatus(
-            trackID: "t1", status: .ready,
-            stages: AcquisitionStages(queueWaitMs: 5, searchMs: 7, downloadMs: 900))
+        let stages = AcquisitionStages(queueWaitMs: 5, searchMs: 7, downloadMs: 900)
 
-        let ended = try #require(DownloadEvents.playable(started.journey, status: status))
+        let ended = try #require(DownloadEvents.playable(started.journey, end: .ready(stages)))
 
         #expect(started.event.type == .trackSaveRequested)
         #expect(ended.type == .trackPlayable)
@@ -37,29 +35,18 @@ struct DownloadEventsTests {
         #expect(ended.payload?["elapsed_ms"] == .int(4_000))
     }
 
-    @Test("a track still pending or failed is not playable, and a journey ends once")
+    @Test("a failed track is not playable, and a journey ends once")
     func notPlayable() throws {
         let started = ClientEvent.beginTrackSaveRequested(env: env)
+        let failure = EndReport.failed(.noMatchFound, AcquisitionStages())
 
-        #expect(
-            DownloadEvents.playable(
-                started.journey, status: ServerStatus(trackID: "t1", status: .failed))
-                == nil)
-        #expect(
-            DownloadEvents.finished(
-                started.journey, status: ServerStatus(trackID: "t1", status: .pending))
-                == nil)
+        #expect(DownloadEvents.playable(started.journey, end: failure) == nil)
 
-        let failed = try #require(
-            DownloadEvents.finished(
-                started.journey, status: ServerStatus(trackID: "t1", status: .failed)))
+        let failed = try #require(DownloadEvents.finished(started.journey, end: failure))
         #expect(failed.type == .acquireFinished)
         #expect(failed.payload?["playable"] == .bool(false))
         #expect(failed.payload?["failed"] == .bool(true))
-        #expect(
-            DownloadEvents.finished(
-                started.journey, status: ServerStatus(trackID: "t1", status: .failed))
-                == nil)
+        #expect(DownloadEvents.finished(started.journey, end: failure) == nil)
     }
 
     @Test("[acquisition.track.retry] a retry that ends ready reports playable")
@@ -67,8 +54,7 @@ struct DownloadEventsTests {
         let started = ClientEvent.beginRetryTapped(env: env)
 
         let ended = try #require(
-            DownloadEvents.finished(
-                started.journey, status: ServerStatus(trackID: "t1", status: .ready)))
+            DownloadEvents.finished(started.journey, end: .ready(AcquisitionStages())))
 
         #expect(started.event.type == .retryTapped)
         #expect(ended.payload?["playable"] == .bool(true))

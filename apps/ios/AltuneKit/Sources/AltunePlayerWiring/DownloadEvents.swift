@@ -4,10 +4,9 @@ import AltuneTelemetry
 public enum DownloadEvents {
     public static func playable<Start: TrackPlayableStarts>(
         _ journey: Journey<Start>,
-        status: ServerStatus
+        end: EndReport
     ) -> ClientEvent? {
-        guard status.status == .ready else { return nil }
-        let stages = status.stages ?? AcquisitionStages()
+        guard case .ready(let stages) = end else { return nil }
         return ClientEvent.endTrackPlayable(
             journey: journey,
             queueWaitMs: stages.queueWaitMs,
@@ -22,15 +21,13 @@ public enum DownloadEvents {
 
     public static func finished<Start: AcquireFinishedStarts>(
         _ journey: Journey<Start>,
-        status: ServerStatus
+        end: EndReport
     ) -> ClientEvent? {
-        switch status.status {
+        switch end {
         case .ready:
-            return ClientEvent.endAcquireFinished(journey: journey, playable: true, failed: false)
+            ClientEvent.endAcquireFinished(journey: journey, playable: true, failed: false)
         case .failed:
-            return ClientEvent.endAcquireFinished(journey: journey, playable: false, failed: true)
-        case .pending:
-            return nil
+            ClientEvent.endAcquireFinished(journey: journey, playable: false, failed: true)
         }
     }
 }

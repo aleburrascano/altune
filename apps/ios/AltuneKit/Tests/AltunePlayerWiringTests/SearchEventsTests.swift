@@ -151,18 +151,15 @@ struct SearchEventsTests {
         acquisitions.barShowsName(trackID: "t1")
         #expect(types.count == 6)
 
-        acquisitions.settled(ServerStatus(trackID: "t1", status: .pending))
-        #expect(types.count == 6)
-        acquisitions.settled(
-            ServerStatus(
-                trackID: "t1", status: .ready, stages: AcquisitionStages(searchMs: 7)))
+        let song = AltuneDownload.TrackID("t1")
+        acquisitions.settled(song, .ready(AcquisitionStages(searchMs: 7)))
 
         #expect(types.suffix(2) == [.trackPlayable, .acquireFinished])
         #expect(sent.events[6].payload?["search_ms"] == .int(7))
         #expect(sent.events[7].payload?["playable"] == .bool(true))
         #expect(sent.events[6].correlationID == sent.events[1].correlationID)
 
-        acquisitions.settled(ServerStatus(trackID: "t1", status: .ready))
+        acquisitions.settled(song, .ready(AcquisitionStages()))
         #expect(types.count == 8)
     }
 
@@ -180,7 +177,8 @@ struct SearchEventsTests {
     @Test("[acquisition.track.retry] a retry from a result row ends on the track's status")
     func retryFinishes() {
         events.signals.retryRequested("t2")
-        acquisitions.settled(ServerStatus(trackID: "t2", status: .failed))
+        acquisitions.settled(
+            AltuneDownload.TrackID("t2"), .failed(.noMatchFound, AcquisitionStages()))
 
         #expect(types == [.retryTapped, .acquireFinished])
         #expect(sent.events[1].payload?["failed"] == .bool(true))
@@ -191,7 +189,7 @@ struct SearchEventsTests {
     func listRetryFinishes() {
         let journey = recorder.begin { ClientEvent.beginRetryTapped(env: $0) }
         acquisitions.retried(trackID: "t3", journey: journey)
-        acquisitions.settled(ServerStatus(trackID: "t3", status: .ready))
+        acquisitions.settled(AltuneDownload.TrackID("t3"), .ready(AcquisitionStages()))
 
         #expect(types == [.retryTapped, .acquireFinished])
         #expect(sent.events[1].payload?["playable"] == .bool(true))

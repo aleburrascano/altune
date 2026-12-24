@@ -21,7 +21,7 @@ public enum RetryOutcome: Equatable, Sendable {
     case refused(RetryRefusal)
 }
 
-public enum RetryFailure: Equatable, Sendable {
+package enum RetryError: Equatable, Sendable {
     case offline
     case answered(code: String?, kind: FailureKind)
     case noAnswer
@@ -41,10 +41,11 @@ extension RetryRefusal {
         .acquisitionPaused: .paused,
         .downloadPaused: .paused,
         .authUnavailable: .unavailable,
+        .serviceUnavailable: .unavailable,
     ]
 
-    public init(_ failure: RetryFailure) {
-        switch failure {
+    package init(_ error: RetryError) {
+        switch error {
         case .offline:
             self = .offline
         case .noAnswer:
@@ -61,14 +62,13 @@ extension RetryRefusal {
         case .unauthorized: self = .signedOut
         case .notFound: self = .notFound
         case .rateLimited: self = .rateLimited
-        case .server: self = .server
-        case .conflict, .rejected, .unknown: self = .unknown
+        case .server, .conflict, .rejected, .unknown: self = .server
         }
     }
 
-    public var isSongGone: Bool { self == .notFound }
+    var isSongGone: Bool { self == .notFound }
 
-    public var message: String {
+    package var text: String {
         switch self {
         case .alreadyRunning: Strings.Download.Retry.AlreadyRunning.failed
         case .notFailed: Strings.Download.Retry.NotFailed.failed
@@ -80,7 +80,8 @@ extension RetryRefusal {
         case .signedOut: Strings.Download.Retry.SignedOut.failed
         case .offline: Strings.Download.Retry.Offline.failed
         case .timeout: Strings.Download.Retry.Timeout.failed
-        case .server, .unknown: Strings.Download.Retry.Server.failed
+        case .server: Strings.Download.Retry.Server.failed
+        case .unknown: Strings.Download.Retry.failed(reason: Strings.Error.Kind.Unknown.body)
         }
     }
 }

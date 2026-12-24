@@ -33,19 +33,18 @@ public struct LiveAcquisition: AcquisitionPort {
         await retrier.retry(trackID: trackID)
     }
 
-    public func status(trackID: String) async -> StatusOutcome {
+    public func status(trackID: String) async -> StatusReport {
         let input = Operations.GetV1TracksTrackIdStatus.Input(path: .init(trackId: trackID))
         do {
             let wire = try await client.getV1TracksTrackIdStatus(input).ok.body.json
-            guard let status = TrackStatus(rawValue: wire.acquisitionStatus.rawValue) else {
-                return .unavailable(.unknown)
+            let stages = wire.serverFacts.map(Self.stages) ?? AcquisitionStages()
+            switch wire.acquisitionStatus {
+            case .pending: return .pending
+            case .ready: return .ended(.ready(stages))
+            case .failed: return .ended(.failed(ErrorReason(sent: wire.failureReason), stages))
             }
-            return .reported(
-                ServerStatus(
-                    trackID: trackID, status: status, failureReason: wire.failureReason,
-                    stages: wire.serverFacts.map(Self.stages)))
         } catch {
-            return .unavailable(Self.refusal(RequestFailure(from: error)))
+            return RequestFailure(from: error).isGone ? .missing : .unknown
         }
     }
 
@@ -56,14 +55,5 @@ public struct LiveAcquisition: AcquisitionPort {
             queueWaitMs: facts.queueWaitMs, searchMs: facts.searchMs, selectMs: facts.selectMs,
             downloadMs: facts.downloadMs, verifyMs: facts.verifyMs, tagMs: facts.tagMs,
             storeMs: facts.storeMs, updateTrackMs: facts.updateTrackMs)
-    }
-
-    private static func refusal(_ failure: RequestFailure) -> RetryRefusal {
-        switch failure {
-        case .offline: RetryRefusal(.offline)
-        case .timedOut: RetryRefusal(.noAnswer)
-        case .refused(let kind): RetryRefusal(.answered(code: nil, kind: kind))
-        case .unreadableReply, .cancelled: .unknown
-        }
     }
 }

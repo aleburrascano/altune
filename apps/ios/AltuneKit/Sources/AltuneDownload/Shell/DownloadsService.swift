@@ -6,14 +6,14 @@ public final class DownloadsService {
         public let stream: EventStream.Dependencies
         public let acquisition: any AcquisitionPort
         public let onLibraryChanged: @MainActor @Sendable () -> Void
-        public let onAudioReplaced: @MainActor @Sendable (String) -> Void
+        public let onAudioReplaced: @MainActor @Sendable (TrackID) -> Void
         public let warn: @MainActor @Sendable (String) -> Void
 
         public init(
             stream: EventStream.Dependencies,
             acquisition: any AcquisitionPort,
             onLibraryChanged: @escaping @MainActor @Sendable () -> Void,
-            onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void,
+            onAudioReplaced: @escaping @MainActor @Sendable (TrackID) -> Void,
             warn: @escaping @MainActor @Sendable (String) -> Void = { _ in }
         ) {
             self.warn = warn
@@ -32,13 +32,13 @@ public final class DownloadsService {
     }
 
     public let store: DownloadsStore
-    public var onSettled: (@MainActor (ServerStatus) -> Void)?
+    public var onSettled: (@MainActor (TrackID, EndReport) -> Void)?
     public var onStateChanged: (@MainActor (StateSource) -> @MainActor (Bool) -> Void)?
 
     private let deps: Dependencies
     private var stream: EventStream?
     private var cancelRefresh: (@MainActor () -> Void)?
-    private var retrying: [String: Task<RetryOutcome, Never>] = [:]
+    private var retrying: [TrackID: Task<RetryOutcome, Never>] = [:]
     private var session = 0
     private var isPaused = false
 
@@ -88,11 +88,11 @@ public final class DownloadsService {
         store.reset()
     }
 
-    public func retry(trackID: String) async -> RetryOutcome {
+    public func retry(trackID: TrackID) async -> RetryOutcome {
         if let running = retrying[trackID] { return await running.value }
-        store.send(.retrySent(trackID: trackID))
+        store.send(.retry(trackID, .sent))
         let acquisition = deps.acquisition
-        let task = Task { await acquisition.retry(trackID: trackID) }
+        let task = Task { await acquisition.retry(trackID: trackID.value) }
         let mine = session
         retrying[trackID] = task
         let outcome = await task.value
@@ -100,17 +100,17 @@ public final class DownloadsService {
         retrying[trackID] = nil
         switch outcome {
         case .started:
-            store.send(.retried(trackID: trackID))
+            store.send(.retry(trackID, .accepted))
             refreshLibrary()
         case .refused(let refusal):
-            store.send(.retryRefused(trackID: trackID, refusal: refusal))
+            store.send(.retry(trackID, .refused(refusal)))
             if refusal.isSongGone { refreshLibrary() }
         }
         return outcome
     }
 
-    public func dismiss(trackID: String) {
-        store.send(.dismissed(trackID: trackID))
+    public func dismiss(trackID: TrackID) {
+        store.send(.dismissed(trackID))
     }
 
     public func clearFailed() {
@@ -118,65 +118,56 @@ public final class DownloadsService {
     }
 
     @discardableResult
-    public func check(trackID: String) async -> StatusOutcome {
+    package func check(trackID: TrackID) async -> StatusReport {
         let acquisition = deps.acquisition
         let mine = session
-        let outcome = await acquisition.status(trackID: trackID)
-        guard mine == session else { return outcome }
-        if case .reported(let reported) = outcome, let lifecycle = reported.lifecycle {
-            onSettled?(reported)
-            apply(lifecycle, source: .poll)
+        let report = await acquisition.status(trackID: trackID.value)
+        guard mine == session else { return report }
+        if case .ended(let end) = report { onSettled?(trackID, end) }
+        if let news = report.news {
+            apply(news, about: trackID, source: .poll)
             refreshLibrary()
         }
-        return outcome
+        return report
     }
 
-    private func apply(_ lifecycle: LifecycleEvent, source: StateSource) {
-        let trackID: String
-        let expected: Phase
-        switch lifecycle {
-        case .started(let id, _): (trackID, expected) = (id, .finding)
-        case .completed(let id): (trackID, expected) = (id, .finishing)
-        case .failed(let id): (trackID, expected) = (id, .failed)
-        default: return store.send(lifecycle)
-        }
+    private func apply(_ news: TrackNews, about trackID: TrackID, source: StateSource) {
+        guard let expected = news.reportedPhase else { return store.send(.news(trackID, news)) }
         let shown = onStateChanged?(source)
-        store.send(lifecycle)
-        shown?(store.state.lifecycle.entries[trackID]?.phase.confirms(expected) == true)
+        store.send(.news(trackID, news))
+        shown?(expected.isShown(by: store.row(trackID)?.phase))
     }
 
     private func recheckRunning() {
-        let running = store.state.lifecycle.items.filter { !$0.phase.isSettled }.map(\.trackID)
-        for trackID in running {
-            Task { await check(trackID: trackID) }
+        for download in store.state.items where download.phase.isRunning {
+            Task { await check(trackID: download.trackID) }
         }
     }
 
     private func handle(_ frame: ServerFrame) {
-        let signal = Signals.of(frame)
-        if !signal.recognised { deps.warn("ignored an unknown \(frame.event) frame") }
-        if let lifecycle = signal.lifecycle {
-            apply(lifecycle, source: .sse)
-            reportSettled(lifecycle)
+        let signal = Signal(frame)
+        switch signal {
+        case .unknown:
+            deps.warn("ignored an unknown \(frame.event) frame")
+        case .news(let trackID, let news):
+            apply(news, about: trackID, source: .sse)
+            reportSettled(news, about: trackID)
+            if news == .completed { deps.onAudioReplaced(trackID) }
+        case .ignored, .eventsLost, .library:
+            break
         }
-        if let trackID = signal.audioReplacedTrackID { deps.onAudioReplaced(trackID) }
-        if signal.libraryChanged { refreshLibrary() }
+        if signal.changesLibrary { refreshLibrary() }
     }
 
-    private func reportSettled(_ lifecycle: LifecycleEvent) {
-        guard onSettled != nil else { return }
-        let trackID: String
-        switch lifecycle {
-        case .completed(let id), .failed(let id): trackID = id
-        default: return
-        }
+    private func reportSettled(_ news: TrackNews, about trackID: TrackID) {
+        guard onSettled != nil, news.announcedEnd != nil else { return }
         let acquisition = deps.acquisition
         let mine = session
         Task {
-            guard case .reported(let reported) = await acquisition.status(trackID: trackID),
-                mine == session, reported.lifecycle != nil
+            guard case .ended(let end) = await acquisition.status(trackID: trackID.value),
+                mine == session
             else { return }
-            onSettled?(reported)
+            onSettled?(trackID, end)
         }
     }
 

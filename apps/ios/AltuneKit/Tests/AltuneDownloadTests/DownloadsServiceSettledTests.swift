@@ -5,19 +5,19 @@ import Testing
 @MainActor
 private final class GatedAcquisition: AcquisitionPort {
     private(set) var statusCalls: [String] = []
-    private var waiting: [CheckedContinuation<StatusOutcome, Never>] = []
+    private var waiting: [CheckedContinuation<StatusReport, Never>] = []
 
     func retry(trackID: String) async -> RetryOutcome {
         .started
     }
 
-    func status(trackID: String) async -> StatusOutcome {
+    func status(trackID: String) async -> StatusReport {
         statusCalls.append(trackID)
         return await withCheckedContinuation { waiting.append($0) }
     }
 
-    func answer(_ outcome: StatusOutcome) {
-        waiting.removeFirst().resume(returning: outcome)
+    func answer(_ report: StatusReport) {
+        waiting.removeFirst().resume(returning: report)
     }
 }
 
@@ -26,7 +26,7 @@ private final class GatedAcquisition: AcquisitionPort {
 struct DownloadsServiceSettledTests {
     private let opener = FakeOpener()
     private let acquisition = GatedAcquisition()
-    private let settled = Recorder<ServerStatus>()
+    private let settled = Recorder<EndReport>()
     private let service: DownloadsService
 
     init() {
@@ -42,7 +42,7 @@ struct DownloadsServiceSettledTests {
                 warn: { _ in }
             )
         )
-        service.onSettled = { settled.add($0) }
+        service.onSettled = { trackID, end in if trackID == "t1" { settled.add(end) } }
     }
 
     private func connected() async {
@@ -64,10 +64,10 @@ struct DownloadsServiceSettledTests {
 
         opener.push(frame("track_acquisition_completed"))
         await eventually { acquisition.statusCalls == ["t1"] }
-        acquisition.answer(.reported(ServerStatus(trackID: "t1", status: .ready)))
+        acquisition.answer(.ended(.ready(AcquisitionStages())))
         await eventually { settled.values.count == 1 }
 
-        #expect(settled.values == [ServerStatus(trackID: "t1", status: .ready)])
+        #expect(settled.values == [.ready(AcquisitionStages())])
         service.disconnect()
     }
 
@@ -77,23 +77,12 @@ struct DownloadsServiceSettledTests {
 
         opener.push(frame("track_acquisition_failed"))
         await eventually { acquisition.statusCalls == ["t1"] }
-        let failed = ServerStatus(trackID: "t1", status: .failed, failureReason: "no match")
-        acquisition.answer(.reported(failed))
+        let failed = EndReport.failed(.noMatchFound, AcquisitionStages())
+        acquisition.answer(.ended(failed))
         await eventually { settled.values.count == 1 }
 
         #expect(settled.values == [failed])
         service.disconnect()
-    }
-
-    @Test("a shown phase confirms an expected one by rank, and a failure only confirms a failure")
-    func confirms() {
-        #expect(Phase.finishing.confirms(.finishing))
-        #expect(Phase.done.confirms(.finishing))
-        #expect(!Phase.downloading.confirms(.finishing))
-        #expect(!Phase.failed.confirms(.finishing))
-        #expect(Phase.failed.confirms(.failed))
-        #expect(!Phase.done.confirms(.failed))
-        #expect(Phase.downloading.confirms(.finding))
     }
 
     @Test("a lifecycle frame tells the state hook its source and whether the store matches")
@@ -124,7 +113,7 @@ struct DownloadsServiceSettledTests {
 
         opener.push(frame("track_acquisition_completed"))
         await eventually { acquisition.statusCalls == ["t1"] }
-        acquisition.answer(.reported(ServerStatus(trackID: "t1", status: .pending)))
+        acquisition.answer(.pending)
         await Task.yield()
         await Task.yield()
 
@@ -138,7 +127,7 @@ struct DownloadsServiceSettledTests {
 
         opener.push(frame("track_acquisition_completed"))
         await eventually { acquisition.statusCalls == ["t1"] }
-        acquisition.answer(.unavailable(.offline))
+        acquisition.answer(.unknown)
         await Task.yield()
         await Task.yield()
 
@@ -153,7 +142,7 @@ struct DownloadsServiceSettledTests {
         opener.push(frame("track_acquisition_completed"))
         await eventually { acquisition.statusCalls == ["t1"] }
         service.disconnect()
-        acquisition.answer(.reported(ServerStatus(trackID: "t1", status: .ready)))
+        acquisition.answer(.ended(.ready(AcquisitionStages())))
         await Task.yield()
         await Task.yield()
 

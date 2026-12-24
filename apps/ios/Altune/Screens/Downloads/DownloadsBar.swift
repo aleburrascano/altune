@@ -28,30 +28,22 @@ private struct DownloadsBarContent: View {
     @Environment(\.palette) private var palette
     @Environment(\.acquisitions) private var acquisitions
 
-    private var items: [DownloadEntry] { store.state.lifecycle.items }
-
-    private var named: [String] {
-        let heading = BarDisplay(items).heading
-        return items.compactMap { entry in
-            guard let title = entry.title, heading.contains(title) else { return nil }
-            return entry.trackID
-        }
-    }
+    private var display: BarDisplay? { BarDisplay(store.state.items) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if store.state.stream == .down { streamNotice }
-            if !items.isEmpty {
-                DownloadsBarButton(display: BarDisplay(items)) { isListOpen = true }
+            if store.state.isInterrupted { streamNotice }
+            if let display {
+                DownloadsBarButton(display: display) { isListOpen = true }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.easeOut(duration: 0.24), value: items.isEmpty)
-        .onChange(of: items.isEmpty) { _, isEmpty in
+        .animation(.easeOut(duration: 0.24), value: display == nil)
+        .onChange(of: display == nil) { _, isEmpty in
             if isEmpty { isListOpen = false }
         }
-        .onChange(of: named, initial: true) { _, trackIDs in
-            for trackID in trackIDs { acquisitions?.barShowsName(trackID: trackID) }
+        .onChange(of: display?.namedTrackID, initial: true) { _, trackID in
+            if let trackID { acquisitions?.barShowsName(trackID: trackID.value) }
         }
     }
 
@@ -72,10 +64,6 @@ private struct DownloadsBarButton: View {
     let onOpen: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
-
-    private var spoken: String {
-        Strings.Download.Bar.Summary.label(heading: display.heading, phase: display.label)
-    }
 
     var body: some View {
         ActionButton(.acquisitionListOpen, perform: onOpen) {
@@ -109,7 +97,7 @@ private struct DownloadsBarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Strings.Download.Bar.Open.label(summary: spoken))
+        .accessibilityLabel(Strings.Download.Bar.Open.label(summary: display.spokenSummary))
         .accessibilityIdentifier("downloads-bar")
     }
 }
@@ -123,7 +111,7 @@ private struct DownloadSegments: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.xs) {
-            ForEach(BarDisplay.segments.indices, id: \.self) { index in
+            ForEach(0..<BarDisplay.segmentCount, id: \.self) { index in
                 Capsule()
                     .fill(index <= activeIndex ? palette.accent : palette.border)
                     .frame(height: 4)

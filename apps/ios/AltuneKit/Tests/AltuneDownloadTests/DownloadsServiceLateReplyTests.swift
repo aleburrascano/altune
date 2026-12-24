@@ -25,8 +25,8 @@ struct DownloadsServiceLateReplyTests {
         )
     }
 
-    private var entry: DownloadEntry? { service.store.state.lifecycle.entries["t1"] }
-    private var phase: Phase? { entry?.phase }
+    private var row: ShownDownload? { service.store.shown("t1") }
+    private var phase: Phase? { row?.phase }
 
     private func failed() async {
         service.connect()
@@ -51,7 +51,7 @@ struct DownloadsServiceLateReplyTests {
             frameText(id: "2", event: event, json: #"{"track_id":"t1"}"#)
                 + frameText(
                     id: "3", event: "track_acquisition_started", json: #"{"track_id":"t2"}"#))
-        await eventually { service.store.state.lifecycle.entries["t2"] != nil }
+        await eventually { service.store.shown("t2") != nil }
         acquisition.answer(.started)
 
         #expect(await outcome.value == .started)
@@ -99,14 +99,15 @@ struct DownloadsServiceLateReplyTests {
         await eventually { acquisition.isWaiting }
         acquisition.answer(.refused(.notFound))
         _ = await outcome.value
-        #expect(entry?.refusal == .notFound)
-        #expect(entry?.offersRetry == false)
+        #expect(
+            row?.refusalText == "This song is no longer in your library. Save it again to get it.")
+        #expect(row?.retry == RetryState.none)
 
         opener.push(
             frameText(id: "2", event: "track_acquisition_failed", json: #"{"track_id":"t1"}"#))
-        await eventually { entry?.refusal == nil }
+        await eventually { row?.refusalText == nil }
 
-        #expect(entry?.offersRetry == true)
+        #expect(row?.retry == .offered)
         service.disconnect()
     }
 
@@ -133,13 +134,13 @@ struct DownloadsServiceLateReplyTests {
         await failed()
         opener.push(
             frameText(id: "2", event: "track_acquisition_failed", json: #"{"track_id":"t2"}"#))
-        await eventually { service.store.state.lifecycle.entries["t2"]?.phase == .failed }
+        await eventually { service.store.shown("t2")?.phase == .failed }
         let outcome = Task { await service.retry(trackID: "t1") }
         await eventually { acquisition.isWaiting }
 
         service.clearFailed()
 
-        #expect(service.store.state.lifecycle.items.map(\.trackID) == ["t1"])
+        #expect(service.store.state.items.map(\.trackID) == ["t1"])
         acquisition.answer(.started)
         _ = await outcome.value
         #expect(phase == .finding)
@@ -149,18 +150,18 @@ struct DownloadsServiceLateReplyTests {
     @Test("the failed songs can be cleared from two up, without the one whose retry waits")
     func canClearFailed() async {
         await failed()
-        #expect(!service.store.state.lifecycle.canClearFailed)
+        #expect(!service.store.state.offersClearFailed)
 
         opener.push(
             frameText(id: "2", event: "track_acquisition_failed", json: #"{"track_id":"t2"}"#))
-        await eventually { service.store.state.lifecycle.canClearFailed }
+        await eventually { service.store.state.offersClearFailed }
         let outcome = Task { await service.retry(trackID: "t1") }
         await eventually { acquisition.isWaiting }
 
-        #expect(!service.store.state.lifecycle.canClearFailed)
+        #expect(!service.store.state.offersClearFailed)
         acquisition.answer(.refused(.timeout))
         _ = await outcome.value
-        #expect(service.store.state.lifecycle.canClearFailed)
+        #expect(service.store.state.offersClearFailed)
         service.disconnect()
     }
 }
