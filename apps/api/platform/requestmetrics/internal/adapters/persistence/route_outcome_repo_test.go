@@ -1,0 +1,384 @@
+package persistence_test
+
+import (
+	"altune/api/platform/requestmetrics/internal/adapters/persistence"
+	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/shared/dbtest"
+	"altune/api/shared/timingtest"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const testRoutePrefix = "repo-test-route"
+
+var testHour = time.Date(2001, 3, 1, 10, 0, 0, 0, time.UTC)
+
+func unreachableStore(t *testing.T) *persistence.PostgresOutcomeStore {
+	t.Helper()
+	pool, err := pgxpool.New(t.Context(), "postgres://requestmetrics@127.0.0.1:1/requestmetrics?connect_timeout=1")
+	if err != nil {
+		t.Fatalf("configure an unreachable pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	return persistence.NewPostgresOutcomeStore(pool)
+}
+
+func storeOnTheTestDatabase(t *testing.T) (*persistence.PostgresOutcomeStore, *pgxpool.Pool) {
+	t.Helper()
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	deleteTestRows := func() {
+		if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM route_outcomes WHERE route LIKE $1`, testRoutePrefix+"%"); err != nil {
+			t.Errorf("delete the test rows of route_outcomes: %v", err)
+		}
+	}
+	deleteTestRows()
+	t.Cleanup(deleteTestRows)
+	return persistence.NewPostgresOutcomeStore(pool), pool
+}
+
+func holdsADriverError(err error) bool {
+	var pgErr *pgconn.PgError
+	var connectErr *pgconn.ConnectError
+	return errors.As(err, &pgErr) || errors.As(err, &connectErr)
+}
+
+func TestPostgresOutcomeStore_AnUnreachableStoreIsUnavailableAndKeepsTheDriverErrorInside(t *testing.T) {
+	store := unreachableStore(t)
+
+	addErr := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Route: testRoutePrefix + "-down", Count2xx: 1}})
+	_, countsErr := store.Counts(t.Context(), core.OutcomeQuery{Route: testRoutePrefix + "-down", NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)})
+
+	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
+		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
+			t.Errorf("%s on an unreachable store = %v, want ErrOutcomeStoreUnavailable and no pgconn error in the chain", call, err)
+		}
+	}
+}
+
+const (
+	shortCallTimeout = 200 * time.Millisecond
+	callerPatience   = 5 * time.Second
+)
+
+func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t *testing.T) {
+	_, pool := storeOnTheTestDatabase(t)
+	store := persistence.NewPostgresOutcomeStore(pool, persistence.WithCallTimeout(shortCallTimeout))
+	route := testRoutePrefix + "-locked"
+	if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Route: route, Count2xx: 1}}); err != nil {
+		t.Fatalf("seed the row: %v", err)
+	}
+	holder := dbtest.TxOn(t.Context(), t, pool)
+	if _, err := holder.Exec(t.Context(), `LOCK TABLE route_outcomes IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatalf("lock route_outcomes: %v", err)
+	}
+	caller, cancel := context.WithTimeout(t.Context(), callerPatience)
+	defer cancel()
+
+	addErr := store.Add(caller, []core.OutcomeDelta{{Hour: testHour, Route: route, Count2xx: 1}})
+	_, countsErr := store.Counts(caller, core.OutcomeQuery{Route: route, NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)})
+
+	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
+		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
+			t.Errorf("%s on a locked table = %v, want ErrOutcomeStoreUnavailable once its %s limit passed, before the caller's %s", call, err, shortCallTimeout, callerPatience)
+		}
+	}
+	if caller.Err() != nil {
+		t.Errorf("the caller's %s passed before the store gave up, want the store's own %s limit to end each call", callerPatience, shortCallTimeout)
+	}
+}
+
+const insertRouteOutcomeSQL = `INSERT INTO route_outcomes (route, hour, count_4xx, latency_buckets, reject_reasons) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)`
+
+func TestPostgresOutcomeStore_AStoredReasonCountThatIsNotACountIsUnreadable(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	cases := map[string]string{
+		"a negative count":             `{"expired": -2}`,
+		"a count that is not a number": `{"expired": "two"}`,
+	}
+	for name, reasons := range cases {
+		t.Run(name, func(t *testing.T) {
+			route := testRoutePrefix + "-unreadable-" + strings.ReplaceAll(name, " ", "-")
+			if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, route, testHour, 3, `{}`, reasons); err != nil {
+				t.Fatalf("store a row with the reasons %s: %v", reasons, err)
+			}
+
+			got, err := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotReason: "expired", Since: testHour, Until: testHour.Add(time.Hour)})
+
+			if !errors.Is(err, core.ErrOutcomeUnreadable) || holdsADriverError(err) {
+				t.Errorf("Counts over the stored reasons %s = %+v, %v, want ErrOutcomeUnreadable and no pgconn error in the chain", reasons, got, err)
+			}
+			if err == nil || !strings.Contains(err.Error(), route) || !strings.Contains(err.Error(), `"expired"`) || !strings.Contains(err.Error(), "2001-03-01T11:00:00Z") {
+				t.Errorf("Counts over an unreadable row = %v, want the error to name the route, the reason \"expired\" and the window up to 2001-03-01T11:00:00Z", err)
+			}
+		})
+	}
+}
+
+const (
+	racingRoutes = 100
+	racingRounds = 20
+)
+
+func TestPostgresOutcomeStore_TwoWritersAtOnceOnTheSameRowsAddUpWhateverOrderTheyComeIn(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	forward := make([]core.OutcomeDelta, 0, racingRoutes)
+	for i := range racingRoutes {
+		forward = append(forward, core.OutcomeDelta{
+			Hour: testHour, Route: fmt.Sprintf("%s-race-%03d", testRoutePrefix, i), Count2xx: 1, SumMs: 7,
+			Buckets: map[string]uint64{"10": 1}, Reasons: map[string]uint64{"expired": 1},
+		})
+	}
+	backward := slices.Clone(forward)
+	slices.Reverse(backward)
+	errs := make(chan error, 2*racingRounds)
+	writers := timingtest.NewGroup(t)
+	for _, batch := range [][]core.OutcomeDelta{forward, backward} {
+		writers.Go(t.Context(), func() {
+			for range racingRounds {
+				if err := store.Add(t.Context(), batch); err != nil {
+					errs <- err
+				}
+			}
+		})
+	}
+	writers.Wait()
+	close(errs)
+
+	for err := range errs {
+		t.Errorf("an Add of one of two writers at once = %v, want every add written", err)
+	}
+	got, err := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), forward[0].Route, testHour)
+	if err != nil {
+		t.Fatalf("read the row back: %v", err)
+	}
+	if got.Count2xx != 2*racingRounds || got.SumMs != 7*2*racingRounds || got.Buckets["10"] != 2*racingRounds || got.Reasons["expired"] != 2*racingRounds {
+		t.Errorf("row after %d adds by each of two writers = %+v, want %d in 2xx, bucket 10 and reason expired, and %d ms", racingRounds, got, 2*racingRounds, 7*2*racingRounds)
+	}
+}
+
+type upsertCounter struct {
+	upserts atomic.Int64
+}
+
+func (c *upsertCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if strings.HasPrefix(strings.TrimSpace(data.SQL), "INSERT INTO route_outcomes") {
+		c.upserts.Add(1)
+	}
+	return ctx
+}
+
+func (c *upsertCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func rowsAt(hour time.Time, rows int) []core.OutcomeDelta {
+	deltas := make([]core.OutcomeDelta, 0, rows)
+	for i := range rows {
+		deltas = append(deltas, core.OutcomeDelta{Hour: hour, Route: fmt.Sprintf("%s-batch-%04d", testRoutePrefix, i), Count2xx: 1})
+	}
+	return deltas
+}
+
+func TestPostgresOutcomeStore_AnAddWritesAtMost1000RowsPerStatement(t *testing.T) {
+	storeOnTheTestDatabase(t)
+	counter := &upsertCounter{}
+	store := persistence.NewPostgresOutcomeStore(dbtest.TracedPool(t, counter))
+	cases := []struct {
+		name       string
+		rows       int
+		statements int64
+	}{
+		{name: "a flush of one full hour, 258 rows", rows: 258, statements: 1},
+		{name: "1000 rows", rows: 1000, statements: 1},
+		{name: "1001 rows", rows: 1001, statements: 2},
+	}
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			counter.upserts.Store(0)
+
+			err := store.Add(t.Context(), rowsAt(testHour.Add(time.Duration(i)*time.Hour), c.rows))
+
+			if got := counter.upserts.Load(); err != nil || got != c.statements {
+				t.Errorf("an Add of %d rows = %v in %d statements, want it written in %d", c.rows, err, got, c.statements)
+			}
+		})
+	}
+}
+
+func TestPostgresOutcomeStore_ARefusedRowInALaterStatementLeavesNothingOfTheAdd(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	deltas := rowsAt(testHour, 1001)
+	deltas[1000].Route = testRoutePrefix + "-" + strings.Repeat("r", 200)
+
+	err := store.Add(t.Context(), deltas)
+
+	first, readErr := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), deltas[0].Route, testHour)
+	if readErr != nil {
+		t.Fatalf("read the first row back: %v", readErr)
+	}
+	if !errors.Is(err, core.ErrOutcomeRefused) || first.Count2xx != 0 {
+		t.Errorf("an Add whose row 1001 is refused = %v with %d stored in row 1, want ErrOutcomeRefused and nothing stored", err, first.Count2xx)
+	}
+}
+
+const (
+	sqlStateNotNullViolation = "23502"
+	sqlStateUniqueViolation  = "23505"
+	sqlStateCheckViolation   = "23514"
+)
+
+const insertWholeRouteOutcomeSQL = `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, count_5xx, sum_ms, latency_buckets, reject_reasons)
+	VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)`
+
+type storedRow struct {
+	route                   any
+	hour                    any
+	count2xx, count4xx      any
+	count5xx, sumMs         any
+	latencyBuckets, reasons any
+}
+
+func validRow() storedRow {
+	return storedRow{
+		route: testRoutePrefix + "-constraint", hour: testHour, count2xx: 1, count4xx: 1, count5xx: 1, sumMs: 1,
+		latencyBuckets: `{"5": 3}`, reasons: `{"expired": 1}`,
+	}
+}
+
+func TestRouteOutcomes_TheTableRefusesEveryRowThatBreaksItsRules(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	cases := map[string]struct {
+		change func(*storedRow)
+		state  string
+	}{
+		"an empty route":                     {change: func(r *storedRow) { r.route = "" }, state: sqlStateCheckViolation},
+		"a route of 201 characters":          {change: func(r *storedRow) { r.route = strings.Repeat("r", 201) }, state: sqlStateCheckViolation},
+		"an hour not on the hour":            {change: func(r *storedRow) { r.hour = testHour.Add(30 * time.Minute) }, state: sqlStateCheckViolation},
+		"a negative 2xx count":               {change: func(r *storedRow) { r.count2xx = -1 }, state: sqlStateCheckViolation},
+		"a negative 4xx count":               {change: func(r *storedRow) { r.count4xx = -1 }, state: sqlStateCheckViolation},
+		"a negative 5xx count":               {change: func(r *storedRow) { r.count5xx = -1 }, state: sqlStateCheckViolation},
+		"a negative sum of milliseconds":     {change: func(r *storedRow) { r.sumMs = -1 }, state: sqlStateCheckViolation},
+		"latency buckets that are not a map": {change: func(r *storedRow) { r.latencyBuckets = `[3]` }, state: sqlStateCheckViolation},
+		"reject reasons that are not a map":  {change: func(r *storedRow) { r.reasons = `"expired"` }, state: sqlStateCheckViolation},
+		"no route":                           {change: func(r *storedRow) { r.route = nil }, state: sqlStateNotNullViolation},
+		"no hour":                            {change: func(r *storedRow) { r.hour = nil }, state: sqlStateNotNullViolation},
+		"no 2xx count":                       {change: func(r *storedRow) { r.count2xx = nil }, state: sqlStateNotNullViolation},
+		"no 4xx count":                       {change: func(r *storedRow) { r.count4xx = nil }, state: sqlStateNotNullViolation},
+		"no 5xx count":                       {change: func(r *storedRow) { r.count5xx = nil }, state: sqlStateNotNullViolation},
+		"no sum of milliseconds":             {change: func(r *storedRow) { r.sumMs = nil }, state: sqlStateNotNullViolation},
+		"no latency buckets":                 {change: func(r *storedRow) { r.latencyBuckets = nil }, state: sqlStateNotNullViolation},
+		"no reject reasons":                  {change: func(r *storedRow) { r.reasons = nil }, state: sqlStateNotNullViolation},
+		"the same route and hour twice":      {change: func(*storedRow) {}, state: sqlStateUniqueViolation},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			tx := dbtest.TxOn(t.Context(), t, pool)
+			kept := validRow()
+			if _, err := tx.Exec(t.Context(), insertWholeRouteOutcomeSQL, kept.route, kept.hour, kept.count2xx, kept.count4xx, kept.count5xx, kept.sumMs, kept.latencyBuckets, kept.reasons); err != nil {
+				t.Fatalf("insert a row that breaks no rule: %v", err)
+			}
+			row := validRow()
+			row.hour = testHour.Add(time.Hour)
+			if c.state == sqlStateUniqueViolation {
+				row.hour = testHour
+			}
+			c.change(&row)
+
+			_, err := tx.Exec(t.Context(), insertWholeRouteOutcomeSQL, row.route, row.hour, row.count2xx, row.count4xx, row.count5xx, row.sumMs, row.latencyBuckets, row.reasons)
+
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != c.state {
+				t.Errorf("insert of a row with %s = %v, want the table to refuse it with SQLSTATE %s", name, err, c.state)
+			}
+		})
+	}
+}
+
+func TestPostgresOutcomeStore_AnAddOntoAStoredBucketCountThatIsNotACountIsRefusedAndLeavesTheRow(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	route := testRoutePrefix + "-bad-bucket"
+	if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, route, testHour, 3, `{"5": "three"}`, `{}`); err != nil {
+		t.Fatalf("store a row whose bucket count is not a count: %v", err)
+	}
+
+	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Route: route, Count4xx: 1, Buckets: map[string]uint64{"5": 1}}})
+
+	got, countsErr := store.Counts(t.Context(), core.OutcomeQuery{Route: route, NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)})
+	if !errors.Is(err, core.ErrOutcomeRefused) || holdsADriverError(err) || countsErr != nil || got.Total != 3 {
+		t.Errorf("an Add onto the stored buckets {\"5\": \"three\"} = %v with %d stored in all (counts: %v), want ErrOutcomeRefused, no pgconn error and the row's 3 kept",
+			err, got.Total, countsErr)
+	}
+}
+
+const brokenRouteOutcomesSQL = `SELECT route, hour FROM route_outcomes
+	WHERE route LIKE $1 AND EXISTS (
+		SELECT 1 FROM jsonb_each_text(latency_buckets) AS e WHERE e.value !~ '^[0-9]+$'
+		UNION ALL
+		SELECT 1 FROM jsonb_each_text(reject_reasons) AS e WHERE e.value !~ '^[0-9]+$')`
+
+func brokenRows(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), brokenRouteOutcomesSQL, testRoutePrefix+"%")
+	if err != nil {
+		t.Fatalf("run the data check: %v", err)
+	}
+	broken, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
+		var route string
+		var hour time.Time
+		if err := row.Scan(&route, &hour); err != nil {
+			return "", fmt.Errorf("scan a row the data check found: %w", err)
+		}
+		return route + " at " + hour.UTC().Format(time.RFC3339), nil
+	})
+	if err != nil {
+		t.Fatalf("read the data check: %v", err)
+	}
+	return broken
+}
+
+func TestRouteOutcomes_TheDataCheckFindsNoCountThatIsNotAWholeNumberInRowsTheStoreWrote(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	deltas := []core.OutcomeDelta{
+		{Hour: testHour, Route: testRoutePrefix + "-checked-a", Count2xx: 3, SumMs: 9, Buckets: map[string]uint64{"5": 2, "+Inf": 1}, Reasons: map[string]uint64{}},
+		{Hour: testHour, Route: testRoutePrefix + "-checked-b", Count4xx: 2, Buckets: map[string]uint64{"10": 2}, Reasons: map[string]uint64{"expired": 1, "status_401": 1}},
+	}
+	for range 2 {
+		if err := store.Add(t.Context(), deltas); err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+	}
+	if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, testRoutePrefix+"-hand-edited", testHour, 1, `{}`, `{"expired": -1}`); err != nil {
+		t.Fatalf("store a hand-edited row: %v", err)
+	}
+
+	got := brokenRows(t, pool)
+
+	want := []string{testRoutePrefix + "-hand-edited at 2001-03-01T10:00:00Z"}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows the data check finds = %q, want only the hand-edited row %q: every row the store wrote holds whole counts", got, want)
+	}
+}
+
+func TestPostgresOutcomeStore_ARefusedRowIsRefusedWithItsRouteAndHourAndKeepsTheDriverErrorInside(t *testing.T) {
+	store, _ := storeOnTheTestDatabase(t)
+	tooLong := testRoutePrefix + "-" + strings.Repeat("r", 200)
+
+	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Route: tooLong, Count2xx: 1}})
+
+	if !errors.Is(err, core.ErrOutcomeRefused) || holdsADriverError(err) {
+		t.Errorf("Add of a route of %d characters = %v, want ErrOutcomeRefused and no pgconn error in the chain", len(tooLong), err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "2001-03-01T10:00:00Z") || !strings.Contains(err.Error(), tooLong) {
+		t.Errorf("Add of a refused row = %v, want the error to name the hour 2001-03-01T10:00:00Z and the route", err)
+	}
+}
