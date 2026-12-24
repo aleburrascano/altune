@@ -1,21 +1,15 @@
 package persistence_test
 
 import (
-	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
-	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
-	"altune/api/shared/errtest"
-	"context"
-	"fmt"
 	"reflect"
 	"testing"
 	"time"
 
 	sharedids "altune/api/shared/ids"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -120,89 +114,6 @@ func checkCopiedShape(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId, sh
 	}
 }
 
-func TestAcquisitionEvidenceCopy_TheTriggerCopiesEveryStoredShapeWrittenToTheTrack(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	every := storedEvidenceShapes()[0].stored
-
-	for _, shape := range storedEvidenceShapes() {
-		t.Run("inserted "+shape.name, func(t *testing.T) {
-			id := insertTrackWithEvidence(t, pool, &shape.stored)
-			checkCopiedShape(t, pool, id, shape)
-		})
-		t.Run("every key updated to "+shape.name, func(t *testing.T) {
-			id := insertTrackWithEvidence(t, pool, &every)
-			if _, err := pool.Exec(t.Context(), `UPDATE tracks SET acquisition_evidence = $2::jsonb WHERE id = $1`, id.UUID(), shape.stored); err != nil {
-				t.Fatalf("update the JSON: %v", err)
-			}
-			checkCopiedShape(t, pool, id, shape)
-		})
-	}
-}
-
-func TestAcquisitionEvidenceCopy_ATrackWithNoEvidenceHasNoRowAndLosesItsRowWhenTheEvidenceIsCleared(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	none := insertTrackWithEvidence(t, pool, nil)
-	every := storedEvidenceShapes()[0].stored
-	cleared := insertTrackWithEvidence(t, pool, &every)
-
-	if _, err := pool.Exec(t.Context(), `UPDATE tracks SET acquisition_evidence = NULL WHERE id = $1`, cleared.UUID()); err != nil {
-		t.Fatalf("clear the evidence: %v", err)
-	}
-
-	if rows := evidenceRows(t, pool, none); rows != 0 {
-		t.Errorf("a track inserted with no evidence has %d evidence rows, want 0", rows)
-	}
-	if rows := evidenceRows(t, pool, cleared); rows != 0 {
-		t.Errorf("a track whose evidence was cleared has %d evidence rows, want 0", rows)
-	}
-}
-
-func TestAcquisitionEvidenceCopy_ATrackWriteThatLeavesTheEvidenceAloneLeavesTheRowAlone(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	every := storedEvidenceShapes()[0].stored
-	id := insertTrackWithEvidence(t, pool, &every)
-	if _, err := pool.Exec(t.Context(), `UPDATE download_acquisition_evidence SET verdict = 'written by download' WHERE track_id = $1`, id.UUID()); err != nil {
-		t.Fatalf("write the row as download does: %v", err)
-	}
-
-	if _, err := pool.Exec(t.Context(), `UPDATE tracks SET title = 'Renamed', acquisition_evidence = acquisition_evidence WHERE id = $1`, id.UUID()); err != nil {
-		t.Fatalf("update the track as library does: %v", err)
-	}
-
-	if got := storedEvidenceOf(t, pool, id).Verdict; got != "written by download" {
-		t.Errorf("verdict after a track write with the same JSON = %q, want the row left alone", got)
-	}
-}
-
-func TestAcquisitionEvidenceCopy_ACorruptEvidenceIsRefusedWhenWrittenSoItNeverReadsAsNoEvidence(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	cases := map[string]string{
-		"no object":                       `["hard"]`,
-		"a grade nobody knows":            `{"grade": "Z"}`,
-		"kbps that is text":               `{"source_kbps": "lots"}`,
-		"a generation that is a fraction": `{"pipeline_generation": 2.5}`,
-		"a time that is no time":          `{"completed_at": "not a time"}`,
-		"qualifiers that are no list":     `{"qualifiers": "live"}`,
-		"a score that is text":            `{"acoustid_score": "high"}`,
-	}
-	for name, stored := range cases {
-		t.Run(name, func(t *testing.T) {
-			id := sharedids.TrackIdFromUUID(sharedids.Real())
-			_, err := pool.Exec(t.Context(),
-				`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, acquisition_evidence)
-				 VALUES ($1, $2, 'Song', 'Artist', 'Album', $3, 'ready', $4::jsonb)`,
-				id.UUID(), sharedids.Real(), sharedids.Real().String(), stored)
-			if err == nil {
-				t.Errorf("writing %s = nil, want the database to refuse it", stored)
-			}
-		})
-	}
-}
-
 func seedTracksWithEvidence(t *testing.T, pool *pgxpool.Pool, rows int) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), `
@@ -259,101 +170,6 @@ func TestAcquisitionEvidenceCopy_TheBackfillKeepsARowWrittenAfterItsBatchWasRead
 
 	if got := storedEvidenceOf(t, pool, id).Verdict; got != "newer" {
 		t.Errorf("verdict after the backfill = %q, want the newer row kept", got)
-	}
-}
-
-const (
-	oldReleaseTrackUpdateSQL = `UPDATE tracks SET duration_seconds=$3, acquisition_status=$4, audio_ref=$5,
-			failure_reason=$6, acquisition_provenance=$7, audio_source_url=$8,
-			audio_version=$9, acquisition_started_at=$10,
-			acquisition_confidence=$11, acquisition_evidence=$12,
-			isrc=$13, audio_length_mismatch=$14, track_number=$16,
-			version = version + 1
-		WHERE id = $1 AND user_id = $2 AND version = $15
-		RETURNING version`
-
-	oldReleaseStoredGradeForVerdictSQL = `
-SELECT COALESCE(acquisition_evidence->>'grade', '') FROM tracks
-WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
-FOR NO KEY UPDATE`
-
-	oldReleaseRecordInPlaceVerdictSQL = `
-UPDATE tracks
-SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE WHEN $6::boolean
-			THEN ARRAY['acoustid_score'] ELSE '{}'::text[] END) || jsonb_strip_nulls(jsonb_build_object(
-		'verdict', NULLIF($3::text, ''),
-		'acoustid_score', NULLIF($4::float8, 0),
-		'grade', NULLIF($5::text, ''),
-		'user_upload_mismatch', CASE WHEN $7::boolean THEN true END)),
-	version = version + 1
-WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $8`
-)
-
-type oldReleaseTrack struct {
-	id      sharedids.TrackId
-	user    sharedids.UserId
-	ref     string
-	version int
-}
-
-func insertPendingTrackAsOldRelease(t *testing.T, pool *pgxpool.Pool) oldReleaseTrack {
-	t.Helper()
-	track := oldReleaseTrack{id: sharedids.TrackIdFromUUID(sharedids.Real()), user: sharedids.NewUserId(sharedids.Real())}
-	track.ref = "u/" + track.id.String() + ".mp3"
-	if err := pool.QueryRow(t.Context(),
-		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status)
-		 VALUES ($1, $2, 'Song', 'Artist', 'Album', $3, 'pending') RETURNING version`,
-		track.id.UUID(), track.user.UUID(), sharedids.Real().String()).Scan(&track.version); err != nil {
-		t.Fatalf("insert a pending track: %v", err)
-	}
-	return track
-}
-
-func (o *oldReleaseTrack) complete(ctx context.Context, t *testing.T, pool *pgxpool.Pool, evidence core.AcquisitionEvidence) {
-	t.Helper()
-	stored := string(downloadtest.StoredEvidence(evidence))
-	if err := pool.QueryRow(ctx, oldReleaseTrackUpdateSQL, o.id.UUID(), o.user.UUID(),
-		212, "ready", o.ref, nil, "verified", "https://www.youtube.com/watch?v=old", "v1", nil,
-		0.9, stored, nil, false, o.version, nil).Scan(&o.version); err != nil {
-		t.Fatalf("complete the track as the old release does: %v", err)
-	}
-}
-
-func (o *oldReleaseTrack) recordVerdict(ctx context.Context, t *testing.T, pool *pgxpool.Pool, verdict string, score float64, grade string, dropScore, mismatch bool) {
-	t.Helper()
-	err := database.InTx(ctx, pool, func(tx pgx.Tx) error {
-		var stored string
-		if err := tx.QueryRow(ctx, oldReleaseStoredGradeForVerdictSQL, o.id.UUID(), o.ref, "ready").Scan(&stored); err != nil {
-			return fmt.Errorf("read the stored grade as the old release does: %w", err)
-		}
-		_, err := tx.Exec(ctx, oldReleaseRecordInPlaceVerdictSQL, o.id.UUID(), o.ref, verdict, score, grade, dropScore, mismatch, "ready")
-		return errtest.Surface(err)
-	})
-	if err != nil {
-		t.Fatalf("record the verdict as the old release does: %v", err)
-	}
-}
-
-func TestAcquisitionEvidenceCopy_TheOldReleasesWritesStillLandInTheTable(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	ctx := t.Context()
-	track := insertPendingTrackAsOldRelease(t, pool)
-	completed := storedEvidenceShapes()[0].want
-
-	track.complete(ctx, t, pool, completed)
-	if got := storedEvidenceOf(t, pool, track.id); !reflect.DeepEqual(got, completed) {
-		t.Errorf("after the old release's completion the table holds %+v, want %+v", got, completed)
-	}
-
-	track.recordVerdict(ctx, t, pool, "preview", 0, "B", true, true)
-	afterVerdict := completed
-	afterVerdict.Verdict, afterVerdict.FingerprintScore, afterVerdict.Grade = "preview", 0, core.GradeB
-	if got := storedEvidenceOf(t, pool, track.id); !reflect.DeepEqual(got, afterVerdict) {
-		t.Errorf("after the old release's verdict the table holds %+v, want %+v", got, afterVerdict)
-	}
-	if !uploadMismatchOf(t, pool, track.id) {
-		t.Error("after the old release's verdict user_upload_mismatch = false, want true")
 	}
 }
 

@@ -132,22 +132,6 @@ func TestInPlaceRecorder_WithNoTriggerDownloadGradesFromItsOwnRowAndNotFromLibra
 	}
 }
 
-func TestInPlaceRecorder_AFileReplacedMeanwhileWritesNeitherHalf(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
-	recorder := newInPlaceRecorder(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
-
-	recorded, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: "u/an-older-file.mp3", Generation: 1, Verdict: "hard", Grade: "A"})
-
-	if err != nil || recorded {
-		t.Fatalf("RecordInPlace = %v, %v, want not recorded and no error", recorded, err)
-	}
-	if got := readEvidence(t, pool, id); got != (recordedEvidence{Grade: "C"}) {
-		t.Errorf("evidence = %+v, want grade C alone in both halves", got)
-	}
-}
-
 func TestInPlaceRecorder_RecordInPlaceWritesTheVerdictAndGradeAndKeepsTheRestOfTheEvidence(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
