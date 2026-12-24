@@ -71,6 +71,7 @@ func (a *libraryWiring) wireLibrary(
 		DBMetrics:       dbMetrics,
 		Events:          tap,
 		Scheduler:       scheduler,
+		Attempts:        libraryfromdownload.NewDownloadAttempts(download.NewRunningJobs(a.pool)),
 		AudioStore:      audioStore,
 		AudioLinks:      audioLinks,
 		AudioMetrics:    library.NewAudioStoreMetrics(a.metrics),

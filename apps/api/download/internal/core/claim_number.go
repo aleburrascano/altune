@@ -21,6 +21,11 @@ func (n ClaimNumber) CheckAgainst(current ClaimNumber) error {
 	return nil
 }
 
+type Attempt struct {
+	Number    int
+	IsRunning bool
+}
+
 type TrackClaim struct {
 	TrackID ids.TrackId
 	UserID  ids.UserId

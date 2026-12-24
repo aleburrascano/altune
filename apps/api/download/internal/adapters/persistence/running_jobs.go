@@ -52,3 +52,7 @@ func (r *PostgresRunningJobs) FindRunning(ctx context.Context, userID ids.UserId
 	}
 	return found, total, nil
 }
+
+func (r *PostgresRunningJobs) AttemptOf(context.Context, ids.TrackId) (core.Attempt, error) {
+	return core.Attempt{}, nil
+}

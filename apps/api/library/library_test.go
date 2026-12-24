@@ -28,6 +28,12 @@ type noScheduler struct{}
 
 func (noScheduler) Schedule(context.Context, ids.UserId, ids.TrackId) error { return nil }
 
+type noAttempts struct{}
+
+func (noAttempts) AttemptOf(context.Context, ids.TrackId) (library.DownloadAttempt, error) {
+	return library.DownloadAttempt{}, nil
+}
+
 func completeDeps(t *testing.T) library.Deps {
 	t.Helper()
 	pool, err := pgxpool.New(t.Context(), "postgres://library@127.0.0.1:1/library?connect_timeout=1")
@@ -41,6 +47,7 @@ func completeDeps(t *testing.T) library.Deps {
 		DBMetrics:      metrics,
 		Events:         events.NoopPublisher(),
 		Scheduler:      noScheduler{},
+		Attempts:       noAttempts{},
 		AudioLinks:     noLinks{},
 		AudioMetrics:   &librarytest.Metrics{},
 		StreamRecovery: func() bool { return false },
@@ -111,6 +118,7 @@ func TestNewRefusesDepsMissingARequiredPart(t *testing.T) {
 		"database metrics": func(d *library.Deps) { d.DBMetrics = nil },
 		"events":           func(d *library.Deps) { d.Events = nil },
 		"scheduler":        func(d *library.Deps) { d.Scheduler = nil },
+		"attempts":         func(d *library.Deps) { d.Attempts = nil },
 		"audio links":      func(d *library.Deps) { d.AudioLinks = nil },
 		"audio metrics":    func(d *library.Deps) { d.AudioMetrics = nil },
 		"stream recovery":  func(d *library.Deps) { d.StreamRecovery = nil },

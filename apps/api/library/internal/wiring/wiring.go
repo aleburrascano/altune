@@ -12,13 +12,14 @@ import (
 	"fmt"
 )
 
-var errDepsIncomplete = errors.New("library: New needs a database, database call metrics, an events publisher, an acquisition scheduler, audio links (a signer that reports SignsLinks false when the store cannot sign), audio metrics and a stream recovery switch")
+var errDepsIncomplete = errors.New("library: New needs a database, database call metrics, an events publisher, an acquisition scheduler, a download attempt reader, audio links (a signer that reports SignsLinks false when the store cannot sign), audio metrics and a stream recovery switch")
 
 type Deps struct {
 	DB              persistence.Database
 	DBMetrics       ports.DBCallMetrics
 	Events          events.Publisher
 	Scheduler       ports.AcquisitionScheduler
+	Attempts        ports.DownloadAttemptReader
 	AudioStore      ports.AudioStore
 	AudioLinks      ports.AudioLinkSigner
 	AudioMetrics    ports.AudioStoreMetrics
@@ -28,7 +29,7 @@ type Deps struct {
 }
 
 func (d Deps) validate() error {
-	if d.DB == nil || d.DBMetrics == nil || d.Events == nil || d.Scheduler == nil || d.AudioLinks == nil || d.AudioMetrics == nil || d.StreamRecovery == nil {
+	if d.DB == nil || d.DBMetrics == nil || d.Events == nil || d.Scheduler == nil || d.Attempts == nil || d.AudioLinks == nil || d.AudioMetrics == nil || d.StreamRecovery == nil {
 		return errDepsIncomplete
 	}
 	return nil
@@ -65,7 +66,7 @@ func New(d Deps) (*Module, error) {
 
 	setTrackNumber := shell.NewSetTrackNumberService(catalogTracks)
 	listTracks := shell.NewListTracksService(catalogTracks)
-	trackStatus := shell.NewGetTrackStatusService(catalogTracks, persistence.NewPostgresTrackFactsRepository(d.DB, d.DBMetrics))
+	trackStatus := shell.NewGetTrackStatusService(catalogTracks, persistence.NewPostgresTrackFactsRepository(d.DB, d.DBMetrics), d.Attempts)
 	deleteTrack := shell.NewDeleteTrackService(catalogTracks, d.AudioStore, d.Events, d.AudioMetrics, orphanedAudio)
 	backfillFeatured := shell.MustNewBackfillFeaturedService(catalogTracks, catalogTracks, d.Featured, clock.Now, shell.BackfillSettings{})
 	listFeaturing := shell.NewListFeaturingService(catalogTracks)

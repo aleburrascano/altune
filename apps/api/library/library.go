@@ -29,6 +29,8 @@ type (
 	InPlaceVerdict                  = ports.InPlaceVerdict
 	WriteGuard                      = core.WriteGuard
 	AcquisitionScheduler            = ports.AcquisitionScheduler
+	DownloadAttempt                 = core.DownloadAttempt
+	DownloadAttemptReader           = ports.DownloadAttemptReader
 	DBCallMetrics                   = ports.DBCallMetrics
 	OrphanedAudio                   = ports.OrphanedAudio
 	OrphanedAudioQueue              = ports.OrphanedAudioQueue

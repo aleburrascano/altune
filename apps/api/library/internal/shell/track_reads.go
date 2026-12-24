@@ -12,13 +12,25 @@ import (
 type GetTrackStatusService struct {
 	trackRepo ports.TrackGetter
 	facts     ports.TrackFactsReader
+	attempts  ports.DownloadAttemptReader
 }
 
-func NewGetTrackStatusService(trackRepo ports.TrackGetter, facts ports.TrackFactsReader) *GetTrackStatusService {
+func NewGetTrackStatusService(trackRepo ports.TrackGetter, facts ports.TrackFactsReader, attempts ports.DownloadAttemptReader) *GetTrackStatusService {
 	if facts == nil {
 		panic("shell.NewGetTrackStatusService: a facts reader is required")
 	}
-	return &GetTrackStatusService{trackRepo: trackRepo, facts: facts}
+	if attempts == nil {
+		panic("shell.NewGetTrackStatusService: a download attempt reader is required")
+	}
+	return &GetTrackStatusService{trackRepo: trackRepo, facts: facts, attempts: attempts}
+}
+
+func (s *GetTrackStatusService) Attempt(ctx context.Context, trackId core.TrackId) (core.DownloadAttempt, error) {
+	attempt, err := s.attempts.AttemptOf(ctx, trackId)
+	if err != nil {
+		return core.DownloadAttempt{}, wrapRepoError(ctx, "get download attempt", err)
+	}
+	return attempt, nil
 }
 
 func (s *GetTrackStatusService) Facts(ctx context.Context, trackId core.TrackId) (core.AcquisitionFacts, bool, error) {

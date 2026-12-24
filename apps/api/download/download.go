@@ -33,6 +33,7 @@ type (
 	CatalogSource   = core.CatalogSource
 	Completion      = core.Completion
 	ClaimNumber     = core.ClaimNumber
+	Attempt         = core.Attempt
 	TrackClaim      = core.TrackClaim
 	OrphanedAudio   = core.OrphanedAudio
 
@@ -80,7 +81,8 @@ var (
 	ErrTrackNotFound = core.ErrTrackNotFound
 	ErrLeaseLost     = core.ErrLeaseLost
 
-	NewDatabase = persistence.NewDatabase
+	NewDatabase    = persistence.NewDatabase
+	NewRunningJobs = persistence.NewPostgresRunningJobs
 
 	WriteEvidence = evidence.Write
 

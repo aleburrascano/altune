@@ -69,7 +69,7 @@ func TestServicesDependOnNarrowTrackPorts(t *testing.T) {
 	store := memory.NewAudioStore()
 	want := librarytest.RestoreTrack(librarytest.TrackSnapshot{Title: "Narrow"})
 
-	got, err := shell.NewGetTrackStatusService(stubGetter{track: want}, memory.NewTrackFacts()).Execute(ctx, userId, librarytest.NewTrackId())
+	got, err := shell.NewGetTrackStatusService(stubGetter{track: want}, memory.NewTrackFacts(), memory.NewDownloadAttempts()).Execute(ctx, userId, librarytest.NewTrackId())
 	if err != nil || got != want {
 		t.Fatalf("GetTrackStatus via getter-only port = (%v, %v), want the stub's track", got, err)
 	}
@@ -121,7 +121,7 @@ func TestHotPaths_ClassifyTransientDBFailures(t *testing.T) {
 			return shell.NewStreamTrackService(repo, memory.NewAudioStore(), &memory.Scheduler{}, &librarytest.Metrics{}, shell.AlwaysEnabled, clock.Now).RecoverIfMissing(t.Context(), userId, librarytest.NewTrackId())
 		}},
 		{"status", func(repo *memory.TrackRepo) error {
-			_, err := shell.NewGetTrackStatusService(repo, memory.NewTrackFacts()).Execute(t.Context(), userId, librarytest.NewTrackId())
+			_, err := shell.NewGetTrackStatusService(repo, memory.NewTrackFacts(), memory.NewDownloadAttempts()).Execute(t.Context(), userId, librarytest.NewTrackId())
 			return errtest.Surface(err)
 		}},
 	}

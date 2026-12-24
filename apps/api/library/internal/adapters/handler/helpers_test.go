@@ -49,6 +49,14 @@ type trackDeps struct {
 	scheduler *memory.Scheduler
 	backfill  *shell.FillFeaturedArtistsService
 	facts     *memory.TrackFacts
+	attempts  *memory.DownloadAttempts
+}
+
+func (d trackDeps) attemptReader() *memory.DownloadAttempts {
+	if d.attempts == nil {
+		return memory.NewDownloadAttempts()
+	}
+	return d.attempts
 }
 
 func (d trackDeps) factsReader() *memory.TrackFacts {
@@ -92,7 +100,7 @@ func mountTracks(router chi.Router, repo *memory.TrackRepo, deps trackDeps, now 
 	tracks := handler.MustNewTrackHandler(
 		shell.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), deps.addScheduler(), clock.Now, ids.Real),
 		shell.NewListTracksService(repo),
-		shell.NewGetTrackStatusService(repo, deps.factsReader()),
+		shell.NewGetTrackStatusService(repo, deps.factsReader(), deps.attemptReader()),
 		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		shell.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(deps.backfillFor(repo), shell.NewListFeaturingService(repo)), now)
@@ -291,7 +299,7 @@ func postgresTrackRoutes(pool *pgxpool.Pool) chi.Router {
 	tracks := handler.MustNewTrackHandler(
 		shell.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
 		shell.NewListTracksService(repo),
-		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
+		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts(), memory.NewDownloadAttempts()),
 		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		shell.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(
@@ -357,7 +365,7 @@ func failingRepoRoutes(err error) chi.Router {
 	tracks := handler.MustNewTrackHandler(
 		shell.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real),
 		shell.NewListTracksService(repo),
-		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
+		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts(), memory.NewDownloadAttempts()),
 		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		shell.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(

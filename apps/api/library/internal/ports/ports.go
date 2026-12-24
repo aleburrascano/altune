@@ -160,6 +160,10 @@ type TrackFactsReader interface {
 	LatestAcquisitionFacts(ctx context.Context, trackId core.TrackId) (facts core.AcquisitionFacts, found bool, err error)
 }
 
+type DownloadAttemptReader interface {
+	AttemptOf(ctx context.Context, trackId core.TrackId) (core.DownloadAttempt, error)
+}
+
 type TrackAdder interface {
 	Add(ctx context.Context, track *core.Track) (stored *core.Track, created bool, err error)
 }

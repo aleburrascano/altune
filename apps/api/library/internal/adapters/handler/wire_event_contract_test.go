@@ -24,7 +24,7 @@ func TestWire_TrackAddedToLibraryEventCarriesTheTrackResponseShape(t *testing.T)
 	tracks := handler.MustNewTrackHandler(
 		shell.MustNewAddTrackService(repo, handler.NewWireEvents(published), &memory.Scheduler{}, clock.Now, ids.Real),
 		shell.NewListTracksService(repo),
-		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts()),
+		shell.NewGetTrackStatusService(repo, memory.NewTrackFacts(), memory.NewDownloadAttempts()),
 		shell.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		shell.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(shell.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, shell.BackfillSettings{}), shell.NewListFeaturingService(repo)), clock.Now)
