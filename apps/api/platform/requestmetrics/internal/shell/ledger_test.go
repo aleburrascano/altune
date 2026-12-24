@@ -5,7 +5,9 @@ import (
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/timingtest"
 	"maps"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,6 +99,83 @@ func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 
 			if !maps.Equal(got, c.want) {
 				t.Errorf("reasons of status %d with reason %q = %v, want %v", c.status, c.reason, got, c.want)
+			}
+		})
+	}
+}
+
+func rowNames(deltas []core.OutcomeDelta) []string {
+	names := make([]string, 0, len(deltas))
+	for _, d := range deltas {
+		names = append(names, d.Route)
+	}
+	return names
+}
+
+func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T) {
+	cases := map[string]struct {
+		method string
+		want   string
+	}{
+		"GET is its own":                   {method: "GET", want: "GET /r"},
+		"HEAD is its own":                  {method: "HEAD", want: "HEAD /r"},
+		"POST is its own":                  {method: "POST", want: "POST /r"},
+		"PUT is its own":                   {method: "PUT", want: "PUT /r"},
+		"PATCH is its own":                 {method: "PATCH", want: "PATCH /r"},
+		"DELETE is its own":                {method: "DELETE", want: "DELETE /r"},
+		"OPTIONS is its own":               {method: "OPTIONS", want: "OPTIONS /r"},
+		"CONNECT is its own":               {method: "CONNECT", want: "CONNECT /r"},
+		"TRACE is its own":                 {method: "TRACE", want: "TRACE /r"},
+		"a made-up method is _OTHER":       {method: "PROPFIND", want: "_OTHER /r"},
+		"a method in lower case is _OTHER": {method: "get", want: "_OTHER /r"},
+		"no method is _OTHER":              {method: "", want: "_OTHER /r"},
+		"a 300-character method is _OTHER": {method: strings.Repeat("X", 300), want: "_OTHER /r"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			reg := shell.New(fixedNow)
+			reg.Record(core.Request{Method: c.method, Route: "/r", Status: 200})
+
+			got := rowNames(reg.Drain())
+
+			if !slices.Equal(got, []string{c.want}) {
+				t.Errorf("rows of method %.20q = %q, want [%q]", c.method, got, c.want)
+			}
+		})
+	}
+}
+
+func TestLedger_MadeUpMethodsDoNotPushARealRouteIntoOverflow(t *testing.T) {
+	reg := shell.New(fixedNow)
+	for i := range 300 {
+		reg.Record(core.Request{Method: "M" + strconv.Itoa(i), Route: "/r", Status: 200})
+	}
+	reg.Record(core.Request{Method: "POST", Route: "/auth/v1/token", Status: 200})
+
+	got := rowNames(reg.Drain())
+
+	if want := []string{"POST /auth/v1/token", "_OTHER /r"}; !slices.Equal(got, want) {
+		t.Errorf("rows after 300 made-up methods = %d rows, first %q, want %q", len(got), got[:min(len(got), 2)], want)
+	}
+}
+
+func TestLedger_ARowNameTooLongForTheRouteColumnFoldsIntoOverflow(t *testing.T) {
+	cases := map[string]struct {
+		routeLength int
+		want        string
+	}{
+		"a name of 200 characters keeps its row": {routeLength: 196, want: "GET /" + strings.Repeat("a", 195)},
+		"a name of 201 characters is overflow":   {routeLength: 197, want: "overflow"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			reg := shell.New(fixedNow)
+			reg.Record(core.Request{Method: "GET", Route: "/" + strings.Repeat("a", c.routeLength-1), Status: 200})
+
+			got := rowNames(reg.Drain())
+
+			if !slices.Equal(got, []string{c.want}) || len(got[0]) > 200 {
+				t.Errorf("rows of a %d-character route = %d rows, the first %d characters long, want only %.30q", c.routeLength, len(got), len(got[0]), c.want)
 			}
 		})
 	}
