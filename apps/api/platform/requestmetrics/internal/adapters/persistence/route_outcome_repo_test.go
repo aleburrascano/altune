@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -162,6 +164,69 @@ func TestPostgresOutcomeStore_TwoWritersAtOnceOnTheSameRowsAddUpWhateverOrderThe
 	}
 	if got.Count2xx != 2*racingRounds || got.SumMs != 7*2*racingRounds || got.Buckets["10"] != 2*racingRounds || got.Reasons["expired"] != 2*racingRounds {
 		t.Errorf("row after %d adds by each of two writers = %+v, want %d in 2xx, bucket 10 and reason expired, and %d ms", racingRounds, got, 2*racingRounds, 7*2*racingRounds)
+	}
+}
+
+type upsertCounter struct {
+	upserts atomic.Int64
+}
+
+func (c *upsertCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if strings.HasPrefix(strings.TrimSpace(data.SQL), "INSERT INTO route_outcomes") {
+		c.upserts.Add(1)
+	}
+	return ctx
+}
+
+func (c *upsertCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func rowsAt(hour time.Time, rows int) []core.OutcomeDelta {
+	deltas := make([]core.OutcomeDelta, 0, rows)
+	for i := range rows {
+		deltas = append(deltas, core.OutcomeDelta{Hour: hour, Route: fmt.Sprintf("%s-batch-%04d", testRoutePrefix, i), Count2xx: 1})
+	}
+	return deltas
+}
+
+func TestPostgresOutcomeStore_AnAddWritesAtMost1000RowsPerStatement(t *testing.T) {
+	storeOnTheTestDatabase(t)
+	counter := &upsertCounter{}
+	store := persistence.NewPostgresOutcomeStore(dbtest.TracedPool(t, counter))
+	cases := []struct {
+		name       string
+		rows       int
+		statements int64
+	}{
+		{name: "a flush of one full hour, 258 rows", rows: 258, statements: 1},
+		{name: "1000 rows", rows: 1000, statements: 1},
+		{name: "1001 rows", rows: 1001, statements: 2},
+	}
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			counter.upserts.Store(0)
+
+			err := store.Add(t.Context(), rowsAt(testHour.Add(time.Duration(i)*time.Hour), c.rows))
+
+			if got := counter.upserts.Load(); err != nil || got != c.statements {
+				t.Errorf("an Add of %d rows = %v in %d statements, want it written in %d", c.rows, err, got, c.statements)
+			}
+		})
+	}
+}
+
+func TestPostgresOutcomeStore_ARefusedRowInALaterStatementLeavesNothingOfTheAdd(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	deltas := rowsAt(testHour, 1001)
+	deltas[1000].Route = testRoutePrefix + "-" + strings.Repeat("r", 200)
+
+	err := store.Add(t.Context(), deltas)
+
+	first, readErr := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), deltas[0].Route, testHour)
+	if readErr != nil {
+		t.Fatalf("read the first row back: %v", readErr)
+	}
+	if !errors.Is(err, core.ErrOutcomeRefused) || first.Count2xx != 0 {
+		t.Errorf("an Add whose row 1001 is refused = %v with %d stored in row 1, want ErrOutcomeRefused and nothing stored", err, first.Count2xx)
 	}
 }
 
