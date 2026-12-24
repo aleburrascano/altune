@@ -23,15 +23,13 @@ struct WrongAlbumStateTests {
     }
 
     @Test(
-        "a wrong-album report goes to reported when sent and back to idle with a message when it fails"
+        "a wrong-album report is reported once sent, says why it failed, and is idle when it was left"
     )
     func wrongAlbumAfter() {
         #expect(WrongAlbumState.after(nil) == .reported)
-        #expect(WrongAlbumState.after(.offline) == .idle)
-        #expect(WrongAlbumState.message(nil) == nil)
-        #expect(WrongAlbumState.message(.cancelled) == nil)
+        #expect(WrongAlbumState.after(.cancelled) == .idle)
         #expect(
-            WrongAlbumState.message(.offline)
-                == "Couldn't send that. You seem to be offline. Try again.")
+            WrongAlbumState.after(.offline)
+                == .failed("Couldn't send that. You seem to be offline. Try again."))
     }
 }

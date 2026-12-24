@@ -1,7 +1,7 @@
 id: one-type-for-action-state-swift
 language: swift
 severity: error
-message: A stored busy flag sits beside a stored failure or a second busy flag here, so states that contradict each other can happen, such as "busy and failed". Keep them in one type. ActionState from AltuneShared is idle, running or failed. Write an enum when there are more states. When a flag means that a dialog is open, name it for that, such as showsRename.
+message: A stored busy flag or action state sits beside a stored failure, message or second busy flag here, so states that contradict each other can happen, such as "busy and failed". Keep them in one type. ActionState from AltuneShared is idle, running or failed. Write an enum when there are more states. When a flag means that a dialog is open, name it for that, such as showsRename.
 files:
   - apps/ios/Altune/**/*.swift
   - apps/ios/AltuneKit/Sources/**/*.swift
@@ -32,15 +32,36 @@ utils:
       - matches: stored-var
       - has:
           field: name
-          regex: ([Ff]ailure|[Ee]rror)(Message|Text)?$
+          regex: ([Ff]ailure|[Ee]rror)(Message|Text)?$|^message$
       - has:
           kind: type_annotation
           regex: \?$
+  idle-state:
+    all:
+      - matches: stored-var
+      - has:
+          field: name
+          regex: ^state$
+      - has:
+          field: value
+          regex: \.idle$
+  own-failure:
+    all:
+      - matches: failure
+      - has:
+          field: name
+          regex: ^(failure|error)
 rule:
-  all:
-    - matches: busy-flag
-    - any:
-        - follows: { stopBy: end, matches: failure }
-        - precedes: { stopBy: end, matches: failure }
-        - follows: { stopBy: end, matches: busy-flag }
-        - precedes: { stopBy: end, matches: busy-flag }
+  any:
+    - all:
+        - matches: busy-flag
+        - any:
+            - follows: { stopBy: end, matches: failure }
+            - precedes: { stopBy: end, matches: failure }
+            - follows: { stopBy: end, matches: busy-flag }
+            - precedes: { stopBy: end, matches: busy-flag }
+    - all:
+        - matches: idle-state
+        - any:
+            - follows: { stopBy: end, matches: own-failure }
+            - precedes: { stopBy: end, matches: own-failure }

@@ -369,6 +369,16 @@ valid:
     final class Remover {
         private var failure: String?
     }
+  - |
+    final class Form {
+        private(set) var state = ActionState<String>.idle
+        private(set) var linkFailure: String?
+    }
+  - |
+    final class Page {
+        private var state: Load<Page> = .loading
+        private var failure: String?
+    }
 invalid:
   - |
     final class Adder {
@@ -405,4 +415,14 @@ invalid:
     final class Model {
         private var isLoading = false
         private var isRefreshing = false
+    }
+  - |
+    final class Saver {
+        public private(set) var isSaving = false
+        public private(set) var message: String?
+    }
+  - |
+    final class Reporter {
+        public private(set) var state = ReportState.idle
+        public private(set) var failure: String?
     }

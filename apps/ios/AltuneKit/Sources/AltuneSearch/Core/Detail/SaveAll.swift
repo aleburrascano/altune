@@ -19,6 +19,31 @@ package struct SaveAllOutcome: Equatable, Sendable {
     }
 }
 
+enum SaveAllState: Equatable, Sendable {
+    case idle
+    case saving
+    case finishing(SaveAllOutcome)
+    case ended(SaveAllOutcome)
+
+    var isSaving: Bool {
+        switch self {
+        case .saving, .finishing:
+            return true
+        case .idle, .ended:
+            return false
+        }
+    }
+
+    var outcome: SaveAllOutcome? {
+        switch self {
+        case .idle, .saving:
+            return nil
+        case .finishing(let outcome), .ended(let outcome):
+            return outcome
+        }
+    }
+}
+
 package enum SaveAll {
     static let maximumInFlight = 4
 

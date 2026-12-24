@@ -47,7 +47,8 @@ struct ListReadOrderTests {
 
         let first = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(2)
-        try await eventually { model.rows.isSaving(tracks[0]) || !model.saver.isSaving }
+        try await eventually { model.saver.message != nil }
+        #expect(model.saver.isSaving)
         let second = Task { await model.saveAll() }
         await gate.open()
         await first.finished()
