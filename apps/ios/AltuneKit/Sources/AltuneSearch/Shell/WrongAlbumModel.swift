@@ -6,7 +6,6 @@ import Observation
 @Observable
 public final class WrongAlbumModel {
     public private(set) var state = WrongAlbumState.idle
-    public private(set) var failure: String?
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let clock: any WallClock
@@ -20,14 +19,16 @@ public final class WrongAlbumModel {
         self.eventID = eventID
     }
 
+    public var failure: String? {
+        state.failure
+    }
+
     public func report(_ hit: Hit) async {
         guard state.canReport else { return }
         state = .sending
-        failure = nil
         let report = WrongAlbumReport(eventID: eventID, occurredAt: clock.now(), hit: hit)
         let failed = await writes.write(hit.saveKey) { writing in await send(report, writing) }
         state = WrongAlbumState.after(failed)
-        failure = WrongAlbumState.message(failed)
     }
 
     private func send(_ report: WrongAlbumReport, _ writing: Writing) async -> RequestFailure? {

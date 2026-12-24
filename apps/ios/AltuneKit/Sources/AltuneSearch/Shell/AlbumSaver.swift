@@ -4,11 +4,18 @@ import Observation
 @MainActor
 @Observable
 public final class AlbumSaver {
-    public private(set) var isSaving = false
-    public private(set) var message: String?
+    private var state = SaveAllState.idle
 
     @ObservationIgnored private let send: AlbumSend
     @ObservationIgnored private let rows: RowActions
+
+    public var isSaving: Bool {
+        state.isSaving
+    }
+
+    public var message: String? {
+        state.outcome?.text
+    }
 
     init(send: AlbumSend, rows: RowActions) {
         self.send = send
@@ -21,14 +28,14 @@ public final class AlbumSaver {
         let unsaved = SaveAll.unsaved(tracks)
         let batch = SaveAll.batch(unsaved, from: album)
         guard SaveAll.starts(isSaving: isSaving, batch: batch) else { return }
-        isSaving = true
-        message = nil
+        state = .saving
         let added = await rows.saveAll(unsaved) { [send] writing in
             SaveAll.added(await send.save(batch, writing), of: unsaved)
         }
-        message = SaveAllOutcome(asked: batch.count, added: added.count).text
+        let outcome = SaveAllOutcome(asked: batch.count, added: added.count)
+        state = .finishing(outcome)
         await finish()
-        isSaving = false
+        state = .ended(outcome)
     }
 }
 
