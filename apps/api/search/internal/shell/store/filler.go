@@ -22,6 +22,7 @@ var (
 	ErrListensRequired = errors.New("search store fill: a listen count source is required")
 	ErrCoversRequired  = errors.New("search store fill: a cover source is required")
 	ErrCreditsRequired = errors.New("search store fill: a copyright source is required")
+	ErrAlbumsRequired  = errors.New("search store fill: an album search is required")
 	ErrLaneRequired    = errors.New("search store fill: a lane is required")
 	ErrJitterRequired  = errors.New("search store fill: a jitter source is required")
 )
@@ -31,6 +32,7 @@ type FillerDeps struct {
 	Listens ports.Listens
 	Covers  ports.Covers
 	Credits ports.Credits
+	Albums  ports.AlbumFinder
 	Facts   ports.StoreFacts
 	Queue   ports.StoreQueue
 	Lane    ports.FillLane
@@ -56,6 +58,8 @@ func NewFiller(d FillerDeps) (*Filler, error) {
 		return nil, ErrCoversRequired
 	case d.Credits == nil:
 		return nil, ErrCreditsRequired
+	case d.Albums == nil:
+		return nil, ErrAlbumsRequired
 	case d.Facts == nil:
 		return nil, ErrFactsRequired
 	case d.Queue == nil:
@@ -148,6 +152,10 @@ func (f *Filler) run(ctx context.Context, item storecore.Queued, task storecore.
 		return f.cover(ctx, outside, task.Of[0], now)
 	case storecore.TaskCopyright:
 		return f.copyright(ctx, outside, task.Barcode, now)
+	case storecore.TaskAppearances:
+		return f.appearances(ctx, outside, item.Wanted, task.Apple, now)
+	case storecore.TaskAppearanceLink:
+		return f.appearanceLink(ctx, outside, item.Wanted.Key.YouTube, task.Appearance, now)
 	case storecore.TaskDone:
 	}
 	return nil
@@ -212,6 +220,14 @@ func (f *Filler) copyright(ctx, outside context.Context, barcode storecore.Barco
 		return failed("ask the copyright", err)
 	}
 	return failed("save the copyright", f.d.Facts.SaveCopyright(ctx, barcode, copyright, now))
+}
+
+func (f *Filler) appearances(ctx, outside context.Context, wanted storecore.Wanted, apple storecore.AppleArtistID, now time.Time) error {
+	return nil
+}
+
+func (f *Filler) appearanceLink(ctx, outside context.Context, channel core.ProviderExternalID, candidate storecore.AppearanceCandidate, now time.Time) error {
+	return nil
 }
 
 func (f *Filler) detail(ctx, outside context.Context, kind findcore.Kind, id core.MusicBrainzID, now time.Time) error {

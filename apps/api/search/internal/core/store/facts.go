@@ -36,6 +36,7 @@ type Artist struct {
 	Area        string
 	Rating      Rating
 	Tags        []Tag
+	Apple       AppleArtistID
 }
 
 type ReleaseGroup struct {

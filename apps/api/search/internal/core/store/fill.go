@@ -34,7 +34,7 @@ type Fetched struct {
 
 func FetchedAt(at time.Time) Fetched { return Fetched{at: at, known: true} }
 
-func (f Fetched) freshAt(now time.Time) bool { return f.known && now.Sub(f.at) < FactsLast }
+func (f Fetched) FreshAt(now time.Time) bool { return f.known && now.Sub(f.at) < FactsLast }
 
 func (f Fetched) At() (time.Time, bool) { return f.at, f.known }
 
@@ -51,14 +51,15 @@ type StoredLink struct {
 }
 
 type Stored struct {
-	Link      StoredLink
-	HasLink   bool
-	Details   map[core.MusicBrainzID]Fetched
-	Releases  Fetched
-	Barcode   Barcode
-	Listens   map[core.MusicBrainzID]Fetched
-	Cover     Fetched
-	Copyright Fetched
+	Link        StoredLink
+	HasLink     bool
+	Details     map[core.MusicBrainzID]Fetched
+	Releases    Fetched
+	Barcode     Barcode
+	Listens     map[core.MusicBrainzID]Fetched
+	Cover       Fetched
+	Copyright   Fetched
+	Appearances StoredAppearances
 }
 
 type TaskKind int
@@ -72,12 +73,16 @@ const (
 	TaskListens
 	TaskCover
 	TaskCopyright
+	TaskAppearances
+	TaskAppearanceLink
 )
 
 type Task struct {
-	Kind    TaskKind
-	Of      []core.MusicBrainzID
-	Barcode Barcode
+	Kind       TaskKind
+	Of         []core.MusicBrainzID
+	Barcode    Barcode
+	Apple      AppleArtistID
+	Appearance AppearanceCandidate
 }
 
 func Fresh(link StoredLink, now time.Time) bool {
@@ -103,7 +108,7 @@ func Next(queued Queued, stored Stored, now time.Time) Task {
 	if id, ok := firstStale(members, stored.Details, now); ok {
 		return Task{Kind: TaskDetail, Of: []core.MusicBrainzID{id}}
 	}
-	if kind == find.KindAlbum && !stored.Releases.freshAt(now) {
+	if kind == find.KindAlbum && !stored.Releases.FreshAt(now) {
 		return Task{Kind: TaskReleases, Of: members[:1]}
 	}
 	if stale := allStale(members, stored.Listens, now); len(stale) > 0 {
@@ -112,10 +117,10 @@ func Next(queued Queued, stored Stored, now time.Time) Task {
 	if kind != find.KindAlbum {
 		return Task{Kind: TaskDone}
 	}
-	if !stored.Cover.freshAt(now) {
+	if !stored.Cover.FreshAt(now) {
 		return Task{Kind: TaskCover, Of: members[:1]}
 	}
-	if stored.Barcode != "" && !stored.Copyright.freshAt(now) {
+	if stored.Barcode != "" && !stored.Copyright.FreshAt(now) {
 		return Task{Kind: TaskCopyright, Barcode: stored.Barcode}
 	}
 	return Task{Kind: TaskDone}
@@ -139,7 +144,7 @@ func firstStale(ids []core.MusicBrainzID, fetched map[core.MusicBrainzID]Fetched
 func allStale(ids []core.MusicBrainzID, fetched map[core.MusicBrainzID]Fetched, now time.Time) []core.MusicBrainzID {
 	var stale []core.MusicBrainzID
 	for _, id := range ids {
-		if !fetched[id].freshAt(now) {
+		if !fetched[id].FreshAt(now) {
 			stale = append(stale, id)
 		}
 	}

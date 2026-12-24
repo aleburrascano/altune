@@ -7,6 +7,7 @@ import (
 	"altune/api/search/internal/adapters/listenbrainz"
 	"altune/api/search/internal/adapters/musicbrainz"
 	"altune/api/search/internal/adapters/persistence"
+	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/random"
@@ -69,7 +70,7 @@ func newFiller(d Deps, facts ports.StoreFacts, queue ports.StoreQueue) (*shellst
 		return nil, fmt.Errorf("build the search store credits: %w", err)
 	}
 	filler, err := shellstore.NewFiller(shellstore.FillerDeps{
-		Catalog: catalog, Listens: listens, Covers: covers, Credits: credits, Facts: facts, Queue: queue,
+		Catalog: catalog, Listens: listens, Covers: covers, Credits: credits, Albums: ytmusic.NewStoreAlbums(d.Transport), Facts: facts, Queue: queue,
 		Lane: BackgroundLane{}, Now: clock.Now, Jitter: random.Real, Logger: d.Logger,
 	})
 	if err != nil {

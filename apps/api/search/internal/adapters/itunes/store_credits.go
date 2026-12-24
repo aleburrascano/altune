@@ -57,3 +57,7 @@ func (c *StoreCredits) Copyright(ctx context.Context, barcode store.Barcode) (st
 	}
 	return store.Copyright{}, nil
 }
+
+func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error) {
+	return nil, nil
+}

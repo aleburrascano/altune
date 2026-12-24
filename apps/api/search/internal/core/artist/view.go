@@ -17,6 +17,7 @@ const (
 	SectionLive
 	SectionCompilations
 	SectionFansAlsoLike
+	SectionAppearsOn
 )
 
 type Section struct {
@@ -38,9 +39,10 @@ type About struct {
 }
 
 type View struct {
-	Artist   About
-	Sections []Section
-	Partial  []SectionKind
+	Artist         About
+	Sections       []Section
+	Partial        []SectionKind
+	AppearancesDue bool
 }
 
 type sorted struct {
@@ -57,6 +59,7 @@ func ViewOf(known Known) View {
 		{Kind: SectionSingles, Results: releases.singles},
 		{Kind: SectionLive, Results: releases.live},
 		{Kind: SectionCompilations, Results: releases.compilations},
+		{Kind: SectionAppearsOn, Results: appearsOn(page, known.Stored.Appearances.Linked)},
 		{Kind: SectionFansAlsoLike, Results: resultsOf(page.Fans, FansShown)},
 	}
 	sections := make([]Section, 0, len(candidates))

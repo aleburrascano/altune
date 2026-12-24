@@ -2,6 +2,7 @@ package memory
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"cmp"
@@ -166,8 +167,38 @@ func (c *Covers) Front(ctx context.Context, releaseGroup core.MusicBrainzID) (st
 }
 
 type Credits struct {
+	mu         sync.Mutex
+	songCalls  int
 	Copyrights map[store.Barcode]string
+	Songs      map[store.AppleArtistID][]store.AppearanceCandidate
 	Err        error
+}
+
+func (c *Credits) SongCalls() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.songCalls
+}
+
+func (c *Credits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error) {
+	return nil, nil
+}
+
+type Albums struct {
+	mu      sync.Mutex
+	queries []string
+	Found   map[string][]artist.AlbumHit
+	Err     error
+}
+
+func (a *Albums) Queries() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.queries)
+}
+
+func (a *Albums) FindAlbums(ctx context.Context, query string) ([]artist.AlbumHit, error) {
+	return nil, nil
 }
 
 func (c *Credits) Copyright(ctx context.Context, barcode store.Barcode) (store.Copyright, error) {

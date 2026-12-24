@@ -34,9 +34,10 @@ type Page struct {
 }
 
 type Stored struct {
-	Releases map[store.Key]store.Recalled
-	Artist   store.ArtistFacts
-	At       time.Time
+	Releases    map[store.Key]store.Recalled
+	Artist      store.ArtistFacts
+	Appearances Appearances
+	At          time.Time
 }
 
 type Known struct {

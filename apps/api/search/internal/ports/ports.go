@@ -48,6 +48,11 @@ type Covers interface {
 
 type Credits interface {
 	Copyright(ctx context.Context, barcode store.Barcode) (store.Copyright, error)
+	ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppearanceCandidate, error)
+}
+
+type AlbumFinder interface {
+	FindAlbums(ctx context.Context, query string) ([]artist.AlbumHit, error)
 }
 
 type FillLane interface {
@@ -75,6 +80,9 @@ type StoreFacts interface {
 	SaveListens(ctx context.Context, counts []store.ListenCount, now time.Time) error
 	SaveCover(ctx context.Context, releaseGroup core.MusicBrainzID, cover store.Cover, now time.Time) error
 	SaveCopyright(ctx context.Context, barcode store.Barcode, copyright store.Copyright, now time.Time) error
+	Appearances(ctx context.Context, channel core.ProviderExternalID) (artist.Appearances, error)
+	SaveAppearances(ctx context.Context, channel core.ProviderExternalID, candidates []store.AppearanceCandidate, now time.Time) error
+	SaveAppearanceLink(ctx context.Context, channel core.ProviderExternalID, collection store.AppleCollectionID, link artist.AppearanceLink, now time.Time) error
 }
 
 type ArtworkLookup interface {

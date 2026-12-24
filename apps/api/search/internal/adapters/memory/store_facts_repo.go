@@ -2,6 +2,7 @@ package memory
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"cmp"
@@ -267,6 +268,18 @@ func (f *StoreFacts) SaveCover(ctx context.Context, releaseGroup core.MusicBrain
 
 func (f *StoreFacts) SaveCopyright(ctx context.Context, barcode store.Barcode, copyright store.Copyright, now time.Time) error {
 	return f.save(ctx, func() { f.copyrights[barcode] = dated[store.Copyright]{copyright, now} })
+}
+
+func (f *StoreFacts) Appearances(ctx context.Context, channel core.ProviderExternalID) (artist.Appearances, error) {
+	return artist.Appearances{}, nil
+}
+
+func (f *StoreFacts) SaveAppearances(ctx context.Context, channel core.ProviderExternalID, candidates []store.AppearanceCandidate, now time.Time) error {
+	return nil
+}
+
+func (f *StoreFacts) SaveAppearanceLink(ctx context.Context, channel core.ProviderExternalID, collection store.AppleCollectionID, link artist.AppearanceLink, now time.Time) error {
+	return nil
 }
 
 func (f *StoreFacts) refusal(ctx context.Context) error {

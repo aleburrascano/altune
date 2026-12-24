@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
@@ -592,5 +593,17 @@ func (r *PostgresStoreFacts) SaveCopyright(ctx context.Context, barcode store.Ba
 	if _, err := r.pool.Exec(ctx, saveCopyrightSQL, string(barcode), text, now); err != nil {
 		return fmt.Errorf("save an Apple copyright: %w", err)
 	}
+	return nil
+}
+
+func (r *PostgresStoreFacts) Appearances(ctx context.Context, channel core.ProviderExternalID) (artist.Appearances, error) {
+	return artist.Appearances{}, nil
+}
+
+func (r *PostgresStoreFacts) SaveAppearances(ctx context.Context, channel core.ProviderExternalID, candidates []store.AppearanceCandidate, now time.Time) error {
+	return nil
+}
+
+func (r *PostgresStoreFacts) SaveAppearanceLink(ctx context.Context, channel core.ProviderExternalID, collection store.AppleCollectionID, link artist.AppearanceLink, now time.Time) error {
 	return nil
 }
