@@ -12,7 +12,10 @@ import (
 
 type RunningJobs struct{ queues func() []*Queue }
 
-var _ ports.RunningJobFinder = (*RunningJobs)(nil)
+var (
+	_ ports.RunningJobFinder = (*RunningJobs)(nil)
+	_ ports.AttemptFinder    = (*RunningJobs)(nil)
+)
 
 func NewRunningJobs(queues func() []*Queue) *RunningJobs { return &RunningJobs{queues: queues} }
 
@@ -38,6 +41,10 @@ func (r *RunningJobs) FindRunning(_ context.Context, userID ids.UserId, limit in
 		found = append(found, job.RunningJob)
 	}
 	return found, len(running), nil
+}
+
+func (r *RunningJobs) AttemptOf(context.Context, ids.TrackId) (core.Attempt, error) {
+	return core.Attempt{}, nil
 }
 
 func (j runningJob) turn() int {

@@ -162,6 +162,7 @@ type Module struct {
 	unqueued   ports.UnqueuedTrackFinder
 	relay      *jobs.EventRelay
 	sentEvents ports.RetentionPruner
+	attempts   ports.AttemptFinder
 	now        clock.Func
 }
 
@@ -189,6 +190,11 @@ func (m *Module) Schedule(ctx context.Context, userId ids.UserId, trackId ids.Tr
 		return 0, fmt.Errorf("schedule the download of track %s: %w", trackId, err)
 	}
 	return outcome, nil
+}
+
+func (m *Module) AttemptOf(ctx context.Context, trackId ids.TrackId) (core.Attempt, error) {
+	_, _ = m.attempts.AttemptOf(ctx, trackId)
+	return core.Attempt{}, nil
 }
 
 func (m *Module) Status(ctx context.Context) core.SchedulerStatus {
@@ -239,6 +245,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		outcomes:   outcomes,
 		rejections: rejections,
 		unqueued:   d.Database.UnqueuedTracks(),
+		attempts:   d.Database.Attempts(),
 		now:        d.Now,
 	}
 	if len(d.Sources.All()) == 0 || d.AudioStore == nil {

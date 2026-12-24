@@ -16,7 +16,10 @@ import (
 
 type PostgresRunningJobs struct{ pool *pgxpool.Pool }
 
-var _ ports.RunningJobFinder = (*PostgresRunningJobs)(nil)
+var (
+	_ ports.RunningJobFinder = (*PostgresRunningJobs)(nil)
+	_ ports.AttemptFinder    = (*PostgresRunningJobs)(nil)
+)
 
 func NewPostgresRunningJobs(pool *pgxpool.Pool) *PostgresRunningJobs {
 	return &PostgresRunningJobs{pool: pool}

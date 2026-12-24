@@ -81,8 +81,7 @@ var (
 	ErrTrackNotFound = core.ErrTrackNotFound
 	ErrLeaseLost     = core.ErrLeaseLost
 
-	NewDatabase    = persistence.NewDatabase
-	NewRunningJobs = persistence.NewPostgresRunningJobs
+	NewDatabase = persistence.NewDatabase
 
 	WriteEvidence = evidence.Write
 
