@@ -19,7 +19,7 @@ interface ArtistUnreleasedProps {
 export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnreleasedProps) {
   const { detail } = useSearchPorts();
   const headingId = useId();
-  const unreleased = useQuery(artistUnreleasedOptions(detail, source, '', null));
+  const unreleased = useQuery(artistUnreleasedOptions(detail, source, '', RAIL_CAP));
   if (unreleased.isError) {
     return (
       <UnreleasedUnavailable
@@ -45,7 +45,7 @@ export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnrel
       </p>
     ) : null;
   }
-  const { items } = unreleased.data;
+  const { items, count } = unreleased.data;
   return (
     <section aria-labelledby={headingId} className="section">
       <div className="section-head">
@@ -58,7 +58,7 @@ export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnrel
             to={artistUnreleasedPath(artistPath)}
             className="link"
           >
-            {strings.search.unreleased.seeAllCount.action({ count: items.length })}
+            {strings.search.unreleased.seeAllCount.action({ count })}
           </ActionLink>
         )}
       </div>

@@ -56,6 +56,20 @@ export function acquisitionStatusOf(value: unknown): AcquisitionStatus {
   return oneOf(value, ACQUISITION_STATUSES, 'unknown');
 }
 
+export interface OwnedTrack {
+  readonly trackId: string;
+  readonly status: AcquisitionStatus;
+}
+
+export function parseOwned(value: unknown, at: string): OwnedTrack | null {
+  if (value === undefined || value === null) return null;
+  const fields = fieldsOf(value, at);
+  return {
+    trackId: textOf(fields.track_id, `${at}.track_id`),
+    status: acquisitionStatusOf(fields.status),
+  };
+}
+
 export function ownedStatusOf(extras: Fields, at: string): AcquisitionStatus | null {
   if (textOrNull(extras.owned_track_id, `${at}.owned_track_id`) === null) return null;
   return acquisitionStatusOf(extras.owned_acquisition_status);

@@ -410,9 +410,7 @@
     }
   },
   "ExtrasDTO.release_date": {
-    "absent": {
-      "ios": "iOS shows release dates on unreleased cards, not from a result extras"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.reposts_count": {
     "retire": "#4439"
@@ -777,14 +775,12 @@
   },
   "UnreleasedArtistDTO.external_id": {
     "pending": {
-      "ios": "#4455",
-      "web": "#4455"
+      "ios": "#4455"
     }
   },
   "UnreleasedArtistDTO.provider": {
     "pending": {
-      "ios": "#4455",
-      "web": "#4455"
+      "ios": "#4455"
     }
   },
   "UnreleasedItemDTO.genius_id": {
@@ -816,24 +812,16 @@
     "retire": "#4439"
   },
   "UnreleasedVersionDTO.audio_links": {
-    "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
-    }
+    "retire": "#4481"
   },
   "UnreleasedVersionDTO.extras": {
-    "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
-    }
+    "retire": "#4481"
   },
   "UnreleasedVersionDTO.open_host": {
-    "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
-    }
+    "retire": "#4481"
   },
   "UnreleasedVersionDTO.open_url": {
-    "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
-    }
+    "retire": "#4481"
   },
   "UserBody.app_metadata": {
     "retire": "#4439"

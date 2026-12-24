@@ -1,6 +1,6 @@
 import {
-  acquisitionStatusOf,
   parseLinks,
+  parseOwned,
   parseRating,
   parseSource,
 } from '@features/search/adapters/http/readers';
@@ -9,7 +9,6 @@ import { ALBUM_RELEASE_TYPES } from '@features/search/core/albumPage';
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { fieldsOf, flagOf, listOf, numberOrNull, textOf, textOrNull } from '@shared/apiClient';
-import type { AcquisitionStatus } from '@shared/ui';
 import { webUrlOrNull } from '@shared/ui';
 
 function releaseTypeOf(value: unknown): AlbumReleaseType | null {
@@ -42,20 +41,6 @@ function bylineOf(artists: readonly string[]): string | null {
 function rowKeyOf(sources: Hit['sources']): string | null {
   const first = sources[0];
   return first === undefined ? null : `${first.provider}:${first.externalId}`;
-}
-
-interface OwnedTrack {
-  readonly trackId: string;
-  readonly status: AcquisitionStatus;
-}
-
-function parseOwned(value: unknown, at: string): OwnedTrack | null {
-  if (value === undefined || value === null) return null;
-  const fields = fieldsOf(value, at);
-  return {
-    trackId: textOf(fields.track_id, `${at}.track_id`),
-    status: acquisitionStatusOf(fields.status),
-  };
 }
 
 function trackReader(about: AlbumAbout) {

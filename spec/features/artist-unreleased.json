@@ -34,10 +34,12 @@
       "absent": {"ios": "iOS moves to /v1/search/unreleased in a later slice of #4481"}
     },
     {
-      "id": "GET /v1/discovery/artists/{provider}/{externalId}/unreleased"
+      "id": "GET /v1/discovery/artists/{provider}/{externalId}/unreleased",
+      "absent": {"web": "the web asks /v1/search/artists/{channel}/unreleased; this route goes with the old search in a later slice of #4481"}
     },
     {
-      "id": "GET /v1/discovery/unreleased/search"
+      "id": "GET /v1/discovery/unreleased/search",
+      "absent": {"web": "the web asks /v1/search/unreleased; this route goes with the old search in a later slice of #4481"}
     }
   ],
   "strings": [

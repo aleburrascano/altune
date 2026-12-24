@@ -118,11 +118,11 @@ interface FoundListProps {
 }
 
 function FoundList({ found, q, searching, artistName, spent, onCheckAgain }: FoundListProps) {
-  const { items, pending } = found;
+  const { items, count, pending } = found;
   return (
     <>
       <p className="muted num" aria-live="polite">
-        {strings.search.unreleased.count({ count: items.length })}
+        {strings.search.unreleased.count({ count })}
       </p>
       {items.length === 0 && !pending && !searching && (
         <div className="empty">
