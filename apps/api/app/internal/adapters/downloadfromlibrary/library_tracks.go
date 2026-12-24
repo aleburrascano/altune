@@ -113,7 +113,6 @@ func snapshotOf(track *library.Track) *download.TrackSnapshot {
 	snapshot.AudioRef = textAs[download.AudioRef](track.AudioRef())
 	snapshot.AudioSourceURL = track.AudioSourceURL()
 	snapshot.StoredDuration = track.Duration()
-	snapshot.Evidence = download.ReadEvidence(track.AcquisitionEvidence())
 	snapshot.Status = track.DownloadStatus()
 	snapshot.Streamable = track.IsStreamable()
 	snapshot.Version = track.Version()
@@ -158,8 +157,8 @@ func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
 	return out
 }
 
-func (l *LibraryTracks) Complete(ctx context.Context, claim download.TrackClaim, c download.Completion) error {
-	return l.loadAndUpdate(ctx, claim, l.outbox.Stage(c.Events).Run, func(track *library.Track) error {
+func (l *LibraryTracks) Complete(ctx context.Context, claim download.TrackClaim, c download.Completion, alongside database.Step) error {
+	return l.loadAndUpdate(ctx, claim, l.outbox.Stage(c.Events).Then(alongside).Run, func(track *library.Track) error {
 		return l.complete(ctx, track, c)
 	})
 }

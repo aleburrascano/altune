@@ -16,7 +16,7 @@ func NewPostgresJobQueue(db ports.Database, requeuer ports.RequeueRules) Downloa
 }
 
 func MustNewPostgresInPlaceRecorder(db ports.Database, verdicts ports.InPlaceVerdicts) ports.InPlaceStore {
-	recorder, err := pipeline.NewInPlaceRecorder(verdicts, db.Upgrades())
+	recorder, err := pipeline.NewInPlaceRecorder(verdicts, db.AcquisitionEvidence(), db.Upgrades())
 	if err != nil {
 		panic(err)
 	}

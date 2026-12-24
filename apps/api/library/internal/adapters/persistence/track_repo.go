@@ -370,9 +370,8 @@ func classifyFailedCAS(ctx context.Context, q rowQuerier, track *core.Track, exp
 		core.ErrTrackVersionConflict, track.ID().String(), expectedVersion, currentVersion)
 }
 
-const storedGradeForVerdictSQL = `
-SELECT COALESCE(acquisition_evidence->>'grade', '') FROM tracks
-WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
+const lockCheckedFileSQL = `
+SELECT 1 FROM tracks WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
 FOR NO KEY UPDATE`
 
 const recordInPlaceVerdictSQL = `
@@ -386,34 +385,27 @@ SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE W
 	version = version + 1
 WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $8`
 
-func (r *PostgresTrackRepository) RecordInPlaceVerdict(ctx context.Context, id core.TrackId, audioRef string, v ports.InPlaceVerdict) (bool, error) {
-	ctx, cancel := withDBTimeout(ctx, r.metrics)
-	defer cancel()
-
-	ready := core.AcquisitionReady.String()
-	recorded := false
-	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
-		var stored string
-		err := tx.QueryRow(ctx, storedGradeForVerdictSQL, id.UUID(), audioRef, ready).Scan(&stored)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
+func (r *PostgresTrackRepository) LockCheckedFile(id core.TrackId, audioRef string) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, lockCheckedFileSQL, id.UUID(), audioRef, core.AcquisitionReady.String())
 		if err != nil {
-			return fmt.Errorf("read the stored grade: %w", err)
+			return classifyDBError(fmt.Errorf("lock track %s for its in-place verdict: %w", id.String(), err))
 		}
-		grade := core.ResolveEvidenceGrade(stored, v.Grade, v.MayLower)
-		tag, err := tx.Exec(ctx, recordInPlaceVerdictSQL, id.UUID(), audioRef,
-			v.Verdict, v.Score, grade, v.DropScore, v.UserUploadMismatch, ready)
-		if err != nil {
-			return fmt.Errorf("write the verdict: %w", err)
+		if tag.RowsAffected() == 0 {
+			return database.ErrRowChanged
 		}
-		recorded = tag.RowsAffected() == 1
 		return nil
 	})
-	if err != nil {
-		return false, classifyDBError(fmt.Errorf("record in-place verdict %s: %w", id.String(), err))
-	}
-	return recorded, nil
+}
+
+func (r *PostgresTrackRepository) InPlaceVerdictStep(id core.TrackId, audioRef string, v ports.InPlaceVerdict) database.Step {
+	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, recordInPlaceVerdictSQL, id.UUID(), audioRef,
+			v.Verdict, v.Score, v.Grade, v.DropScore, v.UserUploadMismatch, core.AcquisitionReady.String()); err != nil {
+			return classifyDBError(fmt.Errorf("record in-place verdict %s: %w", id.String(), err))
+		}
+		return nil
+	})
 }
 
 const requeueSQL = `UPDATE tracks SET

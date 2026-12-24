@@ -21,6 +21,7 @@ type Database struct {
 	upgrades   *UpgradeState
 	cooldowns  *CooldownStore
 	statuses   *Ledger
+	evidence   *AcquisitionEvidence
 }
 
 var _ ports.Database = (*Database)(nil)
@@ -31,6 +32,7 @@ func NewDatabase(now clock.Func) *Database {
 		rejections: NewRejectionRepo(now),
 		upgrades:   NewUpgradeState(now),
 		cooldowns:  MustNewCooldownStore(now),
+		evidence:   NewAcquisitionEvidence(),
 	}
 }
 
@@ -89,6 +91,8 @@ func (db *Database) AddTrack(trackID ids.TrackId) {
 func (db *Database) JobNotifier(clock.Sleeper) ports.JobNotifier { return neverWakes{} }
 
 func (db *Database) EventOutbox() ports.EventOutbox { return db.outbox }
+
+func (db *Database) AcquisitionEvidence() ports.AcquisitionEvidence { return db.evidence }
 
 func (db *Database) Retention() (outcomes, rejections ports.RetentionPruner) {
 	return keepsEverything{}, keepsEverything{}

@@ -11,22 +11,23 @@ import (
 
 type InPlaceRecorder struct {
 	verdicts ports.InPlaceVerdicts
+	evidence ports.AcquisitionEvidence
 	state    ports.InPlaceState
 }
 
 var _ ports.InPlaceStore = (*InPlaceRecorder)(nil)
 
-var errInPlaceRecorderPortMissing = errors.New("download: the in-place recorder needs the library verdicts and the upgrade state")
+var errInPlaceRecorderPortMissing = errors.New("download: the in-place recorder needs the library verdicts, the acquisition evidence and the upgrade state")
 
-func NewInPlaceRecorder(verdicts ports.InPlaceVerdicts, state ports.InPlaceState) (*InPlaceRecorder, error) {
-	if verdicts == nil || state == nil {
+func NewInPlaceRecorder(verdicts ports.InPlaceVerdicts, evidence ports.AcquisitionEvidence, state ports.InPlaceState) (*InPlaceRecorder, error) {
+	if verdicts == nil || evidence == nil || state == nil {
 		return nil, errInPlaceRecorderPortMissing
 	}
-	return &InPlaceRecorder{verdicts: verdicts, state: state}, nil
+	return &InPlaceRecorder{verdicts: verdicts, evidence: evidence, state: state}, nil
 }
 
 func (r *InPlaceRecorder) RecordInPlace(ctx context.Context, trackID ids.TrackId, record core.InPlaceRecord) (bool, error) {
-	recorded, err := r.verdicts.RecordInPlaceVerdict(ctx, trackID, record)
+	recorded, err := r.evidence.RecordInPlaceVerdict(ctx, trackID, record, r.verdicts)
 	if err != nil {
 		return false, fmt.Errorf("record in-place verdict: %w", err)
 	}

@@ -17,6 +17,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/correlation"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
@@ -64,8 +65,12 @@ func (orphanSink) RecordOrphanedAudio(context.Context, core.OrphanedAudio) error
 
 type verdictSink struct{}
 
-func (verdictSink) RecordInPlaceVerdict(context.Context, ids.TrackId, core.InPlaceRecord) (bool, error) {
-	return true, nil
+func (verdictSink) LockCheckedFile(ids.TrackId, core.AudioRef) database.Step {
+	return database.StepOf(database.NoTxWork)
+}
+
+func (verdictSink) MirrorInPlaceVerdict(ids.TrackId, core.InPlaceRecord, core.Grade) database.Step {
+	return database.StepOf(database.NoTxWork)
 }
 
 func newClient(_ string, policy outbound.Policy, transport http.RoundTripper) *http.Client {
@@ -106,11 +111,11 @@ func newOfflineModule(t *testing.T, cfg download.Settings, sources downloadtest.
 	return newModuleOn(t, offlineDeps(cfg, sources))
 }
 
-func knownTrack(t *testing.T, database ports.Database) ids.TrackId {
+func knownTrack(t *testing.T, db ports.Database) ids.TrackId {
 	t.Helper()
-	tracks, ok := database.(interface{ AddTrack(id ids.TrackId) })
+	tracks, ok := db.(interface{ AddTrack(id ids.TrackId) })
 	if !ok {
-		t.Fatalf("database = %T, want one that a test can tell of a track", database)
+		t.Fatalf("database = %T, want one that a test can tell of a track", db)
 	}
 	id := ids.NewTrackId()
 	tracks.AddTrack(id)
@@ -781,8 +786,8 @@ func (j *journey) start(t *testing.T, deps download.Deps) {
 
 func (j *journey) addTrack(track memory.LedgerTrack) ids.TrackId {
 	j.library.Seed(track)
-	if database, inMemory := j.database.(interface{ AddTrack(id ids.TrackId) }); inMemory {
-		database.AddTrack(track.ID)
+	if tracks, inMemory := j.database.(interface{ AddTrack(id ids.TrackId) }); inMemory {
+		tracks.AddTrack(track.ID)
 	}
 	return track.ID
 }
@@ -821,8 +826,8 @@ func TestJourney_ASavedTrackIsFetchedVerifiedStoredAndMarkedReady(t *testing.T) 
 		if stored, err := j.audio.Exists(t.Context(), *got.AudioRef); err != nil || !stored {
 			t.Errorf("audio store has %s = %v, %v, want the file the track points at", *got.AudioRef, stored, err)
 		}
-		if !got.Streamable || got.Evidence.Acquisition.Grade == "" {
-			t.Errorf("ready track streamable = %v, evidence = %+v, want a streamable track with its evidence", got.Streamable, got.Evidence)
+		if evidence := j.evidenceOf(t, id); !got.Streamable || evidence.Grade == "" {
+			t.Errorf("ready track streamable = %v, evidence = %+v, want a streamable track with its evidence", got.Streamable, evidence)
 		}
 	})
 }
@@ -868,13 +873,16 @@ const oldAudioRef = "fixture/old.mp3"
 
 func (j *journey) seedReady(t *testing.T, grade core.Grade) ids.TrackId {
 	t.Helper()
-	graded := core.StoredEvidence{Acquisition: core.AcquisitionEvidence{Grade: grade, PipelineGeneration: 1}}
+	graded := core.AcquisitionEvidence{Grade: grade, PipelineGeneration: 1}
 	ref, source := core.AudioRef(oldAudioRef), "https://fixture.invalid/old.mp3"
 	track := memory.LedgerTrack{TrackSnapshot: core.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: j.user, Title: "Fixture Song", Artist: "Fixture Artist",
 		CatalogDuration: music.KnownTrackLength(212), Status: core.TrackReady, Streamable: true,
-		AudioRef: &ref, AudioSourceURL: &source, Evidence: graded,
+		AudioRef: &ref, AudioSourceURL: &source, Evidence: core.StoredEvidence{Acquisition: graded},
 	}, Confidence: 0.5}
+	if err := j.database.AcquisitionEvidence().Stage(track.ID, graded).Run(t.Context(), nil); err != nil {
+		t.Fatalf("store the graded evidence: %v", err)
+	}
 	old := filepath.Join(t.TempDir(), "old.mp3")
 	if err := os.WriteFile(old, downloadtest.Clip, 0o600); err != nil {
 		t.Fatalf("write the old file: %v", err)
@@ -943,7 +951,7 @@ func TestJourney_TheUpgradePlanPicksAWeakFileAndTheUpgradeLaneReplacesItWithABet
 			t.Errorf("Upgrade interval = %v with 6 upgrades an hour, want 10m", every)
 		}
 		got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file")
-		if stored := got.Evidence.Acquisition; !stored.Grade.Beats(core.GradeF) {
+		if stored := j.evidenceOf(t, got.ID); !stored.Grade.Beats(core.GradeF) {
 			t.Errorf("upgraded grade = %q, want one above F", stored.Grade)
 		}
 	})
@@ -962,7 +970,7 @@ func TestJourney_WithoutAnAcoustIDKeyANeverCheckedWeakFileIsUpgradedWithoutAnInP
 		}
 
 		got := j.awaitNewFile(t, id, "the upgrade lane to swap in a better file with no in-place check")
-		if stored := got.Evidence.Acquisition; !stored.Grade.Beats(core.GradeF) {
+		if stored := j.evidenceOf(t, got.ID); !stored.Grade.Beats(core.GradeF) {
 			t.Errorf("upgraded grade = %q, want one above F", stored.Grade)
 		}
 	})
@@ -973,7 +981,7 @@ type libraryHoldingItsCommit struct {
 	reached chan string
 }
 
-func (l libraryHoldingItsCommit) Complete(ctx context.Context, _ core.TrackClaim, c core.Completion) error {
+func (l libraryHoldingItsCommit) Complete(ctx context.Context, _ core.TrackClaim, c core.Completion, _ database.Step) error {
 	l.reached <- string(c.AudioRef)
 	<-ctx.Done()
 	return ctx.Err()
@@ -3159,9 +3167,13 @@ func upgradesOn() download.Settings {
 	return download.Settings{AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3, AcquisitionUpgradePerHour: 6}
 }
 
-func gradeOf(t *testing.T, track memory.LedgerTrack) core.Grade {
+func (j *journey) evidenceOf(t *testing.T, id ids.TrackId) core.AcquisitionEvidence {
 	t.Helper()
-	return track.Evidence.Acquisition.Grade
+	evidence, err := j.database.AcquisitionEvidence().Evidence(t.Context(), id)
+	if err != nil {
+		t.Fatalf("read the evidence of %s: %v", id, err)
+	}
+	return evidence
 }
 
 func TestJourney_AnUpgradeSwapsInABetterFileWithoutTellingTheUser(t *testing.T) {
@@ -3173,8 +3185,8 @@ func TestJourney_AnUpgradeSwapsInABetterFileWithoutTellingTheUser(t *testing.T) 
 		synctest.Wait()
 
 		got := d.track(t, id)
-		if *got.AudioRef == oldAudioRef || !gradeOf(t, got).Beats(core.GradeF) {
-			t.Errorf("track on %s graded %q, want a new file graded above F", *got.AudioRef, gradeOf(t, got))
+		if *got.AudioRef == oldAudioRef || !d.evidenceOf(t, got.ID).Grade.Beats(core.GradeF) {
+			t.Errorf("track on %s graded %q, want a new file graded above F", *got.AudioRef, d.evidenceOf(t, got.ID).Grade)
 		}
 		if len(d.heard.heard) != 0 {
 			t.Errorf("the user was told %+v, want nothing: an upgrade is silent", d.heard.heard)

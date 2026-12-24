@@ -103,6 +103,10 @@ func (db *Database) EventOutbox() ports.EventOutbox {
 	return NewPostgresEventOutbox(db.pool)
 }
 
+func (db *Database) AcquisitionEvidence() ports.AcquisitionEvidence {
+	return NewPostgresAcquisitionEvidence(db.pool)
+}
+
 func (db *Database) Retention() (outcomes, rejections ports.RetentionPruner) {
 	return NewPostgresOutcomeStore(db.pool), NewPostgresRejectionStore(db.pool)
 }

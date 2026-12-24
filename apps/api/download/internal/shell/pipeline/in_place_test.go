@@ -2,7 +2,6 @@ package pipeline_test
 
 import (
 	"altune/api/download/downloadtest"
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/scratchfiles"
 	"altune/api/download/internal/core"
@@ -10,7 +9,6 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/download/internal/shell/pipeline"
 	"altune/api/shared/ids"
-	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
 	"errors"
@@ -222,29 +220,6 @@ func TestCheckInPlace_AFileTheFingerprintLinksToAnotherVersionContradicts(t *tes
 
 	if finding.Fingerprint != core.FingerprintContradicts || finding.Verdict != string(matching.VerdictContradicted) || !finding.Lowers {
 		t.Errorf("finding = %+v, want the other version to contradict", finding)
-	}
-}
-
-func TestCheckInPlace_UnreadableStoredEvidenceJudgesLikeNoEvidence(t *testing.T) {
-	wiring := func() inPlaceWiring {
-		return inPlaceWiring{
-			identifier: identifiedAs(otherRecording("live-mbid", "Boys Don't Cry (Live)")),
-			lookup:     liveVersionLookup(),
-		}
-	}
-
-	logs := logging.CaptureRing(t, "debug")
-	track := fromSource(inPlaceTrack(), evidence.Read([]byte(`{"source_kind":"art_track","source_title":"Boys Don't Cry (Live)","pipeline_generation":"x"}`)))
-
-	unreadable := checkInPlace(t, wiring(), track)
-	absent := checkInPlace(t, wiring(), fromSource(inPlaceTrack(), core.StoredEvidence{}))
-
-	if unreadable != absent {
-		t.Errorf("unreadable evidence gave %+v, want the same finding as absent evidence %+v: nothing it half-decoded may be used", unreadable, absent)
-	}
-	records := recordsNamed(logs, "acquisition.stored_evidence_unreadable")
-	if len(records) != 1 || records[0].Level != "ERROR" || records[0].Attrs["track_id"] != track.ID.String() {
-		t.Errorf("records = %+v, want one ERROR acquisition.stored_evidence_unreadable naming track %s", records, track.ID)
 	}
 }
 

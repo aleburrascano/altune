@@ -24,6 +24,7 @@ type (
 	StatusRules     = ports.StatusRules
 	InPlaceVerdicts = ports.InPlaceVerdicts
 	InPlaceRecord   = core.InPlaceRecord
+	Grade           = core.Grade
 	TrackSnapshot   = core.TrackSnapshot
 	TrackStatus     = core.TrackStatus
 	TrackEvent      = core.TrackEvent
@@ -81,7 +82,6 @@ var (
 
 	NewDatabase = persistence.NewDatabase
 
-	ReadEvidence  = evidence.Read
 	WriteEvidence = evidence.Write
 
 	NewRecordingResolver  = wiring.NewRecordingResolver

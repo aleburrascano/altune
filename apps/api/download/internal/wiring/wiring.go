@@ -396,7 +396,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools core.Verifi
 	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
-	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades)
+	ledger, err := pipeline.NewTrackLedger(d.Library, upgrades, d.Database.AcquisitionEvidence())
 	if err != nil {
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}
@@ -541,7 +541,7 @@ func upgradeLane(d Deps, ledger ports.LibraryTracks, svc *pipeline.AcquireTrackA
 		return jobs.NoUpgradeLane(), nil
 	}
 	store := d.Database.Upgrades()
-	recorder, err := pipeline.NewInPlaceRecorder(d.InPlaceVerdicts, store)
+	recorder, err := pipeline.NewInPlaceRecorder(d.InPlaceVerdicts, d.Database.AcquisitionEvidence(), store)
 	if err != nil {
 		return jobs.UpgradeLane{}, fmt.Errorf("build the in-place recorder: %w", err)
 	}
