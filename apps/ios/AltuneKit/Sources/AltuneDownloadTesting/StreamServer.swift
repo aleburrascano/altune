@@ -1,5 +1,6 @@
 #if !canImport(FoundationNetworking)
 
+    import AltuneAPI
     import AltuneDownload
     import AltuneShared
     import Foundation
@@ -25,6 +26,13 @@
 
         public static var requests: [URLRequest] {
             lock.withLock { seen }
+        }
+
+        public static func startedFrame(title: String) throws -> String {
+            let payload = Components.Schemas.TrackAcquisitionStarted(
+                artist: "Ada Artist", title: title, trackId: "t1")
+            let json = String(bytes: try JSONEncoder().encode(payload), encoding: .utf8) ?? ""
+            return "id: evt-7\nevent: track_acquisition_started\ndata: \(json)\n\n"
         }
 
         private static func session(replying reply: Reply) -> URLSession {

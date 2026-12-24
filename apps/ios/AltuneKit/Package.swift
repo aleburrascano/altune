@@ -129,6 +129,7 @@ let package = Package(
         .target(
             name: "AltuneDownloadTesting",
             dependencies: [
+                "AltuneAPI",
                 "AltuneDownload",
                 "AltuneShared",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
