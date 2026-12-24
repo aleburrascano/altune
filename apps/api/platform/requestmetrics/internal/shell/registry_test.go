@@ -257,6 +257,38 @@ func TestRegistry_RecordOnAKnownRouteAllocatesNothing(t *testing.T) {
 	}
 }
 
+func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
+	reg := shell.New(fixedNow)
+	const goroutines, perG = 32, 200
+	wg := timingtest.NewGroup(t)
+	for range goroutines {
+		wg.Go(t.Context(), func() {
+			for range perG {
+				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
+			}
+		})
+	}
+	wg.Wait()
+
+	deltas := reg.Drain()
+
+	for _, route := range []core.RowName{"GET /shared", "any authenticated"} {
+		got := rowOf(deltas, route)
+		if got.Count5xx != goroutines*perG || got.Reasons["status_500"] != goroutines*perG {
+			t.Errorf("%s = %d 5xx and %d status_500, want %d of each", route, got.Count5xx, got.Reasons["status_500"], goroutines*perG)
+		}
+	}
+}
+
+func rowOf(deltas []core.OutcomeDelta, row core.RowName) core.OutcomeDelta {
+	for _, d := range deltas {
+		if d.Row == row {
+			return d
+		}
+	}
+	return core.OutcomeDelta{Row: row}
+}
+
 func BenchmarkRegistryRecord(b *testing.B) {
 	reg := shell.New(fixedNow)
 	record(reg, "/v1/tracks/{trackId}", time.Millisecond, 200)

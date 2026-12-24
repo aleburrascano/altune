@@ -1,9 +1,7 @@
-package shell_test
+package core_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
-	"altune/api/platform/requestmetrics/internal/shell"
-	"altune/api/shared/timingtest"
 	"maps"
 	"slices"
 	"strconv"
@@ -14,6 +12,31 @@ import (
 
 	"pgregory.net/rapid"
 )
+
+var flushAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+
+func fixedNow() time.Time { return flushAt }
+
+type ledgerAt struct {
+	ledger *core.Ledger
+	now    func() time.Time
+}
+
+func newLedger(now func() time.Time) *ledgerAt {
+	return &ledgerAt{ledger: core.NewLedger(), now: now}
+}
+
+func (l *ledgerAt) Drain() []core.OutcomeDelta {
+	return l.ledger.Take().Deltas()
+}
+
+func (l *ledgerAt) Restore(deltas []core.OutcomeDelta) {
+	l.ledger.Restore(deltas)
+}
+
+func recordSeen(l *ledgerAt, seen core.Seen) {
+	l.ledger.Add(core.ParseRequest(seen), core.HourOf(l.now()))
+}
 
 func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route core.RowName) core.OutcomeDelta {
 	t.Helper()
@@ -27,7 +50,7 @@ func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route core.RowName) core.
 }
 
 func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
 
@@ -42,14 +65,14 @@ func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) 
 	}
 }
 
-func recordedIn(reg *shell.Registry, milliseconds ...int64) {
+func recordedIn(reg *ledgerAt, milliseconds ...int64) {
 	for _, ms := range milliseconds {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Duration: time.Duration(ms) * time.Millisecond, Status: 200})
 	}
 }
 
 func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	recordedIn(reg, 0, 1, 2, 5, 6, 5000, 5001)
 
 	got := deltaOf(t, reg.Drain(), "GET /r")
@@ -60,7 +83,7 @@ func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T)
 }
 
 func TestLedger_RestoreKeepsTheLatencySumAndTheBuckets(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	recordedIn(reg, 3, 700)
 	failed := reg.Drain()
 	recordedIn(reg, 4)
@@ -74,7 +97,7 @@ func TestLedger_RestoreKeepsTheLatencySumAndTheBuckets(t *testing.T) {
 }
 
 func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 503})
@@ -102,7 +125,7 @@ func totalOf(deltas []core.OutcomeDelta) uint64 {
 }
 
 func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	for i := range 256 {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 	}
@@ -124,7 +147,7 @@ func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
 }
 
 func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	for i := range 20 {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "old" + strconv.Itoa(i)})
 	}
@@ -147,7 +170,7 @@ func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
 
 func TestLedger_ADrainHandsOverAtMost10000RowsOldestHoursFirstAndKeepsTheRest(t *testing.T) {
 	var now time.Time
-	reg := shell.New(func() time.Time { return now })
+	reg := newLedger(func() time.Time { return now })
 	const hours, routes = 50, 256
 	for h := range hours {
 		now = flushAt.Add(time.Duration(h) * time.Hour)
@@ -179,7 +202,7 @@ func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New(fixedNow)
+			reg := newLedger(fixedNow)
 			for i := range 300 {
 				recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, Authenticated: i >= c.authenticatedFrom})
 			}
@@ -197,7 +220,7 @@ func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
 }
 
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	for i := range 300 {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
 	}
@@ -227,7 +250,7 @@ func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New(fixedNow)
+			reg := newLedger(fixedNow)
 			recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: c.status, RejectReason: c.reason})
 
 			got := deltaOf(t, reg.Drain(), "GET /r").Reasons
@@ -268,7 +291,7 @@ func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T)
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New(fixedNow)
+			reg := newLedger(fixedNow)
 			recordSeen(reg, core.Seen{Method: c.method, Route: "/r", Status: 200})
 
 			got := rowNames(reg.Drain())
@@ -281,7 +304,7 @@ func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T)
 }
 
 func TestLedger_MadeUpMethodsDoNotPushARealRouteIntoOverflow(t *testing.T) {
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	for i := range 300 {
 		recordSeen(reg, core.Seen{Method: "M" + strconv.Itoa(i), Route: "/r", Status: 200})
 	}
@@ -308,7 +331,7 @@ func TestLedger_ARowNameTooLongForTheRouteColumnFoldsIntoOverflow(t *testing.T) 
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New(fixedNow)
+			reg := newLedger(fixedNow)
 			recordSeen(reg, core.Seen{Method: "GET", Route: "/" + strings.Repeat(c.letter, c.routeLength-1), Status: 200})
 
 			got := rowNames(reg.Drain())
@@ -349,7 +372,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New(fixedNow)
+			reg := newLedger(fixedNow)
 			for i := range c.routes {
 				recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 			}
@@ -366,7 +389,7 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 
 func reasonsAfter(t *testing.T, requests []core.Seen) map[string]uint64 {
 	t.Helper()
-	reg := shell.New(fixedNow)
+	reg := newLedger(fixedNow)
 	for _, req := range requests {
 		recordSeen(reg, req)
 	}
@@ -536,7 +559,7 @@ func tallyRows(r *rapid.T, deltas []core.OutcomeDelta) (routes, authenticated ta
 
 func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		reg := shell.New(fixedNow)
+		reg := newLedger(fixedNow)
 		var wantRoutes, wantAuthenticated tally
 		for range rapid.IntRange(0, 700).Draw(r, "requests") {
 			req := drawRequest(r)
@@ -553,26 +576,4 @@ func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 			r.Fatalf("rows hold %+v and the authenticated row %+v, want every recorded count: %+v and %+v", gotRoutes, gotAuthenticated, wantRoutes, wantAuthenticated)
 		}
 	})
-}
-
-func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
-	reg := shell.New(fixedNow)
-	const goroutines, perG = 32, 200
-	wg := timingtest.NewGroup(t)
-	for range goroutines {
-		wg.Go(t.Context(), func() {
-			for range perG {
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
-			}
-		})
-	}
-	wg.Wait()
-
-	deltas := reg.Drain()
-
-	for _, route := range []core.RowName{"GET /shared", "any authenticated"} {
-		if got := deltaOf(t, deltas, route); got.Count5xx != goroutines*perG || got.Reasons["status_500"] != goroutines*perG {
-			t.Errorf("%s = %d 5xx and %d status_500, want %d of each", route, got.Count5xx, got.Reasons["status_500"], goroutines*perG)
-		}
-	}
 }
