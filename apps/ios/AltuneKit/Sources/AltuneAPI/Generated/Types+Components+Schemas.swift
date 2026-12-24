@@ -2868,19 +2868,23 @@ extension Components {
             case bearer = "bearer"
         }
         public struct TrackAcquisitionCompleted: Codable, Hashable, Sendable {
+            public var attempt: Swift.Int?
             public var audioRef: Swift.String?
             public var correlationId: Swift.String?
             public var trackId: Swift.String
             public init(
+                attempt: Swift.Int? = nil,
                 audioRef: Swift.String? = nil,
                 correlationId: Swift.String? = nil,
                 trackId: Swift.String
             ) {
+                self.attempt = attempt
                 self.audioRef = audioRef
                 self.correlationId = correlationId
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case attempt
                 case audioRef = "audio_ref"
                 case correlationId = "correlation_id"
                 case trackId = "track_id"
@@ -2909,19 +2913,23 @@ extension Components {
             }
         }
         public struct TrackAcquisitionFailed: Codable, Hashable, Sendable {
+            public var attempt: Swift.Int?
             public var correlationId: Swift.String?
             public var reason: Swift.String
             public var trackId: Swift.String
             public init(
+                attempt: Swift.Int? = nil,
                 correlationId: Swift.String? = nil,
                 reason: Swift.String,
                 trackId: Swift.String
             ) {
+                self.attempt = attempt
                 self.correlationId = correlationId
                 self.reason = reason
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case attempt
                 case correlationId = "correlation_id"
                 case reason
                 case trackId = "track_id"
@@ -3000,22 +3008,26 @@ extension Components {
         }
         public struct TrackAcquisitionStarted: Codable, Hashable, Sendable {
             public var artist: Swift.String
+            public var attempt: Swift.Int?
             public var correlationId: Swift.String?
             public var title: Swift.String
             public var trackId: Swift.String
             public init(
                 artist: Swift.String,
+                attempt: Swift.Int? = nil,
                 correlationId: Swift.String? = nil,
                 title: Swift.String,
                 trackId: Swift.String
             ) {
                 self.artist = artist
+                self.attempt = attempt
                 self.correlationId = correlationId
                 self.title = title
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
                 case artist
+                case attempt
                 case correlationId = "correlation_id"
                 case title
                 case trackId = "track_id"
@@ -3302,19 +3314,23 @@ extension Components {
             }
         }
         public struct TrackReplaceFailed: Codable, Hashable, Sendable {
+            public var attempt: Swift.Int?
             public var correlationId: Swift.String?
             public var reason: Swift.String
             public var trackId: Swift.String
             public init(
+                attempt: Swift.Int? = nil,
                 correlationId: Swift.String? = nil,
                 reason: Swift.String,
                 trackId: Swift.String
             ) {
+                self.attempt = attempt
                 self.correlationId = correlationId
                 self.reason = reason
                 self.trackId = trackId
             }
             public enum CodingKeys: String, CodingKey {
+                case attempt
                 case correlationId = "correlation_id"
                 case reason
                 case trackId = "track_id"
@@ -3344,24 +3360,32 @@ extension Components {
         }
         public struct TrackStatusResponse: Codable, Hashable, Sendable {
             public var acquisitionStatus: Components.Schemas.AcquisitionStatusName
+            public var attempt: Swift.Int?
             public var failureReason: Swift.String?
             public var id: Components.Schemas.Uuid
+            public var isRunning: Swift.Bool?
             public var serverFacts: Components.Schemas.AcquisitionFactsResponse?
             public init(
                 acquisitionStatus: Components.Schemas.AcquisitionStatusName,
+                attempt: Swift.Int? = nil,
                 failureReason: Swift.String? = nil,
                 id: Components.Schemas.Uuid,
+                isRunning: Swift.Bool? = nil,
                 serverFacts: Components.Schemas.AcquisitionFactsResponse? = nil
             ) {
                 self.acquisitionStatus = acquisitionStatus
+                self.attempt = attempt
                 self.failureReason = failureReason
                 self.id = id
+                self.isRunning = isRunning
                 self.serverFacts = serverFacts
             }
             public enum CodingKeys: String, CodingKey {
                 case acquisitionStatus = "acquisition_status"
+                case attempt
                 case failureReason = "failure_reason"
                 case id
+                case isRunning = "is_running"
                 case serverFacts = "server_facts"
             }
         }
