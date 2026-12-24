@@ -7,6 +7,8 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -118,6 +120,48 @@ func TestPostgresOutcomeStore_AStoredReasonCountThatIsNotACountIsUnreadable(t *t
 				t.Errorf("Counts over an unreadable row = %v, want the error to name the route, the reason \"expired\" and the window up to 2001-03-01T11:00:00Z", err)
 			}
 		})
+	}
+}
+
+const (
+	racingRoutes = 100
+	racingRounds = 20
+)
+
+func TestPostgresOutcomeStore_TwoWritersAtOnceOnTheSameRowsAddUpWhateverOrderTheyComeIn(t *testing.T) {
+	store, pool := storeOnTheTestDatabase(t)
+	forward := make([]core.OutcomeDelta, 0, racingRoutes)
+	for i := range racingRoutes {
+		forward = append(forward, core.OutcomeDelta{
+			Hour: testHour, Route: fmt.Sprintf("%s-race-%03d", testRoutePrefix, i), Count2xx: 1, SumMs: 7,
+			Buckets: map[string]uint64{"10": 1}, Reasons: map[string]uint64{"expired": 1},
+		})
+	}
+	backward := slices.Clone(forward)
+	slices.Reverse(backward)
+	errs := make(chan error, 2*racingRounds)
+	writers := timingtest.NewGroup(t)
+	for _, batch := range [][]core.OutcomeDelta{forward, backward} {
+		writers.Go(t.Context(), func() {
+			for range racingRounds {
+				if err := store.Add(t.Context(), batch); err != nil {
+					errs <- err
+				}
+			}
+		})
+	}
+	writers.Wait()
+	close(errs)
+
+	for err := range errs {
+		t.Errorf("an Add of one of two writers at once = %v, want every add written", err)
+	}
+	got, err := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), forward[0].Route, testHour)
+	if err != nil {
+		t.Fatalf("read the row back: %v", err)
+	}
+	if got.Count2xx != 2*racingRounds || got.SumMs != 7*2*racingRounds || got.Buckets["10"] != 2*racingRounds || got.Reasons["expired"] != 2*racingRounds {
+		t.Errorf("row after %d adds by each of two writers = %+v, want %d in 2xx, bucket 10 and reason expired, and %d ms", racingRounds, got, 2*racingRounds, 7*2*racingRounds)
 	}
 }
 
