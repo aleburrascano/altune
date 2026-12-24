@@ -95,7 +95,7 @@ describe('whether Clear failed is offered: the cases shared with the Swift app',
   });
 });
 
-describe('whether a failed song offers Retry:the cases shared with the Swift app', () => {
+describe('whether a failed song offers Retry: the cases shared with the Swift app', () => {
   const cases = namedCases('refusal.json', {
     shapes: [['name', 'refusal', 'events', 'offersRetry']],
   });

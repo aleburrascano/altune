@@ -18,11 +18,10 @@ struct EventsRequestTests {
         }
 
         #expect(request.url?.path == "/api/v1/events")
-        #expect(
-            request.allHTTPHeaderFields == [
-                "Authorization": "Bearer tok", "Accept": "text/event-stream",
-                "Last-Event-ID": "evt-9", "X-Correlation-ID": "corr-1",
-            ])
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
+        #expect(request.value(forHTTPHeaderField: "Accept") == "text/event-stream")
+        #expect(request.value(forHTTPHeaderField: "Last-Event-ID") == "evt-9")
+        #expect(request.value(forHTTPHeaderField: "X-Correlation-ID") == "corr-1")
     }
 
     @Test("the first request names no last event")

@@ -11,8 +11,8 @@
         func accessToken() async -> String? { token }
     }
 
-    final class StreamServer: URLProtocol {
-        enum Reply {
+    public final class StreamServer: URLProtocol {
+        public enum Reply: Sendable {
             case open(text: String)
             case refused(status: Int, headers: [String: String])
             case fails(URLError.Code)
@@ -23,11 +23,11 @@
         nonisolated(unsafe) private static var reply = Reply.fails(.unknown)
         nonisolated(unsafe) private static var seen: [URLRequest] = []
 
-        static var requests: [URLRequest] {
+        public static var requests: [URLRequest] {
             lock.withLock { seen }
         }
 
-        static func session(replying reply: Reply) -> URLSession {
+        private static func session(replying reply: Reply) -> URLSession {
             lock.withLock {
                 self.reply = reply
                 seen = []
@@ -37,7 +37,7 @@
             return URLSession(configuration: configuration)
         }
 
-        static func opener(
+        package static func opener(
             replying reply: Reply, token: String? = "tok"
         ) -> URLSessionStreamOpener {
             URLSessionStreamOpener(
@@ -45,16 +45,33 @@
                 session: session(replying: reply))
         }
 
-        static func server(transport: any ClientTransport) -> LiveDownloads.Server {
-            LiveDownloads.Server(
-                url: url, transport: transport, tokens: FixedToken(token: "tok"))
+        @MainActor
+        public static func downloads(
+            replying reply: Reply,
+            transport: any ClientTransport,
+            clock: any WallClock,
+            onStateShown: @escaping @MainActor @Sendable () -> Void
+        ) -> DownloadsService {
+            LiveDownloads.service(
+                LiveDownloads.Server(
+                    url: url, transport: transport, tokens: FixedToken(token: "tok")),
+                on: LiveDownloads.Device(
+                    session: session(replying: reply), clock: clock, timers: FrozenTimers(),
+                    warn: { _ in }),
+                hooks: DownloadHooks(
+                    onLibraryChanged: {}, onAudioReplaced: { _ in },
+                    reporting: DownloadReporting(
+                        onStateChanged: { _ in { _ in onStateShown() } },
+                        onEnding: { _ in { _ in } })))
         }
 
-        override static func canInit(with request: URLRequest) -> Bool { true }
+        override public static func canInit(with request: URLRequest) -> Bool { true }
 
-        override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override public static func canonicalRequest(for request: URLRequest) -> URLRequest {
+            request
+        }
 
-        override func startLoading() {
+        override public func startLoading() {
             let reply = Self.lock.withLock {
                 Self.seen.append(request)
                 return Self.reply
@@ -72,7 +89,7 @@
             }
         }
 
-        override func stopLoading() {}
+        override public func stopLoading() {}
 
         private func respond(_ status: Int, _ headers: [String: String]) {
             let response = HTTPURLResponse(

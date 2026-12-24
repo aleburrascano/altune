@@ -38,7 +38,7 @@ The web module `apps/web/src/features/download` follows the same rules, and its 
 - At most six questions are open. A song that has just ended goes first, because its usage event waits for the answer. At most 256 of those wait, and the oldest one then ends as its event said.
 - A live completion always calls `onAudioReplaced`, also when the row drops it as out of date. A second download of an offline file costs less than old audio that stays.
 - `onEnding` is called when a song ends, and hands back what to call once the server has confirmed it. A retry that is tapped between the two keeps its own end.
-- `URLSession.bytes` does not exist on Linux. The request and the reading of bytes are in `EventsRequest` and `TextChunks`, so Linux tests them. Only `URLSessionStreamOpener` and `LiveDownloads.service` need an Apple platform.
+- `URLSession.bytes` does not exist on Linux. The request and the reading of bytes are in `EventsRequest` and `TextChunks`, so Linux tests them. Only `URLSessionStreamOpener`, `LiveDownloads.Device` and `LiveDownloads.service` need an Apple platform, so CI runs them in the simulator (`LiveDownloadsTests`), and a push from a Mac runner also runs `StreamOpenerContractTests`.
 - `AltuneDownloadTesting` puts a service in one state for the screen captures. Its timers never fire, so the state stays.
 
 ## Must not

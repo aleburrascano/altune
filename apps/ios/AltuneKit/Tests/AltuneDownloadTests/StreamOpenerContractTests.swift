@@ -1,6 +1,7 @@
 #if !canImport(FoundationNetworking)
 
     import AltuneDownload
+    import AltuneDownloadTesting
     import AltuneShared
     import Foundation
     import Testing
@@ -79,30 +80,6 @@
             }
             #expect(status == 401)
             #expect(StreamServer.requests.isEmpty)
-        }
-
-        @Test("the wired service follows the real stream as the signed-in person")
-        func wired() async throws {
-            let (shown, sees) = AsyncStream<Bool>.makeStream()
-            let downloads = LiveDownloads.service(
-                StreamServer.server(transport: StubTransport(.text(500, ""))),
-                on: LiveDownloads.Device(
-                    session: StreamServer.session(replying: .open(text: StreamRig.started)),
-                    clock: SystemWallClock(), timers: ManualScheduler(), warn: { _ in }),
-                hooks: DownloadHooks(
-                    onLibraryChanged: {}, onAudioReplaced: { _ in },
-                    reporting: DownloadReporting(
-                        onStateChanged: { _ in { sees.yield($0) } }, onEnding: { _ in { _ in } })))
-            defer { downloads.disconnect() }
-
-            downloads.connect()
-            var changes = shown.makeAsyncIterator()
-            _ = await changes.next()
-
-            #expect(downloads.state.items.map(\.names.title) == ["First Light"])
-            let asked = try #require(StreamServer.requests.first)
-            #expect(asked.url?.path == "/v1/events")
-            #expect(asked.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
         }
     }
 
