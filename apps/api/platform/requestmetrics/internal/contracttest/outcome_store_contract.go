@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"a cancelled call writes nothing and says so":      contractCancelledCall,
 		"a route the table cannot hold is refused":         contractRouteBounds,
 		"one route and hour twice in one add is refused":   contractOneRowTwiceInOneAdd,
+		"a count past the column's range is refused":       contractCountPastTheRange,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newStore(t)) })
@@ -250,6 +252,42 @@ func contractRouteBounds(t *testing.T, s ReadableOutcomeStore) {
 			case !c.kept && (!errors.Is(err, core.ErrOutcomeRefused) || besideStored != 0):
 				t.Errorf("an add with a route of %d characters = %v with %d stored beside it, want ErrOutcomeRefused and nothing of the add stored",
 					utf8.RuneCountInString(c.route), err, besideStored)
+			}
+		})
+	}
+}
+
+const contractLargestCount = math.MaxInt64
+
+func contractCountPastTheRange(t *testing.T, s ReadableOutcomeStore) {
+	cases := map[string]struct {
+		before core.OutcomeDelta
+		add    core.OutcomeDelta
+	}{
+		"a count above the largest bigint": {
+			add: core.OutcomeDelta{Count2xx: contractLargestCount + 1},
+		},
+		"a bucket count above the largest bigint": {
+			add: core.OutcomeDelta{Count2xx: 1, Buckets: map[string]uint64{contractRequestBucket: contractLargestCount + 1}},
+		},
+		"a count that passes the largest bigint once added to the stored one": {
+			before: core.OutcomeDelta{Count5xx: contractLargestCount},
+			add:    core.OutcomeDelta{Count5xx: 1},
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			route := ContractRoutePrefix + "-range-" + name
+			before, add := c.before, c.add
+			before.Route, before.Hour, add.Route, add.Hour = route, contractHour, route, contractHour
+			addOrFail(t, s, before)
+
+			err := s.Add(t.Context(), []core.OutcomeDelta{add})
+
+			got := storedInContractHourOrFail(t, s, route)
+			if !errors.Is(err, core.ErrOutcomeRefused) || got.Count2xx != before.Count2xx || got.Count5xx != before.Count5xx || got.Buckets[contractRequestBucket] != 0 {
+				t.Errorf("an add past the range of a bigint = %v with %+v stored, want ErrOutcomeRefused and the row as it was before: %d 2xx and %d 5xx",
+					err, got, before.Count2xx, before.Count5xx)
 			}
 		})
 	}
