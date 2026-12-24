@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -139,9 +140,9 @@ func (c *cell) admit(key reasonKey) reasonKey {
 
 func (k cellKey) nameLen() int {
 	if k.method == "" {
-		return len(k.route)
+		return utf8.RuneCountInString(k.route)
 	}
-	return len(k.method) + 1 + len(k.route)
+	return utf8.RuneCountInString(k.method) + 1 + utf8.RuneCountInString(k.route)
 }
 
 func (k cellKey) name() string {
