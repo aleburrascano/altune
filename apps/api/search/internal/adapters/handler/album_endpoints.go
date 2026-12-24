@@ -78,7 +78,7 @@ func albumOf(a album.About) AlbumDTO {
 	dto := AlbumDTO{
 		Title: a.Title, Artists: listOf(a.Artists), Year: a.Year, ReleaseType: albumReleaseTypeOf(a.Release), Explicit: a.Explicit,
 		ImageURL: a.Image, Label: a.Label, Genres: listOf(a.Genres), Copyright: a.Copyright,
-		Sources: providerLinksOf([]core.ProviderLink{a.Source}), IdentityKey: identityKeyOf(foundNameOf(find.KindAlbum, a.Title, leadArtistOf(a.Artists))),
+		Sources: providerLinksOf([]core.ProviderLink{a.Source}), IdentityKey: identityKeyOf(foundNameOf(find.KindAlbum, a.Title, a.Artists)),
 	}
 	if a.Rating.Known {
 		dto.Rating = &AlbumRatingDTO{Value: a.Rating.Value, Votes: a.Rating.Votes}
@@ -96,10 +96,6 @@ func albumTrackOf(row album.Row) AlbumTrackDTO {
 		dto.Owned = &OwnedTrackDTO{TrackID: core.OwnedTrackID(row.Owned.Track.String()), Status: row.Owned.Status.Wire()}
 	}
 	return dto
-}
-
-func leadArtistOf(artists []string) []string {
-	return artists[:min(len(artists), 1)]
 }
 
 func listOf(values []string) []string {
