@@ -11,7 +11,7 @@ struct DownloadsBar: View {
 
     var body: some View {
         if let downloads {
-            DownloadsBarContent(store: downloads.store, isListOpen: $isListOpen)
+            DownloadsBarContent(downloads: downloads.state, isListOpen: $isListOpen)
                 .sheet(isPresented: $isListOpen) {
                     DownloadsSheet(service: downloads)
                         .presentationDetents([.medium, .large])
@@ -22,17 +22,17 @@ struct DownloadsBar: View {
 }
 
 private struct DownloadsBarContent: View {
-    let store: DownloadsStore
+    let downloads: DownloadsState
     @Binding var isListOpen: Bool
 
     @Environment(\.palette) private var palette
     @Environment(\.acquisitions) private var acquisitions
 
-    private var display: BarDisplay? { BarDisplay(store.state.items) }
+    private var display: BarDisplay? { BarDisplay(downloads.items) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if store.state.isInterrupted { streamNotice }
+            if downloads.isInterrupted { streamNotice }
             if let display {
                 DownloadsBarButton(display: display) { isListOpen = true }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -43,7 +43,7 @@ private struct DownloadsBarContent: View {
             if isEmpty { isListOpen = false }
         }
         .onChange(of: display?.namedTrackID, initial: true) { _, trackID in
-            if let trackID { acquisitions?.barShowsName(trackID: trackID.value) }
+            if let trackID { acquisitions?.barShowsName(trackID) }
         }
     }
 

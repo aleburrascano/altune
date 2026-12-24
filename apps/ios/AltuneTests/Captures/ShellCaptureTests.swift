@@ -36,7 +36,7 @@ final class ShellCaptureTests: CaptureTestCase {
             try await capture("downloads-bar-\(scene)") { _ in
                 let services = CaptureFixtures.services(downloads: scene)
                 let display = try XCTUnwrap(
-                    BarDisplay(services.downloads.store.state.items),
+                    BarDisplay(services.downloads.state.items),
                     "the \(scene) scene has no download to show")
                 XCTAssertEqual(display.spokenSummary, spoken)
                 return await CaptureFixtures.shell(services, settling: .moving)
@@ -48,7 +48,7 @@ final class ShellCaptureTests: CaptureTestCase {
         let services = CaptureFixtures.services()
 
         XCTAssertTrue(
-            services.downloads.store.state.items.isEmpty,
+            services.downloads.state.items.isEmpty,
             "an idle app follows no download, so it shows no bar")
     }
 }

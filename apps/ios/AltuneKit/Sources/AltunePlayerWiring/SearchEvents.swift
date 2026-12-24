@@ -1,3 +1,4 @@
+import AltuneDownload
 import AltuneSearch
 import AltuneTelemetry
 
@@ -247,7 +248,7 @@ public final class SearchEvents {
         let bar = companion(of: playable)
         rows.hold(companion(of: playable), key: key)
         acquisitions.saveRequested(
-            trackID: trackID, playable: playable, finished: finished, bar: bar)
+            AltuneDownload.TrackID(trackID), playable: playable, finished: finished, bar: bar)
         if let pair = adds.take(key) {
             recorder.record(
                 ClientEvent.endTrackCreatedResponse(
@@ -280,6 +281,6 @@ public final class SearchEvents {
 
     private func retryRequested(_ trackID: String) {
         let journey = recorder.begin { ClientEvent.beginRetryTapped(env: $0) }
-        acquisitions.retried(trackID: trackID, journey: journey)
+        acquisitions.retried(AltuneDownload.TrackID(trackID), journey)
     }
 }

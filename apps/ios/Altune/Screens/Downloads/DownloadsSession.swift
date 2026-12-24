@@ -8,7 +8,7 @@ private struct DownloadsSession: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
     private var spoken: String? {
-        BarDisplay(downloads?.store.state.items ?? [])?.spokenSummary
+        BarDisplay(downloads?.state.items ?? [])?.spokenSummary
     }
 
     func body(content: Content) -> some View {

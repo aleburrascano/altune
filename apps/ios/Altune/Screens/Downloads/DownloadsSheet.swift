@@ -10,7 +10,7 @@ struct DownloadsSheet: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
-    private var downloads: DownloadsState { service.store.state }
+    private var downloads: DownloadsState { service.state }
     private var runningLabel: String {
         downloads.runningCount == 0
             ? Strings.Download.List.Idle.status
@@ -98,7 +98,7 @@ private struct DownloadRow: View {
                             name: .acquisitionTrackDismiss, icon: Icon.dismiss,
                             label: dismissLabel
                         ) {
-                            service.dismiss(trackID: download.trackID)
+                            service.dismiss(download.trackID)
                         }
                         .accessibilityIdentifier("dismiss-button")
                     }
@@ -140,8 +140,8 @@ private struct DownloadRow: View {
         JourneyActionButton(
             begin: { ClientEvent.beginRetryTapped(env: $0) },
             perform: { journey in
-                acquisitions?.retried(trackID: download.trackID.value, journey: journey)
-                Task { _ = await service.retry(trackID: download.trackID) }
+                acquisitions?.retried(download.trackID, journey)
+                Task { await service.retry(download.trackID) }
             },
             label: {
                 Text(

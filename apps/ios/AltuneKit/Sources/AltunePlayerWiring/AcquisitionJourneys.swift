@@ -3,10 +3,10 @@ import AltuneTelemetry
 
 @MainActor
 public final class AcquisitionJourneys {
-    private typealias Ending = @MainActor (EndReport) -> [ClientEvent?]
-
     private let recorder: TelemetryRecorder
-    private let open = JourneyBook<Ending>()
+    private let playables = JourneyBook<Journey<TrackSaveRequestedStart>>()
+    private let saves = JourneyBook<Journey<TrackSaveRequestedStart>>()
+    private let retries = JourneyBook<Journey<RetryTappedStart>>()
     private let bars = JourneyBook<Journey<TrackSaveRequestedStart>>()
     private let namedEarly = JourneyBook<Bool>()
 
@@ -15,64 +15,78 @@ public final class AcquisitionJourneys {
     }
 
     public func clear() {
-        open.clear()
+        playables.clear()
+        saves.clear()
+        retries.clear()
         bars.clear()
         namedEarly.clear()
     }
 
-    public func stateChanged(_ source: StateSource) -> @MainActor (Bool) -> Void {
-        let started = recorder.begin {
+    public func stateChanged(_ source: StateSource) -> DownloadReporting.StateShown {
+        let changed = recorder.prepare {
             ClientEvent.beginServerStateChanged(env: $0, source: Self.wire(source))
         }
         return { [recorder] matches in
+            recorder.record(changed.event)
             recorder.record(
-                ClientEvent.endStatusShown(journey: started, shownMatchesServer: matches))
+                ClientEvent.endStatusShown(
+                    journey: changed.journey, shownMatchesServer: matches))
         }
     }
 
-    private static func wire(
-        _ source: StateSource
-    ) -> EventServerStateChangedSource {
+    private static func wire(_ source: StateSource) -> EventServerStateChangedSource {
         switch source {
         case .sse: .sse
         case .poll: .poll
         }
     }
 
-    public func barShowsName(trackID: String) {
-        guard let journey = bars.take(trackID) else {
-            namedEarly.hold(true, key: trackID)
+    public func barShowsName(_ trackID: TrackID) {
+        guard let journey = bars.take(trackID.value) else {
+            namedEarly.hold(true, key: trackID.value)
             return
         }
         recorder.record(ClientEvent.endDownloadBarShowsTrackName(journey: journey))
     }
 
     public func saveRequested(
-        trackID: String,
+        _ trackID: TrackID,
         playable: Journey<TrackSaveRequestedStart>,
         finished: Journey<TrackSaveRequestedStart>,
         bar: Journey<TrackSaveRequestedStart>
     ) {
-        if namedEarly.take(trackID) != nil {
+        if namedEarly.take(trackID.value) != nil {
             recorder.record(ClientEvent.endDownloadBarShowsTrackName(journey: bar))
         } else {
-            bars.hold(bar, key: trackID)
+            bars.hold(bar, key: trackID.value)
         }
-        open.hold(
-            { end in
-                [
-                    DownloadEvents.playable(playable, end: end),
-                    DownloadEvents.finished(finished, end: end),
-                ]
-            }, key: trackID)
+        playables.hold(playable, key: trackID.value)
+        saves.hold(finished, key: trackID.value)
     }
 
-    public func retried(trackID: String, journey: Journey<RetryTappedStart>) {
-        open.hold({ end in [DownloadEvents.finished(journey, end: end)] }, key: trackID)
+    public func retried(_ trackID: TrackID, _ journey: Journey<RetryTappedStart>) {
+        retries.hold(journey, key: trackID.value)
     }
 
-    public func settled(_ trackID: TrackID, _ end: EndReport) {
-        guard let ending = open.take(trackID.value) else { return }
-        for event in ending(end) { recorder.record(event) }
+    public func ending(_ trackID: TrackID) -> DownloadReporting.EndKnown {
+        let retry = retries.take(trackID.value)
+        return { [self] news in
+            switch news {
+            case .ended(let end): ended(trackID, end, retry)
+            case .stillRunning:
+                guard let retry, !retries.contains(trackID.value) else { return }
+                retries.hold(retry, key: trackID.value)
+            }
+        }
+    }
+
+    private func ended(_ trackID: TrackID, _ end: EndReport, _ retry: Journey<RetryTappedStart>?) {
+        if case .ready(let stages) = end, let playable = playables.take(trackID.value) {
+            recorder.record(DownloadEvents.playable(playable, stages))
+        }
+        if let save = saves.take(trackID.value) {
+            recorder.record(DownloadEvents.finished(save, end))
+        }
+        if let retry { recorder.record(DownloadEvents.finished(retry, end)) }
     }
 }
