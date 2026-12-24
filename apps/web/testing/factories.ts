@@ -470,6 +470,39 @@ export const artistPageResponseFactory = Factory.define<Schemas['ArtistPageRespo
   sections: [],
 }));
 
+export const albumFactory = Factory.define<Schemas['AlbumDTO']>(() => ({
+  artists: ['Ada Artist'],
+  explicit: false,
+  genres: [],
+  identity_key: 'dawn|ada artist',
+  sources: [
+    {
+      provider: 'youtube',
+      external_id: 'MPREb_dawnAlbum01',
+      url: 'https://music.youtube.com/browse/MPREb_dawnAlbum01',
+    },
+  ],
+  title: 'Dawn',
+}));
+
+export const albumTrackFactory = Factory.define<Schemas['AlbumTrackDTO']>(() => ({
+  artists: ['Ada Artist'],
+  explicit: false,
+  sources: [
+    {
+      provider: 'youtube',
+      external_id: 'dawnSong001',
+      url: 'https://music.youtube.com/watch?v=dawnSong001',
+    },
+  ],
+  title: 'Opening',
+}));
+
+export const albumPageResponseFactory = Factory.define<Schemas['AlbumPageResponse']>(() => ({
+  album: albumFactory.build(),
+  tracks: [],
+}));
+
 export const providerStatusFactory = Factory.define<Schemas['ProviderStatusDTO']>(() => ({
   latency_ms: 0,
   provider: 'deezer',

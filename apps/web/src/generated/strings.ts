@@ -2243,6 +2243,23 @@ export const strings = {
         title: (a: SearchRelatedOtherTitleArgs) => `Related to ${a.name}`,
       },
     },
+    release: {
+      album: {
+        title: 'Album',
+      },
+      compilation: {
+        title: 'Compilation',
+      },
+      extendedPlay: {
+        title: 'EP',
+      },
+      live: {
+        title: 'Live',
+      },
+      single: {
+        title: 'Single',
+      },
+    },
     results: {
       albums: {
         empty: 'No albums found.',

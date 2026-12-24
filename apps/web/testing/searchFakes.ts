@@ -11,6 +11,7 @@ import {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search';
+import type { AlbumPage } from '@features/search/core/albumPage';
 import type { ArtistPage } from '@features/search/core/artistPage';
 import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { Hit } from '@features/search/core/hit';
@@ -187,6 +188,28 @@ export function artistPageOf(overrides: Partial<ArtistPage> = {}): ArtistPage {
   };
 }
 
+export function albumPageOf(overrides: Partial<AlbumPage> = {}): AlbumPage {
+  return {
+    about: {
+      title: 'Dawn',
+      artists: ['Ada Artist'],
+      year: null,
+      releaseType: null,
+      explicit: false,
+      imageUrl: null,
+      label: null,
+      genres: [],
+      rating: null,
+      copyright: null,
+      sources: [{ provider: 'youtube', externalId: 'MPREb_dawnAlbum01' }],
+      links: [],
+      identityKey: 'dawn|ada artist',
+    },
+    tracks: [],
+    ...overrides,
+  };
+}
+
 export function libraryPageOf(overrides: Partial<LibraryTrackPage> = {}): LibraryTrackPage {
   return { items: [], total: 0, hasMore: false, ...overrides };
 }
@@ -227,6 +250,7 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       albumTracks: () => Promise.resolve(hitListOf([])),
       relatedTracks: () => Promise.resolve(hitListOf([])),
       artistPage: () => Promise.resolve(artistPageOf()),
+      albumPage: () => Promise.resolve(albumPageOf()),
       artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
       releaseFacts: () => Promise.resolve(releaseFactsOf()),

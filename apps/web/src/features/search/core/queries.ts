@@ -1,3 +1,4 @@
+import type { AlbumPage } from '@features/search/core/albumPage';
 import type { HitKind, HitSource } from '@features/search/core/hit';
 import type { HitList } from '@features/search/core/listView';
 import { anyAcquiring } from '@features/search/core/owned';
@@ -62,6 +63,13 @@ export const searchKeys = {
     'search',
     'detail',
     'artist-page',
+    source.provider,
+    source.externalId,
+  ],
+  albumPage: (source: HitSource) => [
+    'search',
+    'detail',
+    'album-page',
     source.provider,
     source.externalId,
   ],
@@ -234,6 +242,20 @@ export function artistPageOptions(port: DetailPort, source: HitSource) {
     queryFn: ({ signal }) => port.artistPage(source, signal),
     staleTime: DETAIL_STALE_MS,
   });
+}
+
+export function albumPageOptions(port: DetailPort, source: HitSource) {
+  return queryOptions({
+    queryKey: searchKeys.albumPage(source),
+    queryFn: ({ signal }) => port.albumPage(source, signal),
+    staleTime: DETAIL_STALE_MS,
+    refetchInterval: (query) => pollPage(query.state.data),
+  });
+}
+
+function pollPage(page: AlbumPage | null | undefined): number | false {
+  if (page === undefined || page === null) return false;
+  return anyAcquiring(page.tracks) ? ACQUISITION_POLL_MS : false;
 }
 
 export function artistUnreleasedOptions(

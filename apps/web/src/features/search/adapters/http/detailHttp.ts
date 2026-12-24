@@ -94,6 +94,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
           signal,
         ),
       ),
+    albumPage: () => Promise.resolve(null),
     artistUnreleased: (source, artistName, q, signal) =>
       artistUnreleased(client, { source, artistName, q }, signal),
     libraryTracks: (filter, signal) => libraryTracks(client, filter, signal),

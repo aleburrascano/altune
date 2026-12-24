@@ -797,6 +797,31 @@
     "platforms": ["web"],
     "why": "The iOS album and artist pages do not show the type yet"
   },
+  "search.release.album.title": {
+    "text": "Album",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.extendedPlay.title": {
+    "text": "EP",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.single.title": {
+    "text": "Single",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.live.title": {
+    "text": "Live",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.compilation.title": {
+    "text": "Compilation",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
   "search.fact.rating.title": {
     "text": "Rating",
     "platforms": ["web"],
