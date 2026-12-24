@@ -53,7 +53,7 @@ function parseReport(body: unknown, whenUnknown: (status: unknown) => void): Tra
     case 'pending':
       return { status };
     case 'ready':
-      if (fields.is_running === true) return { status: 'pending' };
+      if (fields.is_running === true) return { status: 'replacing' };
       return { status, attempt: attemptOf(fields.attempt), facts: parseFacts(fields.server_facts) };
     case 'failed':
       return {
