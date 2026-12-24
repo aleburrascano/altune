@@ -196,14 +196,6 @@ type TrackAudioRefLookup interface {
 	AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID core.TrackId) (bool, error)
 }
 
-type InPlaceVerdict struct {
-	Verdict            string
-	Score              float64
-	Grade              string
-	UserUploadMismatch bool
-	DropScore          bool
-}
-
 type ReadyAudioTrack struct {
 	Id       core.TrackId
 	UserId   ids.UserId

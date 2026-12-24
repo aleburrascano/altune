@@ -266,7 +266,6 @@ type InPlaceStore interface {
 
 type InPlaceVerdicts interface {
 	LockCheckedFile(trackID ids.TrackId, audioRef core.AudioRef) database.Step
-	MirrorInPlaceVerdict(trackID ids.TrackId, record core.InPlaceRecord, grade core.Grade) database.Step
 }
 
 type InPlaceState interface {

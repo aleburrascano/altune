@@ -108,12 +108,12 @@ func contractAnInPlaceVerdictWritesTheGradeTheRuleGivesAndKeepsTheRest(t *testin
 	if got := evidenceOf(t, e, id); !recorded || !reflect.DeepEqual(got, want) {
 		t.Errorf("recorded %v, evidence %+v, want recorded and %+v", recorded, got, want)
 	}
-	if !reflect.DeepEqual(verdicts.Locked, []core.AudioRef{"ref"}) || !reflect.DeepEqual(verdicts.Mirrored, []core.Grade{core.GradeB}) {
-		t.Errorf("library locked %v and mirrored grades %v, want the checked file locked and B mirrored", verdicts.Locked, verdicts.Mirrored)
+	if !reflect.DeepEqual(verdicts.Locked, []core.AudioRef{"ref"}) {
+		t.Errorf("library locked %v, want the checked file locked", verdicts.Locked)
 	}
 }
 
-func contractAVerdictThatMayNotLowerKeepsTheGradeAndMirrorsNone(t *testing.T, e AcquisitionEvidenceUnderTest) {
+func contractAVerdictThatMayNotLowerKeepsTheGrade(t *testing.T, e AcquisitionEvidenceUnderTest) {
 	id := e.NewTrack(t)
 	stagedEvidence(t, e, id, core.AcquisitionEvidence{Grade: core.GradeA, FingerprintScore: 0.5})
 	verdicts := &memory.InPlaceVerdicts{}
@@ -121,8 +121,8 @@ func contractAVerdictThatMayNotLowerKeepsTheGradeAndMirrorsNone(t *testing.T, e 
 	recordedInPlace(t, e, id, core.InPlaceRecord{AudioRef: "ref", Verdict: "soft", Grade: "B"}, verdicts)
 
 	want := core.AcquisitionEvidence{Grade: core.GradeA, FingerprintScore: 0.5, Verdict: "soft"}
-	if got := evidenceOf(t, e, id); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(verdicts.Mirrored, []core.Grade{""}) {
-		t.Errorf("evidence %+v, mirrored %v, want %+v and no grade mirrored", got, verdicts.Mirrored, want)
+	if got := evidenceOf(t, e, id); !reflect.DeepEqual(got, want) {
+		t.Errorf("evidence %+v, want %+v", got, want)
 	}
 }
 
@@ -144,8 +144,8 @@ func contractAnUngradedTrackIsGradedByAVerdictAboveD(t *testing.T, e Acquisition
 	recordedInPlace(t, e, id, core.InPlaceRecord{AudioRef: "ref", Verdict: "hard", Score: 0.8, Grade: "C"}, verdicts)
 
 	want := core.AcquisitionEvidence{Verdict: "hard", FingerprintScore: 0.8, Grade: core.GradeC}
-	if got := evidenceOf(t, e, id); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(verdicts.Mirrored, []core.Grade{core.GradeC}) {
-		t.Errorf("evidence %+v, mirrored %v, want %+v and C mirrored", got, verdicts.Mirrored, want)
+	if got := evidenceOf(t, e, id); !reflect.DeepEqual(got, want) {
+		t.Errorf("evidence %+v, want %+v", got, want)
 	}
 }
 
@@ -181,20 +181,20 @@ func contractAVerdictOnAFileThatChangedWritesNothing(t *testing.T, e Acquisition
 
 	recorded := recordedInPlace(t, e, id, core.InPlaceRecord{AudioRef: "old", Verdict: "hard", Grade: "A"}, verdicts)
 
-	if got := evidenceOf(t, e, id); recorded || !reflect.DeepEqual(got, stored) || len(verdicts.Mirrored) != 0 {
-		t.Errorf("recorded %v, evidence %+v, mirrored %v, want nothing recorded, mirrored or changed", recorded, got, verdicts.Mirrored)
+	if got := evidenceOf(t, e, id); recorded || !reflect.DeepEqual(got, stored) {
+		t.Errorf("recorded %v, evidence %+v, want nothing recorded or changed", recorded, got)
 	}
 }
 
-func contractAFailingMirrorWritesNoVerdict(t *testing.T, e AcquisitionEvidenceUnderTest) {
+func contractAFailingLibraryLockWritesNoVerdict(t *testing.T, e AcquisitionEvidenceUnderTest) {
 	id := e.NewTrack(t)
 	stored := core.AcquisitionEvidence{Grade: core.GradeC}
 	stagedEvidence(t, e, id, stored)
-	verdicts := &memory.InPlaceVerdicts{MirrorFails: errors.New("library refused")}
+	verdicts := &memory.InPlaceVerdicts{LockFails: errors.New("library refused")}
 
 	recorded, err := e.RecordInPlaceVerdict(t.Context(), id, core.InPlaceRecord{AudioRef: "ref", Verdict: "hard", Grade: "A"}, verdicts)
 
-	if got := evidenceOf(t, e, id); !errors.Is(err, verdicts.MirrorFails) || recorded || !reflect.DeepEqual(got, stored) {
+	if got := evidenceOf(t, e, id); !errors.Is(err, verdicts.LockFails) || recorded || !reflect.DeepEqual(got, stored) {
 		t.Errorf("RecordInPlaceVerdict = %v, %v, evidence %+v, want the library error and the evidence unchanged", recorded, err, got)
 	}
 }
@@ -208,13 +208,13 @@ var acquisitionEvidenceContractCases = []struct {
 	{"a track with no evidence reads as none", contractATrackWithNoEvidenceReadsAsNone},
 	{"a stage that is not committed writes nothing", contractAStageThatIsNotCommittedWritesNothing},
 	{"an in-place verdict writes the grade the rule gives and keeps the rest", contractAnInPlaceVerdictWritesTheGradeTheRuleGivesAndKeepsTheRest},
-	{"a verdict that may not lower keeps the grade and mirrors none", contractAVerdictThatMayNotLowerKeepsTheGradeAndMirrorsNone},
+	{"a verdict that may not lower keeps the grade", contractAVerdictThatMayNotLowerKeepsTheGrade},
 	{"a verdict may lower the grade", contractAVerdictMayLowerTheGrade},
 	{"an ungraded track is graded by a verdict above D", contractAnUngradedTrackIsGradedByAVerdictAboveD},
 	{"a preview verdict drops the stored score", contractAPreviewVerdictDropsTheStoredScore},
 	{"an empty verdict keeps the stored verdict and score", contractAnEmptyVerdictKeepsTheStoredVerdictAndScore},
 	{"a verdict on a file that changed writes nothing", contractAVerdictOnAFileThatChangedWritesNothing},
-	{"a failing mirror writes no verdict", contractAFailingMirrorWritesNoVerdict},
+	{"a failing library lock writes no verdict", contractAFailingLibraryLockWritesNoVerdict},
 }
 
 func AcquisitionEvidenceContract(t *testing.T, newEvidence func(t *testing.T) AcquisitionEvidenceUnderTest) {

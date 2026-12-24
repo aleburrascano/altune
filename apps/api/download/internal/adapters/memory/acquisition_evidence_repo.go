@@ -52,9 +52,6 @@ func (s *AcquisitionEvidence) RecordInPlaceVerdict(ctx context.Context, trackID 
 	defer s.mu.Unlock()
 	row := s.rows[trackID].Clone()
 	grade, written := core.GradeWrittenInPlace(row.Grade, record)
-	if err := library.MirrorInPlaceVerdict(trackID, record, grade).Run(ctx, nil); err != nil {
-		return false, fmt.Errorf("mirror the in-place verdict: %w", err)
-	}
 	if record.Verdict != "" {
 		row.Verdict = record.Verdict
 	}

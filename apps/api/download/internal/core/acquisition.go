@@ -4,6 +4,7 @@ import (
 	"altune/api/shared/ids"
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"time"
 )
@@ -32,6 +33,11 @@ type AcquisitionEvidence struct {
 	SourceFormatID       SourceFormatID
 	SourceKbps           int
 	CompletedAt          time.Time
+}
+
+func (e AcquisitionEvidence) Storable() bool {
+	finite := func(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+	return finite(e.FingerprintScore) && (e.DurationDeltaSeconds == nil || finite(*e.DurationDeltaSeconds))
 }
 
 func (e AcquisitionEvidence) Clone() AcquisitionEvidence {

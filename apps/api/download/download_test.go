@@ -69,10 +69,6 @@ func (verdictSink) LockCheckedFile(ids.TrackId, core.AudioRef) database.Step {
 	return database.StepOf(database.NoTxWork)
 }
 
-func (verdictSink) MirrorInPlaceVerdict(ids.TrackId, core.InPlaceRecord, core.Grade) database.Step {
-	return database.StepOf(database.NoTxWork)
-}
-
 func newClient(_ string, policy outbound.Policy, transport http.RoundTripper) *http.Client {
 	return &http.Client{Timeout: policy.Timeout, Transport: transport}
 }

@@ -1,7 +1,6 @@
 package download
 
 import (
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/adapters/ytdlp"
@@ -82,8 +81,6 @@ var (
 	ErrLeaseLost     = core.ErrLeaseLost
 
 	NewDatabase = persistence.NewDatabase
-
-	WriteEvidence = evidence.Write
 
 	NewRecordingResolver  = wiring.NewRecordingResolver
 	NoopISRCLookup        = memory.NoopISRCLookup

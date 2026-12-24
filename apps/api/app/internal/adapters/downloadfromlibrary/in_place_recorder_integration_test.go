@@ -87,28 +87,6 @@ func readEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) record
 	t.Helper()
 	var evidence recordedEvidence
 	err := pool.QueryRow(t.Context(), `
-		SELECT COALESCE(t.acquisition_evidence->>'grade', ''),
-			COALESCE(t.acquisition_evidence->>'verdict', ''),
-			COALESCE(s.in_place_basis, ''),
-			COALESCE((t.acquisition_evidence->>'acoustid_score')::float8, 0),
-			COALESCE(s.in_place_generation, 0),
-			COALESCE((t.acquisition_evidence->>'user_upload_mismatch')::boolean, false),
-			COALESCE(t.acquisition_evidence->>'channel', '')
-		FROM tracks t LEFT JOIN download_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).
-		Scan(&evidence.Grade, &evidence.Verdict, &evidence.Basis, &evidence.Score, &evidence.Generation, &evidence.Mismatch, &evidence.Channel)
-	if err != nil {
-		t.Fatalf("read evidence: %v", err)
-	}
-	if own := readDownloadsOwnEvidence(t, pool, id); own != evidence {
-		t.Errorf("download's own evidence %+v differs from library's JSON %+v", own, evidence)
-	}
-	return evidence
-}
-
-func readDownloadsOwnEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) recordedEvidence {
-	t.Helper()
-	var evidence recordedEvidence
-	err := pool.QueryRow(t.Context(), `
 		SELECT COALESCE(e.grade, ''), COALESCE(e.verdict, ''), COALESCE(s.in_place_basis, ''), COALESCE(e.fingerprint_score, 0),
 			COALESCE(s.in_place_generation, 0), COALESCE(e.user_upload_mismatch, false), COALESCE(e.channel, '')
 		FROM tracks t
@@ -116,12 +94,12 @@ func readDownloadsOwnEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.Tra
 		LEFT JOIN download_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).
 		Scan(&evidence.Grade, &evidence.Verdict, &evidence.Basis, &evidence.Score, &evidence.Generation, &evidence.Mismatch, &evidence.Channel)
 	if err != nil {
-		t.Fatalf("read download's own evidence: %v", err)
+		t.Fatalf("read evidence: %v", err)
 	}
 	return evidence
 }
 
-func TestInPlaceRecorder_WithNoTriggerDownloadGradesFromItsOwnRowWritesItAndLibraryMirrorsTheGrade(t *testing.T) {
+func TestInPlaceRecorder_WithNoTriggerDownloadGradesFromItsOwnRowAndNotFromLibrarysStaleJSON(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
 	recorder := newInPlaceRecorder(pool)

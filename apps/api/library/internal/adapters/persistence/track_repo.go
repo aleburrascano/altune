@@ -22,7 +22,7 @@ import (
 
 const trackBaseColumns = `id, user_id, title, artist, album, duration_seconds,
 	added_at, artwork_url, acquisition_status, dedup_key,
-	year, genre, track_number, album_artist, isrc, audio_ref, failure_reason, acquisition_provenance, audio_source_url, audio_version, acquisition_started_at, acquisition_confidence, acquisition_evidence, catalog_duration_seconds, catalog_mbid, catalog_explicit, catalog_sources, audio_length_mismatch, version`
+	year, genre, track_number, album_artist, isrc, audio_ref, failure_reason, acquisition_provenance, audio_source_url, audio_version, acquisition_started_at, acquisition_confidence, catalog_duration_seconds, catalog_mbid, catalog_explicit, catalog_sources, audio_length_mismatch, version`
 
 var (
 	trackColumns         = trackBaseColumns + ", " + fenceColumn("tracks")
@@ -115,8 +115,8 @@ const insertTrackSQL = `INSERT INTO tracks (
 		added_at, artwork_url, acquisition_status, dedup_key,
 		year, genre, track_number, album_artist, isrc, audio_ref, failure_reason, acquisition_provenance, audio_source_url,
 		audio_version, acquisition_started_at, idempotency_key,
-		acquisition_confidence, acquisition_evidence, catalog_duration_seconds, catalog_mbid, catalog_explicit, catalog_sources
-	) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+		acquisition_confidence, catalog_duration_seconds, catalog_mbid, catalog_explicit, catalog_sources
+	) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
 	ON CONFLICT DO NOTHING
 	RETURNING id`
 
@@ -134,7 +134,7 @@ func insertTrack(ctx context.Context, tx pgx.Tx, track *core.Track) error {
 		s.Year, s.Genre, s.TrackNumber, s.AlbumArtist,
 		s.ISRC, s.AudioRef, s.FailureReason, s.DownloadProvenance, s.AudioSourceURL,
 		s.AudioVersion, s.AcquisitionStartedAt, s.IdempotencyKey,
-		s.ConfidenceScore, s.EvidenceJSON, s.CatalogDuration.OptionalSeconds(),
+		s.ConfidenceScore, s.CatalogDuration.OptionalSeconds(),
 		s.CatalogMBID, s.CatalogExplicit, sources,
 	).Scan(&returnedID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -249,13 +249,13 @@ func (r *PostgresTrackRepository) listByIDs(ctx context.Context, userId sharedid
 const updateAcquisitionColumns = `duration_seconds=$3, acquisition_status=$4, audio_ref=$5,
 			failure_reason=$6, acquisition_provenance=$7, audio_source_url=$8,
 			audio_version=$9, acquisition_started_at=$10,
-			acquisition_confidence=$11, acquisition_evidence=$12,
-			isrc=$13, audio_length_mismatch=$14, track_number=$16,
+			acquisition_confidence=$11,
+			isrc=$12, audio_length_mismatch=$13, track_number=$15,
 			version = version + 1`
 
 const updateRelabelColumns = `,
-			title=$17, album=$18, year=$19, dedup_key=$20,
-			catalog_mbid=$21, catalog_duration_seconds=$22`
+			title=$16, album=$17, year=$18, dedup_key=$19,
+			catalog_mbid=$20, catalog_duration_seconds=$21`
 
 func updateStatement(track *core.Track, expectedVersion int) (string, []any) {
 	set := updateAcquisitionColumns
@@ -265,7 +265,7 @@ func updateStatement(track *core.Track, expectedVersion int) (string, []any) {
 		s.Duration.OptionalSeconds(), s.DownloadStatus.String(), s.AudioRef,
 		s.FailureReason, s.DownloadProvenance, s.AudioSourceURL,
 		s.AudioVersion, s.AcquisitionStartedAt,
-		s.ConfidenceScore, s.EvidenceJSON,
+		s.ConfidenceScore,
 		s.ISRC, s.AudioLengthMismatch,
 		expectedVersion, s.TrackNumber,
 	}
@@ -340,7 +340,7 @@ func (r *PostgresTrackRepository) updateRow(ctx context.Context, q rowQuerier, t
 	var newVersion int
 	err := q.QueryRow(ctx,
 		`UPDATE tracks SET `+set+`
-		WHERE id = $1 AND user_id = $2 AND version = $15
+		WHERE id = $1 AND user_id = $2 AND version = $14
 		RETURNING version`,
 		args...,
 	).Scan(&newVersion)
@@ -374,17 +374,6 @@ const lockCheckedFileSQL = `
 SELECT 1 FROM tracks WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
 FOR NO KEY UPDATE`
 
-const recordInPlaceVerdictSQL = `
-UPDATE tracks
-SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE WHEN $6::boolean
-			THEN ARRAY['acoustid_score'] ELSE '{}'::text[] END) || jsonb_strip_nulls(jsonb_build_object(
-		'verdict', NULLIF($3::text, ''),
-		'acoustid_score', NULLIF($4::float8, 0),
-		'grade', NULLIF($5::text, ''),
-		'user_upload_mismatch', CASE WHEN $7::boolean THEN true END)),
-	version = version + 1
-WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $8`
-
 func (r *PostgresTrackRepository) LockCheckedFile(id core.TrackId, audioRef string) database.Step {
 	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, lockCheckedFileSQL, id.UUID(), audioRef, core.AcquisitionReady.String())
@@ -393,16 +382,6 @@ func (r *PostgresTrackRepository) LockCheckedFile(id core.TrackId, audioRef stri
 		}
 		if tag.RowsAffected() == 0 {
 			return database.ErrRowChanged
-		}
-		return nil
-	})
-}
-
-func (r *PostgresTrackRepository) InPlaceVerdictStep(id core.TrackId, audioRef string, v ports.InPlaceVerdict) database.Step {
-	return database.StepOf(func(ctx context.Context, tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, recordInPlaceVerdictSQL, id.UUID(), audioRef,
-			v.Verdict, v.Score, v.Grade, v.DropScore, v.UserUploadMismatch, core.AcquisitionReady.String()); err != nil {
-			return classifyDBError(fmt.Errorf("record in-place verdict %s: %w", id.String(), err))
 		}
 		return nil
 	})
@@ -759,7 +738,6 @@ func trackScanDest() (dest []any, build func() (*core.Track, error)) {
 		audioVersion    *string
 		startedAt       *time.Time
 		confidence      *float64
-		evidence        json.RawMessage
 		catalogDurSecs  *float64
 		catalogMBID     *core.MBID
 		catalogExplicit *bool
@@ -773,7 +751,7 @@ func trackScanDest() (dest []any, build func() (*core.Track, error)) {
 		&id, &userId, &title, &artist, &album, &durSecs,
 		&addedAt, &artworkURL, &acqStatus, &dedupKey,
 		&year, &genre, &trackNumber, &albumArtist, &isrc, &audioRef, &failureReason, &provenance, &sourceURL,
-		&audioVersion, &startedAt, &confidence, &evidence, &catalogDurSecs, &catalogMBID, &catalogExplicit, &catalogSources, &lengthMismatch, &version, &fence,
+		&audioVersion, &startedAt, &confidence, &catalogDurSecs, &catalogMBID, &catalogExplicit, &catalogSources, &lengthMismatch, &version, &fence,
 	}
 
 	build = func() (*core.Track, error) {
@@ -820,7 +798,6 @@ func trackScanDest() (dest []any, build func() (*core.Track, error)) {
 			AudioSourceURL:       sourceURL,
 			AcquisitionStartedAt: startedAt,
 			ConfidenceScore:      confidence,
-			EvidenceJSON:         evidence,
 			CatalogDuration:      music.TrackLengthFromOptionalSeconds(catalogDurSecs),
 			CatalogMBID:          catalogMBID,
 			CatalogExplicit:      catalogExplicit,

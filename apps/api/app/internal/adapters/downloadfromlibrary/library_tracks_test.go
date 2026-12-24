@@ -10,7 +10,6 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -249,13 +248,12 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	isrc, year, number := "USRC17607839", 1997, 7
 	albumArtist, genre, audioRef, sourceURL := "Bran Van 3000", "Trip hop", "ref-1", "https://example.test/a"
 	downloadISRC, downloadRef := download.ISRC(isrc), download.AudioRef(audioRef)
-	evidence := json.RawMessage(`{"grade": "B", "verdict": "hard", "source_kbps": 96}`)
 	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}}
 	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
 		Duration: music.KnownTrackLength(storedLength), CatalogDuration: music.KnownTrackLength(catalogLength), CatalogMBID: &libraryMBID, CatalogExplicit: &explicit,
 		CatalogSources: sources, ISRC: &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
-		AudioRef: &audioRef, AudioSourceURL: &sourceURL, EvidenceJSON: evidence,
+		AudioRef: &audioRef, AudioSourceURL: &sourceURL,
 		DownloadStatus: music.AcquisitionReady, Version: 9,
 	})
 
@@ -330,8 +328,8 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 	if got.AudioSourceURL() == nil || *got.AudioSourceURL() != "https://example.test/a" {
 		t.Fatalf("source url not set: %v", got.AudioSourceURL())
 	}
-	if got.ConfidenceScore() == nil || *got.ConfidenceScore() != 0.9 || string(got.EvidenceJSON()) != `{"verdict":"hard","acoustid_score":0,"duration_delta_seconds":null,"channel":"","qualifiers":null,"resolved":false,"source_title":"","isrc_source":"","source_kind":"","pipeline_generation":0,"grade":"A"}` {
-		t.Fatalf("confidence not set: %v %s", got.ConfidenceScore(), got.EvidenceJSON())
+	if got.ConfidenceScore() == nil || *got.ConfidenceScore() != 0.9 {
+		t.Fatalf("confidence not set: %v", got.ConfidenceScore())
 	}
 }
 

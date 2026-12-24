@@ -26,7 +26,6 @@ type (
 	AudioRefPrefixLister            = ports.AudioRefPrefixLister
 	ObjectAge                       = ports.ObjectAge
 	TrackReadWriter                 = ports.TrackReadWriter
-	InPlaceVerdict                  = ports.InPlaceVerdict
 	WriteGuard                      = core.WriteGuard
 	AcquisitionScheduler            = ports.AcquisitionScheduler
 	DownloadAttempt                 = core.DownloadAttempt

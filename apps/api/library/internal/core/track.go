@@ -450,7 +450,6 @@ func (t *Track) Snapshot() TrackSnapshot {
 		DownloadProvenance:   t.DownloadProvenance(),
 		AudioSourceURL:       t.AudioSourceURL(),
 		ConfidenceScore:      t.ConfidenceScore(),
-		EvidenceJSON:         t.EvidenceJSON(),
 		CatalogDuration:      t.catalogDuration,
 		CatalogMBID:          t.CatalogMBID(),
 		CatalogExplicit:      t.CatalogExplicit(),
