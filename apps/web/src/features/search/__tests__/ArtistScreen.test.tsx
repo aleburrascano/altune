@@ -189,6 +189,45 @@ describe('the artist page', () => {
     ).toHaveAttribute('href', expect.stringContaining('/artist/youtube/UCquietFerryChannel00001'));
   });
 
+  it('shows the albums the artist appears on after its own releases and before fans also like', async () => {
+    const sections = [
+      section('albums', [ALBUM]),
+      section('appears_on', [
+        hitOf({
+          kind: 'album',
+          title: 'Harder Than Ever',
+          subtitle: 'Lil Baby, Ada Artist',
+          sources: [{ provider: 'youtube', externalId: 'MPREb_harderEver1' }],
+        }),
+      ]),
+      section('fans_also_like', [
+        hitOf({
+          kind: 'artist',
+          title: 'Quiet Ferry',
+          subtitle: null,
+          sources: [{ provider: 'youtube', externalId: 'UCquietFerryChannel00001' }],
+        }),
+      ]),
+    ];
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content(sections)) } }),
+    );
+
+    const appears = await screen.findByRole('region', { name: 'Appears on' });
+
+    const titles = ['Albums', 'Appears on', 'Fans also like'];
+    const headings = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent)
+      .filter((text) => text !== null && titles.includes(text));
+    expect(headings).toEqual(titles);
+    expect(within(appears).getByRole('link', { name: 'Harder Than Ever' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('MPREb_harderEver1'),
+    );
+  });
+
   it('says a section the server could not complete may be missing some items', async () => {
     const sections = [
       section('albums', [ALBUM], true),

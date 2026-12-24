@@ -93,6 +93,21 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
     ]);
   });
 
+  it('reads the albums the artist appears on as their own section', async () => {
+    const body = {
+      ...artistPageResponseFactory.build(),
+      sections: [
+        artistSectionFactory.build({ kind: 'albums', items: [foundItemFactory.build()] }),
+        artistSectionFactory.build({ kind: 'appears_on', items: [foundItemFactory.build()] }),
+      ],
+    };
+    const { detail } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await detail.artistPage(CHANNEL_SOURCE);
+
+    expect(page.sections.map((section) => section.kind)).toEqual(['albums', 'appears_on']);
+  });
+
   it('leaves out a section of a kind it does not know', async () => {
     const body = {
       ...artistPageResponseFactory.build(),
