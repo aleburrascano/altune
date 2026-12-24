@@ -381,7 +381,8 @@ function retrySent(state: LifecycleState, trackId: string): LifecycleStep | null
 function retried(state: LifecycleState, trackId: string): LifecycleStep | null {
   const row = rowOf(state, trackId);
   if (row?.phase !== 'retrying') return null;
-  const next: Row = { ...about(row, NO_NAME, null), phase: 'finding', hasAudio: false };
+  const attempt = row.attempt === null ? null : row.attempt + 1;
+  const next: Row = { ...about(row, NO_NAME, attempt), phase: 'finding', hasAudio: false };
   return step(withRow(state, trackId, next), { kind: 'stop', trackId });
 }
 
@@ -392,7 +393,41 @@ function refused(state: LifecycleState, event: RefusedEvent): LifecycleStep | nu
   return listedAsFailed(state, trackId, { ...row, phase: 'failed', refusal });
 }
 
+function isRunningTrack(track: Track): track is RunningRow {
+  return track.phase !== 'left' && isRunningRow(track);
+}
+
+function isOldNews(track: Track, known: number, attempt: number): boolean {
+  return attempt < known || (attempt === known && !isRunningTrack(track));
+}
+
+function takenOver(
+  state: LifecycleState,
+  trackId: string,
+  track: Track,
+  attempt: number,
+): LifecycleStep {
+  if (isRunningTrack(track)) return step(withRow(state, trackId, { ...track, attempt }));
+  const row = about(rowOf(state, trackId), NO_NAME, attempt);
+  const next: Row = { ...row, phase: 'finding', hasAudio: false };
+  return step(withRow(state, trackId, next), { kind: 'stop', trackId });
+}
+
 export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): LifecycleStep | null {
+  if (!('attempt' in event) || event.attempt === null) return afterEvent(state, event);
+  const { trackId, attempt } = event;
+  const track = state.get(trackId);
+  if (track === undefined || track.attempt === null) return afterEvent(state, event);
+  if (isOldNews(track, track.attempt, attempt)) return null;
+  if (attempt === track.attempt) return afterEvent(state, event);
+  const newer = takenOver(state, trackId, track, attempt);
+  const next = afterEvent(newer.state, event);
+  return next === null
+    ? newer
+    : { state: next.state, commands: [...newer.commands, ...next.commands] };
+}
+
+function afterEvent(state: LifecycleState, event: LifecycleEvent): LifecycleStep | null {
   switch (event.type) {
     case 'listed':
       return listed(state, event);
