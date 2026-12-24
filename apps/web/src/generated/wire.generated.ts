@@ -1785,6 +1785,7 @@ export interface components {
       | 'singles'
       | 'live'
       | 'compilations'
+      | 'appears_on'
       | 'fans_also_like';
     readonly ArtworkPath:
       | 'none'

@@ -47,6 +47,14 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"an album linked to none has its link but no release group":           contractFactsAlbumNone,
 		"a linked album not yet fetched has its id and no details":            contractFactsAlbumNotFetched,
 		"a cover or copyright known absent reads back as none":                contractFactsAlbumAbsent,
+		"saved appearances read back pending in order with the Apple artist":  contractAppearancesSaved,
+		"a linked appearance reads back with its YouTube album":               contractAppearanceLinked,
+		"an appearance linked to none or ambiguous is not shown":              contractAppearanceNone,
+		"an appearance linked to none is checked and not linked":              contractAppearanceNoneIsChecked,
+		"saving appearances again keeps unchanged links and drops the rest":   contractAppearancesResaved,
+		"an empty set of appearances is still checked":                        contractAppearancesEmpty,
+		"a channel never checked has no appearances but its Apple artist":     contractAppearancesUnknown,
+		"the appearances of one channel are not another's":                    contractAppearanceOfAnotherChannel,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newFacts(t)) })

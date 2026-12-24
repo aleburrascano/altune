@@ -202,6 +202,41 @@ func TestMemory_RecallArtistReadsTheStoredReleasesAndTheArtistOfTheChannel(t *te
 	}
 }
 
+func harderThanEverHit(t *testing.T) artistcore.AlbumHit {
+	t.Helper()
+	id, err := albumcore.NewID("MPREb_harderEver1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return artistcore.AlbumHit{ID: id, URL: "https://music.youtube.com/browse/MPREb_harderEver1", Title: "Harder Than Ever", Artists: []string{"Lil Baby", "sombr"}, Release: core.RecordTypeAlbum, Year: 2018}
+}
+
+func TestMemory_RecallArtistReadsTheLinkedAppearancesOfTheChannel(t *testing.T) {
+	rig := newMemoryRig(t)
+	ctx := t.Context()
+	candidates := []store.AppearanceCandidate{
+		{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum},
+		{Collection: "1017053934", Title: "DS2 (Deluxe)", Lead: "Future", Release: core.RecordTypeAlbum},
+	}
+	link, err := artistcore.NewAppearanceLink(artistcore.AppearanceLinked, harderThanEverHit(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(
+		rig.facts.SaveAppearances(ctx, artistKey.YouTube, candidates, fillStart),
+		rig.facts.SaveAppearanceLink(ctx, artistKey.YouTube, "1384782173", link, fillStart),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	known, err := rig.memory.RecallArtist(ctx, artistPage(t))
+
+	got := known.Stored.Appearances
+	if err != nil || len(got.Linked) != 1 || got.Linked[0].Title != "Harder Than Ever" || !fetched(got.Checked) {
+		t.Errorf("appearances = %+v, %v; want Harder Than Ever, checked", got, err)
+	}
+}
+
 func TestMemory_AStoreSlowerThanTheReadTimeoutLeavesTheArtistPageYouTubeOnly(t *testing.T) {
 	rig := newMemoryRig(t)
 	rig.facts.Block = true

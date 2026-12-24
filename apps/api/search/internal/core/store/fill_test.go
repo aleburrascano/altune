@@ -159,13 +159,114 @@ func TestNext_ADetailOlderThanThirtyDaysIsFetchedAgain(t *testing.T) {
 	assertTask(t, store.Next(queuedOf(find.KindTrack), stored, fillNow), store.TaskDetail, mbA)
 }
 
-func TestNext_AnArtistAsksForItsDetailsAndListensButNoCover(t *testing.T) {
+func TestNext_AnArtistAsksForItsDetailsListensThenAppearancesButNoCover(t *testing.T) {
 	stored := linkedAt(t, day, mbA)
 	stored.Details = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
 	listens := store.Next(queuedOf(find.KindArtist), stored, fillNow)
 	stored.Listens = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
+	appearances := store.Next(queuedOf(find.KindArtist), stored, fillNow)
+	stored.Appearances.Checked = fresh()
 
 	assertTask(t, listens, store.TaskListens, mbA)
+	assertTask(t, appearances, store.TaskAppearances)
+	assertTask(t, store.Next(queuedOf(find.KindArtist), stored, fillNow), store.TaskDone)
+}
+
+func TestNext_ATrackOrAlbumNeverAsksForAppearances(t *testing.T) {
+	stored := linkedAt(t, day, mbA)
+	stored.Details = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
+	stored.Listens = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
+
+	assertTask(t, store.Next(queuedOf(find.KindTrack), stored, fillNow), store.TaskDone)
+}
+
+func filledArtist(t *testing.T) store.Stored {
+	t.Helper()
+	stored := linkedAt(t, day, mbA)
+	stored.Details = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
+	stored.Listens = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
+	stored.Appearances.Apple = "271256"
+	return stored
+}
+
+func pendingAppearance(collection string) store.StoredAppearance {
+	return store.StoredAppearance{Candidate: song(collection, "Major Key", "DJ Khaled", core.RecordTypeAlbum)}
+}
+
+func checkedAppearance(collection string, linked bool, age time.Duration) store.StoredAppearance {
+	a := pendingAppearance(collection)
+	a.Checked, a.Linked = store.FetchedAt(fillNow.Add(-age)), linked
+	return a
+}
+
+func TestNext_ALinkedArtistWhoseAppearancesWereNeverCheckedAsksForThemByItsAppleIDAfterItsDetailsAndListens(t *testing.T) {
+	got := store.Next(queuedOf(find.KindArtist), filledArtist(t), fillNow)
+
+	if got.Kind != store.TaskAppearances || got.Apple != "271256" {
+		t.Errorf("Next = %+v, want the appearances of Apple artist 271256", got)
+	}
+}
+
+func TestNext_AnArtistMusicBrainzNamesNoAppleArtistForStillHasItsAppearancesChecked(t *testing.T) {
+	stored := filledArtist(t)
+	stored.Appearances.Apple = ""
+
+	got := store.Next(queuedOf(find.KindArtist), stored, fillNow)
+
+	if got.Kind != store.TaskAppearances || got.Apple != "" {
+		t.Errorf("Next = %+v, want the appearances checked with no Apple id", got)
+	}
+}
+
+func TestNext_AppearancesCheckedThirtyDaysAgoAreAskedAgain(t *testing.T) {
+	stored := filledArtist(t)
+	stored.Appearances.Checked = store.FetchedAt(fillNow.Add(-store.FactsLast))
+	stored.Appearances.Candidates = []store.StoredAppearance{checkedAppearance("200000002", true, day)}
+
+	if got := store.Next(queuedOf(find.KindArtist), stored, fillNow); got.Kind != store.TaskAppearances {
+		t.Errorf("Next = %+v, want the appearances asked again", got)
+	}
+}
+
+func TestNext_FreshAppearancesLinkTheFirstPendingCandidateInOrder(t *testing.T) {
+	stored := filledArtist(t)
+	stored.Appearances.Checked = fresh()
+	stored.Appearances.Candidates = []store.StoredAppearance{checkedAppearance("200000001", true, day), pendingAppearance("200000002"), pendingAppearance("200000003")}
+
+	got := store.Next(queuedOf(find.KindArtist), stored, fillNow)
+
+	if got.Kind != store.TaskAppearanceLink || got.Appearance.Collection != "200000002" || got.Appearance.Title != "Major Key" || got.Appearance.Lead != "DJ Khaled" {
+		t.Errorf("Next = %+v, want the link of candidate 200000002", got)
+	}
+}
+
+func TestNext_ACandidateLinkedToNothingIsSearchedAgainAfterSevenDaysAndALinkedOneAfterThirty(t *testing.T) {
+	cases := map[string]struct {
+		appearance store.StoredAppearance
+		want       store.TaskKind
+	}{
+		"none, six days":   {checkedAppearance("200000001", false, 6*day), store.TaskDone},
+		"none, seven days": {checkedAppearance("200000001", false, store.UnknownLast), store.TaskAppearanceLink},
+		"linked, 29 days":  {checkedAppearance("200000001", true, 29*day), store.TaskDone},
+		"linked, 30 days":  {checkedAppearance("200000001", true, store.FactsLast), store.TaskAppearanceLink},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			stored := filledArtist(t)
+			stored.Appearances.Checked = fresh()
+			stored.Appearances.Candidates = []store.StoredAppearance{c.appearance}
+
+			if got := store.Next(queuedOf(find.KindArtist), stored, fillNow); got.Kind != c.want {
+				t.Errorf("Next = %+v, want kind %d", got, c.want)
+			}
+		})
+	}
+}
+
+func TestNext_AnArtistWithFreshAppearancesAndNoCandidateIsDone(t *testing.T) {
+	stored := filledArtist(t)
+	stored.Appearances.Checked = fresh()
+
 	assertTask(t, store.Next(queuedOf(find.KindArtist), stored, fillNow), store.TaskDone)
 }
 

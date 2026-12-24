@@ -275,6 +275,54 @@ func TestStoreCatalog_AnArtistsDetailsHoldItsAreaAndTagsAndAnUnratedArtistHasNoR
 	}
 }
 
+func artistWithURLs(urls ...string) string {
+	relations := make([]string, len(urls))
+	for i, u := range urls {
+		relations[i] = `{"type":"streaming","target-type":"url","url":{"id":"f0f0f0f0-0000-4000-8000-00000000000` + fmt.Sprint(i) + `","resource":"` + u + `"}}`
+	}
+	return `{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr","rating":{"value":null,"votes-count":0},"tags":[],"genres":[],"relations":[` + strings.Join(relations, ",") + `]}`
+}
+
+func TestStoreCatalog_AnArtistIsAskedWithItsURLRelations(t *testing.T) {
+	var seen []string
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/artist/" + storeSombrArtist: {answer: storeArtistLookup}}, &seen)
+
+	if _, err := catalog.Artist(t.Context(), storeSombrArtist); err != nil {
+		t.Fatalf("Artist: %v", err)
+	}
+
+	if len(seen) != 1 || !strings.Contains(seen[0], "inc=tags+genres+ratings+url-rels") {
+		t.Errorf("requests = %v, want one artist lookup with its URL relations", seen)
+	}
+}
+
+func TestStoreCatalog_TheAppleArtistIsTheOneAnAppleMusicOrITunesURLNames(t *testing.T) {
+	cases := map[string]struct {
+		urls []string
+		want store.AppleArtistID
+	}{
+		"music.apple.com":            {[]string{"https://music.apple.com/us/artist/1065981054"}, "1065981054"},
+		"itunes.apple.com with id":   {[]string{"https://itunes.apple.com/us/artist/billie-eilish/id1065981054"}, "1065981054"},
+		"a name and a query":         {[]string{"https://music.apple.com/gb/artist/billie-eilish/1065981054?l=en"}, "1065981054"},
+		"both naming one artist":     {[]string{"https://music.apple.com/us/artist/1065981054", "https://itunes.apple.com/us/artist/id1065981054"}, "1065981054"},
+		"two different artists":      {[]string{"https://music.apple.com/us/artist/1065981054", "https://music.apple.com/us/artist/657515"}, ""},
+		"an Apple album, not artist": {[]string{"https://music.apple.com/us/album/1450695723"}, ""},
+		"another host":               {[]string{"https://www.deezer.com/artist/9635624", "https://music.apple.com.example.org/us/artist/1065981054"}, ""},
+		"no URL":                     {nil, ""},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/artist/" + storeSombrArtist: {answer: artistWithURLs(c.urls...)}}, nil)
+
+			got, err := catalog.Artist(t.Context(), storeSombrArtist)
+
+			if err != nil || got.Apple != c.want {
+				t.Errorf("Artist = %+v, %v; want Apple artist %q", got, err, c.want)
+			}
+		})
+	}
+}
+
 func TestStoreCatalog_AReleaseGroupsDetailsHoldItsTypeYearRatingAndCredits(t *testing.T) {
 	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/release-group/" + storeIbkhGroup: {answer: storeGroupLookup}}, nil)
 

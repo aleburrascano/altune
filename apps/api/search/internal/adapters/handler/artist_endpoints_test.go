@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
@@ -242,6 +243,56 @@ func TestArtist_AlbumsTheStoreLinksToLiveAndCompilationGroupsGetTheirOwnSections
 	comp := sectionOf(t, body, handler.ArtistSectionKindCompilations)
 	if len(comp.Items) != 1 || comp.Items[0].Title != "Best Of" {
 		t.Errorf("compilations = %+v, want Best Of", comp)
+	}
+}
+
+func storedMapleAppearance(t *testing.T) *memory.StoreFacts {
+	t.Helper()
+	facts := storedMaple(t)
+	id, err := album.NewID("MPREb_harderEver1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hit := artist.AlbumHit{
+		ID: id, URL: "https://music.youtube.com/browse/MPREb_harderEver1", Title: "Harder Than Ever", Artists: []string{"Lil Baby", "Maple Sails"},
+		Release: core.RecordTypeAlbum, Year: 2018, Image: "https://lh3.googleusercontent.com/harder", Explicit: true,
+	}
+	link, err := artist.NewAppearanceLink(artist.AppearanceLinked, hit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, now := t.Context(), findNow()
+	candidate := store.AppearanceCandidate{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum}
+	if err := errors.Join(
+		facts.SaveAppearances(ctx, mapleChannel, []store.AppearanceCandidate{candidate}, now),
+		facts.SaveAppearanceLink(ctx, mapleChannel, "1384782173", link, now),
+	); err != nil {
+		t.Fatal(err)
+	}
+	return facts
+}
+
+func TestArtist_AnAlbumTheArtistAppearsOnIsAnAppearsOnItemBeforeFansAlsoLike(t *testing.T) {
+	body := getArtist(t, artistRouter(t, mapleCatalog(t, maplePage(t)), storeMemory(t, storedMapleAppearance(t))))
+
+	kinds := sectionKinds(body)
+	if len(kinds) < 2 || kinds[len(kinds)-2] != handler.ArtistSectionKindAppearsOn || kinds[len(kinds)-1] != handler.ArtistSectionKindFansAlsoLike {
+		t.Fatalf("sections = %v, want appears_on just before fans_also_like", kinds)
+	}
+	items := sectionOf(t, body, handler.ArtistSectionKindAppearsOn).Items
+	if len(items) != 1 {
+		t.Fatalf("appears on = %+v, want one album", items)
+	}
+	got := items[0]
+	if got.Kind != handler.ResultKindNameAlbum || got.Title != "Harder Than Ever" || !slices.Equal(got.Artists, []string{"Lil Baby", "Maple Sails"}) || got.Year != 2018 ||
+		got.ImageURL != "https://lh3.googleusercontent.com/harder" || !got.Explicit || got.IdentityKey == "" || got.FavoriteKey == "" {
+		t.Errorf("item = %+v, want Harder Than Ever by Lil Baby and Maple Sails, 2018, explicit, with its cover and keys", got)
+	}
+	if len(got.Sources) != 1 || got.Sources[0].ExternalID != "MPREb_harderEver1" || got.Sources[0].URL != "https://music.youtube.com/browse/MPREb_harderEver1" {
+		t.Errorf("sources = %+v, want the YouTube Music album", got.Sources)
+	}
+	if slices.Contains(body.Partial, handler.ArtistSectionKindAppearsOn) {
+		t.Errorf("partial = %v, want appears_on never partial", body.Partial)
 	}
 }
 

@@ -54,4 +54,34 @@ func CreditsContract(t *testing.T, newEmpty func(t *testing.T) ports.Credits) {
 			t.Errorf("Copyright = %+v, %v; want not found and no error", copyright, err)
 		}
 	})
+	t.Run("an Apple artist with no songs gives no candidate, not an error", func(t *testing.T) {
+		songs, err := newEmpty(t).ArtistSongs(t.Context(), storeAppleArtist)
+		if err != nil || len(songs) != 0 {
+			t.Errorf("ArtistSongs = %+v, %v; want none and no error", songs, err)
+		}
+	})
+	t.Run("a cancelled song lookup is an error, not an empty answer", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := newEmpty(t).ArtistSongs(ctx, storeAppleArtist); err == nil {
+			t.Error("ArtistSongs on a cancelled request returned no error")
+		}
+	})
+}
+
+func AlbumFinderContract(t *testing.T, newEmpty func(t *testing.T) ports.AlbumFinder) {
+	t.Helper()
+	t.Run("a search that finds no album gives none, not an error", func(t *testing.T) {
+		hits, err := newEmpty(t).FindAlbums(t.Context(), "Harder Than Ever Lil Baby")
+		if err != nil || len(hits) != 0 {
+			t.Errorf("FindAlbums = %+v, %v; want none and no error", hits, err)
+		}
+	})
+	t.Run("a cancelled search is an error, not an empty answer", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := newEmpty(t).FindAlbums(ctx, "Harder Than Ever Lil Baby"); err == nil {
+			t.Error("FindAlbums on a cancelled request returned no error")
+		}
+	})
 }

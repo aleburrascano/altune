@@ -22,3 +22,7 @@ func TestCovers_KeepsTheCoversContract(t *testing.T) {
 func TestCredits_KeepsTheCreditsContract(t *testing.T) {
 	contracttest.CreditsContract(t, func(*testing.T) ports.Credits { return &memory.Credits{} })
 }
+
+func TestAlbums_KeepsTheAlbumFinderContract(t *testing.T) {
+	contracttest.AlbumFinderContract(t, func(*testing.T) ports.AlbumFinder { return &memory.Albums{} })
+}

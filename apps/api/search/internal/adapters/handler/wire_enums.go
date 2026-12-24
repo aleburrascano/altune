@@ -27,6 +27,7 @@ const (
 	ArtistSectionKindSingles      ArtistSectionKind = "singles"
 	ArtistSectionKindLive         ArtistSectionKind = "live"
 	ArtistSectionKindCompilations ArtistSectionKind = "compilations"
+	ArtistSectionKindAppearsOn    ArtistSectionKind = "appears_on"
 	ArtistSectionKindFansAlsoLike ArtistSectionKind = "fans_also_like"
 )
 

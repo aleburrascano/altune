@@ -13820,6 +13820,7 @@
           "singles",
           "live",
           "compilations",
+          "appears_on",
           "fans_also_like"
         ],
         "type": "string"

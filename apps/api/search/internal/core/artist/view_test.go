@@ -336,11 +336,141 @@ func TestWantedOf_QueuesTheArtistAndEveryReleaseWithoutAFreshLink(t *testing.T) 
 }
 
 func TestWantedOf_AStoredArtistIsNotQueuedAgain(t *testing.T) {
-	view := artist.ViewOf(artist.Known{Page: basicPage(t), Stored: artist.Stored{At: viewNow, Artist: storedArtist(t, viewNow.Add(-time.Hour))}})
+	checked := artist.Appearances{Checked: store.FetchedAt(viewNow.Add(-time.Hour))}
+	view := artist.ViewOf(artist.Known{Page: basicPage(t), Stored: artist.Stored{At: viewNow, Artist: storedArtist(t, viewNow.Add(-time.Hour)), Appearances: checked}})
 
 	for _, w := range artist.WantedOf(view) {
 		if w.Key.Kind == find.KindArtist {
 			t.Errorf("wanted = %+v, want the stored artist left out", w)
+		}
+	}
+}
+
+func appearances(hits ...artist.AlbumHit) artist.Appearances {
+	return artist.Appearances{Checked: store.FetchedAt(viewNow.Add(-time.Hour)), Linked: hits}
+}
+
+func appearsView(t *testing.T, page artist.Page, linked artist.Appearances) artist.View {
+	t.Helper()
+	return artist.ViewOf(artist.Known{Page: page, Stored: artist.Stored{At: viewNow, Artist: storedArtist(t, viewNow.Add(-time.Hour)), Appearances: linked}})
+}
+
+func TestViewOf_AppearsOnComesAfterTheArtistsOwnReleasesAndBeforeFansAlsoLike(t *testing.T) {
+	view := appearsView(t, basicPage(t), appearances(hit(t, "MPREb_harderEver1", "Harder Than Ever", core.RecordTypeAlbum, 2018, "Lil Baby", "Maple Sails")))
+
+	want := []artist.SectionKind{artist.SectionTopSongs, artist.SectionAlbums, artist.SectionEPs, artist.SectionSingles, artist.SectionAppearsOn, artist.SectionFansAlsoLike}
+	if !slices.Equal(kinds(view), want) {
+		t.Errorf("sections = %v, want %v", kinds(view), want)
+	}
+}
+
+func TestViewOf_AnAppearanceShowsYouTubesTitleArtistsYearCoverAndAlbumLink(t *testing.T) {
+	view := appearsView(t, basicPage(t), appearances(hit(t, "MPREb_harderEver1", "Harder Than Ever", core.RecordTypeAlbum, 2018, "Lil Baby", "Maple Sails")))
+
+	got := section(t, view, artist.SectionAppearsOn).Results
+	want := find.Result{
+		Kind: find.KindAlbum, Title: "Harder Than Ever", Artists: []string{"Lil Baby", "Maple Sails"}, Year: 2018, Release: core.RecordTypeAlbum,
+		Explicit: true, Image: "https://lh3.googleusercontent.com/MPREb_harderEver1", Sources: []core.ProviderLink{yt("MPREb_harderEver1")},
+	}
+	if len(got) != 1 || got[0].Title != want.Title || !slices.Equal(got[0].Artists, want.Artists) || got[0].Year != want.Year || got[0].Kind != want.Kind ||
+		got[0].Release != want.Release || !got[0].Explicit || got[0].Image != want.Image || !slices.Equal(got[0].Sources, want.Sources) {
+		t.Errorf("appears on = %+v, want %+v", got, want)
+	}
+}
+
+func TestViewOf_AppearsOnShowsTheNewestFirstAndAtMostTwenty(t *testing.T) {
+	var hits []artist.AlbumHit
+	for i := range 25 {
+		hits = append(hits, hit(t, fmt.Sprintf("MPREb_appears%04d", i), fmt.Sprintf("Guest Record %d", i), core.RecordTypeAlbum, 2000+i, "Host Band"))
+	}
+	hits = append(hits, hit(t, "MPREb_undatedRec1", "Undated Record", core.RecordTypeAlbum, 0, "Host Band"))
+
+	got := section(t, appearsView(t, basicPage(t), appearances(hits...)), artist.SectionAppearsOn).Results
+
+	if len(got) != artist.AppearsOnShown || got[0].Year != 2024 || got[1].Year != 2023 || got[19].Year != 2005 {
+		t.Errorf("appears on = %v, want 20, from 2024 down to 2005", titles(artist.Section{Results: got}))
+	}
+}
+
+func TestViewOf_AppearsOnLeavesOutAnAlbumAlreadyInTheArtistsOwnLists(t *testing.T) {
+	page := basicPage(t)
+	page.Albums.Items = append(page.Albums.Items, album("Joint Record", "MPREb_jointReco01", core.RecordTypeAlbum))
+	page.Singles.Items = append(page.Singles.Items, album("Joint Single", "MPREb_jointSing01", core.RecordTypeSingle))
+	linked := appearances(
+		hit(t, "MPREb_jointReco01", "Joint Record", core.RecordTypeAlbum, 2021, "Host Band", "Maple Sails"),
+		hit(t, "MPREb_jointSing01", "Joint Single", core.RecordTypeSingle, 2022, "Host Band", "Maple Sails"),
+		hit(t, "MPREb_harderEver1", "Harder Than Ever", core.RecordTypeAlbum, 2018, "Lil Baby"),
+	)
+
+	got := section(t, appearsView(t, page, linked), artist.SectionAppearsOn)
+
+	if want := []string{"Harder Than Ever"}; !slices.Equal(titles(got), want) {
+		t.Errorf("appears on = %v, want %v", titles(got), want)
+	}
+}
+
+func TestViewOf_AnAlbumTwoCandidatesLinkedToIsShownOnce(t *testing.T) {
+	once := hit(t, "MPREb_harderEver1", "Harder Than Ever", core.RecordTypeAlbum, 2018, "Lil Baby")
+
+	got := section(t, appearsView(t, basicPage(t), appearances(once, once)), artist.SectionAppearsOn)
+
+	if len(got.Results) != 1 {
+		t.Errorf("appears on = %v, want the album once", titles(got))
+	}
+}
+
+func TestViewOf_AnArtistWithNoLinkedAppearanceHasNoAppearsOn(t *testing.T) {
+	view := appearsView(t, basicPage(t), appearances())
+
+	if slices.Contains(kinds(view), artist.SectionAppearsOn) {
+		t.Errorf("sections = %v, want no appears on", kinds(view))
+	}
+}
+
+func artistKeys(wanted []store.Wanted) int {
+	n := 0
+	for _, w := range wanted {
+		if w.Key.Kind == find.KindArtist {
+			n++
+		}
+	}
+	return n
+}
+
+func TestWantedOf_AStoredArtistWhoseAppearancesAreUncheckedOrStaleIsQueued(t *testing.T) {
+	for name, linked := range map[string]artist.Appearances{
+		"never checked":       {},
+		"checked 30 days ago": {Checked: store.FetchedAt(viewNow.Add(-store.FactsLast))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			wanted := artist.WantedOf(appearsView(t, basicPage(t), linked))
+
+			if artistKeys(wanted) != 1 || wanted[0].Title != "Maple Sails" {
+				t.Errorf("wanted = %+v, want the artist queued by name", wanted)
+			}
+		})
+	}
+}
+
+func TestWantedOf_AnArtistLinkedToNoMusicBrainzArtistIsNotQueuedForItsAppearances(t *testing.T) {
+	none, err := store.NewLink(store.OutcomeNone, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := store.ArtistFacts{Link: store.StoredLink{Link: none, Version: store.RuleVersion, At: viewNow.Add(-time.Hour)}, Found: true}
+	view := artist.ViewOf(artist.Known{Page: basicPage(t), Stored: artist.Stored{At: viewNow, Artist: facts}})
+
+	if n := artistKeys(artist.WantedOf(view)); n != 0 {
+		t.Errorf("artist queued %d times, want none", n)
+	}
+}
+
+func TestWantedOf_NeverQueuesAnAppearsOnAlbum(t *testing.T) {
+	view := appearsView(t, basicPage(t), appearances(hit(t, "MPREb_harderEver1", "Harder Than Ever", core.RecordTypeAlbum, 2018, "Lil Baby")))
+
+	for _, w := range artist.WantedOf(view) {
+		if w.Key.YouTube == "MPREb_harderEver1" {
+			t.Errorf("wanted = %+v, want no appears on album", w)
 		}
 	}
 }

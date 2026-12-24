@@ -133,6 +133,33 @@ var storeTables = []string{
 	"musicbrainz_recording_tags", "musicbrainz_release_group_tags", "musicbrainz_artist_tags",
 	"musicbrainz_recording_credits", "musicbrainz_release_group_credits", "musicbrainz_composers",
 	"listenbrainz_counts", "coverart_covers", "apple_copyrights",
+	"search_appearance_checks", "search_appearances",
+}
+
+const (
+	appearanceChannel  = "UCyI0V6RmULLsRxegMTCmkWQ"
+	addAppearanceCheck = `INSERT INTO search_appearance_checks (channel, checked_at) VALUES ('` + appearanceChannel + `', now())`
+	appearanceColumns  = `INSERT INTO search_appearances (channel, apple_collection_id, position, title, lead, release_type, outcome, youtube_album_id, youtube_url, youtube_title, artists, explicit, checked_at, fetched_at) VALUES `
+)
+
+func TestStoreTables_AppearancesRefuseRowsThatBreakTheirRules(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	check := []string{addAppearanceCheck}
+
+	checkRefused(t, pool, []refusedRow{
+		{name: "an Apple artist id is not digits", bad: `INSERT INTO musicbrainz_artists (musicbrainz_id, name, apple_artist_id, fetched_at) VALUES ('` + ruleArtist + `', 'n', 'id271256', now())`, code: "23514"},
+		{name: "a check is not of a YouTube channel", bad: `INSERT INTO search_appearance_checks (channel, checked_at) VALUES ('MPREb_harderEver1', now())`, code: "23514"},
+		{name: "an appearance has no check", bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'pending', NULL, NULL, NULL, NULL, NULL, NULL, now())`, code: "23503"},
+		{name: "an Apple collection id is not digits", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', 'x1', 0, 't', 'l', 'album', 'pending', NULL, NULL, NULL, NULL, NULL, NULL, now())`, code: "23514"},
+		{name: "an outcome is unknown", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'maybe', NULL, NULL, NULL, NULL, NULL, now(), now())`, code: "23514"},
+		{name: "a link has no YouTube album", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'linked', NULL, NULL, 'Harder Than Ever', '{Lil Baby}', true, now(), now())`, code: "23514"},
+		{name: "a YouTube album id is not an album", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'linked', 'UCyI0V6RmULLsRxegMTCmkWQ', 'https://music.youtube.com/browse/UCyI0V6RmULLsRxegMTCmkWQ', 'Harder Than Ever', '{Lil Baby}', true, now(), now())`, code: "23514"},
+		{name: "a YouTube link is not the album's", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'linked', 'MPREb_harderEver1', 'https://music.youtube.com/browse/MPREb_otherAlbum1', 'Harder Than Ever', '{Lil Baby}', true, now(), now())`, code: "23514"},
+		{name: "a none outcome holds a YouTube album", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'none', 'MPREb_harderEver1', 'https://music.youtube.com/browse/MPREb_harderEver1', 'Harder Than Ever', '{Lil Baby}', true, now(), now())`, code: "23514"},
+		{name: "a pending outcome has a check time", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'pending', NULL, NULL, NULL, NULL, NULL, now(), now())`, code: "23514"},
+		{name: "a decided outcome has no check time", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'none', NULL, NULL, NULL, NULL, NULL, NULL, now())`, code: "23514"},
+	})
 }
 
 func TestStoreTables_EveryColumnThatMayBeNullSaysWhatNullMeans(t *testing.T) {

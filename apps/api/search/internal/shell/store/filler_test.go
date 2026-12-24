@@ -3,6 +3,7 @@ package store_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	artistcore "altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	shellstore "altune/api/search/internal/shell/store"
@@ -10,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 )
@@ -34,6 +36,7 @@ type fillRig struct {
 	listens *memory.Listens
 	covers  *memory.Covers
 	credits *memory.Credits
+	albums  *memory.Albums
 	facts   *memory.StoreFacts
 	queue   *memory.StoreQueue
 	now     time.Time
@@ -45,7 +48,7 @@ func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard
 func newFillRig(t *testing.T) *fillRig {
 	t.Helper()
 	rig := &fillRig{
-		catalog: &memory.Catalog{}, listens: &memory.Listens{}, covers: &memory.Covers{}, credits: &memory.Credits{},
+		catalog: &memory.Catalog{}, listens: &memory.Listens{}, covers: &memory.Covers{}, credits: &memory.Credits{}, albums: &memory.Albums{},
 		facts: memory.NewStoreFacts(), queue: memory.NewStoreQueue(store.QueueCap), now: fillStart,
 	}
 	filler, err := shellstore.NewFiller(rig.deps())
@@ -58,7 +61,7 @@ func newFillRig(t *testing.T) *fillRig {
 
 func (r *fillRig) deps() shellstore.FillerDeps {
 	return shellstore.FillerDeps{
-		Catalog: r.catalog, Listens: r.listens, Covers: r.covers, Credits: r.credits,
+		Catalog: r.catalog, Listens: r.listens, Covers: r.covers, Credits: r.credits, Albums: r.albums,
 		Facts: r.facts, Queue: r.queue, Lane: memory.Lane{},
 		Now: func() time.Time { return r.now }, Jitter: func() float64 { return 0.5 }, Logger: quietLogger(),
 	}
@@ -122,6 +125,7 @@ func TestNewFiller_RefusesEachMissingCollaborator(t *testing.T) {
 		shellstore.ErrListensRequired: func(d *shellstore.FillerDeps) { d.Listens = nil },
 		shellstore.ErrCoversRequired:  func(d *shellstore.FillerDeps) { d.Covers = nil },
 		shellstore.ErrCreditsRequired: func(d *shellstore.FillerDeps) { d.Credits = nil },
+		shellstore.ErrAlbumsRequired:  func(d *shellstore.FillerDeps) { d.Albums = nil },
 		shellstore.ErrFactsRequired:   func(d *shellstore.FillerDeps) { d.Facts = nil },
 		shellstore.ErrQueueRequired:   func(d *shellstore.FillerDeps) { d.Queue = nil },
 		shellstore.ErrLaneRequired:    func(d *shellstore.FillerDeps) { d.Lane = nil },
@@ -306,6 +310,120 @@ func TestFiller_AnItemIsDroppedAfterItsEighthFailure(t *testing.T) {
 
 	if due := rig.due(t, rig.now.Add(2*time.Hour)); len(due) != 0 || rig.catalog.Calls() != 1 {
 		t.Errorf("queue = %+v after %d calls, want the item tried once more and dropped", due, rig.catalog.Calls())
+	}
+}
+
+func appearingArtist(rig *fillRig, apple store.AppleArtistID, songs ...store.AppearanceCandidate) {
+	rig.catalog.Channels = map[core.ProviderExternalID]core.MusicBrainzID{artistKey.YouTube: who}
+	rig.catalog.Artists = map[core.MusicBrainzID]store.Artist{who: {Name: "sombr", Apple: apple}}
+	if apple != "" {
+		rig.credits.Songs = map[store.AppleArtistID][]store.AppearanceCandidate{apple: songs}
+	}
+}
+
+func sombrAlbum() store.AppearanceCandidate {
+	return store.AppearanceCandidate{Collection: "1800000001", Title: "I Barely Know Her", Lead: "sombr", Release: core.RecordTypeAlbum}
+}
+
+func harderThanEver() store.AppearanceCandidate {
+	return store.AppearanceCandidate{Collection: "1384782173", Title: "Harder Than Ever", Lead: "Lil Baby", Release: core.RecordTypeAlbum}
+}
+
+func ds2() store.AppearanceCandidate {
+	return store.AppearanceCandidate{Collection: "1017053934", Title: "DS2 (Deluxe)", Lead: "Future", Release: core.RecordTypeAlbum}
+}
+
+func (r *fillRig) appearances(t *testing.T) artistcore.Appearances {
+	t.Helper()
+	got, err := r.facts.Appearances(t.Context(), artistKey.YouTube)
+	if err != nil {
+		t.Fatalf("Appearances: %v", err)
+	}
+	return got
+}
+
+func TestFiller_ALinkedArtistGetsItsAppleSongsOnceThenOneAlbumSearchPerCandidateThenLeavesTheQueue(t *testing.T) {
+	rig := newFillRig(t)
+	appearingArtist(rig, "271256", sombrAlbum(), harderThanEver(), ds2())
+	right := harderThanEverHit(t)
+	rig.albums.Found = map[string][]artistcore.AlbumHit{"Harder Than Ever Lil Baby": {right}}
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
+
+	rig.tick(t, 8)
+
+	if rig.credits.SongCalls() != 1 {
+		t.Errorf("Apple song calls = %d, want one", rig.credits.SongCalls())
+	}
+	if want := []string{"Harder Than Ever Lil Baby", "DS2 (Deluxe) Future"}; !slices.Equal(rig.albums.Queries(), want) {
+		t.Errorf("album searches = %v, want %v: one per candidate other than the artist's own", rig.albums.Queries(), want)
+	}
+	if got := rig.appearances(t); len(got.Linked) != 1 || got.Linked[0].ID != right.ID || !fetched(got.Checked) {
+		t.Errorf("appearances = %+v, want Harder Than Ever linked and the set checked", got)
+	}
+	if due := rig.due(t, rig.now.Add(time.Hour)); len(due) != 0 {
+		t.Errorf("queue = %+v, want the filled artist gone", due)
+	}
+}
+
+func TestFiller_AnArtistMusicBrainzNamesNoAppleArtistForIsCheckedWithoutAnAppleCallAndLeavesTheQueue(t *testing.T) {
+	rig := newFillRig(t)
+	appearingArtist(rig, "")
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
+
+	rig.tick(t, 10)
+
+	if rig.credits.SongCalls() != 0 || !fetched(rig.appearances(t).Checked) {
+		t.Errorf("Apple calls = %d, appearances = %+v; want none and the empty set checked", rig.credits.SongCalls(), rig.appearances(t))
+	}
+	if due := rig.due(t, rig.now.Add(time.Hour)); len(due) != 0 {
+		t.Errorf("queue = %+v, want the artist gone", due)
+	}
+}
+
+func TestFiller_AnAppleArtistWithNoCandidateIsAskedOnceAndLeavesTheQueue(t *testing.T) {
+	rig := newFillRig(t)
+	appearingArtist(rig, "271256", sombrAlbum())
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
+
+	rig.tick(t, 10)
+
+	if rig.credits.SongCalls() != 1 || len(rig.albums.Queries()) != 0 {
+		t.Errorf("Apple calls = %d, album searches = %v; want one Apple call and no search", rig.credits.SongCalls(), rig.albums.Queries())
+	}
+	if due := rig.due(t, rig.now.Add(time.Hour)); len(due) != 0 {
+		t.Errorf("queue = %+v, want the artist gone", due)
+	}
+}
+
+func TestFiller_AFailedAlbumSearchKeepsTheCandidatePendingAndPostponesTheArtist(t *testing.T) {
+	rig := newFillRig(t)
+	appearingArtist(rig, "271256", harderThanEver())
+	rig.albums.Err = errors.New("bad gateway")
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
+
+	rig.tick(t, 5)
+
+	stored := rig.stored(t, artistKey)
+	if len(stored.Appearances.Candidates) != 1 || fetched(stored.Appearances.Candidates[0].Checked) {
+		t.Errorf("candidates = %+v, want Harder Than Ever still pending", stored.Appearances.Candidates)
+	}
+	due := rig.due(t, rig.now.Add(time.Hour))
+	if len(due) != 1 || due[0].Tries != 1 || len(rig.due(t, rig.now)) != 0 {
+		t.Errorf("queue = %+v, want the artist postponed with one try", due)
+	}
+}
+
+func TestFiller_AnAppleRefusalPausesTheFillAndChargesNoTry(t *testing.T) {
+	rig := newFillRig(t)
+	appearingArtist(rig, "271256", harderThanEver())
+	rig.credits.Err = &store.RefusedError{RetryAfter: 30 * time.Second, Err: errors.New("403")}
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
+
+	rig.tick(t, 6)
+
+	due := rig.due(t, rig.now)
+	if rig.credits.SongCalls() != 1 || len(due) != 1 || due[0].Tries != 0 {
+		t.Errorf("Apple calls = %d, queue = %+v; want one call, then the fill paused with no try charged", rig.credits.SongCalls(), due)
 	}
 }
 
