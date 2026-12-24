@@ -1,11 +1,10 @@
 package persistence_test
 
 import (
-	"altune/api/download/downloadtest"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/dbtest"
-	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -77,7 +76,7 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := t.Context()
 
-	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: string(downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: core.GradeC, SourceKbps: 96})), sourceURL: sourceURL("state")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: &core.AcquisitionEvidence{Grade: core.GradeC, SourceKbps: 96}, sourceURL: sourceURL("state")})
 
 	if _, err := store.NoteAttempt(ctx, id, core.UpgradeAttempt{RejectedSourceKey: "yt:bad", CountsAsTry: true}); err != nil {
 		t.Fatalf("NoteAttempt = %v", err)
@@ -98,15 +97,11 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 		t.Errorf("progress columns set = %v, want %v", state.columnsSet, wantSet)
 	}
 
-	var ledger string
-	if err := pool.QueryRow(ctx, `SELECT acquisition_evidence::text FROM tracks WHERE id = $1`, id.UUID()).Scan(&ledger); err != nil {
-		t.Fatalf("read the ledger: %v", err)
+	evidence, err := persistence.NewPostgresAcquisitionEvidence(pool).Evidence(ctx, id)
+	if err != nil {
+		t.Fatalf("read the acquisition evidence: %v", err)
 	}
-	var ledgerKeys map[string]any
-	if err := json.Unmarshal([]byte(ledger), &ledgerKeys); err != nil {
-		t.Fatalf("decode the ledger: %v", err)
-	}
-	if _, ok := ledgerKeys["best_available_reason"]; ok {
-		t.Errorf("ledger = %v, want no upgrade bookkeeping key: the state is its only home", ledgerKeys)
+	if want := (core.AcquisitionEvidence{Grade: core.GradeC, SourceKbps: 96}); !reflect.DeepEqual(evidence, want) {
+		t.Errorf("acquisition evidence = %+v, want %+v untouched: the state is the only home of the bookkeeping", evidence, want)
 	}
 }

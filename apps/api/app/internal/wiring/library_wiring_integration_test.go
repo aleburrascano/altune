@@ -321,10 +321,14 @@ func insertReadyTrackGradedC(t *testing.T, pool *pgxpool.Pool, repo *library.Pos
 	userID, track := insertPendingTrack(t, pool, repo, "Song", 0)
 	if _, err := pool.Exec(t.Context(), `
 UPDATE tracks SET acquisition_status = 'ready', audio_ref = 'stored.mp3',
-	audio_source_url = 'https://www.youtube.com/watch?v=storedvid01',
-	acquisition_evidence = '{"grade": "C"}'
+	audio_source_url = 'https://www.youtube.com/watch?v=storedvid01'
 WHERE id = $1`, track.ID().UUID()); err != nil {
-		t.Fatalf("mark ready graded C: %v", err)
+		t.Fatalf("mark ready: %v", err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+INSERT INTO download_acquisition_evidence (track_id, grade) VALUES ($1, 'C')
+ON CONFLICT (track_id) DO UPDATE SET grade = EXCLUDED.grade`, track.ID().UUID()); err != nil {
+		t.Fatalf("grade the track C: %v", err)
 	}
 	if _, err := pool.Exec(t.Context(),
 		`INSERT INTO download_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO UPDATE SET available_at = NULL`, track.ID().UUID()); err != nil {

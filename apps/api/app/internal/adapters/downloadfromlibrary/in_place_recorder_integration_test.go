@@ -24,9 +24,10 @@ import (
 )
 
 type readyTrackSpec struct {
-	evidence        string
-	inPlaceFailures int
-	sourceURL       *string
+	evidence         *download.AcquisitionEvidence
+	staleLibraryJSON string
+	inPlaceFailures  int
+	sourceURL        *string
 }
 
 type inPlaceRecorder interface {
@@ -42,20 +43,19 @@ func newInPlaceRecorder(pool *pgxpool.Pool) inPlaceRecorder {
 func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec) sharedids.TrackId {
 	t.Helper()
 	id := sharedids.TrackIdFromUUID(sharedids.Real())
-	var evidence any
-	if spec.evidence != "" {
-		evidence = spec.evidence
-	}
 	if _, err := pool.Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
-		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, 'ready', $4, $5, $6::jsonb)`,
-		id.UUID(), sharedids.Real(), sharedids.Real().String(), "u/"+id.String()+".mp3", spec.sourceURL, evidence); err != nil {
+		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, 'ready', $4, $5, NULLIF($6, '')::jsonb)`,
+		id.UUID(), sharedids.Real(), sharedids.Real().String(), "u/"+id.String()+".mp3", spec.sourceURL, spec.staleLibraryJSON); err != nil {
 		t.Fatalf("insert ready track: %v", err)
 	}
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, id.UUID())
 	})
-	if evidence == nil && spec.inPlaceFailures == 0 {
+	if spec.evidence != nil {
+		storeEvidenceRow(t, pool, id, *spec.evidence)
+	}
+	if spec.evidence == nil && spec.inPlaceFailures == 0 {
 		return id
 	}
 	if _, err := pool.Exec(t.Context(),
@@ -66,12 +66,22 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 	return id
 }
 
+func storeEvidenceRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId, evidence download.AcquisitionEvidence) {
+	t.Helper()
+	stage := download.NewDatabase(pool).AcquisitionEvidence().Stage(id, evidence)
+	if err := database.InTx(t.Context(), pool, func(tx pgx.Tx) error { return stage.Run(t.Context(), tx) }); err != nil {
+		t.Fatalf("store download's evidence row: %v", err)
+	}
+}
+
 func sourceURL(id string) *string {
 	url := "https://www.youtube.com/watch?v=" + id
 	return &url
 }
 
-func evidenceOf(g string) string { return fmt.Sprintf(`{"grade":%q}`, g) }
+func evidenceOf(g download.Grade) *download.AcquisitionEvidence {
+	return &download.AcquisitionEvidence{Grade: g}
+}
 
 type recordedEvidence struct {
 	Grade      string
@@ -103,11 +113,11 @@ func TestInPlaceRecorder_WithNoTriggerDownloadGradesFromItsOwnRowAndNotFromLibra
 	dbtest.RequireIntegration(t)
 	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
 	recorder := newInPlaceRecorder(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"A","verdict":"unknown","channel":"topic"}`, sourceURL: sourceURL("art")})
-	if _, err := pool.Exec(t.Context(),
-		`INSERT INTO download_acquisition_evidence (track_id, grade, verdict, channel) VALUES ($1, 'C', 'unknown', 'topic')`, id.UUID()); err != nil {
-		t.Fatalf("seed download's own row: %v", err)
-	}
+	id := insertUpgradableTrack(t, pool, readyTrackSpec{
+		staleLibraryJSON: `{"grade":"A","verdict":"unknown","channel":"topic"}`,
+		evidence:         &download.AcquisitionEvidence{Grade: "C", Verdict: "unknown", Channel: "topic"},
+		sourceURL:        sourceURL("art"),
+	})
 
 	recorded, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: download.AudioRef("u/" + id.String() + ".mp3"), Generation: 1, Verdict: "soft", Basis: "acoustid", Score: 0.8, Grade: "B",
@@ -126,10 +136,7 @@ func TestInPlaceRecorder_AFileReplacedMeanwhileWritesNeitherHalf(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
 	recorder := newInPlaceRecorder(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("art")})
-	if _, err := pool.Exec(t.Context(), `INSERT INTO download_acquisition_evidence (track_id, grade) VALUES ($1, 'C')`, id.UUID()); err != nil {
-		t.Fatalf("seed download's own row: %v", err)
-	}
+	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
 
 	recorded, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: "u/an-older-file.mp3", Generation: 1, Verdict: "hard", Grade: "A"})
 
@@ -146,7 +153,7 @@ func TestInPlaceRecorder_RecordInPlaceWritesTheVerdictAndGradeAndKeepsTheRestOfT
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	recorder := newInPlaceRecorder(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","verdict":"unknown","channel":"topic"}`, sourceURL: sourceURL("art")})
+	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: &download.AcquisitionEvidence{Grade: "C", Verdict: "unknown", Channel: "topic"}, sourceURL: sourceURL("art")})
 
 	recorded, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: download.AudioRef("u/" + id.String() + ".mp3"), Generation: 1, Verdict: "hard", Basis: "acoustid", Score: 0.97, Grade: "A",
@@ -166,7 +173,7 @@ func TestInPlaceRecorder_RecordInPlaceWithNoGradeOrVerdictOnlyStampsTheGeneratio
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	recorder := newInPlaceRecorder(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","verdict":"unknown"}`, sourceURL: sourceURL("art")})
+	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: &download.AcquisitionEvidence{Grade: "C", Verdict: "unknown"}, sourceURL: sourceURL("art")})
 
 	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: download.AudioRef("u/" + id.String() + ".mp3"), Generation: 1}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
@@ -325,7 +332,7 @@ func TestInPlaceRecorder_RecordInPlaceClearsAStaleAcoustIDScoreOnAPreviewVerdict
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	recorder := newInPlaceRecorder(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","acoustid_score":0.9}`, sourceURL: sourceURL("art")})
+	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: &download.AcquisitionEvidence{Grade: "C", FingerprintScore: 0.9}, sourceURL: sourceURL("art")})
 
 	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: download.AudioRef("u/" + id.String() + ".mp3"), Generation: 2, Verdict: "preview", Basis: "preview", BitErrorRate: 0.06,
