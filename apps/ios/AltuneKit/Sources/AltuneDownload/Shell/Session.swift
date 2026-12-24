@@ -32,7 +32,10 @@ final class Session {
     private lazy var checks: StatusChecks = StatusChecks(parts) { [weak self] report, trackID in
         self?.changes.checked(report, about: trackID)
     }
-    private lazy var changes = TrackChanges(parts: parts, checks: checks)
+    private lazy var running: RunningList = RunningList(parts) { [weak self] in
+        self?.checks.trackChanged($0)
+    }
+    private lazy var changes = TrackChanges(parts: parts, checks: checks, running: running)
     private lazy var retries: Retries = Retries(parts) { [weak self] in
         self?.checks.trackChanged($0)
     }
@@ -66,7 +69,8 @@ final class Session {
     }
 
     func retry(_ trackID: TrackID) async -> RetryOutcome {
-        await retries.retry(trackID)
+        running.retried(trackID)
+        return await retries.retry(trackID)
     }
 
     private func heard(_ frame: ServerFrame) {
@@ -89,6 +93,7 @@ final class Session {
         case .live:
             parts.life.stop(.interruptedNotice)
             parts.store.setCutOff(false)
+            running.ask()
         }
     }
 

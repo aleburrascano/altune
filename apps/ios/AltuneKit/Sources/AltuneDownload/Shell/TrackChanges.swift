@@ -2,6 +2,7 @@
 struct TrackChanges {
     let parts: SessionParts
     let checks: StatusChecks
+    let running: RunningList
 
     private var hooks: DownloadHooks { parts.hooks }
 
@@ -22,12 +23,16 @@ struct TrackChanges {
         _ news: TrackNews, about trackID: TrackID, from source: StateSource
     ) -> Bool {
         if news.changesLibrary { parts.refresh.ask() }
-        guard let expected = news.reportedPhase else {
-            return parts.store.send(.news(trackID, news))
-        }
+        guard let expected = news.reportedPhase else { return show(news, about: trackID) }
         let shown = hooks.reporting.onStateChanged(source)
-        guard parts.store.send(.news(trackID, news)) else { return false }
+        guard show(news, about: trackID) else { return false }
         shown(expected.isShown(by: parts.store.tracks.row(trackID)?.phase))
+        return true
+    }
+
+    private func show(_ news: TrackNews, about trackID: TrackID) -> Bool {
+        guard parts.store.send(.news(trackID, news)) else { return false }
+        running.heard(news, about: trackID)
         return true
     }
 

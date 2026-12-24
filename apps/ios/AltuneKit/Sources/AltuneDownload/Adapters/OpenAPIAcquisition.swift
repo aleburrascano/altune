@@ -38,7 +38,14 @@ package struct OpenAPIAcquisition: AcquisitionPort {
         }
     }
 
-    package func running() async -> [ListedTrack]? { nil }
+    package func running() async -> [ListedTrack]? {
+        do {
+            return try await client.getV1Downloads(.init()).ok.body.json.items.map(Self.listed)
+        } catch {
+            log(error, during: "the list of running downloads")
+            return nil
+        }
+    }
 
     private func log(_ error: any Error, during call: String) {
         let failure = RequestFailure(from: error)
@@ -60,6 +67,15 @@ package struct OpenAPIAcquisition: AcquisitionPort {
     private static func name(of failure: RequestFailure) -> String {
         guard case .refused(let kind) = failure else { return "\(failure)" }
         return "\(kind)"
+    }
+
+    private static func listed(
+        _ track: Components.Schemas.RunningDownloadResponse
+    ) -> ListedTrack {
+        ListedTrack(
+            id: TrackID(track.trackId),
+            phase: InFlightPhase(stage: track.stage?.rawValue) ?? .finding,
+            names: TrackNames(title: track.title, artist: track.artist))
     }
 
     private static func stages(
