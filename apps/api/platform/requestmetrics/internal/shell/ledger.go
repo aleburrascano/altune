@@ -73,14 +73,14 @@ func (l *ledger) add(req core.Request, hour time.Time, ms int64) {
 		cells = hourCells{}
 		l.hours[hour] = cells
 	}
-	cells.cell(cellKey{method: req.Method, route: req.Route}).record(ms, req)
+	cells.cell(cellKey{method: core.KnownMethod(req.Method), route: req.Route}).record(ms, req)
 	if req.Authenticated {
 		cells.cell(authenticatedKey()).record(ms, req)
 	}
 }
 
 func (h hourCells) cell(key cellKey) *cell {
-	if _, ok := h[key]; !ok && len(h) >= maxOutcomeKeys && key != authenticatedKey() {
+	if _, ok := h[key]; !ok && (len(h) >= maxOutcomeKeys || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
 		key = cellKey{route: overflowOutcome}
 	}
 	if c, ok := h[key]; ok {
@@ -112,6 +112,13 @@ func (c *cell) record(ms int64, req core.Request) {
 		key = reasonKey{reason: otherReason}
 	}
 	c.reasons[key]++
+}
+
+func (k cellKey) nameLen() int {
+	if k.method == "" {
+		return len(k.route)
+	}
+	return len(k.method) + 1 + len(k.route)
 }
 
 func (k cellKey) name() string {
