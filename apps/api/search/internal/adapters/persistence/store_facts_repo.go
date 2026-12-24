@@ -188,7 +188,8 @@ func recalledOf(found map[store.Key]*recalledRow) map[store.Key]store.Recalled {
 
 const artistFactsSQL = `
 	SELECT l.outcome, l.rule_version, l.linked_at, COALESCE(m.ids, '{}'),
-		COALESCE(a.area, ''), a.rating::float8, COALESCE(a.rating_votes, 0), COALESCE(t.genres, '{}')
+		COALESCE(a.area, ''), a.rating::float8, COALESCE(a.rating_votes, 0), COALESCE(t.genres, '{}'),
+		a.musicbrainz_id IS NOT NULL, COALESCE(a.apple_artist_id, ''), COALESCE(a.genius_page, ''), COALESCE(a.wikidata_id, '')
 	FROM search_youtube_links l
 	LEFT JOIN LATERAL (
 		SELECT array_agg(musicbrainz_id::text ORDER BY musicbrainz_id) AS ids FROM search_youtube_link_members
@@ -205,8 +206,10 @@ func (r *PostgresStoreFacts) ArtistFacts(ctx context.Context, channel core.Provi
 	var facts store.ArtistFacts
 	var members []string
 	var rating *float64
+	var apple, genius, wikidata string
 	err := r.pool.QueryRow(ctx, artistFactsSQL, string(channel)).Scan(
-		&outcome, &facts.Link.Version, &facts.Link.At, &members, &facts.Area, &rating, &facts.Rating.Votes, &facts.Genres)
+		&outcome, &facts.Link.Version, &facts.Link.At, &members, &facts.Area, &rating, &facts.Rating.Votes, &facts.Genres,
+		&facts.Detailed, &apple, &genius, &wikidata)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.ArtistFacts{}, nil
 	}
@@ -222,6 +225,7 @@ func (r *PostgresStoreFacts) ArtistFacts(ctx context.Context, channel core.Provi
 		return store.ArtistFacts{}, fmt.Errorf("read the stored artist of a channel: %w", err)
 	}
 	facts.Link.Link, facts.Found = link, true
+	facts.Apple, facts.Genius, facts.Wikidata = store.AppleArtistID(apple), store.GeniusPage(genius), store.WikidataID(wikidata)
 	if len(ids) == 1 {
 		facts.MusicBrainz = ids[0]
 	}
@@ -450,9 +454,25 @@ func replaceCredits(ctx context.Context, tx pgx.Tx, drop, add string, entity cor
 }
 
 const saveArtistSQL = `
-	INSERT INTO musicbrainz_artists (musicbrainz_id, name, area, rating, rating_votes, apple_artist_id, fetched_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+	INSERT INTO musicbrainz_artists (musicbrainz_id, name, area, rating, rating_votes, apple_artist_id, genius_page, wikidata_id, fetched_at)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	ON CONFLICT (musicbrainz_id) DO UPDATE SET name = EXCLUDED.name, area = EXCLUDED.area, rating = EXCLUDED.rating,
-		rating_votes = EXCLUDED.rating_votes, apple_artist_id = EXCLUDED.apple_artist_id, fetched_at = EXCLUDED.fetched_at`
+		rating_votes = EXCLUDED.rating_votes, apple_artist_id = EXCLUDED.apple_artist_id, genius_page = EXCLUDED.genius_page,
+		wikidata_id = EXCLUDED.wikidata_id, fetched_at = EXCLUDED.fetched_at`
+
+func nullableGenius(page store.GeniusPage) *string {
+	if !page.Valid() {
+		return nil
+	}
+	return nullableText(string(page))
+}
+
+func nullableWikidata(item store.WikidataID) *string {
+	if !item.Valid() {
+		return nil
+	}
+	return nullableText(string(item))
+}
 
 func nullableApple(apple store.AppleArtistID) *string {
 	if !apple.Valid() {
@@ -463,7 +483,8 @@ func nullableApple(apple store.AppleArtistID) *string {
 
 func (r *PostgresStoreFacts) SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error {
 	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := execIn(ctx, tx, saveArtistSQL, string(artist.MusicBrainz), artist.Name, artist.Area, nullableRating(artist.Rating), artist.Rating.Votes, nullableApple(artist.Apple), now); err != nil {
+		if err := execIn(ctx, tx, saveArtistSQL, string(artist.MusicBrainz), artist.Name, artist.Area, nullableRating(artist.Rating), artist.Rating.Votes, nullableApple(artist.Apple),
+			nullableGenius(artist.Genius), nullableWikidata(artist.Wikidata), now); err != nil {
 			return err
 		}
 		return replaceTags(ctx, tx, dropArtistTagsSQL, addArtistTagsSQL, artist.MusicBrainz, artist.Tags)

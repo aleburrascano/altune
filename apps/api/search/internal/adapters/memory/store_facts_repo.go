@@ -129,7 +129,8 @@ func (f *StoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExter
 	if !ok {
 		return facts, nil
 	}
-	facts.Area, facts.Rating = a.value.Area, a.value.Rating
+	facts.Area, facts.Rating, facts.Detailed = a.value.Area, a.value.Rating, true
+	facts.Apple, facts.Genius, facts.Wikidata = a.value.Apple, a.value.Genius, a.value.Wikidata
 	if genres := genresOf(a.value.Tags); len(genres) > 0 {
 		facts.Genres = genres
 	}

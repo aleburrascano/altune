@@ -9,7 +9,10 @@ import (
 
 const sheetsDocHost = "docs.google.com"
 
-var sheetIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}$`)
+var (
+	sheetIDRe    = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}$`)
+	trailingTags = regexp.MustCompile(`(\s*\[[^\]]*\])+\s*$`)
+)
 
 func parseHub(body []byte) (map[string]string, error) {
 	rows, err := decodeRows(body)
@@ -28,7 +31,7 @@ func parseHub(body []byte) (map[string]string, error) {
 }
 
 func hubEntry(c gridCell) (name, sheetID string, ok bool) {
-	name = music.ArtistIdentityKey(trimLeadingDecoration(c.FormattedValue))
+	name = music.ArtistIdentityKey(trailingTags.ReplaceAllString(trimLeadingDecoration(c.FormattedValue), ""))
 	if name == "" {
 		return "", "", false
 	}

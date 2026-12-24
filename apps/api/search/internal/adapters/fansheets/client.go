@@ -74,7 +74,29 @@ func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]core.Unr
 }
 
 func (c *Client) SheetSongs(ctx context.Context, artistName string) ([]unreleasedcore.Song, bool, error) {
-	return nil, false, nil
+	found, err := c.ArtistSongs(ctx, artistName)
+	partial := errors.Is(err, core.ErrTrackerPartial)
+	if err != nil && !partial {
+		return nil, false, err
+	}
+	songs := make([]unreleasedcore.Song, len(found))
+	for i, s := range found {
+		songs[i] = sheetSong(s)
+	}
+	return songs, !partial, nil
+}
+
+func sheetSong(s core.UnreleasedSong) unreleasedcore.Song {
+	song := unreleasedcore.Song{
+		Title: s.Title, Quality: s.Quality, OffStreaming: s.OffStreaming, OpenURL: s.OpenURL, OpenHost: s.OpenHost,
+		AudioLinks: s.AudioLinks, HasMedia: len(s.AudioLinks) > 0 || s.HasMedia != nil && *s.HasMedia, Sheet: true,
+	}
+	for _, v := range s.Versions {
+		song.Versions = append(song.Versions, unreleasedcore.Version{
+			Title: v.Title, Label: v.Label, Quality: v.Quality, OpenURL: v.OpenURL, OpenHost: v.OpenHost, AudioLinks: v.AudioLinks,
+		})
+	}
+	return song
 }
 
 func (c *Client) Artists(ctx context.Context) ([]string, error) {

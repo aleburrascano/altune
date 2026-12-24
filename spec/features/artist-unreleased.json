@@ -26,6 +26,14 @@
   ],
   "routes": [
     {
+      "id": "GET /v1/search/artists/{channel}/unreleased",
+      "absent": {"ios": "iOS moves to /v1/search/artists/{channel}/unreleased in a later slice of #4481"}
+    },
+    {
+      "id": "GET /v1/search/unreleased",
+      "absent": {"ios": "iOS moves to /v1/search/unreleased in a later slice of #4481"}
+    },
+    {
       "id": "GET /v1/discovery/artists/{provider}/{externalId}/unreleased"
     },
     {

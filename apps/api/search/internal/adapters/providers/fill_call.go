@@ -18,6 +18,7 @@ type FillAnswer struct {
 	Status   int
 	Body     []byte
 	Location string
+	Header   http.Header
 }
 
 func FillCall(client *http.Client, req *http.Request) (FillAnswer, error) {
@@ -31,7 +32,7 @@ func FillCall(client *http.Client, req *http.Request) (FillAnswer, error) {
 		return FillAnswer{}, fmt.Errorf("send %s: %w", req.URL.Host, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	answer := FillAnswer{Status: resp.StatusCode, Location: resp.Header.Get("Location")}
+	answer := FillAnswer{Status: resp.StatusCode, Location: resp.Header.Get("Location"), Header: resp.Header}
 	if outbound.HostRefused(req.URL.Host, resp.StatusCode) {
 		return answer, &store.RefusedError{RetryAfter: retryAfterOf(resp.Header.Get("Retry-After")), Err: outbound.StatusError{Status: resp.StatusCode, Host: req.URL.Host}}
 	}

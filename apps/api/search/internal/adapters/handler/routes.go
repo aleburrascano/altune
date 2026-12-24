@@ -8,14 +8,15 @@ import (
 )
 
 type Routes struct {
-	discovery *DiscoveryHandler
-	find      *FindHandler
-	artist    *ArtistHandler
-	album     *AlbumHandler
+	discovery  *DiscoveryHandler
+	find       *FindHandler
+	artist     *ArtistHandler
+	album      *AlbumHandler
+	unreleased *UnreleasedHandler
 }
 
-func NewRoutes(discovery *DiscoveryHandler, find *FindHandler, artist *ArtistHandler, album *AlbumHandler) Routes {
-	return Routes{discovery: discovery, find: find, artist: artist, album: album}
+func NewRoutes(discovery *DiscoveryHandler, find *FindHandler, artist *ArtistHandler, album *AlbumHandler, unreleased *UnreleasedHandler) Routes {
+	return Routes{discovery: discovery, find: find, artist: artist, album: album, unreleased: unreleased}
 }
 
 func (rt Routes) Bounded(r chi.Router) {
@@ -23,6 +24,9 @@ func (rt Routes) Bounded(r chi.Router) {
 	rt.find.Mount(r)
 	rt.artist.Mount(r)
 	rt.album.Mount(r)
+	if rt.unreleased != nil {
+		rt.unreleased.Mount(r)
+	}
 }
 
 func (rt Routes) LongLived(chi.Router) {}

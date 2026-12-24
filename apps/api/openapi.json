@@ -10683,6 +10683,369 @@
         "x-rate-limit": "content"
       }
     },
+    "/v1/search/artists/{channel}/unreleased": {
+      "get": {
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The most songs to send. Absent sends every song; count is the number before the limit.",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Keeps only the songs whose title contains this text, ignoring case, accents and punctuation. Empty means no filter.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreleasedPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.invalid_param",
+                            "search.invalid_param"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.rate_limited",
+                            "search.rate_limited",
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "service.unavailable",
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
+      }
+    },
+    "/v1/search/unreleased": {
+      "get": {
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreleasedHitsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.invalid_param",
+                            "search.invalid_param"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.rate_limited",
+                            "search.rate_limited",
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "service.unavailable",
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
+      }
+    },
     "/v1/telemetry/events": {
       "post": {
         "requestBody": {
@@ -18749,6 +19112,20 @@
         },
         "type": "object"
       },
+      "UnreleasedHitsResponse": {
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnreleasedSongDTO"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "UnreleasedItemDTO": {
         "required": [
           "genius_id",
@@ -18851,6 +19228,28 @@
               "$ref": "#/components/schemas/UnreleasedVersionDTO"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "UnreleasedPageResponse": {
+        "required": [
+          "items",
+          "count",
+          "pending"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnreleasedSongDTO"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -18993,6 +19392,103 @@
               "$ref": "#/components/schemas/UnreleasedSearchItemDTO"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "UnreleasedSongDTO": {
+        "required": [
+          "title",
+          "identity_key",
+          "best_version_title",
+          "audio_links",
+          "has_media",
+          "off_streaming",
+          "versions"
+        ],
+        "properties": {
+          "artist_name": {
+            "type": "string"
+          },
+          "audio_links": {
+            "items": {
+              "$ref": "#/components/schemas/AudioLinkDTO"
+            },
+            "type": "array"
+          },
+          "best_version_title": {
+            "type": "string"
+          },
+          "cover_url": {
+            "type": "string"
+          },
+          "genius_url": {
+            "type": "string"
+          },
+          "has_media": {
+            "type": "boolean"
+          },
+          "identity_key": {
+            "type": "string"
+          },
+          "off_streaming": {
+            "type": "boolean"
+          },
+          "open_host": {
+            "type": "string"
+          },
+          "open_url": {
+            "type": "string"
+          },
+          "owned": {
+            "$ref": "#/components/schemas/OwnedTrackDTO"
+          },
+          "quality": {
+            "type": "string",
+            "format": "text"
+          },
+          "release_date": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/UnreleasedSongVersion"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "UnreleasedSongVersion": {
+        "required": [
+          "title",
+          "audio_links"
+        ],
+        "properties": {
+          "audio_links": {
+            "items": {
+              "$ref": "#/components/schemas/AudioLinkDTO"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "open_host": {
+            "type": "string"
+          },
+          "open_url": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string",
+            "format": "text"
+          },
+          "title": {
+            "type": "string"
           }
         },
         "type": "object"

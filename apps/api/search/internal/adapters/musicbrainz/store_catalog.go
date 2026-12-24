@@ -132,13 +132,56 @@ type storeURLRelation struct {
 
 var appleArtistHosts = []string{"music.apple.com", "itunes.apple.com"}
 
+const (
+	geniusHost    = "genius.com"
+	geniusArtists = "artists"
+	wikidataHost  = "www.wikidata.org"
+	wikidataWiki  = "wiki"
+)
+
 func appleArtistOf(relations []storeURLRelation) store.AppleArtistID {
-	var found store.AppleArtistID
+	return soleLinkOf(relations, appleArtistIn)
+}
+
+func geniusPageOf(relations []storeURLRelation) store.GeniusPage {
+	return soleLinkOf(relations, func(resource string) store.GeniusPage {
+		page := store.GeniusPage(pathAfter(resource, geniusHost, geniusArtists))
+		if !page.Valid() {
+			return ""
+		}
+		return page
+	})
+}
+
+func wikidataOf(relations []storeURLRelation) store.WikidataID {
+	return soleLinkOf(relations, func(resource string) store.WikidataID {
+		item := store.WikidataID(pathAfter(resource, wikidataHost, wikidataWiki))
+		if !item.Valid() {
+			return ""
+		}
+		return item
+	})
+}
+
+func pathAfter(resource, host, first string) string {
+	u, err := url.Parse(resource)
+	if err != nil || u.Hostname() != host {
+		return ""
+	}
+	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(segments) != 2 || segments[0] != first {
+		return ""
+	}
+	return segments[1]
+}
+
+func soleLinkOf[T ~string](relations []storeURLRelation, in func(string) T) T {
+	var found T
 	for _, rel := range relations {
 		if rel.URL == nil {
 			continue
 		}
-		id := appleArtistIn(rel.URL.Resource)
+		id := in(rel.URL.Resource)
 		switch {
 		case id == "" || id == found:
 		case found != "":
@@ -274,7 +317,10 @@ func (c *StoreCatalog) Artist(ctx context.Context, id core.MusicBrainzID) (store
 	if err := c.get(ctx, "/artist/"+url.PathEscape(string(id)), url.Values{"inc": {"tags genres ratings url-rels"}}, &a); err != nil {
 		return store.Artist{}, err
 	}
-	artist := store.Artist{MusicBrainz: id, Name: a.Name, Rating: ratingOf(a.Rating), Tags: tagsOf(a.Tags, a.Genres), Apple: appleArtistOf(a.Relations)}
+	artist := store.Artist{
+		MusicBrainz: id, Name: a.Name, Rating: ratingOf(a.Rating), Tags: tagsOf(a.Tags, a.Genres), Apple: appleArtistOf(a.Relations),
+		Genius: geniusPageOf(a.Relations), Wikidata: wikidataOf(a.Relations),
+	}
 	if a.Area != nil {
 		artist.Area = a.Area.Name
 	}

@@ -32,6 +32,7 @@ const (
 	TelemetryRefusalFlush   Name = "telemetry refusal flush"
 	TrainingCapture         Name = "training capture"
 	SearchStoreFill         Name = "search store fill"
+	SearchUnreleasedBuild   Name = "search unreleased build"
 )
 
 type jobSpec struct {
@@ -59,6 +60,7 @@ var jobTable = []jobSpec{
 	{name: TelemetryRefusalFlush, alertable: true, switchable: true, everyInstance: true},
 	{name: TrainingCapture, alertable: false, switchable: true},
 	{name: SearchStoreFill, alertable: false, switchable: true},
+	{name: SearchUnreleasedBuild, alertable: false, switchable: true},
 }
 
 func AlertableJobs() []Name { return namesWhere(func(s jobSpec) bool { return s.alertable }) }

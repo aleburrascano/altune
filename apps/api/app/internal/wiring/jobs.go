@@ -152,9 +152,19 @@ func (a *jobStarter) startSearchStoreFill(ctx context.Context, disc *search.Modu
 	a.startSimpleJob(ctx, jobs.SearchStoreFill, interval, disc.FillStore, "interval", interval.String())
 }
 
+const searchUnreleasedBuildInterval = time.Minute
+
+func (a *jobStarter) startSearchUnreleasedBuild(ctx context.Context, disc *search.Module) {
+	if !disc.HasUnreleasedBuild() {
+		return
+	}
+	a.startSimpleJob(ctx, jobs.SearchUnreleasedBuild, searchUnreleasedBuildInterval, disc.BuildUnreleased, "interval", searchUnreleasedBuildInterval.String())
+}
+
 func (a *jobStarter) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
 	a.startTrainingCapture(ctx, disc)
 	a.startSearchStoreFill(ctx, disc)
+	a.startSearchUnreleasedBuild(ctx, disc)
 	a.startUnreleasedRefresh(ctx, disc)
 	a.startDiscographyPrune(ctx, disc)
 	a.startVocabularyRefresh(ctx, disc.SpellingHints, disc.Charts)

@@ -767,11 +767,7 @@ export interface paths {
   };
   readonly '/v1/discovery/unreleased/search': {
     readonly get: {
-      readonly parameters: {
-        readonly query?: {
-          readonly q?: string;
-        };
-      };
+      readonly parameters: SharedShape37;
       readonly responses: {
         readonly '200': {
           readonly headers: Record<string, unknown>;
@@ -799,14 +795,7 @@ export interface paths {
         readonly '401': SharedShape8;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
-        readonly '503': {
-          readonly headers: Record<string, unknown>;
-          readonly content: {
-            readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'service.unavailable' | 'auth.unavailable';
-            };
-          };
-        };
+        readonly '503': SharedShape38;
       };
     };
   };
@@ -858,7 +847,7 @@ export interface paths {
             readonly 'application/json': components['schemas']['ListAlbumsResponse'];
           };
         };
-        readonly '400': SharedShape37;
+        readonly '400': SharedShape39;
         readonly '401': SharedShape8;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -883,7 +872,7 @@ export interface paths {
             readonly 'application/json': components['schemas']['ListArtistsResponse'];
           };
         };
-        readonly '400': SharedShape37;
+        readonly '400': SharedShape39;
         readonly '401': SharedShape8;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -901,9 +890,9 @@ export interface paths {
           };
         };
         readonly '401': SharedShape8;
-        readonly '429': SharedShape38;
+        readonly '429': SharedShape40;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape39;
+        readonly '503': SharedShape41;
       };
     };
     readonly put: {
@@ -935,11 +924,11 @@ export interface paths {
           };
         };
         readonly '401': SharedShape8;
-        readonly '409': SharedShape40;
+        readonly '409': SharedShape42;
         readonly '413': SharedShape16;
-        readonly '429': SharedShape38;
+        readonly '429': SharedShape40;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape39;
+        readonly '503': SharedShape41;
       };
     };
     readonly delete: {
@@ -948,7 +937,7 @@ export interface paths {
         readonly '401': SharedShape8;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape39;
+        readonly '503': SharedShape41;
       };
     };
   };
@@ -977,11 +966,11 @@ export interface paths {
           };
         };
         readonly '401': SharedShape8;
-        readonly '409': SharedShape40;
+        readonly '409': SharedShape42;
         readonly '413': SharedShape16;
-        readonly '429': SharedShape38;
+        readonly '429': SharedShape40;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape39;
+        readonly '503': SharedShape41;
       };
     };
   };
@@ -1002,7 +991,7 @@ export interface paths {
             readonly 'application/json': components['schemas']['ListPlaylistsResponse'];
           };
         };
-        readonly '400': SharedShape37;
+        readonly '400': SharedShape39;
         readonly '401': SharedShape8;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -1021,8 +1010,8 @@ export interface paths {
         };
       };
       readonly responses: {
-        readonly '200': SharedShape41;
-        readonly '201': SharedShape41;
+        readonly '200': SharedShape43;
+        readonly '201': SharedShape43;
         readonly '400': {
           readonly headers: Record<string, unknown>;
           readonly content: {
@@ -1038,7 +1027,7 @@ export interface paths {
         };
         readonly '401': SharedShape8;
         readonly '413': SharedShape16;
-        readonly '429': SharedShape42;
+        readonly '429': SharedShape44;
         readonly '500': SharedShape11;
         readonly '503': SharedShape18;
       };
@@ -1046,7 +1035,7 @@ export interface paths {
   };
   readonly '/v1/playlists/{playlistId}': {
     readonly get: {
-      readonly parameters: SharedShape43;
+      readonly parameters: SharedShape45;
       readonly responses: {
         readonly '200': {
           readonly headers: Record<string, unknown>;
@@ -1054,38 +1043,38 @@ export interface paths {
             readonly 'application/json': components['schemas']['PlaylistDetailResponse'];
           };
         };
-        readonly '400': SharedShape44;
+        readonly '400': SharedShape46;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape45;
+        readonly '404': SharedShape47;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
         readonly '503': SharedShape18;
       };
     };
     readonly delete: {
-      readonly parameters: SharedShape43;
+      readonly parameters: SharedShape45;
       readonly responses: {
         readonly '204': SharedShape3;
-        readonly '400': SharedShape44;
+        readonly '400': SharedShape46;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape45;
+        readonly '404': SharedShape47;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
         readonly '503': SharedShape18;
       };
     };
     readonly patch: {
-      readonly parameters: SharedShape43;
+      readonly parameters: SharedShape45;
       readonly requestBody: {
         readonly content: {
           readonly 'application/json': components['schemas']['RenamePlaylistRequest'];
         };
       };
       readonly responses: {
-        readonly '200': SharedShape41;
-        readonly '400': SharedShape46;
+        readonly '200': SharedShape43;
+        readonly '400': SharedShape48;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape45;
+        readonly '404': SharedShape47;
         readonly '413': SharedShape16;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -1095,7 +1084,7 @@ export interface paths {
   };
   readonly '/v1/playlists/{playlistId}/tracks': {
     readonly post: {
-      readonly parameters: SharedShape43;
+      readonly parameters: SharedShape45;
       readonly requestBody: {
         readonly content: {
           readonly 'application/json': components['schemas']['AddTrackToPlaylistRequest'];
@@ -1141,13 +1130,13 @@ export interface paths {
           };
         };
         readonly '413': SharedShape16;
-        readonly '429': SharedShape42;
+        readonly '429': SharedShape44;
         readonly '500': SharedShape11;
         readonly '503': SharedShape18;
       };
     };
     readonly delete: {
-      readonly parameters: SharedShape43;
+      readonly parameters: SharedShape45;
       readonly requestBody: {
         readonly content: {
           readonly 'application/json': components['schemas']['RemoveTracksFromPlaylistRequest'];
@@ -1175,7 +1164,7 @@ export interface paths {
           };
         };
         readonly '401': SharedShape8;
-        readonly '404': SharedShape45;
+        readonly '404': SharedShape47;
         readonly '413': SharedShape16;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -1185,7 +1174,7 @@ export interface paths {
   };
   readonly '/v1/playlists/{playlistId}/tracks/batch': {
     readonly post: {
-      readonly parameters: SharedShape43;
+      readonly parameters: SharedShape45;
       readonly requestBody: {
         readonly content: {
           readonly 'application/json': components['schemas']['AddTracksToPlaylistRequest'];
@@ -1215,9 +1204,9 @@ export interface paths {
           };
         };
         readonly '401': SharedShape8;
-        readonly '404': SharedShape45;
+        readonly '404': SharedShape47;
         readonly '413': SharedShape16;
-        readonly '429': SharedShape42;
+        readonly '429': SharedShape44;
         readonly '500': SharedShape11;
         readonly '503': SharedShape18;
       };
@@ -1225,7 +1214,7 @@ export interface paths {
   };
   readonly '/v1/playlists/{playlistId}/tracks/reorder': {
     readonly patch: {
-      readonly parameters: SharedShape43;
+      readonly parameters: SharedShape45;
       readonly requestBody: {
         readonly content: {
           readonly 'application/json': components['schemas']['ReorderTracksRequest'];
@@ -1233,9 +1222,9 @@ export interface paths {
       };
       readonly responses: {
         readonly '204': SharedShape3;
-        readonly '400': SharedShape46;
+        readonly '400': SharedShape48;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape45;
+        readonly '404': SharedShape47;
         readonly '413': SharedShape16;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -1261,9 +1250,9 @@ export interface paths {
           };
         };
         readonly '413': SharedShape16;
-        readonly '429': SharedShape47;
+        readonly '429': SharedShape49;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape48;
+        readonly '503': SharedShape50;
       };
     };
   };
@@ -1278,9 +1267,9 @@ export interface paths {
         readonly '204': SharedShape3;
         readonly '400': SharedShape31;
         readonly '413': SharedShape16;
-        readonly '429': SharedShape47;
+        readonly '429': SharedShape49;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape48;
+        readonly '503': SharedShape50;
       };
     };
   };
@@ -1303,7 +1292,7 @@ export interface paths {
         readonly '429': SharedShape23;
         readonly '500': SharedShape11;
         readonly '502': SharedShape24;
-        readonly '503': SharedShape49;
+        readonly '503': SharedShape51;
         readonly '504': SharedShape26;
       };
     };
@@ -1328,7 +1317,7 @@ export interface paths {
         readonly '429': SharedShape23;
         readonly '500': SharedShape11;
         readonly '502': SharedShape24;
-        readonly '503': SharedShape49;
+        readonly '503': SharedShape51;
         readonly '504': SharedShape26;
       };
     };
@@ -1336,9 +1325,7 @@ export interface paths {
   readonly '/v1/search/artists/{channel}': {
     readonly get: {
       readonly parameters: {
-        readonly path: {
-          readonly channel: string;
-        };
+        readonly path: SharedShape52;
       };
       readonly responses: {
         readonly '200': {
@@ -1353,8 +1340,50 @@ export interface paths {
         readonly '429': SharedShape23;
         readonly '500': SharedShape11;
         readonly '502': SharedShape24;
-        readonly '503': SharedShape49;
+        readonly '503': SharedShape51;
         readonly '504': SharedShape26;
+      };
+    };
+  };
+  readonly '/v1/search/artists/{channel}/unreleased': {
+    readonly get: {
+      readonly parameters: {
+        readonly query?: {
+          readonly limit?: number;
+          readonly q?: string;
+        };
+        readonly path: SharedShape52;
+      };
+      readonly responses: {
+        readonly '200': {
+          readonly headers: Record<string, unknown>;
+          readonly content: {
+            readonly 'application/json': components['schemas']['UnreleasedPageResponse'];
+          };
+        };
+        readonly '400': SharedShape35;
+        readonly '401': SharedShape8;
+        readonly '429': SharedShape23;
+        readonly '500': SharedShape11;
+        readonly '503': SharedShape38;
+      };
+    };
+  };
+  readonly '/v1/search/unreleased': {
+    readonly get: {
+      readonly parameters: SharedShape37;
+      readonly responses: {
+        readonly '200': {
+          readonly headers: Record<string, unknown>;
+          readonly content: {
+            readonly 'application/json': components['schemas']['UnreleasedHitsResponse'];
+          };
+        };
+        readonly '400': SharedShape35;
+        readonly '401': SharedShape8;
+        readonly '429': SharedShape23;
+        readonly '500': SharedShape11;
+        readonly '503': SharedShape38;
       };
     };
   };
@@ -1387,7 +1416,7 @@ export interface paths {
             readonly 'application/json': components['schemas']['ListTracksResponse'];
           };
         };
-        readonly '400': SharedShape37;
+        readonly '400': SharedShape39;
         readonly '401': SharedShape8;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -1401,8 +1430,8 @@ export interface paths {
         };
       };
       readonly responses: {
-        readonly '200': SharedShape50;
-        readonly '201': SharedShape50;
+        readonly '200': SharedShape53;
+        readonly '201': SharedShape53;
         readonly '400': {
           readonly headers: Record<string, unknown>;
           readonly content: {
@@ -1418,7 +1447,7 @@ export interface paths {
         };
         readonly '401': SharedShape8;
         readonly '413': SharedShape16;
-        readonly '429': SharedShape42;
+        readonly '429': SharedShape44;
         readonly '500': SharedShape11;
         readonly '503': SharedShape18;
       };
@@ -1439,7 +1468,7 @@ export interface paths {
             readonly 'application/json': components['schemas']['BackfillFeaturedResponse'];
           };
         };
-        readonly '400': SharedShape37;
+        readonly '400': SharedShape39;
         readonly '401': SharedShape8;
         readonly '409': {
           readonly headers: Record<string, unknown>;
@@ -1504,55 +1533,55 @@ export interface paths {
   };
   readonly '/v1/tracks/{trackId}': {
     readonly delete: {
-      readonly parameters: SharedShape51;
+      readonly parameters: SharedShape54;
       readonly responses: {
         readonly '204': SharedShape3;
-        readonly '400': SharedShape44;
+        readonly '400': SharedShape46;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape52;
+        readonly '404': SharedShape55;
         readonly '429': SharedShape10;
-        readonly '500': SharedShape53;
+        readonly '500': SharedShape56;
         readonly '503': SharedShape18;
       };
     };
   };
   readonly '/v1/tracks/{trackId}/audio': {
     readonly get: {
-      readonly parameters: SharedShape51;
+      readonly parameters: SharedShape54;
       readonly responses: {
-        readonly '200': SharedShape54;
-        readonly '206': SharedShape54;
-        readonly '400': SharedShape44;
+        readonly '200': SharedShape57;
+        readonly '206': SharedShape57;
+        readonly '400': SharedShape46;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape55;
+        readonly '404': SharedShape58;
         readonly '429': SharedShape17;
-        readonly '500': SharedShape53;
-        readonly '503': SharedShape56;
+        readonly '500': SharedShape56;
+        readonly '503': SharedShape59;
       };
     };
   };
   readonly '/v1/tracks/{trackId}/audio/recover': {
     readonly post: {
-      readonly parameters: SharedShape51;
+      readonly parameters: SharedShape54;
       readonly responses: {
         readonly '202': SharedShape3;
-        readonly '400': SharedShape44;
+        readonly '400': SharedShape46;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape55;
+        readonly '404': SharedShape58;
         readonly '429': SharedShape17;
-        readonly '500': SharedShape53;
-        readonly '503': SharedShape56;
+        readonly '500': SharedShape56;
+        readonly '503': SharedShape59;
       };
     };
   };
   readonly '/v1/tracks/{trackId}/reacquire': {
     readonly post: {
-      readonly parameters: SharedShape51;
+      readonly parameters: SharedShape54;
       readonly responses: {
         readonly '202': SharedShape3;
-        readonly '400': SharedShape57;
+        readonly '400': SharedShape60;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape52;
+        readonly '404': SharedShape55;
         readonly '409': {
           readonly headers: Record<string, unknown>;
           readonly content: {
@@ -1565,20 +1594,20 @@ export interface paths {
             };
           };
         };
-        readonly '429': SharedShape58;
+        readonly '429': SharedShape61;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape59;
+        readonly '503': SharedShape62;
       };
     };
   };
   readonly '/v1/tracks/{trackId}/retry': {
     readonly post: {
-      readonly parameters: SharedShape51;
+      readonly parameters: SharedShape54;
       readonly responses: {
         readonly '202': SharedShape3;
-        readonly '400': SharedShape57;
+        readonly '400': SharedShape60;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape52;
+        readonly '404': SharedShape55;
         readonly '409': {
           readonly headers: Record<string, unknown>;
           readonly content: {
@@ -1591,15 +1620,15 @@ export interface paths {
             };
           };
         };
-        readonly '429': SharedShape58;
+        readonly '429': SharedShape61;
         readonly '500': SharedShape11;
-        readonly '503': SharedShape59;
+        readonly '503': SharedShape62;
       };
     };
   };
   readonly '/v1/tracks/{trackId}/status': {
     readonly get: {
-      readonly parameters: SharedShape51;
+      readonly parameters: SharedShape54;
       readonly responses: {
         readonly '200': {
           readonly headers: Record<string, unknown>;
@@ -1607,9 +1636,9 @@ export interface paths {
             readonly 'application/json': components['schemas']['TrackStatusResponse'];
           };
         };
-        readonly '400': SharedShape44;
+        readonly '400': SharedShape46;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape52;
+        readonly '404': SharedShape55;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
         readonly '503': SharedShape18;
@@ -1618,7 +1647,7 @@ export interface paths {
   };
   readonly '/v1/tracks/{trackId}/track-number': {
     readonly patch: {
-      readonly parameters: SharedShape51;
+      readonly parameters: SharedShape54;
       readonly requestBody: {
         readonly content: {
           readonly 'application/json': components['schemas']['SetTrackNumberRequest'];
@@ -1626,9 +1655,9 @@ export interface paths {
       };
       readonly responses: {
         readonly '204': SharedShape3;
-        readonly '400': SharedShape46;
+        readonly '400': SharedShape48;
         readonly '401': SharedShape8;
-        readonly '404': SharedShape52;
+        readonly '404': SharedShape55;
         readonly '413': SharedShape16;
         readonly '429': SharedShape10;
         readonly '500': SharedShape11;
@@ -1703,7 +1732,7 @@ export interface components {
     readonly AddTrackToPlaylistRequest: {
       readonly track_id?: components['schemas']['UUID'];
     };
-    readonly AddTracksToPlaylistRequest: SharedShape60;
+    readonly AddTracksToPlaylistRequest: SharedShape63;
     readonly AddTracksToPlaylistResponse: {
       readonly added: number;
       readonly skipped: number;
@@ -1736,7 +1765,7 @@ export interface components {
       readonly album: components['schemas']['AlbumDTO'];
       readonly tracks: readonly components['schemas']['AlbumTrackDTO'][];
     };
-    readonly AlbumRatingDTO: SharedShape61;
+    readonly AlbumRatingDTO: SharedShape64;
     readonly AlbumReleaseType: 'album' | 'ep' | 'single' | 'live' | 'compilation';
     readonly AlbumTrackDTO: {
       readonly artists: readonly string[];
@@ -1773,7 +1802,7 @@ export interface components {
       readonly partial: readonly components['schemas']['ArtistSectionKind'][];
       readonly sections: readonly components['schemas']['ArtistSectionDTO'][];
     };
-    readonly ArtistRatingDTO: SharedShape61;
+    readonly ArtistRatingDTO: SharedShape64;
     readonly ArtistSectionDTO: {
       readonly items: readonly components['schemas']['FoundItemDTO'][];
       readonly kind: components['schemas']['ArtistSectionKind'];
@@ -1796,7 +1825,7 @@ export interface components {
       | 'name'
       | 'identity'
       | 'durable-identity';
-    readonly AudioLinkDTO: SharedShape62;
+    readonly AudioLinkDTO: SharedShape65;
     readonly AudioURLDTO: {
       readonly expires_at: string;
       readonly track_id: components['schemas']['UUID'];
@@ -1814,7 +1843,7 @@ export interface components {
       readonly truncated: boolean;
       readonly updated: number;
     };
-    readonly BucketCountStats: SharedShape63;
+    readonly BucketCountStats: SharedShape66;
     readonly CacheDTO: {
       readonly fetched_at: null | string;
       readonly hit: boolean;
@@ -1984,7 +2013,7 @@ export interface components {
       readonly until: string;
       readonly window_hours: number;
     };
-    readonly CreatePlaylistRequest: SharedShape64;
+    readonly CreatePlaylistRequest: SharedShape67;
     readonly CreateTrackRequest: {
       readonly album?: null | string;
       readonly album_artist?: null | string;
@@ -2590,7 +2619,7 @@ export interface components {
       readonly status: components['schemas']['AcquisitionStatusName'];
       readonly track_id: string;
     };
-    readonly PlaylistCreated: SharedShape65;
+    readonly PlaylistCreated: SharedShape68;
     readonly PlaylistCreatedFrame: {
       readonly data: components['schemas']['PlaylistCreated'];
       readonly event: 'playlist_created';
@@ -2615,13 +2644,13 @@ export interface components {
       readonly tracks: readonly components['schemas']['TrackDTO'][];
       readonly updated_at: string;
     };
-    readonly PlaylistRenamed: SharedShape65;
+    readonly PlaylistRenamed: SharedShape68;
     readonly PlaylistRenamedFrame: {
       readonly data: components['schemas']['PlaylistRenamed'];
       readonly event: 'playlist_renamed';
       readonly id: string;
     };
-    readonly PlaylistReordered: SharedShape66;
+    readonly PlaylistReordered: SharedShape69;
     readonly PlaylistReorderedFrame: {
       readonly data: components['schemas']['PlaylistReordered'];
       readonly event: 'playlist_reordered';
@@ -2672,7 +2701,7 @@ export interface components {
       | 'fanart'
       | 'genius'
       | 'ytmusic';
-    readonly ProviderLink: SharedShape62;
+    readonly ProviderLink: SharedShape65;
     readonly ProviderOutcomesDTO: {
       readonly error: number;
       readonly ok: number;
@@ -2749,12 +2778,12 @@ export interface components {
       readonly relationship: components['schemas']['RelationshipKind'];
     };
     readonly RelationshipKind: 'library_matches' | 'album_tracks' | 'artist_albums';
-    readonly RemoveTracksFromPlaylistRequest: SharedShape60;
+    readonly RemoveTracksFromPlaylistRequest: SharedShape63;
     readonly RemoveTracksFromPlaylistResponse: {
       readonly removed: number;
     };
-    readonly RenamePlaylistRequest: SharedShape64;
-    readonly ReorderTracksRequest: SharedShape60;
+    readonly RenamePlaylistRequest: SharedShape67;
+    readonly ReorderTracksRequest: SharedShape63;
     readonly RepeatModeName: 'off' | 'all' | 'one';
     readonly RequestMetricsLiveDTO: {
       readonly flush_carried_rows: number;
@@ -2762,7 +2791,7 @@ export interface components {
       readonly store_calls_total: Record<string, number> | null;
       readonly store_counts_ms: components['schemas']['RequestMetricsStoreCallTimesDTO'];
     };
-    readonly RequestMetricsStoreBucketDTO: SharedShape63;
+    readonly RequestMetricsStoreBucketDTO: SharedShape66;
     readonly RequestMetricsStoreCallTimesDTO: {
       readonly buckets: readonly components['schemas']['RequestMetricsStoreBucketDTO'][];
       readonly count: number;
@@ -2855,7 +2884,7 @@ export interface components {
     readonly SignUpRequest: {
       readonly code_challenge?: string;
       readonly code_challenge_method?: string;
-      readonly data?: SharedShape67;
+      readonly data?: SharedShape70;
       readonly email?: string;
       readonly password?: string;
     };
@@ -2885,7 +2914,7 @@ export interface components {
       readonly slowest_live_query: string;
       readonly slowest_live_query_ms: number;
     };
-    readonly SourceRefDTO: SharedShape62;
+    readonly SourceRefDTO: SharedShape65;
     readonly SpellingHintsKind: 'artist' | 'track' | 'album' | 'query';
     readonly State: 'disabled' | 'no_data' | 'ok' | 'regression' | 'error';
     readonly StatusClassStats: {
@@ -2961,7 +2990,7 @@ export interface components {
       readonly event: 'track_acquisition_completed';
       readonly id: string;
     };
-    readonly TrackAcquisitionFailed: SharedShape68;
+    readonly TrackAcquisitionFailed: SharedShape71;
     readonly TrackAcquisitionFailedFrame: {
       readonly data: components['schemas']['TrackAcquisitionFailed'];
       readonly event: 'track_acquisition_failed';
@@ -2991,13 +3020,13 @@ export interface components {
       readonly event: 'track_acquisition_started';
       readonly id: string;
     };
-    readonly TrackAddedToLibraryData: components['schemas']['TrackDTO'] & SharedShape69;
+    readonly TrackAddedToLibraryData: components['schemas']['TrackDTO'] & SharedShape72;
     readonly TrackAddedToLibraryFrame: {
       readonly data: components['schemas']['TrackAddedToLibraryData'];
       readonly event: 'track_added_to_library';
       readonly id: string;
     };
-    readonly TrackAddedToPlaylist: SharedShape70;
+    readonly TrackAddedToPlaylist: SharedShape73;
     readonly TrackAddedToPlaylistFrame: {
       readonly data: components['schemas']['TrackAddedToPlaylist'];
       readonly event: 'track_added_to_playlist';
@@ -3024,19 +3053,19 @@ export interface components {
       readonly track_number?: null | number;
       readonly year?: null | number;
     };
-    readonly TrackDeleted: SharedShape69;
+    readonly TrackDeleted: SharedShape72;
     readonly TrackDeletedFrame: {
       readonly data: components['schemas']['TrackDeleted'];
       readonly event: 'track_deleted';
       readonly id: string;
     };
-    readonly TrackRemovedFromPlaylist: SharedShape70;
+    readonly TrackRemovedFromPlaylist: SharedShape73;
     readonly TrackRemovedFromPlaylistFrame: {
       readonly data: components['schemas']['TrackRemovedFromPlaylist'];
       readonly event: 'track_removed_from_playlist';
       readonly id: string;
     };
-    readonly TrackReplaceFailed: SharedShape68;
+    readonly TrackReplaceFailed: SharedShape71;
     readonly TrackReplaceFailedFrame: {
       readonly data: components['schemas']['TrackReplaceFailed'];
       readonly event: 'track_replace_failed';
@@ -3050,13 +3079,13 @@ export interface components {
       readonly is_running?: boolean;
       readonly server_facts?: components['schemas']['AcquisitionFactsResponse'];
     };
-    readonly TracksAddedToPlaylist: SharedShape66;
+    readonly TracksAddedToPlaylist: SharedShape69;
     readonly TracksAddedToPlaylistFrame: {
       readonly data: components['schemas']['TracksAddedToPlaylist'];
       readonly event: 'tracks_added_to_playlist';
       readonly id: string;
     };
-    readonly TracksRemovedFromPlaylist: SharedShape66;
+    readonly TracksRemovedFromPlaylist: SharedShape69;
     readonly TracksRemovedFromPlaylistFrame: {
       readonly data: components['schemas']['TracksRemovedFromPlaylist'];
       readonly event: 'tracks_removed_from_playlist';
@@ -3067,6 +3096,9 @@ export interface components {
       readonly external_id: string;
       readonly name: string;
       readonly provider: components['schemas']['Provider'];
+    };
+    readonly UnreleasedHitsResponse: {
+      readonly items: readonly components['schemas']['UnreleasedSongDTO'][];
     };
     readonly UnreleasedItemDTO: {
       readonly audio_links: readonly components['schemas']['AudioLinkDTO'][];
@@ -3087,6 +3119,11 @@ export interface components {
       readonly tracker_key: null | string;
       readonly versions?: readonly components['schemas']['UnreleasedVersionDTO'][];
     };
+    readonly UnreleasedPageResponse: {
+      readonly count: number;
+      readonly items: readonly components['schemas']['UnreleasedSongDTO'][];
+      readonly pending: boolean;
+    };
     readonly UnreleasedResponseDTO: {
       readonly items: readonly components['schemas']['UnreleasedItemDTO'][];
       readonly pending: boolean;
@@ -3096,6 +3133,31 @@ export interface components {
     };
     readonly UnreleasedSearchResponseDTO: {
       readonly items: readonly components['schemas']['UnreleasedSearchItemDTO'][];
+    };
+    readonly UnreleasedSongDTO: {
+      readonly artist_name?: string;
+      readonly audio_links: readonly components['schemas']['AudioLinkDTO'][];
+      readonly best_version_title: string;
+      readonly cover_url?: string;
+      readonly genius_url?: string;
+      readonly has_media: boolean;
+      readonly identity_key: string;
+      readonly off_streaming: boolean;
+      readonly open_host?: string;
+      readonly open_url?: string;
+      readonly owned?: components['schemas']['OwnedTrackDTO'];
+      readonly quality?: string;
+      readonly release_date?: string;
+      readonly title: string;
+      readonly versions: readonly components['schemas']['UnreleasedSongVersion'][];
+    };
+    readonly UnreleasedSongVersion: {
+      readonly audio_links: readonly components['schemas']['AudioLinkDTO'][];
+      readonly label?: string;
+      readonly open_host?: string;
+      readonly open_url?: string;
+      readonly quality?: string;
+      readonly title: string;
     };
     readonly UnreleasedVersionDTO: {
       readonly audio_links?: readonly components['schemas']['AudioLinkDTO'][];
@@ -3107,12 +3169,12 @@ export interface components {
       readonly title: string;
     };
     readonly UpdateUserRequest: {
-      readonly data?: SharedShape67;
+      readonly data?: SharedShape70;
       readonly email?: string;
       readonly password?: null | string;
     };
     readonly UserBody: {
-      readonly app_metadata: SharedShape67;
+      readonly app_metadata: SharedShape70;
       readonly aud: string;
       readonly confirmation_sent_at?: null | string;
       readonly confirmed_at: null | string;
@@ -3127,7 +3189,7 @@ export interface components {
       readonly recovery_sent_at?: null | string;
       readonly role: string;
       readonly updated_at: string;
-      readonly user_metadata: SharedShape67;
+      readonly user_metadata: SharedShape70;
     };
     readonly VerifyRequest: {
       readonly email?: string;
@@ -3458,18 +3520,15 @@ interface SharedShape36 {
   };
 }
 interface SharedShape37 {
-  readonly headers: Record<string, unknown>;
-  readonly content: {
-    readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.validation_error' | 'library.validation_error';
-    };
+  readonly query?: {
+    readonly q?: string;
   };
 }
 interface SharedShape38 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'playback.rate_limited' | 'auth.throttled';
+      readonly code?: 'service.unavailable' | 'auth.unavailable';
     };
   };
 }
@@ -3477,7 +3536,7 @@ interface SharedShape39 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'playback.unavailable' | 'auth.unavailable' | 'service.unavailable';
+      readonly code?: 'catalog.validation_error' | 'library.validation_error';
     };
   };
 }
@@ -3485,17 +3544,33 @@ interface SharedShape40 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'playback.stale_queue_write' | 'playback.queue_position_mismatch';
+      readonly code?: 'playback.rate_limited' | 'auth.throttled';
     };
   };
 }
 interface SharedShape41 {
   readonly headers: Record<string, unknown>;
   readonly content: {
-    readonly 'application/json': components['schemas']['PlaylistResponse'];
+    readonly 'application/problem+json': components['schemas']['Problem'] & {
+      readonly code?: 'playback.unavailable' | 'auth.unavailable' | 'service.unavailable';
+    };
   };
 }
 interface SharedShape42 {
+  readonly headers: Record<string, unknown>;
+  readonly content: {
+    readonly 'application/problem+json': components['schemas']['Problem'] & {
+      readonly code?: 'playback.stale_queue_write' | 'playback.queue_position_mismatch';
+    };
+  };
+}
+interface SharedShape43 {
+  readonly headers: Record<string, unknown>;
+  readonly content: {
+    readonly 'application/json': components['schemas']['PlaylistResponse'];
+  };
+}
+interface SharedShape44 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3506,12 +3581,12 @@ interface SharedShape42 {
     };
   };
 }
-interface SharedShape43 {
+interface SharedShape45 {
   readonly path: {
     readonly playlistId: string;
   };
 }
-interface SharedShape44 {
+interface SharedShape46 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3519,7 +3594,7 @@ interface SharedShape44 {
     };
   };
 }
-interface SharedShape45 {
+interface SharedShape47 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3527,7 +3602,7 @@ interface SharedShape45 {
     };
   };
 }
-interface SharedShape46 {
+interface SharedShape48 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3539,7 +3614,7 @@ interface SharedShape46 {
     };
   };
 }
-interface SharedShape47 {
+interface SharedShape49 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3547,7 +3622,7 @@ interface SharedShape47 {
     };
   };
 }
-interface SharedShape48 {
+interface SharedShape50 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3555,7 +3630,7 @@ interface SharedShape48 {
     };
   };
 }
-interface SharedShape49 {
+interface SharedShape51 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3567,18 +3642,21 @@ interface SharedShape49 {
     };
   };
 }
-interface SharedShape50 {
+interface SharedShape52 {
+  readonly channel: string;
+}
+interface SharedShape53 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/json': components['schemas']['TrackDTO'];
   };
 }
-interface SharedShape51 {
+interface SharedShape54 {
   readonly path: {
     readonly trackId: string;
   };
 }
-interface SharedShape52 {
+interface SharedShape55 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3586,7 +3664,7 @@ interface SharedShape52 {
     };
   };
 }
-interface SharedShape53 {
+interface SharedShape56 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3594,13 +3672,13 @@ interface SharedShape53 {
     };
   };
 }
-interface SharedShape54 {
+interface SharedShape57 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'audio/*': string;
   };
 }
-interface SharedShape55 {
+interface SharedShape58 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3612,7 +3690,7 @@ interface SharedShape55 {
     };
   };
 }
-interface SharedShape56 {
+interface SharedShape59 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3626,7 +3704,7 @@ interface SharedShape56 {
     };
   };
 }
-interface SharedShape57 {
+interface SharedShape60 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3634,7 +3712,7 @@ interface SharedShape57 {
     };
   };
 }
-interface SharedShape58 {
+interface SharedShape61 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3647,7 +3725,7 @@ interface SharedShape58 {
     };
   };
 }
-interface SharedShape59 {
+interface SharedShape62 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
@@ -3661,47 +3739,47 @@ interface SharedShape59 {
     };
   };
 }
-interface SharedShape60 {
+interface SharedShape63 {
   readonly track_ids?: readonly components['schemas']['UUID'][];
 }
-interface SharedShape61 {
+interface SharedShape64 {
   readonly value: number;
   readonly votes: number;
 }
-interface SharedShape62 {
+interface SharedShape65 {
   readonly external_id: string;
   readonly provider: components['schemas']['Provider'];
   readonly url: string;
 }
-interface SharedShape63 {
+interface SharedShape66 {
   readonly count: number;
   readonly le_ms: string;
 }
-interface SharedShape64 {
+interface SharedShape67 {
   readonly name?: string;
 }
-interface SharedShape65 {
+interface SharedShape68 {
   readonly correlation_id?: string;
   readonly name: string;
   readonly playlist_id: string;
 }
-interface SharedShape66 {
+interface SharedShape69 {
   readonly correlation_id?: string;
   readonly playlist_id: string;
   readonly track_ids: readonly string[];
 }
-type SharedShape67 = null | components['schemas']['MetadataBody'];
-interface SharedShape68 {
+type SharedShape70 = null | components['schemas']['MetadataBody'];
+interface SharedShape71 {
   readonly attempt?: number;
   readonly correlation_id?: string;
   readonly reason: string;
   readonly track_id: string;
 }
-interface SharedShape69 {
+interface SharedShape72 {
   readonly correlation_id?: string;
   readonly track_id: string;
 }
-interface SharedShape70 {
+interface SharedShape73 {
   readonly correlation_id?: string;
   readonly playlist_id: string;
   readonly track_id: string;

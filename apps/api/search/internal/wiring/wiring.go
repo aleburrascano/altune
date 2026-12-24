@@ -208,6 +208,7 @@ type Module struct {
 	artist          *shell.GetArtistContentService
 	factFetchers    *shell.FactFetchers
 	store           storeParts
+	unreleasedBuild unreleasedParts
 }
 
 func (m *Module) FactFetcher() ports.FactFetcher { return m.factFetchers }
@@ -225,6 +226,10 @@ func (m *Module) HasTrainingCapture() bool { return m.collector != nil }
 func (m *Module) HasStoreFill() bool { return m.store.filler != nil }
 
 func (m *Module) FillStore(ctx context.Context) error { return m.store.fill(ctx) }
+
+func (m *Module) HasUnreleasedBuild() bool { return m.unreleasedBuild.worker != nil }
+
+func (m *Module) BuildUnreleased(ctx context.Context) error { return m.unreleasedBuild.build(ctx) }
 
 func (m *Module) CaptureTraining(ctx context.Context) error {
 	if err := m.collector.Run(ctx); err != nil {
@@ -305,6 +310,10 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	unreleasedBuild, err := newUnreleasedParts(d, t.named(rowTrackers).sheets, live.library)
+	if err != nil {
+		return nil, err
+	}
 	if w.loader != nil {
 		w.loader.start(ctx, d.Tracker, d.Shutdown, d.Search.ModelReload)
 	}
@@ -334,6 +343,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		artist:          services.Artist,
 		factFetchers:    t.factFetchers(),
 		store:           stored,
+		unreleasedBuild: unreleasedBuild,
 	}, nil
 }
 
@@ -385,7 +395,7 @@ func (m *Module) RankingOnlySearch() *shell.SearchService {
 }
 
 func (m *Module) Routes() handler.Routes {
-	return handler.NewRoutes(m.handler, m.live.find, m.live.artist, m.live.album)
+	return handler.NewRoutes(m.handler, m.live.find, m.live.artist, m.live.album, m.unreleasedBuild.handler)
 }
 
 func (m *Module) PublicRoutes(r chi.Router) {
@@ -561,6 +571,7 @@ type provider struct {
 	similar         similarCatalog
 	unreleasedSongs ports.GeniusSongCatalog
 	unreleasedLists ports.TrackerSongs
+	sheets          ports.FanSheets
 	recordings      recordingAuthority
 	facts           ports.FactFetcher
 	factsKind       core.ResultKind
@@ -927,7 +938,7 @@ func (t *providerTable) addTrackers(apiKey, hubSheetID string, c providerClients
 	if err != nil {
 		return fmt.Errorf("build the tracker sheet client: %w", err)
 	}
-	t.add(provider{name: rowTrackers, unreleasedLists: client})
+	t.add(provider{name: rowTrackers, unreleasedLists: client, sheets: client})
 	return nil
 }
 

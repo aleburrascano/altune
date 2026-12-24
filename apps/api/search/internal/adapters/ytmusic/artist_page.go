@@ -42,6 +42,7 @@ type ytmReleaseShelf struct {
 type ytmArtistPage struct {
 	Header   artist.Header
 	TopSongs []*ytmTrack
+	AllSongs ytmBrowseEndpoint
 	Albums   ytmReleaseShelf
 	Singles  ytmReleaseShelf
 	Fans     []find.Item
@@ -100,6 +101,10 @@ func (p *ytmArtistPage) addSection(section any) {
 }
 
 func (p *ytmArtistPage) addTopSongs(shelf any) {
+	p.AllSongs = ytmBrowseEndpoint{
+		BrowseID: ytmStr(shelf, ytmPath{"bottomEndpoint", "browseEndpoint", "browseId"}),
+		Params:   ytmStr(shelf, ytmPath{"bottomEndpoint", "browseEndpoint", "params"}),
+	}
 	for _, item := range ytmList(ytmGet(shelf, ytmPath{"contents"})) {
 		if mr := ytmGet(item, ytmPath{"musicResponsiveListItemRenderer"}); mr != nil {
 			p.TopSongs = append(p.TopSongs, parseYTMArtistSong(mr, p.Header.Name))

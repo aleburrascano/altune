@@ -66,6 +66,7 @@ const artistSongsLimit = "200"
 type songsAnswer struct {
 	Results []struct {
 		WrapperType          string `json:"wrapperType"`
+		TrackName            string `json:"trackName"`
 		CollectionID         int64  `json:"collectionId"`
 		CollectionName       string `json:"collectionName"`
 		CollectionArtistName string `json:"collectionArtistName"`
@@ -77,23 +78,31 @@ type songsAnswer struct {
 
 var releaseSuffix = map[string]core.RecordType{" - Single": core.RecordTypeSingle, " - EP": core.RecordTypeEP}
 
-func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppleSong, error) {
+func (c *StoreCredits) lookupSongs(ctx context.Context, apple store.AppleArtistID) (songsAnswer, error) {
 	query := url.Values{"id": {string(apple)}, "entity": {"song"}, "limit": {artistSongsLimit}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, itunesAPIBaseURL+"/lookup?"+query.Encode(), http.NoBody)
 	if err != nil {
-		return nil, fmt.Errorf("itunes artist songs: %w", err)
+		return songsAnswer{}, fmt.Errorf("itunes artist songs: %w", err)
 	}
 	req.Header.Set("User-Agent", itunesUserAgent)
 	answer, err := providers.FillCall(c.client, req)
 	if err != nil {
-		return nil, fmt.Errorf("itunes artist songs: %w", err)
+		return songsAnswer{}, fmt.Errorf("itunes artist songs: %w", err)
 	}
 	if answer.Status == http.StatusNotFound {
-		return nil, nil
+		return songsAnswer{}, nil
 	}
 	var found songsAnswer
 	if err := json.Unmarshal(answer.Body, &found); err != nil {
-		return nil, fmt.Errorf("decode itunes artist songs: %w", err)
+		return songsAnswer{}, fmt.Errorf("decode itunes artist songs: %w", err)
+	}
+	return found, nil
+}
+
+func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppleSong, error) {
+	found, err := c.lookupSongs(ctx, apple)
+	if err != nil {
+		return nil, err
 	}
 	var songs []store.AppleSong
 	for _, r := range found.Results {
@@ -115,7 +124,17 @@ func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistI
 }
 
 func (c *StoreCredits) CreditedTitles(ctx context.Context, apple store.AppleArtistID) ([]string, error) {
-	return nil, nil
+	found, err := c.lookupSongs(ctx, apple)
+	if err != nil {
+		return nil, err
+	}
+	var titles []string
+	for _, r := range found.Results {
+		if title := strings.TrimSpace(r.TrackName); r.WrapperType == "track" && title != "" {
+			titles = append(titles, title)
+		}
+	}
+	return titles, nil
 }
 
 func releaseOf(name string) (string, core.RecordType) {

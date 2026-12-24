@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"errors"
@@ -72,6 +73,16 @@ func artistProblem(err error) error {
 		return &mappedError{coded: errContentUnserved, cause: err}
 	}
 	return findProblem(err)
+}
+
+func unreleasedProblem(err error) error {
+	switch {
+	case errors.Is(err, artist.ErrNotAChannel), errors.Is(err, unreleased.ErrLimitOutOfRange):
+		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryInvalidParam, err.Error()), cause: err}
+	case errors.Is(err, unreleased.ErrStoreFailed):
+		return &mappedError{coded: apierror.NewError(apierror.CodeServiceUnavailable, "the unreleased songs cannot be read now"), cause: err}
+	}
+	return err
 }
 
 func findCode(err error) *apierror.CodedError {
