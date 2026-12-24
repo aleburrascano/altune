@@ -52,64 +52,91 @@ func TestRegistry_SnapshotListsEveryBucketInOrder(t *testing.T) {
 }
 
 func TestRegistry_ObservationLandsInTheFirstBucketItFits(t *testing.T) {
-	cases := map[time.Duration]string{
-		0:                            "1",
-		1 * time.Millisecond:         "1",
-		2 * time.Millisecond:         "5",
-		5 * time.Millisecond:         "5",
-		6 * time.Millisecond:         "10",
-		5000 * time.Millisecond:      "5000",
-		5001 * time.Millisecond:      "+Inf",
-		(1 << 30) * time.Millisecond: "+Inf",
+	cases := map[string]struct {
+		d    time.Duration
+		want string
+	}{
+		"0 ms lands in le 1":                    {d: 0, want: "1"},
+		"1 ms lands in le 1":                    {d: 1 * time.Millisecond, want: "1"},
+		"2 ms lands in le 5":                    {d: 2 * time.Millisecond, want: "5"},
+		"5 ms lands in le 5":                    {d: 5 * time.Millisecond, want: "5"},
+		"6 ms lands in le 10":                   {d: 6 * time.Millisecond, want: "10"},
+		"5000 ms lands in le 5000":              {d: 5000 * time.Millisecond, want: "5000"},
+		"5001 ms lands in +Inf":                 {d: 5001 * time.Millisecond, want: "+Inf"},
+		"far past the last bound lands in +Inf": {d: (1 << 30) * time.Millisecond, want: "+Inf"},
 	}
-	for d, want := range cases {
-		if got := filledBucket(t, observedOnce(t, d, 200)); got != want {
-			t.Errorf("Observe(%v) filled bucket %q, want %q", d, got, want)
-		}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := filledBucket(t, observedOnce(t, c.d, 200)); got != c.want {
+				t.Errorf("Observe(%v) filled bucket %q, want %q", c.d, got, c.want)
+			}
+		})
 	}
+}
+
+func boundOf(t *testing.T, label string) time.Duration {
+	t.Helper()
+	bound, err := strconv.Atoi(label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return time.Duration(bound) * time.Millisecond
 }
 
 func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
-	for i, label := range bucketLabels[:len(bucketLabels)-1] {
-		bound, err := strconv.Atoi(label)
-		if err != nil {
-			t.Fatal(err)
+	t.Run("a duration on a bound lands in that bound", func(t *testing.T) {
+		for _, label := range bucketLabels[:len(bucketLabels)-1] {
+			at := boundOf(t, label)
+			if got := filledBucket(t, observedOnce(t, at, 200)); got != label {
+				t.Errorf("Observe(%v) filled bucket %q, want %q", at, got, label)
+			}
 		}
-		at := time.Duration(bound) * time.Millisecond
-		if got := filledBucket(t, observedOnce(t, at, 200)); got != label {
-			t.Errorf("Observe(%v) filled bucket %q, want %q", at, got, label)
+	})
+	t.Run("1 ms past a bound lands in the next bound", func(t *testing.T) {
+		for i, label := range bucketLabels[:len(bucketLabels)-1] {
+			past := boundOf(t, label) + time.Millisecond
+			if got := filledBucket(t, observedOnce(t, past, 200)); got != bucketLabels[i+1] {
+				t.Errorf("Observe(%v) filled bucket %q, want %q", past, got, bucketLabels[i+1])
+			}
 		}
-		past := at + time.Millisecond
-		if got := filledBucket(t, observedOnce(t, past, 200)); got != bucketLabels[i+1] {
-			t.Errorf("Observe(%v) filled bucket %q, want %q", past, got, bucketLabels[i+1])
-		}
-	}
+	})
 }
 
 func TestRegistry_TalliesStatusClasses(t *testing.T) {
-	cases := map[int]shell.StatusClasses{
-		200: {Count2xx: 1},
-		204: {Count2xx: 1},
-		299: {Count2xx: 1},
-		404: {Count4xx: 1},
-		429: {Count4xx: 1},
-		500: {Count5xx: 1},
-		503: {Count5xx: 1},
-		100: {},
-		301: {},
-		0:   {},
-		-5:  {},
-		600: {},
-		999: {},
+	cases := map[string]struct {
+		status int
+		want   shell.StatusClasses
+	}{
+		"200 is the first 2xx":                {status: 200, want: shell.StatusClasses{Count2xx: 1}},
+		"204 is a 2xx":                        {status: 204, want: shell.StatusClasses{Count2xx: 1}},
+		"299 is the last 2xx":                 {status: 299, want: shell.StatusClasses{Count2xx: 1}},
+		"400 is the first 4xx":                {status: 400, want: shell.StatusClasses{Count4xx: 1}},
+		"404 is a 4xx":                        {status: 404, want: shell.StatusClasses{Count4xx: 1}},
+		"429 is a 4xx":                        {status: 429, want: shell.StatusClasses{Count4xx: 1}},
+		"499 is the last 4xx":                 {status: 499, want: shell.StatusClasses{Count4xx: 1}},
+		"500 is the first 5xx":                {status: 500, want: shell.StatusClasses{Count5xx: 1}},
+		"503 is a 5xx":                        {status: 503, want: shell.StatusClasses{Count5xx: 1}},
+		"599 is the last 5xx":                 {status: 599, want: shell.StatusClasses{Count5xx: 1}},
+		"100 is in no class":                  {status: 100},
+		"199, just below 2xx, is in no class": {status: 199},
+		"300, just above 2xx, is in no class": {status: 300},
+		"301 is in no class":                  {status: 301},
+		"399, just below 4xx, is in no class": {status: 399},
+		"0, no status, is in no class":        {status: 0},
+		"-5 is in no class":                   {status: -5},
+		"600, just above 5xx, is in no class": {status: 600},
+		"999 is in no class":                  {status: 999},
 	}
-	for status, want := range cases {
-		got := observedOnce(t, time.Millisecond, status)
-		if got.Status != want {
-			t.Errorf("status %d tallied %+v, want %+v", status, got.Status, want)
-		}
-		if got.Count != 1 {
-			t.Errorf("status %d: count = %d, want 1, every request counts toward latency", status, got.Count)
-		}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := observedOnce(t, time.Millisecond, c.status)
+			if got.Status != c.want {
+				t.Errorf("status %d tallied %+v, want %+v", c.status, got.Status, c.want)
+			}
+			if got.Count != 1 {
+				t.Errorf("status %d: count = %d, want 1, every request counts toward latency", c.status, got.Count)
+			}
+		})
 	}
 }
 
