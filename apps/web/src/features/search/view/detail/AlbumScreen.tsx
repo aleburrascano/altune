@@ -1,6 +1,6 @@
 import type { AlbumPage } from '@features/search/core/albumPage';
 import { albumHitOf } from '@features/search/core/albumPage';
-import { hitLine } from '@features/search/core/display';
+import { albumPageLine } from '@features/search/core/display';
 import { albumPageFacts } from '@features/search/core/facts';
 import type { Hit } from '@features/search/core/hit';
 import type { ListView } from '@features/search/core/listView';
@@ -137,7 +137,7 @@ function AlbumBody({ page, backTo }: AlbumBodyProps) {
     <div className="sx-wrap">
       <DetailHeader
         title={album.title}
-        line={hitLine(album)}
+        line={albumPageLine(album, page.about.releaseType)}
         imageUrl={album.imageUrl}
         shape="square"
         backTo={backTo}

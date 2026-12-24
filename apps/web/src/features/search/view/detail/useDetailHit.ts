@@ -36,6 +36,8 @@ export function detailStateOf<T>(
   source: HitSource,
   backTo: string,
 ): DetailState<T> {
+  if (asked.data === null) return { status: 'missing', backTo };
+  if (asked.data !== undefined) return { status: 'ready', value: asked.data, source, backTo };
   if (asked.isError) {
     return {
       status: 'failed',
@@ -45,9 +47,7 @@ export function detailStateOf<T>(
       },
     };
   }
-  if (asked.data === undefined) return { status: 'loading' };
-  if (asked.data === null) return { status: 'missing', backTo };
-  return { status: 'ready', value: asked.data, source, backTo };
+  return { status: 'loading' };
 }
 
 export function useSourceInPath(): HitSource | null {

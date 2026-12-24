@@ -1,3 +1,5 @@
+import type { AlbumReleaseType } from '@features/search/core/albumPage';
+import { releaseTypeText } from '@features/search/core/albumPage';
 import type { FeaturedArtist, Hit, HitKind } from '@features/search/core/hit';
 import type { RelatedGroup } from '@features/search/core/resultPage';
 import type { SuggestionKind } from '@features/search/core/searchQuery';
@@ -105,12 +107,16 @@ export function hitLine(
   hit: Hit,
   guests: readonly FeaturedArtist[] = hit.kind === 'track' ? hit.featuredArtists : NO_GUESTS,
 ): string {
-  return [
-    kindLabel(hit.kind),
-    bylineOf(hit, guests),
-    ...albumFacts(hit),
-    textOrNone(hit.details.disambiguation),
-  ]
+  return lineOf(kindLabel(hit.kind), hit, guests);
+}
+
+export function albumPageLine(album: Hit, releaseType: AlbumReleaseType | null): string {
+  const label = releaseType === null ? kindLabel(album.kind) : releaseTypeText(releaseType);
+  return lineOf(label, album, NO_GUESTS);
+}
+
+function lineOf(label: string, hit: Hit, guests: readonly FeaturedArtist[]): string {
+  return [label, bylineOf(hit, guests), ...albumFacts(hit), textOrNone(hit.details.disambiguation)]
     .filter((part) => part !== null)
     .join(' · ');
 }

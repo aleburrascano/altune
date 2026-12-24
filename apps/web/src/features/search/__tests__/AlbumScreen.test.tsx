@@ -14,14 +14,17 @@ import { deferred } from '@testing/fakeAuthSource';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { albumPageOf, hitOf, libraryPageOf, pageOf, recordingPlayback } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 const ALBUM_ID = 'MPREb_dawnAlbum01';
 const PATH = `/album/youtube/${ALBUM_ID}?q=dawn+ada+artist`;
 const LIBRARY_TOTAL = 2;
 const TWO_TRACKS = 2;
 const YEAR = 2019;
+const REFRESH_MS = 5_000;
+const SETTLE_MS = 2_000;
+const TWO_ASKS = 2;
 const OWNED_TRACK = hitOf({
   title: 'Opening',
   sources: [{ provider: 'youtube', externalId: 'dawnSong001' }],
@@ -120,6 +123,48 @@ describe('the album page', () => {
     expect(screen.getByText('Album · Ada Artist, Bo Guest · 2019')).toBeVisible();
     expect(screen.getByText(strings.search.mark.explicit.status)).toBeVisible();
     expect(screen.getByText('1 of 2 in your library')).toBeVisible();
+  });
+
+  it.each([
+    ['ep', 'EP · Ada Artist · 2019'],
+    ['single', 'Single · Ada Artist · 2019'],
+  ] as const)('names a %s by its type in the header', async (releaseType, line) => {
+    const page = pageWith([OTHER_TRACK], { artists: ['Ada Artist'], year: YEAR, releaseType });
+    renderDetail(PATH, albumPorts(page));
+
+    expect(await screen.findByRole('heading', { name: 'Dawn' })).toBeVisible();
+    expect(screen.getByText(line)).toBeVisible();
+  });
+
+  it('keeps the page it shows when the refresh while a song downloads fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let asks = 0;
+      const downloading = hitOf({ ...OTHER_TRACK, ownedTrackId: 'lib-2', ownedStatus: 'pending' });
+      const ports = albumPorts(null, {
+        detail: {
+          albumPage: () => {
+            asks += 1;
+            return asks === 1
+              ? Promise.resolve(pageWith([downloading]))
+              : Promise.reject(new Error('down'));
+          },
+        },
+      });
+      renderDetail(PATH, ports);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByRole('heading', { name: 'Dawn' })).toBeVisible();
+
+      await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS));
+      await act(() => vi.advanceTimersByTimeAsync(SETTLE_MS));
+
+      expect(asks).toBe(TWO_ASKS);
+      expect(screen.getByRole('heading', { name: 'Dawn' })).toBeVisible();
+      expect(screen.getByText('Closing', OUTSIDE_ARTWORK)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the type, label, genres, rating and copyright the server sent', async () => {
