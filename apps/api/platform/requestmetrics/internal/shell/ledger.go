@@ -71,13 +71,13 @@ func (l *ledger) cellsOf(hour time.Time) hourCells {
 	return cells
 }
 
-func (l *ledger) add(req core.Request, hour time.Time, ms int64) {
+func (l *ledger) add(req core.Request, hour time.Time, ms int64, class int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	cells := l.cellsOf(hour)
-	cells.cell(cellKey{method: core.KnownMethod(req.Method), route: req.Route}).record(ms, req)
+	cells.cell(cellKey{method: core.KnownMethod(req.Method), route: req.Route}).record(ms, class, req)
 	if req.Authenticated {
-		cells.cell(authenticatedKey()).record(ms, req)
+		cells.cell(authenticatedKey()).record(ms, class, req)
 	}
 }
 
@@ -103,9 +103,9 @@ func (h hourCells) routeRows() int {
 	return rows
 }
 
-func (c *cell) record(ms int64, req core.Request) {
-	if i := statusClassIndex(req.Status); i >= 0 {
-		c.count[i]++
+func (c *cell) record(ms int64, class int, req core.Request) {
+	if class >= 0 {
+		c.count[class]++
 	}
 	c.sumMs += uint64(ms)
 	c.buckets[bucketIndex(ms)]++

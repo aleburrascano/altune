@@ -23,10 +23,10 @@ func newRouteHist() *routeHist {
 	return &routeHist{latency: telemetry.NewHistogram(bucketUpperBoundsMs)}
 }
 
-func (h *routeHist) observe(ms int64, status int) {
+func (h *routeHist) observe(ms int64, class int) {
 	h.latency.Observe(ms)
-	if i := statusClassIndex(status); i >= 0 {
-		atomic.AddUint64(&h.statusClass[i], 1)
+	if class >= 0 {
+		atomic.AddUint64(&h.statusClass[class], 1)
 	}
 }
 
@@ -73,8 +73,9 @@ func (reg *Registry) Record(req core.Request) {
 	if ms < 0 {
 		ms = 0
 	}
-	reg.hist(req.Route).observe(ms, req.Status)
-	reg.ledger.add(req, core.HourOf(reg.now()), ms)
+	class := statusClassIndex(req.Status)
+	reg.hist(req.Route).observe(ms, class)
+	reg.ledger.add(req, core.HourOf(reg.now()), ms, class)
 }
 
 func (reg *Registry) Drain() []core.OutcomeDelta {
