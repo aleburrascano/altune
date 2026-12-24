@@ -35,6 +35,29 @@ func TestOutcomeCounts_GoodIsWhatIsNotBad(t *testing.T) {
 	}
 }
 
+func TestNewOutcomeCounts_RefusesMoreBadThanTotal(t *testing.T) {
+	cases := map[string]struct {
+		total, bad uint64
+		ok         bool
+	}{
+		"bad within the total":   {total: 10, bad: 3, ok: true},
+		"bad equal to the total": {total: 5, bad: 5, ok: true},
+		"bad above the total":    {total: 2, bad: 5},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, err := core.NewOutcomeCounts(c.total, c.bad)
+
+			if c.ok && (err != nil || got.Total() != c.total || got.Bad() != c.bad) {
+				t.Errorf("NewOutcomeCounts(%d, %d) = %+v, %v, want them kept", c.total, c.bad, got, err)
+			}
+			if !c.ok && !errors.Is(err, core.ErrOutcomeUnreadable) {
+				t.Errorf("NewOutcomeCounts(%d, %d) = %+v, error %v, want ErrOutcomeUnreadable", c.total, c.bad, got, err)
+			}
+		})
+	}
+}
+
 func TestOutcomeCounts_GoodNeverExceedsTheTotalAndAddsUpWithBad(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
 		total, bad := rapid.Uint64().Draw(r, "total"), rapid.Uint64().Draw(r, "bad")
