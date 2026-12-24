@@ -4,8 +4,6 @@ import (
 	"altune/api/shared/clock"
 	"fmt"
 	"net/http"
-
-	"github.com/go-chi/chi/v5"
 )
 
 func RequestLogger(now clock.Func) func(http.Handler) http.Handler {
@@ -15,18 +13,11 @@ func RequestLogger(now clock.Func) func(http.Handler) http.Handler {
 	return ObserveRequests(now, LogRequest)
 }
 
-func routePattern(r *http.Request) string {
-	if pattern := matchedRoute(r); pattern != "" {
+func routeOrUnmatched(pattern string) string {
+	if pattern != "" {
 		return pattern
 	}
 	return unmatchedRoute
-}
-
-func matchedRoute(r *http.Request) string {
-	if rc := chi.RouteContext(r.Context()); rc != nil {
-		return rc.RoutePattern()
-	}
-	return ""
 }
 
 const unmatchedRoute = "unmatched"

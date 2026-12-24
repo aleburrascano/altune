@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type requestScopeKey struct{}
@@ -15,6 +17,8 @@ type requestScope struct {
 	rejected  string
 	finishers []func(Outcome)
 	inner     *http.Request
+	routing   *chi.Context
+	matched   string
 }
 
 func (s *requestScope) setInner(r *http.Request) {
@@ -49,7 +53,7 @@ func (s *requestScope) routeFinishers() []func(Outcome) {
 }
 
 func withRequestScope(ctx context.Context) (context.Context, *requestScope) {
-	scope := &requestScope{}
+	scope := &requestScope{routing: chi.RouteContext(ctx)}
 	return context.WithValue(ctx, requestScopeKey{}, scope), scope
 }
 
@@ -57,6 +61,23 @@ func (s *requestScope) user() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.userID
+}
+
+func (s *requestScope) route() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.routing != nil {
+		return s.routing.RoutePattern()
+	}
+	return s.matched
+}
+
+func (s *requestScope) endRouting() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.matched = s.routing.RoutePattern()
+	s.routing = nil
+	return s.matched
 }
 
 func (s *requestScope) reason() string {

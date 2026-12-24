@@ -37,7 +37,7 @@ func ObserveRequests(now clock.Func, observers ...Observer) func(http.Handler) h
 			sw := newStatusWriter(w)
 			ctx, scope := withRequestScope(r.Context())
 			r = r.WithContext(logging.ContextWithRequestFields(ctx, func() logging.RequestFields {
-				return logging.RequestFields{UserID: scope.user(), Route: matchedRoute(r)}
+				return logging.RequestFields{UserID: scope.user(), Route: scope.route()}
 			}))
 			finishers := make([]func(Outcome), 0, len(observers))
 			for _, observe := range observers {
@@ -51,7 +51,7 @@ func ObserveRequests(now clock.Func, observers ...Observer) func(http.Handler) h
 				outcome := Outcome{
 					Method:   r.Method,
 					Path:     r.URL.Path,
-					Route:    routePattern(r),
+					Route:    routeOrUnmatched(scope.endRouting()),
 					Status:   sw.status,
 					Bytes:    sw.bytes,
 					Duration: now().Sub(start),
