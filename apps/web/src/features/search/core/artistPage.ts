@@ -8,6 +8,7 @@ export type ArtistSectionKind =
   | 'singles'
   | 'live'
   | 'compilations'
+  | 'appears_on'
   | 'fans_also_like';
 
 export const ARTIST_SECTION_KINDS: readonly ArtistSectionKind[] = [
@@ -64,6 +65,8 @@ export function sectionTitle(kind: ArtistSectionKind): string {
       return strings.search.artist.live.title;
     case 'compilations':
       return strings.search.artist.compilations.title;
+    case 'appears_on':
+      return strings.search.artist.appearsOn.title;
     case 'fans_also_like':
       return strings.search.artist.similar.title;
   }

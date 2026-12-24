@@ -381,6 +381,11 @@
     "why": "The web artist page shows EPs and singles as two sections"
   },
   "search.artist.compilations.title": "Compilations",
+  "search.artist.appearsOn.title": {
+    "text": "Appears on",
+    "platforms": ["web"],
+    "why": "The iOS artist page does not show the albums an artist appears on yet"
+  },
   "search.artist.eps.title": {
     "text": "EPs",
     "platforms": ["web"],

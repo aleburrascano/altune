@@ -1867,6 +1867,9 @@ export const strings = {
       albums: {
         empty: 'No albums found.',
       },
+      appearsOn: {
+        title: 'Appears on',
+      },
       bio: {
         title: 'About',
       },
