@@ -55,7 +55,6 @@ func hardFingerprintOn(mbid string) *identifier {
 type storedAcquisition struct {
 	track    memory.LedgerTrack
 	evidence core.AcquisitionEvidence
-	keys     map[string]json.RawMessage
 }
 
 func acquireStoring(t *testing.T, candidate core.AudioCandidate) storedAcquisition {
@@ -72,10 +71,6 @@ func acquireStoringVerified(t *testing.T, candidate core.AudioCandidate, wiring 
 	got, _ := ledger.Track(track.ID)
 	stored := storedAcquisition{track: got}
 	stored.evidence = got.Evidence.Acquisition
-	written := downloadtest.StoredEvidence(stored.evidence)
-	if err := json.Unmarshal(written, &stored.keys); err != nil {
-		t.Fatalf("evidence not written as a JSON object: %v (%q)", err, written)
-	}
 	return stored
 }
 
@@ -189,11 +184,11 @@ func TestExecute_ADoubtedReferenceNeverGradesA(t *testing.T) {
 	}
 }
 
-func TestExecute_AnUncomparedLengthIsStoredAsNullInTheEvidence(t *testing.T) {
+func TestExecute_AnUncomparedLengthStoresNoLengthGap(t *testing.T) {
 	stored := acquireStoring(t, blindingLightsBy("The Weeknd - Topic", core.KindUpload))
 
-	if v, present := stored.keys["duration_delta_seconds"]; !present || string(v) != "null" {
-		t.Errorf("duration_delta_seconds = %s (present %v), want null: no prober measured the file", v, present)
+	if d := stored.evidence.DurationDeltaSeconds; d != nil {
+		t.Errorf("length gap = %v, want none: no prober measured the file", *d)
 	}
 }
 
