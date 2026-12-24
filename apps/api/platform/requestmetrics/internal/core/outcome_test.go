@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/shared/background"
 	"errors"
 	"testing"
 	"time"
@@ -39,6 +40,17 @@ func TestOutcomeCounts_GoodNeverExceedsTheTotalAndAddsUpWithBad(t *testing.T) {
 			r.Fatalf("Good of %+v = %d, want good and bad to add up to the total", counts, good)
 		}
 	})
+}
+
+func TestOutcomeDelta_MergeIntoARowWithNoMapsKeepsEveryCount(t *testing.T) {
+	var into core.OutcomeDelta
+	from := core.OutcomeDelta{Count2xx: 1, Buckets: map[string]uint64{"5": 1}, Reasons: map[string]uint64{"expired": 1}}
+
+	panicked := background.Try("merge", func() { into.Merge(from) })
+
+	if panicked != nil || into.Count2xx != 1 || into.Buckets["5"] != 1 || into.Reasons["expired"] != 1 {
+		t.Errorf("Merge into a row with no maps = panic %v and %+v, want 1 2xx, 1 in bucket 5 and 1 expired", panicked, into)
+	}
 }
 
 func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {
