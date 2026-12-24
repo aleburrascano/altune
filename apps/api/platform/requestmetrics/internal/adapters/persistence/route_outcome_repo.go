@@ -78,22 +78,16 @@ const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx,
 		count_4xx = route_outcomes.count_4xx + EXCLUDED.count_4xx,
 		count_5xx = route_outcomes.count_5xx + EXCLUDED.count_5xx,
 		sum_ms = route_outcomes.sum_ms + EXCLUDED.sum_ms,
-		latency_buckets = (
-			SELECT COALESCE(jsonb_object_agg(k, v), '{}'::jsonb) FROM (
-				SELECT k, sum(v)::bigint AS v FROM (
-					SELECT key AS k, value::bigint AS v FROM jsonb_each_text(route_outcomes.latency_buckets)
-					UNION ALL
-					SELECT key, value::bigint FROM jsonb_each_text(EXCLUDED.latency_buckets)
-				) u GROUP BY k
-			) s),
-		reject_reasons = (
-			SELECT COALESCE(jsonb_object_agg(k, v), '{}'::jsonb) FROM (
-				SELECT k, sum(v)::bigint AS v FROM (
-					SELECT key AS k, value::bigint AS v FROM jsonb_each_text(route_outcomes.reject_reasons)
-					UNION ALL
-					SELECT key, value::bigint FROM jsonb_each_text(EXCLUDED.reject_reasons)
-				) u GROUP BY k
-			) s)`
+		(latency_buckets, reject_reasons) = (
+			SELECT COALESCE(jsonb_object_agg(merged.key, merged.n) FILTER (WHERE merged.map = 'buckets'), '{}'::jsonb),
+				COALESCE(jsonb_object_agg(merged.key, merged.n) FILTER (WHERE merged.map = 'reasons'), '{}'::jsonb)
+			FROM (
+				SELECT m.map, e.key, sum(e.value::bigint)::bigint AS n
+				FROM (VALUES ('buckets', route_outcomes.latency_buckets), ('buckets', EXCLUDED.latency_buckets),
+					('reasons', route_outcomes.reject_reasons), ('reasons', EXCLUDED.reject_reasons)) AS m(map, counts),
+					jsonb_each_text(m.counts) AS e
+				GROUP BY m.map, e.key
+			) merged)`
 
 const maxRowsPerStatement = 1000
 
