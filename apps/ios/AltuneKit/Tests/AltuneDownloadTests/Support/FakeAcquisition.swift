@@ -11,6 +11,8 @@ final class FakeAcquisition: AcquisitionPort {
     private(set) var asked: [TrackID] = []
     private var retries: [CheckedContinuation<RetryOutcome, Never>] = []
     private var questions: [Question] = []
+    private(set) var listsAsked = 0
+    private var lists: [CheckedContinuation<[ListedTrack]?, Never>] = []
 
     func retry(trackID: TrackID) async -> RetryOutcome {
         retried.append(trackID)
@@ -22,6 +24,16 @@ final class FakeAcquisition: AcquisitionPort {
         return await withCheckedContinuation {
             questions.append(Question(trackID: trackID, reply: $0))
         }
+    }
+
+    func running() async -> [ListedTrack]? {
+        listsAsked += 1
+        return await withCheckedContinuation { lists.append($0) }
+    }
+
+    func answerOldestList(_ tracks: [ListedTrack]?) {
+        guard !lists.isEmpty else { return }
+        lists.removeFirst().resume(returning: tracks)
     }
 
     func answerOldestRetry(_ outcome: RetryOutcome) {

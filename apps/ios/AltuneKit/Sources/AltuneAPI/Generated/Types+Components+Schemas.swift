@@ -2384,6 +2384,48 @@ extension Components {
                 case event
             }
         }
+        public struct RunningDownloadResponse: Codable, Hashable, Sendable {
+            public var artist: Swift.String
+            public var stage: Components.Schemas.AcquisitionStage?
+            public var title: Swift.String
+            public var trackId: Components.Schemas.Uuid
+            public init(
+                artist: Swift.String,
+                stage: Components.Schemas.AcquisitionStage? = nil,
+                title: Swift.String,
+                trackId: Components.Schemas.Uuid
+            ) {
+                self.artist = artist
+                self.stage = stage
+                self.title = title
+                self.trackId = trackId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case artist
+                case stage
+                case title
+                case trackId = "track_id"
+            }
+        }
+        public struct RunningDownloadsResponse: Codable, Hashable, Sendable {
+            public var hasMore: Swift.Bool
+            public var items: [Components.Schemas.RunningDownloadResponse]
+            public var total: Swift.Int
+            public init(
+                hasMore: Swift.Bool,
+                items: [Components.Schemas.RunningDownloadResponse],
+                total: Swift.Int
+            ) {
+                self.hasMore = hasMore
+                self.items = items
+                self.total = total
+            }
+            public enum CodingKeys: String, CodingKey {
+                case hasMore = "has_more"
+                case items
+                case total
+            }
+        }
         public struct SaveQueuePositionRequest: Codable, Hashable, Sendable {
             public var currentIndex: Swift.Int?
             public var currentTrackId: Swift.String?

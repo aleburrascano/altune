@@ -27,6 +27,7 @@ filter:
     - /v1/discovery/suggest
     - /v1/discovery/tracks/{provider}/{externalId}/related
     - /v1/discovery/unreleased/search
+    - /v1/downloads
     - /v1/events
     - /v1/library/albums
     - /v1/library/artists

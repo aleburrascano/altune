@@ -38,6 +38,8 @@ package struct OpenAPIAcquisition: AcquisitionPort {
         }
     }
 
+    package func running() async -> [ListedTrack]? { nil }
+
     private func log(_ error: any Error, during call: String) {
         let failure = RequestFailure(from: error)
         guard failure != .cancelled else { return }

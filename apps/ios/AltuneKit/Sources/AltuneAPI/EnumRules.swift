@@ -26,11 +26,8 @@ public enum EnumRules {
         Operations.GetV1TracksFeaturing.id: acquisitionFamily,
         Operations.GetV1TracksTrackIdStatus.id: acquisitionFamily,
         Operations.GetV1PlaylistsPlaylistId.id: acquisitionFamily,
-        Operations.GetV1Events.id: acquisitionFamily + [
-            rule(
-                "stage", ["download", "search", "select", "store", "tag", "update_track"],
-                .use("search"))
-        ],
+        Operations.GetV1Downloads.id: [acquisitionStage],
+        Operations.GetV1Events.id: acquisitionFamily + [acquisitionStage],
         Operations.GetV1PlaybackQueueState.id: acquisitionFamily + [
             rule("repeat_mode", ["all", "off", "one"], .use("off")),
             rule("kind", ["library", "playlist", "search"], .dropObject, parentKey: "source"),
@@ -52,6 +49,9 @@ public enum EnumRules {
     private static let acquisitionFamily: [EnumRule] = [
         rule("acquisition_status", acquisitionStatuses, .use("pending"))
     ]
+
+    private static let acquisitionStage = rule(
+        "stage", ["download", "search", "select", "store", "tag", "update_track"], .use("search"))
 
     private static let resultFamily: [EnumRule] = [
         rule("kind", ["album", "artist", "playlist", "track", "unknown"], .use("unknown")),
