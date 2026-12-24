@@ -177,6 +177,32 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	}
 }
 
+func TestRegistry_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
+	const rounds, goroutines = 50, 64
+	most := 0
+	for round := range rounds {
+		reg := shell.New(fixedNow)
+		for i := range 250 {
+			record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		}
+		start := make(chan struct{})
+		wg := timingtest.NewGroup(t)
+		for g := range goroutines {
+			wg.Go(t.Context(), func() {
+				<-start
+				record(reg, "/new/"+strconv.Itoa(round)+"/"+strconv.Itoa(g), time.Millisecond, 200)
+			})
+		}
+		close(start)
+		wg.Wait()
+		most = max(most, len(reg.Snapshot().Routes))
+	}
+
+	if most > 258 {
+		t.Errorf("most route keys after %d routes arrived at once = %d, want at most 258: the 256 cap plus unmatched and overflow", goroutines, most)
+	}
+}
+
 func TestRegistry_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
 	reg := shell.New(fixedNow)
 	for i := range 300 {
