@@ -3,6 +3,7 @@ package persistence
 import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
+	"altune/api/shared/database"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -93,6 +95,8 @@ const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx,
 				) u GROUP BY k
 			) s)`
 
+const maxRowsPerStatement = 1000
+
 func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
 	n := len(deltas)
 	hours, routes := make([]time.Time, 0, n), make([]string, 0, n)
@@ -116,7 +120,17 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	}
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
-	if _, err := s.pool.Exec(callCtx, addRouteOutcomesSQL, hours, routes, c2, c4, c5, sums, buckets, reasons); err != nil {
+	err := database.InTx(callCtx, s.pool, func(tx pgx.Tx) error {
+		for from := 0; from < n; from += maxRowsPerStatement {
+			to := min(from+maxRowsPerStatement, n)
+			_, err := tx.Exec(callCtx, addRouteOutcomesSQL, hours[from:to], routes[from:to], c2[from:to], c4[from:to], c5[from:to], sums[from:to], buckets[from:to], reasons[from:to])
+			if err != nil {
+				return fmt.Errorf("rows %d to %d: %w", from+1, to, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("add %d rows to route_outcomes, %s, routes %s: %w", n, hoursText(hours), namedRoutes(routes),
 			storeError(ctx, err, core.ErrOutcomeRefused))
 	}
