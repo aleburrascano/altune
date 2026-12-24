@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
+	"slices"
 	"time"
 )
 
@@ -69,8 +70,15 @@ func ViewOf(known Known) View {
 		}
 	}
 	about := aboutOf(page, known.Stored.Artist, now)
-	due := about.Stored && known.Stored.Artist.MusicBrainz != "" && !known.Stored.Appearances.Checked.FreshAt(now)
+	due := about.Stored && known.Stored.Artist.MusicBrainz != "" && appearancesDue(known.Stored.Appearances, now)
 	return View{Artist: about, Sections: sections, Partial: partialOf(page), AppearancesDue: due}
+}
+
+func appearancesDue(a Appearances, now time.Time) bool {
+	if !a.Checked.FreshAt(now) {
+		return true
+	}
+	return slices.ContainsFunc(a.Candidates, func(c store.StoredAppearance) bool { return store.AppearanceDue(c, now) })
 }
 
 func sortReleases(page Page, recalled map[store.Key]store.Recalled, now time.Time) sorted {

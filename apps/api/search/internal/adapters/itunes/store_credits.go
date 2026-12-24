@@ -69,14 +69,13 @@ type songsAnswer struct {
 		CollectionID         int64  `json:"collectionId"`
 		CollectionName       string `json:"collectionName"`
 		CollectionArtistName string `json:"collectionArtistName"`
+		CollectionArtistID   int64  `json:"collectionArtistId"`
 		ArtistName           string `json:"artistName"`
+		ArtistID             int64  `json:"artistId"`
 	} `json:"results"`
 }
 
-var (
-	leadSeparators = []string{" & ", ", ", " x "}
-	releaseSuffix  = map[string]core.RecordType{" - Single": core.RecordTypeSingle, " - EP": core.RecordTypeEP}
-)
+var releaseSuffix = map[string]core.RecordType{" - Single": core.RecordTypeSingle, " - EP": core.RecordTypeEP}
 
 func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistID) ([]store.AppleSong, error) {
 	query := url.Values{"id": {string(apple)}, "entity": {"song"}, "limit": {artistSongsLimit}}
@@ -102,12 +101,15 @@ func (c *StoreCredits) ArtistSongs(ctx context.Context, apple store.AppleArtistI
 			continue
 		}
 		title, release := releaseOf(strings.TrimSpace(r.CollectionName))
-		songs = append(songs, store.AppleSong{Candidate: store.AppearanceCandidate{
-			Collection: store.AppleCollectionID(strconv.FormatInt(r.CollectionID, 10)),
-			Title:      title,
-			Lead:       leadOf(cmp.Or(strings.TrimSpace(r.CollectionArtistName), strings.TrimSpace(r.ArtistName))),
-			Release:    release,
-		}})
+		songs = append(songs, store.AppleSong{
+			Candidate: store.AppearanceCandidate{
+				Collection: store.AppleCollectionID(strconv.FormatInt(r.CollectionID, 10)),
+				Title:      title,
+				Lead:       cmp.Or(strings.TrimSpace(r.CollectionArtistName), strings.TrimSpace(r.ArtistName)),
+				Release:    release,
+			},
+			LeadApple: appleIDOf(cmp.Or(r.CollectionArtistID, r.ArtistID)),
+		})
 	}
 	return songs, nil
 }
@@ -121,9 +123,9 @@ func releaseOf(name string) (string, core.RecordType) {
 	return name, core.RecordTypeAlbum
 }
 
-func leadOf(artist string) string {
-	for _, separator := range leadSeparators {
-		artist, _, _ = strings.Cut(artist, separator)
+func appleIDOf(id int64) store.AppleArtistID {
+	if id <= 0 {
+		return ""
 	}
-	return strings.TrimSpace(artist)
+	return store.AppleArtistID(strconv.FormatInt(id, 10))
 }

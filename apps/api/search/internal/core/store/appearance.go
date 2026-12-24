@@ -65,7 +65,7 @@ func CandidatesOf(apple AppleArtistID, artistName string, songs []AppleSong) []A
 		if !song.Collection.Valid() || song.Title == "" || song.Lead == "" {
 			continue
 		}
-		if find.SameArtist(song.Lead, artistName) || find.SameArtist(song.Lead, variousArtists) {
+		if ownAlbum(s, apple, artistName) || find.SameArtist(song.Lead, variousArtists) {
 			continue
 		}
 		if slices.ContainsFunc(kept, func(k AppearanceCandidate) bool { return sameCandidate(k, song) }) {
@@ -74,6 +74,13 @@ func CandidatesOf(apple AppleArtistID, artistName string, songs []AppleSong) []A
 		kept = append(kept, song)
 	}
 	return kept
+}
+
+func ownAlbum(song AppleSong, apple AppleArtistID, artistName string) bool {
+	if song.LeadApple.Valid() {
+		return song.LeadApple == apple
+	}
+	return find.SameArtist(song.Candidate.Lead, artistName)
 }
 
 func sameCandidate(a, b AppearanceCandidate) bool {

@@ -120,10 +120,27 @@ func (f *Filler) settle(ctx context.Context, item storecore.Queued, task storeco
 	tries := item.Tries + 1
 	key := item.Wanted.Key
 	f.d.Logger.WarnContext(ctx, "search.store.fill_failed", slog.Int("task", int(task.Kind)), slog.Int("tries", tries), slog.String(logging.KeyError, err.Error()))
+	if storecore.GiveUp(tries) && task.Kind == storecore.TaskAppearanceLink {
+		return f.appearanceFailed(ctx, key, task.Appearance, now)
+	}
 	if storecore.GiveUp(tries) {
 		return f.finish(ctx, key)
 	}
 	if err := f.d.Queue.Postpone(ctx, key, storecore.RetryAt(now, 0, tries, f.d.Jitter()), tries); err != nil {
+		return fmt.Errorf("search store fill: postpone: %w", err)
+	}
+	return nil
+}
+
+func (f *Filler) appearanceFailed(ctx context.Context, key storecore.Key, candidate storecore.AppearanceCandidate, now time.Time) error {
+	link, err := artistcore.NewAppearanceLink(artistcore.AppearanceFailed, artistcore.AlbumHit{})
+	if err != nil {
+		return fmt.Errorf("search store fill: mark an appearance failed: %w", err)
+	}
+	if err := f.d.Facts.SaveAppearanceLink(ctx, key.YouTube, candidate.Collection, link, now); err != nil {
+		return fmt.Errorf("search store fill: mark an appearance failed: %w", err)
+	}
+	if err := f.d.Queue.Postpone(ctx, key, now, 0); err != nil {
 		return fmt.Errorf("search store fill: postpone: %w", err)
 	}
 	return nil

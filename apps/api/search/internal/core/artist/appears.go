@@ -7,6 +7,7 @@ import (
 	"altune/api/search/internal/core/store"
 	"cmp"
 	"slices"
+	"strings"
 )
 
 const AppearsOnShown = 20
@@ -45,7 +46,7 @@ func NewAppearanceLink(outcome AppearanceOutcome, hit AlbumHit) (AppearanceLink,
 			return AppearanceLink{}, ErrLinkedWithoutAlbum
 		}
 		return AppearanceLink{outcome: outcome, album: hit}, nil
-	case AppearancePending, AppearanceNone, AppearanceAmbiguous:
+	case AppearancePending, AppearanceNone, AppearanceAmbiguous, AppearanceFailed:
 		if hasAlbum {
 			return AppearanceLink{}, ErrAlbumWithoutLink
 		}
@@ -77,7 +78,15 @@ func DecideAppearance(candidate store.AppearanceCandidate, hits []AlbumHit) Appe
 
 func matches(candidate store.AppearanceCandidate, hit AlbumHit) bool {
 	return hit.ID != album.ID{} && len(hit.Artists) > 0 && find.SameTitle(candidate.Title, hit.Title) &&
-		find.SameArtist(candidate.Lead, hit.Artists[0]) && find.SameReleaseType(candidate.Release, hit.Release)
+		(find.SameArtist(candidate.Lead, hit.Artists[0]) || find.SameArtist(candidate.Lead, creditLine(hit.Artists))) &&
+		find.SameReleaseType(candidate.Release, hit.Release)
+}
+
+func creditLine(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " & " + names[len(names)-1]
 }
 
 func QueryOf(candidate store.AppearanceCandidate) string {

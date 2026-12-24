@@ -634,25 +634,35 @@ func (r *PostgresStoreFacts) storedAppearances(ctx context.Context, channel core
 		return store.StoredAppearances{}, fmt.Errorf("read the appearance check of a channel: %w", err)
 	}
 	out.Apple, out.Checked = store.AppleArtistID(apple), fetchedOf(checkedAt)
+	candidates, err := r.storedCandidates(ctx, channel)
+	if err != nil {
+		return store.StoredAppearances{}, err
+	}
+	out.Candidates = candidates
+	return out, nil
+}
+
+func (r *PostgresStoreFacts) storedCandidates(ctx context.Context, channel core.ProviderExternalID) ([]store.StoredAppearance, error) {
 	rows, err := r.pool.Query(ctx, storedAppearancesSQL, string(channel))
 	if err != nil {
-		return store.StoredAppearances{}, fmt.Errorf("read the appearances of a channel: %w", err)
+		return nil, fmt.Errorf("read the appearances of a channel: %w", err)
 	}
 	defer rows.Close()
+	var out []store.StoredAppearance
 	for rows.Next() {
 		var collection, title, lead, release, outcome string
 		var at *time.Time
 		if err := rows.Scan(&collection, &title, &lead, &release, &outcome, &at); err != nil {
-			return store.StoredAppearances{}, fmt.Errorf("scan an appearance: %w", err)
+			return nil, fmt.Errorf("scan an appearance: %w", err)
 		}
-		out.Candidates = append(out.Candidates, store.StoredAppearance{
+		out = append(out, store.StoredAppearance{
 			Candidate: store.AppearanceCandidate{Collection: store.AppleCollectionID(collection), Title: title, Lead: lead, Release: core.ParseRecordType(release)},
 			Checked:   fetchedOf(at),
 			Linked:    outcome == appearanceOutcomeTexts[artist.AppearanceLinked],
 		})
 	}
 	if err := rows.Err(); err != nil {
-		return store.StoredAppearances{}, fmt.Errorf("read the appearances of a channel: %w", err)
+		return nil, fmt.Errorf("read the appearances of a channel: %w", err)
 	}
 	return out, nil
 }
@@ -673,7 +683,11 @@ func (r *PostgresStoreFacts) Appearances(ctx context.Context, channel core.Provi
 	if err != nil {
 		return artist.Appearances{}, fmt.Errorf("read the appearance check of a channel: %w", err)
 	}
-	out := artist.Appearances{Checked: store.FetchedAt(checkedAt)}
+	candidates, err := r.storedCandidates(ctx, channel)
+	if err != nil {
+		return artist.Appearances{}, err
+	}
+	out := artist.Appearances{Checked: store.FetchedAt(checkedAt), Candidates: candidates}
 	rows, err := r.pool.Query(ctx, linkedAppearancesSQL, string(channel))
 	if err != nil {
 		return artist.Appearances{}, fmt.Errorf("read the linked appearances of a channel: %w", err)

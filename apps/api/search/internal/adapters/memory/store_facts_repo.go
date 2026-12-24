@@ -294,12 +294,18 @@ func (f *StoreFacts) storedAppearances(channel core.ProviderExternalID, members 
 		return out
 	}
 	out.Checked = store.FetchedAt(at)
+	out.Candidates = f.candidatesOf(channel)
+	return out
+}
+
+func (f *StoreFacts) candidatesOf(channel core.ProviderExternalID) []store.StoredAppearance {
+	var out []store.StoredAppearance
 	for _, a := range f.appears[channel] {
 		s := store.StoredAppearance{Candidate: a.candidate, Linked: a.link.Outcome() == artist.AppearanceLinked}
 		if a.link.Outcome() != artist.AppearancePending {
 			s.Checked = store.FetchedAt(a.checkedAt)
 		}
-		out.Candidates = append(out.Candidates, s)
+		out = append(out, s)
 	}
 	return out
 }
@@ -314,11 +320,14 @@ func (f *StoreFacts) Appearances(ctx context.Context, channel core.ProviderExter
 	if err := f.refusal(ctx); err != nil {
 		return artist.Appearances{}, err
 	}
+	if f.AppearancesErr != nil {
+		return artist.Appearances{}, f.AppearancesErr
+	}
 	at, ok := f.checks[channel]
 	if !ok {
 		return artist.Appearances{}, nil
 	}
-	out := artist.Appearances{Checked: store.FetchedAt(at)}
+	out := artist.Appearances{Checked: store.FetchedAt(at), Candidates: f.candidatesOf(channel)}
 	for _, a := range f.appears[channel] {
 		if a.link.Outcome() == artist.AppearanceLinked {
 			out.Linked = append(out.Linked, a.link.Album())
