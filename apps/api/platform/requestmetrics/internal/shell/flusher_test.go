@@ -5,7 +5,10 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -139,17 +142,105 @@ func TestFlusher_WritesEachCountIntoTheHourItWasRecordedIn(t *testing.T) {
 
 func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 	cases := map[string]struct {
-		source ports.OutcomeSource
-		store  ports.OutcomeStore
+		source  ports.OutcomeSource
+		store   ports.OutcomeStore
+		missing string
 	}{
-		"no source": {store: memory.NewOutcomeStore()},
-		"no store":  {source: shell.New(fixedNow)},
+		"no source": {store: memory.NewOutcomeStore(), missing: "the outcome source is missing"},
+		"no store":  {source: shell.New(fixedNow), missing: "the outcome store is missing"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := shell.NewFlusher(c.source, c.store); !errors.Is(err, core.ErrFlusherConfig) {
-				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig", name, err)
+			_, err := shell.NewFlusher(c.source, c.store)
+
+			if !errors.Is(err, core.ErrFlusherConfig) || err == nil || !strings.Contains(err.Error(), c.missing) {
+				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig that says %q", name, err, c.missing)
 			}
 		})
+	}
+}
+
+func TestFlusher_AFailedWriteSaysHowManyRowsOfWhichHoursItKept(t *testing.T) {
+	var now time.Time
+	reg := shell.New(func() time.Time { return now })
+	store := memory.NewOutcomeStore()
+	f := newFlusher(t, reg, store)
+	for _, at := range []time.Time{flushAt, flushAt.Add(time.Hour)} {
+		now = at
+		reg.Record(core.Request{Method: "GET", Route: "/a", Status: 200})
+		reg.Record(core.Request{Method: "GET", Route: "/b", Status: 200})
+	}
+	store.FailWith(errors.New("database down"))
+
+	err := f.Flush(t.Context())
+
+	want := "flush 4 route outcome rows of the hours 2026-12-11T10:00:00Z to 2026-12-11T11:00:00Z, kept for the next flush: database down"
+	if err == nil || err.Error() != want {
+		t.Errorf("Flush error = %v, want %q", err, want)
+	}
+}
+
+type committedThenTimedOut struct {
+	*memory.OutcomeStore
+}
+
+func (s committedThenTimedOut) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
+	if err := s.OutcomeStore.Add(ctx, deltas); err != nil {
+		return fmt.Errorf("the write before the late answer: %w", err)
+	}
+	return context.DeadlineExceeded
+}
+
+func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) {
+	reg := shell.New(fixedNow)
+	store := memory.NewOutcomeStore()
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	late, err := shell.NewFlusher(reg, committedThenTimedOut{store})
+	if err != nil {
+		t.Fatalf("NewFlusher: %v", err)
+	}
+	if err := late.Flush(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Flush with a late answer = %v, want its deadline error", err)
+	}
+
+	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+
+	if got := countsOf(t, store, "GET /r").Total; got != 2 {
+		t.Errorf("total of one request whose write committed and then timed out = %d, want 2: a flush counts at least once, and this case twice", got)
+	}
+}
+
+type recordsWhileFailing struct {
+	*memory.OutcomeStore
+	during func()
+}
+
+func (s recordsWhileFailing) Add(context.Context, []core.OutcomeDelta) error {
+	s.during()
+	return errors.New("database down")
+}
+
+func TestFlusher_ARequestRecordedWhileAWriteFailsIsCountedOnce(t *testing.T) {
+	reg := shell.New(fixedNow)
+	store := memory.NewOutcomeStore()
+	reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	failing, err := shell.NewFlusher(reg, recordsWhileFailing{OutcomeStore: store, during: func() {
+		reg.Record(core.Request{Method: "GET", Route: "/r", Status: 200})
+	}})
+	if err != nil {
+		t.Fatalf("NewFlusher: %v", err)
+	}
+	if err := failing.Flush(t.Context()); err == nil {
+		t.Fatal("Flush with the store down = nil, want its error")
+	}
+
+	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+
+	if got := countsOf(t, store, "GET /r").Total; got != 2 {
+		t.Errorf("total of a request restored and one recorded while the write failed = %d, want 2, each once", got)
 	}
 }
