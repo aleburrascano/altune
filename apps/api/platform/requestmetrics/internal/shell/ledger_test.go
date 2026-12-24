@@ -250,6 +250,43 @@ func distinctReasons(n int) []core.Request {
 	return requests
 }
 
+func TestLedger_The16CapCountsStatusReasonsOnlyAndThe32CapCountsEveryReason(t *testing.T) {
+	cases := map[string]struct {
+		requests  []core.Request
+		wantNamed int
+		wantOther uint64
+	}{
+		"16 named reasons then a status keep all 17 named": {
+			requests: slices.Concat(distinctReasons(16), distinctStatuses(1)), wantNamed: 17, wantOther: 0,
+		},
+		"16 statuses and 16 named reasons keep all 32 named": {
+			requests: slices.Concat(distinctStatuses(16), distinctReasons(16)), wantNamed: 32, wantOther: 0,
+		},
+		"17 statuses then 16 named reasons keep 32 named and fold one status": {
+			requests: slices.Concat(distinctStatuses(17), distinctReasons(16)), wantNamed: 32, wantOther: 1,
+		},
+		"the 33rd reason of any kind goes to other": {
+			requests: slices.Concat(distinctStatuses(16), distinctReasons(17)), wantNamed: 32, wantOther: 1,
+		},
+		"a status past 32 reasons in all goes to other": {
+			requests: slices.Concat(distinctReasons(20), distinctStatuses(13)), wantNamed: 32, wantOther: 1,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := reasonsAfter(t, c.requests)
+
+			named := len(got)
+			if _, ok := got["other"]; ok {
+				named--
+			}
+			if named != c.wantNamed || got["other"] != c.wantOther {
+				t.Errorf("reasons hold %d named and %d under other, want %d named and %d under other: %v", named, got["other"], c.wantNamed, c.wantOther, got)
+			}
+		})
+	}
+}
+
 func TestLedger_ARouteNamesAt16StatusReasonsAndFoldsTheRestIntoOther(t *testing.T) {
 	cases := map[string]struct {
 		statuses  int
