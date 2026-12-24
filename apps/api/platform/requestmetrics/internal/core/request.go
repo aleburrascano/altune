@@ -101,9 +101,21 @@ func ParseRequest(s Seen) Request {
 		route:         ParseRoute(s.Route),
 		latencyMs:     max(s.Duration.Milliseconds(), 0),
 		status:        s.Status,
-		rejectReason:  s.RejectReason,
+		rejectReason:  reasonOf(s.Status, s.RejectReason),
 		authenticated: s.Authenticated,
 	}
+}
+
+const (
+	firstRejectedStatus = 400
+	pastTheLastStatus   = 600
+)
+
+func reasonOf(status int, reason string) string {
+	if status < firstRejectedStatus || status >= pastTheLastStatus {
+		return ""
+	}
+	return reason
 }
 
 func (r Request) Method() Method { return r.method }
