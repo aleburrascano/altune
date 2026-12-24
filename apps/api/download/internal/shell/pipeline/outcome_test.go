@@ -223,6 +223,86 @@ func (l ledgerHonouringItsContext) Get(ctx context.Context, id ids.TrackId, user
 	return errtest.SurfaceValue(l.Ledger.Get(ctx, id, userId))
 }
 
+type numberedRun struct {
+	run  func(*testing.T, events.Publisher, core.ClaimNumber)
+	says []events.EventType
+}
+
+func onAPendingTrack(run func(*downloadtest.AcquisitionServices, context.Context, core.AcquisitionJob) error) func(*testing.T, events.Publisher, core.ClaimNumber) {
+	return func(t *testing.T, published events.Publisher, claim core.ClaimNumber) {
+		t.Helper()
+		userId, ledger := ids.NewUserId(ids.Real()), memory.NewLedger()
+		track := seedTrackInRepo(ledger, userId, nil)
+		svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: fakeRegistry(&downloadtest.FakeAudioSearcher{}), AudioStore: newFakeAudioStore()}, withServiceEvents(published))
+		_ = run(svc, t.Context(), core.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: claim})
+	}
+}
+
+func replacingFrom(sources func() *pipeline.SourceRegistry) func(*testing.T, events.Publisher, core.ClaimNumber) {
+	return func(t *testing.T, published events.Publisher, claim core.ClaimNumber) {
+		t.Helper()
+		ledger, store, userId, trackId, _ := seedReadyTrackWith(t)
+		svc := newTestAcquireService(pipeline.AcquireDeps{Ledger: ledger, Sources: sources(), AudioStore: store}, withServiceEvents(published))
+		_ = svc.ExecuteReplace(t.Context(), core.AcquisitionJob{UserID: userId, TrackID: trackId, Claim: claim})
+	}
+}
+
+func numberedRuns() map[string]numberedRun {
+	return map[string]numberedRun{
+		"a run that finds nothing": {
+			onAPendingTrack((*downloadtest.AcquisitionServices).Execute),
+			[]events.EventType{events.TypeTrackAcquisitionStarted, events.TypeTrackAcquisitionFailed},
+		},
+		"a queued run that is refused": {
+			onAPendingTrack((*downloadtest.AcquisitionServices).RefuseQueued),
+			[]events.EventType{events.TypeTrackAcquisitionFailed},
+		},
+		"a replace that finds the song": {
+			replacingFrom(func() *pipeline.SourceRegistry { return pipeline.NewSourceRegistry(downloadtest.FreshAudioSource{}) }),
+			[]events.EventType{events.TypeTrackAcquisitionStarted, events.TrackAcquisitionCompleted{}.EventType()},
+		},
+		"a replace that finds nothing": {
+			replacingFrom(func() *pipeline.SourceRegistry { return pipeline.NewSourceRegistry() }),
+			[]events.EventType{events.TypeTrackAcquisitionStarted, events.TypeTrackReplaceFailed},
+		},
+	}
+}
+
+func TestEveryStartAndEndNamesTheAttemptItBelongsTo(t *testing.T) {
+	for name, tc := range numberedRuns() {
+		t.Run(name, func(t *testing.T) {
+			published := downloadtest.NewRecordingPublisher()
+
+			tc.run(t, published, 7)
+
+			for _, eventType := range tc.says {
+				if got := published.Last[eventType]["attempt"]; got != 7.0 {
+					t.Errorf("%s names attempt %v, want 7, the number of the claim", eventType, got)
+				}
+			}
+		})
+	}
+}
+
+func TestARunWithoutAClaimNamesNoAttempt(t *testing.T) {
+	for name, tc := range numberedRuns() {
+		for _, claim := range []core.ClaimNumber{0, core.NoClaim} {
+			t.Run(fmt.Sprintf("%s/claim %d", name, claim), func(t *testing.T) {
+				published := downloadtest.NewRecordingPublisher()
+
+				tc.run(t, published, claim)
+
+				for _, eventType := range tc.says {
+					fields, isPublished := published.Last[eventType]
+					if attempt, isNamed := fields["attempt"]; !isPublished || isNamed {
+						t.Errorf("%s published %v with attempt %v, want it published without one", eventType, isPublished, attempt)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestExecute_ATrackDeletedDuringARunThatSpentItsOwnTimeBudgetEndsAsALostLease(t *testing.T) {
 	logs, published := logging.CaptureText(t, slog.LevelInfo), downloadtest.NewRecordingPublisher()
 	userId := ids.NewUserId(ids.Real())

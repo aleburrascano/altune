@@ -16981,6 +16981,9 @@
           "track_id"
         ],
         "properties": {
+          "attempt": {
+            "type": "integer"
+          },
           "audio_ref": {
             "type": "string"
           },
@@ -17019,6 +17022,9 @@
           "reason"
         ],
         "properties": {
+          "attempt": {
+            "type": "integer"
+          },
           "correlation_id": {
             "type": "string"
           },
@@ -17107,6 +17113,9 @@
         "properties": {
           "artist": {
             "type": "string"
+          },
+          "attempt": {
+            "type": "integer"
           },
           "correlation_id": {
             "type": "string"
@@ -17409,6 +17418,9 @@
           "reason"
         ],
         "properties": {
+          "attempt": {
+            "type": "integer"
+          },
           "correlation_id": {
             "type": "string"
           },
@@ -17451,6 +17463,9 @@
           "acquisition_status": {
             "$ref": "#/components/schemas/AcquisitionStatusName"
           },
+          "attempt": {
+            "type": "integer"
+          },
           "failure_reason": {
             "type": [
               "null",
@@ -17460,6 +17475,9 @@
           },
           "id": {
             "$ref": "#/components/schemas/UUID"
+          },
+          "is_running": {
+            "type": "boolean"
           },
           "server_facts": {
             "$ref": "#/components/schemas/AcquisitionFactsResponse"

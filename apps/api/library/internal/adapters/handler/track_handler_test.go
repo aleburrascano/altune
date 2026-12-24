@@ -940,6 +940,55 @@ func TestTrackStatus_CarriesTheStoredOutcome(t *testing.T) {
 	}
 }
 
+func statusWithAttempt(t *testing.T, attempt core.DownloadAttempt, readErr error) map[string]any {
+	t.Helper()
+	repo, attempts := memory.NewTrackRepo(), memory.NewDownloadAttempts()
+	track := librarytest.SeedReadyTrack(t, repo, librarytest.UserId(), "Title", "Artist", "Album", "audio/ok.opus")
+	attempts.Attempts[track.ID()], attempts.ErrOnRead = attempt, readErr
+
+	rec := request(t, trackRoutesWith(repo, trackDeps{attempts: attempts}), http.MethodGet, "/tracks/"+track.ID().String()+"/status", nil)
+
+	var body map[string]any
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	decodeJSON(t, rec, &body)
+	if body["acquisition_status"] != "ready" {
+		t.Errorf("acquisition_status = %v, want ready as before", body["acquisition_status"])
+	}
+	return body
+}
+
+func TestTrackStatus_AReplaceThatStillRunsIsSaidBesideReadyWithItsAttempt(t *testing.T) {
+	body := statusWithAttempt(t, core.DownloadAttempt{Number: 6, IsRunning: true}, nil)
+
+	if body["attempt"] != 6.0 || body["is_running"] != true {
+		t.Errorf("attempt = %v, is_running = %v, want attempt 6 running", body["attempt"], body["is_running"])
+	}
+}
+
+func TestTrackStatus_AnEndedAttemptIsNamedAndNotSaidToRun(t *testing.T) {
+	body := statusWithAttempt(t, core.DownloadAttempt{Number: 6}, nil)
+
+	if _, isSaid := body["is_running"]; body["attempt"] != 6.0 || isSaid {
+		t.Errorf("attempt = %v, is_running = %v, want attempt 6 and no running", body["attempt"], body["is_running"])
+	}
+}
+
+func TestTrackStatus_WithNoKnownAttemptAnswersAsBefore(t *testing.T) {
+	for name, readErr := range map[string]error{"never downloaded": nil, "a failed read": errors.New("jobs table unavailable")} {
+		t.Run(name, func(t *testing.T) {
+			body := statusWithAttempt(t, core.DownloadAttempt{}, readErr)
+
+			for _, field := range []string{"attempt", "is_running"} {
+				if value, isSaid := body[field]; isSaid {
+					t.Errorf("%s = %v, want it left out", field, value)
+				}
+			}
+		})
+	}
+}
+
 func TestTrackStatus_WithoutAnOutcomeHasNoServerFacts(t *testing.T) {
 	_, _, get := seededStatusRig(t, memory.NewTrackFacts())
 
