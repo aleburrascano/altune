@@ -51,10 +51,11 @@ public final class DownloadsService {
         guard stream == nil else { return }
         let stream = EventStream(
             deps.stream,
-            onFrame: { [weak self] in self?.handle($0) },
-            onState: { [weak self] in self?.store.setStream($0) },
-            warn: deps.warn
-        )
+            listener: EventStream.Listener(
+                onFrame: { [weak self] in self?.handle($0) },
+                onState: { [weak self] in self?.store.setStream($0) },
+                onEventsLost: {},
+                warn: deps.warn))
         self.stream = stream
         stream.start()
     }
@@ -71,7 +72,7 @@ public final class DownloadsService {
         guard stream != nil else { return connect() }
         guard isPaused else { return }
         isPaused = false
-        stream?.start(resuming: true)
+        stream?.resume()
         refreshLibrary()
         recheckRunning()
     }

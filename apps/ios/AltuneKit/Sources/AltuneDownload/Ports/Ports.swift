@@ -1,4 +1,4 @@
-import Foundation
+import AltuneShared
 
 public struct StreamRequest: Equatable, Sendable {
     public let lastEventID: String
@@ -14,7 +14,7 @@ public enum StreamOpening: Sendable {
 }
 
 public protocol StreamOpener: Sendable {
-    func open(_ request: StreamRequest) async throws -> StreamOpening
+    func open(_ request: StreamRequest) async throws(RequestFailure) -> StreamOpening
 }
 
 public protocol AcquisitionPort: Sendable {

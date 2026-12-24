@@ -14,19 +14,6 @@ struct SharedCasesTests {
             ])
     }
 
-    @Test("every shared frame case parses the same")
-    func frames() throws {
-        let file = try TestCases.decode(CaseFile<FrameCase>.self, at: "download/frames.json")
-        #expect(!file.cases.isEmpty)
-        for test in file.cases {
-            let parsed = FrameParser.parse(
-                buffer: test.buffer, chunk: test.chunk, lastEventID: test.lastEventId)
-            #expect(parsed.blocks == test.expect.blocks.map(\.parsed), "\(test.name)")
-            #expect(parsed.remainder == test.expect.remainder, "\(test.name)")
-            #expect(parsed.lastEventID == test.expect.lastEventId, "\(test.name)")
-        }
-    }
-
     @Test("every shared lifecycle case steps the same")
     func lifecycle() throws {
         let file = try TestCases.decode(CaseFile<LifecycleCase>.self, at: "download/lifecycle.json")

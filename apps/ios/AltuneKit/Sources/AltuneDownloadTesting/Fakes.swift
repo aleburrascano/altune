@@ -18,7 +18,7 @@ public struct FrozenTimers: Timers {
 public struct SilentStreamOpener: StreamOpener {
     public init() {}
 
-    public func open(_ request: StreamRequest) async throws -> StreamOpening {
+    public func open(_ request: StreamRequest) async throws(RequestFailure) -> StreamOpening {
         .open(chunks: AsyncThrowingStream<String, any Error> { _ in })
     }
 }

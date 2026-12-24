@@ -1,6 +1,6 @@
 import AltuneShared
 
-public struct Signal:Equatable, Sendable {
+public struct Signal: Equatable, Sendable {
     public let recognised: Bool
     public let lifecycle: LifecycleEvent?
     public let libraryChanged: Bool

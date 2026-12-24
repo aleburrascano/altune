@@ -13,42 +13,75 @@ public struct ServerFrame: Equatable, Sendable {
     }
 }
 
-public enum ParsedBlock: Equatable, Sendable {
+package enum ParsedBlock: Equatable, Sendable {
     case frame(ServerFrame)
     case malformed(id: String, event: String, length: Int)
+    case tooLong(id: String, event: String)
+
+    package func lastEventID(after previous: String) -> String {
+        guard case .frame(let frame) = self, !frame.id.isEmpty else { return previous }
+        return frame.id
+    }
 }
 
-public struct ParsedChunk: Equatable, Sendable {
-    public let blocks: [ParsedBlock]
-    public let remainder: String
-    public let lastEventID: String
-}
-
-public enum FrameParser {
+package struct FrameParser {
+    package static let tooManyCharacters = 1_000_000
     private static let defaultEvent = "message"
 
-    public static func parse(buffer: String, chunk: String, lastEventID: String) -> ParsedChunk {
-        let text = buffer + normalizedLineBreaks(chunk)
-        var pieces = text.components(separatedBy: "\n\n")
-        let remainder = pieces.removeLast()
-        let blocks = pieces.compactMap(block)
-        return ParsedChunk(
-            blocks: blocks,
-            remainder: remainder,
-            lastEventID: latestID(blocks, fallback: lastEventID)
-        )
+    private var lines: [String] = []
+    private var line = ""
+    private var length = 0
+    private var previous: Unicode.Scalar?
+
+    private var isTooLong: Bool { length >= Self.tooManyCharacters }
+
+    package init() {}
+
+    package mutating func read(_ chunk: String) -> [ParsedBlock] {
+        chunk.unicodeScalars.compactMap { read($0) }
     }
 
-    private static func normalizedLineBreaks(_ text: String) -> String {
-        text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+    private mutating func read(_ scalar: Unicode.Scalar) -> ParsedBlock? {
+        let isRestOfLineBreak = scalar == "\n" && previous == "\r"
+        previous = scalar
+        if isRestOfLineBreak { return nil }
+        guard scalar == "\n" || scalar == "\r" else { return hold(scalar) }
+        return line.isEmpty ? endFrame() : endLine()
     }
 
-    private static func block(_ raw: String) -> ParsedBlock? {
-        let fields = raw.split(separator: "\n", omittingEmptySubsequences: false).map(field)
+    private mutating func hold(_ scalar: Unicode.Scalar) -> ParsedBlock? {
+        guard !isTooLong else {
+            line = String(scalar)
+            return nil
+        }
+        if line.isEmpty && !lines.isEmpty { length += 1 }
+        line.unicodeScalars.append(scalar)
+        length += UTF16.width(scalar)
+        guard isTooLong else { return nil }
+        let head = Self.head(of: (lines + [line]).map(Self.field))
+        lines = []
+        return .tooLong(id: head.id, event: head.event)
+    }
+
+    private mutating func endLine() -> ParsedBlock? {
+        if !isTooLong { lines.append(line) }
+        line = ""
+        return nil
+    }
+
+    private mutating func endFrame() -> ParsedBlock? {
+        let block = Self.block(lines.map(Self.field))
+        lines = []
+        length = 0
+        return block
+    }
+
+    private typealias Field = (name: String, value: String)
+
+    private static func block(_ fields: [Field]) -> ParsedBlock? {
         let dataLines = values(of: "data", in: fields)
         guard !dataLines.isEmpty else { return nil }
-        let id = values(of: "id", in: fields).last ?? ""
-        let event = values(of: "event", in: fields).last ?? defaultEvent
+        let (id, event) = head(of: fields)
         let text = dataLines.joined(separator: "\n")
         guard let payload = object(text) else {
             return .malformed(id: id, event: event, length: text.utf16.count)
@@ -56,16 +89,22 @@ public enum FrameParser {
         return .frame(ServerFrame(id: id, event: event, data: payload))
     }
 
-    private static func field(_ line: Substring) -> (name: String, value: String) {
-        guard let colon = line.firstIndex(of: ":") else { return (String(line), "") }
-        var value = line[line.index(after: colon)...]
-        if value.first == " " { value = value.dropFirst() }
-        return (String(line[..<colon]), String(value))
+    private static func head(of fields: [Field]) -> (id: String, event: String) {
+        (
+            values(of: "id", in: fields).last ?? "",
+            values(of: "event", in: fields).last ?? defaultEvent
+        )
     }
 
-    private static func values(
-        of name: String, in fields: [(name: String, value: String)]
-    ) -> [String] {
+    private static func field(_ line: String) -> Field {
+        let scalars = line.unicodeScalars
+        guard let colon = scalars.firstIndex(of: ":") else { return (line, "") }
+        var value = scalars[scalars.index(after: colon)...]
+        if value.first == " " { value = value.dropFirst() }
+        return (String(scalars[..<colon]), String(value))
+    }
+
+    private static func values(of name: String, in fields: [Field]) -> [String] {
         fields.filter { $0.name == name }.map(\.value)
     }
 
@@ -74,13 +113,5 @@ public enum FrameParser {
             case .object(let fields) = value
         else { return nil }
         return fields
-    }
-
-    private static func latestID(_ blocks: [ParsedBlock], fallback: String) -> String {
-        var latest = fallback
-        for case .frame(let frame) in blocks where !frame.id.isEmpty {
-            latest = frame.id
-        }
-        return latest
     }
 }
