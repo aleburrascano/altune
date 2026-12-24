@@ -217,6 +217,11 @@ func (h *TrackHandler) handleGetTrackStatus(w http.ResponseWriter, r *http.Reque
 	case found:
 		response.ServerFacts = acquisitionFactsToDTO(facts)
 	}
+	attempt, err := h.getTrackStatus.Attempt(r.Context(), trackId)
+	if err != nil {
+		slog.WarnContext(r.Context(), "library.status_attempt_unavailable", logging.KeyError, err)
+	}
+	response.Attempt, response.IsRunning = attempt.Number, attempt.IsRunning
 	httpserver.WriteJSON(w, http.StatusOK, response)
 }
 
