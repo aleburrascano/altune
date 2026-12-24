@@ -5,6 +5,7 @@ import (
 	"altune/api/app/internal/shutdown"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
@@ -30,7 +31,12 @@ var (
 
 type AuthSurface struct{ a *Module }
 
-func NewAuthSurface(cfg *config.Config) AuthSurface { return AuthSurface{a: New(Deps{Config: cfg})} }
+func NewAuthSurface(cfg *config.Config) AuthSurface {
+	a := New(Deps{Config: cfg})
+	a.latency = requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	a.bindFeatures()
+	return AuthSurface{a: a}
+}
 
 func (s AuthSurface) Wrap(ctx context.Context, api http.Handler, transport http.RoundTripper) (http.Handler, error) {
 	return s.a.authWiring.withAuth(ctx, api, transport)
@@ -40,7 +46,7 @@ func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
 
 func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now})}}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool)})}}
 	if err := o.startSLOEvaluator(ctx); err != nil {
 		return nil, err
 	}
@@ -60,7 +66,7 @@ func neverTicks(time.Duration) (<-chan time.Time, func()) {
 	return make(chan time.Time), func() {}
 }
 
-func StartRouteOutcomeFlush(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, latency *requestmetrics.Registry, tracker *background.Tracker) (*OutcomeShutdown, error) {
+func StartRouteOutcomeFlush(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, latency *requestmetrics.Module, tracker *background.Tracker) (*OutcomeShutdown, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: neverTicks}
 	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: latency, background: tracker}}
@@ -86,7 +92,7 @@ func (s *OutcomeShutdown) Shutdown(ctx context.Context) []shutdown.Outcome {
 	return plan.runShutdownSequence(ctx)
 }
 
-func LiveSourcesOf(metrics *telemetry.Registry, latency *requestmetrics.Registry) monitoring.LiveSources {
+func LiveSourcesOf(metrics *telemetry.Registry, latency *requestmetrics.Module) monitoring.LiveSources {
 	o := &observeWiring{infra: infra{metrics: metrics, latency: latency, jobs: &jobs.Runner{}}}
 	return o.liveSources()
 }

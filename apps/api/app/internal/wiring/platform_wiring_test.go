@@ -10,6 +10,7 @@ import (
 	"altune/api/platform/monitoring"
 	"altune/api/platform/monitoring/monitoringtest"
 	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/search"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
@@ -759,7 +760,7 @@ func liveSources(t *testing.T) monitoring.LiveSources {
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
-	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetrics.New(requestmetrics.Deps{Now: clock.Now}))
+	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now}))
 	s.PoolStats = func() database.PoolStats { return database.PoolStats{} }
 	s.EventBus = bus
 	s.EventTap = monitoringtest.MustNewEventTap(bus, clock.Now)
@@ -800,8 +801,8 @@ func TestFeatureMetrics_NamesEveryFeaturesSnapshot(t *testing.T) {
 }
 
 func TestContract_MetricsLiveMatchesFixture(t *testing.T) {
-	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
-	_, done := requestmetrics.Observer(latency.Record)(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
+	latency := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	_, done := latency.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
 	s := withRegistry(t, liveSources(t), telemetry.NewRegistry(), latency)
 
@@ -829,7 +830,7 @@ type counterWire struct {
 func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 	metrics := telemetry.NewRegistry()
 	s := liveSources(t)
-	s = withRegistry(t, s, metrics, requestmetrics.New(requestmetrics.Deps{Now: clock.Now}))
+	s = withRegistry(t, s, metrics, requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now}))
 	var before counterWire
 	decodeLive(t, servedLive(t, s), &before)
 
@@ -868,7 +869,7 @@ func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 	}
 }
 
-func withRegistry(t *testing.T, base monitoring.LiveSources, metrics *telemetry.Registry, latency *requestmetrics.Registry) monitoring.LiveSources {
+func withRegistry(t *testing.T, base monitoring.LiveSources, metrics *telemetry.Registry, latency *requestmetrics.Module) monitoring.LiveSources {
 	t.Helper()
 	s := wiring.LiveSourcesOf(metrics, latency)
 	s.PoolStats = base.PoolStats
@@ -905,7 +906,7 @@ type providerWire struct {
 
 func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 	metrics := telemetry.NewRegistry()
-	latency := requestmetrics.New(requestmetrics.Deps{Now: clock.Now})
+	latency := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
 	s := withRegistry(t, liveSources(t), metrics, latency)
 	var before providerWire
 	decodeLive(t, servedLive(t, s), &before)
@@ -926,7 +927,7 @@ func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 	defer metrics.Gauge("playback_now_playing_enrichment_breaker_open").Set(0)
 	const route = "/v1/live-snapshot-probe/{status}"
 	router := chi.NewRouter()
-	router.Use(httpserver.ObserveRequests(clock.Now, requestmetrics.Observer(latency.Record)))
+	router.Use(httpserver.ObserveRequests(clock.Now, latency.Observe))
 	router.Get(route, func(w http.ResponseWriter, r *http.Request) {
 		status, _ := strconv.Atoi(chi.URLParam(r, "status"))
 		w.WriteHeader(status)

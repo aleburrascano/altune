@@ -43,7 +43,7 @@ type infra struct {
 	cfg         *config.Config
 	pool        *pgxpool.Pool
 	redisClient *goredis.Client
-	latency     *requestmetrics.Registry
+	latency     *requestmetrics.Module
 	metrics     *telemetry.Registry
 	jobs        *jobs.Runner
 	background  *background.Tracker
@@ -102,7 +102,6 @@ func New(deps Deps) *Module {
 	a := &Module{
 		infra: infra{
 			cfg:     deps.Config,
-			latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now}),
 			metrics: telemetry.NewRegistry(),
 			jobs:    &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker},
 		},
@@ -209,6 +208,7 @@ func (s *composed) Shutdown(ctx context.Context) []shutdown.Outcome {
 
 func (a *Module) attach(ctx context.Context, h handles) {
 	a.pool = h.Pool
+	a.latency = requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(h.Pool)})
 	a.clientEvents = monitoring.NewPostgresClientEventStore(h.Pool)
 	a.openEvents = monitoring.NewPostgresOpenClientEventStore(h.Pool)
 	a.refusalStore = monitoring.NewPostgresRefusalStore(h.Pool)

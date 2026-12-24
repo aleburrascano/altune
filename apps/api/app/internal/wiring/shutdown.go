@@ -41,12 +41,12 @@ func (a *shutdownPlan) runShutdownSequence(ctx context.Context) []shutdown.Outco
 }
 
 func (a *shutdownPlan) finalOutcomeFlush() func(context.Context) {
-	flusher := a.observeWiring.outcomeFlush
-	if flusher == nil {
+	flush := a.observeWiring.outcomeFlush
+	if flush == nil {
 		return nil
 	}
 	return func(ctx context.Context) {
-		if err := flusher.Flush(ctx); err != nil {
+		if err := flush(ctx); err != nil {
 			slog.WarnContext(ctx, "final route outcome flush failed: the counts since the last flush are lost", logging.KeyError, err)
 		}
 	}

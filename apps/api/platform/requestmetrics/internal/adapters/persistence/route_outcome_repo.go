@@ -44,6 +44,18 @@ func NewPostgresOutcomeStore(pool *pgxpool.Pool, opts ...StoreOption) *PostgresO
 	return s
 }
 
+type Database struct {
+	outcomes *PostgresOutcomeStore
+}
+
+func NewDatabase(pool *pgxpool.Pool) Database {
+	return Database{outcomes: NewPostgresOutcomeStore(pool)}
+}
+
+func OutcomesIn(db Database) *PostgresOutcomeStore {
+	return db.outcomes
+}
+
 func encodeCounts(counts map[string]uint64) ([]byte, error) {
 	if counts == nil {
 		counts = map[string]uint64{}

@@ -1,31 +1,25 @@
 package requestmetrics
 
 import (
-	"altune/api/platform/requestmetrics/internal/adapters/observer"
 	"altune/api/platform/requestmetrics/internal/adapters/persistence"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
-	"altune/api/shared/clock"
+	"altune/api/platform/requestmetrics/internal/wiring"
 )
 
 type (
-	Registry      = shell.Registry
-	Flusher       = shell.Flusher
+	Module        = wiring.Module
+	Deps          = wiring.Deps
 	Snapshot      = shell.Snapshot
+	RouteLatency  = shell.RouteLatency
+	BucketCount   = shell.BucketCount
+	StatusClasses = shell.StatusClasses
 	OutcomeQuery  = core.OutcomeQuery
 	OutcomeCounts = core.OutcomeCounts
 )
 
-var (
-	Observer                = observer.New
-	NewFlusher              = shell.NewFlusher
-	NewPostgresOutcomeStore = persistence.NewPostgresOutcomeStore
-)
+var NewDatabase = persistence.NewDatabase
 
-type Deps struct {
-	Now clock.Func
-}
-
-func New(d Deps) *Registry {
-	return shell.New(d.Now)
+func New(d Deps) *Module {
+	return wiring.New(d)
 }
