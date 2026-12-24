@@ -96,7 +96,7 @@ struct LifecycleTests {
         #expect(after.row(song) == nil)
     }
 
-    @Test("at most 256 finished songs are listed, and a running or failed one never leaves for them")
+    @Test("at most 256 finished songs are listed, and no running or failed one leaves for them")
     func finishedLimit() {
         let running = TrackID("running")
         let first = [

@@ -24,7 +24,7 @@ public final class DownloadsService {
         }
     }
 
-    public static let libraryRefreshDelayMilliseconds = 300.0
+    public static let libraryRefreshDelayMilliseconds = 300
 
     public enum StateSource: Sendable {
         case sse
@@ -44,17 +44,18 @@ public final class DownloadsService {
 
     public init(_ deps: Dependencies) {
         self.deps = deps
-        self.store = DownloadsStore(scheduler: deps.stream.scheduler)
+        self.store = DownloadsStore(scheduler: deps.stream.timers)
     }
 
     public func connect() {
         guard stream == nil else { return }
         let stream = EventStream(
             deps.stream,
-            onFrame: { [weak self] in self?.handle($0) },
-            onState: { [weak self] in self?.store.setStream($0) },
-            warn: deps.warn
-        )
+            listener: EventStream.Listener(
+                onFrame: { [weak self] in self?.handle($0) },
+                onState: { [weak self] in self?.store.setStream($0) },
+                onEventsLost: {},
+                warn: deps.warn))
         self.stream = stream
         stream.start()
     }
@@ -71,7 +72,7 @@ public final class DownloadsService {
         guard stream != nil else { return connect() }
         guard isPaused else { return }
         isPaused = false
-        stream?.start(resuming: true)
+        stream?.resume()
         refreshLibrary()
         recheckRunning()
     }
@@ -173,7 +174,7 @@ public final class DownloadsService {
 
     private func refreshLibrary() {
         guard cancelRefresh == nil else { return }
-        cancelRefresh = deps.stream.scheduler.after(
+        cancelRefresh = deps.stream.timers.after(
             milliseconds: Self.libraryRefreshDelayMilliseconds
         ) { [weak self] in
             self?.cancelRefresh = nil

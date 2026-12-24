@@ -25,7 +25,7 @@ public enum DownloadFixtures {
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
                     opener: SilentStreamOpener(),
-                    scheduler: FrozenScheduler(),
+                    timers: FrozenTimers(),
                     random: { 0 },
                     now: { Date(timeIntervalSince1970: 0) }
                 ),

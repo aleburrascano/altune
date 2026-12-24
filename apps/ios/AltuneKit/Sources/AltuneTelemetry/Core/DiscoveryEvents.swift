@@ -1,3 +1,4 @@
+import AltuneShared
 import Foundation
 
 public enum QueryFailureSource: String, CaseIterable, Sendable {

@@ -64,6 +64,19 @@ struct MiddlewareTests {
         }
     }
 
+    @Test(
+        "a refusal carries the problem code of its body, and none when the body has no code",
+        arguments: [
+            (#"{"code":"acquisition.paused","title":"no"}"#, "acquisition.paused"),
+            ("<html>", nil),
+            ("{\"code\":\"\(String(repeating: "x", count: 100_000))\"}", nil),
+        ])
+    func refusalCode(body: String, code: String?) async {
+        await #expect(throws: RefusedByServer(status: 503, code: code)) {
+            try await send(through: RefusalMiddleware(), reply: .serviceUnavailable, body: body)
+        }
+    }
+
     @Test("a successful reply passes through untouched")
     func passes() async throws {
         let sent = try await send(through: RefusalMiddleware(), reply: .created, body: "{\"a\":1}")

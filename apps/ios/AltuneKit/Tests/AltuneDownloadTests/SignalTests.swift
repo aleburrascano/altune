@@ -1,4 +1,5 @@
 import AltuneDownload
+import AltuneShared
 import AltuneTestCases
 import Testing
 
@@ -38,7 +39,7 @@ struct SignalTests {
         }
     }
 
-    @Test("a failed download brings the reason of the server, and an unknown one when it sends none")
+    @Test("a failed download brings the server's reason, and an unknown one when it sends none")
     func reason() {
         func signal(_ data: [String: JSONValue]) -> Signal {
             Signal(ServerFrame(id: "1", event: "track_acquisition_failed", data: data))

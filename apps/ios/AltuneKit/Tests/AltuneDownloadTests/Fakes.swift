@@ -1,26 +1,27 @@
 import AltuneDownload
+import AltuneShared
 import Foundation
 import Testing
 
 @MainActor
-final class ManualScheduler: Scheduler {
+final class ManualScheduler: Timers {
     private struct Job {
         let id: Int
-        let due: Double
+        let due: Int
         let run: @MainActor () -> Void
     }
 
-    private var now = 0.0
+    private var now = 0
     private var nextID = 0
     private var jobs: [Job] = []
-    private(set) var delays: [Double] = []
+    private(set) var delays: [Int] = []
 
     var pending: Int {
         jobs.count
     }
 
     func after(
-        milliseconds: Double,
+        milliseconds: Int,
         _ run: @escaping @MainActor () -> Void
     ) -> @MainActor () -> Void {
         nextID += 1
@@ -30,7 +31,7 @@ final class ManualScheduler: Scheduler {
         return { [weak self] in self?.jobs.removeAll { $0.id == id } }
     }
 
-    func advance(_ milliseconds: Double) {
+    func advance(_ milliseconds: Int) {
         let target = now + milliseconds
         while let job = jobs.filter({ $0.due <= target }).min(by: { $0.due < $1.due }) {
             jobs.removeAll { $0.id == job.id }
@@ -59,9 +60,12 @@ final class FakeOpener: StreamOpener {
     enum Step {
         case live
         case refused(status: Int, retryAfter: String?)
+        case fails(RequestFailure)
+        case answersLate
     }
 
     private var steps: [Step]
+    private var late: [CheckedContinuation<Void, Never>] = []
     private(set) var requests: [StreamRequest] = []
     private(set) var streams: [AsyncThrowingStream<String, any Error>.Continuation] = []
 
@@ -69,17 +73,30 @@ final class FakeOpener: StreamOpener {
         self.steps = steps
     }
 
-    func open(_ request: StreamRequest) async throws -> StreamOpening {
+    func open(_ request: StreamRequest) async throws(RequestFailure) -> StreamOpening {
         requests.append(request)
         let step = steps.isEmpty ? Step.live : steps.removeFirst()
         switch step {
         case .refused(let status, let retryAfter):
             return .refused(status: status, retryAfter: retryAfter)
+        case .fails(let failure):
+            throw failure
+        case .answersLate:
+            await withCheckedContinuation { late.append($0) }
+            return openStream()
         case .live:
-            let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream()
-            streams.append(continuation)
-            return .open(chunks: stream)
+            return openStream()
         }
+    }
+
+    private func openStream() -> StreamOpening {
+        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream()
+        streams.append(continuation)
+        return .open(chunks: stream)
+    }
+
+    func answerLate() {
+        late.removeFirst().resume()
     }
 
     func push(_ text: String, to index: Int = 0) {

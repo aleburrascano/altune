@@ -9,6 +9,11 @@ public enum JSONValue: Equatable, Sendable {
     public static func int(_ value: Int) -> JSONValue {
         .number(Double(value))
     }
+
+    public var text: String? {
+        if case .string(let value) = self { return value }
+        return nil
+    }
 }
 
 extension JSONValue: Codable {

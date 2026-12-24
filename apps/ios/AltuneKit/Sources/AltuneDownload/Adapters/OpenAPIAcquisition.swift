@@ -1,0 +1,71 @@
+import AltuneAPI
+import AltuneShared
+
+public struct OpenAPIAcquisition: AcquisitionPort {
+    private let client: any APIProtocol
+    private let warn: @Sendable (String) -> Void
+
+    public init(client: any APIProtocol, warn: @escaping @Sendable (String) -> Void) {
+        self.client = client
+        self.warn = warn
+    }
+
+    public func retry(trackID: String) async -> RetryOutcome {
+        let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID))
+        do {
+            _ = try await client.postV1TracksTrackIdRetry(input)
+            return .started
+        } catch {
+            log(error, during: "the retry of track \(trackID)")
+            return .refused(Self.refusal(for: error))
+        }
+    }
+
+    public func status(trackID: String) async -> StatusReport {
+        let input = Operations.GetV1TracksTrackIdStatus.Input(path: .init(trackId: trackID))
+        do {
+            let wire = try await client.getV1TracksTrackIdStatus(input).ok.body.json
+            let stages = wire.serverFacts.map(Self.stages) ?? AcquisitionStages()
+            switch wire.acquisitionStatus {
+            case .pending: return .pending
+            case .ready: return .ended(.ready(stages))
+            case .failed: return .ended(.failed(ErrorReason(sent: wire.failureReason), stages))
+            }
+        } catch {
+            if RequestFailure(from: error).isGone { return .missing }
+            log(error, during: "the status check of track \(trackID)")
+            return .unknown
+        }
+    }
+
+    private func log(_ error: any Error, during call: String) {
+        let failure = RequestFailure(from: error)
+        guard failure != .cancelled else { return }
+        let details = [Self.name(of: failure), RefusedByServer(from: error)?.code]
+        warn("\(call) failed (\(details.compactMap(\.self).joined(separator: ", ")))")
+    }
+
+    private static func refusal(for error: any Error) -> RetryRefusal {
+        switch RequestFailure(from: error) {
+        case .offline: RetryRefusal(.offline)
+        case .timedOut: RetryRefusal(.noAnswer)
+        case .refused(let kind):
+            RetryRefusal(.answered(code: RefusedByServer(from: error)?.code, kind: kind))
+        case .unreadableReply, .cancelled: .unknown
+        }
+    }
+
+    private static func name(of failure: RequestFailure) -> String {
+        guard case .refused(let kind) = failure else { return "\(failure)" }
+        return "\(kind)"
+    }
+
+    private static func stages(
+        _ facts: Components.Schemas.AcquisitionFactsResponse
+    ) -> AcquisitionStages {
+        AcquisitionStages(
+            queueWaitMs: facts.queueWaitMs, searchMs: facts.searchMs, selectMs: facts.selectMs,
+            downloadMs: facts.downloadMs, verifyMs: facts.verifyMs, tagMs: facts.tagMs,
+            storeMs: facts.storeMs, updateTrackMs: facts.updateTrackMs)
+    }
+}

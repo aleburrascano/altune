@@ -13,7 +13,7 @@ struct DownloadsServiceStatusTests {
         service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
-                    opener: opener, scheduler: ManualScheduler(), random: { 0 },
+                    opener: opener, timers: ManualScheduler(), random: { 0 },
                     now: { Date(timeIntervalSince1970: 0) }),
                 acquisition: acquisition,
                 onLibraryChanged: {},

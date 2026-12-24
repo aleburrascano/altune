@@ -1,3 +1,5 @@
+import AltuneShared
+
 package enum Signal: Equatable, Sendable {
     case unknown
     case ignored

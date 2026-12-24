@@ -1,3 +1,4 @@
+import AltuneShared
 import Observation
 
 @MainActor
@@ -7,10 +8,10 @@ public final class DownloadsStore {
 
     @ObservationIgnored private var lifecycle = LifecycleState.empty
     @ObservationIgnored private var stream = StreamState.connecting
-    @ObservationIgnored private let scheduler: any Scheduler
+    @ObservationIgnored private let scheduler: any Timers
     @ObservationIgnored private var timers: [TrackID: @MainActor () -> Void] = [:]
 
-    package init(scheduler: any Scheduler) {
+    package init(scheduler: any Timers) {
         self.scheduler = scheduler
     }
 
@@ -50,7 +51,7 @@ public final class DownloadsStore {
             timers.removeAll()
         case .start(let trackID, let milliseconds):
             cancel(trackID)
-            timers[trackID] = scheduler.after(milliseconds: Double(milliseconds)) { [weak self] in
+            timers[trackID] = scheduler.after(milliseconds: milliseconds) { [weak self] in
                 self?.timers[trackID] = nil
                 self?.send(.timeUp(trackID))
             }
