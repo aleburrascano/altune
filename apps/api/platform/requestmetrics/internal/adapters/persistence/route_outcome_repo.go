@@ -101,7 +101,9 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		c2, c4, c5, sums = append(c2, signed(d.Count2xx)), append(c4, signed(d.Count4xx)), append(c5, signed(d.Count5xx)), append(sums, signed(d.SumMs))
 		buckets, reasons = append(buckets, string(b)), append(reasons, string(r))
 	}
-	if _, err := s.pool.Exec(ctx, addRouteOutcomesSQL, hours, routes, c2, c4, c5, sums, buckets, reasons); err != nil {
+	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
+	defer cancel()
+	if _, err := s.pool.Exec(callCtx, addRouteOutcomesSQL, hours, routes, c2, c4, c5, sums, buckets, reasons); err != nil {
 		return fmt.Errorf("add %d rows to route_outcomes, %s, routes %s: %w", n, hoursText(hours), namedRoutes(routes),
 			storeError(ctx, err, core.ErrOutcomeRefused))
 	}
@@ -164,7 +166,9 @@ const countRouteOutcomesSQL = `SELECT
 
 func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
 	var total, bad int64
-	err := s.pool.QueryRow(ctx, countRouteOutcomesSQL, q.Route, core.HourOf(q.Since), q.Until.UTC(), q.BadReason()).Scan(&total, &bad)
+	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
+	defer cancel()
+	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, q.Route, core.HourOf(q.Since), q.Until.UTC(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
 		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Route,
 			hourText(core.HourOf(q.Since)), hourText(q.Until), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
