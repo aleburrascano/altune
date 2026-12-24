@@ -5,7 +5,6 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"sync"
-	"sync/atomic"
 )
 
 type routeHist struct {
@@ -49,8 +48,8 @@ func readRoute(h *routeHist) RouteLatency {
 
 type Registry struct {
 	routes         sync.Map
-	admittedRoutes atomic.Int32
 	mu             sync.Mutex
+	admittedRoutes int
 	ledger         *core.Ledger
 	now            clock.Func
 }
@@ -90,26 +89,22 @@ func (reg *Registry) hist(route core.Route) *routeHist {
 	if v, ok := reg.routes.Load(route); ok {
 		return v.(*routeHist)
 	}
-	if !reg.reserveRoute() {
-		return reg.mustLoad(core.OverflowRoute)
-	}
-	h, loaded := reg.routes.LoadOrStore(route, newRouteHist())
-	if loaded {
-		reg.admittedRoutes.Add(-1)
-	}
-	return h.(*routeHist)
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	return reg.admit(route)
 }
 
-func (reg *Registry) reserveRoute() bool {
-	for {
-		admitted := reg.admittedRoutes.Load()
-		if admitted >= core.MaxRoutes {
-			return false
-		}
-		if reg.admittedRoutes.CompareAndSwap(admitted, admitted+1) {
-			return true
-		}
+func (reg *Registry) admit(route core.Route) *routeHist {
+	if v, ok := reg.routes.Load(route); ok {
+		return v.(*routeHist)
 	}
+	if reg.admittedRoutes >= core.MaxRoutes {
+		return reg.mustLoad(core.OverflowRoute)
+	}
+	h := newRouteHist()
+	reg.routes.Store(route, h)
+	reg.admittedRoutes++
+	return h
 }
 
 func (reg *Registry) mustLoad(route core.Route) *routeHist {
