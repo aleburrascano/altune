@@ -90,11 +90,11 @@ func (reg *Registry) Record(req core.Request) {
 		ms = 0
 	}
 	reg.hist(req.Route).observe(ms, req.Status)
-	reg.ledger.add(req, ms)
+	reg.ledger.add(req, core.HourOf(reg.now()), ms)
 }
 
 func (reg *Registry) Drain() []core.OutcomeDelta {
-	return reg.ledger.drain(core.HourOf(reg.now()))
+	return reg.ledger.drain()
 }
 
 func (reg *Registry) Restore(deltas []core.OutcomeDelta) {

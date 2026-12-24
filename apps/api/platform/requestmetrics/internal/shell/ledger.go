@@ -44,38 +44,50 @@ func newCell() *cell {
 	return &cell{buckets: make([]uint64, len(bucketUpperBoundsMs)+1), reasons: map[reasonKey]uint64{}}
 }
 
+type hourCells map[cellKey]*cell
+
+type rowKey struct {
+	hour  time.Time
+	route string
+}
+
 type ledger struct {
 	mu    sync.Mutex
-	cells map[cellKey]*cell
-	carry map[string]*core.OutcomeDelta
+	hours map[time.Time]hourCells
+	carry map[rowKey]*core.OutcomeDelta
 }
 
 func newLedger() *ledger {
-	return &ledger{cells: map[cellKey]*cell{}, carry: map[string]*core.OutcomeDelta{}}
+	return &ledger{hours: map[time.Time]hourCells{}, carry: map[rowKey]*core.OutcomeDelta{}}
 }
 
 func bucketIndex(ms int64) int {
 	return sort.Search(len(bucketUpperBoundsMs), func(i int) bool { return ms <= bucketUpperBoundsMs[i] })
 }
 
-func (l *ledger) add(req core.Request, ms int64) {
+func (l *ledger) add(req core.Request, hour time.Time, ms int64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.cell(cellKey{method: req.Method, route: req.Route}).record(ms, req)
+	cells, ok := l.hours[hour]
+	if !ok {
+		cells = hourCells{}
+		l.hours[hour] = cells
+	}
+	cells.cell(cellKey{method: req.Method, route: req.Route}).record(ms, req)
 	if req.Authenticated {
-		l.cell(authenticatedKey()).record(ms, req)
+		cells.cell(authenticatedKey()).record(ms, req)
 	}
 }
 
-func (l *ledger) cell(key cellKey) *cell {
-	if _, ok := l.cells[key]; !ok && len(l.cells) >= maxOutcomeKeys && key != authenticatedKey() {
+func (h hourCells) cell(key cellKey) *cell {
+	if _, ok := h[key]; !ok && len(h) >= maxOutcomeKeys && key != authenticatedKey() {
 		key = cellKey{route: overflowOutcome}
 	}
-	if c, ok := l.cells[key]; ok {
+	if c, ok := h[key]; ok {
 		return c
 	}
 	c := newCell()
-	l.cells[key] = c
+	h[key] = c
 	return c
 }
 
@@ -116,9 +128,9 @@ func (k reasonKey) name() string {
 	return core.StatusReason(k.status)
 }
 
-func (c *cell) delta(route string) core.OutcomeDelta {
+func (c *cell) delta(hour time.Time, route string) core.OutcomeDelta {
 	d := core.OutcomeDelta{
-		Route: route, Count2xx: c.count[class2xx], Count4xx: c.count[class4xx], Count5xx: c.count[class5xx],
+		Hour: hour, Route: route, Count2xx: c.count[class2xx], Count4xx: c.count[class4xx], Count5xx: c.count[class5xx],
 		SumMs: c.sumMs, Buckets: map[string]uint64{}, Reasons: map[string]uint64{},
 	}
 	for i, n := range c.buckets {
@@ -132,27 +144,33 @@ func (c *cell) delta(route string) core.OutcomeDelta {
 	return d
 }
 
-func (l *ledger) drain(hour time.Time) []core.OutcomeDelta {
+func (l *ledger) drain() []core.OutcomeDelta {
 	l.mu.Lock()
-	cells, carry := l.cells, l.carry
-	l.cells, l.carry = map[cellKey]*cell{}, map[string]*core.OutcomeDelta{}
+	hours, carry := l.hours, l.carry
+	l.hours, l.carry = map[time.Time]hourCells{}, map[rowKey]*core.OutcomeDelta{}
 	l.mu.Unlock()
 	merged := carry
-	for key, c := range cells {
-		d := c.delta(key.name())
-		into, ok := merged[d.Route]
-		if !ok {
-			merged[d.Route] = &d
-			continue
+	for hour, cells := range hours {
+		for key, c := range cells {
+			d := c.delta(hour, key.name())
+			into, ok := merged[rowKey{hour: hour, route: d.Route}]
+			if !ok {
+				merged[rowKey{hour: hour, route: d.Route}] = &d
+				continue
+			}
+			into.Merge(d)
 		}
-		into.Merge(d)
 	}
 	out := make([]core.OutcomeDelta, 0, len(merged))
 	for _, d := range merged {
-		d.Hour = hour
 		out = append(out, *d)
 	}
-	slices.SortFunc(out, func(a, b core.OutcomeDelta) int { return strings.Compare(a.Route, b.Route) })
+	slices.SortFunc(out, func(a, b core.OutcomeDelta) int {
+		if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
+			return byHour
+		}
+		return strings.Compare(a.Route, b.Route)
+	})
 	return out
 }
 
@@ -160,10 +178,11 @@ func (l *ledger) restore(deltas []core.OutcomeDelta) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, d := range deltas {
-		into, ok := l.carry[d.Route]
+		key := rowKey{hour: d.Hour, route: d.Route}
+		into, ok := l.carry[key]
 		if !ok {
-			into = &core.OutcomeDelta{Route: d.Route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
-			l.carry[d.Route] = into
+			into = &core.OutcomeDelta{Hour: d.Hour, Route: d.Route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
+			l.carry[key] = into
 		}
 		into.Merge(d)
 	}
