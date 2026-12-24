@@ -28,7 +28,7 @@ package enum RetryStep: Equatable, Sendable {
 }
 
 package enum LifecycleEvent: Equatable, Sendable {
-    case news(TrackID, TrackNews)
+    case news(TrackID, TrackNews, attempt: Attempt? = nil)
     case listed([ListedTrack], failedWhenAsked: Set<TrackID>)
     case retry(TrackID, RetryStep)
     case timeUp(TrackID)
@@ -56,7 +56,7 @@ package enum Lifecycle {
 
     package static func next(_ state: LifecycleState, _ event: LifecycleEvent) -> LifecycleStep? {
         switch event {
-        case .news(let id, let news): heard(news, about: id, in: state)
+        case .news(let id, let news, let attempt): heard(news, about: id, of: attempt, in: state)
         case .listed(let tracks, let failedWhenAsked):
             listed(tracks, failedWhenAsked, in: state)
         case .retry(let id, let step): retried(step, id, in: state)
@@ -66,6 +66,34 @@ package enum Lifecycle {
         case .failedCleared: failedCleared(in: state)
         case .signedOut: LifecycleStep(state: .empty, commands: [.stopAll])
         }
+    }
+
+    private static func heard(
+        _ news: TrackNews, about id: TrackID, of attempt: Attempt?, in state: LifecycleState
+    ) -> LifecycleStep? {
+        guard let attempt else { return heard(news, about: id, in: state) }
+        let isRunning = state.row(id)?.isRunning == true
+        let known = state.attempt(of: id)
+        if let known, attempt < known || (attempt == known && !isRunning) { return nil }
+        let isNewer = known.map { $0 < attempt } ?? false
+        let newer = isNewer ? takenOver(id, by: attempt, in: state) : nil
+        guard let next = heard(news, about: id, in: newer?.state ?? state) else { return newer }
+        return LifecycleStep(
+            state: next.state.noting(attempt, of: id),
+            commands: (newer?.commands ?? []) + next.commands)
+    }
+
+    private static func takenOver(
+        _ id: TrackID, by attempt: Attempt, in state: LifecycleState
+    ) -> LifecycleStep {
+        if state.row(id)?.isRunning == true {
+            return LifecycleStep(state: state.noting(attempt, of: id), commands: [])
+        }
+        let row = Row(
+            names: state.row(id)?.names ?? .unknown,
+            progress: .running(.finding, hasAudio: false))
+        return LifecycleStep(
+            state: state.setting(row, for: id).noting(attempt, of: id), commands: [.stop(id)])
     }
 
     private static func heard(
@@ -143,7 +171,7 @@ package enum Lifecycle {
             return moved(id, to: row.moved(to: .retrying(error)), in: state)
         case (.accepted, .retrying):
             let running = row.moved(to: .running(.finding, hasAudio: false))
-            return moved(id, to: running, in: state)
+            return moved(id, to: running, in: state.noting(state.attempt(of: id)?.next, of: id))
         case (.refused(let refusal), .retrying(let error)):
             return listedAsFailed(id, .failed(error, refusal: refusal), in: state)
         case (.sent, _), (.accepted, _), (.refused, _):

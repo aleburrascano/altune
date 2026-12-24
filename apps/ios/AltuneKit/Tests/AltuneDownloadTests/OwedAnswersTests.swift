@@ -54,7 +54,7 @@ struct OwedAnswersTests {
         var owed = OwedAnswers()
         _ = owed.eventsLost(in: tracks)
         _ = askAll(&owed, tracks)
-        owed.errored("a")
+        owed.unsettled("a")
 
         let isTaken = owed.eventsLost(in: tracks)
         let askedBefore = askAll(&owed, tracks)

@@ -95,9 +95,9 @@ final class ServiceRig {
         await speaks(sourceLocation: sourceLocation)
     }
 
-    func push(_ event: String, _ trackID: TrackID = "t1") {
+    func push(_ event: String, _ trackID: TrackID = "t1", attempt: Int? = nil) {
         framesSent += 1
-        let json = WireBody.payload(of: event, about: trackID.value)
+        let json = WireBody.payload(of: event, about: trackID.value, attempt: attempt)
         push(text: frameText(id: "\(framesSent)", event: event, json: json))
     }
 

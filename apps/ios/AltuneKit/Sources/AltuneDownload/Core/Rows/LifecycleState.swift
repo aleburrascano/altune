@@ -26,10 +26,12 @@ package struct LifecycleState: Equatable, Sendable {
     package struct Track: Equatable, Sendable {
         package let id: TrackID
         package let state: TrackState
+        let attempt: Attempt?
 
-        package init(id: TrackID, state: TrackState) {
+        package init(id: TrackID, state: TrackState, attempt: Attempt? = nil) {
             self.id = id
             self.state = state
+            self.attempt = attempt
         }
     }
 
@@ -52,6 +54,17 @@ package struct LifecycleState: Equatable, Sendable {
         places[id].map { tracks[$0].state }
     }
 
+    func attempt(of id: TrackID) -> Attempt? {
+        places[id].flatMap { tracks[$0].attempt }
+    }
+
+    func noting(_ attempt: Attempt?, of id: TrackID) -> LifecycleState {
+        guard let attempt, let place = places[id] else { return self }
+        var next = self
+        next.tracks[place] = Track(id: id, state: tracks[place].state, attempt: attempt)
+        return next
+    }
+
     var runningCount: Int {
         tracks.count { $0.state.row?.isRunning == true }
     }
@@ -71,7 +84,7 @@ package struct LifecycleState: Equatable, Sendable {
     }
 
     mutating func set(_ row: Row, for id: TrackID) {
-        let track = Track(id: id, state: .row(row))
+        let track = Track(id: id, state: .row(row), attempt: attempt(of: id))
         switch places[id] {
         case nil:
             places[id] = tracks.count
@@ -90,7 +103,9 @@ package struct LifecycleState: Equatable, Sendable {
 
     func leaving(_ ids: [TrackID]) -> LifecycleState {
         let past = ids.map { id in
-            Track(id: id, state: .left(ended: self[id]?.hasAudio == true ? .ready : .failed))
+            Track(
+                id: id, state: .left(ended: self[id]?.hasAudio == true ? .ready : .failed),
+                attempt: attempt(of: id))
         }
         return LifecycleState(tracks: without(ids).tracks + past)
     }

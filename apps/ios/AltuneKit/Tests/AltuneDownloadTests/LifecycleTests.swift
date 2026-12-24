@@ -57,6 +57,20 @@ private struct ListedCaseFile: Decodable {
     let listedCases: [ListedCase]
 }
 
+private struct AttemptCase: Decodable {
+    struct Expect: Decodable {
+        let phase: String
+    }
+
+    let name: String
+    let events: [EventShape]
+    let expect: Expect
+}
+
+private struct AttemptCaseFile: Decodable {
+    let attemptCases: [AttemptCase]
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct LifecycleTests {
     private let trackID = TrackID("t1")
@@ -124,6 +138,69 @@ struct LifecycleTests {
             #expect((step == nil) == (test.expect.dropped == true), "\(test.name)")
             #expect(step?.commands.isEmpty != false, "\(test.name)")
         }
+    }
+
+    @Test("every shared case of news that names its attempt ends the same")
+    func sharedAttempts() throws {
+        let file = try TestCases.decode(AttemptCaseFile.self, at: "download/lifecycle.json")
+        #expect(!file.attemptCases.isEmpty)
+        for test in file.attemptCases {
+            let shown = state(after: test.events.map(\.event)).row(trackID)?.phase.rawValue
+            #expect(shown ?? "none" == test.expect.phase, "\(test.name)")
+        }
+    }
+
+    @Test("a newer attempt of an ended song stops its timer and keeps its title")
+    func newerAttempt() throws {
+        let names = TrackNames(title: "First Light", artist: "Ada Artist")
+        let ended = state(after: [
+            .news(trackID, .started(names), attempt: Attempt(1)),
+            .news(trackID, .completed, attempt: Attempt(1)),
+        ])
+
+        let step = try #require(
+            Lifecycle.next(
+                ended, .news(trackID, .progressed(.downloading, .unknown), attempt: Attempt(2))))
+
+        #expect(step.commands == [.stop(trackID)])
+        #expect(step.state.row(trackID)?.phase == .downloading)
+        #expect(step.state.row(trackID)?.names == names)
+    }
+
+    @Test("a song keeps its attempt when the server lists it, also when that clears a failure")
+    func listedKeepsAttempt() {
+        let listed = ListedTrack(id: trackID, phase: .finishing, names: .unknown)
+        for before in [TrackNews.started(.unknown), .failed(.downloadFailed)] {
+            let shown = state(after: [
+                .news(trackID, before, attempt: Attempt(3)),
+                .listed([listed], failedWhenAsked: [trackID]),
+            ])
+
+            #expect(shown.row(trackID)?.phase == .finishing)
+            let older = LifecycleEvent.news(trackID, .failed(.downloadFailed), attempt: Attempt(2))
+            #expect(Lifecycle.next(shown, older) == nil)
+        }
+    }
+
+    @Test("a deleted song takes its attempt along")
+    func deletedForgets() {
+        let after = state(after: [
+            .news(trackID, .started(.unknown), attempt: Attempt(3)),
+            .news(trackID, .deleted),
+            .news(trackID, .started(.unknown), attempt: Attempt(1)),
+        ])
+
+        #expect(after.row(trackID)?.phase == .finding)
+    }
+
+    @Test("a retry is accepted, whatever number the server sent before", arguments: [nil, Int.max])
+    func acceptedAfter(number: Int?) {
+        let after = state(after: [
+            .news(trackID, .failed(.downloadFailed), attempt: Attempt(number)),
+            .retry(trackID, .sent), .retry(trackID, .accepted),
+        ])
+
+        #expect(after.row(trackID)?.phase == .finding)
     }
 
     @Test("a dismissed song stays away when its failure is sent again, however many songs run")

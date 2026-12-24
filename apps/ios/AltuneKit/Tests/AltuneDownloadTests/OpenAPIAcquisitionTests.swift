@@ -1,5 +1,7 @@
+import AltuneAPI
 import AltuneDownload
 import AltuneShared
+import AltuneTestCases
 import Foundation
 import Testing
 
@@ -25,6 +27,41 @@ extension OpenAPIAcquisition {
     static func over(_ reply: StubTransport.Reply) -> OpenAPIAcquisition {
         over(StubTransport(reply))
     }
+}
+
+private struct StatusAnswer: Decodable {
+    enum CodingKeys: String, CodingKey {
+        case attempt
+        case status = "acquisition_status"
+        case isRunning = "is_running"
+    }
+
+    let status: Components.Schemas.AcquisitionStatusName
+    let attempt: Int?
+    let isRunning: Bool?
+}
+
+private struct StatusCase: Decodable {
+    struct Expect: Decodable {
+        let status: String
+    }
+
+    let name: String
+    let answer: StatusAnswer
+    let expect: Expect
+
+    var report: StatusReport? {
+        switch expect.status {
+        case "replacing": .replacing
+        case "pending": .pending
+        case "ready": .ended(.ready(AcquisitionStages()), attempt: Attempt(answer.attempt))
+        default: nil
+        }
+    }
+}
+
+private struct StatusCaseFile: Decodable {
+    let statusCases: [StatusCase]
 }
 
 @Suite("Asking the server for a retry and a status", .timeLimit(.minutes(1)))
@@ -90,6 +127,30 @@ struct OpenAPIAcquisitionTests {
                 StubTransport.Sent(
                     method: "GET", path: "/v1/tracks/t%201/status", authorization: "Bearer tok")
             ])
+    }
+
+    @Test("every shared case of a status answer means the same")
+    func sharedStatuses() async throws {
+        let file = try TestCases.decode(StatusCaseFile.self, at: "download/signals.json")
+        #expect(!file.statusCases.isEmpty)
+        for test in file.statusCases {
+            let body = WireBody.status(test.answer.status) {
+                $0.attempt = test.answer.attempt
+                $0.isRunning = test.answer.isRunning
+            }
+            let report = await OpenAPIAcquisition.over(.wire(200, body)).status(trackID: "t1")
+            #expect(report == (try #require(test.report, "\(test.name)")), "\(test.name)")
+        }
+    }
+
+    @Test("a failed song names its attempt")
+    func failedAttempt() async {
+        let body = WireBody.status(.failed) { $0.attempt = 4 }
+
+        let report = await OpenAPIAcquisition.over(.wire(200, body)).status(trackID: "t1")
+
+        let end = EndReport.failed(.unknown, AcquisitionStages())
+        #expect(report == .ended(end, attempt: Attempt(4)))
     }
 
     @Test("the running songs are a GET, and one with no step or an unknown one is being found")

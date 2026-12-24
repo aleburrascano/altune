@@ -35,24 +35,32 @@ public enum EndReport: Equatable, Sendable {
 }
 
 package enum StatusReport: Equatable, Sendable {
-    case ended(EndReport)
+    case ended(EndReport, attempt: Attempt? = nil)
     case pending
+    case replacing
     case missing
     case unknown
 
     package var news: TrackNews? {
         switch self {
-        case .ended(.ready): .completed
-        case .ended(.failed(let reason, _)): .failed(reason)
+        case .ended(.ready, _): .completed
+        case .ended(.failed(let reason, _), _): .failed(reason)
         case .missing: .deleted
-        case .pending, .unknown: nil
+        case .pending, .replacing, .unknown: nil
+        }
+    }
+
+    var attempt: Attempt? {
+        switch self {
+        case .ended(_, let attempt): attempt
+        case .pending, .replacing, .missing, .unknown: nil
         }
     }
 
     package func end(announced: EndReport) -> EndReport? {
         switch self {
-        case .ended(let end): end
-        case .pending: nil
+        case .ended(let end, _): end
+        case .pending, .replacing: nil
         case .missing, .unknown: announced
         }
     }

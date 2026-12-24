@@ -724,20 +724,10 @@
   "TracksRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
-  "TrackStatusResponse.attempt": {
-    "pending": {
-      "ios": "#4544"
-    }
-  },
   "TrackStatusResponse.id": {
     "pending": {
       "ios": "#4455",
       "web": "#4455"
-    }
-  },
-  "TrackStatusResponse.is_running": {
-    "pending": {
-      "ios": "#4544"
     }
   },
   "UnreleasedArtistDTO.external_id": {
