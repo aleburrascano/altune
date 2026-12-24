@@ -131,19 +131,6 @@ func (c *cell) delta(route string) core.OutcomeDelta {
 	return d
 }
 
-func mergeInto(c *core.OutcomeDelta, from core.OutcomeDelta) {
-	c.Count2xx += from.Count2xx
-	c.Count4xx += from.Count4xx
-	c.Count5xx += from.Count5xx
-	c.SumMs += from.SumMs
-	for label, n := range from.Buckets {
-		c.Buckets[label] += n
-	}
-	for reason, n := range from.Reasons {
-		c.Reasons[reason] += n
-	}
-}
-
 func (l *ledger) drain() []core.OutcomeDelta {
 	l.mu.Lock()
 	cells, carry := l.cells, l.carry
@@ -157,7 +144,7 @@ func (l *ledger) drain() []core.OutcomeDelta {
 			merged[d.Route] = &d
 			continue
 		}
-		mergeInto(into, d)
+		into.Merge(d)
 	}
 	out := make([]core.OutcomeDelta, 0, len(merged))
 	for _, d := range merged {
@@ -176,6 +163,6 @@ func (l *ledger) restore(deltas []core.OutcomeDelta) {
 			into = &core.OutcomeDelta{Route: d.Route, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
 			l.carry[d.Route] = into
 		}
-		mergeInto(into, d)
+		into.Merge(d)
 	}
 }

@@ -15,6 +15,19 @@ type OutcomeDelta struct {
 	Reasons  map[string]uint64
 }
 
+func (d *OutcomeDelta) Merge(from OutcomeDelta) {
+	d.Count2xx += from.Count2xx
+	d.Count4xx += from.Count4xx
+	d.Count5xx += from.Count5xx
+	d.SumMs += from.SumMs
+	for label, n := range from.Buckets {
+		d.Buckets[label] += n
+	}
+	for reason, n := range from.Reasons {
+		d.Reasons[reason] += n
+	}
+}
+
 type OutcomeQuery struct {
 	Route     string
 	NotStatus int
