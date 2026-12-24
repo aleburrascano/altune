@@ -1,6 +1,5 @@
 import AltuneDownload
 import AltunePlayerWiring
-import AltuneStrings
 import SwiftUI
 
 private struct DownloadsSession: ViewModifier {
@@ -8,16 +7,19 @@ private struct DownloadsSession: ViewModifier {
     @Environment(\.acquisitions) private var acquisitions
     @Environment(\.scenePhase) private var scenePhase
 
-    private var spoken: String? {
-        guard let items = downloads?.store.state.lifecycle.items, !items.isEmpty else { return nil }
-        let display = BarDisplay(items)
-        return Strings.Download.Bar.Summary.label(heading: display.heading, phase: display.label)
-    }
-
     func body(content: Content) -> some View {
+        let shown = downloads?.state
+        let display = BarDisplay(shown?.items ?? [])
         content
-            .onChange(of: spoken) { _, text in
-                if let text { AccessibilityNotification.Announcement(text).post() }
+            .onChange(of: display?.spokenSummary) { _, summary in
+                if let summary { announce(summary) }
+            }
+            .onChange(of: shown) { older, newer in
+                guard let older, let newer else { return }
+                newer.announcements(since: older).forEach(announce)
+            }
+            .onChange(of: display?.namedTrackID, initial: true) { _, trackID in
+                if let trackID { acquisitions?.barShowsName(trackID) }
             }
             .onAppear {
                 if scenePhase != .background { downloads?.connect() }
@@ -34,6 +36,10 @@ private struct DownloadsSession: ViewModifier {
                 @unknown default: break
                 }
             }
+    }
+
+    private func announce(_ words: String) {
+        AccessibilityNotification.Announcement(words).post()
     }
 }
 

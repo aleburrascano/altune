@@ -10,8 +10,8 @@ final class ShellCaptureTests: CaptureTestCase {
         ("finding", "Downloading \"Midnight City\". Finding source…"),
         ("downloading", "Downloading \"Midnight City\". Downloading…"),
         ("finishing", "Downloading \"Midnight City\". Finishing up…"),
-        ("done", "Done. Done"),
-        ("failed", "1 failed. Failed"),
+        ("done", "Done"),
+        ("failed", "1 failed"),
     ]
 
     func testCapturesEveryTab() async throws {
@@ -35,10 +35,10 @@ final class ShellCaptureTests: CaptureTestCase {
         for (scene, spoken) in Self.barStates {
             try await capture("downloads-bar-\(scene)") { _ in
                 let services = CaptureFixtures.services(downloads: scene)
-                let items = services.downloads.store.state.lifecycle.items
-                XCTAssertFalse(items.isEmpty, "the \(scene) scene has no download to show")
-                let display = BarDisplay(items)
-                XCTAssertEqual("\(display.heading). \(display.label)", spoken)
+                let display = try XCTUnwrap(
+                    BarDisplay(services.downloads.state.items),
+                    "the \(scene) scene has no download to show")
+                XCTAssertEqual(display.spokenSummary, spoken)
                 return await CaptureFixtures.shell(services, settling: .moving)
             }
         }
@@ -48,7 +48,7 @@ final class ShellCaptureTests: CaptureTestCase {
         let services = CaptureFixtures.services()
 
         XCTAssertTrue(
-            services.downloads.store.state.lifecycle.items.isEmpty,
+            services.downloads.state.items.isEmpty,
             "an idle app follows no download, so it shows no bar")
     }
 }

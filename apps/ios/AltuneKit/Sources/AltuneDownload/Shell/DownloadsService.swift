@@ -1,192 +1,89 @@
-import Foundation
-
 @MainActor
 public final class DownloadsService {
-    public struct Dependencies: Sendable {
-        public let stream: EventStream.Dependencies
-        public let acquisition: any AcquisitionPort
-        public let onLibraryChanged: @MainActor @Sendable () -> Void
-        public let onAudioReplaced: @MainActor @Sendable (String) -> Void
-        public let warn: @MainActor @Sendable (String) -> Void
+    package struct Dependencies: Sendable {
+        let stream: EventStream.Dependencies
+        let acquisition: any AcquisitionPort
+        let hooks: DownloadHooks
+        let warn: @MainActor @Sendable (String) -> Void
 
-        public init(
+        package init(
             stream: EventStream.Dependencies,
             acquisition: any AcquisitionPort,
-            onLibraryChanged: @escaping @MainActor @Sendable () -> Void,
-            onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void,
-            warn: @escaping @MainActor @Sendable (String) -> Void = { _ in }
+            hooks: DownloadHooks,
+            warn: @escaping @MainActor @Sendable (String) -> Void
         ) {
-            self.warn = warn
             self.stream = stream
             self.acquisition = acquisition
-            self.onLibraryChanged = onLibraryChanged
-            self.onAudioReplaced = onAudioReplaced
+            self.hooks = hooks
+            self.warn = warn
         }
     }
 
-    public static let libraryRefreshDelayMilliseconds = 300.0
+    private enum Following {
+        case signedOut
+        case following(Session)
+        case paused(Session)
 
-    public enum StateSource: Sendable {
-        case sse
-        case poll
+        var session: Session? {
+            switch self {
+            case .signedOut: nil
+            case .following(let session), .paused(let session): session
+            }
+        }
     }
 
-    public let store: DownloadsStore
-    public var onSettled: (@MainActor (ServerStatus) -> Void)?
-    public var onStateChanged: (@MainActor (StateSource) -> @MainActor (Bool) -> Void)?
-
+    package let store: DownloadsStore
     private let deps: Dependencies
-    private var stream: EventStream?
-    private var cancelRefresh: (@MainActor () -> Void)?
-    private var retrying: [String: Task<RetryOutcome, Never>] = [:]
-    private var session = 0
-    private var isPaused = false
+    private var following = Following.signedOut
 
-    public init(_ deps: Dependencies) {
+    package init(_ deps: Dependencies) {
         self.deps = deps
-        self.store = DownloadsStore(scheduler: deps.stream.scheduler)
+        store = DownloadsStore(timers: deps.stream.timers)
     }
+
+    public var state: DownloadsState { store.state }
 
     public func connect() {
-        guard stream == nil else { return }
-        let stream = EventStream(
-            deps.stream,
-            onFrame: { [weak self] in self?.handle($0) },
-            onState: { [weak self] in self?.store.setStream($0) },
-            warn: deps.warn
-        )
-        self.stream = stream
-        stream.start()
+        guard case .signedOut = following else { return }
+        let session = Session(deps, store: store)
+        following = .following(session)
+        session.start()
     }
 
     public func pause() {
-        guard let stream, !isPaused else { return }
-        stream.stop()
-        isPaused = true
-        cancelRefresh?()
-        cancelRefresh = nil
+        guard case .following(let session) = following else { return }
+        following = .paused(session)
+        session.pause()
     }
 
     public func resume() {
-        guard stream != nil else { return connect() }
-        guard isPaused else { return }
-        isPaused = false
-        stream?.start(resuming: true)
-        refreshLibrary()
-        recheckRunning()
+        switch following {
+        case .signedOut: connect()
+        case .following: break
+        case .paused(let session):
+            following = .following(session)
+            session.resume()
+        }
     }
 
     public func disconnect() {
-        stream?.stop()
-        stream = nil
-        isPaused = false
-        cancelRefresh?()
-        cancelRefresh = nil
-        for running in retrying.values { running.cancel() }
-        retrying.removeAll()
-        session += 1
-        store.reset()
+        following.session?.end()
+        following = .signedOut
+        store.send(.signedOut)
+        store.setCutOff(false)
     }
 
-    public func retry(trackID: String) async -> RetryOutcome {
-        if let running = retrying[trackID] { return await running.value }
-        store.send(.retrySent(trackID: trackID))
-        let acquisition = deps.acquisition
-        let task = Task { await acquisition.retry(trackID: trackID) }
-        let mine = session
-        retrying[trackID] = task
-        let outcome = await task.value
-        guard mine == session else { return outcome }
-        retrying[trackID] = nil
-        switch outcome {
-        case .started:
-            store.send(.retried(trackID: trackID))
-            refreshLibrary()
-        case .refused(let refusal):
-            store.send(.retryRefused(trackID: trackID, refusal: refusal))
-            if refusal.isSongGone { refreshLibrary() }
-        }
-        return outcome
+    @discardableResult
+    public func retry(_ trackID: TrackID) async -> RetryOutcome {
+        guard let session = following.session else { return .refused(.signedOut) }
+        return await session.retry(trackID)
     }
 
-    public func dismiss(trackID: String) {
-        store.send(.dismissed(trackID: trackID))
+    public func dismiss(_ trackID: TrackID) {
+        store.send(.dismissed(trackID))
     }
 
     public func clearFailed() {
         store.send(.failedCleared)
-    }
-
-    @discardableResult
-    public func check(trackID: String) async -> StatusOutcome {
-        let acquisition = deps.acquisition
-        let mine = session
-        let outcome = await acquisition.status(trackID: trackID)
-        guard mine == session else { return outcome }
-        if case .reported(let reported) = outcome, let lifecycle = reported.lifecycle {
-            onSettled?(reported)
-            apply(lifecycle, source: .poll)
-            refreshLibrary()
-        }
-        return outcome
-    }
-
-    private func apply(_ lifecycle: LifecycleEvent, source: StateSource) {
-        let trackID: String
-        let expected: Phase
-        switch lifecycle {
-        case .started(let id, _): (trackID, expected) = (id, .finding)
-        case .completed(let id): (trackID, expected) = (id, .finishing)
-        case .failed(let id): (trackID, expected) = (id, .failed)
-        default: return store.send(lifecycle)
-        }
-        let shown = onStateChanged?(source)
-        store.send(lifecycle)
-        shown?(store.state.lifecycle.entries[trackID]?.phase.confirms(expected) == true)
-    }
-
-    private func recheckRunning() {
-        let running = store.state.lifecycle.items.filter { !$0.phase.isSettled }.map(\.trackID)
-        for trackID in running {
-            Task { await check(trackID: trackID) }
-        }
-    }
-
-    private func handle(_ frame: ServerFrame) {
-        let signal = Signals.of(frame)
-        if !signal.recognised { deps.warn("ignored an unknown \(frame.event) frame") }
-        if let lifecycle = signal.lifecycle {
-            apply(lifecycle, source: .sse)
-            reportSettled(lifecycle)
-        }
-        if let trackID = signal.audioReplacedTrackID { deps.onAudioReplaced(trackID) }
-        if signal.libraryChanged { refreshLibrary() }
-    }
-
-    private func reportSettled(_ lifecycle: LifecycleEvent) {
-        guard onSettled != nil else { return }
-        let trackID: String
-        switch lifecycle {
-        case .completed(let id), .failed(let id): trackID = id
-        default: return
-        }
-        let acquisition = deps.acquisition
-        let mine = session
-        Task {
-            guard case .reported(let reported) = await acquisition.status(trackID: trackID),
-                mine == session, reported.lifecycle != nil
-            else { return }
-            onSettled?(reported)
-        }
-    }
-
-    private func refreshLibrary() {
-        guard cancelRefresh == nil else { return }
-        cancelRefresh = deps.stream.scheduler.after(
-            milliseconds: Self.libraryRefreshDelayMilliseconds
-        ) { [weak self] in
-            self?.cancelRefresh = nil
-            self?.deps.onLibraryChanged()
-        }
     }
 }

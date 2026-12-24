@@ -1,7 +1,5 @@
 import AltuneDownload
 import AltuneIcons
-import AltunePlayerWiring
-import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
 
@@ -11,7 +9,7 @@ struct DownloadsBar: View {
 
     var body: some View {
         if let downloads {
-            DownloadsBarContent(store: downloads.store, isListOpen: $isListOpen)
+            DownloadsBarContent(downloads: downloads.state, isListOpen: $isListOpen)
                 .sheet(isPresented: $isListOpen) {
                     DownloadsSheet(service: downloads)
                         .presentationDetents([.medium, .large])
@@ -22,48 +20,30 @@ struct DownloadsBar: View {
 }
 
 private struct DownloadsBarContent: View {
-    let store: DownloadsStore
+    let downloads: DownloadsState
     @Binding var isListOpen: Bool
 
     @Environment(\.palette) private var palette
-    @Environment(\.acquisitions) private var acquisitions
-
-    private var items: [DownloadEntry] { store.state.lifecycle.items }
-
-    private var named: [String] {
-        let heading = BarDisplay(items).heading
-        return items.compactMap { entry in
-            guard let title = entry.title, heading.contains(title) else { return nil }
-            return entry.trackID
-        }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let display = BarDisplay(downloads.items)
         VStack(spacing: 0) {
-            if store.state.stream == .down { streamNotice }
-            if !items.isEmpty {
-                DownloadsBarButton(display: BarDisplay(items)) { isListOpen = true }
+            if downloads.isInterrupted {
+                InterruptedNotice()
+                    .padding(.horizontal, Tokens.Spacing.lg)
+                    .padding(.vertical, Tokens.Spacing.sm)
+                    .background(palette.surface)
+            }
+            if let display {
+                DownloadsBarButton(display: display) { isListOpen = true }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.easeOut(duration: 0.24), value: items.isEmpty)
-        .onChange(of: items.isEmpty) { _, isEmpty in
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: display == nil)
+        .onChange(of: display == nil) { _, isEmpty in
             if isEmpty { isListOpen = false }
         }
-        .onChange(of: named, initial: true) { _, trackIDs in
-            for trackID in trackIDs { acquisitions?.barShowsName(trackID: trackID) }
-        }
-    }
-
-    private var streamNotice: some View {
-        Text(Strings.Download.Bar.Interrupted.status)
-            .textStyle(.caption)
-            .foregroundStyle(palette.textSecondary)
-            .padding(.horizontal, Tokens.Spacing.lg)
-            .padding(.vertical, Tokens.Spacing.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface)
-            .accessibilityIdentifier("downloads-stream-notice")
     }
 }
 
@@ -72,10 +52,6 @@ private struct DownloadsBarButton: View {
     let onOpen: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
-
-    private var spoken: String {
-        Strings.Download.Bar.Summary.label(heading: display.heading, phase: display.label)
-    }
 
     var body: some View {
         ActionButton(.acquisitionListOpen, perform: onOpen) {
@@ -94,9 +70,9 @@ private struct DownloadsBarButton: View {
                     }
                     Text(verbatim: display.label)
                         .textStyle(.caption)
-                        .foregroundStyle(palette.accentText)
+                        .foregroundStyle(display.isFailed ? palette.danger : palette.accentText)
                         .lineLimit(1)
-                    DownloadSegments(activeIndex: display.activeIndex)
+                    DownloadSegments(display: display)
                         .padding(.top, Tokens.Spacing._2xs)
                 }
             }
@@ -109,25 +85,27 @@ private struct DownloadsBarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Strings.Download.Bar.Open.label(summary: spoken))
+        .accessibilityLabel(display.openLabel)
         .accessibilityIdentifier("downloads-bar")
     }
 }
 
 private struct DownloadSegments: View {
-    let activeIndex: Int
+    let display: BarDisplay
 
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDim = false
 
+    private var reached: Color { display.isFailed ? palette.danger : palette.accent }
+
     var body: some View {
         HStack(spacing: Tokens.Spacing.xs) {
-            ForEach(BarDisplay.segments.indices, id: \.self) { index in
+            ForEach(0..<BarDisplay.segmentCount, id: \.self) { index in
                 Capsule()
-                    .fill(index <= activeIndex ? palette.accent : palette.border)
+                    .fill(index <= display.activeIndex ? reached : palette.border)
                     .frame(height: 4)
-                    .opacity(index == activeIndex && isDim ? 0.45 : 1)
+                    .opacity(index == display.activeIndex && isDim ? 0.45 : 1)
             }
         }
         .accessibilityHidden(true)

@@ -1,7 +1,5 @@
 import AltuneDownload
-import AltuneIcons
 import AltuneStrings
-import AltuneTelemetry
 import SwiftUI
 
 struct DownloadsSheet: View {
@@ -10,12 +8,11 @@ struct DownloadsSheet: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
-    private var items: [DownloadEntry] { service.store.state.lifecycle.items }
-    private var runningCount: Int { items.filter { !$0.phase.isSettled }.count }
+    private var downloads: DownloadsState { service.state }
     private var runningLabel: String {
-        runningCount == 0
+        downloads.runningCount == 0
             ? Strings.Download.List.Idle.status
-            : Strings.Download.List.Running.count(count: runningCount)
+            : Strings.Download.List.Running.count(count: downloads.runningCount)
     }
 
     var body: some View {
@@ -30,15 +27,16 @@ struct DownloadsSheet: View {
                     .textStyle(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
+            if downloads.isInterrupted { InterruptedNotice() }
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(items, id: \.trackID) { entry in
-                        DownloadRow(entry: entry, service: service)
+                    ForEach(downloads.items) { download in
+                        DownloadRow(download: download, service: service)
                     }
                 }
             }
             HStack(spacing: Tokens.Spacing.md) {
-                if service.store.state.lifecycle.canClearFailed {
+                if downloads.offersClearFailed {
                     ActionButton(
                         Strings.Download.List.ClearFailed.action,
                         action: .acquisitionListClearFailed
@@ -59,107 +57,5 @@ struct DownloadsSheet: View {
         .padding(.top, Tokens.Spacing.xl)
         .padding(.bottom, Tokens.Spacing.lg)
         .background(palette.canvas.ignoresSafeArea())
-        .onChange(of: items.isEmpty) { _, isEmpty in
-            if isEmpty { dismiss() }
-        }
-    }
-}
-
-private struct DownloadRow: View {
-    let entry: DownloadEntry
-    let service: DownloadsService
-
-    @Environment(\.palette) private var palette
-    @Environment(\.acquisitions) private var acquisitions
-    @State private var isRetrying = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-            HStack(spacing: Tokens.Spacing.md) {
-                Artwork(url: nil, size: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: entry.title ?? Strings.Download.Entry.Untitled.title)
-                        .textStyle(.bodyStrong)
-                        .foregroundStyle(palette.textPrimary)
-                        .lineLimit(1)
-                    if let artist = entry.artist {
-                        Text(verbatim: artist)
-                            .textStyle(.caption)
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
-                    }
-                    Text(verbatim: entry.phase.label)
-                        .textStyle(.caption)
-                        .foregroundStyle(phaseColor)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if entry.phase.isFailed {
-                    HStack(spacing: Tokens.Spacing.xs) {
-                        if entry.offersRetry { retryButton }
-                        IconButton(
-                            name: .acquisitionTrackDismiss, icon: Icon.dismiss,
-                            label: dismissLabel
-                        ) {
-                            service.dismiss(trackID: entry.trackID)
-                        }
-                        .accessibilityIdentifier("dismiss-button")
-                    }
-                }
-            }
-            if let refusal = entry.refusal?.message {
-                Text(refusal)
-                    .textStyle(.caption)
-                    .foregroundStyle(palette.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("retry-refusal")
-                    .onAppear { AccessibilityNotification.Announcement(refusal).post() }
-            }
-        }
-        .padding(.vertical, Tokens.Spacing.md)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("download-row-\(entry.title ?? entry.trackID)")
-    }
-
-    private var retryLabel: String {
-        guard let title = entry.title else { return Strings.Download.Retry.Untitled.label }
-        return Strings.Download.Retry.label(title: title)
-    }
-
-    private var dismissLabel: String {
-        guard let title = entry.title else { return Strings.Download.Dismiss.Untitled.label }
-        return Strings.Download.Dismiss.label(title: title)
-    }
-
-    private var phaseColor: Color {
-        entry.phase.isFailed ? palette.danger : palette.accentText
-    }
-
-    private var retryButton: some View {
-        JourneyActionButton(
-            begin: { ClientEvent.beginRetryTapped(env: $0) },
-            perform: { journey in
-                acquisitions?.retried(trackID: entry.trackID, journey: journey)
-                retry()
-            },
-            label: {
-                Text(
-                    isRetrying
-                        ? Strings.Download.Retry.Pending.status : Strings.Download.Retry.action
-                )
-            }
-        )
-        .buttonStyle(PillButtonStyle(kind: .secondary))
-        .disabled(isRetrying)
-        .accessibilityLabel(retryLabel)
-        .accessibilityIdentifier("retry-button")
-    }
-
-    private func retry() {
-        guard !isRetrying else { return }
-        isRetrying = true
-        Task {
-            _ = await service.retry(trackID: entry.trackID)
-            isRetrying = false
-        }
     }
 }

@@ -88,9 +88,15 @@ public struct TelemetryRecorder: Sendable {
     public func begin<Start: JourneyStart>(
         _ make: (JourneyEnv) -> StartedJourney<Start>
     ) -> Journey<Start> {
-        let started = make(journeys)
+        let started = prepare(make)
         send(started.event)
         return started.journey
+    }
+
+    func prepare<Start: JourneyStart>(
+        _ make: (JourneyEnv) -> StartedJourney<Start>
+    ) -> StartedJourney<Start> {
+        make(journeys)
     }
 
     public func continuing<Start: JourneyStart, Next: JourneyStart>(

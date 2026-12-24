@@ -1,3 +1,5 @@
+import AltuneShared
+
 public struct EventAppVersionID: EventValue, Hashable, Sendable {
     public static let maxLength = 64
 

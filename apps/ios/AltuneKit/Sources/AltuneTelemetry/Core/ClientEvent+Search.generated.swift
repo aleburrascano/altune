@@ -1,3 +1,5 @@
+import AltuneShared
+
 public enum EventResultsShownErrorCode: String, EventValue, Sendable {
     case timeout
     case rateLimited = "rate_limited"

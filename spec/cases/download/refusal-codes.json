@@ -1,0 +1,43 @@
+{
+  "cases": [
+    { "name": "the code acquisition.job_in_flight", "code": "acquisition.job_in_flight", "kind": "conflict", "refusal": "already-running" },
+    { "name": "the code download.job_in_flight", "code": "download.job_in_flight", "kind": "conflict", "refusal": "already-running" },
+    { "name": "the code acquisition.retry_not_failed", "code": "acquisition.retry_not_failed", "kind": "conflict", "refusal": "not-failed" },
+    { "name": "the code download.retry_not_failed", "code": "download.retry_not_failed", "kind": "conflict", "refusal": "not-failed" },
+    { "name": "the code acquisition.cooldown_active", "code": "acquisition.cooldown_active", "kind": "rate-limited", "refusal": "cooling-down" },
+    { "name": "the code download.cooldown_active", "code": "download.cooldown_active", "kind": "rate-limited", "refusal": "cooling-down" },
+    { "name": "the code auth.throttled", "code": "auth.throttled", "kind": "rate-limited", "refusal": "rate-limited" },
+    { "name": "the code acquisition.shutting_down", "code": "acquisition.shutting_down", "kind": "server", "refusal": "paused" },
+    { "name": "the code download.shutting_down", "code": "download.shutting_down", "kind": "server", "refusal": "paused" },
+    { "name": "the code acquisition.paused", "code": "acquisition.paused", "kind": "server", "refusal": "paused" },
+    { "name": "the code download.paused", "code": "download.paused", "kind": "server", "refusal": "paused" },
+    { "name": "the code auth.unavailable", "code": "auth.unavailable", "kind": "server", "refusal": "unavailable" },
+    { "name": "the code service.unavailable", "code": "service.unavailable", "kind": "server", "refusal": "unavailable" },
+    { "name": "a code that names no refusal is read by its kind", "code": "acquisition.rate_limited", "kind": "rate-limited", "refusal": "rate-limited" },
+    { "name": "a new code is read by its kind", "code": "brand.new_code", "kind": "not-found", "refusal": "not-found" },
+    { "name": "a known code wins over the kind it came with", "code": "download.paused", "kind": "not-found", "refusal": "paused" },
+    { "name": "no code, signed out", "code": null, "kind": "unauthorized", "refusal": "signed-out" },
+    { "name": "no code, not found", "code": null, "kind": "not-found", "refusal": "not-found" },
+    { "name": "no code, too many requests", "code": null, "kind": "rate-limited", "refusal": "rate-limited" },
+    { "name": "no code, a request timeout", "code": null, "kind": "timeout", "refusal": "timeout" },
+    { "name": "no code, a conflict", "code": null, "kind": "conflict", "refusal": "server" },
+    { "name": "no code, a request the server rejects", "code": null, "kind": "rejected", "refusal": "server" },
+    { "name": "no code, a server error", "code": null, "kind": "server", "refusal": "server" },
+    { "name": "no connection", "code": null, "kind": "offline", "refusal": "offline" },
+    { "name": "no answer in time", "code": null, "kind": "no-answer", "refusal": "timeout" }
+  ],
+  "words": [
+    { "name": "already running", "refusal": "already-running", "words": "This song is already downloading. You can follow it in your downloads." },
+    { "name": "not failed", "refusal": "not-failed", "words": "This song is no longer marked as failed, so there is nothing to retry." },
+    { "name": "cooling down", "refusal": "cooling-down", "words": "This song was tried a moment ago. Wait a little, then retry." },
+    { "name": "rate limited", "refusal": "rate-limited", "words": "Too many retries just now. Wait a moment, then retry." },
+    { "name": "paused", "refusal": "paused", "words": "Downloads are paused right now. Retry later." },
+    { "name": "unavailable", "refusal": "unavailable", "words": "The service is unavailable right now. Retry in a moment." },
+    { "name": "not found", "refusal": "not-found", "words": "This song is no longer in your library. Save it again to get it." },
+    { "name": "signed out", "refusal": "signed-out", "words": "Your session has ended. Sign in again, then retry." },
+    { "name": "offline", "refusal": "offline", "words": "You seem to be offline, so the retry may not have been sent. Check the connection, then retry." },
+    { "name": "timeout", "refusal": "timeout", "words": "That took too long, so the retry may or may not have started. Check your downloads before you retry again." },
+    { "name": "server", "refusal": "server", "words": "Something went wrong on our side. Retry in a moment." },
+    { "name": "unknown", "refusal": "unknown", "words": "Couldn't retry the download. Something went wrong. Try again." }
+  ]
+}

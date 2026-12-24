@@ -16,10 +16,16 @@
       "name": "a new start of a song that was gone, and then its failure, offer Retry again",
       "refusal": "not-found",
       "events": [
-        { "type": "started", "trackId": "t1", "meta": { "title": null, "artist": null } },
+        { "type": "started", "trackId": "t1", "names": { "title": null, "artist": null } },
         { "type": "failed", "trackId": "t1" }
       ],
       "offersRetry": true
+    },
+    {
+      "name": "a failed replace offers no Retry, because the old audio still plays and the server refuses one",
+      "refusal": "server",
+      "events": [{ "type": "replaceFailed", "trackId": "t1" }],
+      "offersRetry": false
     },
     { "name": "a song that is already downloading keeps Retry", "refusal": "already-running", "events": [], "offersRetry": true },
     { "name": "a song that is not marked as failed keeps Retry", "refusal": "not-failed", "events": [], "offersRetry": true },

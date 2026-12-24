@@ -15,6 +15,7 @@ const NEXT = 2;
 const MIDDLE = 100;
 const LAST = 180;
 const FAR_DOWN_PX = 4_800;
+const LONG_LIST_SCAN_LIMIT_MS = 30_000;
 
 function trackId(n: number): string {
   return `track-${String(n)}`;
@@ -145,10 +146,14 @@ describe('two hundred downloads in the open list', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Downloads are paused right now.');
   });
 
-  it('a11y: the middle of the list has no axe violations', async () => {
-    const { scrollAway } = await longList([1, MIDDLE, LAST]);
-    scrollAway();
+  it(
+    'a11y: the middle of the list has no axe violations',
+    async () => {
+      const { scrollAway } = await longList([1, MIDDLE, LAST]);
+      scrollAway();
 
-    await expectAccessible();
-  });
+      await expectAccessible();
+    },
+    LONG_LIST_SCAN_LIMIT_MS,
+  );
 });

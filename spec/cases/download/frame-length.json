@@ -1,0 +1,6 @@
+{
+  "cases": [
+    { "name": "one character below the limit is read", "characters": 999999, "read": true },
+    { "name": "a million characters are dropped", "characters": 1000000, "read": false }
+  ]
+}

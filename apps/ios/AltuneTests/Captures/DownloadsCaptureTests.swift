@@ -13,10 +13,16 @@ final class DownloadsCaptureTests: CaptureTestCase {
         }
     }
 
-    func testCapturesFailedSongsThatCanBeDismissed() async throws {
+    func testCapturesTheListInEachOfItsStates() async throws {
         for (screen, scene) in [
+            ("downloads-list-done", "done"),
             ("downloads-list-one-failed", "failed"),
             ("downloads-list-three-failed", "threeFailed"),
+            ("downloads-list-retry-refused", "retryRefused"),
+            ("downloads-list-retry-track-gone", "trackGone"),
+            ("downloads-list-retry-waits", "retryWaits"),
+            ("downloads-list-replace-failed", "replaceFailed"),
+            ("downloads-list-interrupted", "interrupted"),
         ] {
             try await capture(screen) { _ in
                 let services = CaptureFixtures.services(downloads: scene)
@@ -25,21 +31,11 @@ final class DownloadsCaptureTests: CaptureTestCase {
         }
     }
 
-    func testCapturesARefusedRetry() async throws {
-        for (screen, refusal) in [
-            ("downloads-list-retry-refused", RetryRefusal.coolingDown),
-            ("downloads-list-retry-song-gone", .notFound),
-        ] {
-            try await capture(screen) { _ in
-                let services = CaptureFixtures.services(downloads: "mixed")
-                let store = services.downloads.store
-                let failed = try XCTUnwrap(
-                    store.state.lifecycle.items.first { $0.phase == .failed },
-                    "the mixed scene has no failed download")
-                store.send(.retrySent(trackID: failed.trackID))
-                store.send(.retryRefused(trackID: failed.trackID, refusal: refusal))
-                return Shot(DownloadsSheet(service: services.downloads).appEnvironment(services))
-            }
+    func testCapturesTheInterruptedNoticeInTheBar() async throws {
+        try await capture("downloads-bar-interrupted") { _ in
+            let services = CaptureFixtures.services(downloads: "interrupted")
+            XCTAssertTrue(services.downloads.state.isInterrupted)
+            return Shot(DownloadsBar().appEnvironment(services), settling: .moving)
         }
     }
 }

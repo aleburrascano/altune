@@ -1,4 +1,10 @@
-import type { RetryRefusal, RowRefusal, TimedRefusal } from '@features/download/core/retry';
+import {
+  choice,
+  namedCases,
+  REFUSALS,
+  refusalNamed,
+} from '@features/download/__tests__/sharedCases';
+import type { TimedRefusal } from '@features/download/core/retry';
 import {
   msToNextSecond,
   refusalOf,
@@ -7,69 +13,57 @@ import {
   refusedAt,
   spokenRefusal,
 } from '@features/download/core/retry';
+import { textOrNull } from '@shared/apiClient';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-const BAD_REQUEST = 400;
-const NOT_FOUND = 404;
-const UNAUTHORIZED = 401;
-const CONFLICT = 409;
-const TEAPOT = 418;
 const TOO_MANY = 429;
-const SERVER_ERROR = 500;
-const UNAVAILABLE = 503;
-const STATUSES = [UNAUTHORIZED, NOT_FOUND, TEAPOT, TOO_MANY, SERVER_ERROR, UNAVAILABLE];
+const KINDS = [
+  'unauthorized',
+  'not-found',
+  'rate-limited',
+  'timeout',
+  'conflict',
+  'rejected',
+  'server',
+  'offline',
+  'no-answer',
+] as const;
+const STATUS_OF_KIND = {
+  unauthorized: 401,
+  'not-found': 404,
+  'rate-limited': TOO_MANY,
+  timeout: 408,
+  conflict: 409,
+  rejected: 418,
+  server: 500,
+} as const;
 
-describe('why the server refused a retry', () => {
-  it.each<[number, string, RetryRefusal]>([
-    [NOT_FOUND, 'catalog.track_not_found', 'not-found'],
-    [BAD_REQUEST, 'catalog.invalid_track_id', 'server'],
-    [CONFLICT, 'acquisition.retry_not_failed', 'not-failed'],
-    [CONFLICT, 'acquisition.job_in_flight', 'already-running'],
-    [TOO_MANY, 'acquisition.cooldown_active', 'cooling-down'],
-    [TOO_MANY, 'acquisition.rate_limited', 'rate-limited'],
-    [TOO_MANY, 'download.rate_limited', 'rate-limited'],
-    [UNAVAILABLE, 'acquisition.shutting_down', 'paused'],
-    [UNAVAILABLE, 'acquisition.paused', 'paused'],
-    [UNAVAILABLE, 'service.unavailable', 'unavailable'],
-  ])('reads %i %s, which the retry route sends, as %s', (status, code, refusal) => {
-    expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
-  });
+function refusedCall(kind: (typeof KINDS)[number], code: string | null) {
+  switch (kind) {
+    case 'offline':
+      return new NetworkFailure('unreachable', 'x');
+    case 'no-answer':
+      return new NetworkFailure('timeout', 'x');
+    case 'unauthorized':
+    case 'not-found':
+    case 'rate-limited':
+    case 'timeout':
+    case 'conflict':
+    case 'rejected':
+    case 'server':
+      return new ApiError(STATUS_OF_KIND[kind], 'x', code ?? undefined);
+  }
+}
 
-  it.each<[string, RetryRefusal]>([
-    ['download.retry_not_failed', 'not-failed'],
-    ['download.job_in_flight', 'already-running'],
-    ['download.cooldown_active', 'cooling-down'],
-    ['auth.throttled', 'rate-limited'],
-    ['download.shutting_down', 'paused'],
-    ['download.paused', 'paused'],
-    ['auth.unavailable', 'unavailable'],
-  ])('reads the code %s as %s, whatever the status is', (code, refusal) => {
-    for (const status of STATUSES) {
-      expect(refusalOf(new ApiError(status, 'x', code))).toBe(refusal);
-    }
-  });
+describe('why the server refused a retry: the cases shared with the Swift app', () => {
+  const shapes = [['name', 'code', 'kind', 'refusal']];
 
-  it.each<[number, RetryRefusal]>([
-    [UNAUTHORIZED, 'signed-out'],
-    [NOT_FOUND, 'not-found'],
-    [TOO_MANY, 'rate-limited'],
-    [SERVER_ERROR, 'server'],
-    [UNAVAILABLE, 'server'],
-    [TEAPOT, 'server'],
-  ])('reads a bare %i, with no code, as %s', (status, refusal) => {
-    expect(refusalOf(new ApiError(status, 'x', undefined))).toBe(refusal);
-  });
+  it.each(namedCases('refusal-codes.json', { shapes }))('%s', (_name, test) => {
+    const call = refusedCall(choice(test.kind, KINDS, 'kind'), textOrNull(test.code, 'code'));
 
-  it('reads a code it does not know by the status that came with it', () => {
-    expect(refusalOf(new ApiError(UNAVAILABLE, 'x', 'brand.new_code'))).toBe('server');
-    expect(refusalOf(new ApiError(NOT_FOUND, 'x', 'brand.new_code'))).toBe('not-found');
-  });
-
-  it('tells a dropped network from a slow server', () => {
-    expect(refusalOf(new NetworkFailure('unreachable', 'x'))).toBe('offline');
-    expect(refusalOf(new NetworkFailure('timeout', 'x'))).toBe('timeout');
+    expect(refusalOf(call)).toBe(refusalNamed(test.refusal));
   });
 });
 
@@ -183,28 +177,18 @@ describe('a wait as time passes', () => {
   });
 });
 
-describe('why a retry was refused, in words', () => {
-  it.each<[RowRefusal, string]>([
-    ['already-running', 'This song is already downloading. You can follow it in your downloads.'],
-    ['not-failed', 'This song is no longer marked as failed, so there is nothing to retry.'],
-    ['cooling-down', 'This song was tried a moment ago. Wait a little, then retry.'],
-    ['rate-limited', 'Too many retries just now. Wait a moment, then retry.'],
-    ['paused', 'Downloads are paused right now. Retry later.'],
-    ['unavailable', 'The service is unavailable right now. Retry in a moment.'],
-    ['not-found', 'This song is no longer in your library. Save it again to get it.'],
-    ['signed-out', 'Your session has ended. Sign in again, then retry.'],
-    [
-      'offline',
-      'You seem to be offline, so the retry may not have been sent. Check the connection, then retry.',
-    ],
-    [
-      'timeout',
-      'That took too long, so the retry may or may not have started. Check your downloads before you retry again.',
-    ],
-    ['server', 'Something went wrong on our side. Retry in a moment.'],
-    ['unknown', "Couldn't retry the download. Something went wrong. Try again."],
-  ])('says for %s: %s', (refusal, words) => {
-    expect(refusalText(refusal, 0)).toBe(words);
+describe('why a retry was refused, in words: the cases shared with the Swift app', () => {
+  const rows = namedCases('refusal-codes.json', {
+    key: 'words',
+    shapes: [['name', 'refusal', 'words']],
+  });
+
+  it('has words for every refusal', () => {
+    expect(rows.map(([, { refusal }]) => refusal).sort()).toEqual([...REFUSALS].sort());
+  });
+
+  it.each(rows)('%s', (_name, { refusal, words }) => {
+    expect(refusalText(refusalNamed(refusal), 0)).toBe(words);
   });
 });
 
