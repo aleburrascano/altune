@@ -31,7 +31,9 @@ public final class TrackActions {
         return shown.isEmpty ? nil : shown.joined(separator: "\n")
     }
 
-    func forgetRefusals() {}
+    func forgetRefusals() {
+        refusals = []
+    }
 
     public func isBusy(_ trackID: String) -> Bool {
         busy.contains(trackID)

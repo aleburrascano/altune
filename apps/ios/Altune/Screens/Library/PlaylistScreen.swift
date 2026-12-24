@@ -51,7 +51,7 @@ struct PlaylistScreen: View {
         .task { await page.loadIfNeeded() }
         .refreshable { await page.refresh() }
         .reloadsOnLibraryChange { await page.refresh() }
-        .onDisappear { page.stopPolling() }
+        .onDisappear { page.disappear() }
         .sheet(isPresented: $dialog.shows(.rename)) {
             NameSheet(
                 title: Strings.Library.Playlist.Rename.title, initial: page.playlist?.name ?? "",

@@ -129,7 +129,7 @@ struct LibraryScreen: View {
         }
         .task(id: text) { await search() }
         .reloadsOnLibraryChange { await model.refresh() }
-        .onDisappear { model.stopPolling() }
+        .onDisappear { model.disappear() }
         .sheet(isPresented: $showsNewPlaylist) {
             NameSheet(
                 title: Strings.Library.Playlist.New.title, initial: "",
