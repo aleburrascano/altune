@@ -52,8 +52,7 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
         artistSectionFactory.build({ kind: 'top_songs', items: [foundItemFactory.build()] }),
         artistSectionFactory.build({
           kind: 'eps',
-          has_more: true,
-          items: [foundItemFactory.build({ kind: 'album', title: 'Shore EP', record_type: 'ep' })],
+          items: [foundItemFactory.build({ kind: 'album', title: 'Shore EP' })],
         }),
       ],
       partial: ['eps', 'singles'],
@@ -63,7 +62,6 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
     const page = await detail.artistPage(CHANNEL_SOURCE);
 
     expect(page.about).toEqual({
-      name: 'Maple Sails',
       imageUrl: null,
       description: 'Maple Sails is a band.',
       audience: '1.77M monthly audience',

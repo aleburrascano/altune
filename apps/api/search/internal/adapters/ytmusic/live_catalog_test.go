@@ -401,8 +401,8 @@ func TestLiveCatalog_AnArtistPageThatShowsSubscribersHasNoAudience(t *testing.T)
 func TestLiveCatalog_TopSongsHoldTheirArtistsAlbumExplicitFlagAndTheLengthsOfTheQueue(t *testing.T) {
 	page := askArtist(t, (&artistServer{}).catalog(t, io.Discard))
 
-	if len(page.TopSongs) != 5 || !page.MoreTopSongs {
-		t.Fatalf("top songs = %v, more %v; want five and more", itemTitles(page.TopSongs), page.MoreTopSongs)
+	if len(page.TopSongs) != 5 {
+		t.Fatalf("top songs = %v, want five", itemTitles(page.TopSongs))
 	}
 	first := page.TopSongs[0]
 	if first.Title != "Harbour Song 1" || first.Source.ExternalID != "mapleSong01" || !slices.Equal(first.Artists, []string{"Maple Sails", "Guest Tide"}) ||

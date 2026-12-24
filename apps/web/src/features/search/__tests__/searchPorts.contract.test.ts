@@ -195,7 +195,7 @@ const CASES: readonly ContractCase[] = [
     expected: hitListOf([]),
   },
   {
-    name: 'an artist with nothing is a named page with no sections',
+    name: 'an artist with nothing is a page with no sections',
     wire: [jsonReply(STATUS_OK, artistPageResponseFactory.build())],
     act: (ports) => ports.detail.artistPage(SOURCE),
     expected: artistPageOf(),

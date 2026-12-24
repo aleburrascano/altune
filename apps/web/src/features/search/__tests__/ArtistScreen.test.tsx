@@ -217,7 +217,6 @@ describe('the artist page', () => {
   it('shows the artist page audience, area, genres, rating, views and About text', async () => {
     const page = artistPageOf({
       about: {
-        name: 'Ada Artist',
         imageUrl: 'https://lh3.googleusercontent.com/ada',
         description: 'Ada Artist is a band from a harbour town.',
         audience: '1.77M monthly audience',

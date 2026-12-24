@@ -32,7 +32,6 @@ export interface ArtistRating {
 }
 
 export interface ArtistAbout {
-  readonly name: string;
   readonly imageUrl: string | null;
   readonly description: string | null;
   readonly audience: string | null;

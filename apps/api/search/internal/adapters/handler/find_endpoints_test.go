@@ -80,8 +80,8 @@ func TestFind_AnswersTheTopResultAndASectionPerKindForATypedQuery(t *testing.T) 
 		t.Errorf("tracks = %+v, want back to friends once, 200 s long, with both sources and the video's image", song)
 	}
 	lp := body.Sections[1].Items
-	if len(lp) != 1 || lp[0].Year != 2025 || lp[0].RecordType != core.RecordTypeAlbum || len(lp[0].Artists) != 1 || lp[0].Artists[0] != "sombr" {
-		t.Errorf("albums = %+v, want I Barely Know Her, an album of 2025 by sombr", lp)
+	if len(lp) != 1 || lp[0].Year != 2025 || len(lp[0].Artists) != 1 || lp[0].Artists[0] != "sombr" {
+		t.Errorf("albums = %+v, want I Barely Know Her of 2025 by sombr", lp)
 	}
 }
 
@@ -175,7 +175,7 @@ func lpCatalog() *memory.LiveCatalog {
 	}}
 }
 
-func TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID(t *testing.T) {
+func TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearAndCover(t *testing.T) {
 	facts := memory.NewStoreFacts()
 	link, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{storedGroup})
 	if err != nil {
@@ -196,8 +196,8 @@ func TestFind_AStoredAlbumAnswersWithItsMusicBrainzYearTypeCoverAndID(t *testing
 	discAssertStatus(t, rec, http.StatusOK)
 	var body handler.FindResponse
 	discDecodeJSON(t, rec, &body)
-	if body.TopResult == nil || body.TopResult.Year != 2025 || body.TopResult.RecordType != core.RecordTypeEP || body.TopResult.ImageURL != cover || body.TopResult.MusicBrainzID != storedGroup {
-		t.Errorf("top_result = %+v, want the EP of 2025 with its cover and MusicBrainz id", body.TopResult)
+	if body.TopResult == nil || body.TopResult.Year != 2025 || body.TopResult.ImageURL != cover {
+		t.Errorf("top_result = %+v, want the year 2025 and the cover from MusicBrainz", body.TopResult)
 	}
 }
 
@@ -210,7 +210,7 @@ func TestFind_AFailingStoreStillAnswersWhatYouTubeFound(t *testing.T) {
 	discAssertStatus(t, rec, http.StatusOK)
 	var body handler.FindResponse
 	discDecodeJSON(t, rec, &body)
-	if body.TopResult == nil || body.TopResult.Title != "I Barely Know Her" || body.TopResult.MusicBrainzID != "" {
-		t.Errorf("top_result = %+v, want the YouTube album without a MusicBrainz id", body.TopResult)
+	if body.TopResult == nil || body.TopResult.Title != "I Barely Know Her" || body.TopResult.Year != 0 {
+		t.Errorf("top_result = %+v, want the YouTube album without a year from MusicBrainz", body.TopResult)
 	}
 }

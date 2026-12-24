@@ -25,13 +25,12 @@ type Releases struct {
 }
 
 type Page struct {
-	Channel      Channel
-	Header       Header
-	TopSongs     []find.Item
-	MoreTopSongs bool
-	Albums       Releases
-	Singles      Releases
-	Fans         []find.Item
+	Channel  Channel
+	Header   Header
+	TopSongs []find.Item
+	Albums   Releases
+	Singles  Releases
+	Fans     []find.Item
 }
 
 type Stored struct {

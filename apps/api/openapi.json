@@ -13285,8 +13285,6 @@
       },
       "ArtistAboutDTO": {
         "required": [
-          "name",
-          "sources",
           "genres"
         ],
         "properties": {
@@ -13308,20 +13306,8 @@
           "image_url": {
             "type": "string"
           },
-          "musicbrainz_id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
           "rating": {
             "$ref": "#/components/schemas/ArtistRatingDTO"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderLink"
-            },
-            "type": "array"
           },
           "views": {
             "type": "integer"
@@ -13421,13 +13407,9 @@
       "ArtistSectionDTO": {
         "required": [
           "kind",
-          "items",
-          "has_more"
+          "items"
         ],
         "properties": {
-          "has_more": {
-            "type": "boolean"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/FoundItemDTO"
@@ -15665,12 +15647,6 @@
           },
           "kind": {
             "$ref": "#/components/schemas/ResultKindName"
-          },
-          "musicbrainz_id": {
-            "type": "string"
-          },
-          "record_type": {
-            "$ref": "#/components/schemas/RecordType"
           },
           "sources": {
             "items": {

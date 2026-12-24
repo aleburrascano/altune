@@ -60,7 +60,6 @@ func basicPage(t *testing.T) artist.Page {
 		Channel:      viewChannel(t),
 		Header:       artist.Header{Name: "Maple Sails", Image: "https://lh3.googleusercontent.com/maple", Description: "About the band.", Audience: "1.77M monthly audience", Views: 205716768},
 		TopSongs:     songs(5),
-		MoreTopSongs: true,
 		Albums:       artist.Releases{Items: []find.Item{album("Low Water", "MPREb_lowWater", core.RecordTypeAlbum), album("Live at the Pier", "MPREb_pier", core.RecordTypeAlbum), album("Best Of", "MPREb_best", core.RecordTypeAlbum)}},
 		Singles:      artist.Releases{Items: []find.Item{album("Tide", "MPREb_tide", core.RecordTypeSingle), album("Shore EP", "MPREb_shore", core.RecordTypeEP)}},
 		Fans:         fans(3),
@@ -121,26 +120,26 @@ func TestViewOf_TheSectionsComeInTheOrderTopSongsAlbumsEPsSinglesFansAlsoLike(t 
 	}
 }
 
-func TestViewOf_TheHeaderNamesTheArtistWithItsPhotoAboutAudienceViewsAndChannelLink(t *testing.T) {
+func TestViewOf_TheHeaderNamesTheArtistWithItsPhotoAboutAudienceViewsAndChannel(t *testing.T) {
 	view := artist.ViewOf(artist.Known{Page: basicPage(t), Stored: artist.Stored{At: viewNow}})
 
 	a := view.Artist
 	if a.Name != "Maple Sails" || a.Image != "https://lh3.googleusercontent.com/maple" || a.Description != "About the band." || a.Audience != "1.77M monthly audience" || a.Views != 205716768 {
 		t.Errorf("artist = %+v, want Maple Sails with its photo, about text, audience and views", a)
 	}
-	if a.Channel != viewChannel(t) || a.Source != (core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: viewChannelID, URL: "https://music.youtube.com/channel/" + viewChannelID}) {
-		t.Errorf("artist source = %+v, want the YouTube Music channel link", a.Source)
+	if a.Channel != viewChannel(t) {
+		t.Errorf("artist channel = %v, want %s", a.Channel, viewChannelID)
 	}
 }
 
-func TestViewOf_TopSongsShowFiveAndSayWhenYouTubeHasMore(t *testing.T) {
+func TestViewOf_TopSongsShowFive(t *testing.T) {
 	page := basicPage(t)
 	page.TopSongs = songs(7)
 
 	top := section(t, artist.ViewOf(artist.Known{Page: page, Stored: artist.Stored{At: viewNow}}), artist.SectionTopSongs)
 
-	if len(top.Results) != 5 || top.Results[4].Title != "Harbour Song 5" || !top.HasMore {
-		t.Errorf("top songs = %v, has more %v; want the first five and more", titles(top), top.HasMore)
+	if len(top.Results) != 5 || top.Results[4].Title != "Harbour Song 5" {
+		t.Errorf("top songs = %v, want the first five", titles(top))
 	}
 }
 
@@ -150,8 +149,8 @@ func TestViewOf_FansAlsoLikeShowsTenArtists(t *testing.T) {
 
 	got := section(t, artist.ViewOf(artist.Known{Page: page, Stored: artist.Stored{At: viewNow}}), artist.SectionFansAlsoLike)
 
-	if len(got.Results) != 10 || got.Results[9].Title != "Fan Band 10" || got.HasMore || got.Results[0].Kind != find.KindArtist {
-		t.Errorf("fans also like = %v, has more %v; want the first ten artists and no more", titles(got), got.HasMore)
+	if len(got.Results) != 10 || got.Results[9].Title != "Fan Band 10" || got.Results[0].Kind != find.KindArtist {
+		t.Errorf("fans also like = %v, want the first ten artists", titles(got))
 	}
 }
 
@@ -260,9 +259,6 @@ func TestViewOf_AnAlbumListThatCouldNotBeCompletedSaysSoForAlbumsLiveAndCompilat
 
 	view := artist.ViewOf(artist.Known{Page: page, Stored: artist.Stored{At: viewNow}})
 
-	if !section(t, view, artist.SectionAlbums).HasMore {
-		t.Error("albums has more = false, want true for a list that could not be completed")
-	}
 	want := []artist.SectionKind{artist.SectionAlbums, artist.SectionLive, artist.SectionCompilations}
 	if !slices.Equal(view.Partial, want) {
 		t.Errorf("partial = %v, want %v", view.Partial, want)
@@ -275,9 +271,6 @@ func TestViewOf_ASinglesListThatCouldNotBeCompletedSaysSoForEPsAndSingles(t *tes
 
 	view := artist.ViewOf(artist.Known{Page: page, Stored: artist.Stored{At: viewNow}})
 
-	if !section(t, view, artist.SectionEPs).HasMore || !section(t, view, artist.SectionSingles).HasMore || section(t, view, artist.SectionAlbums).HasMore {
-		t.Error("has more, want it on EPs and singles only")
-	}
 	if want := []artist.SectionKind{artist.SectionEPs, artist.SectionSingles}; !slices.Equal(view.Partial, want) {
 		t.Errorf("partial = %v, want %v", view.Partial, want)
 	}
@@ -299,12 +292,12 @@ func storedArtist(t *testing.T, at time.Time) store.ArtistFacts {
 	}
 }
 
-func TestViewOf_AStoredArtistShowsItsAreaGenresRatingAndMusicBrainzID(t *testing.T) {
+func TestViewOf_AStoredArtistShowsItsAreaGenresAndRating(t *testing.T) {
 	view := artist.ViewOf(artist.Known{Page: basicPage(t), Stored: artist.Stored{At: viewNow, Artist: storedArtist(t, viewNow.Add(-time.Hour))}})
 
 	a := view.Artist
-	if a.MusicBrainz != mapleArtist || a.Area != "Canada" || !slices.Equal(a.Genres, []string{"surf rock", "psychedelic"}) || a.Rating != (store.Rating{Value: 4.5, Votes: 3, Known: true}) || !a.Stored {
-		t.Errorf("artist = %+v, want Canada, two genres, rated 4.5 by 3 and the MusicBrainz id", a)
+	if a.Area != "Canada" || !slices.Equal(a.Genres, []string{"surf rock", "psychedelic"}) || a.Rating != (store.Rating{Value: 4.5, Votes: 3, Known: true}) || !a.Stored {
+		t.Errorf("artist = %+v, want Canada, two genres and rated 4.5 by 3", a)
 	}
 }
 
@@ -313,7 +306,7 @@ func TestViewOf_AnArtistWhoseStoredLinkIsStaleShowsNoStoreFacts(t *testing.T) {
 
 	a := artist.ViewOf(artist.Known{Page: basicPage(t), Stored: artist.Stored{At: viewNow, Artist: facts}}).Artist
 
-	if a.Name != "Maple Sails" || a.Audience != "1.77M monthly audience" || a.MusicBrainz != "" || a.Area != "" || len(a.Genres) != 0 || a.Rating.Known || a.Stored {
+	if a.Name != "Maple Sails" || a.Audience != "1.77M monthly audience" || a.Area != "" || len(a.Genres) != 0 || a.Rating.Known || a.Stored {
 		t.Errorf("artist = %+v, want the YouTube header with no store facts and not stored", a)
 	}
 }

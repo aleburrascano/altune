@@ -174,7 +174,6 @@ export function hitListOf(items: readonly Hit[], overrides: Partial<HitList> = {
 export function artistPageOf(overrides: Partial<ArtistPage> = {}): ArtistPage {
   return {
     about: {
-      name: 'Maple Sails',
       imageUrl: null,
       description: null,
       audience: null,

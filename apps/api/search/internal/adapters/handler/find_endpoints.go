@@ -96,11 +96,9 @@ func foundItemOf(result find.Result) FoundItemDTO {
 		Album:           result.Album,
 		DurationSeconds: result.Length.WholeSeconds(),
 		Year:            result.Year,
-		RecordType:      result.Release,
 		Explicit:        result.Explicit,
 		ImageURL:        result.Image,
 		Sources:         sources,
-		MusicBrainzID:   result.MusicBrainz,
 	}
 }
 

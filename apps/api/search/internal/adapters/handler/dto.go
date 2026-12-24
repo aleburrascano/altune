@@ -570,17 +570,15 @@ type FindSectionDTO struct {
 }
 
 type FoundItemDTO struct {
-	Kind            ResultKindName     `json:"kind"`
-	Title           string             `json:"title"`
-	Artists         []string           `json:"artists"`
-	Album           string             `json:"album,omitempty"`
-	DurationSeconds int                `json:"duration_seconds,omitempty"`
-	Year            int                `json:"year,omitempty"`
-	RecordType      core.RecordType    `json:"record_type,omitempty"`
-	Explicit        bool               `json:"explicit"`
-	ImageURL        string             `json:"image_url,omitempty"`
-	Sources         []ProviderLink     `json:"sources"`
-	MusicBrainzID   core.MusicBrainzID `json:"musicbrainz_id,omitempty"`
+	Kind            ResultKindName `json:"kind"`
+	Title           string         `json:"title"`
+	Artists         []string       `json:"artists"`
+	Album           string         `json:"album,omitempty"`
+	DurationSeconds int            `json:"duration_seconds,omitempty"`
+	Year            int            `json:"year,omitempty"`
+	Explicit        bool           `json:"explicit"`
+	ImageURL        string         `json:"image_url,omitempty"`
+	Sources         []ProviderLink `json:"sources"`
 }
 
 type ArtistPageResponse struct {
@@ -590,16 +588,13 @@ type ArtistPageResponse struct {
 }
 
 type ArtistAboutDTO struct {
-	Name          string             `json:"name"`
-	ImageURL      string             `json:"image_url,omitempty"`
-	Description   string             `json:"description,omitempty"`
-	Audience      string             `json:"audience,omitempty"`
-	Views         int64              `json:"views,omitempty"`
-	Sources       []ProviderLink     `json:"sources"`
-	MusicBrainzID core.MusicBrainzID `json:"musicbrainz_id,omitempty"`
-	Area          string             `json:"area,omitempty"`
-	Genres        []string           `json:"genres"`
-	Rating        *ArtistRatingDTO   `json:"rating,omitempty"`
+	ImageURL    string           `json:"image_url,omitempty"`
+	Description string           `json:"description,omitempty"`
+	Audience    string           `json:"audience,omitempty"`
+	Views       int64            `json:"views,omitempty"`
+	Area        string           `json:"area,omitempty"`
+	Genres      []string         `json:"genres"`
+	Rating      *ArtistRatingDTO `json:"rating,omitempty"`
 }
 
 type ArtistRatingDTO struct {
@@ -608,7 +603,6 @@ type ArtistRatingDTO struct {
 }
 
 type ArtistSectionDTO struct {
-	Kind    ArtistSectionKind `json:"kind"`
-	Items   []FoundItemDTO    `json:"items"`
-	HasMore bool              `json:"has_more"`
+	Kind  ArtistSectionKind `json:"kind"`
+	Items []FoundItemDTO    `json:"items"`
 }

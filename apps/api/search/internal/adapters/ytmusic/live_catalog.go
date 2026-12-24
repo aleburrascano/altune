@@ -85,7 +85,7 @@ func (c *LiveCatalog) ArtistPage(ctx context.Context, channel artist.Channel) (a
 		songs = appendComplete(songs, []*ytmTrack{song}, trackItem)
 	}
 	return artist.Page{
-		Channel: channel, Header: parsed.Header, TopSongs: songs, MoreTopSongs: parsed.MoreTopSongs,
+		Channel: channel, Header: parsed.Header, TopSongs: songs,
 		Albums: albums, Singles: singles, Fans: parsed.Fans,
 	}, nil
 }

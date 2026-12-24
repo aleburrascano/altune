@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-const channelURL = "https://music.youtube.com/channel/"
-
 type SectionKind int
 
 const (
@@ -24,7 +22,6 @@ const (
 type Section struct {
 	Kind    SectionKind
 	Results []find.Result
-	HasMore bool
 }
 
 type About struct {
@@ -34,8 +31,6 @@ type About struct {
 	Description string
 	Audience    string
 	Views       int64
-	Source      core.ProviderLink
-	MusicBrainz core.MusicBrainzID
 	Area        string
 	Genres      []string
 	Rating      store.Rating
@@ -55,12 +50,11 @@ type sorted struct {
 func ViewOf(known Known) View {
 	page, now := known.Page, known.Stored.At
 	releases := sortReleases(page, known.Stored.Releases, now)
-	top := resultsOf(page.TopSongs, TopSongsShown)
 	candidates := []Section{
-		{Kind: SectionTopSongs, Results: top, HasMore: page.MoreTopSongs || len(page.TopSongs) > len(top)},
-		{Kind: SectionAlbums, Results: releases.albums, HasMore: page.Albums.Partial},
-		{Kind: SectionEPs, Results: releases.eps, HasMore: page.Singles.Partial},
-		{Kind: SectionSingles, Results: releases.singles, HasMore: page.Singles.Partial},
+		{Kind: SectionTopSongs, Results: resultsOf(page.TopSongs, TopSongsShown)},
+		{Kind: SectionAlbums, Results: releases.albums},
+		{Kind: SectionEPs, Results: releases.eps},
+		{Kind: SectionSingles, Results: releases.singles},
 		{Kind: SectionLive, Results: releases.live},
 		{Kind: SectionCompilations, Results: releases.compilations},
 		{Kind: SectionFansAlsoLike, Results: resultsOf(page.Fans, FansShown)},
@@ -122,13 +116,12 @@ func aboutOf(page Page, facts store.ArtistFacts, now time.Time) About {
 	h := page.Header
 	about := About{
 		Channel: page.Channel, Name: h.Name, Image: h.Image, Description: h.Description, Audience: h.Audience, Views: h.Views,
-		Source: core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: page.Channel.ID(), URL: channelURL + string(page.Channel.ID())},
 	}
 	if !facts.Found || !store.Fresh(facts.Link, now) {
 		return about
 	}
 	about.Stored = true
-	about.MusicBrainz, about.Area, about.Genres, about.Rating = facts.MusicBrainz, facts.Area, facts.Genres, facts.Rating
+	about.Area, about.Genres, about.Rating = facts.Area, facts.Genres, facts.Rating
 	return about
 }
 

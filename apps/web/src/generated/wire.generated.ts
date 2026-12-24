@@ -1699,10 +1699,7 @@ export interface components {
       readonly description?: string;
       readonly genres: readonly string[];
       readonly image_url?: string;
-      readonly musicbrainz_id?: string;
-      readonly name: string;
       readonly rating?: components['schemas']['ArtistRatingDTO'];
-      readonly sources: readonly components['schemas']['ProviderLink'][];
       readonly views?: number;
     };
     readonly ArtistContentResponseDTO: {
@@ -1727,7 +1724,6 @@ export interface components {
       readonly votes: number;
     };
     readonly ArtistSectionDTO: {
-      readonly has_more: boolean;
       readonly items: readonly components['schemas']['FoundItemDTO'][];
       readonly kind: components['schemas']['ArtistSectionKind'];
     };
@@ -2411,8 +2407,6 @@ export interface components {
       readonly explicit: boolean;
       readonly image_url?: string;
       readonly kind: components['schemas']['ResultKindName'];
-      readonly musicbrainz_id?: string;
-      readonly record_type?: components['schemas']['RecordType'];
       readonly sources: readonly components['schemas']['ProviderLink'][];
       readonly title: string;
       readonly year?: number;

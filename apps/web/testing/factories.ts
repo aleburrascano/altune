@@ -455,18 +455,9 @@ export const searchHistoryResponseFactory = Factory.define<Schemas['SearchHistor
 
 export const artistAboutFactory = Factory.define<Schemas['ArtistAboutDTO']>(() => ({
   genres: [],
-  name: 'Maple Sails',
-  sources: [
-    {
-      provider: 'youtube',
-      external_id: 'UCmapleSailsChannel00001',
-      url: 'https://music.youtube.com/channel/UCmapleSailsChannel00001',
-    },
-  ],
 }));
 
 export const artistSectionFactory = Factory.define<Schemas['ArtistSectionDTO']>(() => ({
-  has_more: false,
   items: [],
   kind: 'albums',
 }));

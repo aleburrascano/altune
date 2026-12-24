@@ -71,7 +71,7 @@ func artistResponseOf(view artist.View) ArtistPageResponse {
 		for j, result := range s.Results {
 			items[j] = foundItemOf(result)
 		}
-		sections[i] = ArtistSectionDTO{Kind: artistSectionKindOf(s.Kind), Items: items, HasMore: s.HasMore}
+		sections[i] = ArtistSectionDTO{Kind: artistSectionKindOf(s.Kind), Items: items}
 	}
 	partial := make([]ArtistSectionKind, len(view.Partial))
 	for i, kind := range view.Partial {
@@ -86,9 +86,7 @@ func artistAboutOf(a artist.About) ArtistAboutDTO {
 		genres = []string{}
 	}
 	about := ArtistAboutDTO{
-		Name: a.Name, ImageURL: a.Image, Description: a.Description, Audience: a.Audience, Views: a.Views,
-		Sources:       []ProviderLink{{Provider: a.Source.Provider, ExternalID: a.Source.ExternalID, URL: a.Source.URL}},
-		MusicBrainzID: a.MusicBrainz, Area: a.Area, Genres: genres,
+		ImageURL: a.Image, Description: a.Description, Audience: a.Audience, Views: a.Views, Area: a.Area, Genres: genres,
 	}
 	if a.Rating.Known {
 		about.Rating = &ArtistRatingDTO{Value: a.Rating.Value, Votes: a.Rating.Votes}

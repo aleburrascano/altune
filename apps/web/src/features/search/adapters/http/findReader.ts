@@ -1,5 +1,5 @@
 import { hitKindOf, parseLinks, parseSource } from '@features/search/adapters/http/readers';
-import type { Hit, HitKind, RecordType } from '@features/search/core/hit';
+import type { Hit, HitKind } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { HitSection, SearchPage } from '@features/search/core/resultPage';
 import {
@@ -8,13 +8,10 @@ import {
   listOf,
   listOrNone,
   numberOrNull,
-  oneOf,
   textOf,
   textOrNull,
 } from '@shared/apiClient';
 import { webUrlOrNull } from '@shared/ui';
-
-const RECORD_TYPES: readonly RecordType[] = ['album', 'single', 'ep', 'compilation', 'unknown'];
 
 function parseArtist(value: unknown, at: string): string {
   return textOf(value, at);
@@ -49,7 +46,7 @@ export function parseFoundItem(value: unknown, at: string): Hit {
     inLibrary: false,
     collapsedArtists: 0,
     trackCount: null,
-    recordType: oneOf(fields.record_type, RECORD_TYPES, 'unknown'),
+    recordType: 'unknown',
     ownedTrackId: null,
     ownedStatus: null,
     ownedCount: null,

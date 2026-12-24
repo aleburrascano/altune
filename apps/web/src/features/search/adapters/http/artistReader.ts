@@ -34,7 +34,6 @@ function parseRating(value: unknown, at: string): ArtistRating | null {
 function parseAbout(value: unknown, at: string): ArtistAbout {
   const fields = fieldsOf(value, at);
   return {
-    name: textOf(fields.name, `${at}.name`),
     imageUrl: webUrlOrNull(textOrNull(fields.image_url, `${at}.image_url`)),
     description: textOrNull(fields.description, `${at}.description`),
     audience: textOrNull(fields.audience, `${at}.audience`),

@@ -40,12 +40,11 @@ type ytmReleaseShelf struct {
 }
 
 type ytmArtistPage struct {
-	Header       artist.Header
-	TopSongs     []*ytmTrack
-	MoreTopSongs bool
-	Albums       ytmReleaseShelf
-	Singles      ytmReleaseShelf
-	Fans         []find.Item
+	Header   artist.Header
+	TopSongs []*ytmTrack
+	Albums   ytmReleaseShelf
+	Singles  ytmReleaseShelf
+	Fans     []find.Item
 }
 
 func parseYTMArtistPage(page any) (ytmArtistPage, error) {
@@ -106,7 +105,6 @@ func (p *ytmArtistPage) addTopSongs(shelf any) {
 			p.TopSongs = append(p.TopSongs, parseYTMArtistSong(mr, p.Header.Name))
 		}
 	}
-	p.MoreTopSongs = ytmGet(shelf, ytmPath{"bottomEndpoint"}) != nil
 }
 
 func parseYTMArtistSong(mr any, artistName string) *ytmTrack {

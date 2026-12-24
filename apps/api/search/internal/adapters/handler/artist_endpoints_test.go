@@ -76,7 +76,6 @@ func maplePage(t *testing.T) artist.Page {
 			Description: "Maple Sails is a band.\n\nFrom Wikipedia under Creative Commons Attribution CC-BY-SA 3.0",
 		},
 		TopSongs:     songs,
-		MoreTopSongs: true,
 		Albums:       artist.Releases{Items: []find.Item{release("Low Water", "MPREb_lowWater", core.RecordTypeAlbum), release("Live at the Pier", "MPREb_pier", core.RecordTypeAlbum), release("Best Of", "MPREb_best", core.RecordTypeAlbum)}},
 		Singles:      artist.Releases{Items: []find.Item{release("Shore EP", "MPREb_shore", core.RecordTypeEP), release("Tide", "MPREb_tide", core.RecordTypeSingle)}},
 		Fans:         []find.Item{{Kind: find.KindArtist, Title: "Quiet Ferry", Image: "https://lh3.googleusercontent.com/ferry", Source: browseLink("UCquietFerryChannel00001")}},
@@ -128,24 +127,24 @@ func TestArtist_AnswersTheArtistAndItsSectionsInOrderFromYouTube(t *testing.T) {
 	body := getArtist(t, artistRouter(t, mapleCatalog(t, maplePage(t)), shellstore.NoMemory{}))
 
 	a := body.Artist
-	if a.Name != "Maple Sails" || a.ImageURL != "https://lh3.googleusercontent.com/maple" || a.Audience != "1.77M monthly audience" || a.Views != 205716768 ||
+	if a.ImageURL != "https://lh3.googleusercontent.com/maple" || a.Audience != "1.77M monthly audience" || a.Views != 205716768 ||
 		a.Description != "Maple Sails is a band.\n\nFrom Wikipedia under Creative Commons Attribution CC-BY-SA 3.0" {
-		t.Errorf("artist = %+v, want Maple Sails with its photo, audience, views and the whole About text", a)
+		t.Errorf("artist = %+v, want Maple Sails's photo, audience, views and the whole About text", a)
 	}
-	if len(a.Sources) != 1 || a.Sources[0].ExternalID != mapleChannel || a.Sources[0].URL != "https://music.youtube.com/channel/"+mapleChannel || a.Genres == nil || a.Rating != nil || a.MusicBrainzID != "" {
-		t.Errorf("artist = %+v, want the channel link, no genre, no rating and no MusicBrainz id", a)
+	if a.Genres == nil || len(a.Genres) != 0 || a.Rating != nil || a.Area != "" {
+		t.Errorf("artist = %+v, want no genre, no rating and no area", a)
 	}
 	want := []handler.ArtistSectionKind{handler.ArtistSectionKindTopSongs, handler.ArtistSectionKindAlbums, handler.ArtistSectionKindEPs, handler.ArtistSectionKindSingles, handler.ArtistSectionKindFansAlsoLike}
 	if !slices.Equal(sectionKinds(body), want) {
 		t.Errorf("sections = %v, want %v", sectionKinds(body), want)
 	}
 	top := sectionOf(t, body, handler.ArtistSectionKindTopSongs)
-	if len(top.Items) != 5 || !top.HasMore || top.Items[0].Kind != handler.ResultKindNameTrack || top.Items[0].Album != "Low Water" {
-		t.Errorf("top songs = %+v, want five songs of Low Water and more", top)
+	if len(top.Items) != 5 || top.Items[0].Kind != handler.ResultKindNameTrack || top.Items[0].Album != "Low Water" {
+		t.Errorf("top songs = %+v, want five songs of Low Water", top)
 	}
 	albums := sectionOf(t, body, handler.ArtistSectionKindAlbums)
-	if !slices.Equal(itemTitles(albums.Items), []string{"Low Water", "Live at the Pier", "Best Of"}) || albums.HasMore || albums.Items[0].Year != 2020 || albums.Items[0].RecordType != core.RecordTypeAlbum {
-		t.Errorf("albums = %+v, want the three albums of 2020 and no more", albums)
+	if !slices.Equal(itemTitles(albums.Items), []string{"Low Water", "Live at the Pier", "Best Of"}) || albums.Items[0].Year != 2020 {
+		t.Errorf("albums = %+v, want the three albums of 2020", albums)
 	}
 	if fans := sectionOf(t, body, handler.ArtistSectionKindFansAlsoLike); len(fans.Items) != 1 || fans.Items[0].Kind != handler.ResultKindNameArtist || fans.Items[0].Sources[0].ExternalID != "UCquietFerryChannel00001" {
 		t.Errorf("fans also like = %+v, want Quiet Ferry with its channel", fans)
@@ -214,12 +213,12 @@ func storedMaple(t *testing.T) *memory.StoreFacts {
 	return facts
 }
 
-func TestArtist_AStoredArtistAnswersItsAreaGenresRatingAndMusicBrainzID(t *testing.T) {
+func TestArtist_AStoredArtistAnswersItsAreaGenresAndRating(t *testing.T) {
 	body := getArtist(t, artistRouter(t, mapleCatalog(t, maplePage(t)), storeMemory(t, storedMaple(t))))
 
 	a := body.Artist
-	if a.MusicBrainzID != mapleArtist || a.Area != "Canada" || !slices.Equal(a.Genres, []string{"surf rock"}) || a.Rating == nil || *a.Rating != (handler.ArtistRatingDTO{Value: 4.5, Votes: 3}) {
-		t.Errorf("artist = %+v, want Canada, surf rock, rated 4.5 by 3 and the MusicBrainz id", a)
+	if a.Area != "Canada" || !slices.Equal(a.Genres, []string{"surf rock"}) || a.Rating == nil || *a.Rating != (handler.ArtistRatingDTO{Value: 4.5, Votes: 3}) {
+		t.Errorf("artist = %+v, want Canada, surf rock and rated 4.5 by 3", a)
 	}
 }
 
@@ -237,12 +236,12 @@ func TestArtist_AlbumsTheStoreLinksToLiveAndCompilationGroupsGetTheirOwnSections
 		t.Errorf("albums = %v, want Low Water only", albums)
 	}
 	live := sectionOf(t, body, handler.ArtistSectionKindLive)
-	if len(live.Items) != 1 || live.Items[0].Title != "Live at the Pier" || live.Items[0].MusicBrainzID != pierGroup {
-		t.Errorf("live = %+v, want Live at the Pier with its release group", live)
+	if len(live.Items) != 1 || live.Items[0].Title != "Live at the Pier" {
+		t.Errorf("live = %+v, want Live at the Pier", live)
 	}
 	comp := sectionOf(t, body, handler.ArtistSectionKindCompilations)
-	if len(comp.Items) != 1 || comp.Items[0].Title != "Best Of" || comp.Items[0].RecordType != core.RecordTypeCompilation {
-		t.Errorf("compilations = %+v, want Best Of as a compilation", comp)
+	if len(comp.Items) != 1 || comp.Items[0].Title != "Best Of" {
+		t.Errorf("compilations = %+v, want Best Of", comp)
 	}
 }
 
@@ -252,19 +251,19 @@ func TestArtist_AFailingStoreStillAnswersWhatYouTubeFound(t *testing.T) {
 
 	body := getArtist(t, artistRouter(t, mapleCatalog(t, maplePage(t)), storeMemory(t, facts)))
 
-	if body.Artist.MusicBrainzID != "" || slices.Contains(sectionKinds(body), handler.ArtistSectionKindLive) || len(sectionOf(t, body, handler.ArtistSectionKindAlbums).Items) != 3 {
+	if body.Artist.Area != "" || slices.Contains(sectionKinds(body), handler.ArtistSectionKindLive) || len(sectionOf(t, body, handler.ArtistSectionKindAlbums).Items) != 3 {
 		t.Errorf("body = %+v, want the YouTube page with no store facts", body)
 	}
 }
 
-func TestArtist_AFullListThatCouldNotBeReadShowsWhatThePageHadSaysHasMoreAndIsPartial(t *testing.T) {
+func TestArtist_AFullListThatCouldNotBeReadShowsWhatThePageHadAndIsPartial(t *testing.T) {
 	page := maplePage(t)
 	page.Singles.Partial = true
 
 	body := getArtist(t, artistRouter(t, mapleCatalog(t, page), shellstore.NoMemory{}))
 
-	if !sectionOf(t, body, handler.ArtistSectionKindEPs).HasMore || !sectionOf(t, body, handler.ArtistSectionKindSingles).HasMore {
-		t.Error("EPs and singles has_more = false, want true")
+	if !slices.Equal(itemTitles(sectionOf(t, body, handler.ArtistSectionKindEPs).Items), []string{"Shore EP"}) || !slices.Equal(itemTitles(sectionOf(t, body, handler.ArtistSectionKindSingles).Items), []string{"Tide"}) {
+		t.Error("EPs and singles, want Shore EP and Tide from the page")
 	}
 	if want := []handler.ArtistSectionKind{handler.ArtistSectionKindEPs, handler.ArtistSectionKindSingles}; !slices.Equal(body.Partial, want) {
 		t.Errorf("partial = %v, want %v", body.Partial, want)
