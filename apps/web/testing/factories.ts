@@ -397,43 +397,35 @@ export const relatedGroupFactory = Factory.define<Schemas['RelatedGroupDTO']>(()
   relationship: 'album_tracks',
 }));
 
-export const unreleasedVersionFactory = Factory.define<Schemas['UnreleasedVersionDTO']>(() => ({
-  extras: {},
+export const unreleasedVersionFactory = Factory.define<Schemas['UnreleasedSongVersion']>(() => ({
+  audio_links: [],
   title: 'Demo',
 }));
 
-export const unreleasedItemFactory = Factory.define<Schemas['UnreleasedItemDTO']>(() => ({
+export const unreleasedItemFactory = Factory.define<Schemas['UnreleasedSongDTO']>(() => ({
   audio_links: [],
   best_version_title: '',
-  cover_url: null,
-  extras: {},
-  genius_id: null,
-  genius_url: null,
-  has_media: null,
+  has_media: false,
   identity_key: 'u-1',
   off_streaming: false,
-  quality: null,
-  quality_rank: 0,
-  release_date: null,
   title: 'Lost Demo',
-  tracker_key: null,
+  versions: [],
 }));
 
-export const unreleasedResponseFactory = Factory.define<Schemas['UnreleasedResponseDTO']>(() => ({
+export const unreleasedResponseFactory = Factory.define<Schemas['UnreleasedPageResponse']>(() => ({
+  count: 0,
   items: [],
   pending: false,
 }));
 
-export const unreleasedSearchItemFactory = Factory.define<Schemas['UnreleasedSearchItemDTO']>(
-  () => ({
-    ...unreleasedItemFactory.build(),
-    artist: { provider: 'deezer', external_id: '1', name: 'Ada Artist' },
-  }),
-);
+export const unreleasedSearchItemFactory = Factory.define<Schemas['UnreleasedSongDTO']>(() => ({
+  ...unreleasedItemFactory.build(),
+  artist_name: 'Ada Artist',
+}));
 
-export const unreleasedSearchResponseFactory = Factory.define<
-  Schemas['UnreleasedSearchResponseDTO']
->(() => ({ items: [] }));
+export const unreleasedSearchResponseFactory = Factory.define<Schemas['UnreleasedHitsResponse']>(
+  () => ({ items: [] }),
+);
 
 export const suggestionFactory = Factory.define<Schemas['SuggestionDTO']>(() => ({
   kind: 'artist',

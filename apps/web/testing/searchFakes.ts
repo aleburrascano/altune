@@ -143,8 +143,6 @@ export function versionOf(overrides: Partial<UnreleasedVersion> = {}): Unrelease
     openUrl: null,
     openHost: null,
     audioLinks: [],
-    durationSeconds: null,
-    releaseDate: null,
     ...overrides,
   };
 }
@@ -250,7 +248,7 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       relatedTracks: () => Promise.resolve(hitListOf([])),
       artistPage: () => Promise.resolve(artistPageOf()),
       albumPage: () => Promise.resolve(albumPageOf()),
-      artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
+      artistUnreleased: () => Promise.resolve({ items: [], count: 0, pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
       releaseFacts: () => Promise.resolve(releaseFactsOf()),
       credits: () => Promise.resolve(creditsOf()),

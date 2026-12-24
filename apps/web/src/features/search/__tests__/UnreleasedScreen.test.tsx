@@ -41,7 +41,7 @@ function demo(overrides: Partial<UnreleasedHit> = {}): UnreleasedHit {
 }
 
 function listOf(items: readonly UnreleasedHit[], pending = false): UnreleasedList {
-  return { items, pending };
+  return { items, count: items.length, pending };
 }
 
 describe('the unreleased list of an artist', () => {
@@ -91,7 +91,7 @@ describe('the unreleased list of an artist', () => {
       renderDetail(
         PATH,
         portsResolving(ARTIST, {
-          detail: { artistUnreleased: (_source, _name, q) => answer(q) },
+          detail: { artistUnreleased: (_source, q) => answer(q) },
         }),
       );
     }

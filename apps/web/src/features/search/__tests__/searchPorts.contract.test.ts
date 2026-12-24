@@ -67,6 +67,7 @@ interface FailureCase {
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
 const SOURCE = { provider: 'deezer', externalId: '1' };
+const CHANNEL_SOURCE = { provider: 'youtube', externalId: 'UCr_iyUANcn9OX_yy9piYoLw' };
 const ALBUM_SOURCE = { provider: 'youtube', externalId: 'MPREb_dawnAlbum01' };
 const HTTP_NOT_FOUND = 404;
 const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
@@ -214,8 +215,8 @@ const CASES: readonly ContractCase[] = [
   {
     name: 'no unreleased tracks of an artist is an empty list, not pending',
     wire: [jsonReply(STATUS_OK, unreleasedResponseFactory.build())],
-    act: (ports) => ports.detail.artistUnreleased(SOURCE, 'Ada', ''),
-    expected: { items: [], pending: false },
+    act: (ports) => ports.detail.artistUnreleased(CHANNEL_SOURCE, '', null),
+    expected: { items: [], count: 0, pending: false },
   },
   {
     name: 'no library tracks is an empty page with no more',

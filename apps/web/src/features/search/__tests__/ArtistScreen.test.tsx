@@ -18,6 +18,8 @@ const VIEWS = 205716768;
 const UNRELEASED_FAILED = /Couldn't load unreleased songs\..*Try again\./;
 const PATH = '/artist/deezer/100?q=ada+artist';
 const OWNED_TRACKS = 5;
+const UNRELEASED_COUNT = 41;
+const RAIL_LIMIT = 20;
 const ARTIST: Hit = hitOf({
   kind: 'artist',
   title: 'Ada Artist',
@@ -53,7 +55,7 @@ function content(
 }
 
 function unreleased(overrides: Partial<UnreleasedList> = {}): UnreleasedList {
-  return { items: [], pending: false, ...overrides };
+  return { items: [], count: 0, pending: false, ...overrides };
 }
 
 describe('the artist page', () => {
@@ -328,11 +330,14 @@ describe('the artist page', () => {
   });
 
   it('[artist-detail.unreleased.open] lists unreleased tracks with a safe external link and a link to all of them', async () => {
+    const limits: (number | null)[] = [];
     const ports = portsResolving(ARTIST, {
       detail: {
-        artistUnreleased: () =>
-          Promise.resolve(
+        artistUnreleased: (_source, _q, limit) => {
+          limits.push(limit);
+          return Promise.resolve(
             unreleased({
+              count: UNRELEASED_COUNT,
               items: [
                 unreleasedHitOf({
                   releaseDate: '2027-01-01',
@@ -342,7 +347,8 @@ describe('the artist page', () => {
                 }),
               ],
             }),
-          ),
+          );
+        },
       },
     });
     renderDetail(PATH, ports);
@@ -352,10 +358,11 @@ describe('the artist page', () => {
     const link = screen.getByRole('link', { name: 'Open Lost Demo on genius.example.com' });
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
     expect(link).toHaveAttribute('target', '_blank');
-    expect(screen.getByRole('link', { name: 'See all (1)' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'See all (41)' })).toHaveAttribute(
       'href',
       expect.stringContaining('/unreleased'),
     );
+    expect(limits).toEqual([RAIL_LIMIT]);
   });
 
   it('says quietly that unreleased tracks could not load, and loads them again on retry', async () => {
