@@ -1,3 +1,4 @@
+import AltuneShared
 import Foundation
 
 public struct ServerFrame: Equatable, Sendable {

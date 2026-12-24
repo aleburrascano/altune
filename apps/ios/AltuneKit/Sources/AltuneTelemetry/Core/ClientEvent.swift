@@ -1,3 +1,5 @@
+import AltuneShared
+
 public typealias Payload = [String: JSONValue]
 
 extension EventType {

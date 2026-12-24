@@ -1,5 +1,6 @@
 import AltuneAuth
 import AltuneAuthTesting
+import AltuneShared
 import AltuneTelemetry
 import Foundation
 import Testing

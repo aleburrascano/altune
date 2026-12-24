@@ -1,3 +1,4 @@
+import AltuneShared
 import AltuneTelemetry
 import AltuneTestCases
 import Foundation

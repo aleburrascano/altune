@@ -1,4 +1,5 @@
 import AltuneDownload
+import AltuneShared
 
 struct CaseFile<Case: Decodable>: Decodable {
     let cases: [Case]
