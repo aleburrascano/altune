@@ -65,6 +65,12 @@ public struct DownloadsState: Equatable, Sendable {
         hasMore ? Strings.Download.List.More.status(count: items.count) : nil
     }
 
+    public var runningText: String {
+        runningCount == 0
+            ? Strings.Download.List.Idle.status
+            : Strings.Download.List.Running.count(count: runningCount)
+    }
+
     public var runningCount: Int {
         items.filter(\.phase.isRunning).count
     }

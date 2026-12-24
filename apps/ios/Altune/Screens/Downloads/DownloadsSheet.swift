@@ -9,11 +9,6 @@ struct DownloadsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var downloads: DownloadsState { service.state }
-    private var runningLabel: String {
-        downloads.runningCount == 0
-            ? Strings.Download.List.Idle.status
-            : Strings.Download.List.Running.count(count: downloads.runningCount)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
@@ -23,7 +18,7 @@ struct DownloadsSheet: View {
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(runningLabel)
+                Text(downloads.runningText)
                     .textStyle(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
