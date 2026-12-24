@@ -40,7 +40,7 @@ func parseYTMAlbumPage(page any, id album.ID) (album.Page, error) {
 	parsed.Header.Release, parsed.Header.Year = ytmAlbumSubtitle(ytmList(ytmGet(header, ytmPath{"subtitle", "runs"})))
 	for _, section := range ytmList(ytmGet(page, ytmAlbumShelves)) {
 		for _, item := range ytmList(ytmGet(section, ytmPath{"musicShelfRenderer", "contents"})) {
-			if mr := ytmGet(item, ytmPath{"musicResponsiveListItemRenderer"}); mr != nil {
+			if mr := ytmGet(item, ytmPath{"musicResponsiveListItemRenderer"}); mr != nil && ytmStr(mr, ytmPath{"playlistItemData", "videoId"}) != "" {
 				parsed.Tracks = append(parsed.Tracks, ytmAlbumTrack(mr, len(parsed.Tracks)+1, parsed.Header.Artists))
 			}
 		}

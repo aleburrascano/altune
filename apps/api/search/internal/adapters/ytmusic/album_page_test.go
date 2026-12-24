@@ -4,6 +4,8 @@ import (
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/find"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -18,6 +20,19 @@ func TestAlbumPage_APageWhoseHeaderItCannotReadIsASourceFailedErrorNotAnUnknownA
 	}
 	if errors.Is(err, album.ErrUnknownAlbum) {
 		t.Errorf("AlbumPage error = %v, want it not to be the unknown album error", err)
+	}
+}
+
+func TestAlbumPage_ARowWithNoVideoIDIsLeftOutAndTheOthersKeepTheirNumbers(t *testing.T) {
+	tracks := askAlbum(t, (&albumServer{page: "ytmusic_album_greyed_row.json"}).catalog(t), lowWaterAlbum).Tracks
+
+	got := make([]string, 0, len(tracks))
+	for _, track := range tracks {
+		got = append(got, fmt.Sprintf("%d %s %s", track.Number, track.Title, track.Source.ExternalID))
+	}
+	want := []string{"1 Shore shoreSong01", "3 Gulls shoreSong02"}
+	if !slices.Equal(got, want) {
+		t.Errorf("tracks = %q, want %q: a greyed row with no video id cannot be played or saved", got, want)
 	}
 }
 
