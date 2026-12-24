@@ -224,9 +224,9 @@ func TestTrackLedger_OnPostgresMeetsTheLedgerContract(t *testing.T) {
 	})
 }
 
-func completedEvidence() *download.AcquisitionEvidence {
+func completedEvidence() *downloadtest.AcquisitionEvidence {
 	delta := 1.5
-	return &download.AcquisitionEvidence{
+	return &downloadtest.AcquisitionEvidence{
 		Verdict: "hard", FingerprintScore: 0.93, DurationDeltaSeconds: &delta, Channel: "Artist - Topic", Qualifiers: []string{"live"},
 		Resolved: true, SourceTitle: "Song", ISRCSource: "catalog", SourceKind: "art_track", PipelineGeneration: 3,
 		Grade: "A", SourceFormatID: "251", SourceKbps: 128, CompletedAt: time.Date(2026, 12, 1, 10, 0, 0, 500_000_000, time.UTC),

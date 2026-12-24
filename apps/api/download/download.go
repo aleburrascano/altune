@@ -22,8 +22,6 @@ type (
 	AudioWriter     = ports.AudioWriter
 	StatusRules     = ports.StatusRules
 	InPlaceVerdicts = ports.InPlaceVerdicts
-	InPlaceRecord   = core.InPlaceRecord
-	Grade           = core.Grade
 	TrackSnapshot   = core.TrackSnapshot
 	TrackStatus     = core.TrackStatus
 	TrackEvent      = core.TrackEvent
@@ -35,8 +33,6 @@ type (
 	Attempt         = core.Attempt
 	TrackClaim      = core.TrackClaim
 	OrphanedAudio   = core.OrphanedAudio
-
-	AcquisitionEvidence = core.AcquisitionEvidence
 
 	PipelineEvent         = core.PipelineEvent
 	PipelineEventRecorder = ports.PipelineEventRecorder

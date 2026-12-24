@@ -3,6 +3,7 @@ package downloadfromlibrary_test
 import (
 	"altune/api/app/internal/adapters/downloadfromlibrary"
 	"altune/api/download"
+	"altune/api/download/downloadtest"
 	"altune/api/library/librarytest"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -307,7 +308,7 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 		Provenance: music.ProvenanceVerified,
 		SourceURL:  "https://example.test/a",
 		Confidence: 0.9,
-		Evidence:   &download.AcquisitionEvidence{Grade: "A", Verdict: "hard"},
+		Evidence:   &downloadtest.AcquisitionEvidence{Grade: "A", Verdict: "hard"},
 	}, noStep())
 	if err != nil {
 		t.Fatal(err)
@@ -1248,12 +1249,12 @@ func TestEvidenceAcceptedFollowsTheTracksRuleForConfidenceAndEvidence(t *testing
 	cases := []struct {
 		name       string
 		confidence float64
-		evidence   *download.AcquisitionEvidence
+		evidence   *downloadtest.AcquisitionEvidence
 		want       bool
 	}{
-		{"valid evidence", 0.5, &download.AcquisitionEvidence{Grade: "A"}, true},
-		{"confidence out of range", 1.5, &download.AcquisitionEvidence{Grade: "A"}, false},
-		{"evidence that cannot be written", 0.5, &download.AcquisitionEvidence{FingerprintScore: math.NaN()}, false},
+		{"valid evidence", 0.5, &downloadtest.AcquisitionEvidence{Grade: "A"}, true},
+		{"confidence out of range", 1.5, &downloadtest.AcquisitionEvidence{Grade: "A"}, false},
+		{"evidence that cannot be written", 0.5, &downloadtest.AcquisitionEvidence{FingerprintScore: math.NaN()}, false},
 		{"no evidence", 0.5, nil, false},
 	}
 	ledger := newLibraryTracks(newFakeStore())
