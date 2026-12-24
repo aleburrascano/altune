@@ -3,9 +3,9 @@
 It is the Swift port of `apps/web/src/features/playback`, with the same server calls. It has no AVFoundation and no UI: the AVPlayer adapter, the Now Playing and remote-command adapter and the screens are in the app target.
 
 - `Core/`: plain values and functions. `PlayQueue` and `SeededShuffle` (the queue rules), `SavedQueueRules`, `AudioURLRules`, `RecoveryBudget`, `PlayStartRules`, `PlaybackRate`, `PlaybackVolume`, `SleepRules`, `LyricsRules`, `InterruptionPolicy`, and the values `QueueTrack`, `PlayerSnapshot`, `NowPlayingSnapshot` and `RemoteCommand`. Imports only `AltuneShared`, `AltuneStrings` and Foundation.
-- `Ports/`: what the player needs from outside. `PlayerEngine` is the thin transport (load, play, pause, seek, rate, volume, release; events are plain `EngineEvent` values for state, time, duration, failure, interruption and route change). The servers are `AudioURLServer`, `QueueStateServer`, `LyricsServer`, `AudioRecoveryServer` and `PlayStartSink`. `MonotonicClock` and `Timers` are the time.
+- `Ports/`: what the player needs from outside. `PlayerEngine` is the thin transport (load, play, pause, seek, rate, volume, release; events are plain `EngineEvent` values for state, time, duration, failure, interruption and route change). The servers are `AudioURLServer`, `QueueStateServer`, `LyricsServer`, `AudioRecoveryServer` and `PlayStartSink`. The time comes from `MonotonicClock` and `Timers` in `AltuneShared`.
 - `Shell/`: `PlayerController` is the player (observable; screens draw its `snapshot`). Behind it: `AudioURLBook`, `AudioRecovery`, `QueueSaver`, `SleepTimer` and `PlayStartTracker`. `LyricsModel` is the lyrics screen's model. `PlaybackFeature` makes both.
-- `Adapters/`: the only part that knows the generated client (`LivePlayback.servers`), plus `SystemTimers`. `MonotonicClock` and `SystemMonotonicClock` live in `AltuneShared`.
+- `Adapters/`: the only part that knows the generated client (`LivePlayback.servers`).
 
 The fakes for the screen tests are in `AltunePlaybackTesting` (`FakePlayerEngine`, the fake servers, `ManualTime`, with `CallLog` and `Gate` from `AltuneTestSupport`). `PlayerEngineContract` is the suite the AVPlayer adapter must pass too.
 

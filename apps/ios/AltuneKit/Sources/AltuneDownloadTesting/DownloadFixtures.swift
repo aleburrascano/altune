@@ -11,73 +11,82 @@ public enum DownloadFixtures {
         case failed
         case threeFailed
         case mixed
+        case retryWaits
+        case retryRefused
+        case trackGone
+        case replaceFailed
+        case interrupted
     }
 
     @MainActor
     public static func service(
         scene: Scene,
-        retry: RetryOutcome = .refused(.coolingDown),
         onLibraryChanged: @escaping @MainActor @Sendable () -> Void = {}
     ) -> DownloadsService {
         let service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
                     opener: SilentStreamOpener(),
-                    scheduler: FrozenScheduler(),
+                    timers: FrozenTimers(),
                     random: { 0 },
                     now: { Date(timeIntervalSince1970: 0) }
                 ),
-                acquisition: ScriptedAcquisition(outcome: retry),
-                onLibraryChanged: onLibraryChanged,
-                onAudioReplaced: { _ in }
-            )
-        )
+                acquisition: ScriptedAcquisition(outcome: .refused(.coolingDown)),
+                hooks: DownloadHooks(
+                    onLibraryChanged: onLibraryChanged, onAudioReplaced: { _ in },
+                    reporting: .silent),
+                warn: { _ in }))
         for event in events(for: scene) { service.store.send(event) }
+        service.store.setCutOff(scene == .interrupted)
         return service
     }
 
-    static func events(for scene: Scene) -> [LifecycleEvent] {
-        let city = Meta(title: "Midnight City", artist: "M83")
+    private static let city = TrackID("city")
+    private static let lucky = TrackID("lucky")
+    private static let lights = TrackID("lights")
+
+    private static let cityStarted = LifecycleEvent.news(
+        city, .started(TrackNames(title: "Midnight City", artist: "M83")))
+    private static let luckyStarted = LifecycleEvent.news(
+        lucky, .started(TrackNames(title: "Get Lucky", artist: "Daft Punk")))
+    private static let lightsStarted = LifecycleEvent.news(
+        lights, .started(TrackNames(title: "Blinding Lights", artist: "The Weeknd")))
+
+    private static let mixed: [LifecycleEvent] = [
+        cityStarted, .news(city, .progressed(.downloading, .unknown)), luckyStarted,
+        lightsStarted, .news(lights, .failed(.noMatchFound)),
+    ]
+
+    private static let retries: [Scene: [LifecycleEvent]] = [
+        .retryWaits: [.retry(lights, .sent)],
+        .retryRefused: [.retry(lights, .sent), .retry(lights, .refused(.coolingDown))],
+        .trackGone: [.retry(lights, .sent), .retry(lights, .refused(.notFound))],
+    ]
+
+    private static func events(for scene: Scene) -> [LifecycleEvent] {
         switch scene {
         case .idle:
-            return []
+            []
         case .finding:
-            return [.started(trackID: "city", meta: city)]
-        case .downloading:
-            return [
-                .started(trackID: "city", meta: city),
-                .progressed(trackID: "city", phase: .downloading, meta: .none),
-            ]
+            [cityStarted]
+        case .downloading, .interrupted:
+            [cityStarted, .news(city, .progressed(.downloading, .unknown))]
         case .finishing:
-            return [
-                .started(trackID: "city", meta: city),
-                .progressed(trackID: "city", phase: .finishing, meta: .none),
-            ]
+            [cityStarted, .news(city, .progressed(.finishing, .unknown))]
         case .done:
-            return [
-                .started(trackID: "city", meta: city),
-                .completed(trackID: "city"),
-                .timer(trackID: "city", kind: .dwell),
-            ]
+            [cityStarted, .news(city, .completed), .timeUp(city)]
         case .failed:
-            return [.started(trackID: "city", meta: city), .failed(trackID: "city")]
+            [cityStarted, .news(city, .failed(.noMatchFound))]
         case .threeFailed:
-            return [
-                .started(trackID: "city", meta: city),
-                .failed(trackID: "city"),
-                .started(trackID: "lucky", meta: Meta(title: "Get Lucky", artist: "Daft Punk")),
-                .failed(trackID: "lucky"),
-                .failed(trackID: "untitled"),
+            [
+                cityStarted, .news(city, .failed(.noMatchFound)),
+                luckyStarted, .news(lucky, .failed(.sourceUnavailable)),
+                .news(TrackID("untitled"), .failed(.unknown)),
             ]
-        case .mixed:
-            return [
-                .started(trackID: "city", meta: city),
-                .progressed(trackID: "city", phase: .downloading, meta: .none),
-                .started(trackID: "lucky", meta: Meta(title: "Get Lucky", artist: "Daft Punk")),
-                .started(
-                    trackID: "lights", meta: Meta(title: "Blinding Lights", artist: "The Weeknd")),
-                .failed(trackID: "lights"),
-            ]
+        case .replaceFailed:
+            [cityStarted, .news(city, .replaceFailed)]
+        case .mixed, .retryWaits, .retryRefused, .trackGone:
+            mixed + retries[scene, default: []]
         }
     }
 }

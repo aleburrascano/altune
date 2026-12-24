@@ -481,6 +481,10 @@ function iosBuilderFiles(catalog, journeys) {
   return files;
 }
 
+function withSharedImport(content) {
+  return content.includes('JSONValue') ? `import AltuneShared\n\n${content}` : content;
+}
+
 export function iosEventFiles(catalog, journeys) {
   const files = [
     { name: 'EventType', content: iosEventTypeSwift(catalog) },
@@ -493,6 +497,6 @@ export function iosEventFiles(catalog, journeys) {
   ];
   return files.map(({ name, content }) => ({
     path: `${IOS_EVENTS_DIR}/${name}.generated.swift`,
-    content,
+    content: withSharedImport(content),
   }));
 }

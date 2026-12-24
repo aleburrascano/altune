@@ -1,0 +1,16 @@
+{
+  "cases": [
+    { "name": "no match", "sent": "no_match_found", "reason": "no_match_found", "words": "Couldn't find this song. Try another version of it." },
+    { "name": "no confident match", "sent": "no_confident_match: all 3 candidates rejected", "reason": "no_confident_match", "words": "Couldn't find this song. Try another version of it." },
+    { "name": "the source is unavailable", "sent": "source_unavailable: ytmusic: 503", "reason": "source_unavailable", "words": "Couldn't reach the music service. Try again." },
+    { "name": "the download failed", "sent": "download_failed: ytdlp: exit 1", "reason": "download_failed", "words": "The download failed. Try again." },
+    { "name": "the storage failed", "sent": "storage_failed: disk full", "reason": "storage_failed", "words": "Couldn't save this song. Try again." },
+    { "name": "cancelled", "sent": "acquisition_cancelled", "reason": "acquisition_cancelled", "words": "The download was cancelled. Try again to get it." },
+    { "name": "refused", "sent": "acquisition_refused", "reason": "acquisition_refused", "words": "Too busy to get this song. Try again." },
+    { "name": "the general code of the server", "sent": "acquisition_failed: panic", "reason": "unknown", "words": "Couldn't get this song. Try again." },
+    { "name": "a code that is new", "sent": "a_code_from_next_year: detail", "reason": "unknown", "words": "Couldn't get this song. Try again." },
+    { "name": "a code that only starts like a known one", "sent": "download_failed_twice", "reason": "unknown", "words": "Couldn't get this song. Try again." },
+    { "name": "an empty reason", "sent": "", "reason": "unknown", "words": "Couldn't get this song. Try again." },
+    { "name": "no reason", "sent": null, "reason": "unknown", "words": "Couldn't get this song. Try again." }
+  ]
+}

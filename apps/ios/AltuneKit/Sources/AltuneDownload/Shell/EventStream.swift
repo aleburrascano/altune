@@ -1,150 +1,206 @@
+import AltuneShared
 import Foundation
 
 @MainActor
-public final class EventStream {
-    public struct Dependencies: Sendable {
-        public let opener: any StreamOpener
-        public let scheduler: any Scheduler
-        public let random: @Sendable () -> Double
-        public let now: @Sendable () -> Date
+package final class EventStream {
+    package struct Dependencies: Sendable {
+        let opener: any StreamOpener
+        let timers: any Timers
+        let random: @Sendable () -> Double
+        let now: @Sendable () -> Date
 
-        public init(
+        package init(
             opener: any StreamOpener,
-            scheduler: any Scheduler,
+            timers: any Timers,
             random: @escaping @Sendable () -> Double,
             now: @escaping @Sendable () -> Date
         ) {
             self.opener = opener
-            self.scheduler = scheduler
+            self.timers = timers
             self.random = random
             self.now = now
         }
     }
 
-    private let deps: Dependencies
-    private let onFrame: @MainActor (ServerFrame) -> Void
-    private let onState: @MainActor (StreamState) -> Void
-    private let warn: @MainActor (String) -> Void
+    package struct Listener {
+        let onFrame: @MainActor (ServerFrame) -> Void
+        let onState: @MainActor (StreamState) -> Void
+        let onEventsLost: @MainActor () -> Void
+        let warn: @MainActor (String) -> Void
 
-    private enum Link {
-        case stopped
-        case connecting
-        case live
-    }
-
-    private var link = Link.stopped
-    private var generation = 0
-    private var attempt = 0
-    private var lastEventID = ""
-    private var cancelTimer: @MainActor () -> Void = {}
-    private var connection: Task<Void, Never>?
-
-    public init(
-        _ deps: Dependencies,
-        onFrame: @escaping @MainActor (ServerFrame) -> Void,
-        onState: @escaping @MainActor (StreamState) -> Void,
-        warn: @escaping @MainActor (String) -> Void = { _ in }
-    ) {
-        self.deps = deps
-        self.onFrame = onFrame
-        self.onState = onState
-        self.warn = warn
-    }
-
-    public func start(resuming: Bool = false) {
-        guard link == .stopped else { return }
-        link = .connecting
-        generation += 1
-        attempt = 0
-        if !resuming { lastEventID = "" }
-        onState(.connecting)
-        connect()
-    }
-
-    public func stop() {
-        link = .stopped
-        cancelTimer()
-        cancelTimer = {}
-        connection?.cancel()
-        connection = nil
-    }
-
-    private func connect() {
-        connection = Task { [weak self] in
-            await self?.runOnce()
+        package init(
+            onFrame: @escaping @MainActor (ServerFrame) -> Void,
+            onState: @escaping @MainActor (StreamState) -> Void,
+            onEventsLost: @escaping @MainActor () -> Void,
+            warn: @escaping @MainActor (String) -> Void
+        ) {
+            self.onFrame = onFrame
+            self.onState = onState
+            self.onEventsLost = onEventsLost
+            self.warn = warn
         }
     }
 
-    private func arm(_ milliseconds: Double, _ run: @escaping @MainActor () -> Void) {
-        cancelTimer()
-        cancelTimer = deps.scheduler.after(milliseconds: milliseconds, run)
+    private typealias Connection = Task<Void, Never>
+
+    private enum Link {
+        case stopped
+        case opening(Connection, errors: Int)
+        case live(Connection)
+        case waiting(errors: Int)
+
+        var connection: Connection? {
+            switch self {
+            case .opening(let connection, _), .live(let connection): connection
+            case .stopped, .waiting: nil
+            }
+        }
+
+        var errors: Int {
+            switch self {
+            case .opening(_, let errors), .waiting(let errors): errors
+            case .stopped, .live: 0
+            }
+        }
     }
 
-    private func armSilence() {
-        arm(Double(StreamTiming.silenceLimitMilliseconds)) { [weak self] in
+    private enum Timer {
+        case nextStep
+    }
+
+    private struct Ending {
+        let reason: String?
+        var waitMilliseconds = 0.0
+    }
+
+    private let deps: Dependencies
+    private let listener: Listener
+    private let life: Lifetime<Timer>
+    private var link = Link.stopped
+    private var lastEventID = EventID.none
+
+    package init(_ deps: Dependencies, listener: Listener) {
+        self.deps = deps
+        self.listener = listener
+        life = Lifetime(timers: deps.timers)
+    }
+
+    package func start() {
+        begin(from: .none)
+    }
+
+    package func resume() {
+        begin(from: lastEventID)
+    }
+
+    package func stop() {
+        link.connection?.cancel()
+        link = .stopped
+        life.stop(.nextStep)
+    }
+
+    private func begin(from eventID: EventID) {
+        guard case .stopped = link else { return }
+        lastEventID = eventID
+        connect(errors: 0)
+        listener.onState(.connecting)
+    }
+
+    private func connect(errors: Int) {
+        let connection = Connection { [weak self] in
+            await self?.follow()
+        }
+        link = .opening(connection, errors: errors)
+        expectSound()
+    }
+
+    private func follow() async {
+        guard !Task.isCancelled else { return }
+        let ending = await openAndRead()
+        guard !Task.isCancelled else { return }
+        reconnect(after: ending)
+    }
+
+    private func openAndRead() async -> Ending {
+        do {
+            switch try await deps.opener.open(StreamRequest(lastEventID: lastEventID)) {
+            case .refused(let status, let retryAfter):
+                return Ending(
+                    reason: "was refused (status \(status))",
+                    waitMilliseconds: StreamTiming.retryAfterMilliseconds(
+                        header: retryAfter, now: deps.now()))
+            case .open(let chunks):
+                try await read(chunks)
+                return Ending(reason: nil)
+            }
+        } catch {
+            return Ending(reason: "failed (\(error))")
+        }
+    }
+
+    private func read(_ chunks: AsyncThrowingStream<String, any Error>) async throws {
+        var parser = FrameParser()
+        for try await chunk in chunks {
+            guard !Task.isCancelled else { return }
+            heard()
+            for block in parser.read(chunk) {
+                guard !Task.isCancelled else { return }
+                lastEventID = block.lastEventID(after: lastEventID)
+                deliver(block)
+            }
+        }
+    }
+
+    private func expectSound() {
+        life.after(.nextStep, milliseconds: StreamTiming.silenceLimitMilliseconds) { [weak self] in
             self?.goneQuiet()
         }
     }
 
     private func goneQuiet() {
-        warn("the event stream went quiet; reconnecting")
-        connection?.cancel()
+        link.connection?.cancel()
+        reconnect(after: Ending(reason: "went quiet"))
     }
 
-    private func runOnce() async {
-        let mine = generation
-        var minimum = 0.0
-        armSilence()
-        do {
-            switch try await deps.opener.open(StreamRequest(lastEventID: lastEventID)) {
-            case .refused(let status, let retryAfter):
-                minimum = StreamTiming.retryAfterMilliseconds(header: retryAfter, now: deps.now())
-                warn("the event stream was refused (status \(status))")
-            case .open(let chunks):
-                try await read(chunks)
-            }
-        } catch {
-            if link != .stopped && !Task.isCancelled { warn("the event stream failed: \(error)") }
-        }
-        guard mine == generation else { return }
-        reconnect(after: minimum)
-    }
-
-    private func read(_ chunks: AsyncThrowingStream<String, any Error>) async throws {
-        var buffer = ""
-        for try await chunk in chunks {
-            if link == .stopped || Task.isCancelled { return }
-            attempt = 0
-            if link != .live {
-                link = .live
-                onState(.live)
-            }
-            armSilence()
-            let parsed = FrameParser.parse(buffer: buffer, chunk: chunk, lastEventID: lastEventID)
-            buffer = parsed.remainder
-            lastEventID = parsed.lastEventID
-            parsed.blocks.forEach(deliver)
-        }
+    private func heard() {
+        expectSound()
+        guard case .opening(let connection, let errors) = link else { return }
+        link = .live(connection)
+        listener.onState(.live)
+        if errors > 0 && lastEventID == .none { listener.onEventsLost() }
     }
 
     private func deliver(_ block: ParsedBlock) {
         switch block {
         case .frame(let frame):
-            onFrame(frame)
-        case .malformed(_, let event, let length):
-            warn("dropped a frame with an unreadable payload (\(event), \(length) chars)")
+            listener.onFrame(frame)
+        case .malformed(let id, let event, let utf16Count):
+            drop(event, id, because: "its payload of \(utf16Count) characters cannot be read")
+        case .tooLong(let id, let event):
+            drop(
+                event, id,
+                because: "it has \(FrameParser.tooLongUTF16Count) characters or more")
         }
     }
 
-    private func reconnect(after minimum: Double) {
-        guard link != .stopped else { return }
-        link = .connecting
-        onState(.down)
-        let delay = StreamTiming.reconnectDelayMilliseconds(
-            attempt: attempt, minimumMilliseconds: minimum, random: deps.random())
-        attempt += 1
-        arm(delay) { [weak self] in
-            self?.connect()
+    private func drop(_ event: String, _ id: EventID, because reason: String) {
+        let name =
+            id == .none ? "a \(event) frame with no id" : "the \(event) frame \(id.value)"
+        listener.warn("dropped \(name): \(reason)")
+        listener.onEventsLost()
+    }
+
+    private func reconnect(after ending: Ending) {
+        let errors = link.errors
+        if let reason = ending.reason {
+            listener.warn("the event stream \(reason); reconnecting (attempt \(errors + 1))")
         }
+        let delayMilliseconds = StreamTiming.reconnectDelayMilliseconds(
+            attempt: errors, minimumMilliseconds: ending.waitMilliseconds, random: deps.random())
+        link = .waiting(errors: errors + 1)
+        life.after(.nextStep, milliseconds: Int(delayMilliseconds.rounded())) { [weak self] in
+            self?.connect(errors: errors + 1)
+        }
+        listener.onState(.down)
     }
 }

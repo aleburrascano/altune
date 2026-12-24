@@ -1,18 +1,20 @@
 import {
+  choice,
   eventOf,
   lifecycleEventOf,
   namedCases,
+  PHASES,
+  REFUSALS,
+  refusalNamed,
   sharedState,
 } from '@features/download/__tests__/sharedCases';
-import { errorReasonOf } from '@features/download/core/errorReason';
 import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
-import type { RetryRefusal } from '@features/download/core/retry';
 import type { ShownDownload } from '@features/download/core/shownDownloads';
 import {
   cardRows,
-  errorText,
+  offersClearFailed,
   offersRetry,
   shownDownloads,
   shownState,
@@ -83,21 +85,17 @@ describe('the notice that updates are interrupted', () => {
   });
 });
 
+describe('whether Clear failed is offered: the cases shared with the Swift app', () => {
+  const shapes = [['name', 'phases', 'offered']];
+
+  it.each(namedCases('clear-failed.json', { shapes }))('%s', (_name, test) => {
+    const phases = listOf(test.phases, 'phases', (phase, at) => choice(phase, PHASES, at));
+
+    expect(offersClearFailed(shownIn(...phases))).toBe(test.offered);
+  });
+});
+
 describe('whether a failed song offers Retry: the cases shared with the Swift app', () => {
-  const REFUSALS = [
-    'already-running',
-    'not-failed',
-    'cooling-down',
-    'rate-limited',
-    'paused',
-    'unavailable',
-    'not-found',
-    'signed-out',
-    'offline',
-    'timeout',
-    'server',
-    'unknown',
-  ] as const satisfies readonly RetryRefusal[];
   const cases = namedCases('refusal.json', {
     shapes: [['name', 'refusal', 'events', 'offersRetry']],
   });
@@ -112,7 +110,7 @@ describe('whether a failed song offers Retry: the cases shared with the Swift ap
 
   it.each(cases)('%s', (_name, test) => {
     const trackId = 't1';
-    const refusal = REFUSALS.find((known) => known === test.refusal) ?? 'unknown';
+    const refusal = refusalNamed(test.refusal);
     const refused: readonly LifecycleEvent[] = [
       { type: 'failed', trackId, reason: 'unknown', attempt: null },
       { type: 'retrySent', trackId },
@@ -123,25 +121,5 @@ describe('whether a failed song offers Retry: the cases shared with the Swift ap
     const state = [...refused, ...later].reduce(apply, EMPTY_LIFECYCLE);
 
     expect(shownDownloads(state).map(offersRetry)).toEqual([test.offersRetry]);
-  });
-});
-
-describe('why a download failed, in words', () => {
-  it.each([
-    ['no_match_found', "Couldn't find this song. Try another version of it."],
-    ['no_confident_match', "Couldn't find this song. Try another version of it."],
-    ['source_unavailable', "Couldn't reach the music service. Try again."],
-    ['download_failed', 'The download failed. Try again.'],
-    ['storage_failed', "Couldn't save this song. Try again."],
-    ['acquisition_cancelled', 'The download was cancelled. Try again to get it.'],
-    ['acquisition_failed', "Couldn't get this song. Try again."],
-    ['acquisition_refused', 'Too busy to get this song. Try again.'],
-    ['a_code_from_next_year', "Couldn't get this song. Try again."],
-    ['', "Couldn't get this song. Try again."],
-  ])('words the reason "%s" as "%s", with or without a detail after it', (code, words) => {
-    for (const sent of [code, `${code}: ytdlp: exit 1`]) {
-      const reason = errorReasonOf(sent);
-      expect(errorText({ kind: 'download', reason, refusal: null })).toBe(words);
-    }
   });
 });

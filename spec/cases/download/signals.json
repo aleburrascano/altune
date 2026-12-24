@@ -5,7 +5,7 @@
       "frame": { "id": "1", "event": "track_acquisition_started", "data": { "track_id": "track-1", "title": "First Light", "artist": "Ada Artist" } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "started", "trackId": "track-1", "meta": { "title": "First Light", "artist": "Ada Artist" } },
+        "lifecycle": { "type": "started", "trackId": "track-1", "names": { "title": "First Light", "artist": "Ada Artist" } },
         "libraryChanged": true
       }
     },
@@ -14,7 +14,7 @@
       "frame": { "id": "1", "event": "track_acquisition_started", "data": { "track_id": "track-1", "title": "", "artist": 7 } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "started", "trackId": "track-1", "meta": { "title": null, "artist": null } },
+        "lifecycle": { "type": "started", "trackId": "track-1", "names": { "title": null, "artist": null } },
         "libraryChanged": true
       }
     },
@@ -23,7 +23,7 @@
       "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "search" } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finding", "meta": { "title": null, "artist": null } },
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finding", "names": { "title": null, "artist": null } },
         "libraryChanged": false
       }
     },
@@ -32,7 +32,7 @@
       "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "select" } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finding", "meta": { "title": null, "artist": null } },
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finding", "names": { "title": null, "artist": null } },
         "libraryChanged": false
       }
     },
@@ -41,7 +41,7 @@
       "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "download", "title": "First Light" } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "downloading", "meta": { "title": "First Light", "artist": null } },
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "downloading", "names": { "title": "First Light", "artist": null } },
         "libraryChanged": false
       }
     },
@@ -50,7 +50,7 @@
       "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "tag" } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "meta": { "title": null, "artist": null } },
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "names": { "title": null, "artist": null } },
         "libraryChanged": false
       }
     },
@@ -59,7 +59,7 @@
       "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "store" } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "meta": { "title": null, "artist": null } },
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "names": { "title": null, "artist": null } },
         "libraryChanged": false
       }
     },
@@ -68,7 +68,7 @@
       "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "update_track" } },
       "expect": {
         "recognised": true,
-        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "meta": { "title": null, "artist": null } },
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "names": { "title": null, "artist": null } },
         "libraryChanged": false
       }
     },

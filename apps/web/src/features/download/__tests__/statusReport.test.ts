@@ -1,3 +1,4 @@
+import { choice, namedCases, PHASES } from '@features/download/__tests__/sharedCases';
 import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
@@ -5,19 +6,13 @@ import type { EndEvent, EndReport, TrackStatusReport } from '@features/download/
 import { checkedEvent, confirms, endOf } from '@features/download/core/statusReport';
 import { describe, expect, it } from 'vitest';
 
-describe('whether what is shown matches the server', () => {
-  it.each<[Phase | 'no row', Phase, 'a match' | 'no match']>([
-    ['finishing', 'finishing', 'a match'],
-    ['done', 'finishing', 'a match'],
-    ['downloading', 'finishing', 'no match'],
-    ['failed', 'finishing', 'no match'],
-    ['failed', 'failed', 'a match'],
-    ['done', 'failed', 'no match'],
-    ['no row', 'finishing', 'no match'],
-  ])('showing %s while the server is at %s counts as %s', (shown, expected, verdict) => {
-    const phase = shown === 'no row' ? undefined : shown;
+describe('whether what is shown matches the server: the cases shared with the Swift app', () => {
+  const shapes = [['name', 'shown', 'expected', 'matches']];
 
-    expect(confirms(phase, expected)).toBe(verdict === 'a match');
+  it.each(namedCases('status-shown.json', { shapes }))('%s', (_name, test) => {
+    const shown = test.shown === null ? undefined : choice(test.shown, PHASES, 'shown');
+
+    expect(confirms(shown, choice(test.expected, PHASES, 'expected'))).toBe(test.matches);
   });
 });
 

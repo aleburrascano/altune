@@ -1,3 +1,4 @@
+import AltuneShared
 import Foundation
 
 protocol EventValue {

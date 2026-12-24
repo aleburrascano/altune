@@ -109,7 +109,7 @@
     "why": "The iOS bar speaks its summary and the tap instruction as one label, download.bar.open.label"
   },
   "download.bar.open.label": {
-    "text": "{summary}. Tap to open the downloads list.",
+    "text": "{summary} Tap to open the downloads list.",
     "args": {
       "summary": "string"
     },
@@ -162,53 +162,19 @@
   "download.phase.finishing.status": "Finishing up…",
   "download.phase.done.status": "Done",
   "download.phase.failed.status": "Failed",
-  "download.failure.noMatch.status": {
-    "text": "Couldn't find this song. Try another version of it.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
-  "download.failure.sourceUnavailable.status": {
-    "text": "Couldn't reach the music service. Try again.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
-  "download.failure.downloadFailed.status": {
-    "text": "The download failed. Try again.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
-  "download.failure.storageFailed.status": {
-    "text": "Couldn't save this song. Try again.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
-  "download.failure.cancelled.status": {
-    "text": "The download was cancelled. Try again to get it.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
-  "download.failure.refused.status": {
-    "text": "Too busy to get this song. Try again.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
-  "download.failure.generic.status": {
-    "text": "Couldn't get this song. Try again.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
-  "download.failure.replace.status": {
-    "text": "Couldn't replace the audio. The old audio still plays.",
-    "platforms": ["web"],
-    "why": "iOS shows that a download failed, not why"
-  },
+  "download.failure.noMatch.status": "Couldn't find this song. Try another version of it.",
+  "download.failure.sourceUnavailable.status": "Couldn't reach the music service. Try again.",
+  "download.failure.downloadFailed.status": "The download failed. Try again.",
+  "download.failure.storageFailed.status": "Couldn't save this song. Try again.",
+  "download.failure.cancelled.status": "The download was cancelled. Try again to get it.",
+  "download.failure.refused.status": "Too busy to get this song. Try again.",
+  "download.failure.generic.status": "Couldn't get this song. Try again.",
+  "download.failure.replace.status": "Couldn't replace the audio. The old audio still plays.",
   "download.retry.failed": {
     "text": "Couldn't retry the download. {reason} Try again.",
     "args": {
       "reason": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS library says which song it could not retry, library.track.retryNamed.failed"
+    }
   },
   "download.retry.named.failed": {
     "text": "{title}: {reason}",

@@ -1,22 +1,54 @@
-`AltuneDownload` owns how a track's download progress is followed (the live bar and the downloads list), the server event stream that feeds it, what the stream's events mean to the caches, and the retry of a failed download.
+`AltuneDownload` owns how a person follows the download of a song to its end.
 
-It is the Swift port of `apps/web/src/features/download`. The app target holds the screens; they read `DownloadsService.store.state` and call `retry`, `dismiss` and `clearFailed`.
+It hides how the server tells what happens to a download. The news comes live, late, twice, out of order or only when asked for. The rest of the app sees rows that are right.
 
-- `Core/`: plain values and functions. `FrameParser` reads the `text/event-stream` format a chunk at a time. `Lifecycle.next` is the one table that decides which events are stale, how a finished entry lingers (500 ms finishing, 1.2 s done) and what sign-out clears. A failed entry stays until its retry starts or the person dismisses it, and at most 256 stay. `Signals.of` says what a frame means: a lifecycle event, a library refresh, and the track whose audio was replaced. `BarDisplay` is what the live bar says (aggregate phase, heading, label, filled segment) for `LifecycleState.items`, which keeps the order tracks first appeared in. `StreamTiming` holds the reconnect backoff, the `Retry-After` reading and the 60 s silence limit. `RetryRefusal` has the words for each refusal, and an entry keeps its refusal until its next retry, start or failure. A song that is no longer in the library offers no Retry (`offersRetry`). Imports only `AltuneShared`, `AltuneStrings` and Foundation.
-- `Ports/`: `StreamOpener` (open `GET /v1/events`), `AcquisitionPort` (retry, and `status`, which reads `GET /v1/tracks/{trackId}/status`: `DownloadsService.check` turns a ready or failed answer into the lifecycle event the stream would have sent, and `resume` checks every track still running) and `Scheduler` (a delayed call on the main actor).
-- `Shell/`: `EventStream` reconnects with backoff and `Last-Event-ID`, honours `Retry-After` and drops a connection that is silent for 60 s. `DownloadsStore` applies lifecycle events and runs the timers the table asks for. `DownloadsService` joins them: library refreshes (one per burst, 300 ms after the first frame), the audio-replaced callback, and one retry per track at a time.
-- `Adapters/`: `URLSessionStreamOpener` (`URLSession.bytes`; Apple platforms only, because swift-corelibs-foundation on Linux has no `AsyncBytes`, so the tests there use a fake opener), `URLSessionAcquisition` (reads the problem `code` of a refusal, which the generated client's refusal middleware drops) and `SystemScheduler`.
+It also runs `GET /v1/events`, the one event stream of the app, and says when the library changed.
 
-`AltuneDownloadTesting` (a separate target, like `AltuneLibraryTesting`) holds `FrozenScheduler`, `SilentStreamOpener`, `ScriptedAcquisition` and `DownloadFixtures`, which put a service in one bar state for the app's screen captures.
+## Use
 
-## Shared cases
+```swift
+let downloads = LiveDownloads.service(
+    LiveDownloads.Server(url: baseURL, transport: transport, tokens: tokens),
+    on: LiveDownloads.Device(
+        session: .shared, clock: clock, timers: SystemTimers(),
+        warn: { logger.warning("\($0)") }),
+    hooks: DownloadHooks(
+        onLibraryChanged: { invalidator.invalidate() },
+        onAudioReplaced: { offline.audioReplaced(trackID: $0.value) },
+        reporting: DownloadReporting(
+            onStateChanged: { acquisitions.stateChanged($0) },
+            onEnding: { acquisitions.ending($0) })))
 
-`spec/cases/download/` (`bar-display.json`, `frames.json`, `lifecycle.json`, `refusal.json`, `signals.json`, `stream.json`) is the one source of the bar, frame, lifecycle, refusal, signal and timing rules. The web tests (`features/download/__tests__/barDisplay.test.ts`, `frames.test.ts`, `lifecycle.test.ts`, `shownDownloads.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`; `scripts/check/shared-cases.mjs` fails when a case file is loaded by no test) and `AltuneDownloadTests/SharedCasesTests.swift` run the same files. `audioReplacedTrackID` is Swift's own: the web has no audio cache.
+downloads.connect()
+let bar = BarDisplay(downloads.state.items)
+await downloads.retry(trackID)
+downloads.disconnect()
+```
+
+Call `connect` when the signed-in screens appear and `disconnect` when they leave: everything is forgotten then, so nothing reaches the next account. Call `pause` in the background and `resume` back in front.
+
+## Why it works this way
+
+The web module `apps/web/src/features/download` follows the same rules, and its README gives the reasons for them. `spec/cases/download/` holds the rules that both apps run: change a rule there first. What follows is only true here, or easy to break here.
+
+- One `Session` lives for one sign-in. It owns the stream, the retries, the status checks and their timers. Sign-out ends its `Lifetime`, so none of them starts again and a late answer finds it over. The timers that move a finished row on belong to `DownloadsStore`, which outlives a sign-in. The `signedOut` event stops them with the rows.
+- In the background the stream stops and no running song is asked about, because iOS suspends the app and music can keep it awake for hours. The rows stay. Back in front, the stream goes on from the last event, and each running song is owed one answer.
+- After lost events each running song is owed one answer too. It is asked again every 10 seconds after an error. More events that are lost within 10 seconds wait for the next round, or a server that sends broken frames would cost a request for each song and each frame.
+- An answer counts only if nothing changed that song since the question. If something did, the song is asked about again. The app has no other way to see that the answer is old.
+- At most six questions are open. A song that has just ended goes first, because its usage event waits for the answer. At most 256 of those wait, and the oldest one then ends as its event said.
+- A live completion always calls `onAudioReplaced`, also when the row drops it as out of date. A second download of an offline file costs less than old audio that stays.
+- `onEnding` is called when a song ends, and hands back what to call once the server has confirmed it. A retry that is tapped between the two keeps its own end.
+- `URLSession.bytes` does not exist on Linux. The request and the reading of bytes are in `EventsRequest` and `TextChunks`, so Linux tests them. Only `URLSessionStreamOpener`, `LiveDownloads.Device` and `LiveDownloads.service` need an Apple platform, so CI runs them only in the simulator (`LiveDownloadsTests`). `URLSessionStreamOpenerTests` holds the fake opener to the same answers, and runs only when `swift test` runs on a Mac.
+- `AltuneDownloadTesting` puts a service in one state for the screen captures. Its timers never fire, so the state stays.
 
 ## Must not
 
 - Import SwiftUI or any UI or device framework.
 - Keep a second guard for stale events outside `Lifecycle.next`.
+- Start a timer outside a `Lifetime`.
+- Let an answer that arrives after `disconnect` change anything for the next account.
+- Send one retry twice: calls for the same song share the running one. Once the song has failed again, a retry is a new one, and only its own answer counts.
+- Report a usage event, or ask for a status, for an event that the table drops.
+- Hand the store or an adapter to the app: screens read `DownloadsService.state`.
+- Pin or store files: `AltuneOffline` does that, and acts on `onAudioReplaced`.
 - Wait on the real clock in a test: tests move `ManualScheduler` by hand and wait with the bounded `eventually`.
-- Let a retry send twice, or let an answer that arrives after `disconnect` change the next account's bar.
-- Not here: pinning and offline files (`AltuneOffline`), which act on `onAudioReplaced`.

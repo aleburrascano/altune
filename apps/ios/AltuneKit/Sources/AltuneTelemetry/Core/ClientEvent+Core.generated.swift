@@ -1,3 +1,5 @@
+import AltuneShared
+
 public enum EventResultClickedKind: String, EventValue, Sendable {
     case track
     case album

@@ -146,23 +146,20 @@ struct SearchEventsTests {
         events.signals.rowShowsAdded("k")
         #expect(types.count == 5)
 
-        acquisitions.barShowsName(trackID: "t1")
+        let song = AltuneDownload.TrackID("t1")
+        acquisitions.barShowsName(song)
         #expect(types.last == .downloadBarShowsTrackName)
-        acquisitions.barShowsName(trackID: "t1")
+        acquisitions.barShowsName(song)
         #expect(types.count == 6)
 
-        acquisitions.settled(ServerStatus(trackID: "t1", status: .pending))
-        #expect(types.count == 6)
-        acquisitions.settled(
-            ServerStatus(
-                trackID: "t1", status: .ready, stages: AcquisitionStages(searchMs: 7)))
+        acquisitions.ending(song)(.ended(.ready(AcquisitionStages(searchMilliseconds: 7))))
 
         #expect(types.suffix(2) == [.trackPlayable, .acquireFinished])
         #expect(sent.events[6].payload?["search_ms"] == .int(7))
         #expect(sent.events[7].payload?["playable"] == .bool(true))
         #expect(sent.events[6].correlationID == sent.events[1].correlationID)
 
-        acquisitions.settled(ServerStatus(trackID: "t1", status: .ready))
+        acquisitions.ending(song)(.ended(.ready(AcquisitionStages())))
         #expect(types.count == 8)
     }
 
@@ -180,21 +177,12 @@ struct SearchEventsTests {
     @Test("[acquisition.track.retry] a retry from a result row ends on the track's status")
     func retryFinishes() {
         events.signals.retryRequested("t2")
-        acquisitions.settled(ServerStatus(trackID: "t2", status: .failed))
+        acquisitions.ending(AltuneDownload.TrackID("t2"))(
+            .ended(.failed(.noMatchFound, AcquisitionStages())))
 
         #expect(types == [.retryTapped, .acquireFinished])
         #expect(sent.events[1].payload?["failed"] == .bool(true))
         #expect(sent.events[1].correlationID == sent.events[0].correlationID)
-    }
-
-    @Test("[acquisition.track.retry] a retry from the downloads list ends on the track's status")
-    func listRetryFinishes() {
-        let journey = recorder.begin { ClientEvent.beginRetryTapped(env: $0) }
-        acquisitions.retried(trackID: "t3", journey: journey)
-        acquisitions.settled(ServerStatus(trackID: "t3", status: .ready))
-
-        #expect(types == [.retryTapped, .acquireFinished])
-        #expect(sent.events[1].payload?["playable"] == .bool(true))
     }
 
     @Test("[track-detail.result.open] opening a result ends as the detail shown, once")
@@ -299,11 +287,25 @@ struct SearchEventsTests {
 
     @Test("a bar named before the track is registered still ends once the save starts")
     func barNamedEarly() {
-        acquisitions.barShowsName(trackID: "t9")
+        acquisitions.barShowsName(AltuneDownload.TrackID("t9"))
         events.added(key: "k", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
         events.signals.trackCreated("k", "t9")
 
         #expect(types.filter { $0 == .downloadBarShowsTrackName }.count == 1)
+    }
+
+    @Test("a bar that named an earlier download of a song does not end the next save of it")
+    func barNamedAnEarlierDownload() {
+        let song = AltuneDownload.TrackID("t9")
+        acquisitions.barShowsName(song)
+        acquisitions.ending(song)(.ended(.failed(.noMatchFound, AcquisitionStages())))
+        events.added(key: "k", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
+
+        events.signals.trackCreated("k", "t9")
+
+        #expect(!types.contains(.downloadBarShowsTrackName))
+        acquisitions.barShowsName(song)
+        #expect(types.last == .downloadBarShowsTrackName)
     }
 
     @Test("held journeys are bounded and cleared, and an expired one sends nothing")
