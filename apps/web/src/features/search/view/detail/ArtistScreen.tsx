@@ -66,6 +66,7 @@ interface SectionsProps {
 function ArtistSections({ page, actions, onRetry }: SectionsProps) {
   const top = page.sections.filter((section) => section.kind === 'top_songs');
   const releases = page.sections.filter((section) => RELEASE_KINDS.includes(section.kind));
+  const appears = page.sections.filter((section) => section.kind === 'appears_on');
   const fans = page.sections.filter((section) => section.kind === 'fans_also_like');
   function shown(section: ArtistSection) {
     return (
@@ -107,6 +108,7 @@ function ArtistSections({ page, actions, onRetry }: SectionsProps) {
       ) : (
         releases.map(shown)
       )}
+      {appears.map(shown)}
       {fans.map(shown)}
     </>
   );

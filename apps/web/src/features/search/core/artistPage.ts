@@ -18,6 +18,7 @@ export const ARTIST_SECTION_KINDS: readonly ArtistSectionKind[] = [
   'singles',
   'live',
   'compilations',
+  'appears_on',
   'fans_also_like',
 ];
 
