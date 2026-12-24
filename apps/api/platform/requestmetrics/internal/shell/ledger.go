@@ -31,6 +31,10 @@ func authenticatedKey() cellKey {
 	return cellKey{route: AuthenticatedRoute}
 }
 
+func overflowKey() cellKey {
+	return cellKey{route: overflowOutcome}
+}
+
 type reasonKey struct {
 	reason string
 	status int
@@ -93,8 +97,8 @@ func (l *ledger) add(req core.Request, hour time.Time, ms int64) {
 }
 
 func (h hourCells) cell(key cellKey) *cell {
-	if _, ok := h[key]; !ok && (len(h) >= maxOutcomeKeys || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
-		key = cellKey{route: overflowOutcome}
+	if _, ok := h[key]; !ok && (h.routeRows() >= maxOutcomeKeys || key.nameLen() > core.MaxRowNameLen) && key != authenticatedKey() {
+		key = overflowKey()
 	}
 	if c, ok := h[key]; ok {
 		return c
@@ -102,6 +106,16 @@ func (h hourCells) cell(key cellKey) *cell {
 	c := newCell()
 	h[key] = c
 	return c
+}
+
+func (h hourCells) routeRows() int {
+	rows := len(h)
+	for _, special := range []cellKey{authenticatedKey(), overflowKey()} {
+		if _, ok := h[special]; ok {
+			rows--
+		}
+	}
+	return rows
 }
 
 func (c *cell) record(ms int64, req core.Request) {
