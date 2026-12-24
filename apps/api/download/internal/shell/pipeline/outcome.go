@@ -85,6 +85,7 @@ func (o outcomeReporter) reportReplaceError(ctx context.Context, err error, ac *
 	o.events.Publish(settleCtx, userId, events.TrackReplaceFailed{
 		TrackID: trackId.String(),
 		Reason:  reason,
+		Attempt: ac.Job.Claim.AttemptNumber(),
 	})
 	return err
 }
@@ -104,6 +105,7 @@ func (o outcomeReporter) reportAcquireError(ctx context.Context, err error, ac *
 	o.events.Publish(settleCtx, userId, events.TrackAcquisitionFailed{
 		TrackID: trackId.String(),
 		Reason:  reason,
+		Attempt: ac.Job.Claim.AttemptNumber(),
 	})
 	return err
 }
@@ -127,13 +129,14 @@ func rejectionAwareReason(ctx context.Context, trackId ids.TrackId, err error, a
 	return music.JoinFailureReason(failureCode(err), summary)
 }
 
-func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, trackId ids.TrackId, audioRef core.AudioRef) {
+func (o outcomeReporter) completed(ctx context.Context, job core.AcquisitionJob, audioRef core.AudioRef) {
 	slog.InfoContext(ctx, "track_acquisition_completed",
-		logging.KeyTrackID, trackId.String(),
+		logging.KeyTrackID, job.TrackID.String(),
 		"audio_ref", audioRef,
 	)
-	o.events.Publish(ctx, userId, events.TrackAcquisitionCompleted{
-		TrackID: trackId.String(),
+	o.events.Publish(ctx, job.UserID, events.TrackAcquisitionCompleted{
+		TrackID: job.TrackID.String(),
+		Attempt: job.Claim.AttemptNumber(),
 	})
 }
 
@@ -186,6 +189,7 @@ func (o outcomeReporter) refuseQueued(ctx context.Context, job core.AcquisitionJ
 	o.events.Publish(settleCtx, job.UserID, events.TrackAcquisitionFailed{
 		TrackID: job.TrackID.String(),
 		Reason:  string(music.FailureAcquisitionRefused),
+		Attempt: job.Claim.AttemptNumber(),
 	})
 	return nil
 }

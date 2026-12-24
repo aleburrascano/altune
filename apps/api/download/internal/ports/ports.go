@@ -116,9 +116,14 @@ type RunningJobFinder interface {
 	FindRunning(ctx context.Context, userID ids.UserId, limit int) (found []core.RunningJob, total int, err error)
 }
 
+type AttemptFinder interface {
+	AttemptOf(ctx context.Context, trackID ids.TrackId) (core.Attempt, error)
+}
+
 type Database interface {
 	UnqueuedTracks() UnqueuedTrackFinder
 	RunningJobs() RunningJobFinder
+	Attempts() AttemptFinder
 	Rejections() RejectionStore
 	Outcomes() OutcomeRecorder
 	Upgrades() UpgradeRecords

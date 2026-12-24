@@ -74,6 +74,10 @@ func (db *Database) RunningJobs() ports.RunningJobFinder {
 	return NewPostgresRunningJobs(db.pool)
 }
 
+func (db *Database) Attempts() ports.AttemptFinder {
+	return NewPostgresRunningJobs(db.pool)
+}
+
 func (db *Database) Rejections() ports.RejectionStore {
 	return NewPostgresRejectionStore(db.pool)
 }

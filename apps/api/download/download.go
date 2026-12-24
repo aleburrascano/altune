@@ -33,6 +33,7 @@ type (
 	CatalogSource   = core.CatalogSource
 	Completion      = core.Completion
 	ClaimNumber     = core.ClaimNumber
+	Attempt         = core.Attempt
 	TrackClaim      = core.TrackClaim
 	OrphanedAudio   = core.OrphanedAudio
 

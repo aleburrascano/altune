@@ -40,6 +40,8 @@ func (db *Database) UnqueuedTracks() ports.UnqueuedTrackFinder { return holdsNoT
 
 func (db *Database) RunningJobs() ports.RunningJobFinder { return NewRunningJobs(db.openQueues) }
 
+func (db *Database) Attempts() ports.AttemptFinder { return NewRunningJobs(db.openQueues) }
+
 func (db *Database) openQueues() []*Queue {
 	db.mu.Lock()
 	defer db.mu.Unlock()

@@ -53,6 +53,7 @@ type TrackAcquisitionStarted struct {
 	TrackID string `json:"track_id"`
 	Title   string `json:"title"`
 	Artist  string `json:"artist"`
+	Attempt int    `json:"attempt,omitempty"`
 }
 
 func (TrackAcquisitionStarted) EventType() EventType { return TypeTrackAcquisitionStarted }
@@ -86,6 +87,7 @@ type TrackAcquisitionCompleted struct {
 	correlated
 	TrackID  string `json:"track_id"`
 	AudioRef string `json:"audio_ref,omitempty"`
+	Attempt  int    `json:"attempt,omitempty"`
 }
 
 func (TrackAcquisitionCompleted) EventType() EventType { return typeTrackAcquisitionCompleted }
@@ -96,6 +98,7 @@ type TrackAcquisitionFailed struct {
 	correlated
 	TrackID string `json:"track_id"`
 	Reason  string `json:"reason" format:"text"`
+	Attempt int    `json:"attempt,omitempty"`
 }
 
 func (TrackAcquisitionFailed) EventType() EventType { return TypeTrackAcquisitionFailed }
@@ -106,6 +109,7 @@ type TrackReplaceFailed struct {
 	correlated
 	TrackID string `json:"track_id"`
 	Reason  string `json:"reason" format:"text"`
+	Attempt int    `json:"attempt,omitempty"`
 }
 
 func (TrackReplaceFailed) EventType() EventType { return TypeTrackReplaceFailed }

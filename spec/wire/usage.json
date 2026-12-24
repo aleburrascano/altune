@@ -646,17 +646,32 @@
       "ios": "iOS reads the weak password reasons from the refusal body, not from a sign-in token"
     }
   },
+  "TrackAcquisitionCompleted.attempt": {
+    "pending": {
+      "web": "#4544"
+    }
+  },
   "TrackAcquisitionCompleted.audio_ref": {
     "retire": "#4439"
   },
   "TrackAcquisitionCompleted.correlation_id": {
     "retire": "#4439"
   },
+  "TrackAcquisitionFailed.attempt": {
+    "pending": {
+      "web": "#4544"
+    }
+  },
   "TrackAcquisitionFailed.correlation_id": {
     "retire": "#4439"
   },
   "TrackAcquisitionProgress.correlation_id": {
     "retire": "#4439"
+  },
+  "TrackAcquisitionStarted.attempt": {
+    "pending": {
+      "web": "#4544"
+    }
   },
   "TrackAcquisitionStarted.correlation_id": {
     "retire": "#4439"
@@ -715,6 +730,11 @@
   "TrackRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
+  "TrackReplaceFailed.attempt": {
+    "pending": {
+      "web": "#4544"
+    }
+  },
   "TrackReplaceFailed.correlation_id": {
     "retire": "#4439"
   },
@@ -724,10 +744,22 @@
   "TracksRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
+  "TrackStatusResponse.attempt": {
+    "pending": {
+      "ios": "#4544",
+      "web": "#4544"
+    }
+  },
   "TrackStatusResponse.id": {
     "pending": {
       "ios": "#4455",
       "web": "#4455"
+    }
+  },
+  "TrackStatusResponse.is_running": {
+    "pending": {
+      "ios": "#4544",
+      "web": "#4544"
     }
   },
   "UnreleasedArtistDTO.external_id": {

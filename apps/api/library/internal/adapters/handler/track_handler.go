@@ -199,13 +199,19 @@ func (h *TrackHandler) handleGetTrackStatus(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	attempt, attemptErr := h.getTrackStatus.Attempt(r.Context(), trackId)
 	track, err := h.getTrackStatus.Execute(r.Context(), userId, trackId)
 	if err != nil {
 		HandleError(w, r, err)
 		return
 	}
+	if attemptErr != nil {
+		slog.WarnContext(r.Context(), "library.status_attempt_unavailable", logging.KeyError, attemptErr)
+	}
 
 	response := TrackStatusResponse{
+		Attempt:        attempt.Number,
+		IsRunning:      attempt.IsRunning,
 		ID:             track.ID().UUID(),
 		DownloadStatus: track.DownloadStatus().Wire(),
 		FailureReason:  track.FailureReason(),

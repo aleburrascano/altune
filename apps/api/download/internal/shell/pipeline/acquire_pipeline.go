@@ -70,6 +70,7 @@ func (s *pipeline) startAcquisition(ctx context.Context, job core.AcquisitionJob
 		TrackID: job.TrackID.String(),
 		Title:   track.Title,
 		Artist:  track.Artist,
+		Attempt: job.Claim.AttemptNumber(),
 	})
 	return &AcquisitionContext{
 		Job:       job,
@@ -97,7 +98,7 @@ func (s *pipeline) runAcquisition(ctx context.Context, ac *AcquisitionContext) e
 
 	ac.Job.Progress().Fetched(ac.SourceFormat)
 	ac.Job.Progress().Provenance(string(ac.Provenance()))
-	s.outcomes().completed(ctx, ac.Job.UserID, ac.Job.TrackID, ac.AudioRef)
+	s.outcomes().completed(ctx, ac.Job, ac.AudioRef)
 	return nil
 }
 

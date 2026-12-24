@@ -2794,6 +2794,7 @@ export interface components {
     };
     readonly TokenTypeName: 'bearer';
     readonly TrackAcquisitionCompleted: {
+      readonly attempt?: number;
       readonly audio_ref?: string;
       readonly correlation_id?: string;
       readonly track_id: string;
@@ -2823,6 +2824,7 @@ export interface components {
     };
     readonly TrackAcquisitionStarted: {
       readonly artist: string;
+      readonly attempt?: number;
       readonly correlation_id?: string;
       readonly title: string;
       readonly track_id: string;
@@ -2885,8 +2887,10 @@ export interface components {
     };
     readonly TrackStatusResponse: {
       readonly acquisition_status: components['schemas']['AcquisitionStatusName'];
+      readonly attempt?: number;
       readonly failure_reason?: null | string;
       readonly id: components['schemas']['UUID'];
+      readonly is_running?: boolean;
       readonly server_facts?: components['schemas']['AcquisitionFactsResponse'];
     };
     readonly TracksAddedToPlaylist: SharedShape62;
@@ -3499,6 +3503,7 @@ interface SharedShape62 {
 }
 type SharedShape63 = null | components['schemas']['MetadataBody'];
 interface SharedShape64 {
+  readonly attempt?: number;
   readonly correlation_id?: string;
   readonly reason: string;
   readonly track_id: string;

@@ -44,7 +44,7 @@ func (a *libraryWiring) wireCatalog(
 	if err != nil {
 		return catalogWiring{}, err
 	}
-	module, err := a.wireLibrary(tap, disc, libraryfromdownload.NewAcquisitionScheduler(downloads), backend.AudioStore, backend.Links, dbMetrics)
+	module, err := a.wireLibrary(tap, disc, downloads, backend.AudioStore, backend.Links, dbMetrics)
 	if err != nil {
 		return catalogWiring{}, err
 	}
@@ -61,7 +61,7 @@ func (a *libraryWiring) wireCatalog(
 func (a *libraryWiring) wireLibrary(
 	tap *monitoring.EventTap,
 	disc *search.Module,
-	scheduler library.AcquisitionScheduler,
+	downloads *download.Module,
 	audioStore library.AudioStore,
 	audioLinks library.AudioLinkSigner,
 	dbMetrics library.DBCallMetrics,
@@ -70,7 +70,8 @@ func (a *libraryWiring) wireLibrary(
 		DB:              a.pool,
 		DBMetrics:       dbMetrics,
 		Events:          tap,
-		Scheduler:       scheduler,
+		Scheduler:       libraryfromdownload.NewAcquisitionScheduler(downloads),
+		Attempts:        libraryfromdownload.NewDownloadAttempts(downloads),
 		AudioStore:      audioStore,
 		AudioLinks:      audioLinks,
 		AudioMetrics:    library.NewAudioStoreMetrics(a.metrics),

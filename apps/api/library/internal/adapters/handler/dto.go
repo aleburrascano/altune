@@ -217,6 +217,8 @@ type TrackStatusResponse struct {
 	DownloadStatus music.AcquisitionStatusName `json:"acquisition_status"`
 	FailureReason  *string                     `json:"failure_reason,omitempty" format:"text"`
 	ServerFacts    *AcquisitionFactsResponse   `json:"server_facts,omitempty"`
+	Attempt        int                         `json:"attempt,omitempty"`
+	IsRunning      bool                        `json:"is_running,omitempty"`
 }
 
 type AcquisitionFactsResponse struct {

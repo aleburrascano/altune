@@ -13,6 +13,7 @@ import (
 type RunningJobsUnderTest interface {
 	JobQueueUnderTest
 	ports.RunningJobFinder
+	ports.AttemptFinder
 }
 
 const (
@@ -140,6 +141,42 @@ func contractAPersonWithoutJobsHasNoneInTotal(t *testing.T, r RunningJobsUnderTe
 	}
 }
 
+func wantAttempt(t *testing.T, r RunningJobsUnderTest, trackID ids.TrackId, when string, want core.Attempt) {
+	t.Helper()
+	got, err := r.AttemptOf(context.Background(), trackID)
+	if err != nil || got != want {
+		t.Errorf("AttemptOf %s = %+v, %v, want %+v", when, got, err, want)
+	}
+}
+
+func contractAJobIsNamedByTheClaimItGetsOrHolds(t *testing.T, r RunningJobsUnderTest) {
+	trackID := enqueued(t, r, contractIDs.NewUserId())
+	wantAttempt(t, r, trackID, "of a queued job", core.Attempt{Number: 1, IsRunning: true})
+
+	first := claim(t, r)
+	wantAttempt(t, r, trackID, "of a claimed job", core.Attempt{Number: int(first.ClaimNumber), IsRunning: true})
+
+	if err := r.Release(context.Background(), trackID, first.ClaimNumber, 0, core.ReleaseClean); err != nil {
+		t.Fatalf("Release: %v", err)
+	}
+	wantAttempt(t, r, trackID, "between two tries", core.Attempt{Number: int(first.ClaimNumber) + 1, IsRunning: true})
+}
+
+func contractAQuietUpgradeIsNamedAndDoesNotRun(t *testing.T, r RunningJobsUnderTest) {
+	trackID := r.AddTrack(t, contractIDs.NewUserId())
+	r.MarkReady(t, trackID)
+	enqueueKind(t, r, trackID, core.JobKindUpgrade, 0)
+	if _, err := r.ClaimUpgrade(context.Background(), contractLease); err != nil {
+		t.Fatalf("ClaimUpgrade: %v", err)
+	}
+
+	wantAttempt(t, r, trackID, "of a claimed upgrade", core.Attempt{Number: 1})
+}
+
+func contractATrackWithoutAJobHasNoAttempt(t *testing.T, r RunningJobsUnderTest) {
+	wantAttempt(t, r, ids.NewTrackId(), "of a track with no job", core.Attempt{})
+}
+
 var runningCases = []struct {
 	name string
 	run  func(*testing.T, RunningJobsUnderTest)
@@ -152,6 +189,9 @@ var runningCases = []struct {
 	{"a quiet upgrade is not found", contractAQuietUpgradeIsNotFound},
 	{"the running jobs are bounded by the limit, and their total is not", contractTheRunningJobsAreBoundedByTheLimit},
 	{"a person without jobs has none in total", contractAPersonWithoutJobsHasNoneInTotal},
+	{"a job is named by the claim it gets or holds", contractAJobIsNamedByTheClaimItGetsOrHolds},
+	{"a quiet upgrade is named and does not run", contractAQuietUpgradeIsNamedAndDoesNotRun},
+	{"a track without a job has no attempt", contractATrackWithoutAJobHasNoAttempt},
 }
 
 func RunningJobsContract(t *testing.T, newFinder func(t *testing.T) RunningJobsUnderTest) {

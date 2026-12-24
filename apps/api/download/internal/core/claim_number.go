@@ -21,6 +21,13 @@ func (n ClaimNumber) CheckAgainst(current ClaimNumber) error {
 	return nil
 }
 
+func (n ClaimNumber) AttemptNumber() int { return max(int(n), 0) }
+
+type Attempt struct {
+	Number    int
+	IsRunning bool
+}
+
 type TrackClaim struct {
 	TrackID ids.TrackId
 	UserID  ids.UserId
