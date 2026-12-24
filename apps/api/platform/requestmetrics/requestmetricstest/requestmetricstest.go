@@ -3,9 +3,11 @@ package requestmetricstest
 import (
 	"altune/api/platform/requestmetrics"
 	"altune/api/platform/requestmetrics/internal/adapters/memory"
+	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/wiring"
 	"altune/api/shared/clock"
+	"testing"
 )
 
 type Deps struct {
@@ -25,4 +27,13 @@ func New(d Deps) *requestmetrics.Module {
 		parts.CarriedToken = noRejectedRequestCarriedAToken
 	}
 	return wiring.Build(parts)
+}
+
+func Counts(t testing.TB, total, bad uint64) requestmetrics.OutcomeCounts {
+	t.Helper()
+	counts, err := core.NewOutcomeCounts(total, bad)
+	if err != nil {
+		t.Fatalf("counts of %d with %d bad: %v", total, bad, err)
+	}
+	return counts
 }

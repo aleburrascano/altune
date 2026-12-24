@@ -50,7 +50,7 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 		}
 	}
 
-	if got := countsOf(t, store, "POST /auth/v1/token"); got.Total != 2 || got.Bad != 1 {
+	if got := countsOf(t, store, "POST /auth/v1/token"); got.Total() != 2 || got.Bad() != 1 {
 		t.Errorf("counts after two flushes = %+v, want 2 total and 1 throttled, counted once", got)
 	}
 }
@@ -71,8 +71,8 @@ func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 		t.Fatalf("Flush after recovery: %v", err)
 	}
 
-	if got := countsOf(t, store, "GET /r"); got.Total != 1 {
-		t.Errorf("total after a failed then a good flush = %d, want the one request kept", got.Total)
+	if got := countsOf(t, store, "GET /r"); got.Total() != 1 {
+		t.Errorf("total after a failed then a good flush = %d, want the one request kept", got.Total())
 	}
 }
 
@@ -82,7 +82,7 @@ func totalIn(t *testing.T, store *memory.OutcomeStore, route core.RowName, hour 
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
-	return got.Total
+	return got.Total()
 }
 
 func flushWithTheStoreDown(t *testing.T, f *shell.Flusher, store *memory.OutcomeStore) {
@@ -209,7 +209,7 @@ func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) 
 		t.Fatalf("Flush: %v", err)
 	}
 
-	if got := countsOf(t, store, "GET /r").Total; got != 2 {
+	if got := countsOf(t, store, "GET /r").Total(); got != 2 {
 		t.Errorf("total of one request whose write committed and then timed out = %d, want 2: a flush counts at least once, and this case twice", got)
 	}
 }
@@ -267,7 +267,7 @@ func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *tes
 	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
-	if got := countsOf(t, store, "GET /r").Total; got != 1 {
+	if got := countsOf(t, store, "GET /r").Total(); got != 1 {
 		t.Errorf("total after a flush that hung until its deadline = %d, want the one request kept", got)
 	}
 }
@@ -300,7 +300,7 @@ func TestFlusher_ARequestRecordedWhileAWriteFailsIsCountedOnce(t *testing.T) {
 		t.Fatalf("Flush: %v", err)
 	}
 
-	if got := countsOf(t, store, "GET /r").Total; got != 2 {
+	if got := countsOf(t, store, "GET /r").Total(); got != 2 {
 		t.Errorf("total of a request restored and one recorded while the write failed = %d, want 2, each once", got)
 	}
 }

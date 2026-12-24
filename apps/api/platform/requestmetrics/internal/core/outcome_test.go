@@ -10,18 +10,27 @@ import (
 	"pgregory.net/rapid"
 )
 
+func countsOrFail(t *testing.T, total, bad uint64) core.OutcomeCounts {
+	t.Helper()
+	counts, err := core.NewOutcomeCounts(total, bad)
+	if err != nil {
+		t.Fatalf("NewOutcomeCounts(%d, %d): %v", total, bad, err)
+	}
+	return counts
+}
+
 func TestOutcomeCounts_GoodIsWhatIsNotBad(t *testing.T) {
 	cases := map[string]struct {
-		counts core.OutcomeCounts
-		want   uint64
+		total, bad uint64
+		want       uint64
 	}{
-		"bad within the total leaves the rest good": {counts: core.OutcomeCounts{Total: 10, Bad: 3}, want: 7},
-		"bad above the total leaves nothing good":   {counts: core.OutcomeCounts{Total: 2, Bad: 5}, want: 0},
+		"bad within the total leaves the rest good": {total: 10, bad: 3, want: 7},
+		"bad above the total leaves nothing good":   {total: 2, bad: 5, want: 0},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := c.counts.Good(); got != c.want {
-				t.Errorf("Good of %+v = %d, want %d", c.counts, got, c.want)
+			if got := countsOrFail(t, c.total, c.bad).Good(); got != c.want {
+				t.Errorf("Good of %d with %d bad = %d, want %d", c.total, c.bad, got, c.want)
 			}
 		})
 	}
@@ -29,14 +38,21 @@ func TestOutcomeCounts_GoodIsWhatIsNotBad(t *testing.T) {
 
 func TestOutcomeCounts_GoodNeverExceedsTheTotalAndAddsUpWithBad(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		counts := core.OutcomeCounts{Total: rapid.Uint64().Draw(r, "total"), Bad: rapid.Uint64().Draw(r, "bad")}
+		total, bad := rapid.Uint64().Draw(r, "total"), rapid.Uint64().Draw(r, "bad")
 
+		counts, err := core.NewOutcomeCounts(total, bad)
+		if err != nil && bad <= total {
+			r.Fatalf("NewOutcomeCounts(%d, %d) = %v, want counts", total, bad, err)
+		}
+		if err != nil {
+			return
+		}
 		good := counts.Good()
 
-		if good > counts.Total {
+		if good > counts.Total() {
 			r.Fatalf("Good of %+v = %d, above the total", counts, good)
 		}
-		if counts.Bad <= counts.Total && good+counts.Bad != counts.Total {
+		if counts.Bad() <= counts.Total() && good+counts.Bad() != counts.Total() {
 			r.Fatalf("Good of %+v = %d, want good and bad to add up to the total", counts, good)
 		}
 	})

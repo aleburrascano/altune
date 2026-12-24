@@ -90,12 +90,20 @@ func (q OutcomeQuery) FirstHour() time.Time { return q.firstHour }
 func (q OutcomeQuery) Until() time.Time { return q.until }
 
 type OutcomeCounts struct {
-	Total uint64
-	Bad   uint64
+	total uint64
+	bad   uint64
 }
 
+func NewOutcomeCounts(total, bad uint64) (OutcomeCounts, error) {
+	return OutcomeCounts{total: total, bad: bad}, nil
+}
+
+func (c OutcomeCounts) Total() uint64 { return c.total }
+
+func (c OutcomeCounts) Bad() uint64 { return c.bad }
+
 func (c OutcomeCounts) Good() uint64 {
-	return c.Total - min(c.Bad, c.Total)
+	return c.total - min(c.bad, c.total)
 }
 
 const statusReasonPrefix = "status_"

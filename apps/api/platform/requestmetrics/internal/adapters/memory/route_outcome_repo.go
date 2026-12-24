@@ -109,13 +109,17 @@ func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.Ou
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var counts core.OutcomeCounts
+	var total, bad uint64
 	for key, row := range s.rows {
 		if key.row != q.Row() || key.hour.Before(q.FirstHour()) || !key.hour.Before(q.Until()) {
 			continue
 		}
-		counts.Total += row.Count2xx + row.Count4xx + row.Count5xx
-		counts.Bad += row.Reasons[q.BadReason()]
+		total += row.Count2xx + row.Count4xx + row.Count5xx
+		bad += row.Reasons[q.BadReason()]
+	}
+	counts, err := core.NewOutcomeCounts(total, bad)
+	if err != nil {
+		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row(), err)
 	}
 	return counts, nil
 }

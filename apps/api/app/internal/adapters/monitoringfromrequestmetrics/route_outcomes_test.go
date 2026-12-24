@@ -4,6 +4,7 @@ import (
 	"altune/api/app/internal/adapters/monitoringfromrequestmetrics"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"context"
 	"errors"
 	"testing"
@@ -22,7 +23,7 @@ func (f *fakeOutcomes) Counts(_ context.Context, q requestmetrics.OutcomeFilter)
 }
 
 func TestRouteOutcomes_GoodIsTheTotalLessTheRejectedAndTheFilterCrossesWhole(t *testing.T) {
-	source := &fakeOutcomes{counts: requestmetrics.OutcomeCounts{Total: 100, Bad: 4}}
+	source := &fakeOutcomes{counts: requestmetricstest.Counts(t, 100, 4)}
 	since := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	until := since.Add(time.Hour)
 
@@ -39,7 +40,7 @@ func TestRouteOutcomes_GoodIsTheTotalLessTheRejectedAndTheFilterCrossesWhole(t *
 }
 
 func TestRouteOutcomes_MoreRejectedThanCountedNeverGoesNegative(t *testing.T) {
-	source := &fakeOutcomes{counts: requestmetrics.OutcomeCounts{Total: 3, Bad: 5}}
+	source := &fakeOutcomes{counts: requestmetricstest.Counts(t, 3, 5)}
 
 	got, err := monitoringfromrequestmetrics.NewRouteOutcomes(source).RouteCounts(t.Context(), monitoring.RouteFilter{Route: "r"}, time.Time{}, time.Time{})
 

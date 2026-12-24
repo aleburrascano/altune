@@ -113,7 +113,7 @@ func contractAddsAdd(t *testing.T, s ReadableOutcomeStore) {
 
 	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotReason: "expired", Since: contractHour, Until: contractHour.Add(time.Hour)})
 
-	if got.Total != 15 || got.Bad != 3 {
+	if got.Total() != 15 || got.Bad() != 3 {
 		t.Errorf("counts after two adds = %+v, want 15 total and 3 bad", got)
 	}
 }
@@ -126,8 +126,8 @@ func contractCountsCoverTheRange(t *testing.T, s ReadableOutcomeStore) {
 
 	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotReason: "expired", Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
 
-	if got.Total != 10 {
-		t.Errorf("total of the one hour asked for = %d, want 10", got.Total)
+	if got.Total() != 10 {
+		t.Errorf("total of the one hour asked for = %d, want 10", got.Total())
 	}
 }
 
@@ -141,10 +141,10 @@ func contractBadByStatusAndReason(t *testing.T, s ReadableOutcomeStore) {
 	byReason := window
 	byReason.NotReason = "expired"
 
-	if got := countsOrFail(t, s, byStatus); got.Bad != 2 || got.Total != 10 {
+	if got := countsOrFail(t, s, byStatus); got.Bad() != 2 || got.Total() != 10 {
 		t.Errorf("not status 429 = %+v, want 2 bad of 10", got)
 	}
-	if got := countsOrFail(t, s, byReason); got.Bad != 1 || got.Total != 10 {
+	if got := countsOrFail(t, s, byReason); got.Bad() != 1 || got.Total() != 10 {
 		t.Errorf("not reason expired = %+v, want 1 bad of 10", got)
 	}
 }
@@ -163,8 +163,8 @@ func contractSinceInsideAnHour(t *testing.T, s ReadableOutcomeStore) {
 
 	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour.Add(contractWindowStart), Until: contractHour.Add(contractWindowEnd)})
 
-	if got.Total != 6 {
-		t.Errorf("total of a window that starts inside the hour = %d, want the whole hour's 6", got.Total)
+	if got.Total() != 6 {
+		t.Errorf("total of a window that starts inside the hour = %d, want the whole hour's 6", got.Total())
 	}
 }
 
@@ -174,8 +174,8 @@ func contractUntilInsideAnHour(t *testing.T, s ReadableOutcomeStore) {
 
 	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(contractWindowEnd)})
 
-	if got.Total != 10 {
-		t.Errorf("total of a window that ends inside the second hour = %d, want both hours' 10", got.Total)
+	if got.Total() != 10 {
+		t.Errorf("total of a window that ends inside the second hour = %d, want both hours' 10", got.Total())
 	}
 }
 
@@ -185,8 +185,8 @@ func contractEveryClassCounts(t *testing.T, s ReadableOutcomeStore) {
 
 	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 500, Since: contractHour, Until: contractHour.Add(time.Hour)})
 
-	if got.Total != 7 {
-		t.Errorf("total of one 2xx, two 4xx and four 5xx = %d, want 7", got.Total)
+	if got.Total() != 7 {
+		t.Errorf("total of one 2xx, two 4xx and four 5xx = %d, want 7", got.Total())
 	}
 }
 
@@ -197,8 +197,8 @@ func contractEachDeltaKeepsItsHour(t *testing.T, s ReadableOutcomeStore) {
 	inEarly := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(time.Hour)})
 	inLate := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
 
-	if inEarly.Total != 3 || inLate.Total != 5 {
-		t.Errorf("totals of the two hours = %d and %d, want 3 and 5: each delta in its own hour", inEarly.Total, inLate.Total)
+	if inEarly.Total() != 3 || inLate.Total() != 5 {
+		t.Errorf("totals of the two hours = %d and %d, want 3 and 5: each delta in its own hour", inEarly.Total(), inLate.Total())
 	}
 }
 
