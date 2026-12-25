@@ -87,6 +87,11 @@ func (s *OutcomeShutdown) FirstFlushDone() bool {
 	return false
 }
 
+func FinalOutcomeFlush(flush func(context.Context) error) func(context.Context) {
+	plan := &shutdownPlan{observeWiring: &observeWiring{outcomeFlush: flush}}
+	return plan.finalOutcomeFlush()
+}
+
 func (s *OutcomeShutdown) Shutdown(ctx context.Context) []shutdown.Outcome {
 	s.cancel()
 	plan := &shutdownPlan{infra: s.observe.infra, observeWiring: s.observe}

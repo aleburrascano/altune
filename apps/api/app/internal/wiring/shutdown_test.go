@@ -5,14 +5,18 @@ import (
 	"altune/api/app/internal/wiring"
 	"altune/api/platform/auth"
 	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/logging"
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,6 +116,50 @@ func TestAssemblyShutdown_WritesTheRouteOutcomesRecordedSinceTheLastFlush(t *tes
 
 	if got := storedRequests(t, pool, row); got != 1 {
 		t.Errorf("requests of %s stored after shutdown = %d, want 1: the last minute is flushed on the way out", row, got)
+	}
+}
+
+func TestFinalOutcomeFlush_SaysWhatTheLastFlushLost(t *testing.T) {
+	ten := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	cases := map[string]struct {
+		module func(t *testing.T, now clock.Func) *requestmetrics.Module
+		hours  int
+		want   string
+	}{
+		"the store is down": {
+			module: func(t *testing.T, now clock.Func) *requestmetrics.Module {
+				return requestmetrics.New(requestmetrics.Deps{Now: now, Database: requestmetrics.NewDatabase(unreachablePool(t)), Metrics: telemetry.NewRegistry(), CarriedToken: auth.CarriedToken})
+			},
+			hours: 1,
+			want:  "final route outcome flush wrote none of its rows, and no flush comes after it, so they are lost",
+		},
+		"the ledger dropped an hour before the store wrote the rest": {
+			module: func(_ *testing.T, now clock.Func) *requestmetrics.Module {
+				return requestmetricstest.New(requestmetricstest.Deps{Now: now})
+			},
+			hours: 39,
+			want:  "final route outcome flush wrote its rows, but the ledger had dropped the older hours the error names",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			logs := logging.CaptureText(t, slog.LevelInfo)
+			var now time.Time
+			requestMetrics := c.module(t, func() time.Time { return now })
+			router := chi.NewRouter()
+			router.Use(httpserver.ObserveRequests(clock.Now, requestMetrics.Observe))
+			router.Get(shutdownProbeRoute, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+			for h := range c.hours {
+				now = ten.Add(time.Duration(h) * time.Hour)
+				router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, shutdownProbeRoute, nil))
+			}
+
+			wiring.FinalOutcomeFlush(requestMetrics.Flush)(t.Context())
+
+			if got := logs.String(); !strings.Contains(got, c.want) {
+				t.Errorf("the last flush of %d hours logged %q, want %q", c.hours, got, c.want)
+			}
+		})
 	}
 }
 

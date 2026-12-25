@@ -27,6 +27,8 @@ type (
 
 var NewDatabase = persistence.NewDatabase
 
+var ErrOutcomesNotWritten = core.ErrOutcomesNotWritten
+
 func New(d Deps) *Module {
 	return wiring.New(d)
 }

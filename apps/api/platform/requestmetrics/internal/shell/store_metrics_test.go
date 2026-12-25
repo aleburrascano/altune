@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -163,9 +164,17 @@ func TestStoreMetrics_StoreHealthReadsBackTheCallTimesInTheirBucketsAndTheRowsAF
 	if counts := filledBuckets(got.StoreCounts); got.StoreCounts.Count != 1 || got.StoreCounts.SumMs != 700 || counts != "1000:1" {
 		t.Errorf("StoreHealth counts = %d taking %d ms in buckets %q, want 1 taking 700 ms in \"1000:1\"", got.StoreCounts.Count, got.StoreCounts.SumMs, counts)
 	}
-	if n := len(got.StoreAdd.Buckets); n != len(bucketLabels) || got.StoreAdd.Buckets[n-1].LeMs != "+Inf" {
-		t.Errorf("StoreHealth adds have %d buckets, the last %v; want %d, the last +Inf", n, got.StoreAdd.Buckets[n-1], len(bucketLabels))
+	if labels := leLabelsOf(got.StoreAdd); !slices.Equal(labels, bucketLabels) {
+		t.Errorf("StoreHealth adds are in buckets %q, want the latency buckets %q", labels, bucketLabels)
 	}
+}
+
+func leLabelsOf(times shell.StoreCallTimes) []string {
+	labels := make([]string, 0, len(times.Buckets))
+	for _, b := range times.Buckets {
+		labels = append(labels, b.LeMs)
+	}
+	return labels
 }
 
 func filledBuckets(times shell.StoreCallTimes) string {

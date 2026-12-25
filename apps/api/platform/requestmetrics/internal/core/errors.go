@@ -12,4 +12,6 @@ var (
 	ErrOutcomeUnreadable       = errors.New("requestmetrics: a stored outcome row holds a value that is not a count")
 
 	ErrOutcomesDropped = errors.New("requestmetrics: outcome rows were dropped, since the ledger holds a bounded number of hours")
+
+	ErrOutcomesNotWritten = errors.New("requestmetrics: the flush wrote none of its rows")
 )

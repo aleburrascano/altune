@@ -474,7 +474,7 @@ func (q *storeQueries) one(t *testing.T, holding string) recordedQuery {
 
 func planOf(t *testing.T, tx pgx.Tx, q recordedQuery) string {
 	t.Helper()
-	rows, err := tx.Query(t.Context(), "EXPLAIN "+q.sql, q.args...)
+	rows, err := tx.Query(t.Context(), "EXPLAIN (ANALYZE, BUFFERS) "+q.sql, q.args...)
 	if err != nil {
 		t.Fatalf("explain %q: %v", q.sql, err)
 	}
@@ -519,7 +519,13 @@ func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *t
 	}
 
 	countPlan, addPlan := planOf(t, tx, count), planOf(t, tx, add)
+	t.Logf("the SLO count on %d rows:\n%s\nthe flush's upsert:\n%s", planRoutes*planHours, countPlan, addPlan)
 
+	for query, plan := range map[string]string{"SLO count": countPlan, "flush's upsert": addPlan} {
+		if !strings.Contains(plan, "actual time=") || !strings.Contains(plan, "Buffers: shared") {
+			t.Errorf("the plan of the %s holds no %q or %q, so it was not read as it ran:\n%s", query, "actual time=", "Buffers: shared", plan)
+		}
+	}
 	if !strings.Contains(countPlan, "route_outcomes_pkey") || strings.Contains(countPlan, "Seq Scan") {
 		t.Errorf("the plan of the SLO count of one route over 28 days, on %d rows, reads no key %q:\n%s", planRoutes*planHours, "route_outcomes_pkey", countPlan)
 	}

@@ -451,3 +451,33 @@ func TestFlusher_ARequestRecordedWhileAWriteFailsIsCountedOnce(t *testing.T) {
 		t.Errorf("total of a request restored and one recorded while the write failed = %d, want 2, each once", got)
 	}
 }
+
+func TestFlusher_SaysWhenItWroteNoneOfItsRows(t *testing.T) {
+	ten := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	answers := map[string]struct {
+		store     error
+		hours     int
+		wroteNone bool
+	}{
+		"a store that is down wrote none":                          {store: errors.New("database down"), hours: 1, wroteNone: true},
+		"a store that refuses them wrote none":                     {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), hours: 1, wroteNone: true},
+		"a store that wrote them after the ledger dropped an hour": {hours: 39, wroteNone: false},
+	}
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			var now time.Time
+			store := memory.NewOutcomeStore()
+			m := moduleOver(func() time.Time { return now }, &firstAddThen{OutcomeStore: store, first: func(context.Context, []core.OutcomeDelta) error { return answer.store }})
+			for h := range answer.hours {
+				now = ten.Add(time.Duration(h) * time.Hour)
+				record(t, m, hit{"/r", 0, 200})
+			}
+
+			err := m.Flush(t.Context())
+
+			if err == nil || errors.Is(err, core.ErrOutcomesNotWritten) != answer.wroteNone {
+				t.Errorf("Flush of %d hours = %v, want an error that is ErrOutcomesNotWritten: %t", answer.hours, err, answer.wroteNone)
+			}
+		})
+	}
+}

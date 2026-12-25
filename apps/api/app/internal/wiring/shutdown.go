@@ -3,8 +3,10 @@ package wiring
 import (
 	"altune/api/app/internal/shutdown"
 	"altune/api/download"
+	"altune/api/platform/requestmetrics"
 	"altune/api/shared/logging"
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 )
@@ -46,8 +48,13 @@ func (a *shutdownPlan) finalOutcomeFlush() func(context.Context) {
 		return nil
 	}
 	return func(ctx context.Context) {
-		if err := flush(ctx); err != nil {
-			slog.WarnContext(ctx, "final route outcome flush failed: the counts since the last flush are lost", logging.KeyError, err)
+		err := flush(ctx)
+		switch {
+		case err == nil:
+		case errors.Is(err, requestmetrics.ErrOutcomesNotWritten):
+			slog.WarnContext(ctx, "final route outcome flush wrote none of its rows, and no flush comes after it, so they are lost", logging.KeyError, err)
+		default:
+			slog.WarnContext(ctx, "final route outcome flush wrote its rows, but the ledger had dropped the older hours the error names", logging.KeyError, err)
 		}
 	}
 }
