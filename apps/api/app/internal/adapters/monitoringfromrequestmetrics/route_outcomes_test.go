@@ -39,6 +39,18 @@ func TestRouteOutcomes_GoodIsTheTotalLessTheRejectedAndTheFilterCrossesWhole(t *
 	}
 }
 
+func TestRouteOutcomes_AFilterThatLeavesOutBothAStatusAndAReasonIsRefusedBeforeTheCount(t *testing.T) {
+	source := &fakeOutcomes{counts: requestmetricstest.Counts(t, 100, 4)}
+	since := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+
+	_, err := monitoringfromrequestmetrics.NewRouteOutcomes(source).RouteCounts(t.Context(),
+		monitoring.RouteFilter{Route: "any authenticated", NotRejectReason: "expired", NotStatus: 429}, since, since.Add(time.Hour))
+
+	if err == nil || source.asked.Row != "" {
+		t.Fatalf("RouteCounts leaving out status 429 and reason %q = %v, asked %+v; want an error and no count asked", "expired", err, source.asked)
+	}
+}
+
 func TestRouteOutcomes_AFailedReadIsReturnedWrapped(t *testing.T) {
 	boom := errors.New("database down")
 
