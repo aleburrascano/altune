@@ -308,6 +308,8 @@ func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 		"399 with no reject reason has no reason": {status: 399, want: map[string]uint64{}},
 		"400 with no reject reason is status_400": {status: 400, want: map[string]uint64{"status_400": 1}},
 		"a 5xx with no reject reason is its code": {status: 503, want: map[string]uint64{"status_503": 1}},
+		"599 with no reject reason is status_599": {status: 599, want: map[string]uint64{"status_599": 1}},
+		"600, in no class, has no reason":         {status: 600, want: map[string]uint64{}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -608,7 +610,7 @@ var drawnStatuses = []drawnStatus{
 	{status: 500, class: in5xx, failed: true},
 	{status: 503, class: in5xx, failed: true},
 	{status: 599, class: in5xx, failed: true},
-	{status: 600, class: inNoClass, failed: true},
+	{status: 600, class: inNoClass},
 }
 
 func drawRequest(r *rapid.T) (core.Seen, drawnStatus) {
