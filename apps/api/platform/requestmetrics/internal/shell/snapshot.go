@@ -1,5 +1,7 @@
 package shell
 
+import "altune/api/platform/requestmetrics/internal/core"
+
 type BucketCount struct {
 	LeMs  string
 	Count uint64
@@ -19,5 +21,5 @@ type RouteRequests struct {
 }
 
 type Snapshot struct {
-	Routes map[string]RouteRequests
+	Routes map[core.Route]RouteRequests
 }

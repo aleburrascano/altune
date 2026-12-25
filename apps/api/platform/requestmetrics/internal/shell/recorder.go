@@ -114,9 +114,9 @@ func (rec *Recorder) admit(route core.Route) *routeHist {
 
 func (rec *Recorder) Snapshot() Snapshot {
 	live := *rec.routes.Load()
-	routes := make(map[string]RouteRequests, len(live))
+	routes := make(map[core.Route]RouteRequests, len(live))
 	for route, h := range live {
-		routes[string(route)] = readRoute(h)
+		routes[route] = readRoute(h)
 	}
 	return Snapshot{Routes: routes}
 }
