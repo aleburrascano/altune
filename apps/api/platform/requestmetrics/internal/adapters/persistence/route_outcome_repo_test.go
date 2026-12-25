@@ -22,6 +22,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 const testRowPrefix core.RowName = "repo-test-route"
@@ -571,5 +575,99 @@ func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *t
 	}
 	if !strings.Contains(addPlan, "Conflict Arbiter Indexes: route_outcomes_pkey") {
 		t.Errorf("the plan of the flush's upsert finds its conflicts by no key %q:\n%s", "route_outcomes_pkey", addPlan)
+	}
+}
+
+func recordSpans(t *testing.T) *tracetest.SpanRecorder {
+	t.Helper()
+	recorder := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	t.Cleanup(func() { otel.SetTracerProvider(previous) })
+	return recorder
+}
+
+func spanOf(s sdktrace.ReadOnlySpan) string {
+	attrs := make([]string, 0, len(s.Attributes()))
+	for _, kv := range s.Attributes() {
+		attrs = append(attrs, string(kv.Key)+"="+kv.Value.String())
+	}
+	slices.Sort(attrs)
+	return s.Name() + ": " + strings.Join(attrs, " ")
+}
+
+func spanRows(n int) []core.OutcomeDelta {
+	deltas := make([]core.OutcomeDelta, n)
+	for i := range deltas {
+		deltas[i] = core.OutcomeDelta{Hour: testRowHour, Row: core.RowName(fmt.Sprintf("%s-span-%d", testRowPrefix, i)), Count2xx: 1}
+	}
+	return deltas
+}
+
+func spanCount(t *testing.T, store *persistence.PostgresOutcomeStore) error {
+	t.Helper()
+	_, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: testRowPrefix + "-span-0", Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
+	if err != nil {
+		return fmt.Errorf("count: %w", err)
+	}
+	return nil
+}
+
+const (
+	insertSpan = "INSERT route_outcomes: db.collection.name=route_outcomes db.operation.name=INSERT db.system.name=postgresql"
+	selectSpan = "SELECT route_outcomes: db.collection.name=route_outcomes db.operation.name=SELECT db.system.name=postgresql"
+)
+
+func TestPostgresOutcomeStore_EachCallIsASpanNamedByTheDatabaseConventions(t *testing.T) {
+	cases := map[string]struct {
+		call func(*testing.T, *persistence.PostgresOutcomeStore) error
+		want string
+	}{
+		"an add of 3 rows is one INSERT": {
+			call: func(t *testing.T, s *persistence.PostgresOutcomeStore) error { return s.Add(t.Context(), spanRows(3)) },
+			want: insertSpan,
+		},
+		"an add of 1 row is one INSERT": {
+			call: func(t *testing.T, s *persistence.PostgresOutcomeStore) error { return s.Add(t.Context(), spanRows(1)) },
+			want: insertSpan,
+		},
+		"a count is one SELECT": {call: spanCount, want: selectSpan},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, _ := storeOnTheTestDatabase(t)
+			spans := recordSpans(t)
+
+			if err := c.call(t, store); err != nil {
+				t.Fatalf("the store call answered %v, want <nil>", err)
+			}
+
+			ended := spans.Ended()
+			if len(ended) != 1 || spanOf(ended[0]) != c.want || ended[0].Status().Code == codes.Error {
+				got := make([]string, 0, len(ended))
+				for _, s := range ended {
+					got = append(got, spanOf(s)+" status "+s.Status().Code.String())
+				}
+				t.Errorf("spans = %q, want one span %q with no error status", got, c.want)
+			}
+		})
+	}
+}
+
+func TestPostgresOutcomeStore_ACallTheStoreFailsIsASpanMarkedAnError(t *testing.T) {
+	store := unreachableStore(t)
+	spans := recordSpans(t)
+
+	_ = store.Add(t.Context(), spanRows(2))
+	_ = spanCount(t, store)
+
+	ended := spans.Ended()
+	got := make([]string, 0, len(ended))
+	for _, s := range ended {
+		got = append(got, spanOf(s)+" status "+s.Status().Code.String())
+	}
+	want := []string{insertSpan + " status Error", selectSpan + " status Error"}
+	if !slices.Equal(got, want) {
+		t.Errorf("spans of an unreachable store = %q, want %q", got, want)
 	}
 }
