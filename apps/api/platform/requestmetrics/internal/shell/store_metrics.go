@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/telemetry"
 	"context"
 	"errors"
+	"fmt"
 
 	"go.opentelemetry.io/otel/attribute"
 )
@@ -39,6 +40,9 @@ type StoreMetrics struct {
 }
 
 func NewStoreMetrics(metrics *telemetry.Registry) (*StoreMetrics, error) {
+	if metrics == nil {
+		return nil, fmt.Errorf("%w, the store metrics: the metrics registry is missing", core.ErrMisconfigured)
+	}
 	bounds := core.BucketBoundsMs()
 	return &StoreMetrics{
 		calls:    metrics.LabeledCounter(storeCallsVar),
@@ -63,6 +67,12 @@ func callTimes(h *telemetry.Histogram) StoreCallTimes {
 }
 
 func (m *StoreMetrics) Measure(store ports.OutcomeStore, now clock.Func) (ports.OutcomeStore, error) {
+	if store == nil {
+		return nil, fmt.Errorf("%w, a measured store: the outcome store is missing", core.ErrMisconfigured)
+	}
+	if now == nil {
+		return nil, fmt.Errorf("%w, a measured store: the clock is missing", core.ErrMisconfigured)
+	}
 	return measuredStore{store: store, now: now, metrics: m}, nil
 }
 
