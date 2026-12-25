@@ -46,6 +46,7 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) SeededStoreFac
 		"a linked artist the mirror holds is not missing, with no detail":     contractFactsArtistHeld,
 		"a linked track is never missing, its recordings are details":         contractFactsTrackNeverMissing,
 		"releases saved before the mirror holds the group still read back":    contractFactsReleasesFirst,
+		"releases saved again replace the label and the barcode":              contractFactsReleasesAgain,
 		"a compilation reads back as a compilation":                           contractFactsCompilation,
 		"recall gives a linked track each recording's year, ISRCs, composers": contractFactsRecallTrack,
 		"recall gives a linked album its type, year and cover":                contractFactsRecallAlbum,
@@ -248,6 +249,23 @@ func contractFactsReleasesFirst(t *testing.T, f SeededStoreFacts) {
 
 	if facts := mustAlbumFacts(t, f); facts.Label != "Warner" || facts.Year != 2025 {
 		t.Errorf("facts = %+v, want the Warner label kept from before the group reached the mirror", facts)
+	}
+}
+
+func contractFactsReleasesAgain(t *testing.T, f SeededStoreFacts) {
+	const reissue store.Barcode = "093624868765"
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	mustSaveAll(t,
+		f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow),
+		f.SaveReleases(t.Context(), StoreGroup, store.Releases{Label: "Warner", Barcode: storeBarcode}, storeNow),
+		f.SaveReleases(t.Context(), StoreGroup, store.Releases{Label: "Reprise", Barcode: reissue}, storeNow),
+	)
+
+	if stored := mustStored(t, f, storeAlbumKey); stored.Barcode != reissue {
+		t.Errorf("stored barcode = %q, want %q from the second save", stored.Barcode, reissue)
+	}
+	if facts := mustAlbumFacts(t, f); facts.Label != "Reprise" {
+		t.Errorf("facts label = %q, want Reprise from the second save", facts.Label)
 	}
 }
 
