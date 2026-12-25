@@ -178,6 +178,33 @@ func TestFlusher_AFailedWriteSaysHowManyRowsOfWhichHoursItKept(t *testing.T) {
 	}
 }
 
+func TestFlusher_SaysWhatItDroppedWhenAnOutageOutlastsTheHoursTheLedgerKeeps(t *testing.T) {
+	ten := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	var now time.Time
+	store := memory.NewOutcomeStore()
+	m := moduleOver(func() time.Time { return now }, store)
+	store.FailWith(errors.New("database down"))
+	var atTheFirstDrop error
+	for h := range 39 {
+		now = ten.Add(time.Duration(h) * time.Hour)
+		record(t, m, "/r", 0, 200)
+		atTheFirstDrop = m.Flush(t.Context())
+	}
+	store.FailWith(nil)
+
+	if err := m.Flush(t.Context()); err != nil {
+		t.Fatalf("Flush once the store is back: %v", err)
+	}
+
+	want := "dropped 1 route outcome rows of the hours 2026-12-11T10:00:00Z to 2026-12-11T10:00:00Z, since the ledger keeps at most 38 hours"
+	if !errors.Is(atTheFirstDrop, core.ErrOutcomesDropped) || !strings.Contains(atTheFirstDrop.Error(), want) {
+		t.Errorf("Flush in the 39th hour of an outage = %q, want ErrOutcomesDropped that says %q", atTheFirstDrop, want)
+	}
+	if lost, kept := totalIn(t, store, "GET /r", ten), totalIn(t, store, "GET /r", ten.Add(time.Hour)); lost != 0 || kept != 1 {
+		t.Errorf("written for 10:00 and 11:00 = %d and %d, want 0 and 1: the oldest hour is the one dropped", lost, kept)
+	}
+}
+
 type firstAddThen struct {
 	*memory.OutcomeStore
 	first func(ctx context.Context, deltas []core.OutcomeDelta) error

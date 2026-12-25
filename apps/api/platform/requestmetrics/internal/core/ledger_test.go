@@ -188,27 +188,68 @@ func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
 	}
 }
 
-func TestLedger_ADrainHandsOverAtMost10000RowsOldestHoursFirstAndKeepsTheRest(t *testing.T) {
+func hourAfter(hours int) time.Time {
+	return flushAt.Truncate(time.Hour).Add(time.Duration(hours) * time.Hour)
+}
+
+func hoursIn(deltas []core.OutcomeDelta) (int, time.Time, time.Time) {
+	seen := map[time.Time]bool{}
+	for _, d := range deltas {
+		seen[d.Hour] = true
+	}
+	if len(deltas) == 0 {
+		return 0, time.Time{}, time.Time{}
+	}
+	return len(seen), deltas[0].Hour, deltas[len(deltas)-1].Hour
+}
+
+func TestLedger_KeepsTheNewest38HoursAndOneDrainHandsOverAllItHolds(t *testing.T) {
 	var now time.Time
 	reg := newLedger(func() time.Time { return now })
-	const hours, routes = 50, 256
-	for h := range hours {
-		now = flushAt.Add(time.Duration(h) * time.Hour)
-		for i := range routes {
-			recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+	for h := range 50 {
+		now = hourAfter(h)
+		for i := range 257 {
+			recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, Authenticated: i == 0})
 		}
 	}
 
-	first := reg.Drain()
+	batch := reg.Take()
 	rest := reg.Drain()
 
-	lastOfFirst, firstOfRest := first[len(first)-1].Hour, time.Time{}
-	if len(rest) > 0 {
-		firstOfRest = rest[0].Hour
+	first := batch.Deltas()
+	hours, oldest, newest := hoursIn(first)
+	if len(first) != 9804 || hours != 38 || !oldest.Equal(hourAfter(12)) || !newest.Equal(hourAfter(49)) || len(rest) != 0 {
+		t.Errorf("a drain after 50 full hours = %d rows of %d hours, %s to %s, and %d rows left; want 9804 rows (38 hours of 258) from %s to %s, and none left",
+			len(first), hours, oldest, newest, len(rest), hourAfter(12), hourAfter(49))
 	}
-	if len(first) > 10000 || !lastOfFirst.Before(firstOfRest) || totalOf(first)+totalOf(rest) != hours*routes {
-		t.Errorf("two drains of %d rows = %d and %d rows, %d requests, the first ending at %s and the second starting at %s, want at most 10000 rows in the first, its hours before the rest, and all %d requests",
-			hours*routes, len(first), len(rest), totalOf(first)+totalOf(rest), lastOfFirst, firstOfRest, hours*routes)
+	want := core.Dropped{Rows: 12 * 258, First: hourAfter(0), Last: hourAfter(11)}
+	if got := batch.Dropped(); got != want {
+		t.Errorf("dropped = %d rows of %s to %s, want %d rows of %s to %s: the 12 oldest hours", got.Rows, got.First, got.Last, want.Rows, want.First, want.Last)
+	}
+}
+
+func TestLedger_ARestoreThroughALongOutageKeepsTheNewest38HoursAndSaysWhatItDropped(t *testing.T) {
+	var now time.Time
+	reg := newLedger(func() time.Time { return now })
+	var dropped []core.Dropped
+	for h := range 40 {
+		now = hourAfter(h)
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+		failed := reg.Take()
+		if d := failed.Dropped(); d.Rows > 0 {
+			dropped = append(dropped, d)
+		}
+		reg.Restore(failed)
+	}
+
+	hours, oldest, newest := hoursIn(reg.Drain())
+
+	if hours != 38 || !oldest.Equal(hourAfter(2)) || !newest.Equal(hourAfter(39)) {
+		t.Errorf("after 40 failed flushes the ledger holds %d hours, %s to %s, want 38: %s to %s", hours, oldest, newest, hourAfter(2), hourAfter(39))
+	}
+	want := []core.Dropped{{Rows: 1, First: hourAfter(0), Last: hourAfter(0)}, {Rows: 1, First: hourAfter(1), Last: hourAfter(1)}}
+	if !slices.Equal(dropped, want) {
+		t.Errorf("drops told by the flushes = %+v, want %+v: each oldest hour once, at the flush after it went", dropped, want)
 	}
 }
 
