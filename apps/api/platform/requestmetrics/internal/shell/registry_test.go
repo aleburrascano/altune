@@ -13,11 +13,11 @@ import (
 
 var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
-func recordSeen(reg *shell.Registry, seen core.Seen) {
+func recordSeen(reg *shell.Recorder, seen core.Seen) {
 	reg.Record(core.ParseRequest(seen))
 }
 
-func record(reg *shell.Registry, route string, d time.Duration, status int) {
+func record(reg *shell.Recorder, route string, d time.Duration, status int) {
 	recordSeen(reg, core.Seen{Method: "GET", Route: route, Duration: d, Status: status})
 }
 

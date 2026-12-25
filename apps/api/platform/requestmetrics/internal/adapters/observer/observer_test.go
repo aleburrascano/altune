@@ -144,7 +144,7 @@ func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind
 	}
 }
 
-func meAnswering(reg *shell.Registry, status int, user, reason string) http.Handler {
+func meAnswering(reg *shell.Recorder, status int, user, reason string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried).Observe))
 	r.Get("/v1/me", func(w http.ResponseWriter, req *http.Request) {

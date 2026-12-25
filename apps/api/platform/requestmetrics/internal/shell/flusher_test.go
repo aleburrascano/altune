@@ -19,7 +19,7 @@ var flushAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 
 func fixedNow() time.Time { return flushAt }
 
-func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *shell.Flusher {
+func newFlusher(t *testing.T, reg *shell.Recorder, store *memory.OutcomeStore) *shell.Flusher {
 	t.Helper()
 	f, err := shell.NewFlusher(reg, store)
 	if err != nil {
