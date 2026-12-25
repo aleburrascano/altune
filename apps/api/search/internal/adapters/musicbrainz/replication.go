@@ -75,7 +75,7 @@ func (r *Replication) fetch(ctx context.Context, name string, n catalog.Sequence
 	}
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return catalog.Packet{}, errors.New("the request failed: " + strings.ReplaceAll(err.Error(), r.token, maskedToken))
+		return catalog.Packet{}, errors.New("the request failed: " + r.masked(err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
@@ -90,25 +90,26 @@ func (r *Replication) fetch(ctx context.Context, name string, n catalog.Sequence
 	return readPacket(resp.Body, n)
 }
 
+func (r *Replication) masked(text string) string {
+	return strings.NewReplacer(r.token, maskedToken, url.QueryEscape(r.token), maskedToken).Replace(text)
+}
+
 type packetFiles struct {
-	marks sequenceMarks
-	rows  []byte
-	keys  []byte
+	marks   sequenceMarks
+	changes []catalog.Change
+	rowsErr error
+	keysErr error
 }
 
 func (p *packetFiles) read(name string, file io.Reader) error {
 	if p.marks.read(name, file) {
 		return p.marks.err
 	}
-	var err error
 	switch name {
 	case pendingData:
-		p.rows, err = io.ReadAll(file)
+		p.changes, p.rowsErr = readChanges(file)
 	case pendingKeys:
-		p.keys, err = io.ReadAll(file)
-	}
-	if err != nil {
-		return fmt.Errorf("read %s: %w", name, err)
+		p.keysErr = checkKeys(file)
 	}
 	return nil
 }
@@ -135,18 +136,17 @@ func readPacket(body io.Reader, n catalog.Sequence) (catalog.Packet, error) {
 	if origin.Replication != n {
 		return catalog.Packet{}, fmt.Errorf("the packet holds sequence %d", origin.Replication)
 	}
-	if err := checkKeys(packet.keys); err != nil {
-		return catalog.Packet{}, err
+	if packet.keysErr != nil {
+		return catalog.Packet{}, packet.keysErr
 	}
-	changes, err := readChanges(packet.rows)
-	if err != nil {
-		return catalog.Packet{}, err
+	if packet.rowsErr != nil {
+		return catalog.Packet{}, packet.rowsErr
 	}
-	return catalog.Packet{Origin: origin, Changes: changes}, nil
+	return catalog.Packet{Origin: origin, Changes: packet.changes}, nil
 }
 
-func packetLines(file []byte, columns int, read func(n int, values []string) error) error {
-	lines := bufio.NewScanner(bytes.NewReader(file))
+func packetLines(file io.Reader, columns int, read func(n int, values []string) error) error {
+	lines := bufio.NewScanner(file)
 	lines.Buffer(make([]byte, firstLineBytes), maxLineBytes)
 	for n := 1; lines.Scan(); n++ {
 		values := strings.Split(lines.Text(), "\t")
@@ -166,7 +166,7 @@ func packetLines(file []byte, columns int, read func(n int, values []string) err
 	return nil
 }
 
-func checkKeys(keys []byte) error {
+func checkKeys(keys io.Reader) error {
 	return packetLines(keys, pendingKeysColumns, func(_ int, values []string) error {
 		table, ok := catalog.TableNamed(tableName(values[0]))
 		if !ok {
@@ -180,7 +180,7 @@ func checkKeys(keys []byte) error {
 	})
 }
 
-func readChanges(rows []byte) ([]catalog.Change, error) {
+func readChanges(rows io.Reader) ([]catalog.Change, error) {
 	var changes []catalog.Change
 	err := packetLines(rows, pendingDataColumns, func(n int, values []string) error {
 		change, err := changeOf(values)
