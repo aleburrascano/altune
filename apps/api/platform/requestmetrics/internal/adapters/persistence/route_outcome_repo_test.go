@@ -27,6 +27,10 @@ const testRoutePrefix core.RowName = "repo-test-route"
 
 var testHour = time.Date(2001, 3, 1, 10, 0, 0, 0, time.UTC)
 
+func storeOn(pool *pgxpool.Pool) *persistence.PostgresOutcomeStore {
+	return persistence.OutcomesIn(persistence.NewDatabase(pool))
+}
+
 func unreachableStore(t *testing.T) *persistence.PostgresOutcomeStore {
 	t.Helper()
 	pool, err := pgxpool.New(t.Context(), "postgres://requestmetrics@127.0.0.1:1/requestmetrics?connect_timeout=1")
@@ -34,7 +38,7 @@ func unreachableStore(t *testing.T) *persistence.PostgresOutcomeStore {
 		t.Fatalf("configure an unreachable pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	return persistence.NewPostgresOutcomeStore(pool)
+	return storeOn(pool)
 }
 
 func storeOnTheTestDatabase(t *testing.T) (*persistence.PostgresOutcomeStore, *pgxpool.Pool) {
@@ -48,7 +52,7 @@ func storeOnTheTestDatabase(t *testing.T) (*persistence.PostgresOutcomeStore, *p
 	}
 	deleteTestRows()
 	t.Cleanup(deleteTestRows)
-	return persistence.NewPostgresOutcomeStore(pool), pool
+	return storeOn(pool), pool
 }
 
 func holdsADriverError(err error) bool {
@@ -112,7 +116,7 @@ const (
 
 func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t *testing.T) {
 	_, pool := storeOnTheTestDatabase(t)
-	store := persistence.WithCallTimeout(persistence.NewPostgresOutcomeStore(pool), shortCallTimeout)
+	store := persistence.WithCallTimeout(storeOn(pool), shortCallTimeout)
 	route := testRoutePrefix + "-locked"
 	if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}}); err != nil {
 		t.Fatalf("seed the row: %v", err)
@@ -230,7 +234,7 @@ func rowsAt(hour time.Time, rows int) []core.OutcomeDelta {
 func TestPostgresOutcomeStore_AnAddWritesAtMost1000RowsPerStatement(t *testing.T) {
 	storeOnTheTestDatabase(t)
 	counter := &upsertCounter{}
-	store := persistence.NewPostgresOutcomeStore(dbtest.TracedPool(t, counter))
+	store := storeOn(dbtest.TracedPool(t, counter))
 	cases := []struct {
 		name       string
 		rows       int
@@ -481,7 +485,7 @@ const (
 func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *testing.T) {
 	_, pool := storeOnTheTestDatabase(t)
 	recorded := &storeQueries{}
-	traced := persistence.NewPostgresOutcomeStore(dbtest.TracedPool(t, recorded))
+	traced := storeOn(dbtest.TracedPool(t, recorded))
 	until := testHour
 	route := testRoutePrefix + "-plan-17"
 	if err := traced.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}}); err != nil {

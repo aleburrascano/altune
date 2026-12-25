@@ -48,6 +48,6 @@ func TestPostgresOutcomeStore_KeepsTheStoreContract(t *testing.T) {
 		}
 		deleteContractRows()
 		t.Cleanup(deleteContractRows)
-		return readableStore{PostgresOutcomeStore: persistence.NewPostgresOutcomeStore(pool), pool: pool}
+		return readableStore{PostgresOutcomeStore: storeOn(pool), pool: pool}
 	})
 }

@@ -27,19 +27,15 @@ type PostgresOutcomeStore struct {
 	callTimeout time.Duration
 }
 
-func NewPostgresOutcomeStore(pool *pgxpool.Pool) *PostgresOutcomeStore {
-	if pool == nil {
-		panic("persistence.NewPostgresOutcomeStore: a pool is required")
-	}
-	return &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}
-}
-
 type Database struct {
 	outcomes *PostgresOutcomeStore
 }
 
 func NewDatabase(pool *pgxpool.Pool) Database {
-	return Database{outcomes: NewPostgresOutcomeStore(pool)}
+	if pool == nil {
+		panic("persistence.NewDatabase: a pool is required")
+	}
+	return Database{outcomes: &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}}
 }
 
 func OutcomesIn(db Database) *PostgresOutcomeStore {
