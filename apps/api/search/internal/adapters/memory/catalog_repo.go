@@ -216,6 +216,9 @@ func (m *CatalogMirror) ArtistOfChannel(ctx context.Context, channel core.Provid
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.state.Loaded {
+		return store.NoChannel, catalog.ErrNotLoaded
+	}
 	addresses := catalog.ChannelURLs(channel)
 	urls := map[int64]bool{}
 	for _, u := range m.tables["url"] {
@@ -247,6 +250,9 @@ func (m *CatalogMirror) ArtistsNamed(ctx context.Context, name string) ([]store.
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.state.Loaded {
+		return nil, catalog.ErrNotLoaded
+	}
 	var out []store.Candidate
 	for _, a := range m.sortedRows("artist") {
 		if strings.EqualFold(a[2].Text, name) && len(out) < mirrorCandidateCap {
@@ -262,6 +268,9 @@ func (m *CatalogMirror) AlbumCandidates(ctx context.Context, wanted store.Wanted
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.state.Loaded {
+		return nil, catalog.ErrNotLoaded
+	}
 	leads := map[int64]string{}
 	for _, c := range m.tables["artist_credit_name"] {
 		if c[1].Int == 0 && strings.EqualFold(c[3].Text, wanted.Artist) {

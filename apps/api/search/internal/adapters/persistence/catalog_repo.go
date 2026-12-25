@@ -431,7 +431,23 @@ const (
 		LIMIT $2`
 )
 
+const feedLoadedSQL = `SELECT EXISTS (SELECT 1 FROM mb_feed WHERE id = 1)`
+
+func (m *PostgresCatalogMirror) requireLoaded(ctx context.Context) error {
+	var loaded bool
+	if err := m.pool.QueryRow(ctx, feedLoadedSQL).Scan(&loaded); err != nil {
+		return fmt.Errorf("read whether the mirror is loaded: %w", err)
+	}
+	if !loaded {
+		return catalog.ErrNotLoaded
+	}
+	return nil
+}
+
 func (m *PostgresCatalogMirror) ArtistOfChannel(ctx context.Context, channel core.ProviderExternalID) (store.Channel, error) {
+	if err := m.requireLoaded(ctx); err != nil {
+		return store.NoChannel, err
+	}
 	rows, err := m.pool.Query(ctx, channelArtistsSQL, catalog.ChannelURLs(channel))
 	if err != nil {
 		return store.NoChannel, fmt.Errorf("read the artists of a channel from the mirror: %w", err)
@@ -447,6 +463,9 @@ func (m *PostgresCatalogMirror) ArtistOfChannel(ctx context.Context, channel cor
 }
 
 func (m *PostgresCatalogMirror) ArtistsNamed(ctx context.Context, name string) ([]store.Candidate, error) {
+	if err := m.requireLoaded(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := m.pool.Query(ctx, artistsNamedSQL, name, candidatesCap)
 	if err != nil {
 		return nil, fmt.Errorf("read the artists of a name from the mirror: %w", err)
@@ -465,6 +484,9 @@ func (m *PostgresCatalogMirror) ArtistsNamed(ctx context.Context, name string) (
 }
 
 func (m *PostgresCatalogMirror) AlbumCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
+	if err := m.requireLoaded(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := m.pool.Query(ctx, albumLeadsSQL, wanted.Artist, candidatesCap)
 	if err != nil {
 		return nil, fmt.Errorf("read the release groups an artist leads from the mirror: %w", err)

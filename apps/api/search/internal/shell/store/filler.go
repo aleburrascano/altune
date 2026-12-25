@@ -2,6 +2,7 @@ package store
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/catalog"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
@@ -170,6 +171,8 @@ func (f *Filler) settle(ctx context.Context, item storecore.Queued, task storeco
 		return nil
 	case errors.Is(err, storecore.ErrBusy):
 		return nil
+	case errors.Is(err, catalog.ErrNotLoaded):
+		return f.waitForMirror(ctx, item, now)
 	case errors.As(err, &refused):
 		f.refusals++
 		f.pausedUntil = storecore.RetryAt(now, refused.RetryAfter, f.refusals, f.d.Jitter())
@@ -201,6 +204,13 @@ func (f *Filler) appearanceFailed(ctx context.Context, key storecore.Key, candid
 	}
 	if err := f.d.Queue.Postpone(ctx, key, now, 0); err != nil {
 		return fmt.Errorf("search store fill: postpone: %w", err)
+	}
+	return nil
+}
+
+func (f *Filler) waitForMirror(ctx context.Context, item storecore.Queued, now time.Time) error {
+	if err := f.d.Queue.Postpone(ctx, item.Wanted.Key, now.Add(storecore.MirrorWait), item.Tries); err != nil {
+		return fmt.Errorf("search store fill: wait for the mirror's first load: %w", err)
 	}
 	return nil
 }
