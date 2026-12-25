@@ -11,7 +11,6 @@ type (
 	Module          = wiring.Module
 	Deps            = wiring.Deps
 	Snapshot        = shell.Snapshot
-	Route           = core.Route
 	RouteRequests   = shell.RouteRequests
 	BucketCount     = shell.BucketCount
 	StatusClasses   = shell.StatusClasses
