@@ -52,12 +52,12 @@ func defaultSuite() []check {
 		},
 		{
 			name: "rate-limit-burst", desc: "a burst is shed or rejected, never served",
-			path: "/v1/discovery/search", rawQuery: "q=overseer-selftest",
+			path: "/v1/search", rawQuery: "q=overseer-selftest",
 			wantReject: rejectBurst(), burst: 8,
 		},
 		{
 			name: "bad-input", desc: "a malformed read is rejected cleanly, not a 500",
-			path: "/v1/discovery/search", rawQuery: "q=%zz%00&limit=not-a-number",
+			path: "/v1/search", rawQuery: "q=%zz%00&limit=not-a-number",
 			wantReject: rejectInput(),
 		},
 	}

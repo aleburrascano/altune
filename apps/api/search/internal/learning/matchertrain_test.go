@@ -23,7 +23,7 @@ const queries = 12
 
 func isrc(n int) string { return fmt.Sprintf("USRC1%07d", n) }
 
-func result(t *testing.T, kind search.ResultKind, title, provider, id, isrcOrUPC string) search.SearchResult {
+func result(t *testing.T, kind core.ResultKind, title, provider, id, isrcOrUPC string) search.SearchResult {
 	t.Helper()
 	idField := "UPC"
 	if kind == search.ResultKindTrack {

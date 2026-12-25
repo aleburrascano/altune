@@ -137,7 +137,7 @@ func TestNewEvalDiscovery_SearchesThroughTheGivenTransport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewEvalDiscovery: %v", err)
 	}
-	query := &search.SearchQuery{Raw: "probe song", Kinds: map[search.ResultKind]bool{search.ResultKindAlbum: true}}
+	query := &search.SearchQuery{Raw: "probe song", Kinds: search.ResultKindSet{search.ResultKindAlbum: true}}
 	disc.RankingOnlySearch().InspectSearchWithStatuses(t.Context(), query)
 	if !strings.Contains(logs.String(), "test transport: provider egress refused") {
 		t.Errorf("a ranking search never went through the given transport; logs:\n%s", logs.String())

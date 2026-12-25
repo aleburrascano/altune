@@ -2,13 +2,14 @@ package learning_test
 
 import (
 	"altune/api/search"
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/learning"
 	"encoding/json"
 	"strings"
 	"testing"
 )
 
-func sourced(t *testing.T, kind search.ResultKind, title, artist string, sources ...string) search.SearchResult {
+func sourced(t *testing.T, kind core.ResultKind, title, artist string, sources ...string) search.SearchResult {
 	t.Helper()
 	links := make([]map[string]string, 0, len(sources))
 	for _, s := range sources {

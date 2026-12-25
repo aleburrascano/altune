@@ -27,6 +27,7 @@ const (
 
 var (
 	errNoResults = errors.New("no results")
+	errNoFinder  = errors.New("search built no find of tracks")
 	errEmptyFile = errors.New("downloaded file is empty")
 )
 
@@ -38,6 +39,9 @@ func TrackFinder(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (S
 	disc, err := EvalModule(ctx, cfg, pool)
 	if err != nil {
 		return nil, err
+	}
+	if disc.Tracks == nil {
+		return nil, errNoFinder
 	}
 	return disc.Tracks, nil
 }
@@ -81,7 +85,16 @@ func Run(ctx context.Context, searcher Searcher, downloader download.YouTubeDown
 }
 
 func runSearch(ctx context.Context, searcher Searcher) (int, error) {
-	return 0, nil
+	searchCtx, cancel := context.WithTimeout(ctx, searchTimeout)
+	defer cancel()
+	recordings, err := searcher.FindRecordings(searchCtx, searchQuery, searchLimit)
+	if err != nil {
+		return 0, fmt.Errorf("find recordings: %w", err)
+	}
+	if len(recordings) == 0 {
+		return 0, errNoResults
+	}
+	return len(recordings), nil
 }
 
 func runDownload(ctx context.Context, downloader download.YouTubeDownloader) (int64, error) {

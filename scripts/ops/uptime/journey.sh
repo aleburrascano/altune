@@ -33,13 +33,14 @@ token=$(jq -er '.access_token | select(length > 0)' "$body" 2>/dev/null) ||
     fail "sign-in answered 200 without an access_token"
 
 code=$(curl -s -o "$body" -w '%{http_code}' --max-time 30 -H @- \
-    "${api_base}/v1/discovery/search?q=${SEARCH_QUERY}&save_history=false" \
+    "${api_base}/v1/search?q=${SEARCH_QUERY}" \
     <<<"Authorization: Bearer ${token}") || code=000
 if [ "$code" != "200" ]; then
     reason=$(jq -r '.code // empty' "$body" 2>/dev/null)
     fail "search failed (HTTP ${code}${reason:+, ${reason}})"
 fi
-results=$(jq -er 'select((.results | type) == "array") | (.results | length)' "$body" 2>/dev/null) ||
+results=$(jq -er 'select((.sections | type) == "array")
+    | (if .top_result then 1 else 0 end) + ([.sections[] | (.items // []) | length] | add // 0)' "$body" 2>/dev/null) ||
     fail "search answered 200 with an unreadable body"
 [ "$results" -gt 0 ] || fail "search answered 200 with zero results"
 

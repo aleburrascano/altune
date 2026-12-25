@@ -20,6 +20,7 @@ type (
 	NoUnreleasedCache       = shell.NoUnreleasedCache
 	NoUnreleasedGenius      = shell.NoGenius
 	Provider                = core.Provider
+	ResultKind              = core.ResultKind
 	ProviderLink            = core.ProviderLink
 	ProviderExternalID      = core.ProviderExternalID
 	MusicBrainzID           = core.MusicBrainzID

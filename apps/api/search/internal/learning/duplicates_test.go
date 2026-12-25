@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func fromProvider(t *testing.T, kind search.ResultKind, title, provider, isrc, upc string) search.SearchResult {
+func fromProvider(t *testing.T, kind core.ResultKind, title, provider, isrc, upc string) search.SearchResult {
 	t.Helper()
 	var r search.SearchResult
 	raw := fmt.Sprintf(`{"Title":%q,"Subtitle":"Artist","ISRC":%q,"UPC":%q,"Sources":[{"Provider":%q}]}`, title, isrc, upc, provider)

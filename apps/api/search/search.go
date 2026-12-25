@@ -19,7 +19,6 @@ type (
 	ClientEventSink            = handler.ClientEventSink
 	NoClientEvents             = handler.NoClientEvents
 	FeaturedArtist             = core.FeaturedArtist
-	ResultKind                 = core.ResultKind
 	ResultKindSet              = core.ResultKindSet
 	SearchQuery                = core.SearchQuery
 	SearchResult               = core.SearchResult
@@ -39,7 +38,6 @@ type (
 	MusicBrainzRelease         = ports.MusicBrainzRelease
 	MusicBrainzWorkRecording   = ports.MusicBrainzWorkRecording
 	SearchOutput               = shell.SearchOutput
-	SearchService              = shell.SearchService
 	UnreleasedConfig           = shell.UnreleasedConfig
 	OwnershipEnrichmentService = shell.OwnershipEnrichmentService
 	NoActivityFeed             = shell.NoopActivityFeed
