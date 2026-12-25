@@ -182,33 +182,6 @@ func TestOutcomeDelta_MergeKeepsAnySumUpToTheLargestBigintAndRefusesAnySumPastIt
 	})
 }
 
-func TestHoursOf_IsTheEarliestAndTheLatestHourInAnyOrder(t *testing.T) {
-	hour := func(h int) core.Hour { return core.HourOf(time.Date(2026, 12, 11, h, 0, 0, 0, time.UTC)) }
-	cases := map[string]struct {
-		hours       []int
-		first, last int
-	}{
-		"one row":               {[]int{4}, 4, 4},
-		"the latest first":      {[]int{9, 3, 5}, 3, 9},
-		"the earliest last":     {[]int{5, 9, 3}, 3, 9},
-		"one hour on many rows": {[]int{7, 7, 7}, 7, 7},
-	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			var deltas []core.OutcomeDelta
-			for _, h := range c.hours {
-				deltas = append(deltas, core.OutcomeDelta{Hour: hour(h), Row: "GET /r"})
-			}
-
-			first, last := core.HoursOf(deltas)
-
-			if first != hour(c.first) || last != hour(c.last) {
-				t.Errorf("HoursOf rows at hours %v = %s to %s, want %s to %s", c.hours, first, last, hour(c.first), hour(c.last))
-			}
-		})
-	}
-}
-
 func TestHoursOf_IsTheEarliestAndTheLatestOfAnyHoursInAnyOrder(t *testing.T) {
 	start := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
 	rapid.Check(t, func(r *rapid.T) {
