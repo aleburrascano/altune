@@ -438,6 +438,27 @@ func TestLedger_ADroppedRowIsCountedOnceHoweverManyRequestsItLost(t *testing.T) 
 	}
 }
 
+func TestLedger_ARowDroppedBeforeADrainIsToldAgainWhenALateRequestLosesItAfter(t *testing.T) {
+	var now time.Time
+	ledger := newLedger(func() time.Time { return now })
+	for h := 3; h < 41; h++ {
+		now = hourAfter(h)
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+	}
+	var dropped []int
+	for range 2 {
+		now = hourAfter(2)
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+		batch := ledger.Drain()
+		dropped = append(dropped, batch.Dropped().Rows)
+		ledger.Restore(batch)
+	}
+
+	if !slices.Equal(dropped, []int{1, 1}) {
+		t.Errorf("rows dropped by a late request before and after a drain = %v, want [1 1]: each drain tells what was lost since the one before", dropped)
+	}
+}
+
 func TestLedger_ARequestWithNoTokenInAnHourOlderThanAll38HeldIsDroppedAsItsOneRow(t *testing.T) {
 	var now time.Time
 	ledger := newLedger(func() time.Time { return now })
