@@ -5,7 +5,6 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/background"
-	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"errors"
@@ -19,12 +18,16 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+var observedAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+
+func fixedNow() time.Time { return observedAt }
+
 func onlyAnExpiredTokenWasCarried(rejectReason string) bool {
 	return rejectReason == "expired"
 }
 
 func routerRecordingWith(record func(core.Request), status int) http.Handler {
-	return routerWith(httpserver.ObserveRequests(clock.Now, observer.New(record, onlyAnExpiredTokenWasCarried)), status)
+	return routerWith(httpserver.ObserveRequests(fixedNow, observer.New(record, onlyAnExpiredTokenWasCarried)), status)
 }
 
 func routerWith(mw func(http.Handler) http.Handler, status int) http.Handler {
@@ -111,7 +114,7 @@ func observeOnce(observe httpserver.Observer, req *http.Request) {
 }
 
 func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
-	recording := observer.New(shell.New(clock.Now).Record, onlyAnExpiredTokenWasCarried)
+	recording := observer.New(shell.New(fixedNow).Record, onlyAnExpiredTokenWasCarried)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", http.NoBody)
 	observeOnce(recording, req)
 
@@ -124,11 +127,11 @@ func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t
 }
 
 func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind(t *testing.T) {
-	reg := shell.New(clock.Now)
+	reg := shell.New(fixedNow)
 	routes := chi.NewRouter()
 	routes.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	surface := chi.NewRouter()
-	surface.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
+	surface.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
 	surface.Mount("/", routes)
 	root := chi.NewRouter()
 	root.Mount("/auth/v1", surface)
@@ -143,7 +146,7 @@ func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind
 
 func meAnswering(reg *shell.Registry, status int, user, reason string) http.Handler {
 	r := chi.NewRouter()
-	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
+	r.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
 	r.Get("/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		if user != "" {
 			httpserver.RecordRequestUser(req.Context(), user)
@@ -178,7 +181,7 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New(clock.Now)
+			reg := shell.New(fixedNow)
 
 			meAnswering(reg, c.status, c.user, c.reason).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
 
@@ -195,9 +198,9 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 }
 
 func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
-	reg := shell.New(clock.Now)
+	reg := shell.New(fixedNow)
 	r := chi.NewRouter()
-	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
+	r.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
 	r.Route("/auth/v1", func(r chi.Router) {
 		r.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	})
