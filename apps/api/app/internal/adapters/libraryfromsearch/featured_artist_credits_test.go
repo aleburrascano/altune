@@ -12,31 +12,32 @@ import (
 	"testing"
 )
 
-const deezerTrackID = "3135556"
-
-type fakeDeezerFeatured struct {
-	feats []search.FeaturedArtist
-	err   error
-}
-
-func (f fakeDeezerFeatured) ResolveID(context.Context, search.ResultKind, string, string) (string, error) {
-	return deezerTrackID, f.err
-}
-
-func (f fakeDeezerFeatured) LookupTrackFeatured(_ context.Context, trackID string) ([]search.FeaturedArtist, error) {
-	if trackID != deezerTrackID {
-		return nil, nil
-	}
-	return f.feats, nil
-}
+const guestMBID = "f27ec8db-af05-4f36-916e-3d57f91ecf5e"
 
 func resolverOverCatalogCredits(t *testing.T, feats []librarytest.FeaturedArtist, err error) library.FeaturedArtistResolver {
-	upstream := make([]search.FeaturedArtist, 0, len(feats))
-	for _, f := range feats {
-		upstream = append(upstream, search.FeaturedArtist{Name: f.Name, MBID: searchtest.MusicBrainzID(f.MBID), DeezerID: searchtest.DeezerArtistID(f.DeezerID)})
+	if err != nil {
+		return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(searchtest.NewFailingTracks(t, err)))
 	}
-	discovered := searchtest.NewFeaturedResolver(t, searchtest.NoMBFeatured{}, fakeDeezerFeatured{feats: upstream, err: err})
-	return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(discovered))
+	song := searchtest.FoundTrack{Title: "Song", Artists: []string{"Artist"}, YouTube: "c-8abSPAPOU"}
+	for _, f := range feats {
+		song.Artists = append(song.Artists, f.Name)
+		song.Credits = append(song.Credits, searchtest.FoundCredit{Name: f.Name, MusicBrainz: string(f.MBID)})
+	}
+	return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(searchtest.NewTracks(t, song)))
+}
+
+func TestFeaturedArtistCredits_TheGuestOnTheFoundSongIsCreditedWithItsStoredID(t *testing.T) {
+	song := searchtest.FoundTrack{
+		Title: "Work", Artists: []string{"Drake", "Rihanna"}, YouTube: "HL1UzIK-flA",
+		Credits: []searchtest.FoundCredit{{Name: "Rihanna", MusicBrainz: guestMBID}},
+	}
+
+	got, err := libraryfromsearch.NewFeaturedArtistCredits(searchtest.NewTracks(t, song)).FeaturedArtistCredits(t.Context(), "Drake", "Work")
+
+	want := []library.FeaturedArtistCredit{{Name: "Rihanna", MBID: guestMBID}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("credits = %+v, %v; want %+v with no Deezer id", got, err, want)
+	}
 }
 
 type stubSource struct {
@@ -46,7 +47,7 @@ type stubSource struct {
 	title  string
 }
 
-func (s *stubSource) Resolve(_ context.Context, artist, title string) ([]search.FeaturedArtist, error) {
+func (s *stubSource) FeaturedArtists(_ context.Context, artist, title string) ([]search.FeaturedArtist, error) {
 	s.artist, s.title = artist, title
 	return s.feats, s.err
 }

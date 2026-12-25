@@ -18,6 +18,7 @@ const (
 	StoreGroup      core.MusicBrainzID = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
 	storeWork       core.MusicBrainzID = "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
 	storeComposer   core.MusicBrainzID = "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b"
+	storeGuest      core.MusicBrainzID = "f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c"
 	storeBarcode    store.Barcode      = "602475470012"
 )
 
@@ -50,6 +51,7 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) SeededStoreFac
 		"releases saved again replace the label and the barcode":              contractFactsReleasesAgain,
 		"a compilation reads back as a compilation":                           contractFactsCompilation,
 		"recall gives a linked track each recording's year, ISRCs, composers": contractFactsRecallTrack,
+		"recall gives a linked track each recording's credits in order":       contractFactsRecallCredits,
 		"recall gives a linked album its type, year and cover":                contractFactsRecallAlbum,
 		"recall gives a none outcome without members":                         contractFactsRecallNone,
 		"a cover known absent is recalled without a URL":                      contractFactsRecallNoCover,
@@ -325,6 +327,21 @@ func contractFactsRecallTrack(t *testing.T, f SeededStoreFacts) {
 	isrcs := slices.Sorted(slices.Values(first.ISRCs))
 	if first.Year != 2023 || second.Year != 2025 || !slices.Equal(isrcs, []string{"USUG12500001", "USUG12500002"}) || !slices.Equal(first.Composers, []string{"Shane Boose"}) {
 		t.Errorf("members = %+v and %+v, want 2023 with both ISRCs and Shane Boose, then 2025", first, second)
+	}
+}
+
+func contractFactsRecallCredits(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA)
+	recording := storeRecording(StoreRecordingA, 2023)
+	recording.Credits = []store.Credit{{Artist: storeComposer, Name: "sombr"}, {Artist: storeGuest, Name: "Guest"}}
+	if err := f.SaveRecording(t.Context(), recording, storeNow); err != nil {
+		t.Fatalf("SaveRecording: %v", err)
+	}
+
+	member, ok := memberOf(mustRecall(t, f, storeTrackKey)[storeTrackKey], StoreRecordingA)
+
+	if !ok || !slices.Equal(member.Credits, recording.Credits) {
+		t.Errorf("member = %+v, %v; want the credits sombr then Guest", member, ok)
 	}
 }
 

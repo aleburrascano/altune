@@ -83,6 +83,21 @@ func TestEnrich_ALinkedAlbumGetsItsYearMusicBrainzIDAndACoverWhereYouTubeHasNone
 	}
 }
 
+func TestEnrich_ALinkedTrackCarriesEveryISRCAndTheCreditsOfItsEarliestRecording(t *testing.T) {
+	song := find.Result{Kind: find.KindTrack, Title: "Work", Artists: []string{"Rihanna", "Drake"}, Sources: []core.ProviderLink{youtubeLink("HL1UzIK-flA")}}
+	key := store.Key{Kind: find.KindTrack, YouTube: "HL1UzIK-flA"}
+	early := store.Member{MusicBrainz: mbA, Year: 2016, ISRCs: []string{"QM5FT1600116"}, Credits: []store.Credit{{Artist: mbB, Name: "Rihanna"}, {Artist: mbC, Name: "Drake"}}}
+	late := store.Member{MusicBrainz: mbB, Year: 2017, ISRCs: []string{"QM5FT1600117"}, Credits: []store.Credit{{Artist: mbB, Name: "Rihanna"}}}
+	recalled := map[store.Key]store.Recalled{key: {Link: store.StoredLink{Link: mustLink(t, store.OutcomeLinked, mbA, mbB), Version: store.RuleVersion, At: fillNow.Add(-day)}, Members: []store.Member{late, early}}}
+
+	got := store.Enrich(find.Copies{Results: []find.Result{song}}, recalled, fillNow).Results[0]
+
+	wantCredits := []find.Credit{{Name: "Rihanna", MusicBrainz: mbB}, {Name: "Drake", MusicBrainz: mbC}}
+	if got.MusicBrainz != mbA || !slices.Equal(got.ISRCs, []string{"QM5FT1600116", "QM5FT1600117"}) || !slices.Equal(got.Credits, wantCredits) {
+		t.Errorf("Enrich = %+v, want the 2016 recording's id and credits and both ISRCs", got)
+	}
+}
+
 func TestEnrich_YouTubesOwnCoverIsKept(t *testing.T) {
 	copies := find.Copies{Results: []find.Result{lpResult("https://lh3.googleusercontent.com/lp", core.RecordTypeAlbum)}}
 	recalled := map[store.Key]store.Recalled{lpKey: recalledAlbum(t, 1, store.Member{MusicBrainz: mbA, Cover: "https://coverartarchive.org/x"})}
