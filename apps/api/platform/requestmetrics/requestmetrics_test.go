@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -137,6 +138,22 @@ func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *t
 					source.Route, source.NotStatus, source.NotRejectReason, got.Total(), got.Good(), err)
 			}
 		})
+	}
+}
+
+func TestModule_CountsARequestNoRouteMatchedUnderUnmatched(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+	fixedNow := func() time.Time { return at }
+	module := requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow})
+	router := chi.NewRouter()
+	router.Use(httpserver.ObserveRequests(fixedNow, module.Observe))
+	router.Get("/v1/known", func(http.ResponseWriter, *http.Request) {})
+
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/no/such/route", http.NoBody))
+
+	routes := module.Snapshot().Routes
+	if got := routes["unmatched"].Count; got != 1 || len(routes) != 2 {
+		t.Fatalf("requests counted under unmatched = %d of routes %+v, want 1 and no route of its own for the request no route matched", got, routes)
 	}
 }
 
