@@ -136,7 +136,8 @@ func TestLedger_ARestoredAuthenticatedRowKeepsItsOwnRowWhenEveryRouteRowIsTaken(
 	ledger := newLedger(fixedNow)
 	recordSeen(ledger, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", CarriedToken: true})
 	failed := ledger.Drain()
-	for i := range core.MaxRoutes {
+	const routeRows = 256
+	for i := range routeRows {
 		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r/" + strconv.Itoa(i), Status: 200})
 	}
 
