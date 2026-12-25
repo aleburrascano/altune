@@ -50,6 +50,39 @@ func TestFailed_PostponesWithATryAndGivesUpAfterEightTries(t *testing.T) {
 	}
 }
 
+func TestFailed_WaitsAMinuteThenDoublesUpToAnHourSpreadByTheJitter(t *testing.T) {
+	b := unreleased.Wanted(buildNow)
+	for try, wait := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour} {
+		b = b.Failed(buildNow, 0.5)
+		if !b.NextAt.Equal(buildNow.Add(wait)) {
+			t.Errorf("try %d: next at %v, want %v later", try+1, b.NextAt.Sub(buildNow), wait)
+		}
+	}
+	low, high := unreleased.Wanted(buildNow).Failed(buildNow, 0), unreleased.Wanted(buildNow).Failed(buildNow, 1)
+	if !low.NextAt.Equal(buildNow.Add(30*time.Second)) || !high.NextAt.Equal(buildNow.Add(90*time.Second)) {
+		t.Errorf("first try: jitter 0 waits %v and jitter 1 waits %v, want 30s and 90s", low.NextAt.Sub(buildNow), high.NextAt.Sub(buildNow))
+	}
+}
+
+func TestFailed_AnArtistGivenUpIsNotTriedAgainForSevenDays(t *testing.T) {
+	b := unreleased.Wanted(buildNow)
+	for range unreleased.MaxTries {
+		b = b.Failed(buildNow, 0.5)
+	}
+
+	if b.Due(buildNow.Add(unreleased.BuildLasts-time.Second)) || b.Tries != 0 {
+		t.Errorf("given up = %+v, want no try left and not due before seven days", b)
+	}
+}
+
+func TestUnasked_ABuildIsAskedForAgainADayAfterItsLastAsk(t *testing.T) {
+	b := unreleased.Wanted(buildNow)
+
+	if b.Unasked(buildNow.Add(unreleased.AskedLasts-time.Second)) || !b.Unasked(buildNow.Add(unreleased.AskedLasts)) {
+		t.Errorf("want asked for until %v after the last ask, and unasked from then", unreleased.AskedLasts)
+	}
+}
+
 func TestFailed_AFailedRebuildKeepsTheLastBuildAndItsName(t *testing.T) {
 	built := unreleased.Wanted(buildNow).Built("Radiohead", true, buildNow)
 	later := buildNow.Add(8 * 24 * time.Hour)

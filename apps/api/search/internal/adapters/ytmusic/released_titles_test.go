@@ -1,6 +1,7 @@
 package ytmusic_test
 
 import (
+	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/core/store"
@@ -21,6 +22,7 @@ const mapleSongsList = "VLOLAK5uy_mapleTopSongs"
 type releasedServer struct {
 	pageStatus  int
 	albumStatus int
+	endless     bool
 	mu          sync.Mutex
 	calls       []string
 }
@@ -69,7 +71,11 @@ func (s *releasedServer) titles(t *testing.T) *ytmusic.ReleasedTitles {
 		switch {
 		case body.Continuation == "mapleSongsMore":
 			s.record("songs more")
-			write(w, 0, read("ytmusic_artist_songs_more.json"))
+			more := read("ytmusic_artist_songs_more.json")
+			if s.endless {
+				more = []byte(strings.Replace(string(more), `"continuationItems":[`, `"continuationItems":[{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"mapleSongsMore"}}}},`, 1))
+			}
+			write(w, 0, more)
 		case body.BrowseID == mapleChannel:
 			s.record("page")
 			write(w, s.pageStatus, read("ytmusic_artist_page.json"))
@@ -161,5 +167,31 @@ func TestReleasedTitles_ARefusedPageIsARefusal(t *testing.T) {
 	var refused *store.RefusedError
 	if !errors.As(err, &refused) {
 		t.Errorf("err = %v, want a refusal", err)
+	}
+}
+
+func TestReleasedTitles_ReadsTwentyContinuationsOfTheSongListAtMost(t *testing.T) {
+	server := &releasedServer{endless: true}
+
+	if _, err := server.titles(t).Released(t.Context(), mapleChannelID(t)); err != nil {
+		t.Fatalf("Released: %v", err)
+	}
+
+	if more := server.count("songs more"); more != 20 {
+		t.Errorf("continuations = %d, want 20", more)
+	}
+}
+
+type noSpareCapacity struct{}
+
+func (noSpareCapacity) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, outbound.ErrNoSpareCapacity
+}
+
+func TestReleasedTitles_ABusyLaneIsBusyNotAFailure(t *testing.T) {
+	_, err := ytmusic.NewReleasedTitles(noSpareCapacity{}).Released(t.Context(), mapleChannelID(t))
+
+	if !errors.Is(err, store.ErrBusy) {
+		t.Errorf("err = %v, want busy, so the build is tried again with no try charged", err)
 	}
 }

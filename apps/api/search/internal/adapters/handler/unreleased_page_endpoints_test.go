@@ -120,6 +120,9 @@ func TestUnreleased_ASongTheListenerSavedAnswersItsLibraryIDAndStatus(t *testing
 
 	body := getUnreleased(t, unreleasedPageRouter(t, viewer), unreleasedPagePath)
 
+	if len(body.Items) != 1 {
+		t.Fatalf("items = %+v, want the saved song", body.Items)
+	}
 	if o := body.Items[0].Owned; o == nil || o.TrackID != core.OwnedTrackID(item.Owned.Track.String()) || o.Status != music.AcquisitionStatusReady {
 		t.Errorf("owned = %+v, want the saved track, ready", o)
 	}

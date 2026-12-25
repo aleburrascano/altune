@@ -333,6 +333,7 @@ func TestStoreCatalog_TheGeniusPageAndWikidataItemAreTheOnesTheURLsName(t *testi
 		"a trailing slash":             {[]string{"https://genius.com/artists/Playboi-carti/"}, "Playboi-carti", ""},
 		"two Genius pages":             {[]string{"https://genius.com/artists/Drake", "https://genius.com/artists/Drizzy"}, "", ""},
 		"a Genius song, not an artist": {[]string{"https://genius.com/Drake-gods-plan-lyrics"}, "", ""},
+		"a page under the artist":      {[]string{"https://genius.com/artists/Drake/albums", "https://www.wikidata.org/wiki/Q33240/history"}, "", ""},
 		"a Wikidata property":          {[]string{"https://www.wikidata.org/wiki/Property:P2373"}, "", ""},
 		"another host":                 {[]string{"https://genius.com.example.org/artists/Drake", "https://wikidata.example.org/wiki/Q33240"}, "", ""},
 	}

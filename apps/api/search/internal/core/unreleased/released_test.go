@@ -93,6 +93,16 @@ func last(ids []core.GeniusID) core.GeniusID {
 	return ids[len(ids)-1]
 }
 
+func TestWithDetails_ADetailWithoutMediaKeepsTheMediaTheSongHas(t *testing.T) {
+	songs := []unreleased.Song{{Genius: 1, Title: "Leaked", HasMedia: true}}
+
+	got := unreleased.WithDetails(songs, map[core.GeniusID]unreleased.Detail{1: {}}, unreleased.NewReleased(nil, nil))
+
+	if len(got) != 1 || !got[0].HasMedia {
+		t.Errorf("WithDetails = %+v, want Leaked still with media", got)
+	}
+}
+
 func TestWithDetails_DropsASongItsDetailReleasesFillsMediaAndCoverAndKeepsAnUnaskedOne(t *testing.T) {
 	songs := []unreleased.Song{
 		{Genius: 1, Title: "On Apple"},

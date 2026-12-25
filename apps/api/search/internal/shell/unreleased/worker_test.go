@@ -145,6 +145,35 @@ func TestWorker_ARefusalPausesEveryBuildUntilItsRetryWithoutATry(t *testing.T) {
 	}
 }
 
+func TestWorker_ABuildThatWorksStartsTheRefusalBackoffOver(t *testing.T) {
+	calls := 0
+	rig := newWorkRig(t, func(c artist.Channel) (shellunreleased.Built, error) {
+		calls++
+		if calls%2 == 1 {
+			return shellunreleased.Built{}, &store.RefusedError{Err: errors.New("youtube music answered 429")}
+		}
+		return liftAndBigBoots(c)
+	})
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+	rig.work(t)
+	rig.now = rig.now.Add(store.RetryBase)
+	rig.work(t)
+	rig.now = rig.now.Add(unreleased.BuildLasts)
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+	rig.work(t)
+
+	rig.now = rig.now.Add(store.RetryBase)
+	rig.work(t)
+
+	if calls != 4 {
+		t.Errorf("builds = %d, want 4: the refusal after a working build pauses %v, not twice that", calls, store.RetryBase)
+	}
+}
+
 func TestWorker_AnArtistTheStoreHasNotLinkedYetWaitsAnHourWithoutATry(t *testing.T) {
 	rig := newWorkRig(t, func(artist.Channel) (shellunreleased.Built, error) {
 		return shellunreleased.Built{}, fmt.Errorf("read the links: %w", unreleased.ErrNotReady)

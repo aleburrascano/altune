@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/music"
 	"slices"
 	"testing"
+	"time"
 )
 
 const (
@@ -44,6 +45,7 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"a linked artist not yet fetched has its id and no details":           contractFactsArtistNotFetched,
 		"a fetched artist reads back its Apple id, Genius page and Wikidata":  contractFactsArtistCatalogLinks,
 		"a fetched artist without catalog links reads back none":              contractFactsArtistWithoutCatalogLinks,
+		"a refetched artist reads back its new catalog links":                 contractFactsArtistCatalogLinksAgain,
 		"a linked album reads back every fact of its release group":           contractFactsAlbum,
 		"an album never linked has no album facts":                            contractFactsAlbumUnknown,
 		"an album linked to none has its link but no release group":           contractFactsAlbumNone,
@@ -390,6 +392,24 @@ func contractFactsArtistWithoutCatalogLinks(t *testing.T, f ports.StoreFacts) {
 
 	if !facts.Detailed || facts.Apple != "" || facts.Genius != "" || facts.Wikidata != "" {
 		t.Errorf("facts = %+v, want the detailed artist with no catalog links", facts)
+	}
+}
+
+func contractFactsArtistCatalogLinksAgain(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+	first := store.Artist{MusicBrainz: StoreArtist, Name: "sombr", Genius: "Sombr", Wikidata: "Q118206591"}
+	if err := f.SaveArtist(t.Context(), first, storeNow); err != nil {
+		t.Fatalf("SaveArtist: %v", err)
+	}
+	again := store.Artist{MusicBrainz: StoreArtist, Name: "sombr", Apple: storeAppleArtist, Genius: "Sombr-music", Wikidata: "Q118206592"}
+	if err := f.SaveArtist(t.Context(), again, storeNow.Add(time.Hour)); err != nil {
+		t.Fatalf("SaveArtist again: %v", err)
+	}
+
+	facts := mustArtistFacts(t, f, storeChannel)
+
+	if facts.Apple != storeAppleArtist || facts.Genius != "Sombr-music" || facts.Wikidata != "Q118206592" {
+		t.Errorf("facts = %+v, want the links of the second fetch", facts)
 	}
 }
 

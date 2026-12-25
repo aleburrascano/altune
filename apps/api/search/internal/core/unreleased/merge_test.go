@@ -37,6 +37,50 @@ func TestMerge_ASheetSongNoGeniusSongMatchesIsAddedAfterThem(t *testing.T) {
 	}
 }
 
+func TestMerge_ASheetSongOffStreamingMarksTheGeniusSongItJoins(t *testing.T) {
+	got := unreleased.Merge(
+		[]unreleased.Song{{Genius: 1, Title: "Lift"}},
+		[]unreleased.Song{{Title: "Lift", Sheet: true, OffStreaming: true}},
+	)
+
+	if len(got) != 1 || !got[0].OffStreaming {
+		t.Errorf("Merge = %+v, want one Lift off streaming", got)
+	}
+}
+
+func TestMerge_ASheetSongNearTwoGeniusSongsJoinsNeither(t *testing.T) {
+	got := unreleased.Merge(
+		[]unreleased.Song{{Genius: 1, Title: "Karma Police"}, {Genius: 2, Title: "Karma Policy"}},
+		[]unreleased.Song{{Title: "Karma Polict", Sheet: true}},
+	)
+
+	if want := []string{"Karma Police", "Karma Policy", "Karma Polict"}; !slices.Equal(titles(got), want) || got[0].Sheet || got[1].Sheet {
+		t.Errorf("Merge = %+v, want %v: a sheet title one letter from two songs is its own song", got, want)
+	}
+}
+
+func TestMerge_ASheetSongWhoseBaseTitleTwoGeniusSongsShareJoinsNeither(t *testing.T) {
+	got := unreleased.Merge(
+		[]unreleased.Song{{Genius: 1, Title: "Lift [V1]"}, {Genius: 2, Title: "Lift [V2]"}},
+		[]unreleased.Song{{Title: "Lift [V3]", Sheet: true}},
+	)
+
+	if want := []string{"Lift [V1]", "Lift [V2]", "Lift [V3]"}; !slices.Equal(titles(got), want) || got[0].Sheet || got[1].Sheet {
+		t.Errorf("Merge = %+v, want %v: two songs share the base title, so the sheet song joins neither", got, want)
+	}
+}
+
+func TestMerge_AGeniusPageNamedLikeATracklistIsKeptWhenASheetSongJoinsIt(t *testing.T) {
+	got := unreleased.Merge(
+		[]unreleased.Song{{Genius: 1, Title: "Studio Tracklist"}},
+		[]unreleased.Song{{Title: "Studio Tracklist", Sheet: true}},
+	)
+
+	if want := []string{"Studio Tracklist"}; !slices.Equal(titles(got), want) {
+		t.Errorf("Merge = %v, want %v: a sheet names it as a song", titles(got), want)
+	}
+}
+
 func TestMerge_AGeniusDemoBecomesAVersionOfItsSong(t *testing.T) {
 	got := unreleased.Merge([]unreleased.Song{
 		{Genius: 1, Title: "Lift"},

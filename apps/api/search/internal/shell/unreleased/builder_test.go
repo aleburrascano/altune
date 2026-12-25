@@ -8,6 +8,7 @@ import (
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"slices"
@@ -327,6 +328,18 @@ func TestBuilder_AFanSheetFailureBuildsFromGeniusAsPartial(t *testing.T) {
 	partial.sources.SheetsPartial = true
 	if built, err := partial.builder.Build(t.Context(), radiohead); err != nil || built.Complete {
 		t.Errorf("sheet partly read: complete %v, %v; want partial", built.Complete, err)
+	}
+}
+
+func TestBuilder_ABusyGeniusLaneStopsTheBuildInsteadOfBuildingItPartial(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.GeniusErr = fmt.Errorf("genius: %w", store.ErrBusy)
+
+	_, err := rig.builder.Build(t.Context(), radiohead)
+
+	if !errors.Is(err, store.ErrBusy) {
+		t.Errorf("err = %v, want busy, so the worker tries again later with no partial list saved", err)
 	}
 }
 

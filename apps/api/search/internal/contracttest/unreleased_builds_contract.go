@@ -38,6 +38,9 @@ func UnreleasedBuildsContract(t *testing.T, newBuilds func(t *testing.T) ports.U
 		"due skips an artist nobody asked for in thirty days":              contractUnreleasedDueAsked,
 		"search finds stored songs by part of a title with their artist":   contractUnreleasedSearch,
 		"search keeps to the limit and finds nothing for an unknown title": contractUnreleasedSearchLimit,
+		"search gives an artist's songs in their stored order":             contractUnreleasedSearchOrder,
+		"search reads an underscore or percent in the query as itself":     contractUnreleasedSearchLiteral,
+		"due gives an artist asked for two days ago":                       contractUnreleasedDueAskedDaysAgo,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newBuilds(t)) })
@@ -244,5 +247,45 @@ func contractUnreleasedSearchLimit(t *testing.T, b ports.UnreleasedBuilds) {
 	}
 	if hits, err := b.Search(t.Context(), "paranoid", 20); err != nil || len(hits) != 0 {
 		t.Errorf("Search unknown = %v, %v; want none", hits, err)
+	}
+}
+
+func contractUnreleasedSearchOrder(t *testing.T, b ports.UnreleasedBuilds) {
+	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
+	songs := []unreleased.Song{{Title: "Lift"}, {Title: "Lift [V2]"}, {Title: "Lift Off"}}
+	if err := b.SaveBuild(t.Context(), unreleasedChannel, unreleased.Wanted(unreleasedNow).Built("Radiohead", true, unreleasedNow), songs); err != nil {
+		t.Fatalf("SaveBuild: %v", err)
+	}
+
+	hits, err := b.Search(t.Context(), "lift", 2)
+
+	if err != nil || len(hits) != 2 || hits[0].Song.Title != "Lift" || hits[1].Song.Title != "Lift [V2]" {
+		t.Errorf("Search = %+v, %v; want Lift then Lift [V2], as stored", hits, err)
+	}
+}
+
+func contractUnreleasedSearchLiteral(t *testing.T, b ports.UnreleasedBuilds) {
+	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
+	if err := b.SaveBuild(t.Context(), unreleasedChannel, unreleased.Wanted(unreleasedNow).Built("Radiohead", true, unreleasedNow), []unreleased.Song{{Title: "Lift"}}); err != nil {
+		t.Fatalf("SaveBuild: %v", err)
+	}
+
+	for _, query := range []string{"l_ft", "l%t"} {
+		if hits, err := b.Search(t.Context(), query, 20); err != nil || len(hits) != 0 {
+			t.Errorf("Search(%q) = %+v, %v; want none: no title holds it", query, hits, err)
+		}
+	}
+}
+
+func contractUnreleasedDueAskedDaysAgo(t *testing.T, b ports.UnreleasedBuilds) {
+	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
+	if err := b.SaveTry(t.Context(), unreleasedChannel, unreleased.Wanted(unreleasedNow).Later(unreleasedNow.Add(48*time.Hour))); err != nil {
+		t.Fatalf("SaveTry: %v", err)
+	}
+
+	channel, _, found, err := b.Due(t.Context(), unreleasedNow.Add(49*time.Hour))
+
+	if err != nil || !found || channel != unreleasedChannel {
+		t.Errorf("Due = %v found %v, %v; want the artist asked two days ago", channel.ID(), found, err)
 	}
 }

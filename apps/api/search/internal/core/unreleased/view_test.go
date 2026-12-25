@@ -52,6 +52,15 @@ func TestSearchKey_IsTheTitleInPlainWords(t *testing.T) {
 	}
 }
 
+func TestSearchQuery_AsksForTwoLettersAtLeast(t *testing.T) {
+	if _, ok := unreleased.SearchQuery(" L "); ok {
+		t.Error("SearchQuery(one letter) is asked, want too short")
+	}
+	if query, ok := unreleased.SearchQuery("LI"); !ok || query != "li" {
+		t.Errorf("SearchQuery(two letters) = %q, %v; want li asked", query, ok)
+	}
+}
+
 func TestOwnershipKey_IsTheBestVersionTitleAndTheArtist(t *testing.T) {
 	song := unreleased.Song{Title: "Lift", Versions: []unreleased.Version{{Title: "Lift [V1]", Quality: "Low Quality"}, {Title: "Lift [V2]", Quality: "CD Quality"}}}
 

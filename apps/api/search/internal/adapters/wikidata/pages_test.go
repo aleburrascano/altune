@@ -21,6 +21,7 @@ func pagesServer(t *testing.T, status int) *wikidata.Pages {
 		}
 		claims[item] = body
 	}
+	claims["Q42"] = []byte(`{"claims":{"P2373":[{"mainsnak":{"datavalue":{"value":"Douglas adams/notes"}}},{"mainsnak":{"datavalue":{"value":"Douglas-adams"}}}]}}`)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if r.URL.Path != "/w/api.php" || q.Get("action") != "wbgetclaims" || q.Get("property") != "P2373" {
@@ -65,6 +66,22 @@ func TestPages_AnItemWithoutAGeniusArtistIDHasNoPage(t *testing.T) {
 
 	if err != nil || page != "" {
 		t.Errorf("GeniusPageOf = %q, %v; want no page", page, err)
+	}
+}
+
+func TestPages_AClaimThatIsNoGeniusPageIsPassedOver(t *testing.T) {
+	page, err := pagesServer(t, http.StatusOK).GeniusPageOf(t.Context(), "Q42")
+
+	if err != nil || page != "Douglas-adams" {
+		t.Errorf("GeniusPageOf = %q, %v; want the one claim that is a page", page, err)
+	}
+}
+
+func TestPages_AnItemWikidataDoesNotKnowHasNoPage(t *testing.T) {
+	page, err := pagesServer(t, http.StatusNotFound).GeniusPageOf(t.Context(), "Q27671080")
+
+	if err != nil || page != "" {
+		t.Errorf("GeniusPageOf = %q, %v; want no page and no error", page, err)
 	}
 }
 

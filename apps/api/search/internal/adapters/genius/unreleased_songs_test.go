@@ -104,6 +104,21 @@ func TestUnreleasedSongs_ArtistSongsReadsTheLeadTheCreditsTheDateAndTheCover(t *
 	}
 }
 
+func TestUnreleasedSongs_ArtistSongsSkipsASongWithNoTitleAndAPlaceholderCover(t *testing.T) {
+	page := `{"response":{"next_page":null,"songs":[
+		{"id":1,"title":"","url":"https://genius.com/untitled-lyrics","primary_artist":{"id":289976}},
+		{"id":2,"title":"Sky","url":"https://genius.com/Playboi-carti-sky-lyrics",
+		 "song_art_image_url":"https://assets.genius.com/images/default_cover_image.png",
+		 "header_image_url":"https://images.genius.com/sky.1000x1000x1.png","primary_artist":{"id":289976}}]}}`
+	songs, _ := geniusServer(t, map[string]string{"/artists/289976/songs": page})
+
+	got, err := songs.ArtistSongs(t.Context(), cartiID)
+
+	if err != nil || len(got) != 1 || got[0].Song.Title != "Sky" || got[0].Song.CoverURL != "https://images.genius.com/sky.1000x1000x1.png" {
+		t.Errorf("ArtistSongs = %+v, %v; want only Sky, with its header art in place of the placeholder", got, err)
+	}
+}
+
 func TestUnreleasedSongs_ArtistSongsStopsAfterTenPages(t *testing.T) {
 	endless := strings.Replace(fixture(t, "songs_playboi_carti.json"), `"next_page": null`, `"next_page": 2`, 1)
 	songs, calls := geniusServer(t, map[string]string{"/artists/289976/songs": endless})
@@ -149,6 +164,30 @@ func TestUnreleasedSongs_BudgetIsReadFromTheLastAnswersRateHeaders(t *testing.T)
 
 	if b := songs.Budget(); b != (unreleased.Budget{Remaining: 6905, Reset: 23263 * time.Second, Known: true}) {
 		t.Errorf("budget = %+v, want 6905 left for 23263 s", b)
+	}
+}
+
+func TestUnreleasedSongs_ARateHeaderItCannotReadLeavesTheBudgetUnknown(t *testing.T) {
+	for name, reset := range map[string]string{"no number": "soon", "below zero": "-5"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Ratelimit-Remaining", "120")
+			w.Header().Set("X-Ratelimit-Reset", reset)
+			_, _ = w.Write([]byte(`{"response":{"song":{}}}`))
+		}))
+		t.Cleanup(server.Close)
+		songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := songs.SongDetail(t.Context(), 1); err != nil {
+			t.Fatalf("%s: SongDetail: %v", name, err)
+		}
+
+		if b := songs.Budget(); b.Known {
+			t.Errorf("%s: budget = %+v, want unknown", name, b)
+		}
 	}
 }
 

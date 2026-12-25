@@ -155,6 +155,16 @@ func TestStoreCredits_CreditedTitlesAreTheTrackNamesOfEverySongTheArtistIsOn(t *
 	}
 }
 
+func TestStoreCredits_CreditedTitlesLeaveOutARowThatIsNoTrack(t *testing.T) {
+	answer := `{"resultCount":2,"results":[{"wrapperType":"artist","artistId":271256,"trackName":"Drake"},{"wrapperType":"track","kind":"song","trackName":"Yes Indeed"}]}`
+
+	got, err := creditsAt(t, http.StatusOK, answer, nil).CreditedTitles(t.Context(), "271256")
+
+	if want := []string{"Yes Indeed"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("CreditedTitles = %q, %v; want %q", got, err, want)
+	}
+}
+
 func TestStoreCredits_CreditedTitlesOfAnUnknownArtistAreNoneAndARateLimitIsARefusal(t *testing.T) {
 	if got, err := creditsAt(t, http.StatusNotFound, "", nil).CreditedTitles(t.Context(), "271256"); err != nil || len(got) != 0 {
 		t.Errorf("unknown: CreditedTitles = %q, %v; want none", got, err)
