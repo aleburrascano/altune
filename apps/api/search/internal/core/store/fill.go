@@ -99,14 +99,14 @@ func Fresh(link StoredLink, now time.Time) bool {
 
 func Next(queued Queued, stored Stored, now time.Time) Task {
 	kind := queued.Wanted.Key.Kind
-	if !stored.HasLink || !Fresh(stored.Link, now) {
+	if !stored.HasLink || !Fresh(stored.Link, now) || (stored.Missing && kind != find.KindTrack) {
 		return linkTask(queued)
 	}
 	members := stored.Link.Link.Members()
 	if len(members) == 0 {
 		return Task{Kind: TaskDone}
 	}
-	if id, ok := firstStale(members, stored.Details, now); ok {
+	if id, ok := firstStale(members, stored.Details, now); ok && kind == find.KindTrack {
 		return Task{Kind: TaskDetail, Of: []core.MusicBrainzID{id}}
 	}
 	if kind == find.KindAlbum && !stored.Releases.FreshAt(now) {
@@ -175,5 +175,12 @@ const (
 )
 
 func Local(kind find.Kind, task Task) bool {
+	switch task.Kind {
+	case TaskDone:
+		return true
+	case TaskChannel, TaskSearch:
+		return kind != find.KindTrack
+	case TaskDetail, TaskReleases, TaskListens, TaskCover, TaskCopyright, TaskAppearances, TaskAppearanceLink:
+	}
 	return false
 }

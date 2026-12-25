@@ -8,7 +8,7 @@ import (
 	"slices"
 )
 
-const RuleVersion = 1
+const RuleVersion = 2
 
 type Key struct {
 	Kind    find.Kind
