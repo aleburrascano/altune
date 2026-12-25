@@ -226,9 +226,6 @@ func (l *Ledger) Drain() Batch {
 func droppedOf(lost map[Hour]hourRows) Dropped {
 	var d Dropped
 	for hour, rows := range lost {
-		if len(rows) == 0 {
-			continue
-		}
 		if d.Rows == 0 || hour.Compare(d.First) < 0 {
 			d.First = hour
 		}
