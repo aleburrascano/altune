@@ -102,6 +102,36 @@ func TestPostgresOutcomeStore_AnUnreachableStoreNamesTheRoutesSoTheLogKeepsThem(
 	}
 }
 
+func TestPostgresOutcomeStore_AnUnreachableStoreNamesItsFirstThreeRowsAndCountsTheRest(t *testing.T) {
+	cases := map[string]struct {
+		rows []core.RowName
+		says string
+	}{
+		"three rows are each named": {
+			rows: []core.RowName{"GET /c", "GET /a", "GET /b"},
+			says: `rows ["GET:/a" "GET:/b" "GET:/c"]: `,
+		},
+		"past three rows, the rest are counted": {
+			rows: []core.RowName{"GET /d", "GET /c", "GET /a", "GET /b"},
+			says: `rows ["GET:/a" "GET:/b" "GET:/c"] and 1 more: `,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			deltas := make([]core.OutcomeDelta, 0, len(c.rows))
+			for _, row := range c.rows {
+				deltas = append(deltas, core.OutcomeDelta{Hour: testRowHour, Row: row, Count2xx: 1})
+			}
+
+			err := unreachableStore(t).Add(t.Context(), deltas)
+
+			if err == nil || !strings.Contains(err.Error(), c.says) {
+				t.Errorf("Add of %d rows to an unreachable store = %v, want an error that says %q", len(c.rows), err, c.says)
+			}
+		})
+	}
+}
+
 func TestPostgresOutcomeStore_AnAddOfNoRowIsDoneWithoutAskingTheStore(t *testing.T) {
 	store := unreachableStore(t)
 
