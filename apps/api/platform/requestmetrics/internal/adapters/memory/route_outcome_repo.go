@@ -38,16 +38,16 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	merged := make(map[outcomeKey]*core.OutcomeDelta, len(deltas))
 	for _, d := range deltas {
 		key := outcomeKey{row: d.Row, hour: d.Hour}
-		if chars := utf8.RuneCountInString(string(d.Row)); chars < 1 || chars > maxRouteChars {
-			return fmt.Errorf("add route outcomes: route %q at %s has %d characters, not 1 to %d: %w",
-				d.Row.InError(), key.hour, chars, maxRouteChars, core.ErrOutcomeRefused)
+		if chars := utf8.RuneCountInString(string(d.Row)); chars < 1 || chars > maxRowChars {
+			return fmt.Errorf("add route outcomes: row %q at %s has %d characters, not 1 to %d: %w",
+				d.Row.InError(), key.hour, chars, maxRowChars, core.ErrOutcomeRefused)
 		}
 		if _, twice := merged[key]; twice {
-			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Row.InError(), key.hour, core.ErrOutcomeRefused)
+			return fmt.Errorf("add route outcomes: row %q at %s comes twice in one add: %w", d.Row.InError(), key.hour, core.ErrOutcomeRefused)
 		}
 		row := s.copyOf(key)
 		if err := row.Merge(d); err != nil {
-			return fmt.Errorf("add route outcomes: route %q at %s: %w", d.Row.InError(), key.hour, err)
+			return fmt.Errorf("add route outcomes: row %q at %s: %w", d.Row.InError(), key.hour, err)
 		}
 		merged[key] = row
 	}
@@ -55,7 +55,7 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	return nil
 }
 
-const maxRouteChars = 200
+const maxRowChars = 200
 
 func (s *OutcomeStore) copyOf(key outcomeKey) *core.OutcomeDelta {
 	stored, ok := s.rows[key]
