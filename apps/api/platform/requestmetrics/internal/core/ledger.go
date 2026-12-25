@@ -39,13 +39,19 @@ func newCell() *cell {
 
 type hourCells map[rowKey]*cell
 
+type hourRow struct {
+	hour Hour
+	row  rowKey
+}
+
 type Ledger struct {
-	hours   map[Hour]hourCells
-	dropped Dropped
+	hours       map[Hour]hourCells
+	dropped     Dropped
+	droppedRows map[hourRow]bool
 }
 
 func NewLedger() *Ledger {
-	return &Ledger{hours: map[Hour]hourCells{}}
+	return &Ledger{hours: map[Hour]hourCells{}, droppedRows: map[hourRow]bool{}}
 }
 
 func (l *Ledger) cellsOf(hour Hour) (hourCells, bool) {
@@ -68,19 +74,29 @@ func (l *Ledger) roomFor(hour Hour) bool {
 	if hour.Compare(oldest) < 0 {
 		return false
 	}
-	l.drop(oldest, len(l.hours[oldest]))
+	l.drop(oldest, slices.Collect(maps.Keys(l.hours[oldest])))
 	delete(l.hours, oldest)
 	return true
 }
 
-func (l *Ledger) drop(hour Hour, rows int) {
+func (l *Ledger) drop(hour Hour, rows []rowKey) {
+	fresh := 0
+	for _, row := range rows {
+		if key := (hourRow{hour: hour, row: row}); !l.droppedRows[key] {
+			l.droppedRows[key] = true
+			fresh++
+		}
+	}
+	if fresh == 0 {
+		return
+	}
 	if l.dropped.Rows == 0 || hour.Compare(l.dropped.First) < 0 {
 		l.dropped.First = hour
 	}
 	if l.dropped.Rows == 0 || hour.Compare(l.dropped.Last) > 0 {
 		l.dropped.Last = hour
 	}
-	l.dropped.Rows += rows
+	l.dropped.Rows += fresh
 }
 
 func (l *Ledger) Add(req Request, hour Hour) {
@@ -95,11 +111,11 @@ func (l *Ledger) Add(req Request, hour Hour) {
 	}
 }
 
-func rowsOf(req Request) int {
+func rowsOf(req Request) []rowKey {
 	if req.carriedToken {
-		return 2
+		return []rowKey{rowOf(req.method, req.route), authenticatedRow()}
 	}
-	return 1
+	return []rowKey{rowOf(req.method, req.route)}
 }
 
 func (h hourCells) cell(row rowKey) *cell {
@@ -192,7 +208,7 @@ type Batch struct {
 
 func (l *Ledger) Drain() Batch {
 	drained := Batch{hours: l.hours, dropped: l.dropped}
-	l.hours, l.dropped = map[Hour]hourCells{}, Dropped{}
+	l.hours, l.dropped, l.droppedRows = map[Hour]hourCells{}, Dropped{}, map[hourRow]bool{}
 	return drained
 }
 
@@ -215,7 +231,7 @@ func (l *Ledger) Restore(b Batch) {
 		cells := b.hours[hour]
 		into, kept := l.cellsOf(hour)
 		if !kept {
-			l.drop(hour, len(cells))
+			l.drop(hour, slices.Collect(maps.Keys(cells)))
 			continue
 		}
 		for _, row := range slices.SortedFunc(maps.Keys(cells), byRowName) {
