@@ -342,10 +342,13 @@ func TestPostgresOutcomeStore_AnAddOntoAStoredBucketCountThatIsNotACountIsRefuse
 }
 
 const brokenRouteOutcomesSQL = `SELECT route, hour FROM route_outcomes
-	WHERE route LIKE $1 AND EXISTS (
+	WHERE route LIKE $1 AND (EXISTS (
 		SELECT 1 FROM jsonb_each_text(latency_buckets) AS e WHERE e.value !~ '^[0-9]+$'
 		UNION ALL
-		SELECT 1 FROM jsonb_each_text(reject_reasons) AS e WHERE e.value !~ '^[0-9]+$')`
+		SELECT 1 FROM jsonb_each_text(reject_reasons) AS e WHERE e.value !~ '^[0-9]+$')
+	OR (SELECT coalesce(sum(CASE WHEN e.value ~ '^[0-9]+$' THEN e.value::numeric END), 0)
+		FROM jsonb_each_text(reject_reasons) AS e) > count_4xx + count_5xx)
+	ORDER BY route, hour`
 
 func brokenRows(t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
@@ -367,7 +370,7 @@ func brokenRows(t *testing.T, pool *pgxpool.Pool) []string {
 	return broken
 }
 
-func TestRouteOutcomes_TheDataCheckFindsNoCountThatIsNotAWholeNumberInRowsTheStoreWrote(t *testing.T) {
+func TestRouteOutcomes_TheDataCheckFindsNoBrokenCountInRowsTheStoreWrote(t *testing.T) {
 	store, pool := storeOnTheTestDatabase(t)
 	deltas := []core.OutcomeDelta{
 		{Hour: testHour, Row: testRoutePrefix + "-checked-a", Count2xx: 3, SumMs: 9, Buckets: map[string]uint64{"5": 2, "+Inf": 1}, Reasons: map[string]uint64{}},
@@ -378,15 +381,18 @@ func TestRouteOutcomes_TheDataCheckFindsNoCountThatIsNotAWholeNumberInRowsTheSto
 			t.Fatalf("Add: %v", err)
 		}
 	}
-	if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, string(testRoutePrefix)+"-hand-edited", testHour, 1, `{}`, `{"expired": -1}`); err != nil {
-		t.Fatalf("store a hand-edited row: %v", err)
+	handEdited := map[string]string{"-hand-edited": `{"expired": -1}`, "-hand-edited-past-its-failures": `{"expired": 1, "status_401": 1}`}
+	for route, reasons := range handEdited {
+		if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, string(testRoutePrefix)+route, testHour, 1, `{}`, reasons); err != nil {
+			t.Fatalf("store the hand-edited row %s: %v", route, err)
+		}
 	}
 
 	got := brokenRows(t, pool)
 
-	want := []string{string(testRoutePrefix) + "-hand-edited at 2001-03-01T10:00:00Z"}
+	want := []string{string(testRoutePrefix) + "-hand-edited at 2001-03-01T10:00:00Z", string(testRoutePrefix) + "-hand-edited-past-its-failures at 2001-03-01T10:00:00Z"}
 	if !slices.Equal(got, want) {
-		t.Errorf("rows the data check finds = %q, want only the hand-edited row %q: every row the store wrote holds whole counts", got, want)
+		t.Errorf("rows the data check finds = %q, want only the hand-edited rows %q: every row the store wrote holds whole counts, and reasons no more than its 4xx and 5xx", got, want)
 	}
 }
 
