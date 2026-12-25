@@ -4,7 +4,9 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
+	"maps"
 	"sync"
+	"sync/atomic"
 )
 
 type routeHist struct {
@@ -46,23 +48,26 @@ func readRoute(h *routeHist) RouteRequests {
 	}
 }
 
+type liveRoutes map[core.Route]*routeHist
+
 type Recorder struct {
-	routes         sync.Map
-	mu             sync.Mutex
-	admittedRoutes int
-	ledger         *core.Ledger
-	now            clock.Func
+	routes      atomic.Pointer[liveRoutes]
+	fixedRoutes int
+	mu          sync.Mutex
+	ledger      *core.Ledger
+	now         clock.Func
 }
 
 func New(now clock.Func, alwaysShown ...core.Route) *Recorder {
 	if now == nil {
 		panic("requestmetrics: a recorder needs a clock")
 	}
-	rec := &Recorder{ledger: core.NewLedger(), now: now}
-	rec.routes.Store(core.OverflowRoute, newRouteHist())
+	routes := liveRoutes{core.OverflowRoute: newRouteHist()}
 	for _, route := range alwaysShown {
-		rec.routes.Store(route, newRouteHist())
+		routes[route] = newRouteHist()
 	}
+	rec := &Recorder{fixedRoutes: len(routes), ledger: core.NewLedger(), now: now}
+	rec.routes.Store(&routes)
 	return rec
 }
 
@@ -88,8 +93,8 @@ func (rec *Recorder) Restore(deltas []core.OutcomeDelta) {
 }
 
 func (rec *Recorder) hist(route core.Route) *routeHist {
-	if v, ok := rec.routes.Load(route); ok {
-		return v.(*routeHist)
+	if h, ok := (*rec.routes.Load())[route]; ok {
+		return h
 	}
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
@@ -97,28 +102,26 @@ func (rec *Recorder) hist(route core.Route) *routeHist {
 }
 
 func (rec *Recorder) admit(route core.Route) *routeHist {
-	if v, ok := rec.routes.Load(route); ok {
-		return v.(*routeHist)
+	routes := *rec.routes.Load()
+	if h, ok := routes[route]; ok {
+		return h
 	}
-	if rec.admittedRoutes >= core.MaxRoutes {
-		return rec.mustLoad(core.OverflowRoute)
+	if !core.AdmitsAnotherRoute(len(routes) - rec.fixedRoutes) {
+		return routes[core.OverflowRoute]
 	}
+	next := make(liveRoutes, len(routes)+1)
+	maps.Copy(next, routes)
 	h := newRouteHist()
-	rec.routes.Store(route, h)
-	rec.admittedRoutes++
+	next[route] = h
+	rec.routes.Store(&next)
 	return h
 }
 
-func (rec *Recorder) mustLoad(route core.Route) *routeHist {
-	v, _ := rec.routes.Load(route)
-	return v.(*routeHist)
-}
-
 func (rec *Recorder) Snapshot() Snapshot {
-	routes := map[string]RouteRequests{}
-	rec.routes.Range(func(key, value any) bool {
-		routes[string(key.(core.Route))] = readRoute(value.(*routeHist))
-		return true
-	})
+	live := *rec.routes.Load()
+	routes := make(map[string]RouteRequests, len(live))
+	for route, h := range live {
+		routes[string(route)] = readRoute(h)
+	}
 	return Snapshot{Routes: routes}
 }

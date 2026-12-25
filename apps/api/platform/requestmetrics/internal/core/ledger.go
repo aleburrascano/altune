@@ -15,6 +15,10 @@ const (
 	OtherReason      = "other"
 )
 
+func AdmitsAnotherRoute(routes int) bool {
+	return routes < MaxRoutes
+}
+
 type reason string
 
 func (r reason) fromStatus() bool {
@@ -61,7 +65,7 @@ func (l *Ledger) Add(req Request, hour time.Time) {
 }
 
 func (h hourCells) cell(row Row) *cell {
-	if _, ok := h[row]; !ok && (h.routeRows() >= MaxRoutes || row.NameLen() > MaxRowNameLen) && row != AuthenticatedRow() {
+	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.NameLen() > MaxRowNameLen) && row != AuthenticatedRow() {
 		row = OverflowRow()
 	}
 	if c, ok := h[row]; ok {
