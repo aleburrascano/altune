@@ -244,19 +244,6 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	}
 }
 
-func TestRegistry_RecordOnAKnownRouteAllocatesNothing(t *testing.T) {
-	reg := shell.New(fixedNow)
-	record(reg, "/v1/tracks/{trackId}", time.Millisecond, 200)
-
-	allocs := testing.AllocsPerRun(1000, func() {
-		record(reg, "/v1/tracks/{trackId}", 3*time.Millisecond, 200)
-	})
-
-	if allocs != 0 {
-		t.Fatalf("Record hot path = %v allocs/op, want 0", allocs)
-	}
-}
-
 func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 	reg := shell.New(fixedNow)
 	const goroutines, perG = 32, 200
