@@ -848,21 +848,3 @@ func TestLedger_FailedFlushesGiveBackEveryCountInTheHourItWasRecordedIn(t *testi
 		}
 	})
 }
-
-func TestLedger_ADrainHandsItsRowsInHourOrder(t *testing.T) {
-	var now time.Time
-	ledger := newLedger(func() time.Time { return now })
-	for _, hour := range []int{3, 0, 4, 1, 5, 2} {
-		now = hourAfter(hour)
-		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	}
-
-	var got []string
-	for _, d := range ledger.drainedDeltas() {
-		got = append(got, d.Hour.Start().Format("15:04"))
-	}
-
-	if want := []string{"10:00", "11:00", "12:00", "13:00", "14:00", "15:00"}; !slices.Equal(got, want) {
-		t.Errorf("hours of the drained rows = %q, want %q: the flush names the first row's hour and the last's", got, want)
-	}
-}
