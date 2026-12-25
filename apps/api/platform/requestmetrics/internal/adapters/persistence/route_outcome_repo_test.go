@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -64,6 +65,16 @@ func TestPostgresOutcomeStore_AnUnreachableStoreIsUnavailableAndKeepsTheDriverEr
 		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
 			t.Errorf("%s on an unreachable store = %v, want ErrOutcomeStoreUnavailable and no pgconn error in the chain", call, err)
 		}
+	}
+}
+
+func TestPostgresOutcomeStore_ACountPastTheBigintRangeIsRefusedBeforeTheStoreIsAsked(t *testing.T) {
+	store := unreachableStore(t)
+
+	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: testRoutePrefix + "-past-range", Count2xx: math.MaxInt64 + 1}})
+
+	if !errors.Is(err, core.ErrOutcomeRefused) {
+		t.Errorf("Add of a count past the bigint range to a store that cannot be reached = %v, want ErrOutcomeRefused: the store refuses it before asking Postgres, so a retry cannot help", err)
 	}
 }
 
