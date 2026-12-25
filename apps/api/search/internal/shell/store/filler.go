@@ -30,6 +30,8 @@ var (
 
 type FillerDeps struct {
 	Catalog ports.Catalog
+	Local   ports.LocalCatalog
+	Remote  ports.RemoteCatalog
 	Listens ports.Listens
 	Covers  ports.Covers
 	Credits ports.Credits

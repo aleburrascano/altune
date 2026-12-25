@@ -60,6 +60,7 @@ type Stored struct {
 	Cover       Fetched
 	Copyright   Fetched
 	Appearances StoredAppearances
+	Missing     bool
 }
 
 type TaskKind int
@@ -167,3 +168,12 @@ func allStale(ids []core.MusicBrainzID, fetched map[core.MusicBrainzID]Fetched, 
 }
 
 func GiveUp(tries int) bool { return tries >= MaxTries }
+
+const (
+	LocalBudget = 200 * time.Millisecond
+	LocalBatch  = 20
+)
+
+func Local(kind find.Kind, task Task) bool {
+	return false
+}

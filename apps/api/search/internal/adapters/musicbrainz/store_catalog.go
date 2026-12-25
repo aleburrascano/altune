@@ -258,6 +258,10 @@ func (c *StoreCatalog) Candidates(ctx context.Context, wanted store.Wanted) ([]s
 	return nil, nil
 }
 
+func (c *StoreCatalog) RecordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
+	return nil, nil
+}
+
 func phrase(field, text string) string {
 	if text == "" {
 		return ""

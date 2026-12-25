@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
+	"altune/api/search/internal/core/catalog"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
@@ -37,6 +38,32 @@ type Catalog interface {
 	ReleaseGroup(ctx context.Context, id core.MusicBrainzID) (store.ReleaseGroup, error)
 	Releases(ctx context.Context, releaseGroup core.MusicBrainzID) ([]store.Release, error)
 	Recording(ctx context.Context, id core.MusicBrainzID) (store.Recording, error)
+}
+
+type LocalCatalog interface {
+	ArtistOfChannel(ctx context.Context, channel core.ProviderExternalID) (store.Channel, error)
+	ArtistsNamed(ctx context.Context, name string) ([]store.Candidate, error)
+	AlbumCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error)
+}
+
+type RemoteCatalog interface {
+	RecordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error)
+	Recording(ctx context.Context, id core.MusicBrainzID) (store.Recording, error)
+	Releases(ctx context.Context, releaseGroup core.MusicBrainzID) ([]store.Release, error)
+}
+
+type CatalogDump interface {
+	Stream(ctx context.Context, visit func(table string, row catalog.Row) error) (catalog.Origin, error)
+}
+
+type CatalogFeed interface {
+	Packet(ctx context.Context, n catalog.Sequence) (catalog.Packet, error)
+}
+
+type CatalogMirror interface {
+	Load(ctx context.Context, fill func(put func(catalog.KeptRow) error) (catalog.Origin, error), now time.Time) error
+	Apply(ctx context.Context, applied catalog.Applied, now time.Time) error
+	State(ctx context.Context) (catalog.State, error)
 }
 
 type Listens interface {

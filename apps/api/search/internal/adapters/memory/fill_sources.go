@@ -31,6 +31,7 @@ type Catalog struct {
 	callsInLane int
 	Channels    map[core.ProviderExternalID]core.MusicBrainzID
 	Found       map[store.Key][]store.Candidate
+	Named       map[string][]store.Candidate
 	Artists     map[core.MusicBrainzID]store.Artist
 	Groups      map[core.MusicBrainzID]store.ReleaseGroup
 	Editions    map[core.MusicBrainzID][]store.Release
@@ -85,6 +86,21 @@ func (c *Catalog) Candidates(ctx context.Context, wanted store.Wanted) ([]store.
 		return nil, err
 	}
 	return slices.Clone(c.Found[wanted.Key]), nil
+}
+
+func (c *Catalog) ArtistsNamed(ctx context.Context, name string) ([]store.Candidate, error) {
+	if err := c.call(ctx); err != nil {
+		return nil, err
+	}
+	return slices.Clone(c.Named[name]), nil
+}
+
+func (c *Catalog) AlbumCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
+	return c.Candidates(ctx, wanted)
+}
+
+func (c *Catalog) RecordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
+	return c.Candidates(ctx, wanted)
 }
 
 func (c *Catalog) Artist(ctx context.Context, id core.MusicBrainzID) (store.Artist, error) {
