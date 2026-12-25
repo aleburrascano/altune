@@ -203,7 +203,7 @@ func meAnswering(m measured, answer meAnswer) http.Handler {
 	return r
 }
 
-func rowsByRoute(deltas []core.OutcomeDelta) map[core.RowName]core.OutcomeDelta {
+func rowsByName(deltas []core.OutcomeDelta) map[core.RowName]core.OutcomeDelta {
 	rows := map[core.RowName]core.OutcomeDelta{}
 	for _, d := range deltas {
 		rows[d.Row] = d
@@ -227,7 +227,7 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 
 			meAnswering(m, c.answer).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
 
-			rows := rowsByRoute(m.flushed(t))
+			rows := rowsByName(m.flushed(t))
 			if me := rows["GET /v1/me"]; me.Count2xx+me.Count4xx != 1 {
 				t.Fatalf("GET /v1/me = %+v, want the one request recorded", me)
 			}
@@ -255,7 +255,7 @@ func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteAndRejectReason(t *tes
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), call.method, call.path, nil))
 	}
 
-	got := rowsByRoute(m.flushed(t))
+	got := rowsByName(m.flushed(t))
 	if d := got["POST /auth/v1/token"]; d.Count4xx != 1 || d.Reasons["status_429"] != 1 {
 		t.Errorf("POST /auth/v1/token = %+v, want one 4xx counted as status_429", d)
 	}

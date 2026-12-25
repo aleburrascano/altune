@@ -46,7 +46,7 @@ func TestRequestLatency_CarriesEveryCountBucketAndStatusClassOfARoute(t *testing
 	}
 }
 
-func TestRequestLatency_AnEmptyRegistryObservedNoRequests(t *testing.T) {
+func TestRequestLatency_AModuleThatObservedNothingCountsNoRequestOnAnyRoute(t *testing.T) {
 	got := monitoringfromrequestmetrics.NewRequestLatency(requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})).RequestLatency()
 
 	for route, latency := range got.Routes {

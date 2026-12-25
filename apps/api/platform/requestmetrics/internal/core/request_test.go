@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestLedger_TheReasonABadRequestIsCountedUnder(t *testing.T) {
+func TestParseRequest_TheReasonABadRequestIsCountedUnder(t *testing.T) {
 	cases := map[string]struct {
 		status int
 		reason string
@@ -83,7 +83,7 @@ func TestParseRequest_AnyAuthenticatedCountsASignedInRequestOrARejectThatCarried
 	}
 }
 
-func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T) {
+func TestParseRequest_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T) {
 	cases := map[string]struct {
 		method string
 		want   string

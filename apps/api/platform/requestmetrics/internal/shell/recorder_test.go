@@ -288,7 +288,7 @@ func TestRecorder_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	}
 }
 
-func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
+func TestRecorder_ConcurrentRecordsLoseNoOutcomeCount(t *testing.T) {
 	m := newModule(fixedNow)
 	const goroutines, perG = 32, 200
 	wg := timingtest.NewGroup(t)

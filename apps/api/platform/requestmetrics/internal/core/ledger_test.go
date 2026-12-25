@@ -43,14 +43,14 @@ func recordSeen(l *ledgerAt, seen core.Seen) {
 	l.ledger.Add(core.ParseRequest(seen), core.HourOf(l.now()))
 }
 
-func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route core.RowName) core.OutcomeDelta {
+func deltaOf(t *testing.T, deltas []core.OutcomeDelta, row core.RowName) core.OutcomeDelta {
 	t.Helper()
 	for _, d := range deltas {
-		if d.Row == route {
+		if d.Row == row {
 			return d
 		}
 	}
-	t.Fatalf("route %q missing from %+v", route, deltas)
+	t.Fatalf("row %q missing from %+v", row, deltas)
 	return core.OutcomeDelta{}
 }
 

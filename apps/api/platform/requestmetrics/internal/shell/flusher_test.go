@@ -58,9 +58,9 @@ func moduleOver(now func() time.Time, store ports.OutcomeStore) *requestmetrics.
 	return wiring.Build(wiring.Parts{Now: now, Store: store, Metrics: telemetry.NewRegistry(), CarriedToken: noRejectedRequestCarriedAToken})
 }
 
-func countsOf(t *testing.T, store *memory.OutcomeStore, route core.RowName) core.OutcomeCounts {
+func countsOf(t *testing.T, store *memory.OutcomeStore, row core.RowName) core.OutcomeCounts {
 	t.Helper()
-	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(429), Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)}))
+	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: row, Bad: core.BadStatus(429), Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)}))
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -453,9 +453,9 @@ func TestFlusher_SaysWhenItWroteNoneOfItsRows(t *testing.T) {
 		hours     int
 		wroteNone bool
 	}{
-		"a store that is down wrote none":                          {store: errors.New("database down"), hours: 1, wroteNone: true},
-		"a store that refuses them wrote none":                     {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), hours: 1, wroteNone: true},
-		"a store that wrote them after the ledger dropped an hour": {hours: 39, wroteNone: false},
+		"a store that is down wrote none":                            {store: errors.New("database down"), hours: 1, wroteNone: true},
+		"a store that refuses them wrote none":                       {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), hours: 1, wroteNone: true},
+		"a store that took the add after the ledger dropped an hour": {hours: 39, wroteNone: false},
 	}
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {

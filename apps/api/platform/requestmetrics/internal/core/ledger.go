@@ -103,7 +103,7 @@ func rowsOf(req Request) int {
 }
 
 func (h hourCells) cell(row rowKey) *cell {
-	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.nameLen() > maxRowNameLen) && row != authenticatedRow() {
+	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.nameChars() > MaxRowNameChars) && row != authenticatedRow() {
 		row = overflowRow()
 	}
 	if c, ok := h[row]; ok {

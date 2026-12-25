@@ -31,7 +31,7 @@ func (n RowName) InError() string {
 
 const authenticatedRowName RowName = "any authenticated"
 
-const maxRowNameLen = 200
+const MaxRowNameChars = 200
 
 type rowKey struct {
 	method httpMethod
@@ -57,7 +57,7 @@ func (r rowKey) name() RowName {
 	return RowName(string(r.method) + " " + string(r.route))
 }
 
-func (r rowKey) nameLen() int {
+func (r rowKey) nameChars() int {
 	if r.method == "" {
 		return utf8.RuneCountInString(string(r.route))
 	}
