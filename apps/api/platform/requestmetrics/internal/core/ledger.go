@@ -237,7 +237,11 @@ func (c *cell) merge(from *cell) {
 	for i, n := range from.buckets {
 		c.buckets[i] += n
 	}
-	for key, n := range from.reasons {
-		c.addReason(key, n)
+	for _, key := range slices.SortedFunc(maps.Keys(from.reasons), byReasonName) {
+		c.addReason(key, from.reasons[key])
 	}
+}
+
+func byReasonName(a, b reason) int {
+	return strings.Compare(a.name, b.name)
 }
