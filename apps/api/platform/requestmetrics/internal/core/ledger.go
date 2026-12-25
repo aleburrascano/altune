@@ -12,6 +12,8 @@ const (
 	maxReasons       = 32
 	maxStatusReasons = 16
 	maxBatchRows     = 10000
+	maxHourRows      = maxRoutes + 2
+	MaxHours         = maxBatchRows / maxHourRows
 	otherReason      = "other"
 )
 
@@ -40,28 +42,66 @@ func newCell() *cell {
 type hourCells map[Row]*cell
 
 type Ledger struct {
-	hours map[time.Time]hourCells
+	hours   map[time.Time]hourCells
+	dropped Dropped
 }
 
 func NewLedger() *Ledger {
 	return &Ledger{hours: map[time.Time]hourCells{}}
 }
 
-func (l *Ledger) cellsOf(hour time.Time) hourCells {
-	cells, ok := l.hours[hour]
-	if !ok {
-		cells = hourCells{}
-		l.hours[hour] = cells
+func (l *Ledger) cellsOf(hour time.Time) (hourCells, bool) {
+	if cells, ok := l.hours[hour]; ok {
+		return cells, true
 	}
-	return cells
+	if !l.roomFor(hour) {
+		return nil, false
+	}
+	cells := hourCells{}
+	l.hours[hour] = cells
+	return cells, true
+}
+
+func (l *Ledger) roomFor(hour time.Time) bool {
+	if len(l.hours) < MaxHours {
+		return true
+	}
+	oldest := slices.MinFunc(slices.Collect(maps.Keys(l.hours)), time.Time.Compare)
+	if hour.Before(oldest) {
+		return false
+	}
+	l.drop(oldest, len(l.hours[oldest]))
+	delete(l.hours, oldest)
+	return true
+}
+
+func (l *Ledger) drop(hour time.Time, rows int) {
+	if l.dropped.Rows == 0 || hour.Before(l.dropped.First) {
+		l.dropped.First = hour
+	}
+	if l.dropped.Rows == 0 || hour.After(l.dropped.Last) {
+		l.dropped.Last = hour
+	}
+	l.dropped.Rows += rows
 }
 
 func (l *Ledger) Add(req Request, hour time.Time) {
-	cells := l.cellsOf(hour)
+	cells, kept := l.cellsOf(hour)
+	if !kept {
+		l.drop(hour, rowsOf(req))
+		return
+	}
 	cells.cell(rowOf(req.Method(), req.Route())).record(req)
 	if req.CarriedToken() {
 		cells.cell(authenticatedRow()).record(req)
 	}
+}
+
+func rowsOf(req Request) int {
+	if req.CarriedToken() {
+		return 2
+	}
+	return 1
 }
 
 func (h hourCells) cell(row Row) *cell {
@@ -141,12 +181,25 @@ func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
 	return d
 }
 
+type Dropped struct {
+	Rows  int
+	First time.Time
+	Last  time.Time
+}
+
 type Batch struct {
-	hours map[time.Time]hourCells
+	hours   map[time.Time]hourCells
+	dropped Dropped
 }
 
 func (l *Ledger) Take() Batch {
-	return Batch{hours: l.takeOldestHours(maxBatchRows)}
+	taken := Batch{hours: l.hours, dropped: l.dropped}
+	l.hours, l.dropped = map[time.Time]hourCells{}, Dropped{}
+	return taken
+}
+
+func (b Batch) Dropped() Dropped {
+	return b.dropped
 }
 
 func (b Batch) Deltas() []OutcomeDelta {
@@ -165,36 +218,33 @@ func (b Batch) Deltas() []OutcomeDelta {
 	return out
 }
 
-func (l *Ledger) takeOldestHours(limit int) map[time.Time]hourCells {
-	taken := map[time.Time]hourCells{}
-	rows := 0
-	for _, hour := range slices.SortedFunc(maps.Keys(l.hours), time.Time.Compare) {
-		cells := l.hours[hour]
-		if rows > 0 && rows+len(cells) > limit {
-			break
+func (l *Ledger) Restore(b Batch) {
+	for _, hour := range slices.SortedFunc(maps.Keys(b.hours), time.Time.Compare) {
+		cells := b.hours[hour]
+		into, kept := l.cellsOf(hour)
+		if !kept {
+			l.drop(hour, len(cells))
+			continue
 		}
-		taken[hour] = cells
-		rows += len(cells)
-		delete(l.hours, hour)
-	}
-	return taken
-}
-
-func (l *Ledger) Restore(deltas []OutcomeDelta) {
-	for _, d := range deltas {
-		l.cellsOf(d.Hour).cell(rowNamed(d.Row)).restore(d)
+		for _, row := range slices.SortedFunc(maps.Keys(cells), byRowName) {
+			into.cell(row).merge(cells[row])
+		}
 	}
 }
 
-func (c *cell) restore(d OutcomeDelta) {
-	c.count[Class2xx] += d.Count2xx
-	c.count[Class4xx] += d.Count4xx
-	c.count[Class5xx] += d.Count5xx
-	c.sumMs += d.SumMs
-	for label, n := range d.Buckets {
-		c.buckets[bucketOfLabel(label)] += n
+func byRowName(a, b Row) int {
+	return strings.Compare(string(a.Name()), string(b.Name()))
+}
+
+func (c *cell) merge(from *cell) {
+	for class, n := range from.count {
+		c.count[class] += n
 	}
-	for name, n := range d.Reasons {
-		c.addReason(reason(name), n)
+	c.sumMs += from.sumMs
+	for i, n := range from.buckets {
+		c.buckets[i] += n
+	}
+	for key, n := range from.reasons {
+		c.addReason(key, n)
 	}
 }

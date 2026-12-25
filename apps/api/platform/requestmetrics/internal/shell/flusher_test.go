@@ -1,16 +1,21 @@
 package shell_test
 
 import (
+	"altune/api/platform/requestmetrics"
 	"altune/api/platform/requestmetrics/internal/adapters/memory"
 	"altune/api/platform/requestmetrics/internal/contracttest"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/platform/requestmetrics/internal/wiring"
+	"altune/api/shared/httpserver"
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -25,13 +30,14 @@ func carriedRows() *telemetry.Gauge {
 	return telemetry.NewRegistry().Gauge(shell.CarriedRowsVar)
 }
 
-func newFlusher(t *testing.T, reg *shell.Recorder, store *memory.OutcomeStore) *shell.Flusher {
-	t.Helper()
-	f, err := shell.NewFlusher(reg, store, carriedRows())
-	if err != nil {
-		t.Fatalf("NewFlusher: %v", err)
-	}
-	return f
+func recordSeen(reg *shell.Recorder, seen core.Seen) {
+	reg.Record(core.ParseRequest(seen))
+}
+
+func noRejectedRequestCarriedAToken(string) bool { return false }
+
+func moduleOver(now func() time.Time, store ports.OutcomeStore) *requestmetrics.Module {
+	return wiring.Build(wiring.Parts{Now: now, Store: store, Metrics: telemetry.NewRegistry(), CarriedToken: noRejectedRequestCarriedAToken})
 }
 
 func countsOf(t *testing.T, store *memory.OutcomeStore, route core.RowName) core.OutcomeCounts {
@@ -44,14 +50,13 @@ func countsOf(t *testing.T, store *memory.OutcomeStore, route core.RowName) core
 }
 
 func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
-	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	recordSeen(reg, core.Seen{Method: "POST", Route: "/auth/v1/token", Status: 200})
-	recordSeen(reg, core.Seen{Method: "POST", Route: "/auth/v1/token", Status: 429})
-	f := newFlusher(t, reg, store)
+	m := moduleOver(fixedNow, store)
+	recordOutcome(t, m, httpserver.Outcome{Method: http.MethodPost, Route: "/auth/v1/token", Status: 200})
+	recordOutcome(t, m, httpserver.Outcome{Method: http.MethodPost, Route: "/auth/v1/token", Status: 429})
 
 	for range 2 {
-		if err := f.Flush(t.Context()); err != nil {
+		if err := m.Flush(t.Context()); err != nil {
 			t.Fatalf("Flush: %v", err)
 		}
 	}
@@ -62,18 +67,17 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 }
 
 func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
-	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	f := newFlusher(t, reg, store)
+	m := moduleOver(fixedNow, store)
+	record(t, m, "/r", 0, 200)
 	boom := errors.New("database down")
 	store.FailWith(boom)
 
-	if err := f.Flush(t.Context()); !errors.Is(err, boom) {
+	if err := m.Flush(t.Context()); !errors.Is(err, boom) {
 		t.Fatalf("Flush error = %v, want the store's error", err)
 	}
 	store.FailWith(nil)
-	if err := f.Flush(t.Context()); err != nil {
+	if err := m.Flush(t.Context()); err != nil {
 		t.Fatalf("Flush after recovery: %v", err)
 	}
 
@@ -91,11 +95,11 @@ func totalIn(t *testing.T, store *memory.OutcomeStore, route core.RowName, hour 
 	return got.Total()
 }
 
-func flushWithTheStoreDown(t *testing.T, f *shell.Flusher, store *memory.OutcomeStore) {
+func flushWithTheStoreDown(t *testing.T, m *requestmetrics.Module, store *memory.OutcomeStore) {
 	t.Helper()
 	store.FailWith(errors.New("database down"))
 	defer store.FailWith(nil)
-	if err := f.Flush(t.Context()); err == nil {
+	if err := m.Flush(t.Context()); err == nil {
 		t.Fatal("Flush with the store down = nil, want its error")
 	}
 }
@@ -123,20 +127,19 @@ func TestFlusher_WritesEachCountIntoTheHourItWasRecordedIn(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			var now time.Time
-			reg := shell.New(func() time.Time { return now })
 			store := memory.NewOutcomeStore()
-			f := newFlusher(t, reg, store)
+			m := moduleOver(func() time.Time { return now }, store)
 			for _, at := range c.recordedAt {
 				now = at
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+				record(t, m, "/r", 0, 200)
 			}
 			if !c.failedFlushAt.IsZero() {
 				now = c.failedFlushAt
-				flushWithTheStoreDown(t, f, store)
+				flushWithTheStoreDown(t, m, store)
 			}
 
 			now = c.flushAt
-			if err := f.Flush(t.Context()); err != nil {
+			if err := m.Flush(t.Context()); err != nil {
 				t.Fatalf("Flush: %v", err)
 			}
 
@@ -197,48 +200,112 @@ func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *te
 
 func TestFlusher_AFailedWriteSaysHowManyRowsOfWhichHoursItKept(t *testing.T) {
 	var now time.Time
-	reg := shell.New(func() time.Time { return now })
 	store := memory.NewOutcomeStore()
-	f := newFlusher(t, reg, store)
+	m := moduleOver(func() time.Time { return now }, store)
 	for _, at := range []time.Time{flushAt, flushAt.Add(time.Hour)} {
 		now = at
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/a", Status: 200})
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/b", Status: 200})
+		record(t, m, "/a", 0, 200)
+		record(t, m, "/b", 0, 200)
 	}
 	store.FailWith(errors.New("database down"))
 
-	err := f.Flush(t.Context())
+	err := m.Flush(t.Context())
 
-	want := "flush 4 route outcome rows of the hours 2026-12-11T10:00:00Z to 2026-12-11T11:00:00Z, kept for the next flush: database down"
+	want := "requestmetrics: flush 4 route outcome rows of the hours 2026-12-11T10:00:00Z to 2026-12-11T11:00:00Z, kept for the next flush: database down"
 	if err == nil || err.Error() != want {
 		t.Errorf("Flush error = %v, want %q", err, want)
 	}
 }
 
-type committedThenTimedOut struct {
-	*memory.OutcomeStore
+func TestFlusher_SaysWhatItDroppedWhenAnOutageOutlastsTheHoursTheLedgerKeeps(t *testing.T) {
+	ten := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	var now time.Time
+	store := memory.NewOutcomeStore()
+	m := moduleOver(func() time.Time { return now }, store)
+	store.FailWith(errors.New("database down"))
+	var atTheFirstDrop error
+	for h := range 39 {
+		now = ten.Add(time.Duration(h) * time.Hour)
+		record(t, m, "/r", 0, 200)
+		atTheFirstDrop = m.Flush(t.Context())
+	}
+	store.FailWith(nil)
+
+	if err := m.Flush(t.Context()); err != nil {
+		t.Fatalf("Flush once the store is back: %v", err)
+	}
+
+	want := "dropped 1 route outcome rows of the hours 2026-12-11T10:00:00Z to 2026-12-11T10:00:00Z, since the ledger keeps at most 38 hours"
+	if !errors.Is(atTheFirstDrop, core.ErrOutcomesDropped) || !strings.Contains(atTheFirstDrop.Error(), want) {
+		t.Errorf("Flush in the 39th hour of an outage = %q, want ErrOutcomesDropped that says %q", atTheFirstDrop, want)
+	}
+	if lost, kept := totalIn(t, store, "GET /r", ten), totalIn(t, store, "GET /r", ten.Add(time.Hour)); lost != 0 || kept != 1 {
+		t.Errorf("written for 10:00 and 11:00 = %d and %d, want 0 and 1: the oldest hour is the one dropped", lost, kept)
+	}
 }
 
-func (s committedThenTimedOut) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
-	if err := s.OutcomeStore.Add(ctx, deltas); err != nil {
-		return fmt.Errorf("the write before the late answer: %w", err)
+func TestFlusher_SaysWhatTheLedgerDroppedWhateverTheStoreAnswers(t *testing.T) {
+	ten := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	answers := map[string]struct {
+		store error
+		also  error
+	}{
+		"the store writes the rest":  {},
+		"the store is down":          {store: errors.New("database down"), also: errors.New("database down")},
+		"the store refuses the rest": {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), also: core.ErrOutcomeRefused},
 	}
-	return context.DeadlineExceeded
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			var now time.Time
+			store := memory.NewOutcomeStore()
+			m := moduleOver(func() time.Time { return now }, &firstAddThen{OutcomeStore: store, first: func(context.Context, []core.OutcomeDelta) error { return answer.store }})
+			for h := range 39 {
+				now = ten.Add(time.Duration(h) * time.Hour)
+				record(t, m, "/r", 0, 200)
+			}
+
+			err := m.Flush(t.Context())
+
+			said := "dropped 1 route outcome rows of the hours 2026-12-11T10:00:00Z to 2026-12-11T10:00:00Z"
+			if !errors.Is(err, core.ErrOutcomesDropped) || !strings.Contains(fmt.Sprint(err), said) || (answer.also != nil && !strings.Contains(err.Error(), answer.also.Error())) {
+				t.Errorf("Flush after 39 hours with no flush = %v, want ErrOutcomesDropped that says %q, beside the store's own answer %v", err, said, answer.also)
+			}
+		})
+	}
+}
+
+type firstAddThen struct {
+	*memory.OutcomeStore
+	first func(ctx context.Context, deltas []core.OutcomeDelta) error
+	done  bool
+}
+
+func (s *firstAddThen) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
+	if !s.done {
+		s.done = true
+		return s.first(ctx, deltas)
+	}
+	if err := s.OutcomeStore.Add(ctx, deltas); err != nil {
+		return fmt.Errorf("the add after the first: %w", err)
+	}
+	return nil
 }
 
 func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) {
-	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	late, err := shell.NewFlusher(reg, committedThenTimedOut{store}, carriedRows())
-	if err != nil {
-		t.Fatalf("NewFlusher: %v", err)
-	}
-	if err := late.Flush(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
+	late := &firstAddThen{OutcomeStore: store, first: func(ctx context.Context, deltas []core.OutcomeDelta) error {
+		if err := store.Add(ctx, deltas); err != nil {
+			return fmt.Errorf("the write before the late answer: %w", err)
+		}
+		return context.DeadlineExceeded
+	}}
+	m := moduleOver(fixedNow, late)
+	record(t, m, "/r", 0, 200)
+	if err := m.Flush(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Flush with a late answer = %v, want its deadline error", err)
 	}
 
-	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
+	if err := m.Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
 
@@ -247,55 +314,40 @@ func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) 
 	}
 }
 
-type refusing struct {
-	*memory.OutcomeStore
-}
-
-func (refusing) Add(context.Context, []core.OutcomeDelta) error {
-	return fmt.Errorf("add route outcomes: a count past the range of a bigint: %w", core.ErrOutcomeRefused)
-}
-
 func TestFlusher_DropsABatchTheStoreRefusesInsteadOfRetryingItEveryMinute(t *testing.T) {
-	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	refused, err := shell.NewFlusher(reg, refusing{store}, carriedRows())
-	if err != nil {
-		t.Fatalf("NewFlusher: %v", err)
-	}
+	refusing := &firstAddThen{OutcomeStore: store, first: func(context.Context, []core.OutcomeDelta) error {
+		return fmt.Errorf("add route outcomes: a count past the range of a bigint: %w", core.ErrOutcomeRefused)
+	}}
+	m := moduleOver(fixedNow, refusing)
+	record(t, m, "/r", 0, 200)
 
-	err = refused.Flush(t.Context())
+	err := m.Flush(t.Context())
 
 	if !errors.Is(err, core.ErrOutcomeRefused) || !strings.Contains(err.Error(), "dropped") {
 		t.Errorf("Flush of a refused batch = %v, want ErrOutcomeRefused that says the rows were dropped", err)
 	}
-	if again := reg.Drain(); len(again) != 0 {
-		t.Errorf("rows kept after a refused flush = %d, want 0: a refusal fails the same way on every retry", len(again))
+	if err := m.Flush(t.Context()); err != nil {
+		t.Fatalf("Flush: %v", err)
 	}
-}
-
-type neverAnswers struct {
-	*memory.OutcomeStore
-}
-
-func (neverAnswers) Add(ctx context.Context, _ []core.OutcomeDelta) error {
-	<-ctx.Done()
-	return fmt.Errorf("add route outcomes: %w", ctx.Err())
+	if kept := countsOf(t, store, "GET /r").Total(); kept != 0 {
+		t.Errorf("requests written after a refused flush = %d, want 0: a refusal fails the same way on every retry", kept)
+	}
 }
 
 func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *testing.T) {
-	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	hung, err := shell.NewFlusher(reg, neverAnswers{store}, carriedRows())
-	if err != nil {
-		t.Fatalf("NewFlusher: %v", err)
-	}
+	hung := &firstAddThen{OutcomeStore: store, first: func(ctx context.Context, _ []core.OutcomeDelta) error {
+		<-ctx.Done()
+		return fmt.Errorf("add route outcomes: %w", ctx.Err())
+	}}
+	m := moduleOver(fixedNow, hung)
+	record(t, m, "/r", 0, 200)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	ended := make(chan error, 1)
 	wg := timingtest.NewGroup(t)
-	wg.Go(t.Context(), func() { ended <- hung.Flush(ctx) })
+	wg.Go(t.Context(), func() { ended <- m.Flush(ctx) })
 
 	select {
 	case err := <-ended:
@@ -307,7 +359,7 @@ func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *tes
 	}
 	wg.Wait()
 
-	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
+	if err := m.Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
 	if got := countsOf(t, store, "GET /r").Total(); got != 1 {
@@ -315,31 +367,21 @@ func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *tes
 	}
 }
 
-type recordsWhileFailing struct {
-	*memory.OutcomeStore
-	during func()
-}
-
-func (s recordsWhileFailing) Add(context.Context, []core.OutcomeDelta) error {
-	s.during()
-	return errors.New("database down")
-}
-
 func TestFlusher_ARequestRecordedWhileAWriteFailsIsCountedOnce(t *testing.T) {
-	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	failing, err := shell.NewFlusher(reg, recordsWhileFailing{OutcomeStore: store, during: func() {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	}}, carriedRows())
-	if err != nil {
-		t.Fatalf("NewFlusher: %v", err)
-	}
-	if err := failing.Flush(t.Context()); err == nil {
+	var m *requestmetrics.Module
+	failing := &firstAddThen{OutcomeStore: store, first: func(ctx context.Context, _ []core.OutcomeDelta) error {
+		_, done := m.Observe(httptest.NewRequestWithContext(ctx, http.MethodGet, "/r", http.NoBody))
+		done(httpserver.Outcome{Method: http.MethodGet, Route: "/r", Status: 200})
+		return errors.New("database down")
+	}}
+	m = moduleOver(fixedNow, failing)
+	record(t, m, "/r", 0, 200)
+	if err := m.Flush(t.Context()); err == nil {
 		t.Fatal("Flush with the store down = nil, want its error")
 	}
 
-	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
+	if err := m.Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
 

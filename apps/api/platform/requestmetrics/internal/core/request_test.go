@@ -33,7 +33,7 @@ func TestParseRequest_KeepsARejectReasonOnlyOnARejectedStatus(t *testing.T) {
 func TestParseRequest_SettlesTheRawOutcomeOnce(t *testing.T) {
 	got := core.ParseRequest(core.Seen{Method: "BREW", Route: "/r", Duration: -5 * time.Millisecond, Status: 200})
 
-	if got.Method() != core.OtherMethod || got.LatencyMs() != 0 {
-		t.Errorf("ParseRequest of method BREW and -5 ms = %q %d ms, want %q 0 ms", got.Method(), got.LatencyMs(), core.OtherMethod)
+	if got.Method() != "_OTHER" || got.LatencyMs() != 0 {
+		t.Errorf("ParseRequest of method BREW and -5 ms = %q %d ms, want \"_OTHER\" 0 ms", got.Method(), got.LatencyMs())
 	}
 }

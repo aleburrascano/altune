@@ -7,10 +7,13 @@ import (
 	"errors"
 	"maps"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"pgregory.net/rapid"
 )
 
 const ContractRoutePrefix core.RowName = "contract-route"
@@ -43,9 +46,11 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"the milliseconds of two adds add up":              contractSumsAdd,
 		"latency buckets merge label by label":             contractBucketsMerge,
 		"a cancelled call writes nothing and says so":      contractCancelledCall,
+		"an add of no row is done without asking":          contractAddOfNoRow,
 		"a route the table cannot hold is refused":         contractRouteBounds,
 		"one route and hour twice in one add is refused":   contractOneRowTwiceInOneAdd,
 		"a count past the column's range is refused":       contractCountPastTheRange,
+		"any adds add up inside any window":                contractDrawnAddsAndWindows,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newStore(t)) })
@@ -245,6 +250,15 @@ func contractCancelledCall(t *testing.T, s ReadableOutcomeStore) {
 	}
 }
 
+func contractAddOfNoRow(t *testing.T, s ReadableOutcomeStore) {
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if err := s.Add(cancelled, nil); err != nil {
+		t.Errorf("Add of no row on a cancelled call = %q, want nil: with nothing to write the store is not asked", err.Error())
+	}
+}
+
 func contractRouteOf(characters int, filler string) core.RowName {
 	head := ContractRoutePrefix + "-"
 	return head + core.RowName(strings.Repeat(filler, characters-len(head)))
@@ -322,4 +336,63 @@ func contractOneRowTwiceInOneAdd(t *testing.T, s ReadableOutcomeStore) {
 	if stored := storedInContractHourOrFail(t, s, route).Count2xx; !errors.Is(err, core.ErrOutcomeRefused) || stored != 0 {
 		t.Errorf("an add with two deltas for one route and hour = %v with %d stored, want ErrOutcomeRefused and nothing stored", err, stored)
 	}
+}
+
+const contractDrawnHours = 6
+
+type drawnAdds struct {
+	deltas       [][]core.OutcomeDelta
+	since, until time.Time
+}
+
+func drawAdds(r *rapid.T, route core.RowName) drawnAdds {
+	var drawn drawnAdds
+	for range rapid.IntRange(1, 4).Draw(r, "adds") {
+		var add []core.OutcomeDelta
+		for _, h := range rapid.SliceOfNDistinct(rapid.IntRange(0, contractDrawnHours-1), 1, contractDrawnHours, rapid.ID[int]).Draw(r, "hours") {
+			rejected := rapid.Uint64Range(0, 1000).Draw(r, "rejected")
+			tr := traffic{ok: rapid.Uint64Range(0, 1000).Draw(r, "ok"), rejected: rejected, reasons: map[string]uint64{"expired": rapid.Uint64Range(0, rejected).Draw(r, "expired")}}
+			add = append(add, tr.at(route, contractHour.Add(time.Duration(h)*time.Hour)))
+		}
+		drawn.deltas = append(drawn.deltas, add)
+	}
+	minutes := contractDrawnHours * 60
+	drawn.since = contractHour.Add(time.Duration(rapid.IntRange(0, minutes).Draw(r, "since minute")) * time.Minute)
+	drawn.until = drawn.since.Add(time.Duration(rapid.IntRange(0, minutes).Draw(r, "minutes counted")) * time.Minute)
+	return drawn
+}
+
+func (d drawnAdds) want() (total, bad uint64) {
+	firstHour := d.since.Truncate(time.Hour)
+	for _, add := range d.deltas {
+		for _, delta := range add {
+			if !delta.Hour.Before(firstHour) && delta.Hour.Before(d.until) {
+				total += delta.Count2xx + delta.Count4xx + delta.Count5xx
+				bad += delta.Reasons["expired"]
+			}
+		}
+	}
+	return total, bad
+}
+
+func contractDrawnAddsAndWindows(t *testing.T, s ReadableOutcomeStore) {
+	draws := 0
+	rapid.Check(t, func(r *rapid.T) {
+		draws++
+		route := ContractRoutePrefix + core.RowName("-drawn-"+strconv.Itoa(draws))
+		drawn := drawAdds(r, route)
+		for _, add := range drawn.deltas {
+			if err := s.Add(t.Context(), add); err != nil {
+				r.Fatalf("Add of %d rows: %v", len(add), err)
+			}
+		}
+
+		got, err := s.Counts(t.Context(), QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: drawn.since, Until: drawn.until}))
+
+		total, bad := drawn.want()
+		if err != nil || got.Total() != total || got.Bad() != bad {
+			r.Fatalf("counts of %d adds from %s to %s = %+v, %v; want %d in all and %d expired: every hour from the one since falls in to before until",
+				len(drawn.deltas), drawn.since, drawn.until, got, err, total, bad)
+		}
+	})
 }

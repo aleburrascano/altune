@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/background"
 	"errors"
+	"maps"
 	"testing"
 	"time"
 
@@ -89,6 +90,75 @@ func TestOutcomeDelta_MergeIntoARowWithNoMapsKeepsEveryCount(t *testing.T) {
 	if panicked != nil || into.Count2xx != 1 || into.Buckets["5"] != 1 || into.Reasons["expired"] != 1 {
 		t.Errorf("Merge into a row with no maps = panic %v and %+v, want 1 2xx, 1 in bucket 5 and 1 expired", panicked, into)
 	}
+}
+
+func TestHourOf_IsTheStartOfTheUTCHourTheInstantFallsIn(t *testing.T) {
+	zones := []*time.Location{time.UTC, time.FixedZone("UTC+5:30", 5*3600+1800), time.FixedZone("UTC-9:45", -(9*3600 + 2700))}
+	rapid.Check(t, func(r *rapid.T) {
+		at := time.Unix(rapid.Int64Range(0, 4102444800).Draw(r, "seconds"), rapid.Int64Range(0, 999999999).Draw(r, "nanos")).
+			In(rapid.SampledFrom(zones).Draw(r, "zone"))
+
+		hour := core.HourOf(at)
+
+		minute, second, nano := hour.Minute(), hour.Second(), hour.Nanosecond()
+		if hour.Location() != time.UTC || minute != 0 || second != 0 || nano != 0 || hour.After(at) || !at.Before(hour.Add(time.Hour)) {
+			r.Fatalf("HourOf(%s) = %s, want the UTC instant on the hour at or before it, less than an hour before", at, hour)
+		}
+	})
+}
+
+func outcomeDelta() *rapid.Generator[core.OutcomeDelta] {
+	labels := []string{"1", "5", "250", "+Inf"}
+	reasons := []string{"expired", "status_404", "other"}
+	counts := rapid.MapOfN(rapid.SampledFrom(labels), rapid.Uint64Range(0, 1<<40), 0, len(labels))
+	return rapid.Custom(func(r *rapid.T) core.OutcomeDelta {
+		return core.OutcomeDelta{
+			Count2xx: rapid.Uint64Range(0, 1<<40).Draw(r, "2xx"),
+			Count4xx: rapid.Uint64Range(0, 1<<40).Draw(r, "4xx"),
+			Count5xx: rapid.Uint64Range(0, 1<<40).Draw(r, "5xx"),
+			SumMs:    rapid.Uint64Range(0, 1<<40).Draw(r, "sum"),
+			Buckets:  counts.Draw(r, "buckets"),
+			Reasons:  rapid.MapOfN(rapid.SampledFrom(reasons), rapid.Uint64Range(0, 1<<40), 0, len(reasons)).Draw(r, "reasons"),
+		}
+	})
+}
+
+func merged(deltas ...core.OutcomeDelta) core.OutcomeDelta {
+	var into core.OutcomeDelta
+	for _, d := range deltas {
+		into.Merge(d)
+	}
+	return into
+}
+
+func sameCounts(a, b core.OutcomeDelta) bool {
+	nonZero := func(m map[string]uint64) map[string]uint64 {
+		kept := map[string]uint64{}
+		for k, n := range m {
+			if n != 0 {
+				kept[k] = n
+			}
+		}
+		return kept
+	}
+	return a.Count2xx == b.Count2xx && a.Count4xx == b.Count4xx && a.Count5xx == b.Count5xx && a.SumMs == b.SumMs &&
+		maps.Equal(nonZero(a.Buckets), nonZero(b.Buckets)) && maps.Equal(nonZero(a.Reasons), nonZero(b.Reasons))
+}
+
+func TestOutcomeDelta_MergeAddsEveryCountInAnyOrderAndGrouping(t *testing.T) {
+	rapid.Check(t, func(r *rapid.T) {
+		a, b, c := outcomeDelta().Draw(r, "a"), outcomeDelta().Draw(r, "b"), outcomeDelta().Draw(r, "c")
+
+		ab, ba := merged(a, b), merged(b, a)
+		left, right := merged(merged(a, b), c), merged(a, merged(b, c))
+
+		if !sameCounts(ab, ba) || !sameCounts(left, right) {
+			r.Fatalf("a+b = %+v and b+a = %+v, (a+b)+c = %+v and a+(b+c) = %+v, want each pair the same", ab, ba, left, right)
+		}
+		if ab.Count2xx != a.Count2xx+b.Count2xx || ab.SumMs != a.SumMs+b.SumMs || ab.Buckets["5"] != a.Buckets["5"]+b.Buckets["5"] || ab.Reasons["expired"] != a.Reasons["expired"]+b.Reasons["expired"] {
+			r.Fatalf("a+b = %+v of a = %+v and b = %+v, want each count the sum of the two", ab, a, b)
+		}
+	})
 }
 
 func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {

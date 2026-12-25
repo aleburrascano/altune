@@ -1,13 +1,18 @@
 package observer_test
 
 import (
+	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/internal/adapters/memory"
 	"altune/api/platform/requestmetrics/internal/adapters/observer"
 	"altune/api/platform/requestmetrics/internal/core"
-	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/platform/requestmetrics/internal/wiring"
 	"altune/api/shared/background"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
+	"altune/api/shared/telemetry"
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -113,8 +118,42 @@ func observeOnce(observe httpserver.Observer, req *http.Request) {
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: time.Millisecond})
 }
 
+type keptRows struct {
+	*memory.OutcomeStore
+	rows []core.OutcomeDelta
+}
+
+func (s *keptRows) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
+	s.rows = append(s.rows, deltas...)
+	if err := s.OutcomeStore.Add(ctx, deltas); err != nil {
+		return fmt.Errorf("keep the rows: %w", err)
+	}
+	return nil
+}
+
+type measured struct {
+	module *requestmetrics.Module
+	kept   *keptRows
+}
+
+func newMeasured() measured {
+	kept := &keptRows{OutcomeStore: memory.NewOutcomeStore()}
+	return measured{
+		module: wiring.Build(wiring.Parts{Now: fixedNow, Store: kept, Metrics: telemetry.NewRegistry(), CarriedToken: onlyAnExpiredTokenWasCarried}),
+		kept:   kept,
+	}
+}
+
+func (m measured) flushed(t *testing.T) []core.OutcomeDelta {
+	t.Helper()
+	if err := m.module.Flush(t.Context()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+	return m.kept.rows
+}
+
 func TestObserver_RecordingIntoTheRecorderAllocatesNothingBeyondTheMeasurement(t *testing.T) {
-	recording := observer.New(shell.New(fixedNow).Record, onlyAnExpiredTokenWasCarried).Observe
+	recording := httpserver.Observer(newMeasured().module.Observe)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", http.NoBody)
 	observeOnce(recording, req)
 
@@ -127,26 +166,26 @@ func TestObserver_RecordingIntoTheRecorderAllocatesNothingBeyondTheMeasurement(t
 }
 
 func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind(t *testing.T) {
-	reg := shell.New(fixedNow)
+	m := newMeasured()
 	routes := chi.NewRouter()
 	routes.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	surface := chi.NewRouter()
-	surface.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried).Observe))
+	surface.Use(httpserver.ObserveRequests(fixedNow, m.module.Observe))
 	surface.Mount("/", routes)
 	root := chi.NewRouter()
 	root.Mount("/auth/v1", surface)
 
 	root.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/v1/token", nil))
 
-	deltas := reg.Drain()
+	deltas := m.flushed(t)
 	if len(deltas) != 1 || deltas[0].Row != "POST /auth/v1/token" {
 		t.Fatalf("outcome rows = %+v, want the one row POST /auth/v1/token the SLO reads", deltas)
 	}
 }
 
-func meAnswering(reg *shell.Recorder, status int, user, reason string) http.Handler {
+func meAnswering(m measured, status int, user, reason string) http.Handler {
 	r := chi.NewRouter()
-	r.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried).Observe))
+	r.Use(httpserver.ObserveRequests(fixedNow, m.module.Observe))
 	r.Get("/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		if user != "" {
 			httpserver.RecordRequestUser(req.Context(), user)
@@ -181,11 +220,11 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := shell.New(fixedNow)
+			m := newMeasured()
 
-			meAnswering(reg, c.status, c.user, c.reason).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
+			meAnswering(m, c.status, c.user, c.reason).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
 
-			rows := rowsByRoute(reg.Drain())
+			rows := rowsByRoute(m.flushed(t))
 			if me := rows["GET /v1/me"]; me.Count2xx+me.Count4xx != 1 {
 				t.Fatalf("GET /v1/me = %+v, want the one request recorded", me)
 			}
@@ -197,10 +236,10 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 	}
 }
 
-func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
-	reg := shell.New(fixedNow)
+func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteAndRejectReason(t *testing.T) {
+	m := newMeasured()
 	r := chi.NewRouter()
-	r.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried).Observe))
+	r.Use(httpserver.ObserveRequests(fixedNow, m.module.Observe))
 	r.Route("/auth/v1", func(r chi.Router) {
 		r.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
 	})
@@ -208,26 +247,16 @@ func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthent
 		httpserver.RecordRejectReason(req.Context(), "expired")
 		w.WriteHeader(http.StatusUnauthorized)
 	})
-	r.Get("/v1/ok", func(w http.ResponseWriter, req *http.Request) {
-		httpserver.RecordRequestUser(req.Context(), "user-1")
-		w.WriteHeader(http.StatusOK)
-	})
 
-	for _, call := range []struct{ method, path string }{{http.MethodPost, "/auth/v1/token"}, {http.MethodGet, "/v1/me"}, {http.MethodGet, "/v1/ok"}} {
+	for _, call := range []struct{ method, path string }{{http.MethodPost, "/auth/v1/token"}, {http.MethodGet, "/v1/me"}} {
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), call.method, call.path, nil))
 	}
 
-	got := map[core.RowName]core.OutcomeDelta{}
-	for _, d := range reg.Drain() {
-		got[d.Row] = d
-	}
+	got := rowsByRoute(m.flushed(t))
 	if d := got["POST /auth/v1/token"]; d.Count4xx != 1 || d.Reasons["status_429"] != 1 {
 		t.Errorf("POST /auth/v1/token = %+v, want one 4xx counted as status_429", d)
 	}
 	if d := got["GET /v1/me"]; d.Count4xx != 1 || d.Reasons["expired"] != 1 {
 		t.Errorf("GET /v1/me = %+v, want one 4xx counted as expired", d)
-	}
-	if d := got["any authenticated"]; d.Count2xx != 1 || d.Count4xx != 1 || d.Reasons["expired"] != 1 {
-		t.Errorf("any authenticated = %+v, want the signed-in 2xx and the expired 4xx, and not the token route", d)
 	}
 }

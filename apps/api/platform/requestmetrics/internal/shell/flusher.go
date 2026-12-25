@@ -30,26 +30,36 @@ func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, carried *t
 }
 
 func (f *Flusher) Flush(ctx context.Context) error {
-	deltas := f.source.Drain()
+	batch := f.source.Drain()
+	dropped := droppedError(batch.Dropped())
+	deltas := batch.Deltas()
 	if len(deltas) == 0 {
 		f.carried.Set(0)
-		return nil
+		return dropped
 	}
 	err := f.store.Add(ctx, deltas)
 	if err == nil {
 		f.carried.Set(0)
-		return nil
+		return dropped
 	}
 	first, last := hoursOf(deltas)
 	if errors.Is(err, core.ErrOutcomeRefused) {
 		f.carried.Set(0)
-		return fmt.Errorf("flush %d route outcome rows of the hours %s to %s, dropped since the store refuses them: %w",
-			len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err)
+		return errors.Join(fmt.Errorf("flush %d route outcome rows of the hours %s to %s, dropped since the store refuses them: %w",
+			len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err), dropped)
 	}
-	f.source.Restore(deltas)
+	f.source.Restore(batch)
 	f.carried.Set(int64(len(deltas)))
-	return fmt.Errorf("flush %d route outcome rows of the hours %s to %s, kept for the next flush: %w",
-		len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err)
+	return errors.Join(fmt.Errorf("flush %d route outcome rows of the hours %s to %s, kept for the next flush: %w",
+		len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err), dropped)
+}
+
+func droppedError(d core.Dropped) error {
+	if d.Rows == 0 {
+		return nil
+	}
+	return fmt.Errorf("dropped %d route outcome rows of the hours %s to %s, since the ledger keeps at most %d hours: %w",
+		d.Rows, d.First.Format(time.RFC3339), d.Last.Format(time.RFC3339), core.MaxHours, core.ErrOutcomesDropped)
 }
 
 func hoursOf(deltas []core.OutcomeDelta) (first, last time.Time) {

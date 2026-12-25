@@ -11,7 +11,7 @@ import (
 
 type routeHist struct {
 	latency     *telemetry.Histogram
-	statusClass [core.NumStatusClasses]telemetry.Counter
+	statusClass [core.NumStatusClasses]atomic.Uint64
 }
 
 func newRouteHist() *routeHist {
@@ -26,10 +26,6 @@ func (h *routeHist) observe(req core.Request) {
 	}
 }
 
-func classCount(c *telemetry.Counter) uint64 {
-	return uint64(max(c.Value(), 0))
-}
-
 func readRoute(h *routeHist) RouteRequests {
 	latency := h.latency.Snapshot()
 	buckets := make([]BucketCount, len(latency.Buckets))
@@ -41,9 +37,9 @@ func readRoute(h *routeHist) RouteRequests {
 		SumMs:   latency.Sum,
 		Buckets: buckets,
 		Status: StatusClasses{
-			Count2xx: classCount(&h.statusClass[core.Class2xx]),
-			Count4xx: classCount(&h.statusClass[core.Class4xx]),
-			Count5xx: classCount(&h.statusClass[core.Class5xx]),
+			Count2xx: h.statusClass[core.Class2xx].Load(),
+			Count4xx: h.statusClass[core.Class4xx].Load(),
+			Count5xx: h.statusClass[core.Class5xx].Load(),
 		},
 	}
 }
@@ -79,17 +75,16 @@ func (rec *Recorder) Record(req core.Request) {
 	rec.ledger.Add(req, hour)
 }
 
-func (rec *Recorder) Drain() []core.OutcomeDelta {
-	rec.mu.Lock()
-	batch := rec.ledger.Take()
-	rec.mu.Unlock()
-	return batch.Deltas()
-}
-
-func (rec *Recorder) Restore(deltas []core.OutcomeDelta) {
+func (rec *Recorder) Drain() core.Batch {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	rec.ledger.Restore(deltas)
+	return rec.ledger.Take()
+}
+
+func (rec *Recorder) Restore(batch core.Batch) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	rec.ledger.Restore(batch)
 }
 
 func (rec *Recorder) hist(route core.Route) *routeHist {
