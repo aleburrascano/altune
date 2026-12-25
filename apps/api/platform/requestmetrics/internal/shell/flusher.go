@@ -63,14 +63,5 @@ func droppedError(d core.Dropped) error {
 }
 
 func hoursOf(deltas []core.OutcomeDelta) (first, last time.Time) {
-	first, last = deltas[0].Hour, deltas[0].Hour
-	for _, d := range deltas[1:] {
-		if d.Hour.Before(first) {
-			first = d.Hour
-		}
-		if d.Hour.After(last) {
-			last = d.Hour
-		}
-	}
-	return first, last
+	return deltas[0].Hour, deltas[len(deltas)-1].Hour
 }
