@@ -2,12 +2,16 @@ package shell_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
+	"altune/api/shared/telemetry"
 	"context"
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,6 +55,34 @@ func (a *answers) Add(context.Context, []core.OutcomeDelta) error { return a.err
 
 func (a *answers) Counts(context.Context, core.OutcomeQuery) (core.OutcomeCounts, error) {
 	return core.OutcomeCounts{}, a.err
+}
+
+func TestStoreMetrics_RefusesAMissingPartWhenItIsBuilt(t *testing.T) {
+	cases := map[string]struct {
+		registry *telemetry.Registry
+		store    ports.OutcomeStore
+		now      clock.Func
+		missing  string
+	}{
+		"no registry":                   {store: &answers{}, now: fixedNow, missing: "the metrics registry is missing"},
+		"no store to measure":           {registry: telemetry.NewRegistry(), now: fixedNow, missing: "the outcome store is missing"},
+		"no clock to time the calls by": {registry: telemetry.NewRegistry(), store: &answers{}, missing: "the clock is missing"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			var err error
+			panicked := background.Try(name, func() {
+				var metrics *shell.StoreMetrics
+				if metrics, err = shell.NewStoreMetrics(c.registry); err == nil {
+					_, err = metrics.Measure(c.store, c.now)
+				}
+			})
+
+			if panicked != nil || !errors.Is(err, core.ErrMisconfigured) || !strings.Contains(fmt.Sprint(err), c.missing) {
+				t.Errorf("building store metrics with %s = panic %v and error %v, want ErrMisconfigured that says %q", name, panicked, err, c.missing)
+			}
+		})
+	}
 }
 
 func TestStoreMetrics_EachStoreCallIsASpanWithItsDurationAndResult(t *testing.T) {
