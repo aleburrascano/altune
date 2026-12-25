@@ -257,6 +257,30 @@ func (f *StoreFacts) DropReleaseGroup(id core.MusicBrainzID) error {
 	return nil
 }
 
+func (f *StoreFacts) DropGenre(name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, a := range f.artists {
+		a.value.Tags = withoutGenre(a.value.Tags, name)
+		f.artists[id] = a
+	}
+	for id, g := range f.groups {
+		g.value.Tags = withoutGenre(g.value.Tags, name)
+		f.groups[id] = g
+	}
+	return nil
+}
+
+func withoutGenre(tags []store.Tag, name string) []store.Tag {
+	out := slices.Clone(tags)
+	for i := range out {
+		if out[i].Name == name {
+			out[i].Genre = false
+		}
+	}
+	return out
+}
+
 func (f *StoreFacts) SaveReleases(ctx context.Context, releaseGroup core.MusicBrainzID, releases store.Releases, now time.Time) error {
 	return f.save(ctx, func() { f.releases[releaseGroup] = dated[store.Releases]{releases, now} })
 }
