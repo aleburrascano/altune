@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -151,19 +152,46 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 	cases := map[string]struct {
 		source  ports.OutcomeSource
 		store   ports.OutcomeStore
+		carried *telemetry.Gauge
 		missing string
 	}{
-		"no source": {store: memory.NewOutcomeStore(), missing: "the outcome source is missing"},
-		"no store":  {source: shell.New(fixedNow), missing: "the outcome store is missing"},
+		"no source": {store: memory.NewOutcomeStore(), carried: carriedRows(), missing: "the outcome source is missing"},
+		"no store":  {source: shell.New(fixedNow), carried: carriedRows(), missing: "the outcome store is missing"},
+		"no gauge":  {source: shell.New(fixedNow), store: memory.NewOutcomeStore(), missing: "the carried rows gauge is missing"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := shell.NewFlusher(c.source, c.store, carriedRows())
+			_, err := shell.NewFlusher(c.source, c.store, c.carried)
 
 			if !errors.Is(err, core.ErrFlusherConfig) || err == nil || !strings.Contains(err.Error(), c.missing) {
 				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig that says %q", name, err, c.missing)
 			}
 		})
+	}
+}
+
+func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *testing.T) {
+	reg := shell.New(fixedNow)
+	answer := &answers{}
+	carried := carriedRows()
+	f, err := shell.NewFlusher(reg, answer, carried)
+	if err != nil {
+		t.Fatalf("NewFlusher: %v", err)
+	}
+	flushAnswered := func(storeErr error) int64 {
+		answer.err = storeErr
+		_ = f.Flush(t.Context())
+		return carried.Value()
+	}
+
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/a", Status: 200})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/b", Status: 200})
+	held := []int64{flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(core.ErrOutcomeRefused)}
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/c", Status: 200})
+	held = append(held, flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(nil))
+
+	if want := []int64{2, 0, 1, 0}; !slices.Equal(held, want) {
+		t.Errorf("carried rows after an outage, a refusal, an outage and a write = %v, want %v", held, want)
 	}
 }
 
