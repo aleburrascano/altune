@@ -57,6 +57,9 @@ func (f *Feed) Run(ctx context.Context) error {
 	if state.Loaded && catalog.StatusOf(state, f.d.Now()) == catalog.StatusBehind {
 		f.d.Logger.ErrorContext(ctx, "search.catalog.feed_behind", slog.Int64("replication", int64(state.Origin.Replication)), slog.Time("source_at", state.Origin.SourceAt))
 	}
+	if f.stopped != nil {
+		return fmt.Errorf("search catalog feed: stopped until a restart: %w", f.stopped)
+	}
 	return nil
 }
 
