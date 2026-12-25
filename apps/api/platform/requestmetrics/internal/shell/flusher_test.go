@@ -259,10 +259,19 @@ func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *tes
 		t.Fatalf("NewFlusher: %v", err)
 	}
 	ctx := timingtest.CancelAfter(t.Context(), t, 50*time.Millisecond)
+	ended := make(chan error, 1)
+	wg := timingtest.NewGroup(t)
+	wg.Go(t.Context(), func() { ended <- hung.Flush(ctx) })
 
-	if err := hung.Flush(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("Flush against a store that never answers = %v, want it to end with the context", err)
+	select {
+	case err := <-ended:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Flush against a store that never answers = %v, want it to end with the context", err)
+		}
+	case <-timingtest.After(5 * time.Second):
+		t.Fatalf("Flush against a store that never answers had not ended 5 s after its context was cancelled")
 	}
+	wg.Wait()
 
 	if err := newFlusher(t, reg, store).Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
