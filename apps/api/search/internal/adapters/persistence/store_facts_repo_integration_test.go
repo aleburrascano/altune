@@ -8,7 +8,6 @@ import (
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
-	"altune/api/search/internal/ports"
 	"altune/api/shared/dbtest"
 	"errors"
 	"slices"
@@ -23,9 +22,9 @@ func TestPostgresStoreFacts_KeepsTheStoreFactsContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 
-	contracttest.StoreFactsContract(t, func(t *testing.T) ports.StoreFacts {
+	contracttest.StoreFactsContract(t, func(t *testing.T) contracttest.SeededStoreFacts {
 		emptyStoreTables(t, pool)
-		return persistence.NewPostgresStoreFacts(pool)
+		return contracttest.NewMirrorSeeded(t, persistence.NewPostgresStoreFacts(pool), persistence.NewPostgresCatalogMirror(pool))
 	})
 	emptyStoreTables(t, pool)
 }
@@ -91,20 +90,33 @@ func TestStoreTables_RefuseRowsThatBreakTheirRules(t *testing.T) {
 	})
 }
 
-func TestStoreTables_ReleaseGroupsTagsAndCreditsRefuseRowsThatBreakTheirRules(t *testing.T) {
+func TestStoreTables_RecordingTagsCreditsAndReleasesRefuseRowsThatBreakTheirRules(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 
 	checkRefused(t, pool, []refusedRow{
-		{name: "a release group barcode is not 8 to 14 digits", bad: `INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, label, barcode, fetched_at, releases_fetched_at) VALUES ('` + ruleGroup + `', 't', 'album', 'l', '12', now(), now())`, code: "23514"},
-		{name: "a release group has a label before its releases are fetched", bad: `INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, label, fetched_at) VALUES ('` + ruleGroup + `', 't', 'album', 'l', now())`, code: "23514"},
-		{name: "a release group has a barcode before its releases are fetched", bad: `INSERT INTO musicbrainz_release_groups (musicbrainz_id, title, release_type, barcode, fetched_at) VALUES ('` + ruleGroup + `', 't', 'album', '093624838741', now())`, code: "23514"},
+		{name: "a release group's barcode is not 8 to 14 digits", bad: `INSERT INTO musicbrainz_release_group_releases (release_group_id, label, barcode, fetched_at) VALUES ('` + ruleGroup + `', 'l', '12', now())`, code: "23514"},
+		{name: "a release group's label is empty", bad: `INSERT INTO musicbrainz_release_group_releases (release_group_id, label, fetched_at) VALUES ('` + ruleGroup + `', '', now())`, code: "23514"},
 		{name: "a recording tag has no recording", bad: `INSERT INTO musicbrainz_recording_tags (recording_id, name, genre, votes) VALUES ('` + ruleRecording + `', 'pop', true, 1)`, code: "23503"},
-		{name: "a release group tag has no release group", bad: `INSERT INTO musicbrainz_release_group_tags (release_group_id, name, genre, votes) VALUES ('` + ruleGroup + `', 'pop', true, 1)`, code: "23503"},
-		{name: "an artist tag has no artist", bad: `INSERT INTO musicbrainz_artist_tags (artist_id, name, genre, votes) VALUES ('` + ruleArtist + `', 'pop', true, 1)`, code: "23503"},
 		{name: "a recording credit has no recording", bad: `INSERT INTO musicbrainz_recording_credits (recording_id, position, artist_id, name) VALUES ('` + ruleRecording + `', 0, '` + ruleArtist + `', 'n')`, code: "23503"},
-		{name: "a release group credit has no release group", bad: `INSERT INTO musicbrainz_release_group_credits (release_group_id, position, artist_id, name) VALUES ('` + ruleGroup + `', 0, '` + ruleArtist + `', 'n')`, code: "23503"},
 		{name: "a tag name is empty", setup: []string{addRuleRecording}, bad: `INSERT INTO musicbrainz_recording_tags (recording_id, name, genre, votes) VALUES ('` + ruleRecording + `', '', true, 1)`, code: "23514"},
+	})
+}
+
+const addRuleFeed = `INSERT INTO mb_feed (id, schema_sequence, replication_sequence, source_at, applied_at) VALUES (1, 31, 191282, now(), now())`
+
+func TestMirrorTables_RefuseRowsThatBreakTheirRules(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	emptyStoreTables(t, pool)
+
+	checkRefused(t, pool, []refusedRow{
+		{name: "the feed has a second row", bad: `INSERT INTO mb_feed (id, schema_sequence, replication_sequence, source_at, applied_at) VALUES (2, 31, 191282, now(), now())`, code: "23514"},
+		{name: "the feed's replication sequence is 0", bad: `INSERT INTO mb_feed (id, schema_sequence, replication_sequence, source_at, applied_at) VALUES (1, 31, 0, now(), now())`, code: "23514"},
+		{name: "the feed's schema sequence is 0", bad: `INSERT INTO mb_feed (id, schema_sequence, replication_sequence, source_at, applied_at) VALUES (1, 0, 191282, now(), now())`, code: "23514"},
+		{name: "the feed is saved twice", setup: []string{addRuleFeed}, bad: addRuleFeed, code: "23505"},
+		{name: "two artists share a MusicBrainz id", setup: []string{`INSERT INTO mb_artist (id, gid, name) VALUES (1, '` + ruleArtist + `', 'a')`}, bad: `INSERT INTO mb_artist (id, gid, name) VALUES (2, '` + ruleArtist + `', 'b')`, code: "23505"},
+		{name: "two urls share an address", setup: []string{`INSERT INTO mb_url (id, url) VALUES (1, 'https://genius.com/artists/Drake')`}, bad: `INSERT INTO mb_url (id, url) VALUES (2, 'https://genius.com/artists/Drake')`, code: "23505"},
 	})
 }
 
@@ -133,11 +145,13 @@ func TestStoreTables_DeletingARecordingDeletesItsTagsAndCredits(t *testing.T) {
 
 var storeTables = []string{
 	"search_store_wanted", "search_youtube_links", "search_youtube_link_members",
-	"musicbrainz_artists", "musicbrainz_release_groups", "musicbrainz_recordings", "musicbrainz_isrcs",
-	"musicbrainz_recording_tags", "musicbrainz_release_group_tags", "musicbrainz_artist_tags",
-	"musicbrainz_recording_credits", "musicbrainz_release_group_credits", "musicbrainz_composers",
+	"musicbrainz_recordings", "musicbrainz_isrcs", "musicbrainz_recording_tags",
+	"musicbrainz_recording_credits", "musicbrainz_composers", "musicbrainz_release_group_releases",
 	"listenbrainz_counts", "coverart_covers", "apple_copyrights",
 	"search_appearance_checks", "search_appearances",
+	"mb_area", "mb_artist", "mb_artist_credit_name", "mb_artist_meta", "mb_artist_tag", "mb_genre", "mb_l_artist_url",
+	"mb_release_group", "mb_release_group_meta", "mb_release_group_primary_type", "mb_release_group_secondary_type",
+	"mb_release_group_secondary_type_join", "mb_release_group_tag", "mb_tag", "mb_url", "mb_feed",
 }
 
 const (
@@ -152,7 +166,6 @@ func TestStoreTables_AppearancesRefuseRowsThatBreakTheirRules(t *testing.T) {
 	check := []string{addAppearanceCheck}
 
 	checkRefused(t, pool, []refusedRow{
-		{name: "an Apple artist id is not digits", bad: `INSERT INTO musicbrainz_artists (musicbrainz_id, name, apple_artist_id, fetched_at) VALUES ('` + ruleArtist + `', 'n', 'id271256', now())`, code: "23514"},
 		{name: "a check is not of a YouTube channel", bad: `INSERT INTO search_appearance_checks (channel, checked_at) VALUES ('MPREb_harderEver1', now())`, code: "23514"},
 		{name: "an appearance has no check", bad: appearanceColumns + `('` + appearanceChannel + `', '1384782173', 0, 't', 'l', 'album', 'pending', NULL, NULL, NULL, NULL, NULL, NULL, now())`, code: "23503"},
 		{name: "an Apple collection id is not digits", setup: check, bad: appearanceColumns + `('` + appearanceChannel + `', 'x1', 0, 't', 'l', 'album', 'pending', NULL, NULL, NULL, NULL, NULL, NULL, now())`, code: "23514"},

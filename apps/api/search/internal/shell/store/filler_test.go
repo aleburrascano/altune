@@ -32,6 +32,7 @@ var (
 )
 
 type fillRig struct {
+	local   *memory.Catalog
 	catalog *memory.Catalog
 	listens *memory.Listens
 	covers  *memory.Covers
@@ -48,7 +49,7 @@ func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard
 func newFillRig(t *testing.T) *fillRig {
 	t.Helper()
 	rig := &fillRig{
-		catalog: &memory.Catalog{}, listens: &memory.Listens{}, covers: &memory.Covers{}, credits: &memory.Credits{}, albums: &memory.Albums{},
+		local: &memory.Catalog{}, catalog: &memory.Catalog{}, listens: &memory.Listens{}, covers: &memory.Covers{}, credits: &memory.Credits{}, albums: &memory.Albums{},
 		facts: memory.NewStoreFacts(), queue: memory.NewStoreQueue(store.QueueCap), now: fillStart,
 	}
 	filler, err := shellstore.NewFiller(rig.deps())
@@ -61,7 +62,7 @@ func newFillRig(t *testing.T) *fillRig {
 
 func (r *fillRig) deps() shellstore.FillerDeps {
 	return shellstore.FillerDeps{
-		Catalog: r.catalog, Listens: r.listens, Covers: r.covers, Credits: r.credits, Albums: r.albums,
+		Local: r.local, Remote: r.catalog, Listens: r.listens, Covers: r.covers, Credits: r.credits, Albums: r.albums,
 		Facts: r.facts, Queue: r.queue, Lane: memory.Lane{},
 		Now: func() time.Time { return r.now }, Jitter: func() float64 { return 0.5 }, Logger: quietLogger(),
 	}
@@ -121,7 +122,8 @@ func fetched(f store.Fetched) bool {
 func TestNewFiller_RefusesEachMissingCollaborator(t *testing.T) {
 	rig := newFillRig(t)
 	cases := map[error]func(*shellstore.FillerDeps){
-		shellstore.ErrCatalogRequired: func(d *shellstore.FillerDeps) { d.Catalog = nil },
+		shellstore.ErrLocalRequired:   func(d *shellstore.FillerDeps) { d.Local = nil },
+		shellstore.ErrCatalogRequired: func(d *shellstore.FillerDeps) { d.Remote = nil },
 		shellstore.ErrListensRequired: func(d *shellstore.FillerDeps) { d.Listens = nil },
 		shellstore.ErrCoversRequired:  func(d *shellstore.FillerDeps) { d.Covers = nil },
 		shellstore.ErrCreditsRequired: func(d *shellstore.FillerDeps) { d.Credits = nil },
@@ -195,10 +197,12 @@ func TestFiller_ALinkedTrackGetsEachRecordingsDetailsAndListensThenLeavesTheQueu
 	}
 }
 
-func TestFiller_ALinkedAlbumGetsItsDetailsReleasesCoverAndTheCopyrightOfItsBarcode(t *testing.T) {
+func TestFiller_ALinkedAlbumGetsItsReleasesCoverAndTheCopyrightOfItsBarcodeAndNoDetailCall(t *testing.T) {
 	rig := newFillRig(t)
-	rig.catalog.Found = map[store.Key][]store.Candidate{lpKey: {{MusicBrainz: group, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum}}}
-	rig.catalog.Groups = map[core.MusicBrainzID]store.ReleaseGroup{group: {MusicBrainz: group, Release: core.RecordTypeAlbum, Year: 2025}}
+	rig.local.Found = map[store.Key][]store.Candidate{lpKey: {{MusicBrainz: group, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum}}}
+	if err := rig.facts.SaveReleaseGroup(t.Context(), store.ReleaseGroup{MusicBrainz: group, Release: core.RecordTypeAlbum, Year: 2025}, fillStart); err != nil {
+		t.Fatal(err)
+	}
 	rig.catalog.Editions = map[core.MusicBrainzID][]store.Release{group: {{Year: 2025, Barcode: "093624838741", Label: "SMB Music"}}}
 	rig.covers.Fronts = map[core.MusicBrainzID]string{group: "https://coverartarchive.org/release-group/c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f/front-500"}
 	rig.credits.Copyrights = map[store.Barcode]string{"093624838741": "2025 SMB Music"}
@@ -207,24 +211,177 @@ func TestFiller_ALinkedAlbumGetsItsDetailsReleasesCoverAndTheCopyrightOfItsBarco
 	rig.tick(t, 8)
 
 	stored := rig.stored(t, lpKey)
-	if !fetched(stored.Details[group]) || !fetched(stored.Releases) || stored.Barcode != "093624838741" || !fetched(stored.Cover) || !fetched(stored.Copyright) {
-		t.Errorf("stored = %+v, want the group, its releases and barcode, its cover and its copyright", stored)
+	if !fetched(stored.Releases) || stored.Barcode != "093624838741" || !fetched(stored.Cover) || !fetched(stored.Copyright) {
+		t.Errorf("stored = %+v, want its releases and barcode, its cover and its copyright", stored)
+	}
+	if rig.catalog.Calls() != 1 || rig.local.Calls() != 1 {
+		t.Errorf("remote calls = %d, local = %d; want the releases asked once and the link made from the mirror", rig.catalog.Calls(), rig.local.Calls())
 	}
 	if due := rig.due(t, rig.now.Add(time.Hour)); len(due) != 0 {
 		t.Errorf("queue = %+v, want the filled album gone", due)
 	}
 }
 
-func TestFiller_AnArtistIsLinkedByItsYouTubeChannelWithoutASearch(t *testing.T) {
+func TestFiller_AnArtistIsLinkedByItsYouTubeChannelInTheMirrorOffTheLaneWithoutAnOutsideCall(t *testing.T) {
 	rig := newFillRig(t)
-	rig.catalog.Channels = map[core.ProviderExternalID]core.MusicBrainzID{artistKey.YouTube: who}
+	rig.local.Channels = map[core.ProviderExternalID]core.MusicBrainzID{artistKey.YouTube: who}
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
 
 	rig.tick(t, 1)
 
 	stored := rig.stored(t, artistKey)
-	if !stored.HasLink || stored.Link.Link.Outcome() != store.OutcomeLinked || stored.Link.Link.Members()[0] != who || rig.catalog.Calls() != 1 {
-		t.Errorf("stored = %+v after %d calls, want the channel's artist linked after one call", stored, rig.catalog.Calls())
+	if !stored.HasLink || stored.Link.Link.Outcome() != store.OutcomeLinked || stored.Link.Link.Members()[0] != who {
+		t.Errorf("stored = %+v, want the channel's artist linked", stored)
+	}
+	if rig.local.Calls() != 1 || rig.local.CallsInLane() != 0 || rig.catalog.Calls() != 0 {
+		t.Errorf("local calls = %d (in lane %d), remote = %d; want one mirror read off the lane and no outside call", rig.local.Calls(), rig.local.CallsInLane(), rig.catalog.Calls())
+	}
+}
+
+func TestFiller_AnArtistWhoseChannelTheMirrorDoesNotNameIsLinkedByItsOneArtistOfThatName(t *testing.T) {
+	rig := newFillRig(t)
+	rig.local.Named = map[string][]store.Candidate{"sombr": {{MusicBrainz: who, Title: "sombr"}}}
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
+
+	rig.tick(t, 1)
+
+	stored := rig.stored(t, artistKey)
+	if !stored.HasLink || stored.Link.Link.Outcome() != store.OutcomeLinked || stored.Link.Link.Members()[0] != who || rig.catalog.Calls() != 0 {
+		t.Errorf("stored = %+v after %d remote calls, want linked by name in one tick with no outside call", stored, rig.catalog.Calls())
+	}
+}
+
+func wantedAlbum(n int) store.Wanted {
+	return store.Wanted{Key: store.Key{Kind: find.KindAlbum, YouTube: core.ProviderExternalID("MPREb_lp" + string(rune('a'+n)))}, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum}
+}
+
+func TestFiller_SeveralLocalLinksRunInOneTickBesideOneOutsideCall(t *testing.T) {
+	rig := newFillRig(t)
+	rig.catalog.Found = map[store.Key][]store.Candidate{songKey: {recordingOf(recA, 199)}}
+	rig.want(t, song(), wantedAlbum(0), wantedAlbum(1), wantedAlbum(2))
+
+	rig.tick(t, 1)
+
+	for i := range 3 {
+		if stored := rig.stored(t, wantedAlbum(i).Key); !stored.HasLink {
+			t.Errorf("album %d has no link after one tick, want all three linked from the mirror", i)
+		}
+	}
+	if !rig.stored(t, songKey).HasLink || rig.catalog.Calls() != 1 {
+		t.Errorf("remote calls = %d, want the track searched once in the same tick", rig.catalog.Calls())
+	}
+}
+
+func TestFiller_OneTickRunsAtMostItsBatchOfLocalTasks(t *testing.T) {
+	rig := newFillRig(t)
+	var wanted []store.Wanted
+	for i := range store.LocalBatch + 5 {
+		wanted = append(wanted, wantedAlbum(i))
+	}
+	rig.want(t, wanted...)
+
+	rig.tick(t, 1)
+
+	linked := 0
+	for _, w := range wanted {
+		if rig.stored(t, w.Key).HasLink {
+			linked++
+		}
+	}
+	if linked != store.LocalBatch {
+		t.Errorf("linked = %d after one tick, want the batch of %d", linked, store.LocalBatch)
+	}
+}
+
+func TestFiller_LocalWorkStopsOnceItHasTakenItsShareOfTheTick(t *testing.T) {
+	rig := newFillRig(t)
+	rig.want(t, wantedAlbum(0), wantedAlbum(1), wantedAlbum(2))
+	reads := 0
+	deps := rig.deps()
+	deps.Now = func() time.Time {
+		reads++
+		if reads == 1 {
+			return fillStart
+		}
+		return fillStart.Add(store.LocalBudget)
+	}
+	filler, err := shellstore.NewFiller(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = filler.Fill(t.Context())
+
+	linked := 0
+	for i := range 3 {
+		if rig.stored(t, wantedAlbum(i).Key).HasLink {
+			linked++
+		}
+	}
+	if linked != 1 {
+		t.Errorf("linked = %d, want the first task only, then a stop once %v had passed", linked, store.LocalBudget)
+	}
+}
+
+func TestFiller_AFailedMirrorReadPostponesTheItemWithATry(t *testing.T) {
+	rig := newFillRig(t)
+	rig.local.Err = errors.New("mirror read timed out")
+	rig.want(t, wantedAlbum(0))
+
+	rig.tick(t, 1)
+
+	due := rig.due(t, rig.now.Add(time.Hour))
+	if len(due) != 1 || due[0].Tries != 1 || len(rig.due(t, rig.now)) != 0 || rig.catalog.Calls() != 0 {
+		t.Errorf("queue = %+v, want the album postponed with one try and no outside call", due)
+	}
+}
+
+func TestFiller_LocalLinksGoOnWhileARefusalPausesTheOutsideCalls(t *testing.T) {
+	rig := newFillRig(t)
+	rig.catalog.Err = &store.RefusedError{RetryAfter: time.Minute, Err: errors.New("503")}
+	rig.want(t, song())
+	rig.tick(t, 1)
+	rig.now = fillStart.Add(time.Second)
+	rig.want(t, wantedAlbum(0))
+
+	rig.tick(t, 1)
+
+	if !rig.stored(t, wantedAlbum(0).Key).HasLink || rig.catalog.Calls() != 1 {
+		t.Errorf("album linked = %v after %d remote calls, want it linked during the pause with no new outside call", rig.stored(t, wantedAlbum(0).Key).HasLink, rig.catalog.Calls())
+	}
+}
+
+func TestFiller_AnAlbumWhoseReleaseGroupLeftTheMirrorIsLinkedAgain(t *testing.T) {
+	rig := newFillRig(t)
+	merged, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{group})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rig.facts.SaveLink(t.Context(), lpKey, merged, fillStart); err != nil {
+		t.Fatal(err)
+	}
+	if err := rig.facts.SaveReleaseGroup(t.Context(), store.ReleaseGroup{MusicBrainz: who, Title: "I Barely Know Her", Release: core.RecordTypeAlbum}, fillStart); err != nil {
+		t.Fatal(err)
+	}
+	rig.local.Found = map[store.Key][]store.Candidate{lpKey: {{MusicBrainz: who, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum}}}
+	rig.want(t, store.Wanted{Key: lpKey, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum})
+
+	rig.tick(t, 1)
+
+	if members := rig.stored(t, lpKey).Link.Link.Members(); len(members) != 1 || members[0] != who || rig.local.Calls() != 1 {
+		t.Errorf("members = %v after %d mirror reads, want the album linked again once to the group the mirror holds now", members, rig.local.Calls())
+	}
+}
+
+func TestFiller_AnItemIsLinkedAtMostOnceInATickEvenWhenItsMemberIsStillMissing(t *testing.T) {
+	rig := newFillRig(t)
+	rig.local.Found = map[store.Key][]store.Candidate{lpKey: {{MusicBrainz: group, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum}}}
+	rig.want(t, store.Wanted{Key: lpKey, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum})
+
+	rig.tick(t, 1)
+
+	if rig.local.Calls() != 1 || !rig.stored(t, lpKey).HasLink {
+		t.Errorf("mirror reads = %d, want one link and no second search in the same tick", rig.local.Calls())
 	}
 }
 
@@ -313,9 +470,9 @@ func TestFiller_AnItemIsDroppedAfterItsEighthFailure(t *testing.T) {
 	}
 }
 
-func appearingArtist(rig *fillRig, apple store.AppleArtistID, songs ...store.AppearanceCandidate) {
-	rig.catalog.Channels = map[core.ProviderExternalID]core.MusicBrainzID{artistKey.YouTube: who}
-	rig.catalog.Artists = map[core.MusicBrainzID]store.Artist{who: {Name: "sombr", Apple: apple}}
+func appearingArtist(t *testing.T, rig *fillRig, apple store.AppleArtistID, songs ...store.AppearanceCandidate) {
+	rig.local.Channels = map[core.ProviderExternalID]core.MusicBrainzID{artistKey.YouTube: who}
+	_ = rig.facts.SaveArtist(t.Context(), store.Artist{MusicBrainz: who, Name: "sombr", Apple: apple}, fillStart)
 	if apple == "" {
 		return
 	}
@@ -328,10 +485,10 @@ func appearingArtist(rig *fillRig, apple store.AppleArtistID, songs ...store.App
 
 func TestFiller_ACandidateWhoseSearchFailsAnEighthTimeIsMarkedFailedAndTheNextOneIsSearched(t *testing.T) {
 	rig := newFillRig(t)
-	appearingArtist(rig, "271256", harderThanEver(), ds2())
+	appearingArtist(t, rig, "271256", harderThanEver(), ds2())
 	rig.albums.Failing = map[string]error{"Harder Than Ever Lil Baby": errors.New("bad gateway"), "DS2 (Deluxe) Future": errors.New("bad gateway")}
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
-	rig.tick(t, 4)
+	rig.tick(t, 3)
 	if err := rig.queue.Postpone(t.Context(), artistKey, rig.now, store.MaxTries-1); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +533,7 @@ func (r *fillRig) appearances(t *testing.T) artistcore.Appearances {
 
 func TestFiller_AnAlbumAppleNamesTheArtistsOwnByItsIDIsNotSearched(t *testing.T) {
 	rig := newFillRig(t)
-	appearingArtist(rig, "271256")
+	appearingArtist(t, rig, "271256")
 	own := store.AppearanceCandidate{Collection: "1418213110", Title: "Together", Lead: "sombr & Friends", Release: core.RecordTypeAlbum}
 	rig.credits.Songs = map[store.AppleArtistID][]store.AppleSong{"271256": {
 		{Candidate: own, LeadApple: "271256"},
@@ -393,7 +550,7 @@ func TestFiller_AnAlbumAppleNamesTheArtistsOwnByItsIDIsNotSearched(t *testing.T)
 
 func TestFiller_ALinkedArtistGetsItsAppleSongsOnceThenOneAlbumSearchPerCandidateThenLeavesTheQueue(t *testing.T) {
 	rig := newFillRig(t)
-	appearingArtist(rig, "271256", sombrAlbum(), harderThanEver(), ds2())
+	appearingArtist(t, rig, "271256", sombrAlbum(), harderThanEver(), ds2())
 	right := harderThanEverHit(t)
 	rig.albums.Found = map[string][]artistcore.AlbumHit{"Harder Than Ever Lil Baby": {right}}
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
@@ -416,7 +573,7 @@ func TestFiller_ALinkedArtistGetsItsAppleSongsOnceThenOneAlbumSearchPerCandidate
 
 func TestFiller_AnArtistMusicBrainzNamesNoAppleArtistForIsCheckedWithoutAnAppleCallAndLeavesTheQueue(t *testing.T) {
 	rig := newFillRig(t)
-	appearingArtist(rig, "")
+	appearingArtist(t, rig, "")
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
 
 	rig.tick(t, 10)
@@ -431,7 +588,7 @@ func TestFiller_AnArtistMusicBrainzNamesNoAppleArtistForIsCheckedWithoutAnAppleC
 
 func TestFiller_AnAppleArtistWithNoCandidateIsAskedOnceAndLeavesTheQueue(t *testing.T) {
 	rig := newFillRig(t)
-	appearingArtist(rig, "271256", sombrAlbum())
+	appearingArtist(t, rig, "271256", sombrAlbum())
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
 
 	rig.tick(t, 10)
@@ -446,7 +603,7 @@ func TestFiller_AnAppleArtistWithNoCandidateIsAskedOnceAndLeavesTheQueue(t *test
 
 func TestFiller_AFailedAlbumSearchKeepsTheCandidatePendingAndPostponesTheArtist(t *testing.T) {
 	rig := newFillRig(t)
-	appearingArtist(rig, "271256", harderThanEver())
+	appearingArtist(t, rig, "271256", harderThanEver())
 	rig.albums.Err = errors.New("bad gateway")
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
 
@@ -464,7 +621,7 @@ func TestFiller_AFailedAlbumSearchKeepsTheCandidatePendingAndPostponesTheArtist(
 
 func TestFiller_AnAppleRefusalPausesTheFillAndChargesNoTry(t *testing.T) {
 	rig := newFillRig(t)
-	appearingArtist(rig, "271256", harderThanEver())
+	appearingArtist(t, rig, "271256", harderThanEver())
 	rig.credits.Err = &store.RefusedError{RetryAfter: 30 * time.Second, Err: errors.New("403")}
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
 

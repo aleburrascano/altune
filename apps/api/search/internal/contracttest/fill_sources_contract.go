@@ -3,25 +3,24 @@ package contracttest
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
-	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
 	"context"
 	"testing"
 )
 
-func CatalogContract(t *testing.T, newEmpty func(t *testing.T) ports.Catalog) {
+func RemoteCatalogContract(t *testing.T, newEmpty func(t *testing.T) ports.RemoteCatalog) {
 	t.Helper()
-	t.Run("a channel MusicBrainz does not know is no channel, not an error", func(t *testing.T) {
-		channel, err := newEmpty(t).ArtistOfChannel(t.Context(), "UCyI0V6RmULLsRxegMTCmkWQ")
-		if err != nil || channel != store.NoChannel {
-			t.Errorf("ArtistOfChannel = %+v, %v; want no channel and no error", channel, err)
+	t.Run("a recording search MusicBrainz finds nothing for is no candidate, not an error", func(t *testing.T) {
+		candidates, err := newEmpty(t).RecordingCandidates(t.Context(), wantedSong("c-8abSPAPOU"))
+		if err != nil || len(candidates) != 0 {
+			t.Errorf("RecordingCandidates = %+v, %v; want none and no error", candidates, err)
 		}
 	})
 	t.Run("a cancelled request is an error, not an empty answer", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if _, err := newEmpty(t).Candidates(ctx, wantedSong("c-8abSPAPOU")); err == nil {
-			t.Error("Candidates on a cancelled request returned no error")
+		if _, err := newEmpty(t).RecordingCandidates(ctx, wantedSong("c-8abSPAPOU")); err == nil {
+			t.Error("RecordingCandidates on a cancelled request returned no error")
 		}
 	})
 }

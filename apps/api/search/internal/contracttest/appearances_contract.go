@@ -81,7 +81,7 @@ func checkedAt(f store.Fetched) time.Time {
 	return at
 }
 
-func linkedArtistWithApple(t *testing.T, f ports.StoreFacts) {
+func linkedArtistWithApple(t *testing.T, f SeededStoreFacts) {
 	t.Helper()
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
 	if err := f.SaveArtist(t.Context(), store.Artist{MusicBrainz: StoreArtist, Name: "Drake", Apple: storeAppleArtist}, storeNow); err != nil {
@@ -89,7 +89,7 @@ func linkedArtistWithApple(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppleArtistFollowsTheLatestSave(t *testing.T, f ports.StoreFacts) {
+func contractAppleArtistFollowsTheLatestSave(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
 	appleAfter := func(apple store.AppleArtistID) store.AppleArtistID {
 		t.Helper()
@@ -108,7 +108,7 @@ func contractAppleArtistFollowsTheLatestSave(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearancesSaved(t *testing.T, f ports.StoreFacts) {
+func contractAppearancesSaved(t *testing.T, f SeededStoreFacts) {
 	linkedArtistWithApple(t, f)
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 
@@ -127,7 +127,7 @@ func contractAppearancesSaved(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearanceLinked(t *testing.T, f ports.StoreFacts) {
+func contractAppearanceLinked(t *testing.T, f SeededStoreFacts) {
 	linkedArtistWithApple(t, f)
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, harderThanEverHit(t), storeNow.Add(time.Minute))
@@ -149,7 +149,7 @@ func contractAppearanceLinked(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearanceLinkedKeepsItsReleaseType(t *testing.T, f ports.StoreFacts) {
+func contractAppearanceLinkedKeepsItsReleaseType(t *testing.T, f SeededStoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	hit := harderThanEverHit(t)
 	hit.Release = core.RecordTypeEP
@@ -162,7 +162,7 @@ func contractAppearanceLinkedKeepsItsReleaseType(t *testing.T, f ports.StoreFact
 	}
 }
 
-func contractAppearanceNone(t *testing.T, f ports.StoreFacts) {
+func contractAppearanceNone(t *testing.T, f SeededStoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1017053934", artist.AppearanceNone, artist.AlbumHit{}, storeNow)
 	mustLinkAppearance(t, f, "399911435", artist.AppearanceAmbiguous, artist.AlbumHit{}, storeNow)
@@ -172,7 +172,7 @@ func contractAppearanceNone(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearanceNoneIsChecked(t *testing.T, f ports.StoreFacts) {
+func contractAppearanceNoneIsChecked(t *testing.T, f SeededStoreFacts) {
 	linkedArtistWithApple(t, f)
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1017053934", artist.AppearanceNone, artist.AlbumHit{}, storeNow)
@@ -184,7 +184,7 @@ func contractAppearanceNoneIsChecked(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearancesResaved(t *testing.T, f ports.StoreFacts) {
+func contractAppearancesResaved(t *testing.T, f SeededStoreFacts) {
 	linkedArtistWithApple(t, f)
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, harderThanEverHit(t), storeNow)
@@ -212,7 +212,7 @@ func fetchedAt(f store.Fetched) bool {
 	return ok
 }
 
-func contractAppearancesEmpty(t *testing.T, f ports.StoreFacts) {
+func contractAppearancesEmpty(t *testing.T, f SeededStoreFacts) {
 	linkedArtistWithApple(t, f)
 	mustSaveAppearances(t, f, nil, storeNow)
 
@@ -226,7 +226,7 @@ func contractAppearancesEmpty(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearancesUnknown(t *testing.T, f ports.StoreFacts) {
+func contractAppearancesUnknown(t *testing.T, f SeededStoreFacts) {
 	linkedArtistWithApple(t, f)
 
 	stored := mustStored(t, f, storeArtistKey)
@@ -240,7 +240,7 @@ func contractAppearancesUnknown(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearancesReadEveryCandidateWithItsCheck(t *testing.T, f ports.StoreFacts) {
+func contractAppearancesReadEveryCandidateWithItsCheck(t *testing.T, f SeededStoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, harderThanEverHit(t), storeNow.Add(time.Minute))
 	mustLinkAppearance(t, f, "1017053934", artist.AppearanceNone, artist.AlbumHit{}, storeNow.Add(2*time.Minute))
@@ -261,7 +261,7 @@ func contractAppearancesReadEveryCandidateWithItsCheck(t *testing.T, f ports.Sto
 	}
 }
 
-func contractAppearanceFailed(t *testing.T, f ports.StoreFacts) {
+func contractAppearanceFailed(t *testing.T, f SeededStoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1384782173", artist.AppearanceFailed, artist.AlbumHit{}, storeNow.Add(time.Minute))
 
@@ -272,7 +272,7 @@ func contractAppearanceFailed(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractAppearanceOfAnotherChannel(t *testing.T, f ports.StoreFacts) {
+func contractAppearanceOfAnotherChannel(t *testing.T, f SeededStoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, harderThanEverHit(t), storeNow)
 

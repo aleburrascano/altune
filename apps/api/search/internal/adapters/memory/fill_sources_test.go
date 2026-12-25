@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-func TestCatalog_KeepsTheCatalogContract(t *testing.T) {
-	contracttest.CatalogContract(t, func(*testing.T) ports.Catalog { return &memory.Catalog{} })
+func TestCatalog_KeepsTheRemoteCatalogContract(t *testing.T) {
+	contracttest.RemoteCatalogContract(t, func(*testing.T) ports.RemoteCatalog { return &memory.Catalog{} })
 }
 
 func TestListens_KeepsTheListensContract(t *testing.T) {

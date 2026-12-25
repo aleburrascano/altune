@@ -6,6 +6,7 @@ import (
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/music"
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -25,14 +26,27 @@ var (
 	storeAlbumKey = store.Key{Kind: find.KindAlbum, YouTube: "MPREb_Va0lfSWvZTo"}
 )
 
-func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFacts) {
+type SeededStoreFacts interface {
+	ports.StoreFacts
+	SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error
+	SaveReleaseGroup(ctx context.Context, group store.ReleaseGroup, now time.Time) error
+	DropReleaseGroup(id core.MusicBrainzID) error
+}
+
+func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) SeededStoreFacts) {
 	t.Helper()
-	contracts := map[string]func(*testing.T, ports.StoreFacts){
+	contracts := map[string]func(*testing.T, SeededStoreFacts){
 		"a saved link is stored with its rule version and time":               contractFactsLink,
 		"saving a link again replaces its members":                            contractFactsRelink,
 		"a key never linked is not stored":                                    contractFactsUnknown,
 		"each fetched fact of a track reads back with its fetch time":         contractFactsTrackFetched,
-		"each fetched fact of an album reads back with its fetch time":        contractFactsAlbumFetched,
+		"an album reads its fetched facts and its group from the mirror":      contractFactsAlbumFetched,
+		"a linked album whose group the mirror holds is not missing":          contractFactsAlbumHeld,
+		"a linked album whose group left the mirror is missing":               contractFactsAlbumLeft,
+		"a linked artist the mirror holds is not missing, with no detail":     contractFactsArtistHeld,
+		"a linked track is never missing, its recordings are details":         contractFactsTrackNeverMissing,
+		"releases saved before the mirror holds the group still read back":    contractFactsReleasesFirst,
+		"a compilation reads back as a compilation":                           contractFactsCompilation,
 		"recall gives a linked track each recording's year, ISRCs, composers": contractFactsRecallTrack,
 		"recall gives a linked album its type, year and cover":                contractFactsRecallAlbum,
 		"recall gives a none outcome without members":                         contractFactsRecallNone,
@@ -42,14 +56,14 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"a linked artist reads back its area, genres by votes and rating":     contractFactsArtist,
 		"a channel never linked has no artist facts":                          contractFactsArtistUnknown,
 		"a channel linked to none has its link but no artist":                 contractFactsArtistNone,
-		"a linked artist not yet fetched has its id and no details":           contractFactsArtistNotFetched,
+		"a linked artist the mirror lacks has its id only and is missing":     contractFactsArtistNotFetched,
 		"a fetched artist reads back its Apple id, Genius page and Wikidata":  contractFactsArtistCatalogLinks,
 		"a fetched artist without catalog links reads back none":              contractFactsArtistWithoutCatalogLinks,
 		"a refetched artist reads back its new catalog links":                 contractFactsArtistCatalogLinksAgain,
 		"a linked album reads back every fact of its release group":           contractFactsAlbum,
 		"an album never linked has no album facts":                            contractFactsAlbumUnknown,
 		"an album linked to none has its link but no release group":           contractFactsAlbumNone,
-		"a linked album not yet fetched has its id and no details":            contractFactsAlbumNotFetched,
+		"a linked album the mirror lacks has its id only and is missing":      contractFactsAlbumNotFetched,
 		"a cover or copyright known absent reads back as none":                contractFactsAlbumAbsent,
 		"saved appearances read back pending in order with the Apple artist":  contractAppearancesSaved,
 		"a linked appearance reads back with its YouTube album":               contractAppearanceLinked,
@@ -100,7 +114,7 @@ func fetchedNow(f store.Fetched) bool {
 	return ok && at.Equal(storeNow)
 }
 
-func contractFactsLink(t *testing.T, f ports.StoreFacts) {
+func contractFactsLink(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
 
 	stored := mustStored(t, f, storeTrackKey)
@@ -113,7 +127,7 @@ func contractFactsLink(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsRelink(t *testing.T, f ports.StoreFacts) {
+func contractFactsRelink(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
 	mustSaveLink(t, f, storeTrackKey, store.OutcomeNone)
 
@@ -124,7 +138,7 @@ func contractFactsRelink(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsUnknown(t *testing.T, f ports.StoreFacts) {
+func contractFactsUnknown(t *testing.T, f SeededStoreFacts) {
 	if stored := mustStored(t, f, storeTrackKey); stored.HasLink {
 		t.Errorf("stored = %+v, want no link", stored)
 	}
@@ -140,7 +154,7 @@ func storeRecording(id core.MusicBrainzID, year int) store.Recording {
 	}
 }
 
-func contractFactsTrackFetched(t *testing.T, f ports.StoreFacts) {
+func contractFactsTrackFetched(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
 	if err := f.SaveRecording(t.Context(), storeRecording(StoreRecordingA, 2025), storeNow); err != nil {
 		t.Fatalf("SaveRecording: %v", err)
@@ -165,7 +179,7 @@ func storeGroup(release core.RecordType, year int) store.ReleaseGroup {
 	return store.ReleaseGroup{MusicBrainz: StoreGroup, Title: "I Barely Know Her", Release: release, Year: year, Credits: []store.Credit{{Artist: storeComposer, Name: "sombr"}}}
 }
 
-func contractFactsAlbumFetched(t *testing.T, f ports.StoreFacts) {
+func contractFactsAlbumFetched(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 	steps := []error{
 		f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow),
@@ -181,8 +195,73 @@ func contractFactsAlbumFetched(t *testing.T, f ports.StoreFacts) {
 
 	stored := mustStored(t, f, storeAlbumKey)
 
-	if !fetchedNow(stored.Details[StoreGroup]) || !fetchedNow(stored.Releases) || stored.Barcode != storeBarcode || !fetchedNow(stored.Cover) || !fetchedNow(stored.Copyright) {
-		t.Errorf("stored = %+v, want the group, its releases with the barcode, its cover and its copyright fetched now", stored)
+	if !fetchedNow(stored.Releases) || stored.Barcode != storeBarcode || !fetchedNow(stored.Cover) || !fetchedNow(stored.Copyright) {
+		t.Errorf("stored = %+v, want its releases with the barcode, its cover and its copyright fetched now", stored)
+	}
+	if len(stored.Details) != 0 || stored.Missing {
+		t.Errorf("stored = %+v, want no fetched detail for a group the mirror holds", stored)
+	}
+}
+
+func contractFactsAlbumHeld(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	mustSaveAll(t, f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow))
+
+	if stored := mustStored(t, f, storeAlbumKey); !stored.HasLink || stored.Missing {
+		t.Errorf("stored = %+v, want the link and its group held", stored)
+	}
+}
+
+func contractFactsAlbumLeft(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	mustSaveAll(t, f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow))
+	mustSaveAll(t, f.DropReleaseGroup(StoreGroup))
+
+	if stored := mustStored(t, f, storeAlbumKey); !stored.HasLink || !stored.Missing {
+		t.Errorf("stored = %+v, want the link kept and its group missing, so it is linked again", stored)
+	}
+}
+
+func contractFactsArtistHeld(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+	mustSaveAll(t, f.SaveArtist(t.Context(), store.Artist{MusicBrainz: StoreArtist, Name: "sombr"}, storeNow))
+
+	if stored := mustStored(t, f, storeArtistKey); !stored.HasLink || stored.Missing || len(stored.Details) != 0 {
+		t.Errorf("stored = %+v, want the artist held and no fetched detail", stored)
+	}
+}
+
+func contractFactsTrackNeverMissing(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA)
+
+	if stored := mustStored(t, f, storeTrackKey); !stored.HasLink || stored.Missing {
+		t.Errorf("stored = %+v, want a track's recording never missing: it is fetched, not mirrored", stored)
+	}
+}
+
+func contractFactsReleasesFirst(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	mustSaveAll(t,
+		f.SaveReleases(t.Context(), StoreGroup, store.Releases{Label: "Warner", Barcode: storeBarcode}, storeNow),
+		f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow),
+	)
+
+	if facts := mustAlbumFacts(t, f); facts.Label != "Warner" || facts.Year != 2025 {
+		t.Errorf("facts = %+v, want the Warner label kept from before the group reached the mirror", facts)
+	}
+}
+
+func contractFactsCompilation(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	mustSaveAll(t, f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeCompilation, 2011), storeNow))
+
+	member, ok := memberOf(mustRecall(t, f, storeAlbumKey)[storeAlbumKey], StoreGroup)
+
+	if !ok || member.Release != core.RecordTypeCompilation || member.Live {
+		t.Errorf("member = %+v, want a studio compilation", member)
+	}
+	if facts := mustAlbumFacts(t, f); facts.Release != core.RecordTypeCompilation {
+		t.Errorf("facts = %+v, want a compilation", facts)
 	}
 }
 
@@ -204,7 +283,7 @@ func memberOf(recalled store.Recalled, id core.MusicBrainzID) (store.Member, boo
 	return store.Member{}, false
 }
 
-func contractFactsRecallTrack(t *testing.T, f ports.StoreFacts) {
+func contractFactsRecallTrack(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA, StoreRecordingB)
 	a := storeRecording(StoreRecordingA, 2023)
 	a.ISRCs = []string{"USUG12500001", "USUG12500002"}
@@ -228,7 +307,7 @@ func contractFactsRecallTrack(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsRecallAlbum(t *testing.T, f ports.StoreFacts) {
+func contractFactsRecallAlbum(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 	cover := "https://coverartarchive.org/release-group/c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f/front-500"
 	if err := f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeEP, 2024), storeNow); err != nil {
@@ -245,7 +324,7 @@ func contractFactsRecallAlbum(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsRecallNone(t *testing.T, f ports.StoreFacts) {
+func contractFactsRecallNone(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeTrackKey, store.OutcomeNone)
 
 	got, ok := mustRecall(t, f, storeTrackKey)[storeTrackKey]
@@ -255,7 +334,7 @@ func contractFactsRecallNone(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsRecallNoCover(t *testing.T, f ports.StoreFacts) {
+func contractFactsRecallNoCover(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 	if err := f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow); err != nil {
 		t.Fatalf("SaveReleaseGroup: %v", err)
@@ -271,7 +350,7 @@ func contractFactsRecallNoCover(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsRecallLive(t *testing.T, f ports.StoreFacts) {
+func contractFactsRecallLive(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 	group := storeGroup(core.RecordTypeAlbum, 2019)
 	group.Live = true
@@ -286,7 +365,7 @@ func contractFactsRecallLive(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsRecallNotLive(t *testing.T, f ports.StoreFacts) {
+func contractFactsRecallNotLive(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 	live := storeGroup(core.RecordTypeAlbum, 2019)
 	live.Live = true
@@ -319,7 +398,7 @@ func mustArtistFacts(t *testing.T, f ports.StoreFacts, channel core.ProviderExte
 	return facts
 }
 
-func contractFactsArtist(t *testing.T, f ports.StoreFacts) {
+func contractFactsArtist(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
 	artist := store.Artist{
 		MusicBrainz: StoreArtist, Name: "sombr", Area: "United States", Rating: store.Rating{Value: 4.5, Votes: 3, Known: true},
@@ -342,13 +421,13 @@ func contractFactsArtist(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsArtistUnknown(t *testing.T, f ports.StoreFacts) {
+func contractFactsArtistUnknown(t *testing.T, f SeededStoreFacts) {
 	if facts := mustArtistFacts(t, f, storeChannel); facts.Found {
 		t.Errorf("facts = %+v, want not found", facts)
 	}
 }
 
-func contractFactsArtistNone(t *testing.T, f ports.StoreFacts) {
+func contractFactsArtistNone(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeNone)
 
 	facts := mustArtistFacts(t, f, storeChannel)
@@ -358,7 +437,7 @@ func contractFactsArtistNone(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsArtistNotFetched(t *testing.T, f ports.StoreFacts) {
+func contractFactsArtistNotFetched(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
 
 	facts := mustArtistFacts(t, f, storeChannel)
@@ -366,9 +445,12 @@ func contractFactsArtistNotFetched(t *testing.T, f ports.StoreFacts) {
 	if !facts.Found || facts.MusicBrainz != StoreArtist || facts.Area != "" || len(facts.Genres) != 0 || facts.Rating.Known || facts.Detailed {
 		t.Errorf("facts = %+v, want the artist's id and no details", facts)
 	}
+	if stored := mustStored(t, f, storeArtistKey); !stored.Missing {
+		t.Errorf("stored = %+v, want an artist the mirror does not hold missing", stored)
+	}
 }
 
-func contractFactsArtistCatalogLinks(t *testing.T, f ports.StoreFacts) {
+func contractFactsArtistCatalogLinks(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
 	artist := store.Artist{MusicBrainz: StoreArtist, Name: "sombr", Apple: storeAppleArtist, Genius: "Sombr", Wikidata: "Q118206591"}
 	if err := f.SaveArtist(t.Context(), artist, storeNow); err != nil {
@@ -382,7 +464,7 @@ func contractFactsArtistCatalogLinks(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsArtistWithoutCatalogLinks(t *testing.T, f ports.StoreFacts) {
+func contractFactsArtistWithoutCatalogLinks(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
 	if err := f.SaveArtist(t.Context(), store.Artist{MusicBrainz: StoreArtist, Name: "sombr"}, storeNow); err != nil {
 		t.Fatalf("SaveArtist: %v", err)
@@ -395,7 +477,7 @@ func contractFactsArtistWithoutCatalogLinks(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsArtistCatalogLinksAgain(t *testing.T, f ports.StoreFacts) {
+func contractFactsArtistCatalogLinksAgain(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
 	first := store.Artist{MusicBrainz: StoreArtist, Name: "sombr", Genius: "Sombr", Wikidata: "Q118206591"}
 	if err := f.SaveArtist(t.Context(), first, storeNow); err != nil {
@@ -431,7 +513,7 @@ func mustSaveAll(t *testing.T, steps ...error) {
 	}
 }
 
-func contractFactsAlbum(t *testing.T, f ports.StoreFacts) {
+func contractFactsAlbum(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 	group := store.ReleaseGroup{
 		MusicBrainz: StoreGroup, Title: "I Barely Know Her", Release: core.RecordTypeEP, Live: true, Year: 2024,
@@ -462,7 +544,7 @@ func contractFactsAlbum(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsAlbumUnknown(t *testing.T, f ports.StoreFacts) {
+func contractFactsAlbumUnknown(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeTrackKey, store.OutcomeLinked, StoreRecordingA)
 
 	if facts := mustAlbumFacts(t, f); facts.Found {
@@ -470,7 +552,7 @@ func contractFactsAlbumUnknown(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsAlbumNone(t *testing.T, f ports.StoreFacts) {
+func contractFactsAlbumNone(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeNone)
 
 	facts := mustAlbumFacts(t, f)
@@ -480,7 +562,7 @@ func contractFactsAlbumNone(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
-func contractFactsAlbumNotFetched(t *testing.T, f ports.StoreFacts) {
+func contractFactsAlbumNotFetched(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 
 	facts := mustAlbumFacts(t, f)
@@ -489,9 +571,12 @@ func contractFactsAlbumNotFetched(t *testing.T, f ports.StoreFacts) {
 		len(facts.Genres) != 0 || facts.Rating.Known || facts.Cover != "" || facts.Copyright != "" {
 		t.Errorf("facts = %+v, want the release group's id and no details", facts)
 	}
+	if stored := mustStored(t, f, storeAlbumKey); !stored.Missing {
+		t.Errorf("stored = %+v, want a group the mirror does not hold missing", stored)
+	}
 }
 
-func contractFactsAlbumAbsent(t *testing.T, f ports.StoreFacts) {
+func contractFactsAlbumAbsent(t *testing.T, f SeededStoreFacts) {
 	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
 	mustSaveAll(t,
 		f.SaveReleaseGroup(t.Context(), storeGroup(core.RecordTypeAlbum, 2025), storeNow),

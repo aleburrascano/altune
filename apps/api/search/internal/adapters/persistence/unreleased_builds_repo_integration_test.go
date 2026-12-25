@@ -36,7 +36,6 @@ const (
 	addRuleSong      = `INSERT INTO search_unreleased_songs (channel, position, song, search_key) VALUES ('` + ruleChannel + `', 0, '{"title":"Lift"}', 'lift')`
 	unreleasedArtist = `INSERT INTO search_unreleased_artists (channel, name, state, requested_at, built_at, complete, tries, next_at) VALUES `
 	geniusDetail     = `INSERT INTO genius_song_details (genius_id, released, album_title, album_cover, has_media, audio_links, fetched_at) VALUES `
-	musicBrainzLinks = `INSERT INTO musicbrainz_artists (musicbrainz_id, name, genius_page, wikidata_id, fetched_at) VALUES ('` + ruleArtist + `', 'n', `
 )
 
 func TestUnreleasedTables_RefuseRowsThatBreakTheirRules(t *testing.T) {
@@ -44,10 +43,6 @@ func TestUnreleasedTables_RefuseRowsThatBreakTheirRules(t *testing.T) {
 	pool := dbtest.Pool(t)
 
 	checkRefused(t, pool, []refusedRow{
-		{name: "a Genius page holds a slash", bad: musicBrainzLinks + `'Radiohead/albums', NULL, now())`, code: "23514"},
-		{name: "a Genius page holds a space", bad: musicBrainzLinks + `'Radio head', NULL, now())`, code: "23514"},
-		{name: "a Wikidata id is not Q and a number", bad: musicBrainzLinks + `NULL, 'P2373', now())`, code: "23514"},
-		{name: "a Wikidata id starts with a zero", bad: musicBrainzLinks + `NULL, 'Q0123', now())`, code: "23514"},
 		{name: "a channel is not UC and 22 letters", bad: unreleasedArtist + `('UCshort', NULL, 'wanted', now(), NULL, NULL, 0, now())`, code: "23514"},
 		{name: "a build has an unknown state", bad: unreleasedArtist + `('` + ruleChannel + `', NULL, 'done', now(), NULL, NULL, 0, now())`, code: "23514"},
 		{name: "a build has a build time but no completeness", bad: unreleasedArtist + `('` + ruleChannel + `', NULL, 'built', now(), now(), NULL, 0, now())`, code: "23514"},

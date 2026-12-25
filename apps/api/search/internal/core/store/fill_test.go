@@ -107,11 +107,10 @@ func TestNext_ALinkedTrackAsksForEachRecordingsDetailsThenTheirListensThenIsDone
 	assertTask(t, done, store.TaskDone)
 }
 
-func TestNext_ALinkedAlbumAsksDetailsReleasesListensCoverThenCopyright(t *testing.T) {
+func TestNext_ALinkedAlbumAsksReleasesListensCoverThenCopyrightAndNoDetailsTheMirrorHolds(t *testing.T) {
 	stored := linkedAt(t, day, mbA)
 	var tasks []store.TaskKind
 	steps := []func(){
-		func() { stored.Details = map[core.MusicBrainzID]store.Fetched{mbA: fresh()} },
 		func() { stored.Releases, stored.Barcode = fresh(), "602475470012" },
 		func() { stored.Listens = map[core.MusicBrainzID]store.Fetched{mbA: fresh()} },
 		func() { stored.Cover = fresh() },
@@ -123,7 +122,7 @@ func TestNext_ALinkedAlbumAsksDetailsReleasesListensCoverThenCopyright(t *testin
 	}
 	last := store.Next(queuedOf(find.KindAlbum), stored, fillNow)
 
-	want := []store.TaskKind{store.TaskDetail, store.TaskReleases, store.TaskListens, store.TaskCover, store.TaskCopyright}
+	want := []store.TaskKind{store.TaskReleases, store.TaskListens, store.TaskCover, store.TaskCopyright}
 	if !slices.Equal(tasks, want) || last.Kind != store.TaskDone {
 		t.Errorf("tasks = %v then %d, want %v then done", tasks, last.Kind, want)
 	}
@@ -159,9 +158,8 @@ func TestNext_ADetailOlderThanThirtyDaysIsFetchedAgain(t *testing.T) {
 	assertTask(t, store.Next(queuedOf(find.KindTrack), stored, fillNow), store.TaskDetail, mbA)
 }
 
-func TestNext_AnArtistAsksForItsDetailsListensThenAppearancesButNoCover(t *testing.T) {
+func TestNext_AnArtistAsksForItsListensThenAppearancesButNoDetailsTheMirrorHoldsAndNoCover(t *testing.T) {
 	stored := linkedAt(t, day, mbA)
-	stored.Details = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
 	listens := store.Next(queuedOf(find.KindArtist), stored, fillNow)
 	stored.Listens = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
 	appearances := store.Next(queuedOf(find.KindArtist), stored, fillNow)
@@ -268,6 +266,59 @@ func TestNext_AnArtistWithFreshAppearancesAndNoCandidateIsDone(t *testing.T) {
 	stored.Appearances.Checked = fresh()
 
 	assertTask(t, store.Next(queuedOf(find.KindArtist), stored, fillNow), store.TaskDone)
+}
+
+func TestNext_ALinkedArtistOrAlbumTheMirrorNoLongerHoldsIsLinkedAgain(t *testing.T) {
+	stored := linkedAt(t, day, mbA)
+	stored.Missing = true
+	stored.Listens = map[core.MusicBrainzID]store.Fetched{mbA: fresh()}
+	stored.Releases, stored.Cover = fresh(), fresh()
+	stored.Appearances.Checked = fresh()
+
+	assertTask(t, store.Next(queuedOf(find.KindArtist), stored, fillNow), store.TaskChannel)
+	assertTask(t, store.Next(queuedOf(find.KindAlbum), stored, fillNow), store.TaskSearch)
+}
+
+func TestRuleVersion_EveryLinkIsMadeAgainOnceFromTheMirrorsFullCandidateList(t *testing.T) {
+	if store.RuleVersion != 2 {
+		t.Errorf("RuleVersion = %d, want 2: the mirror's candidates replace the search's top 25", store.RuleVersion)
+	}
+}
+
+func TestLocal_LinkingAnArtistOrAlbumIsLocalAndEveryOtherTaskGoesOutside(t *testing.T) {
+	local := []struct {
+		kind find.Kind
+		task store.TaskKind
+	}{
+		{find.KindArtist, store.TaskChannel},
+		{find.KindArtist, store.TaskSearch},
+		{find.KindAlbum, store.TaskSearch},
+		{find.KindArtist, store.TaskDone},
+		{find.KindTrack, store.TaskDone},
+	}
+	outside := []struct {
+		kind find.Kind
+		task store.TaskKind
+	}{
+		{find.KindTrack, store.TaskSearch},
+		{find.KindTrack, store.TaskDetail},
+		{find.KindAlbum, store.TaskReleases},
+		{find.KindArtist, store.TaskListens},
+		{find.KindAlbum, store.TaskCover},
+		{find.KindAlbum, store.TaskCopyright},
+		{find.KindArtist, store.TaskAppearances},
+		{find.KindArtist, store.TaskAppearanceLink},
+	}
+	for _, c := range local {
+		if !store.Local(c.kind, store.Task{Kind: c.task}) {
+			t.Errorf("Local(kind %v, task %d) = false, want true", c.kind, c.task)
+		}
+	}
+	for _, c := range outside {
+		if store.Local(c.kind, store.Task{Kind: c.task}) {
+			t.Errorf("Local(kind %v, task %d) = true, want false", c.kind, c.task)
+		}
+	}
 }
 
 func TestGiveUp_AnItemIsDroppedAfterItsEighthTry(t *testing.T) {
