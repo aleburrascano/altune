@@ -6,10 +6,12 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,9 +21,13 @@ var flushAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 
 func fixedNow() time.Time { return flushAt }
 
-func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *shell.Flusher {
+func carriedRows() *telemetry.Gauge {
+	return telemetry.NewRegistry().Gauge(shell.CarriedRowsVar)
+}
+
+func newFlusher(t *testing.T, reg *shell.Recorder, store *memory.OutcomeStore) *shell.Flusher {
 	t.Helper()
-	f, err := shell.NewFlusher(reg, store)
+	f, err := shell.NewFlusher(reg, store, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -30,7 +36,7 @@ func newFlusher(t *testing.T, reg *shell.Registry, store *memory.OutcomeStore) *
 
 func countsOf(t *testing.T, store *memory.OutcomeStore, route core.RowName) core.OutcomeCounts {
 	t.Helper()
-	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotStatus: 429, Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)}))
+	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(429), Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)}))
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -78,7 +84,7 @@ func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 
 func totalIn(t *testing.T, store *memory.OutcomeStore, route core.RowName, hour time.Time) uint64 {
 	t.Helper()
-	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotStatus: 429, Since: hour, Until: hour.Add(time.Hour)}))
+	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(429), Since: hour, Until: hour.Add(time.Hour)}))
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -146,19 +152,46 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 	cases := map[string]struct {
 		source  ports.OutcomeSource
 		store   ports.OutcomeStore
+		carried *telemetry.Gauge
 		missing string
 	}{
-		"no source": {store: memory.NewOutcomeStore(), missing: "the outcome source is missing"},
-		"no store":  {source: shell.New(fixedNow), missing: "the outcome store is missing"},
+		"no source": {store: memory.NewOutcomeStore(), carried: carriedRows(), missing: "the outcome source is missing"},
+		"no store":  {source: shell.New(fixedNow), carried: carriedRows(), missing: "the outcome store is missing"},
+		"no gauge":  {source: shell.New(fixedNow), store: memory.NewOutcomeStore(), missing: "the carried rows gauge is missing"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := shell.NewFlusher(c.source, c.store)
+			_, err := shell.NewFlusher(c.source, c.store, c.carried)
 
 			if !errors.Is(err, core.ErrFlusherConfig) || err == nil || !strings.Contains(err.Error(), c.missing) {
 				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig that says %q", name, err, c.missing)
 			}
 		})
+	}
+}
+
+func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *testing.T) {
+	reg := shell.New(fixedNow)
+	answer := &answers{}
+	carried := carriedRows()
+	f, err := shell.NewFlusher(reg, answer, carried)
+	if err != nil {
+		t.Fatalf("NewFlusher: %v", err)
+	}
+	flushAnswered := func(storeErr error) int64 {
+		answer.err = storeErr
+		_ = f.Flush(t.Context())
+		return carried.Value()
+	}
+
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/a", Status: 200})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/b", Status: 200})
+	held := []int64{flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(core.ErrOutcomeRefused)}
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/c", Status: 200})
+	held = append(held, flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(nil))
+
+	if want := []int64{2, 0, 1, 0}; !slices.Equal(held, want) {
+		t.Errorf("carried rows after an outage, a refusal, an outage and a write = %v, want %v", held, want)
 	}
 }
 
@@ -197,7 +230,7 @@ func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) 
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	late, err := shell.NewFlusher(reg, committedThenTimedOut{store})
+	late, err := shell.NewFlusher(reg, committedThenTimedOut{store}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -226,7 +259,7 @@ func TestFlusher_DropsABatchTheStoreRefusesInsteadOfRetryingItEveryMinute(t *tes
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	refused, err := shell.NewFlusher(reg, refusing{store})
+	refused, err := shell.NewFlusher(reg, refusing{store}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -254,7 +287,7 @@ func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *tes
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	hung, err := shell.NewFlusher(reg, neverAnswers{store})
+	hung, err := shell.NewFlusher(reg, neverAnswers{store}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -298,7 +331,7 @@ func TestFlusher_ARequestRecordedWhileAWriteFailsIsCountedOnce(t *testing.T) {
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	failing, err := shell.NewFlusher(reg, recordsWhileFailing{OutcomeStore: store, during: func() {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	}})
+	}}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}

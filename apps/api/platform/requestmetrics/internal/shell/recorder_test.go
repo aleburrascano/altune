@@ -13,15 +13,15 @@ import (
 
 var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
-func recordSeen(reg *shell.Registry, seen core.Seen) {
+func recordSeen(reg *shell.Recorder, seen core.Seen) {
 	reg.Record(core.ParseRequest(seen))
 }
 
-func record(reg *shell.Registry, route string, d time.Duration, status int) {
+func record(reg *shell.Recorder, route string, d time.Duration, status int) {
 	recordSeen(reg, core.Seen{Method: "GET", Route: route, Duration: d, Status: status})
 }
 
-func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
+func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteRequests {
 	t.Helper()
 	reg := shell.New(fixedNow)
 	record(reg, "/r", d, status)
@@ -32,7 +32,7 @@ func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency 
 	return got
 }
 
-func filledBucket(t *testing.T, got shell.RouteLatency) string {
+func filledBucket(t *testing.T, got shell.RouteRequests) string {
 	t.Helper()
 	filled := ""
 	for _, b := range got.Buckets {
@@ -47,7 +47,7 @@ func filledBucket(t *testing.T, got shell.RouteLatency) string {
 	return filled
 }
 
-func TestRegistry_SnapshotListsEveryBucketInOrder(t *testing.T) {
+func TestRecorder_SnapshotListsEveryBucketInOrder(t *testing.T) {
 	got := observedOnce(t, time.Millisecond, 200)
 
 	if len(got.Buckets) != len(bucketLabels) {
@@ -60,7 +60,7 @@ func TestRegistry_SnapshotListsEveryBucketInOrder(t *testing.T) {
 	}
 }
 
-func TestRegistry_ObservationLandsInTheFirstBucketItFits(t *testing.T) {
+func TestRecorder_ObservationLandsInTheFirstBucketItFits(t *testing.T) {
 	cases := map[string]struct {
 		d    time.Duration
 		want string
@@ -86,7 +86,7 @@ func boundOf(t *testing.T, label string) time.Duration {
 	return time.Duration(bound) * time.Millisecond
 }
 
-func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
+func TestRecorder_EveryBoundIsInclusive(t *testing.T) {
 	t.Run("a duration on a bound lands in that bound", func(t *testing.T) {
 		for _, label := range bucketLabels[:len(bucketLabels)-1] {
 			at := boundOf(t, label)
@@ -105,7 +105,7 @@ func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
 	})
 }
 
-func TestRegistry_TalliesStatusClasses(t *testing.T) {
+func TestRecorder_TalliesStatusClasses(t *testing.T) {
 	cases := map[string]struct {
 		status int
 		want   shell.StatusClasses
@@ -135,7 +135,7 @@ func TestRegistry_TalliesStatusClasses(t *testing.T) {
 	}
 }
 
-func TestRegistry_NegativeDurationCountsAsZero(t *testing.T) {
+func TestRecorder_NegativeDurationCountsAsZero(t *testing.T) {
 	got := observedOnce(t, -5*time.Millisecond, 200)
 
 	if got.SumMs != 0 || got.Buckets[0].Count != 1 {
@@ -143,31 +143,18 @@ func TestRegistry_NegativeDurationCountsAsZero(t *testing.T) {
 	}
 }
 
-func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
-	reg := shell.New(fixedNow)
-	record(reg, "", time.Millisecond, 404)
-
-	snap := reg.Snapshot()
-	if snap.Routes["unmatched"].Count != 1 {
-		t.Fatalf("unmatched count = %d, want 1", snap.Routes["unmatched"].Count)
-	}
-	if _, ok := snap.Routes[""]; ok {
-		t.Fatal("an empty route got its own key")
-	}
-}
-
-func TestNew_RefusesARegistryWithNoClock(t *testing.T) {
-	err := background.Try("new registry", func() { shell.New(nil) })
+func TestNew_RefusesARecorderWithNoClock(t *testing.T) {
+	err := background.Try("new recorder", func() { shell.New(nil) })
 
 	var panicked *background.PanicError
-	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: a registry needs a clock" {
+	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: a recorder needs a clock" {
 		t.Errorf("New(nil) gave %v, want a panic that names the missing clock", err)
 	}
 }
 
-func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
+func TestRecorder_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	const maxRoutes, observed = 256, 1024
-	reg := shell.New(fixedNow)
+	reg := shell.New(fixedNow, "unmatched")
 	for i := range observed {
 		record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 	}
@@ -181,11 +168,11 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	}
 }
 
-func TestRegistry_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
+func TestRecorder_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 	const rounds, goroutines = 50, 64
 	most := 0
 	for round := range rounds {
-		reg := shell.New(fixedNow)
+		reg := shell.New(fixedNow, "unmatched")
 		for i := range 250 {
 			record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 		}
@@ -207,7 +194,7 @@ func TestRegistry_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 	}
 }
 
-func TestRegistry_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
+func TestRecorder_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
 	reg := shell.New(fixedNow)
 	for i := range 300 {
 		record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
@@ -220,7 +207,7 @@ func TestRegistry_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
 	}
 }
 
-func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
+func TestRecorder_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	reg := shell.New(fixedNow)
 	const goroutines, perG = 32, 500
 	statuses := [...]int{200, 404, 500}
@@ -244,7 +231,7 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	}
 }
 
-func TestRegistry_RecordOnAKnownRouteAllocatesNothing(t *testing.T) {
+func TestRecorder_RecordOnAKnownRouteAllocatesNothing(t *testing.T) {
 	reg := shell.New(fixedNow)
 	record(reg, "/v1/tracks/{trackId}", time.Millisecond, 200)
 
@@ -264,7 +251,7 @@ func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 	for range goroutines {
 		wg.Go(t.Context(), func() {
 			for range perG {
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
+				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, CarriedToken: true})
 			}
 		})
 	}
@@ -289,7 +276,7 @@ func rowOf(deltas []core.OutcomeDelta, row core.RowName) core.OutcomeDelta {
 	return core.OutcomeDelta{Row: row}
 }
 
-func BenchmarkRegistryRecord(b *testing.B) {
+func BenchmarkRecorderRecord(b *testing.B) {
 	reg := shell.New(fixedNow)
 	record(reg, "/v1/tracks/{trackId}", time.Millisecond, 200)
 	b.ReportAllocs()

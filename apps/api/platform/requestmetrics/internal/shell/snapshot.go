@@ -11,7 +11,7 @@ type StatusClasses struct {
 	Count5xx uint64
 }
 
-type RouteLatency struct {
+type RouteRequests struct {
 	Count   uint64
 	SumMs   uint64
 	Buckets []BucketCount
@@ -19,5 +19,5 @@ type RouteLatency struct {
 }
 
 type Snapshot struct {
-	Routes map[string]RouteLatency
+	Routes map[string]RouteRequests
 }

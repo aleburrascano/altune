@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -89,6 +90,13 @@ func sloRouteSources(t *testing.T) []routeSource {
 	return sources
 }
 
+func badRequestsOf(source routeSource) requestmetrics.BadRequests {
+	if source.NotStatus != 0 {
+		return requestmetrics.BadStatus(source.NotStatus)
+	}
+	return requestmetrics.BadReason(source.NotRejectReason)
+}
+
 func outcomesFor(source routeSource) (good, bad httpserver.Outcome) {
 	good = httpserver.Outcome{Method: http.MethodGet, Route: "/v1/me", Status: http.StatusOK, UserID: "user-1"}
 	if method, route, ok := strings.Cut(source.Route, " "); ok && strings.HasPrefix(route, "/") {
@@ -121,7 +129,7 @@ func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *t
 			}
 
 			got, err := module.Counts(t.Context(), requestmetrics.OutcomeFilter{
-				Row: requestmetrics.RowName(source.Route), NotStatus: source.NotStatus, NotReason: source.NotRejectReason,
+				Row: requestmetrics.RowName(source.Route), Bad: badRequestsOf(source),
 				Since: at.Truncate(time.Hour), Until: at.Truncate(time.Hour).Add(time.Hour),
 			})
 
@@ -133,7 +141,23 @@ func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *t
 	}
 }
 
-func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherRegistrySaw(t *testing.T) {
+func TestModule_CountsARequestNoRouteMatchedUnderUnmatched(t *testing.T) {
+	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+	fixedNow := func() time.Time { return at }
+	module := requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow})
+	router := chi.NewRouter()
+	router.Use(httpserver.ObserveRequests(fixedNow, module.Observe))
+	router.Get("/v1/known", func(http.ResponseWriter, *http.Request) {})
+
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/no/such/route", http.NoBody))
+
+	routes := module.Snapshot().Routes
+	if got := routes["unmatched"].Count; got != 1 || len(routes) != 2 {
+		t.Fatalf("requests counted under unmatched = %d of routes %+v, want 1 and no route of its own for the request no route matched", got, routes)
+	}
+}
+
+func TestNewModule_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherModuleSaw(t *testing.T) {
 	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 	fixedNow := func() time.Time { return at }
 	used := requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow})
@@ -145,6 +169,6 @@ func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherR
 	unmatched, hasUnmatched := routes["unmatched"]
 	overflow, hasOverflow := routes["overflow"]
 	if len(routes) != 2 || !hasUnmatched || !hasOverflow || unmatched.Count != 0 || overflow.Count != 0 {
-		t.Fatalf("a new registry's routes = %+v, want only unmatched and overflow, both at zero", routes)
+		t.Fatalf("a new module's routes = %+v, want only unmatched and overflow, both at zero", routes)
 	}
 }

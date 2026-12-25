@@ -11,11 +11,14 @@ type (
 	Module        = wiring.Module
 	Deps          = wiring.Deps
 	Snapshot      = shell.Snapshot
-	RouteLatency  = shell.RouteLatency
+	RouteRequests = shell.RouteRequests
 	BucketCount   = shell.BucketCount
 	StatusClasses = shell.StatusClasses
 	RowName       = core.RowName
 	OutcomeFilter = core.OutcomeFilter
+	BadRequests   = core.BadRequests
+	BadStatus     = core.BadStatus
+	BadReason     = core.BadReason
 	OutcomeCounts = core.OutcomeCounts
 )
 

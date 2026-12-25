@@ -4,24 +4,24 @@ import (
 	"altune/api/platform/requestmetrics"
 	"altune/api/platform/requestmetrics/internal/adapters/memory"
 	"altune/api/platform/requestmetrics/internal/core"
-	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/wiring"
 	"altune/api/shared/clock"
+	"altune/api/shared/telemetry"
 	"testing"
 )
 
 type Deps struct {
 	Now          clock.Func
-	Store        ports.OutcomeStore
+	Metrics      *telemetry.Registry
 	CarriedToken func(rejectReason string) bool
 }
 
 func noRejectedRequestCarriedAToken(string) bool { return false }
 
 func New(d Deps) *requestmetrics.Module {
-	parts := wiring.Parts{Now: d.Now, Store: d.Store, CarriedToken: d.CarriedToken}
-	if parts.Store == nil {
-		parts.Store = memory.NewOutcomeStore()
+	parts := wiring.Parts{Now: d.Now, Store: memory.NewOutcomeStore(), Metrics: d.Metrics, CarriedToken: d.CarriedToken}
+	if parts.Metrics == nil {
+		parts.Metrics = telemetry.NewRegistry()
 	}
 	if parts.CarriedToken == nil {
 		parts.CarriedToken = noRejectedRequestCarriedAToken

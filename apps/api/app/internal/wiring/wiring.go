@@ -41,13 +41,13 @@ var buildCommit = "unknown"
 func BuildCommit() string { return buildCommit }
 
 type infra struct {
-	cfg         *config.Config
-	pool        *pgxpool.Pool
-	redisClient *goredis.Client
-	latency     *requestmetrics.Module
-	metrics     *telemetry.Registry
-	jobs        *jobs.Runner
-	background  *background.Tracker
+	cfg            *config.Config
+	pool           *pgxpool.Pool
+	redisClient    *goredis.Client
+	requestMetrics *requestmetrics.Module
+	metrics        *telemetry.Registry
+	jobs           *jobs.Runner
+	background     *background.Tracker
 }
 
 type Module struct {
@@ -209,7 +209,10 @@ func (s *composed) Shutdown(ctx context.Context) []shutdown.Outcome {
 
 func (a *Module) attach(ctx context.Context, h handles) {
 	a.pool = h.Pool
-	a.latency = requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(h.Pool), CarriedToken: platformauth.CarriedToken})
+	if h.Metrics != nil {
+		a.metrics = h.Metrics
+	}
+	a.requestMetrics = requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(h.Pool), Metrics: a.metrics, CarriedToken: platformauth.CarriedToken})
 	a.clientEvents = monitoring.NewPostgresClientEventStore(h.Pool)
 	a.openEvents = monitoring.NewPostgresOpenClientEventStore(h.Pool)
 	a.refusalStore = monitoring.NewPostgresRefusalStore(h.Pool)
@@ -223,9 +226,6 @@ func (a *Module) attach(ctx context.Context, h handles) {
 	a.election = h.Election
 	if h.NewTicker != nil {
 		a.jobs.NewTicker = h.NewTicker
-	}
-	if h.Metrics != nil {
-		a.metrics = h.Metrics
 	}
 	a.lifecycleDone = ctx.Done()
 	a.bindFeatures()

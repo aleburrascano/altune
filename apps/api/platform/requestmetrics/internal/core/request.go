@@ -8,56 +8,46 @@ import (
 
 type Method string
 
-const OtherMethod Method = "_OTHER"
+const otherMethod Method = "_OTHER"
 
-func ParseMethod(raw string) Method {
+func parseMethod(raw string) Method {
 	switch raw {
 	case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE":
 		return Method(raw)
 	default:
-		return OtherMethod
+		return otherMethod
 	}
 }
 
 type Route string
 
-const (
-	UnmatchedRoute Route = "unmatched"
-	OverflowRoute  Route = "overflow"
-)
-
-func ParseRoute(raw string) Route {
-	if raw == "" {
-		return UnmatchedRoute
-	}
-	return Route(raw)
-}
+const OverflowRoute Route = "overflow"
 
 type RowName string
 
 const authenticatedRowName RowName = "any authenticated"
 
-const MaxRowNameLen = 200
+const maxRowNameLen = 200
 
 type Row struct {
 	method Method
 	route  Route
 }
 
-func RowOf(method Method, route Route) Row {
+func rowOf(method Method, route Route) Row {
 	return Row{method: method, route: route}
 }
 
-func AuthenticatedRow() Row {
+func authenticatedRow() Row {
 	return Row{route: Route(authenticatedRowName)}
 }
 
-func OverflowRow() Row {
+func overflowRow() Row {
 	return Row{route: OverflowRoute}
 }
 
-func RowNamed(name RowName) Row {
-	if method, route, ok := strings.Cut(string(name), " "); ok && ParseMethod(method) == Method(method) {
+func rowNamed(name RowName) Row {
+	if method, route, ok := strings.Cut(string(name), " "); ok && parseMethod(method) == Method(method) {
 		return Row{method: Method(method), route: Route(route)}
 	}
 	return Row{route: Route(name)}
@@ -78,36 +68,34 @@ func (r Row) NameLen() int {
 }
 
 type Seen struct {
-	Method        string
-	Route         string
-	Duration      time.Duration
-	Status        int
-	RejectReason  string
-	Authenticated bool
+	Method       string
+	Route        string
+	Duration     time.Duration
+	Status       int
+	RejectReason string
+	CarriedToken bool
 }
 
 type Request struct {
-	method        Method
-	route         Route
-	latencyMs     int64
-	bucket        int
-	status        int
-	class         StatusClass
-	rejectReason  string
-	authenticated bool
+	method       Method
+	route        Route
+	latencyMs    int64
+	bucket       int
+	class        StatusClass
+	reason       reason
+	carriedToken bool
 }
 
 func ParseRequest(s Seen) Request {
 	latencyMs := max(s.Duration.Milliseconds(), 0)
 	return Request{
-		method:        ParseMethod(s.Method),
-		route:         ParseRoute(s.Route),
-		latencyMs:     latencyMs,
-		bucket:        BucketIndex(latencyMs),
-		status:        s.Status,
-		class:         ClassOf(s.Status),
-		rejectReason:  reasonOf(s.Status, s.RejectReason),
-		authenticated: s.Authenticated,
+		method:       parseMethod(s.Method),
+		route:        Route(s.Route),
+		latencyMs:    latencyMs,
+		bucket:       bucketIndex(latencyMs),
+		class:        classOf(s.Status),
+		reason:       reasonOf(s.Status, s.RejectReason),
+		carriedToken: s.CarriedToken,
 	}
 }
 
@@ -116,11 +104,15 @@ const (
 	pastTheLastStatus   = 600
 )
 
-func reasonOf(status int, reason string) string {
-	if status < firstRejectedStatus || status >= pastTheLastStatus {
+func reasonOf(status int, rejectReason string) reason {
+	switch {
+	case status < firstRejectedStatus || status >= pastTheLastStatus:
 		return ""
+	case rejectReason != "":
+		return reason(rejectReason)
+	default:
+		return reason(statusReason(status))
 	}
-	return reason
 }
 
 func (r Request) Method() Method { return r.method }
@@ -131,10 +123,13 @@ func (r Request) LatencyMs() int64 { return r.latencyMs }
 
 func (r Request) Bucket() int { return r.bucket }
 
-func (r Request) Status() int { return r.status }
-
 func (r Request) Class() StatusClass { return r.class }
 
-func (r Request) RejectReason() string { return r.rejectReason }
+func (r Request) RejectReason() string {
+	if r.reason.fromStatus() {
+		return ""
+	}
+	return string(r.reason)
+}
 
-func (r Request) Authenticated() bool { return r.authenticated }
+func (r Request) CarriedToken() bool { return r.carriedToken }

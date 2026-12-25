@@ -13,8 +13,8 @@ import (
 )
 
 func TestRequestLatency_CarriesEveryCountBucketAndStatusClassOfARoute(t *testing.T) {
-	registry := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
-	observe := registry.Observe
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	observe := requestMetrics.Observe
 	for _, served := range []struct {
 		d      time.Duration
 		status int
@@ -23,9 +23,9 @@ func TestRequestLatency_CarriesEveryCountBucketAndStatusClassOfARoute(t *testing
 		done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{id}", Status: served.status, Duration: served.d})
 	}
 
-	got := monitoringfromrequestmetrics.NewRequestLatency(registry).RequestLatency()
+	got := monitoringfromrequestmetrics.NewRequestLatency(requestMetrics).RequestLatency()
 
-	want := registry.Snapshot().Routes["/v1/tracks/{id}"]
+	want := requestMetrics.Snapshot().Routes["/v1/tracks/{id}"]
 	route, ok := got.Routes["/v1/tracks/{id}"]
 	if !ok {
 		t.Fatalf("route missing from %+v", got)

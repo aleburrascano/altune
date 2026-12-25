@@ -26,7 +26,7 @@ func (r requestLatency) RequestLatency() monitoring.RequestLatency {
 	return monitoring.RequestLatency{Routes: routes}
 }
 
-func routeLatency(rl requestmetrics.RouteLatency) monitoring.RouteLatency {
+func routeLatency(rl requestmetrics.RouteRequests) monitoring.RouteLatency {
 	buckets := make([]monitoring.LatencyBucket, len(rl.Buckets))
 	for i, b := range rl.Buckets {
 		buckets[i] = latencyBucket(b)

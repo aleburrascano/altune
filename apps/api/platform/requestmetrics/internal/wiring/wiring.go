@@ -8,28 +8,38 @@ import (
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/telemetry"
 	"context"
 	"fmt"
-	"net/http"
 )
 
 type Deps struct {
 	Now          clock.Func
 	Database     persistence.Database
+	Metrics      *telemetry.Registry
 	CarriedToken func(rejectReason string) bool
 }
 
 type Parts struct {
 	Now          clock.Func
 	Store        ports.OutcomeStore
+	Metrics      *telemetry.Registry
 	CarriedToken func(rejectReason string) bool
 }
 
+type (
+	requestObserver = observer.Observer
+
+	liveSnapshot interface {
+		Snapshot() shell.Snapshot
+	}
+)
+
 type Module struct {
-	registry *shell.Registry
-	flusher  *shell.Flusher
-	store    ports.OutcomeStore
-	observe  httpserver.Observer
+	requestObserver
+	liveSnapshot
+	flusher *shell.Flusher
+	store   ports.OutcomeStore
 }
 
 func New(d Deps) *Module {
@@ -37,24 +47,20 @@ func New(d Deps) *Module {
 	if outcomes == nil {
 		panic("requestmetrics: New needs a database to store the route outcomes in")
 	}
-	return Build(Parts{Now: d.Now, Store: outcomes, CarriedToken: d.CarriedToken})
+	return Build(Parts{Now: d.Now, Store: outcomes, Metrics: d.Metrics, CarriedToken: d.CarriedToken})
 }
 
 func Build(p Parts) *Module {
-	registry := shell.New(p.Now)
-	flusher, err := shell.NewFlusher(registry, p.Store)
+	if p.Metrics == nil {
+		panic("requestmetrics: Build needs a metrics registry to report the store calls in")
+	}
+	recorder := shell.New(p.Now, core.Route(httpserver.UnmatchedRoute))
+	store := shell.ObserveStore(p.Store, p.Now, p.Metrics)
+	flusher, err := shell.NewFlusher(recorder, store, p.Metrics.Gauge(shell.CarriedRowsVar))
 	if err != nil {
 		panic(err.Error())
 	}
-	return &Module{registry: registry, flusher: flusher, store: p.Store, observe: observer.New(registry.Record, p.CarriedToken)}
-}
-
-func (m *Module) Observe(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
-	return m.observe(r)
-}
-
-func (m *Module) Snapshot() shell.Snapshot {
-	return m.registry.Snapshot()
+	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, flusher: flusher, store: store}
 }
 
 func (m *Module) Flush(ctx context.Context) error {

@@ -20,11 +20,11 @@ import (
 const maxBodyBytes = 1 << 20
 
 type RouterSettings struct {
-	WriteTimeout time.Duration
-	CORSOrigins  []string
-	Development  bool
-	Latency      *requestmetrics.Module
-	CodeSpelling httpserver.CodeSpelling
+	WriteTimeout   time.Duration
+	CORSOrigins    []string
+	Development    bool
+	RequestMetrics *requestmetrics.Module
+	CodeSpelling   httpserver.CodeSpelling
 }
 
 func BuildRouter(s RouterSettings) *chi.Mux {
@@ -38,7 +38,7 @@ func BuildOpenRouter(s RouterSettings) *chi.Mux {
 
 	r.Use(httpserver.CorrelationID)
 	r.Use(httpserver.ObserveRequests(clock.Now,
-		s.Latency.Observe,
+		s.RequestMetrics.Observe,
 		httpserver.LogRequest,
 	))
 	r.Use(httpserver.WriteDeadline(clock.Now, s.WriteTimeout))

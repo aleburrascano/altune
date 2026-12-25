@@ -34,7 +34,7 @@ type AuthSurface struct{ a *Module }
 
 func NewAuthSurface(cfg *config.Config) AuthSurface {
 	a := New(Deps{Config: cfg})
-	a.latency = requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	a.requestMetrics = requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
 	a.bindFeatures()
 	return AuthSurface{a: a}
 }
@@ -47,7 +47,7 @@ func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
 
 func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), CarriedToken: platformauth.CarriedToken})}}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, requestMetrics: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: platformauth.CarriedToken})}}
 	if err := o.startSLOEvaluator(ctx); err != nil {
 		return nil, err
 	}
@@ -67,10 +67,10 @@ func neverTicks(time.Duration) (<-chan time.Time, func()) {
 	return make(chan time.Time), func() {}
 }
 
-func StartRouteOutcomeFlush(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, latency *requestmetrics.Module, tracker *background.Tracker) (*OutcomeShutdown, error) {
+func StartRouteOutcomeFlush(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, requestMetrics *requestmetrics.Module, tracker *background.Tracker) (*OutcomeShutdown, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: neverTicks}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, latency: latency, background: tracker}}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, requestMetrics: requestMetrics, background: tracker}}
 	if err := o.startSLOEvaluator(ctx); err != nil {
 		cancel()
 		return nil, err
@@ -93,7 +93,7 @@ func (s *OutcomeShutdown) Shutdown(ctx context.Context) []shutdown.Outcome {
 	return plan.runShutdownSequence(ctx)
 }
 
-func LiveSourcesOf(metrics *telemetry.Registry, latency *requestmetrics.Module) monitoring.LiveSources {
-	o := &observeWiring{infra: infra{metrics: metrics, latency: latency, jobs: &jobs.Runner{}}}
+func LiveSourcesOf(metrics *telemetry.Registry, requestMetrics *requestmetrics.Module) monitoring.LiveSources {
+	o := &observeWiring{infra: infra{metrics: metrics, requestMetrics: requestMetrics, jobs: &jobs.Runner{}}}
 	return o.liveSources()
 }
