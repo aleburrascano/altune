@@ -7,6 +7,7 @@ import (
 	"errors"
 	"maps"
 	"math"
+	"math/bits"
 	"slices"
 	"strings"
 	"testing"
@@ -152,6 +153,35 @@ func TestOutcomeDelta_MergeKeepsASumAtTheLargestStoredCount(t *testing.T) {
 	}
 }
 
+func bigintSum(a, b uint64) (uint64, bool) {
+	sum, carry := bits.Add64(a, b, 0)
+	return sum, carry == 0 && sum <= math.MaxInt64
+}
+
+func TestOutcomeDelta_MergeKeepsAnySumUpToTheLargestBigintAndRefusesAnySumPastIt(t *testing.T) {
+	const most uint64 = math.MaxInt64
+	count := rapid.OneOf(rapid.Uint64(), rapid.Uint64Range(most-1<<20, most+1<<20), rapid.Uint64Range(0, 1<<20))
+	rapid.Check(t, func(r *rapid.T) {
+		into2xx, from2xx := count.Draw(r, "into 2xx"), count.Draw(r, "from 2xx")
+		intoExpired, fromExpired := count.Draw(r, "into expired"), count.Draw(r, "from expired")
+		into := core.OutcomeDelta{Count2xx: into2xx, Reasons: map[string]uint64{"expired": intoExpired}}
+		from := core.OutcomeDelta{Count2xx: from2xx, Reasons: map[string]uint64{"expired": fromExpired}}
+
+		err := into.Merge(from)
+
+		sum2xx, fits2xx := bigintSum(into2xx, from2xx)
+		sumExpired, fitsExpired := bigintSum(intoExpired, fromExpired)
+		if fits2xx && fitsExpired && (err != nil || into.Count2xx != sum2xx || into.Reasons["expired"] != sumExpired) {
+			r.Fatalf("Merge of %d 2xx and %d expired into %d and %d = %v, %d and %d; want each sum kept, %d and %d, as neither passes %d",
+				from2xx, fromExpired, into2xx, intoExpired, err, into.Count2xx, into.Reasons["expired"], sum2xx, sumExpired, most)
+		}
+		if (!fits2xx || !fitsExpired) && (!errors.Is(err, core.ErrOutcomeRefused) || into.Count2xx != into2xx || into.Reasons["expired"] != intoExpired) {
+			r.Fatalf("Merge of %d 2xx and %d expired into %d and %d = %v, %d and %d; want ErrOutcomeRefused and the row unchanged, as a sum passes %d",
+				from2xx, fromExpired, into2xx, intoExpired, err, into.Count2xx, into.Reasons["expired"], most)
+		}
+	})
+}
+
 func TestHoursOf_IsTheEarliestAndTheLatestHourInAnyOrder(t *testing.T) {
 	hour := func(h int) core.Hour { return core.HourOf(time.Date(2026, 12, 11, h, 0, 0, 0, time.UTC)) }
 	cases := map[string]struct {
@@ -177,6 +207,24 @@ func TestHoursOf_IsTheEarliestAndTheLatestHourInAnyOrder(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHoursOf_IsTheEarliestAndTheLatestOfAnyHoursInAnyOrder(t *testing.T) {
+	start := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	rapid.Check(t, func(r *rapid.T) {
+		hours := rapid.SliceOfN(rapid.IntRange(0, 38*24), 1, 50).Draw(r, "hours after the start")
+		deltas := make([]core.OutcomeDelta, 0, len(hours))
+		for _, h := range hours {
+			deltas = append(deltas, core.OutcomeDelta{Hour: core.HourOf(start.Add(time.Duration(h) * time.Hour)), Row: "GET /r"})
+		}
+
+		first, last := core.HoursOf(deltas)
+
+		wantFirst, wantLast := start.Add(time.Duration(slices.Min(hours))*time.Hour), start.Add(time.Duration(slices.Max(hours))*time.Hour)
+		if !first.Start().Equal(wantFirst) || !last.Start().Equal(wantLast) {
+			r.Fatalf("HoursOf rows %v hours after %s = %s to %s, want %s to %s", hours, start, first, last, wantFirst, wantLast)
+		}
+	})
 }
 
 func TestByHourThenRow_OrdersRowsByHourThenByRowName(t *testing.T) {
