@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/adapters/persistence"
 	"altune/api/platform/requestmetrics/internal/contracttest"
 	"altune/api/platform/requestmetrics/internal/core"
+	"altune/api/shared/background"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/redact"
 	"altune/api/shared/timingtest"
@@ -32,6 +33,15 @@ var (
 
 func storeOn(pool *pgxpool.Pool) *persistence.PostgresOutcomeStore {
 	return persistence.OutcomesIn(persistence.NewDatabase(pool))
+}
+
+func TestNewDatabase_RefusesANilPoolWhenItIsBuilt(t *testing.T) {
+	err := background.Try("new database", func() { persistence.NewDatabase(nil) })
+
+	var panicked *background.PanicError
+	if !errors.As(err, &panicked) || !strings.Contains(fmt.Sprint(panicked.Value), "a pool is required") {
+		t.Errorf("NewDatabase with no pool gave %v, want a panic at build time that says %q", err, "a pool is required")
+	}
 }
 
 func unreachableStore(t *testing.T) *persistence.PostgresOutcomeStore {
