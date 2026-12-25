@@ -258,7 +258,8 @@ func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *tes
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
-	ctx := timingtest.CancelAfter(t.Context(), t, 50*time.Millisecond)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
 	ended := make(chan error, 1)
 	wg := timingtest.NewGroup(t)
 	wg.Go(t.Context(), func() { ended <- hung.Flush(ctx) })

@@ -3,13 +3,14 @@ package wiring_test
 import (
 	"altune/api/platform/requestmetrics/internal/wiring"
 	"altune/api/shared/background"
-	"altune/api/shared/clock"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestNew_RefusesAModuleWithNoDatabaseToStoreTheOutcomesIn(t *testing.T) {
-	err := background.Try("new module", func() { wiring.New(wiring.Deps{Now: clock.Now}) })
+	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+	err := background.Try("new module", func() { wiring.New(wiring.Deps{Now: func() time.Time { return at }}) })
 
 	var panicked *background.PanicError
 	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: New needs a database to store the route outcomes in" {

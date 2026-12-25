@@ -3,7 +3,6 @@ package requestmetrics_test
 import (
 	"altune/api/platform/requestmetrics"
 	"altune/api/platform/requestmetrics/requestmetricstest"
-	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"bytes"
 	"errors"
@@ -135,11 +134,13 @@ func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *t
 }
 
 func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherRegistrySaw(t *testing.T) {
-	used := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+	fixedNow := func() time.Time { return at }
+	used := requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow})
 	_, done := used.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/used/1", http.NoBody))
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/used/{id}", Status: http.StatusOK, Duration: time.Millisecond})
 
-	routes := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now}).Snapshot().Routes
+	routes := requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow}).Snapshot().Routes
 
 	unmatched, hasUnmatched := routes["unmatched"]
 	overflow, hasOverflow := routes["overflow"]
