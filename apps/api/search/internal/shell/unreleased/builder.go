@@ -85,6 +85,8 @@ type buildRun struct {
 }
 
 func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, error) {
+	ctx, cancel := context.WithTimeout(ctx, unreleased.BuildDeadline)
+	defer cancel()
 	links, err := b.d.Links.ArtistFacts(ctx, channel.ID())
 	if err != nil {
 		return Built{}, fmt.Errorf("read the links of the artist: %w", err)
