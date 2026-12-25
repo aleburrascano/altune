@@ -518,16 +518,24 @@ type tally struct {
 	failed  uint64
 }
 
-func (s *tally) add(req core.Seen) {
-	switch req.Status / 100 {
-	case 2:
-		s.classes[0]++
-	case 4:
-		s.classes[1]++
-	case 5:
-		s.classes[2]++
+const (
+	in2xx = iota
+	in4xx
+	in5xx
+	inNoClass
+)
+
+type drawnStatus struct {
+	status int
+	class  int
+	failed bool
+}
+
+func (s *tally) add(st drawnStatus) {
+	if st.class != inNoClass {
+		s.classes[st.class]++
 	}
-	if req.Status >= 400 {
+	if st.failed {
 		s.failed++
 	}
 }
@@ -541,19 +549,35 @@ func (s *tally) addRow(d core.OutcomeDelta) {
 	}
 }
 
-var drawnStatuses = []int{0, 200, 204, 301, 399, 400, 401, 404, 429, 499, 500, 503, 599, 600}
+var drawnStatuses = []drawnStatus{
+	{status: 0, class: inNoClass},
+	{status: 200, class: in2xx},
+	{status: 204, class: in2xx},
+	{status: 301, class: inNoClass},
+	{status: 399, class: inNoClass},
+	{status: 400, class: in4xx, failed: true},
+	{status: 401, class: in4xx, failed: true},
+	{status: 404, class: in4xx, failed: true},
+	{status: 429, class: in4xx, failed: true},
+	{status: 499, class: in4xx, failed: true},
+	{status: 500, class: in5xx, failed: true},
+	{status: 503, class: in5xx, failed: true},
+	{status: 599, class: in5xx, failed: true},
+	{status: 600, class: inNoClass, failed: true},
+}
 
-func drawRequest(r *rapid.T) core.Seen {
+func drawRequest(r *rapid.T) (core.Seen, drawnStatus) {
+	st := rapid.SampledFrom(drawnStatuses).Draw(r, "status")
 	req := core.Seen{
 		Method:        rapid.SampledFrom([]string{"GET", "POST"}).Draw(r, "method"),
 		Route:         "/r" + strconv.Itoa(rapid.IntRange(0, 300).Draw(r, "route")),
-		Status:        rapid.SampledFrom(drawnStatuses).Draw(r, "status"),
+		Status:        st.status,
 		Authenticated: rapid.Bool().Draw(r, "authenticated"),
 	}
 	if reason := rapid.IntRange(-20, 50).Draw(r, "reason"); reason >= 0 {
 		req.RejectReason = "reason" + strconv.Itoa(reason)
 	}
-	return req
+	return req, st
 }
 
 func tallyRows(r *rapid.T, deltas []core.OutcomeDelta) (routes, authenticated tally) {
@@ -578,11 +602,11 @@ func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 		reg := newLedger(fixedNow)
 		var wantRoutes, wantAuthenticated tally
 		for range rapid.IntRange(0, 700).Draw(r, "requests") {
-			req := drawRequest(r)
+			req, st := drawRequest(r)
 			recordSeen(reg, req)
-			wantRoutes.add(req)
+			wantRoutes.add(st)
 			if req.Authenticated {
-				wantAuthenticated.add(req)
+				wantAuthenticated.add(st)
 			}
 		}
 
