@@ -1,9 +1,8 @@
 package core
 
 const (
-	NumBuckets     = numBuckets
-	MaxRoutes      = maxRoutes
-	MaxStoredCount = maxStoredCount
+	NumBuckets = numBuckets
+	MaxRoutes  = maxRoutes
 )
 
 var ErrInvalidOutcomeQuery = errInvalidOutcomeQuery

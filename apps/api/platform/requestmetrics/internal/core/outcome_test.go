@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/redact"
 	"errors"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -88,7 +89,7 @@ func TestHourOf_IsTheStartOfTheUTCHourTheInstantFallsIn(t *testing.T) {
 }
 
 func TestOutcomeDelta_IsStorableWhenEveryCountIsAtMostTheLargestStoredCount(t *testing.T) {
-	const most, past = core.MaxStoredCount, core.MaxStoredCount + 1
+	const most, past uint64 = math.MaxInt64, math.MaxInt64 + 1
 	cases := map[string]struct {
 		delta core.OutcomeDelta
 		want  bool
@@ -114,7 +115,7 @@ func TestOutcomeDelta_IsStorableWhenEveryCountIsAtMostTheLargestStoredCount(t *t
 }
 
 func TestOutcomeDelta_MergeRefusesASumPastTheLargestStoredCountAndChangesNothing(t *testing.T) {
-	const most = core.MaxStoredCount
+	const most uint64 = math.MaxInt64
 	cases := map[string]struct {
 		into, from core.OutcomeDelta
 	}{
@@ -141,12 +142,13 @@ func TestOutcomeDelta_MergeRefusesASumPastTheLargestStoredCountAndChangesNothing
 }
 
 func TestOutcomeDelta_MergeKeepsASumAtTheLargestStoredCount(t *testing.T) {
-	into := core.OutcomeDelta{Count2xx: core.MaxStoredCount - 1, Reasons: map[string]uint64{"expired": 1}}
+	const most uint64 = math.MaxInt64
+	into := core.OutcomeDelta{Count2xx: most - 1, Reasons: map[string]uint64{"expired": 1}}
 
-	err := into.Merge(core.OutcomeDelta{Count2xx: 1, Reasons: map[string]uint64{"expired": core.MaxStoredCount - 1}})
+	err := into.Merge(core.OutcomeDelta{Count2xx: 1, Reasons: map[string]uint64{"expired": most - 1}})
 
-	if err != nil || into.Count2xx != core.MaxStoredCount || into.Reasons["expired"] != core.MaxStoredCount {
-		t.Errorf("Merge to exactly the largest stored count = %v, %d 2xx and %d expired, want no error and %d each", err, into.Count2xx, into.Reasons["expired"], core.MaxStoredCount)
+	if err != nil || into.Count2xx != most || into.Reasons["expired"] != most {
+		t.Errorf("Merge to exactly the largest bigint = %v, %d 2xx and %d expired, want no error and %d each", err, into.Count2xx, into.Reasons["expired"], most)
 	}
 }
 
