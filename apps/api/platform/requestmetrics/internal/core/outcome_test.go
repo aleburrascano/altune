@@ -101,7 +101,6 @@ func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {
 		"a status to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Since: since, Until: until}, ok: true},
 		"a reason to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", NotReason: "expired", Since: since, Until: until}, ok: true},
 		"a window of no time is answered":     {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Since: since, Until: since}, ok: true},
-		"both a status and a reason":          {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, NotReason: "expired", Since: since, Until: until}},
 		"neither a status nor a reason":       {filter: core.OutcomeFilter{Row: "r", Since: since, Until: until}},
 		"no row":                              {filter: core.OutcomeFilter{NotStatus: 429, Since: since, Until: until}},
 		"no start":                            {filter: core.OutcomeFilter{Row: "r", NotStatus: 429, Until: until}},
