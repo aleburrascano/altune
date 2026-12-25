@@ -332,7 +332,8 @@ func hoursIn(deltas []core.OutcomeDelta) (int, core.Hour, core.Hour) {
 	if len(deltas) == 0 {
 		return 0, core.Hour{}, core.Hour{}
 	}
-	return len(seen), deltas[0].Hour, deltas[len(deltas)-1].Hour
+	hours := slices.SortedFunc(maps.Keys(seen), core.Hour.Compare)
+	return len(seen), hours[0], hours[len(hours)-1]
 }
 
 func TestLedger_KeepsTheNewest38HoursAndOneDrainHandsOverAllItHolds(t *testing.T) {
@@ -497,6 +498,7 @@ func rowNames(deltas []core.OutcomeDelta) []string {
 	for _, d := range deltas {
 		names = append(names, string(d.Row))
 	}
+	slices.Sort(names)
 	return names
 }
 
