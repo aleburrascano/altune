@@ -845,8 +845,10 @@ func TestLive_CarriesTheRequestMetricsStoreCallsAndTheRowsAFailedFlushCarries(t 
 	module := requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(unreachablePool(t)), Metrics: metrics, CarriedToken: auth.CarriedToken})
 	_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
-	if err := module.Flush(t.Context()); err == nil {
-		t.Fatal("Flush into an unreachable database = nil, want its error")
+	for range 2 {
+		if err := module.Flush(t.Context()); err == nil {
+			t.Fatal("Flush into an unreachable database = nil, want its error")
+		}
 	}
 	if _, err := module.Counts(t.Context(), requestmetrics.OutcomeFilter{Row: "GET /v1/tracks/{trackId}", Bad: requestmetrics.BadStatus(http.StatusInternalServerError), Since: clock.Now().Add(-time.Hour), Until: clock.Now()}); err == nil {
 		t.Fatal("Counts from an unreachable database = nil, want its error")
@@ -856,9 +858,9 @@ func TestLive_CarriesTheRequestMetricsStoreCallsAndTheRowsAFailedFlushCarries(t 
 	decodeLive(t, servedLive(t, withRegistry(t, liveSources(t), metrics, module)), &got)
 
 	live := got.RequestMetrics
-	wantCalls := map[string]int64{"add.unavailable": 1, "counts.unavailable": 1}
-	if fmt.Sprint(live.StoreCalls) != fmt.Sprint(wantCalls) || live.StoreAdd.Count != 1 || live.StoreCounts.Count != 1 || live.CarriedRows != 1 {
-		t.Errorf("live requestmetrics = calls %v, %d timed adds, %d timed counts, %d carried rows; want calls %v, 1, 1 and the 1 row the failed flush kept",
+	wantCalls := map[string]int64{"add.unavailable": 2, "counts.unavailable": 1}
+	if fmt.Sprint(live.StoreCalls) != fmt.Sprint(wantCalls) || live.StoreAdd.Count != 2 || live.StoreCounts.Count != 1 || live.CarriedRows != 1 {
+		t.Errorf("live requestmetrics = calls %v, %d timed adds, %d timed counts, %d carried rows; want calls %v, 2, 1 and the 1 row the failed flushes kept",
 			live.StoreCalls, live.StoreAdd.Count, live.StoreCounts.Count, live.CarriedRows, wantCalls)
 	}
 }
