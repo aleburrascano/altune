@@ -208,12 +208,7 @@ func (b Batch) Deltas() []OutcomeDelta {
 			out = append(out, c.delta(hour, row.name()))
 		}
 	}
-	slices.SortFunc(out, func(a, b OutcomeDelta) int {
-		if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
-			return byHour
-		}
-		return strings.Compare(string(a.Row), string(b.Row))
-	})
+	slices.SortFunc(out, ByHourThenRow)
 	return out
 }
 

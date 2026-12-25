@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -53,20 +52,6 @@ func encodeCounts(counts map[string]uint64) ([]byte, error) {
 	return raw, nil
 }
 
-func pastTheLargestBigint(d core.OutcomeDelta) bool {
-	if max(d.Count2xx, d.Count4xx, d.Count5xx, d.SumMs) > math.MaxInt64 {
-		return true
-	}
-	for _, counts := range [...]map[string]uint64{d.Buckets, d.Reasons} {
-		for _, n := range counts {
-			if n > math.MaxInt64 {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, count_5xx, sum_ms, latency_buckets, reject_reasons)
 	SELECT t.route, t.hour, t.c2, t.c4, t.c5, t.sum_ms, t.buckets::jsonb, t.reasons::jsonb
 	FROM unnest($1::timestamptz[], $2::text[], $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[], $7::text[], $8::text[])
@@ -97,8 +82,8 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	hours, routes := make([]time.Time, 0, n), make([]string, 0, n)
 	c2, c4, c5, sums := make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n)
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
-	for _, d := range slices.SortedFunc(slices.Values(deltas), byHourThenRoute) {
-		if pastTheLargestBigint(d) {
+	for _, d := range slices.SortedFunc(slices.Values(deltas), core.ByHourThenRow) {
+		if !d.Storable() {
 			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Row.InError(), d.Hour, core.ErrOutcomeRefused)
 		}
 		b, err := encodeCounts(d.Buckets)
@@ -126,25 +111,15 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("add %d rows to route_outcomes, %s, routes %s: %w", n, hoursText(hours), namedRoutes(routes),
+		first, last := core.HoursOf(deltas)
+		return fmt.Errorf("add %d rows to route_outcomes, hours %s to %s, routes %s: %w", n, first, last, namedRoutes(routes),
 			storeError(ctx, err, core.ErrOutcomeRefused))
 	}
 	return nil
 }
 
-func byHourThenRoute(a, b core.OutcomeDelta) int {
-	if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
-		return byHour
-	}
-	return strings.Compare(string(a.Row), string(b.Row))
-}
-
 func hourText(hour time.Time) string {
 	return hour.UTC().Format(time.RFC3339)
-}
-
-func hoursText(hours []time.Time) string {
-	return "hours " + hourText(slices.MinFunc(hours, time.Time.Compare)) + " to " + hourText(slices.MaxFunc(hours, time.Time.Compare))
 }
 
 const routesNamedInAnError = 3

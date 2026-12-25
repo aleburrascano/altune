@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +19,32 @@ type OutcomeDelta struct {
 	Reasons  map[string]uint64
 }
 
-func (d *OutcomeDelta) Merge(from OutcomeDelta) {
+const MaxStoredCount uint64 = math.MaxInt64
+
+func (d OutcomeDelta) Storable() bool {
+	return OutcomeDelta{}.fitsWith(d)
+}
+
+func (d OutcomeDelta) fitsWith(from OutcomeDelta) bool {
+	sums := [][2]uint64{{d.Count2xx, from.Count2xx}, {d.Count4xx, from.Count4xx}, {d.Count5xx, from.Count5xx}, {d.SumMs, from.SumMs}}
+	for label, n := range from.Buckets {
+		sums = append(sums, [2]uint64{d.Buckets[label], n})
+	}
+	for reason, n := range from.Reasons {
+		sums = append(sums, [2]uint64{d.Reasons[reason], n})
+	}
+	for _, sum := range sums {
+		if sum[1] > MaxStoredCount || sum[0] > MaxStoredCount-sum[1] {
+			return false
+		}
+	}
+	return true
+}
+
+func (d *OutcomeDelta) Merge(from OutcomeDelta) error {
+	if !d.fitsWith(from) {
+		return fmt.Errorf("a count would pass the largest stored count, %d: %w", MaxStoredCount, ErrOutcomeRefused)
+	}
 	d.Count2xx += from.Count2xx
 	d.Count4xx += from.Count4xx
 	d.Count5xx += from.Count5xx
@@ -35,6 +61,27 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 	for reason, n := range from.Reasons {
 		d.Reasons[reason] += n
 	}
+	return nil
+}
+
+func ByHourThenRow(a, b OutcomeDelta) int {
+	if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
+		return byHour
+	}
+	return strings.Compare(string(a.Row), string(b.Row))
+}
+
+func HoursOf(deltas []OutcomeDelta) (first, last Hour) {
+	first, last = deltas[0].Hour, deltas[0].Hour
+	for _, d := range deltas[1:] {
+		if d.Hour.Compare(first) < 0 {
+			first = d.Hour
+		}
+		if d.Hour.Compare(last) > 0 {
+			last = d.Hour
+		}
+	}
+	return first, last
 }
 
 type OutcomeFilter struct {

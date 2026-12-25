@@ -41,7 +41,7 @@ func (f *Flusher) Flush(ctx context.Context) error {
 		f.carried.Set(0)
 		return dropped
 	}
-	first, last := hoursOf(deltas)
+	first, last := core.HoursOf(deltas)
 	if errors.Is(err, core.ErrOutcomeRefused) {
 		f.carried.Set(0)
 		return errors.Join(fmt.Errorf("flush %d route outcome rows of the hours %s to %s, dropped since the store refuses them: %w",
@@ -59,17 +59,4 @@ func droppedError(d core.Dropped) error {
 	}
 	return fmt.Errorf("dropped %d route outcome rows of the hours %s to %s, since the ledger keeps at most %d hours: %w",
 		d.Rows, d.First, d.Last, core.MaxHours, core.ErrOutcomesDropped)
-}
-
-func hoursOf(deltas []core.OutcomeDelta) (first, last core.Hour) {
-	first, last = deltas[0].Hour, deltas[0].Hour
-	for _, d := range deltas[1:] {
-		if d.Hour.Compare(first) < 0 {
-			first = d.Hour
-		}
-		if d.Hour.Compare(last) > 0 {
-			last = d.Hour
-		}
-	}
-	return first, last
 }

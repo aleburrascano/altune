@@ -87,10 +87,11 @@ func TestOutcomeDelta_MergeIntoARowWithNoMapsKeepsEveryCount(t *testing.T) {
 	var into core.OutcomeDelta
 	from := core.OutcomeDelta{Count2xx: 1, Buckets: map[string]uint64{"5": 1}, Reasons: map[string]uint64{"expired": 1}}
 
-	panicked := background.Try("merge", func() { into.Merge(from) })
+	var err error
+	panicked := background.Try("merge", func() { err = into.Merge(from) })
 
-	if panicked != nil || into.Count2xx != 1 || into.Buckets["5"] != 1 || into.Reasons["expired"] != 1 {
-		t.Errorf("Merge into a row with no maps = panic %v and %+v, want 1 2xx, 1 in bucket 5 and 1 expired", panicked, into)
+	if panicked != nil || err != nil || into.Count2xx != 1 || into.Buckets["5"] != 1 || into.Reasons["expired"] != 1 {
+		t.Errorf("Merge into a row with no maps = panic %v, error %v and %+v, want 1 2xx, 1 in bucket 5 and 1 expired", panicked, err, into)
 	}
 }
 
@@ -125,10 +126,12 @@ func outcomeDelta() *rapid.Generator[core.OutcomeDelta] {
 	})
 }
 
-func merged(deltas ...core.OutcomeDelta) core.OutcomeDelta {
+func merged(r *rapid.T, deltas ...core.OutcomeDelta) core.OutcomeDelta {
 	var into core.OutcomeDelta
 	for _, d := range deltas {
-		into.Merge(d)
+		if err := into.Merge(d); err != nil {
+			r.Fatalf("merge %+v into %+v: %v", d, into, err)
+		}
 	}
 	return into
 }
@@ -151,8 +154,8 @@ func TestOutcomeDelta_MergeAddsEveryCountInAnyOrderAndGrouping(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
 		a, b, c := outcomeDelta().Draw(r, "a"), outcomeDelta().Draw(r, "b"), outcomeDelta().Draw(r, "c")
 
-		ab, ba := merged(a, b), merged(b, a)
-		left, right := merged(merged(a, b), c), merged(a, merged(b, c))
+		ab, ba := merged(r, a, b), merged(r, b, a)
+		left, right := merged(r, merged(r, a, b), c), merged(r, a, merged(r, b, c))
 
 		if !sameCounts(ab, ba) || !sameCounts(left, right) {
 			r.Fatalf("a+b = %+v and b+a = %+v, (a+b)+c = %+v and a+(b+c) = %+v, want each pair the same", ab, ba, left, right)

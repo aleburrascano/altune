@@ -5,7 +5,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
 	"fmt"
-	"math"
+	"maps"
 	"sync"
 	"unicode/utf8"
 )
@@ -35,63 +35,36 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.refusedIn(deltas); err != nil {
-		return err
-	}
-	for _, d := range deltas {
-		key := outcomeKey{row: d.Row, hour: d.Hour}
-		row, ok := s.rows[key]
-		if !ok {
-			row = &core.OutcomeDelta{Hour: key.hour, Row: key.row, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
-			s.rows[key] = row
-		}
-		row.Merge(d)
-	}
-	return nil
-}
-
-const (
-	maxRouteChars = 200
-	maxBigint     = math.MaxInt64
-)
-
-func (s *OutcomeStore) refusedIn(deltas []core.OutcomeDelta) error {
-	seen := make(map[outcomeKey]bool, len(deltas))
+	merged := make(map[outcomeKey]*core.OutcomeDelta, len(deltas))
 	for _, d := range deltas {
 		key := outcomeKey{row: d.Row, hour: d.Hour}
 		if chars := utf8.RuneCountInString(string(d.Row)); chars < 1 || chars > maxRouteChars {
 			return fmt.Errorf("add route outcomes: route %q at %s has %d characters, not 1 to %d: %w",
 				d.Row.InError(), key.hour, chars, maxRouteChars, core.ErrOutcomeRefused)
 		}
-		if seen[key] {
+		if _, twice := merged[key]; twice {
 			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Row.InError(), key.hour, core.ErrOutcomeRefused)
 		}
-		seen[key] = true
-		if s.passesTheLargestBigint(key, d) {
-			return fmt.Errorf("add route outcomes: route %q at %s would hold a count past the largest bigint: %w", d.Row.InError(), key.hour, core.ErrOutcomeRefused)
+		row := s.copyOf(key)
+		if err := row.Merge(d); err != nil {
+			return fmt.Errorf("add route outcomes: route %q at %s: %w", d.Row.InError(), key.hour, err)
 		}
+		merged[key] = row
 	}
+	maps.Copy(s.rows, merged)
 	return nil
 }
 
-func (s *OutcomeStore) passesTheLargestBigint(key outcomeKey, d core.OutcomeDelta) bool {
+const maxRouteChars = 200
+
+func (s *OutcomeStore) copyOf(key outcomeKey) *core.OutcomeDelta {
 	stored, ok := s.rows[key]
 	if !ok {
-		stored = &core.OutcomeDelta{}
+		return &core.OutcomeDelta{Hour: key.hour, Row: key.row, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
 	}
-	sums := [][2]uint64{{stored.Count2xx, d.Count2xx}, {stored.Count4xx, d.Count4xx}, {stored.Count5xx, d.Count5xx}, {stored.SumMs, d.SumMs}}
-	for label, n := range d.Buckets {
-		sums = append(sums, [2]uint64{stored.Buckets[label], n})
-	}
-	for reason, n := range d.Reasons {
-		sums = append(sums, [2]uint64{stored.Reasons[reason], n})
-	}
-	for _, sum := range sums {
-		if sum[1] > maxBigint || sum[0] > maxBigint-sum[1] {
-			return true
-		}
-	}
-	return false
+	row := *stored
+	row.Buckets, row.Reasons = maps.Clone(stored.Buckets), maps.Clone(stored.Reasons)
+	return &row
 }
 
 func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
