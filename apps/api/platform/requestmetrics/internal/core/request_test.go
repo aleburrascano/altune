@@ -31,6 +31,9 @@ func TestLedger_TheReasonABadRequestIsCountedUnder(t *testing.T) {
 		"a reject reason spelled as its own status's reason is that status": {
 			status: 429, reason: "status_429", want: map[string]uint64{"status_429": 1},
 		},
+		"a reject reason spelled as the overflow's reason is its status": {
+			status: 401, reason: "other", want: map[string]uint64{"status_401": 1},
+		},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

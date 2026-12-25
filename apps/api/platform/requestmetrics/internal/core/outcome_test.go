@@ -289,6 +289,7 @@ func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {
 		"an end before the start":             {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: until, Until: since}},
 		"a status that is not a rejected one": {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(200), Since: since, Until: until}},
 		"a reason spelled as a status's":      {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason("status_503"), Since: since, Until: until}},
+		"a reason spelled as the overflow's":  {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason("other"), Since: since, Until: until}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
