@@ -39,7 +39,7 @@ func newCell() *cell {
 	return &cell{reasons: map[reason]uint64{}}
 }
 
-type hourCells map[Row]*cell
+type hourCells map[rowKey]*cell
 
 type Ledger struct {
 	hours   map[time.Time]hourCells
@@ -91,21 +91,21 @@ func (l *Ledger) Add(req Request, hour time.Time) {
 		l.drop(hour, rowsOf(req))
 		return
 	}
-	cells.cell(rowOf(req.Method(), req.Route())).record(req)
-	if req.CarriedToken() {
+	cells.cell(rowOf(req.method, req.route)).record(req)
+	if req.carriedToken {
 		cells.cell(authenticatedRow()).record(req)
 	}
 }
 
 func rowsOf(req Request) int {
-	if req.CarriedToken() {
+	if req.carriedToken {
 		return 2
 	}
 	return 1
 }
 
-func (h hourCells) cell(row Row) *cell {
-	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.NameLen() > maxRowNameLen) && row != authenticatedRow() {
+func (h hourCells) cell(row rowKey) *cell {
+	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.nameLen() > maxRowNameLen) && row != authenticatedRow() {
 		row = overflowRow()
 	}
 	if c, ok := h[row]; ok {
@@ -118,7 +118,7 @@ func (h hourCells) cell(row Row) *cell {
 
 func (h hourCells) routeRows() int {
 	rows := len(h)
-	for _, special := range []Row{authenticatedRow(), overflowRow()} {
+	for _, special := range []rowKey{authenticatedRow(), overflowRow()} {
 		if _, ok := h[special]; ok {
 			rows--
 		}
@@ -131,7 +131,7 @@ func (c *cell) record(req Request) {
 		c.count[class]++
 	}
 	c.sumMs += uint64(req.LatencyMs())
-	c.buckets[req.Bucket()]++
+	c.buckets[req.bucket]++
 	if req.reason != "" {
 		c.addReason(req.reason, 1)
 	}
@@ -206,7 +206,7 @@ func (b Batch) Deltas() []OutcomeDelta {
 	var out []OutcomeDelta
 	for hour, cells := range b.hours {
 		for row, c := range cells {
-			out = append(out, c.delta(hour, row.Name()))
+			out = append(out, c.delta(hour, row.name()))
 		}
 	}
 	slices.SortFunc(out, func(a, b OutcomeDelta) int {
@@ -232,8 +232,8 @@ func (l *Ledger) Restore(b Batch) {
 	}
 }
 
-func byRowName(a, b Row) int {
-	return strings.Compare(string(a.Name()), string(b.Name()))
+func byRowName(a, b rowKey) int {
+	return strings.Compare(string(a.name()), string(b.name()))
 }
 
 func (c *cell) merge(from *cell) {

@@ -6,14 +6,14 @@ import (
 	"unicode/utf8"
 )
 
-type Method string
+type httpMethod string
 
-const otherMethod Method = "_OTHER"
+const otherMethod httpMethod = "_OTHER"
 
-func parseMethod(raw string) Method {
+func parseMethod(raw string) httpMethod {
 	switch raw {
 	case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE":
-		return Method(raw)
+		return httpMethod(raw)
 	default:
 		return otherMethod
 	}
@@ -33,31 +33,31 @@ const authenticatedRowName RowName = "any authenticated"
 
 const maxRowNameLen = 200
 
-type Row struct {
-	method Method
+type rowKey struct {
+	method httpMethod
 	route  Route
 }
 
-func rowOf(method Method, route Route) Row {
-	return Row{method: method, route: route}
+func rowOf(method httpMethod, route Route) rowKey {
+	return rowKey{method: method, route: route}
 }
 
-func authenticatedRow() Row {
-	return Row{route: Route(authenticatedRowName)}
+func authenticatedRow() rowKey {
+	return rowKey{route: Route(authenticatedRowName)}
 }
 
-func overflowRow() Row {
-	return Row{route: OverflowRoute}
+func overflowRow() rowKey {
+	return rowKey{route: OverflowRoute}
 }
 
-func (r Row) Name() RowName {
+func (r rowKey) name() RowName {
 	if r.method == "" {
 		return RowName(r.route)
 	}
 	return RowName(string(r.method) + " " + string(r.route))
 }
 
-func (r Row) NameLen() int {
+func (r rowKey) nameLen() int {
 	if r.method == "" {
 		return utf8.RuneCountInString(string(r.route))
 	}
@@ -74,7 +74,7 @@ type Seen struct {
 }
 
 type Request struct {
-	method       Method
+	method       httpMethod
 	route        Route
 	latencyMs    int64
 	bucket       int
@@ -112,21 +112,8 @@ func reasonOf(status int, rejectReason string) reason {
 	}
 }
 
-func (r Request) Method() Method { return r.method }
-
 func (r Request) Route() Route { return r.route }
 
 func (r Request) LatencyMs() int64 { return r.latencyMs }
 
-func (r Request) Bucket() int { return r.bucket }
-
 func (r Request) Class() StatusClass { return r.class }
-
-func (r Request) RejectReason() string {
-	if r.reason.fromStatus() {
-		return ""
-	}
-	return string(r.reason)
-}
-
-func (r Request) CarriedToken() bool { return r.carriedToken }

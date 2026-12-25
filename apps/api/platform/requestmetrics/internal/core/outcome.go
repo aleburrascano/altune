@@ -75,22 +75,22 @@ func ParseOutcomeQuery(f OutcomeFilter) (OutcomeQuery, error) {
 	}
 	switch {
 	case f.Row == "":
-		return OutcomeQuery{}, fmt.Errorf("a count names no row: %w", ErrInvalidOutcomeQuery)
+		return OutcomeQuery{}, fmt.Errorf("a count names no row: %w", errInvalidOutcomeQuery)
 	case f.Since.IsZero() || f.Until.IsZero():
-		return OutcomeQuery{}, fmt.Errorf("a count of %q runs from %s to %s, and both must be set: %w", f.Row.InError(), f.Since, f.Until, ErrInvalidOutcomeQuery)
+		return OutcomeQuery{}, fmt.Errorf("a count of %q runs from %s to %s, and both must be set: %w", f.Row.InError(), f.Since, f.Until, errInvalidOutcomeQuery)
 	case f.Until.Before(f.Since):
-		return OutcomeQuery{}, fmt.Errorf("a count of %q ends at %s, before its start at %s: %w", f.Row.InError(), f.Until, f.Since, ErrInvalidOutcomeQuery)
+		return OutcomeQuery{}, fmt.Errorf("a count of %q ends at %s, before its start at %s: %w", f.Row.InError(), f.Until, f.Since, errInvalidOutcomeQuery)
 	}
 	return OutcomeQuery{row: f.Row, badReason: badReason, firstHour: HourOf(f.Since), until: f.Until.UTC()}, nil
 }
 
 func badReasonOf(f OutcomeFilter) (string, error) {
 	if f.Bad == nil {
-		return "", fmt.Errorf("a count of %q names no bad requests, and must name a rejected status or a reason: %w", f.Row.InError(), ErrInvalidOutcomeQuery)
+		return "", fmt.Errorf("a count of %q names no bad requests, and must name a rejected status or a reason: %w", f.Row.InError(), errInvalidOutcomeQuery)
 	}
 	reason, ok := f.Bad.storedReason()
 	if !ok {
-		return "", fmt.Errorf("a count of %q names %#v as bad, which is neither a rejected status nor a reason: %w", f.Row.InError(), f.Bad, ErrInvalidOutcomeQuery)
+		return "", fmt.Errorf("a count of %q names %#v as bad, which is neither a rejected status nor a reason: %w", f.Row.InError(), f.Bad, errInvalidOutcomeQuery)
 	}
 	return reason, nil
 }
