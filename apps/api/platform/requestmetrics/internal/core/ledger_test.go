@@ -272,6 +272,25 @@ func TestLedger_ARequestInAnHourOlderThanAll38HeldIsDroppedWithEveryRowItWouldFi
 	}
 }
 
+func TestLedger_ARequestWithNoTokenInAnHourOlderThanAll38HeldIsDroppedAsItsOneRow(t *testing.T) {
+	var now time.Time
+	reg := newLedger(func() time.Time { return now })
+	for h := 10; h < 48; h++ {
+		now = hourAfter(h)
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+	}
+
+	now = hourAfter(2)
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+	batch := reg.Take()
+
+	want := core.Dropped{Rows: 1, First: hourAfter(2), Last: hourAfter(2)}
+	if got := batch.Dropped(); got != want {
+		t.Errorf("a request with no token at an hour before all 38 held dropped %d rows of %s to %s; want %d row of %s: its route row only, no authenticated row",
+			got.Rows, got.First, got.Last, want.Rows, want.First)
+	}
+}
+
 func TestLedger_ARestoreThroughALongOutageKeepsTheNewest38HoursAndSaysWhatItDropped(t *testing.T) {
 	var now time.Time
 	reg := newLedger(func() time.Time { return now })
