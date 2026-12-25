@@ -10,12 +10,12 @@ import (
 )
 
 type traffic struct {
-	routes map[string]core.RouteLatency
+	routes map[string]core.RouteRequests
 }
 
 func (tr *traffic) serve(route string, ok, serverErrors uint64) {
 	if tr.routes == nil {
-		tr.routes = map[string]core.RouteLatency{}
+		tr.routes = map[string]core.RouteRequests{}
 	}
 	r := tr.routes[route]
 	r.Count += ok + serverErrors
@@ -25,7 +25,7 @@ func (tr *traffic) serve(route string, ok, serverErrors uint64) {
 }
 
 func (tr *traffic) snapshot() core.RequestLatency {
-	routes := make(map[string]core.RouteLatency, len(tr.routes))
+	routes := make(map[string]core.RouteRequests, len(tr.routes))
 	for k, v := range tr.routes {
 		routes[k] = v
 	}
