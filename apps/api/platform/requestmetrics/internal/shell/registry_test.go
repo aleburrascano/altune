@@ -156,11 +156,11 @@ func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
 	}
 }
 
-func TestNew_RefusesARegistryWithNoClock(t *testing.T) {
-	err := background.Try("new registry", func() { shell.New(nil) })
+func TestNew_RefusesARecorderWithNoClock(t *testing.T) {
+	err := background.Try("new recorder", func() { shell.New(nil) })
 
 	var panicked *background.PanicError
-	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: a registry needs a clock" {
+	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: a recorder needs a clock" {
 		t.Errorf("New(nil) gave %v, want a panic that names the missing clock", err)
 	}
 }
