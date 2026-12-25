@@ -3,9 +3,9 @@ package memory
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/artist"
+	"altune/api/search/internal/core/catalog"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -131,7 +131,7 @@ func (f *StoreFacts) ArtistFacts(ctx context.Context, channel core.ProviderExter
 	}
 	facts.Area, facts.Rating, facts.Detailed = a.value.Area, a.value.Rating, true
 	facts.Apple, facts.Genius, facts.Wikidata = a.value.Apple, a.value.Genius, a.value.Wikidata
-	if genres := genresOf(a.value.Tags); len(genres) > 0 {
+	if genres := catalog.GenresOf(a.value.Tags); len(genres) > 0 {
 		facts.Genres = genres
 	}
 	return facts, nil
@@ -159,7 +159,7 @@ func (f *StoreFacts) AlbumFacts(ctx context.Context, id core.ProviderExternalID)
 	facts.MusicBrainz = members[0]
 	if g, ok := f.groups[members[0]]; ok {
 		facts.Release, facts.Live, facts.Year, facts.Rating = g.value.Release, g.value.Live, g.value.Year, g.value.Rating
-		facts.Genres = genresOf(g.value.Tags)
+		facts.Genres = catalog.GenresOf(g.value.Tags)
 	}
 	if c, ok := f.covers[members[0]]; ok {
 		facts.Cover = c.value.URL
@@ -175,16 +175,6 @@ func (f *StoreFacts) AlbumFacts(ctx context.Context, id core.ProviderExternalID)
 	return facts, nil
 }
 
-func genresOf(tags []store.Tag) []string {
-	genres := slices.DeleteFunc(slices.Clone(tags), func(t store.Tag) bool { return !t.Genre })
-	slices.SortFunc(genres, func(x, y store.Tag) int { return cmp.Or(cmp.Compare(y.Votes, x.Votes), cmp.Compare(x.Name, y.Name)) })
-	names := make([]string, 0, len(genres))
-	for _, g := range genres {
-		names = append(names, g.Name)
-	}
-	return names
-}
-
 func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -198,9 +188,10 @@ func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, e
 	stored := store.Stored{Link: link, HasLink: true, Details: map[core.MusicBrainzID]store.Fetched{}, Listens: map[core.MusicBrainzID]store.Fetched{}}
 	members := link.Link.Members()
 	for _, id := range members {
-		if at, ok := f.detailAt(key.Kind, id); ok {
-			stored.Details[id] = store.FetchedAt(at)
+		if r, ok := f.recordings[id]; ok && key.Kind == find.KindTrack {
+			stored.Details[id] = store.FetchedAt(r.at)
 		}
+		stored.Missing = stored.Missing || !f.held(key.Kind, id)
 		if l, ok := f.listens[id]; ok {
 			stored.Listens[id] = store.FetchedAt(l.at)
 		}
@@ -224,19 +215,17 @@ func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, e
 	return stored, nil
 }
 
-func (f *StoreFacts) detailAt(kind find.Kind, id core.MusicBrainzID) (time.Time, bool) {
+func (f *StoreFacts) held(kind find.Kind, id core.MusicBrainzID) bool {
 	switch kind {
 	case find.KindTrack:
-		r, ok := f.recordings[id]
-		return r.at, ok
 	case find.KindAlbum:
-		g, ok := f.groups[id]
-		return g.at, ok
+		_, ok := f.groups[id]
+		return ok
 	case find.KindArtist:
-		a, ok := f.artists[id]
-		return a.at, ok
+		_, ok := f.artists[id]
+		return ok
 	}
-	return time.Time{}, false
+	return true
 }
 
 func (f *StoreFacts) save(ctx context.Context, write func()) error {
@@ -262,6 +251,9 @@ func (f *StoreFacts) SaveReleaseGroup(ctx context.Context, group store.ReleaseGr
 }
 
 func (f *StoreFacts) DropReleaseGroup(id core.MusicBrainzID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.groups, id)
 	return nil
 }
 
