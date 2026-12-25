@@ -88,19 +88,9 @@ func (c *cell) record(req Request) {
 	}
 	c.sumMs += uint64(req.LatencyMs())
 	c.buckets[req.Bucket()]++
-	if key, failed := failureOf(req); failed {
-		c.addReason(key, 1)
+	if req.reason != (reasonKey{}) {
+		c.addReason(req.reason, 1)
 	}
-}
-
-func failureOf(req Request) (reasonKey, bool) {
-	if req.RejectReason() != "" {
-		return reasonKey{reason: req.RejectReason()}, true
-	}
-	if req.Status() >= firstRejectedStatus {
-		return reasonKey{status: req.Status()}, true
-	}
-	return reasonKey{}, false
 }
 
 func (c *cell) addReason(key reasonKey, n uint64) {
