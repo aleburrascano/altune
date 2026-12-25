@@ -1,11 +1,14 @@
 package shell_test
 
 import (
-	"altune/api/platform/requestmetrics/internal/core"
-	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/shared/background"
+	"altune/api/shared/httpserver"
 	"altune/api/shared/timingtest"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
@@ -13,26 +16,33 @@ import (
 
 var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
-func recordSeen(reg *shell.Registry, seen core.Seen) {
-	reg.Record(core.ParseRequest(seen))
+func newModule(now func() time.Time) *requestmetrics.Module {
+	return requestmetricstest.New(requestmetricstest.Deps{Now: now})
 }
 
-func record(reg *shell.Registry, route string, d time.Duration, status int) {
-	recordSeen(reg, core.Seen{Method: "GET", Route: route, Duration: d, Status: status})
-}
-
-func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
+func recordOutcome(t testing.TB, m *requestmetrics.Module, o httpserver.Outcome) {
 	t.Helper()
-	reg := shell.New(fixedNow)
-	record(reg, "/r", d, status)
-	got, ok := reg.Snapshot().Routes["/r"]
+	_, done := m.Observe(httptest.NewRequestWithContext(t.Context(), o.Method, "/", http.NoBody))
+	done(o)
+}
+
+func record(t testing.TB, m *requestmetrics.Module, route string, d time.Duration, status int) {
+	t.Helper()
+	recordOutcome(t, m, httpserver.Outcome{Method: http.MethodGet, Route: route, Duration: d, Status: status})
+}
+
+func observedOnce(t *testing.T, d time.Duration, status int) requestmetrics.RouteLatency {
+	t.Helper()
+	m := newModule(fixedNow)
+	record(t, m, "/r", d, status)
+	got, ok := m.Snapshot().Routes["/r"]
 	if !ok {
-		t.Fatalf("route /r missing after Record(%v, %d)", d, status)
+		t.Fatalf("route /r missing after a request of %v answered %d", d, status)
 	}
 	return got
 }
 
-func filledBucket(t *testing.T, got shell.RouteLatency) string {
+func filledBucket(t *testing.T, got requestmetrics.RouteLatency) string {
 	t.Helper()
 	filled := ""
 	for _, b := range got.Buckets {
@@ -71,7 +81,7 @@ func TestRegistry_ObservationLandsInTheFirstBucketItFits(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			if got := filledBucket(t, observedOnce(t, c.d, 200)); got != c.want {
-				t.Errorf("Record(%v) filled bucket %q, want %q", c.d, got, c.want)
+				t.Errorf("a request of %v filled bucket %q, want %q", c.d, got, c.want)
 			}
 		})
 	}
@@ -91,7 +101,7 @@ func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
 		for _, label := range bucketLabels[:len(bucketLabels)-1] {
 			at := boundOf(t, label)
 			if got := filledBucket(t, observedOnce(t, at, 200)); got != label {
-				t.Errorf("Record(%v) filled bucket %q, want %q", at, got, label)
+				t.Errorf("a request of %v filled bucket %q, want %q", at, got, label)
 			}
 		}
 	})
@@ -99,7 +109,7 @@ func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
 		for i, label := range bucketLabels[:len(bucketLabels)-1] {
 			past := boundOf(t, label) + time.Millisecond
 			if got := filledBucket(t, observedOnce(t, past, 200)); got != bucketLabels[i+1] {
-				t.Errorf("Record(%v) filled bucket %q, want %q", past, got, bucketLabels[i+1])
+				t.Errorf("a request of %v filled bucket %q, want %q", past, got, bucketLabels[i+1])
 			}
 		}
 	})
@@ -108,14 +118,14 @@ func TestRegistry_EveryBoundIsInclusive(t *testing.T) {
 func TestRegistry_TalliesStatusClasses(t *testing.T) {
 	cases := map[string]struct {
 		status int
-		want   shell.StatusClasses
+		want   requestmetrics.StatusClasses
 	}{
-		"200 is the first 2xx":                {status: 200, want: shell.StatusClasses{Count2xx: 1}},
-		"299 is the last 2xx":                 {status: 299, want: shell.StatusClasses{Count2xx: 1}},
-		"400 is the first 4xx":                {status: 400, want: shell.StatusClasses{Count4xx: 1}},
-		"499 is the last 4xx":                 {status: 499, want: shell.StatusClasses{Count4xx: 1}},
-		"500 is the first 5xx":                {status: 500, want: shell.StatusClasses{Count5xx: 1}},
-		"599 is the last 5xx":                 {status: 599, want: shell.StatusClasses{Count5xx: 1}},
+		"200 is the first 2xx":                {status: 200, want: requestmetrics.StatusClasses{Count2xx: 1}},
+		"299 is the last 2xx":                 {status: 299, want: requestmetrics.StatusClasses{Count2xx: 1}},
+		"400 is the first 4xx":                {status: 400, want: requestmetrics.StatusClasses{Count4xx: 1}},
+		"499 is the last 4xx":                 {status: 499, want: requestmetrics.StatusClasses{Count4xx: 1}},
+		"500 is the first 5xx":                {status: 500, want: requestmetrics.StatusClasses{Count5xx: 1}},
+		"599 is the last 5xx":                 {status: 599, want: requestmetrics.StatusClasses{Count5xx: 1}},
 		"199, just below 2xx, is in no class": {status: 199},
 		"300, just above 2xx, is in no class": {status: 300},
 		"399, just below 4xx, is in no class": {status: 399},
@@ -144,10 +154,10 @@ func TestRegistry_NegativeDurationCountsAsZero(t *testing.T) {
 }
 
 func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
-	reg := shell.New(fixedNow)
-	record(reg, "", time.Millisecond, 404)
+	m := newModule(fixedNow)
+	record(t, m, "", time.Millisecond, 404)
 
-	snap := reg.Snapshot()
+	snap := m.Snapshot()
 	if snap.Routes["unmatched"].Count != 1 {
 		t.Fatalf("unmatched count = %d, want 1", snap.Routes["unmatched"].Count)
 	}
@@ -157,22 +167,22 @@ func TestRegistry_EmptyRouteFoldsToUnmatched(t *testing.T) {
 }
 
 func TestNew_RefusesARegistryWithNoClock(t *testing.T) {
-	err := background.Try("new registry", func() { shell.New(nil) })
+	err := background.Try("new registry", func() { newModule(nil) })
 
 	var panicked *background.PanicError
 	if !errors.As(err, &panicked) || panicked.Value != "requestmetrics: a registry needs a clock" {
-		t.Errorf("New(nil) gave %v, want a panic that names the missing clock", err)
+		t.Errorf("a module with no clock gave %v, want a panic that names the missing clock", err)
 	}
 }
 
 func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	const maxRoutes, observed = 256, 1024
-	reg := shell.New(fixedNow)
+	m := newModule(fixedNow)
 	for i := range observed {
-		record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 	}
 
-	snap := reg.Snapshot()
+	snap := m.Snapshot()
 	if got, want := len(snap.Routes), maxRoutes+2; got != want {
 		t.Fatalf("distinct route keys = %d, want %d (the cap plus unmatched and overflow)", got, want)
 	}
@@ -185,21 +195,21 @@ func TestRegistry_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 	const rounds, goroutines = 50, 64
 	most := 0
 	for round := range rounds {
-		reg := shell.New(fixedNow)
+		m := newModule(fixedNow)
 		for i := range 250 {
-			record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+			record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 		}
 		start := make(chan struct{})
 		wg := timingtest.NewGroup(t)
 		for g := range goroutines {
 			wg.Go(t.Context(), func() {
 				<-start
-				record(reg, "/new/"+strconv.Itoa(round)+"/"+strconv.Itoa(g), time.Millisecond, 200)
+				record(t, m, "/new/"+strconv.Itoa(round)+"/"+strconv.Itoa(g), time.Millisecond, 200)
 			})
 		}
 		close(start)
 		wg.Wait()
-		most = max(most, len(reg.Snapshot().Routes))
+		most = max(most, len(m.Snapshot().Routes))
 	}
 
 	if most > 258 {
@@ -208,34 +218,34 @@ func TestRegistry_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 }
 
 func TestRegistry_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
-	reg := shell.New(fixedNow)
+	m := newModule(fixedNow)
 	for i := range 300 {
-		record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 	}
 
-	record(reg, "/r/0", time.Millisecond, 200)
+	record(t, m, "/r/0", time.Millisecond, 200)
 
-	if got := reg.Snapshot().Routes["/r/0"].Count; got != 2 {
+	if got := m.Snapshot().Routes["/r/0"].Count; got != 2 {
 		t.Fatalf("a route admitted before the cap counted %d, want 2: it keeps its own key", got)
 	}
 }
 
 func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
-	reg := shell.New(fixedNow)
+	m := newModule(fixedNow)
 	const goroutines, perG = 32, 500
 	statuses := [...]int{200, 404, 500}
 	wg := timingtest.NewGroup(t)
 	for g := range goroutines {
 		wg.Go(t.Context(), func() {
 			for i := range perG {
-				record(reg, "/shared", time.Millisecond, statuses[i%len(statuses)])
-				record(reg, "/g/"+strconv.Itoa(g), 2*time.Millisecond, 200)
+				record(t, m, "/shared", time.Millisecond, statuses[i%len(statuses)])
+				record(t, m, "/g/"+strconv.Itoa(g), 2*time.Millisecond, 200)
 			}
 		})
 	}
 	wg.Wait()
 
-	shared := reg.Snapshot().Routes["/shared"]
+	shared := m.Snapshot().Routes["/shared"]
 	if shared.Count != goroutines*perG {
 		t.Fatalf("shared route count = %d, want %d", shared.Count, goroutines*perG)
 	}
@@ -245,42 +255,35 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 }
 
 func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
-	reg := shell.New(fixedNow)
+	m := newModule(fixedNow)
 	const goroutines, perG = 32, 200
 	wg := timingtest.NewGroup(t)
 	for range goroutines {
 		wg.Go(t.Context(), func() {
 			for range perG {
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
+				recordOutcome(t, m, httpserver.Outcome{Method: http.MethodGet, Route: "/shared", Status: 500, UserID: "user-1"})
 			}
 		})
 	}
 	wg.Wait()
 
-	deltas := reg.Drain()
+	if err := m.Flush(t.Context()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
 
-	for _, route := range []core.RowName{"GET /shared", "any authenticated"} {
-		got := rowOf(deltas, route)
-		if got.Count5xx != goroutines*perG || got.Reasons["status_500"] != goroutines*perG {
-			t.Errorf("%s = %d 5xx and %d status_500, want %d of each", route, got.Count5xx, got.Reasons["status_500"], goroutines*perG)
+	for _, row := range []requestmetrics.RowName{"GET /shared", "any authenticated"} {
+		got, err := m.Counts(t.Context(), requestmetrics.OutcomeFilter{Row: row, NotStatus: 500, Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)})
+		if err != nil || got.Total() != goroutines*perG || got.Bad() != goroutines*perG {
+			t.Errorf("%s = %d in all and %d status_500, %v; want %d of each", row, got.Total(), got.Bad(), err, goroutines*perG)
 		}
 	}
-}
-
-func rowOf(deltas []core.OutcomeDelta, row core.RowName) core.OutcomeDelta {
-	for _, d := range deltas {
-		if d.Row == row {
-			return d
-		}
-	}
-	return core.OutcomeDelta{Row: row}
 }
 
 func BenchmarkRegistryRecord(b *testing.B) {
-	reg := shell.New(fixedNow)
-	record(reg, "/v1/tracks/{trackId}", time.Millisecond, 200)
+	m := newModule(fixedNow)
+	record(b, m, "/v1/tracks/{trackId}", time.Millisecond, 200)
 	b.ReportAllocs()
 	for b.Loop() {
-		record(reg, "/v1/tracks/{trackId}", 3*time.Millisecond, 200)
+		record(b, m, "/v1/tracks/{trackId}", 3*time.Millisecond, 200)
 	}
 }

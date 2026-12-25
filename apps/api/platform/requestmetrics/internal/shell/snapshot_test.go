@@ -1,7 +1,6 @@
 package shell_test
 
 import (
-	"altune/api/platform/requestmetrics/internal/shell"
 	"testing"
 	"time"
 
@@ -28,15 +27,15 @@ func onAndNextToABound() *rapid.Generator[int64] {
 
 func TestSnapshot_EveryRequestLandsInOneBucketAndTheSumAddsItsMilliseconds(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		reg := shell.New(fixedNow)
+		m := newModule(fixedNow)
 		var wantSum uint64
 		durations := rapid.SliceOfN(rapid.OneOf(rapid.Int64Range(-50, 20000), onAndNextToABound()), 1, 200).Draw(r, "milliseconds")
 		for _, ms := range durations {
-			record(reg, "/r", time.Duration(ms)*time.Millisecond, 200)
+			record(t, m, "/r", time.Duration(ms)*time.Millisecond, 200)
 			wantSum += uint64(max(ms, 0))
 		}
 
-		got := reg.Snapshot().Routes["/r"]
+		got := m.Snapshot().Routes["/r"]
 
 		if got.Count != uint64(len(durations)) || got.SumMs != wantSum {
 			r.Fatalf("count, sum_ms = %d, %d, want %d, %d", got.Count, got.SumMs, len(durations), wantSum)
