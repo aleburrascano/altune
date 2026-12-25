@@ -459,6 +459,20 @@ func TestLedger_ARowDroppedBeforeADrainIsToldAgainWhenALateRequestLosesItAfter(t
 	}
 }
 
+func TestLedger_ARouteThatHasItsRowKeepsItOnceAll256RouteRowsAreTaken(t *testing.T) {
+	ledger := newLedger(fixedNow)
+	for i := range 256 {
+		recordSeen(ledger, core.Seen{Method: "GET", Route: fmt.Sprintf("/r%d", i), Status: 200})
+	}
+
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r0", Status: 200})
+	deltas := ledger.drainedDeltas()
+
+	if got := deltaOf(t, deltas, "GET /r0").Count2xx; got != 2 || len(deltas) != 256 {
+		t.Errorf("a second request to a route holding a row of the 256 counted %d on it in %d rows; want 2 in 256, no overflow row", got, len(deltas))
+	}
+}
+
 func signedInTo(i int) core.Seen {
 	return core.Seen{Method: "GET", Route: fmt.Sprintf("/late%d", i), Status: 200, SignedIn: true}
 }
