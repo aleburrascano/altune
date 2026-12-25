@@ -214,18 +214,19 @@ describe('the artist page', () => {
       portsResolving(ARTIST, { detail: { artistPage: () => Promise.resolve(content(sections)) } }),
     );
 
-    const appears = await screen.findByRole('region', { name: 'Appears on' });
+    await screen.findByRole('heading', { level: 2, name: 'Albums' });
+    const appears = screen.queryByRole('region', { name: 'Appears on' });
 
+    expect(appears).not.toBeNull();
     const titles = ['Albums', 'Appears on', 'Fans also like'];
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
       .filter((text) => text !== null && titles.includes(text));
     expect(headings).toEqual(titles);
-    expect(within(appears).getByRole('link', { name: 'Harder Than Ever' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('MPREb_harderEver1'),
-    );
+    expect(
+      appears && within(appears).queryByRole('link', { name: 'Harder Than Ever' }),
+    ).toHaveAttribute('href', expect.stringContaining('MPREb_harderEver1'));
   });
 
   it('says a section the server could not complete may be missing some items', async () => {
