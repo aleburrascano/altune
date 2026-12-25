@@ -6938,6 +6938,191 @@
         "x-rate-limit": "none"
       }
     },
+    "/v1/playback/lyrics": {
+      "get": {
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subtitle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LyricsResponseDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "playback.invalid_lyrics_query"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "playback.lyrics_rate_limited",
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable",
+                            "service.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "lyrics"
+      }
+    },
     "/v1/playback/queue-state": {
       "delete": {
         "responses": {
@@ -16544,6 +16729,8 @@
           "playback.unrecognized_source_id",
           "playback.malformed_track_id",
           "playback.natural_order_mismatch",
+          "playback.invalid_lyrics_query",
+          "playback.lyrics_rate_limited",
           "acquisition.retry_not_failed",
           "download.retry_not_failed",
           "acquisition.cooldown_active",
@@ -16950,6 +17137,14 @@
           },
           "playback.current_track_id_missing": {
             "const": "invalid",
+            "type": "string"
+          },
+          "playback.invalid_lyrics_query": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.lyrics_rate_limited": {
+            "const": "rate_limited",
             "type": "string"
           },
           "playback.malformed_track_id": {
@@ -18473,6 +18668,8 @@
               "playback.unrecognized_source_id",
               "playback.malformed_track_id",
               "playback.natural_order_mismatch",
+              "playback.invalid_lyrics_query",
+              "playback.lyrics_rate_limited",
               "acquisition.retry_not_failed",
               "download.retry_not_failed",
               "acquisition.cooldown_active",

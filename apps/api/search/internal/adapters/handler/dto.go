@@ -444,21 +444,6 @@ type DeezerEnrichmentResponseDTO struct {
 	Degraded        bool                      `json:"degraded"`
 }
 
-type LyricsResponseDTO struct {
-	Plain       string          `json:"plain"`
-	SyncedLines []SyncedLineDTO `json:"synced_lines"`
-	Writers     []string        `json:"writers"`
-	Copyright   string          `json:"copyright"`
-	Degraded    bool            `json:"degraded"`
-}
-
-type SyncedLineDTO struct {
-	Timecode     string `json:"timecode"`
-	Line         string `json:"line"`
-	Milliseconds int64  `json:"milliseconds"`
-	Duration     int64  `json:"duration"`
-}
-
 type authFailureRequest struct {
 	Reason     *string `json:"reason"`
 	AppVersion *string `json:"app_version"`
