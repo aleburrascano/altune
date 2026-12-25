@@ -31,7 +31,7 @@ func (n RowName) InError() string {
 
 const authenticatedRowName RowName = "any authenticated"
 
-const maxRowNameLen = 200
+const MaxRowNameChars = 200
 
 type rowKey struct {
 	method httpMethod
@@ -57,7 +57,7 @@ func (r rowKey) name() RowName {
 	return RowName(string(r.method) + " " + string(r.route))
 }
 
-func (r rowKey) nameLen() int {
+func (r rowKey) nameChars() int {
 	if r.method == "" {
 		return utf8.RuneCountInString(string(r.route))
 	}
@@ -65,12 +65,13 @@ func (r rowKey) nameLen() int {
 }
 
 type Seen struct {
-	Method       string
-	Route        string
-	Duration     time.Duration
-	Status       int
-	RejectReason string
-	CarriedToken bool
+	Method             string
+	Route              string
+	Duration           time.Duration
+	Status             int
+	RejectReason       string
+	SignedIn           bool
+	RejectCarriedToken bool
 }
 
 type Request struct {
@@ -92,7 +93,7 @@ func ParseRequest(s Seen) Request {
 		bucket:       bucketIndex(latencyMs),
 		class:        classOf(s.Status),
 		reason:       reasonOf(s.Status, s.RejectReason),
-		carriedToken: s.CarriedToken,
+		carriedToken: s.SignedIn || s.RejectCarriedToken,
 	}
 }
 

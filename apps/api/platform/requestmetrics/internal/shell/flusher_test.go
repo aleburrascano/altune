@@ -16,6 +16,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -57,9 +58,9 @@ func moduleOver(now func() time.Time, store ports.OutcomeStore) *requestmetrics.
 	return wiring.Build(wiring.Parts{Now: now, Store: store, Metrics: telemetry.NewRegistry(), CarriedToken: noRejectedRequestCarriedAToken})
 }
 
-func countsOf(t *testing.T, store *memory.OutcomeStore, route core.RowName) core.OutcomeCounts {
+func countsOf(t *testing.T, store *memory.OutcomeStore, row core.RowName) core.OutcomeCounts {
 	t.Helper()
-	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(429), Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)}))
+	got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: row, Bad: core.BadStatus(429), Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)}))
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
@@ -83,29 +84,21 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 	}
 }
 
-type countingAdds struct {
-	*memory.OutcomeStore
-	adds int
-}
-
-func (s *countingAdds) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
-	s.adds++
-	if err := s.OutcomeStore.Add(ctx, deltas); err != nil {
-		return fmt.Errorf("the counted add: %w", err)
-	}
-	return nil
-}
-
 func TestFlusher_AFlushWithNoRowToWriteAndNothingDroppedAsksTheStoreNothing(t *testing.T) {
-	store := &countingAdds{OutcomeStore: memory.NewOutcomeStore()}
-	m := moduleOver(fixedNow, store)
+	idle, busy := moduleOver(fixedNow, memory.NewOutcomeStore()), moduleOver(fixedNow, memory.NewOutcomeStore())
+	record(t, busy, hit{"/r", 0, 200})
 
-	if err := m.Flush(t.Context()); err != nil {
-		t.Fatalf("Flush: %v", err)
+	for _, m := range []*requestmetrics.Module{idle, busy} {
+		if err := m.Flush(t.Context()); err != nil {
+			t.Fatalf("Flush: %v", err)
+		}
 	}
 
-	if want := 0; store.adds != want {
-		t.Errorf("a flush with nothing recorded and nothing dropped called the store's Add %d times, want %d: with no row to write the store is not asked", store.adds, want)
+	if got := idle.StoreHealth().StoreCalls; len(got) != 0 {
+		t.Errorf("store calls after a flush with nothing recorded and nothing dropped = %v, want none: with no row to write the store is not asked", got)
+	}
+	if got := busy.StoreHealth().StoreCalls; !maps.Equal(got, map[string]int64{"add.ok": 1}) {
+		t.Errorf("store calls after a flush of one recorded request = %v, want map[add.ok:1]: the store calls count each ask", got)
 	}
 }
 
@@ -460,9 +453,9 @@ func TestFlusher_SaysWhenItWroteNoneOfItsRows(t *testing.T) {
 		hours     int
 		wroteNone bool
 	}{
-		"a store that is down wrote none":                          {store: errors.New("database down"), hours: 1, wroteNone: true},
-		"a store that refuses them wrote none":                     {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), hours: 1, wroteNone: true},
-		"a store that wrote them after the ledger dropped an hour": {hours: 39, wroteNone: false},
+		"a store that is down wrote none":                            {store: errors.New("database down"), hours: 1, wroteNone: true},
+		"a store that refuses them wrote none":                       {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), hours: 1, wroteNone: true},
+		"a store that took the add after the ledger dropped an hour": {hours: 39, wroteNone: false},
 	}
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {

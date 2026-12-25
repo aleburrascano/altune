@@ -12,17 +12,13 @@ import (
 
 type Deps struct {
 	Now          clock.Func
-	Metrics      *telemetry.Registry
 	CarriedToken func(rejectReason string) bool
 }
 
 func noRejectedRequestCarriedAToken(string) bool { return false }
 
 func New(d Deps) *requestmetrics.Module {
-	parts := wiring.Parts{Now: d.Now, Store: memory.NewOutcomeStore(), Metrics: d.Metrics, CarriedToken: d.CarriedToken}
-	if parts.Metrics == nil {
-		parts.Metrics = telemetry.NewRegistry()
-	}
+	parts := wiring.Parts{Now: d.Now, Store: memory.NewOutcomeStore(), Metrics: telemetry.NewRegistry(), CarriedToken: d.CarriedToken}
 	if parts.CarriedToken == nil {
 		parts.CarriedToken = noRejectedRequestCarriedAToken
 	}

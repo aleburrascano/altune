@@ -1,6 +1,6 @@
 `requestmetrics` measures each request per route.
 
-It keeps each request twice: in a live latency snapshot per route, which monitoring reads through `app/internal/adapters/monitoringfromrequestmetrics`, and in hourly outcome rows per method and route, which a flush the app schedules writes into `route_outcomes`, and once more at shutdown, for the SLOs. How the rows are capped and stored is the decision this module hides, behind `ports.OutcomeStore`; callers name a row through `RowName`. A request a middleware answers before its route matches, such as an auth reject, is counted under its route group's pattern, such as `GET /v1/library/*`, not under its route (gitea #4639), and the `any authenticated` row counts it too when it carried a token.
+How the hourly outcome rows for the SLOs are capped and stored is the decision this module hides, behind `ports.OutcomeStore`. A request a middleware answers before its route matches, such as an auth reject, is counted under its route group's pattern, such as `GET /v1/library/*`, not under its route (gitea #4639), and the `any authenticated` row counts it too when it carried a token.
 
 ## Must not
 

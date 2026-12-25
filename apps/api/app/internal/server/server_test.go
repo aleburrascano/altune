@@ -36,11 +36,13 @@ const productionWriteTimeout = 60 * time.Second
 
 const routeWriteDeadline = 150 * time.Millisecond
 
+func requestMetricsNow() time.Time { return time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC) }
+
 func newRouter(s server.RouterSettings) *chi.Mux {
 	if s.WriteTimeout == 0 {
 		s.WriteTimeout = productionWriteTimeout
 	}
-	s.RequestMetrics = requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	s.RequestMetrics = requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})
 	return server.BuildRouter(s)
 }
 
@@ -381,7 +383,7 @@ func TestRouter_HealthAndLongLivedRoutesAreNotTraced(t *testing.T) {
 	previous := otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 	t.Cleanup(func() { otel.SetTracerProvider(previous) })
-	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})})
+	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})})
 	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
 	r.Get("/health", ok)
 	server.MountV1(r, time.Minute, server.V1Routes{
@@ -419,7 +421,7 @@ func TestRouter_TheRequestCompleteLineCarriesTheTraceIdOfTracedRoutesOnly(t *tes
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 	t.Cleanup(func() { otel.SetTracerProvider(previous) })
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
-	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})})
+	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})})
 	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
 	server.MountV1(r, time.Minute, server.V1Routes{
 		Bounded:   func(r chi.Router) { r.Get("/library", ok) },
@@ -451,7 +453,7 @@ func TestRouter_TheRequestCompleteLineCarriesTheTraceIdOfTracedRoutesOnly(t *tes
 }
 
 func TestRouter_RecordsEachRequestsLatencyByRouteAndStatusClass(t *testing.T) {
-	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})
 	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestMetrics})
 	const route = "/v1/latency-probe/{status}"
 	r.Get(route, func(w http.ResponseWriter, req *http.Request) {

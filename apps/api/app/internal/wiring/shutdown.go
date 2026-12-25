@@ -53,8 +53,10 @@ func (a *shutdownPlan) finalOutcomeFlush() func(context.Context) {
 		case err == nil:
 		case errors.Is(err, requestmetrics.ErrOutcomesNotWritten):
 			slog.WarnContext(ctx, "final route outcome flush wrote none of its rows, and no flush comes after it, so they are lost", logging.KeyError, err)
-		default:
+		case errors.Is(err, requestmetrics.ErrOutcomesDropped):
 			slog.WarnContext(ctx, "final route outcome flush wrote its rows, but the ledger had dropped the older hours the error names", logging.KeyError, err)
+		default:
+			slog.WarnContext(ctx, "final route outcome flush failed", logging.KeyError, err)
 		}
 	}
 }

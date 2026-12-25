@@ -82,8 +82,14 @@ type measuredStore struct {
 	metrics *StoreMetrics
 }
 
+const outcomeTable = "route_outcomes"
+
 func (s measuredStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
-	ctx, stage := telemetry.StartStage(ctx, s.now, "requestmetrics.store.add", attribute.Int("rows", len(deltas)))
+	attrs := []attribute.KeyValue{attribute.String("db.collection.name", outcomeTable)}
+	if len(deltas) > 1 {
+		attrs = append(attrs, attribute.Int("db.operation.batch.size", len(deltas)))
+	}
+	ctx, stage := telemetry.StartStage(ctx, s.now, "requestmetrics.store.add", attrs...)
 	err := s.store.Add(ctx, deltas)
 	s.metrics.addMs.Observe(stage.End(err).Milliseconds())
 	s.metrics.calls.Add("add."+resultOf(err), 1)
@@ -91,7 +97,7 @@ func (s measuredStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 }
 
 func (s measuredStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
-	ctx, stage := telemetry.StartStage(ctx, s.now, "requestmetrics.store.counts")
+	ctx, stage := telemetry.StartStage(ctx, s.now, "requestmetrics.store.counts", attribute.String("db.collection.name", outcomeTable))
 	counts, err := s.store.Counts(ctx, q)
 	s.metrics.countsMs.Observe(stage.End(err).Milliseconds())
 	s.metrics.calls.Add("counts."+resultOf(err), 1)

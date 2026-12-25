@@ -38,9 +38,9 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	merged := make(map[outcomeKey]*core.OutcomeDelta, len(deltas))
 	for _, d := range deltas {
 		key := outcomeKey{row: d.Row, hour: d.Hour}
-		if chars := utf8.RuneCountInString(string(d.Row)); chars < 1 || chars > maxRowChars {
+		if chars := utf8.RuneCountInString(string(d.Row)); chars < 1 || chars > core.MaxRowNameChars {
 			return fmt.Errorf("add route outcomes: row %q at %s has %d characters, not 1 to %d: %w",
-				d.Row.InError(), key.hour, chars, maxRowChars, core.ErrOutcomeRefused)
+				d.Row.InError(), key.hour, chars, core.MaxRowNameChars, core.ErrOutcomeRefused)
 		}
 		if _, twice := merged[key]; twice {
 			return fmt.Errorf("add route outcomes: row %q at %s comes twice in one add: %w", d.Row.InError(), key.hour, core.ErrOutcomeRefused)
@@ -55,8 +55,6 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	return nil
 }
 
-const maxRowChars = 200
-
 func (s *OutcomeStore) copyOf(key outcomeKey) *core.OutcomeDelta {
 	stored, ok := s.rows[key]
 	if !ok {
@@ -69,7 +67,7 @@ func (s *OutcomeStore) copyOf(key outcomeKey) *core.OutcomeDelta {
 
 func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
 	if err := ctx.Err(); err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
+		return core.OutcomeCounts{}, countError(q, err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -83,7 +81,11 @@ func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.Ou
 	}
 	counts, err := core.NewOutcomeCounts(total, bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
+		return core.OutcomeCounts{}, countError(q, err)
 	}
 	return counts, nil
+}
+
+func countError(q core.OutcomeQuery, err error) error {
+	return fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
 }
