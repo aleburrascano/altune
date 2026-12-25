@@ -38,14 +38,14 @@ type StoreMetrics struct {
 	carried  *telemetry.Gauge
 }
 
-func NewStoreMetrics(metrics *telemetry.Registry) *StoreMetrics {
+func NewStoreMetrics(metrics *telemetry.Registry) (*StoreMetrics, error) {
 	bounds := core.BucketBoundsMs()
 	return &StoreMetrics{
 		calls:    metrics.LabeledCounter(storeCallsVar),
 		addMs:    metrics.Histogram(storeAddMsVar, bounds[:]),
 		countsMs: metrics.Histogram(storeCountsMsVar, bounds[:]),
 		carried:  metrics.Gauge(carriedRowsVar),
-	}
+	}, nil
 }
 
 func (m *StoreMetrics) StoreHealth() StoreHealth {
@@ -62,8 +62,8 @@ func callTimes(h *telemetry.Histogram) StoreCallTimes {
 	return StoreCallTimes{Count: snap.Count, SumMs: snap.Sum, Buckets: bucketCounts(snap.Buckets)}
 }
 
-func (m *StoreMetrics) Measure(store ports.OutcomeStore, now clock.Func) ports.OutcomeStore {
-	return measuredStore{store: store, now: now, metrics: m}
+func (m *StoreMetrics) Measure(store ports.OutcomeStore, now clock.Func) (ports.OutcomeStore, error) {
+	return measuredStore{store: store, now: now, metrics: m}, nil
 }
 
 type measuredStore struct {

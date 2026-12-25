@@ -17,13 +17,13 @@ type Flusher struct {
 
 func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, metrics *StoreMetrics) (*Flusher, error) {
 	if source == nil {
-		return nil, fmt.Errorf("%w: the outcome source is missing", core.ErrFlusherConfig)
+		return nil, fmt.Errorf("%w, a flusher: the outcome source is missing", core.ErrMisconfigured)
 	}
 	if store == nil {
-		return nil, fmt.Errorf("%w: the outcome store is missing", core.ErrFlusherConfig)
+		return nil, fmt.Errorf("%w, a flusher: the outcome store is missing", core.ErrMisconfigured)
 	}
 	if metrics == nil {
-		return nil, fmt.Errorf("%w: the store metrics, which hold the carried rows gauge, are missing", core.ErrFlusherConfig)
+		return nil, fmt.Errorf("%w, a flusher: the store metrics, which hold the carried rows gauge, are missing", core.ErrMisconfigured)
 	}
 	return &Flusher{source: source, store: store, carried: metrics.carried}, nil
 }

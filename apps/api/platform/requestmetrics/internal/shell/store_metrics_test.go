@@ -4,7 +4,6 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/clock"
-	"altune/api/shared/telemetry"
 	"context"
 	"errors"
 	"fmt"
@@ -56,9 +55,9 @@ func (a *answers) Counts(context.Context, core.OutcomeQuery) (core.OutcomeCounts
 
 func TestStoreMetrics_EachStoreCallIsASpanWithItsDurationAndResult(t *testing.T) {
 	spans := recordSpans(t)
-	metrics := shell.NewStoreMetrics(telemetry.NewRegistry())
+	metrics := newStoreMetrics(t)
 	answer := &answers{}
-	store := metrics.Measure(answer, ticking(7*time.Millisecond))
+	store := measured(t, metrics, answer, ticking(7*time.Millisecond))
 	results := map[string]error{
 		"ok":          nil,
 		"unavailable": core.ErrOutcomeStoreUnavailable,
@@ -101,8 +100,8 @@ func TestStoreMetrics_EachStoreCallIsASpanWithItsDurationAndResult(t *testing.T)
 }
 
 func TestStoreMetrics_StoreHealthReadsBackTheCallTimesInTheirBucketsAndTheRowsAFailedFlushCarried(t *testing.T) {
-	metrics := shell.NewStoreMetrics(telemetry.NewRegistry())
-	store := metrics.Measure(&answers{}, lasting(3, 40, 700))
+	metrics := newStoreMetrics(t)
+	store := measured(t, metrics, &answers{}, lasting(3, 40, 700))
 	for range 2 {
 		if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: core.HourOf(flushAt), Row: "GET /r", Count2xx: 1}}); err != nil {
 			t.Fatalf("Add: %v", err)

@@ -8,6 +8,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/platform/requestmetrics/internal/wiring"
+	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
@@ -26,8 +27,22 @@ var flushAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 
 func fixedNow() time.Time { return flushAt }
 
-func newStoreMetrics() *shell.StoreMetrics {
-	return shell.NewStoreMetrics(telemetry.NewRegistry())
+func newStoreMetrics(t *testing.T) *shell.StoreMetrics {
+	t.Helper()
+	metrics, err := shell.NewStoreMetrics(telemetry.NewRegistry())
+	if err != nil {
+		t.Fatalf("NewStoreMetrics: %v", err)
+	}
+	return metrics
+}
+
+func measured(t *testing.T, metrics *shell.StoreMetrics, store ports.OutcomeStore, now clock.Func) ports.OutcomeStore {
+	t.Helper()
+	measuredStore, err := metrics.Measure(store, now)
+	if err != nil {
+		t.Fatalf("Measure: %v", err)
+	}
+	return measuredStore
 }
 
 func recordSeen(rec *shell.Recorder, seen core.Seen) {
@@ -203,16 +218,16 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 		metrics *shell.StoreMetrics
 		missing string
 	}{
-		"no source":        {store: memory.NewOutcomeStore(), metrics: newStoreMetrics(), missing: "the outcome source is missing"},
-		"no store":         {source: shell.NewRecorder(fixedNow), metrics: newStoreMetrics(), missing: "the outcome store is missing"},
+		"no source":        {store: memory.NewOutcomeStore(), metrics: newStoreMetrics(t), missing: "the outcome source is missing"},
+		"no store":         {source: shell.NewRecorder(fixedNow), metrics: newStoreMetrics(t), missing: "the outcome store is missing"},
 		"no store metrics": {source: shell.NewRecorder(fixedNow), store: memory.NewOutcomeStore(), missing: "the store metrics, which hold the carried rows gauge, are missing"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, err := shell.NewFlusher(c.source, c.store, c.metrics)
 
-			if !errors.Is(err, core.ErrFlusherConfig) || err == nil || !strings.Contains(err.Error(), c.missing) {
-				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig that says %q", name, err, c.missing)
+			if !errors.Is(err, core.ErrMisconfigured) || err == nil || !strings.Contains(err.Error(), c.missing) {
+				t.Errorf("NewFlusher with %s = %v, want ErrMisconfigured that says %q", name, err, c.missing)
 			}
 		})
 	}
@@ -221,7 +236,7 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *testing.T) {
 	rec := shell.NewRecorder(fixedNow)
 	answer := &answers{}
-	metrics := newStoreMetrics()
+	metrics := newStoreMetrics(t)
 	f, err := shell.NewFlusher(rec, answer, metrics)
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)

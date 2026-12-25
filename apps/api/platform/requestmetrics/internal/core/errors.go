@@ -3,7 +3,7 @@ package core
 import "errors"
 
 var (
-	ErrFlusherConfig = errors.New("requestmetrics: flusher misconfigured")
+	ErrMisconfigured = errors.New("requestmetrics: a part was built without what it needs")
 
 	errInvalidOutcomeQuery = errors.New("requestmetrics: the outcome query cannot be answered")
 
