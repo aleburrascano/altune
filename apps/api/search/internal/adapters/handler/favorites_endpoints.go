@@ -16,6 +16,11 @@ import (
 type favoritesHandler struct {
 	favoritesSvc *shell.FavoritesService
 	limiter      func(http.Handler) http.Handler
+	youTubeOnly  bool
+}
+
+func (h *favoritesHandler) onlyYouTube() *favoritesHandler {
+	return &favoritesHandler{favoritesSvc: h.favoritesSvc, limiter: h.limiter, youTubeOnly: true}
 }
 
 func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +49,7 @@ func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 }
 
 func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Request) {
-	userId, kind, req, ok := decodeFavorite(w, r)
+	userId, kind, req, ok := h.decodeFavorite(w, r)
 	if !ok {
 		return
 	}
@@ -77,7 +82,7 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.Request) {
-	userId, kind, req, ok := decodeFavorite(w, r)
+	userId, kind, req, ok := h.decodeFavorite(w, r)
 	if !ok {
 		return
 	}
@@ -90,7 +95,7 @@ func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, core.ResultKind, FavoriteRequest, bool) {
+func (h *favoritesHandler) decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, core.ResultKind, FavoriteRequest, bool) {
 	userId := requestuser.UserID(r)
 
 	var req FavoriteRequest
@@ -102,24 +107,39 @@ func decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, core.Re
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidKind, "invalid kind"))
 		return userId, core.ResultKindUnknown, req, false
 	}
-	if req.Title == "" {
-		httpserver.HandleServiceError(w, r, invalidParam("title is required"))
+	if problem := h.refusal(req); problem != nil {
+		httpserver.HandleServiceError(w, r, problem)
 		return userId, kind, req, false
 	}
 	return userId, kind, req, true
 }
 
-func (h *favoritesHandler) mount(r chi.Router) {
-	apispec.Get(r.With(h.limiter), "/favorites", h.handleListFavorites,
+func (h *favoritesHandler) refusal(req FavoriteRequest) error {
+	switch {
+	case req.Title == "" && h.youTubeOnly:
+		return apierror.NewError(apierror.CodeDiscoveryInvalidFavorite, "title is required")
+	case req.Title == "":
+		return invalidParam("title is required")
+	case h.youTubeOnly && req.Provider != "" && req.Provider != core.ProviderYouTube:
+		return apierror.NewError(apierror.CodeDiscoveryInvalidFavorite, "only a youtube source is known")
+	}
+	return nil
+}
+
+func (h *favoritesHandler) mount(r chi.Router, path string) {
+	addCodes := []apierror.Code{apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite}
+	if h.youTubeOnly {
+		addCodes = []apierror.Code{apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidFavorite}
+	}
+	apispec.Get(r.With(h.limiter), path, h.handleListFavorites,
 		asUser(), apispec.Rate(rateFavorites),
 		apispec.Returns[FavoritesResponse](http.StatusOK), discoveryErrors())
-	apispec.Put(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleAddFavorite,
+	apispec.Put(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), path, h.handleAddFavorite,
 		asUser(), apispec.Rate(rateFavorites), apispec.Write(apispec.WriteNatural),
 		apispec.Body[FavoriteRequest](), apispec.Returns[FavoriteDTO](http.StatusOK),
-		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite,
-			apierror.CodeDiscoveryFavoritesFull))
-	apispec.Delete(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleRemoveFavorite,
+		bodyErrors(append(addCodes, apierror.CodeDiscoveryFavoritesFull)...))
+	apispec.Delete(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), path, h.handleRemoveFavorite,
 		asUser(), apispec.Rate(rateFavorites), apispec.Write(apispec.WriteNatural),
 		apispec.Body[FavoriteRequest](), apispec.Status(http.StatusNoContent),
-		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite))
+		bodyErrors(addCodes...))
 }

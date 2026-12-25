@@ -4,7 +4,7 @@
   "pathOf": [
     { "name": "an open event goes to the public path", "type": "signin_submitted", "open": true, "expect": "/v1/public/telemetry/events" },
     { "name": "an operational event goes to the telemetry path", "type": "screen_view", "open": false, "expect": "/v1/telemetry/events" },
-    { "name": "a discovery event goes to the discovery path", "type": "results_shown", "open": false, "expect": "/v1/discovery/events" }
+    { "name": "a discovery event goes to the search events path", "type": "results_shown", "open": false, "expect": "/v1/search/events" }
   ],
   "wire": [
     {

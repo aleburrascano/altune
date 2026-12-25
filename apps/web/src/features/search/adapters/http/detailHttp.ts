@@ -94,7 +94,7 @@ export function createHttpDetailPort(client: ApiClient, clock: EventClock): Deta
     releaseFacts: (lookup, signal) => getReleaseFacts(client, lookup, signal),
     credits: (lookup, signal) => getCredits(client, lookup, signal),
     reportWrongAlbum: async (report) => {
-      await client.send('POST', route('/v1/discovery/events'), wrongAlbumBody(report, clock));
+      await client.send('POST', route('/v1/search/events'), wrongAlbumBody(report, clock));
     },
     relatedTracks: async (source, signal) =>
       parseHitList(

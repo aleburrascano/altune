@@ -11,7 +11,7 @@ interface EventSenderParts {
 
 function pathOf(type: ClientEventType, access: SendAccess): string {
   if (access === 'open') return route('/v1/public/telemetry/events');
-  return isOperational(type) ? route('/v1/telemetry/events') : route('/v1/discovery/events');
+  return isOperational(type) ? route('/v1/telemetry/events') : route('/v1/search/events');
 }
 
 function headersOf(parts: EventSenderParts, access: SendAccess): ApiHeaders {

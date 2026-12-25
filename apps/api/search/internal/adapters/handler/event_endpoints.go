@@ -88,8 +88,8 @@ func parseClientTime(raw string) time.Time {
 	return t
 }
 
-func (h *eventHandler) mount(r chi.Router) {
-	apispec.Post(r.With(h.limiter, httpserver.MaxBodySize(maxEventBodyBytes)), "/events", h.handleRecordEvent,
+func (h *eventHandler) mount(r chi.Router, path string) {
+	apispec.Post(r.With(h.limiter, httpserver.MaxBodySize(maxEventBodyBytes)), path, h.handleRecordEvent,
 		asUser(), apispec.Rate(rateDiscoveryEvents), apispec.Write(apispec.WriteNatural),
 		apispec.Body[DiscoveryEventRequest](), apispec.Status(http.StatusNoContent),
 		bodyErrors(apierror.CodeDiscoveryInvalidEventType, apierror.CodeDiscoveryInvalidEvent))

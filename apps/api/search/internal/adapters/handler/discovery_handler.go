@@ -174,8 +174,8 @@ func (h *DiscoveryHandler) AttachOwnership(stamper OwnershipStamper) error {
 func (h *DiscoveryHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	h.search.mount(r)
-	h.events.mount(r)
-	h.favorites.mount(r)
+	h.events.mount(r, "/events")
+	h.favorites.mount(r, "/favorites")
 	r.Group(h.contentRoutes)
 	return r
 }

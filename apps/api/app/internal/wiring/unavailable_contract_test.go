@@ -200,6 +200,8 @@ func shapeOverrides() map[string]probeShape {
 	return map[string]probeShape{
 		"PUT /v1/discovery/favorites":           {body: favorite},
 		"DELETE /v1/discovery/favorites":        {body: favorite},
+		"PUT /v1/search/favorites":              {body: favorite},
+		"DELETE /v1/search/favorites":           {body: favorite},
 		"GET /v1/discovery/enrichment":          {query: url.Values{"kind": {"track"}, "title": {"Song"}}},
 		"GET /v1/discovery/enrichment/deezer":   {query: url.Values{"kind": {"track"}, "title": {"Song"}}},
 		"GET /v1/discovery/lyrics":              {query: url.Values{"kind": {"track"}, "title": {"Song"}}},
@@ -212,6 +214,7 @@ func shapeOverrides() map[string]probeShape {
 		"POST /v1/telemetry/events":             {body: `{"type":"screen_view","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","payload":{}}`},
 		"POST /v1/public/telemetry/events":      {headers: map[string]string{"X-Altune-Platform": "web", "X-Altune-App-Version": "1.2.3"}, body: `{"type":"signin_submitted","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","payload":{}}`},
 		"POST /v1/discovery/events":             {body: `{"type":"play","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","search_id":"` + probeUUID + `","payload":{}}`},
+		"POST /v1/search/events":                {body: `{"type":"play","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","search_id":"` + probeUUID + `","payload":{}}`},
 		"GET /auth/v1/authorize":                {query: url.Values{"provider": {"google"}, "code_challenge": {strings.Repeat("a", 43)}, "code_challenge_method": {"s256"}}},
 		"POST /auth/v1/token":                   {query: url.Values{"grant_type": {"password"}}, body: `{"email":"probe@example.com","password":"correct-horse-battery"}`},
 		"POST /auth/v1/signup":                  {body: `{"email":"probe@example.com","password":"correct-horse-battery"}`},

@@ -49,15 +49,13 @@ export function createHttpSearchPort(client: ApiClient): SearchPort {
         await client.get(route('/v1/discovery/suggest'), { q, limit: SUGGESTION_LIMIT }, signal),
       ),
     listHistory: async (signal) =>
-      parseHistory(
-        await client.get(route('/v1/discovery/search-history'), { limit: HISTORY_LIMIT }, signal),
-      ),
+      parseHistory(await client.get(route('/v1/search/history'), { limit: HISTORY_LIMIT }, signal)),
     recordHistory: async (query) => {
       const body: Schemas['RecordSearchHistoryRequest'] = { query };
-      await client.send('POST', route('/v1/discovery/search-history'), body);
+      await client.send('POST', route('/v1/search/history'), body);
     },
     clearHistory: async () => {
-      await client.send('DELETE', route('/v1/discovery/search-history'));
+      await client.send('DELETE', route('/v1/search/history'));
     },
     searchUnreleased: (q, signal) => searchUnreleased(client, q, signal),
   };

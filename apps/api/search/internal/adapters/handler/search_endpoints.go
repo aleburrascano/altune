@@ -284,14 +284,18 @@ func (h *searchHandler) mount(r chi.Router) {
 		asUser(), apispec.Rate(rateSuggest),
 		apispec.Returns[SuggestResponse](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam))
-	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[searchHistoryQuery](),
+	h.mountHistory(r, "/search-history")
+}
+
+func (h *searchHandler) mountHistory(r chi.Router, path string) {
+	apispec.Get(r.With(h.historyLimiter), path, h.handleSearchHistory, apispec.Query[searchHistoryQuery](),
 		asUser(), apispec.Rate(rateSearchHistory),
 		apispec.Returns[SearchHistoryResponse](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
-	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), "/search-history", h.handleRecordSearchHistory,
+	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), path, h.handleRecordSearchHistory,
 		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
 		apispec.Body[RecordSearchHistoryRequest](), apispec.Status(http.StatusNoContent),
 		bodyErrors(apierror.CodeDiscoveryInvalidParam))
-	apispec.Delete(r.With(h.historyLimiter), "/search-history", h.handleClearSearchHistory,
+	apispec.Delete(r.With(h.historyLimiter), path, h.handleClearSearchHistory,
 		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
 		apispec.Status(http.StatusNoContent), discoveryErrors())
 }

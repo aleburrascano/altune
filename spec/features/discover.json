@@ -48,22 +48,52 @@
       "id": "GET /v1/discovery/suggest"
     },
     {
-      "id": "GET /v1/discovery/search-history"
+      "id": "GET /v1/search/history",
+      "absent": {"ios": "iOS moves to /v1/search/history in its own step of #4481"}
     },
     {
-      "id": "POST /v1/discovery/search-history"
+      "id": "POST /v1/search/history",
+      "absent": {"ios": "iOS moves to /v1/search/history in its own step of #4481"}
     },
     {
-      "id": "GET /v1/discovery/favorites"
+      "id": "GET /v1/search/favorites",
+      "absent": {"ios": "iOS moves to /v1/search/favorites in its own step of #4481"}
     },
     {
-      "id": "PUT /v1/discovery/favorites"
+      "id": "PUT /v1/search/favorites",
+      "absent": {"ios": "iOS moves to /v1/search/favorites in its own step of #4481"}
     },
     {
-      "id": "DELETE /v1/discovery/favorites"
+      "id": "DELETE /v1/search/favorites",
+      "absent": {"ios": "iOS moves to /v1/search/favorites in its own step of #4481"}
     },
     {
-      "id": "POST /v1/discovery/events"
+      "id": "POST /v1/search/events",
+      "absent": {"ios": "iOS moves to /v1/search/events in its own step of #4481"}
+    },
+    {
+      "id": "GET /v1/discovery/search-history",
+      "absent": {"web": "the web asks /v1/search/history; this route goes with the old search in a later slice of #4481"}
+    },
+    {
+      "id": "POST /v1/discovery/search-history",
+      "absent": {"web": "the web asks /v1/search/history; this route goes with the old search in a later slice of #4481"}
+    },
+    {
+      "id": "GET /v1/discovery/favorites",
+      "absent": {"web": "the web asks /v1/search/favorites; this route goes with the old search in a later slice of #4481"}
+    },
+    {
+      "id": "PUT /v1/discovery/favorites",
+      "absent": {"web": "the web asks /v1/search/favorites; this route goes with the old search in a later slice of #4481"}
+    },
+    {
+      "id": "DELETE /v1/discovery/favorites",
+      "absent": {"web": "the web asks /v1/search/favorites; this route goes with the old search in a later slice of #4481"}
+    },
+    {
+      "id": "POST /v1/discovery/events",
+      "absent": {"web": "the web sends to /v1/search/events; this route goes with the old search in a later slice of #4481"}
     }
   ],
   "events": [
