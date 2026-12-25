@@ -261,6 +261,10 @@ func (f *StoreFacts) SaveReleaseGroup(ctx context.Context, group store.ReleaseGr
 	return f.save(ctx, func() { f.groups[group.MusicBrainz] = dated[store.ReleaseGroup]{group, now} })
 }
 
+func (f *StoreFacts) DropReleaseGroup(id core.MusicBrainzID) error {
+	return nil
+}
+
 func (f *StoreFacts) SaveReleases(ctx context.Context, releaseGroup core.MusicBrainzID, releases store.Releases, now time.Time) error {
 	return f.save(ctx, func() { f.releases[releaseGroup] = dated[store.Releases]{releases, now} })
 }

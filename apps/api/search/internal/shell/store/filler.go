@@ -20,6 +20,7 @@ import (
 
 var (
 	ErrCatalogRequired = errors.New("search store fill: a catalog is required")
+	ErrLocalRequired   = errors.New("search store fill: the local catalog mirror is required")
 	ErrListensRequired = errors.New("search store fill: a listen count source is required")
 	ErrCoversRequired  = errors.New("search store fill: a cover source is required")
 	ErrCreditsRequired = errors.New("search store fill: a copyright source is required")
@@ -53,7 +54,9 @@ type Filler struct {
 
 func NewFiller(d FillerDeps) (*Filler, error) {
 	switch {
-	case d.Catalog == nil:
+	case d.Local == nil:
+		return nil, ErrLocalRequired
+	case d.Remote == nil:
 		return nil, ErrCatalogRequired
 	case d.Listens == nil:
 		return nil, ErrListensRequired
@@ -83,7 +86,7 @@ func (f *Filler) Fill(ctx context.Context) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.d.Now()
-	if now.Before(f.pausedUntil) {
+	if f.d.Catalog == nil || now.Before(f.pausedUntil) {
 		return nil
 	}
 	due, err := f.d.Queue.Due(ctx, now, 1)
