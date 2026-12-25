@@ -863,6 +863,27 @@ func TestLive_CarriesTheRequestMetricsStoreCallsAndTheRowsAFailedFlushCarries(t 
 	}
 }
 
+func TestRouteOutcomeFlush_AFailedFlushIsLoggedOnce(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelInfo)
+	pool := unreachablePool(t)
+	module := requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: auth.CarriedToken})
+	_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
+
+	flush, err := wiring.StartRouteOutcomeFlush(t.Context(), jwksConfig(t), pool, module, testTracker(t))
+	if err != nil {
+		t.Fatalf("StartRouteOutcomeFlush: %v", err)
+	}
+	t.Cleanup(func() { flush.Shutdown(timingtest.CleanupContext(t)) })
+	timingtest.Until(t, 10*time.Second, "the runner's record of the failed first flush", func() bool {
+		return strings.Contains(logs.String(), "background job run failed")
+	})
+
+	if got := strings.Count(logs.String(), "route outcome rows"); got != 1 {
+		t.Errorf("log records that name the failed flush = %d, want 1: Rules 15 and 16 of apps/api/README.md log a failure once\n%s", got, logs.String())
+	}
+}
+
 func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 	metrics := telemetry.NewRegistry()
 	s := liveSources(t)
