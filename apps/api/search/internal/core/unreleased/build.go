@@ -41,7 +41,7 @@ func Wanted(now time.Time) Build {
 func (b Build) Asked(now time.Time) Build {
 	b.RequestedAt = now
 	if b.State == StateGivenUp {
-		b.State, b.Tries, b.NextAt = StateWanted, 0, now
+		b.State, b.NextAt = StateWanted, now
 	}
 	return b
 }

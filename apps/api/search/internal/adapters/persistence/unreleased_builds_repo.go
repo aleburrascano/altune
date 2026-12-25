@@ -173,7 +173,6 @@ func scanBuild(row pgx.Row, extra ...any) (unreleased.Build, error) {
 const wantBuildSQL = `
 	INSERT INTO search_unreleased_artists (channel, state, requested_at, tries, next_at) VALUES ($1, 'wanted', $2, 0, $2)
 	ON CONFLICT (channel) DO UPDATE SET requested_at = EXCLUDED.requested_at,
-		tries = CASE WHEN search_unreleased_artists.state = 'given_up' THEN 0 ELSE search_unreleased_artists.tries END,
 		next_at = CASE WHEN search_unreleased_artists.state = 'given_up' THEN EXCLUDED.next_at ELSE search_unreleased_artists.next_at END,
 		state = CASE WHEN search_unreleased_artists.state = 'given_up' THEN 'wanted' ELSE search_unreleased_artists.state END`
 
