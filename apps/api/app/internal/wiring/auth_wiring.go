@@ -47,7 +47,7 @@ func (a *authWiring) withAuth(ctx context.Context, api http.Handler, transport h
 		return nil, fmt.Errorf("auth: %w", err)
 	}
 	a.authPool = pool
-	surface := server.BuildOpenRouter(server.RouterSettings{WriteTimeout: apiRequestTimeout, Latency: a.latency})
+	surface := server.BuildOpenRouter(server.RouterSettings{WriteTimeout: apiRequestTimeout, RequestMetrics: a.requestMetrics})
 	surface.Mount("/", routes)
 	root := chi.NewRouter()
 	root.Mount(authMountPath, surface)

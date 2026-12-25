@@ -79,9 +79,9 @@ const (
 )
 
 func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
-	a.outcomeFlush = a.latency.Flush
-	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, a.latency.Flush))
-	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(a.latency), clock.Now)
+	a.outcomeFlush = a.requestMetrics.Flush
+	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, a.requestMetrics.Flush))
+	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(a.requestMetrics), clock.Now)
 	if err != nil {
 		return fmt.Errorf("slo eval: %w", err)
 	}
@@ -113,7 +113,7 @@ func (a *observeWiring) alertConditions(coverage monitoring.CoverageEvents) ([]m
 		Coverage:         coverage,
 		Sessions:         monitoringfromdownload.NewSourceSessions(a.download),
 		Jobs:             a.alertableJobHealth(),
-		Requests:         monitoringfromrequestmetrics.NewRequestLatency(a.latency),
+		Requests:         monitoringfromrequestmetrics.NewRequestLatency(a.requestMetrics),
 		Clock:            clock.Now,
 	})
 	if err != nil {
@@ -184,7 +184,7 @@ func (a *observeWiring) liveSources() monitoring.LiveSources {
 		Catalog:      monitoringfromlibrary.NewSnapshot(a.metrics),
 		Playback:     monitoringfromplayback.NewSnapshot(a.metrics),
 		Providers:    monitoringfromsearch.NewProviderSnapshot(a.metrics),
-		Latency:      monitoringfromrequestmetrics.NewRequestLatency(a.latency),
+		Latency:      monitoringfromrequestmetrics.NewRequestLatency(a.requestMetrics),
 		Leader:       monitoringfromleader.NewLeaderCounters(a.jobs.LeaderCounters),
 		PoolStats:    func() database.PoolStats { return database.ReadPoolStats(a.pool) },
 		Redis:        a.redisClient,
