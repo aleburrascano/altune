@@ -13,19 +13,20 @@ import (
 )
 
 type LiveSources struct {
-	Auth         ports.SnapshotReader
-	Catalog      ports.SnapshotReader
-	Playback     ports.SnapshotReader
-	Providers    ports.SnapshotReader
-	Latency      ports.RequestLatencyReader
-	Leader       ports.LeaderReader
-	PoolStats    func() database.PoolStats
-	Redis        *goredis.Client
-	EventBus     *events.InProcessBus
-	EventTap     *shell.EventTap
-	EventFeed    *shell.EventFeed
-	AlertMonitor *shell.AlertMonitor
-	Background   *background.Tracker
+	Auth           ports.SnapshotReader
+	Catalog        ports.SnapshotReader
+	Playback       ports.SnapshotReader
+	Providers      ports.SnapshotReader
+	Latency        ports.RequestLatencyReader
+	RequestMetrics ports.SnapshotReader
+	Leader         ports.LeaderReader
+	PoolStats      func() database.PoolStats
+	Redis          *goredis.Client
+	EventBus       *events.InProcessBus
+	EventTap       *shell.EventTap
+	EventFeed      *shell.EventFeed
+	AlertMonitor   *shell.AlertMonitor
+	Background     *background.Tracker
 }
 
 func NewLiveMetrics(s LiveSources) LiveMetricsSource {
@@ -36,6 +37,7 @@ func NewLiveMetrics(s LiveSources) LiveMetricsSource {
 			"playback":                  s.Playback.Snapshot(),
 			"providers":                 s.Providers.Snapshot(),
 			"latency":                   latencyWire(s.Latency.RequestLatency()),
+			"requestmetrics":            s.RequestMetrics.Snapshot(),
 			"db_pool":                   poolStats(s.PoolStats),
 			"redis_pool":                redis.ReadPoolStats(s.Redis),
 			"leader":                    leaderWire(s.Leader.LeaderCounters()),

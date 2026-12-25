@@ -29,6 +29,7 @@ type Parts struct {
 
 type (
 	requestObserver = observer.Observer
+	storeTelemetry  = shell.StoreTelemetry
 
 	liveSnapshot interface {
 		Snapshot() shell.Snapshot
@@ -38,6 +39,7 @@ type (
 type Module struct {
 	requestObserver
 	liveSnapshot
+	storeTelemetry
 	flusher *shell.Flusher
 	store   ports.OutcomeStore
 }
@@ -60,7 +62,7 @@ func Build(p Parts) *Module {
 	if err != nil {
 		panic(err.Error())
 	}
-	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, flusher: flusher, store: store}
+	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, storeTelemetry: shell.NewStoreTelemetry(p.Metrics), flusher: flusher, store: store}
 }
 
 func (m *Module) Flush(ctx context.Context) error {

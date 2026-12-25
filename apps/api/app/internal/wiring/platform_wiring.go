@@ -180,18 +180,19 @@ func (a *observeWiring) observeAcquisition() monitoring.AcquisitionReader {
 
 func (a *observeWiring) liveSources() monitoring.LiveSources {
 	return monitoring.LiveSources{
-		Auth:         monitoringfromauth.NewSnapshot(a.metrics),
-		Catalog:      monitoringfromlibrary.NewSnapshot(a.metrics),
-		Playback:     monitoringfromplayback.NewSnapshot(a.metrics),
-		Providers:    monitoringfromsearch.NewProviderSnapshot(a.metrics),
-		Latency:      monitoringfromrequestmetrics.NewRequestLatency(a.requestMetrics),
-		Leader:       monitoringfromleader.NewLeaderCounters(a.jobs.LeaderCounters),
-		PoolStats:    func() database.PoolStats { return database.ReadPoolStats(a.pool) },
-		Redis:        a.redisClient,
-		EventBus:     a.eventBus,
-		EventTap:     a.eventTap,
-		EventFeed:    a.eventFeed,
-		AlertMonitor: a.alertMonitor,
-		Background:   a.background,
+		Auth:           monitoringfromauth.NewSnapshot(a.metrics),
+		Catalog:        monitoringfromlibrary.NewSnapshot(a.metrics),
+		Playback:       monitoringfromplayback.NewSnapshot(a.metrics),
+		Providers:      monitoringfromsearch.NewProviderSnapshot(a.metrics),
+		Latency:        monitoringfromrequestmetrics.NewRequestLatency(a.requestMetrics),
+		RequestMetrics: monitoringfromrequestmetrics.NewStoreHealth(a.requestMetrics),
+		Leader:         monitoringfromleader.NewLeaderCounters(a.jobs.LeaderCounters),
+		PoolStats:      func() database.PoolStats { return database.ReadPoolStats(a.pool) },
+		Redis:          a.redisClient,
+		EventBus:       a.eventBus,
+		EventTap:       a.eventTap,
+		EventFeed:      a.eventFeed,
+		AlertMonitor:   a.alertMonitor,
+		Background:     a.background,
 	}
 }
