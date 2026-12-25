@@ -321,7 +321,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	live, err := newLiveHandlers(d, stored.memory)
+	live, err := newLiveHandlers(d, stored.memory, s.Events)
 	if err != nil {
 		return nil, err
 	}

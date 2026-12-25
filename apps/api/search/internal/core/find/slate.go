@@ -1,5 +1,7 @@
 package find
 
+import "altune/api/search/internal/core"
+
 const SectionSize = 10
 
 type Section struct {
@@ -9,6 +11,7 @@ type Section struct {
 }
 
 type Slate struct {
+	ID       core.SearchID
 	Query    Query
 	Top      *Result
 	Sections []Section

@@ -8,6 +8,7 @@ import (
 	"altune/api/search/internal/core/store"
 	shellfind "altune/api/search/internal/shell/find"
 	shellstore "altune/api/search/internal/shell/store"
+	"altune/api/search/searchtest"
 	"altune/api/shared/music"
 	"context"
 	"errors"
@@ -31,7 +32,7 @@ func findRouter(t *testing.T, catalog *memory.LiveCatalog, limit handler.Request
 
 func findRouterRemembering(t *testing.T, catalog *memory.LiveCatalog, limit handler.RequestLimit, mem shellfind.Memory) chi.Router {
 	t.Helper()
-	finder, err := shellfind.New(catalog, mem)
+	finder, err := shellfind.New(searchtest.FindDeps(t, memory.NewTracker(t), catalog, mem, &memory.FakeEventStore{}))
 	if err != nil {
 		t.Fatalf("shellfind.New: %v", err)
 	}

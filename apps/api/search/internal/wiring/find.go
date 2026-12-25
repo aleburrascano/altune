@@ -3,10 +3,12 @@ package wiring
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/ytmusic"
+	"altune/api/search/internal/ports"
 	"altune/api/search/internal/shell/album"
 	"altune/api/search/internal/shell/artist"
 	"altune/api/search/internal/shell/find"
 	"altune/api/shared/clock"
+	"altune/api/shared/ids"
 	"altune/api/shared/random"
 	"fmt"
 )
@@ -24,12 +26,15 @@ type liveHandlers struct {
 	library *album.Library
 }
 
-func newLiveHandlers(d Deps, memory storeMemory) (liveHandlers, error) {
+func newLiveHandlers(d Deps, memory storeMemory, events ports.EventStore) (liveHandlers, error) {
 	catalog, err := ytmusic.NewLiveCatalog(d.Transport, clock.Sleep, random.Real, d.Logger)
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build the live catalog: %w", err)
 	}
-	finder, err := find.New(catalog, memory)
+	finder, err := find.New(find.Deps{
+		Catalog: catalog, Memory: memory, Events: events, Launcher: d.Background,
+		IDs: ids.Real, Now: clock.Now, Logger: d.Logger,
+	})
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build find music: %w", err)
 	}

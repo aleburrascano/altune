@@ -6,6 +6,8 @@ import (
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/ids"
+	"altune/api/shared/requestuser"
 	"context"
 	"errors"
 	"net/http"
@@ -22,7 +24,7 @@ var (
 )
 
 type Finder interface {
-	Find(ctx context.Context, query find.Query) (find.Slate, error)
+	Find(ctx context.Context, user ids.UserId, query find.Query) (find.Slate, error)
 }
 
 type FindHandler struct {
@@ -57,7 +59,7 @@ func (h *FindHandler) handleFind(w http.ResponseWriter, r *http.Request) {
 		httpserver.HandleServiceError(w, r, findProblem(err))
 		return
 	}
-	slate, err := h.finder.Find(r.Context(), query)
+	slate, err := h.finder.Find(r.Context(), requestuser.UserID(r), query)
 	if err != nil {
 		httpserver.HandleServiceError(w, r, findProblem(err))
 		return
