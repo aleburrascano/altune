@@ -192,10 +192,10 @@ type Batch struct {
 	dropped Dropped
 }
 
-func (l *Ledger) Take() Batch {
-	taken := Batch{hours: l.hours, dropped: l.dropped}
+func (l *Ledger) Drain() Batch {
+	drained := Batch{hours: l.hours, dropped: l.dropped}
 	l.hours, l.dropped = map[time.Time]hourCells{}, Dropped{}
-	return taken
+	return drained
 }
 
 func (b Batch) Dropped() Dropped {

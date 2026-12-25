@@ -78,7 +78,7 @@ func (rec *Recorder) Record(req core.Request) {
 func (rec *Recorder) Drain() core.Batch {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	return rec.ledger.Take()
+	return rec.ledger.Drain()
 }
 
 func (rec *Recorder) Restore(batch core.Batch) {
