@@ -252,13 +252,13 @@ func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testi
 	}
 }
 
-func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
+func TestLedger_TheReasonABadRequestIsCountedUnder(t *testing.T) {
 	cases := map[string]struct {
 		status int
 		reason string
 		want   map[string]uint64
 	}{
-		"a reject reason names the failure":       {status: 401, reason: "expired", want: map[string]uint64{"expired": 1}},
+		"a reject reason says why it is bad":      {status: 401, reason: "expired", want: map[string]uint64{"expired": 1}},
 		"a success has no reason":                 {status: 200, want: map[string]uint64{}},
 		"399 with no reject reason has no reason": {status: 399, want: map[string]uint64{}},
 		"400 with no reject reason is status_400": {status: 400, want: map[string]uint64{"status_400": 1}},
