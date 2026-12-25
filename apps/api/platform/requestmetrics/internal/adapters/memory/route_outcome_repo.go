@@ -73,14 +73,14 @@ func (s *OutcomeStore) refusedIn(deltas []core.OutcomeDelta) error {
 		key := outcomeKey{row: d.Row, hour: core.HourOf(d.Hour)}
 		if chars := utf8.RuneCountInString(string(d.Row)); chars < 1 || chars > maxRouteChars {
 			return fmt.Errorf("add route outcomes: route %q at %s has %d characters, not 1 to %d: %w",
-				d.Row, key.hour.Format(time.RFC3339), chars, maxRouteChars, core.ErrOutcomeRefused)
+				d.Row.InError(), key.hour.Format(time.RFC3339), chars, maxRouteChars, core.ErrOutcomeRefused)
 		}
 		if seen[key] {
-			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Row, key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
+			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Row.InError(), key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
 		}
 		seen[key] = true
 		if s.passesTheLargestBigint(key, d) {
-			return fmt.Errorf("add route outcomes: route %q at %s would hold a count past the largest bigint: %w", d.Row, key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
+			return fmt.Errorf("add route outcomes: route %q at %s would hold a count past the largest bigint: %w", d.Row.InError(), key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
 		}
 	}
 	return nil
@@ -108,7 +108,7 @@ func (s *OutcomeStore) passesTheLargestBigint(key outcomeKey, d core.OutcomeDelt
 
 func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
 	if err := ctx.Err(); err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row(), err)
+		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -122,7 +122,7 @@ func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.Ou
 	}
 	counts, err := core.NewOutcomeCounts(total, bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row(), err)
+		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
 	}
 	return counts, nil
 }

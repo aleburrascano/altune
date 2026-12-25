@@ -103,15 +103,15 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
 	for _, d := range slices.SortedFunc(slices.Values(deltas), byHourThenRoute) {
 		if pastTheLargestBigint(d) {
-			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Row, hourText(d.Hour), core.ErrOutcomeRefused)
+			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Row.InError(), hourText(d.Hour), core.ErrOutcomeRefused)
 		}
 		b, err := encodeCounts(d.Buckets)
 		if err != nil {
-			return fmt.Errorf("encode latency buckets of %s: %w", d.Row, err)
+			return fmt.Errorf("encode latency buckets of %s: %w", d.Row.InError(), err)
 		}
 		r, err := encodeCounts(d.Reasons)
 		if err != nil {
-			return fmt.Errorf("encode reject reasons of %s: %w", d.Row, err)
+			return fmt.Errorf("encode reject reasons of %s: %w", d.Row.InError(), err)
 		}
 		hours, routes = append(hours, core.HourOf(d.Hour)), append(routes, string(d.Row))
 		c2, c4, c5, sums = append(c2, int64(d.Count2xx)), append(c4, int64(d.Count4xx)), append(c5, int64(d.Count5xx)), append(sums, int64(d.SumMs))
@@ -154,10 +154,14 @@ func hoursText(hours []time.Time) string {
 const routesNamedInAnError = 3
 
 func namedRoutes(routes []string) string {
-	if len(routes) <= routesNamedInAnError {
-		return fmt.Sprintf("%q", routes)
+	named := make([]string, 0, min(len(routes), routesNamedInAnError))
+	for _, route := range routes[:min(len(routes), routesNamedInAnError)] {
+		named = append(named, core.RowName(route).InError())
 	}
-	return fmt.Sprintf("%q and %d more", routes[:routesNamedInAnError], len(routes)-routesNamedInAnError)
+	if len(routes) <= routesNamedInAnError {
+		return fmt.Sprintf("%q", named)
+	}
+	return fmt.Sprintf("%q and %d more", named, len(routes)-routesNamedInAnError)
 }
 
 const (
@@ -200,12 +204,12 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	defer cancel()
 	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour(), q.Until(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row(),
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row().InError(),
 			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
 	counts, err := core.NewOutcomeCounts(uint64(total), uint64(bad))
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row(),
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row().InError(),
 			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), err)
 	}
 	return counts, nil
