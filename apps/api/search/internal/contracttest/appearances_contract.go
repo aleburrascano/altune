@@ -89,6 +89,25 @@ func linkedArtistWithApple(t *testing.T, f ports.StoreFacts) {
 	}
 }
 
+func contractAppleArtistFollowsTheLatestSave(t *testing.T, f ports.StoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+	appleAfter := func(apple store.AppleArtistID) store.AppleArtistID {
+		t.Helper()
+		if err := f.SaveArtist(t.Context(), store.Artist{MusicBrainz: StoreArtist, Name: "Drake", Apple: apple}, storeNow); err != nil {
+			t.Fatalf("SaveArtist: %v", err)
+		}
+		return mustStored(t, f, storeArtistKey).Appearances.Apple
+	}
+
+	appleAfter("271256")
+	second := appleAfter("1276656483")
+	none := appleAfter("")
+
+	if second != "1276656483" || none != "" {
+		t.Errorf("Apple artist after a new id = %q, after none = %q; want 1276656483 and none", second, none)
+	}
+}
+
 func contractAppearancesSaved(t *testing.T, f ports.StoreFacts) {
 	linkedArtistWithApple(t, f)
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)

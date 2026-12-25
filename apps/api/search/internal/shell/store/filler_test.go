@@ -329,24 +329,27 @@ func appearingArtist(rig *fillRig, apple store.AppleArtistID, songs ...store.App
 func TestFiller_ACandidateWhoseSearchFailsAnEighthTimeIsMarkedFailedAndTheNextOneIsSearched(t *testing.T) {
 	rig := newFillRig(t)
 	appearingArtist(rig, "271256", harderThanEver(), ds2())
-	rig.albums.Failing = map[string]error{"Harder Than Ever Lil Baby": errors.New("bad gateway")}
+	rig.albums.Failing = map[string]error{"Harder Than Ever Lil Baby": errors.New("bad gateway"), "DS2 (Deluxe) Future": errors.New("bad gateway")}
 	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"})
 	rig.tick(t, 4)
 	if err := rig.queue.Postpone(t.Context(), artistKey, rig.now, store.MaxTries-1); err != nil {
 		t.Fatal(err)
 	}
 
-	rig.tick(t, 3)
+	rig.tick(t, 2)
 
 	if want := []string{"Harder Than Ever Lil Baby", "DS2 (Deluxe) Future"}; !slices.Equal(rig.albums.Queries(), want) {
 		t.Errorf("album searches = %v, want %v", rig.albums.Queries(), want)
 	}
 	candidates := rig.stored(t, artistKey).Appearances.Candidates
-	if len(candidates) != 2 || !fetched(candidates[0].Checked) || candidates[0].Linked || !fetched(candidates[1].Checked) {
-		t.Errorf("candidates = %+v, want Harder Than Ever checked as failed and DS2 searched", candidates)
+	if len(candidates) != 2 || !fetched(candidates[0].Checked) || candidates[0].Linked {
+		t.Errorf("candidates = %+v, want Harder Than Ever checked as failed", candidates)
 	}
-	if due := rig.due(t, rig.now.Add(time.Hour)); len(due) != 0 {
-		t.Errorf("queue = %+v, want the artist filled and gone", due)
+	if len(candidates) == 2 && fetched(candidates[1].Checked) {
+		t.Errorf("DS2 = %+v, want it still pending after its first failure, its tries counted from zero", candidates[1])
+	}
+	if queued := rig.due(t, rig.now.Add(time.Hour)); len(queued) != 1 || queued[0].Tries != 1 {
+		t.Errorf("queue = %+v, want the artist queued with the one try of DS2", queued)
 	}
 }
 

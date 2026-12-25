@@ -58,6 +58,7 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) ports.StoreFac
 		"the page reads every candidate with its check":                       contractAppearancesReadEveryCandidateWithItsCheck,
 		"a failed search is checked, not linked and not shown":                contractAppearanceFailed,
 		"a linked appearance keeps the release type of its YouTube album":     contractAppearanceLinkedKeepsItsReleaseType,
+		"an artist's Apple id is the one its latest save names, or none":      contractAppleArtistFollowsTheLatestSave,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newFacts(t)) })

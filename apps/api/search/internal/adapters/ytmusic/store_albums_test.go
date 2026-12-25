@@ -132,6 +132,16 @@ func TestStoreAlbums_ANameTheBylineDoesNotLinkIsStillAnArtist(t *testing.T) {
 	}
 }
 
+func TestStoreAlbums_ARowWithNoYearKeepsItsLastArtist(t *testing.T) {
+	albums, _ := storeAlbumsAnswering(t, 0, strings.Replace(albumSearchFixtureText(t), `,{"text":" • "},{"text":"2017"}`, "", 1))
+
+	got, err := albums.FindAlbums(t.Context(), "Without Warning 21 Savage")
+
+	if err != nil || len(got) == 0 || got[0].Year != 0 || !slices.Equal(got[0].Artists, []string{"21 Savage", "Offset", "Metro Boomin"}) {
+		t.Errorf("FindAlbums = %+v, %v; want Without Warning with no year and all three artists", got, err)
+	}
+}
+
 func TestStoreAlbums_ARowWhoseIDIsNotAnAlbumIsLeftOut(t *testing.T) {
 	albums, _ := storeAlbumsAnswering(t, 0, strings.Replace(albumSearchFixtureText(t), "MPREb_F7XpUm7FW8F", "VLPLsavage", 1))
 
