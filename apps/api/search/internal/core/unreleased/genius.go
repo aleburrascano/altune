@@ -70,7 +70,7 @@ type Budget struct {
 }
 
 func PauseOf(b Budget, now time.Time) (time.Time, bool) {
-	if !b.Known || b.Remaining >= BudgetFloor {
+	if !b.Known || b.Remaining >= BudgetFloor || !now.Before(b.ResetAt) {
 		return time.Time{}, false
 	}
 	return b.ResetAt, true

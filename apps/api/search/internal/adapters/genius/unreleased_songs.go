@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 var _ ports.GeniusSongs = (*UnreleasedSongs)(nil)
@@ -185,7 +186,7 @@ func (g *UnreleasedSongs) note(header http.Header) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.budget = unreleased.Budget{Remaining: remaining, Known: true}
+	g.budget = unreleased.Budget{Remaining: remaining, ResetAt: g.now().Add(time.Duration(reset) * time.Second), Known: true}
 }
 
 func (g *UnreleasedSongs) get(ctx context.Context, path string, dst any) error {
