@@ -231,13 +231,17 @@ func hourAfter(hours int) time.Time {
 	return flushAt.Truncate(time.Hour).Add(time.Duration(hours) * time.Hour)
 }
 
-func hoursIn(deltas []core.OutcomeDelta) (int, time.Time, time.Time) {
-	seen := map[time.Time]bool{}
+func heldHour(hours int) core.Hour {
+	return core.HourOf(hourAfter(hours))
+}
+
+func hoursIn(deltas []core.OutcomeDelta) (int, core.Hour, core.Hour) {
+	seen := map[core.Hour]bool{}
 	for _, d := range deltas {
 		seen[d.Hour] = true
 	}
 	if len(deltas) == 0 {
-		return 0, time.Time{}, time.Time{}
+		return 0, core.Hour{}, core.Hour{}
 	}
 	return len(seen), deltas[0].Hour, deltas[len(deltas)-1].Hour
 }
@@ -257,11 +261,11 @@ func TestLedger_KeepsTheNewest38HoursAndOneDrainHandsOverAllItHolds(t *testing.T
 
 	first := batch.Deltas()
 	hours, oldest, newest := hoursIn(first)
-	if len(first) != 9804 || hours != 38 || !oldest.Equal(hourAfter(12)) || !newest.Equal(hourAfter(49)) || len(rest) != 0 {
+	if len(first) != 9804 || hours != 38 || oldest != heldHour(12) || newest != heldHour(49) || len(rest) != 0 {
 		t.Errorf("a drain after 50 full hours = %d rows of %d hours, %s to %s, and %d rows left; want 9804 rows (38 hours of 258) from %s to %s, and none left",
-			len(first), hours, oldest, newest, len(rest), hourAfter(12), hourAfter(49))
+			len(first), hours, oldest, newest, len(rest), heldHour(12), heldHour(49))
 	}
-	want := core.Dropped{Rows: 12 * 258, First: hourAfter(0), Last: hourAfter(11)}
+	want := core.Dropped{Rows: 12 * 258, First: heldHour(0), Last: heldHour(11)}
 	if got := batch.Dropped(); got != want {
 		t.Errorf("dropped = %d rows of %s to %s, want %d rows of %s to %s: the 12 oldest hours", got.Rows, got.First, got.Last, want.Rows, want.First, want.Last)
 	}
@@ -282,10 +286,10 @@ func TestLedger_ARestoredHourOlderThanAll38HeldIsDroppedAndTheDropSpansEveryHour
 	batch := ledger.Drain()
 
 	hours, oldest, newest := hoursIn(batch.Deltas())
-	if hours != 38 || !oldest.Equal(hourAfter(11)) || !newest.Equal(hourAfter(48)) {
-		t.Errorf("the ledger holds %d hours, %s to %s, want 38: %s to %s, the restored older hour not among them", hours, oldest, newest, hourAfter(11), hourAfter(48))
+	if hours != 38 || oldest != heldHour(11) || newest != heldHour(48) {
+		t.Errorf("the ledger holds %d hours, %s to %s, want 38: %s to %s, the restored older hour not among them", hours, oldest, newest, heldHour(11), heldHour(48))
 	}
-	want := core.Dropped{Rows: 2, First: hourAfter(2), Last: hourAfter(10)}
+	want := core.Dropped{Rows: 2, First: heldHour(2), Last: heldHour(10)}
 	if got := batch.Dropped(); got != want {
 		t.Errorf("dropped = %d rows of %s to %s, want %d rows of %s to %s: hour 10 pushed out, then the restored hour 2", got.Rows, got.First, got.Last, want.Rows, want.First, want.Last)
 	}
@@ -304,10 +308,10 @@ func TestLedger_ARequestInAnHourOlderThanAll38HeldIsDroppedWithEveryRowItWouldFi
 	batch := ledger.Drain()
 
 	hours, oldest, _ := hoursIn(batch.Deltas())
-	want := core.Dropped{Rows: 2, First: hourAfter(2), Last: hourAfter(2)}
-	if got := batch.Dropped(); got != want || hours != 38 || !oldest.Equal(hourAfter(10)) {
+	want := core.Dropped{Rows: 2, First: heldHour(2), Last: heldHour(2)}
+	if got := batch.Dropped(); got != want || hours != 38 || oldest != heldHour(10) {
 		t.Errorf("a signed-in request at an hour before all 38 held left %d hours from %s and dropped %d rows of %s to %s; want 38 from %s, and %d rows of %s: its route row and the authenticated row",
-			hours, oldest, got.Rows, got.First, got.Last, hourAfter(10), want.Rows, want.First)
+			hours, oldest, got.Rows, got.First, got.Last, heldHour(10), want.Rows, want.First)
 	}
 }
 
@@ -323,7 +327,7 @@ func TestLedger_ARequestWithNoTokenInAnHourOlderThanAll38HeldIsDroppedAsItsOneRo
 	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	batch := ledger.Drain()
 
-	want := core.Dropped{Rows: 1, First: hourAfter(2), Last: hourAfter(2)}
+	want := core.Dropped{Rows: 1, First: heldHour(2), Last: heldHour(2)}
 	if got := batch.Dropped(); got != want {
 		t.Errorf("a request with no token at an hour before all 38 held dropped %d rows of %s to %s; want %d row of %s: its route row only, no authenticated row",
 			got.Rows, got.First, got.Last, want.Rows, want.First)
@@ -346,10 +350,10 @@ func TestLedger_ARestoreThroughALongOutageKeepsTheNewest38HoursAndSaysWhatItDrop
 
 	hours, oldest, newest := hoursIn(ledger.drainedDeltas())
 
-	if hours != 38 || !oldest.Equal(hourAfter(2)) || !newest.Equal(hourAfter(39)) {
-		t.Errorf("after 40 failed flushes the ledger holds %d hours, %s to %s, want 38: %s to %s", hours, oldest, newest, hourAfter(2), hourAfter(39))
+	if hours != 38 || oldest != heldHour(2) || newest != heldHour(39) {
+		t.Errorf("after 40 failed flushes the ledger holds %d hours, %s to %s, want 38: %s to %s", hours, oldest, newest, heldHour(2), heldHour(39))
 	}
-	want := []core.Dropped{{Rows: 1, First: hourAfter(0), Last: hourAfter(0)}, {Rows: 1, First: hourAfter(1), Last: hourAfter(1)}}
+	want := []core.Dropped{{Rows: 1, First: heldHour(0), Last: heldHour(0)}, {Rows: 1, First: heldHour(1), Last: heldHour(1)}}
 	if !slices.Equal(dropped, want) {
 		t.Errorf("drops told by the flushes = %+v, want %+v: each oldest hour once, at the flush after it went", dropped, want)
 	}
@@ -803,7 +807,7 @@ func TestLedger_FailedFlushesGiveBackEveryCountInTheHourItWasRecordedIn(t *testi
 
 		byHour := map[time.Time][]core.OutcomeDelta{}
 		for _, d := range ledger.drainedDeltas() {
-			byHour[d.Hour] = append(byHour[d.Hour], d)
+			byHour[d.Hour.Start()] = append(byHour[d.Hour.Start()], d)
 		}
 
 		for hour, want := range wantRoutes {

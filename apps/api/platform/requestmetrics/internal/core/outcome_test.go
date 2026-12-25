@@ -100,7 +100,7 @@ func TestHourOf_IsTheStartOfTheUTCHourTheInstantFallsIn(t *testing.T) {
 		at := time.Unix(rapid.Int64Range(0, 4102444800).Draw(r, "seconds"), rapid.Int64Range(0, 999999999).Draw(r, "nanos")).
 			In(rapid.SampledFrom(zones).Draw(r, "zone"))
 
-		hour := core.HourOf(at)
+		hour := core.HourOf(at).Start()
 
 		minute, second, nano := hour.Minute(), hour.Second(), hour.Nanosecond()
 		if hour.Location() != time.UTC || minute != 0 || second != 0 || nano != 0 || hour.After(at) || !at.Before(hour.Add(time.Hour)) {

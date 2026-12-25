@@ -68,7 +68,7 @@ func TestStoreMetrics_EachStoreCallIsASpanWithItsDurationAndResult(t *testing.T)
 	}
 	for _, err := range results {
 		answer.err = err
-		if got := store.Add(t.Context(), []core.OutcomeDelta{{Hour: flushAt, Row: "GET /r", Count2xx: 1}}); !errors.Is(got, err) {
+		if got := store.Add(t.Context(), []core.OutcomeDelta{{Hour: core.HourOf(flushAt), Row: "GET /r", Count2xx: 1}}); !errors.Is(got, err) {
 			t.Fatalf("Add answered %v, want the store's own answer %v", got, err)
 		}
 	}
@@ -104,7 +104,7 @@ func TestStoreMetrics_StoreHealthReadsBackTheCallTimesInTheirBucketsAndTheRowsAF
 	metrics := shell.NewStoreMetrics(telemetry.NewRegistry())
 	store := metrics.Measure(&answers{}, lasting(3, 40, 700))
 	for range 2 {
-		if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: flushAt, Row: "GET /r", Count2xx: 1}}); err != nil {
+		if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: core.HourOf(flushAt), Row: "GET /r", Count2xx: 1}}); err != nil {
 			t.Fatalf("Add: %v", err)
 		}
 	}

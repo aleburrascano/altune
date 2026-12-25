@@ -8,7 +8,7 @@ import (
 )
 
 type OutcomeDelta struct {
-	Hour     time.Time
+	Hour     Hour
 	Row      RowName
 	Count2xx uint64
 	Count4xx uint64
@@ -64,7 +64,7 @@ func (r BadReason) storedReason() (string, bool) {
 type OutcomeQuery struct {
 	row       RowName
 	badReason string
-	firstHour time.Time
+	firstHour Hour
 	until     time.Time
 }
 
@@ -99,7 +99,7 @@ func (q OutcomeQuery) Row() RowName { return q.row }
 
 func (q OutcomeQuery) BadReason() string { return q.badReason }
 
-func (q OutcomeQuery) FirstHour() time.Time { return q.firstHour }
+func (q OutcomeQuery) FirstHour() Hour { return q.firstHour }
 
 func (q OutcomeQuery) Until() time.Time { return q.until }
 
@@ -138,6 +138,16 @@ func parseStatusReason(name string) (int, bool) {
 	return status, err == nil
 }
 
-func HourOf(t time.Time) time.Time {
-	return t.UTC().Truncate(time.Hour)
+type Hour struct {
+	start time.Time
 }
+
+func HourOf(t time.Time) Hour {
+	return Hour{start: t.UTC().Truncate(time.Hour)}
+}
+
+func (h Hour) Start() time.Time { return h.start }
+
+func (h Hour) Compare(other Hour) int { return h.start.Compare(other.start) }
+
+func (h Hour) String() string { return h.start.Format(time.RFC3339) }

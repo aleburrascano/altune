@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"sync"
-	"time"
 	"unicode/utf8"
 )
 
@@ -15,7 +14,7 @@ var _ ports.OutcomeStore = (*OutcomeStore)(nil)
 
 type outcomeKey struct {
 	row  core.RowName
-	hour time.Time
+	hour core.Hour
 }
 
 type OutcomeStore struct {
@@ -40,7 +39,7 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 		return err
 	}
 	for _, d := range deltas {
-		key := outcomeKey{row: d.Row, hour: core.HourOf(d.Hour)}
+		key := outcomeKey{row: d.Row, hour: d.Hour}
 		row, ok := s.rows[key]
 		if !ok {
 			row = &core.OutcomeDelta{Hour: key.hour, Row: key.row, Buckets: map[string]uint64{}, Reasons: map[string]uint64{}}
@@ -59,17 +58,17 @@ const (
 func (s *OutcomeStore) refusedIn(deltas []core.OutcomeDelta) error {
 	seen := make(map[outcomeKey]bool, len(deltas))
 	for _, d := range deltas {
-		key := outcomeKey{row: d.Row, hour: core.HourOf(d.Hour)}
+		key := outcomeKey{row: d.Row, hour: d.Hour}
 		if chars := utf8.RuneCountInString(string(d.Row)); chars < 1 || chars > maxRouteChars {
 			return fmt.Errorf("add route outcomes: route %q at %s has %d characters, not 1 to %d: %w",
-				d.Row.InError(), key.hour.Format(time.RFC3339), chars, maxRouteChars, core.ErrOutcomeRefused)
+				d.Row.InError(), key.hour, chars, maxRouteChars, core.ErrOutcomeRefused)
 		}
 		if seen[key] {
-			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Row.InError(), key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
+			return fmt.Errorf("add route outcomes: route %q at %s comes twice in one add: %w", d.Row.InError(), key.hour, core.ErrOutcomeRefused)
 		}
 		seen[key] = true
 		if s.passesTheLargestBigint(key, d) {
-			return fmt.Errorf("add route outcomes: route %q at %s would hold a count past the largest bigint: %w", d.Row.InError(), key.hour.Format(time.RFC3339), core.ErrOutcomeRefused)
+			return fmt.Errorf("add route outcomes: route %q at %s would hold a count past the largest bigint: %w", d.Row.InError(), key.hour, core.ErrOutcomeRefused)
 		}
 	}
 	return nil
@@ -103,7 +102,7 @@ func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.Ou
 	defer s.mu.Unlock()
 	var total, bad uint64
 	for key, row := range s.rows {
-		if key.row != q.Row() || key.hour.Before(q.FirstHour()) || !key.hour.Before(q.Until()) {
+		if key.row != q.Row() || key.hour.Compare(q.FirstHour()) < 0 || !key.hour.Start().Before(q.Until()) {
 			continue
 		}
 		total += row.Count2xx + row.Count4xx + row.Count5xx

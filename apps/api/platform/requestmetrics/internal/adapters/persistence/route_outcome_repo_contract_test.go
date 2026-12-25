@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,15 +23,15 @@ type readableStore struct {
 	pool *pgxpool.Pool
 }
 
-func (s readableStore) Stored(ctx context.Context, route core.RowName, hour time.Time) (core.OutcomeDelta, error) {
-	row := core.OutcomeDelta{Hour: core.HourOf(hour), Row: route}
-	err := s.pool.QueryRow(ctx, readRouteOutcomeSQL, string(route), row.Hour).
+func (s readableStore) Stored(ctx context.Context, route core.RowName, hour core.Hour) (core.OutcomeDelta, error) {
+	row := core.OutcomeDelta{Hour: hour, Row: route}
+	err := s.pool.QueryRow(ctx, readRouteOutcomeSQL, string(route), hour.Start()).
 		Scan(&row.Count2xx, &row.Count4xx, &row.Count5xx, &row.SumMs, &row.Buckets, &row.Reasons)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, nil
 	}
 	if err != nil {
-		return row, fmt.Errorf("read the route_outcomes row of %q at %s: %w", route, row.Hour.Format(time.RFC3339), err)
+		return row, fmt.Errorf("read the route_outcomes row of %q at %s: %w", route, hour, err)
 	}
 	return row, nil
 }

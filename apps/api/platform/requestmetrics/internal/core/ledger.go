@@ -4,7 +4,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 )
 
 const (
@@ -42,15 +41,15 @@ func newCell() *cell {
 type hourCells map[rowKey]*cell
 
 type Ledger struct {
-	hours   map[time.Time]hourCells
+	hours   map[Hour]hourCells
 	dropped Dropped
 }
 
 func NewLedger() *Ledger {
-	return &Ledger{hours: map[time.Time]hourCells{}}
+	return &Ledger{hours: map[Hour]hourCells{}}
 }
 
-func (l *Ledger) cellsOf(hour time.Time) (hourCells, bool) {
+func (l *Ledger) cellsOf(hour Hour) (hourCells, bool) {
 	if cells, ok := l.hours[hour]; ok {
 		return cells, true
 	}
@@ -62,12 +61,12 @@ func (l *Ledger) cellsOf(hour time.Time) (hourCells, bool) {
 	return cells, true
 }
 
-func (l *Ledger) roomFor(hour time.Time) bool {
+func (l *Ledger) roomFor(hour Hour) bool {
 	if len(l.hours) < MaxHours {
 		return true
 	}
-	oldest := slices.MinFunc(slices.Collect(maps.Keys(l.hours)), time.Time.Compare)
-	if hour.Before(oldest) {
+	oldest := slices.MinFunc(slices.Collect(maps.Keys(l.hours)), Hour.Compare)
+	if hour.Compare(oldest) < 0 {
 		return false
 	}
 	l.drop(oldest, len(l.hours[oldest]))
@@ -75,17 +74,17 @@ func (l *Ledger) roomFor(hour time.Time) bool {
 	return true
 }
 
-func (l *Ledger) drop(hour time.Time, rows int) {
-	if l.dropped.Rows == 0 || hour.Before(l.dropped.First) {
+func (l *Ledger) drop(hour Hour, rows int) {
+	if l.dropped.Rows == 0 || hour.Compare(l.dropped.First) < 0 {
 		l.dropped.First = hour
 	}
-	if l.dropped.Rows == 0 || hour.After(l.dropped.Last) {
+	if l.dropped.Rows == 0 || hour.Compare(l.dropped.Last) > 0 {
 		l.dropped.Last = hour
 	}
 	l.dropped.Rows += rows
 }
 
-func (l *Ledger) Add(req Request, hour time.Time) {
+func (l *Ledger) Add(req Request, hour Hour) {
 	cells, kept := l.cellsOf(hour)
 	if !kept {
 		l.drop(hour, rowsOf(req))
@@ -165,7 +164,7 @@ func (c *cell) namedReasons() (named, statuses int) {
 	return named, statuses
 }
 
-func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
+func (c *cell) delta(hour Hour, row RowName) OutcomeDelta {
 	d := OutcomeDelta{
 		Hour: hour, Row: row, Count2xx: c.count[Class2xx], Count4xx: c.count[Class4xx], Count5xx: c.count[Class5xx],
 		SumMs: c.sumMs, Buckets: map[string]uint64{}, Reasons: map[string]uint64{},
@@ -183,18 +182,18 @@ func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
 
 type Dropped struct {
 	Rows  int
-	First time.Time
-	Last  time.Time
+	First Hour
+	Last  Hour
 }
 
 type Batch struct {
-	hours   map[time.Time]hourCells
+	hours   map[Hour]hourCells
 	dropped Dropped
 }
 
 func (l *Ledger) Drain() Batch {
 	drained := Batch{hours: l.hours, dropped: l.dropped}
-	l.hours, l.dropped = map[time.Time]hourCells{}, Dropped{}
+	l.hours, l.dropped = map[Hour]hourCells{}, Dropped{}
 	return drained
 }
 
@@ -219,7 +218,7 @@ func (b Batch) Deltas() []OutcomeDelta {
 }
 
 func (l *Ledger) Restore(b Batch) {
-	for _, hour := range slices.SortedFunc(maps.Keys(b.hours), time.Time.Compare) {
+	for _, hour := range slices.SortedFunc(maps.Keys(b.hours), Hour.Compare) {
 		cells := b.hours[hour]
 		into, kept := l.cellsOf(hour)
 		if !kept {

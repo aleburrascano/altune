@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 )
 
 type Flusher struct {
@@ -46,12 +45,12 @@ func (f *Flusher) Flush(ctx context.Context) error {
 	if errors.Is(err, core.ErrOutcomeRefused) {
 		f.carried.Set(0)
 		return errors.Join(fmt.Errorf("flush %d route outcome rows of the hours %s to %s, dropped since the store refuses them: %w",
-			len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err), dropped)
+			len(deltas), first, last, err), dropped)
 	}
 	f.source.Restore(batch)
 	f.carried.Set(int64(len(deltas)))
 	return errors.Join(fmt.Errorf("flush %d route outcome rows of the hours %s to %s, kept for the next flush: %w",
-		len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err), dropped)
+		len(deltas), first, last, err), dropped)
 }
 
 func droppedError(d core.Dropped) error {
@@ -59,16 +58,16 @@ func droppedError(d core.Dropped) error {
 		return nil
 	}
 	return fmt.Errorf("dropped %d route outcome rows of the hours %s to %s, since the ledger keeps at most %d hours: %w",
-		d.Rows, d.First.Format(time.RFC3339), d.Last.Format(time.RFC3339), core.MaxHours, core.ErrOutcomesDropped)
+		d.Rows, d.First, d.Last, core.MaxHours, core.ErrOutcomesDropped)
 }
 
-func hoursOf(deltas []core.OutcomeDelta) (first, last time.Time) {
+func hoursOf(deltas []core.OutcomeDelta) (first, last core.Hour) {
 	first, last = deltas[0].Hour, deltas[0].Hour
 	for _, d := range deltas[1:] {
-		if d.Hour.Before(first) {
+		if d.Hour.Compare(first) < 0 {
 			first = d.Hour
 		}
-		if d.Hour.After(last) {
+		if d.Hour.Compare(last) > 0 {
 			last = d.Hour
 		}
 	}
