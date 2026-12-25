@@ -31,6 +31,7 @@ type SeededStoreFacts interface {
 	SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error
 	SaveReleaseGroup(ctx context.Context, group store.ReleaseGroup, now time.Time) error
 	DropReleaseGroup(id core.MusicBrainzID) error
+	DropGenre(name string) error
 }
 
 func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) SeededStoreFacts) {
@@ -55,6 +56,8 @@ func StoreFactsContract(t *testing.T, newFacts func(t *testing.T) SeededStoreFac
 		"recall says a live release group is live":                            contractFactsRecallLive,
 		"recall says a studio release group is not live":                      contractFactsRecallNotLive,
 		"a linked artist reads back its area, genres by votes and rating":     contractFactsArtist,
+		"a tag whose genre left the mirror is no genre of its artist":         contractFactsArtistGenreLeft,
+		"a tag whose genre left the mirror is no genre of its album":          contractFactsAlbumGenreLeft,
 		"a channel never linked has no artist facts":                          contractFactsArtistUnknown,
 		"a channel linked to none has its link but no artist":                 contractFactsArtistNone,
 		"a linked artist the mirror lacks has its id only and is missing":     contractFactsArtistNotFetched,
@@ -406,6 +409,27 @@ const (
 )
 
 var storeArtistKey = store.Key{Kind: find.KindArtist, YouTube: storeChannel}
+
+func contractFactsArtistGenreLeft(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeArtistKey, store.OutcomeLinked, StoreArtist)
+	artist := store.Artist{MusicBrainz: StoreArtist, Name: "sombr", Tags: []store.Tag{{Name: "indie rock", Votes: 5, Genre: true}, {Name: "alternative", Votes: 2, Genre: true}}}
+	mustSaveAll(t, f.SaveArtist(t.Context(), artist, storeNow), f.DropGenre("indie rock"))
+
+	if facts := mustArtistFacts(t, f, storeChannel); !slices.Equal(facts.Genres, []string{"alternative"}) {
+		t.Errorf("genres = %v, want [alternative]: indie rock is no genre once a packet deletes it", facts.Genres)
+	}
+}
+
+func contractFactsAlbumGenreLeft(t *testing.T, f SeededStoreFacts) {
+	mustSaveLink(t, f, storeAlbumKey, store.OutcomeLinked, StoreGroup)
+	group := storeGroup(core.RecordTypeAlbum, 2025)
+	group.Tags = []store.Tag{{Name: "bedroom pop", Votes: 5, Genre: true}, {Name: "indie pop", Votes: 2, Genre: true}}
+	mustSaveAll(t, f.SaveReleaseGroup(t.Context(), group, storeNow), f.DropGenre("bedroom pop"))
+
+	if facts := mustAlbumFacts(t, f); !slices.Equal(facts.Genres, []string{"indie pop"}) {
+		t.Errorf("genres = %v, want [indie pop]: bedroom pop is no genre once a packet deletes it", facts.Genres)
+	}
+}
 
 func mustArtistFacts(t *testing.T, f ports.StoreFacts, channel core.ProviderExternalID) store.ArtistFacts {
 	t.Helper()

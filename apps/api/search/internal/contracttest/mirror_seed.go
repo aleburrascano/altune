@@ -39,6 +39,10 @@ func (s *MirrorSeeded) DropReleaseGroup(id core.MusicBrainzID) error {
 	return s.apply(s.t.Context(), []catalog.Write{remove(s.t, "release_group", s.idOf("release group", string(id)))})
 }
 
+func (s *MirrorSeeded) DropGenre(name string) error {
+	return s.apply(s.t.Context(), []catalog.Write{remove(s.t, "genre", s.idOf("genre", name))})
+}
+
 func NewMirrorSeeded(t *testing.T, facts ports.StoreFacts, mirror ports.CatalogMirror) *MirrorSeeded {
 	t.Helper()
 	s := &MirrorSeeded{StoreFacts: facts, mirror: mirror, t: t, next: seedReplication, ids: map[string]int64{}, links: map[int64][]int64{}}
