@@ -138,8 +138,6 @@ type StoreFacts interface {
 	AlbumFacts(ctx context.Context, id core.ProviderExternalID) (store.AlbumFacts, error)
 	Stored(ctx context.Context, key store.Key) (store.Stored, error)
 	SaveLink(ctx context.Context, key store.Key, link store.Link, now time.Time) error
-	SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error
-	SaveReleaseGroup(ctx context.Context, group store.ReleaseGroup, now time.Time) error
 	SaveReleases(ctx context.Context, releaseGroup core.MusicBrainzID, releases store.Releases, now time.Time) error
 	SaveRecording(ctx context.Context, recording store.Recording, now time.Time) error
 	SaveListens(ctx context.Context, counts []store.ListenCount, now time.Time) error
