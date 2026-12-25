@@ -171,13 +171,11 @@ func TestOutcomeDelta_MergeKeepsAnySumUpToTheLargestBigintAndRefusesAnySumPastIt
 
 		sum2xx, fits2xx := bigintSum(into2xx, from2xx)
 		sumExpired, fitsExpired := bigintSum(intoExpired, fromExpired)
-		if fits2xx && fitsExpired && (err != nil || into.Count2xx != sum2xx || into.Reasons["expired"] != sumExpired) {
-			r.Fatalf("Merge of %d 2xx and %d expired into %d and %d = %v, %d and %d; want each sum kept, %d and %d, as neither passes %d",
-				from2xx, fromExpired, into2xx, intoExpired, err, into.Count2xx, into.Reasons["expired"], sum2xx, sumExpired, most)
-		}
-		if (!fits2xx || !fitsExpired) && (!errors.Is(err, core.ErrOutcomeRefused) || into.Count2xx != into2xx || into.Reasons["expired"] != intoExpired) {
-			r.Fatalf("Merge of %d 2xx and %d expired into %d and %d = %v, %d and %d; want ErrOutcomeRefused and the row unchanged, as a sum passes %d",
-				from2xx, fromExpired, into2xx, intoExpired, err, into.Count2xx, into.Reasons["expired"], most)
+		kept := err == nil && into.Count2xx == sum2xx && into.Reasons["expired"] == sumExpired
+		refused := errors.Is(err, core.ErrOutcomeRefused) && into.Count2xx == into2xx && into.Reasons["expired"] == intoExpired
+		if fits := fits2xx && fitsExpired; (fits && !kept) || (!fits && !refused) {
+			r.Fatalf("Merge of %d 2xx and %d expired into %d and %d = %v, %d and %d; want the sums %d and %d kept when both are at most %d (%t here), else ErrOutcomeRefused and the row unchanged",
+				from2xx, fromExpired, into2xx, intoExpired, err, into.Count2xx, into.Reasons["expired"], sum2xx, sumExpired, most, fits)
 		}
 	})
 }
