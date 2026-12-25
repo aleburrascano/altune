@@ -105,7 +105,7 @@ func (s BadStatus) storedReason() (string, bool) {
 }
 
 func (r BadRejectReason) storedReason() (string, bool) {
-	return string(r), r != "" && !inStatusReasons(string(r))
+	return string(r), r != "" && !reservedReasonName(string(r))
 }
 
 type OutcomeQuery struct {
@@ -176,8 +176,10 @@ func statusReason(status int) string {
 	return statusReasonPrefix + strconv.Itoa(status)
 }
 
-func inStatusReasons(name string) bool {
-	return strings.HasPrefix(name, statusReasonPrefix)
+const overflowReasonName = "other"
+
+func reservedReasonName(name string) bool {
+	return name == overflowReasonName || strings.HasPrefix(name, statusReasonPrefix)
 }
 
 type Hour struct {

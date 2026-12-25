@@ -105,7 +105,7 @@ func reasonOf(status int, rejectReason string) reason {
 	switch {
 	case status < firstRejectedStatus || status >= pastTheLastStatus:
 		return reason{}
-	case rejectReason != "" && !inStatusReasons(rejectReason):
+	case rejectReason != "" && !reservedReasonName(rejectReason):
 		return reason{name: rejectReason}
 	default:
 		return reason{name: statusReason(status), ofStatus: true}

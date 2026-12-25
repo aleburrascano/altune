@@ -24,7 +24,7 @@ type reason struct {
 	ofStatus bool
 }
 
-var otherReason = reason{name: "other"}
+var otherReason = reason{name: overflowReasonName}
 
 type cell struct {
 	count   [NumStatusClasses]uint64
