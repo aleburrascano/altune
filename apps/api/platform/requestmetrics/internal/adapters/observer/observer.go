@@ -31,7 +31,7 @@ func (o Observer) Observe(r *http.Request) (*http.Request, func(httpserver.Outco
 			Duration:     out.Duration,
 			Status:       out.Status,
 			RejectReason: out.RejectReason,
-			CarriedToken: out.UserID != "" || o.carriedToken(out.RejectReason),
+			SignedIn:     out.UserID != "" || o.carriedToken(out.RejectReason),
 		}))
 	}
 }

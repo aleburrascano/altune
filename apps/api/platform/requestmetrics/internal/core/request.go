@@ -65,12 +65,13 @@ func (r rowKey) nameLen() int {
 }
 
 type Seen struct {
-	Method       string
-	Route        string
-	Duration     time.Duration
-	Status       int
-	RejectReason string
-	CarriedToken bool
+	Method             string
+	Route              string
+	Duration           time.Duration
+	Status             int
+	RejectReason       string
+	SignedIn           bool
+	RejectCarriedToken bool
 }
 
 type Request struct {
@@ -92,7 +93,7 @@ func ParseRequest(s Seen) Request {
 		bucket:       bucketIndex(latencyMs),
 		class:        classOf(s.Status),
 		reason:       reasonOf(s.Status, s.RejectReason),
-		carriedToken: s.CarriedToken,
+		carriedToken: s.SignedIn,
 	}
 }
 
