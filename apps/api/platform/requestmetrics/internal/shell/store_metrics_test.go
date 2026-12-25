@@ -140,47 +140,33 @@ func spanAttributes(s sdktrace.ReadOnlySpan) string {
 	return strings.Join(attrs, " ")
 }
 
-func TestStoreMetrics_EachStoreSpanNamesTheTableAndABatchByTheDatabaseConventions(t *testing.T) {
-	rows := func(n int) []core.OutcomeDelta {
-		deltas := make([]core.OutcomeDelta, n)
-		for i := range deltas {
-			deltas[i] = core.OutcomeDelta{Hour: core.HourOf(flushAt), Row: core.RowName(fmt.Sprintf("GET /r%d", i)), Count2xx: 1}
-		}
-		return deltas
+func TestStoreMetrics_TheStageSpansNameNoDatabaseSinceTheStoreBehindThemHidesIt(t *testing.T) {
+	cases := map[string]func(ports.OutcomeStore) error{
+		"an add of 3 rows": func(s ports.OutcomeStore) error {
+			return s.Add(t.Context(), []core.OutcomeDelta{
+				{Hour: core.HourOf(flushAt), Row: "GET /a", Count2xx: 1},
+				{Hour: core.HourOf(flushAt), Row: "GET /b", Count2xx: 1},
+				{Hour: core.HourOf(flushAt), Row: "GET /c", Count2xx: 1},
+			})
+		},
+		"a count": func(s ports.OutcomeStore) error { _, err := s.Counts(t.Context(), core.OutcomeQuery{}); return err },
 	}
-	cases := map[string]struct {
-		call func(ports.OutcomeStore) error
-		want string
-	}{
-		"an add of 3 rows is a batch of 3": {
-			call: func(s ports.OutcomeStore) error { return s.Add(t.Context(), rows(3)) },
-			want: "db.collection.name=route_outcomes db.operation.batch.size=3",
-		},
-		"an add of 1 row is no batch": {
-			call: func(s ports.OutcomeStore) error { return s.Add(t.Context(), rows(1)) },
-			want: "db.collection.name=route_outcomes",
-		},
-		"a count reads the table": {
-			call: func(s ports.OutcomeStore) error { _, err := s.Counts(t.Context(), core.OutcomeQuery{}); return err },
-			want: "db.collection.name=route_outcomes",
-		},
-	}
-	for name, c := range cases {
+	for name, call := range cases {
 		t.Run(name, func(t *testing.T) {
 			spans := recordSpans(t)
 			_, store := measured(t, &answers{}, fixedNow)
 
-			if err := c.call(store); err != nil {
+			if err := call(store); err != nil {
 				t.Fatalf("the store call answered %v, want <nil>", err)
 			}
 
 			ended := spans.Ended()
-			if len(ended) != 1 || spanAttributes(ended[0]) != c.want {
+			if len(ended) != 1 || spanAttributes(ended[0]) != "" {
 				got := make([]string, 0, len(ended))
 				for _, s := range ended {
 					got = append(got, spanAttributes(s))
 				}
-				t.Errorf("span attributes = %q, want one span with %q", got, c.want)
+				t.Errorf("span attributes = %q, want one span with none: the database is the store's to name", got)
 			}
 		})
 	}

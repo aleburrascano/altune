@@ -459,6 +459,73 @@ func TestLedger_ARowDroppedBeforeADrainIsToldAgainWhenALateRequestLosesItAfter(t
 	}
 }
 
+func TestLedger_ARouteThatHasItsRowKeepsItOnceAll256RouteRowsAreTaken(t *testing.T) {
+	ledger := newLedger(fixedNow)
+	for i := range 256 {
+		recordSeen(ledger, core.Seen{Method: "GET", Route: fmt.Sprintf("/r%d", i), Status: 200})
+	}
+
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r0", Status: 200})
+	deltas := ledger.drainedDeltas()
+
+	if got := deltaOf(t, deltas, "GET /r0").Count2xx; got != 2 || len(deltas) != 256 {
+		t.Errorf("a second request to a route holding a row of the 256 counted %d on it in %d rows; want 2 in 256, no overflow row", got, len(deltas))
+	}
+}
+
+func signedInTo(i int) core.Seen {
+	return core.Seen{Method: "GET", Route: fmt.Sprintf("/late%d", i), Status: 200, SignedIn: true}
+}
+
+func TestLedger_ALateRequestFoldsIntoTheRowsItsDroppedHourHeld(t *testing.T) {
+	longRoute := func(i int) string { return "/" + strings.Repeat("a", core.MaxRowNameChars) + strconv.Itoa(i) }
+	cases := map[string]struct {
+		heldRoutes int
+		late       []core.Seen
+		want       int
+	}{
+		"a late request to a route the hour had folded into overflow drops no new row": {
+			heldRoutes: 257,
+			late:       []core.Seen{{Method: "GET", Route: "/r256", Status: 200}},
+			want:       257,
+		},
+		"late names past the row name's characters drop one overflow row": {
+			heldRoutes: 1,
+			late:       []core.Seen{{Method: "GET", Route: longRoute(1), Status: 200}, {Method: "GET", Route: longRoute(2), Status: 200}},
+			want:       2,
+		},
+		"late requests to more routes than an hour holds drop at most the 258 rows it could hold": {
+			heldRoutes: 0,
+			late:       seenEach(300, signedInTo),
+			want:       258,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			var now time.Time
+			ledger := newLedger(func() time.Time { return now })
+			now = hourAfter(2)
+			for i := range c.heldRoutes {
+				recordSeen(ledger, core.Seen{Method: "GET", Route: fmt.Sprintf("/r%d", i), Status: 200})
+			}
+			for h := 3; h < 41; h++ {
+				now = hourAfter(h)
+				recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+			}
+
+			now = hourAfter(2)
+			for _, seen := range c.late {
+				recordSeen(ledger, seen)
+			}
+
+			if got := ledger.Drain().Dropped(); got.Rows != c.want || got.First != heldHour(2) || got.Last != heldHour(2) {
+				t.Errorf("an hour dropped holding %d routes, then %d late requests to it, dropped %d rows of %s to %s; want %d rows of %s: a late row folds as the hour would have folded it",
+					c.heldRoutes, len(c.late), got.Rows, got.First, got.Last, c.want, heldHour(2))
+			}
+		})
+	}
+}
+
 func TestLedger_ARequestWithNoTokenInAnHourOlderThanAll38HeldIsDroppedAsItsOneRow(t *testing.T) {
 	var now time.Time
 	ledger := newLedger(func() time.Time { return now })
