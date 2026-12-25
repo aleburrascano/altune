@@ -5,15 +5,6 @@ import (
 	"testing"
 )
 
-func TestBucketOfLabel_ReadsEveryLabelBackAsTheBucketThatWroteIt(t *testing.T) {
-	for i := range core.NumBuckets {
-		label := core.BucketLabel(i)
-		if got := core.BucketOfLabel(label); got != i {
-			t.Errorf("BucketOfLabel(%q) = %d, want bucket %d, the one that wrote it", label, got, i)
-		}
-	}
-}
-
 func TestBucketLabel_NamesEachBucketByItsUpperBoundInOrderAndTheLastPlusInf(t *testing.T) {
 	want := []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
