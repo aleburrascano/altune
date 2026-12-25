@@ -98,6 +98,13 @@ func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, err
 	if linked && !links.Detailed {
 		return Built{}, unreleased.ErrNotDetailed
 	}
+	var spent error
+	if linked && links.Genius.Valid() {
+		spent = b.withinBudget()
+	}
+	if spent != nil {
+		return Built{}, spent
+	}
 	outside := b.d.Lane.Enter(ctx)
 	catalog, err := b.d.Released.Released(outside, channel)
 	if err != nil {
@@ -206,6 +213,9 @@ func (b *Builder) details(ctx context.Context, run *buildRun, wanted []core.Geni
 		}
 		if err := b.askDetail(ctx, run, id, details); err != nil {
 			return nil, err
+		}
+		if _, asked := details[id]; !asked && ctx.Err() != nil {
+			break
 		}
 	}
 	return details, nil
