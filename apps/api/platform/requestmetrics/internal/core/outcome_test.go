@@ -3,8 +3,10 @@ package core_test
 import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/background"
+	"altune/api/shared/redact"
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,6 +161,26 @@ func TestOutcomeDelta_MergeAddsEveryCountInAnyOrderAndGrouping(t *testing.T) {
 			r.Fatalf("a+b = %+v of a = %+v and b = %+v, want each count the sum of the two", ab, a, b)
 		}
 	})
+}
+
+func TestParseOutcomeQuery_ARefusalNamesItsRouteSoTheLogKeepsIt(t *testing.T) {
+	const route = "/v1/tracks/{trackId}"
+	since := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	refusals := map[string]core.OutcomeFilter{
+		"an end before the start":             {Row: "GET " + route, Bad: core.BadStatus(429), Since: since.Add(time.Hour), Until: since},
+		"no end":                              {Row: "GET " + route, Bad: core.BadStatus(429), Since: since},
+		"neither a status nor a reason":       {Row: "GET " + route, Since: since, Until: since.Add(time.Hour)},
+		"a status that is not a rejected one": {Row: "GET " + route, Bad: core.BadStatus(200), Since: since, Until: since.Add(time.Hour)},
+	}
+	for name, f := range refusals {
+		t.Run(name, func(t *testing.T) {
+			_, err := core.ParseOutcomeQuery(f)
+
+			if logged := redact.LogError(err); !strings.Contains(logged, route) {
+				t.Errorf("ParseOutcomeQuery of %s logs %q, want the route %q kept by the log's redaction", f.Row, logged, route)
+			}
+		})
+	}
 }
 
 func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {
