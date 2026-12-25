@@ -227,6 +227,83 @@ func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
 	}
 }
 
+func TestLedger_ARestoreAtAReasonCapFoldsItsLastReasonsInReasonNameOrderIntoOther(t *testing.T) {
+	rejected := func(name string) core.Seen {
+		return core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: name}
+	}
+	byStatus := func(status int) core.Seen {
+		return core.Seen{Method: "GET", Route: "/r", Status: status}
+	}
+	cases := map[string]struct {
+		restored, recorded []core.Seen
+		named, folded      []string
+	}{
+		"the 32 reasons cap": {
+			restored: seenEach(20, func(i int) core.Seen { return rejected(fmt.Sprintf("old%02d", i)) }),
+			recorded: seenEach(20, func(i int) core.Seen { return rejected(fmt.Sprintf("new%02d", i)) }),
+			named:    namesEach(12, func(i int) string { return fmt.Sprintf("old%02d", i) }),
+			folded:   namesEach(8, func(i int) string { return fmt.Sprintf("old%02d", 12+i) }),
+		},
+		"the 16 status reasons cap": {
+			restored: seenEach(16, func(i int) core.Seen { return byStatus(400 + i) }),
+			recorded: seenEach(10, func(i int) core.Seen { return byStatus(500 + i) }),
+			named:    namesEach(6, func(i int) string { return fmt.Sprintf("status_%d", 400+i) }),
+			folded:   namesEach(10, func(i int) string { return fmt.Sprintf("status_%d", 406+i) }),
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			ledger := newLedger(fixedNow)
+			for _, seen := range c.restored {
+				recordSeen(ledger, seen)
+			}
+			failed := ledger.Drain()
+			for _, seen := range c.recorded {
+				recordSeen(ledger, seen)
+			}
+
+			ledger.Restore(failed)
+
+			got := deltaOf(t, ledger.drainedDeltas(), "GET /r").Reasons
+			lost, kept := missedFold(got, c.named, c.folded)
+			if len(lost) > 0 || len(kept) > 0 || got["other"] != uint64(len(c.folded)) {
+				t.Errorf("the restore folded %q, which must stay named, and kept %q named, which must fold; other holds %d; want %s to %s named and %s to %s under other with %d",
+					lost, kept, got["other"], c.named[0], c.named[len(c.named)-1], c.folded[0], c.folded[len(c.folded)-1], len(c.folded))
+			}
+		})
+	}
+}
+
+func missedFold(reasons map[string]uint64, named, folded []string) (lost, kept []string) {
+	for _, reason := range named {
+		if reasons[reason] != 1 {
+			lost = append(lost, reason)
+		}
+	}
+	for _, reason := range folded {
+		if _, ok := reasons[reason]; ok {
+			kept = append(kept, reason)
+		}
+	}
+	return lost, kept
+}
+
+func seenEach(n int, seen func(int) core.Seen) []core.Seen {
+	out := make([]core.Seen, 0, n)
+	for i := range n {
+		out = append(out, seen(i))
+	}
+	return out
+}
+
+func namesEach(n int, name func(int) string) []string {
+	out := make([]string, 0, n)
+	for i := range n {
+		out = append(out, name(i))
+	}
+	return out
+}
+
 func hourAfter(hours int) time.Time {
 	return flushAt.Truncate(time.Hour).Add(time.Duration(hours) * time.Hour)
 }
