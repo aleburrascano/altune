@@ -29,5 +29,5 @@ type RouteRequests struct {
 }
 
 type Snapshot struct {
-	Routes map[string]RouteRequests
+	Routes map[core.Route]RouteRequests
 }
