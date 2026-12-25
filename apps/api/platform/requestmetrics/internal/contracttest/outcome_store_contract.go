@@ -368,15 +368,16 @@ const contractLoggedRoute = "/v1/contract-route/{id}"
 func contractRefusalNamesItsRoute(t *testing.T, s ReadableOutcomeStore) {
 	row := core.RowName("GET " + contractLoggedRoute)
 	refusals := map[string][]core.OutcomeDelta{
-		"one route and hour twice":    {traffic{ok: 1}.at(row, hourAt(0)), traffic{ok: 2}.at(row, hourAt(contractSecondAdd))},
-		"a count past a bigint range": {{Hour: hourAt(0), Row: row, Count2xx: contractLargestCount + 1}},
+		"one route and hour twice":       {traffic{ok: 1}.at(row, hourAt(0)), traffic{ok: 2}.at(row, hourAt(contractSecondAdd))},
+		"a count past a bigint range":    {{Hour: hourAt(0), Row: row, Count2xx: contractLargestCount + 1}},
+		"a row name past 200 characters": {traffic{ok: 1}.at(row+core.RowName(strings.Repeat("x", 200)), hourAt(0))},
 	}
 	for name, deltas := range refusals {
 		t.Run(name, func(t *testing.T) {
 			err := s.Add(t.Context(), deltas)
 
 			if logged := redact.LogError(err); !errors.Is(err, core.ErrOutcomeRefused) || !strings.Contains(logged, contractLoggedRoute) {
-				t.Errorf("a refused add of %s logs %q, want ErrOutcomeRefused and the route %q kept by the log's redaction", row, logged, contractLoggedRoute)
+				t.Errorf("a refused add of %.40s logs %q, want ErrOutcomeRefused and the route %q kept by the log's redaction", deltas[0].Row, logged, contractLoggedRoute)
 			}
 		})
 	}
