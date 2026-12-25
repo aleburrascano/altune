@@ -3,7 +3,9 @@ package persistence
 import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
+	"altune/api/shared/clock"
 	"altune/api/shared/database"
+	"altune/api/shared/telemetry"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 var _ ports.OutcomeStore = (*PostgresOutcomeStore)(nil)
@@ -74,6 +77,16 @@ const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx,
 
 const maxRowsPerStatement = 1000
 
+const outcomeTable = "route_outcomes"
+
+func spanOf(operation string) (string, []attribute.KeyValue) {
+	return operation + " " + outcomeTable, []attribute.KeyValue{
+		attribute.String("db.system.name", "postgresql"),
+		attribute.String("db.collection.name", outcomeTable),
+		attribute.String("db.operation.name", operation),
+	}
+}
+
 func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
 	n := len(deltas)
 	if n == 0 {
@@ -100,6 +113,8 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	}
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
+	name, attrs := spanOf("INSERT")
+	callCtx, span := telemetry.StartStage(callCtx, clock.Now, name, attrs...)
 	err := database.InTx(callCtx, s.pool, func(tx pgx.Tx) error {
 		for from := 0; from < n; from += maxRowsPerStatement {
 			to := min(from+maxRowsPerStatement, n)
@@ -110,6 +125,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		}
 		return nil
 	})
+	span.End(err)
 	if err != nil {
 		first, last := core.HoursOf(deltas)
 		return fmt.Errorf("add %d rows to route_outcomes, hours %s to %s, rows %s: %w", n, first, last, namedRows(rowNames),
@@ -173,7 +189,10 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	var total, bad int64
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
+	name, attrs := spanOf("SELECT")
+	callCtx, span := telemetry.StartStage(callCtx, clock.Now, name, attrs...)
 	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour().Start(), q.Until(), q.BadReason()).Scan(&total, &bad)
+	span.End(err)
 	if err != nil {
 		return core.OutcomeCounts{}, countError(q, storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
