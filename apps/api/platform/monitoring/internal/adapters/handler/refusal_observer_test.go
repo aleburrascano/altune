@@ -44,6 +44,7 @@ func TestRefusalObserver_CountsEachEventRouteUnderItsChannelAndThePlatformHeader
 		channel core.RefusalChannel
 	}{
 		{"/v1/discovery/events", core.RefusalChannelSearch},
+		{"/v1/search/events", core.RefusalChannelSearch},
 		{"/v1/telemetry/events", core.RefusalChannelClient},
 		{"/v1/public/telemetry/events", core.RefusalChannelOpen},
 	}

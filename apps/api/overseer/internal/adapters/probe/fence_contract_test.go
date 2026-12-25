@@ -137,7 +137,7 @@ func TestProbeIssuesGetOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	status, err := c.Probe(t.Context(), "/v1/discovery/search", "q=overseer-selftest")
+	status, err := c.Probe(t.Context(), "/v1/search", "q=overseer-selftest")
 	if err != nil || status != http.StatusUnauthorized {
 		t.Fatalf("probe = %d, %v, want 401", status, err)
 	}

@@ -20,7 +20,7 @@ done
 case "$url" in
     */health) code=$STUB_HEALTH_CODE body= ;;
     */auth/v1/token*) code=200 body='{"access_token":"tok"}' ;;
-    */v1/discovery/search*) code=$STUB_SEARCH_CODE body='{"results":[{"title":"x"}]}' ;;
+    */v1/search\?*) code=$STUB_SEARCH_CODE body='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","top_result":{"kind":"track"},"sections":[]}' ;;
     *) code=404 body= ;;
 esac
 [ "$out" = /dev/null ] || printf '%s' "$body" >"$out"

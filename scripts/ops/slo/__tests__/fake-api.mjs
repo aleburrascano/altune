@@ -198,7 +198,7 @@ createServer((req, res) => {
       return reply(res, 200, { access_token: `tok-${body.email}` });
     }
     if (url.pathname === '/v1/telemetry/events') return record(req, res, 'client_events', body);
-    if (url.pathname === '/v1/discovery/events') return record(req, res, 'search_events', body);
+    if (url.pathname === '/v1/search/events') return record(req, res, 'search_events', body);
     if (url.pathname === '/v1/public/telemetry/events')
       return record(req, res, 'open_client_events', body);
     if (url.pathname === '/observe/slos') {
