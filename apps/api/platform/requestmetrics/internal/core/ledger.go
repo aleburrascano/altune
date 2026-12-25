@@ -12,6 +12,8 @@ const (
 	MaxReasons       = 32
 	MaxStatusReasons = 16
 	MaxBatchRows     = 10000
+	MaxHourRows      = MaxRoutes + 2
+	MaxHours         = MaxBatchRows / MaxHourRows
 	OtherReason      = "other"
 )
 
@@ -36,24 +38,55 @@ func newCell() *cell {
 type hourCells map[Row]*cell
 
 type Ledger struct {
-	hours map[time.Time]hourCells
+	hours   map[time.Time]hourCells
+	dropped Dropped
 }
 
 func NewLedger() *Ledger {
 	return &Ledger{hours: map[time.Time]hourCells{}}
 }
 
-func (l *Ledger) cellsOf(hour time.Time) hourCells {
-	cells, ok := l.hours[hour]
-	if !ok {
-		cells = hourCells{}
-		l.hours[hour] = cells
+func (l *Ledger) cellsOf(hour time.Time) (hourCells, bool) {
+	if cells, ok := l.hours[hour]; ok {
+		return cells, true
 	}
-	return cells
+	if !l.roomFor(hour) {
+		return nil, false
+	}
+	cells := hourCells{}
+	l.hours[hour] = cells
+	return cells, true
+}
+
+func (l *Ledger) roomFor(hour time.Time) bool {
+	if len(l.hours) < MaxHours {
+		return true
+	}
+	oldest := slices.MinFunc(slices.Collect(maps.Keys(l.hours)), time.Time.Compare)
+	if hour.Before(oldest) {
+		return false
+	}
+	l.drop(oldest, len(l.hours[oldest]))
+	delete(l.hours, oldest)
+	return true
+}
+
+func (l *Ledger) drop(hour time.Time, rows int) {
+	if l.dropped.Rows == 0 || hour.Before(l.dropped.First) {
+		l.dropped.First = hour
+	}
+	if l.dropped.Rows == 0 || hour.After(l.dropped.Last) {
+		l.dropped.Last = hour
+	}
+	l.dropped.Rows += rows
 }
 
 func (l *Ledger) Add(req Request, hour time.Time) {
-	cells := l.cellsOf(hour)
+	cells, kept := l.cellsOf(hour)
+	if !kept {
+		l.drop(hour, 1)
+		return
+	}
 	cells.cell(RowOf(req.Method(), req.Route())).record(req)
 	if req.Authenticated() {
 		cells.cell(AuthenticatedRow()).record(req)
@@ -158,7 +191,9 @@ type Batch struct {
 }
 
 func (l *Ledger) Take() Batch {
-	return Batch{hours: l.takeOldestHours(MaxBatchRows)}
+	taken := Batch{hours: l.hours, dropped: l.dropped}
+	l.hours, l.dropped = map[time.Time]hourCells{}, Dropped{}
+	return taken
 }
 
 func (b Batch) Dropped() Dropped {
@@ -181,25 +216,14 @@ func (b Batch) Deltas() []OutcomeDelta {
 	return out
 }
 
-func (l *Ledger) takeOldestHours(limit int) map[time.Time]hourCells {
-	taken := map[time.Time]hourCells{}
-	rows := 0
-	for _, hour := range slices.SortedFunc(maps.Keys(l.hours), time.Time.Compare) {
-		cells := l.hours[hour]
-		if rows > 0 && rows+len(cells) > limit {
-			break
-		}
-		taken[hour] = cells
-		rows += len(cells)
-		delete(l.hours, hour)
-	}
-	return taken
-}
-
 func (l *Ledger) Restore(b Batch) {
 	for _, hour := range slices.SortedFunc(maps.Keys(b.hours), time.Time.Compare) {
 		cells := b.hours[hour]
-		into := l.cellsOf(hour)
+		into, kept := l.cellsOf(hour)
+		if !kept {
+			l.drop(hour, len(cells))
+			continue
+		}
 		for _, row := range slices.SortedFunc(maps.Keys(cells), byRowName) {
 			into.cell(row).merge(cells[row])
 		}
