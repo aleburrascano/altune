@@ -87,6 +87,17 @@ func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T)
 	}
 }
 
+func TestLedger_ANegativeDurationAddsZeroMillisecondsToTheSum(t *testing.T) {
+	reg := newLedger(fixedNow)
+	recordedIn(reg, -5, 3)
+
+	got := deltaOf(t, reg.Drain(), "GET /r")
+
+	if want := map[string]uint64{"1": 1, "5": 1}; got.SumMs != 3 || !maps.Equal(got.Buckets, want) {
+		t.Errorf("sum_ms and buckets of -5 and 3 ms = %d and %v, want 3 and %v: a negative duration counts as 0 ms", got.SumMs, got.Buckets, want)
+	}
+}
+
 func TestLedger_RestoreKeepsTheLatencySumAndTheBuckets(t *testing.T) {
 	reg := newLedger(fixedNow)
 	recordedIn(reg, 3, 700)
