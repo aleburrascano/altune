@@ -96,15 +96,15 @@ type BadRequests interface {
 }
 
 type (
-	BadStatus int
-	BadReason string
+	BadStatus       int
+	BadRejectReason string
 )
 
 func (s BadStatus) storedReason() (string, bool) {
 	return statusReason(int(s)), s >= firstRejectedStatus && s < pastTheLastStatus
 }
 
-func (r BadReason) storedReason() (string, bool) {
+func (r BadRejectReason) storedReason() (string, bool) {
 	return string(r), r != "" && !inStatusReasons(string(r))
 }
 

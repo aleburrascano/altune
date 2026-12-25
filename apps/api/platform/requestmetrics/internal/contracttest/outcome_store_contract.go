@@ -122,7 +122,7 @@ func contractAddsAdd(t *testing.T, s ReadableOutcomeStore) {
 	addOrFail(t, s, traffic{ok: 8, rejected: 2, reasons: map[string]uint64{"expired": 2}}.at(route, hourAt(0)))
 	addOrFail(t, s, traffic{ok: 4, rejected: 1, reasons: map[string]uint64{"expired": 1, "revoked": 0}}.at(route, hourAt(contractSecondAdd)))
 
-	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: contractHour, Until: contractHour.Add(time.Hour)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: contractHour, Until: contractHour.Add(time.Hour)})
 
 	if got.Total() != 15 || got.Bad() != 3 {
 		t.Errorf("counts after two adds = %+v, want 15 total and 3 bad", got)
@@ -135,7 +135,7 @@ func contractCountsCoverTheRange(t *testing.T, s ReadableOutcomeStore) {
 		addOrFail(t, s, traffic{ok: 10}.at(route, hourAt(time.Duration(i)*time.Hour)))
 	}
 
-	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
 
 	if got.Total() != 10 {
 		t.Errorf("total of the one hour asked for = %d, want 10", got.Total())
@@ -150,7 +150,7 @@ func contractBadByStatusAndReason(t *testing.T, s ReadableOutcomeStore) {
 	byStatus := window
 	byStatus.Bad = core.BadStatus(429)
 	byReason := window
-	byReason.Bad = core.BadReason("expired")
+	byReason.Bad = core.BadRejectReason("expired")
 
 	if got := countsOrFail(t, s, byStatus); got.Bad() != 2 || got.Total() != 10 {
 		t.Errorf("not status 429 = %+v, want 2 bad of 10", got)
@@ -414,7 +414,7 @@ func contractDrawnAddsAndWindows(t *testing.T, s ReadableOutcomeStore) {
 			}
 		}
 
-		got, err := s.Counts(t.Context(), QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: drawn.since, Until: drawn.until}))
+		got, err := s.Counts(t.Context(), QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: drawn.since, Until: drawn.until}))
 
 		total, bad := drawn.want()
 		if err != nil || got.Total() != total || got.Bad() != bad {

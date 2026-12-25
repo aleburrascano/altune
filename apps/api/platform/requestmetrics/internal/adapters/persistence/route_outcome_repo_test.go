@@ -159,7 +159,7 @@ func TestPostgresOutcomeStore_AStoredReasonCountThatIsNotACountIsUnreadable(t *t
 				t.Fatalf("store a row with the reasons %s: %v", reasons, err)
 			}
 
-			got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: testHour, Until: testHour.Add(time.Hour)}))
+			got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 			if !errors.Is(err, core.ErrOutcomeUnreadable) || holdsADriverError(err) {
 				t.Errorf("Counts over the stored reasons %s = %+v, %v, want ErrOutcomeUnreadable and no pgconn error in the chain", reasons, got, err)
@@ -494,7 +494,7 @@ func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *t
 	if err := traced.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: route, Count2xx: 1}}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	q := contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: until.Add(-planHours * time.Hour), Until: until})
+	q := contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: until.Add(-planHours * time.Hour), Until: until})
 	if _, err := traced.Counts(t.Context(), q); err != nil {
 		t.Fatalf("Counts: %v", err)
 	}

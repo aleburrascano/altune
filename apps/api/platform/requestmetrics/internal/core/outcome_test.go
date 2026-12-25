@@ -303,16 +303,16 @@ func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {
 		ok     bool
 	}{
 		"a status to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: since, Until: until}, ok: true},
-		"a reason to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", Bad: core.BadReason("expired"), Since: since, Until: until}, ok: true},
+		"a reason to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason("expired"), Since: since, Until: until}, ok: true},
 		"a window of no time is answered":     {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: since, Until: since}, ok: true},
 		"neither a status nor a reason":       {filter: core.OutcomeFilter{Row: "r", Since: since, Until: until}},
-		"an empty reason":                     {filter: core.OutcomeFilter{Row: "r", Bad: core.BadReason(""), Since: since, Until: until}},
+		"an empty reason":                     {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason(""), Since: since, Until: until}},
 		"no row":                              {filter: core.OutcomeFilter{Bad: core.BadStatus(429), Since: since, Until: until}},
 		"no start":                            {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Until: until}},
 		"no end":                              {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: since}},
 		"an end before the start":             {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: until, Until: since}},
 		"a status that is not a rejected one": {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(200), Since: since, Until: until}},
-		"a reason spelled as a status's":      {filter: core.OutcomeFilter{Row: "r", Bad: core.BadReason("status_503"), Since: since, Until: until}},
+		"a reason spelled as a status's":      {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason("status_503"), Since: since, Until: until}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

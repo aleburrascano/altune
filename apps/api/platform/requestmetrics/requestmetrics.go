@@ -8,21 +8,21 @@ import (
 )
 
 type (
-	Module         = wiring.Module
-	Deps           = wiring.Deps
-	Snapshot       = shell.Snapshot
-	Route          = core.Route
-	RouteRequests  = shell.RouteRequests
-	BucketCount    = shell.BucketCount
-	StatusClasses  = shell.StatusClasses
-	StoreHealth    = shell.StoreHealth
-	StoreCallTimes = shell.StoreCallTimes
-	RowName        = core.RowName
-	OutcomeFilter  = core.OutcomeFilter
-	BadRequests    = core.BadRequests
-	BadStatus      = core.BadStatus
-	BadReason      = core.BadReason
-	OutcomeCounts  = core.OutcomeCounts
+	Module          = wiring.Module
+	Deps            = wiring.Deps
+	Snapshot        = shell.Snapshot
+	Route           = core.Route
+	RouteRequests   = shell.RouteRequests
+	BucketCount     = shell.BucketCount
+	StatusClasses   = shell.StatusClasses
+	StoreHealth     = shell.StoreHealth
+	StoreCallTimes  = shell.StoreCallTimes
+	RowName         = core.RowName
+	OutcomeFilter   = core.OutcomeFilter
+	BadRequests     = core.BadRequests
+	BadStatus       = core.BadStatus
+	BadRejectReason = core.BadRejectReason
+	OutcomeCounts   = core.OutcomeCounts
 )
 
 var NewDatabase = persistence.NewDatabase
