@@ -11,10 +11,16 @@ mkdir -p "$WORK/bin" "$WORK/api/deploy/ops" "$WORK/api/deploy/caddy"
 cp "$HERE/search-catalog-load.sh" "$WORK/api/deploy/ops/"
 cp "$HERE/../prod_host.sh" "$WORK/api/deploy/"
 printf 'reverse_proxy altune-go-api-green:8000\n' >"$WORK/api/deploy/caddy/upstream.conf"
-printf 'YTDLP_COOKIE_FILE=/data/cookies.txt\n' >"$WORK/api/.env.production"
+printf 'YTDLP_COOKIE_FILE=/data/cookies.txt\nDATABASE_URL=postgresql://app-role@db/altune\n' >"$WORK/api/.env.production"
+write_migrate_env() {
+    printf 'MIGRATE_DATABASE_URL=postgresql://owner-role@db/altune\n' >"$WORK/api/.env.migrate.production"
+    chmod 600 "$WORK/api/.env.migrate.production"
+}
+write_migrate_env
 cat >"$WORK/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $*" >>"$STUB_LOG"
+[ "$1" != run ] || echo "container DATABASE_URL=${DATABASE_URL:-}" >>"$STUB_LOG"
 [ "$1" != run ] || exit "${STUB_RUN_RC:-0}"
 EOF
 cat >"$WORK/bin/df" <<'EOF'
@@ -56,8 +62,13 @@ CASE="the load runs the active colour at the lowest CPU weight with the cookie p
 run_script
 expect_rc 0
 expect_run "--cpu-shares 2 "
-expect_run "--env-file .env.production --env YTDLP_COOKIE_FILE= "
+expect_run "--env YTDLP_COOKIE_FILE= "
 expect_run "altune-go-api:green search-catalog-load"
+
+CASE="the load connects as the migrator, which owns the mirror's tables, and the URL stays off the command line"
+expect_run "--env-file .env.production --env DATABASE_URL --env YTDLP_COOKIE_FILE= "
+grep -q '^container DATABASE_URL=postgresql://owner-role@db/altune$' "$WORK/actions.log" || fail "want the migrator URL in the container's DATABASE_URL"
+! grep -q '^docker run .*owner-role' "$WORK/actions.log" || fail "the migrator URL is on the docker command line"
 
 CASE="the free disk is read where Docker keeps the database"
 grep -q '^df -Pk /var/lib/docker$' "$WORK/actions.log" || fail "want df -Pk /var/lib/docker"
@@ -80,6 +91,20 @@ expect_no_run
 CASE="a failed load fails the script"
 STUB_RUN_RC=1 run_script
 expect_rc 1
+
+CASE="a missing migrator env file fails before any container starts"
+rm "$WORK/api/.env.migrate.production"
+run_script
+expect_rc 1
+expect_no_run
+write_migrate_env
+
+CASE="a migrator env file others can read fails before any container starts"
+chmod 644 "$WORK/api/.env.migrate.production"
+run_script
+expect_rc 1
+expect_no_run
+write_migrate_env
 
 CASE="a missing env file fails before any container starts"
 rm "$WORK/api/.env.production"
