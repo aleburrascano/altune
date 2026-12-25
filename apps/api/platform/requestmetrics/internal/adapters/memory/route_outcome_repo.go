@@ -67,7 +67,7 @@ func (s *OutcomeStore) copyOf(key outcomeKey) *core.OutcomeDelta {
 
 func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.OutcomeCounts, error) {
 	if err := ctx.Err(); err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
+		return core.OutcomeCounts{}, countError(q, err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -81,7 +81,11 @@ func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.Ou
 	}
 	counts, err := core.NewOutcomeCounts(total, bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
+		return core.OutcomeCounts{}, countError(q, err)
 	}
 	return counts, nil
+}
+
+func countError(q core.OutcomeQuery, err error) error {
+	return fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
 }
