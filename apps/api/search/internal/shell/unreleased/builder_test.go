@@ -133,7 +133,7 @@ func TestBuilder_JoinsGeniusAndTheSheetsAndDropsEverySongTheReleasedListsName(t 
 	}
 
 	if want := []string{"Lift", "Bishop's Robes (Collab)", "Big Boots"}; !slices.Equal(songTitles(built.Songs), want) {
-		t.Errorf("songs = %v, want %v: Hot Boy is on Apple, Creep on YouTube, Lucky on OK Computer, Not Theirs is another artist's", songTitles(built.Songs), want)
+		t.Fatalf("songs = %v, want %v: Hot Boy is on Apple, Creep on YouTube, Lucky on OK Computer, Not Theirs is another artist's", songTitles(built.Songs), want)
 	}
 	if built.Name != "Radiohead" || !built.Complete {
 		t.Errorf("built = %q complete %v, want Radiohead and complete", built.Name, built.Complete)
@@ -433,6 +433,23 @@ func TestBuilder_ASpentGeniusBudgetRefusesAnArtistWithAGeniusPageBeforeAnyYouTub
 	var refused *store.RefusedError
 	if !errors.Is(err, unreleased.ErrBudgetSpent) || !errors.As(err, &refused) || refused.RetryAfter != 3*time.Hour {
 		t.Errorf("err = %v, want a budget refusal that retries after the 3 hour reset", err)
+	}
+	if calls := rig.sources.Calls(memory.CallReleased) + rig.sources.Calls(memory.CallCredited); calls != 0 {
+		t.Errorf("YouTube Music and Apple calls = %d, want none before a build Genius would refuse", calls)
+	}
+}
+
+func TestBuilder_ASpentGeniusBudgetRefusesAnArtistWithAGeniusPageAndNoWikidataItemBeforeAnyYouTubeOrAppleCall(t *testing.T) {
+	rig := newBuildRig(t)
+	a := fullArtist()
+	a.Wikidata = ""
+	rig.linked(t, a)
+	rig.sources.Left = spentBudget()
+
+	_, err := rig.builder.Build(t.Context(), radiohead)
+
+	if !errors.Is(err, unreleased.ErrBudgetSpent) {
+		t.Errorf("err = %v, want a budget refusal, as MusicBrainz names the Genius page", err)
 	}
 	if calls := rig.sources.Calls(memory.CallReleased) + rig.sources.Calls(memory.CallCredited); calls != 0 {
 		t.Errorf("YouTube Music and Apple calls = %d, want none before a build Genius would refuse", calls)
