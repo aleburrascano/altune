@@ -86,6 +86,6 @@ describe('the settings port over HTTP', () => {
     await port.clearSearchHistory();
 
     expect(script.requests[0]?.method).toBe('DELETE');
-    expect(script.requests[0]?.url).toBe('https://api.example.com/v1/discovery/search-history');
+    expect(script.requests[0]?.url).toBe('https://api.example.com/v1/search/history');
   });
 });

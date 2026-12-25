@@ -293,7 +293,7 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
 
     expect(script.requests[0]).toMatchObject({
       method: 'POST',
-      url: `${API_BASE}/v1/discovery/events`,
+      url: `${API_BASE}/v1/search/events`,
     });
     expect(script.requests[0]?.body).toEqual({
       type: 'wrong_album',

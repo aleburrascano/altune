@@ -1,0 +1,148 @@
+package handler_test
+
+import (
+	"altune/api/search/internal/adapters/handler"
+	"altune/api/search/internal/adapters/memory"
+	"altune/api/search/internal/core"
+	"altune/api/search/searchtest"
+	apierror "altune/api/shared/apierror"
+	"altune/api/shared/clock"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type searchPaths struct {
+	router    chi.Router
+	history   *fakeSearchHistoryRepo
+	favorites *memory.FakeFavoritesRepo
+	events    *memory.FakeEventStore
+}
+
+func newSearchPaths(t *testing.T) searchPaths {
+	t.Helper()
+	p := searchPaths{history: &fakeSearchHistoryRepo{}, favorites: &memory.FakeFavoritesRepo{}, events: &memory.FakeEventStore{}}
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		History:       memory.NewListHistory(t, p.history),
+		RecordHistory: searchtest.NewHistoryRecorder(t, p.history),
+		ClearHistory:  memory.NewClearHistory(t, p.history),
+		Favorites:     memory.NewFavorites(t, p.favorites),
+		Event:         memory.NewRecordEvent(t, p.events),
+	}), clock.Now)
+	r := chi.NewRouter()
+	r.Use(discAsTestUser)
+	h.SearchRoutes(r)
+	p.router = r
+	return p
+}
+
+func problemCode(t *testing.T, body string) string {
+	t.Helper()
+	var problem struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal([]byte(body), &problem); err != nil {
+		t.Fatalf("decode problem %q: %v", body, err)
+	}
+	return problem.Code
+}
+
+func TestSearchHistory_RecordsListsAndClearsUnderTheSearchPath(t *testing.T) {
+	p := newSearchPaths(t)
+
+	recorded := discServe(t, p.router, http.MethodPost, "/search/history", strings.NewReader(`{"query":"bohemian rhapsody"}`))
+	listed := discServe(t, p.router, http.MethodGet, "/search/history?limit=5", nil)
+	cleared := discServe(t, p.router, http.MethodDelete, "/search/history", nil)
+
+	if recorded.Code != http.StatusNoContent || listed.Code != http.StatusOK || cleared.Code != http.StatusNoContent {
+		t.Fatalf("statuses = %d, %d, %d; want 204, 200, 204", recorded.Code, listed.Code, cleared.Code)
+	}
+	var list struct {
+		Items []struct {
+			Query string `json:"query"`
+		} `json:"items"`
+	}
+	discDecodeJSON(t, listed, &list)
+	if len(list.Items) != 1 || list.Items[0].Query != "bohemian rhapsody" {
+		t.Errorf("listed %+v, want the one recorded search", list.Items)
+	}
+	if len(p.history.entries) != 0 {
+		t.Errorf("history after the clear = %d entries, want none", len(p.history.entries))
+	}
+}
+
+func TestSearchFavorites_AddsListsAndRemovesUnderTheSearchPath(t *testing.T) {
+	p := newSearchPaths(t)
+	const body = `{"kind":"track","title":"Bohemian Rhapsody","subtitle":"Queen","provider":"youtube","external_id":"fJ9rUzIMcZQ"}`
+
+	added := discServe(t, p.router, http.MethodPut, "/search/favorites", strings.NewReader(body))
+	listed := discServe(t, p.router, http.MethodGet, "/search/favorites", nil)
+	removed := discServe(t, p.router, http.MethodDelete, "/search/favorites", strings.NewReader(body))
+
+	if added.Code != http.StatusOK || listed.Code != http.StatusOK || removed.Code != http.StatusNoContent {
+		t.Fatalf("statuses = %d, %d, %d; want 200, 200, 204", added.Code, listed.Code, removed.Code)
+	}
+	if len(p.favorites.Added) != 1 || p.favorites.Added[0].ExternalID != "fJ9rUzIMcZQ" || p.favorites.Added[0].Provider != core.ProviderYouTube {
+		t.Errorf("added %+v, want the YouTube song", p.favorites.Added)
+	}
+	if len(p.favorites.Removed) != 1 || p.favorites.Removed[0] != "track|"+core.FavoriteKey(core.ResultKindTrack, "Bohemian Rhapsody", "Queen") {
+		t.Errorf("removed %v, want the song's key", p.favorites.Removed)
+	}
+}
+
+func TestSearchFavorites_AFavoriteWithNoTitleIsAnInvalidFavorite(t *testing.T) {
+	p := newSearchPaths(t)
+
+	rec := discServe(t, p.router, http.MethodPut, "/search/favorites", strings.NewReader(`{"kind":"track","subtitle":"Queen"}`))
+
+	if rec.Code != http.StatusBadRequest || problemCode(t, rec.Body.String()) != apierror.CodeDiscoveryInvalidFavorite.String() {
+		t.Errorf("status %d, body %s; want 400 search.invalid_favorite", rec.Code, rec.Body)
+	}
+	if len(p.favorites.Added) != 0 {
+		t.Errorf("stored %+v, want nothing", p.favorites.Added)
+	}
+}
+
+func TestSearchFavorites_OnlyAYouTubeSourceIsKnown(t *testing.T) {
+	p := newSearchPaths(t)
+
+	rec := discServe(t, p.router, http.MethodPut, "/search/favorites",
+		strings.NewReader(`{"kind":"track","title":"Bohemian Rhapsody","subtitle":"Queen","provider":"deezer","external_id":"9997018"}`))
+
+	if rec.Code != http.StatusBadRequest || problemCode(t, rec.Body.String()) != apierror.CodeDiscoveryInvalidFavorite.String() {
+		t.Errorf("status %d, body %s; want 400 search.invalid_favorite", rec.Code, rec.Body)
+	}
+	if len(p.favorites.Added) != 0 {
+		t.Errorf("stored %+v, want nothing", p.favorites.Added)
+	}
+}
+
+func TestSearchEvents_AWrongAlbumReportIsStored(t *testing.T) {
+	p := newSearchPaths(t)
+	body := map[string]any{
+		"type": "wrong_album", "event_id": mobileOutboxEventID,
+		"payload": map[string]any{"kind": "track", "provider": "youtube", "external_id": "fJ9rUzIMcZQ", "result_signature": "track|bohemian rhapsody|queen"},
+	}
+
+	rec := discServe(t, p.router, http.MethodPost, "/search/events", discJsonBody(t, body))
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d, body %s; want 204", rec.Code, rec.Body)
+	}
+	if len(p.events.Events) != 1 || p.events.Events[0].Type != core.InteractionTypeWrongAlbum {
+		t.Errorf("stored %+v, want one wrong_album event", p.events.Events)
+	}
+}
+
+func TestSearchEvents_AnUnknownTypeIsRefused(t *testing.T) {
+	p := newSearchPaths(t)
+
+	rec := discServe(t, p.router, http.MethodPost, "/search/events", strings.NewReader(`{"type":"bogus"}`))
+
+	if rec.Code != http.StatusBadRequest || problemCode(t, rec.Body.String()) != apierror.CodeDiscoveryInvalidEventType.String() {
+		t.Errorf("status %d, body %s; want 400 search.invalid_event_type", rec.Code, rec.Body)
+	}
+}

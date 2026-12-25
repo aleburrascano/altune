@@ -170,7 +170,7 @@ describe('the search port over HTTP', () => {
 
     expect(script.requests[0]).toMatchObject({
       method: 'POST',
-      url: `${BASE}/v1/discovery/search-history`,
+      url: `${BASE}/v1/search/history`,
       body: { query: 'a b' },
     });
   });
@@ -188,7 +188,7 @@ describe('the search port over HTTP', () => {
 
     const entries = await search.listHistory();
 
-    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/search-history?limit=20`);
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/search/history?limit=20`);
     expect(entries).toEqual([{ query: 'a b', executedAt: 'now' }]);
   });
 
@@ -199,7 +199,7 @@ describe('the search port over HTTP', () => {
 
     expect(script.requests[0]).toMatchObject({
       method: 'DELETE',
-      url: `${BASE}/v1/discovery/search-history`,
+      url: `${BASE}/v1/search/history`,
     });
   });
 

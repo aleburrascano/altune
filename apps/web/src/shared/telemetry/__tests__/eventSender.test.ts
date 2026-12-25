@@ -92,10 +92,10 @@ describe('the event sender', () => {
     expect(failure).toMatchObject({ status: TOO_MANY, code: 'rate_limited' });
   });
 
-  it('posts an impression to the discovery path', async () => {
+  it('posts an impression to the search events path', async () => {
     const { script, sender } = senderOf([emptyReply()]);
     await sender.send(RESULTS_SHOWN_EVENT, 'signed_in');
-    expect(script.requests[0]?.url).toBe(`${ORIGIN}/v1/discovery/events`);
+    expect(script.requests[0]?.url).toBe(`${ORIGIN}/v1/search/events`);
   });
 
   it('throws the refusal with its status', async () => {
