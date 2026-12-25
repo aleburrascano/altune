@@ -263,6 +263,8 @@ func TestLedger_TheReasonAFailureIsCountedUnder(t *testing.T) {
 		"399 with no reject reason has no reason": {status: 399, want: map[string]uint64{}},
 		"400 with no reject reason is status_400": {status: 400, want: map[string]uint64{"status_400": 1}},
 		"a 5xx with no reject reason is its code": {status: 503, want: map[string]uint64{"status_503": 1}},
+		"600 is no rejected status, so no reason": {status: 600, want: map[string]uint64{}},
+		"600 drops its reject reason too":         {status: 600, reason: "malformed", want: map[string]uint64{}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
