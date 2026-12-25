@@ -213,10 +213,6 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row(),
 			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
-	if total < 0 || bad < 0 {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %d in all and %d bad: %w", q.Row(),
-			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), total, bad, core.ErrOutcomeUnreadable)
-	}
 	counts, err := core.NewOutcomeCounts(uint64(total), uint64(bad))
 	if err != nil {
 		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row(),
