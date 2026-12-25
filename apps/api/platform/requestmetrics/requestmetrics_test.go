@@ -140,7 +140,7 @@ func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *t
 	}
 }
 
-func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherRegistrySaw(t *testing.T) {
+func TestNewModule_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherModuleSaw(t *testing.T) {
 	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 	fixedNow := func() time.Time { return at }
 	used := requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow})
@@ -152,6 +152,6 @@ func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherR
 	unmatched, hasUnmatched := routes["unmatched"]
 	overflow, hasOverflow := routes["overflow"]
 	if len(routes) != 2 || !hasUnmatched || !hasOverflow || unmatched.Count != 0 || overflow.Count != 0 {
-		t.Fatalf("a new registry's routes = %+v, want only unmatched and overflow, both at zero", routes)
+		t.Fatalf("a new module's routes = %+v, want only unmatched and overflow, both at zero", routes)
 	}
 }

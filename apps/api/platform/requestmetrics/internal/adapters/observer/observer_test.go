@@ -113,16 +113,16 @@ func observeOnce(observe httpserver.Observer, req *http.Request) {
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: time.Millisecond})
 }
 
-func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
+func TestObserver_RecordingIntoTheRecorderAllocatesNothingBeyondTheMeasurement(t *testing.T) {
 	recording := observer.New(shell.New(fixedNow).Record, onlyAnExpiredTokenWasCarried).Observe
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", http.NoBody)
 	observeOnce(recording, req)
 
-	withRegistry := testing.AllocsPerRun(allocRuns, func() { observeOnce(recording, req) })
-	withoutRegistry := testing.AllocsPerRun(allocRuns, func() { observeOnce(capturingObserver, req) })
+	withRecorder := testing.AllocsPerRun(allocRuns, func() { observeOnce(recording, req) })
+	withoutRecorder := testing.AllocsPerRun(allocRuns, func() { observeOnce(capturingObserver, req) })
 
-	if withRegistry != withoutRegistry {
-		t.Fatalf("a request recorded into a registry = %v allocs, one that is only measured = %v, want the same", withRegistry, withoutRegistry)
+	if withRecorder != withoutRecorder {
+		t.Fatalf("a request recorded into a recorder = %v allocs, one that is only measured = %v, want the same", withRecorder, withoutRecorder)
 	}
 }
 

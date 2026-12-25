@@ -47,12 +47,12 @@ func New(d Deps) *Module {
 }
 
 func Build(p Parts) *Module {
-	registry := shell.New(p.Now)
-	flusher, err := shell.NewFlusher(registry, p.Store)
+	recorder := shell.New(p.Now)
+	flusher, err := shell.NewFlusher(recorder, p.Store)
 	if err != nil {
 		panic(err.Error())
 	}
-	return &Module{requestObserver: observer.New(registry.Record, p.CarriedToken), liveSnapshot: registry, flusher: flusher, store: p.Store}
+	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, flusher: flusher, store: p.Store}
 }
 
 func (m *Module) Flush(ctx context.Context) error {
