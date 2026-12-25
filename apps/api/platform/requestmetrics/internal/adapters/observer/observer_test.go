@@ -197,7 +197,7 @@ func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testi
 	}
 }
 
-func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
+func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteAndRejectReason(t *testing.T) {
 	reg := shell.New(fixedNow)
 	r := chi.NewRouter()
 	r.Use(httpserver.ObserveRequests(fixedNow, observer.New(reg.Record, onlyAnExpiredTokenWasCarried)))
@@ -208,12 +208,8 @@ func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthent
 		httpserver.RecordRejectReason(req.Context(), "expired")
 		w.WriteHeader(http.StatusUnauthorized)
 	})
-	r.Get("/v1/ok", func(w http.ResponseWriter, req *http.Request) {
-		httpserver.RecordRequestUser(req.Context(), "user-1")
-		w.WriteHeader(http.StatusOK)
-	})
 
-	for _, call := range []struct{ method, path string }{{http.MethodPost, "/auth/v1/token"}, {http.MethodGet, "/v1/me"}, {http.MethodGet, "/v1/ok"}} {
+	for _, call := range []struct{ method, path string }{{http.MethodPost, "/auth/v1/token"}, {http.MethodGet, "/v1/me"}} {
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), call.method, call.path, nil))
 	}
 
@@ -226,8 +222,5 @@ func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthent
 	}
 	if d := got["GET /v1/me"]; d.Count4xx != 1 || d.Reasons["expired"] != 1 {
 		t.Errorf("GET /v1/me = %+v, want one 4xx counted as expired", d)
-	}
-	if d := got["any authenticated"]; d.Count2xx != 1 || d.Count4xx != 1 || d.Reasons["expired"] != 1 {
-		t.Errorf("any authenticated = %+v, want the signed-in 2xx and the expired 4xx, and not the token route", d)
 	}
 }
