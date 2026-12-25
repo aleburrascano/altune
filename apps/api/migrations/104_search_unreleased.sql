@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS search_unreleased_artists (
     CHECK (name IS NULL OR name <> '')
 );
 
-CREATE INDEX IF NOT EXISTS search_unreleased_artists_due ON search_unreleased_artists (next_at) WHERE state <> 'given_up';
+CREATE INDEX IF NOT EXISTS search_unreleased_artists_due ON search_unreleased_artists (next_at, channel);
 
 CREATE TABLE IF NOT EXISTS search_unreleased_songs (
     channel    TEXT    NOT NULL REFERENCES search_unreleased_artists (channel) ON DELETE CASCADE,
