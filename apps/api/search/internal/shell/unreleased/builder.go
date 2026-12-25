@@ -101,7 +101,11 @@ func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, err
 	run := &buildRun{links: links, name: catalog.Name, complete: true}
 	titles := slices.Clone(catalog.Titles)
 	if linked {
-		titles = append(titles, b.creditedTitles(outside, run)...)
+		credited, err := b.creditedTitles(outside, run)
+		if err != nil {
+			return Built{}, err
+		}
+		titles = append(titles, credited...)
 	}
 	run.released = unreleased.NewReleased(titles, catalog.Albums)
 	var genius []unreleased.Song
@@ -126,15 +130,18 @@ func (b *Builder) partial(ctx context.Context, run *buildRun, step string, err e
 	b.d.Logger.WarnContext(ctx, "search.unreleased.source_failed", slog.String("step", step), slog.String(logging.KeyError, err.Error()))
 }
 
-func (b *Builder) creditedTitles(ctx context.Context, run *buildRun) []string {
+func (b *Builder) creditedTitles(ctx context.Context, run *buildRun) ([]string, error) {
 	if !run.links.Apple.Valid() {
-		return nil
+		return nil, nil
 	}
 	credited, err := b.d.Credited.CreditedTitles(ctx, run.links.Apple)
+	if errors.Is(err, store.ErrBusy) {
+		return nil, fmt.Errorf("ask Apple: %w", err)
+	}
 	if err != nil {
 		b.partial(ctx, run, "credited_titles", err)
 	}
-	return credited
+	return credited, nil
 }
 
 func (b *Builder) geniusPage(ctx context.Context, run *buildRun) store.GeniusPage {
