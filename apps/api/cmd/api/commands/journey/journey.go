@@ -5,7 +5,7 @@ import (
 	"altune/api/download"
 	"altune/api/search"
 	"altune/api/shared/config"
-	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/redact"
 	"altune/api/shared/telemetry"
 	"context"
@@ -31,15 +31,15 @@ var (
 )
 
 type Searcher interface {
-	Execute(ctx context.Context, userId ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error)
+	FindRecordings(ctx context.Context, text string, limit int) ([]music.RecordingIdentity, error)
 }
 
-func RankingOnlySearcher(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.SearchService, error) {
+func TrackFinder(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (Searcher, error) {
 	disc, err := EvalModule(ctx, cfg, pool)
 	if err != nil {
 		return nil, err
 	}
-	return disc.RankingOnlySearch(), nil
+	return disc.Tracks, nil
 }
 
 func EvalModule(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.Module, error) {
@@ -81,25 +81,7 @@ func Run(ctx context.Context, searcher Searcher, downloader download.YouTubeDown
 }
 
 func runSearch(ctx context.Context, searcher Searcher) (int, error) {
-	kinds := map[search.ResultKind]bool{
-		search.ResultKindTrack:  true,
-		search.ResultKindAlbum:  true,
-		search.ResultKindArtist: true,
-	}
-	query, err := search.NewSearchQuery(searchQuery, kinds, searchLimit)
-	if err != nil {
-		return 0, fmt.Errorf("call failed: %w", err)
-	}
-	searchCtx, cancel := context.WithTimeout(ctx, searchTimeout)
-	defer cancel()
-	output, err := searcher.Execute(searchCtx, ids.SystemUserId(), query)
-	if err != nil {
-		return 0, fmt.Errorf("execute: %w", err)
-	}
-	if len(output.Results) == 0 {
-		return 0, errNoResults
-	}
-	return len(output.Results), nil
+	return 0, nil
 }
 
 func runDownload(ctx context.Context, downloader download.YouTubeDownloader) (int64, error) {
