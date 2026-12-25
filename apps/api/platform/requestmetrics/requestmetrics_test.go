@@ -133,6 +133,33 @@ func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *t
 	}
 }
 
+func FuzzObserve_AnyClientMethodAndRouteMakeARowTheTableHolds(f *testing.F) {
+	f.Add("GET", "/v1/tracks/{trackId}", 200, "")
+	f.Add("get", "", 404, "")
+	f.Add("\xff\xfe", strings.Repeat("é", 201), 401, "expired")
+	f.Add("BREW", "unmatched", 600, "\x00")
+	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+	f.Fuzz(func(t *testing.T, method, route string, status int, rejectReason string) {
+		module := requestmetricstest.New(requestmetricstest.Deps{Now: func() time.Time { return at }})
+		_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
+		done(httpserver.Outcome{Method: method, Route: route, Status: status, RejectReason: rejectReason, UserID: "user-1"})
+
+		err := module.Flush(t.Context())
+		got, countErr := module.Counts(t.Context(), requestmetrics.OutcomeFilter{
+			Row: "any authenticated", NotStatus: 500, Since: at.Truncate(time.Hour), Until: at.Truncate(time.Hour).Add(time.Hour),
+		})
+
+		want := uint64(0)
+		if (status >= 200 && status < 300) || (status >= 400 && status < 600) {
+			want = 1
+		}
+		if err != nil || countErr != nil || got.Total() != want {
+			t.Errorf("a request of method %q, route %q, status %d and reason %q gave Flush %v and an authenticated count of %d, %v; want a row the table holds, counting %d: a 2xx, 4xx or 5xx once, any other status not",
+				method, route, status, rejectReason, err, got.Total(), countErr, want)
+		}
+	})
+}
+
 func TestNewRegistry_StartsWithOnlyTheUnmatchedAndOverflowRoutesWhateverAnotherRegistrySaw(t *testing.T) {
 	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 	fixedNow := func() time.Time { return at }
