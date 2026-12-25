@@ -51,13 +51,15 @@ const (
 	upsertArtistMetaSQL       = `INSERT INTO mb_artist_meta (id, rating, rating_count) VALUES ($1, $2, $3)
 		ON CONFLICT (id) DO UPDATE SET rating = EXCLUDED.rating, rating_count = EXCLUDED.rating_count`
 	deleteArtistMetaSQL = `DELETE FROM mb_artist_meta WHERE id = $1`
-	upsertArtistTagSQL  = `INSERT INTO mb_artist_tag (artist, tag, count) VALUES ($1, $2, $3)
+	upsertArtistTagSQL  = `INSERT INTO mb_artist_tag (artist, tag, count) SELECT $1::bigint, $2::bigint, $3::bigint
+		WHERE EXISTS (SELECT 1 FROM mb_tag WHERE id = $2::bigint)
 		ON CONFLICT (artist, tag) DO UPDATE SET count = EXCLUDED.count`
 	deleteArtistTagSQL = `DELETE FROM mb_artist_tag WHERE artist = $1 AND tag = $2`
 	upsertGenreSQL     = `INSERT INTO mb_genre (id, name) VALUES ($1, $2)
 		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`
 	deleteGenreSQL      = `DELETE FROM mb_genre WHERE id = $1`
-	upsertArtistURLLink = `INSERT INTO mb_l_artist_url (id, entity0, entity1) VALUES ($1, $2, $3)
+	upsertArtistURLLink = `INSERT INTO mb_l_artist_url (id, entity0, entity1) SELECT $1::bigint, $2::bigint, $3::bigint
+		WHERE EXISTS (SELECT 1 FROM mb_url WHERE id = $3::bigint)
 		ON CONFLICT (id) DO UPDATE SET entity0 = EXCLUDED.entity0, entity1 = EXCLUDED.entity1`
 	deleteArtistURLLink   = `DELETE FROM mb_l_artist_url WHERE id = $1`
 	upsertReleaseGroupSQL = `INSERT INTO mb_release_group (id, gid, name, artist_credit, type) VALUES ($1, $2, $3, $4, $5)
@@ -75,10 +77,12 @@ const (
 	upsertSecondaryTypeJoinSQL = `INSERT INTO mb_release_group_secondary_type_join (release_group, secondary_type) VALUES ($1, $2)
 		ON CONFLICT (release_group, secondary_type) DO NOTHING`
 	deleteSecondaryTypeJoinSQL = `DELETE FROM mb_release_group_secondary_type_join WHERE release_group = $1 AND secondary_type = $2`
-	upsertReleaseGroupTagSQL   = `INSERT INTO mb_release_group_tag (release_group, tag, count) VALUES ($1, $2, $3)
+	upsertReleaseGroupTagSQL   = `INSERT INTO mb_release_group_tag (release_group, tag, count) SELECT $1::bigint, $2::bigint, $3::bigint
+		WHERE EXISTS (SELECT 1 FROM mb_tag WHERE id = $2::bigint)
 		ON CONFLICT (release_group, tag) DO UPDATE SET count = EXCLUDED.count`
 	deleteReleaseGroupTagSQL = `DELETE FROM mb_release_group_tag WHERE release_group = $1 AND tag = $2`
-	upsertTagSQL             = `INSERT INTO mb_tag (id, name) VALUES ($1, $2)
+	upsertTagSQL             = `INSERT INTO mb_tag (id, name) SELECT $1::bigint, $2::text
+		WHERE EXISTS (SELECT 1 FROM mb_genre WHERE name = $2::text)
 		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`
 	deleteTagSQL = `DELETE FROM mb_tag WHERE id = $1`
 	upsertURLSQL = `INSERT INTO mb_url (id, url) VALUES ($1, $2)

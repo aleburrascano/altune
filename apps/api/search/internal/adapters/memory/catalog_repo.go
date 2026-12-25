@@ -160,9 +160,29 @@ func applyWrite(t mirrorTables, w catalog.Write) error {
 		if w.Row.Table != w.Table {
 			return fmt.Errorf("memory catalog mirror: a write to %s carries a row of %s", w.Table, w.Row.Table)
 		}
+		if !t.admits(w.Row) {
+			return nil
+		}
 		return t.put(w.Row)
 	}
 	return fmt.Errorf("memory catalog mirror: a write to %s of no kind", w.Table)
+}
+
+func (t mirrorTables) admits(row catalog.KeptRow) bool {
+	switch row.Table {
+	case "tag":
+		return len(row.Cells) > 1 && slices.ContainsFunc(slices.Collect(maps.Values(t["genre"])), func(g []catalog.Cell) bool { return g[1].Text == row.Cells[1].Text })
+	case "artist_tag", "release_group_tag":
+		return len(row.Cells) > 1 && t.holds("tag", row.Cells[1:2])
+	case "l_artist_url":
+		return len(row.Cells) > 2 && t.holds("url", row.Cells[2:3])
+	}
+	return true
+}
+
+func (t mirrorTables) holds(table string, key []catalog.Cell) bool {
+	_, ok := t[table][keyText(key)]
+	return ok
 }
 
 func (m *CatalogMirror) State(ctx context.Context) (catalog.State, error) {
