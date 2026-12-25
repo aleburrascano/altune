@@ -8,6 +8,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/platform/requestmetrics/internal/wiring"
+	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/telemetry"
@@ -224,10 +225,11 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := shell.NewFlusher(c.source, c.store, c.metrics)
+			var err error
+			panicked := background.Try(name, func() { _, err = shell.NewFlusher(c.source, c.store, c.metrics) })
 
-			if !errors.Is(err, core.ErrMisconfigured) || err == nil || !strings.Contains(err.Error(), c.missing) {
-				t.Errorf("NewFlusher with %s = %v, want ErrMisconfigured that says %q", name, err, c.missing)
+			if panicked != nil || !errors.Is(err, core.ErrMisconfigured) || !strings.Contains(fmt.Sprint(err), c.missing) {
+				t.Errorf("NewFlusher with %s = panic %v and error %v, want ErrMisconfigured that says %q", name, panicked, err, c.missing)
 			}
 		})
 	}
