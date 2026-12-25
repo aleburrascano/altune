@@ -39,19 +39,15 @@ func newCell() *cell {
 
 type hourCells map[rowKey]*cell
 
-type hourRow struct {
-	hour Hour
-	row  rowKey
-}
+type hourRows map[rowKey]bool
 
 type Ledger struct {
-	hours       map[Hour]hourCells
-	dropped     Dropped
-	droppedRows map[hourRow]bool
+	hours   map[Hour]hourCells
+	dropped map[Hour]hourRows
 }
 
 func NewLedger() *Ledger {
-	return &Ledger{hours: map[Hour]hourCells{}, droppedRows: map[hourRow]bool{}}
+	return &Ledger{hours: map[Hour]hourCells{}, dropped: map[Hour]hourRows{}}
 }
 
 func (l *Ledger) cellsOf(hour Hour) (hourCells, bool) {
@@ -80,23 +76,41 @@ func (l *Ledger) roomFor(hour Hour) bool {
 }
 
 func (l *Ledger) drop(hour Hour, rows []rowKey) {
-	fresh := 0
+	lost, ok := l.dropped[hour]
+	if !ok {
+		lost = hourRows{}
+		l.dropped[hour] = lost
+	}
 	for _, row := range rows {
-		if key := (hourRow{hour: hour, row: row}); !l.droppedRows[key] {
-			l.droppedRows[key] = true
-			fresh++
+		lost[foldRow(row, lost.holds, lost.routeRows())] = true
+	}
+}
+
+func (h hourRows) holds(row rowKey) bool {
+	return h[row]
+}
+
+func (h hourRows) routeRows() int {
+	return routeRowsOf(len(h), h.holds)
+}
+
+func foldRow(row rowKey, holds func(rowKey) bool, routeRows int) rowKey {
+	if holds(row) || row == authenticatedRow() {
+		return row
+	}
+	if !AdmitsAnotherRoute(routeRows) || row.nameChars() > MaxRowNameChars {
+		return overflowRow()
+	}
+	return row
+}
+
+func routeRowsOf(rows int, holds func(rowKey) bool) int {
+	for _, special := range []rowKey{authenticatedRow(), overflowRow()} {
+		if holds(special) {
+			rows--
 		}
 	}
-	if fresh == 0 {
-		return
-	}
-	if l.dropped.Rows == 0 || hour.Compare(l.dropped.First) < 0 {
-		l.dropped.First = hour
-	}
-	if l.dropped.Rows == 0 || hour.Compare(l.dropped.Last) > 0 {
-		l.dropped.Last = hour
-	}
-	l.dropped.Rows += fresh
+	return rows
 }
 
 func (l *Ledger) Add(req Request, hour Hour) {
@@ -119,9 +133,7 @@ func rowsOf(req Request) []rowKey {
 }
 
 func (h hourCells) cell(row rowKey) *cell {
-	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.nameChars() > MaxRowNameChars) && row != authenticatedRow() {
-		row = overflowRow()
-	}
+	row = foldRow(row, h.holds, h.routeRows())
 	if c, ok := h[row]; ok {
 		return c
 	}
@@ -130,14 +142,13 @@ func (h hourCells) cell(row rowKey) *cell {
 	return c
 }
 
+func (h hourCells) holds(row rowKey) bool {
+	_, ok := h[row]
+	return ok
+}
+
 func (h hourCells) routeRows() int {
-	rows := len(h)
-	for _, special := range []rowKey{authenticatedRow(), overflowRow()} {
-		if _, ok := h[special]; ok {
-			rows--
-		}
-	}
-	return rows
+	return routeRowsOf(len(h), h.holds)
 }
 
 func (c *cell) record(req Request) {
@@ -207,9 +218,26 @@ type Batch struct {
 }
 
 func (l *Ledger) Drain() Batch {
-	drained := Batch{hours: l.hours, dropped: l.dropped}
-	l.hours, l.dropped, l.droppedRows = map[Hour]hourCells{}, Dropped{}, map[hourRow]bool{}
+	drained := Batch{hours: l.hours, dropped: droppedOf(l.dropped)}
+	l.hours, l.dropped = map[Hour]hourCells{}, map[Hour]hourRows{}
 	return drained
+}
+
+func droppedOf(lost map[Hour]hourRows) Dropped {
+	var d Dropped
+	for hour, rows := range lost {
+		if len(rows) == 0 {
+			continue
+		}
+		if d.Rows == 0 || hour.Compare(d.First) < 0 {
+			d.First = hour
+		}
+		if d.Rows == 0 || hour.Compare(d.Last) > 0 {
+			d.Last = hour
+		}
+		d.Rows += len(rows)
+	}
+	return d
 }
 
 func (b Batch) Dropped() Dropped {
