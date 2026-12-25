@@ -42,17 +42,18 @@ func TestNewOutcomeCounts_RefusesMoreBadThanTotal(t *testing.T) {
 	cases := map[string]struct {
 		total, bad uint64
 		ok         bool
+		good       uint64
 	}{
-		"bad within the total":   {total: 10, bad: 3, ok: true},
-		"bad equal to the total": {total: 5, bad: 5, ok: true},
+		"bad within the total":   {total: 10, bad: 3, ok: true, good: 7},
+		"bad equal to the total": {total: 5, bad: 5, ok: true, good: 0},
 		"bad above the total":    {total: 2, bad: 5},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			got, err := core.NewOutcomeCounts(c.total, c.bad)
 
-			if c.ok && (err != nil || got.Total() != c.total || got.Bad() != c.bad) {
-				t.Errorf("NewOutcomeCounts(%d, %d) = %+v, %v, want them kept", c.total, c.bad, got, err)
+			if c.ok && (err != nil || got.Total() != c.total || got.Bad() != c.bad || got.Good() != c.good) {
+				t.Errorf("NewOutcomeCounts(%d, %d) = %+v with %d good, %v, want them kept with %d good", c.total, c.bad, got, got.Good(), err, c.good)
 			}
 			if !c.ok && !errors.Is(err, core.ErrOutcomeUnreadable) {
 				t.Errorf("NewOutcomeCounts(%d, %d) = %+v, error %v, want ErrOutcomeUnreadable", c.total, c.bad, got, err)
