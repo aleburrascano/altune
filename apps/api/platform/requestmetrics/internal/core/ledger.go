@@ -146,12 +146,23 @@ func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
 	return d
 }
 
+type Dropped struct {
+	Rows  int
+	First time.Time
+	Last  time.Time
+}
+
 type Batch struct {
-	hours map[time.Time]hourCells
+	hours   map[time.Time]hourCells
+	dropped Dropped
 }
 
 func (l *Ledger) Take() Batch {
 	return Batch{hours: l.takeOldestHours(MaxBatchRows)}
+}
+
+func (b Batch) Dropped() Dropped {
+	return b.dropped
 }
 
 func (b Batch) Deltas() []OutcomeDelta {
