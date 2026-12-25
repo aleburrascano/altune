@@ -44,24 +44,25 @@ import (
 )
 
 type Deps struct {
-	Shutdown        <-chan struct{}
-	Background      *background.Tracker
-	Tracker         *background.Tracker
-	Logger          *slog.Logger
-	Transport       http.RoundTripper
-	ProviderTimeout time.Duration
-	ChartTimeout    time.Duration
-	Pool            persistence.Database
-	Registry        ports.ModelRegistry
-	Redis           *goredis.Client
-	CacheOps        *telemetry.LabeledCounter
-	Activity        ports.ActivityFeed
-	ClientEvents    handler.ClientEventSink
-	Providers       ProviderSettings
-	Search          SearchSettings
-	Unreleased      UnreleasedSettings
-	RateLimits      handler.DiscoveryRateLimits
-	Replay          bool
+	Shutdown         <-chan struct{}
+	Background       *background.Tracker
+	Tracker          *background.Tracker
+	Logger           *slog.Logger
+	Transport        http.RoundTripper
+	CatalogTransport http.RoundTripper
+	ProviderTimeout  time.Duration
+	ChartTimeout     time.Duration
+	Pool             persistence.Database
+	Registry         ports.ModelRegistry
+	Redis            *goredis.Client
+	CacheOps         *telemetry.LabeledCounter
+	Activity         ports.ActivityFeed
+	ClientEvents     handler.ClientEventSink
+	Providers        ProviderSettings
+	Search           SearchSettings
+	Unreleased       UnreleasedSettings
+	RateLimits       handler.DiscoveryRateLimits
+	Replay           bool
 }
 
 type ProviderSettings struct {
