@@ -29,3 +29,36 @@ search_models skip staging serves its embedded models until its own refit publis
 search_model_live skip a copied pointer would move staging onto a prod model, and staging has no search_models rows of its own for it to point at
 search_training_records skip raw provider answers captured from prod people's taps, and staging captures its own from its own searches
 search_training_pages skip raw artist pages captured for prod taps, and staging captures its own
+search_store_wanted skip the fill queue of what prod's searches showed, and staging queues what its own searches show
+search_youtube_links skip each tier links its own YouTube items from its own fill, and a copied link would claim a fill staging never ran
+search_youtube_link_members skip the members of search_youtube_links, which are not copied
+musicbrainz_recordings skip recording facts staging's own fill fetches for the tracks it links
+musicbrainz_isrcs skip the ISRCs of musicbrainz_recordings, which are not copied
+musicbrainz_recording_credits skip the credits of musicbrainz_recordings, which are not copied
+musicbrainz_recording_tags skip the tags of musicbrainz_recordings, which are not copied
+musicbrainz_composers skip the composers of musicbrainz_recordings, which are not copied
+musicbrainz_release_group_releases skip the releases staging's own fill fetches for the albums it links
+listenbrainz_counts skip listen counts staging's own fill fetches for its own links
+coverart_covers skip Cover Art Archive fronts staging's own fill fetches for its own albums
+apple_copyrights skip Apple copyrights staging's own fill fetches for its own barcodes
+search_appearance_checks skip the Apple appears-on checks staging's own fill runs for the artists it links
+search_appearances skip the candidates of search_appearance_checks, which are not copied
+search_unreleased_artists skip the unreleased builds staging runs for the channels its own visits ask for
+search_unreleased_songs skip the songs of search_unreleased_artists, which are not copied
+genius_song_details skip Genius song details staging's own unreleased builds fetch
+mb_area skip a table of the MusicBrainz mirror, about 3.5 GB in all, which staging loads from the dump itself
+mb_artist skip the mirror's artists, loaded and fed on each tier from MusicBrainz, never from prod
+mb_artist_credit_name skip the mirror's credit names, loaded and fed on each tier from MusicBrainz
+mb_artist_meta skip the mirror's artist ratings, loaded and fed on each tier from MusicBrainz
+mb_artist_tag skip the mirror's artist genre votes, loaded and fed on each tier from MusicBrainz
+mb_genre skip the mirror's genre list, loaded and fed on each tier from MusicBrainz
+mb_l_artist_url skip the mirror's artist url links, loaded and fed on each tier from MusicBrainz
+mb_release_group skip the mirror's release groups, loaded and fed on each tier from MusicBrainz
+mb_release_group_meta skip the mirror's release group years and ratings, loaded and fed on each tier from MusicBrainz
+mb_release_group_primary_type skip the mirror's primary release types, loaded and fed on each tier from MusicBrainz
+mb_release_group_secondary_type skip the mirror's secondary release types, loaded and fed on each tier from MusicBrainz
+mb_release_group_secondary_type_join skip the mirror's secondary types of each release group, loaded and fed on each tier from MusicBrainz
+mb_release_group_tag skip the mirror's release group genre votes, loaded and fed on each tier from MusicBrainz
+mb_tag skip the mirror's genre tags, loaded and fed on each tier from MusicBrainz
+mb_url skip the mirror's kept urls, loaded and fed on each tier from MusicBrainz
+mb_feed skip the sequence staging's own mirror is at, and a copied one would make its feed skip packets it never applied
