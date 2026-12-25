@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/core"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -163,6 +164,44 @@ func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
 	}
 	if len(got) != 257 || overflow != 1 || totalOf(got) != 257 {
 		t.Errorf("after a restore beside a new route: %d rows, %d in overflow, %d requests, want 257 rows: 256 own and overflow holding 1, with all 257 requests kept", len(got), overflow, totalOf(got))
+	}
+}
+
+func TestLedger_ARestoreAtTheRowCapFoldsItsLastRowsInRowNameOrderIntoOverflow(t *testing.T) {
+	const restored, recorded, keptNamed = 250, 10, 256 - 10
+	reg := newLedger(fixedNow)
+	for i := range restored {
+		recordSeen(reg, core.Seen{Method: "GET", Route: fmt.Sprintf("/r%03d", i), Status: 200})
+	}
+	failed := reg.Take()
+	for i := range recorded {
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/new" + strconv.Itoa(i), Status: 200})
+	}
+
+	reg.Restore(failed)
+
+	named := map[core.RowName]bool{}
+	var overflow uint64
+	for _, d := range reg.Drain() {
+		if d.Row == "overflow" {
+			overflow = d.Count2xx
+			continue
+		}
+		named[d.Row] = true
+	}
+	var folded, stayed []core.RowName
+	for i := range restored {
+		row := core.RowName(fmt.Sprintf("GET /r%03d", i))
+		if i < keptNamed && !named[row] {
+			folded = append(folded, row)
+		}
+		if i >= keptNamed && named[row] {
+			stayed = append(stayed, row)
+		}
+	}
+	if len(folded) > 0 || len(stayed) > 0 || overflow != restored-keptNamed || len(named) != 256 {
+		t.Errorf("a restore of GET /r000 to GET /r249 beside %d recorded rows folded %q, which must stay named, and kept %q named, which must fold; overflow holds %d and %d rows are named; want GET /r000 to GET /r%03d named, GET /r%03d to GET /r249 in overflow with %d, and 256 named rows",
+			recorded, folded, stayed, overflow, len(named), keptNamed-1, keptNamed, restored-keptNamed)
 	}
 }
 
