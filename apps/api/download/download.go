@@ -1,7 +1,6 @@
 package download
 
 import (
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/adapters/memory"
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/adapters/ytdlp"
@@ -23,8 +22,6 @@ type (
 	AudioWriter     = ports.AudioWriter
 	StatusRules     = ports.StatusRules
 	InPlaceVerdicts = ports.InPlaceVerdicts
-	InPlaceRecord   = core.InPlaceRecord
-	Grade           = core.Grade
 	TrackSnapshot   = core.TrackSnapshot
 	TrackStatus     = core.TrackStatus
 	TrackEvent      = core.TrackEvent
@@ -36,8 +33,6 @@ type (
 	Attempt         = core.Attempt
 	TrackClaim      = core.TrackClaim
 	OrphanedAudio   = core.OrphanedAudio
-
-	AcquisitionEvidence = core.AcquisitionEvidence
 
 	PipelineEvent         = core.PipelineEvent
 	PipelineEventRecorder = ports.PipelineEventRecorder
@@ -82,8 +77,6 @@ var (
 	ErrLeaseLost     = core.ErrLeaseLost
 
 	NewDatabase = persistence.NewDatabase
-
-	WriteEvidence = evidence.Write
 
 	NewRecordingResolver  = wiring.NewRecordingResolver
 	NoopISRCLookup        = memory.NoopISRCLookup

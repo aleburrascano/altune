@@ -117,9 +117,6 @@ func (s *PostgresAcquisitionEvidence) RecordInPlaceVerdict(ctx context.Context, 
 			return fmt.Errorf("read the stored grade: %w", err)
 		}
 		grade, _ := core.GradeWrittenInPlace(core.Grade(stored), record)
-		if err := library.MirrorInPlaceVerdict(trackID, record, grade).Run(ctx, tx); err != nil {
-			return fmt.Errorf("%w: mirror the verdict: %w", errLibraryStep, err)
-		}
 		if _, err := tx.Exec(ctx, recordInPlaceVerdictSQL, trackID.UUID(), record.Verdict, record.Score, string(grade),
 			record.UserUploadMismatch, record.DropsScore()); err != nil {
 			return fmt.Errorf("write the in-place verdict: %w", err)

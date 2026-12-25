@@ -224,38 +224,17 @@ func TestTrackLedger_OnPostgresMeetsTheLedgerContract(t *testing.T) {
 	})
 }
 
-const storedEvidenceBytes = `{"verdict":"hard","acoustid_score":0.93,"duration_delta_seconds":1.5,"channel":"Artist - Topic","qualifiers":["live"],"resolved":true,"source_title":"Song","isrc_source":"catalog","source_kind":"art_track","pipeline_generation":3,"grade":"A","source_format_id":"251","source_kbps":128,"completed_at":"2026-12-01T10:00:00.5Z"}`
-
-func TestLibraryTracks_OnPostgresACompletionStoresTheEvidenceBytesStoredToday(t *testing.T) {
-	pool := dbtest.Pool(t)
-	ledger := newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()))
-	track := insertUnqueuedTrack(t, pool)
-	claim := download.TrackClaim{TrackID: track.ID(), UserID: track.UserId(), Number: reclaimTrack(t.Context(), t, pool, track.ID())}
-
-	if err := ledger.Complete(t.Context(), claim, download.Completion{AudioRef: "evidence-ref", Confidence: 0.9, Evidence: completedEvidence()}, noStep()); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
-
-	var stored, want string
-	if err := pool.QueryRow(t.Context(), `SELECT acquisition_evidence::text, $2::jsonb::text FROM tracks WHERE id = $1`, track.ID().UUID(), storedEvidenceBytes).Scan(&stored, &want); err != nil {
-		t.Fatalf("read the stored evidence: %v", err)
-	}
-	if stored != want {
-		t.Errorf("tracks.acquisition_evidence\n got %s\nwant %s", stored, want)
-	}
-}
-
-func completedEvidence() *download.AcquisitionEvidence {
+func completedEvidence() *downloadtest.AcquisitionEvidence {
 	delta := 1.5
-	return &download.AcquisitionEvidence{
+	return &downloadtest.AcquisitionEvidence{
 		Verdict: "hard", FingerprintScore: 0.93, DurationDeltaSeconds: &delta, Channel: "Artist - Topic", Qualifiers: []string{"live"},
 		Resolved: true, SourceTitle: "Song", ISRCSource: "catalog", SourceKind: "art_track", PipelineGeneration: 3,
 		Grade: "A", SourceFormatID: "251", SourceKbps: 128, CompletedAt: time.Date(2026, 12, 1, 10, 0, 0, 500_000_000, time.UTC),
 	}
 }
 
-func TestLibraryTracks_OnPostgresACompletionWritesDownloadsEvidenceInTheTrackWriteWithNoTriggerToHelp(t *testing.T) {
-	pool := dbtest.PoolMigratedThrough(t, "103_download_acquisition_evidence.sql")
+func TestLibraryTracks_OnPostgresACompletionWritesDownloadsEvidenceInTheTrackWrite(t *testing.T) {
+	pool := dbtest.Pool(t)
 	ledger := newLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()))
 	evidence := download.NewDatabase(pool).AcquisitionEvidence()
 	track := insertUnqueuedTrack(t, pool)

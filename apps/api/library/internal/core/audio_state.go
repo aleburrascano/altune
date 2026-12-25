@@ -3,11 +3,9 @@ package core
 import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"time"
 )
 
@@ -19,7 +17,6 @@ type audioState struct {
 	downloadProvenance   *string
 	audioSourceURL       *string
 	confidenceScore      *float64
-	evidenceJSON         json.RawMessage
 	acquisitionStartedAt *time.Time
 	acquisitionFence     int
 }
@@ -83,15 +80,11 @@ func (t *audioState) SetDownloadProvenance(p DownloadProvenance) {
 	t.downloadProvenance = &value
 }
 
-func (t *audioState) SetAcquisitionConfidence(confidence float64, evidence json.RawMessage) error {
+func (t *audioState) SetAcquisitionConfidence(confidence float64) error {
 	if math.IsNaN(confidence) || confidence < 0 || confidence > 1 {
 		return fmt.Errorf("acquisition confidence must be within [0, 1], got %v", confidence)
 	}
-	if len(evidence) > 0 && !json.Valid(evidence) {
-		return errors.New("acquisition evidence must be valid JSON")
-	}
 	t.confidenceScore = &confidence
-	t.evidenceJSON = evidence
 	return nil
 }
 
@@ -100,10 +93,6 @@ func (t *audioState) AcquisitionConfidence() float64 {
 		return 0
 	}
 	return *t.confidenceScore
-}
-
-func (t *audioState) AcquisitionEvidence() json.RawMessage {
-	return slices.Clone(t.evidenceJSON)
 }
 
 type AcquisitionFailure struct {
@@ -189,8 +178,6 @@ func (t *audioState) DownloadProvenance() *string { return clonePtr(t.downloadPr
 func (t *audioState) AudioSourceURL() *string { return clonePtr(t.audioSourceURL) }
 
 func (t *audioState) ConfidenceScore() *float64 { return clonePtr(t.confidenceScore) }
-
-func (t *audioState) EvidenceJSON() json.RawMessage { return slices.Clone(t.evidenceJSON) }
 
 func (t *audioState) AcquisitionStartedAt() *time.Time { return clonePtr(t.acquisitionStartedAt) }
 

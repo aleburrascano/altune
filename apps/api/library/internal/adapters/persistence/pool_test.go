@@ -567,9 +567,6 @@ func trackRepoMethods(f repoFixture) []repoCall {
 		{"PostgresTrackRepository.LockCheckedFile", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).LockCheckedFile(tr.ID(), "ref").Run(ctx, poolTx{pool: p})
 		}},
-		{"PostgresTrackRepository.InPlaceVerdictStep", func(ctx context.Context, p *pgxpool.Pool) error {
-			return repo(p).InPlaceVerdictStep(tr.ID(), "ref", ports.InPlaceVerdict{}).Run(ctx, poolTx{pool: p})
-		}},
 		{"PostgresTrackRepository.UpdateFenced", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).UpdateFenced(ctx, tr, core.WriteGuard{Version: tr.Version(), Fence: 1}, database.NoTxWork)
 		}},

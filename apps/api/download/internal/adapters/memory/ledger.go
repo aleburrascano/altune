@@ -1,7 +1,6 @@
 package memory
 
 import (
-	"altune/api/download/internal/adapters/evidence"
 	"altune/api/download/internal/core"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/database"
@@ -321,11 +320,7 @@ func withRejected(stored, rejected []core.SourceKey) []core.SourceKey {
 
 func acceptsEvidence(c core.Completion) bool {
 	inRange := c.Confidence >= 0 && c.Confidence <= 1
-	if c.Evidence == nil || !inRange {
-		return false
-	}
-	_, err := evidence.Write(*c.Evidence)
-	return err == nil
+	return c.Evidence != nil && inRange && c.Evidence.Storable()
 }
 
 func adoptISRC(track *LedgerTrack, isrc core.ISRC) {
