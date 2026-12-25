@@ -16,17 +16,17 @@ type Flusher struct {
 	carried *telemetry.Gauge
 }
 
-func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, carried *telemetry.Gauge) (*Flusher, error) {
+func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, metrics *StoreMetrics) (*Flusher, error) {
 	if source == nil {
 		return nil, fmt.Errorf("%w: the outcome source is missing", core.ErrFlusherConfig)
 	}
 	if store == nil {
 		return nil, fmt.Errorf("%w: the outcome store is missing", core.ErrFlusherConfig)
 	}
-	if carried == nil {
-		return nil, fmt.Errorf("%w: the carried rows gauge is missing", core.ErrFlusherConfig)
+	if metrics == nil {
+		return nil, fmt.Errorf("%w: the store metrics, which hold the carried rows gauge, are missing", core.ErrFlusherConfig)
 	}
-	return &Flusher{source: source, store: store, carried: carried}, nil
+	return &Flusher{source: source, store: store, carried: metrics.carried}, nil
 }
 
 func (f *Flusher) Flush(ctx context.Context) error {

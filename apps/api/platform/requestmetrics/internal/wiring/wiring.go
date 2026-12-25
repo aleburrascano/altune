@@ -29,17 +29,20 @@ type Parts struct {
 
 type (
 	requestObserver = observer.Observer
-	storeTelemetry  = shell.StoreTelemetry
 
 	liveSnapshot interface {
 		Snapshot() shell.Snapshot
+	}
+
+	storeHealth interface {
+		StoreHealth() shell.StoreHealth
 	}
 )
 
 type Module struct {
 	requestObserver
 	liveSnapshot
-	storeTelemetry
+	storeHealth
 	flusher *shell.Flusher
 	store   ports.OutcomeStore
 }
@@ -57,12 +60,13 @@ func Build(p Parts) *Module {
 		panic("requestmetrics: Build needs a metrics registry to report the store calls in")
 	}
 	recorder := shell.NewRecorder(p.Now, core.Route(httpserver.UnmatchedRoute))
-	store := shell.ObserveStore(p.Store, p.Now, p.Metrics)
-	flusher, err := shell.NewFlusher(recorder, store, p.Metrics.Gauge(shell.CarriedRowsVar))
+	storeMetrics := shell.NewStoreMetrics(p.Metrics)
+	store := storeMetrics.Measure(p.Store, p.Now)
+	flusher, err := shell.NewFlusher(recorder, store, storeMetrics)
 	if err != nil {
 		panic(err.Error())
 	}
-	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, storeTelemetry: shell.NewStoreTelemetry(p.Metrics), flusher: flusher, store: store}
+	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, storeHealth: storeMetrics, flusher: flusher, store: store}
 }
 
 func (m *Module) Flush(ctx context.Context) error {

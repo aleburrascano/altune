@@ -26,8 +26,8 @@ var flushAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 
 func fixedNow() time.Time { return flushAt }
 
-func carriedRows() *telemetry.Gauge {
-	return telemetry.NewRegistry().Gauge(shell.CarriedRowsVar)
+func newStoreMetrics() *shell.StoreMetrics {
+	return shell.NewStoreMetrics(telemetry.NewRegistry())
 }
 
 func recordSeen(rec *shell.Recorder, seen core.Seen) {
@@ -181,16 +181,16 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 	cases := map[string]struct {
 		source  ports.OutcomeSource
 		store   ports.OutcomeStore
-		carried *telemetry.Gauge
+		metrics *shell.StoreMetrics
 		missing string
 	}{
-		"no source": {store: memory.NewOutcomeStore(), carried: carriedRows(), missing: "the outcome source is missing"},
-		"no store":  {source: shell.NewRecorder(fixedNow), carried: carriedRows(), missing: "the outcome store is missing"},
-		"no gauge":  {source: shell.NewRecorder(fixedNow), store: memory.NewOutcomeStore(), missing: "the carried rows gauge is missing"},
+		"no source":        {store: memory.NewOutcomeStore(), metrics: newStoreMetrics(), missing: "the outcome source is missing"},
+		"no store":         {source: shell.NewRecorder(fixedNow), metrics: newStoreMetrics(), missing: "the outcome store is missing"},
+		"no store metrics": {source: shell.NewRecorder(fixedNow), store: memory.NewOutcomeStore(), missing: "the store metrics, which hold the carried rows gauge, are missing"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := shell.NewFlusher(c.source, c.store, c.carried)
+			_, err := shell.NewFlusher(c.source, c.store, c.metrics)
 
 			if !errors.Is(err, core.ErrFlusherConfig) || err == nil || !strings.Contains(err.Error(), c.missing) {
 				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig that says %q", name, err, c.missing)
@@ -202,15 +202,15 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *testing.T) {
 	rec := shell.NewRecorder(fixedNow)
 	answer := &answers{}
-	carried := carriedRows()
-	f, err := shell.NewFlusher(rec, answer, carried)
+	metrics := newStoreMetrics()
+	f, err := shell.NewFlusher(rec, answer, metrics)
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
 	flushAnswered := func(storeErr error) int64 {
 		answer.err = storeErr
 		_ = f.Flush(t.Context())
-		return carried.Value()
+		return metrics.StoreHealth().CarriedRows
 	}
 
 	recordSeen(rec, core.Seen{Method: "GET", Route: "/a", Status: 200})
