@@ -9,6 +9,7 @@ import (
 	"altune/api/search/internal/core/store"
 	"altune/api/shared/dbtest"
 	"cmp"
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -85,8 +86,10 @@ func TestPostgresCatalogMirror_KeepsTheCatalogMirrorContract(t *testing.T) {
 
 	contracttest.CatalogMirrorContract(t, func(t *testing.T) contracttest.MirrorRig {
 		emptyStoreTables(t, pool)
+		mirror := persistence.NewPostgresCatalogMirror(pool)
 		return contracttest.MirrorRig{
-			Mirror: persistence.NewPostgresCatalogMirror(pool),
+			Mirror: mirror,
+			Local:  mirror,
 			Rows:   func(t *testing.T, table string) [][]catalog.Cell { return mirrorTableRows(t, pool, table) },
 		}
 	})
@@ -260,6 +263,64 @@ func TestPostgresCatalogMirror_ALoadKilledHalfwayLeavesNoShadowThatStopsTheNextL
 	}
 	if got := mirrorTableRows(t, pool, "artist"); shadows != 0 || len(got) != 1 || again == nil {
 		t.Errorf("after a broken load and a new one: %d shadow tables, artists %+v; want none and the new load's one artist", shadows, got)
+	}
+}
+
+func shadowTables(t *testing.T, pool *pgxpool.Pool) int {
+	t.Helper()
+	var shadows int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM pg_tables WHERE schemaname = current_schema() AND tablename LIKE 'mb\_%\_load'`).Scan(&shadows); err != nil {
+		t.Fatalf("count shadows: %v", err)
+	}
+	return shadows
+}
+
+func TestPostgresCatalogMirror_ALoadCancelledHalfwayDropsItsShadowTables(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	loadedMirror(t, pool, localRows())
+	ctx, cancel := context.WithCancel(t.Context())
+
+	err := persistence.NewPostgresCatalogMirror(pool).Load(ctx, func(put func(catalog.KeptRow) error) (catalog.Origin, error) {
+		if err := put(row("artist", n(9), gid(pharrell), txt("Half"), null(catalog.ColumnInt))); err != nil {
+			return catalog.Origin{}, err
+		}
+		cancel()
+		return catalog.Origin{}, ctx.Err()
+	}, mirrorNow)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Load = %v, want the cancel", err)
+	}
+	if shadows := shadowTables(t, pool); shadows != 0 {
+		t.Errorf("after a cancelled load: %d shadow tables, want none left to fill the disk", shadows)
+	}
+}
+
+func TestPostgresCatalogMirror_ASwapThatCannotLockTheLiveTablesSoonFailsAndKeepsTheLiveMirror(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	loadedMirror(t, pool, localRows())
+	before := mirrorTableRows(t, pool, "artist")
+	reader := dbtest.TxOn(t.Context(), t, pool)
+	if _, err := reader.Exec(t.Context(), "LOCK TABLE mb_artist IN ACCESS SHARE MODE"); err != nil {
+		t.Fatalf("lock mb_artist: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	err := persistence.NewPostgresCatalogMirror(pool).Load(ctx, func(put func(catalog.KeptRow) error) (catalog.Origin, error) {
+		return mirrorOrigin, put(row("artist", n(9), gid(pharrell), txt("Pharrell"), null(catalog.ColumnInt)))
+	}, mirrorNow)
+
+	if err == nil || ctx.Err() != nil {
+		t.Errorf("Load = %v with the deadline %v, want the swap to give up on its lock timeout well before 20 s", err, ctx.Err())
+	}
+	if err := reader.Rollback(t.Context()); err != nil {
+		t.Fatalf("release the reader: %v", err)
+	}
+	if got := mirrorTableRows(t, pool, "artist"); !slices.EqualFunc(got, before, slices.Equal[[]catalog.Cell]) || shadowTables(t, pool) != 0 {
+		t.Errorf("artists = %+v with %d shadows, want the live mirror as it was and no shadow left", got, shadowTables(t, pool))
 	}
 }
 

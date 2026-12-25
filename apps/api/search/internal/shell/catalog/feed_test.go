@@ -63,6 +63,15 @@ func (r *feedRig) run(t *testing.T, times int) {
 	}
 }
 
+func (r *feedRig) runStopped(t *testing.T, times int, reason error) {
+	t.Helper()
+	for range times {
+		if err := r.feed.Run(t.Context()); !errors.Is(err, reason) {
+			t.Fatalf("Run = %v, want the stopped feed to return %v", err, reason)
+		}
+	}
+}
+
 func (r *feedRig) replication(t *testing.T) catalog.Sequence {
 	t.Helper()
 	return state(t, r.mirror).Origin.Replication
@@ -162,11 +171,37 @@ func TestFeed_ThePacketsTwentyFourthFailureInARowRaisesTheAlert(t *testing.T) {
 	}
 }
 
+func TestFeed_ASuccessStartsTheCountOfFailuresInARowAgain(t *testing.T) {
+	rig := newFeedRig(t)
+	rig.source.Errs[191283] = errors.New("bad gateway")
+	rig.run(t, catalog.FailuresBeforeAlert-1)
+	delete(rig.source.Errs, 191283)
+	rig.publish(packetOf(191283))
+	rig.source.Errs[191284] = errors.New("bad gateway")
+
+	rig.run(t, catalog.FailuresBeforeAlert-1)
+
+	if got := rig.replication(t); got != 191283 || errorsNamed(rig.book, "search.catalog.feed_failing") != 0 {
+		t.Errorf("replication = %d, alerts = %d; want 191283 applied and no alert: 23 failures, a success, then 23 more are never 24 in a row", got, errorsNamed(rig.book, "search.catalog.feed_failing"))
+	}
+}
+
+func TestFeed_AStoppedFeedReturnsWhyItStoppedOnTheRunThatStopsItAndEveryRunAfter(t *testing.T) {
+	rig := newFeedRig(t)
+	rig.source.Errs[191283] = catalog.ErrFeedRefused
+
+	first, second := rig.feed.Run(t.Context()), rig.feed.Run(t.Context())
+
+	if !errors.Is(first, catalog.ErrFeedRefused) || !errors.Is(second, catalog.ErrFeedRefused) {
+		t.Errorf("Run = %v, then %v; want both to return the refusal, so job health shows the feed stopped", first, second)
+	}
+}
+
 func TestFeed_ARefusedTokenStopsTheFeedWithoutAskingAgain(t *testing.T) {
 	rig := newFeedRig(t)
 	rig.source.Errs[191283] = catalog.ErrFeedRefused
 
-	rig.run(t, 3)
+	rig.runStopped(t, 3, catalog.ErrFeedRefused)
 
 	if asked := rig.source.Asked(); len(asked) != 1 || errorsNamed(rig.book, "search.catalog.feed_stopped") != 1 {
 		t.Errorf("asked = %v, stop alerts = %d; want one ask and one stop alert", asked, errorsNamed(rig.book, "search.catalog.feed_stopped"))
@@ -179,7 +214,7 @@ func TestFeed_APacketOfAnotherSchemaAppliesNothingAndStopsTheFeed(t *testing.T) 
 	changed.Origin.Schema = 32
 	rig.publish(changed, packetOf(191284))
 
-	rig.run(t, 2)
+	rig.runStopped(t, 2, catalog.ErrSchemaChanged)
 
 	if got := rig.replication(t); got != 191282 || len(rig.mirror.Rows("artist")) != 0 {
 		t.Errorf("replication = %d with %d artists, want nothing applied", got, len(rig.mirror.Rows("artist")))

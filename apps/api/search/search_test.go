@@ -279,6 +279,32 @@ func TestUnreleasedRefresh_OnlyAStoreBackedServiceNeedsRefreshing(t *testing.T) 
 	}
 }
 
+func TestCatalogMirror_WithAPoolItsClientsUseTheCatalogTransportWhileTheSharedOneRetries(t *testing.T) {
+	h := newHarness(t, everyProviderOff())
+	h.deps.Pool = unreachablePool(t)
+	h.deps.Transport = retryingTransport{h.transport}
+	h.deps.CatalogTransport = &recordingTransport{}
+	h.deps.Providers.MusicBrainzToken = "replication-token"
+
+	disc, err := search.New(t.Context(), h.deps)
+	if err != nil {
+		t.Fatalf("New = %v, want the catalog's no-retry clients built over the catalog transport", err)
+	}
+	if !disc.HasCatalogLoad() || !disc.HasCatalogFeed() {
+		t.Errorf("catalog load = %v, feed = %v; want both with a pool and a token", disc.HasCatalogLoad(), disc.HasCatalogFeed())
+	}
+}
+
+func TestCatalogMirror_WithAPoolAndNoCatalogTransportNewRefuses(t *testing.T) {
+	h := newHarness(t, everyProviderOff())
+	h.deps.Pool = unreachablePool(t)
+	h.deps.CatalogTransport = nil
+
+	if _, err := search.New(t.Context(), h.deps); err == nil || !strings.Contains(err.Error(), "CatalogTransport") {
+		t.Errorf("New = %v, want a refusal naming the missing CatalogTransport", err)
+	}
+}
+
 func TestUnreleasedRefresh_WithoutAnyUnreleasedSourceThereIsNothingToRefresh(t *testing.T) {
 	h := newHarness(t, everyProviderOff())
 	h.deps.Pool = unreachablePool(t)
@@ -855,20 +881,21 @@ func newHarness(t *testing.T, providers search.ProviderSettings) *harness {
 	logs := &bytes.Buffer{}
 	transport := &recordingTransport{}
 	return &harness{t: t, transport: transport, logs: logs, deps: search.Deps{
-		Shutdown:        ctx.Done(),
-		Background:      jobs,
-		Tracker:         memory.NewTracker(t),
-		Logger:          slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{ReplaceAttr: dropTime})),
-		Transport:       transport,
-		Activity:        shell.NoopActivityFeed{},
-		ClientEvents:    handler.NoClientEvents{},
-		ProviderTimeout: 10 * time.Second,
-		ChartTimeout:    15 * time.Second,
-		CacheOps:        telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"),
-		Providers:       providers,
-		Search:          search.SearchSettings{Deadline: 1500 * time.Millisecond, FactsTimeout: 50 * time.Millisecond, FactsWriteTimeout: 250 * time.Millisecond, FactsQueueSize: 8},
-		RateLimits:      search.DefaultDiscoveryRateLimits,
-		Unreleased:      search.UnreleasedSettings{Tuning: shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 1, DetailConcurrency: 1, Wait: time.Second, JobTimeout: 5 * time.Second}},
+		Shutdown:         ctx.Done(),
+		Background:       jobs,
+		Tracker:          memory.NewTracker(t),
+		Logger:           slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{ReplaceAttr: dropTime})),
+		Transport:        transport,
+		CatalogTransport: transport,
+		Activity:         shell.NoopActivityFeed{},
+		ClientEvents:     handler.NoClientEvents{},
+		ProviderTimeout:  10 * time.Second,
+		ChartTimeout:     15 * time.Second,
+		CacheOps:         telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"),
+		Providers:        providers,
+		Search:           search.SearchSettings{Deadline: 1500 * time.Millisecond, FactsTimeout: 50 * time.Millisecond, FactsWriteTimeout: 250 * time.Millisecond, FactsQueueSize: 8},
+		RateLimits:       search.DefaultDiscoveryRateLimits,
+		Unreleased:       search.UnreleasedSettings{Tuning: shell.UnreleasedConfig{MaxPages: 1, MaxDetails: 1, DetailConcurrency: 1, Wait: time.Second, JobTimeout: 5 * time.Second}},
 	}}
 }
 

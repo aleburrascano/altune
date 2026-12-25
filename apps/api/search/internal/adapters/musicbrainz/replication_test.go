@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -21,11 +22,27 @@ const (
 type packetRoute struct {
 	status int
 	body   []byte
+	hangUp bool
 }
 
 type packetServer struct {
 	mu      sync.Mutex
 	queries []string
+}
+
+func hangUp(t *testing.T, w http.ResponseWriter) {
+	t.Helper()
+	hijacker, ok := w.(http.Hijacker)
+	if !ok {
+		t.Error("the test server cannot hang up")
+		return
+	}
+	conn, _, err := hijacker.Hijack()
+	if err != nil {
+		t.Errorf("hijack: %v", err)
+		return
+	}
+	_ = conn.Close()
 }
 
 func replicationAt(t *testing.T, routes map[string]packetRoute) (*musicbrainz.Replication, *packetServer) {
@@ -38,6 +55,10 @@ func replicationAt(t *testing.T, routes map[string]packetRoute) (*musicbrainz.Re
 		route, ok := routes[r.URL.Path]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if route.hangUp {
+			hangUp(t, w)
 			return
 		}
 		if route.status != 0 {
@@ -141,6 +162,7 @@ func TestReplication_EveryErrorNamesTheAddressWithTheTokenMasked(t *testing.T) {
 		"server error":   {status: http.StatusInternalServerError},
 		"unparseable":    {body: archive(t, "packet_bad_json")},
 		"not an archive": {body: []byte("not bzip2")},
+		"hung up":        {hangUp: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			routes := map[string]packetRoute{}
@@ -155,6 +177,23 @@ func TestReplication_EveryErrorNamesTheAddressWithTheTokenMasked(t *testing.T) {
 				t.Errorf("err = %q, want the packet's address with token=*** and never the token", err)
 			}
 		})
+	}
+}
+
+func TestReplication_ATransportErrorMasksTheTokenAsGivenAndAsTheAddressEscapesIt(t *testing.T) {
+	const token = "feed+key/for=tests"
+	srv := httptest.NewServer(http.NotFoundHandler())
+	base := srv.URL + "/api/musicbrainz/"
+	srv.Close()
+	feed, err := musicbrainz.NewReplication(&http.Client{Timeout: time.Second}, base, token)
+	if err != nil {
+		t.Fatalf("NewReplication: %v", err)
+	}
+
+	_, err = feed.Packet(t.Context(), replicationPacket)
+
+	if err == nil || strings.Contains(err.Error(), token) || strings.Contains(err.Error(), url.QueryEscape(token)) || !strings.Contains(err.Error(), "replication-191283-v2.tar.bz2?token=***") {
+		t.Errorf("err = %q, want the address with token=*** and the token in neither its given nor its escaped form", err)
 	}
 }
 

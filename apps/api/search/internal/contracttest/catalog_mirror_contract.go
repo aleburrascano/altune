@@ -2,6 +2,8 @@ package contracttest
 
 import (
 	"altune/api/search/internal/core/catalog"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
 	"errors"
 	"slices"
@@ -11,6 +13,7 @@ import (
 
 type MirrorRig struct {
 	Mirror ports.CatalogMirror
+	Local  ports.LocalCatalog
 	Rows   func(t *testing.T, table string) [][]catalog.Cell
 }
 
@@ -40,6 +43,9 @@ func CatalogMirrorContract(t *testing.T, newRig func(t *testing.T) MirrorRig) {
 		"a packet that skips one applies nothing":                          contractMirrorSkipped,
 		"a delete of a url that left the kept hosts removes it":            contractMirrorURLLeaves,
 		"a packet with a write the mirror cannot make applies none of it":  contractMirrorAtomic,
+		"a mirror never loaded answers each local read not loaded":         contractMirrorLocalNotLoaded,
+		"a packet keeps only the tags that are genres, as a load does":     contractMirrorPacketGenres,
+		"a packet keeps no link to a url the mirror does not hold":         contractMirrorPacketLinks,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newRig(t)) })
@@ -190,6 +196,52 @@ func contractMirrorPrune(t *testing.T, r MirrorRig) {
 	}
 	if got, groups := r.Rows(t, "artist_tag"), r.Rows(t, "release_group_tag"); !sameRows(got, cellsOfRows(artistRock)) || !sameRows(groups, cellsOfRows(groupRock)) {
 		t.Errorf("artist tags = %+v and group tags = %+v, want only the rock ones", got, groups)
+	}
+}
+
+func contractMirrorLocalNotLoaded(t *testing.T, r MirrorRig) {
+	_, channelErr := r.Local.ArtistOfChannel(t.Context(), "UC_kRDKYrUlrbtrSiyu5Tflg")
+	_, namedErr := r.Local.ArtistsNamed(t.Context(), "Daft Punk")
+	_, albumErr := r.Local.AlbumCandidates(t.Context(), store.Wanted{Key: store.Key{Kind: find.KindAlbum, YouTube: "MPREb_Va0lfSWvZTo"}, Title: "Discovery", Artist: "Daft Punk"})
+
+	for name, err := range map[string]error{"ArtistOfChannel": channelErr, "ArtistsNamed": namedErr, "AlbumCandidates": albumErr} {
+		if !errors.Is(err, catalog.ErrNotLoaded) {
+			t.Errorf("%s = %v, want ErrNotLoaded before the first load, so no task reads an empty mirror as none", name, err)
+		}
+	}
+}
+
+func contractMirrorPacketGenres(t *testing.T, r MirrorRig) {
+	mustLoad(t, r.Mirror, []catalog.KeptRow{cellsOf(t, "genre", 40, "rock")}, mirrorOrigin, storeNow)
+
+	mustApply(t, r.Mirror, catalog.Applied{Origin: next(mirrorOrigin), Writes: []catalog.Write{
+		upsert(t, "tag", 30, "rock"), upsert(t, "tag", 31, "seen live"),
+		upsert(t, "artist_tag", 1, 30, 4), upsert(t, "artist_tag", 1, 31, 9),
+		upsert(t, "release_group_tag", 5, 30, 2), upsert(t, "release_group_tag", 5, 31, 1),
+	}}, mirrorLaterAt)
+
+	if got := r.Rows(t, "tag"); !sameRows(got, cellsOfRows(cellsOf(t, "tag", 30, "rock"))) {
+		t.Errorf("tags = %+v, want only the genre rock", got)
+	}
+	artists, groups := r.Rows(t, "artist_tag"), r.Rows(t, "release_group_tag")
+	if !sameRows(artists, cellsOfRows(cellsOf(t, "artist_tag", 1, 30, 4))) || !sameRows(groups, cellsOfRows(cellsOf(t, "release_group_tag", 5, 30, 2))) {
+		t.Errorf("artist tags = %+v and group tags = %+v, want only the rock ones", artists, groups)
+	}
+}
+
+func contractMirrorPacketLinks(t *testing.T, r MirrorRig) {
+	mustLoad(t, r.Mirror, mirrorRows(t), mirrorOrigin, storeNow)
+	apple := "https://music.apple.com/us/artist/daft-punk/5468295"
+
+	mustApply(t, r.Mirror, catalog.Applied{Origin: next(mirrorOrigin), Writes: []catalog.Write{
+		upsert(t, "l_artist_url", 21, 2, 10),
+		upsert(t, "l_artist_url", 22, 2, 99),
+		upsert(t, "url", 11, apple), upsert(t, "l_artist_url", 23, 1, 11),
+	}}, mirrorLaterAt)
+
+	want := cellsOfRows(cellsOf(t, "l_artist_url", 20, 1, 10), cellsOf(t, "l_artist_url", 21, 2, 10), cellsOf(t, "l_artist_url", 23, 1, 11))
+	if got := r.Rows(t, "l_artist_url"); !sameRows(got, want) {
+		t.Errorf("links = %+v, want the links to urls 10 and 11 and none to url 99, which the mirror does not hold", got)
 	}
 }
 

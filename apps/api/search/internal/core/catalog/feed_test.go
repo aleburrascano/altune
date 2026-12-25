@@ -169,3 +169,19 @@ func TestWritesOf_TransactionsApplyInTheOrderOfTheirLastStatementAndEachInItsOwn
 		t.Errorf("write order = %v, %v; want [2 3 1 4]: transaction 9 ends at statement 3, before transaction 10 ends at 4", order, err)
 	}
 }
+
+func TestWritesOf_TransactionsEndingAtTheSameStatementApplyInTheOrderOfTheirIDs(t *testing.T) {
+	tag := func(seq int64, transaction int64, id string) catalog.Change {
+		return catalog.Change{Seq: seq, Transaction: transaction, Table: "tag", Op: catalog.OpInsert, New: catalog.Fields{"id": catalog.Text(id), "name": catalog.Text("house"), "ref_count": catalog.Text("1")}}
+	}
+
+	got, err := catalog.WritesOf([]catalog.Change{tag(5, 12, "12"), tag(5, 11, "11")})
+
+	var order []int64
+	for _, w := range got {
+		order = append(order, w.Row.Cells[0].Int)
+	}
+	if err != nil || !slices.Equal(order, []int64{11, 12}) {
+		t.Errorf("write order = %v, %v; want [11 12]: two transactions that end at one statement number apply in id order, whatever order they came in", order, err)
+	}
+}

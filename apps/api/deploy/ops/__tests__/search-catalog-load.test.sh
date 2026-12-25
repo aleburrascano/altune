@@ -20,15 +20,25 @@ write_migrate_env
 cat >"$WORK/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $*" >>"$STUB_LOG"
+[ "$1" != ps ] || { [ -z "${STUB_RUNNING:-}" ] || echo 4f2a9c1d; exit 0; }
 [ "$1" != run ] || echo "container DATABASE_URL=${DATABASE_URL:-}" >>"$STUB_LOG"
 [ "$1" != run ] || exit "${STUB_RUN_RC:-0}"
+EOF
+cat >"$WORK/bin/psql" <<'EOF'
+#!/usr/bin/env bash
+sql="${*: -1}"
+case "$sql" in
+    *count*) echo "psql count shadows" >>"$STUB_LOG"; [ "${STUB_PSQL_RC:-0}" = 0 ] || exit "$STUB_PSQL_RC"; echo "${STUB_SHADOWS:-0}" ;;
+    *DROP*) echo "psql drop shadows" >>"$STUB_LOG" ;;
+    *) echo "psql other" >>"$STUB_LOG" ;;
+esac
 EOF
 cat >"$WORK/bin/df" <<'EOF'
 #!/usr/bin/env bash
 echo "df $*" >>"$STUB_LOG"
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1 %s 1%% /\n' "$STUB_FREE_KB"
 EOF
-chmod +x "$WORK/bin/docker" "$WORK/bin/df"
+chmod +x "$WORK/bin/docker" "$WORK/bin/df" "$WORK/bin/psql"
 
 NEED_KB=$((2 * 3500 * 1024 + 2000 * 1024))
 
@@ -87,6 +97,30 @@ CASE="a free disk that does not read as a number fails before any container star
 STUB_FREE_KB=unknown run_script
 expect_rc 1
 expect_no_run
+
+CASE="shadow tables an earlier load left are dropped before the free disk is read"
+STUB_SHADOWS=3 run_script
+expect_rc 0
+drop_at=$(grep -n '^psql drop shadows$' "$WORK/actions.log" | cut -d: -f1)
+df_at=$(grep -n '^df ' "$WORK/actions.log" | cut -d: -f1)
+[ -n "$drop_at" ] && [ -n "$df_at" ] && [ "$drop_at" -lt "$df_at" ] || fail "want the leftover shadows dropped before df reads the free disk"
+grep -q 'dropping 3 shadow tables' "$WORK/out.log" || fail "want the dropped shadows counted in the log"
+
+CASE="with no shadow tables left nothing is dropped"
+STUB_SHADOWS=0 run_script
+expect_rc 0
+! grep -q '^psql drop shadows$' "$WORK/actions.log" || fail "a drop ran with no shadow tables"
+
+CASE="a shadow count that fails stops the script before any container starts"
+STUB_PSQL_RC=1 run_script
+expect_rc 1
+expect_no_run
+
+CASE="a load already running stops the script before it drops any shadow"
+STUB_RUNNING=1 STUB_SHADOWS=3 run_script
+expect_rc 1
+expect_no_run
+! grep -q '^psql ' "$WORK/actions.log" || fail "the running load's shadows were touched"
 
 CASE="a failed load fails the script"
 STUB_RUN_RC=1 run_script

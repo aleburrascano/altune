@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
 	artistcore "altune/api/search/internal/core/artist"
+	"altune/api/search/internal/core/catalog"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	shellstore "altune/api/search/internal/shell/store"
@@ -235,6 +236,22 @@ func TestFiller_AnArtistIsLinkedByItsYouTubeChannelInTheMirrorOffTheLaneWithoutA
 	}
 	if rig.local.Calls() != 1 || rig.local.CallsInLane() != 0 || rig.catalog.Calls() != 0 {
 		t.Errorf("local calls = %d (in lane %d), remote = %d; want one mirror read off the lane and no outside call", rig.local.Calls(), rig.local.CallsInLane(), rig.catalog.Calls())
+	}
+}
+
+func TestFiller_WhileTheMirrorIsNotLoadedALocalTaskWaitsWithoutATryAndLinksNothing(t *testing.T) {
+	rig := newFillRig(t)
+	rig.local.Err = catalog.ErrNotLoaded
+	rig.want(t, store.Wanted{Key: artistKey, Title: "sombr"}, store.Wanted{Key: lpKey, Title: "I Barely Know Her", Artist: "sombr", Release: core.RecordTypeAlbum})
+
+	rig.tick(t, 1)
+
+	if rig.stored(t, artistKey).HasLink || rig.stored(t, lpKey).HasLink {
+		t.Error("a link was saved from a mirror that is not loaded, want none until the load")
+	}
+	waiting := rig.due(t, rig.now.Add(store.MirrorWait))
+	if len(rig.due(t, rig.now)) != 0 || len(waiting) != 2 || waiting[0].Tries != 0 || waiting[1].Tries != 0 {
+		t.Errorf("due now = %d, due after the wait = %+v; want both postponed by the wait with no try charged", len(rig.due(t, rig.now)), waiting)
 	}
 }
 
