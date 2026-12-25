@@ -29,7 +29,7 @@ func TestTracksOf_TheTopTrackComesFirstThenTheTrackSectionUpToTheLimit(t *testin
 
 	got := find.TracksOf(slate, 2)
 
-	if len(got) != 2 || got[0].Artists[0] != "Queen" || got[1].Artists[0] != "Panic! At The Disco" {
+	if len(got) != 2 || got[0].Sources[0].ExternalID != "fJ9rUzIMcZQ" || got[1].Sources[0].ExternalID != "bVeIm2PCSaM" {
 		t.Errorf("TracksOf = %+v, want Queen's song then Panic! At The Disco's, and no artist or album", got)
 	}
 }
