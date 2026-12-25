@@ -85,9 +85,16 @@ func (b *UnreleasedBuilds) SaveBuild(_ context.Context, channel artist.Channel, 
 	if b.Err != nil {
 		return b.Err
 	}
-	b.builds[channel] = build
+	b.builds[channel] = b.keptAsk(channel, build)
 	b.songs[channel] = slices.Clone(songs)
 	return nil
+}
+
+func (b *UnreleasedBuilds) keptAsk(channel artist.Channel, build unreleased.Build) unreleased.Build {
+	if stored, ok := b.builds[channel]; ok {
+		build.RequestedAt = stored.RequestedAt
+	}
+	return build
 }
 
 func (b *UnreleasedBuilds) SaveTry(_ context.Context, channel artist.Channel, build unreleased.Build) error {
@@ -96,7 +103,7 @@ func (b *UnreleasedBuilds) SaveTry(_ context.Context, channel artist.Channel, bu
 	if b.Err != nil {
 		return b.Err
 	}
-	b.builds[channel] = build
+	b.builds[channel] = b.keptAsk(channel, build)
 	return nil
 }
 

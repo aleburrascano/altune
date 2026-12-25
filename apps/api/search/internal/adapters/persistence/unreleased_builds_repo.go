@@ -242,8 +242,7 @@ const (
 	saveBuildSQL = `
 	INSERT INTO search_unreleased_artists (channel, name, state, requested_at, built_at, complete, tries, next_at)
 	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	ON CONFLICT (channel) DO UPDATE SET name = EXCLUDED.name, state = EXCLUDED.state, requested_at = EXCLUDED.requested_at,
-		built_at = EXCLUDED.built_at, complete = EXCLUDED.complete, tries = EXCLUDED.tries, next_at = EXCLUDED.next_at`
+	ON CONFLICT (channel) DO UPDATE SET name = EXCLUDED.name, state = EXCLUDED.state, built_at = EXCLUDED.built_at, complete = EXCLUDED.complete, tries = EXCLUDED.tries, next_at = EXCLUDED.next_at`
 	dropSongsSQL = `DELETE FROM search_unreleased_songs WHERE channel = $1`
 	addSongsSQL  = `
 	INSERT INTO search_unreleased_songs (channel, position, song, search_key)
