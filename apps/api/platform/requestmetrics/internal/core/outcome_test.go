@@ -167,10 +167,10 @@ func TestParseOutcomeQuery_ARefusalNamesItsRouteSoTheLogKeepsIt(t *testing.T) {
 	const route = "/v1/tracks/{trackId}"
 	since := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	refusals := map[string]core.OutcomeFilter{
-		"an end before the start":             {Row: "GET " + route, Bad: core.BadStatus(429), Since: since.Add(time.Hour), Until: since},
-		"no end":                              {Row: "GET " + route, Bad: core.BadStatus(429), Since: since},
-		"neither a status nor a reason":       {Row: "GET " + route, Since: since, Until: since.Add(time.Hour)},
-		"a status that is not a rejected one": {Row: "GET " + route, Bad: core.BadStatus(200), Since: since, Until: since.Add(time.Hour)},
+		"an end before the start names its route":             {Row: "GET " + route, Bad: core.BadStatus(429), Since: since.Add(time.Hour), Until: since},
+		"no end names its route":                              {Row: "GET " + route, Bad: core.BadStatus(429), Since: since},
+		"neither a status nor a reason names its route":       {Row: "GET " + route, Since: since, Until: since.Add(time.Hour)},
+		"a status that is not a rejected one names its route": {Row: "GET " + route, Bad: core.BadStatus(200), Since: since, Until: since.Add(time.Hour)},
 	}
 	for name, f := range refusals {
 		t.Run(name, func(t *testing.T) {
