@@ -228,6 +228,30 @@ func TestLedger_KeepsTheNewest38HoursAndOneDrainHandsOverAllItHolds(t *testing.T
 	}
 }
 
+func TestLedger_ARestoredHourOlderThanAll38HeldIsDroppedAndTheDropSpansEveryHourItLost(t *testing.T) {
+	var now time.Time
+	reg := newLedger(func() time.Time { return now })
+	now = hourAfter(2)
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/old", Status: 200})
+	old := reg.Take()
+	for h := 10; h <= 48; h++ {
+		now = hourAfter(h)
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+	}
+
+	reg.Restore(old)
+	batch := reg.Take()
+
+	hours, oldest, newest := hoursIn(batch.Deltas())
+	if hours != 38 || !oldest.Equal(hourAfter(11)) || !newest.Equal(hourAfter(48)) {
+		t.Errorf("the ledger holds %d hours, %s to %s, want 38: %s to %s, the restored older hour not among them", hours, oldest, newest, hourAfter(11), hourAfter(48))
+	}
+	want := core.Dropped{Rows: 2, First: hourAfter(2), Last: hourAfter(10)}
+	if got := batch.Dropped(); got != want {
+		t.Errorf("dropped = %d rows of %s to %s, want %d rows of %s to %s: hour 10 pushed out, then the restored hour 2", got.Rows, got.First, got.Last, want.Rows, want.First, want.Last)
+	}
+}
+
 func TestLedger_ARestoreThroughALongOutageKeepsTheNewest38HoursAndSaysWhatItDropped(t *testing.T) {
 	var now time.Time
 	reg := newLedger(func() time.Time { return now })
