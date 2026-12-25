@@ -185,28 +185,29 @@ func (l *Ledger) takeOldestHours(limit int) map[time.Time]hourCells {
 	return taken
 }
 
-func (l *Ledger) Restore(deltas []OutcomeDelta) {
-	for _, d := range deltas {
-		l.cellsOf(d.Hour).cell(RowNamed(d.Row)).restore(d)
+func (l *Ledger) Restore(b Batch) {
+	for _, hour := range slices.SortedFunc(maps.Keys(b.hours), time.Time.Compare) {
+		cells := b.hours[hour]
+		into := l.cellsOf(hour)
+		for _, row := range slices.SortedFunc(maps.Keys(cells), byRowName) {
+			into.cell(row).merge(cells[row])
+		}
 	}
 }
 
-func reasonKeyOf(name string) reasonKey {
-	if status, ok := ParseStatusReason(name); ok {
-		return reasonKey{status: status}
-	}
-	return reasonKey{reason: name}
+func byRowName(a, b Row) int {
+	return strings.Compare(string(a.Name()), string(b.Name()))
 }
 
-func (c *cell) restore(d OutcomeDelta) {
-	c.count[Class2xx] += d.Count2xx
-	c.count[Class4xx] += d.Count4xx
-	c.count[Class5xx] += d.Count5xx
-	c.sumMs += d.SumMs
-	for label, n := range d.Buckets {
-		c.buckets[BucketOfLabel(label)] += n
+func (c *cell) merge(from *cell) {
+	for class, n := range from.count {
+		c.count[class] += n
 	}
-	for name, n := range d.Reasons {
-		c.addReason(reasonKeyOf(name), n)
+	c.sumMs += from.sumMs
+	for i, n := range from.buckets {
+		c.buckets[i] += n
+	}
+	for key, n := range from.reasons {
+		c.addReason(key, n)
 	}
 }

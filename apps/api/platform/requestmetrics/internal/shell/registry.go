@@ -69,17 +69,16 @@ func (reg *Registry) Record(req core.Request) {
 	reg.ledger.Add(req, hour)
 }
 
-func (reg *Registry) Drain() []core.OutcomeDelta {
-	reg.mu.Lock()
-	batch := reg.ledger.Take()
-	reg.mu.Unlock()
-	return batch.Deltas()
-}
-
-func (reg *Registry) Restore(deltas []core.OutcomeDelta) {
+func (reg *Registry) Drain() core.Batch {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
-	reg.ledger.Restore(deltas)
+	return reg.ledger.Take()
+}
+
+func (reg *Registry) Restore(batch core.Batch) {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	reg.ledger.Restore(batch)
 }
 
 func (reg *Registry) hist(route core.Route) *routeHist {

@@ -11,6 +11,6 @@ type OutcomeStore interface {
 }
 
 type OutcomeSource interface {
-	Drain() []core.OutcomeDelta
-	Restore(deltas []core.OutcomeDelta)
+	Drain() core.Batch
+	Restore(batch core.Batch)
 }

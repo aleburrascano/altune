@@ -25,7 +25,8 @@ func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore) (*Flusher,
 }
 
 func (f *Flusher) Flush(ctx context.Context) error {
-	deltas := f.source.Drain()
+	batch := f.source.Drain()
+	deltas := batch.Deltas()
 	if len(deltas) == 0 {
 		return nil
 	}
@@ -38,7 +39,7 @@ func (f *Flusher) Flush(ctx context.Context) error {
 		return fmt.Errorf("flush %d route outcome rows of the hours %s to %s, dropped since the store refuses them: %w",
 			len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err)
 	}
-	f.source.Restore(deltas)
+	f.source.Restore(batch)
 	return fmt.Errorf("flush %d route outcome rows of the hours %s to %s, kept for the next flush: %w",
 		len(deltas), first.Format(time.RFC3339), last.Format(time.RFC3339), err)
 }

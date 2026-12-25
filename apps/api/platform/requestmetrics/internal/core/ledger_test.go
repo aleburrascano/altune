@@ -30,8 +30,12 @@ func (l *ledgerAt) Drain() []core.OutcomeDelta {
 	return l.ledger.Take().Deltas()
 }
 
-func (l *ledgerAt) Restore(deltas []core.OutcomeDelta) {
-	l.ledger.Restore(deltas)
+func (l *ledgerAt) Take() core.Batch {
+	return l.ledger.Take()
+}
+
+func (l *ledgerAt) Restore(failed core.Batch) {
+	l.ledger.Restore(failed)
 }
 
 func recordSeen(l *ledgerAt, seen core.Seen) {
@@ -85,7 +89,7 @@ func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T)
 func TestLedger_RestoreKeepsTheLatencySumAndTheBuckets(t *testing.T) {
 	reg := newLedger(fixedNow)
 	recordedIn(reg, 3, 700)
-	failed := reg.Drain()
+	failed := reg.Take()
 	recordedIn(reg, 4)
 
 	reg.Restore(failed)
@@ -101,7 +105,7 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 503})
-	failed := reg.Drain()
+	failed := reg.Take()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 
@@ -119,7 +123,7 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 func TestLedger_ARestoredAuthenticatedRowKeepsItsOwnRowWhenEveryRouteRowIsTaken(t *testing.T) {
 	reg := newLedger(fixedNow)
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
-	failed := reg.Drain()
+	failed := reg.Take()
 	for i := range core.MaxRoutes {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r/" + strconv.Itoa(i), Status: 200})
 	}
@@ -145,7 +149,7 @@ func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
 	for i := range 256 {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 	}
-	failed := reg.Drain()
+	failed := reg.Take()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/new", Status: 200})
 
 	reg.Restore(failed)
@@ -167,7 +171,7 @@ func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
 	for i := range 20 {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "old" + strconv.Itoa(i)})
 	}
-	failed := reg.Drain()
+	failed := reg.Take()
 	for i := range 20 {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "new" + strconv.Itoa(i)})
 	}
