@@ -179,6 +179,20 @@ type SyncedLineDTO struct {
 	Duration     int64  `json:"duration"`
 }
 
+func lyricsResponseOf(a core.LyricsAnswer) LyricsResponseDTO {
+	lines := make([]SyncedLineDTO, len(a.Lyrics.SyncedLines))
+	for i, l := range a.Lyrics.SyncedLines {
+		lines[i] = SyncedLineDTO{Timecode: l.Timecode, Line: l.Line, Milliseconds: l.Milliseconds, Duration: l.Duration}
+	}
+	return LyricsResponseDTO{
+		Plain:       a.Lyrics.Plain,
+		SyncedLines: lines,
+		Writers:     append([]string{}, a.Lyrics.Writers...),
+		Copyright:   a.Lyrics.Copyright,
+		Degraded:    a.Degraded,
+	}
+}
+
 func sourceFromDTO(dto *queueSourceRequest) core.QueueSource {
 	if dto == nil {
 		return core.QueueSource{}

@@ -8,12 +8,17 @@
       "apps/ios/AltuneKit/Sources/AltunePlayback"
     ],
     "server": [
-      "apps/api/search"
+      "apps/api/playback"
     ]
   },
   "routes": [
     {
-      "id": "GET /v1/discovery/lyrics"
+      "id": "GET /v1/playback/lyrics",
+      "absent": {"ios": "iOS moves to /v1/playback/lyrics in its own step of #4481"}
+    },
+    {
+      "id": "GET /v1/discovery/lyrics",
+      "absent": {"web": "the web asks /v1/playback/lyrics; this route goes with the old search in a later slice of #4481"}
     }
   ],
   "strings": [

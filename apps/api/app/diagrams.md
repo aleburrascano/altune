@@ -14,7 +14,7 @@ flowchart LR
   m_app -->|1| m_platform_eventstream["platform/eventstream"]
   m_app -->|3| m_platform_leader["platform/leader"]
   m_app -->|22| m_platform_monitoring["platform/monitoring"]
-  m_app -->|2| m_platform_outbound["platform/outbound"]
+  m_app -->|4| m_platform_outbound["platform/outbound"]
   m_app -->|5| m_platform_requestmetrics["platform/requestmetrics"]
   m_app -->|6| m_playback["playback"]
   m_app -->|16| m_search["search"]

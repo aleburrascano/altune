@@ -205,6 +205,7 @@ func shapeOverrides() map[string]probeShape {
 		"GET /v1/discovery/enrichment":          {query: url.Values{"kind": {"track"}, "title": {"Song"}}},
 		"GET /v1/discovery/enrichment/deezer":   {query: url.Values{"kind": {"track"}, "title": {"Song"}}},
 		"GET /v1/discovery/lyrics":              {query: url.Values{"kind": {"track"}, "title": {"Song"}}},
+		"GET /v1/playback/lyrics":               {query: url.Values{"kind": {"track"}, "title": {"Song"}}},
 		"GET /v1/tracks/featuring":              {query: url.Values{"name": {"Artist"}}},
 		"POST /v1/tracks":                       {body: `{"title":"Song","artist":"Artist"}`},
 		"POST /v1/audio-urls":                   {body: `{"track_ids":["` + probeUUID + `"]}`},

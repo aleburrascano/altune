@@ -51,7 +51,7 @@ var deezerEndpoints = map[string]deezerEndpoint{
 	"artist_top":     {"deezerSearchResponse", deezerAPI("/artist/%s/top?limit=10", url.PathEscape)},
 	"track":          {"lookupTrackDetail.detail", deezerAPI("/track/%s", url.PathEscape)},
 	"album":          {"lookupAlbumDetail.detail", deezerAPI("/album/%s", url.PathEscape)},
-	"auth_anonymous": {"resolve.out", (*deezerSession).anonymous},
+	"auth_anonymous": {"fetch.out", (*deezerSession).anonymous},
 	"lyrics":         {"parseSynchronizedLyrics.env", (*deezerSession).lyrics},
 }
 

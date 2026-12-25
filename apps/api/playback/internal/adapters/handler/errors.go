@@ -11,7 +11,20 @@ import (
 
 const queueStateRetryAfter = time.Second
 
-var errQueueRateLimited = apierror.NewError(apierror.CodePlaybackRateLimited, "too many queue state requests, try again later")
+var (
+	errQueueRateLimited     = apierror.NewError(apierror.CodePlaybackRateLimited, "too many queue state requests, try again later")
+	errLyricsRateLimited    = apierror.NewError(apierror.CodePlaybackLyricsRateLimited, "too many lyrics requests, try again later")
+	errOldLyricsRateLimited = apierror.NewError(apierror.CodeDiscoveryRateLimited, "too many requests, try again later")
+	errOnlyATrackHasLyrics  = apierror.NewError(apierror.CodePlaybackInvalidLyricsQuery, "kind must be track: only a track has lyrics")
+)
+
+func mapLyricsQueryError(err error, code apierror.Code) error {
+	var refused *core.LyricsQueryError
+	if errors.As(err, &refused) {
+		return &mappedError{coded: apierror.NewError(code, refused.Error()), cause: err}
+	}
+	return err
+}
 
 type mappedError struct {
 	coded *apierror.CodedError

@@ -1998,7 +1998,8 @@ entities:
       - path: errors
         type: array
         seen: [live]
-        read: true
+        read: false
+        unused: the adapter treats null lyrics as no lyrics whatever the error
       - path: errors[].extensions
         type: object
         seen: [live]
@@ -2012,7 +2013,8 @@ entities:
       - path: errors[].message
         type: string
         seen: [live]
-        read: true
+        read: false
+        unused: the adapter treats null lyrics as no lyrics whatever the error
       - path: errors[].path
         type: array
         seen: [live]
