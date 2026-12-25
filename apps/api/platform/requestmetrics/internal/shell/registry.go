@@ -28,13 +28,13 @@ func classCount(c *telemetry.Counter) uint64 {
 	return uint64(max(c.Value(), 0))
 }
 
-func readRoute(h *routeHist) RouteLatency {
+func readRoute(h *routeHist) RouteRequests {
 	latency := h.latency.Snapshot()
 	buckets := make([]BucketCount, len(latency.Buckets))
 	for i, count := range latency.Buckets {
 		buckets[i] = BucketCount{LeMs: core.BucketLabel(i), Count: count}
 	}
-	return RouteLatency{
+	return RouteRequests{
 		Count:   latency.Count,
 		SumMs:   latency.Sum,
 		Buckets: buckets,
@@ -113,7 +113,7 @@ func (reg *Registry) mustLoad(route core.Route) *routeHist {
 }
 
 func (reg *Registry) Snapshot() Snapshot {
-	routes := map[string]RouteLatency{}
+	routes := map[string]RouteRequests{}
 	reg.routes.Range(func(key, value any) bool {
 		routes[string(key.(core.Route))] = readRoute(value.(*routeHist))
 		return true

@@ -21,7 +21,7 @@ func record(reg *shell.Registry, route string, d time.Duration, status int) {
 	recordSeen(reg, core.Seen{Method: "GET", Route: route, Duration: d, Status: status})
 }
 
-func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
+func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteRequests {
 	t.Helper()
 	reg := shell.New(fixedNow)
 	record(reg, "/r", d, status)
@@ -32,7 +32,7 @@ func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency 
 	return got
 }
 
-func filledBucket(t *testing.T, got shell.RouteLatency) string {
+func filledBucket(t *testing.T, got shell.RouteRequests) string {
 	t.Helper()
 	filled := ""
 	for _, b := range got.Buckets {
