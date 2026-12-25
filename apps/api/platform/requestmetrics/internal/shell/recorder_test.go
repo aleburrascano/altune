@@ -140,7 +140,7 @@ func TestRecorder_NegativeDurationCountsAsZero(t *testing.T) {
 	}
 }
 
-func TestNew_RefusesARecorderWithNoClock(t *testing.T) {
+func TestNewRecorder_RefusesARecorderWithNoClock(t *testing.T) {
 	err := background.Try("new recorder", func() { newModule(nil) })
 
 	var panicked *background.PanicError

@@ -56,7 +56,7 @@ func Build(p Parts) *Module {
 	if p.Metrics == nil {
 		panic("requestmetrics: Build needs a metrics registry to report the store calls in")
 	}
-	recorder := shell.New(p.Now, core.Route(httpserver.UnmatchedRoute))
+	recorder := shell.NewRecorder(p.Now, core.Route(httpserver.UnmatchedRoute))
 	store := shell.ObserveStore(p.Store, p.Now, p.Metrics)
 	flusher, err := shell.NewFlusher(recorder, store, p.Metrics.Gauge(shell.CarriedRowsVar))
 	if err != nil {

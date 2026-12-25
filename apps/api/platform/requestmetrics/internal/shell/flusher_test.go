@@ -30,8 +30,8 @@ func carriedRows() *telemetry.Gauge {
 	return telemetry.NewRegistry().Gauge(shell.CarriedRowsVar)
 }
 
-func recordSeen(reg *shell.Recorder, seen core.Seen) {
-	reg.Record(core.ParseRequest(seen))
+func recordSeen(rec *shell.Recorder, seen core.Seen) {
+	rec.Record(core.ParseRequest(seen))
 }
 
 func noRejectedRequestCarriedAToken(string) bool { return false }
@@ -185,8 +185,8 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 		missing string
 	}{
 		"no source": {store: memory.NewOutcomeStore(), carried: carriedRows(), missing: "the outcome source is missing"},
-		"no store":  {source: shell.New(fixedNow), carried: carriedRows(), missing: "the outcome store is missing"},
-		"no gauge":  {source: shell.New(fixedNow), store: memory.NewOutcomeStore(), missing: "the carried rows gauge is missing"},
+		"no store":  {source: shell.NewRecorder(fixedNow), carried: carriedRows(), missing: "the outcome store is missing"},
+		"no gauge":  {source: shell.NewRecorder(fixedNow), store: memory.NewOutcomeStore(), missing: "the carried rows gauge is missing"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -200,10 +200,10 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 }
 
 func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *testing.T) {
-	reg := shell.New(fixedNow)
+	rec := shell.NewRecorder(fixedNow)
 	answer := &answers{}
 	carried := carriedRows()
-	f, err := shell.NewFlusher(reg, answer, carried)
+	f, err := shell.NewFlusher(rec, answer, carried)
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -213,10 +213,10 @@ func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *te
 		return carried.Value()
 	}
 
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/a", Status: 200})
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/b", Status: 200})
+	recordSeen(rec, core.Seen{Method: "GET", Route: "/a", Status: 200})
+	recordSeen(rec, core.Seen{Method: "GET", Route: "/b", Status: 200})
 	held := []int64{flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(core.ErrOutcomeRefused)}
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/c", Status: 200})
+	recordSeen(rec, core.Seen{Method: "GET", Route: "/c", Status: 200})
 	held = append(held, flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(nil))
 
 	if want := []int64{2, 0, 1, 0}; !slices.Equal(held, want) {

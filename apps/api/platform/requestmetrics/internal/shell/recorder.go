@@ -54,7 +54,7 @@ type Recorder struct {
 	now         clock.Func
 }
 
-func New(now clock.Func, alwaysShown ...core.Route) *Recorder {
+func NewRecorder(now clock.Func, alwaysShown ...core.Route) *Recorder {
 	if now == nil {
 		panic("requestmetrics: a recorder needs a clock")
 	}
