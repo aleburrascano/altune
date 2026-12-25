@@ -4,7 +4,7 @@ import (
 	"altune/api/app/internal/server"
 	"altune/api/app/internal/wiring"
 	"altune/api/auth"
-	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
 	"altune/api/shared/ids"
@@ -388,7 +388,7 @@ func routerOnAnUnreachableDatabase(t *testing.T, f jwksFixture) http.Handler {
 	if err != nil {
 		t.Fatalf("auth.New: %v", err)
 	}
-	surface := server.BuildOpenRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: requestmetrics.New(requestmetrics.Deps{Now: clock.Now})})
+	surface := server.BuildOpenRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})})
 	surface.Mount("/", authRoutes)
 	root := chi.NewRouter()
 	root.Mount(authMount, surface)

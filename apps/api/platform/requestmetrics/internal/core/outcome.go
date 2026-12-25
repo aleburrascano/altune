@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -8,7 +9,7 @@ import (
 
 type OutcomeDelta struct {
 	Hour     time.Time
-	Route    string
+	Row      RowName
 	Count2xx uint64
 	Count4xx uint64
 	Count5xx uint64
@@ -22,6 +23,12 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 	d.Count4xx += from.Count4xx
 	d.Count5xx += from.Count5xx
 	d.SumMs += from.SumMs
+	if d.Buckets == nil {
+		d.Buckets = make(map[string]uint64, len(from.Buckets))
+	}
+	if d.Reasons == nil {
+		d.Reasons = make(map[string]uint64, len(from.Reasons))
+	}
 	for label, n := range from.Buckets {
 		d.Buckets[label] += n
 	}
@@ -30,21 +37,76 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 	}
 }
 
-type OutcomeQuery struct {
-	Route     string
+type OutcomeFilter struct {
+	Row       RowName
 	NotStatus int
 	NotReason string
 	Since     time.Time
 	Until     time.Time
 }
 
-type OutcomeCounts struct {
-	Total uint64
-	Bad   uint64
+type OutcomeQuery struct {
+	row       RowName
+	badReason string
+	firstHour time.Time
+	until     time.Time
 }
 
+func ParseOutcomeQuery(f OutcomeFilter) (OutcomeQuery, error) {
+	badReason, err := badReasonOf(f)
+	if err != nil {
+		return OutcomeQuery{}, err
+	}
+	switch {
+	case f.Row == "":
+		return OutcomeQuery{}, fmt.Errorf("a count names no row: %w", ErrInvalidOutcomeQuery)
+	case f.Since.IsZero() || f.Until.IsZero():
+		return OutcomeQuery{}, fmt.Errorf("a count of %q runs from %s to %s, and both must be set: %w", f.Row, f.Since, f.Until, ErrInvalidOutcomeQuery)
+	case f.Until.Before(f.Since):
+		return OutcomeQuery{}, fmt.Errorf("a count of %q ends at %s, before its start at %s: %w", f.Row, f.Until, f.Since, ErrInvalidOutcomeQuery)
+	}
+	return OutcomeQuery{row: f.Row, badReason: badReason, firstHour: HourOf(f.Since), until: f.Until.UTC()}, nil
+}
+
+func badReasonOf(f OutcomeFilter) (string, error) {
+	switch {
+	case f.NotReason != "" && f.NotStatus != 0:
+		return "", fmt.Errorf("a count of %q leaves out both status %d and reason %q, and can leave out one: %w", f.Row, f.NotStatus, f.NotReason, ErrInvalidOutcomeQuery)
+	case f.NotReason != "":
+		return f.NotReason, nil
+	case f.NotStatus >= firstRejectedStatus && f.NotStatus < pastTheLastStatus:
+		return StatusReason(f.NotStatus), nil
+	default:
+		return "", fmt.Errorf("a count of %q leaves out status %d and no reason, and must leave out a rejected status or a reason: %w", f.Row, f.NotStatus, ErrInvalidOutcomeQuery)
+	}
+}
+
+func (q OutcomeQuery) Row() RowName { return q.row }
+
+func (q OutcomeQuery) BadReason() string { return q.badReason }
+
+func (q OutcomeQuery) FirstHour() time.Time { return q.firstHour }
+
+func (q OutcomeQuery) Until() time.Time { return q.until }
+
+type OutcomeCounts struct {
+	total uint64
+	bad   uint64
+}
+
+func NewOutcomeCounts(total, bad uint64) (OutcomeCounts, error) {
+	if bad > total {
+		return OutcomeCounts{}, fmt.Errorf("%d bad of %d in all: %w", bad, total, ErrOutcomeUnreadable)
+	}
+	return OutcomeCounts{total: total, bad: bad}, nil
+}
+
+func (c OutcomeCounts) Total() uint64 { return c.total }
+
+func (c OutcomeCounts) Bad() uint64 { return c.bad }
+
 func (c OutcomeCounts) Good() uint64 {
-	return c.Total - min(c.Bad, c.Total)
+	return c.total - c.bad
 }
 
 const statusReasonPrefix = "status_"
@@ -60,13 +122,6 @@ func ParseStatusReason(name string) (int, bool) {
 	}
 	status, err := strconv.Atoi(digits)
 	return status, err == nil
-}
-
-func (q OutcomeQuery) BadReason() string {
-	if q.NotReason != "" {
-		return q.NotReason
-	}
-	return StatusReason(q.NotStatus)
 }
 
 func HourOf(t time.Time) time.Time {

@@ -13,8 +13,12 @@ import (
 
 var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
 
+func recordSeen(reg *shell.Registry, seen core.Seen) {
+	reg.Record(core.ParseRequest(seen))
+}
+
 func record(reg *shell.Registry, route string, d time.Duration, status int) {
-	reg.Record(core.Request{Method: "GET", Route: route, Duration: d, Status: status})
+	recordSeen(reg, core.Seen{Method: "GET", Route: route, Duration: d, Status: status})
 }
 
 func observedOnce(t *testing.T, d time.Duration, status int) shell.RouteLatency {
@@ -251,6 +255,38 @@ func TestRegistry_RecordOnAKnownRouteAllocatesNothing(t *testing.T) {
 	if allocs != 0 {
 		t.Fatalf("Record hot path = %v allocs/op, want 0", allocs)
 	}
+}
+
+func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
+	reg := shell.New(fixedNow)
+	const goroutines, perG = 32, 200
+	wg := timingtest.NewGroup(t)
+	for range goroutines {
+		wg.Go(t.Context(), func() {
+			for range perG {
+				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
+			}
+		})
+	}
+	wg.Wait()
+
+	deltas := reg.Drain()
+
+	for _, route := range []core.RowName{"GET /shared", "any authenticated"} {
+		got := rowOf(deltas, route)
+		if got.Count5xx != goroutines*perG || got.Reasons["status_500"] != goroutines*perG {
+			t.Errorf("%s = %d 5xx and %d status_500, want %d of each", route, got.Count5xx, got.Reasons["status_500"], goroutines*perG)
+		}
+	}
+}
+
+func rowOf(deltas []core.OutcomeDelta, row core.RowName) core.OutcomeDelta {
+	for _, d := range deltas {
+		if d.Row == row {
+			return d
+		}
+	}
+	return core.OutcomeDelta{Row: row}
 }
 
 func BenchmarkRegistryRecord(b *testing.B) {

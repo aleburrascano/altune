@@ -14,7 +14,6 @@ import (
 	"altune/api/download"
 	"altune/api/platform/auth"
 	"altune/api/platform/monitoring"
-	"altune/api/platform/requestmetrics"
 	"altune/api/search"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -47,7 +46,7 @@ type observeWiring struct {
 	sloEval       *monitoring.SLOEvaluator
 	refusals      *monitoring.RefusalCounter
 	refusalStore  monitoring.RefusalStore
-	outcomeFlush  *requestmetrics.Flusher
+	outcomeFlush  func(context.Context) error
 }
 
 func (a *observeWiring) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {
@@ -80,14 +79,9 @@ const (
 )
 
 func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
-	outcomes := requestmetrics.NewPostgresOutcomeStore(a.pool)
-	flusher, err := requestmetrics.NewFlusher(a.latency, outcomes)
-	if err != nil {
-		return fmt.Errorf("route outcome flush: %w", err)
-	}
-	a.outcomeFlush = flusher
-	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, flusher.Flush))
-	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(outcomes), clock.Now)
+	a.outcomeFlush = a.latency.Flush
+	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, a.latency.Flush))
+	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(a.latency), clock.Now)
 	if err != nil {
 		return fmt.Errorf("slo eval: %w", err)
 	}

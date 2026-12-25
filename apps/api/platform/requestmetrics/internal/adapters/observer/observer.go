@@ -7,23 +7,24 @@ import (
 	"net/http"
 )
 
-const noBearerToken = "missing"
-
-func New(record func(core.Request)) httpserver.Observer {
+func New(record func(core.Request), carriedToken func(rejectReason string) bool) httpserver.Observer {
 	if record == nil {
 		panic("requestmetrics: an observer needs a record func")
+	}
+	if carriedToken == nil {
+		panic("requestmetrics: an observer needs to know which rejected requests carried a token")
 	}
 	return func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
 		return r, func(o httpserver.Outcome) {
 			defer background.RecoverContext(r.Context(), "requestmetrics.record_panic")
-			record(core.Request{
+			record(core.ParseRequest(core.Seen{
 				Method:        o.Method,
 				Route:         o.Route,
 				Duration:      o.Duration,
 				Status:        o.Status,
 				RejectReason:  o.RejectReason,
-				Authenticated: o.UserID != "" || (o.RejectReason != "" && o.RejectReason != noBearerToken),
-			})
+				Authenticated: o.UserID != "" || carriedToken(o.RejectReason),
+			}))
 		}
 	}
 }

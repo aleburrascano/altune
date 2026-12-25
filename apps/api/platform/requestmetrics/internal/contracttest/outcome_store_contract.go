@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 )
 
-const ContractRoutePrefix = "contract-route"
+const ContractRoutePrefix core.RowName = "contract-route"
 
 const (
 	contractSecondAdd   = 10 * time.Minute
@@ -26,7 +26,7 @@ var contractHour = time.Date(2001, 3, 1, 10, 0, 0, 0, time.UTC)
 
 type ReadableOutcomeStore interface {
 	ports.OutcomeStore
-	Stored(ctx context.Context, route string, hour time.Time) (core.OutcomeDelta, error)
+	Stored(ctx context.Context, row core.RowName, hour time.Time) (core.OutcomeDelta, error)
 }
 
 func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutcomeStore) {
@@ -64,10 +64,10 @@ type traffic struct {
 	reasons  map[string]uint64
 }
 
-func (tr traffic) at(route string, hour time.Time) core.OutcomeDelta {
+func (tr traffic) at(route core.RowName, hour time.Time) core.OutcomeDelta {
 	requests := tr.ok + tr.rejected
 	return core.OutcomeDelta{
-		Hour: hour, Route: route, Count2xx: tr.ok, Count4xx: tr.rejected, SumMs: contractRequestMs * requests,
+		Hour: hour, Row: route, Count2xx: tr.ok, Count4xx: tr.rejected, SumMs: contractRequestMs * requests,
 		Buckets: map[string]uint64{contractRequestBucket: requests}, Reasons: tr.reasons,
 	}
 }
@@ -79,16 +79,25 @@ func addOrFail(t *testing.T, s ports.OutcomeStore, deltas ...core.OutcomeDelta) 
 	}
 }
 
-func countsOrFail(t *testing.T, s ports.OutcomeStore, q core.OutcomeQuery) core.OutcomeCounts {
+func QueryOrFail(t *testing.T, f core.OutcomeFilter) core.OutcomeQuery {
 	t.Helper()
-	got, err := s.Counts(t.Context(), q)
+	q, err := core.ParseOutcomeQuery(f)
+	if err != nil {
+		t.Fatalf("ParseOutcomeQuery(%+v): %v", f, err)
+	}
+	return q
+}
+
+func countsOrFail(t *testing.T, s ports.OutcomeStore, f core.OutcomeFilter) core.OutcomeCounts {
+	t.Helper()
+	got, err := s.Counts(t.Context(), QueryOrFail(t, f))
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
 	return got
 }
 
-func storedInContractHourOrFail(t *testing.T, s ReadableOutcomeStore, route string) core.OutcomeDelta {
+func storedInContractHourOrFail(t *testing.T, s ReadableOutcomeStore, route core.RowName) core.OutcomeDelta {
 	t.Helper()
 	got, err := s.Stored(t.Context(), route, contractHour)
 	if err != nil {
@@ -102,9 +111,9 @@ func contractAddsAdd(t *testing.T, s ReadableOutcomeStore) {
 	addOrFail(t, s, traffic{ok: 8, rejected: 2, reasons: map[string]uint64{"expired": 2}}.at(route, contractHour))
 	addOrFail(t, s, traffic{ok: 4, rejected: 1, reasons: map[string]uint64{"expired": 1, "revoked": 0}}.at(route, contractHour.Add(contractSecondAdd)))
 
-	got := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotReason: "expired", Since: contractHour, Until: contractHour.Add(time.Hour)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotReason: "expired", Since: contractHour, Until: contractHour.Add(time.Hour)})
 
-	if got.Total != 15 || got.Bad != 3 {
+	if got.Total() != 15 || got.Bad() != 3 {
 		t.Errorf("counts after two adds = %+v, want 15 total and 3 bad", got)
 	}
 }
@@ -115,33 +124,33 @@ func contractCountsCoverTheRange(t *testing.T, s ReadableOutcomeStore) {
 		addOrFail(t, s, traffic{ok: 10}.at(route, contractHour.Add(time.Duration(i)*time.Hour)))
 	}
 
-	got := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotReason: "expired", Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotReason: "expired", Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
 
-	if got.Total != 10 {
-		t.Errorf("total of the one hour asked for = %d, want 10", got.Total)
+	if got.Total() != 10 {
+		t.Errorf("total of the one hour asked for = %d, want 10", got.Total())
 	}
 }
 
 func contractBadByStatusAndReason(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-bad"
 	addOrFail(t, s, traffic{ok: 7, rejected: 3, reasons: map[string]uint64{"status_429": 2, "expired": 1}}.at(route, contractHour))
-	window := core.OutcomeQuery{Route: route, Since: contractHour, Until: contractHour.Add(time.Hour)}
+	window := core.OutcomeFilter{Row: route, Since: contractHour, Until: contractHour.Add(time.Hour)}
 
 	byStatus := window
 	byStatus.NotStatus = 429
 	byReason := window
 	byReason.NotReason = "expired"
 
-	if got := countsOrFail(t, s, byStatus); got.Bad != 2 || got.Total != 10 {
+	if got := countsOrFail(t, s, byStatus); got.Bad() != 2 || got.Total() != 10 {
 		t.Errorf("not status 429 = %+v, want 2 bad of 10", got)
 	}
-	if got := countsOrFail(t, s, byReason); got.Bad != 1 || got.Total != 10 {
+	if got := countsOrFail(t, s, byReason); got.Bad() != 1 || got.Total() != 10 {
 		t.Errorf("not reason expired = %+v, want 1 bad of 10", got)
 	}
 }
 
 func contractUnknownRoute(t *testing.T, s ReadableOutcomeStore) {
-	got := countsOrFail(t, s, core.OutcomeQuery{Route: ContractRoutePrefix + "-none", NotStatus: 429, Since: contractHour, Until: contractHour.Add(time.Hour)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: ContractRoutePrefix + "-none", NotStatus: 429, Since: contractHour, Until: contractHour.Add(time.Hour)})
 
 	if got != (core.OutcomeCounts{}) {
 		t.Errorf("counts of a route never added = %+v, want zero", got)
@@ -152,10 +161,10 @@ func contractSinceInsideAnHour(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-inside"
 	addOrFail(t, s, traffic{ok: 6}.at(route, contractHour))
 
-	got := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour.Add(contractWindowStart), Until: contractHour.Add(contractWindowEnd)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour.Add(contractWindowStart), Until: contractHour.Add(contractWindowEnd)})
 
-	if got.Total != 6 {
-		t.Errorf("total of a window that starts inside the hour = %d, want the whole hour's 6", got.Total)
+	if got.Total() != 6 {
+		t.Errorf("total of a window that starts inside the hour = %d, want the whole hour's 6", got.Total())
 	}
 }
 
@@ -163,21 +172,21 @@ func contractUntilInsideAnHour(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-until-inside"
 	addOrFail(t, s, traffic{ok: 6}.at(route, contractHour), traffic{ok: 4}.at(route, contractHour.Add(time.Hour)))
 
-	got := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(contractWindowEnd)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(contractWindowEnd)})
 
-	if got.Total != 10 {
-		t.Errorf("total of a window that ends inside the second hour = %d, want both hours' 10", got.Total)
+	if got.Total() != 10 {
+		t.Errorf("total of a window that ends inside the second hour = %d, want both hours' 10", got.Total())
 	}
 }
 
 func contractEveryClassCounts(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-classes"
-	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Route: route, Count2xx: 1, Count4xx: 2, Count5xx: 4})
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Row: route, Count2xx: 1, Count4xx: 2, Count5xx: 4})
 
-	got := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 500, Since: contractHour, Until: contractHour.Add(time.Hour)})
+	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 500, Since: contractHour, Until: contractHour.Add(time.Hour)})
 
-	if got.Total != 7 {
-		t.Errorf("total of one 2xx, two 4xx and four 5xx = %d, want 7", got.Total)
+	if got.Total() != 7 {
+		t.Errorf("total of one 2xx, two 4xx and four 5xx = %d, want 7", got.Total())
 	}
 }
 
@@ -185,18 +194,18 @@ func contractEachDeltaKeepsItsHour(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-hours"
 	addOrFail(t, s, traffic{ok: 3}.at(route, contractHour), traffic{ok: 5}.at(route, contractHour.Add(time.Hour)))
 
-	inEarly := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(time.Hour)})
-	inLate := countsOrFail(t, s, core.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
+	inEarly := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour, Until: contractHour.Add(time.Hour)})
+	inLate := countsOrFail(t, s, core.OutcomeFilter{Row: route, NotStatus: 429, Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
 
-	if inEarly.Total != 3 || inLate.Total != 5 {
-		t.Errorf("totals of the two hours = %d and %d, want 3 and 5: each delta in its own hour", inEarly.Total, inLate.Total)
+	if inEarly.Total() != 3 || inLate.Total() != 5 {
+		t.Errorf("totals of the two hours = %d and %d, want 3 and 5: each delta in its own hour", inEarly.Total(), inLate.Total())
 	}
 }
 
 func contractSumsAdd(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-sum"
-	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Route: route, Count2xx: 2, SumMs: 30})
-	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour.Add(contractSecondAdd), Route: route, Count4xx: 1, SumMs: 12})
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Row: route, Count2xx: 2, SumMs: 30})
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour.Add(contractSecondAdd), Row: route, Count4xx: 1, SumMs: 12})
 
 	got := storedInContractHourOrFail(t, s, route)
 
@@ -207,8 +216,8 @@ func contractSumsAdd(t *testing.T, s ReadableOutcomeStore) {
 
 func contractBucketsMerge(t *testing.T, s ReadableOutcomeStore) {
 	route := ContractRoutePrefix + "-buckets"
-	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Route: route, Count2xx: 12, Buckets: map[string]uint64{"5": 10, "50": 2}})
-	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour.Add(contractSecondAdd), Route: route, Count2xx: 4, Buckets: map[string]uint64{"5": 3, "+Inf": 1}})
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour, Row: route, Count2xx: 12, Buckets: map[string]uint64{"5": 10, "50": 2}})
+	addOrFail(t, s, core.OutcomeDelta{Hour: contractHour.Add(contractSecondAdd), Row: route, Count2xx: 4, Buckets: map[string]uint64{"5": 3, "+Inf": 1}})
 
 	got := storedInContractHourOrFail(t, s, route)
 
@@ -224,7 +233,7 @@ func contractCancelledCall(t *testing.T, s ReadableOutcomeStore) {
 	cancel()
 
 	addErr := s.Add(cancelled, []core.OutcomeDelta{traffic{ok: 4}.at(route, contractHour)})
-	_, countsErr := s.Counts(cancelled, core.OutcomeQuery{Route: route, NotStatus: 500, Since: contractHour, Until: contractHour.Add(time.Hour)})
+	_, countsErr := s.Counts(cancelled, QueryOrFail(t, core.OutcomeFilter{Row: route, NotStatus: 500, Since: contractHour, Until: contractHour.Add(time.Hour)}))
 
 	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
 		if !errors.Is(err, context.Canceled) || errors.Is(err, core.ErrOutcomeStoreUnavailable) {
@@ -236,14 +245,14 @@ func contractCancelledCall(t *testing.T, s ReadableOutcomeStore) {
 	}
 }
 
-func contractRouteOf(characters int, filler string) string {
+func contractRouteOf(characters int, filler string) core.RowName {
 	head := ContractRoutePrefix + "-"
-	return head + strings.Repeat(filler, characters-len(head))
+	return head + core.RowName(strings.Repeat(filler, characters-len(head)))
 }
 
 func contractRouteBounds(t *testing.T, s ReadableOutcomeStore) {
 	cases := map[string]struct {
-		route string
+		route core.RowName
 		kept  bool
 	}{
 		"an empty route is refused":                         {route: "", kept: false},
@@ -253,17 +262,17 @@ func contractRouteBounds(t *testing.T, s ReadableOutcomeStore) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			beside := ContractRoutePrefix + "-beside-" + name
+			beside := ContractRoutePrefix + "-beside-" + core.RowName(name)
 
 			err := s.Add(t.Context(), []core.OutcomeDelta{traffic{ok: 1}.at(beside, contractHour), traffic{ok: 2}.at(c.route, contractHour)})
 
 			besideStored := storedInContractHourOrFail(t, s, beside).Count2xx
 			switch {
 			case c.kept && (err != nil || besideStored != 1 || storedInContractHourOrFail(t, s, c.route).Count2xx != 2):
-				t.Errorf("an add with a route of %d characters = %v, want both deltas stored", utf8.RuneCountInString(c.route), err)
+				t.Errorf("an add with a route of %d characters = %v, want both deltas stored", utf8.RuneCountInString(string(c.route)), err)
 			case !c.kept && (!errors.Is(err, core.ErrOutcomeRefused) || besideStored != 0):
 				t.Errorf("an add with a route of %d characters = %v with %d stored beside it, want ErrOutcomeRefused and nothing of the add stored",
-					utf8.RuneCountInString(c.route), err, besideStored)
+					utf8.RuneCountInString(string(c.route)), err, besideStored)
 			}
 		})
 	}
@@ -289,9 +298,9 @@ func contractCountPastTheRange(t *testing.T, s ReadableOutcomeStore) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			route := ContractRoutePrefix + "-range-" + name
+			route := ContractRoutePrefix + "-range-" + core.RowName(name)
 			before, add := c.before, c.add
-			before.Route, before.Hour, add.Route, add.Hour = route, contractHour, route, contractHour
+			before.Row, before.Hour, add.Row, add.Hour = route, contractHour, route, contractHour
 			addOrFail(t, s, before)
 
 			err := s.Add(t.Context(), []core.OutcomeDelta{add})

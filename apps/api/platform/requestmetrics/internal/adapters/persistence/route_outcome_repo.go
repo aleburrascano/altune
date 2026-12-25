@@ -44,6 +44,18 @@ func NewPostgresOutcomeStore(pool *pgxpool.Pool, opts ...StoreOption) *PostgresO
 	return s
 }
 
+type Database struct {
+	outcomes *PostgresOutcomeStore
+}
+
+func NewDatabase(pool *pgxpool.Pool) Database {
+	return Database{outcomes: NewPostgresOutcomeStore(pool)}
+}
+
+func OutcomesIn(db Database) *PostgresOutcomeStore {
+	return db.outcomes
+}
+
 func encodeCounts(counts map[string]uint64) ([]byte, error) {
 	if counts == nil {
 		counts = map[string]uint64{}
@@ -98,17 +110,17 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
 	for _, d := range slices.SortedFunc(slices.Values(deltas), byHourThenRoute) {
 		if pastTheLargestBigint(d) {
-			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Route, hourText(d.Hour), core.ErrOutcomeRefused)
+			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Row, hourText(d.Hour), core.ErrOutcomeRefused)
 		}
 		b, err := encodeCounts(d.Buckets)
 		if err != nil {
-			return fmt.Errorf("encode latency buckets of %s: %w", d.Route, err)
+			return fmt.Errorf("encode latency buckets of %s: %w", d.Row, err)
 		}
 		r, err := encodeCounts(d.Reasons)
 		if err != nil {
-			return fmt.Errorf("encode reject reasons of %s: %w", d.Route, err)
+			return fmt.Errorf("encode reject reasons of %s: %w", d.Row, err)
 		}
-		hours, routes = append(hours, core.HourOf(d.Hour)), append(routes, d.Route)
+		hours, routes = append(hours, core.HourOf(d.Hour)), append(routes, string(d.Row))
 		c2, c4, c5, sums = append(c2, int64(d.Count2xx)), append(c4, int64(d.Count4xx)), append(c5, int64(d.Count5xx)), append(sums, int64(d.SumMs))
 		buckets, reasons = append(buckets, string(b)), append(reasons, string(r))
 	}
@@ -135,7 +147,7 @@ func byHourThenRoute(a, b core.OutcomeDelta) int {
 	if byHour := core.HourOf(a.Hour).Compare(core.HourOf(b.Hour)); byHour != 0 {
 		return byHour
 	}
-	return strings.Compare(a.Route, b.Route)
+	return strings.Compare(string(a.Row), string(b.Row))
 }
 
 func hourText(hour time.Time) string {
@@ -196,14 +208,15 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	var total, bad int64
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
-	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, q.Route, core.HourOf(q.Since), q.Until.UTC(), q.BadReason()).Scan(&total, &bad)
+	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour(), q.Until(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Route,
-			hourText(core.HourOf(q.Since)), hourText(q.Until), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row(),
+			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
-	if total < 0 || bad < 0 {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %d in all and %d bad: %w", q.Route,
-			hourText(core.HourOf(q.Since)), hourText(q.Until), q.BadReason(), total, bad, core.ErrOutcomeUnreadable)
+	counts, err := core.NewOutcomeCounts(uint64(total), uint64(bad))
+	if err != nil {
+		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row(),
+			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), err)
 	}
-	return core.OutcomeCounts{Total: uint64(total), Bad: uint64(bad)}, nil
+	return counts, nil
 }

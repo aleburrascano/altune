@@ -9,7 +9,7 @@ import (
 )
 
 type OutcomeSource interface {
-	Counts(ctx context.Context, q requestmetrics.OutcomeQuery) (requestmetrics.OutcomeCounts, error)
+	Counts(ctx context.Context, f requestmetrics.OutcomeFilter) (requestmetrics.OutcomeCounts, error)
 }
 
 type routeOutcomes struct {
@@ -21,11 +21,11 @@ func NewRouteOutcomes(source OutcomeSource) monitoring.RouteOutcomeReader {
 }
 
 func (r routeOutcomes) RouteCounts(ctx context.Context, f monitoring.RouteFilter, since, until time.Time) (monitoring.WindowCounts, error) {
-	counts, err := r.source.Counts(ctx, requestmetrics.OutcomeQuery{
-		Route: f.Route, NotStatus: f.NotStatus, NotReason: f.NotRejectReason, Since: since, Until: until,
+	counts, err := r.source.Counts(ctx, requestmetrics.OutcomeFilter{
+		Row: requestmetrics.RowName(f.Route), NotStatus: f.NotStatus, NotReason: f.NotRejectReason, Since: since, Until: until,
 	})
 	if err != nil {
 		return monitoring.WindowCounts{}, fmt.Errorf("route outcomes %q: %w", f.Route, err)
 	}
-	return monitoring.WindowCounts{Good: counts.Good(), Total: counts.Total}, nil
+	return monitoring.WindowCounts{Good: counts.Good(), Total: counts.Total()}, nil
 }
