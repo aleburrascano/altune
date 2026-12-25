@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -149,6 +150,49 @@ func resumeQueue(t *testing.T, router chi.Router, user ids.UserId) savedQueue {
 		t.Fatalf("decode the resumed queue: %v", err)
 	}
 	return got
+}
+
+type askedHosts struct {
+	mu    sync.Mutex
+	hosts []string
+}
+
+func (a *askedHosts) RoundTrip(req *http.Request) (*http.Response, error) {
+	a.mu.Lock()
+	a.hosts = append(a.hosts, req.URL.Host)
+	a.mu.Unlock()
+	return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
+}
+
+func (a *askedHosts) asked() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.hosts)
+}
+
+func TestModule_LyricsAreAskedOfDeezerUnderBothPaths(t *testing.T) {
+	for _, path := range []string{"/playback/lyrics", "/discovery/lyrics"} {
+		t.Run(path, func(t *testing.T) {
+			transport := &askedHosts{}
+			deps := depsOver(unreachablePool(t), titledTracks{})
+			deps.LyricsCalls = &http.Client{Transport: transport}
+			module, err := playback.New(deps)
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path+"?kind=track&title=Probe+Song&subtitle=Probe+Artist", nil)
+			answer := httptest.NewRecorder()
+
+			mountedRoutes(t, module).ServeHTTP(answer, playbacktest.AsUser(req, ids.NewUserId(ids.Real())))
+
+			if answer.Code != http.StatusOK {
+				t.Errorf("GET %s = %d, want 200 with degraded lyrics; body=%s", path, answer.Code, answer.Body.String())
+			}
+			if !slices.Contains(transport.asked(), "api.deezer.com") {
+				t.Errorf("GET %s asked %v, want api.deezer.com", path, transport.asked())
+			}
+		})
+	}
 }
 
 func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {

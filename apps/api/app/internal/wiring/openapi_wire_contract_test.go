@@ -210,9 +210,25 @@ func (w *replayWorld) setStatus(track, status string) {
 	}
 }
 
+const featuredSongSearch = `{"contents":{"tabbedSearchResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{` +
+	`"overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":{"watchEndpoint":{"videoId":"rplyAudio01","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_ATV"}}}}}}}},` +
+	`"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Audio","navigationEndpoint":{"watchEndpoint":{"videoId":"rplyAudio01"}}}]}}},` +
+	`{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"},{"text":" • "},` +
+	`{"text":"Replay Artist","navigationEndpoint":{"browseEndpoint":{"browseId":"UCreplayartist0000000001","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}},{"text":" & "},` +
+	`{"text":"Guest Artist","navigationEndpoint":{"browseEndpoint":{"browseId":"UCguestartist00000000001","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}},` +
+	`{"text":" • "},{"text":"3:00"}]}}}]}}]}}]}}}}]}}}`
+
 type featuredDeezer struct{}
 
 func (featuredDeezer) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Host == "music.youtube.com" && strings.HasSuffix(req.URL.Path, "/search") {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(featuredSongSearch)),
+			Request:    req,
+		}, nil
+	}
 	if req.URL.Host != "api.deezer.com" {
 		return nil, errors.New("test transport: provider egress refused")
 	}
@@ -317,6 +333,9 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	w.setStatus(retryTrack, "failed")
 	w.setReady(reacquireTrack)
 	w.setReady(recoverTrack)
+	searcher := w.another()
+	searcher.setup(http.MethodPut, "/v1/search/favorites", `{"kind":"artist","title":"Delete Me"}`)
+	searcher.setup(http.MethodPost, "/v1/search/history", `{"query":"seed query"}`)
 	eraser := w.another()
 	eraser.setup(http.MethodPut, "/v1/playback/queue-state", `{"track_ids":`+ids3(a)+`,"natural_order":`+ids3(a)+`,"current_index":0,"position_ms":0,"repeat_mode":"off","shuffled":false}`)
 
@@ -354,6 +373,13 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	add(http.MethodPut, "/v1/discovery/favorites", "/v1/discovery/favorites", `{"kind":"artist","title":"Add Me"}`, favorites)
 	add(http.MethodDelete, "/v1/discovery/search-history", "/v1/discovery/search-history", ``, history)
 	add(http.MethodPost, "/v1/discovery/search-history", "/v1/discovery/search-history", `{"query":"replay query"}`, history)
+	searchFavorites := searcher.mine(`SELECT title FROM search_favorites WHERE user_id = $1 ORDER BY title`)
+	searchHistory := searcher.mine(`SELECT query FROM search_history WHERE user_id = $1 ORDER BY query`)
+	replays["POST /v1/search/events"] = searcher.replay("/v1/search/events", `{"type":"search_failed","event_id":"`+ids.Real().String()+`","payload":{}}`, searcher.mine(`SELECT count(*)::text FROM search_events WHERE user_id = $1`))
+	replays["DELETE /v1/search/favorites"] = searcher.replay("/v1/search/favorites", `{"kind":"artist","title":"Delete Me"}`, searchFavorites)
+	replays["PUT /v1/search/favorites"] = searcher.replay("/v1/search/favorites", `{"kind":"artist","title":"Add Me"}`, searchFavorites)
+	replays["DELETE /v1/search/history"] = searcher.replay("/v1/search/history", ``, searchHistory)
+	replays["POST /v1/search/history"] = searcher.replay("/v1/search/history", `{"query":"replay query"}`, searchHistory)
 	replays["DELETE /v1/playback/queue-state"] = eraser.replay("/v1/playback/queue-state", ``, eraser.mine(`SELECT track_ids::text || ':' || (erased_at IS NULL)::text FROM playback_queue_state WHERE user_id = $1`))
 	add(http.MethodPut, "/v1/playback/queue-state", "/v1/playback/queue-state", `{"track_ids":`+ids3(c, d)+`,"natural_order":`+ids3(c, d)+`,"current_index":1,"position_ms":10,"repeat_mode":"off","shuffled":false}`, queue)
 	add(http.MethodPut, "/v1/playback/queue-state/position", "/v1/playback/queue-state/position", `{"current_index":1,"current_track_id":"`+d+`","position_ms":20}`, queue)

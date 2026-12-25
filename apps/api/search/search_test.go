@@ -167,7 +167,6 @@ func TestContent_EachSwitchedOnProviderServesItsJobs(t *testing.T) {
 		{"/artists/spotify/1/content", "open.spotify.com"},
 		{"/tracks/soundcloud/1/related", "soundcloud.com"},
 		{"/enrichment/deezer?kind=track&title=Probe+Song&subtitle=Probe+Artist", "api.deezer.com"},
-		{"/lyrics?title=Probe+Song&subtitle=Probe+Artist", "api.deezer.com"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.target, func(t *testing.T) {
@@ -410,7 +409,7 @@ func TestNew_LogsOneLinePerProviderForAProdLikeConfig(t *testing.T) {
 	h.start()
 
 	assertLines(t, h.logLines("discovery.provider"), []string{
-		`level=INFO msg=discovery.provider name=deezer on=true jobs=search,artist,album,artwork,charts,details,featured,lyrics,similar`,
+		`level=INFO msg=discovery.provider name=deezer on=true jobs=search,artist,album,artwork,charts,details,featured,similar`,
 		`level=INFO msg=discovery.provider name=applemusic on=true jobs=search,artist,album`,
 		`level=INFO msg=discovery.provider name=musicbrainz on=true jobs=enrichment,featured,recordings`,
 		`level=INFO msg=discovery.provider name=soundcloud on=true jobs=search,artist,album,related,artwork`,
@@ -431,7 +430,7 @@ func TestNew_LogsWhichKeyEachKeyedProviderIsMissing(t *testing.T) {
 	h.start()
 
 	assertLines(t, h.logLines("discovery.provider"), []string{
-		`level=INFO msg=discovery.provider name=deezer on=true jobs=search,artist,album,artwork,charts,details,featured,lyrics,similar`,
+		`level=INFO msg=discovery.provider name=deezer on=true jobs=search,artist,album,artwork,charts,details,featured,similar`,
 		`level=INFO msg=discovery.provider name=applemusic on=true jobs=search,artist,album`,
 		`level=INFO msg=discovery.provider name=musicbrainz on=false reason="MUSICBRAINZ_USER_AGENT is empty"`,
 		`level=INFO msg=discovery.provider name=soundcloud on=true jobs=search,artist,album,related,artwork`,
@@ -726,9 +725,6 @@ var jobProbes = map[string]func(t *testing.T, provider string) []string{
 		h := newHarness(t, everyProviderOn())
 		_, _ = h.start().FeaturedArtists.Resolve(t.Context(), "Probe Artist", "Probe Song")
 		return h.transport.owners()
-	},
-	"lyrics": func(t *testing.T, _ string) []string {
-		return servedBy(t, "/lyrics?title=Probe+Song&subtitle=Probe+Artist")
 	},
 	"similar": func(t *testing.T, _ string) []string {
 		h := newHarness(t, everyProviderOff())
