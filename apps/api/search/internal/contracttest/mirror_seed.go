@@ -139,10 +139,10 @@ func (s *MirrorSeeded) tagWrites(t *testing.T, table string, entity int64, tags 
 	var writes []catalog.Write
 	for _, tag := range tags {
 		id := s.idOf("tag", tag.Name)
-		writes = append(writes, upsert(t, "tag", id, tag.Name), upsert(t, table, entity, id, int64(tag.Votes)))
 		if tag.Genre {
 			writes = append(writes, upsert(t, "genre", s.idOf("genre", tag.Name), tag.Name))
 		}
+		writes = append(writes, upsert(t, "tag", id, tag.Name), upsert(t, table, entity, id, int64(tag.Votes)))
 	}
 	return writes
 }

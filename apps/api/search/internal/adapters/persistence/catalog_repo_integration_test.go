@@ -358,6 +358,34 @@ func sampleRow(kept catalog.Table) catalog.KeptRow {
 	return row(kept.Name, cells...)
 }
 
+func heldBy(sample catalog.KeptRow) []catalog.KeptRow {
+	switch sample.Table {
+	case "tag":
+		return []catalog.KeptRow{row("genre", n(90), sample.Cells[1])}
+	case "artist_tag", "release_group_tag":
+		return []catalog.KeptRow{row("genre", n(90), txt("rock")), row("tag", sample.Cells[1], txt("rock"))}
+	case "l_artist_url":
+		return []catalog.KeptRow{row("url", sample.Cells[2], txt("https://genius.com/artists/Daft-punk"))}
+	}
+	return nil
+}
+
+func upserts(rows []catalog.KeptRow) []catalog.Write {
+	out := make([]catalog.Write, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, catalog.Write{Kind: catalog.WriteUpsert, Table: r.Table, Row: r})
+	}
+	return out
+}
+
+func deletes(rows []catalog.KeptRow) []catalog.Write {
+	out := make([]catalog.Write, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, catalog.Write{Kind: catalog.WriteDelete, Table: r.Table, Key: r.Cells[:1]})
+	}
+	return out
+}
+
 func TestPostgresCatalogMirror_EveryKeptTableTakesAnUpsertThenADeleteByItsKey(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -365,8 +393,9 @@ func TestPostgresCatalogMirror_EveryKeptTableTakesAnUpsertThenADeleteByItsKey(t 
 	origin := mirrorOrigin
 	for _, kept := range catalog.Tables() {
 		sample := sampleRow(kept)
+		held := heldBy(sample)
 		origin.Replication++
-		upserted := catalog.Applied{Origin: origin, Writes: []catalog.Write{{Kind: catalog.WriteUpsert, Table: kept.Name, Row: sample}}}
+		upserted := catalog.Applied{Origin: origin, Writes: append(upserts(held), catalog.Write{Kind: catalog.WriteUpsert, Table: kept.Name, Row: sample})}
 		if err := mirror.Apply(t.Context(), upserted, mirrorNow); err != nil {
 			t.Fatalf("upsert into %s: %v", kept.Name, err)
 		}
@@ -374,7 +403,7 @@ func TestPostgresCatalogMirror_EveryKeptTableTakesAnUpsertThenADeleteByItsKey(t 
 			t.Errorf("%s = %+v after an upsert, want the one sample row", kept.Name, got)
 		}
 		origin.Replication++
-		deleted := catalog.Applied{Origin: origin, Writes: []catalog.Write{{Kind: catalog.WriteDelete, Table: kept.Name, Key: sample.Cells[:len(kept.Key)]}}}
+		deleted := catalog.Applied{Origin: origin, Writes: append([]catalog.Write{{Kind: catalog.WriteDelete, Table: kept.Name, Key: sample.Cells[:len(kept.Key)]}}, deletes(held)...)}
 		if err := mirror.Apply(t.Context(), deleted, mirrorNow); err != nil {
 			t.Fatalf("delete from %s: %v", kept.Name, err)
 		}
