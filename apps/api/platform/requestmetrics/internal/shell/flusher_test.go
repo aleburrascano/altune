@@ -16,6 +16,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -83,29 +84,21 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 	}
 }
 
-type countingAdds struct {
-	*memory.OutcomeStore
-	adds int
-}
-
-func (s *countingAdds) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
-	s.adds++
-	if err := s.OutcomeStore.Add(ctx, deltas); err != nil {
-		return fmt.Errorf("the counted add: %w", err)
-	}
-	return nil
-}
-
 func TestFlusher_AFlushWithNoRowToWriteAndNothingDroppedAsksTheStoreNothing(t *testing.T) {
-	store := &countingAdds{OutcomeStore: memory.NewOutcomeStore()}
-	m := moduleOver(fixedNow, store)
+	idle, busy := moduleOver(fixedNow, memory.NewOutcomeStore()), moduleOver(fixedNow, memory.NewOutcomeStore())
+	record(t, busy, hit{"/r", 0, 200})
 
-	if err := m.Flush(t.Context()); err != nil {
-		t.Fatalf("Flush: %v", err)
+	for _, m := range []*requestmetrics.Module{idle, busy} {
+		if err := m.Flush(t.Context()); err != nil {
+			t.Fatalf("Flush: %v", err)
+		}
 	}
 
-	if want := 0; store.adds != want {
-		t.Errorf("a flush with nothing recorded and nothing dropped called the store's Add %d times, want %d: with no row to write the store is not asked", store.adds, want)
+	if got := idle.StoreHealth().StoreCalls; len(got) != 0 {
+		t.Errorf("store calls after a flush with nothing recorded and nothing dropped = %v, want none: with no row to write the store is not asked", got)
+	}
+	if got := busy.StoreHealth().StoreCalls; !maps.Equal(got, map[string]int64{"add.ok": 1}) {
+		t.Errorf("store calls after a flush of one recorded request = %v, want map[add.ok:1]: the store calls count each ask", got)
 	}
 }
 
