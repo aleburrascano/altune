@@ -11,6 +11,7 @@ const (
 	UnknownLast = 7 * 24 * time.Hour
 	QueueCap    = 20_000
 	MaxTries    = 8
+	MirrorWait  = time.Hour
 )
 
 type Barcode string
