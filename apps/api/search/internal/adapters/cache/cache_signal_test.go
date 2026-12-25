@@ -169,7 +169,7 @@ func TestCacheSignal_ErrorLogRateLimitedPerCacheAndOpThenResumes(t *testing.T) {
 	sig := probe.signal()
 	failing := scriptedClient(t, replyErr(errors.New("connection refused")))
 	enrichment := built(cache.NewRedisDeezerEnrichmentCache(failing, sig))
-	lyrics := built(cache.NewRedisDeezerLyricsCache(failing, sig))
+	other := built(cache.NewRedisNameKeyedCache(failing, sig, "discovery:other:v1:", "discovery:other:neg:v1:", time.Hour, time.Minute, func() int { return 0 }))
 	ctx := t.Context()
 	start := probe.clock
 	logged := func() int { return strings.Count(probe.logs.String(), "discovery.cache_error") }
@@ -181,7 +181,7 @@ func TestCacheSignal_ErrorLogRateLimitedPerCacheAndOpThenResumes(t *testing.T) {
 		t.Fatalf("logged %d lines for repeated get failures inside the interval, want 1", n)
 	}
 	_ = enrichment.SetNegative(ctx, "q")
-	_, _, _ = lyrics.Get(ctx, "q")
+	_, _, _ = other.Get(ctx, "q")
 	if n := logged(); n != 3 {
 		t.Fatalf("logged %d lines, want 3: a new op and a new cache each log once", n)
 	}
@@ -198,8 +198,8 @@ func TestCacheSignal_ErrorLogRateLimitedPerCacheAndOpThenResumes(t *testing.T) {
 	if got := probe.counter("discovery:dzenrich.error"); got != "6" {
 		t.Errorf("enrichment error counter = %s, want 6 (every failure counts)", got)
 	}
-	if got := probe.counter("discovery:dzlyrics.error"); got != "1" {
-		t.Errorf("lyrics error counter = %s, want 1", got)
+	if got := probe.counter("discovery:other.error"); got != "1" {
+		t.Errorf("other cache error counter = %s, want 1", got)
 	}
 }
 

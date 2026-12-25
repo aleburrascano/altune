@@ -57,8 +57,9 @@ var deezerEndpoints = map[string]deezerEndpoint{
 
 func deezerProvider() provider {
 	return provider{
-		adapter:   adapterRoot + "deezer",
-		decodedAs: decodedTypes(deezerEndpoints),
+		adapter:    adapterRoot + "deezer",
+		sharedDirs: []string{"apps/api/playback/internal/adapters/deezer"},
+		decodedAs:  decodedTypes(deezerEndpoints),
 		source: func(client *http.Client) (source, error) {
 			urls := deezerURLs{api: deezerAPIURL, auth: deezerAuthURL, pipe: deezerPipeURL}
 			return newDeezerSource(client, urls, newIntervalGate(clock.Now, deezerInterval)), nil

@@ -121,27 +121,6 @@ func (f *scriptedDeezerEnricher) Lookup(context.Context, core.ResultKind, string
 	return core.EmptyDeezerEnrichment(), f.lookupErr
 }
 
-type scriptedLyricsProvider struct {
-	id         string
-	found      *core.DeezerLyrics
-	resolveErr error
-	lookupErr  error
-	calls      int
-}
-
-func (f *scriptedLyricsProvider) ResolveTrackID(context.Context, string, string) (string, error) {
-	f.calls++
-	return f.id, f.resolveErr
-}
-
-func (f *scriptedLyricsProvider) Lookup(context.Context, string) (core.DeezerLyrics, error) {
-	f.calls++
-	if f.found != nil {
-		return *f.found, f.lookupErr
-	}
-	return core.EmptyDeezerLyrics(), f.lookupErr
-}
-
 type degradedCase struct {
 	name            string
 	build           func() (chi.Router, *int)
@@ -160,17 +139,11 @@ func deezerRouter(t *testing.T, f *scriptedDeezerEnricher) (chi.Router, *int) {
 	return buildEnrichersRouter(t, handler.DetailEnrichers{Deezer: svc}), &f.calls
 }
 
-func lyricsRouter(t *testing.T, f *scriptedLyricsProvider) (chi.Router, *int) {
-	svc := memory.NewLyrics(t, f, newMemNameCache[core.DeezerLyrics]())
-	return buildEnrichersRouter(t, handler.DetailEnrichers{Lyrics: svc}), &f.calls
-}
-
 func TestEnrichmentEndpoints_TransientFailureIsDistinguishableFromNoData(t *testing.T) {
 	const (
 		mbPath     = "/discovery/enrichment?kind=album&title=DAMN.&subtitle=Kendrick+Lamar"
 		mbidPath   = "/discovery/enrichment?kind=album&title=DAMN.&mbid=1b022e01-4da6-387b-8658-8678046e4cef"
 		deezerPath = "/discovery/enrichment/deezer?kind=album&title=Illmatic&subtitle=Nas"
-		lyricsPath = "/discovery/lyrics?title=N.Y.+State+of+Mind&subtitle=Nas"
 	)
 	cases := []degradedCase{
 		{
@@ -213,18 +186,6 @@ func TestEnrichmentEndpoints_TransientFailureIsDistinguishableFromNoData(t *test
 			name:  "deezer unresolved id is genuine empty and negative-cached",
 			build: func() (chi.Router, *int) { return deezerRouter(t, &scriptedDeezerEnricher{}) },
 			path:  deezerPath, wantDegraded: false, wantSecondCalls: 1,
-		},
-		{
-			name: "lyrics lookup error is degraded and retried",
-			build: func() (chi.Router, *int) {
-				return lyricsRouter(t, &scriptedLyricsProvider{id: "t-1", lookupErr: errProviderDown})
-			},
-			path: lyricsPath, wantDegraded: true, wantSecondCalls: 4,
-		},
-		{
-			name:  "lyrics unresolved track is genuine empty and negative-cached",
-			build: func() (chi.Router, *int) { return lyricsRouter(t, &scriptedLyricsProvider{}) },
-			path:  lyricsPath, wantDegraded: false, wantSecondCalls: 1,
 		},
 	}
 
@@ -302,57 +263,6 @@ func TestHandleDeezerEnrichment(t *testing.T) {
 		discDecodeJSON(t, rec, &raw)
 		if string(raw["genres"]) == "null" {
 			t.Error("genres must be [] when empty, got null")
-		}
-	})
-}
-
-func TestHandleLyrics(t *testing.T) {
-	t.Run("missing title returns 400", func(t *testing.T) {
-		router := buildEnrichersRouter(t, handler.DetailEnrichers{})
-		rec := discServe(t, router, http.MethodGet, "/discovery/lyrics?subtitle=Nas", nil)
-		discAssertStatus(t, rec, http.StatusBadRequest)
-	})
-
-	t.Run("wired service maps plain, synced lines, writers", func(t *testing.T) {
-		l := core.EmptyDeezerLyrics()
-		l.Plain = "I never sleep, cause sleep is the cousin of death"
-		l.SyncedLines = []core.SyncedLyricLine{
-			{Timecode: "[00:12.30]", Line: "I never sleep", Milliseconds: 12300, Duration: 2100},
-		}
-		l.Writers = []string{"Nasir Jones"}
-		l.Copyright = "© 1994 Columbia"
-
-		svc := memory.NewLyrics(t, &scriptedLyricsProvider{id: "t-1", found: &l}, shell.NoNameKeyedCache[core.DeezerLyrics]{})
-		router := buildEnrichersRouter(t, handler.DetailEnrichers{Lyrics: svc})
-
-		rec := discServe(t, router, http.MethodGet,
-			"/discovery/lyrics?title=N.Y.+State+of+Mind&subtitle=Nas", nil)
-		discAssertStatus(t, rec, http.StatusOK)
-
-		var resp handler.LyricsResponseDTO
-		discDecodeJSON(t, rec, &resp)
-		if resp.Plain == "" || resp.Copyright != "© 1994 Columbia" {
-			t.Errorf("scalar fields: %+v", resp)
-		}
-		if len(resp.SyncedLines) != 1 || resp.SyncedLines[0].Milliseconds != 12300 || resp.SyncedLines[0].Duration != 2100 {
-			t.Errorf("synced_lines = %+v", resp.SyncedLines)
-		}
-		if len(resp.Writers) != 1 || resp.Writers[0] != "Nasir Jones" {
-			t.Errorf("writers = %v", resp.Writers)
-		}
-	})
-
-	t.Run("nil provider returns 200 empty DTO with non-null collections", func(t *testing.T) {
-		router := buildEnrichersRouter(t, handler.DetailEnrichers{})
-		rec := discServe(t, router, http.MethodGet, "/discovery/lyrics?title=X", nil)
-		discAssertStatus(t, rec, http.StatusOK)
-
-		var raw map[string]json.RawMessage
-		discDecodeJSON(t, rec, &raw)
-		for _, key := range []string{"synced_lines", "writers"} {
-			if string(raw[key]) == "null" {
-				t.Errorf("%s must be [] when empty, got null", key)
-			}
 		}
 	})
 }

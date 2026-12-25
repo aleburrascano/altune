@@ -81,7 +81,6 @@ func TestEnrichmentRejections_MalformedMBIDAndOversizedNames(t *testing.T) {
 		{"an oversized enrichment title", "/discovery/enrichment?kind=artist&title=" + oversizedParam},
 		{"an oversized enrichment subtitle", "/discovery/enrichment?kind=album&title=x&subtitle=" + oversizedParam},
 		{"an oversized deezer title", "/discovery/enrichment/deezer?kind=album&title=" + oversizedParam},
-		{"an oversized lyrics title", "/discovery/lyrics?title=" + oversizedParam},
 		{"an oversized album-tracks title", "/discovery/albums/deezer/123/tracks?title=" + oversizedParam},
 		{"a title one rune past the cap", "/discovery/enrichment?kind=artist&title=" + strings.Repeat("a", 201)},
 	}
@@ -103,7 +102,7 @@ func TestEnrichment_CanonicalMBIDAndBoundedNamesStillServe(t *testing.T) {
 		path string
 	}{
 		{"a canonical mbid", "/discovery/enrichment?kind=artist&title=Radiohead&mbid=" + radioheadMBID},
-		{"a title with an accent and punctuation", "/discovery/lyrics?title=N.Y.+State+of+Mind&subtitle=Sigur+R%C3%B3s"},
+		{"a title with an accent and punctuation", "/discovery/enrichment/deezer?kind=track&title=N.Y.+State+of+Mind&subtitle=Sigur+R%C3%B3s"},
 		{"a title exactly at the cap", "/discovery/enrichment?kind=artist&title=" + strings.Repeat("a", 200)},
 		{"an album-tracks title and artist", "/discovery/albums/deezer/123/tracks?title=Illmatic&artist=Nas"},
 		{"an artist name on a content route", "/discovery/artists/deezer/123/content?name=Nas"},

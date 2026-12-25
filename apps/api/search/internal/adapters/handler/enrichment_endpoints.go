@@ -214,43 +214,6 @@ func deezerEnrichmentToDTO(e core.DeezerEnrichment) DeezerEnrichmentResponseDTO 
 	}
 }
 
-func (h *enrichmentHandler) handleLyrics(w http.ResponseWriter, r *http.Request) {
-	title, subtitle, ok := titleAndSubtitle(w, r)
-	if !ok {
-		return
-	}
-	if !requireTitle(w, r, title) {
-		return
-	}
-
-	withEnricher(w, r,
-		degradedCall(
-			func(ctx context.Context) (core.DeezerLyrics, error) {
-				return h.enrichers.Lyrics.Execute(ctx, title, subtitle)
-			},
-			lyricsToDTO,
-			func(d *LyricsResponseDTO, v bool) { d.Degraded = v }),
-		fmt.Sprintf("fetch lyrics for %q", title))
-}
-
-func lyricsToDTO(l core.DeezerLyrics) LyricsResponseDTO {
-	lines := make([]SyncedLineDTO, len(l.SyncedLines))
-	for i, ln := range l.SyncedLines {
-		lines[i] = SyncedLineDTO{
-			Timecode:     ln.Timecode,
-			Line:         ln.Line,
-			Milliseconds: ln.Milliseconds,
-			Duration:     ln.Duration,
-		}
-	}
-	return LyricsResponseDTO{
-		Plain:       l.Plain,
-		SyncedLines: lines,
-		Writers:     nonNilStrings(l.Writers),
-		Copyright:   l.Copyright,
-	}
-}
-
 func (h *enrichmentHandler) mount(r chi.Router) {
 	user, rate := asUser(), apispec.Rate(rateContent)
 	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](), user, rate,
@@ -258,8 +221,5 @@ func (h *enrichmentHandler) mount(r chi.Router) {
 		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
 	apispec.Get(r, "/enrichment/deezer", h.handleDeezerEnrichment, apispec.Query[namedEnrichmentQuery](), user, rate,
 		apispec.Returns[DeezerEnrichmentResponseDTO](http.StatusOK),
-		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
-	apispec.Get(r, "/lyrics", h.handleLyrics, apispec.Query[namedEnrichmentQuery](), user, rate,
-		apispec.Returns[LyricsResponseDTO](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
 }

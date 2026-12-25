@@ -11,15 +11,11 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 )
 
-var (
-	_ ports.DeezerEnrichmentCache = (*RedisNameKeyedCache[core.DeezerEnrichment])(nil)
-	_ ports.LyricsCache           = (*RedisNameKeyedCache[core.DeezerLyrics])(nil)
-)
+var _ ports.DeezerEnrichmentCache = (*RedisNameKeyedCache[core.DeezerEnrichment])(nil)
 
 const (
 	nameKeyedPositiveTTL = 30 * 24 * time.Hour
 	nameKeyedNegativeTTL = 24 * time.Hour
-	lyricsPositiveTTL    = 90 * 24 * time.Hour
 )
 
 type RedisNameKeyedCache[T any] struct {
@@ -87,10 +83,4 @@ func NewRedisDeezerEnrichmentCache(client *goredis.Client, signal *Signal) (*Red
 	return NewRedisNameKeyedCache(client, signal,
 		"discovery:dzenrich:v3:", "discovery:dzenrich:neg:v3:",
 		nameKeyedPositiveTTL, nameKeyedNegativeTTL, core.EmptyDeezerEnrichment)
-}
-
-func NewRedisDeezerLyricsCache(client *goredis.Client, signal *Signal) (*RedisNameKeyedCache[core.DeezerLyrics], error) {
-	return NewRedisNameKeyedCache(client, signal,
-		"discovery:dzlyrics:v2:", "discovery:dzlyrics:neg:v2:",
-		lyricsPositiveTTL, nameKeyedNegativeTTL, core.EmptyDeezerLyrics)
 }

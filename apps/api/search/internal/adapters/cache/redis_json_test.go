@@ -45,7 +45,7 @@ func TestCaches_UnreachableRedis_ResultCacheGetIsACleanMiss(t *testing.T) {
 }
 
 func TestCaches_UnreachableRedis_NameKeyedReadsAreCleanMisses(t *testing.T) {
-	c := built(cache.NewRedisDeezerLyricsCache(unreachableRedisClient(t), testSignal()))
+	c := built(cache.NewRedisDeezerEnrichmentCache(unreachableRedisClient(t), testSignal()))
 	ctx := t.Context()
 	if _, hit, err := c.Get(ctx, "name"); hit || err != nil {
 		t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)

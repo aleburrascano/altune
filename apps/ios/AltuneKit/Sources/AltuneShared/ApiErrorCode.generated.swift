@@ -117,6 +117,8 @@ public enum ApiErrorCode: String, Sendable {
     case playbackUnrecognizedSourceId = "playback.unrecognized_source_id"
     case playbackMalformedTrackId = "playback.malformed_track_id"
     case playbackNaturalOrderMismatch = "playback.natural_order_mismatch"
+    case playbackInvalidLyricsQuery = "playback.invalid_lyrics_query"
+    case playbackLyricsRateLimited = "playback.lyrics_rate_limited"
     case acquisitionRetryNotFailed = "acquisition.retry_not_failed"
     case downloadRetryNotFailed = "download.retry_not_failed"
     case acquisitionCooldownActive = "acquisition.cooldown_active"

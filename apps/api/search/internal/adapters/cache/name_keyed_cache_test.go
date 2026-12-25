@@ -21,14 +21,6 @@ func TestRedisDeezerEnrichmentCache_KeepsTheNameKeyedCacheContract(t *testing.T)
 		func(a, b core.DeezerEnrichment) bool { return a.BPM == b.BPM && a.Explicit == b.Explicit })
 }
 
-func TestRedisDeezerLyricsCache_KeepsTheNameKeyedCacheContract(t *testing.T) {
-	contracttest.NameKeyedCacheContract(t, func(t *testing.T) contracttest.NameKeyedCacheUnderTest[core.DeezerLyrics] {
-		_, client := newRedis(t)
-		return built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
-	}, core.DeezerLyrics{Plain: "la la", Copyright: "c"}, core.DeezerLyrics{Plain: "other"},
-		func(a, b core.DeezerLyrics) bool { return a.Plain == b.Plain && a.Copyright == b.Copyright })
-}
-
 func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -50,19 +42,6 @@ func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
 			posKey: "discovery:dzenrich:v3:" + humbleNameHash,
 			posTTL: 30 * 24 * time.Hour,
 			negKey: "discovery:dzenrich:neg:v3:" + humbleNameHash,
-			negTTL: 24 * time.Hour,
-		},
-		{
-			name: "deezer lyrics",
-			set: func(ctx context.Context, c *redisCaches) error {
-				return c.lyrics.Set(ctx, "humble kendrick lamar", core.DeezerLyrics{Plain: "x"})
-			},
-			setNegative: func(ctx context.Context, c *redisCaches) error {
-				return c.lyrics.SetNegative(ctx, "humble kendrick lamar")
-			},
-			posKey: "discovery:dzlyrics:v2:" + humbleNameHash,
-			posTTL: 90 * 24 * time.Hour,
-			negKey: "discovery:dzlyrics:neg:v2:" + humbleNameHash,
 			negTTL: 24 * time.Hour,
 		},
 		{
@@ -101,7 +80,6 @@ func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
 
 type redisCaches struct {
 	enrichment *cache.RedisNameKeyedCache[core.DeezerEnrichment]
-	lyrics     *cache.RedisNameKeyedCache[core.DeezerLyrics]
 	generic    *cache.RedisNameKeyedCache[int]
 }
 
@@ -110,7 +88,6 @@ func newRedisCaches(t *testing.T) (*miniredis.Miniredis, *redisCaches) {
 	server, client := newRedis(t)
 	return server, &redisCaches{
 		enrichment: built(cache.NewRedisDeezerEnrichmentCache(client, testSignal())),
-		lyrics:     built(cache.NewRedisDeezerLyricsCache(client, testSignal())),
 		generic:    built(cache.NewRedisNameKeyedCache(client, testSignal(), "pos:", "neg:", time.Hour, time.Minute, func() int { return 7 })),
 	}
 }
@@ -161,7 +138,7 @@ func TestRedisNameKeyedCache_AMissReturnsTheEmptyValue(t *testing.T) {
 
 func TestRedisNameKeyedCache_NegativePath(t *testing.T) {
 	_, client := newRedis(t)
-	c := built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
+	c := built(cache.NewRedisDeezerEnrichmentCache(client, testSignal()))
 	ctx := t.Context()
 	nameKey := "qa-nkneg|name"
 
@@ -176,20 +153,6 @@ func TestRedisNameKeyedCache_NegativePath(t *testing.T) {
 	}
 	if _, hit, _ := c.Get(ctx, nameKey); hit {
 		t.Error("negative marker readable as a positive entry")
-	}
-}
-
-func TestRedisNameKeyedCache_CrossProviderIsolation(t *testing.T) {
-	_, client := newRedis(t)
-	deezer := built(cache.NewRedisDeezerEnrichmentCache(client, testSignal()))
-	lyrics := built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
-	ctx := t.Context()
-
-	if err := deezer.Set(ctx, "qa-nkiso", core.DeezerEnrichment{Label: "only deezer"}); err != nil {
-		t.Fatalf("deezer Set: %v", err)
-	}
-	if _, hit, _ := lyrics.Get(ctx, "qa-nkiso"); hit {
-		t.Error("Deezer enrichment write served through the lyrics cache, namespaces collided")
 	}
 }
 

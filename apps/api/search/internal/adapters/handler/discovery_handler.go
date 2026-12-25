@@ -29,7 +29,6 @@ type DiscoveryHandler struct {
 
 type DetailEnrichers struct {
 	Deezer *shell.DeezerEnrichmentService
-	Lyrics *shell.LyricsService
 }
 
 type UnreleasedReader interface {
@@ -95,7 +94,6 @@ func (s DiscoveryServices) missing() []string {
 		{"favorites", s.Favorites == nil},
 		{"unreleased", s.Unreleased == nil},
 		{"deezer enricher", s.Enrichers.Deezer == nil},
-		{"lyrics", s.Enrichers.Lyrics == nil},
 		{"ownership", s.Ownership == nil},
 		{"client events", s.ClientEvents == nil},
 		{"rate limits", !s.RateLimits.complete()},

@@ -51,6 +51,7 @@ func depsOver(db queueDB, tracks playback.TrackSource) playback.Deps {
 		NowPlayingLookupTimeout: time.Second,
 		ErasureScanTimeout:      time.Second,
 		QueueSaveLimit:          playback.QueueSaveLimit{Every: time.Second, Burst: 10},
+		LyricsCalls:             &http.Client{},
 	}
 }
 
@@ -71,6 +72,7 @@ func TestNew_RefusesDepsMissingARequiredPart(t *testing.T) {
 		"no database":            func(d *playback.Deps) { d.DB = nil },
 		"no metrics registry":    func(d *playback.Deps) { d.Metrics = nil },
 		"no track source":        func(d *playback.Deps) { d.Tracks = nil },
+		"no lyrics client":       func(d *playback.Deps) { d.LyricsCalls = nil },
 		"a zero lookup timeout":  func(d *playback.Deps) { d.NowPlayingLookupTimeout = 0 },
 		"a zero erasure timeout": func(d *playback.Deps) { d.ErasureScanTimeout = 0 },
 		"a zero save interval":   func(d *playback.Deps) { d.QueueSaveLimit.Every = 0 },

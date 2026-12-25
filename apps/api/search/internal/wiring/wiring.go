@@ -545,7 +545,6 @@ const (
 	jobDetails    job = "details"
 	jobEnrichment job = "enrichment"
 	jobFeatured   job = "featured"
-	jobLyrics     job = "lyrics"
 	jobSimilar    job = "similar"
 	jobUnreleased job = "unreleased"
 	jobRecordings job = "recordings"
@@ -583,7 +582,6 @@ type provider struct {
 	enrichment      ports.DetailsProvider
 	trackFeatured   trackFeaturedLookup
 	featuredSearch  featuredSearcher
-	lyrics          ports.LyricsProvider
 	similar         similarCatalog
 	unreleasedSongs ports.GeniusSongCatalog
 	unreleasedLists ports.TrackerSongs
@@ -659,7 +657,6 @@ func (p provider) detailSlots() []jobSlot {
 		{jobEnrichment, p.enrichment != nil},
 		{jobFeatured, p.trackFeatured != nil},
 		{jobFeatured, p.featuredSearch != nil},
-		{jobLyrics, p.lyrics != nil},
 		{jobSimilar, p.similar != nil},
 		{jobUnreleased, p.unreleasedSongs != nil},
 		{jobUnreleased, p.unreleasedLists != nil},
@@ -805,7 +802,6 @@ func (t *providerTable) addDeezer(c providerClients) {
 		charts:        deezer.NewDeezerAdapter(c.ChartCalls),
 		deezerDetails: adapter,
 		trackFeatured: adapter,
-		lyrics:        deezer.NewDeezerLyricsAdapter(c.ProviderCalls, clock.Now),
 		similar:       adapter,
 		facts:         deezer.NewDeezerAlbumFacts(adapter),
 		factsKind:     core.ResultKindAlbum,
@@ -1100,15 +1096,7 @@ func newDetailEnrichers(t *providerTable, s storeSet) (handler.DetailEnrichers, 
 	if err != nil {
 		return handler.DetailEnrichers{}, fmt.Errorf("build the deezer enrichment service: %w", err)
 	}
-	lyricsCache, err := cache.NewRedisDeezerLyricsCache(s.Redis, s.Signal)
-	if err != nil {
-		return handler.DetailEnrichers{}, fmt.Errorf("build the lyrics cache: %w", err)
-	}
-	lyrics, err := shell.NewLyricsService(deezerRow.lyrics, lyricsCache)
-	if err != nil {
-		return handler.DetailEnrichers{}, fmt.Errorf("build the lyrics service: %w", err)
-	}
-	return handler.DetailEnrichers{Deezer: deezerEnrichment, Lyrics: lyrics}, nil
+	return handler.DetailEnrichers{Deezer: deezerEnrichment}, nil
 }
 
 type searchPlan struct {

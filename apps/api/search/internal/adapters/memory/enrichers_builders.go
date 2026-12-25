@@ -13,12 +13,3 @@ func NewDeezerEnrichment(t TB, enricher ports.DeezerEnricher, cache ports.Deezer
 	}
 	return svc
 }
-
-func NewLyrics(t TB, provider ports.LyricsProvider, cache ports.LyricsCache) *shell.LyricsService {
-	t.Helper()
-	svc, err := shell.NewLyricsService(provider, cache)
-	if err != nil {
-		t.Fatalf("details.NewLyricsService: %v", err)
-	}
-	return svc
-}

@@ -124,6 +124,8 @@ var (
 	CodePlaybackUnrecognizedSourceID     = Code{name: "playback.unrecognized_source_id", kind: KindInvalid, title: "Unrecognized source id"}
 	CodePlaybackMalformedTrackID         = Code{name: "playback.malformed_track_id", kind: KindInvalid, title: "Malformed track id"}
 	CodePlaybackNaturalOrderMismatch     = Code{name: "playback.natural_order_mismatch", kind: KindInvalid, title: "Natural order does not match the queue"}
+	CodePlaybackInvalidLyricsQuery       = Code{name: "playback.invalid_lyrics_query", kind: KindInvalid, title: "Invalid lyrics query"}
+	CodePlaybackLyricsRateLimited        = Code{name: "playback.lyrics_rate_limited", kind: KindRateLimited, title: "Too many lyrics requests"}
 	CodeAcquisitionRetryNotFailed        = Code{name: "acquisition.retry_not_failed", successor: "download.retry_not_failed", kind: KindConflict, title: "Track is not in failed state"}
 	CodeAcquisitionCooldownActive        = Code{name: "acquisition.cooldown_active", successor: "download.cooldown_active", kind: KindRateLimited, title: "Cooldown active"}
 	CodeAcquisitionReacquireNotReady     = Code{name: "acquisition.reacquire_not_ready", successor: "download.reacquire_not_ready", kind: KindConflict, title: "Track has no audio to replace"}
@@ -217,6 +219,8 @@ func Catalog() []Code {
 		CodePlaybackUnrecognizedSourceID,
 		CodePlaybackMalformedTrackID,
 		CodePlaybackNaturalOrderMismatch,
+		CodePlaybackInvalidLyricsQuery,
+		CodePlaybackLyricsRateLimited,
 		CodeAcquisitionRetryNotFailed,
 		CodeAcquisitionCooldownActive,
 		CodeAcquisitionReacquireNotReady,

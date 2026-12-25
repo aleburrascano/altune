@@ -317,7 +317,7 @@ func (a *Module) wireFeatures(ctx context.Context, transport http.RoundTripper) 
 	if err := a.applyStartupSwitches(ctx); err != nil {
 		return features{}, fmt.Errorf("startup switches: %w", err)
 	}
-	playbackModule, err := a.playbackWiring.wirePlayback(cat.trackRepo)
+	playbackModule, err := a.playbackWiring.wirePlayback(cat.trackRepo, transport)
 	if err != nil {
 		return features{}, fmt.Errorf("playback: %w", err)
 	}

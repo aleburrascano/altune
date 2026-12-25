@@ -35,7 +35,7 @@ func TestNewDiscoveryHandler_NamesEveryMissingService(t *testing.T) {
 	if !errors.Is(err, core.ErrHandlerServiceRequired) || h != nil {
 		t.Fatalf("NewDiscoveryHandler(no services) = (%v, %v), want handler.ErrServiceRequired and no handler", h, err)
 	}
-	for _, name := range []string{"search", "album", "unreleased", "lyrics", "ownership", "client events"} {
+	for _, name := range []string{"search", "album", "unreleased", "deezer enricher", "ownership", "client events"} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("error %q does not name %q", err, name)
 		}
@@ -127,13 +127,13 @@ func TestSearchRateLimit_DefaultBudgetsThenRejects(t *testing.T) {
 	}
 }
 
-func TestContentRateLimit_RapidLyricsRequestsAreThrottled(t *testing.T) {
+func TestContentRateLimit_RapidDeezerEnrichmentRequestsAreThrottled(t *testing.T) {
 	router := buildFrozenDefaultLimitsRouter(searchtest.CompleteServices(t, handler.DiscoveryServices{}))
 
 	var throttled *httptest.ResponseRecorder
 	count := 0
 	for range 200 {
-		rec := discServe(t, router, http.MethodGet, "/discovery/lyrics?title=paranoid+android", nil)
+		rec := discServe(t, router, http.MethodGet, "/discovery/enrichment/deezer?kind=track&title=paranoid+android", nil)
 		if rec.Code == http.StatusTooManyRequests {
 			throttled = rec
 			count++
@@ -141,7 +141,7 @@ func TestContentRateLimit_RapidLyricsRequestsAreThrottled(t *testing.T) {
 	}
 
 	if want := 200 - handler.DefaultDiscoveryRateLimits.Content.Max; count != want {
-		t.Fatalf("200 rapid /lyrics requests from one user: %d throttled, want %d", count, want)
+		t.Fatalf("200 rapid /enrichment/deezer requests from one user: %d throttled, want %d", count, want)
 	}
 	assertRateLimited(t, throttled)
 }
@@ -153,7 +153,7 @@ func TestContentRateLimit_OneBudgetSpansEveryContentRoute(t *testing.T) {
 	})
 
 	for range 2 {
-		discAssertStatus(t, discServe(t, router, http.MethodGet, "/discovery/lyrics?title=a", nil), http.StatusOK)
+		discAssertStatus(t, discServe(t, router, http.MethodGet, "/discovery/enrichment/deezer?kind=track&title=a", nil), http.StatusOK)
 	}
 
 	assertRateLimited(t, discServe(t, router, http.MethodGet, "/discovery/enrichment?kind=track&title=a", nil))

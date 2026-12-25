@@ -79,37 +79,3 @@ func TestDeezerEnrichment_IsZero(t *testing.T) {
 		})
 	}
 }
-
-func TestEmptyDeezerLyrics_NonNilCollections(t *testing.T) {
-	l := core.EmptyDeezerLyrics()
-
-	if l.SyncedLines == nil || l.Writers == nil {
-		t.Fatalf("EmptyDeezerLyrics must have non-nil collections, got %#v", l)
-	}
-	if len(l.SyncedLines) != 0 || len(l.Writers) != 0 {
-		t.Errorf("EmptyDeezerLyrics collections must be empty, got %#v", l)
-	}
-	if !l.IsZero() {
-		t.Error("EmptyDeezerLyrics must report IsZero")
-	}
-}
-
-func TestDeezerLyrics_IsZero(t *testing.T) {
-	tests := []struct {
-		name string
-		l    core.DeezerLyrics
-		want bool
-	}{
-		{"empty", core.EmptyDeezerLyrics(), true},
-		{"plain only", core.DeezerLyrics{Plain: "line one"}, false},
-		{"synced only", core.DeezerLyrics{SyncedLines: []core.SyncedLyricLine{{Line: "line one"}}}, false},
-		{"credits only", core.DeezerLyrics{Writers: []string{"K. Duckworth"}, Copyright: "© 2017"}, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.l.IsZero(); got != tt.want {
-				t.Errorf("IsZero() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}

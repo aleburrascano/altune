@@ -7,27 +7,6 @@ import (
 	"testing"
 )
 
-func TestLyricsProvider_EmptyLyricsIsNilErrorNotAnError(t *testing.T) {
-	f := &memory.LyricsProvider{Lyrics: core.EmptyDeezerLyrics()}
-
-	got, err := f.Lookup(t.Context(), "1")
-
-	if err != nil || !got.IsZero() {
-		t.Fatalf("got (%v, %v), want empty lyrics and nil error", got, err)
-	}
-}
-
-func TestLyricsProvider_LookupErrorReturnsEmptyLyrics(t *testing.T) {
-	boom := errors.New("boom")
-	f := &memory.LyricsProvider{Lyrics: core.DeezerLyrics{Plain: "x"}, LookupErr: boom}
-
-	got, err := f.Lookup(t.Context(), "1")
-
-	if !errors.Is(err, boom) || !got.IsZero() {
-		t.Fatalf("got (%v, %v), want empty lyrics and boom", got, err)
-	}
-}
-
 func TestDeezerEnricher_ResolveRecordsArgumentsAndReturnsResolvedID(t *testing.T) {
 	f := &memory.DeezerEnricher{ResolvedID: "42"}
 

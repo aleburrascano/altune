@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"altune/api/playback/internal/adapters/handler"
+	"altune/api/playback/internal/adapters/memory"
 	"altune/api/playback/internal/core"
 	"altune/api/playback/playbacktest"
 	"altune/api/shared/apispec"
@@ -28,7 +29,7 @@ const (
 
 func playbackSpec(t *testing.T) []byte {
 	t.Helper()
-	routes := handler.NewRoutes(newHandler(t, &recordingRepo{}))
+	routes := handler.NewRoutes(newHandler(t, &recordingRepo{}), newLyricsHandler(t, &memory.LyricsSource{}, memory.NewLyricsCache()))
 	r := chi.NewRouter()
 	r.Route("/v1", routes.Bounded)
 	spec, err := apispec.Build(r)

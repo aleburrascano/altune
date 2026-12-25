@@ -48,3 +48,9 @@ func newValidationError(kind ValidationKind, msg string) *ValidationError {
 }
 
 func (e *ValidationError) Error() string { return e.msg }
+
+type LyricsQueryError struct {
+	reason string
+}
+
+func (e *LyricsQueryError) Error() string { return e.reason }

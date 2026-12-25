@@ -13,6 +13,7 @@ const (
 	QueueStateStaleWritesVar       = "playback_queue_state_stale_writes_total"
 	NowPlayingLookupTimeoutsVar    = "playback_now_playing_lookup_timeouts_total"
 	QueueStateRateLimitedVar       = "playback_queue_state_rate_limited_total"
+	LyricsRateLimitedVar           = "playback_lyrics_rate_limited_total"
 	ErasureSweepIdleVar            = "playback_erasure_sweep_idle_total"
 	QueueStateErasedVar            = "playback_queue_state_erased_total"
 	ErasureOwnerScanTimeoutsVar    = "playback_erasure_owner_scan_timeouts_total"
@@ -35,6 +36,7 @@ type RegistryPlaybackMetrics struct {
 	queueStateStaleWrites       *telemetry.Counter
 	nowPlayingLookupTimeouts    *telemetry.Counter
 	queueStateRateLimited       *telemetry.Counter
+	lyricsRateLimited           *telemetry.Counter
 	erasureSweepIdle            *telemetry.Counter
 	queueStateErased            *telemetry.Counter
 	erasureOwnerScanTimeouts    *telemetry.Counter
@@ -48,6 +50,7 @@ var (
 	_ ports.EnrichmentMetrics = RegistryPlaybackMetrics{}
 	_ ports.QueueStateMetrics = RegistryPlaybackMetrics{}
 	_ ports.RateLimitMetrics  = RegistryPlaybackMetrics{}
+	_ ports.LyricsMetrics     = RegistryPlaybackMetrics{}
 
 	_ ports.ErasureSweepMetrics = RegistryPlaybackMetrics{}
 )
@@ -61,6 +64,7 @@ func NewPlaybackMetrics(reg *telemetry.Registry) RegistryPlaybackMetrics {
 		queueStateStaleWrites:       reg.Counter(QueueStateStaleWritesVar),
 		nowPlayingLookupTimeouts:    reg.Counter(NowPlayingLookupTimeoutsVar),
 		queueStateRateLimited:       reg.Counter(QueueStateRateLimitedVar),
+		lyricsRateLimited:           reg.Counter(LyricsRateLimitedVar),
 		erasureSweepIdle:            reg.Counter(ErasureSweepIdleVar),
 		queueStateErased:            reg.Counter(QueueStateErasedVar),
 		erasureOwnerScanTimeouts:    reg.Counter(ErasureOwnerScanTimeoutsVar),
@@ -78,6 +82,7 @@ func (m RegistryPlaybackMetrics) QueueStateOpFailedTransient() { m.queueStateTra
 func (m RegistryPlaybackMetrics) QueueStateStaleWrite()        { m.queueStateStaleWrites.Add(1) }
 func (m RegistryPlaybackMetrics) NowPlayingLookupTimedOut()    { m.nowPlayingLookupTimeouts.Add(1) }
 func (m RegistryPlaybackMetrics) QueueStateRateLimited()       { m.queueStateRateLimited.Add(1) }
+func (m RegistryPlaybackMetrics) LyricsRateLimited()           { m.lyricsRateLimited.Add(1) }
 
 func (m RegistryPlaybackMetrics) SweepIdle()             { m.erasureSweepIdle.Add(1) }
 func (m RegistryPlaybackMetrics) QueueStateErased(n int) { m.queueStateErased.Add(int64(n)) }

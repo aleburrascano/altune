@@ -52,9 +52,6 @@ func withFakeBackedServices(t memory.TB, given handler.DiscoveryServices) handle
 	if s.Enrichers.Deezer == nil {
 		s.Enrichers.Deezer = memory.NewDeezerEnrichment(t, &memory.DeezerEnricher{}, memory.NewNameKeyedCache[core.DeezerEnrichment]())
 	}
-	if s.Enrichers.Lyrics == nil {
-		s.Enrichers.Lyrics = memory.NewLyrics(t, &memory.LyricsProvider{}, memory.NewNameKeyedCache[core.DeezerLyrics]())
-	}
 	return s
 }
 

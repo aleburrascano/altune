@@ -288,13 +288,6 @@ type DeezerEnricher interface {
 
 type DeezerEnrichmentCache = NameKeyedCache[core.DeezerEnrichment]
 
-type LyricsProvider interface {
-	ResolveTrackID(ctx context.Context, artist, title string) (string, error)
-	Lookup(ctx context.Context, trackID string) (core.DeezerLyrics, error)
-}
-
-type LyricsCache = NameKeyedCache[core.DeezerLyrics]
-
 type ISRCRecording struct {
 	MBID     string
 	Duration music.TrackLength

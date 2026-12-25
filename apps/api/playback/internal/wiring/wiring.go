@@ -1,7 +1,9 @@
 package wiring
 
 import (
+	"altune/api/playback/internal/adapters/cache"
 	"altune/api/playback/internal/adapters/catalog"
+	"altune/api/playback/internal/adapters/deezer"
 	"altune/api/playback/internal/adapters/handler"
 	"altune/api/playback/internal/adapters/persistence"
 	"altune/api/playback/internal/ports"
@@ -11,12 +13,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	playbacktelemetry "altune/api/playback/internal/adapters/telemetry"
+
+	goredis "github.com/redis/go-redis/v9"
 )
 
-var errDepsIncomplete = errors.New("playback: New needs a database, a metrics registry and a track source")
+var errDepsIncomplete = errors.New("playback: New needs a database, a metrics registry, a track source and a lyrics client")
 
 type database interface {
 	persistence.QueueStateDB
@@ -30,10 +35,12 @@ type Deps struct {
 	NowPlayingLookupTimeout time.Duration
 	ErasureScanTimeout      time.Duration
 	QueueSaveLimit          handler.QueueSaveLimit
+	LyricsCalls             *http.Client
+	Redis                   *goredis.Client
 }
 
 func (d Deps) validate() error {
-	if d.DB == nil || d.Metrics == nil || d.Tracks == nil {
+	if d.DB == nil || d.Metrics == nil || d.Tracks == nil || d.LyricsCalls == nil {
 		return errDepsIncomplete
 	}
 	return nil
@@ -83,7 +90,27 @@ func New(d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the erasure sweeper: %w", err)
 	}
-	return &Module{routes: handler.NewRoutes(queueHandler), sweeper: sweeper}, nil
+	lyricsHandler, err := newLyricsHandler(d, metrics)
+	if err != nil {
+		return nil, err
+	}
+	return &Module{routes: handler.NewRoutes(queueHandler, lyricsHandler), sweeper: sweeper}, nil
+}
+
+func newLyricsHandler(d Deps, metrics playbacktelemetry.RegistryPlaybackMetrics) (*handler.LyricsHandler, error) {
+	source, err := deezer.NewLyricsSource(d.LyricsCalls, clock.Now)
+	if err != nil {
+		return nil, fmt.Errorf("build the deezer lyrics source: %w", err)
+	}
+	reader, err := shell.NewLyricsReader(source, cache.NewRedisLyricsCache(d.Redis))
+	if err != nil {
+		return nil, fmt.Errorf("build the lyrics reader: %w", err)
+	}
+	lyrics, err := handler.NewLyricsHandler(handler.LyricsHandlerDeps{Reader: reader, Clock: clock.Now, Metrics: metrics})
+	if err != nil {
+		return nil, fmt.Errorf("build the lyrics handler: %w", err)
+	}
+	return lyrics, nil
 }
 
 func (m *Module) Routes() handler.Routes { return m.routes }
