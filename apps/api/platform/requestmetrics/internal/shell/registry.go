@@ -5,11 +5,12 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"sync"
+	"sync/atomic"
 )
 
 type routeHist struct {
 	latency     *telemetry.Histogram
-	statusClass [core.NumStatusClasses]telemetry.Counter
+	statusClass [core.NumStatusClasses]atomic.Uint64
 }
 
 func newRouteHist() *routeHist {
@@ -24,10 +25,6 @@ func (h *routeHist) observe(req core.Request) {
 	}
 }
 
-func classCount(c *telemetry.Counter) uint64 {
-	return uint64(max(c.Value(), 0))
-}
-
 func readRoute(h *routeHist) RouteLatency {
 	latency := h.latency.Snapshot()
 	buckets := make([]BucketCount, len(latency.Buckets))
@@ -39,9 +36,9 @@ func readRoute(h *routeHist) RouteLatency {
 		SumMs:   latency.Sum,
 		Buckets: buckets,
 		Status: StatusClasses{
-			Count2xx: classCount(&h.statusClass[core.Class2xx]),
-			Count4xx: classCount(&h.statusClass[core.Class4xx]),
-			Count5xx: classCount(&h.statusClass[core.Class5xx]),
+			Count2xx: h.statusClass[core.Class2xx].Load(),
+			Count4xx: h.statusClass[core.Class4xx].Load(),
+			Count5xx: h.statusClass[core.Class5xx].Load(),
 		},
 	}
 }
