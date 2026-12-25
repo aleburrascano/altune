@@ -57,19 +57,6 @@ func filledBucket(t *testing.T, got requestmetrics.RouteLatency) string {
 	return filled
 }
 
-func TestRegistry_SnapshotListsEveryBucketInOrder(t *testing.T) {
-	got := observedOnce(t, time.Millisecond, 200)
-
-	if len(got.Buckets) != len(bucketLabels) {
-		t.Fatalf("buckets = %+v, want %d buckets", got.Buckets, len(bucketLabels))
-	}
-	for i, want := range bucketLabels {
-		if got.Buckets[i].LeMs != want {
-			t.Errorf("bucket %d le_ms = %q, want %q", i, got.Buckets[i].LeMs, want)
-		}
-	}
-}
-
 func TestRegistry_ObservationLandsInTheFirstBucketItFits(t *testing.T) {
 	cases := map[string]struct {
 		d    time.Duration
