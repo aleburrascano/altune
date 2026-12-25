@@ -275,6 +275,29 @@ func shadowTables(t *testing.T, pool *pgxpool.Pool) int {
 	return shadows
 }
 
+func TestPostgresCatalogMirror_ALoadOfMoreRowsThanOneBatchKeepsEachRowOnce(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	const genres = 5003
+	want := make([]catalog.KeptRow, genres)
+	for i := range want {
+		want[i] = row("genre", n(int64(i+1)), txt("genre "+strconv.Itoa(i+1)))
+	}
+
+	loadedMirror(t, pool, want)
+
+	got := mirrorTableRows(t, pool, "genre")
+	if len(got) != genres {
+		t.Fatalf("mb_genre holds %d rows, want %d: the full batches and the last part each copied once", len(got), genres)
+	}
+	slices.SortFunc(got, func(a, b []catalog.Cell) int { return cmp.Compare(a[0].Int, b[0].Int) })
+	for i, cells := range got {
+		if !slices.Equal(cells, want[i].Cells) {
+			t.Fatalf("mb_genre row %d = %+v, want %+v", i, cells, want[i].Cells)
+		}
+	}
+}
+
 func TestPostgresCatalogMirror_ALoadCancelledHalfwayDropsItsShadowTables(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)

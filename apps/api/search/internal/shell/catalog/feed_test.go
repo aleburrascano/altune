@@ -4,7 +4,9 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core/catalog"
 	shellcatalog "altune/api/search/internal/shell/catalog"
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"testing"
@@ -155,6 +157,46 @@ func TestFeed_AFailedPacketAppliesNothingAndIsTriedAgainNextRun(t *testing.T) {
 
 	if got := rig.replication(t); got != 191283 {
 		t.Errorf("replication = %d, want 191283 applied on the second run", got)
+	}
+}
+
+type applyFailsOnce struct {
+	*memory.CatalogMirror
+	failed bool
+}
+
+func (m *applyFailsOnce) Apply(ctx context.Context, applied catalog.Applied, now time.Time) error {
+	if !m.failed {
+		m.failed = true
+		return errors.New("the mirror could not write the packet")
+	}
+	if err := m.CatalogMirror.Apply(ctx, applied, now); err != nil {
+		return fmt.Errorf("apply after the failed one: %w", err)
+	}
+	return nil
+}
+
+func TestFeed_APacketTheMirrorFailsToApplyEndsTheRunAndIsAskedAgainNextRun(t *testing.T) {
+	rig := newFeedRig(t)
+	feed, err := shellcatalog.NewFeed(shellcatalog.FeedDeps{Feed: rig.source, Mirror: &applyFailsOnce{CatalogMirror: rig.mirror}, Now: func() time.Time { return rig.now }, Logger: slog.New(rig.book)})
+	if err != nil {
+		t.Fatalf("NewFeed: %v", err)
+	}
+	rig.publish(packetOf(191283), packetOf(191284))
+
+	if err := feed.Run(t.Context()); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	asked, held := rig.source.Asked(), rig.replication(t)
+	if err := feed.Run(t.Context()); err != nil {
+		t.Fatalf("second Run: %v", err)
+	}
+
+	if !slices.Equal(asked, []catalog.Sequence{191283}) || held != 191282 {
+		t.Errorf("after the failed apply asked = %v, replication = %d; want one ask of 191283 and the run ended at 191282", asked, held)
+	}
+	if got := rig.replication(t); got != 191284 {
+		t.Errorf("replication = %d, want 191284 once the next run applies both", got)
 	}
 }
 

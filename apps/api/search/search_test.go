@@ -280,18 +280,38 @@ func TestUnreleasedRefresh_OnlyAStoreBackedServiceNeedsRefreshing(t *testing.T) 
 }
 
 func TestCatalogMirror_WithAPoolItsClientsUseTheCatalogTransportWhileTheSharedOneRetries(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
 	h := newHarness(t, everyProviderOff())
-	h.deps.Pool = unreachablePool(t)
+	catalogTransport := &recordingTransport{}
+	h.deps.Pool = pool
 	h.deps.Transport = retryingTransport{h.transport}
-	h.deps.CatalogTransport = &recordingTransport{}
+	h.deps.CatalogTransport = catalogTransport
 	h.deps.Providers.MusicBrainzToken = "replication-token"
 
 	disc, err := search.New(t.Context(), h.deps)
 	if err != nil {
 		t.Fatalf("New = %v, want the catalog's no-retry clients built over the catalog transport", err)
 	}
-	if !disc.HasCatalogLoad() || !disc.HasCatalogFeed() {
-		t.Errorf("catalog load = %v, feed = %v; want both with a pool and a token", disc.HasCatalogLoad(), disc.HasCatalogFeed())
+	if err := disc.LoadCatalog(t.Context()); err == nil {
+		t.Fatal("LoadCatalog = nil, want the dump's 404 from the catalog transport to fail the load")
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO mb_feed (id, schema_sequence, replication_sequence, source_at, applied_at) VALUES (1, 31, 191282, now(), now())`); err != nil {
+		t.Fatalf("seed the feed: %v", err)
+	}
+	fed := disc.FeedCatalog(t.Context())
+	if _, err := pool.Exec(t.Context(), `DELETE FROM mb_feed`); err != nil {
+		t.Fatalf("clear the feed: %v", err)
+	}
+	if fed != nil {
+		t.Fatalf("FeedCatalog = %v, want a packet not out yet to wait", fed)
+	}
+
+	if hosts := catalogTransport.hosts(); !slices.Contains(hosts, "data.metabrainz.org") || !slices.Contains(hosts, "metabrainz.org") {
+		t.Errorf("catalog transport hosts = %v, want the dump at data.metabrainz.org and the packet at metabrainz.org", hosts)
+	}
+	if hosts := h.transport.hosts(); slices.Contains(hosts, "data.metabrainz.org") || slices.Contains(hosts, "metabrainz.org") {
+		t.Errorf("shared transport hosts = %v, want no catalog call on the retrying transport", hosts)
 	}
 }
 
