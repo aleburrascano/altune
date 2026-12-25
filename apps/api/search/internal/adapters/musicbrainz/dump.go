@@ -201,8 +201,8 @@ func copyRow(columns []string, line string) (catalog.Fields, error) {
 		return nil, fmt.Errorf("%w: %d of %d", ErrDumpBadLine, len(values), len(columns))
 	}
 	row := make(catalog.Fields, len(columns))
-	for i, column := range columns {
-		row[column] = copyValue(values[i])
+	for i, value := range values {
+		row[columns[i]] = copyValue(value)
 	}
 	return row, nil
 }
