@@ -26,8 +26,11 @@ func newCatalogParts(d Deps) (catalogParts, error) {
 	if d.Pool == nil {
 		return catalogParts{}, nil
 	}
+	if d.CatalogTransport == nil {
+		return catalogParts{}, fmt.Errorf("%w CatalogTransport, the no-retry transport of the catalog dump and feed", errDepsMissing)
+	}
 	mirror := persistence.NewPostgresCatalogMirror(d.Pool)
-	dumpClient, err := outbound.NewClient("search-catalog-dump", outbound.Policy{Timeout: catalogDumpTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, d.Transport)
+	dumpClient, err := outbound.NewClient("search-catalog-dump", outbound.Policy{Timeout: catalogDumpTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, d.CatalogTransport)
 	if err != nil {
 		return catalogParts{}, fmt.Errorf("build the catalog dump client: %w", err)
 	}
@@ -42,7 +45,7 @@ func newCatalogParts(d Deps) (catalogParts, error) {
 	if d.Providers.MusicBrainzToken == "" {
 		return catalogParts{loader: loader}, nil
 	}
-	packetClient, err := outbound.NewClient("search-catalog-feed", outbound.Policy{Timeout: catalogPacketTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, d.Transport)
+	packetClient, err := outbound.NewClient("search-catalog-feed", outbound.Policy{Timeout: catalogPacketTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, d.CatalogTransport)
 	if err != nil {
 		return catalogParts{}, fmt.Errorf("build the catalog feed client: %w", err)
 	}

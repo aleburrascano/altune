@@ -45,8 +45,6 @@ var hostLimits = map[string]HostLimit{
 	"www.youtube.com":            {PerSecond: 5, Burst: 1},
 	"api.listenbrainz.org":       {PerSecond: 1, Burst: 1},
 	"www.wikidata.org":           {PerSecond: 1, Burst: 1, BoundedQueue: true},
-	"data.metabrainz.org":        {PerSecond: 1, Burst: 1},
-	"metabrainz.org":             {PerSecond: 1, Burst: 1},
 }
 
 func PacedHosts() map[string]HostLimit { return maps.Clone(hostLimits) }

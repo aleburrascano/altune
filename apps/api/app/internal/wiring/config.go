@@ -5,6 +5,7 @@ import (
 	"altune/api/download"
 	"altune/api/library"
 	"altune/api/platform/monitoring"
+	"altune/api/platform/outbound"
 	"altune/api/search"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
@@ -26,16 +27,17 @@ const (
 
 func searchBaseDeps(ctx context.Context, cfg *config.Config, transport http.RoundTripper, metrics *telemetry.Registry) search.Deps {
 	return search.Deps{
-		Shutdown:        ctx.Done(),
-		Logger:          slog.Default(),
-		Transport:       transport,
-		ProviderTimeout: searchProviderTimeout,
-		ChartTimeout:    searchChartTimeout,
-		CacheOps:        metrics.LabeledCounter(searchCacheOpsName),
-		Providers:       searchProviderSettings(cfg),
-		Search:          searchSettings(cfg),
-		RateLimits:      search.DefaultDiscoveryRateLimits,
-		Unreleased:      search.UnreleasedSettings{ServeFromCache: cfg.UnreleasedSource == "cache", Tuning: searchUnreleasedConfig(cfg)},
+		Shutdown:         ctx.Done(),
+		Logger:           slog.Default(),
+		Transport:        transport,
+		CatalogTransport: outbound.NewGuardedTransport(),
+		ProviderTimeout:  searchProviderTimeout,
+		ChartTimeout:     searchChartTimeout,
+		CacheOps:         metrics.LabeledCounter(searchCacheOpsName),
+		Providers:        searchProviderSettings(cfg),
+		Search:           searchSettings(cfg),
+		RateLimits:       search.DefaultDiscoveryRateLimits,
+		Unreleased:       search.UnreleasedSettings{ServeFromCache: cfg.UnreleasedSource == "cache", Tuning: searchUnreleasedConfig(cfg)},
 	}
 }
 
