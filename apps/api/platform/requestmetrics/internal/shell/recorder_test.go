@@ -143,7 +143,6 @@ func TestRecorder_NegativeDurationCountsAsZero(t *testing.T) {
 	}
 }
 
-
 func TestNew_RefusesARecorderWithNoClock(t *testing.T) {
 	err := background.Try("new recorder", func() { shell.New(nil) })
 
@@ -155,7 +154,7 @@ func TestNew_RefusesARecorderWithNoClock(t *testing.T) {
 
 func TestRecorder_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	const maxRoutes, observed = 256, 1024
-	reg := shell.New(fixedNow)
+	reg := shell.New(fixedNow, "unmatched")
 	for i := range observed {
 		record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 	}
@@ -173,7 +172,7 @@ func TestRecorder_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 	const rounds, goroutines = 50, 64
 	most := 0
 	for round := range rounds {
-		reg := shell.New(fixedNow)
+		reg := shell.New(fixedNow, "unmatched")
 		for i := range 250 {
 			record(reg, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
 		}

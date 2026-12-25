@@ -17,10 +17,10 @@ func routeOrUnmatched(pattern string) string {
 	if pattern != "" {
 		return pattern
 	}
-	return unmatchedRoute
+	return UnmatchedRoute
 }
 
-const unmatchedRoute = "unmatched"
+const UnmatchedRoute = "unmatched"
 
 type statusWriter struct {
 	http.ResponseWriter

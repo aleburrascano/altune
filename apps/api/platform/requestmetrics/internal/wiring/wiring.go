@@ -7,6 +7,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/clock"
+	"altune/api/shared/httpserver"
 	"context"
 	"fmt"
 )
@@ -47,7 +48,7 @@ func New(d Deps) *Module {
 }
 
 func Build(p Parts) *Module {
-	recorder := shell.New(p.Now)
+	recorder := shell.New(p.Now, core.Route(httpserver.UnmatchedRoute))
 	flusher, err := shell.NewFlusher(recorder, p.Store)
 	if err != nil {
 		panic(err.Error())

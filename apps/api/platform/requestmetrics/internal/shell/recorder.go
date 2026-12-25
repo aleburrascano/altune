@@ -54,13 +54,15 @@ type Recorder struct {
 	now            clock.Func
 }
 
-func New(now clock.Func) *Recorder {
+func New(now clock.Func, alwaysShown ...core.Route) *Recorder {
 	if now == nil {
 		panic("requestmetrics: a recorder needs a clock")
 	}
 	rec := &Recorder{ledger: core.NewLedger(), now: now}
-	rec.routes.Store(core.UnmatchedRoute, newRouteHist())
 	rec.routes.Store(core.OverflowRoute, newRouteHist())
+	for _, route := range alwaysShown {
+		rec.routes.Store(route, newRouteHist())
+	}
 	return rec
 }
 

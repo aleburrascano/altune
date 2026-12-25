@@ -21,17 +21,7 @@ func ParseMethod(raw string) Method {
 
 type Route string
 
-const (
-	UnmatchedRoute Route = "unmatched"
-	OverflowRoute  Route = "overflow"
-)
-
-func ParseRoute(raw string) Route {
-	if raw == "" {
-		return UnmatchedRoute
-	}
-	return Route(raw)
-}
+const OverflowRoute Route = "overflow"
 
 type RowName string
 
@@ -100,7 +90,7 @@ func ParseRequest(s Seen) Request {
 	latencyMs := max(s.Duration.Milliseconds(), 0)
 	return Request{
 		method:       ParseMethod(s.Method),
-		route:        ParseRoute(s.Route),
+		route:        Route(s.Route),
 		latencyMs:    latencyMs,
 		bucket:       BucketIndex(latencyMs),
 		class:        ClassOf(s.Status),
