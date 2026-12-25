@@ -529,7 +529,7 @@ func (s *tally) add(req core.Seen) {
 	case 5:
 		s.classes[2]++
 	}
-	if req.Status >= 400 {
+	if req.Status >= 400 && req.Status <= 599 {
 		s.failed++
 	}
 }
