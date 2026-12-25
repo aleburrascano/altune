@@ -183,17 +183,22 @@ func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind
 	}
 }
 
-func meAnswering(m measured, status int, user, reason string) http.Handler {
+type meAnswer struct {
+	status       int
+	user, reason string
+}
+
+func meAnswering(m measured, answer meAnswer) http.Handler {
 	r := chi.NewRouter()
 	r.Use(httpserver.ObserveRequests(fixedNow, m.module.Observe))
 	r.Get("/v1/me", func(w http.ResponseWriter, req *http.Request) {
-		if user != "" {
-			httpserver.RecordRequestUser(req.Context(), user)
+		if answer.user != "" {
+			httpserver.RecordRequestUser(req.Context(), answer.user)
 		}
-		if reason != "" {
-			httpserver.RecordRejectReason(req.Context(), reason)
+		if answer.reason != "" {
+			httpserver.RecordRejectReason(req.Context(), answer.reason)
 		}
-		w.WriteHeader(status)
+		w.WriteHeader(answer.status)
 	})
 	return r
 }
@@ -208,21 +213,19 @@ func rowsByRoute(deltas []core.OutcomeDelta) map[core.RowName]core.OutcomeDelta 
 
 func TestObserver_TheAuthenticatedRowHoldsEveryRequestThatCarriedAToken(t *testing.T) {
 	cases := map[string]struct {
-		status      int
-		user        string
-		reason      string
+		answer      meAnswer
 		wantCounted bool
 	}{
-		"a signed-in request counts":                       {status: http.StatusOK, user: "user-1", wantCounted: true},
-		"a request with an expired token counts":           {status: http.StatusUnauthorized, reason: "expired", wantCounted: true},
-		"a request with no user and no reason is left out": {status: http.StatusTooManyRequests},
-		"a request with no bearer token is left out":       {status: http.StatusUnauthorized, reason: "missing"},
+		"a signed-in request counts":                       {answer: meAnswer{status: http.StatusOK, user: "user-1"}, wantCounted: true},
+		"a request with an expired token counts":           {answer: meAnswer{status: http.StatusUnauthorized, reason: "expired"}, wantCounted: true},
+		"a request with no user and no reason is left out": {answer: meAnswer{status: http.StatusTooManyRequests}},
+		"a request with no bearer token is left out":       {answer: meAnswer{status: http.StatusUnauthorized, reason: "missing"}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			m := newMeasured()
 
-			meAnswering(m, c.status, c.user, c.reason).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
+			meAnswering(m, c.answer).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/me", nil))
 
 			rows := rowsByRoute(m.flushed(t))
 			if me := rows["GET /v1/me"]; me.Count2xx+me.Count4xx != 1 {

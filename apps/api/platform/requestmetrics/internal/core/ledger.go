@@ -4,7 +4,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 )
 
 const (
@@ -14,19 +13,18 @@ const (
 	maxBatchRows     = 10000
 	maxHourRows      = maxRoutes + 2
 	MaxHours         = maxBatchRows / maxHourRows
-	otherReason      = "other"
 )
 
 func AdmitsAnotherRoute(routes int) bool {
 	return routes < maxRoutes
 }
 
-type reason string
-
-func (r reason) fromStatus() bool {
-	_, ok := parseStatusReason(string(r))
-	return ok
+type reason struct {
+	name     string
+	ofStatus bool
 }
+
+var otherReason = reason{name: "other"}
 
 type cell struct {
 	count   [NumStatusClasses]uint64
@@ -39,18 +37,18 @@ func newCell() *cell {
 	return &cell{reasons: map[reason]uint64{}}
 }
 
-type hourCells map[Row]*cell
+type hourCells map[rowKey]*cell
 
 type Ledger struct {
-	hours   map[time.Time]hourCells
+	hours   map[Hour]hourCells
 	dropped Dropped
 }
 
 func NewLedger() *Ledger {
-	return &Ledger{hours: map[time.Time]hourCells{}}
+	return &Ledger{hours: map[Hour]hourCells{}}
 }
 
-func (l *Ledger) cellsOf(hour time.Time) (hourCells, bool) {
+func (l *Ledger) cellsOf(hour Hour) (hourCells, bool) {
 	if cells, ok := l.hours[hour]; ok {
 		return cells, true
 	}
@@ -62,12 +60,12 @@ func (l *Ledger) cellsOf(hour time.Time) (hourCells, bool) {
 	return cells, true
 }
 
-func (l *Ledger) roomFor(hour time.Time) bool {
+func (l *Ledger) roomFor(hour Hour) bool {
 	if len(l.hours) < MaxHours {
 		return true
 	}
-	oldest := slices.MinFunc(slices.Collect(maps.Keys(l.hours)), time.Time.Compare)
-	if hour.Before(oldest) {
+	oldest := slices.MinFunc(slices.Collect(maps.Keys(l.hours)), Hour.Compare)
+	if hour.Compare(oldest) < 0 {
 		return false
 	}
 	l.drop(oldest, len(l.hours[oldest]))
@@ -75,37 +73,37 @@ func (l *Ledger) roomFor(hour time.Time) bool {
 	return true
 }
 
-func (l *Ledger) drop(hour time.Time, rows int) {
-	if l.dropped.Rows == 0 || hour.Before(l.dropped.First) {
+func (l *Ledger) drop(hour Hour, rows int) {
+	if l.dropped.Rows == 0 || hour.Compare(l.dropped.First) < 0 {
 		l.dropped.First = hour
 	}
-	if l.dropped.Rows == 0 || hour.After(l.dropped.Last) {
+	if l.dropped.Rows == 0 || hour.Compare(l.dropped.Last) > 0 {
 		l.dropped.Last = hour
 	}
 	l.dropped.Rows += rows
 }
 
-func (l *Ledger) Add(req Request, hour time.Time) {
+func (l *Ledger) Add(req Request, hour Hour) {
 	cells, kept := l.cellsOf(hour)
 	if !kept {
 		l.drop(hour, rowsOf(req))
 		return
 	}
-	cells.cell(rowOf(req.Method(), req.Route())).record(req)
-	if req.CarriedToken() {
+	cells.cell(rowOf(req.method, req.route)).record(req)
+	if req.carriedToken {
 		cells.cell(authenticatedRow()).record(req)
 	}
 }
 
 func rowsOf(req Request) int {
-	if req.CarriedToken() {
+	if req.carriedToken {
 		return 2
 	}
 	return 1
 }
 
-func (h hourCells) cell(row Row) *cell {
-	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.NameLen() > maxRowNameLen) && row != authenticatedRow() {
+func (h hourCells) cell(row rowKey) *cell {
+	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.nameLen() > maxRowNameLen) && row != authenticatedRow() {
 		row = overflowRow()
 	}
 	if c, ok := h[row]; ok {
@@ -118,7 +116,7 @@ func (h hourCells) cell(row Row) *cell {
 
 func (h hourCells) routeRows() int {
 	rows := len(h)
-	for _, special := range []Row{authenticatedRow(), overflowRow()} {
+	for _, special := range []rowKey{authenticatedRow(), overflowRow()} {
 		if _, ok := h[special]; ok {
 			rows--
 		}
@@ -131,8 +129,8 @@ func (c *cell) record(req Request) {
 		c.count[class]++
 	}
 	c.sumMs += uint64(req.LatencyMs())
-	c.buckets[req.Bucket()]++
-	if req.reason != "" {
+	c.buckets[req.bucket]++
+	if req.reason != (reason{}) {
 		c.addReason(req.reason, 1)
 	}
 }
@@ -146,7 +144,7 @@ func (c *cell) admit(key reason) reason {
 		return key
 	}
 	named, statuses := c.namedReasons()
-	if named >= maxReasons || key.fromStatus() && statuses >= maxStatusReasons {
+	if named >= maxReasons || key.ofStatus && statuses >= maxStatusReasons {
 		return otherReason
 	}
 	return key
@@ -158,14 +156,14 @@ func (c *cell) namedReasons() (named, statuses int) {
 			continue
 		}
 		named++
-		if key.fromStatus() {
+		if key.ofStatus {
 			statuses++
 		}
 	}
 	return named, statuses
 }
 
-func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
+func (c *cell) delta(hour Hour, row RowName) OutcomeDelta {
 	d := OutcomeDelta{
 		Hour: hour, Row: row, Count2xx: c.count[Class2xx], Count4xx: c.count[Class4xx], Count5xx: c.count[Class5xx],
 		SumMs: c.sumMs, Buckets: map[string]uint64{}, Reasons: map[string]uint64{},
@@ -176,26 +174,26 @@ func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
 		}
 	}
 	for key, n := range c.reasons {
-		d.Reasons[string(key)] = n
+		d.Reasons[key.name] = n
 	}
 	return d
 }
 
 type Dropped struct {
 	Rows  int
-	First time.Time
-	Last  time.Time
+	First Hour
+	Last  Hour
 }
 
 type Batch struct {
-	hours   map[time.Time]hourCells
+	hours   map[Hour]hourCells
 	dropped Dropped
 }
 
-func (l *Ledger) Take() Batch {
-	taken := Batch{hours: l.hours, dropped: l.dropped}
-	l.hours, l.dropped = map[time.Time]hourCells{}, Dropped{}
-	return taken
+func (l *Ledger) Drain() Batch {
+	drained := Batch{hours: l.hours, dropped: l.dropped}
+	l.hours, l.dropped = map[Hour]hourCells{}, Dropped{}
+	return drained
 }
 
 func (b Batch) Dropped() Dropped {
@@ -206,20 +204,15 @@ func (b Batch) Deltas() []OutcomeDelta {
 	var out []OutcomeDelta
 	for hour, cells := range b.hours {
 		for row, c := range cells {
-			out = append(out, c.delta(hour, row.Name()))
+			out = append(out, c.delta(hour, row.name()))
 		}
 	}
-	slices.SortFunc(out, func(a, b OutcomeDelta) int {
-		if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
-			return byHour
-		}
-		return strings.Compare(string(a.Row), string(b.Row))
-	})
+	slices.SortFunc(out, ByHourThenRow)
 	return out
 }
 
 func (l *Ledger) Restore(b Batch) {
-	for _, hour := range slices.SortedFunc(maps.Keys(b.hours), time.Time.Compare) {
+	for _, hour := range slices.SortedFunc(maps.Keys(b.hours), Hour.Compare) {
 		cells := b.hours[hour]
 		into, kept := l.cellsOf(hour)
 		if !kept {
@@ -232,8 +225,8 @@ func (l *Ledger) Restore(b Batch) {
 	}
 }
 
-func byRowName(a, b Row) int {
-	return strings.Compare(string(a.Name()), string(b.Name()))
+func byRowName(a, b rowKey) int {
+	return strings.Compare(string(a.name()), string(b.name()))
 }
 
 func (c *cell) merge(from *cell) {
@@ -244,7 +237,11 @@ func (c *cell) merge(from *cell) {
 	for i, n := range from.buckets {
 		c.buckets[i] += n
 	}
-	for key, n := range from.reasons {
-		c.addReason(key, n)
+	for _, key := range slices.SortedFunc(maps.Keys(from.reasons), byReasonName) {
+		c.addReason(key, from.reasons[key])
 	}
+}
+
+func byReasonName(a, b reason) int {
+	return strings.Compare(a.name, b.name)
 }

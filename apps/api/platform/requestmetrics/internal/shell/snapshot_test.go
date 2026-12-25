@@ -7,8 +7,6 @@ import (
 	"pgregory.net/rapid"
 )
 
-var leBoundsMs = []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
-
 func atMost(durations []int64, bound int64) uint64 {
 	var n uint64
 	for _, ms := range durations {
@@ -31,7 +29,7 @@ func TestSnapshot_EveryRequestLandsInOneBucketAndTheSumAddsItsMilliseconds(t *te
 		var wantSum uint64
 		durations := rapid.SliceOfN(rapid.OneOf(rapid.Int64Range(-50, 20000), onAndNextToABound()), 1, 200).Draw(r, "milliseconds")
 		for _, ms := range durations {
-			record(t, m, "/r", time.Duration(ms)*time.Millisecond, 200)
+			record(t, m, hit{"/r", time.Duration(ms) * time.Millisecond, 200})
 			wantSum += uint64(max(ms, 0))
 		}
 

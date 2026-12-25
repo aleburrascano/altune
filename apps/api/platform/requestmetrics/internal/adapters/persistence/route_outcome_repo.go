@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -27,19 +26,15 @@ type PostgresOutcomeStore struct {
 	callTimeout time.Duration
 }
 
-func NewPostgresOutcomeStore(pool *pgxpool.Pool) *PostgresOutcomeStore {
-	if pool == nil {
-		panic("persistence.NewPostgresOutcomeStore: a pool is required")
-	}
-	return &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}
-}
-
 type Database struct {
 	outcomes *PostgresOutcomeStore
 }
 
 func NewDatabase(pool *pgxpool.Pool) Database {
-	return Database{outcomes: NewPostgresOutcomeStore(pool)}
+	if pool == nil {
+		panic("persistence.NewDatabase: a pool is required")
+	}
+	return Database{outcomes: &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}}
 }
 
 func OutcomesIn(db Database) *PostgresOutcomeStore {
@@ -55,20 +50,6 @@ func encodeCounts(counts map[string]uint64) ([]byte, error) {
 		return nil, fmt.Errorf("marshal counts: %w", err)
 	}
 	return raw, nil
-}
-
-func pastTheLargestBigint(d core.OutcomeDelta) bool {
-	if max(d.Count2xx, d.Count4xx, d.Count5xx, d.SumMs) > math.MaxInt64 {
-		return true
-	}
-	for _, counts := range [...]map[string]uint64{d.Buckets, d.Reasons} {
-		for _, n := range counts {
-			if n > math.MaxInt64 {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, count_5xx, sum_ms, latency_buckets, reject_reasons)
@@ -101,9 +82,9 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	hours, routes := make([]time.Time, 0, n), make([]string, 0, n)
 	c2, c4, c5, sums := make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n)
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
-	for _, d := range slices.SortedFunc(slices.Values(deltas), byHourThenRoute) {
-		if pastTheLargestBigint(d) {
-			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Row.InError(), hourText(d.Hour), core.ErrOutcomeRefused)
+	for _, d := range slices.SortedFunc(slices.Values(deltas), core.ByHourThenRow) {
+		if !d.Storable() {
+			return fmt.Errorf("add route outcomes: route %q at %s holds a count past the largest bigint: %w", d.Row.InError(), d.Hour, core.ErrOutcomeRefused)
 		}
 		b, err := encodeCounts(d.Buckets)
 		if err != nil {
@@ -113,7 +94,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		if err != nil {
 			return fmt.Errorf("encode reject reasons of %s: %w", d.Row.InError(), err)
 		}
-		hours, routes = append(hours, core.HourOf(d.Hour)), append(routes, string(d.Row))
+		hours, routes = append(hours, d.Hour.Start()), append(routes, string(d.Row))
 		c2, c4, c5, sums = append(c2, int64(d.Count2xx)), append(c4, int64(d.Count4xx)), append(c5, int64(d.Count5xx)), append(sums, int64(d.SumMs))
 		buckets, reasons = append(buckets, string(b)), append(reasons, string(r))
 	}
@@ -130,25 +111,15 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("add %d rows to route_outcomes, %s, routes %s: %w", n, hoursText(hours), namedRoutes(routes),
+		first, last := core.HoursOf(deltas)
+		return fmt.Errorf("add %d rows to route_outcomes, hours %s to %s, routes %s: %w", n, first, last, namedRoutes(routes),
 			storeError(ctx, err, core.ErrOutcomeRefused))
 	}
 	return nil
 }
 
-func byHourThenRoute(a, b core.OutcomeDelta) int {
-	if byHour := core.HourOf(a.Hour).Compare(core.HourOf(b.Hour)); byHour != 0 {
-		return byHour
-	}
-	return strings.Compare(string(a.Row), string(b.Row))
-}
-
 func hourText(hour time.Time) string {
 	return hour.UTC().Format(time.RFC3339)
-}
-
-func hoursText(hours []time.Time) string {
-	return "hours " + hourText(slices.MinFunc(hours, time.Time.Compare)) + " to " + hourText(slices.MaxFunc(hours, time.Time.Compare))
 }
 
 const routesNamedInAnError = 3
@@ -202,15 +173,15 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	var total, bad int64
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
-	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour(), q.Until(), q.BadReason()).Scan(&total, &bad)
+	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour().Start(), q.Until(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
 		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row().InError(),
-			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
+			q.FirstHour(), hourText(q.Until()), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
 	counts, err := core.NewOutcomeCounts(uint64(total), uint64(bad))
 	if err != nil {
 		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row().InError(),
-			hourText(q.FirstHour()), hourText(q.Until()), q.BadReason(), err)
+			q.FirstHour(), hourText(q.Until()), q.BadReason(), err)
 	}
 	return counts, nil
 }

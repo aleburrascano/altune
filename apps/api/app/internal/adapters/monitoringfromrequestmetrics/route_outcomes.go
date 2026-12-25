@@ -28,7 +28,7 @@ func badRequestsOf(f monitoring.RouteFilter) (requestmetrics.BadRequests, error)
 	case f.NotStatus != 0 && f.NotRejectReason != "":
 		return nil, fmt.Errorf("route outcomes %q leaving out status %d and reason %q: %w", f.Route, f.NotStatus, f.NotRejectReason, errLeavesOutAStatusAndAReason)
 	case f.NotRejectReason != "":
-		return requestmetrics.BadReason(f.NotRejectReason), nil
+		return requestmetrics.BadRejectReason(f.NotRejectReason), nil
 	default:
 		return requestmetrics.BadStatus(f.NotStatus), nil
 	}

@@ -3,9 +3,9 @@ package core
 import "errors"
 
 var (
-	ErrFlusherConfig = errors.New("requestmetrics: flusher misconfigured")
+	ErrMisconfigured = errors.New("requestmetrics: a part was built without what it needs")
 
-	ErrInvalidOutcomeQuery = errors.New("requestmetrics: the outcome query cannot be answered")
+	errInvalidOutcomeQuery = errors.New("requestmetrics: the outcome query cannot be answered")
 
 	ErrOutcomeStoreUnavailable = errors.New("requestmetrics: the outcome store did not answer, try again later")
 	ErrOutcomeRefused          = errors.New("requestmetrics: the outcome store refused a count it cannot hold, so a retry fails the same way")

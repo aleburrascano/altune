@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/redact"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,10 +88,11 @@ func TestOutcomeDelta_MergeIntoARowWithNoMapsKeepsEveryCount(t *testing.T) {
 	var into core.OutcomeDelta
 	from := core.OutcomeDelta{Count2xx: 1, Buckets: map[string]uint64{"5": 1}, Reasons: map[string]uint64{"expired": 1}}
 
-	panicked := background.Try("merge", func() { into.Merge(from) })
+	var err error
+	panicked := background.Try("merge", func() { err = into.Merge(from) })
 
-	if panicked != nil || into.Count2xx != 1 || into.Buckets["5"] != 1 || into.Reasons["expired"] != 1 {
-		t.Errorf("Merge into a row with no maps = panic %v and %+v, want 1 2xx, 1 in bucket 5 and 1 expired", panicked, into)
+	if panicked != nil || err != nil || into.Count2xx != 1 || into.Buckets["5"] != 1 || into.Reasons["expired"] != 1 {
+		t.Errorf("Merge into a row with no maps = panic %v, error %v and %+v, want 1 2xx, 1 in bucket 5 and 1 expired", panicked, err, into)
 	}
 }
 
@@ -100,13 +102,121 @@ func TestHourOf_IsTheStartOfTheUTCHourTheInstantFallsIn(t *testing.T) {
 		at := time.Unix(rapid.Int64Range(0, 4102444800).Draw(r, "seconds"), rapid.Int64Range(0, 999999999).Draw(r, "nanos")).
 			In(rapid.SampledFrom(zones).Draw(r, "zone"))
 
-		hour := core.HourOf(at)
+		hour := core.HourOf(at).Start()
 
 		minute, second, nano := hour.Minute(), hour.Second(), hour.Nanosecond()
 		if hour.Location() != time.UTC || minute != 0 || second != 0 || nano != 0 || hour.After(at) || !at.Before(hour.Add(time.Hour)) {
 			r.Fatalf("HourOf(%s) = %s, want the UTC instant on the hour at or before it, less than an hour before", at, hour)
 		}
 	})
+}
+
+func TestOutcomeDelta_IsStorableWhenEveryCountIsAtMostTheLargestStoredCount(t *testing.T) {
+	const most, past = core.MaxStoredCount, core.MaxStoredCount + 1
+	cases := map[string]struct {
+		delta core.OutcomeDelta
+		want  bool
+	}{
+		"every count at the largest": {core.OutcomeDelta{
+			Count2xx: most, Count4xx: most, Count5xx: most, SumMs: most,
+			Buckets: map[string]uint64{"5": most}, Reasons: map[string]uint64{"expired": most},
+		}, true},
+		"a 2xx count past it":      {core.OutcomeDelta{Count2xx: past}, false},
+		"a 4xx count past it":      {core.OutcomeDelta{Count4xx: past}, false},
+		"a 5xx count past it":      {core.OutcomeDelta{Count5xx: past}, false},
+		"a latency sum past it":    {core.OutcomeDelta{SumMs: past}, false},
+		"a bucket count past it":   {core.OutcomeDelta{Buckets: map[string]uint64{"5": past}}, false},
+		"a reason's count past it": {core.OutcomeDelta{Reasons: map[string]uint64{"expired": past}}, false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := c.delta.Storable(); got != c.want {
+				t.Errorf("Storable of %+v = %t, want %t, against the largest stored count %d", c.delta, got, c.want, most)
+			}
+		})
+	}
+}
+
+func TestOutcomeDelta_MergeRefusesASumPastTheLargestStoredCountAndChangesNothing(t *testing.T) {
+	const most = core.MaxStoredCount
+	cases := map[string]struct {
+		into, from core.OutcomeDelta
+	}{
+		"2xx counts":                          {core.OutcomeDelta{Count2xx: most}, core.OutcomeDelta{Count2xx: 1}},
+		"4xx counts":                          {core.OutcomeDelta{Count4xx: 1}, core.OutcomeDelta{Count4xx: most}},
+		"5xx counts":                          {core.OutcomeDelta{Count5xx: most}, core.OutcomeDelta{Count5xx: most}},
+		"latency sums":                        {core.OutcomeDelta{SumMs: most}, core.OutcomeDelta{SumMs: 1}},
+		"a bucket's counts":                   {core.OutcomeDelta{Buckets: map[string]uint64{"5": most}}, core.OutcomeDelta{Buckets: map[string]uint64{"5": 1}}},
+		"a reason's counts":                   {core.OutcomeDelta{Reasons: map[string]uint64{"expired": most}}, core.OutcomeDelta{Reasons: map[string]uint64{"expired": 1}}},
+		"a count past it alone, into nothing": {core.OutcomeDelta{}, core.OutcomeDelta{Count2xx: most + 1}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			before := c.into
+			before.Buckets, before.Reasons = maps.Clone(c.into.Buckets), maps.Clone(c.into.Reasons)
+
+			err := c.into.Merge(c.from)
+
+			if !errors.Is(err, core.ErrOutcomeRefused) || !sameCounts(c.into, before) {
+				t.Errorf("Merge of %+v into %+v = %v and %+v, want %v and the row unchanged", c.from, before, err, c.into, core.ErrOutcomeRefused)
+			}
+		})
+	}
+}
+
+func TestOutcomeDelta_MergeKeepsASumAtTheLargestStoredCount(t *testing.T) {
+	into := core.OutcomeDelta{Count2xx: core.MaxStoredCount - 1, Reasons: map[string]uint64{"expired": 1}}
+
+	err := into.Merge(core.OutcomeDelta{Count2xx: 1, Reasons: map[string]uint64{"expired": core.MaxStoredCount - 1}})
+
+	if err != nil || into.Count2xx != core.MaxStoredCount || into.Reasons["expired"] != core.MaxStoredCount {
+		t.Errorf("Merge to exactly the largest stored count = %v, %d 2xx and %d expired, want no error and %d each", err, into.Count2xx, into.Reasons["expired"], core.MaxStoredCount)
+	}
+}
+
+func TestHoursOf_IsTheEarliestAndTheLatestHourInAnyOrder(t *testing.T) {
+	hour := func(h int) core.Hour { return core.HourOf(time.Date(2026, 12, 11, h, 0, 0, 0, time.UTC)) }
+	cases := map[string]struct {
+		hours       []int
+		first, last int
+	}{
+		"one row":               {[]int{4}, 4, 4},
+		"the latest first":      {[]int{9, 3, 5}, 3, 9},
+		"the earliest last":     {[]int{5, 9, 3}, 3, 9},
+		"one hour on many rows": {[]int{7, 7, 7}, 7, 7},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			var deltas []core.OutcomeDelta
+			for _, h := range c.hours {
+				deltas = append(deltas, core.OutcomeDelta{Hour: hour(h), Row: "GET /r"})
+			}
+
+			first, last := core.HoursOf(deltas)
+
+			if first != hour(c.first) || last != hour(c.last) {
+				t.Errorf("HoursOf rows at hours %v = %s to %s, want %s to %s", c.hours, first, last, hour(c.first), hour(c.last))
+			}
+		})
+	}
+}
+
+func TestByHourThenRow_OrdersRowsByHourThenByRowName(t *testing.T) {
+	at := func(h int, row core.RowName) core.OutcomeDelta {
+		return core.OutcomeDelta{Hour: core.HourOf(time.Date(2026, 12, 11, h, 0, 0, 0, time.UTC)), Row: row}
+	}
+	deltas := []core.OutcomeDelta{at(2, "GET /a"), at(1, "POST /b"), at(1, "GET /c"), at(2, "DELETE /z"), at(1, "GET /a")}
+
+	slices.SortFunc(deltas, core.ByHourThenRow)
+
+	var got []string
+	for _, d := range deltas {
+		got = append(got, d.Hour.String()[11:13]+" "+string(d.Row))
+	}
+	want := []string{"01 GET /a", "01 GET /c", "01 POST /b", "02 DELETE /z", "02 GET /a"}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows sorted by ByHourThenRow = %q, want %q", got, want)
+	}
 }
 
 func outcomeDelta() *rapid.Generator[core.OutcomeDelta] {
@@ -125,10 +235,12 @@ func outcomeDelta() *rapid.Generator[core.OutcomeDelta] {
 	})
 }
 
-func merged(deltas ...core.OutcomeDelta) core.OutcomeDelta {
+func merged(r *rapid.T, deltas ...core.OutcomeDelta) core.OutcomeDelta {
 	var into core.OutcomeDelta
 	for _, d := range deltas {
-		into.Merge(d)
+		if err := into.Merge(d); err != nil {
+			r.Fatalf("merge %+v into %+v: %v", d, into, err)
+		}
 	}
 	return into
 }
@@ -151,8 +263,8 @@ func TestOutcomeDelta_MergeAddsEveryCountInAnyOrderAndGrouping(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
 		a, b, c := outcomeDelta().Draw(r, "a"), outcomeDelta().Draw(r, "b"), outcomeDelta().Draw(r, "c")
 
-		ab, ba := merged(a, b), merged(b, a)
-		left, right := merged(merged(a, b), c), merged(a, merged(b, c))
+		ab, ba := merged(r, a, b), merged(r, b, a)
+		left, right := merged(r, merged(r, a, b), c), merged(r, a, merged(r, b, c))
 
 		if !sameCounts(ab, ba) || !sameCounts(left, right) {
 			r.Fatalf("a+b = %+v and b+a = %+v, (a+b)+c = %+v and a+(b+c) = %+v, want each pair the same", ab, ba, left, right)
@@ -191,15 +303,16 @@ func TestParseOutcomeQuery_RefusesAFilterThatCannotBeAnswered(t *testing.T) {
 		ok     bool
 	}{
 		"a status to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: since, Until: until}, ok: true},
-		"a reason to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", Bad: core.BadReason("expired"), Since: since, Until: until}, ok: true},
+		"a reason to leave out is answered":   {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason("expired"), Since: since, Until: until}, ok: true},
 		"a window of no time is answered":     {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: since, Until: since}, ok: true},
 		"neither a status nor a reason":       {filter: core.OutcomeFilter{Row: "r", Since: since, Until: until}},
-		"an empty reason":                     {filter: core.OutcomeFilter{Row: "r", Bad: core.BadReason(""), Since: since, Until: until}},
+		"an empty reason":                     {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason(""), Since: since, Until: until}},
 		"no row":                              {filter: core.OutcomeFilter{Bad: core.BadStatus(429), Since: since, Until: until}},
 		"no start":                            {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Until: until}},
 		"no end":                              {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: since}},
 		"an end before the start":             {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(429), Since: until, Until: since}},
 		"a status that is not a rejected one": {filter: core.OutcomeFilter{Row: "r", Bad: core.BadStatus(200), Since: since, Until: until}},
+		"a reason spelled as a status's":      {filter: core.OutcomeFilter{Row: "r", Bad: core.BadRejectReason("status_503"), Since: since, Until: until}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -1,6 +1,6 @@
 package core
 
-type LatencyBucket struct {
+type BucketCount struct {
 	LeMs  string
 	Count uint64
 }
@@ -11,15 +11,15 @@ type StatusClasses struct {
 	Count5xx uint64
 }
 
-type RouteLatency struct {
+type RouteRequests struct {
 	Count   uint64
 	SumMs   uint64
-	Buckets []LatencyBucket
+	Buckets []BucketCount
 	Status  StatusClasses
 }
 
 type RequestLatency struct {
-	Routes map[string]RouteLatency
+	Routes map[string]RouteRequests
 }
 
 type LeaderCounters struct {

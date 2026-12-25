@@ -19,23 +19,23 @@ func NewRequestLatency(source SnapshotSource) monitoring.RequestLatencyReader {
 
 func (r requestLatency) RequestLatency() monitoring.RequestLatency {
 	snap := r.source.Snapshot()
-	routes := make(map[string]monitoring.RouteLatency, len(snap.Routes))
-	for route, rl := range snap.Routes {
-		routes[route] = routeLatency(rl)
+	routes := make(map[string]monitoring.RouteRequests, len(snap.Routes))
+	for route, rr := range snap.Routes {
+		routes[string(route)] = routeRequests(rr)
 	}
 	return monitoring.RequestLatency{Routes: routes}
 }
 
-func routeLatency(rl requestmetrics.RouteRequests) monitoring.RouteLatency {
-	buckets := make([]monitoring.LatencyBucket, len(rl.Buckets))
-	for i, b := range rl.Buckets {
-		buckets[i] = latencyBucket(b)
+func routeRequests(rr requestmetrics.RouteRequests) monitoring.RouteRequests {
+	buckets := make([]monitoring.BucketCount, len(rr.Buckets))
+	for i, b := range rr.Buckets {
+		buckets[i] = bucketCount(b)
 	}
-	return monitoring.RouteLatency{Count: rl.Count, SumMs: rl.SumMs, Buckets: buckets, Status: statusClasses(rl.Status)}
+	return monitoring.RouteRequests{Count: rr.Count, SumMs: rr.SumMs, Buckets: buckets, Status: statusClasses(rr.Status)}
 }
 
-func latencyBucket(b requestmetrics.BucketCount) monitoring.LatencyBucket {
-	return monitoring.LatencyBucket{LeMs: b.LeMs, Count: b.Count}
+func bucketCount(b requestmetrics.BucketCount) monitoring.BucketCount {
+	return monitoring.BucketCount{LeMs: b.LeMs, Count: b.Count}
 }
 
 func statusClasses(s requestmetrics.StatusClasses) monitoring.StatusClasses {

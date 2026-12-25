@@ -27,12 +27,12 @@ func newLedger(now func() time.Time) *ledgerAt {
 	return &ledgerAt{ledger: core.NewLedger(), now: now}
 }
 
-func (l *ledgerAt) Drain() []core.OutcomeDelta {
-	return l.ledger.Take().Deltas()
+func (l *ledgerAt) drainedDeltas() []core.OutcomeDelta {
+	return l.ledger.Drain().Deltas()
 }
 
-func (l *ledgerAt) Take() core.Batch {
-	return l.ledger.Take()
+func (l *ledgerAt) Drain() core.Batch {
+	return l.ledger.Drain()
 }
 
 func (l *ledgerAt) Restore(failed core.Batch) {
@@ -55,12 +55,12 @@ func deltaOf(t *testing.T, deltas []core.OutcomeDelta, route core.RowName) core.
 }
 
 func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
-	reg := newLedger(fixedNow)
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
+	ledger := newLedger(fixedNow)
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
 
-	first := deltaOf(t, reg.Drain(), "GET /r")
-	second := reg.Drain()
+	first := deltaOf(t, ledger.drainedDeltas(), "GET /r")
+	second := ledger.drainedDeltas()
 
 	if first.Count2xx != 1 || first.Count5xx != 1 || first.SumMs != 703 || first.Buckets["5"] != 1 || first.Buckets["1000"] != 1 || first.Reasons["status_503"] != 1 {
 		t.Errorf("first drain = %+v, want one 2xx, one 5xx as status_503, 703 ms and the 5 and 1000 buckets", first)
@@ -70,17 +70,17 @@ func TestLedger_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) 
 	}
 }
 
-func recordedIn(reg *ledgerAt, milliseconds ...int64) {
+func recordedIn(ledger *ledgerAt, milliseconds ...int64) {
 	for _, ms := range milliseconds {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Duration: time.Duration(ms) * time.Millisecond, Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Duration: time.Duration(ms) * time.Millisecond, Status: 200})
 	}
 }
 
 func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T) {
-	reg := newLedger(fixedNow)
-	recordedIn(reg, 0, 1, 2, 5, 6, 5000, 5001)
+	ledger := newLedger(fixedNow)
+	recordedIn(ledger, 0, 1, 2, 5, 6, 5000, 5001)
 
-	got := deltaOf(t, reg.Drain(), "GET /r")
+	got := deltaOf(t, ledger.drainedDeltas(), "GET /r")
 
 	if want := map[string]uint64{"1": 2, "5": 2, "10": 1, "5000": 1, "+Inf": 1}; got.SumMs != 10015 || !maps.Equal(got.Buckets, want) {
 		t.Errorf("sum_ms and buckets of 0, 1, 2, 5, 6, 5000 and 5001 ms = %d and %v, want 10015 and %v: a request on a bound counts in that bound", got.SumMs, got.Buckets, want)
@@ -88,31 +88,31 @@ func TestLedger_DrainHandsOverTheLatencySumAndOnlyTheFilledBuckets(t *testing.T)
 }
 
 func TestLedger_RestoreKeepsTheLatencySumAndTheBuckets(t *testing.T) {
-	reg := newLedger(fixedNow)
-	recordedIn(reg, 3, 700)
-	failed := reg.Take()
-	recordedIn(reg, 4)
+	ledger := newLedger(fixedNow)
+	recordedIn(ledger, 3, 700)
+	failed := ledger.Drain()
+	recordedIn(ledger, 4)
 
-	reg.Restore(failed)
+	ledger.Restore(failed)
 
-	got := deltaOf(t, reg.Drain(), "GET /r")
+	got := deltaOf(t, ledger.drainedDeltas(), "GET /r")
 	if want := map[string]uint64{"5": 2, "1000": 1}; got.SumMs != 707 || !maps.Equal(got.Buckets, want) {
 		t.Errorf("sum_ms and buckets after a restore = %d and %v, want 707 and %v: the restored ones and the new one", got.SumMs, got.Buckets, want)
 	}
 }
 
 func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
-	reg := newLedger(fixedNow)
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 503})
-	failed := reg.Take()
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	ledger := newLedger(fixedNow)
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 503})
+	failed := ledger.Drain()
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
 
-	reg.Restore(failed)
+	ledger.Restore(failed)
 
-	got := deltaOf(t, reg.Drain(), "GET /r")
+	got := deltaOf(t, ledger.drainedDeltas(), "GET /r")
 	if got.Count2xx != 2 || got.Count4xx != 2 || got.Count5xx != 1 {
 		t.Errorf("2xx, 4xx, 5xx after restore = %d, %d, %d, want 2, 2, 1: the restored ones and the new ones", got.Count2xx, got.Count4xx, got.Count5xx)
 	}
@@ -122,16 +122,16 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 }
 
 func TestLedger_ARestoredAuthenticatedRowKeepsItsOwnRowWhenEveryRouteRowIsTaken(t *testing.T) {
-	reg := newLedger(fixedNow)
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", CarriedToken: true})
-	failed := reg.Take()
+	ledger := newLedger(fixedNow)
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", CarriedToken: true})
+	failed := ledger.Drain()
 	for i := range core.MaxRoutes {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r/" + strconv.Itoa(i), Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r/" + strconv.Itoa(i), Status: 200})
 	}
 
-	reg.Restore(failed)
+	ledger.Restore(failed)
 
-	got := deltaOf(t, reg.Drain(), "any authenticated")
+	got := deltaOf(t, ledger.drainedDeltas(), "any authenticated")
 	if got.Count4xx != 1 || got.Reasons["expired"] != 1 {
 		t.Errorf("the restored any authenticated row = %+v, want its one expired 401 in its own row, not in overflow", got)
 	}
@@ -146,16 +146,16 @@ func totalOf(deltas []core.OutcomeDelta) uint64 {
 }
 
 func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
-	reg := newLedger(fixedNow)
+	ledger := newLedger(fixedNow)
 	for i := range 256 {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 	}
-	failed := reg.Take()
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/new", Status: 200})
+	failed := ledger.Drain()
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/new", Status: 200})
 
-	reg.Restore(failed)
+	ledger.Restore(failed)
 
-	got := reg.Drain()
+	got := ledger.drainedDeltas()
 	overflow := uint64(0)
 	for _, d := range got {
 		if d.Row == "overflow" {
@@ -169,20 +169,20 @@ func TestLedger_ARestoredCountFoldsThroughTheRowCap(t *testing.T) {
 
 func TestLedger_ARestoreAtTheRowCapFoldsItsLastRowsInRowNameOrderIntoOverflow(t *testing.T) {
 	const restored, recorded, keptNamed = 250, 10, 256 - 10
-	reg := newLedger(fixedNow)
+	ledger := newLedger(fixedNow)
 	for i := range restored {
-		recordSeen(reg, core.Seen{Method: "GET", Route: fmt.Sprintf("/r%03d", i), Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: fmt.Sprintf("/r%03d", i), Status: 200})
 	}
-	failed := reg.Take()
+	failed := ledger.Drain()
 	for i := range recorded {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/new" + strconv.Itoa(i), Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/new" + strconv.Itoa(i), Status: 200})
 	}
 
-	reg.Restore(failed)
+	ledger.Restore(failed)
 
 	named := map[core.RowName]bool{}
 	var overflow uint64
-	for _, d := range reg.Drain() {
+	for _, d := range ledger.drainedDeltas() {
 		if d.Row == "overflow" {
 			overflow = d.Count2xx
 			continue
@@ -206,18 +206,18 @@ func TestLedger_ARestoreAtTheRowCapFoldsItsLastRowsInRowNameOrderIntoOverflow(t 
 }
 
 func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
-	reg := newLedger(fixedNow)
+	ledger := newLedger(fixedNow)
 	for i := range 20 {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "old" + strconv.Itoa(i)})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "old" + strconv.Itoa(i)})
 	}
-	failed := reg.Take()
+	failed := ledger.Drain()
 	for i := range 20 {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "new" + strconv.Itoa(i)})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: "new" + strconv.Itoa(i)})
 	}
 
-	reg.Restore(failed)
+	ledger.Restore(failed)
 
-	got := deltaOf(t, reg.Drain(), "GET /r").Reasons
+	got := deltaOf(t, ledger.drainedDeltas(), "GET /r").Reasons
 	var all uint64
 	for _, n := range got {
 		all += n
@@ -227,41 +227,122 @@ func TestLedger_ARestoredCountFoldsThroughTheReasonCaps(t *testing.T) {
 	}
 }
 
+func TestLedger_ARestoreAtAReasonCapFoldsItsLastReasonsInReasonNameOrderIntoOther(t *testing.T) {
+	rejected := func(name string) core.Seen {
+		return core.Seen{Method: "GET", Route: "/r", Status: 401, RejectReason: name}
+	}
+	byStatus := func(status int) core.Seen {
+		return core.Seen{Method: "GET", Route: "/r", Status: status}
+	}
+	cases := map[string]struct {
+		restored, recorded []core.Seen
+		named, folded      []string
+	}{
+		"the 32 reasons cap": {
+			restored: seenEach(20, func(i int) core.Seen { return rejected(fmt.Sprintf("old%02d", i)) }),
+			recorded: seenEach(20, func(i int) core.Seen { return rejected(fmt.Sprintf("new%02d", i)) }),
+			named:    namesEach(12, func(i int) string { return fmt.Sprintf("old%02d", i) }),
+			folded:   namesEach(8, func(i int) string { return fmt.Sprintf("old%02d", 12+i) }),
+		},
+		"the 16 status reasons cap": {
+			restored: seenEach(16, func(i int) core.Seen { return byStatus(400 + i) }),
+			recorded: seenEach(10, func(i int) core.Seen { return byStatus(500 + i) }),
+			named:    namesEach(6, func(i int) string { return fmt.Sprintf("status_%d", 400+i) }),
+			folded:   namesEach(10, func(i int) string { return fmt.Sprintf("status_%d", 406+i) }),
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			ledger := newLedger(fixedNow)
+			for _, seen := range c.restored {
+				recordSeen(ledger, seen)
+			}
+			failed := ledger.Drain()
+			for _, seen := range c.recorded {
+				recordSeen(ledger, seen)
+			}
+
+			ledger.Restore(failed)
+
+			got := deltaOf(t, ledger.drainedDeltas(), "GET /r").Reasons
+			lost, kept := missedFold(got, c.named, c.folded)
+			if len(lost) > 0 || len(kept) > 0 || got["other"] != uint64(len(c.folded)) {
+				t.Errorf("the restore folded %q, which must stay named, and kept %q named, which must fold; other holds %d; want %s to %s named and %s to %s under other with %d",
+					lost, kept, got["other"], c.named[0], c.named[len(c.named)-1], c.folded[0], c.folded[len(c.folded)-1], len(c.folded))
+			}
+		})
+	}
+}
+
+func missedFold(reasons map[string]uint64, named, folded []string) (lost, kept []string) {
+	for _, reason := range named {
+		if reasons[reason] != 1 {
+			lost = append(lost, reason)
+		}
+	}
+	for _, reason := range folded {
+		if _, ok := reasons[reason]; ok {
+			kept = append(kept, reason)
+		}
+	}
+	return lost, kept
+}
+
+func seenEach(n int, seen func(int) core.Seen) []core.Seen {
+	out := make([]core.Seen, 0, n)
+	for i := range n {
+		out = append(out, seen(i))
+	}
+	return out
+}
+
+func namesEach(n int, name func(int) string) []string {
+	out := make([]string, 0, n)
+	for i := range n {
+		out = append(out, name(i))
+	}
+	return out
+}
+
 func hourAfter(hours int) time.Time {
 	return flushAt.Truncate(time.Hour).Add(time.Duration(hours) * time.Hour)
 }
 
-func hoursIn(deltas []core.OutcomeDelta) (int, time.Time, time.Time) {
-	seen := map[time.Time]bool{}
+func heldHour(hours int) core.Hour {
+	return core.HourOf(hourAfter(hours))
+}
+
+func hoursIn(deltas []core.OutcomeDelta) (int, core.Hour, core.Hour) {
+	seen := map[core.Hour]bool{}
 	for _, d := range deltas {
 		seen[d.Hour] = true
 	}
 	if len(deltas) == 0 {
-		return 0, time.Time{}, time.Time{}
+		return 0, core.Hour{}, core.Hour{}
 	}
 	return len(seen), deltas[0].Hour, deltas[len(deltas)-1].Hour
 }
 
 func TestLedger_KeepsTheNewest38HoursAndOneDrainHandsOverAllItHolds(t *testing.T) {
 	var now time.Time
-	reg := newLedger(func() time.Time { return now })
+	ledger := newLedger(func() time.Time { return now })
 	for h := range 50 {
 		now = hourAfter(h)
 		for i := range 257 {
-			recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, CarriedToken: i == 0})
+			recordSeen(ledger, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, CarriedToken: i == 0})
 		}
 	}
 
-	batch := reg.Take()
-	rest := reg.Drain()
+	batch := ledger.Drain()
+	rest := ledger.drainedDeltas()
 
 	first := batch.Deltas()
 	hours, oldest, newest := hoursIn(first)
-	if len(first) != 9804 || hours != 38 || !oldest.Equal(hourAfter(12)) || !newest.Equal(hourAfter(49)) || len(rest) != 0 {
+	if len(first) != 9804 || hours != 38 || oldest != heldHour(12) || newest != heldHour(49) || len(rest) != 0 {
 		t.Errorf("a drain after 50 full hours = %d rows of %d hours, %s to %s, and %d rows left; want 9804 rows (38 hours of 258) from %s to %s, and none left",
-			len(first), hours, oldest, newest, len(rest), hourAfter(12), hourAfter(49))
+			len(first), hours, oldest, newest, len(rest), heldHour(12), heldHour(49))
 	}
-	want := core.Dropped{Rows: 12 * 258, First: hourAfter(0), Last: hourAfter(11)}
+	want := core.Dropped{Rows: 12 * 258, First: heldHour(0), Last: heldHour(11)}
 	if got := batch.Dropped(); got != want {
 		t.Errorf("dropped = %d rows of %s to %s, want %d rows of %s to %s: the 12 oldest hours", got.Rows, got.First, got.Last, want.Rows, want.First, want.Last)
 	}
@@ -269,23 +350,23 @@ func TestLedger_KeepsTheNewest38HoursAndOneDrainHandsOverAllItHolds(t *testing.T
 
 func TestLedger_ARestoredHourOlderThanAll38HeldIsDroppedAndTheDropSpansEveryHourItLost(t *testing.T) {
 	var now time.Time
-	reg := newLedger(func() time.Time { return now })
+	ledger := newLedger(func() time.Time { return now })
 	now = hourAfter(2)
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/old", Status: 200})
-	old := reg.Take()
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/old", Status: 200})
+	old := ledger.Drain()
 	for h := 10; h <= 48; h++ {
 		now = hourAfter(h)
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	}
 
-	reg.Restore(old)
-	batch := reg.Take()
+	ledger.Restore(old)
+	batch := ledger.Drain()
 
 	hours, oldest, newest := hoursIn(batch.Deltas())
-	if hours != 38 || !oldest.Equal(hourAfter(11)) || !newest.Equal(hourAfter(48)) {
-		t.Errorf("the ledger holds %d hours, %s to %s, want 38: %s to %s, the restored older hour not among them", hours, oldest, newest, hourAfter(11), hourAfter(48))
+	if hours != 38 || oldest != heldHour(11) || newest != heldHour(48) {
+		t.Errorf("the ledger holds %d hours, %s to %s, want 38: %s to %s, the restored older hour not among them", hours, oldest, newest, heldHour(11), heldHour(48))
 	}
-	want := core.Dropped{Rows: 2, First: hourAfter(2), Last: hourAfter(10)}
+	want := core.Dropped{Rows: 2, First: heldHour(2), Last: heldHour(10)}
 	if got := batch.Dropped(); got != want {
 		t.Errorf("dropped = %d rows of %s to %s, want %d rows of %s to %s: hour 10 pushed out, then the restored hour 2", got.Rows, got.First, got.Last, want.Rows, want.First, want.Last)
 	}
@@ -293,37 +374,37 @@ func TestLedger_ARestoredHourOlderThanAll38HeldIsDroppedAndTheDropSpansEveryHour
 
 func TestLedger_ARequestInAnHourOlderThanAll38HeldIsDroppedWithEveryRowItWouldFill(t *testing.T) {
 	var now time.Time
-	reg := newLedger(func() time.Time { return now })
+	ledger := newLedger(func() time.Time { return now })
 	for h := 10; h < 48; h++ {
 		now = hourAfter(h)
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	}
 
 	now = hourAfter(2)
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200, CarriedToken: true})
-	batch := reg.Take()
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200, CarriedToken: true})
+	batch := ledger.Drain()
 
 	hours, oldest, _ := hoursIn(batch.Deltas())
-	want := core.Dropped{Rows: 2, First: hourAfter(2), Last: hourAfter(2)}
-	if got := batch.Dropped(); got != want || hours != 38 || !oldest.Equal(hourAfter(10)) {
+	want := core.Dropped{Rows: 2, First: heldHour(2), Last: heldHour(2)}
+	if got := batch.Dropped(); got != want || hours != 38 || oldest != heldHour(10) {
 		t.Errorf("a signed-in request at an hour before all 38 held left %d hours from %s and dropped %d rows of %s to %s; want 38 from %s, and %d rows of %s: its route row and the authenticated row",
-			hours, oldest, got.Rows, got.First, got.Last, hourAfter(10), want.Rows, want.First)
+			hours, oldest, got.Rows, got.First, got.Last, heldHour(10), want.Rows, want.First)
 	}
 }
 
 func TestLedger_ARequestWithNoTokenInAnHourOlderThanAll38HeldIsDroppedAsItsOneRow(t *testing.T) {
 	var now time.Time
-	reg := newLedger(func() time.Time { return now })
+	ledger := newLedger(func() time.Time { return now })
 	for h := 10; h < 48; h++ {
 		now = hourAfter(h)
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	}
 
 	now = hourAfter(2)
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	batch := reg.Take()
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+	batch := ledger.Drain()
 
-	want := core.Dropped{Rows: 1, First: hourAfter(2), Last: hourAfter(2)}
+	want := core.Dropped{Rows: 1, First: heldHour(2), Last: heldHour(2)}
 	if got := batch.Dropped(); got != want {
 		t.Errorf("a request with no token at an hour before all 38 held dropped %d rows of %s to %s; want %d row of %s: its route row only, no authenticated row",
 			got.Rows, got.First, got.Last, want.Rows, want.First)
@@ -332,24 +413,24 @@ func TestLedger_ARequestWithNoTokenInAnHourOlderThanAll38HeldIsDroppedAsItsOneRo
 
 func TestLedger_ARestoreThroughALongOutageKeepsTheNewest38HoursAndSaysWhatItDropped(t *testing.T) {
 	var now time.Time
-	reg := newLedger(func() time.Time { return now })
+	ledger := newLedger(func() time.Time { return now })
 	var dropped []core.Dropped
 	for h := range 40 {
 		now = hourAfter(h)
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-		failed := reg.Take()
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+		failed := ledger.Drain()
 		if d := failed.Dropped(); d.Rows > 0 {
 			dropped = append(dropped, d)
 		}
-		reg.Restore(failed)
+		ledger.Restore(failed)
 	}
 
-	hours, oldest, newest := hoursIn(reg.Drain())
+	hours, oldest, newest := hoursIn(ledger.drainedDeltas())
 
-	if hours != 38 || !oldest.Equal(hourAfter(2)) || !newest.Equal(hourAfter(39)) {
-		t.Errorf("after 40 failed flushes the ledger holds %d hours, %s to %s, want 38: %s to %s", hours, oldest, newest, hourAfter(2), hourAfter(39))
+	if hours != 38 || oldest != heldHour(2) || newest != heldHour(39) {
+		t.Errorf("after 40 failed flushes the ledger holds %d hours, %s to %s, want 38: %s to %s", hours, oldest, newest, heldHour(2), heldHour(39))
 	}
-	want := []core.Dropped{{Rows: 1, First: hourAfter(0), Last: hourAfter(0)}, {Rows: 1, First: hourAfter(1), Last: hourAfter(1)}}
+	want := []core.Dropped{{Rows: 1, First: heldHour(0), Last: heldHour(0)}, {Rows: 1, First: heldHour(1), Last: heldHour(1)}}
 	if !slices.Equal(dropped, want) {
 		t.Errorf("drops told by the flushes = %+v, want %+v: each oldest hour once, at the flush after it went", dropped, want)
 	}
@@ -365,12 +446,12 @@ func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := newLedger(fixedNow)
+			ledger := newLedger(fixedNow)
 			for i := range 300 {
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, CarriedToken: i >= c.authenticatedFrom})
+				recordSeen(ledger, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, CarriedToken: i >= c.authenticatedFrom})
 			}
 
-			deltas := reg.Drain()
+			deltas := ledger.drainedDeltas()
 
 			own, overflow := routeRowsAndOverflow(t, deltas)
 			authenticated := deltaOf(t, deltas, "any authenticated").Count2xx
@@ -383,13 +464,13 @@ func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
 }
 
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
-	reg := newLedger(fixedNow)
+	ledger := newLedger(fixedNow)
 	for i := range 300 {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, CarriedToken: true})
+		recordSeen(ledger, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, CarriedToken: true})
 	}
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", CarriedToken: true})
+	recordSeen(ledger, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", CarriedToken: true})
 
-	got := deltaOf(t, reg.Drain(), "any authenticated")
+	got := deltaOf(t, ledger.drainedDeltas(), "any authenticated")
 
 	if got.Reasons["expired"] != 1 {
 		t.Errorf("authenticated reasons = %v, want expired counted once, never folded into other", got.Reasons)
@@ -406,20 +487,29 @@ func TestLedger_TheReasonABadRequestIsCountedUnder(t *testing.T) {
 		want   map[string]uint64
 	}{
 		"a reject reason says why it is bad":      {status: 401, reason: "expired", want: map[string]uint64{"expired": 1}},
+		"a 5xx keeps its reject reason":           {status: 503, reason: "expired", want: map[string]uint64{"expired": 1}},
 		"a success has no reason":                 {status: 200, want: map[string]uint64{}},
+		"a success drops its reject reason":       {status: 200, reason: "expired", want: map[string]uint64{}},
+		"a redirect drops its reject reason":      {status: 302, reason: "revoked", want: map[string]uint64{}},
 		"399 with no reject reason has no reason": {status: 399, want: map[string]uint64{}},
 		"400 with no reject reason is status_400": {status: 400, want: map[string]uint64{"status_400": 1}},
 		"a 5xx with no reject reason is its code": {status: 503, want: map[string]uint64{"status_503": 1}},
 		"599 with no reject reason is status_599": {status: 599, want: map[string]uint64{"status_599": 1}},
 		"600 is no rejected status, so no reason": {status: 600, want: map[string]uint64{}},
 		"600 drops its reject reason too":         {status: 600, reason: "malformed", want: map[string]uint64{}},
+		"a reject reason spelled as another status's reason is its own status": {
+			status: 401, reason: "status_503", want: map[string]uint64{"status_401": 1},
+		},
+		"a reject reason spelled as its own status's reason is that status": {
+			status: 429, reason: "status_429", want: map[string]uint64{"status_429": 1},
+		},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := newLedger(fixedNow)
-			recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: c.status, RejectReason: c.reason})
+			ledger := newLedger(fixedNow)
+			recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: c.status, RejectReason: c.reason})
 
-			got := deltaOf(t, reg.Drain(), "GET /r").Reasons
+			got := deltaOf(t, ledger.drainedDeltas(), "GET /r").Reasons
 
 			if !maps.Equal(got, c.want) {
 				t.Errorf("reasons of status %d with reason %q = %v, want %v", c.status, c.reason, got, c.want)
@@ -457,10 +547,10 @@ func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T)
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := newLedger(fixedNow)
-			recordSeen(reg, core.Seen{Method: c.method, Route: "/r", Status: 200})
+			ledger := newLedger(fixedNow)
+			recordSeen(ledger, core.Seen{Method: c.method, Route: "/r", Status: 200})
 
-			got := rowNames(reg.Drain())
+			got := rowNames(ledger.drainedDeltas())
 
 			if !slices.Equal(got, []string{c.want}) {
 				t.Errorf("rows of method %.20q = %q, want [%q]", c.method, got, c.want)
@@ -470,13 +560,13 @@ func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T)
 }
 
 func TestLedger_MadeUpMethodsDoNotPushARealRouteIntoOverflow(t *testing.T) {
-	reg := newLedger(fixedNow)
+	ledger := newLedger(fixedNow)
 	for i := range 300 {
-		recordSeen(reg, core.Seen{Method: "M" + strconv.Itoa(i), Route: "/r", Status: 200})
+		recordSeen(ledger, core.Seen{Method: "M" + strconv.Itoa(i), Route: "/r", Status: 200})
 	}
-	recordSeen(reg, core.Seen{Method: "POST", Route: "/auth/v1/token", Status: 200})
+	recordSeen(ledger, core.Seen{Method: "POST", Route: "/auth/v1/token", Status: 200})
 
-	got := rowNames(reg.Drain())
+	got := rowNames(ledger.drainedDeltas())
 
 	if want := []string{"POST /auth/v1/token", "_OTHER /r"}; !slices.Equal(got, want) {
 		t.Errorf("rows after 300 made-up methods = %d rows, first %q, want %q", len(got), got[:min(len(got), 2)], want)
@@ -497,10 +587,10 @@ func TestLedger_ARowNameTooLongForTheRouteColumnFoldsIntoOverflow(t *testing.T) 
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := newLedger(fixedNow)
-			recordSeen(reg, core.Seen{Method: "GET", Route: "/" + strings.Repeat(c.letter, c.routeLength-1), Status: 200})
+			ledger := newLedger(fixedNow)
+			recordSeen(ledger, core.Seen{Method: "GET", Route: "/" + strings.Repeat(c.letter, c.routeLength-1), Status: 200})
 
-			got := rowNames(reg.Drain())
+			got := rowNames(ledger.drainedDeltas())
 
 			if !slices.Equal(got, []string{c.want}) || utf8.RuneCountInString(got[0]) > 200 {
 				t.Errorf("rows of a %d-character route = %d rows, the first %d characters long, want only %.30q", c.routeLength, len(got), utf8.RuneCountInString(got[0]), c.want)
@@ -538,12 +628,12 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			reg := newLedger(fixedNow)
+			ledger := newLedger(fixedNow)
 			for i := range c.routes {
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+				recordSeen(ledger, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
 			}
 
-			deltas := reg.Drain()
+			deltas := ledger.drainedDeltas()
 
 			ownRows, overflow := routeRowsAndOverflow(t, deltas)
 			if ownRows != 256 || len(deltas) != c.wantRows || overflow != c.wantOverflow {
@@ -555,11 +645,11 @@ func TestLedger_TheRouteCapKeeps256RowsAndFoldsTheRestIntoOverflow(t *testing.T)
 
 func reasonsAfter(t *testing.T, requests []core.Seen) map[string]uint64 {
 	t.Helper()
-	reg := newLedger(fixedNow)
+	ledger := newLedger(fixedNow)
 	for _, req := range requests {
-		recordSeen(reg, req)
+		recordSeen(ledger, req)
 	}
-	return deltaOf(t, reg.Drain(), "GET /one").Reasons
+	return deltaOf(t, ledger.drainedDeltas(), "GET /one").Reasons
 }
 
 func distinctStatuses(n int) []core.Seen {
@@ -749,18 +839,18 @@ func tallyRows(r *rapid.T, deltas []core.OutcomeDelta) (routes, authenticated ta
 
 func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		reg := newLedger(fixedNow)
+		ledger := newLedger(fixedNow)
 		var wantRoutes, wantAuthenticated tally
 		for range rapid.IntRange(0, 700).Draw(r, "requests") {
 			req, st := drawRequest(r)
-			recordSeen(reg, req)
+			recordSeen(ledger, req)
 			wantRoutes.add(st)
 			if req.CarriedToken {
 				wantAuthenticated.add(st)
 			}
 		}
 
-		gotRoutes, gotAuthenticated := tallyRows(r, reg.Drain())
+		gotRoutes, gotAuthenticated := tallyRows(r, ledger.drainedDeltas())
 
 		if gotRoutes != wantRoutes || gotAuthenticated != wantAuthenticated {
 			r.Fatalf("rows hold %+v and the authenticated row %+v, want every recorded count: %+v and %+v", gotRoutes, gotAuthenticated, wantRoutes, wantAuthenticated)
@@ -774,12 +864,12 @@ type hourTallies struct {
 
 func recordThroughFailedFlushes(r *rapid.T) (*ledgerAt, hourTallies) {
 	var now time.Time
-	reg := newLedger(func() time.Time { return now })
+	ledger := newLedger(func() time.Time { return now })
 	want := hourTallies{routes: map[time.Time]tally{}, authenticated: map[time.Time]tally{}}
 	for range rapid.IntRange(0, 400).Draw(r, "requests") {
 		now = hourAfter(rapid.IntRange(0, 2).Draw(r, "hour"))
 		req, st := drawRequest(r)
-		recordSeen(reg, req)
+		recordSeen(ledger, req)
 		routes, authenticated := want.routes[now], want.authenticated[now]
 		routes.add(st)
 		if req.CarriedToken {
@@ -787,20 +877,20 @@ func recordThroughFailedFlushes(r *rapid.T) (*ledgerAt, hourTallies) {
 		}
 		want.routes[now], want.authenticated[now] = routes, authenticated
 		if rapid.IntRange(0, 50).Draw(r, "flush fails") == 0 {
-			reg.Restore(reg.Take())
+			ledger.Restore(ledger.Drain())
 		}
 	}
-	return reg, want
+	return ledger, want
 }
 
 func TestLedger_FailedFlushesGiveBackEveryCountInTheHourItWasRecordedIn(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {
-		reg, wants := recordThroughFailedFlushes(r)
+		ledger, wants := recordThroughFailedFlushes(r)
 		wantRoutes, wantAuthenticated := wants.routes, wants.authenticated
 
 		byHour := map[time.Time][]core.OutcomeDelta{}
-		for _, d := range reg.Drain() {
-			byHour[d.Hour] = append(byHour[d.Hour], d)
+		for _, d := range ledger.drainedDeltas() {
+			byHour[d.Hour.Start()] = append(byHour[d.Hour.Start()], d)
 		}
 
 		for hour, want := range wantRoutes {

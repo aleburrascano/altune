@@ -94,7 +94,7 @@ func badRequestsOf(source routeSource) requestmetrics.BadRequests {
 	if source.NotStatus != 0 {
 		return requestmetrics.BadStatus(source.NotStatus)
 	}
-	return requestmetrics.BadReason(source.NotRejectReason)
+	return requestmetrics.BadRejectReason(source.NotRejectReason)
 }
 
 func outcomesFor(source routeSource) (good, bad httpserver.Outcome) {

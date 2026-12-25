@@ -25,7 +25,14 @@ import (
 
 const testRoutePrefix core.RowName = "repo-test-route"
 
-var testHour = time.Date(2001, 3, 1, 10, 0, 0, 0, time.UTC)
+var (
+	testHour    = time.Date(2001, 3, 1, 10, 0, 0, 0, time.UTC)
+	testRowHour = core.HourOf(testHour)
+)
+
+func storeOn(pool *pgxpool.Pool) *persistence.PostgresOutcomeStore {
+	return persistence.OutcomesIn(persistence.NewDatabase(pool))
+}
 
 func unreachableStore(t *testing.T) *persistence.PostgresOutcomeStore {
 	t.Helper()
@@ -34,7 +41,7 @@ func unreachableStore(t *testing.T) *persistence.PostgresOutcomeStore {
 		t.Fatalf("configure an unreachable pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	return persistence.NewPostgresOutcomeStore(pool)
+	return storeOn(pool)
 }
 
 func storeOnTheTestDatabase(t *testing.T) (*persistence.PostgresOutcomeStore, *pgxpool.Pool) {
@@ -48,7 +55,7 @@ func storeOnTheTestDatabase(t *testing.T) (*persistence.PostgresOutcomeStore, *p
 	}
 	deleteTestRows()
 	t.Cleanup(deleteTestRows)
-	return persistence.NewPostgresOutcomeStore(pool), pool
+	return storeOn(pool), pool
 }
 
 func holdsADriverError(err error) bool {
@@ -60,7 +67,7 @@ func holdsADriverError(err error) bool {
 func TestPostgresOutcomeStore_AnUnreachableStoreIsUnavailableAndKeepsTheDriverErrorInside(t *testing.T) {
 	store := unreachableStore(t)
 
-	addErr := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: testRoutePrefix + "-down", Count2xx: 1}})
+	addErr := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: testRoutePrefix + "-down", Count2xx: 1}})
 	_, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: testRoutePrefix + "-down", Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
@@ -75,7 +82,7 @@ func TestPostgresOutcomeStore_AnUnreachableStoreNamesTheRoutesSoTheLogKeepsThem(
 	row := core.RowName("GET " + route)
 	store := unreachableStore(t)
 
-	addErr := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: row, Count2xx: 1}})
+	addErr := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: row, Count2xx: 1}})
 	_, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: row, Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
@@ -98,7 +105,7 @@ func TestPostgresOutcomeStore_AnAddOfNoRowIsDoneWithoutAskingTheStore(t *testing
 func TestPostgresOutcomeStore_ACountPastTheBigintRangeIsRefusedBeforeTheStoreIsAsked(t *testing.T) {
 	store := unreachableStore(t)
 
-	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: testRoutePrefix + "-past-range", Count2xx: math.MaxInt64 + 1}})
+	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: testRoutePrefix + "-past-range", Count2xx: math.MaxInt64 + 1}})
 
 	if !errors.Is(err, core.ErrOutcomeRefused) {
 		t.Errorf("Add of a count past the bigint range to a store that cannot be reached = %v, want ErrOutcomeRefused: the store refuses it before asking Postgres, so a retry cannot help", err)
@@ -112,9 +119,9 @@ const (
 
 func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t *testing.T) {
 	_, pool := storeOnTheTestDatabase(t)
-	store := persistence.WithCallTimeout(persistence.NewPostgresOutcomeStore(pool), shortCallTimeout)
+	store := persistence.WithCallTimeout(storeOn(pool), shortCallTimeout)
 	route := testRoutePrefix + "-locked"
-	if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}}); err != nil {
+	if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: route, Count2xx: 1}}); err != nil {
 		t.Fatalf("seed the row: %v", err)
 	}
 	holder := dbtest.TxOn(t.Context(), t, pool)
@@ -124,7 +131,7 @@ func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t
 	caller, cancel := context.WithTimeout(t.Context(), callerPatience)
 	defer cancel()
 
-	addErr := store.Add(caller, []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}})
+	addErr := store.Add(caller, []core.OutcomeDelta{{Hour: testRowHour, Row: route, Count2xx: 1}})
 	_, countsErr := store.Counts(caller, contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
@@ -152,7 +159,7 @@ func TestPostgresOutcomeStore_AStoredReasonCountThatIsNotACountIsUnreadable(t *t
 				t.Fatalf("store a row with the reasons %s: %v", reasons, err)
 			}
 
-			got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: testHour, Until: testHour.Add(time.Hour)}))
+			got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 			if !errors.Is(err, core.ErrOutcomeUnreadable) || holdsADriverError(err) {
 				t.Errorf("Counts over the stored reasons %s = %+v, %v, want ErrOutcomeUnreadable and no pgconn error in the chain", reasons, got, err)
@@ -174,7 +181,7 @@ func TestPostgresOutcomeStore_TwoWritersAtOnceOnTheSameRowsAddUpWhateverOrderThe
 	forward := make([]core.OutcomeDelta, 0, racingRoutes)
 	for i := range racingRoutes {
 		forward = append(forward, core.OutcomeDelta{
-			Hour: testHour, Row: core.RowName(fmt.Sprintf("%s-race-%03d", testRoutePrefix, i)), Count2xx: 1, SumMs: 7,
+			Hour: testRowHour, Row: core.RowName(fmt.Sprintf("%s-race-%03d", testRoutePrefix, i)), Count2xx: 1, SumMs: 7,
 			Buckets: map[string]uint64{"10": 1}, Reasons: map[string]uint64{"expired": 1},
 		})
 	}
@@ -197,7 +204,7 @@ func TestPostgresOutcomeStore_TwoWritersAtOnceOnTheSameRowsAddUpWhateverOrderThe
 	for err := range errs {
 		t.Errorf("an Add of one of two writers at once = %v, want every add written", err)
 	}
-	got, err := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), forward[0].Row, testHour)
+	got, err := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), forward[0].Row, testRowHour)
 	if err != nil {
 		t.Fatalf("read the row back: %v", err)
 	}
@@ -222,7 +229,7 @@ func (c *upsertCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQuery
 func rowsAt(hour time.Time, rows int) []core.OutcomeDelta {
 	deltas := make([]core.OutcomeDelta, 0, rows)
 	for i := range rows {
-		deltas = append(deltas, core.OutcomeDelta{Hour: hour, Row: core.RowName(fmt.Sprintf("%s-batch-%04d", testRoutePrefix, i)), Count2xx: 1})
+		deltas = append(deltas, core.OutcomeDelta{Hour: core.HourOf(hour), Row: core.RowName(fmt.Sprintf("%s-batch-%04d", testRoutePrefix, i)), Count2xx: 1})
 	}
 	return deltas
 }
@@ -230,7 +237,7 @@ func rowsAt(hour time.Time, rows int) []core.OutcomeDelta {
 func TestPostgresOutcomeStore_AnAddWritesAtMost1000RowsPerStatement(t *testing.T) {
 	storeOnTheTestDatabase(t)
 	counter := &upsertCounter{}
-	store := persistence.NewPostgresOutcomeStore(dbtest.TracedPool(t, counter))
+	store := storeOn(dbtest.TracedPool(t, counter))
 	cases := []struct {
 		name       string
 		rows       int
@@ -260,7 +267,7 @@ func TestPostgresOutcomeStore_ARefusedRowInALaterStatementLeavesNothingOfTheAdd(
 
 	err := store.Add(t.Context(), deltas)
 
-	first, readErr := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), deltas[0].Row, testHour)
+	first, readErr := readableStore{PostgresOutcomeStore: store, pool: pool}.Stored(t.Context(), deltas[0].Row, testRowHour)
 	if readErr != nil {
 		t.Fatalf("read the first row back: %v", readErr)
 	}
@@ -350,7 +357,7 @@ func TestPostgresOutcomeStore_AnAddOntoAStoredBucketCountThatIsNotACountIsRefuse
 		t.Fatalf("store a row whose bucket count is not a count: %v", err)
 	}
 
-	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count4xx: 1, Buckets: map[string]uint64{"5": 1}}})
+	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: route, Count4xx: 1, Buckets: map[string]uint64{"5": 1}}})
 
 	got, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
 	if !errors.Is(err, core.ErrOutcomeRefused) || holdsADriverError(err) || countsErr != nil || got.Total() != 3 {
@@ -391,8 +398,8 @@ func brokenRows(t *testing.T, pool *pgxpool.Pool) []string {
 func TestRouteOutcomes_TheDataCheckFindsNoBrokenCountInRowsTheStoreWrote(t *testing.T) {
 	store, pool := storeOnTheTestDatabase(t)
 	deltas := []core.OutcomeDelta{
-		{Hour: testHour, Row: testRoutePrefix + "-checked-a", Count2xx: 3, SumMs: 9, Buckets: map[string]uint64{"5": 2, "+Inf": 1}, Reasons: map[string]uint64{}},
-		{Hour: testHour, Row: testRoutePrefix + "-checked-b", Count4xx: 2, Buckets: map[string]uint64{"10": 2}, Reasons: map[string]uint64{"expired": 1, "status_401": 1}},
+		{Hour: testRowHour, Row: testRoutePrefix + "-checked-a", Count2xx: 3, SumMs: 9, Buckets: map[string]uint64{"5": 2, "+Inf": 1}, Reasons: map[string]uint64{}},
+		{Hour: testRowHour, Row: testRoutePrefix + "-checked-b", Count4xx: 2, Buckets: map[string]uint64{"10": 2}, Reasons: map[string]uint64{"expired": 1, "status_401": 1}},
 	}
 	for range 2 {
 		if err := store.Add(t.Context(), deltas); err != nil {
@@ -418,7 +425,7 @@ func TestPostgresOutcomeStore_ARefusedRowIsRefusedWithItsRouteAndHourAndKeepsThe
 	store, _ := storeOnTheTestDatabase(t)
 	tooLong := testRoutePrefix + "-" + core.RowName(strings.Repeat("r", 200))
 
-	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: tooLong, Count2xx: 1}})
+	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: tooLong, Count2xx: 1}})
 
 	if !errors.Is(err, core.ErrOutcomeRefused) || holdsADriverError(err) {
 		t.Errorf("Add of a route of %d characters = %v, want ErrOutcomeRefused and no pgconn error in the chain", len(tooLong), err)
@@ -444,7 +451,12 @@ func (q *storeQueries) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pg
 
 func (*storeQueries) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
-func (q *storeQueries) one(t *testing.T, holding string) (string, []any) {
+type recordedQuery struct {
+	sql  string
+	args []any
+}
+
+func (q *storeQueries) one(t *testing.T, holding string) recordedQuery {
 	t.Helper()
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -457,18 +469,18 @@ func (q *storeQueries) one(t *testing.T, holding string) (string, []any) {
 	if len(found) != 1 {
 		t.Fatalf("the store ran %d queries holding %q, want one: %q", len(found), holding, q.sql)
 	}
-	return q.sql[found[0]], q.args[found[0]]
+	return recordedQuery{sql: q.sql[found[0]], args: q.args[found[0]]}
 }
 
-func planOf(t *testing.T, tx pgx.Tx, sql string, args []any) string {
+func planOf(t *testing.T, tx pgx.Tx, q recordedQuery) string {
 	t.Helper()
-	rows, err := tx.Query(t.Context(), "EXPLAIN "+sql, args...)
+	rows, err := tx.Query(t.Context(), "EXPLAIN "+q.sql, q.args...)
 	if err != nil {
-		t.Fatalf("explain %q: %v", sql, err)
+		t.Fatalf("explain %q: %v", q.sql, err)
 	}
 	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		t.Fatalf("read the plan of %q: %v", sql, err)
+		t.Fatalf("read the plan of %q: %v", q.sql, err)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -481,18 +493,18 @@ const (
 func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *testing.T) {
 	_, pool := storeOnTheTestDatabase(t)
 	recorded := &storeQueries{}
-	traced := persistence.NewPostgresOutcomeStore(dbtest.TracedPool(t, recorded))
+	traced := storeOn(dbtest.TracedPool(t, recorded))
 	until := testHour
 	route := testRoutePrefix + "-plan-17"
-	if err := traced.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}}); err != nil {
+	if err := traced.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: route, Count2xx: 1}}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	q := contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: until.Add(-planHours * time.Hour), Until: until})
+	q := contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: until.Add(-planHours * time.Hour), Until: until})
 	if _, err := traced.Counts(t.Context(), q); err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
-	countSQL, countArgs := recorded.one(t, "FROM route_outcomes WHERE route = $1")
-	addSQL, addArgs := recorded.one(t, "INSERT INTO route_outcomes")
+	count := recorded.one(t, "FROM route_outcomes WHERE route = $1")
+	add := recorded.one(t, "INSERT INTO route_outcomes")
 
 	tx := dbtest.TxOn(t.Context(), t, pool)
 	seeded, err := tx.Exec(t.Context(), `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, latency_buckets, reject_reasons)
@@ -506,7 +518,7 @@ func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *t
 		t.Fatalf("analyze route_outcomes: %v", err)
 	}
 
-	countPlan, addPlan := planOf(t, tx, countSQL, countArgs), planOf(t, tx, addSQL, addArgs)
+	countPlan, addPlan := planOf(t, tx, count), planOf(t, tx, add)
 
 	if !strings.Contains(countPlan, "route_outcomes_pkey") || strings.Contains(countPlan, "Seq Scan") {
 		t.Errorf("the plan of the SLO count of one route over 28 days, on %d rows, reads no key %q:\n%s", planRoutes*planHours, "route_outcomes_pkey", countPlan)

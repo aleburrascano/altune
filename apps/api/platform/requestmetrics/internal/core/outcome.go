@@ -2,13 +2,14 @@ package core
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
 )
 
 type OutcomeDelta struct {
-	Hour     time.Time
+	Hour     Hour
 	Row      RowName
 	Count2xx uint64
 	Count4xx uint64
@@ -18,7 +19,32 @@ type OutcomeDelta struct {
 	Reasons  map[string]uint64
 }
 
-func (d *OutcomeDelta) Merge(from OutcomeDelta) {
+const maxStoredCount uint64 = math.MaxInt64
+
+func (d OutcomeDelta) Storable() bool {
+	return OutcomeDelta{}.fitsWith(d)
+}
+
+func (d OutcomeDelta) fitsWith(from OutcomeDelta) bool {
+	sums := [][2]uint64{{d.Count2xx, from.Count2xx}, {d.Count4xx, from.Count4xx}, {d.Count5xx, from.Count5xx}, {d.SumMs, from.SumMs}}
+	for label, n := range from.Buckets {
+		sums = append(sums, [2]uint64{d.Buckets[label], n})
+	}
+	for reason, n := range from.Reasons {
+		sums = append(sums, [2]uint64{d.Reasons[reason], n})
+	}
+	for _, sum := range sums {
+		if sum[1] > maxStoredCount || sum[0] > maxStoredCount-sum[1] {
+			return false
+		}
+	}
+	return true
+}
+
+func (d *OutcomeDelta) Merge(from OutcomeDelta) error {
+	if !d.fitsWith(from) {
+		return fmt.Errorf("a count would pass the largest stored count, %d: %w", maxStoredCount, ErrOutcomeRefused)
+	}
 	d.Count2xx += from.Count2xx
 	d.Count4xx += from.Count4xx
 	d.Count5xx += from.Count5xx
@@ -35,6 +61,27 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 	for reason, n := range from.Reasons {
 		d.Reasons[reason] += n
 	}
+	return nil
+}
+
+func ByHourThenRow(a, b OutcomeDelta) int {
+	if byHour := a.Hour.Compare(b.Hour); byHour != 0 {
+		return byHour
+	}
+	return strings.Compare(string(a.Row), string(b.Row))
+}
+
+func HoursOf(deltas []OutcomeDelta) (first, last Hour) {
+	first, last = deltas[0].Hour, deltas[0].Hour
+	for _, d := range deltas[1:] {
+		if d.Hour.Compare(first) < 0 {
+			first = d.Hour
+		}
+		if d.Hour.Compare(last) > 0 {
+			last = d.Hour
+		}
+	}
+	return first, last
 }
 
 type OutcomeFilter struct {
@@ -49,22 +96,22 @@ type BadRequests interface {
 }
 
 type (
-	BadStatus int
-	BadReason string
+	BadStatus       int
+	BadRejectReason string
 )
 
 func (s BadStatus) storedReason() (string, bool) {
 	return statusReason(int(s)), s >= firstRejectedStatus && s < pastTheLastStatus
 }
 
-func (r BadReason) storedReason() (string, bool) {
-	return string(r), r != ""
+func (r BadRejectReason) storedReason() (string, bool) {
+	return string(r), r != "" && !inStatusReasons(string(r))
 }
 
 type OutcomeQuery struct {
 	row       RowName
 	badReason string
-	firstHour time.Time
+	firstHour Hour
 	until     time.Time
 }
 
@@ -75,22 +122,22 @@ func ParseOutcomeQuery(f OutcomeFilter) (OutcomeQuery, error) {
 	}
 	switch {
 	case f.Row == "":
-		return OutcomeQuery{}, fmt.Errorf("a count names no row: %w", ErrInvalidOutcomeQuery)
+		return OutcomeQuery{}, fmt.Errorf("a count names no row: %w", errInvalidOutcomeQuery)
 	case f.Since.IsZero() || f.Until.IsZero():
-		return OutcomeQuery{}, fmt.Errorf("a count of %q runs from %s to %s, and both must be set: %w", f.Row.InError(), f.Since, f.Until, ErrInvalidOutcomeQuery)
+		return OutcomeQuery{}, fmt.Errorf("a count of %q runs from %s to %s, and both must be set: %w", f.Row.InError(), f.Since, f.Until, errInvalidOutcomeQuery)
 	case f.Until.Before(f.Since):
-		return OutcomeQuery{}, fmt.Errorf("a count of %q ends at %s, before its start at %s: %w", f.Row.InError(), f.Until, f.Since, ErrInvalidOutcomeQuery)
+		return OutcomeQuery{}, fmt.Errorf("a count of %q ends at %s, before its start at %s: %w", f.Row.InError(), f.Until, f.Since, errInvalidOutcomeQuery)
 	}
 	return OutcomeQuery{row: f.Row, badReason: badReason, firstHour: HourOf(f.Since), until: f.Until.UTC()}, nil
 }
 
 func badReasonOf(f OutcomeFilter) (string, error) {
 	if f.Bad == nil {
-		return "", fmt.Errorf("a count of %q names no bad requests, and must name a rejected status or a reason: %w", f.Row.InError(), ErrInvalidOutcomeQuery)
+		return "", fmt.Errorf("a count of %q names no bad requests, and must name a rejected status or a reason: %w", f.Row.InError(), errInvalidOutcomeQuery)
 	}
 	reason, ok := f.Bad.storedReason()
 	if !ok {
-		return "", fmt.Errorf("a count of %q names %#v as bad, which is neither a rejected status nor a reason: %w", f.Row.InError(), f.Bad, ErrInvalidOutcomeQuery)
+		return "", fmt.Errorf("a count of %q names %#v as bad, which is neither a rejected status nor a reason: %w", f.Row.InError(), f.Bad, errInvalidOutcomeQuery)
 	}
 	return reason, nil
 }
@@ -99,7 +146,7 @@ func (q OutcomeQuery) Row() RowName { return q.row }
 
 func (q OutcomeQuery) BadReason() string { return q.badReason }
 
-func (q OutcomeQuery) FirstHour() time.Time { return q.firstHour }
+func (q OutcomeQuery) FirstHour() Hour { return q.firstHour }
 
 func (q OutcomeQuery) Until() time.Time { return q.until }
 
@@ -129,15 +176,20 @@ func statusReason(status int) string {
 	return statusReasonPrefix + strconv.Itoa(status)
 }
 
-func parseStatusReason(name string) (int, bool) {
-	digits, ok := strings.CutPrefix(name, statusReasonPrefix)
-	if !ok {
-		return 0, false
-	}
-	status, err := strconv.Atoi(digits)
-	return status, err == nil
+func inStatusReasons(name string) bool {
+	return strings.HasPrefix(name, statusReasonPrefix)
 }
 
-func HourOf(t time.Time) time.Time {
-	return t.UTC().Truncate(time.Hour)
+type Hour struct {
+	start time.Time
 }
+
+func HourOf(t time.Time) Hour {
+	return Hour{start: t.UTC().Truncate(time.Hour)}
+}
+
+func (h Hour) Start() time.Time { return h.start }
+
+func (h Hour) Compare(other Hour) int { return h.start.Compare(other.start) }
+
+func (h Hour) String() string { return h.start.Format(time.RFC3339) }

@@ -1,8 +1,18 @@
 package shell
 
+import "altune/api/platform/requestmetrics/internal/core"
+
 type BucketCount struct {
 	LeMs  string
 	Count uint64
+}
+
+func bucketCounts(counts []uint64) []BucketCount {
+	buckets := make([]BucketCount, len(counts))
+	for i, n := range counts {
+		buckets[i] = BucketCount{LeMs: core.BucketLabel(i), Count: n}
+	}
+	return buckets
 }
 
 type StatusClasses struct {
@@ -19,5 +29,5 @@ type RouteRequests struct {
 }
 
 type Snapshot struct {
-	Routes map[string]RouteRequests
+	Routes map[core.Route]RouteRequests
 }

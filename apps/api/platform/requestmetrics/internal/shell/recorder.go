@@ -10,36 +10,40 @@ import (
 )
 
 type routeHist struct {
-	latency     *telemetry.Histogram
-	statusClass [core.NumStatusClasses]atomic.Uint64
+	latency *telemetry.Histogram
+	classes *telemetry.Histogram
 }
 
 func newRouteHist() *routeHist {
 	bounds := core.BucketBoundsMs()
-	return &routeHist{latency: telemetry.NewHistogram(bounds[:])}
+	return &routeHist{latency: telemetry.NewHistogram(bounds[:]), classes: telemetry.NewHistogram(aBucketPerClass())}
+}
+
+func aBucketPerClass() []int64 {
+	bounds := make([]int64, core.NumStatusClasses-1)
+	for class := range bounds {
+		bounds[class] = int64(class)
+	}
+	return bounds
 }
 
 func (h *routeHist) observe(req core.Request) {
 	h.latency.Observe(req.LatencyMs())
 	if class := req.Class(); class != core.NoClass {
-		h.statusClass[class].Add(1)
+		h.classes.Observe(int64(class))
 	}
 }
 
 func readRoute(h *routeHist) RouteRequests {
-	latency := h.latency.Snapshot()
-	buckets := make([]BucketCount, len(latency.Buckets))
-	for i, count := range latency.Buckets {
-		buckets[i] = BucketCount{LeMs: core.BucketLabel(i), Count: count}
-	}
+	latency, classes := h.latency.Snapshot(), h.classes.Snapshot().Buckets
 	return RouteRequests{
 		Count:   latency.Count,
 		SumMs:   latency.Sum,
-		Buckets: buckets,
+		Buckets: bucketCounts(latency.Buckets),
 		Status: StatusClasses{
-			Count2xx: h.statusClass[core.Class2xx].Load(),
-			Count4xx: h.statusClass[core.Class4xx].Load(),
-			Count5xx: h.statusClass[core.Class5xx].Load(),
+			Count2xx: classes[core.Class2xx],
+			Count4xx: classes[core.Class4xx],
+			Count5xx: classes[core.Class5xx],
 		},
 	}
 }
@@ -54,7 +58,7 @@ type Recorder struct {
 	now         clock.Func
 }
 
-func New(now clock.Func, alwaysShown ...core.Route) *Recorder {
+func NewRecorder(now clock.Func, alwaysShown ...core.Route) *Recorder {
 	if now == nil {
 		panic("requestmetrics: a recorder needs a clock")
 	}
@@ -78,7 +82,7 @@ func (rec *Recorder) Record(req core.Request) {
 func (rec *Recorder) Drain() core.Batch {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	return rec.ledger.Take()
+	return rec.ledger.Drain()
 }
 
 func (rec *Recorder) Restore(batch core.Batch) {
@@ -114,9 +118,9 @@ func (rec *Recorder) admit(route core.Route) *routeHist {
 
 func (rec *Recorder) Snapshot() Snapshot {
 	live := *rec.routes.Load()
-	routes := make(map[string]RouteRequests, len(live))
+	routes := make(map[core.Route]RouteRequests, len(live))
 	for route, h := range live {
-		routes[string(route)] = readRoute(h)
+		routes[route] = readRoute(h)
 	}
 	return Snapshot{Routes: routes}
 }
