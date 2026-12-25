@@ -13,6 +13,7 @@ import (
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -160,6 +161,18 @@ func TestFinalOutcomeFlush_SaysWhatTheLastFlushLost(t *testing.T) {
 				t.Errorf("the last flush of %d hours logged %q, want %q", c.hours, got, c.want)
 			}
 		})
+	}
+}
+
+func TestFinalOutcomeFlush_LogsAnErrorItHasNoCaseForWithNoClaimAboutWhatWasLost(t *testing.T) {
+	logs := logging.CaptureText(t, slog.LevelInfo)
+	broke := errors.New("the flush broke in a way no case names")
+
+	wiring.FinalOutcomeFlush(func(context.Context) error { return broke })(t.Context())
+
+	got := logs.String()
+	if want := "final route outcome flush failed"; !strings.Contains(got, want) || !strings.Contains(got, broke.Error()) || strings.Contains(got, "dropped") {
+		t.Errorf("the last flush that failed with %q logged %q, want %q with the error, and no claim about dropped hours", broke, got, want)
 	}
 }
 
