@@ -319,9 +319,28 @@ type providerOutcomesDTO struct {
 	Error int64 `json:"error"`
 }
 
+type requestMetricsStoreBucketDTO struct {
+	LeMs  string `json:"le_ms"`
+	Count uint64 `json:"count"`
+}
+
+type requestMetricsStoreCallTimesDTO struct {
+	Count   uint64                         `json:"count"`
+	SumMs   uint64                         `json:"sum_ms"`
+	Buckets []requestMetricsStoreBucketDTO `json:"buckets"`
+}
+
+type requestMetricsLiveDTO struct {
+	StoreCalls  map[string]int64                `json:"store_calls_total"`
+	StoreAdd    requestMetricsStoreCallTimesDTO `json:"store_add_ms"`
+	StoreCounts requestMetricsStoreCallTimesDTO `json:"store_counts_ms"`
+	CarriedRows int64                           `json:"flush_carried_rows"`
+}
+
 type liveMetricsResponse struct {
-	Latency   latencyStats                   `json:"latency"`
-	Providers map[string]providerOutcomesDTO `json:"providers"`
+	Latency        latencyStats                   `json:"latency"`
+	Providers      map[string]providerOutcomesDTO `json:"providers"`
+	RequestMetrics *requestMetricsLiveDTO         `json:"requestmetrics,omitempty"`
 }
 
 type tapCorrelationID string
