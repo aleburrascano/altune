@@ -130,7 +130,7 @@ func failureOf(req Request) (reasonKey, bool) {
 	if req.RejectReason() != "" {
 		return reasonKey{reason: req.RejectReason()}, true
 	}
-	if req.Status() >= firstRejectedStatus {
+	if req.Status() >= firstRejectedStatus && req.Status() < pastTheLastStatus {
 		return reasonKey{status: req.Status()}, true
 	}
 	return reasonKey{}, false
