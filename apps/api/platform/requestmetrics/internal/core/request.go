@@ -93,7 +93,7 @@ func ParseRequest(s Seen) Request {
 		bucket:       bucketIndex(latencyMs),
 		class:        classOf(s.Status),
 		reason:       reasonOf(s.Status, s.RejectReason),
-		carriedToken: s.SignedIn,
+		carriedToken: s.SignedIn || s.RejectCarriedToken,
 	}
 }
 
