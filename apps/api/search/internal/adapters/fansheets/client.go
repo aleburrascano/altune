@@ -89,7 +89,7 @@ func (c *Client) SheetSongs(ctx context.Context, artistName string) ([]unrelease
 func sheetSong(s core.UnreleasedSong) unreleasedcore.Song {
 	song := unreleasedcore.Song{
 		Title: s.Title, Quality: s.Quality, OffStreaming: s.OffStreaming, OpenURL: s.OpenURL, OpenHost: s.OpenHost,
-		AudioLinks: s.AudioLinks, HasMedia: len(s.AudioLinks) > 0 || s.HasMedia != nil && *s.HasMedia, Sheet: true,
+		AudioLinks: s.AudioLinks, HasMedia: len(s.AudioLinks) > 0, Sheet: true,
 	}
 	for _, v := range s.Versions {
 		song.Versions = append(song.Versions, unreleasedcore.Version{
