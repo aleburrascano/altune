@@ -28,14 +28,10 @@ func (h *routeHist) observe(req core.Request) {
 
 func readRoute(h *routeHist) RouteRequests {
 	latency := h.latency.Snapshot()
-	buckets := make([]BucketCount, len(latency.Buckets))
-	for i, count := range latency.Buckets {
-		buckets[i] = BucketCount{LeMs: core.BucketLabel(i), Count: count}
-	}
 	return RouteRequests{
 		Count:   latency.Count,
 		SumMs:   latency.Sum,
-		Buckets: buckets,
+		Buckets: bucketCounts(latency.Buckets),
 		Status: StatusClasses{
 			Count2xx: h.statusClass[core.Class2xx].Load(),
 			Count4xx: h.statusClass[core.Class4xx].Load(),

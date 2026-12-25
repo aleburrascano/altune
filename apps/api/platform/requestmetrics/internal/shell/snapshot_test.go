@@ -7,8 +7,6 @@ import (
 	"pgregory.net/rapid"
 )
 
-var leBoundsMs = []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
-
 func atMost(durations []int64, bound int64) uint64 {
 	var n uint64
 	for _, ms := range durations {

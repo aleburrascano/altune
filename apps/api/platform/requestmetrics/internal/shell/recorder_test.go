@@ -14,7 +14,18 @@ import (
 	"time"
 )
 
-var bucketLabels = []string{"1", "5", "10", "25", "50", "100", "250", "500", "1000", "2500", "5000", "+Inf"}
+var (
+	leBoundsMs   = []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
+	bucketLabels = labelsOf(leBoundsMs)
+)
+
+func labelsOf(bounds []int64) []string {
+	labels := make([]string, 0, len(bounds)+1)
+	for _, bound := range bounds {
+		labels = append(labels, strconv.FormatInt(bound, 10))
+	}
+	return append(labels, "+Inf")
+}
 
 func newModule(now func() time.Time) *requestmetrics.Module {
 	return requestmetricstest.New(requestmetricstest.Deps{Now: now})

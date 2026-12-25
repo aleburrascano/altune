@@ -59,11 +59,7 @@ func (m *StoreMetrics) StoreHealth() StoreHealth {
 
 func callTimes(h *telemetry.Histogram) StoreCallTimes {
 	snap := h.Snapshot()
-	buckets := make([]BucketCount, len(snap.Buckets))
-	for i, n := range snap.Buckets {
-		buckets[i] = BucketCount{LeMs: core.BucketLabel(i), Count: n}
-	}
-	return StoreCallTimes{Count: snap.Count, SumMs: snap.Sum, Buckets: buckets}
+	return StoreCallTimes{Count: snap.Count, SumMs: snap.Sum, Buckets: bucketCounts(snap.Buckets)}
 }
 
 func (m *StoreMetrics) Measure(store ports.OutcomeStore, now clock.Func) ports.OutcomeStore {

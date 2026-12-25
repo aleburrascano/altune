@@ -7,6 +7,14 @@ type BucketCount struct {
 	Count uint64
 }
 
+func bucketCounts(counts []uint64) []BucketCount {
+	buckets := make([]BucketCount, len(counts))
+	for i, n := range counts {
+		buckets[i] = BucketCount{LeMs: core.BucketLabel(i), Count: n}
+	}
+	return buckets
+}
+
 type StatusClasses struct {
 	Count2xx uint64
 	Count4xx uint64
