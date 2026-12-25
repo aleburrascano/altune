@@ -5,6 +5,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/contracttest"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/dbtest"
+	"altune/api/shared/redact"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -65,6 +66,21 @@ func TestPostgresOutcomeStore_AnUnreachableStoreIsUnavailableAndKeepsTheDriverEr
 	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
 		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
 			t.Errorf("%s on an unreachable store = %v, want ErrOutcomeStoreUnavailable and no pgconn error in the chain", call, err)
+		}
+	}
+}
+
+func TestPostgresOutcomeStore_AnUnreachableStoreNamesTheRoutesSoTheLogKeepsThem(t *testing.T) {
+	const route = "/v1/tracks/{trackId}"
+	row := core.RowName("GET " + route)
+	store := unreachableStore(t)
+
+	addErr := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: row, Count2xx: 1}})
+	_, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: row, Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
+
+	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
+		if logged := redact.LogError(err); !strings.Contains(logged, route) {
+			t.Errorf("%s on an unreachable store logs %q, want the route %q kept by the log's redaction", call, logged, route)
 		}
 	}
 }

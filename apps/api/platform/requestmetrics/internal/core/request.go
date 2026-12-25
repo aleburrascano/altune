@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -23,6 +24,10 @@ type Route string
 const OverflowRoute Route = "overflow"
 
 type RowName string
+
+func (n RowName) InError() string {
+	return strings.Replace(string(n), " /", ":/", 1)
+}
 
 const authenticatedRowName RowName = "any authenticated"
 

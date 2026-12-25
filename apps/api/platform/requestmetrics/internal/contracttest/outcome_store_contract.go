@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
+	"altune/api/shared/redact"
 	"context"
 	"errors"
 	"maps"
@@ -50,6 +51,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"a route the table cannot hold is refused":         contractRouteBounds,
 		"one route and hour twice in one add is refused":   contractOneRowTwiceInOneAdd,
 		"a count past the column's range is refused":       contractCountPastTheRange,
+		"a refusal names its route so the log keeps it":    contractRefusalNamesItsRoute,
 		"any adds add up inside any window":                contractDrawnAddsAndWindows,
 	}
 	for name, contract := range contracts {
@@ -337,6 +339,25 @@ func contractOneRowTwiceInOneAdd(t *testing.T, s ReadableOutcomeStore) {
 
 	if stored := storedInContractHourOrFail(t, s, route).Count2xx; !errors.Is(err, core.ErrOutcomeRefused) || stored != 0 {
 		t.Errorf("an add with two deltas for one route and hour = %v with %d stored, want ErrOutcomeRefused and nothing stored", err, stored)
+	}
+}
+
+const contractLoggedRoute = "/v1/contract-route/{id}"
+
+func contractRefusalNamesItsRoute(t *testing.T, s ReadableOutcomeStore) {
+	row := core.RowName("GET " + contractLoggedRoute)
+	refusals := map[string][]core.OutcomeDelta{
+		"one route and hour twice":    {traffic{ok: 1}.at(row, contractHour), traffic{ok: 2}.at(row, contractHour.Add(contractSecondAdd))},
+		"a count past a bigint range": {{Hour: contractHour, Row: row, Count2xx: contractLargestCount + 1}},
+	}
+	for name, deltas := range refusals {
+		t.Run(name, func(t *testing.T) {
+			err := s.Add(t.Context(), deltas)
+
+			if logged := redact.LogError(err); !errors.Is(err, core.ErrOutcomeRefused) || !strings.Contains(logged, contractLoggedRoute) {
+				t.Errorf("a refused add of %s logs %q, want ErrOutcomeRefused and the route %q kept by the log's redaction", row, logged, contractLoggedRoute)
+			}
+		})
 	}
 }
 
