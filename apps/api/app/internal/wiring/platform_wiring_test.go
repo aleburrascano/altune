@@ -753,6 +753,10 @@ func TestObserveLiveMetrics_CarriesTheLatencyTheAssembledRouterRecorded(t *testi
 	}
 }
 
+var metricsAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+
+func metricsNow() time.Time { return metricsAt }
+
 func liveSources(t *testing.T) monitoring.LiveSources {
 	t.Helper()
 	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
@@ -760,7 +764,7 @@ func liveSources(t *testing.T) monitoring.LiveSources {
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
-	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now}))
+	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow}))
 	s.PoolStats = func() database.PoolStats { return database.PoolStats{} }
 	s.EventBus = bus
 	s.EventTap = monitoringtest.MustNewEventTap(bus, clock.Now)
@@ -801,7 +805,7 @@ func TestFeatureMetrics_NamesEveryFeaturesSnapshot(t *testing.T) {
 }
 
 func TestContract_MetricsLiveMatchesFixture(t *testing.T) {
-	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow})
 	_, done := requestMetrics.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
 	s := withRegistry(t, liveSources(t), telemetry.NewRegistry(), requestMetrics)
@@ -842,7 +846,7 @@ type requestMetricsWire struct {
 
 func TestLive_CarriesTheRequestMetricsStoreCallsAndTheRowsAFailedFlushCarries(t *testing.T) {
 	metrics := telemetry.NewRegistry()
-	module := requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(unreachablePool(t)), Metrics: metrics, CarriedToken: auth.CarriedToken})
+	module := requestmetrics.New(requestmetrics.Deps{Now: metricsNow, Database: requestmetrics.NewDatabase(unreachablePool(t)), Metrics: metrics, CarriedToken: auth.CarriedToken})
 	_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
 	for range 2 {
@@ -850,7 +854,7 @@ func TestLive_CarriesTheRequestMetricsStoreCallsAndTheRowsAFailedFlushCarries(t 
 			t.Fatal("Flush into an unreachable database = nil, want its error")
 		}
 	}
-	if _, err := module.Counts(t.Context(), requestmetrics.OutcomeFilter{Row: "GET /v1/tracks/{trackId}", Bad: requestmetrics.BadStatus(http.StatusInternalServerError), Since: clock.Now().Add(-time.Hour), Until: clock.Now()}); err == nil {
+	if _, err := module.Counts(t.Context(), requestmetrics.OutcomeFilter{Row: "GET /v1/tracks/{trackId}", Bad: requestmetrics.BadStatus(http.StatusInternalServerError), Since: metricsAt.Add(-time.Hour), Until: metricsAt}); err == nil {
 		t.Fatal("Counts from an unreachable database = nil, want its error")
 	}
 
@@ -868,7 +872,7 @@ func TestLive_CarriesTheRequestMetricsStoreCallsAndTheRowsAFailedFlushCarries(t 
 func TestRouteOutcomeFlush_AFailedFlushIsLoggedOnce(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
 	pool := unreachablePool(t)
-	module := requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: auth.CarriedToken})
+	module := requestmetrics.New(requestmetrics.Deps{Now: metricsNow, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: auth.CarriedToken})
 	_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
 	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
 
@@ -889,7 +893,7 @@ func TestRouteOutcomeFlush_AFailedFlushIsLoggedOnce(t *testing.T) {
 func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 	metrics := telemetry.NewRegistry()
 	s := liveSources(t)
-	s = withRegistry(t, s, metrics, requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now}))
+	s = withRegistry(t, s, metrics, requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow}))
 	var before counterWire
 	decodeLive(t, servedLive(t, s), &before)
 
@@ -965,7 +969,7 @@ type providerWire struct {
 
 func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 	metrics := telemetry.NewRegistry()
-	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow})
 	s := withRegistry(t, liveSources(t), metrics, requestMetrics)
 	var before providerWire
 	decodeLive(t, servedLive(t, s), &before)

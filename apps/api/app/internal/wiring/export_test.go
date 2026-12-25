@@ -30,11 +30,13 @@ var (
 	SearchBaseDeps  = searchBaseDeps
 )
 
+func requestMetricsNow() time.Time { return time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC) }
+
 type AuthSurface struct{ a *Module }
 
 func NewAuthSurface(cfg *config.Config) AuthSurface {
 	a := New(Deps{Config: cfg})
-	a.requestMetrics = requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	a.requestMetrics = requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})
 	a.bindFeatures()
 	return AuthSurface{a: a}
 }
@@ -47,7 +49,7 @@ func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
 
 func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, requestMetrics: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: platformauth.CarriedToken})}}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, requestMetrics: requestmetrics.New(requestmetrics.Deps{Now: requestMetricsNow, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: platformauth.CarriedToken})}}
 	if err := o.startSLOEvaluator(ctx); err != nil {
 		return nil, err
 	}
