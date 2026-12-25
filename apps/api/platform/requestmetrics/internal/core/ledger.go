@@ -15,22 +15,22 @@ const (
 	OtherReason      = "other"
 )
 
-type reasonKey struct {
-	reason string
-	status int
+type reason string
+
+func (r reason) fromStatus() bool {
+	_, ok := ParseStatusReason(string(r))
+	return ok
 }
 
 type cell struct {
-	count    [NumStatusClasses]uint64
-	sumMs    uint64
-	buckets  [NumBuckets]uint64
-	reasons  map[reasonKey]uint64
-	named    int
-	statuses int
+	count   [NumStatusClasses]uint64
+	sumMs   uint64
+	buckets [NumBuckets]uint64
+	reasons map[reason]uint64
 }
 
 func newCell() *cell {
-	return &cell{reasons: map[reasonKey]uint64{}}
+	return &cell{reasons: map[reason]uint64{}}
 }
 
 type hourCells map[Row]*cell
@@ -88,36 +88,37 @@ func (c *cell) record(req Request) {
 	}
 	c.sumMs += uint64(req.LatencyMs())
 	c.buckets[req.Bucket()]++
-	if req.reason != (reasonKey{}) {
+	if req.reason != "" {
 		c.addReason(req.reason, 1)
 	}
 }
 
-func (c *cell) addReason(key reasonKey, n uint64) {
+func (c *cell) addReason(key reason, n uint64) {
 	c.reasons[c.admit(key)] += n
 }
 
-func (c *cell) admit(key reasonKey) reasonKey {
-	other := reasonKey{reason: OtherReason}
-	if _, known := c.reasons[key]; known || key == other {
+func (c *cell) admit(key reason) reason {
+	if _, known := c.reasons[key]; known || key == OtherReason {
 		return key
 	}
-	isStatus := key.reason == ""
-	if c.named >= MaxReasons || isStatus && c.statuses >= MaxStatusReasons {
-		return other
-	}
-	c.named++
-	if isStatus {
-		c.statuses++
+	named, statuses := c.namedReasons()
+	if named >= MaxReasons || key.fromStatus() && statuses >= MaxStatusReasons {
+		return OtherReason
 	}
 	return key
 }
 
-func (k reasonKey) name() string {
-	if k.reason != "" {
-		return k.reason
+func (c *cell) namedReasons() (named, statuses int) {
+	for key := range c.reasons {
+		if key == OtherReason {
+			continue
+		}
+		named++
+		if key.fromStatus() {
+			statuses++
+		}
 	}
-	return StatusReason(k.status)
+	return named, statuses
 }
 
 func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
@@ -131,7 +132,7 @@ func (c *cell) delta(hour time.Time, row RowName) OutcomeDelta {
 		}
 	}
 	for key, n := range c.reasons {
-		d.Reasons[key.name()] += n
+		d.Reasons[string(key)] = n
 	}
 	return d
 }
@@ -181,13 +182,6 @@ func (l *Ledger) Restore(deltas []OutcomeDelta) {
 	}
 }
 
-func reasonKeyOf(name string) reasonKey {
-	if status, ok := ParseStatusReason(name); ok {
-		return reasonKey{status: status}
-	}
-	return reasonKey{reason: name}
-}
-
 func (c *cell) restore(d OutcomeDelta) {
 	c.count[Class2xx] += d.Count2xx
 	c.count[Class4xx] += d.Count4xx
@@ -197,6 +191,6 @@ func (c *cell) restore(d OutcomeDelta) {
 		c.buckets[BucketOfLabel(label)] += n
 	}
 	for name, n := range d.Reasons {
-		c.addReason(reasonKeyOf(name), n)
+		c.addReason(reason(name), n)
 	}
 }

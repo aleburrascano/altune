@@ -92,7 +92,7 @@ type Request struct {
 	latencyMs     int64
 	bucket        int
 	class         StatusClass
-	reason        reasonKey
+	reason        reason
 	authenticated bool
 }
 
@@ -114,14 +114,14 @@ const (
 	pastTheLastStatus   = 600
 )
 
-func reasonOf(status int, rejectReason string) reasonKey {
+func reasonOf(status int, rejectReason string) reason {
 	switch {
 	case status < firstRejectedStatus || status >= pastTheLastStatus:
-		return reasonKey{}
+		return ""
 	case rejectReason != "":
-		return reasonKey{reason: rejectReason}
+		return reason(rejectReason)
 	default:
-		return reasonKey{status: status}
+		return reason(StatusReason(status))
 	}
 }
 
@@ -135,6 +135,11 @@ func (r Request) Bucket() int { return r.bucket }
 
 func (r Request) Class() StatusClass { return r.class }
 
-func (r Request) RejectReason() string { return r.reason.reason }
+func (r Request) RejectReason() string {
+	if r.reason.fromStatus() {
+		return ""
+	}
+	return string(r.reason)
+}
 
 func (r Request) Authenticated() bool { return r.authenticated }
