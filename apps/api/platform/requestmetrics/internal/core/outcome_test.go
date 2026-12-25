@@ -28,7 +28,7 @@ func TestNewOutcomeCounts_RefusesMoreBadThanTotal(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got, err := core.NewOutcomeCounts(c.total, c.bad)
 
-			if c.ok && (err != nil || got.Total() != c.total || got.Bad() != c.bad || got.Good() != c.good) {
+			if c.ok && (err != nil || got.Total() != c.total || got.Good() != c.good) {
 				t.Errorf("NewOutcomeCounts(%d, %d) = %+v with %d good, %v, want them kept with %d good", c.total, c.bad, got, got.Good(), err, c.good)
 			}
 			if !c.ok && !errors.Is(err, core.ErrOutcomeUnreadable) {
@@ -54,8 +54,8 @@ func TestOutcomeCounts_GoodNeverExceedsTheTotalAndAddsUpWithBad(t *testing.T) {
 		if good > counts.Total() {
 			r.Fatalf("Good of %+v = %d, above the total", counts, good)
 		}
-		if counts.Bad() <= counts.Total() && good+counts.Bad() != counts.Total() {
-			r.Fatalf("Good of %+v = %d, want good and bad to add up to the total", counts, good)
+		if good+bad != counts.Total() {
+			r.Fatalf("Good of %+v = %d, want it and the %d bad to add up to the total", counts, good, bad)
 		}
 	})
 }

@@ -307,8 +307,8 @@ func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 
 	for _, row := range []requestmetrics.RowName{"GET /shared", "any authenticated"} {
 		got, err := m.Counts(t.Context(), requestmetrics.OutcomeFilter{Row: row, Bad: requestmetrics.BadStatus(500), Since: flushAt.Truncate(time.Hour), Until: flushAt.Truncate(time.Hour).Add(time.Hour)})
-		if err != nil || got.Total() != goroutines*perG || got.Bad() != goroutines*perG {
-			t.Errorf("%s = %d in all and %d status_500, %v; want %d of each", row, got.Total(), got.Bad(), err, goroutines*perG)
+		if err != nil || got.Total() != goroutines*perG || got.Good() != 0 {
+			t.Errorf("%s = %d in all and %d good, %v; want %d in all, every one a status_500", row, got.Total(), got.Good(), err, goroutines*perG)
 		}
 	}
 }
