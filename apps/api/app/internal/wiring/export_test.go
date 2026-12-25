@@ -47,7 +47,7 @@ func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
 
 func SLOJobsRegistered(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
 	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, requestMetrics: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), CarriedToken: platformauth.CarriedToken})}}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner, requestMetrics: requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: platformauth.CarriedToken})}}
 	if err := o.startSLOEvaluator(ctx); err != nil {
 		return nil, err
 	}

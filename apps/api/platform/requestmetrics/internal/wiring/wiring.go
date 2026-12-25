@@ -8,6 +8,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/telemetry"
 	"context"
 	"fmt"
 )
@@ -15,12 +16,14 @@ import (
 type Deps struct {
 	Now          clock.Func
 	Database     persistence.Database
+	Metrics      *telemetry.Registry
 	CarriedToken func(rejectReason string) bool
 }
 
 type Parts struct {
 	Now          clock.Func
 	Store        ports.OutcomeStore
+	Metrics      *telemetry.Registry
 	CarriedToken func(rejectReason string) bool
 }
 
@@ -44,16 +47,20 @@ func New(d Deps) *Module {
 	if outcomes == nil {
 		panic("requestmetrics: New needs a database to store the route outcomes in")
 	}
-	return Build(Parts{Now: d.Now, Store: outcomes, CarriedToken: d.CarriedToken})
+	return Build(Parts{Now: d.Now, Store: outcomes, Metrics: d.Metrics, CarriedToken: d.CarriedToken})
 }
 
 func Build(p Parts) *Module {
+	if p.Metrics == nil {
+		panic("requestmetrics: Build needs a metrics registry to report the store calls in")
+	}
 	recorder := shell.New(p.Now, core.Route(httpserver.UnmatchedRoute))
-	flusher, err := shell.NewFlusher(recorder, p.Store)
+	store := shell.ObserveStore(p.Store, p.Now, p.Metrics)
+	flusher, err := shell.NewFlusher(recorder, store, p.Metrics.Gauge(shell.CarriedRowsVar))
 	if err != nil {
 		panic(err.Error())
 	}
-	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, flusher: flusher, store: p.Store}
+	return &Module{requestObserver: observer.New(recorder.Record, p.CarriedToken), liveSnapshot: recorder, flusher: flusher, store: store}
 }
 
 func (m *Module) Flush(ctx context.Context) error {

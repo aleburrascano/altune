@@ -3,6 +3,7 @@ package shell
 import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
+	"altune/api/shared/telemetry"
 	"context"
 	"errors"
 	"fmt"
@@ -14,7 +15,7 @@ type Flusher struct {
 	store  ports.OutcomeStore
 }
 
-func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore) (*Flusher, error) {
+func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, _ *telemetry.Gauge) (*Flusher, error) {
 	if source == nil {
 		return nil, fmt.Errorf("%w: the outcome source is missing", core.ErrFlusherConfig)
 	}

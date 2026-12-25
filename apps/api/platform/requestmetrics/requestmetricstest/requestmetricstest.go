@@ -6,18 +6,23 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/wiring"
 	"altune/api/shared/clock"
+	"altune/api/shared/telemetry"
 	"testing"
 )
 
 type Deps struct {
 	Now          clock.Func
+	Metrics      *telemetry.Registry
 	CarriedToken func(rejectReason string) bool
 }
 
 func noRejectedRequestCarriedAToken(string) bool { return false }
 
 func New(d Deps) *requestmetrics.Module {
-	parts := wiring.Parts{Now: d.Now, Store: memory.NewOutcomeStore(), CarriedToken: d.CarriedToken}
+	parts := wiring.Parts{Now: d.Now, Store: memory.NewOutcomeStore(), Metrics: d.Metrics, CarriedToken: d.CarriedToken}
+	if parts.Metrics == nil {
+		parts.Metrics = telemetry.NewRegistry()
+	}
 	if parts.CarriedToken == nil {
 		parts.CarriedToken = noRejectedRequestCarriedAToken
 	}

@@ -6,6 +6,7 @@ import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -19,9 +20,13 @@ var flushAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
 
 func fixedNow() time.Time { return flushAt }
 
+func carriedRows() *telemetry.Gauge {
+	return telemetry.NewRegistry().Gauge(shell.CarriedRowsVar)
+}
+
 func newFlusher(t *testing.T, reg *shell.Recorder, store *memory.OutcomeStore) *shell.Flusher {
 	t.Helper()
-	f, err := shell.NewFlusher(reg, store)
+	f, err := shell.NewFlusher(reg, store, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -153,7 +158,7 @@ func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := shell.NewFlusher(c.source, c.store)
+			_, err := shell.NewFlusher(c.source, c.store, carriedRows())
 
 			if !errors.Is(err, core.ErrFlusherConfig) || err == nil || !strings.Contains(err.Error(), c.missing) {
 				t.Errorf("NewFlusher with %s = %v, want ErrFlusherConfig that says %q", name, err, c.missing)
@@ -197,7 +202,7 @@ func TestFlusher_AWriteThatTimesOutAfterItCommittedIsCountedTwice(t *testing.T) 
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	late, err := shell.NewFlusher(reg, committedThenTimedOut{store})
+	late, err := shell.NewFlusher(reg, committedThenTimedOut{store}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -226,7 +231,7 @@ func TestFlusher_DropsABatchTheStoreRefusesInsteadOfRetryingItEveryMinute(t *tes
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	refused, err := shell.NewFlusher(reg, refusing{store})
+	refused, err := shell.NewFlusher(reg, refusing{store}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -254,7 +259,7 @@ func TestFlusher_AStoreThatNeverAnswersEndsAtTheDeadlineAndKeepsTheCounts(t *tes
 	reg := shell.New(fixedNow)
 	store := memory.NewOutcomeStore()
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	hung, err := shell.NewFlusher(reg, neverAnswers{store})
+	hung, err := shell.NewFlusher(reg, neverAnswers{store}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
@@ -298,7 +303,7 @@ func TestFlusher_ARequestRecordedWhileAWriteFailsIsCountedOnce(t *testing.T) {
 	recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
 	failing, err := shell.NewFlusher(reg, recordsWhileFailing{OutcomeStore: store, during: func() {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r", Status: 200})
-	}})
+	}}, carriedRows())
 	if err != nil {
 		t.Fatalf("NewFlusher: %v", err)
 	}
