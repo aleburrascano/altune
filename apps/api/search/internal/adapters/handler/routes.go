@@ -21,6 +21,7 @@ func NewRoutes(discovery *DiscoveryHandler, find *FindHandler, artist *ArtistHan
 
 func (rt Routes) Bounded(r chi.Router) {
 	r.Mount("/discovery", rt.discovery.Routes())
+	rt.discovery.SearchRoutes(r)
 	rt.find.Mount(r)
 	rt.artist.Mount(r)
 	rt.album.Mount(r)
