@@ -54,7 +54,7 @@ type (
 )
 
 func (s BadStatus) storedReason() (string, bool) {
-	return StatusReason(int(s)), s >= firstRejectedStatus && s < pastTheLastStatus
+	return statusReason(int(s)), s >= firstRejectedStatus && s < pastTheLastStatus
 }
 
 func (r BadReason) storedReason() (string, bool) {
@@ -125,11 +125,11 @@ func (c OutcomeCounts) Good() uint64 {
 
 const statusReasonPrefix = "status_"
 
-func StatusReason(status int) string {
+func statusReason(status int) string {
 	return statusReasonPrefix + strconv.Itoa(status)
 }
 
-func ParseStatusReason(name string) (int, bool) {
+func parseStatusReason(name string) (int, bool) {
 	digits, ok := strings.CutPrefix(name, statusReasonPrefix)
 	if !ok {
 		return 0, false

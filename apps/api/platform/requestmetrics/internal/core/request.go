@@ -8,14 +8,14 @@ import (
 
 type Method string
 
-const OtherMethod Method = "_OTHER"
+const otherMethod Method = "_OTHER"
 
-func ParseMethod(raw string) Method {
+func parseMethod(raw string) Method {
 	switch raw {
 	case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE":
 		return Method(raw)
 	default:
-		return OtherMethod
+		return otherMethod
 	}
 }
 
@@ -27,27 +27,27 @@ type RowName string
 
 const authenticatedRowName RowName = "any authenticated"
 
-const MaxRowNameLen = 200
+const maxRowNameLen = 200
 
 type Row struct {
 	method Method
 	route  Route
 }
 
-func RowOf(method Method, route Route) Row {
+func rowOf(method Method, route Route) Row {
 	return Row{method: method, route: route}
 }
 
-func AuthenticatedRow() Row {
+func authenticatedRow() Row {
 	return Row{route: Route(authenticatedRowName)}
 }
 
-func OverflowRow() Row {
+func overflowRow() Row {
 	return Row{route: OverflowRoute}
 }
 
-func RowNamed(name RowName) Row {
-	if method, route, ok := strings.Cut(string(name), " "); ok && ParseMethod(method) == Method(method) {
+func rowNamed(name RowName) Row {
+	if method, route, ok := strings.Cut(string(name), " "); ok && parseMethod(method) == Method(method) {
 		return Row{method: Method(method), route: Route(route)}
 	}
 	return Row{route: Route(name)}
@@ -89,11 +89,11 @@ type Request struct {
 func ParseRequest(s Seen) Request {
 	latencyMs := max(s.Duration.Milliseconds(), 0)
 	return Request{
-		method:       ParseMethod(s.Method),
+		method:       parseMethod(s.Method),
 		route:        Route(s.Route),
 		latencyMs:    latencyMs,
-		bucket:       BucketIndex(latencyMs),
-		class:        ClassOf(s.Status),
+		bucket:       bucketIndex(latencyMs),
+		class:        classOf(s.Status),
 		reason:       reasonOf(s.Status, s.RejectReason),
 		carriedToken: s.CarriedToken,
 	}
@@ -111,7 +111,7 @@ func reasonOf(status int, rejectReason string) reason {
 	case rejectReason != "":
 		return reason(rejectReason)
 	default:
-		return reason(StatusReason(status))
+		return reason(statusReason(status))
 	}
 }
 

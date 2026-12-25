@@ -8,28 +8,28 @@ import (
 )
 
 const (
-	MaxRoutes        = 256
-	MaxReasons       = 32
-	MaxStatusReasons = 16
-	MaxBatchRows     = 10000
-	OtherReason      = "other"
+	maxRoutes        = 256
+	maxReasons       = 32
+	maxStatusReasons = 16
+	maxBatchRows     = 10000
+	otherReason      = "other"
 )
 
 func AdmitsAnotherRoute(routes int) bool {
-	return routes < MaxRoutes
+	return routes < maxRoutes
 }
 
 type reason string
 
 func (r reason) fromStatus() bool {
-	_, ok := ParseStatusReason(string(r))
+	_, ok := parseStatusReason(string(r))
 	return ok
 }
 
 type cell struct {
 	count   [NumStatusClasses]uint64
 	sumMs   uint64
-	buckets [NumBuckets]uint64
+	buckets [numBuckets]uint64
 	reasons map[reason]uint64
 }
 
@@ -58,15 +58,15 @@ func (l *Ledger) cellsOf(hour time.Time) hourCells {
 
 func (l *Ledger) Add(req Request, hour time.Time) {
 	cells := l.cellsOf(hour)
-	cells.cell(RowOf(req.Method(), req.Route())).record(req)
+	cells.cell(rowOf(req.Method(), req.Route())).record(req)
 	if req.CarriedToken() {
-		cells.cell(AuthenticatedRow()).record(req)
+		cells.cell(authenticatedRow()).record(req)
 	}
 }
 
 func (h hourCells) cell(row Row) *cell {
-	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.NameLen() > MaxRowNameLen) && row != AuthenticatedRow() {
-		row = OverflowRow()
+	if _, ok := h[row]; !ok && (!AdmitsAnotherRoute(h.routeRows()) || row.NameLen() > maxRowNameLen) && row != authenticatedRow() {
+		row = overflowRow()
 	}
 	if c, ok := h[row]; ok {
 		return c
@@ -78,7 +78,7 @@ func (h hourCells) cell(row Row) *cell {
 
 func (h hourCells) routeRows() int {
 	rows := len(h)
-	for _, special := range []Row{AuthenticatedRow(), OverflowRow()} {
+	for _, special := range []Row{authenticatedRow(), overflowRow()} {
 		if _, ok := h[special]; ok {
 			rows--
 		}
@@ -102,19 +102,19 @@ func (c *cell) addReason(key reason, n uint64) {
 }
 
 func (c *cell) admit(key reason) reason {
-	if _, known := c.reasons[key]; known || key == OtherReason {
+	if _, known := c.reasons[key]; known || key == otherReason {
 		return key
 	}
 	named, statuses := c.namedReasons()
-	if named >= MaxReasons || key.fromStatus() && statuses >= MaxStatusReasons {
-		return OtherReason
+	if named >= maxReasons || key.fromStatus() && statuses >= maxStatusReasons {
+		return otherReason
 	}
 	return key
 }
 
 func (c *cell) namedReasons() (named, statuses int) {
 	for key := range c.reasons {
-		if key == OtherReason {
+		if key == otherReason {
 			continue
 		}
 		named++
@@ -146,7 +146,7 @@ type Batch struct {
 }
 
 func (l *Ledger) Take() Batch {
-	return Batch{hours: l.takeOldestHours(MaxBatchRows)}
+	return Batch{hours: l.takeOldestHours(maxBatchRows)}
 }
 
 func (b Batch) Deltas() []OutcomeDelta {
@@ -182,7 +182,7 @@ func (l *Ledger) takeOldestHours(limit int) map[time.Time]hourCells {
 
 func (l *Ledger) Restore(deltas []OutcomeDelta) {
 	for _, d := range deltas {
-		l.cellsOf(d.Hour).cell(RowNamed(d.Row)).restore(d)
+		l.cellsOf(d.Hour).cell(rowNamed(d.Row)).restore(d)
 	}
 }
 
@@ -192,7 +192,7 @@ func (c *cell) restore(d OutcomeDelta) {
 	c.count[Class5xx] += d.Count5xx
 	c.sumMs += d.SumMs
 	for label, n := range d.Buckets {
-		c.buckets[BucketOfLabel(label)] += n
+		c.buckets[bucketOfLabel(label)] += n
 	}
 	for name, n := range d.Reasons {
 		c.addReason(reason(name), n)

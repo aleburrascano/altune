@@ -2,37 +2,37 @@ package core
 
 import "strconv"
 
-const NumBucketBounds = 11
+const numBucketBounds = 11
 
-func BucketBoundsMs() [NumBucketBounds]int64 {
-	return [NumBucketBounds]int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
+func BucketBoundsMs() [numBucketBounds]int64 {
+	return [numBucketBounds]int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
 }
 
-const NumBuckets = NumBucketBounds + 1
+const numBuckets = numBucketBounds + 1
 
-func BucketIndex(ms int64) int {
+func bucketIndex(ms int64) int {
 	for i, bound := range BucketBoundsMs() {
 		if ms <= bound {
 			return i
 		}
 	}
-	return NumBucketBounds
+	return numBucketBounds
 }
 
 func BucketLabel(i int) string {
-	if i >= NumBucketBounds {
+	if i >= numBucketBounds {
 		return "+Inf"
 	}
 	return strconv.FormatInt(BucketBoundsMs()[i], 10)
 }
 
-func BucketOfLabel(label string) int {
-	for i := range NumBucketBounds {
+func bucketOfLabel(label string) int {
+	for i := range numBucketBounds {
 		if BucketLabel(i) == label {
 			return i
 		}
 	}
-	return NumBucketBounds
+	return numBucketBounds
 }
 
 type StatusClass int
@@ -52,7 +52,7 @@ const (
 	statusClassServer  = 5
 )
 
-func ClassOf(status int) StatusClass {
+func classOf(status int) StatusClass {
 	switch status / statusClassDivisor {
 	case statusClassOK:
 		return Class2xx
