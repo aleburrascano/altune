@@ -451,7 +451,12 @@ func (q *storeQueries) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pg
 
 func (*storeQueries) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
-func (q *storeQueries) one(t *testing.T, holding string) (string, []any) {
+type recordedQuery struct {
+	sql  string
+	args []any
+}
+
+func (q *storeQueries) one(t *testing.T, holding string) recordedQuery {
 	t.Helper()
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -464,18 +469,18 @@ func (q *storeQueries) one(t *testing.T, holding string) (string, []any) {
 	if len(found) != 1 {
 		t.Fatalf("the store ran %d queries holding %q, want one: %q", len(found), holding, q.sql)
 	}
-	return q.sql[found[0]], q.args[found[0]]
+	return recordedQuery{sql: q.sql[found[0]], args: q.args[found[0]]}
 }
 
-func planOf(t *testing.T, tx pgx.Tx, sql string, args []any) string {
+func planOf(t *testing.T, tx pgx.Tx, q recordedQuery) string {
 	t.Helper()
-	rows, err := tx.Query(t.Context(), "EXPLAIN "+sql, args...)
+	rows, err := tx.Query(t.Context(), "EXPLAIN "+q.sql, q.args...)
 	if err != nil {
-		t.Fatalf("explain %q: %v", sql, err)
+		t.Fatalf("explain %q: %v", q.sql, err)
 	}
 	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		t.Fatalf("read the plan of %q: %v", sql, err)
+		t.Fatalf("read the plan of %q: %v", q.sql, err)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -498,8 +503,8 @@ func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *t
 	if _, err := traced.Counts(t.Context(), q); err != nil {
 		t.Fatalf("Counts: %v", err)
 	}
-	countSQL, countArgs := recorded.one(t, "FROM route_outcomes WHERE route = $1")
-	addSQL, addArgs := recorded.one(t, "INSERT INTO route_outcomes")
+	count := recorded.one(t, "FROM route_outcomes WHERE route = $1")
+	add := recorded.one(t, "INSERT INTO route_outcomes")
 
 	tx := dbtest.TxOn(t.Context(), t, pool)
 	seeded, err := tx.Exec(t.Context(), `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, latency_buckets, reject_reasons)
@@ -513,7 +518,7 @@ func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *t
 		t.Fatalf("analyze route_outcomes: %v", err)
 	}
 
-	countPlan, addPlan := planOf(t, tx, countSQL, countArgs), planOf(t, tx, addSQL, addArgs)
+	countPlan, addPlan := planOf(t, tx, count), planOf(t, tx, add)
 
 	if !strings.Contains(countPlan, "route_outcomes_pkey") || strings.Contains(countPlan, "Seq Scan") {
 		t.Errorf("the plan of the SLO count of one route over 28 days, on %d rows, reads no key %q:\n%s", planRoutes*planHours, "route_outcomes_pkey", countPlan)

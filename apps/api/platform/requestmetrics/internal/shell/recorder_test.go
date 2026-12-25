@@ -37,15 +37,21 @@ func recordOutcome(t testing.TB, m *requestmetrics.Module, o httpserver.Outcome)
 	done(o)
 }
 
-func record(t testing.TB, m *requestmetrics.Module, route string, d time.Duration, status int) {
+type hit struct {
+	route  string
+	took   time.Duration
+	status int
+}
+
+func record(t testing.TB, m *requestmetrics.Module, h hit) {
 	t.Helper()
-	recordOutcome(t, m, httpserver.Outcome{Method: http.MethodGet, Route: route, Duration: d, Status: status})
+	recordOutcome(t, m, httpserver.Outcome{Method: http.MethodGet, Route: h.route, Duration: h.took, Status: h.status})
 }
 
 func observedOnce(t *testing.T, d time.Duration, status int) requestmetrics.RouteRequests {
 	t.Helper()
 	m := newModule(fixedNow)
-	record(t, m, "/r", d, status)
+	record(t, m, hit{"/r", d, status})
 	got, ok := m.Snapshot().Routes["/r"]
 	if !ok {
 		t.Fatalf("route /r missing after a request of %v answered %d", d, status)
@@ -164,7 +170,7 @@ func TestRecorder_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	const maxRoutes, observed = 256, 1024
 	m := newModule(fixedNow)
 	for i := range observed {
-		record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		record(t, m, hit{"/r/" + strconv.Itoa(i), time.Millisecond, 200})
 	}
 
 	snap := m.Snapshot()
@@ -179,7 +185,7 @@ func TestRecorder_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 func TestRecorder_TheSnapshotNames256RoutesAndCountsThe257thUnderOverflow(t *testing.T) {
 	m := newModule(fixedNow)
 	for i := range 257 {
-		record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		record(t, m, hit{"/r/" + strconv.Itoa(i), time.Millisecond, 200})
 	}
 
 	snap := m.Snapshot()
@@ -197,14 +203,14 @@ func TestRecorder_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 	for round := range rounds {
 		m := newModule(fixedNow)
 		for i := range 250 {
-			record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+			record(t, m, hit{"/r/" + strconv.Itoa(i), time.Millisecond, 200})
 		}
 		start := make(chan struct{})
 		wg := timingtest.NewGroup(t)
 		for g := range goroutines {
 			wg.Go(t.Context(), func() {
 				<-start
-				record(t, m, "/new/"+strconv.Itoa(round)+"/"+strconv.Itoa(g), time.Millisecond, 200)
+				record(t, m, hit{"/new/" + strconv.Itoa(round) + "/" + strconv.Itoa(g), time.Millisecond, 200})
 			})
 		}
 		close(start)
@@ -222,19 +228,19 @@ func TestRecorder_ANewRouteSeenAtOnceKeepsEveryCountInOneSlot(t *testing.T) {
 	for round := range rounds {
 		m := newModule(fixedNow)
 		for i := range 254 {
-			record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+			record(t, m, hit{"/r/" + strconv.Itoa(i), time.Millisecond, 200})
 		}
 		start := make(chan struct{})
 		wg := timingtest.NewGroup(t)
 		for range goroutines {
 			wg.Go(t.Context(), func() {
 				<-start
-				record(t, m, "/new", time.Millisecond, 200)
+				record(t, m, hit{"/new", time.Millisecond, 200})
 			})
 		}
 		close(start)
 		wg.Wait()
-		record(t, m, "/last", time.Millisecond, 200)
+		record(t, m, hit{"/last", time.Millisecond, 200})
 
 		snap := m.Snapshot()
 		got, last := snap.Routes["/new"].Count, snap.Routes["/last"].Count
@@ -248,10 +254,10 @@ func TestRecorder_ANewRouteSeenAtOnceKeepsEveryCountInOneSlot(t *testing.T) {
 func TestRecorder_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
 	m := newModule(fixedNow)
 	for i := range 300 {
-		record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		record(t, m, hit{"/r/" + strconv.Itoa(i), time.Millisecond, 200})
 	}
 
-	record(t, m, "/r/0", time.Millisecond, 200)
+	record(t, m, hit{"/r/0", time.Millisecond, 200})
 
 	if got := m.Snapshot().Routes["/r/0"].Count; got != 2 {
 		t.Fatalf("a route admitted before the cap counted %d, want 2: it keeps its own key", got)
@@ -266,8 +272,8 @@ func TestRecorder_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	for g := range goroutines {
 		wg.Go(t.Context(), func() {
 			for i := range perG {
-				record(t, m, "/shared", time.Millisecond, statuses[i%len(statuses)])
-				record(t, m, "/g/"+strconv.Itoa(g), 2*time.Millisecond, 200)
+				record(t, m, hit{"/shared", time.Millisecond, statuses[i%len(statuses)]})
+				record(t, m, hit{"/g/" + strconv.Itoa(g), 2 * time.Millisecond, 200})
 			}
 		})
 	}
@@ -312,7 +318,7 @@ func BenchmarkRecorderRecordInParallel(b *testing.B) {
 	routes := make([]string, 64)
 	for i := range routes {
 		routes[i] = "/v1/r/" + strconv.Itoa(i)
-		record(b, m, routes[i], time.Millisecond, 200)
+		record(b, m, hit{routes[i], time.Millisecond, 200})
 	}
 	b.ReportAllocs()
 	b.RunParallel(func(pb *testing.PB) {
@@ -326,9 +332,9 @@ func BenchmarkRecorderRecordInParallel(b *testing.B) {
 
 func BenchmarkRecorderRecord(b *testing.B) {
 	m := newModule(fixedNow)
-	record(b, m, "/v1/tracks/{trackId}", time.Millisecond, 200)
+	record(b, m, hit{"/v1/tracks/{trackId}", time.Millisecond, 200})
 	b.ReportAllocs()
 	for b.Loop() {
-		record(b, m, "/v1/tracks/{trackId}", 3*time.Millisecond, 200)
+		record(b, m, hit{"/v1/tracks/{trackId}", 3 * time.Millisecond, 200})
 	}
 }

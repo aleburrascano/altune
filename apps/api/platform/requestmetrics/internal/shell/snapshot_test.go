@@ -29,7 +29,7 @@ func TestSnapshot_EveryRequestLandsInOneBucketAndTheSumAddsItsMilliseconds(t *te
 		var wantSum uint64
 		durations := rapid.SliceOfN(rapid.OneOf(rapid.Int64Range(-50, 20000), onAndNextToABound()), 1, 200).Draw(r, "milliseconds")
 		for _, ms := range durations {
-			record(t, m, "/r", time.Duration(ms)*time.Millisecond, 200)
+			record(t, m, hit{"/r", time.Duration(ms) * time.Millisecond, 200})
 			wantSum += uint64(max(ms, 0))
 		}
 
