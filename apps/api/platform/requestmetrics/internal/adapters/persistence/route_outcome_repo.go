@@ -27,21 +27,11 @@ type PostgresOutcomeStore struct {
 	callTimeout time.Duration
 }
 
-type StoreOption func(*PostgresOutcomeStore)
-
-func WithCallTimeout(timeout time.Duration) StoreOption {
-	return func(s *PostgresOutcomeStore) { s.callTimeout = timeout }
-}
-
-func NewPostgresOutcomeStore(pool *pgxpool.Pool, opts ...StoreOption) *PostgresOutcomeStore {
+func NewPostgresOutcomeStore(pool *pgxpool.Pool) *PostgresOutcomeStore {
 	if pool == nil {
 		panic("persistence.NewPostgresOutcomeStore: a pool is required")
 	}
-	s := &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}
-	for _, opt := range opts {
-		opt(s)
-	}
-	return s
+	return &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}
 }
 
 type Database struct {

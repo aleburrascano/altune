@@ -85,7 +85,7 @@ const (
 
 func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t *testing.T) {
 	_, pool := storeOnTheTestDatabase(t)
-	store := persistence.NewPostgresOutcomeStore(pool, persistence.WithCallTimeout(shortCallTimeout))
+	store := persistence.WithCallTimeout(persistence.NewPostgresOutcomeStore(pool), shortCallTimeout)
 	route := testRoutePrefix + "-locked"
 	if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}}); err != nil {
 		t.Fatalf("seed the row: %v", err)
