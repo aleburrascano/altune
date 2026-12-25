@@ -8,11 +8,14 @@ import (
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/clock"
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -413,5 +416,97 @@ func TestBuilder_EveryCallOfABuildEndsByTheBuildsDeadline(t *testing.T) {
 		if left := d.Sub(clock.Now()); left > unreleased.BuildDeadline || left < unreleased.BuildDeadline-time.Minute {
 			t.Errorf("a call's deadline is %v away, want the build's %v", left, unreleased.BuildDeadline)
 		}
+	}
+}
+
+func spentBudget() unreleased.Budget {
+	return unreleased.Budget{Remaining: 2500, ResetAt: buildStart.Add(3 * time.Hour), Known: true}
+}
+
+func TestBuilder_ASpentGeniusBudgetRefusesAnArtistWithAGeniusPageBeforeAnyYouTubeOrAppleCall(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.Left = spentBudget()
+
+	_, err := rig.builder.Build(t.Context(), radiohead)
+
+	var refused *store.RefusedError
+	if !errors.Is(err, unreleased.ErrBudgetSpent) || !errors.As(err, &refused) || refused.RetryAfter != 3*time.Hour {
+		t.Errorf("err = %v, want a budget refusal that retries after the 3 hour reset", err)
+	}
+	if calls := rig.sources.Calls(memory.CallReleased) + rig.sources.Calls(memory.CallCredited); calls != 0 {
+		t.Errorf("YouTube Music and Apple calls = %d, want none before a build Genius would refuse", calls)
+	}
+}
+
+func TestBuilder_ASpentGeniusBudgetStillBuildsAnArtistWithNoGeniusPageFromItsSheets(t *testing.T) {
+	rig := newBuildRig(t)
+	a := fullArtist()
+	a.Genius, a.Wikidata = "", ""
+	rig.linked(t, a)
+	rig.sources.Left = spentBudget()
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+
+	if want := []string{"Lift", "Big Boots"}; err != nil || !slices.Equal(songTitles(built.Songs), want) || !built.Complete {
+		t.Errorf("built = %v complete %v, %v; want %v, complete, as no Genius call is needed", songTitles(built.Songs), built.Complete, err, want)
+	}
+}
+
+type endingDetails struct {
+	*memory.GeniusDetails
+	end context.CancelFunc
+}
+
+func (e endingDetails) SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error {
+	e.end()
+	if err := e.GeniusDetails.SaveDetail(ctx, song, detail, now); err != nil {
+		return fmt.Errorf("save the detail: %w", err)
+	}
+	return nil
+}
+
+func (rig *buildRig) builderEndingAfterOneDetail(t *testing.T, end context.CancelFunc, logs *bytes.Buffer) *shellunreleased.Builder {
+	t.Helper()
+	builder, err := shellunreleased.NewBuilder(shellunreleased.BuilderDeps{
+		Links: rig.facts, Released: rig.sources, Credited: rig.sources, Pages: rig.sources, Genius: rig.sources,
+		Details: endingDetails{GeniusDetails: rig.details, end: end}, Sheets: rig.sources, Lane: memory.Lane{},
+		Now: func() time.Time { return buildStart }, Logger: slog.New(slog.NewTextHandler(logs, nil)),
+	})
+	if err != nil {
+		t.Fatalf("NewBuilder: %v", err)
+	}
+	return builder
+}
+
+func TestBuilder_TheDetailsStopAtTheBuildsEndAndLogItOnce(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	ctx, end := context.WithCancel(t.Context())
+	defer end()
+	var logs bytes.Buffer
+
+	built, err := rig.builderEndingAfterOneDetail(t, end, &logs).Build(ctx, radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if got := strings.Count(logs.String(), "step=genius_detail"); got != 1 || built.Complete {
+		t.Errorf("genius_detail warnings = %d, complete %v; want the end logged once for the two details left, and the build partial", got, built.Complete)
+	}
+}
+
+func TestBuilder_AFailedDetailWhileTheBuildRunsStillAsksTheDetailsAfterIt(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.DetailErrs = map[core.GeniusID]error{1: errors.New("genius answered 500")}
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if got := rig.sources.Calls(memory.CallDetail); got != 3 || built.Complete {
+		t.Errorf("detail calls = %d, complete %v; want Lift, Lucky and Bishop's Robes asked and the build partial", got, built.Complete)
 	}
 }
