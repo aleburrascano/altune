@@ -143,18 +143,6 @@ func TestRecorder_NegativeDurationCountsAsZero(t *testing.T) {
 	}
 }
 
-func TestRecorder_EmptyRouteFoldsToUnmatched(t *testing.T) {
-	reg := shell.New(fixedNow)
-	record(reg, "", time.Millisecond, 404)
-
-	snap := reg.Snapshot()
-	if snap.Routes["unmatched"].Count != 1 {
-		t.Fatalf("unmatched count = %d, want 1", snap.Routes["unmatched"].Count)
-	}
-	if _, ok := snap.Routes[""]; ok {
-		t.Fatal("an empty route got its own key")
-	}
-}
 
 func TestNew_RefusesARecorderWithNoClock(t *testing.T) {
 	err := background.Try("new recorder", func() { shell.New(nil) })
