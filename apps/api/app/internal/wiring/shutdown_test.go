@@ -102,14 +102,16 @@ func TestAssemblyShutdown_WritesTheRouteOutcomesRecordedSinceTheLastFlush(t *tes
 	}
 	clearRow(t.Context())
 	t.Cleanup(func() { clearRow(timingtest.CleanupContext(t)) })
-	requestMetrics := requestmetrics.New(requestmetrics.Deps{Now: clock.Now, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: auth.CarriedToken})
+	servedAt := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+	now := func() time.Time { return servedAt }
+	requestMetrics := requestmetrics.New(requestmetrics.Deps{Now: now, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: auth.CarriedToken})
 	flush, err := wiring.StartRouteOutcomeFlush(t.Context(), jwksConfig(t), pool, requestMetrics, testTracker(t))
 	if err != nil {
 		t.Fatalf("StartRouteOutcomeFlush: %v", err)
 	}
 	timingtest.Until(t, 10*time.Second, "the first route outcome flush", flush.FirstFlushDone)
 	router := chi.NewRouter()
-	router.Use(httpserver.ObserveRequests(clock.Now, requestMetrics.Observe))
+	router.Use(httpserver.ObserveRequests(now, requestMetrics.Observe))
 	router.Get(shutdownProbeRoute, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, shutdownProbeRoute, nil))
 
@@ -146,9 +148,10 @@ func TestFinalOutcomeFlush_SaysWhatTheLastFlushLost(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			logs := logging.CaptureText(t, slog.LevelInfo)
 			var now time.Time
-			requestMetrics := c.module(t, func() time.Time { return now })
+			at := func() time.Time { return now }
+			requestMetrics := c.module(t, at)
 			router := chi.NewRouter()
-			router.Use(httpserver.ObserveRequests(clock.Now, requestMetrics.Observe))
+			router.Use(httpserver.ObserveRequests(at, requestMetrics.Observe))
 			router.Get(shutdownProbeRoute, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 			for h := range c.hours {
 				now = ten.Add(time.Duration(h) * time.Hour)

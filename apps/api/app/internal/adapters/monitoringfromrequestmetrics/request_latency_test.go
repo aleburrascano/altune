@@ -4,7 +4,6 @@ import (
 	"altune/api/app/internal/adapters/monitoringfromrequestmetrics"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics/requestmetricstest"
-	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +11,12 @@ import (
 	"time"
 )
 
+var servedAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+
+func fixedNow() time.Time { return servedAt }
+
 func TestRequestLatency_CarriesEveryCountBucketAndStatusClassOfARoute(t *testing.T) {
-	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow})
 	observe := requestMetrics.Observe
 	for _, served := range []struct {
 		d      time.Duration
@@ -47,7 +50,7 @@ func TestRequestLatency_CarriesEveryCountBucketAndStatusClassOfARoute(t *testing
 }
 
 func TestRequestLatency_AModuleThatObservedNothingCountsNoRequestOnAnyRoute(t *testing.T) {
-	got := monitoringfromrequestmetrics.NewRequestLatency(requestmetricstest.New(requestmetricstest.Deps{Now: clock.Now})).RequestLatency()
+	got := monitoringfromrequestmetrics.NewRequestLatency(requestmetricstest.New(requestmetricstest.Deps{Now: fixedNow})).RequestLatency()
 
 	for route, latency := range got.Routes {
 		if latency.Count != 0 {
