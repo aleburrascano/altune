@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/core/catalog"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
+	"altune/api/shared/background"
 	"altune/api/shared/database"
 	"cmp"
 	"context"
@@ -187,12 +188,23 @@ func (m *PostgresCatalogMirror) Load(ctx context.Context, fill func(put func(cat
 	}
 	origin, renames, err := m.fillShadows(ctx, fill)
 	if err != nil {
-		return errors.Join(err, m.dropShadows(ctx))
+		return errors.Join(err, m.dropShadowsAfter(ctx))
 	}
 	if err := m.swap(ctx, renames, origin, now); err != nil {
-		return errors.Join(err, m.dropShadows(ctx))
+		return errors.Join(err, m.dropShadowsAfter(ctx))
 	}
 	return nil
+}
+
+const (
+	shadowDropBudget = 30 * time.Second
+	swapLockTimeout  = "SET LOCAL lock_timeout = '5s'"
+)
+
+func (m *PostgresCatalogMirror) dropShadowsAfter(ctx context.Context) error {
+	detached, cancel := background.Detach(ctx, shadowDropBudget)
+	defer cancel()
+	return m.dropShadows(detached)
 }
 
 func (m *PostgresCatalogMirror) dropShadows(ctx context.Context) error {
@@ -341,6 +353,9 @@ func (m *PostgresCatalogMirror) indexShadows(ctx context.Context) ([]indexRename
 
 func (m *PostgresCatalogMirror) swap(ctx context.Context, renames []indexRename, origin catalog.Origin, now time.Time) error {
 	err := database.InTx(ctx, m.pool, func(tx pgx.Tx) error {
+		if err := execIn(ctx, tx, swapLockTimeout); err != nil {
+			return err
+		}
 		for _, t := range catalog.Tables() {
 			live := quoted(liveName(t.Name))
 			for _, sql := range []string{
