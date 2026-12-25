@@ -7,24 +7,31 @@ import (
 	"net/http"
 )
 
-func New(record func(core.Request), carriedToken func(rejectReason string) bool) httpserver.Observer {
+type Observer struct {
+	record       func(core.Request)
+	carriedToken func(rejectReason string) bool
+}
+
+func New(record func(core.Request), carriedToken func(rejectReason string) bool) Observer {
 	if record == nil {
 		panic("requestmetrics: an observer needs a record func")
 	}
 	if carriedToken == nil {
 		panic("requestmetrics: an observer needs to know which rejected requests carried a token")
 	}
-	return func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
-		return r, func(o httpserver.Outcome) {
-			defer background.RecoverContext(r.Context(), "requestmetrics.record_panic")
-			record(core.ParseRequest(core.Seen{
-				Method:        o.Method,
-				Route:         o.Route,
-				Duration:      o.Duration,
-				Status:        o.Status,
-				RejectReason:  o.RejectReason,
-				Authenticated: o.UserID != "" || carriedToken(o.RejectReason),
-			}))
-		}
+	return Observer{record: record, carriedToken: carriedToken}
+}
+
+func (o Observer) Observe(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
+	return r, func(out httpserver.Outcome) {
+		defer background.RecoverContext(r.Context(), "requestmetrics.record_panic")
+		o.record(core.ParseRequest(core.Seen{
+			Method:        out.Method,
+			Route:         out.Route,
+			Duration:      out.Duration,
+			Status:        out.Status,
+			RejectReason:  out.RejectReason,
+			Authenticated: out.UserID != "" || o.carriedToken(out.RejectReason),
+		}))
 	}
 }
