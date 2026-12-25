@@ -55,6 +55,7 @@ func (p *Pages) GeniusPageOf(ctx context.Context, item store.WikidataID) (store.
 	if err != nil {
 		return "", fmt.Errorf("wikidata claims: %w", err)
 	}
+	req.Header.Set("User-Agent", p.userAgent)
 	answer, err := providers.FillCall(p.client, req)
 	if err != nil {
 		return "", fmt.Errorf("wikidata claims: %w", err)
