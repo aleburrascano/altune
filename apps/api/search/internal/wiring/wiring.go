@@ -66,6 +66,7 @@ type Deps struct {
 
 type ProviderSettings struct {
 	MusicBrainzUserAgent string
+	MusicBrainzToken     string
 	DiscogsToken         string
 	FanartTVAPIKey       string
 	GeniusAccessToken    string
@@ -208,6 +209,7 @@ type Module struct {
 	artist          *shell.GetArtistContentService
 	factFetchers    *shell.FactFetchers
 	store           storeParts
+	mirror          catalogParts
 	unreleasedBuild unreleasedParts
 }
 
@@ -226,6 +228,14 @@ func (m *Module) HasTrainingCapture() bool { return m.collector != nil }
 func (m *Module) HasStoreFill() bool { return m.store.filler != nil }
 
 func (m *Module) FillStore(ctx context.Context) error { return m.store.fill(ctx) }
+
+func (m *Module) HasCatalogLoad() bool { return m.mirror.loader != nil }
+
+func (m *Module) LoadCatalog(ctx context.Context) error { return m.mirror.load(ctx) }
+
+func (m *Module) HasCatalogFeed() bool { return m.mirror.feed != nil }
+
+func (m *Module) FeedCatalog(ctx context.Context) error { return m.mirror.run(ctx) }
 
 func (m *Module) HasUnreleasedBuild() bool { return m.unreleasedBuild.worker != nil }
 
@@ -306,6 +316,10 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	mirror, err := newCatalogParts(d)
+	if err != nil {
+		return nil, err
+	}
 	live, err := newLiveHandlers(d, stored.memory)
 	if err != nil {
 		return nil, err
@@ -343,6 +357,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		artist:          services.Artist,
 		factFetchers:    t.factFetchers(),
 		store:           stored,
+		mirror:          mirror,
 		unreleasedBuild: unreleasedBuild,
 	}, nil
 }

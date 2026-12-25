@@ -3,8 +3,8 @@ package musicbrainz
 import (
 	"altune/api/search/internal/adapters/providers"
 	"altune/api/search/internal/core"
-	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
+	"altune/api/search/internal/ports"
 	"altune/api/shared/music"
 	"context"
 	"encoding/json"
@@ -18,6 +18,8 @@ import (
 )
 
 var (
+	_ ports.RemoteCatalog = (*StoreCatalog)(nil)
+
 	ErrStoreClientRequired    = errors.New("musicbrainz store catalog: an HTTP client is required")
 	ErrStoreUserAgentRequired = errors.New("musicbrainz store catalog: a user agent is required")
 	errStoreNotFound          = errors.New("musicbrainz store catalog: not found")
@@ -61,17 +63,6 @@ type storeRating struct {
 	Votes int      `json:"votes-count"`
 }
 
-type storeURLAnswer struct {
-	URLs []struct {
-		Relations []struct {
-			TargetType string `json:"target-type"`
-			Artist     struct {
-				ID core.MusicBrainzID `json:"id"`
-			} `json:"artist"`
-		} `json:"relations"`
-	} `json:"urls"`
-}
-
 type storeRecording struct {
 	ID        core.MusicBrainzID `json:"id"`
 	Title     string             `json:"title"`
@@ -98,117 +89,6 @@ type storeRecording struct {
 	} `json:"relations"`
 }
 
-type storeGroup struct {
-	ID             core.MusicBrainzID `json:"id"`
-	Title          string             `json:"title"`
-	PrimaryType    string             `json:"primary-type"`
-	SecondaryTypes []string           `json:"secondary-types"`
-	FirstDate      string             `json:"first-release-date"`
-	Rating         storeRating        `json:"rating"`
-	Tags           []storeCount       `json:"tags"`
-	Genres         []storeCount       `json:"genres"`
-	Credits        []storeCredit      `json:"artist-credit"`
-}
-
-type storeArea struct {
-	Name string `json:"name"`
-}
-
-type storeArtist struct {
-	ID        core.MusicBrainzID `json:"id"`
-	Name      string             `json:"name"`
-	Area      *storeArea         `json:"area"`
-	Rating    storeRating        `json:"rating"`
-	Tags      []storeCount       `json:"tags"`
-	Genres    []storeCount       `json:"genres"`
-	Relations []storeURLRelation `json:"relations"`
-}
-
-type storeURLRelation struct {
-	URL *struct {
-		Resource string `json:"resource"`
-	} `json:"url"`
-}
-
-var appleArtistHosts = []string{"music.apple.com", "itunes.apple.com"}
-
-const (
-	geniusHost    = "genius.com"
-	geniusArtists = "artists"
-	wikidataHost  = "www.wikidata.org"
-	wikidataWiki  = "wiki"
-)
-
-func appleArtistOf(relations []storeURLRelation) store.AppleArtistID {
-	return soleLinkOf(relations, appleArtistIn)
-}
-
-func geniusPageOf(relations []storeURLRelation) store.GeniusPage {
-	return soleLinkOf(relations, func(resource string) store.GeniusPage {
-		page := store.GeniusPage(pathAfter(resource, geniusHost, geniusArtists))
-		if !page.Valid() {
-			return ""
-		}
-		return page
-	})
-}
-
-func wikidataOf(relations []storeURLRelation) store.WikidataID {
-	return soleLinkOf(relations, func(resource string) store.WikidataID {
-		item := store.WikidataID(pathAfter(resource, wikidataHost, wikidataWiki))
-		if !item.Valid() {
-			return ""
-		}
-		return item
-	})
-}
-
-func pathAfter(resource, host, first string) string {
-	u, err := url.Parse(resource)
-	if err != nil || u.Hostname() != host {
-		return ""
-	}
-	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(segments) != 2 || segments[0] != first {
-		return ""
-	}
-	return segments[1]
-}
-
-func soleLinkOf[T ~string](relations []storeURLRelation, in func(string) T) T {
-	var found T
-	for _, rel := range relations {
-		if rel.URL == nil {
-			continue
-		}
-		id := in(rel.URL.Resource)
-		switch {
-		case id == "" || id == found:
-		case found != "":
-			return ""
-		default:
-			found = id
-		}
-	}
-	return found
-}
-
-func appleArtistIn(resource string) store.AppleArtistID {
-	u, err := url.Parse(resource)
-	if err != nil || !slices.Contains(appleArtistHosts, u.Hostname()) {
-		return ""
-	}
-	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if !slices.Contains(segments, "artist") {
-		return ""
-	}
-	id := store.AppleArtistID(strings.TrimPrefix(segments[len(segments)-1], "id"))
-	if !id.Valid() {
-		return ""
-	}
-	return id
-}
-
 type storeRelease struct {
 	Date      string `json:"date"`
 	Barcode   string `json:"barcode"`
@@ -217,49 +97,6 @@ type storeRelease struct {
 			Name string `json:"name"`
 		} `json:"label"`
 	} `json:"label-info"`
-}
-
-func (c *StoreCatalog) ArtistOfChannel(ctx context.Context, channel core.ProviderExternalID) (store.Channel, error) {
-	query := url.Values{
-		"resource": {"https://www.youtube.com/channel/" + string(channel), "https://music.youtube.com/channel/" + string(channel)},
-		"inc":      {"artist-rels"},
-	}
-	var answer storeURLAnswer
-	err := c.get(ctx, "/url", query, &answer)
-	if errors.Is(err, errStoreNotFound) {
-		return store.NoChannel, nil
-	}
-	if err != nil {
-		return store.NoChannel, err
-	}
-	var artists []core.MusicBrainzID
-	for _, found := range answer.URLs {
-		for _, rel := range found.Relations {
-			if rel.TargetType == "artist" && rel.Artist.ID != "" && !slices.Contains(artists, rel.Artist.ID) {
-				artists = append(artists, rel.Artist.ID)
-			}
-		}
-	}
-	if len(artists) != 1 {
-		return store.NoChannel, nil
-	}
-	return store.ChannelOf(artists[0]), nil
-}
-
-func (c *StoreCatalog) Candidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
-	switch wanted.Key.Kind {
-	case find.KindTrack:
-		return c.recordingCandidates(ctx, wanted)
-	case find.KindAlbum:
-		return c.groupCandidates(ctx, wanted)
-	case find.KindArtist:
-		return c.artistCandidates(ctx, wanted)
-	}
-	return nil, nil
-}
-
-func (c *StoreCatalog) RecordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
-	return nil, nil
 }
 
 func phrase(field, text string) string {
@@ -274,7 +111,7 @@ func searchOf(fields ...string) url.Values {
 	return url.Values{"query": {strings.Join(terms, " AND ")}, "limit": {storeSearchLimit}}
 }
 
-func (c *StoreCatalog) recordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
+func (c *StoreCatalog) RecordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
 	var answer struct {
 		Recordings []storeRecording `json:"recordings"`
 	}
@@ -286,60 +123,6 @@ func (c *StoreCatalog) recordingCandidates(ctx context.Context, wanted store.Wan
 		out = append(out, store.Candidate{MusicBrainz: r.ID, Title: r.Title, Artist: leadName(r.Credits), Length: lengthOf(r.Length)})
 	}
 	return out, nil
-}
-
-func (c *StoreCatalog) groupCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
-	var answer struct {
-		Groups []storeGroup `json:"release-groups"`
-	}
-	if err := c.get(ctx, "/release-group", searchOf(phrase("releasegroup", wanted.Title), phrase("artist", wanted.Artist)), &answer); err != nil {
-		return nil, err
-	}
-	out := make([]store.Candidate, 0, len(answer.Groups))
-	for _, g := range answer.Groups {
-		out = append(out, store.Candidate{MusicBrainz: g.ID, Title: g.Title, Artist: leadName(g.Credits), Release: releaseTypeOf(g.PrimaryType, g.SecondaryTypes)})
-	}
-	return out, nil
-}
-
-func (c *StoreCatalog) artistCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
-	var answer struct {
-		Artists []storeArtist `json:"artists"`
-	}
-	if err := c.get(ctx, "/artist", searchOf(phrase("artist", wanted.Title)), &answer); err != nil {
-		return nil, err
-	}
-	out := make([]store.Candidate, 0, len(answer.Artists))
-	for _, a := range answer.Artists {
-		out = append(out, store.Candidate{MusicBrainz: a.ID, Title: a.Name})
-	}
-	return out, nil
-}
-
-func (c *StoreCatalog) Artist(ctx context.Context, id core.MusicBrainzID) (store.Artist, error) {
-	var a storeArtist
-	if err := c.get(ctx, "/artist/"+url.PathEscape(string(id)), url.Values{"inc": {"tags genres ratings url-rels"}}, &a); err != nil {
-		return store.Artist{}, err
-	}
-	artist := store.Artist{
-		MusicBrainz: id, Name: a.Name, Rating: ratingOf(a.Rating), Tags: tagsOf(a.Tags, a.Genres), Apple: appleArtistOf(a.Relations),
-		Genius: geniusPageOf(a.Relations), Wikidata: wikidataOf(a.Relations),
-	}
-	if a.Area != nil {
-		artist.Area = a.Area.Name
-	}
-	return artist, nil
-}
-
-func (c *StoreCatalog) ReleaseGroup(ctx context.Context, id core.MusicBrainzID) (store.ReleaseGroup, error) {
-	var g storeGroup
-	if err := c.get(ctx, "/release-group/"+url.PathEscape(string(id)), url.Values{"inc": {"artist-credits tags genres ratings"}}, &g); err != nil {
-		return store.ReleaseGroup{}, err
-	}
-	return store.ReleaseGroup{
-		MusicBrainz: id, Title: g.Title, Release: releaseTypeOf(g.PrimaryType, g.SecondaryTypes), Live: liveOf(g.SecondaryTypes), Year: yearOf(g.FirstDate),
-		Rating: ratingOf(g.Rating), Tags: tagsOf(g.Tags, g.Genres), Credits: creditsOf(g.Credits),
-	}, nil
 }
 
 func (c *StoreCatalog) Releases(ctx context.Context, releaseGroup core.MusicBrainzID) ([]store.Release, error) {
@@ -482,24 +265,4 @@ func tagsOf(tags, genres []storeCount) []store.Tag {
 		out = append(out, store.Tag{Name: g.Name, Votes: max(g.Count, 0), Genre: true})
 	}
 	return out
-}
-
-func liveOf(secondary []string) bool {
-	return slices.ContainsFunc(secondary, func(s string) bool { return strings.EqualFold(s, "live") })
-}
-
-func releaseTypeOf(primary string, secondary []string) core.RecordType {
-	if slices.ContainsFunc(secondary, func(s string) bool { return strings.EqualFold(s, "compilation") }) {
-		return core.RecordTypeCompilation
-	}
-	switch strings.ToLower(strings.TrimSpace(primary)) {
-	case "album":
-		return core.RecordTypeAlbum
-	case "ep":
-		return core.RecordTypeEP
-	case "single":
-		return core.RecordTypeSingle
-	default:
-		return core.RecordTypeUnknown
-	}
 }

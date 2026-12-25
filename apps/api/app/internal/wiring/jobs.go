@@ -152,6 +152,15 @@ func (a *jobStarter) startSearchStoreFill(ctx context.Context, disc *search.Modu
 	a.startSimpleJob(ctx, jobs.SearchStoreFill, interval, disc.FillStore, "interval", interval.String())
 }
 
+const searchCatalogFeedInterval = time.Hour
+
+func (a *jobStarter) startSearchCatalogFeed(ctx context.Context, disc *search.Module) {
+	if !disc.HasCatalogFeed() {
+		return
+	}
+	a.startSimpleJob(ctx, jobs.SearchCatalogFeed, searchCatalogFeedInterval, disc.FeedCatalog, "interval", searchCatalogFeedInterval.String())
+}
+
 const searchUnreleasedBuildInterval = time.Minute
 
 func (a *jobStarter) startSearchUnreleasedBuild(ctx context.Context, disc *search.Module) {
@@ -164,6 +173,7 @@ func (a *jobStarter) startSearchUnreleasedBuild(ctx context.Context, disc *searc
 func (a *jobStarter) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
 	a.startTrainingCapture(ctx, disc)
 	a.startSearchStoreFill(ctx, disc)
+	a.startSearchCatalogFeed(ctx, disc)
 	a.startSearchUnreleasedBuild(ctx, disc)
 	a.startUnreleasedRefresh(ctx, disc)
 	a.startDiscographyPrune(ctx, disc)

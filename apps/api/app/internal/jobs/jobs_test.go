@@ -28,10 +28,10 @@ import (
 	"time"
 )
 
-var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush, jobs.TrainingCapture, jobs.SearchStoreFill, jobs.SearchUnreleasedBuild}
+var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush, jobs.TrainingCapture, jobs.SearchStoreFill, jobs.SearchCatalogFeed, jobs.SearchUnreleasedBuild}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
-	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush", jobs.TrainingCapture: "training capture", jobs.SearchStoreFill: "search store fill", jobs.SearchUnreleasedBuild: "search unreleased build"}
+	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush", jobs.TrainingCapture: "training capture", jobs.SearchStoreFill: "search store fill", jobs.SearchCatalogFeed: "search catalog feed", jobs.SearchUnreleasedBuild: "search unreleased build"}
 	for name, wire := range want {
 		if string(name) != wire {
 			t.Errorf("job %q goes on the wire as %q, want %q", wire, name, wire)
@@ -63,7 +63,7 @@ func TestAlertable_PinnedInOrder(t *testing.T) {
 }
 
 func TestAlertable_StreamRecoveryAndTheSLOJobsAreExcluded(t *testing.T) {
-	excludedJobs := map[jobs.Name]bool{jobs.StreamRecovery: true, jobs.SLOLive: true, jobs.SLORollup: true, jobs.RouteOutcomeFlush: true, jobs.TrainingCapture: true, jobs.SearchStoreFill: true, jobs.SearchUnreleasedBuild: true}
+	excludedJobs := map[jobs.Name]bool{jobs.StreamRecovery: true, jobs.SLOLive: true, jobs.SLORollup: true, jobs.RouteOutcomeFlush: true, jobs.TrainingCapture: true, jobs.SearchStoreFill: true, jobs.SearchCatalogFeed: true, jobs.SearchUnreleasedBuild: true}
 	alertable := map[jobs.Name]bool{}
 	for _, name := range jobs.AlertableJobs() {
 		alertable[name] = true

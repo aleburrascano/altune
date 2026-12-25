@@ -48,6 +48,7 @@ type Config struct {
 	RedisPoolSize int `env:"REDIS_POOL_SIZE" envDefault:"50"`
 
 	MusicBrainzUserAgent string `env:"MUSICBRAINZ_USER_AGENT"`
+	MusicBrainzToken     string `env:"MUSICBRAINZ_TOKEN"`
 	FanartTVAPIKey       string `env:"FANARTTV_API_KEY"`
 	TheAudioDBAPIKey     string `env:"THEAUDIODB_API_KEY"`
 	GeniusAccessToken    string `env:"GENIUS_ACCESS_TOKEN"`

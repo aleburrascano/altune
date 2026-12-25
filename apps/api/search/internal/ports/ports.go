@@ -31,15 +31,6 @@ type AlbumCatalog interface {
 	AlbumPage(ctx context.Context, id album.ID) (album.Page, error)
 }
 
-type Catalog interface {
-	ArtistOfChannel(ctx context.Context, channel core.ProviderExternalID) (store.Channel, error)
-	Candidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error)
-	Artist(ctx context.Context, id core.MusicBrainzID) (store.Artist, error)
-	ReleaseGroup(ctx context.Context, id core.MusicBrainzID) (store.ReleaseGroup, error)
-	Releases(ctx context.Context, releaseGroup core.MusicBrainzID) ([]store.Release, error)
-	Recording(ctx context.Context, id core.MusicBrainzID) (store.Recording, error)
-}
-
 type LocalCatalog interface {
 	ArtistOfChannel(ctx context.Context, channel core.ProviderExternalID) (store.Channel, error)
 	ArtistsNamed(ctx context.Context, name string) ([]store.Candidate, error)

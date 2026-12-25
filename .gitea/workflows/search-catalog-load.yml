@@ -1,0 +1,22 @@
+name: search-catalog-load
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: search-catalog-load
+  cancel-in-progress: false
+
+env:
+  VM: ubuntu@altune.app
+  VM_KEY: /home/ubuntu/.ssh/altune-prod.key
+
+jobs:
+  load:
+    runs-on: host
+    timeout-minutes: 540
+    steps:
+      - name: load the search catalog mirror from the latest MusicBrainz dump in a container at the lowest CPU weight
+        run: |
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "bash ~/altune/apps/api/deploy/ops/search-catalog-load.sh"

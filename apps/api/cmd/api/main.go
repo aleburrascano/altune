@@ -82,12 +82,14 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return reportCommand(commands.RunSearchModels(cfg, searchModelsRequest(cmd, args), os.Stdout))
 	case "search-refit":
 		return reportCommand(commands.RunSearchRefit(cfg, searchRefitRequest(cmd, args)))
+	case "search-catalog-load":
+		return reportCommand(commands.RunSearchCatalogLoad(cfg, searchCatalogLoadRequest(cmd, args)))
 	case "discography-replay-capture":
 		return reportCommand(commands.RunDiscographyReplayCapture(cfg, os.Stdin, os.Stdout, os.Stderr))
 	case "discography-replay-score":
 		return reportCommand(commands.RunDiscographyReplayScore(os.Stdin, os.Stdout))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|search-fit-votes|search-models|search-refit|discography-replay-capture|discography-replay-score]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio|create-staging-user|search-replay-capture|search-replay-facts|search-replay-score|search-train-matcher|search-fit-votes|search-models|search-refit|search-catalog-load|discography-replay-capture|discography-replay-score]", cmd)
 	}
 }
 
@@ -137,7 +139,16 @@ func fitVotesRequest(name string, args []string) search.VotesFitRequest {
 const (
 	defaultModelListing = 20
 	defaultRefitTimeout = 3 * time.Hour
+	defaultLoadTimeout  = 8 * time.Hour
 )
+
+func searchCatalogLoadRequest(name string, args []string) commands.SearchCatalogLoadRequest {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	var req commands.SearchCatalogLoadRequest
+	fs.DurationVar(&req.Timeout, "timeout", defaultLoadTimeout, "longest the load may run; it streams the latest full dump and its derived dump once and swaps the mirror only when both are read")
+	_ = fs.Parse(args)
+	return req
+}
 
 func searchRefitRequest(name string, args []string) commands.SearchRefitRequest {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)

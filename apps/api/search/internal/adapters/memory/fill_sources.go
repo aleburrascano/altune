@@ -32,8 +32,6 @@ type Catalog struct {
 	Channels    map[core.ProviderExternalID]core.MusicBrainzID
 	Found       map[store.Key][]store.Candidate
 	Named       map[string][]store.Candidate
-	Artists     map[core.MusicBrainzID]store.Artist
-	Groups      map[core.MusicBrainzID]store.ReleaseGroup
 	Editions    map[core.MusicBrainzID][]store.Release
 	Tracks      map[core.MusicBrainzID]store.Recording
 	Err         error
@@ -81,7 +79,7 @@ func (c *Catalog) ArtistOfChannel(ctx context.Context, channel core.ProviderExte
 	return store.NoChannel, nil
 }
 
-func (c *Catalog) Candidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
+func (c *Catalog) candidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
 	if err := c.call(ctx); err != nil {
 		return nil, err
 	}
@@ -96,29 +94,11 @@ func (c *Catalog) ArtistsNamed(ctx context.Context, name string) ([]store.Candid
 }
 
 func (c *Catalog) AlbumCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
-	return c.Candidates(ctx, wanted)
+	return c.candidates(ctx, wanted)
 }
 
 func (c *Catalog) RecordingCandidates(ctx context.Context, wanted store.Wanted) ([]store.Candidate, error) {
-	return c.Candidates(ctx, wanted)
-}
-
-func (c *Catalog) Artist(ctx context.Context, id core.MusicBrainzID) (store.Artist, error) {
-	if err := c.call(ctx); err != nil {
-		return store.Artist{}, err
-	}
-	artist := c.Artists[id]
-	artist.MusicBrainz = id
-	return artist, nil
-}
-
-func (c *Catalog) ReleaseGroup(ctx context.Context, id core.MusicBrainzID) (store.ReleaseGroup, error) {
-	if err := c.call(ctx); err != nil {
-		return store.ReleaseGroup{}, err
-	}
-	group := c.Groups[id]
-	group.MusicBrainz = id
-	return group, nil
+	return c.candidates(ctx, wanted)
 }
 
 func (c *Catalog) Releases(ctx context.Context, releaseGroup core.MusicBrainzID) ([]store.Release, error) {

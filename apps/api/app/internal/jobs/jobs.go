@@ -32,6 +32,7 @@ const (
 	TelemetryRefusalFlush   Name = "telemetry refusal flush"
 	TrainingCapture         Name = "training capture"
 	SearchStoreFill         Name = "search store fill"
+	SearchCatalogFeed       Name = "search catalog feed"
 	SearchUnreleasedBuild   Name = "search unreleased build"
 )
 
@@ -60,6 +61,7 @@ var jobTable = []jobSpec{
 	{name: TelemetryRefusalFlush, alertable: true, switchable: true, everyInstance: true},
 	{name: TrainingCapture, alertable: false, switchable: true},
 	{name: SearchStoreFill, alertable: false, switchable: true},
+	{name: SearchCatalogFeed, alertable: false, switchable: true},
 	{name: SearchUnreleasedBuild, alertable: false, switchable: true},
 }
 

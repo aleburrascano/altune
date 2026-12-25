@@ -128,6 +128,7 @@ func DownloadSettings(cfg *config.Config) download.Settings {
 func searchProviderSettings(cfg *config.Config) search.ProviderSettings {
 	return search.ProviderSettings{
 		MusicBrainzUserAgent: cfg.MusicBrainzUserAgent,
+		MusicBrainzToken:     cfg.MusicBrainzToken,
 		DiscogsToken:         cfg.DiscogsToken,
 		FanartTVAPIKey:       cfg.FanartTVAPIKey,
 		GeniusAccessToken:    cfg.GeniusAccessToken,

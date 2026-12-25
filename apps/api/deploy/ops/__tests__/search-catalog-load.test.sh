@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+FAILURES=0
+
+mkdir -p "$WORK/bin" "$WORK/api/deploy/ops" "$WORK/api/deploy/caddy"
+cp "$HERE/search-catalog-load.sh" "$WORK/api/deploy/ops/"
+cp "$HERE/../prod_host.sh" "$WORK/api/deploy/"
+printf 'reverse_proxy altune-go-api-green:8000\n' >"$WORK/api/deploy/caddy/upstream.conf"
+printf 'YTDLP_COOKIE_FILE=/data/cookies.txt\n' >"$WORK/api/.env.production"
+cat >"$WORK/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+echo "docker $*" >>"$STUB_LOG"
+[ "$1" != run ] || exit "${STUB_RUN_RC:-0}"
+EOF
+cat >"$WORK/bin/df" <<'EOF'
+#!/usr/bin/env bash
+echo "df $*" >>"$STUB_LOG"
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1 %s 1%% /\n' "$STUB_FREE_KB"
+EOF
+chmod +x "$WORK/bin/docker" "$WORK/bin/df"
+
+NEED_KB=$((2 * 3500 * 1024 + 2000 * 1024))
+
+run_script() {
+    : >"$WORK/actions.log"
+    STUB_FREE_KB="${STUB_FREE_KB:-$((NEED_KB + 1))}" STUB_LOG="$WORK/actions.log" PATH="$WORK/bin:$PATH" bash "$WORK/api/deploy/ops/search-catalog-load.sh" >"$WORK/out.log" 2>&1
+    RC=$?
+}
+
+fail() {
+    printf 'FAIL: %s\n      %s\n' "$CASE" "$1"
+    sed 's/^/      /' "$WORK/out.log" "$WORK/actions.log"
+    FAILURES=$((FAILURES + 1))
+}
+
+expect_rc() {
+    [ "$RC" -eq "$1" ] || fail "want exit $1, got $RC"
+}
+
+expect_run() {
+    local ran
+    ran=$(grep '^docker run ' "$WORK/actions.log")
+    [[ "$ran" == *"$1"* ]] || fail "want a docker run with: $1"
+}
+
+expect_no_run() {
+    ! grep -q '^docker run ' "$WORK/actions.log" || fail "a container started"
+}
+
+CASE="the load runs the active colour at the lowest CPU weight with the cookie path blanked"
+run_script
+expect_rc 0
+expect_run "--cpu-shares 2 "
+expect_run "--env-file .env.production --env YTDLP_COOKIE_FILE= "
+expect_run "altune-go-api:green search-catalog-load"
+
+CASE="the free disk is read where Docker keeps the database"
+grep -q '^df -Pk /var/lib/docker$' "$WORK/actions.log" || fail "want df -Pk /var/lib/docker"
+
+CASE="exactly twice the mirror plus 2 GB free is enough"
+STUB_FREE_KB=$NEED_KB run_script
+expect_rc 0
+
+CASE="less than twice the mirror plus 2 GB free fails before any container starts"
+STUB_FREE_KB=$((NEED_KB - 1)) run_script
+expect_rc 1
+expect_no_run
+grep -q 'the load needs 9000 MB' "$WORK/out.log" || fail "want the needed space named"
+
+CASE="a free disk that does not read as a number fails before any container starts"
+STUB_FREE_KB=unknown run_script
+expect_rc 1
+expect_no_run
+
+CASE="a failed load fails the script"
+STUB_RUN_RC=1 run_script
+expect_rc 1
+
+CASE="a missing env file fails before any container starts"
+rm "$WORK/api/.env.production"
+run_script
+expect_rc 1
+expect_no_run
+
+if [ "$FAILURES" -gt 0 ]; then
+    printf '%d failure(s)\n' "$FAILURES"
+    exit 1
+fi
+echo "search-catalog-load: all cases passed"

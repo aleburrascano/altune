@@ -74,7 +74,7 @@ func newFiller(d Deps, facts ports.StoreFacts, queue ports.StoreQueue) (*shellst
 		return nil, fmt.Errorf("build the search store albums: %w", err)
 	}
 	filler, err := shellstore.NewFiller(shellstore.FillerDeps{
-		Catalog: catalog, Local: persistence.NewPostgresCatalogMirror(d.Pool), Remote: catalog, Listens: listens, Covers: covers, Credits: credits, Albums: albums, Facts: facts, Queue: queue,
+		Local: persistence.NewPostgresCatalogMirror(d.Pool), Remote: catalog, Listens: listens, Covers: covers, Credits: credits, Albums: albums, Facts: facts, Queue: queue,
 		Lane: BackgroundLane{}, Now: clock.Now, Jitter: random.Real, Logger: d.Logger,
 	})
 	if err != nil {
