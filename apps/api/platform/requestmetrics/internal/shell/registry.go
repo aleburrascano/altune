@@ -56,7 +56,7 @@ type Recorder struct {
 
 func New(now clock.Func) *Recorder {
 	if now == nil {
-		panic("requestmetrics: a registry needs a clock")
+		panic("requestmetrics: a recorder needs a clock")
 	}
 	rec := &Recorder{ledger: core.NewLedger(), now: now}
 	rec.routes.Store(core.UnmatchedRoute, newRouteHist())
