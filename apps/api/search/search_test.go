@@ -15,6 +15,7 @@ import (
 	"altune/api/shared/requestuser"
 	"altune/api/shared/resilience"
 	"altune/api/shared/telemetry"
+	"altune/api/shared/timingtest"
 	"bytes"
 	"context"
 	"io"
@@ -299,10 +300,12 @@ func TestCatalogMirror_WithAPoolItsClientsUseTheCatalogTransportWhileTheSharedOn
 	if _, err := pool.Exec(t.Context(), `INSERT INTO mb_feed (id, schema_sequence, replication_sequence, source_at, applied_at) VALUES (1, 31, 191282, now(), now())`); err != nil {
 		t.Fatalf("seed the feed: %v", err)
 	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM mb_feed`); err != nil {
+			t.Errorf("clear the feed: %v", err)
+		}
+	})
 	fed := disc.FeedCatalog(t.Context())
-	if _, err := pool.Exec(t.Context(), `DELETE FROM mb_feed`); err != nil {
-		t.Fatalf("clear the feed: %v", err)
-	}
 	if fed != nil {
 		t.Fatalf("FeedCatalog = %v, want a packet not out yet to wait", fed)
 	}
