@@ -23,6 +23,7 @@ import (
 	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/shell"
+	"altune/api/search/internal/shell/find"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -198,6 +199,7 @@ type Module struct {
 	models          *shell.ModelHolder
 	handler         *handler.DiscoveryHandler
 	live            liveHandlers
+	Tracks          *find.Tracks
 	Search          *shell.SearchService
 	FeaturedArtists *shell.FeaturedArtistResolver
 	Recordings      recordingAuthority
@@ -346,6 +348,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		models:          w.models,
 		handler:         discoveryHandler,
 		live:            live,
+		Tracks:          live.tracks,
 		Search:          services.Search,
 		FeaturedArtists: featuredArtists,
 		Recordings:      t.named(rowMusicBrainz).recordings,

@@ -16,6 +16,7 @@ type Member struct {
 	Cover       string
 	ISRCs       []string
 	Composers   []string
+	Credits     []Credit
 }
 
 type Fact struct {
@@ -26,6 +27,7 @@ type Fact struct {
 	Cover       string
 	ISRCs       []string
 	Composers   []string
+	Credits     []Credit
 }
 
 type Recalled struct {

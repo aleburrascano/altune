@@ -24,6 +24,7 @@ type liveHandlers struct {
 	artist  *handler.ArtistHandler
 	album   *handler.AlbumHandler
 	library *album.Library
+	tracks  *find.Tracks
 }
 
 func newLiveHandlers(d Deps, memory storeMemory, events ports.EventStore) (liveHandlers, error) {
@@ -37,6 +38,10 @@ func newLiveHandlers(d Deps, memory storeMemory, events ports.EventStore) (liveH
 	})
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build find music: %w", err)
+	}
+	tracks, err := find.NewTracks(finder)
+	if err != nil {
+		return liveHandlers{}, fmt.Errorf("build find tracks: %w", err)
 	}
 	findHandler, err := handler.NewFindHandler(finder, d.RateLimits.Search, clock.Now)
 	if err != nil {
@@ -62,5 +67,5 @@ func newLiveHandlers(d Deps, memory storeMemory, events ports.EventStore) (liveH
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build the album page handler: %w", err)
 	}
-	return liveHandlers{find: findHandler, artist: artistHandler, album: albumHandler, library: library}, nil
+	return liveHandlers{find: findHandler, artist: artistHandler, album: albumHandler, library: library, tracks: tracks}, nil
 }

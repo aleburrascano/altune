@@ -44,5 +44,12 @@ type Result struct {
 	Sources  []core.ProviderLink
 
 	MusicBrainz core.MusicBrainzID
+	ISRCs       []string
+	Credits     []Credit
 	Stored      bool
+}
+
+type Credit struct {
+	Name        string
+	MusicBrainz core.MusicBrainzID
 }
