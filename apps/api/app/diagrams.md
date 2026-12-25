@@ -17,8 +17,8 @@ flowchart LR
   m_app -->|4| m_platform_outbound["platform/outbound"]
   m_app -->|5| m_platform_requestmetrics["platform/requestmetrics"]
   m_app -->|6| m_playback["playback"]
-  m_app -->|16| m_search["search"]
-  m_app -->|59| shared["shared"]
+  m_app -->|15| m_search["search"]
+  m_app -->|58| shared["shared"]
 ```
 
 | Shared package | Import lines |
@@ -29,7 +29,7 @@ flowchart LR
 | database | 4 |
 | events | 3 |
 | httpserver | 3 |
-| ids | 8 |
+| ids | 7 |
 | logging | 5 |
 | music | 2 |
 | random | 2 |

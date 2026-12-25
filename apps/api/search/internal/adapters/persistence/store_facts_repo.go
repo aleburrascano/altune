@@ -120,7 +120,9 @@ const recallSQL = `
 		COALESCE(g.secondary_types, '{}'),
 		COALESCE(c.url, ''),
 		COALESCE(i.isrcs, '{}'),
-		COALESCE(w.names, '{}')
+		COALESCE(w.names, '{}'),
+		COALESCE(rc.ids, '{}'),
+		COALESCE(rc.names, '{}')
 	FROM unnest($1::text[], $2::text[]) AS k(kind, youtube_id)
 	JOIN search_youtube_links l ON l.kind = k.kind AND l.youtube_id = k.youtube_id
 	LEFT JOIN search_youtube_link_members m ON m.kind = l.kind AND m.youtube_id = l.youtube_id
@@ -133,6 +135,10 @@ const recallSQL = `
 	LEFT JOIN LATERAL (
 		SELECT array_agg(DISTINCT name ORDER BY name) AS names FROM musicbrainz_composers WHERE l.kind = 'track' AND recording_id = m.musicbrainz_id
 	) w ON true
+	LEFT JOIN LATERAL (
+		SELECT array_agg(artist_id::text ORDER BY position) AS ids, array_agg(name ORDER BY position) AS names
+		FROM musicbrainz_recording_credits WHERE l.kind = 'track' AND recording_id = m.musicbrainz_id
+	) rc ON true
 	ORDER BY l.kind, l.youtube_id, m.musicbrainz_id`
 
 type recallRow struct {
@@ -146,8 +152,8 @@ func scanRecallRow(rows pgx.Rows) (recallRow, error) {
 	var kind, id, outcome, member, primary, cover string
 	var version, year int
 	var at time.Time
-	var secondary, isrcs, composers []string
-	if err := rows.Scan(&kind, &id, &outcome, &version, &at, &member, &year, &primary, &secondary, &cover, &isrcs, &composers); err != nil {
+	var secondary, isrcs, composers, creditIDs, creditNames []string
+	if err := rows.Scan(&kind, &id, &outcome, &version, &at, &member, &year, &primary, &secondary, &cover, &isrcs, &composers, &creditIDs, &creditNames); err != nil {
 		return recallRow{}, fmt.Errorf("scan stored facts: %w", err)
 	}
 	k, err := storeKindOf(kind)
@@ -160,9 +166,17 @@ func scanRecallRow(rows pgx.Rows) (recallRow, error) {
 		link:    store.StoredLink{Version: version, At: at},
 		member: store.Member{
 			MusicBrainz: core.MusicBrainzID(member), Year: year, Release: catalog.ReleaseTypeOf(primary, secondary), Live: catalog.LiveOf(secondary),
-			Cover: cover, ISRCs: isrcs, Composers: composers,
+			Cover: cover, ISRCs: isrcs, Composers: composers, Credits: recalledCredits(creditIDs, creditNames),
 		},
 	}, nil
+}
+
+func recalledCredits(ids, names []string) []store.Credit {
+	var credits []store.Credit
+	for i := range min(len(ids), len(names)) {
+		credits = append(credits, store.Credit{Artist: core.MusicBrainzID(ids[i]), Name: names[i]})
+	}
+	return credits
 }
 
 func (r *PostgresStoreFacts) Recall(ctx context.Context, keys []store.Key) (map[store.Key]store.Recalled, error) {

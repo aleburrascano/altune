@@ -87,7 +87,7 @@ func (f *StoreFacts) memberOf(kind find.Kind, id core.MusicBrainzID) store.Membe
 	case find.KindArtist:
 	case find.KindTrack:
 		if r, ok := f.recordings[id]; ok {
-			member.Year, member.ISRCs = r.value.Year, slices.Clone(r.value.ISRCs)
+			member.Year, member.ISRCs, member.Credits = r.value.Year, slices.Clone(r.value.ISRCs), slices.Clone(r.value.Credits)
 			for _, c := range r.value.Composers {
 				member.Composers = append(member.Composers, c.Name)
 			}

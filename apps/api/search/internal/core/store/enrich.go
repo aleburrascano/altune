@@ -45,7 +45,7 @@ func Merge(members []Member) (Fact, bool) {
 			first = m
 		}
 	}
-	fact := Fact{MusicBrainz: first.MusicBrainz, Year: first.Year, Release: first.Release, Live: first.Live, Cover: first.Cover, Composers: agreedComposers(members)}
+	fact := Fact{MusicBrainz: first.MusicBrainz, Year: first.Year, Release: first.Release, Live: first.Live, Cover: first.Cover, Composers: agreedComposers(members), Credits: first.Credits}
 	for _, m := range members {
 		fact.ISRCs = append(fact.ISRCs, m.ISRCs...)
 	}
@@ -113,6 +113,10 @@ func EnrichOne(result find.Result, recalled map[Key]Recalled, now time.Time) (fi
 		return result, Fact{}
 	}
 	result.MusicBrainz = fact.MusicBrainz
+	result.ISRCs = fact.ISRCs
+	for _, c := range fact.Credits {
+		result.Credits = append(result.Credits, find.Credit{Name: c.Name, MusicBrainz: c.Artist})
+	}
 	result.Year = cmp.Or(result.Year, fact.Year)
 	result.Image = cmp.Or(result.Image, fact.Cover)
 	if fact.Release != core.RecordTypeUnknown {

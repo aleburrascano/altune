@@ -4,6 +4,7 @@ import (
 	"altune/api/download"
 	"altune/api/shared/music"
 	"context"
+	"fmt"
 )
 
 type recordingFinder interface {
@@ -21,5 +22,9 @@ func NewSearch(f recordingFinder) Search {
 }
 
 func (s Search) SearchRecordings(ctx context.Context, text string, limit int) ([]music.RecordingIdentity, error) {
-	return nil, nil
+	recordings, err := s.finder.FindRecordings(ctx, text, limit)
+	if err != nil {
+		return nil, fmt.Errorf("find recordings: %w", err)
+	}
+	return recordings, nil
 }
