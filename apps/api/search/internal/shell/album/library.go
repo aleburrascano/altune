@@ -68,7 +68,25 @@ func (l *Library) OwnAlbum(ctx context.Context, known albumcore.Known) (albumcor
 }
 
 func (l *Library) Owned(ctx context.Context, listener ids.UserId) (map[string]albumcore.Owned, bool) {
-	return nil, false
+	if l.reader == nil {
+		l.logger.WarnContext(ctx, "search.album.ownership_failed", slog.String(logging.KeyError, errNotAttached.Error()))
+		return nil, false
+	}
+	rows, err := l.reader.OwnedByTitleArtist(ctx, listener)
+	if err != nil {
+		l.logger.WarnContext(ctx, "search.album.ownership_failed", slog.String(logging.KeyError, err.Error()))
+		return nil, false
+	}
+	owned := make(map[string]albumcore.Owned, len(rows))
+	for key, row := range rows {
+		o, err := ownedOf(row)
+		if err != nil {
+			l.logger.WarnContext(ctx, "search.album.owned_track_unread", slog.String(logging.KeyError, err.Error()))
+			continue
+		}
+		owned[key] = o
+	}
+	return owned, true
 }
 
 func ownedOf(row ports.OwnedTrack) (albumcore.Owned, error) {
