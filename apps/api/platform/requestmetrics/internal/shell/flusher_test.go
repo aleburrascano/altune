@@ -66,6 +66,32 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 	}
 }
 
+type countingAdds struct {
+	*memory.OutcomeStore
+	adds int
+}
+
+func (s *countingAdds) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
+	s.adds++
+	if err := s.OutcomeStore.Add(ctx, deltas); err != nil {
+		return fmt.Errorf("the counted add: %w", err)
+	}
+	return nil
+}
+
+func TestFlusher_AFlushWithNoRowToWriteAndNothingDroppedAsksTheStoreNothing(t *testing.T) {
+	store := &countingAdds{OutcomeStore: memory.NewOutcomeStore()}
+	m := moduleOver(fixedNow, store)
+
+	if err := m.Flush(t.Context()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+
+	if want := 0; store.adds != want {
+		t.Errorf("a flush with nothing recorded and nothing dropped called the store's Add %d times, want %d: with no row to write the store is not asked", store.adds, want)
+	}
+}
+
 func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 	store := memory.NewOutcomeStore()
 	m := moduleOver(fixedNow, store)
