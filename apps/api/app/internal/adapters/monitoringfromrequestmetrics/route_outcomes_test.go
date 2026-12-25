@@ -28,12 +28,12 @@ func TestRouteOutcomes_GoodIsTheTotalLessTheRejectedAndTheFilterCrossesWhole(t *
 	until := since.Add(time.Hour)
 
 	got, err := monitoringfromrequestmetrics.NewRouteOutcomes(source).RouteCounts(t.Context(),
-		monitoring.RouteFilter{Route: "any authenticated", NotRejectReason: "expired", NotStatus: 429}, since, until)
+		monitoring.RouteFilter{Route: "any authenticated", NotRejectReason: "expired"}, since, until)
 
 	if err != nil || got != (monitoring.WindowCounts{Good: 96, Total: 100}) {
 		t.Fatalf("RouteCounts = %+v, %v, want 96 good of 100", got, err)
 	}
-	want := requestmetrics.OutcomeFilter{Row: "any authenticated", NotReason: "expired", NotStatus: 429, Since: since, Until: until}
+	want := requestmetrics.OutcomeFilter{Row: "any authenticated", NotReason: "expired", Since: since, Until: until}
 	if source.asked != want {
 		t.Errorf("asked = %+v, want %+v", source.asked, want)
 	}
