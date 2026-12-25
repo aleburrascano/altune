@@ -19,7 +19,7 @@ type OutcomeDelta struct {
 	Reasons  map[string]uint64
 }
 
-const MaxStoredCount uint64 = math.MaxInt64
+const maxStoredCount uint64 = math.MaxInt64
 
 func (d OutcomeDelta) Storable() bool {
 	return OutcomeDelta{}.fitsWith(d)
@@ -34,7 +34,7 @@ func (d OutcomeDelta) fitsWith(from OutcomeDelta) bool {
 		sums = append(sums, [2]uint64{d.Reasons[reason], n})
 	}
 	for _, sum := range sums {
-		if sum[1] > MaxStoredCount || sum[0] > MaxStoredCount-sum[1] {
+		if sum[1] > maxStoredCount || sum[0] > maxStoredCount-sum[1] {
 			return false
 		}
 	}
@@ -43,7 +43,7 @@ func (d OutcomeDelta) fitsWith(from OutcomeDelta) bool {
 
 func (d *OutcomeDelta) Merge(from OutcomeDelta) error {
 	if !d.fitsWith(from) {
-		return fmt.Errorf("a count would pass the largest stored count, %d: %w", MaxStoredCount, ErrOutcomeRefused)
+		return fmt.Errorf("a count would pass the largest stored count, %d: %w", maxStoredCount, ErrOutcomeRefused)
 	}
 	d.Count2xx += from.Count2xx
 	d.Count4xx += from.Count4xx
