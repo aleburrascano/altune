@@ -174,6 +174,28 @@ func TestWorker_ABuildThatWorksStartsTheRefusalBackoffOver(t *testing.T) {
 	}
 }
 
+func TestWorker_ALinkedArtistTheStoreNeverDetailsCountsATryAnHourAndIsGivenUp(t *testing.T) {
+	rig := newWorkRig(t, func(artist.Channel) (shellunreleased.Built, error) {
+		return shellunreleased.Built{}, fmt.Errorf("read the links: %w", unreleased.ErrNotDetailed)
+	})
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+
+	rig.work(t)
+	if b := rig.build(t, radiohead); b.Tries != 1 || !b.NextAt.Equal(rig.now.Add(unreleased.NotReadyWait)) || b.State != unreleased.StateWanted {
+		t.Fatalf("after one wait = %+v, want one try and due again in an hour", b)
+	}
+	for range unreleased.MaxTries - 1 {
+		rig.now = rig.now.Add(unreleased.NotReadyWait)
+		rig.work(t)
+	}
+
+	if b := rig.build(t, radiohead); b.State != unreleased.StateGivenUp || len(rig.builder.built) != unreleased.MaxTries {
+		t.Errorf("after %d builds = %+v, want given up", len(rig.builder.built), b)
+	}
+}
+
 func TestWorker_AnArtistTheStoreHasNotLinkedYetWaitsAnHourWithoutATry(t *testing.T) {
 	rig := newWorkRig(t, func(artist.Channel) (shellunreleased.Built, error) {
 		return shellunreleased.Built{}, fmt.Errorf("read the links: %w", unreleased.ErrNotReady)

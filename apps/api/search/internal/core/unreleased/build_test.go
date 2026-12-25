@@ -118,3 +118,30 @@ func TestLater_WaitsWithoutChargingATry(t *testing.T) {
 		t.Errorf("Later = %+v, want wanted, no try, due at %v", b, at)
 	}
 }
+
+func TestAsked_AnArtistGivenUpIsQueuedAgainWithEveryTryBack(t *testing.T) {
+	b := unreleased.Wanted(buildNow)
+	for range unreleased.MaxTries {
+		b = b.Failed(buildNow, 0.5)
+	}
+	later := buildNow.Add(2 * 24 * time.Hour)
+
+	asked := b.Asked(later)
+
+	if asked.State != unreleased.StateWanted || asked.Tries != 0 || !asked.Due(later) || !asked.Pending(later) || !asked.RequestedAt.Equal(later) {
+		t.Errorf("Asked = %+v, want wanted, due and pending at once with no try spent", asked)
+	}
+}
+
+func TestUndetailed_WaitsAnHourWithATryAndGivesUpAfterTheLast(t *testing.T) {
+	b := unreleased.Wanted(buildNow).Undetailed(buildNow)
+	if b.Tries != 1 || !b.NextAt.Equal(buildNow.Add(unreleased.NotReadyWait)) || b.State != unreleased.StateWanted {
+		t.Errorf("first wait = %+v, want one try and due again in an hour", b)
+	}
+	for range unreleased.MaxTries - 1 {
+		b = b.Undetailed(buildNow)
+	}
+	if b.State != unreleased.StateGivenUp || b.Tries != 0 || b.Due(buildNow.Add(unreleased.BuildLasts-time.Second)) {
+		t.Errorf("after %d waits = %+v, want given up for seven days", unreleased.MaxTries, b)
+	}
+}

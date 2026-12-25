@@ -41,6 +41,9 @@ func UnreleasedBuildsContract(t *testing.T, newBuilds func(t *testing.T) ports.U
 		"search gives an artist's songs in their stored order":             contractUnreleasedSearchOrder,
 		"search reads an underscore or percent in the query as itself":     contractUnreleasedSearchLiteral,
 		"due gives an artist asked for two days ago":                       contractUnreleasedDueAskedDaysAgo,
+		"wanting an artist given up queues it again with every try back":   contractUnreleasedWantGivenUp,
+		"a want while a build runs outlasts the build it saves":            contractUnreleasedWantDuringBuild,
+		"a want while a build runs outlasts the try it saves":              contractUnreleasedWantDuringTry,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newBuilds(t)) })
@@ -287,5 +290,57 @@ func contractUnreleasedDueAskedDaysAgo(t *testing.T, b ports.UnreleasedBuilds) {
 
 	if err != nil || !found || channel != unreleasedChannel {
 		t.Errorf("Due = %v found %v, %v; want the artist asked two days ago", channel.ID(), found, err)
+	}
+}
+
+func contractUnreleasedWantGivenUp(t *testing.T, b ports.UnreleasedBuilds) {
+	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
+	givenUp := unreleased.Wanted(unreleasedNow)
+	for range unreleased.MaxTries {
+		givenUp = givenUp.Failed(unreleasedNow, 0.5)
+	}
+	if err := b.SaveTry(t.Context(), unreleasedChannel, givenUp); err != nil {
+		t.Fatalf("SaveTry: %v", err)
+	}
+	later := unreleasedNow.Add(2 * 24 * time.Hour)
+
+	mustWantBuild(t, b, unreleasedChannel, later)
+
+	got := mustBuild(t, b, unreleasedChannel)
+	if want := givenUp.Asked(later); !sameBuild(got, want) || got.State != unreleased.StateWanted || got.Tries != 0 {
+		t.Errorf("build = %+v, want %+v: wanted again with every try back", got, want)
+	}
+	if channel, _, found, err := b.Due(t.Context(), later); err != nil || !found || channel != unreleasedChannel {
+		t.Errorf("Due = %v found %v, %v; want the artist due at once", channel.ID(), found, err)
+	}
+}
+
+func contractUnreleasedWantDuringBuild(t *testing.T, b ports.UnreleasedBuilds) {
+	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
+	read := mustBuild(t, b, unreleasedChannel)
+	asked := unreleasedNow.Add(40 * 24 * time.Hour)
+	mustWantBuild(t, b, unreleasedChannel, asked)
+
+	if err := b.SaveBuild(t.Context(), unreleasedChannel, read.Built("Radiohead", true, asked.Add(time.Minute)), contractSongs()); err != nil {
+		t.Fatalf("SaveBuild: %v", err)
+	}
+
+	if got := mustBuild(t, b, unreleasedChannel); !got.RequestedAt.Equal(asked) || got.State != unreleased.StateBuilt {
+		t.Errorf("build = %+v, want it built and asked for at %v, the want that came during the build", got, asked)
+	}
+}
+
+func contractUnreleasedWantDuringTry(t *testing.T, b ports.UnreleasedBuilds) {
+	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
+	read := mustBuild(t, b, unreleasedChannel)
+	asked := unreleasedNow.Add(40 * 24 * time.Hour)
+	mustWantBuild(t, b, unreleasedChannel, asked)
+
+	if err := b.SaveTry(t.Context(), unreleasedChannel, read.Failed(asked.Add(time.Minute), 0.5)); err != nil {
+		t.Fatalf("SaveTry: %v", err)
+	}
+
+	if got := mustBuild(t, b, unreleasedChannel); !got.RequestedAt.Equal(asked) || got.Tries != 1 {
+		t.Errorf("build = %+v, want one try and asked for at %v, the want that came during the build", got, asked)
 	}
 }

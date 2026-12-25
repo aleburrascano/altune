@@ -19,6 +19,10 @@ import (
 
 const cartiID unreleased.GeniusArtistID = 289976
 
+var geniusNow = time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+
+func fixedClock() time.Time { return geniusNow }
+
 func geniusServer(t *testing.T, routes map[string]string) (*genius.UnreleasedSongs, *atomic.Int32) {
 	t.Helper()
 	calls := &atomic.Int32{}
@@ -39,7 +43,7 @@ func geniusServer(t *testing.T, routes map[string]string) (*genius.UnreleasedSon
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
-	songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token")
+	songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token", fixedClock)
 	if err != nil {
 		t.Fatalf("NewUnreleasedSongs: %v", err)
 	}
@@ -56,11 +60,12 @@ func fixture(t *testing.T, name string) string {
 }
 
 func TestNewUnreleasedSongs_RefusesAMissingClientOrToken(t *testing.T) {
-	_, noClient := genius.NewUnreleasedSongs(nil, "token")
-	_, noToken := genius.NewUnreleasedSongs(contracttest.NewClient("http://127.0.0.1"), "")
+	_, noClient := genius.NewUnreleasedSongs(nil, "token", fixedClock)
+	_, noToken := genius.NewUnreleasedSongs(contracttest.NewClient("http://127.0.0.1"), "", fixedClock)
+	_, noClock := genius.NewUnreleasedSongs(contracttest.NewClient("http://127.0.0.1"), "token", nil)
 
-	if !errors.Is(noClient, genius.ErrUnreleasedClientRequired) || !errors.Is(noToken, genius.ErrUnreleasedTokenRequired) {
-		t.Errorf("errors = %v, %v; want a client and a token required", noClient, noToken)
+	if !errors.Is(noClient, genius.ErrUnreleasedClientRequired) || !errors.Is(noToken, genius.ErrUnreleasedTokenRequired) || !errors.Is(noClock, genius.ErrUnreleasedClockRequired) {
+		t.Errorf("errors = %v, %v, %v; want a client, a token and a clock required", noClient, noToken, noClock)
 	}
 }
 
@@ -162,8 +167,36 @@ func TestUnreleasedSongs_BudgetIsReadFromTheLastAnswersRateHeaders(t *testing.T)
 		t.Fatalf("SongDetail: %v", err)
 	}
 
-	if b := songs.Budget(); b != (unreleased.Budget{Remaining: 6905, Reset: 23263 * time.Second, Known: true}) {
-		t.Errorf("budget = %+v, want 6905 left for 23263 s", b)
+	if b := songs.Budget(); b != (unreleased.Budget{Remaining: 6905, ResetAt: geniusNow.Add(23263 * time.Second), Known: true}) {
+		t.Errorf("budget = %+v, want 6905 left until 23263 s after the answer", b)
+	}
+}
+
+func TestUnreleasedSongs_TheResetIsTheClockTimeOfTheAnswerPlusItsCountdown(t *testing.T) {
+	now := geniusNow
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Ratelimit-Remaining", "120")
+		w.Header().Set("X-Ratelimit-Reset", "600")
+		_, _ = w.Write([]byte(`{"response":{"song":{}}}`))
+	}))
+	t.Cleanup(server.Close)
+	songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token", func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := songs.SongDetail(t.Context(), 1); err != nil {
+		t.Fatalf("SongDetail: %v", err)
+	}
+	resetAt := geniusNow.Add(10 * time.Minute)
+
+	now = geniusNow.Add(4 * time.Minute)
+	if until, paused := unreleased.PauseOf(songs.Budget(), now); !paused || !until.Equal(resetAt) {
+		t.Errorf("four minutes on: PauseOf = %v, %v; want paused until %v, ten minutes after the answer", until, paused, resetAt)
+	}
+	now = resetAt
+	if _, paused := unreleased.PauseOf(songs.Budget(), now); paused {
+		t.Error("at the reset: want no pause, so the next call reads fresh headers")
 	}
 }
 
@@ -176,7 +209,7 @@ func TestUnreleasedSongs_ARateHeaderItCannotReadLeavesTheBudgetUnknown(t *testin
 			_, _ = w.Write([]byte(`{"response":{"song":{}}}`))
 		}))
 		t.Cleanup(server.Close)
-		songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token")
+		songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token", fixedClock)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,7 +230,7 @@ func TestUnreleasedSongs_ATooManyRequestsAnswerIsARefusalWithItsRetry(t *testing
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	t.Cleanup(server.Close)
-	songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token")
+	songs, err := genius.NewUnreleasedSongs(contracttest.NewClient(server.URL), "test-token", fixedClock)
 	if err != nil {
 		t.Fatal(err)
 	}

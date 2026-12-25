@@ -407,6 +407,29 @@ func TestNew_WithEveryKeySetDiscogsServesArtwork(t *testing.T) {
 	}
 }
 
+type retryingTransport struct{ http.RoundTripper }
+
+func (retryingTransport) RetriesRequests() bool { return true }
+
+func TestNew_WithEveryKeySetBuildsTheStoreFillAndTheUnreleasedBuildOverATransportThatRetries(t *testing.T) {
+	h := newHarness(t, everyProviderOn())
+	h.deps.Transport = retryingTransport{RoundTripper: h.transport}
+	h.deps.Pool = unreachablePool(t)
+	h.deps.Search.StoreRead, h.deps.Search.StoreWrite = 50*time.Millisecond, 250*time.Millisecond
+
+	var (
+		disc *search.Module
+		err  error
+	)
+	if panicked := background.Try("build the search module", func() { disc, err = search.New(t.Context(), h.deps) }); panicked != nil {
+		t.Fatalf("New panicked: %v; want the background clients built over the live transport, which retries", panicked)
+	}
+
+	if err != nil || disc == nil {
+		t.Fatalf("New = %v; want the module built", err)
+	}
+}
+
 func TestNew_RefusesDepsWithoutTheHandlesItNeeds(t *testing.T) {
 	_, err := search.New(t.Context(), search.Deps{})
 	if err == nil {

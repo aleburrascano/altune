@@ -7,6 +7,7 @@ import (
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
+	"altune/api/shared/clock"
 	"errors"
 	"fmt"
 	"io"
@@ -54,6 +55,11 @@ type buildRig struct {
 
 func newBuildRig(t *testing.T) *buildRig {
 	t.Helper()
+	return newBuildRigAt(t, func() time.Time { return buildStart })
+}
+
+func newBuildRigAt(t *testing.T, now func() time.Time) *buildRig {
+	t.Helper()
 	rig := &buildRig{facts: memory.NewStoreFacts(), details: memory.NewGeniusDetails(), sources: &memory.UnreleasedSources{
 		Catalogs:      map[artist.Channel]unreleased.Catalog{radiohead: {Name: "Radiohead", Titles: []string{"Creep", "Karma Police"}, Albums: []string{"OK Computer"}}},
 		Credited:      map[store.AppleArtistID][]string{radioheadApl: {"Hot Boy"}},
@@ -79,7 +85,7 @@ func newBuildRig(t *testing.T) *buildRig {
 	}}
 	builder, err := shellunreleased.NewBuilder(shellunreleased.BuilderDeps{
 		Links: rig.facts, Released: rig.sources, Credited: rig.sources, Pages: rig.sources, Genius: rig.sources,
-		Details: rig.details, Sheets: rig.sources, Lane: memory.Lane{}, Now: func() time.Time { return buildStart }, Logger: quietLogger(),
+		Details: rig.details, Sheets: rig.sources, Lane: memory.Lane{}, Now: now, Logger: quietLogger(),
 	})
 	if err != nil {
 		t.Fatalf("NewBuilder: %v", err)
@@ -258,8 +264,8 @@ func TestBuilder_AChannelTheStoreHasNotLinkedOrDetailedYetIsNotReady(t *testing.
 	if err := undetailed.facts.SaveLink(t.Context(), store.Key{Kind: find.KindArtist, YouTube: radiohead.ID()}, link, buildStart); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := undetailed.builder.Build(t.Context(), radiohead); !errors.Is(err, unreleased.ErrNotReady) {
-		t.Errorf("linked, no details: err = %v, want not ready", err)
+	if _, err := undetailed.builder.Build(t.Context(), radiohead); !errors.Is(err, unreleased.ErrNotDetailed) {
+		t.Errorf("linked, no details: err = %v, want not detailed, so the wait counts a try", err)
 	}
 	if unlinked.sources.Calls(memory.CallReleased)+undetailed.sources.Calls(memory.CallReleased) != 0 {
 		t.Error("want no outside call before the store is ready")
@@ -346,7 +352,7 @@ func TestBuilder_ABusyGeniusLaneStopsTheBuildInsteadOfBuildingItPartial(t *testi
 func TestBuilder_StopsWithARefusalUntilTheResetWhenTheGeniusBudgetFallsUnderTheFloor(t *testing.T) {
 	rig := newBuildRig(t)
 	rig.linked(t, fullArtist())
-	rig.sources.Left = unreleased.Budget{Remaining: 2500, Reset: 20 * time.Minute, Known: true}
+	rig.sources.Left = unreleased.Budget{Remaining: 2500, ResetAt: buildStart.Add(20 * time.Minute), Known: true}
 
 	_, err := rig.builder.Build(t.Context(), radiohead)
 
@@ -356,5 +362,56 @@ func TestBuilder_StopsWithARefusalUntilTheResetWhenTheGeniusBudgetFallsUnderTheF
 	}
 	if rig.sources.Calls(memory.CallFind) != 0 {
 		t.Error("want no Genius call once the budget is under the floor")
+	}
+}
+
+func TestBuilder_AsksGeniusAgainOnceTheClockPassesTheBudgetsReset(t *testing.T) {
+	now := buildStart
+	rig := newBuildRigAt(t, func() time.Time { return now })
+	rig.linked(t, fullArtist())
+	rig.sources.Left = unreleased.Budget{Remaining: 2500, ResetAt: buildStart.Add(20 * time.Minute), Known: true}
+	if _, err := rig.builder.Build(t.Context(), radiohead); !errors.Is(err, unreleased.ErrBudgetSpent) {
+		t.Fatalf("before the reset: err = %v, want the budget spent", err)
+	}
+
+	now = buildStart.Add(21 * time.Minute)
+	built, err := rig.builder.Build(t.Context(), radiohead)
+
+	if err != nil || rig.sources.Calls(memory.CallFind) != 1 || !slices.Contains(songTitles(built.Songs), "Lift") {
+		t.Errorf("after the reset: built %v, %v, %d Genius finds; want Genius asked again and its songs built", songTitles(built.Songs), err, rig.sources.Calls(memory.CallFind))
+	}
+}
+
+func TestBuilder_ABusyAppleLaneStopsTheBuildInsteadOfBuildingItPartial(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	rig.sources.CreditedErr = fmt.Errorf("itunes: %w", store.ErrBusy)
+
+	_, err := rig.builder.Build(t.Context(), radiohead)
+
+	if !errors.Is(err, store.ErrBusy) {
+		t.Errorf("err = %v, want busy, so no list without the featured songs is saved for an hour", err)
+	}
+	if rig.sources.Calls(memory.CallFind)+rig.sources.Calls(memory.CallSheet) != 0 {
+		t.Error("want no Genius or sheet call once Apple's lane is busy")
+	}
+}
+
+func TestBuilder_EveryCallOfABuildEndsByTheBuildsDeadline(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+
+	if _, err := rig.builder.Build(t.Context(), radiohead); err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	deadlines, without := rig.sources.Deadlines()
+	if without != 0 || len(deadlines) == 0 {
+		t.Fatalf("calls with a deadline = %d, without = %d; want every call to have one", len(deadlines), without)
+	}
+	for _, d := range deadlines {
+		if left := d.Sub(clock.Now()); left > unreleased.BuildDeadline || left < unreleased.BuildDeadline-time.Minute {
+			t.Errorf("a call's deadline is %v away, want the build's %v", left, unreleased.BuildDeadline)
+		}
 	}
 }
