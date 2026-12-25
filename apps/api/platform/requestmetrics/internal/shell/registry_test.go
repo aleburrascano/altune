@@ -309,6 +309,23 @@ func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 	}
 }
 
+func BenchmarkRegistryRecordInParallel(b *testing.B) {
+	m := newModule(fixedNow)
+	routes := make([]string, 64)
+	for i := range routes {
+		routes[i] = "/v1/r/" + strconv.Itoa(i)
+		record(b, m, routes[i], time.Millisecond, 200)
+	}
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "/", http.NoBody)
+		for i := 0; pb.Next(); i++ {
+			_, done := m.Observe(req)
+			done(httpserver.Outcome{Method: http.MethodGet, Route: routes[i%len(routes)], Duration: 3 * time.Millisecond, Status: 200})
+		}
+	})
+}
+
 func BenchmarkRegistryRecord(b *testing.B) {
 	m := newModule(fixedNow)
 	record(b, m, "/v1/tracks/{trackId}", time.Millisecond, 200)
