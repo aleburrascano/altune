@@ -65,7 +65,7 @@ type Detail struct {
 
 type Budget struct {
 	Remaining int
-	Reset     time.Duration
+	ResetAt   time.Time
 	Known     bool
 }
 
@@ -73,5 +73,5 @@ func PauseOf(b Budget, now time.Time) (time.Time, bool) {
 	if !b.Known || b.Remaining >= BudgetFloor {
 		return time.Time{}, false
 	}
-	return now.Add(b.Reset), true
+	return b.ResetAt, true
 }

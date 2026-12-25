@@ -51,11 +51,11 @@ func newUnreleasedWorker(d Deps, builds ports.UnreleasedBuilds, sheets ports.Fan
 	if err != nil {
 		return nil, fmt.Errorf("build the unreleased credited titles: %w", err)
 	}
-	pages, err := wikidata.NewPages(client)
+	pages, err := wikidata.NewPages(client, d.Providers.MusicBrainzUserAgent)
 	if err != nil {
 		return nil, fmt.Errorf("build the unreleased Genius pages: %w", err)
 	}
-	songs, err := genius.NewUnreleasedSongs(client, d.Providers.GeniusAccessToken)
+	songs, err := genius.NewUnreleasedSongs(client, d.Providers.GeniusAccessToken, clock.Now)
 	if err != nil {
 		return nil, fmt.Errorf("build the unreleased Genius songs: %w", err)
 	}

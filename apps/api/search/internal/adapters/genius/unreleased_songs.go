@@ -6,6 +6,7 @@ import (
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
+	"altune/api/shared/clock"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,7 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
 var _ ports.GeniusSongs = (*UnreleasedSongs)(nil)
@@ -23,6 +23,7 @@ var _ ports.GeniusSongs = (*UnreleasedSongs)(nil)
 var (
 	ErrUnreleasedClientRequired = errors.New("genius unreleased songs: an HTTP client is required")
 	ErrUnreleasedTokenRequired  = errors.New("genius unreleased songs: an access token is required")
+	ErrUnreleasedClockRequired  = errors.New("genius unreleased songs: a clock is required")
 )
 
 const (
@@ -34,18 +35,21 @@ const (
 type UnreleasedSongs struct {
 	client *http.Client
 	token  string
+	now    clock.Func
 	mu     sync.Mutex
 	budget unreleased.Budget
 }
 
-func NewUnreleasedSongs(client *http.Client, accessToken string) (*UnreleasedSongs, error) {
-	if client == nil {
+func NewUnreleasedSongs(client *http.Client, accessToken string, now clock.Func) (*UnreleasedSongs, error) {
+	switch {
+	case client == nil:
 		return nil, ErrUnreleasedClientRequired
-	}
-	if accessToken == "" {
+	case accessToken == "":
 		return nil, ErrUnreleasedTokenRequired
+	case now == nil:
+		return nil, ErrUnreleasedClockRequired
 	}
-	return &UnreleasedSongs{client: client, token: accessToken}, nil
+	return &UnreleasedSongs{client: client, token: accessToken, now: now}, nil
 }
 
 type creditedArtist struct {
@@ -181,7 +185,7 @@ func (g *UnreleasedSongs) note(header http.Header) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.budget = unreleased.Budget{Remaining: remaining, Reset: time.Duration(reset) * time.Second, Known: true}
+	g.budget = unreleased.Budget{Remaining: remaining, Known: true}
 }
 
 func (g *UnreleasedSongs) get(ctx context.Context, path string, dst any) error {

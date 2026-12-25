@@ -3,14 +3,15 @@ package unreleased
 import "time"
 
 const (
-	BuildLasts   = 7 * 24 * time.Hour
-	PartialLasts = time.Hour
-	WantLasts    = 30 * 24 * time.Hour
-	AskedLasts   = 24 * time.Hour
-	NotReadyWait = time.Hour
-	MaxTries     = 8
-	firstBackoff = time.Minute
-	maxBackoff   = time.Hour
+	BuildLasts    = 7 * 24 * time.Hour
+	PartialLasts  = time.Hour
+	WantLasts     = 30 * 24 * time.Hour
+	AskedLasts    = 24 * time.Hour
+	NotReadyWait  = time.Hour
+	BuildDeadline = 5 * time.Minute
+	MaxTries      = 8
+	firstBackoff  = time.Minute
+	maxBackoff    = time.Hour
 )
 
 const backoffSpreadLow = 0.5
@@ -92,6 +93,10 @@ func (b Build) givenUp(now time.Time) Build {
 		b.State = StateGivenUp
 	}
 	return b
+}
+
+func (b Build) Undetailed(now time.Time) Build {
+	return b.Later(now.Add(NotReadyWait))
 }
 
 func (b Build) Later(at time.Time) Build {

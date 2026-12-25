@@ -14,7 +14,10 @@ import (
 
 var _ ports.GeniusPages = (*Pages)(nil)
 
-var ErrClientRequired = errors.New("wikidata pages: an HTTP client is required")
+var (
+	ErrClientRequired    = errors.New("wikidata pages: an HTTP client is required")
+	ErrUserAgentRequired = errors.New("wikidata pages: a user agent is required")
+)
 
 const (
 	claimsURL         = "https://www.wikidata.org/w/api.php"
@@ -22,14 +25,18 @@ const (
 )
 
 type Pages struct {
-	client *http.Client
+	client    *http.Client
+	userAgent string
 }
 
-func NewPages(client *http.Client) (*Pages, error) {
-	if client == nil {
+func NewPages(client *http.Client, userAgent string) (*Pages, error) {
+	switch {
+	case client == nil:
 		return nil, ErrClientRequired
+	case userAgent == "":
+		return nil, ErrUserAgentRequired
 	}
-	return &Pages{client: client}, nil
+	return &Pages{client: client, userAgent: userAgent}, nil
 }
 
 type claimsAnswer struct {

@@ -10,6 +10,7 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"time"
 )
 
 type SourceCall string
@@ -28,6 +29,8 @@ type UnreleasedSources struct {
 	mu            sync.Mutex
 	calls         map[SourceCall]int
 	outsideLane   int
+	noDeadline    int
+	deadlines     []time.Time
 	Catalogs      map[artist.Channel]unreleased.Catalog
 	CatalogErr    error
 	Credited      map[store.AppleArtistID][]string
@@ -58,7 +61,19 @@ func (u *UnreleasedSources) call(ctx context.Context, name SourceCall) error {
 	if !inLane(ctx) {
 		u.outsideLane++
 	}
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		u.noDeadline++
+		return nil
+	}
+	u.deadlines = append(u.deadlines, deadline)
 	return nil
+}
+
+func (u *UnreleasedSources) Deadlines() ([]time.Time, int) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return slices.Clone(u.deadlines), u.noDeadline
 }
 
 func (u *UnreleasedSources) Calls(name SourceCall) int {
