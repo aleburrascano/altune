@@ -1,22 +1,21 @@
 package shell_test
 
 import (
-	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
 	"altune/api/shared/telemetry"
 	"fmt"
+	"slices"
 	"testing"
 )
 
 func TestStoreTelemetry_ReadsTheStoreCallsTheirDurationsAndTheCarriedRowsBackOutOfTheRegistry(t *testing.T) {
 	metrics := telemetry.NewRegistry()
-	bounds := core.BucketBoundsMs()
 	metrics.LabeledCounter(shell.StoreCallsVar).Add("add.ok", 1)
 	metrics.LabeledCounter(shell.StoreCallsVar).Add("add.unavailable", 1)
 	metrics.LabeledCounter(shell.StoreCallsVar).Add("counts.ok", 1)
-	metrics.Histogram(shell.StoreAddMsVar, bounds[:]).Observe(3)
-	metrics.Histogram(shell.StoreAddMsVar, bounds[:]).Observe(40)
-	metrics.Histogram(shell.StoreCountsMsVar, bounds[:]).Observe(700)
+	metrics.Histogram(shell.StoreAddMsVar, leBoundsMs).Observe(3)
+	metrics.Histogram(shell.StoreAddMsVar, leBoundsMs).Observe(40)
+	metrics.Histogram(shell.StoreCountsMsVar, leBoundsMs).Observe(700)
 	metrics.Gauge(shell.CarriedRowsVar).Set(4)
 
 	got := shell.NewStoreTelemetry(metrics).StoreHealth()
@@ -31,9 +30,17 @@ func TestStoreTelemetry_ReadsTheStoreCallsTheirDurationsAndTheCarriedRowsBackOut
 	if counts := filledBuckets(got.StoreCounts); got.StoreCounts.Count != 1 || got.StoreCounts.SumMs != 700 || counts != "1000:1" {
 		t.Errorf("StoreHealth counts = %d taking %d ms in buckets %q, want 1 taking 700 ms in \"1000:1\"", got.StoreCounts.Count, got.StoreCounts.SumMs, counts)
 	}
-	if n := len(got.StoreAdd.Buckets); n != len(bounds)+1 || got.StoreAdd.Buckets[n-1].LeMs != "+Inf" {
-		t.Errorf("StoreHealth adds have %d buckets, the last %v; want %d, the last +Inf", n, got.StoreAdd.Buckets[n-1], len(bounds)+1)
+	if labels := labelsOf(got.StoreAdd); !slices.Equal(labels, bucketLabels) {
+		t.Errorf("StoreHealth adds are in buckets %q, want the latency buckets %q", labels, bucketLabels)
 	}
+}
+
+func labelsOf(times shell.StoreCallTimes) []string {
+	labels := make([]string, 0, len(times.Buckets))
+	for _, b := range times.Buckets {
+		labels = append(labels, b.LeMs)
+	}
+	return labels
 }
 
 func filledBuckets(times shell.StoreCallTimes) string {
