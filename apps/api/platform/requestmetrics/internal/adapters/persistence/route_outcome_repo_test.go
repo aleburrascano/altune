@@ -12,6 +12,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -407,5 +408,93 @@ func TestPostgresOutcomeStore_ARefusedRowIsRefusedWithItsRouteAndHourAndKeepsThe
 	}
 	if err == nil || !strings.Contains(err.Error(), "2001-03-01T10:00:00Z") || !strings.Contains(err.Error(), string(tooLong)) {
 		t.Errorf("Add of a refused row = %v, want the error to name the hour 2001-03-01T10:00:00Z and the route", err)
+	}
+}
+
+type storeQueries struct {
+	mu   sync.Mutex
+	sql  []string
+	args [][]any
+}
+
+func (q *storeQueries) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.sql = append(q.sql, data.SQL)
+	q.args = append(q.args, data.Args)
+	return ctx
+}
+
+func (*storeQueries) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func (q *storeQueries) one(t *testing.T, holding string) (string, []any) {
+	t.Helper()
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	var found []int
+	for i, sql := range q.sql {
+		if strings.Contains(sql, holding) {
+			found = append(found, i)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("the store ran %d queries holding %q, want one: %q", len(found), holding, q.sql)
+	}
+	return q.sql[found[0]], q.args[found[0]]
+}
+
+func planOf(t *testing.T, tx pgx.Tx, sql string, args []any) string {
+	t.Helper()
+	rows, err := tx.Query(t.Context(), "EXPLAIN "+sql, args...)
+	if err != nil {
+		t.Fatalf("explain %q: %v", sql, err)
+	}
+	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatalf("read the plan of %q: %v", sql, err)
+	}
+	return strings.Join(lines, "\n")
+}
+
+const (
+	planRoutes = 100
+	planHours  = 28 * 24
+)
+
+func TestPostgresOutcomeStore_TheSLOCountAndTheFlushUseTheKeyOn28DaysOfRows(t *testing.T) {
+	_, pool := storeOnTheTestDatabase(t)
+	recorded := &storeQueries{}
+	traced := persistence.NewPostgresOutcomeStore(dbtest.TracedPool(t, recorded))
+	until := testHour
+	route := testRoutePrefix + "-plan-17"
+	if err := traced.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}}); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	q := contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotReason: "expired", Since: until.Add(-planHours * time.Hour), Until: until})
+	if _, err := traced.Counts(t.Context(), q); err != nil {
+		t.Fatalf("Counts: %v", err)
+	}
+	countSQL, countArgs := recorded.one(t, "FROM route_outcomes WHERE route = $1")
+	addSQL, addArgs := recorded.one(t, "INSERT INTO route_outcomes")
+
+	tx := dbtest.TxOn(t.Context(), t, pool)
+	seeded, err := tx.Exec(t.Context(), `INSERT INTO route_outcomes (route, hour, count_2xx, count_4xx, latency_buckets, reject_reasons)
+		SELECT $1 || r, $2::timestamptz - h * interval '1 hour', 40, 2, '{"5": 30, "25": 12}', '{"expired": 1, "status_404": 1}'
+		FROM generate_series(1, $3::int) AS r, generate_series(1, $4::int) AS h`,
+		string(testRoutePrefix)+"-plan-", until, planRoutes, planHours)
+	if err != nil || seeded.RowsAffected() != planRoutes*planHours {
+		t.Fatalf("seed %d rows: %d seeded, %v", planRoutes*planHours, seeded.RowsAffected(), err)
+	}
+	if _, err := tx.Exec(t.Context(), `ANALYZE route_outcomes`); err != nil {
+		t.Fatalf("analyze route_outcomes: %v", err)
+	}
+
+	countPlan, addPlan := planOf(t, tx, countSQL, countArgs), planOf(t, tx, addSQL, addArgs)
+
+	if !strings.Contains(countPlan, "route_outcomes_pkey") || strings.Contains(countPlan, "Seq Scan") {
+		t.Errorf("the plan of the SLO count of one route over 28 days, on %d rows, reads no key %q:\n%s", planRoutes*planHours, "route_outcomes_pkey", countPlan)
+	}
+	if !strings.Contains(addPlan, "Conflict Arbiter Indexes: route_outcomes_pkey") {
+		t.Errorf("the plan of the flush's upsert finds its conflicts by no key %q:\n%s", "route_outcomes_pkey", addPlan)
 	}
 }
