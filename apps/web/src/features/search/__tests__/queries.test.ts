@@ -2,6 +2,7 @@ import type { DetailPort, SearchPort } from '@features/search';
 import type { RowSource } from '@features/search/core/queries';
 import {
   albumPageOptions,
+  artistUnreleasedOptions,
   enrichmentOptions,
   historyOptions,
   resolveHitOptions,
@@ -21,6 +22,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SAME_QUERY = 'first light ada artist';
 const PAGE_SIZE = 20;
+const RAIL_LIMIT = 20;
 const LAST_OFFSET = 200;
 const POLL_MS = 5_000;
 const QUIET_POLLS = 3;
@@ -211,6 +213,25 @@ describe('the enrichment of a detail page', () => {
     });
 
     expect(asked).toEqual(['musicbrainz', 'deezer']);
+  });
+});
+
+describe("an artist's unreleased songs", () => {
+  it('asks the full list on its own, after the rail asked for twenty', async () => {
+    const limits: (number | null)[] = [];
+    const detail: DetailPort = {
+      ...fakeSearchPorts().detail,
+      artistUnreleased: (_source, _q, limit) => {
+        limits.push(limit);
+        return Promise.resolve({ items: [], count: 0, pending: false });
+      },
+    };
+    const client = new QueryClient();
+
+    await client.fetchQuery(artistUnreleasedOptions(detail, ALBUM_SOURCE, '', RAIL_LIMIT));
+    await client.fetchQuery(artistUnreleasedOptions(detail, ALBUM_SOURCE, '', null));
+
+    expect(limits).toEqual([RAIL_LIMIT, null]);
   });
 });
 

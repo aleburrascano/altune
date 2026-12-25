@@ -358,6 +358,7 @@ describe('the artist page', () => {
     const link = screen.getByRole('link', { name: 'Open Lost Demo on genius.example.com' });
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
     expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.queryByRole('link', { name: 'See all (41)' })).not.toBeNull();
     expect(screen.getByRole('link', { name: 'See all (41)' })).toHaveAttribute(
       'href',
       expect.stringContaining('/unreleased'),

@@ -84,7 +84,9 @@ describe('an unreleased track found by a search', () => {
       jsonReply(STATUS_OK, unreleasedSearchResponseFactory.build({ items: [item] })),
     ]);
 
-    const found = await search.searchUnreleased('night');
+    const found = await search
+      .searchUnreleased('night')
+      .catch((error: unknown) => expect.fail(`the search was refused: ${String(error)}`));
 
     expect(found).toEqual([
       expect.objectContaining({
@@ -270,7 +272,9 @@ describe('what the unreleased calls ask the server', () => {
   });
 
   it('asks nothing for an artist that is not a YouTube channel', async () => {
-    const { script, detail } = httpSearchPorts([]);
+    const { script, detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, unreleasedResponseFactory.build()),
+    ]);
 
     const list = await detail.artistUnreleased({ provider: 'deezer', externalId: '1' }, '', RAIL);
 

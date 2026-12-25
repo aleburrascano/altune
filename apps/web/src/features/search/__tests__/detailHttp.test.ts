@@ -183,7 +183,9 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
     });
     const { detail } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
 
-    const page = await detail.albumPage(ALBUM_SOURCE);
+    const page = await detail
+      .albumPage(ALBUM_SOURCE)
+      .catch((error: unknown) => expect.fail(`the album page was refused: ${String(error)}`));
 
     expect(page?.about).toEqual({
       title: 'Low Water',
