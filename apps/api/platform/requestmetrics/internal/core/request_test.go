@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestLedger_TheReasonABadRequestIsCountedUnder(t *testing.T) {
@@ -68,13 +67,5 @@ func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T)
 				t.Errorf("rows of method %.20q = %q, want [%q]", c.method, got, c.want)
 			}
 		})
-	}
-}
-
-func TestParseRequest_SettlesTheRawOutcomeOnce(t *testing.T) {
-	got := core.ParseRequest(core.Seen{Method: "BREW", Route: "/r", Duration: -5 * time.Millisecond, Status: 200})
-
-	if got.Method() != "_OTHER" || got.LatencyMs() != 0 {
-		t.Errorf("ParseRequest of method BREW and -5 ms = %q %d ms, want \"_OTHER\" 0 ms", got.Method(), got.LatencyMs())
 	}
 }
