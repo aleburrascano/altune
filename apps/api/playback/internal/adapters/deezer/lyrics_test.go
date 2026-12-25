@@ -229,6 +229,36 @@ func TestLyricsSource_NoLyricsIsEmptyNotAnError(t *testing.T) {
 	}
 }
 
+func TestLyricsSource_APipeAnswerThatIsNotOKIsAnError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login/anonymous" {
+			_, _ = w.Write([]byte(`{"jwt":"anon-test-jwt"}`))
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	client, _ := clientFor(t, server)
+
+	_, err := newSource(t, client).Lookup(t.Context(), "3135556")
+
+	if err == nil || !strings.Contains(err.Error(), "500") {
+		t.Errorf("err = %v, want the 500 named, so the reader answers degraded and does not cache", err)
+	}
+}
+
+func TestParseSynchronizedLyrics_ATimedLineWithNoTextIsKeptAsAPause(t *testing.T) {
+	body := `{"data":{"track":{"lyrics":{"text":"Hello","synchronizedLines":[{"lrcTimestamp":"[00:30.00]","line":"","milliseconds":30000,"duration":4000}]}}}}`
+
+	lyrics, err := deezer.ParseSynchronizedLyrics([]byte(body))
+
+	want := core.SyncedLine{Timecode: "[00:30.00]", Milliseconds: 30000, Duration: 4000}
+	if err != nil || len(lyrics.SyncedLines) != 1 || lyrics.SyncedLines[0] != want {
+		t.Errorf("synced lines = %+v, %v; want the timed pause %+v", lyrics.SyncedLines, err, want)
+	}
+}
+
 func TestLyricsSource_ATokenBodyPastOneMebibyteIsRefused(t *testing.T) {
 	oversized := `{"jwt":"` + strings.Repeat("x", 1<<20+1024) + `"}`
 	var pipeHits int32
