@@ -219,6 +219,34 @@ func TestRegistry_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 	}
 }
 
+func TestRegistry_ANewRouteSeenAtOnceKeepsEveryCountInOneSlot(t *testing.T) {
+	const rounds, goroutines = 500, 64
+	for round := range rounds {
+		m := newModule(fixedNow)
+		for i := range 254 {
+			record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+		}
+		start := make(chan struct{})
+		wg := timingtest.NewGroup(t)
+		for range goroutines {
+			wg.Go(t.Context(), func() {
+				<-start
+				record(t, m, "/new", time.Millisecond, 200)
+			})
+		}
+		close(start)
+		wg.Wait()
+		record(t, m, "/last", time.Millisecond, 200)
+
+		snap := m.Snapshot()
+		got, last := snap.Routes["/new"].Count, snap.Routes["/last"].Count
+		if got != goroutines || last != 1 {
+			t.Fatalf("round %d: a new route seen by %d requests at once counted %d, and the 256th route after it %d; want %d and 1: the new route takes one slot and keeps every count",
+				round, goroutines, got, last, goroutines)
+		}
+	}
+}
+
 func TestRegistry_ARouteAdmittedBeforeTheCapKeepsItsKeyAfterIt(t *testing.T) {
 	m := newModule(fixedNow)
 	for i := range 300 {
