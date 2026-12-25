@@ -16,6 +16,9 @@ type (
 	StatusClasses = shell.StatusClasses
 	RowName       = core.RowName
 	OutcomeFilter = core.OutcomeFilter
+	BadRequests   = core.BadRequests
+	BadStatus     = core.BadStatus
+	BadReason     = core.BadReason
 	OutcomeCounts = core.OutcomeCounts
 )
 

@@ -59,7 +59,7 @@ func TestPostgresOutcomeStore_AnUnreachableStoreIsUnavailableAndKeepsTheDriverEr
 	store := unreachableStore(t)
 
 	addErr := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: testRoutePrefix + "-down", Count2xx: 1}})
-	_, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: testRoutePrefix + "-down", NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)}))
+	_, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: testRoutePrefix + "-down", Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
 		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
@@ -98,7 +98,7 @@ func TestPostgresOutcomeStore_ACallThatGetsNoAnswerInItsTimeLimitIsUnavailable(t
 	defer cancel()
 
 	addErr := store.Add(caller, []core.OutcomeDelta{{Hour: testHour, Row: route, Count2xx: 1}})
-	_, countsErr := store.Counts(caller, contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)}))
+	_, countsErr := store.Counts(caller, contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 	for call, err := range map[string]error{"Add": addErr, "Counts": countsErr} {
 		if !errors.Is(err, core.ErrOutcomeStoreUnavailable) || holdsADriverError(err) {
@@ -125,7 +125,7 @@ func TestPostgresOutcomeStore_AStoredReasonCountThatIsNotACountIsUnreadable(t *t
 				t.Fatalf("store a row with the reasons %s: %v", reasons, err)
 			}
 
-			got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotReason: "expired", Since: testHour, Until: testHour.Add(time.Hour)}))
+			got, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadReason("expired"), Since: testHour, Until: testHour.Add(time.Hour)}))
 
 			if !errors.Is(err, core.ErrOutcomeUnreadable) || holdsADriverError(err) {
 				t.Errorf("Counts over the stored reasons %s = %+v, %v, want ErrOutcomeUnreadable and no pgconn error in the chain", reasons, got, err)
@@ -325,7 +325,7 @@ func TestPostgresOutcomeStore_AnAddOntoAStoredBucketCountThatIsNotACountIsRefuse
 
 	err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: testHour, Row: route, Count4xx: 1, Buckets: map[string]uint64{"5": 1}}})
 
-	got, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, NotStatus: 500, Since: testHour, Until: testHour.Add(time.Hour)}))
+	got, countsErr := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadStatus(500), Since: testHour, Until: testHour.Add(time.Hour)}))
 	if !errors.Is(err, core.ErrOutcomeRefused) || holdsADriverError(err) || countsErr != nil || got.Total() != 3 {
 		t.Errorf("an Add onto the stored buckets {\"5\": \"three\"} = %v with %d stored in all (counts: %v), want ErrOutcomeRefused, no pgconn error and the row's 3 kept",
 			err, got.Total(), countsErr)

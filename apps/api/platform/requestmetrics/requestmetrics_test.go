@@ -89,6 +89,13 @@ func sloRouteSources(t *testing.T) []routeSource {
 	return sources
 }
 
+func badRequestsOf(source routeSource) requestmetrics.BadRequests {
+	if source.NotStatus != 0 {
+		return requestmetrics.BadStatus(source.NotStatus)
+	}
+	return requestmetrics.BadReason(source.NotRejectReason)
+}
+
 func outcomesFor(source routeSource) (good, bad httpserver.Outcome) {
 	good = httpserver.Outcome{Method: http.MethodGet, Route: "/v1/me", Status: http.StatusOK, UserID: "user-1"}
 	if method, route, ok := strings.Cut(source.Route, " "); ok && strings.HasPrefix(route, "/") {
@@ -121,7 +128,7 @@ func TestModule_CountsEveryRouteRowTheSLOSpecsReadWithTheirBadRequestsApart(t *t
 			}
 
 			got, err := module.Counts(t.Context(), requestmetrics.OutcomeFilter{
-				Row: requestmetrics.RowName(source.Route), NotStatus: source.NotStatus, NotReason: source.NotRejectReason,
+				Row: requestmetrics.RowName(source.Route), Bad: badRequestsOf(source),
 				Since: at.Truncate(time.Hour), Until: at.Truncate(time.Hour).Add(time.Hour),
 			})
 

@@ -38,11 +38,27 @@ func (d *OutcomeDelta) Merge(from OutcomeDelta) {
 }
 
 type OutcomeFilter struct {
-	Row       RowName
-	NotStatus int
-	NotReason string
-	Since     time.Time
-	Until     time.Time
+	Row   RowName
+	Bad   BadRequests
+	Since time.Time
+	Until time.Time
+}
+
+type BadRequests interface {
+	storedReason() (string, bool)
+}
+
+type (
+	BadStatus int
+	BadReason string
+)
+
+func (s BadStatus) storedReason() (string, bool) {
+	return StatusReason(int(s)), s >= firstRejectedStatus && s < pastTheLastStatus
+}
+
+func (r BadReason) storedReason() (string, bool) {
+	return string(r), r != ""
 }
 
 type OutcomeQuery struct {
@@ -69,16 +85,14 @@ func ParseOutcomeQuery(f OutcomeFilter) (OutcomeQuery, error) {
 }
 
 func badReasonOf(f OutcomeFilter) (string, error) {
-	switch {
-	case f.NotReason != "" && f.NotStatus != 0:
-		return "", fmt.Errorf("a count of %q leaves out both status %d and reason %q, and can leave out one: %w", f.Row, f.NotStatus, f.NotReason, ErrInvalidOutcomeQuery)
-	case f.NotReason != "":
-		return f.NotReason, nil
-	case f.NotStatus >= firstRejectedStatus && f.NotStatus < pastTheLastStatus:
-		return StatusReason(f.NotStatus), nil
-	default:
-		return "", fmt.Errorf("a count of %q leaves out status %d and no reason, and must leave out a rejected status or a reason: %w", f.Row, f.NotStatus, ErrInvalidOutcomeQuery)
+	if f.Bad == nil {
+		return "", fmt.Errorf("a count of %q names no bad requests, and must name a rejected status or a reason: %w", f.Row, ErrInvalidOutcomeQuery)
 	}
+	reason, ok := f.Bad.storedReason()
+	if !ok {
+		return "", fmt.Errorf("a count of %q names %#v as bad, which is neither a rejected status nor a reason: %w", f.Row, f.Bad, ErrInvalidOutcomeQuery)
+	}
+	return reason, nil
 }
 
 func (q OutcomeQuery) Row() RowName { return q.row }

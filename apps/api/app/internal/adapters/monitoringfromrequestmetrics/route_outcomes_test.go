@@ -33,7 +33,7 @@ func TestRouteOutcomes_GoodIsTheTotalLessTheRejectedAndTheFilterCrossesWhole(t *
 	if err != nil || got != (monitoring.WindowCounts{Good: 96, Total: 100}) {
 		t.Fatalf("RouteCounts = %+v, %v, want 96 good of 100", got, err)
 	}
-	want := requestmetrics.OutcomeFilter{Row: "any authenticated", NotReason: "expired", Since: since, Until: until}
+	want := requestmetrics.OutcomeFilter{Row: "any authenticated", Bad: requestmetrics.BadReason("expired"), Since: since, Until: until}
 	if source.asked != want {
 		t.Errorf("asked = %+v, want %+v", source.asked, want)
 	}
