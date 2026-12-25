@@ -26,15 +26,6 @@ func BucketLabel(i int) string {
 	return strconv.FormatInt(BucketBoundsMs()[i], 10)
 }
 
-func BucketOfLabel(label string) int {
-	for i := range NumBucketBounds {
-		if BucketLabel(i) == label {
-			return i
-		}
-	}
-	return NumBucketBounds
-}
-
 type StatusClass int
 
 const (

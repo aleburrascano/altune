@@ -3,7 +3,6 @@ package core
 import (
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -113,15 +112,6 @@ const statusReasonPrefix = "status_"
 
 func StatusReason(status int) string {
 	return statusReasonPrefix + strconv.Itoa(status)
-}
-
-func ParseStatusReason(name string) (int, bool) {
-	digits, ok := strings.CutPrefix(name, statusReasonPrefix)
-	if !ok {
-		return 0, false
-	}
-	status, err := strconv.Atoi(digits)
-	return status, err == nil
 }
 
 func HourOf(t time.Time) time.Time {

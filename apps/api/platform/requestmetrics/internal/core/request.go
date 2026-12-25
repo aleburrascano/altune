@@ -1,7 +1,6 @@
 package core
 
 import (
-	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -54,13 +53,6 @@ func AuthenticatedRow() Row {
 
 func OverflowRow() Row {
 	return Row{route: OverflowRoute}
-}
-
-func RowNamed(name RowName) Row {
-	if method, route, ok := strings.Cut(string(name), " "); ok && ParseMethod(method) == Method(method) {
-		return Row{method: Method(method), route: Route(route)}
-	}
-	return Row{route: Route(name)}
 }
 
 func (r Row) Name() RowName {
