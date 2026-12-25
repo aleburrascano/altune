@@ -450,15 +450,13 @@ const (
 		LIMIT $2`
 )
 
-const feedLoadedSQL = `SELECT EXISTS (SELECT 1 FROM mb_feed WHERE id = 1)`
-
 func (m *PostgresCatalogMirror) requireLoaded(ctx context.Context) error {
-	var loaded bool
-	if err := m.pool.QueryRow(ctx, feedLoadedSQL).Scan(&loaded); err != nil {
-		return fmt.Errorf("read whether the mirror is loaded: %w", err)
+	state, err := m.State(ctx)
+	if err != nil {
+		return err
 	}
-	if !loaded {
-		return catalog.ErrNotLoaded
+	if !state.Loaded {
+		return fmt.Errorf("read the local mirror: %w", catalog.ErrNotLoaded)
 	}
 	return nil
 }
