@@ -36,6 +36,9 @@ func (s *OutcomeStore) FailWith(err error) {
 }
 
 func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
+	if len(deltas) == 0 {
+		return nil
+	}
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("add %d route outcomes: %w", len(deltas), err)
 	}

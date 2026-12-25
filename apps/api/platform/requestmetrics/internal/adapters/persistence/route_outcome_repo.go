@@ -105,6 +105,9 @@ const maxRowsPerStatement = 1000
 
 func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
 	n := len(deltas)
+	if n == 0 {
+		return nil
+	}
 	hours, routes := make([]time.Time, 0, n), make([]string, 0, n)
 	c2, c4, c5, sums := make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n), make([]int64, 0, n)
 	buckets, reasons := make([]string, 0, n), make([]string, 0, n)
@@ -155,9 +158,6 @@ func hourText(hour time.Time) string {
 }
 
 func hoursText(hours []time.Time) string {
-	if len(hours) == 0 {
-		return "no hour"
-	}
 	return "hours " + hourText(slices.MinFunc(hours, time.Time.Compare)) + " to " + hourText(slices.MaxFunc(hours, time.Time.Compare))
 }
 
