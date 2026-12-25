@@ -53,6 +53,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"a cancelled call writes nothing and says so":      contractCancelledCall,
 		"an add of no row is done without asking":          contractAddOfNoRow,
 		"a route the table cannot hold is refused":         contractRouteBounds,
+		"a refused add leaves stored rows as they were":    contractARefusedAddLeavesTheStoredRows,
 		"one route and hour twice in one add is refused":   contractOneRowTwiceInOneAdd,
 		"a count past the column's range is refused":       contractCountPastTheRange,
 		"a refusal names its route so the log keeps it":    contractRefusalNamesItsRoute,
@@ -297,6 +298,22 @@ func contractRouteBounds(t *testing.T, s ReadableOutcomeStore) {
 					utf8.RuneCountInString(string(c.route)), err, besideStored)
 			}
 		})
+	}
+}
+
+func contractARefusedAddLeavesTheStoredRows(t *testing.T, s ReadableOutcomeStore) {
+	route := ContractRoutePrefix + "-whole"
+	addOrFail(t, s, traffic{ok: 1, reasons: map[string]uint64{"expired": 1}}.at(route, hourAt(0)))
+
+	err := s.Add(t.Context(), []core.OutcomeDelta{
+		traffic{ok: 2, reasons: map[string]uint64{"expired": 2}}.at(route, hourAt(0)),
+		traffic{ok: 1}.at("", hourAt(0)),
+	})
+
+	got := storedInContractHourOrFail(t, s, route)
+	if !errors.Is(err, core.ErrOutcomeRefused) || got.Count2xx != 1 || got.Buckets[contractRequestBucket] != 1 || got.Reasons["expired"] != 1 {
+		t.Errorf("an add refused for its second delta = %v, and the stored row holds %d 2xx, %d in bucket %s and %d expired; want ErrOutcomeRefused and 1 of each, as before the add",
+			err, got.Count2xx, got.Buckets[contractRequestBucket], contractRequestBucket, got.Reasons["expired"])
 	}
 }
 
