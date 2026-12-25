@@ -5,7 +5,6 @@ import (
 	"altune/api/platform/requestmetrics/internal/ports"
 	"context"
 	"fmt"
-	"maps"
 	"math"
 	"sync"
 	"time"
@@ -22,17 +21,10 @@ type outcomeKey struct {
 type OutcomeStore struct {
 	mu   sync.Mutex
 	rows map[outcomeKey]*core.OutcomeDelta
-	fail error
 }
 
 func NewOutcomeStore() *OutcomeStore {
 	return &OutcomeStore{rows: map[outcomeKey]*core.OutcomeDelta{}}
-}
-
-func (s *OutcomeStore) FailWith(err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.fail = err
 }
 
 func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) error {
@@ -44,9 +36,6 @@ func (s *OutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDelta) erro
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.fail != nil {
-		return s.fail
-	}
 	if err := s.refusedIn(deltas); err != nil {
 		return err
 	}
@@ -125,16 +114,4 @@ func (s *OutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) (core.Ou
 		return core.OutcomeCounts{}, fmt.Errorf("count the route outcomes of %q: %w", q.Row().InError(), err)
 	}
 	return counts, nil
-}
-
-func (s *OutcomeStore) Stored(_ context.Context, name core.RowName, hour time.Time) (core.OutcomeDelta, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	row, ok := s.rows[outcomeKey{row: name, hour: core.HourOf(hour)}]
-	if !ok {
-		return core.OutcomeDelta{Hour: core.HourOf(hour), Row: name}, nil
-	}
-	stored := *row
-	stored.Buckets, stored.Reasons = maps.Clone(row.Buckets), maps.Clone(row.Reasons)
-	return stored, nil
 }
