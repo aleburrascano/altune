@@ -175,13 +175,15 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	defer cancel()
 	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour().Start(), q.Until(), q.BadReason()).Scan(&total, &bad)
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row().InError(),
-			q.FirstHour(), utcText(q.Until()), q.BadReason(), storeError(ctx, err, core.ErrOutcomeUnreadable))
+		return core.OutcomeCounts{}, countError(q, storeError(ctx, err, core.ErrOutcomeUnreadable))
 	}
 	counts, err := core.NewOutcomeCounts(uint64(total), uint64(bad))
 	if err != nil {
-		return core.OutcomeCounts{}, fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row().InError(),
-			q.FirstHour(), utcText(q.Until()), q.BadReason(), err)
+		return core.OutcomeCounts{}, countError(q, err)
 	}
 	return counts, nil
+}
+
+func countError(q core.OutcomeQuery, err error) error {
+	return fmt.Errorf("count route_outcomes of %q from %s to %s, bad by %q: %w", q.Row().InError(), q.FirstHour(), utcText(q.Until()), q.BadReason(), err)
 }

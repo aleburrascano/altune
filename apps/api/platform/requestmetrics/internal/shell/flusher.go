@@ -41,16 +41,18 @@ func (f *Flusher) Flush(ctx context.Context) error {
 		f.carried.Set(0)
 		return dropped
 	}
-	first, last := core.HoursOf(deltas)
 	if errors.Is(err, core.ErrOutcomeRefused) {
 		f.carried.Set(0)
-		return errors.Join(unwrittenError{fmt.Errorf("flush %d route outcome rows of the hours %s to %s, dropped since the store refuses them: %w",
-			len(deltas), first, last, err)}, dropped)
+		return errors.Join(unwritten(deltas, "dropped since the store refuses them", err), dropped)
 	}
 	f.source.Restore(batch)
 	f.carried.Set(int64(len(deltas)))
-	return errors.Join(unwrittenError{fmt.Errorf("flush %d route outcome rows of the hours %s to %s, kept for the next flush: %w",
-		len(deltas), first, last, err)}, dropped)
+	return errors.Join(unwritten(deltas, "kept for the next flush", err), dropped)
+}
+
+func unwritten(deltas []core.OutcomeDelta, fate string, err error) error {
+	first, last := core.HoursOf(deltas)
+	return unwrittenError{fmt.Errorf("flush %d route outcome rows of the hours %s to %s, %s: %w", len(deltas), first, last, fate, err)}
 }
 
 type unwrittenError struct{ error }
