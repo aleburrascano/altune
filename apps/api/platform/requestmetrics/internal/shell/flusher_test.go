@@ -423,9 +423,9 @@ func TestFlusher_SaysWhenItWroteNoneOfItsRows(t *testing.T) {
 		hours     int
 		wroteNone bool
 	}{
-		"the store is down":      {store: errors.New("database down"), hours: 1, wroteNone: true},
-		"the store refuses them": {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), hours: 1, wroteNone: true},
-		"the store writes them after the ledger dropped an hour": {hours: 39, wroteNone: false},
+		"a store that is down wrote none":                          {store: errors.New("database down"), hours: 1, wroteNone: true},
+		"a store that refuses them wrote none":                     {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), hours: 1, wroteNone: true},
+		"a store that wrote them after the ledger dropped an hour": {hours: 39, wroteNone: false},
 	}
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {
