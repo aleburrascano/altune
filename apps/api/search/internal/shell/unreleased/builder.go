@@ -98,12 +98,10 @@ func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, err
 	if linked && !links.Detailed {
 		return Built{}, unreleased.ErrNotDetailed
 	}
-	var spent error
 	if linked && links.Genius.Valid() {
-		spent = b.withinBudget()
-	}
-	if spent != nil {
-		return Built{}, spent
+		if err := b.withinBudget(); err != nil {
+			return Built{}, err
+		}
 	}
 	outside := b.d.Lane.Enter(ctx)
 	catalog, err := b.d.Released.Released(outside, channel)
