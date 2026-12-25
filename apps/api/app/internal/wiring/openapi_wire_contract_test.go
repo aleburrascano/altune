@@ -12,6 +12,7 @@ import (
 	"altune/api/shared/timingtest"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -595,6 +596,116 @@ func TestClosedSetCandidates_FlagsAPlainStringNamedLikeAClosedSetAndNotATypedOne
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("candidates = %v, want %v", got, want)
+	}
+}
+
+type schemaNode struct {
+	Ref                  string                `json:"$ref"`
+	Type                 json.RawMessage       `json:"type"`
+	Properties           map[string]schemaNode `json:"properties"`
+	AdditionalProperties json.RawMessage       `json:"additionalProperties"`
+	Items                *schemaNode           `json:"items"`
+}
+
+func (n schemaNode) allows(kind string) bool {
+	var one string
+	if json.Unmarshal(n.Type, &one) == nil {
+		return one == kind
+	}
+	var many []string
+	return json.Unmarshal(n.Type, &many) == nil && slices.Contains(many, kind)
+}
+
+type servedAgainstSchema struct {
+	schemas map[string]schemaNode
+	gaps    []string
+}
+
+func (c *servedAgainstSchema) check(path string, node schemaNode, served json.RawMessage) {
+	if name, found := strings.CutPrefix(node.Ref, "#/components/schemas/"); found {
+		node = c.schemas[name]
+	}
+	var kind string
+	switch first := strings.TrimSpace(string(served)); {
+	case strings.HasPrefix(first, "{"):
+		kind = "object"
+		c.checkObject(path, node, served)
+	case strings.HasPrefix(first, "["):
+		kind = "array"
+		var items []json.RawMessage
+		_ = json.Unmarshal(served, &items)
+		for i, item := range items {
+			if node.Items == nil {
+				c.gaps = append(c.gaps, path+" has no items schema")
+				break
+			}
+			c.check(fmt.Sprintf("%s[%d]", path, i), *node.Items, item)
+		}
+	case strings.HasPrefix(first, `"`):
+		kind = "string"
+	case first == "null":
+		return
+	case first == "true" || first == "false":
+		kind = "boolean"
+	case strings.ContainsAny(first, ".eE"):
+		kind = "number"
+	default:
+		kind = "integer"
+	}
+	if !node.allows(kind) && (kind != "integer" || !node.allows("number")) {
+		c.gaps = append(c.gaps, fmt.Sprintf("%s is served as %s, typed %s", path, kind, node.Type))
+	}
+}
+
+func (c *servedAgainstSchema) checkObject(path string, node schemaNode, served json.RawMessage) {
+	var fields map[string]json.RawMessage
+	_ = json.Unmarshal(served, &fields)
+	var rest *schemaNode
+	if len(node.AdditionalProperties) > 0 && string(node.AdditionalProperties) != "true" && string(node.AdditionalProperties) != "false" {
+		rest = &schemaNode{}
+		_ = json.Unmarshal(node.AdditionalProperties, rest)
+	}
+	for _, key := range slices.Sorted(maps.Keys(fields)) {
+		switch prop, named := node.Properties[key]; {
+		case named:
+			c.check(path+"."+key, prop, fields[key])
+		case rest != nil:
+			c.check(path+"."+key, *rest, fields[key])
+		default:
+			c.gaps = append(c.gaps, path+"."+key+" is served but not in the schema")
+		}
+	}
+}
+
+func TestWire_TheLiveMetricsSchemaDescribesTheRequestMetricsObjectItServes(t *testing.T) {
+	var served map[string]json.RawMessage
+	decodeLive(t, servedLive(t, liveSources(t)), &served)
+	if served["requestmetrics"] == nil {
+		t.Fatalf("GET /metrics/live serves no requestmetrics object, want the store health the bridge maps")
+	}
+	raw, err := os.ReadFile(openAPISpecPath)
+	if err != nil {
+		t.Fatalf("read the spec: %v", err)
+	}
+	var doc struct {
+		Components struct {
+			Schemas map[string]schemaNode `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("decode the spec: %v", err)
+	}
+	only := map[string]json.RawMessage{"requestmetrics": served["requestmetrics"]}
+	wrapped, err := json.Marshal(only)
+	if err != nil {
+		t.Fatalf("encode the requestmetrics object: %v", err)
+	}
+
+	c := &servedAgainstSchema{schemas: doc.Components.Schemas}
+	c.check("LiveMetricsResponse", schemaNode{Ref: "#/components/schemas/LiveMetricsResponse"}, wrapped)
+
+	if len(c.gaps) > 0 {
+		t.Errorf("the schema of /observe/metrics/live does not describe what it serves under requestmetrics: %q", c.gaps)
 	}
 }
 
