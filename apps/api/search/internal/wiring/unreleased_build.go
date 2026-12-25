@@ -46,7 +46,7 @@ func newUnreleasedParts(d Deps, sheets ports.FanSheets, owned ports.OwnedSongs) 
 }
 
 func newUnreleasedWorker(d Deps, builds ports.UnreleasedBuilds, sheets ports.FanSheets) (*shellunreleased.Worker, error) {
-	client := outbound.MustNewClient("search-unreleased-build", outbound.Policy{Timeout: storeFillCallTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, d.Transport)
+	client := outbound.MustNewClient("search-unreleased-build", outbound.Policy{Timeout: storeFillCallTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport)
 	credited, err := itunes.NewStoreCredits(client)
 	if err != nil {
 		return nil, fmt.Errorf("build the unreleased credited titles: %w", err)

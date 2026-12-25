@@ -52,7 +52,7 @@ func newStoreParts(d Deps) (storeParts, error) {
 }
 
 func newFiller(d Deps, facts ports.StoreFacts, queue ports.StoreQueue) (*shellstore.Filler, error) {
-	client := outbound.MustNewClient("search-store-fill", outbound.Policy{Timeout: storeFillCallTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, d.Transport)
+	client := outbound.MustNewClient("search-store-fill", outbound.Policy{Timeout: storeFillCallTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport)
 	catalog, err := musicbrainz.NewStoreCatalog(client, d.Providers.MusicBrainzUserAgent)
 	if err != nil {
 		return nil, fmt.Errorf("build the search store catalog: %w", err)
