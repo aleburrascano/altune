@@ -139,3 +139,34 @@ func TestLibrary_ARowWithAStatusOrIDItCannotReadIsLeftUnownedAndLogged(t *testin
 		t.Errorf("logs = %q, want each unread row logged once", logs.String())
 	}
 }
+
+func TestLibrary_OwnedGivesEachSavedTrackUnderItsTitleAndArtistKey(t *testing.T) {
+	var logs bytes.Buffer
+	saved := ids.NewTrackId()
+	rows := &shelfRows{tracks: []ports.OwnedTrack{
+		{TrackID: saved.String(), Title: "Harbour Song 1", Artist: "Maple Sails", AcquisitionStatus: "pending"},
+		{TrackID: "not-a-track", Title: "Low Water", Artist: "Maple Sails", AcquisitionStatus: "ready"},
+	}}
+
+	owned, ok := libraryLoggingTo(t, &logs, rows).Owned(t.Context(), ids.NewUserId(ids.Real()))
+
+	want := albumcore.Owned{Track: saved, Status: music.AcquisitionPending}
+	if !ok || len(owned) != 1 || owned[music.TrackIdentityKey("Harbour Song 1", "Maple Sails")] != want {
+		t.Errorf("Owned = %+v, %v; want only Harbour Song 1, pending", owned, ok)
+	}
+	if strings.Count(logs.String(), "msg=search.album.owned_track_unread") != 1 {
+		t.Errorf("logs = %q, want the unread row logged once", logs.String())
+	}
+}
+
+func TestLibrary_OwnedOfAFailingReadOrNoReaderIsUnknownAndLogged(t *testing.T) {
+	for name, rows := range map[string]*shelfRows{"failing read": {err: errors.New("connection refused")}, "no reader": nil} {
+		var logs bytes.Buffer
+
+		owned, ok := libraryLoggingTo(t, &logs, rows).Owned(t.Context(), ids.NewUserId(ids.Real()))
+
+		if ok || len(owned) != 0 || !strings.Contains(logs.String(), "msg=search.album.ownership_failed") {
+			t.Errorf("%s: Owned = %+v, %v, logs %q; want unknown and the failure logged", name, owned, ok, logs.String())
+		}
+	}
+}
