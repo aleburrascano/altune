@@ -53,7 +53,22 @@ describe('the search port over HTTP', () => {
       sources: [{ provider: 'youtube', externalId: 'v1' }],
       links: [{ provider: 'youtube', url: 'https://music.youtube.com/watch?v=v1' }],
     });
-    expect(page).toMatchObject({ searchId: null, hasMore: false, offset: 0, total: 2 });
+    expect(page).toMatchObject({ hasMore: false, offset: 0, total: 2 });
+  });
+
+  it('keeps the search id the server sent, so the picks and the end of the search name it', async () => {
+    const body = findResponseFactory.build({ search_id: '5ea2c41d-0000-4000-8000-0000000000aa' });
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await search.search({
+      q: 'first light',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(page.searchId).toBe('5ea2c41d-0000-4000-8000-0000000000aa');
   });
 
   it('keys each found hit by the library and favourite keys the server sent', async () => {

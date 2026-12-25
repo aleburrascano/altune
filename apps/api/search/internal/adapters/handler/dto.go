@@ -558,6 +558,7 @@ type FindQuery struct {
 }
 
 type FindResponse struct {
+	SearchID  core.SearchID    `json:"search_id"`
 	Query     string           `json:"query"`
 	TopResult *FoundItemDTO    `json:"top_result,omitempty"`
 	Sections  []FindSectionDTO `json:"sections"`

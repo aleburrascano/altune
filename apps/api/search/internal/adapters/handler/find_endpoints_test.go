@@ -263,3 +263,38 @@ func TestFind_AFailingStoreStillAnswersWhatYouTubeFound(t *testing.T) {
 		t.Errorf("top_result = %+v, want the YouTube album without a year from MusicBrainz", body.TopResult)
 	}
 }
+
+func TestFind_TheAnswerCarriesTheSearchIDOfTheRecordedSearch(t *testing.T) {
+	catalog := &memory.LiveCatalog{Items: []find.Item{
+		{Kind: find.KindTrack, Title: "Bohemian Rhapsody", Artists: []string{"Queen"}, Source: ytLink("fJ9rUzIMcZQ")},
+	}}
+	events := &memory.FakeEventStore{}
+	bg := memory.NewTracker(t)
+	finder, err := shellfind.New(searchtest.FindDeps(t, bg, catalog, shellstore.NoMemory{}, events))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := handler.NewFindHandler(finder, roomyLimit, findNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := chi.NewRouter()
+	r.Use(discAsTestUser)
+	h.Mount(r)
+
+	rec := discServe(t, r, http.MethodGet, findPath("bohemian rhapsody"), nil)
+	bg.Wait()
+
+	discAssertStatus(t, rec, http.StatusOK)
+	var body struct {
+		SearchID string `json:"search_id"`
+	}
+	discDecodeJSON(t, rec, &body)
+	stored := events.Snapshot()
+	if body.SearchID != searchtest.FindSearchID.String() {
+		t.Errorf("search_id = %q, want %s", body.SearchID, searchtest.FindSearchID)
+	}
+	if len(stored) != 1 || stored[0].Type != core.InteractionTypeSearchPerformed || string(stored[0].SearchId) != body.SearchID || stored[0].UserId != discTestUserId {
+		t.Errorf("stored %+v, want one search_performed of the signed-in user under the answered id", stored)
+	}
+}

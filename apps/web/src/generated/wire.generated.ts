@@ -2414,6 +2414,7 @@ export interface components {
     readonly FeaturedRoleName: 'featured';
     readonly FindResponse: {
       readonly query: string;
+      readonly search_id: string;
       readonly sections: readonly components['schemas']['FindSectionDTO'][];
       readonly top_result?: components['schemas']['FoundItemDTO'];
     };

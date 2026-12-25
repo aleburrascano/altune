@@ -103,6 +103,7 @@ export const findSectionFactory = Factory.define<Schemas['FindSectionDTO']>(() =
 }));
 
 export const findResponseFactory = Factory.define<Schemas['FindResponse']>(() => ({
+  search_id: '5ea2c41d-0000-4000-8000-000000000001',
   query: 'first light',
   sections: [],
 }));

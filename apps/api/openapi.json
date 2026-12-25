@@ -17569,11 +17569,15 @@
       },
       "FindResponse": {
         "required": [
+          "search_id",
           "query",
           "sections"
         ],
         "properties": {
           "query": {
+            "type": "string"
+          },
+          "search_id": {
             "type": "string"
           },
           "sections": {

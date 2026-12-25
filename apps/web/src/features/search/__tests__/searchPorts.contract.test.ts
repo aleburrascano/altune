@@ -66,6 +66,7 @@ interface FailureCase {
 
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
+const FOUND_SEARCH_ID = '5ea2c41d-0000-4000-8000-0000000000bb';
 const SOURCE = { provider: 'deezer', externalId: '1' };
 const CHANNEL_SOURCE = { provider: 'youtube', externalId: 'UCr_iyUANcn9OX_yy9piYoLw' };
 const ALBUM_SOURCE = { provider: 'youtube', externalId: 'MPREb_dawnAlbum01' };
@@ -120,15 +121,15 @@ function rejecting(): Promise<never> {
 
 const CASES: readonly ContractCase[] = [
   {
-    name: 'an empty search is a page with nothing in it, no more, and no search id',
-    wire: [jsonReply(STATUS_OK, findResponseFactory.build())],
+    name: 'an empty search is a page with nothing in it, no more, and the search id the server sent',
+    wire: [jsonReply(STATUS_OK, findResponseFactory.build({ search_id: FOUND_SEARCH_ID }))],
     fake: {
       search: {
-        search: () => Promise.resolve(pageOf({ searchId: null })),
+        search: () => Promise.resolve(pageOf({ searchId: FOUND_SEARCH_ID })),
       },
     },
     act: (ports) => ports.search.search(REQUEST),
-    expected: pageOf({ searchId: null }),
+    expected: pageOf({ searchId: FOUND_SEARCH_ID }),
   },
   {
     name: 'a found result reads as the hit the fakes build',
