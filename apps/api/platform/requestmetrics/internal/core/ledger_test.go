@@ -664,3 +664,51 @@ func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 		}
 	})
 }
+
+type hourTallies struct {
+	routes, authenticated map[time.Time]tally
+}
+
+func recordThroughFailedFlushes(r *rapid.T) (*ledgerAt, hourTallies) {
+	var now time.Time
+	reg := newLedger(func() time.Time { return now })
+	want := hourTallies{routes: map[time.Time]tally{}, authenticated: map[time.Time]tally{}}
+	for range rapid.IntRange(0, 400).Draw(r, "requests") {
+		now = hourAfter(rapid.IntRange(0, 2).Draw(r, "hour"))
+		req, st := drawRequest(r)
+		recordSeen(reg, req)
+		routes, authenticated := want.routes[now], want.authenticated[now]
+		routes.add(st)
+		if req.Authenticated {
+			authenticated.add(st)
+		}
+		want.routes[now], want.authenticated[now] = routes, authenticated
+		if rapid.IntRange(0, 50).Draw(r, "flush fails") == 0 {
+			reg.Restore(reg.Take())
+		}
+	}
+	return reg, want
+}
+
+func TestLedger_FailedFlushesGiveBackEveryCountInTheHourItWasRecordedIn(t *testing.T) {
+	rapid.Check(t, func(r *rapid.T) {
+		reg, wants := recordThroughFailedFlushes(r)
+		wantRoutes, wantAuthenticated := wants.routes, wants.authenticated
+
+		byHour := map[time.Time][]core.OutcomeDelta{}
+		for _, d := range reg.Drain() {
+			byHour[d.Hour] = append(byHour[d.Hour], d)
+		}
+
+		for hour, want := range wantRoutes {
+			gotRoutes, gotAuthenticated := tallyRows(r, byHour[hour])
+			if gotRoutes != want || gotAuthenticated != wantAuthenticated[hour] {
+				r.Fatalf("hour %s holds %+v and the authenticated row %+v after failed flushes, want what was recorded in it: %+v and %+v",
+					hour, gotRoutes, gotAuthenticated, want, wantAuthenticated[hour])
+			}
+		}
+		if len(byHour) > len(wantRoutes) {
+			r.Fatalf("a drain holds %d hours, want only the %d recorded in", len(byHour), len(wantRoutes))
+		}
+	})
+}
