@@ -10,32 +10,40 @@ import (
 )
 
 type routeHist struct {
-	latency     *telemetry.Histogram
-	statusClass [core.NumStatusClasses]atomic.Uint64
+	latency *telemetry.Histogram
+	classes *telemetry.Histogram
 }
 
 func newRouteHist() *routeHist {
 	bounds := core.BucketBoundsMs()
-	return &routeHist{latency: telemetry.NewHistogram(bounds[:])}
+	return &routeHist{latency: telemetry.NewHistogram(bounds[:]), classes: telemetry.NewHistogram(aBucketPerClass())}
+}
+
+func aBucketPerClass() []int64 {
+	bounds := make([]int64, core.NumStatusClasses-1)
+	for class := range bounds {
+		bounds[class] = int64(class)
+	}
+	return bounds
 }
 
 func (h *routeHist) observe(req core.Request) {
 	h.latency.Observe(req.LatencyMs())
 	if class := req.Class(); class != core.NoClass {
-		h.statusClass[class].Add(1)
+		h.classes.Observe(int64(class))
 	}
 }
 
 func readRoute(h *routeHist) RouteRequests {
-	latency := h.latency.Snapshot()
+	latency, classes := h.latency.Snapshot(), h.classes.Snapshot().Buckets
 	return RouteRequests{
 		Count:   latency.Count,
 		SumMs:   latency.Sum,
 		Buckets: bucketCounts(latency.Buckets),
 		Status: StatusClasses{
-			Count2xx: h.statusClass[core.Class2xx].Load(),
-			Count4xx: h.statusClass[core.Class4xx].Load(),
-			Count5xx: h.statusClass[core.Class5xx].Load(),
+			Count2xx: classes[core.Class2xx],
+			Count4xx: classes[core.Class4xx],
+			Count5xx: classes[core.Class5xx],
 		},
 	}
 }
