@@ -43,6 +43,7 @@ func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ReadableOutc
 		"the milliseconds of two adds add up":              contractSumsAdd,
 		"latency buckets merge label by label":             contractBucketsMerge,
 		"a cancelled call writes nothing and says so":      contractCancelledCall,
+		"an add of no row is done without asking":          contractAddOfNoRow,
 		"a route the table cannot hold is refused":         contractRouteBounds,
 		"one route and hour twice in one add is refused":   contractOneRowTwiceInOneAdd,
 		"a count past the column's range is refused":       contractCountPastTheRange,
@@ -242,6 +243,15 @@ func contractCancelledCall(t *testing.T, s ReadableOutcomeStore) {
 	}
 	if got := storedInContractHourOrFail(t, s, route); got.Count2xx != 0 {
 		t.Errorf("2xx stored by a cancelled Add = %d, want 0", got.Count2xx)
+	}
+}
+
+func contractAddOfNoRow(t *testing.T, s ReadableOutcomeStore) {
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if err := s.Add(cancelled, nil); err != nil {
+		t.Errorf("Add of no row on a cancelled call = %q, want nil: with nothing to write the store is not asked", err.Error())
 	}
 }
 
