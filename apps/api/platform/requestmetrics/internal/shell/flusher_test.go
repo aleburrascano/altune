@@ -205,6 +205,36 @@ func TestFlusher_SaysWhatItDroppedWhenAnOutageOutlastsTheHoursTheLedgerKeeps(t *
 	}
 }
 
+func TestFlusher_SaysWhatTheLedgerDroppedWhateverTheStoreAnswers(t *testing.T) {
+	ten := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	answers := map[string]struct {
+		store error
+		also  error
+	}{
+		"the store writes the rest":  {},
+		"the store is down":          {store: errors.New("database down"), also: errors.New("database down")},
+		"the store refuses the rest": {store: fmt.Errorf("a count past a bigint: %w", core.ErrOutcomeRefused), also: core.ErrOutcomeRefused},
+	}
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			var now time.Time
+			store := memory.NewOutcomeStore()
+			m := moduleOver(func() time.Time { return now }, &firstAddThen{OutcomeStore: store, first: func(context.Context, []core.OutcomeDelta) error { return answer.store }})
+			for h := range 39 {
+				now = ten.Add(time.Duration(h) * time.Hour)
+				record(t, m, "/r", 0, 200)
+			}
+
+			err := m.Flush(t.Context())
+
+			said := "dropped 1 route outcome rows of the hours 2026-12-11T10:00:00Z to 2026-12-11T10:00:00Z"
+			if !errors.Is(err, core.ErrOutcomesDropped) || !strings.Contains(fmt.Sprint(err), said) || (answer.also != nil && !strings.Contains(err.Error(), answer.also.Error())) {
+				t.Errorf("Flush after 39 hours with no flush = %v, want ErrOutcomesDropped that says %q, beside the store's own answer %v", err, said, answer.also)
+			}
+		})
+	}
+}
+
 type firstAddThen struct {
 	*memory.OutcomeStore
 	first func(ctx context.Context, deltas []core.OutcomeDelta) error
