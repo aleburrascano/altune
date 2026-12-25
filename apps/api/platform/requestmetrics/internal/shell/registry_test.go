@@ -178,6 +178,21 @@ func TestRegistry_FoldsRoutesPastTheCapIntoOverflow(t *testing.T) {
 	}
 }
 
+func TestRegistry_TheSnapshotNames256RoutesAndCountsThe257thUnderOverflow(t *testing.T) {
+	m := newModule(fixedNow)
+	for i := range 257 {
+		record(t, m, "/r/"+strconv.Itoa(i), time.Millisecond, 200)
+	}
+
+	snap := m.Snapshot()
+	last, named := snap.Routes["/r/255"]
+	_, past := snap.Routes["/r/256"]
+	if !named || last.Count != 1 || past || snap.Routes["overflow"].Count != 1 {
+		t.Errorf("after 257 routes the 256th is named %t with %d, the 257th named %t, overflow holds %d; want the 256th named with 1, the 257th not named, and overflow 1",
+			named, last.Count, past, snap.Routes["overflow"].Count)
+	}
+}
+
 func TestRegistry_RoutesSeenAtOnceDoNotPassTheCap(t *testing.T) {
 	const rounds, goroutines = 50, 64
 	most := 0
