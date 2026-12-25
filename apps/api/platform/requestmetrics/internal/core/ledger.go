@@ -84,13 +84,20 @@ func (l *Ledger) drop(hour time.Time, rows int) {
 func (l *Ledger) Add(req Request, hour time.Time) {
 	cells, kept := l.cellsOf(hour)
 	if !kept {
-		l.drop(hour, 1)
+		l.drop(hour, rowsOf(req))
 		return
 	}
 	cells.cell(RowOf(req.Method(), req.Route())).record(req)
 	if req.Authenticated() {
 		cells.cell(AuthenticatedRow()).record(req)
 	}
+}
+
+func rowsOf(req Request) int {
+	if req.Authenticated() {
+		return 2
+	}
+	return 1
 }
 
 func (h hourCells) cell(row Row) *cell {
