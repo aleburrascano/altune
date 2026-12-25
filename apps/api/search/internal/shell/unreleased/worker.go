@@ -93,6 +93,10 @@ func (w *Worker) settle(ctx context.Context, channel artist.Channel, build unrel
 		w.pausedUntil = store.RetryAt(now, refused.RetryAfter, w.refusals, w.d.Jitter())
 		w.d.Logger.InfoContext(ctx, "search.unreleased.build_refused", slog.Time("until", w.pausedUntil), slog.String(logging.KeyError, err.Error()))
 		return nil
+	case errors.Is(err, unreleased.ErrNotDetailed):
+		waited := build.Undetailed(now)
+		w.d.Logger.WarnContext(ctx, "search.unreleased.not_detailed", slog.Int("tries", waited.Tries), slog.Bool("given_up", waited.State == unreleased.StateGivenUp))
+		return w.saveTry(ctx, channel, waited)
 	case errors.Is(err, unreleased.ErrNotReady):
 		return w.saveTry(ctx, channel, build.Later(now.Add(unreleased.NotReadyWait)))
 	}

@@ -99,6 +99,10 @@ func (b Build) givenUp(now time.Time) Build {
 }
 
 func (b Build) Undetailed(now time.Time) Build {
+	b.Tries++
+	if b.Tries >= MaxTries {
+		return b.givenUp(now)
+	}
 	return b.Later(now.Add(NotReadyWait))
 }
 

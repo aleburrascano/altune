@@ -92,8 +92,11 @@ func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, err
 		return Built{}, fmt.Errorf("read the links of the artist: %w", err)
 	}
 	linked := links.Link.Link.Outcome() == store.OutcomeLinked && links.MusicBrainz != ""
-	if !links.Found || linked && !links.Detailed {
+	if !links.Found {
 		return Built{}, unreleased.ErrNotReady
+	}
+	if linked && !links.Detailed {
+		return Built{}, unreleased.ErrNotDetailed
 	}
 	outside := b.d.Lane.Enter(ctx)
 	catalog, err := b.d.Released.Released(outside, channel)
