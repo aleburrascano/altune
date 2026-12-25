@@ -264,7 +264,7 @@ func TestLedger_ConcurrentRecordsLoseNoCount(t *testing.T) {
 	for range goroutines {
 		wg.Go(t.Context(), func() {
 			for range perG {
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, Authenticated: true})
+				recordSeen(reg, core.Seen{Method: "GET", Route: "/shared", Status: 500, CarriedToken: true})
 			}
 		})
 	}

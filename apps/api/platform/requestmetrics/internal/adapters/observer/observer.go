@@ -26,12 +26,12 @@ func (o Observer) Observe(r *http.Request) (*http.Request, func(httpserver.Outco
 	return r, func(out httpserver.Outcome) {
 		defer background.RecoverContext(r.Context(), "requestmetrics.record_panic")
 		o.record(core.ParseRequest(core.Seen{
-			Method:        out.Method,
-			Route:         out.Route,
-			Duration:      out.Duration,
-			Status:        out.Status,
-			RejectReason:  out.RejectReason,
-			Authenticated: out.UserID != "" || o.carriedToken(out.RejectReason),
+			Method:       out.Method,
+			Route:        out.Route,
+			Duration:     out.Duration,
+			Status:       out.Status,
+			RejectReason: out.RejectReason,
+			CarriedToken: out.UserID != "" || o.carriedToken(out.RejectReason),
 		}))
 	}
 }

@@ -78,34 +78,34 @@ func (r Row) NameLen() int {
 }
 
 type Seen struct {
-	Method        string
-	Route         string
-	Duration      time.Duration
-	Status        int
-	RejectReason  string
-	Authenticated bool
+	Method       string
+	Route        string
+	Duration     time.Duration
+	Status       int
+	RejectReason string
+	CarriedToken bool
 }
 
 type Request struct {
-	method        Method
-	route         Route
-	latencyMs     int64
-	bucket        int
-	class         StatusClass
-	reason        reason
-	authenticated bool
+	method       Method
+	route        Route
+	latencyMs    int64
+	bucket       int
+	class        StatusClass
+	reason       reason
+	carriedToken bool
 }
 
 func ParseRequest(s Seen) Request {
 	latencyMs := max(s.Duration.Milliseconds(), 0)
 	return Request{
-		method:        ParseMethod(s.Method),
-		route:         ParseRoute(s.Route),
-		latencyMs:     latencyMs,
-		bucket:        BucketIndex(latencyMs),
-		class:         ClassOf(s.Status),
-		reason:        reasonOf(s.Status, s.RejectReason),
-		authenticated: s.Authenticated,
+		method:       ParseMethod(s.Method),
+		route:        ParseRoute(s.Route),
+		latencyMs:    latencyMs,
+		bucket:       BucketIndex(latencyMs),
+		class:        ClassOf(s.Status),
+		reason:       reasonOf(s.Status, s.RejectReason),
+		carriedToken: s.CarriedToken,
 	}
 }
 
@@ -142,4 +142,4 @@ func (r Request) RejectReason() string {
 	return string(r.reason)
 }
 
-func (r Request) Authenticated() bool { return r.authenticated }
+func (r Request) CarriedToken() bool { return r.carriedToken }

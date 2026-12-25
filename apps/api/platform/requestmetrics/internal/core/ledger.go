@@ -55,7 +55,7 @@ func (l *Ledger) cellsOf(hour time.Time) hourCells {
 func (l *Ledger) Add(req Request, hour time.Time) {
 	cells := l.cellsOf(hour)
 	cells.cell(RowOf(req.Method(), req.Route())).record(req)
-	if req.Authenticated() {
+	if req.CarriedToken() {
 		cells.cell(AuthenticatedRow()).record(req)
 	}
 }

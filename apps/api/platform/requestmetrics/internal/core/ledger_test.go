@@ -118,7 +118,7 @@ func TestLedger_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
 
 func TestLedger_ARestoredAuthenticatedRowKeepsItsOwnRowWhenEveryRouteRowIsTaken(t *testing.T) {
 	reg := newLedger(fixedNow)
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", CarriedToken: true})
 	failed := reg.Drain()
 	for i := range core.MaxRoutes {
 		recordSeen(reg, core.Seen{Method: "GET", Route: "/r/" + strconv.Itoa(i), Status: 200})
@@ -220,7 +220,7 @@ func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			reg := newLedger(fixedNow)
 			for i := range 300 {
-				recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, Authenticated: i >= c.authenticatedFrom})
+				recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200, CarriedToken: i >= c.authenticatedFrom})
 			}
 
 			deltas := reg.Drain()
@@ -238,9 +238,9 @@ func TestLedger_TheAuthenticatedRowTakesNoneOfThe256RouteRows(t *testing.T) {
 func TestLedger_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
 	reg := newLedger(fixedNow)
 	for i := range 300 {
-		recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
+		recordSeen(reg, core.Seen{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, CarriedToken: true})
 	}
-	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
+	recordSeen(reg, core.Seen{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", CarriedToken: true})
 
 	got := deltaOf(t, reg.Drain(), "any authenticated")
 
@@ -547,10 +547,10 @@ var drawnStatuses = []int{0, 200, 204, 301, 399, 400, 401, 404, 429, 499, 500, 5
 
 func drawRequest(r *rapid.T) core.Seen {
 	req := core.Seen{
-		Method:        rapid.SampledFrom([]string{"GET", "POST"}).Draw(r, "method"),
-		Route:         "/r" + strconv.Itoa(rapid.IntRange(0, 300).Draw(r, "route")),
-		Status:        rapid.SampledFrom(drawnStatuses).Draw(r, "status"),
-		Authenticated: rapid.Bool().Draw(r, "authenticated"),
+		Method:       rapid.SampledFrom([]string{"GET", "POST"}).Draw(r, "method"),
+		Route:        "/r" + strconv.Itoa(rapid.IntRange(0, 300).Draw(r, "route")),
+		Status:       rapid.SampledFrom(drawnStatuses).Draw(r, "status"),
+		CarriedToken: rapid.Bool().Draw(r, "authenticated"),
 	}
 	if reason := rapid.IntRange(-20, 50).Draw(r, "reason"); reason >= 0 {
 		req.RejectReason = "reason" + strconv.Itoa(reason)
@@ -583,7 +583,7 @@ func TestLedger_FoldingIntoOverflowAndOtherLosesNoCount(t *testing.T) {
 			req := drawRequest(r)
 			recordSeen(reg, req)
 			wantRoutes.add(req)
-			if req.Authenticated {
+			if req.CarriedToken {
 				wantAuthenticated.add(req)
 			}
 		}
