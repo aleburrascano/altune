@@ -13,19 +13,18 @@ const (
 	maxBatchRows     = 10000
 	maxHourRows      = maxRoutes + 2
 	MaxHours         = maxBatchRows / maxHourRows
-	otherReason      = "other"
 )
 
 func AdmitsAnotherRoute(routes int) bool {
 	return routes < maxRoutes
 }
 
-type reason string
-
-func (r reason) fromStatus() bool {
-	_, ok := parseStatusReason(string(r))
-	return ok
+type reason struct {
+	name     string
+	ofStatus bool
 }
+
+var otherReason = reason{name: "other"}
 
 type cell struct {
 	count   [NumStatusClasses]uint64
@@ -131,7 +130,7 @@ func (c *cell) record(req Request) {
 	}
 	c.sumMs += uint64(req.LatencyMs())
 	c.buckets[req.bucket]++
-	if req.reason != "" {
+	if req.reason != (reason{}) {
 		c.addReason(req.reason, 1)
 	}
 }
@@ -145,7 +144,7 @@ func (c *cell) admit(key reason) reason {
 		return key
 	}
 	named, statuses := c.namedReasons()
-	if named >= maxReasons || key.fromStatus() && statuses >= maxStatusReasons {
+	if named >= maxReasons || key.ofStatus && statuses >= maxStatusReasons {
 		return otherReason
 	}
 	return key
@@ -157,7 +156,7 @@ func (c *cell) namedReasons() (named, statuses int) {
 			continue
 		}
 		named++
-		if key.fromStatus() {
+		if key.ofStatus {
 			statuses++
 		}
 	}
@@ -175,7 +174,7 @@ func (c *cell) delta(hour Hour, row RowName) OutcomeDelta {
 		}
 	}
 	for key, n := range c.reasons {
-		d.Reasons[string(key)] = n
+		d.Reasons[key.name] = n
 	}
 	return d
 }

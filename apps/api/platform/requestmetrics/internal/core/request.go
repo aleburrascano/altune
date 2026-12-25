@@ -104,11 +104,11 @@ const (
 func reasonOf(status int, rejectReason string) reason {
 	switch {
 	case status < firstRejectedStatus || status >= pastTheLastStatus:
-		return ""
-	case rejectReason != "":
-		return reason(rejectReason)
+		return reason{}
+	case rejectReason != "" && !inStatusReasons(rejectReason):
+		return reason{name: rejectReason}
 	default:
-		return reason(statusReason(status))
+		return reason{name: statusReason(status), ofStatus: true}
 	}
 }
 

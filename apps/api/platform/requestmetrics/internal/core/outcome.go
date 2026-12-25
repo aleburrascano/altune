@@ -105,7 +105,7 @@ func (s BadStatus) storedReason() (string, bool) {
 }
 
 func (r BadReason) storedReason() (string, bool) {
-	return string(r), r != ""
+	return string(r), r != "" && !inStatusReasons(string(r))
 }
 
 type OutcomeQuery struct {
@@ -176,13 +176,8 @@ func statusReason(status int) string {
 	return statusReasonPrefix + strconv.Itoa(status)
 }
 
-func parseStatusReason(name string) (int, bool) {
-	digits, ok := strings.CutPrefix(name, statusReasonPrefix)
-	if !ok {
-		return 0, false
-	}
-	status, err := strconv.Atoi(digits)
-	return status, err == nil
+func inStatusReasons(name string) bool {
+	return strings.HasPrefix(name, statusReasonPrefix)
 }
 
 type Hour struct {
