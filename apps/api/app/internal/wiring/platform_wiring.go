@@ -80,7 +80,7 @@ const (
 
 func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
 	a.outcomeFlush = a.requestMetrics.Flush
-	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, a.requestMetrics.Flush))
+	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, a.requestMetrics.Flush)
 	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(a.requestMetrics), clock.Now)
 	if err != nil {
 		return fmt.Errorf("slo eval: %w", err)
