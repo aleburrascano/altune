@@ -1,9 +1,12 @@
 package find
 
 import (
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
+	"altune/api/shared/music"
 	"altune/api/shared/pipeline"
 	"context"
 	"errors"
@@ -48,12 +51,31 @@ type Finder struct {
 	steps pipeline.Chain[findcore.Query, findcore.Slate]
 }
 
-func New(d Deps) (*Finder, error) {
-	if d.Catalog == nil {
-		return nil, ErrCatalogRequired
+const recordBudget = 3 * time.Second
+
+func (d Deps) missing() error {
+	for _, c := range []struct {
+		missing bool
+		err     error
+	}{
+		{d.Catalog == nil, ErrCatalogRequired},
+		{d.Memory == nil, ErrMemoryRequired},
+		{d.Events == nil, ErrEventsRequired},
+		{d.Launcher == nil, ErrLauncherRequired},
+		{d.IDs == nil, ErrIDsRequired},
+		{d.Now == nil, ErrClockRequired},
+		{d.Logger == nil, ErrLoggerRequired},
+	} {
+		if c.missing {
+			return c.err
+		}
 	}
-	if d.Memory == nil {
-		return nil, ErrMemoryRequired
+	return nil
+}
+
+func New(d Deps) (*Finder, error) {
+	if err := d.missing(); err != nil {
+		return nil, err
 	}
 	ask := pipeline.Start("ask", d.Catalog.Search)
 	join := pipeline.ThenPure(ask, "join", findcore.Join)
@@ -64,10 +86,40 @@ func New(d Deps) (*Finder, error) {
 	return &Finder{d: d, steps: remember}, nil
 }
 
-func (f *Finder) Find(ctx context.Context, _ ids.UserId, query findcore.Query) (findcore.Slate, error) {
+func (f *Finder) Find(ctx context.Context, user ids.UserId, query findcore.Query) (findcore.Slate, error) {
 	slate, err := f.steps.Run(ctx, query)
 	if err != nil {
 		return findcore.Slate{}, fmt.Errorf("find music: %w", err)
 	}
+	slate.ID = core.SearchID(f.d.IDs().String())
+	f.record(ctx, user, slate)
 	return slate, nil
+}
+
+func (f *Finder) record(ctx context.Context, user ids.UserId, slate findcore.Slate) {
+	if ids.GuardNotSystem(user) != nil {
+		return
+	}
+	shown := slate.Count()
+	payload, err := core.NewEventPayload(
+		core.Field("result_count", shown),
+		core.Field(core.PayloadKeyZeroResult, shown == 0),
+	)
+	if err != nil {
+		f.d.Logger.WarnContext(ctx, "search.find.record_payload_failed", slog.String(logging.KeyError, err.Error()))
+		return
+	}
+	event := core.InteractionEvent{
+		OccurredAt: f.d.Now().UTC(),
+		UserId:     user,
+		Type:       core.InteractionTypeSearchPerformed,
+		QueryNorm:  music.NormalizeForMatch(slate.Query.Text()),
+		SearchId:   slate.ID,
+		Payload:    payload,
+	}
+	f.d.Launcher.LaunchWithin(ctx, "search.find.record", recordBudget, func(bgCtx context.Context) {
+		if err := f.d.Events.Append(bgCtx, event); err != nil {
+			f.d.Logger.WarnContext(bgCtx, "search.find.record_failed", slog.String("search_id", string(event.SearchId)), slog.String(logging.KeyError, err.Error()))
+		}
+	})
 }

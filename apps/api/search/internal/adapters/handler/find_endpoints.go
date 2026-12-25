@@ -68,7 +68,7 @@ func (h *FindHandler) handleFind(w http.ResponseWriter, r *http.Request) {
 }
 
 func findResponseOf(slate find.Slate) FindResponse {
-	response := FindResponse{Query: slate.Query.Text(), Sections: make([]FindSectionDTO, len(slate.Sections))}
+	response := FindResponse{SearchID: slate.ID, Query: slate.Query.Text(), Sections: make([]FindSectionDTO, len(slate.Sections))}
 	if slate.Top != nil {
 		top := foundItemOf(*slate.Top)
 		response.TopResult = &top

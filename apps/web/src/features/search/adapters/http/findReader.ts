@@ -89,7 +89,7 @@ export function parseFoundPage(value: unknown, kinds: readonly HitKind[]): Searc
     hasMore: false,
     total: results.length,
     partial: false,
-    searchId: null,
+    searchId: textOf(fields.search_id, `${at}.search_id`),
     correctedQuery: null,
     originalQuery: null,
     topResult,

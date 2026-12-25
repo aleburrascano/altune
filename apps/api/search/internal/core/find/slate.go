@@ -17,6 +17,17 @@ type Slate struct {
 	Sections []Section
 }
 
+func (s Slate) Count() int {
+	shown := 0
+	if s.Top != nil {
+		shown++
+	}
+	for _, section := range s.Sections {
+		shown += len(section.Results)
+	}
+	return shown
+}
+
 func NewSlate(ranked Ranked) Slate {
 	slate := Slate{Query: ranked.Query, Sections: []Section{}}
 	if len(ranked.Results) == 0 {
