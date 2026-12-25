@@ -21,7 +21,7 @@ func (r requestLatency) RequestLatency() monitoring.RequestLatency {
 	snap := r.source.Snapshot()
 	routes := make(map[string]monitoring.RouteRequests, len(snap.Routes))
 	for route, rr := range snap.Routes {
-		routes[string(route)] = routeRequests(rr)
+		routes[route] = routeRequests(rr)
 	}
 	return monitoring.RequestLatency{Routes: routes}
 }

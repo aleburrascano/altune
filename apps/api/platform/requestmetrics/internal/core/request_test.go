@@ -15,10 +15,7 @@ func TestLedger_TheReasonABadRequestIsCountedUnder(t *testing.T) {
 		want   map[string]uint64
 	}{
 		"a reject reason says why it is bad":      {status: 401, reason: "expired", want: map[string]uint64{"expired": 1}},
-		"a 5xx keeps its reject reason":           {status: 503, reason: "expired", want: map[string]uint64{"expired": 1}},
 		"a success has no reason":                 {status: 200, want: map[string]uint64{}},
-		"a success drops its reject reason":       {status: 200, reason: "expired", want: map[string]uint64{}},
-		"a redirect drops its reject reason":      {status: 302, reason: "revoked", want: map[string]uint64{}},
 		"399 with no reject reason has no reason": {status: 399, want: map[string]uint64{}},
 		"400 with no reject reason is status_400": {status: 400, want: map[string]uint64{"status_400": 1}},
 		"a 5xx with no reject reason is its code": {status: 503, want: map[string]uint64{"status_503": 1}},

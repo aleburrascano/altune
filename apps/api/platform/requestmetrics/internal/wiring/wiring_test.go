@@ -22,26 +22,31 @@ func TestNew_RefusesAModuleWithNoDatabaseToStoreTheOutcomesIn(t *testing.T) {
 	}
 }
 
-func TestBuild_RefusesAModuleWithNoStoreWhenItIsBuilt(t *testing.T) {
+func TestBuild_RefusesAModuleWithAMissingPartWhenItIsBuilt(t *testing.T) {
 	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
-	err := background.Try("build module", func() {
-		wiring.Build(wiring.Parts{Now: func() time.Time { return at }, Metrics: telemetry.NewRegistry(), CarriedToken: func(string) bool { return false }})
-	})
-
-	var panicked *background.PanicError
-	if !errors.As(err, &panicked) || !strings.Contains(fmt.Sprint(panicked.Value), "the outcome store is missing") {
-		t.Errorf("Build with no store gave %v, want a panic at build time that says %q", err, "the outcome store is missing")
+	now := func() time.Time { return at }
+	noTokenCarried := func(string) bool { return false }
+	cases := map[string]struct {
+		parts wiring.Parts
+		says  string
+	}{
+		"a module with no store": {
+			parts: wiring.Parts{Now: now, Metrics: telemetry.NewRegistry(), CarriedToken: noTokenCarried},
+			says:  "the outcome store is missing",
+		},
+		"a module with no registry, in the store metrics' words": {
+			parts: wiring.Parts{Now: now, Store: memory.NewOutcomeStore(), CarriedToken: noTokenCarried},
+			says:  "the store metrics: the metrics registry is missing",
+		},
 	}
-}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := background.Try("build module", func() { wiring.Build(c.parts) })
 
-func TestBuild_RefusesAModuleWithNoRegistryInTheStoreMetricsWords(t *testing.T) {
-	at := time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
-	err := background.Try("build module", func() {
-		wiring.Build(wiring.Parts{Now: func() time.Time { return at }, Store: memory.NewOutcomeStore(), CarriedToken: func(string) bool { return false }})
-	})
-
-	var panicked *background.PanicError
-	if !errors.As(err, &panicked) || !strings.Contains(fmt.Sprint(panicked.Value), "the store metrics: the metrics registry is missing") {
-		t.Errorf("Build with no registry gave %v, want a panic at build time that says %q", err, "the store metrics: the metrics registry is missing")
+			var panicked *background.PanicError
+			if !errors.As(err, &panicked) || !strings.Contains(fmt.Sprint(panicked.Value), c.says) {
+				t.Errorf("Build of %s gave %v, want a panic at build time that says %q", name, err, c.says)
+			}
+		})
 	}
 }

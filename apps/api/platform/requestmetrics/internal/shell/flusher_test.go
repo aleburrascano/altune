@@ -37,13 +37,14 @@ func newStoreMetrics(t *testing.T) *shell.StoreMetrics {
 	return metrics
 }
 
-func measured(t *testing.T, metrics *shell.StoreMetrics, store ports.OutcomeStore, now clock.Func) ports.OutcomeStore {
+func measured(t *testing.T, store ports.OutcomeStore, now clock.Func) (*shell.StoreMetrics, ports.OutcomeStore) {
 	t.Helper()
+	metrics := newStoreMetrics(t)
 	measuredStore, err := metrics.Measure(store, now)
 	if err != nil {
 		t.Fatalf("Measure: %v", err)
 	}
-	return measuredStore
+	return metrics, measuredStore
 }
 
 func recordSeen(rec *shell.Recorder, seen core.Seen) {
@@ -77,8 +78,8 @@ func TestFlusher_WritesWhatWasObservedIntoTheCurrentHourOnce(t *testing.T) {
 		}
 	}
 
-	if got := countsOf(t, store, "POST /auth/v1/token"); got.Total() != 2 || got.Bad() != 1 {
-		t.Errorf("counts after two flushes = %+v, want 2 total and 1 throttled, counted once", got)
+	if got := countsOf(t, store, "POST /auth/v1/token"); got.Total() != 2 || got.Good() != 1 {
+		t.Errorf("counts after two flushes = %+v, want 2 total and 1 good, the throttled one left out, counted once", got)
 	}
 }
 

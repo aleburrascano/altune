@@ -125,8 +125,8 @@ func contractAddsAdd(t *testing.T, s ReadableOutcomeStore) {
 
 	got := countsOrFail(t, s, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: contractHour, Until: contractHour.Add(time.Hour)})
 
-	if got.Total() != 15 || got.Bad() != 3 {
-		t.Errorf("counts after two adds = %+v, want 15 total and 3 bad", got)
+	if got.Total() != 15 || got.Good() != 12 {
+		t.Errorf("counts after two adds = %+v, want 15 total and 12 good, the 3 expired left out", got)
 	}
 }
 
@@ -153,11 +153,11 @@ func contractBadByStatusAndReason(t *testing.T, s ReadableOutcomeStore) {
 	byReason := window
 	byReason.Bad = core.BadRejectReason("expired")
 
-	if got := countsOrFail(t, s, byStatus); got.Bad() != 2 || got.Total() != 10 {
-		t.Errorf("not status 429 = %+v, want 2 bad of 10", got)
+	if got := countsOrFail(t, s, byStatus); got.Good() != 8 || got.Total() != 10 {
+		t.Errorf("not status 429 = %+v, want 8 good of 10, the 2 bad left out", got)
 	}
-	if got := countsOrFail(t, s, byReason); got.Bad() != 1 || got.Total() != 10 {
-		t.Errorf("not reason expired = %+v, want 1 bad of 10", got)
+	if got := countsOrFail(t, s, byReason); got.Good() != 9 || got.Total() != 10 {
+		t.Errorf("not reason expired = %+v, want 9 good of 10, the 1 bad left out", got)
 	}
 }
 
@@ -368,15 +368,16 @@ const contractLoggedRoute = "/v1/contract-route/{id}"
 func contractRefusalNamesItsRoute(t *testing.T, s ReadableOutcomeStore) {
 	row := core.RowName("GET " + contractLoggedRoute)
 	refusals := map[string][]core.OutcomeDelta{
-		"one route and hour twice":    {traffic{ok: 1}.at(row, hourAt(0)), traffic{ok: 2}.at(row, hourAt(contractSecondAdd))},
-		"a count past a bigint range": {{Hour: hourAt(0), Row: row, Count2xx: contractLargestCount + 1}},
+		"one route and hour twice":       {traffic{ok: 1}.at(row, hourAt(0)), traffic{ok: 2}.at(row, hourAt(contractSecondAdd))},
+		"a count past a bigint range":    {{Hour: hourAt(0), Row: row, Count2xx: contractLargestCount + 1}},
+		"a row name past 200 characters": {traffic{ok: 1}.at(row+core.RowName(strings.Repeat("x", 200)), hourAt(0))},
 	}
 	for name, deltas := range refusals {
 		t.Run(name, func(t *testing.T) {
 			err := s.Add(t.Context(), deltas)
 
 			if logged := redact.LogError(err); !errors.Is(err, core.ErrOutcomeRefused) || !strings.Contains(logged, contractLoggedRoute) {
-				t.Errorf("a refused add of %s logs %q, want ErrOutcomeRefused and the route %q kept by the log's redaction", row, logged, contractLoggedRoute)
+				t.Errorf("a refused add of %.40s logs %q, want ErrOutcomeRefused and the route %q kept by the log's redaction", deltas[0].Row, logged, contractLoggedRoute)
 			}
 		})
 	}
@@ -434,7 +435,7 @@ func contractDrawnAddsAndWindows(t *testing.T, s ReadableOutcomeStore) {
 		got, err := s.Counts(t.Context(), QueryOrFail(t, core.OutcomeFilter{Row: route, Bad: core.BadRejectReason("expired"), Since: drawn.since, Until: drawn.until}))
 
 		total, bad := drawn.want()
-		if err != nil || got.Total() != total || got.Bad() != bad {
+		if err != nil || got.Total() != total || got.Good() != total-bad {
 			r.Fatalf("counts of %d adds from %s to %s = %+v, %v; want %d in all and %d expired: every hour from the one since falls in to before until",
 				len(drawn.deltas), drawn.since, drawn.until, got, err, total, bad)
 		}

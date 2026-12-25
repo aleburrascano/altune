@@ -164,8 +164,6 @@ func NewOutcomeCounts(total, bad uint64) (OutcomeCounts, error) {
 
 func (c OutcomeCounts) Total() uint64 { return c.total }
 
-func (c OutcomeCounts) Bad() uint64 { return c.bad }
-
 func (c OutcomeCounts) Good() uint64 {
 	return c.total - c.bad
 }

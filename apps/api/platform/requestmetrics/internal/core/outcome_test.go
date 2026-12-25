@@ -6,6 +6,8 @@ import (
 	"altune/api/shared/redact"
 	"errors"
 	"maps"
+	"math"
+	"math/bits"
 	"slices"
 	"strings"
 	"testing"
@@ -28,7 +30,7 @@ func TestNewOutcomeCounts_RefusesMoreBadThanTotal(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got, err := core.NewOutcomeCounts(c.total, c.bad)
 
-			if c.ok && (err != nil || got.Total() != c.total || got.Bad() != c.bad || got.Good() != c.good) {
+			if c.ok && (err != nil || got.Total() != c.total || got.Good() != c.good) {
 				t.Errorf("NewOutcomeCounts(%d, %d) = %+v with %d good, %v, want them kept with %d good", c.total, c.bad, got, got.Good(), err, c.good)
 			}
 			if !c.ok && !errors.Is(err, core.ErrOutcomeUnreadable) {
@@ -54,8 +56,8 @@ func TestOutcomeCounts_GoodNeverExceedsTheTotalAndAddsUpWithBad(t *testing.T) {
 		if good > counts.Total() {
 			r.Fatalf("Good of %+v = %d, above the total", counts, good)
 		}
-		if counts.Bad() <= counts.Total() && good+counts.Bad() != counts.Total() {
-			r.Fatalf("Good of %+v = %d, want good and bad to add up to the total", counts, good)
+		if good+bad != counts.Total() {
+			r.Fatalf("Good of %+v = %d, want it and the %d bad to add up to the total", counts, good, bad)
 		}
 	})
 }
@@ -88,7 +90,7 @@ func TestHourOf_IsTheStartOfTheUTCHourTheInstantFallsIn(t *testing.T) {
 }
 
 func TestOutcomeDelta_IsStorableWhenEveryCountIsAtMostTheLargestStoredCount(t *testing.T) {
-	const most, past = core.MaxStoredCount, core.MaxStoredCount + 1
+	const most, past uint64 = math.MaxInt64, math.MaxInt64 + 1
 	cases := map[string]struct {
 		delta core.OutcomeDelta
 		want  bool
@@ -114,7 +116,7 @@ func TestOutcomeDelta_IsStorableWhenEveryCountIsAtMostTheLargestStoredCount(t *t
 }
 
 func TestOutcomeDelta_MergeRefusesASumPastTheLargestStoredCountAndChangesNothing(t *testing.T) {
-	const most = core.MaxStoredCount
+	const most uint64 = math.MaxInt64
 	cases := map[string]struct {
 		into, from core.OutcomeDelta
 	}{
@@ -141,40 +143,59 @@ func TestOutcomeDelta_MergeRefusesASumPastTheLargestStoredCountAndChangesNothing
 }
 
 func TestOutcomeDelta_MergeKeepsASumAtTheLargestStoredCount(t *testing.T) {
-	into := core.OutcomeDelta{Count2xx: core.MaxStoredCount - 1, Reasons: map[string]uint64{"expired": 1}}
+	const most uint64 = math.MaxInt64
+	into := core.OutcomeDelta{Count2xx: most - 1, Reasons: map[string]uint64{"expired": 1}}
 
-	err := into.Merge(core.OutcomeDelta{Count2xx: 1, Reasons: map[string]uint64{"expired": core.MaxStoredCount - 1}})
+	err := into.Merge(core.OutcomeDelta{Count2xx: 1, Reasons: map[string]uint64{"expired": most - 1}})
 
-	if err != nil || into.Count2xx != core.MaxStoredCount || into.Reasons["expired"] != core.MaxStoredCount {
-		t.Errorf("Merge to exactly the largest stored count = %v, %d 2xx and %d expired, want no error and %d each", err, into.Count2xx, into.Reasons["expired"], core.MaxStoredCount)
+	if err != nil || into.Count2xx != most || into.Reasons["expired"] != most {
+		t.Errorf("Merge to exactly the largest bigint = %v, %d 2xx and %d expired, want no error and %d each", err, into.Count2xx, into.Reasons["expired"], most)
 	}
 }
 
-func TestHoursOf_IsTheEarliestAndTheLatestHourInAnyOrder(t *testing.T) {
-	hour := func(h int) core.Hour { return core.HourOf(time.Date(2026, 12, 11, h, 0, 0, 0, time.UTC)) }
-	cases := map[string]struct {
-		hours       []int
-		first, last int
-	}{
-		"one row":               {[]int{4}, 4, 4},
-		"the latest first":      {[]int{9, 3, 5}, 3, 9},
-		"the earliest last":     {[]int{5, 9, 3}, 3, 9},
-		"one hour on many rows": {[]int{7, 7, 7}, 7, 7},
-	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			var deltas []core.OutcomeDelta
-			for _, h := range c.hours {
-				deltas = append(deltas, core.OutcomeDelta{Hour: hour(h), Row: "GET /r"})
-			}
+func bigintSum(a, b uint64) (uint64, bool) {
+	sum, carry := bits.Add64(a, b, 0)
+	return sum, carry == 0 && sum <= math.MaxInt64
+}
 
-			first, last := core.HoursOf(deltas)
+func TestOutcomeDelta_MergeKeepsAnySumUpToTheLargestBigintAndRefusesAnySumPastIt(t *testing.T) {
+	const most uint64 = math.MaxInt64
+	count := rapid.OneOf(rapid.Uint64(), rapid.Uint64Range(most-1<<20, most+1<<20), rapid.Uint64Range(0, 1<<20))
+	rapid.Check(t, func(r *rapid.T) {
+		into2xx, from2xx := count.Draw(r, "into 2xx"), count.Draw(r, "from 2xx")
+		intoExpired, fromExpired := count.Draw(r, "into expired"), count.Draw(r, "from expired")
+		into := core.OutcomeDelta{Count2xx: into2xx, Reasons: map[string]uint64{"expired": intoExpired}}
+		from := core.OutcomeDelta{Count2xx: from2xx, Reasons: map[string]uint64{"expired": fromExpired}}
 
-			if first != hour(c.first) || last != hour(c.last) {
-				t.Errorf("HoursOf rows at hours %v = %s to %s, want %s to %s", c.hours, first, last, hour(c.first), hour(c.last))
-			}
-		})
-	}
+		err := into.Merge(from)
+
+		sum2xx, fits2xx := bigintSum(into2xx, from2xx)
+		sumExpired, fitsExpired := bigintSum(intoExpired, fromExpired)
+		kept := err == nil && into.Count2xx == sum2xx && into.Reasons["expired"] == sumExpired
+		refused := errors.Is(err, core.ErrOutcomeRefused) && into.Count2xx == into2xx && into.Reasons["expired"] == intoExpired
+		if fits := fits2xx && fitsExpired; (fits && !kept) || (!fits && !refused) {
+			r.Fatalf("Merge of %d 2xx and %d expired into %d and %d = %v, %d and %d; want the sums %d and %d kept when both are at most %d (%t here), else ErrOutcomeRefused and the row unchanged",
+				from2xx, fromExpired, into2xx, intoExpired, err, into.Count2xx, into.Reasons["expired"], sum2xx, sumExpired, most, fits)
+		}
+	})
+}
+
+func TestHoursOf_IsTheEarliestAndTheLatestOfAnyHoursInAnyOrder(t *testing.T) {
+	start := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	rapid.Check(t, func(r *rapid.T) {
+		hours := rapid.SliceOfN(rapid.IntRange(0, 38*24), 1, 50).Draw(r, "hours after the start")
+		deltas := make([]core.OutcomeDelta, 0, len(hours))
+		for _, h := range hours {
+			deltas = append(deltas, core.OutcomeDelta{Hour: core.HourOf(start.Add(time.Duration(h) * time.Hour)), Row: "GET /r"})
+		}
+
+		first, last := core.HoursOf(deltas)
+
+		wantFirst, wantLast := start.Add(time.Duration(slices.Min(hours))*time.Hour), start.Add(time.Duration(slices.Max(hours))*time.Hour)
+		if !first.Start().Equal(wantFirst) || !last.Start().Equal(wantLast) {
+			r.Fatalf("HoursOf rows %v hours after %s = %s to %s, want %s to %s", hours, start, first, last, wantFirst, wantLast)
+		}
+	})
 }
 
 func TestByHourThenRow_OrdersRowsByHourThenByRowName(t *testing.T) {
