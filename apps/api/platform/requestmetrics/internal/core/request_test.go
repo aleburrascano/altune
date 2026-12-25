@@ -46,6 +46,43 @@ func TestLedger_TheReasonABadRequestIsCountedUnder(t *testing.T) {
 	}
 }
 
+func TestParseRequest_AnyAuthenticatedCountsASignedInRequestOrARejectThatCarriedAToken(t *testing.T) {
+	cases := map[string]struct {
+		seen core.Seen
+		want uint64
+	}{
+		"a signed-in request counts": {seen: core.Seen{Status: 200, SignedIn: true}, want: 1},
+		"a reject that carried a token counts": {
+			seen: core.Seen{Status: 401, RejectReason: "expired", RejectCarriedToken: true}, want: 1,
+		},
+		"a signed-in request whose reject carried a token counts once": {
+			seen: core.Seen{Status: 403, RejectReason: "forbidden", SignedIn: true, RejectCarriedToken: true}, want: 1,
+		},
+		"a request neither signed in nor carrying a token is left out": {
+			seen: core.Seen{Status: 401, RejectReason: "missing"}, want: 0,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			ledger := newLedger(fixedNow)
+			c.seen.Method, c.seen.Route = "GET", "/v1/me"
+			recordSeen(ledger, c.seen)
+
+			var got uint64
+			for _, d := range ledger.drainedDeltas() {
+				if d.Row == "any authenticated" {
+					got = d.Count2xx + d.Count4xx + d.Count5xx
+				}
+			}
+
+			if got != c.want {
+				t.Errorf("any authenticated after one request signed in %t, its reject carrying a token %t = %d requests, want %d",
+					c.seen.SignedIn, c.seen.RejectCarriedToken, got, c.want)
+			}
+		})
+	}
+}
+
 func TestLedger_AMethodOutsideTheNineStandardOnesIsRecordedAsOther(t *testing.T) {
 	cases := map[string]struct {
 		method string
