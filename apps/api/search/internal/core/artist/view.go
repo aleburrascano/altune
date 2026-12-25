@@ -70,7 +70,7 @@ func ViewOf(known Known) View {
 		}
 	}
 	about := aboutOf(page, known.Stored.Artist, now)
-	due := about.Stored && known.Stored.Artist.MusicBrainz != "" && appearancesDue(known.Stored.Appearances, now)
+	due := known.Stored.Artist.MusicBrainz != "" && appearancesDue(known.Stored.Appearances, now)
 	return View{Artist: about, Sections: sections, Partial: partialOf(page), AppearancesDue: due}
 }
 
