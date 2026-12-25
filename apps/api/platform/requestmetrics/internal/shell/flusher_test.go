@@ -37,13 +37,14 @@ func newStoreMetrics(t *testing.T) *shell.StoreMetrics {
 	return metrics
 }
 
-func measured(t *testing.T, metrics *shell.StoreMetrics, store ports.OutcomeStore, now clock.Func) ports.OutcomeStore {
+func measured(t *testing.T, store ports.OutcomeStore, now clock.Func) (*shell.StoreMetrics, ports.OutcomeStore) {
 	t.Helper()
+	metrics := newStoreMetrics(t)
 	measuredStore, err := metrics.Measure(store, now)
 	if err != nil {
 		t.Fatalf("Measure: %v", err)
 	}
-	return measuredStore
+	return metrics, measuredStore
 }
 
 func recordSeen(rec *shell.Recorder, seen core.Seen) {

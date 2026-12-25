@@ -88,9 +88,8 @@ func TestStoreMetrics_RefusesAMissingPartWhenItIsBuilt(t *testing.T) {
 
 func TestStoreMetrics_EachStoreCallIsASpanWithItsDurationAndResult(t *testing.T) {
 	spans := recordSpans(t)
-	metrics := newStoreMetrics(t)
 	answer := &answers{}
-	store := measured(t, metrics, answer, ticking(7*time.Millisecond))
+	metrics, store := measured(t, answer, ticking(7*time.Millisecond))
 	results := map[string]error{
 		"ok":          nil,
 		"unavailable": core.ErrOutcomeStoreUnavailable,
@@ -133,8 +132,7 @@ func TestStoreMetrics_EachStoreCallIsASpanWithItsDurationAndResult(t *testing.T)
 }
 
 func TestStoreMetrics_StoreHealthReadsBackTheCallTimesInTheirBucketsAndTheRowsAFailedFlushCarried(t *testing.T) {
-	metrics := newStoreMetrics(t)
-	store := measured(t, metrics, &answers{}, lasting(3, 40, 700))
+	metrics, store := measured(t, &answers{}, lasting(3, 40, 700))
 	for range 2 {
 		if err := store.Add(t.Context(), []core.OutcomeDelta{{Hour: core.HourOf(flushAt), Row: "GET /r", Count2xx: 1}}); err != nil {
 			t.Fatalf("Add: %v", err)
