@@ -254,8 +254,10 @@ func contractAddOfNoRow(t *testing.T, s ReadableOutcomeStore) {
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if err := s.Add(cancelled, nil); err != nil {
-		t.Errorf("Add of no row on a cancelled call = %q, want nil: with nothing to write the store is not asked", err.Error())
+	for name, deltas := range map[string][]core.OutcomeDelta{"nil": nil, "an empty batch": {}} {
+		if err := s.Add(cancelled, deltas); err != nil {
+			t.Errorf("Add of %s on a cancelled call = %v, want nil: with nothing to write the store is not asked", name, err)
+		}
 	}
 }
 

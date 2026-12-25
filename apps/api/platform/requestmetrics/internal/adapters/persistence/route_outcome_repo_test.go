@@ -72,9 +72,10 @@ func TestPostgresOutcomeStore_AnUnreachableStoreIsUnavailableAndKeepsTheDriverEr
 func TestPostgresOutcomeStore_AnAddOfNoRowIsDoneWithoutAskingTheStore(t *testing.T) {
 	store := unreachableStore(t)
 
-	err := store.Add(t.Context(), nil)
-	if err != nil {
-		t.Errorf("Add of no row to a store that cannot be reached = %q, want nil: there is nothing to write, so the store is not asked", err.Error())
+	for name, deltas := range map[string][]core.OutcomeDelta{"nil": nil, "an empty batch": {}} {
+		if err := store.Add(t.Context(), deltas); err != nil {
+			t.Errorf("Add of %s to a store that cannot be reached = %v, want nil: there is nothing to write, so the store is not asked", name, err)
+		}
 	}
 }
 
