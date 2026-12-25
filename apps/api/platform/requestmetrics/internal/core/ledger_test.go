@@ -405,6 +405,39 @@ func TestLedger_ARequestInAnHourOlderThanAll38HeldIsDroppedWithEveryRowItWouldFi
 	}
 }
 
+func TestLedger_ADroppedRowIsCountedOnceHoweverManyRequestsItLost(t *testing.T) {
+	cases := map[string]struct {
+		firstHeld int
+		late      []string
+		want      int
+	}{
+		"three requests to one row of an hour older than all held drop one row": {firstHeld: 3, late: []string{"/r", "/r", "/r"}, want: 1},
+		"requests to two rows of an hour older than all held drop two rows":     {firstHeld: 3, late: []string{"/a", "/b", "/a"}, want: 2},
+		"a request to a row of an hour the ledger already let go drops no new row": {
+			firstHeld: 2, late: []string{"/r"}, want: 1,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			var now time.Time
+			ledger := newLedger(func() time.Time { return now })
+			for h := c.firstHeld; h < 41; h++ {
+				now = hourAfter(h)
+				recordSeen(ledger, core.Seen{Method: "GET", Route: "/r", Status: 200})
+			}
+
+			now = hourAfter(2)
+			for _, route := range c.late {
+				recordSeen(ledger, core.Seen{Method: "GET", Route: route, Status: 200})
+			}
+
+			if got := ledger.Drain().Dropped().Rows; got != c.want {
+				t.Errorf("late requests to %q at an hour before all held dropped %d rows, want %d: a row is dropped once, whatever number of its requests came late", c.late, got, c.want)
+			}
+		})
+	}
+}
+
 func TestLedger_ARequestWithNoTokenInAnHourOlderThanAll38HeldIsDroppedAsItsOneRow(t *testing.T) {
 	var now time.Time
 	ledger := newLedger(func() time.Time { return now })
