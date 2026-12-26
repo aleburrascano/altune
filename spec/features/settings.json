@@ -29,12 +29,7 @@
   ],
   "routes": [
     {
-      "id": "DELETE /v1/search/history",
-      "absent": {"ios": "iOS moves to /v1/search/history in its own step of #4481"}
-    },
-    {
-      "id": "DELETE /v1/discovery/search-history",
-      "absent": {"web": "the web asks /v1/search/history; this route goes with the old search in a later slice of #4481"}
+      "id": "DELETE /v1/search/history"
     }
   ],
   "strings": [

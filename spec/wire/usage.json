@@ -56,12 +56,6 @@
       "ios": "the featured-artist backfill report shows what was scanned and updated, and where to resume"
     }
   },
-  "CacheDTO.fetched_at": {
-    "retire": "#4439"
-  },
-  "CacheDTO.hit": {
-    "retire": "#4439"
-  },
   "CollapsedArtistDTO.extras": {
     "pending": {
       "ios": "#4455",
@@ -222,26 +216,6 @@
   },
   "DeezerEnrichmentResponseDTO.upc": {
     "retire": "#4439"
-  },
-  "DiscoverySearchResponse.cache": {
-    "retire": "#4439"
-  },
-  "DiscoverySearchResponse.exploration": {
-    "retire": "#4439"
-  },
-  "DiscoverySearchResponse.providers": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "DiscoverySearchResponse.query_norm": {
-    "retire": "#4439"
-  },
-  "DiscoverySearchResponse.related": {
-    "retire": "#4481"
-  },
-  "DiscoverySearchResponse.total": {
-    "retire": "#4481"
   },
   "EnrichmentResponseDTO.artwork_url": {
     "retire": "#4439"
@@ -534,35 +508,9 @@
   "Problem.type": {
     "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
-  "ProviderLink.external_id": {
-    "absent": {
-      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
-    }
-  },
-  "ProviderLink.provider": {
-    "absent": {
-      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
-    }
-  },
   "ProviderLink.url": {
     "absent": {
-      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
-    }
-  },
-  "ProviderStatusDTO.latency_ms": {
-    "retire": "#4439"
-  },
-  "ProviderStatusDTO.provider": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ProviderStatusDTO.result_count": {
-    "retire": "#4439"
-  },
-  "ProviderStatusDTO.status": {
-    "pending": {
-      "ios": "#4436"
+      "ios": "iOS opens a source by its provider and external id; it offers no Open in YouTube Music link"
     }
   },
   "QueueSourceLibraryDTO.kind": {
@@ -582,19 +530,6 @@
   },
   "QueueStateResponse.source_id": {
     "retire": "#4439"
-  },
-  "RelatedGroupDTO.items": {
-    "retire": "#4481"
-  },
-  "RelatedGroupDTO.related_to": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "RelatedGroupDTO.relationship": {
-    "pending": {
-      "ios": "#4436"
-    }
   },
   "RequestMetricsLiveDTO.flush_carried_rows": {
     "pending": {
