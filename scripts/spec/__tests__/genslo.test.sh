@@ -151,6 +151,39 @@ mutate "$root/spec/slo/search.yaml" "notOutcome: error" "notOutcome: nope"
 expect 1 "an enum value outside the catalog fails" "outcome must be one of ok, o'k, empty, error" "$root"
 
 root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notOutcome: error" "notOutcome: [error, empty]"
+expect 0 "an enum list after not is none of its values" "wrote $generated" "$root"
+grep -qF "(e.payload->>'outcome' NOT IN ('error', 'empty'))" "$root/$generated" || fail "notOutcome with a list does not read as NOT IN"
+synth=$(node "$script" --synth "$root" | node -e '
+  const all = JSON.parse(require("node:fs").readFileSync(0, "utf8")).slos;
+  const slo = all.find((s) => s.name === "search-results-ok");
+  const outcomes = (j) => j.map((e) => e.payload?.outcome).filter((v) => v !== undefined);
+  console.log(JSON.stringify([outcomes(slo.good), outcomes(slo.bad)]));
+')
+grep -qE '^\[\["(ok|o'"'"'k)"\],\["(error|empty)"\]\]$' <<<"$synth" || fail "the journeys of a not list do not keep the good outside it and the bad inside it: $synth"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notOutcome: error" "outcome: [ok, empty]"
+expect 0 "an enum list is any of its values" "wrote $generated" "$root"
+grep -qF "(e.payload->>'outcome' IN ('ok', 'empty'))" "$root/$generated" || fail "an outcome list does not read as IN"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notOutcome: error" "notOutcome: [error, nope]"
+expect 1 "a list value outside the catalog fails" "outcome must be one of ok, o'k, empty, error" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notOutcome: error" "notOutcome: []"
+expect 1 "an empty list fails" "a list needs at least one value" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notOutcome: error" "notOutcome: [error, error]"
+expect 1 "a list that names a value twice fails" "a list names each value once" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notOutcome: error" "countMax: [1, 2]"
+expect 1 "a list on a field that is not an enum fails" "only an enum field takes a list" "$root"
+
+root=$(tree)
 mutate "$root/spec/slo/search.yaml" "notOutcome: error" "item: abc"
 expect 1 "a field that holds an id cannot be compared" "item is of type id; only boolean, integer, number and enum fields can be compared" "$root"
 
