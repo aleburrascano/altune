@@ -49,11 +49,11 @@ final class WireServer: @unchecked Sendable {
 
     private func route(_ sent: StubTransport.Sent) -> StubTransport.Reply {
         switch (sent.method, sent.path) {
-        case ("GET", "/v1/discovery/favorites"):
+        case ("GET", "/v1/search/favorites"):
             return .wire(200, listed())
-        case ("PUT", "/v1/discovery/favorites"):
+        case ("PUT", "/v1/search/favorites"):
             return add(sent.body)
-        case ("DELETE", "/v1/discovery/favorites"):
+        case ("DELETE", "/v1/search/favorites"):
             return remove(sent.body)
         case ("GET", "/v1/tracks"):
             return .wire(200, libraryPage(sent.query))
@@ -102,7 +102,7 @@ final class WireServer: @unchecked Sendable {
     private static var emptyAnswers: [String: StubTransport.Reply] {
         [
             "/v1/discovery/suggest": .wire(200, Schema.SuggestResponse(suggestions: [])),
-            "/v1/discovery/search-history": .wire(200, WireBody.history([])),
+            "/v1/search/history": .wire(200, WireBody.history([])),
             "/v1/discovery/unreleased/search": .wire(200, WireBody.unreleasedSearch([])),
             "/v1/discovery/enrichment": .wire(
                 200, WireBody.musicBrainz(year: 0, hasContent: false)),

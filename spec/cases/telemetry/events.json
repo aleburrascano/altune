@@ -1,5 +1,5 @@
 {
-  "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events", "open": "/v1/public/telemetry/events" },
+  "paths": { "discovery": "/v1/search/events", "operational": "/v1/telemetry/events", "open": "/v1/public/telemetry/events" },
   "openHeaders": ["X-Altune-Platform", "X-Altune-App-Version"],
   "pathOf": [
     { "name": "an open event goes to the public path", "type": "signin_submitted", "open": true, "expect": "/v1/public/telemetry/events" },

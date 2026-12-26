@@ -251,7 +251,7 @@ struct OpenAPIServersTests {
         let transport = StubTransport(status: 204, json: "")
         try await servers(transport).maintenance.clearSearchHistory()
         #expect(transport.requests.first?.method == "DELETE")
-        #expect(transport.requests.first?.path == "/v1/discovery/search-history")
+        #expect(transport.requests.first?.path == "/v1/search/history")
     }
 }
 

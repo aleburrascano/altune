@@ -52,6 +52,13 @@ public protocol APIProtocol: Sendable {
     func patchV1PlaylistsPlaylistIdTracksReorder(_ input: Operations.PatchV1PlaylistsPlaylistIdTracksReorder.Input) async throws -> Operations.PatchV1PlaylistsPlaylistIdTracksReorder.Output
     func postV1PublicAuthFailures(_ input: Operations.PostV1PublicAuthFailures.Input) async throws -> Operations.PostV1PublicAuthFailures.Output
     func getV1Search(_ input: Operations.GetV1Search.Input) async throws -> Operations.GetV1Search.Output
+    func postV1SearchEvents(_ input: Operations.PostV1SearchEvents.Input) async throws -> Operations.PostV1SearchEvents.Output
+    func getV1SearchFavorites(_ input: Operations.GetV1SearchFavorites.Input) async throws -> Operations.GetV1SearchFavorites.Output
+    func putV1SearchFavorites(_ input: Operations.PutV1SearchFavorites.Input) async throws -> Operations.PutV1SearchFavorites.Output
+    func deleteV1SearchFavorites(_ input: Operations.DeleteV1SearchFavorites.Input) async throws -> Operations.DeleteV1SearchFavorites.Output
+    func getV1SearchHistory(_ input: Operations.GetV1SearchHistory.Input) async throws -> Operations.GetV1SearchHistory.Output
+    func postV1SearchHistory(_ input: Operations.PostV1SearchHistory.Input) async throws -> Operations.PostV1SearchHistory.Output
+    func deleteV1SearchHistory(_ input: Operations.DeleteV1SearchHistory.Input) async throws -> Operations.DeleteV1SearchHistory.Output
     func postV1TelemetryEvents(_ input: Operations.PostV1TelemetryEvents.Input) async throws -> Operations.PostV1TelemetryEvents.Output
     func getV1Tracks(_ input: Operations.GetV1Tracks.Input) async throws -> Operations.GetV1Tracks.Output
     func postV1Tracks(_ input: Operations.PostV1Tracks.Input) async throws -> Operations.PostV1Tracks.Output
@@ -453,6 +460,57 @@ extension APIProtocol {
             query: query,
             headers: headers
         ))
+    }
+    public func postV1SearchEvents(
+        headers: Operations.PostV1SearchEvents.Input.Headers = .init(),
+        body: Operations.PostV1SearchEvents.Input.Body
+    ) async throws -> Operations.PostV1SearchEvents.Output {
+        try await postV1SearchEvents(Operations.PostV1SearchEvents.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    public func getV1SearchFavorites(headers: Operations.GetV1SearchFavorites.Input.Headers = .init()) async throws -> Operations.GetV1SearchFavorites.Output {
+        try await getV1SearchFavorites(Operations.GetV1SearchFavorites.Input(headers: headers))
+    }
+    public func putV1SearchFavorites(
+        headers: Operations.PutV1SearchFavorites.Input.Headers = .init(),
+        body: Operations.PutV1SearchFavorites.Input.Body
+    ) async throws -> Operations.PutV1SearchFavorites.Output {
+        try await putV1SearchFavorites(Operations.PutV1SearchFavorites.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    public func deleteV1SearchFavorites(
+        headers: Operations.DeleteV1SearchFavorites.Input.Headers = .init(),
+        body: Operations.DeleteV1SearchFavorites.Input.Body
+    ) async throws -> Operations.DeleteV1SearchFavorites.Output {
+        try await deleteV1SearchFavorites(Operations.DeleteV1SearchFavorites.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    public func getV1SearchHistory(
+        query: Operations.GetV1SearchHistory.Input.Query = .init(),
+        headers: Operations.GetV1SearchHistory.Input.Headers = .init()
+    ) async throws -> Operations.GetV1SearchHistory.Output {
+        try await getV1SearchHistory(Operations.GetV1SearchHistory.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    public func postV1SearchHistory(
+        headers: Operations.PostV1SearchHistory.Input.Headers = .init(),
+        body: Operations.PostV1SearchHistory.Input.Body
+    ) async throws -> Operations.PostV1SearchHistory.Output {
+        try await postV1SearchHistory(Operations.PostV1SearchHistory.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    public func deleteV1SearchHistory(headers: Operations.DeleteV1SearchHistory.Input.Headers = .init()) async throws -> Operations.DeleteV1SearchHistory.Output {
+        try await deleteV1SearchHistory(Operations.DeleteV1SearchHistory.Input(headers: headers))
     }
     public func postV1TelemetryEvents(
         headers: Operations.PostV1TelemetryEvents.Input.Headers = .init(),

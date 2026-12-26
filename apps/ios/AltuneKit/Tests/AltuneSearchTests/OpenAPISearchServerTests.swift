@@ -180,7 +180,7 @@ extension OpenAPISearchServerTests {
         #expect(entries == [HistoryEntry(query: "daft")])
         let sent = transport.requests
         #expect(sent.map(\.method) == ["GET", "POST", "DELETE"])
-        #expect(sent.map(\.path) == Array(repeating: "/v1/discovery/search-history", count: 3))
+        #expect(sent.map(\.path) == Array(repeating: "/v1/search/history", count: 3))
         #expect(sent[0].query == ["limit": "20"])
         let sentBody = try JSONSerialization.jsonObject(with: Data(sent[1].body.utf8))
         #expect(sentBody as? [String: String] == ["query": "daft punk"])

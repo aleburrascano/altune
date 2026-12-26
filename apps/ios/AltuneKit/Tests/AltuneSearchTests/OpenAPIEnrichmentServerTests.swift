@@ -64,7 +64,7 @@ struct OpenAPIEnrichmentServerTests {
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
-        #expect(sent.path == "/v1/discovery/events")
+        #expect(sent.path == "/v1/search/events")
         let body = try #require(
             try JSONSerialization.jsonObject(with: Data(sent.body.utf8)) as? [String: Any])
         #expect(body["type"] as? String == "wrong_album")

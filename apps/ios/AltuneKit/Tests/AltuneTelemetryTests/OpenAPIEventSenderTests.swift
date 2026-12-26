@@ -24,7 +24,7 @@ struct OpenAPIEventSenderTests {
         return (telemetry, store)
     }
 
-    @Test("a discovery event goes to the discovery endpoint with its search id and payload")
+    @Test("a search event goes to the search events endpoint with its search id and payload")
     func discovery() async throws {
         let transport = StubTransport()
         let (telemetry, store) = rig(transport)
@@ -38,7 +38,7 @@ struct OpenAPIEventSenderTests {
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
-        #expect(sent.path == "/v1/discovery/events")
+        #expect(sent.path == "/v1/search/events")
         #expect(sent.authorization == "Bearer tok-1")
         let body = try JSONDecoder().decode(JSONValue.self, from: Data(sent.body.utf8))
         #expect(body["type"] == .string("results_shown"))
