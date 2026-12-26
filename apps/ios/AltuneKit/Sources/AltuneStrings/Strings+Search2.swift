@@ -1,9 +1,3 @@
-extension Strings.Search.Load {
-    public static func failed(reason: String) -> String {
-        "Couldn't load. \(reason) Try again."
-    }
-}
-
 extension Strings.Search.Names {
     public enum Next {}
 }
@@ -237,16 +231,6 @@ extension Strings.Search.TopMatch.NoMatch {
     }
 }
 
-extension Strings.Search.Track {
-    public enum Featuring {}
-}
-
-extension Strings.Search.Track.Featuring {
-    public static func label(name: String) -> String {
-        "Songs featuring \(name)"
-    }
-}
-
 extension Strings.Search.Unreleased {
     public enum Checking {}
     public enum GeniusLookup {}
@@ -297,4 +281,18 @@ extension Strings.Search.Unreleased.List.Finding {
 
 extension Strings.Search.Unreleased.List.Loading {
     public static let status = "Loading unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.List.NoMatch {
+    public static func empty(query: String) -> String {
+        "No matches for “\(query)”."
+    }
+}
+
+extension Strings.Search.Unreleased.List.Slow {
+    public static let status = "This is taking longer than usual."
+}
+
+extension Strings.Search.Unreleased.Looking {
+    public static let status = "Looking for unreleased songs…"
 }

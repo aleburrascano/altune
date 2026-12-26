@@ -27,7 +27,6 @@ extension Strings.Search {
     public enum Save {}
     public enum SeeAll {}
     public enum TopMatch {}
-    public enum Track {}
     public enum Unreleased {}
     public enum Versions {}
     public enum WrongAlbum {}
@@ -145,17 +144,12 @@ extension Strings.Search.Discover {
 
 extension Strings.Search.Fact {
     public enum Album {}
-    public enum Genre {}
     public enum Length {}
     public enum Year {}
 }
 
 extension Strings.Search.Fact.Album {
     public static let title = "Album"
-}
-
-extension Strings.Search.Fact.Genre {
-    public static let title = "Genre"
 }
 
 extension Strings.Search.Fact.Length {
@@ -297,4 +291,10 @@ extension Strings.Search.List.Pending {
 
 extension Strings.Search.List.Source {
     public static let failed = "Couldn't load this from its source right now. Try again."
+}
+
+extension Strings.Search.Load {
+    public static func failed(reason: String) -> String {
+        "Couldn't load. \(reason) Try again."
+    }
 }

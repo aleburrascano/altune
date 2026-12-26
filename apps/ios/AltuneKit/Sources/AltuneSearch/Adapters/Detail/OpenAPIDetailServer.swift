@@ -42,9 +42,13 @@ struct OpenAPIDetailServer: DetailServer {
             path: .init(channel: source.externalID.value),
             query: .init(limit: limit, q: query.isEmpty ? nil : query)
         )
-        return try await api.read(
-            { try await api.client.getV1SearchArtistsChannelUnreleased(input).ok.body.json },
-            as: WireMapping.unreleasedList, unserved: .unserved)
+        do throws(RequestFailure) {
+            return try await api.read(
+                { try await api.client.getV1SearchArtistsChannelUnreleased(input).ok.body.json },
+                as: WireMapping.unreleasedList, unserved: .unserved)
+        } catch .refused(.rejected) {
+            return .unserved
+        }
     }
 
     func libraryTracks(

@@ -1,17 +1,3 @@
-extension Strings.Search.Unreleased.List.NoMatch {
-    public static func empty(query: String) -> String {
-        "No matches for “\(query)”."
-    }
-}
-
-extension Strings.Search.Unreleased.List.Slow {
-    public static let status = "This is taking longer than usual."
-}
-
-extension Strings.Search.Unreleased.Looking {
-    public static let status = "Looking for unreleased songs…"
-}
-
 extension Strings.Search.Unreleased.NoRelease {
     public static let status = "Release date not known"
 }

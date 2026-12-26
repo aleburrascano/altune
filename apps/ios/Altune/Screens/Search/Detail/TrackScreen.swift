@@ -1,6 +1,4 @@
-import AltuneLibrary
 import AltuneSearch
-import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
 
@@ -93,7 +91,6 @@ private struct WrongAlbumButton: View {
 }
 
 private struct FactsList: View {
-    @Environment(\.openSearchRoute) private var openRoute
     let facts: [FactValue]
 
     @Environment(\.palette) private var palette
@@ -106,7 +103,9 @@ private struct FactsList: View {
                         Text(fact.label)
                             .textStyle(.caption)
                             .foregroundStyle(palette.textSecondary)
-                        value(of: fact)
+                        Text(fact.value)
+                            .textStyle(.body)
+                            .foregroundStyle(palette.textPrimary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -114,25 +113,4 @@ private struct FactsList: View {
         }
     }
 
-    @ViewBuilder private func value(of fact: FactValue) -> some View {
-        if !fact.links.isEmpty {
-            ForEach(fact.links, id: \.self) { guest in
-                ActionButton(.trackDetailFeaturingOpen) {
-                    openRoute(.featuring(FeaturedArtist(name: guest)))
-                } label: {
-                    Text(guest)
-                        .textStyle(.body)
-                        .foregroundStyle(palette.accentText)
-                        .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Strings.Search.Track.Featuring.label(name: guest))
-                .accessibilityIdentifier("featuring-\(guest)")
-            }
-        } else {
-            Text(fact.value)
-                .textStyle(.body)
-                .foregroundStyle(palette.textPrimary)
-        }
-    }
 }
