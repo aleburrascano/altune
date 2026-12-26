@@ -5,12 +5,24 @@ import (
 	"altune/api/playback/internal/ports"
 	"context"
 	"sync"
+	"sync/atomic"
 )
 
 var (
-	_ ports.LyricsSource = (*LyricsSource)(nil)
-	_ ports.LyricsCache  = (*LyricsCache)(nil)
+	_ ports.LyricsSource       = (*LyricsSource)(nil)
+	_ ports.LyricsCache        = (*LyricsCache)(nil)
+	_ ports.LyricsCacheMetrics = (*LyricsCacheCounts)(nil)
 )
+
+type LyricsCacheCounts struct {
+	hits   atomic.Int64
+	misses atomic.Int64
+}
+
+func (c *LyricsCacheCounts) LyricsCacheHit()  { c.hits.Add(1) }
+func (c *LyricsCacheCounts) LyricsCacheMiss() { c.misses.Add(1) }
+func (c *LyricsCacheCounts) Hits() int64      { return c.hits.Load() }
+func (c *LyricsCacheCounts) Misses() int64    { return c.misses.Load() }
 
 type LyricsSource struct {
 	mu         sync.Mutex

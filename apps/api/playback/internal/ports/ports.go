@@ -73,6 +73,11 @@ type LyricsMetrics interface {
 	LyricsRateLimited()
 }
 
+type LyricsCacheMetrics interface {
+	LyricsCacheHit()
+	LyricsCacheMiss()
+}
+
 type LyricsCache interface {
 	Get(ctx context.Context, key string) (core.Lyrics, bool, error)
 	Set(ctx context.Context, key string, lyrics core.Lyrics) error

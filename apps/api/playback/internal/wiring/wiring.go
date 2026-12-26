@@ -102,7 +102,7 @@ func newLyricsHandler(d Deps, metrics playbacktelemetry.RegistryPlaybackMetrics)
 	if err != nil {
 		return nil, fmt.Errorf("build the deezer lyrics source: %w", err)
 	}
-	reader, err := shell.NewLyricsReader(source, cache.NewRedisLyricsCache(d.Redis))
+	reader, err := shell.NewLyricsReader(source, cache.NewRedisLyricsCache(d.Redis), metrics)
 	if err != nil {
 		return nil, fmt.Errorf("build the lyrics reader: %w", err)
 	}

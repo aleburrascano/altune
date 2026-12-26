@@ -10,18 +10,21 @@ import (
 )
 
 type LyricsReader struct {
-	source ports.LyricsSource
-	cache  ports.LyricsCache
+	source  ports.LyricsSource
+	cache   ports.LyricsCache
+	metrics ports.LyricsCacheMetrics
 }
 
-func NewLyricsReader(source ports.LyricsSource, cache ports.LyricsCache) (*LyricsReader, error) {
+func NewLyricsReader(source ports.LyricsSource, cache ports.LyricsCache, metrics ports.LyricsCacheMetrics) (*LyricsReader, error) {
 	switch {
 	case source == nil:
 		return nil, fmt.Errorf("NewLyricsReader: the lyrics source: %w", core.ErrCollaboratorRequired)
 	case cache == nil:
 		return nil, fmt.Errorf("NewLyricsReader: the lyrics cache: %w", core.ErrCollaboratorRequired)
+	case metrics == nil:
+		return nil, fmt.Errorf("NewLyricsReader: the lyrics cache metrics: %w", core.ErrCollaboratorRequired)
 	}
-	return &LyricsReader{source: source, cache: cache}, nil
+	return &LyricsReader{source: source, cache: cache, metrics: metrics}, nil
 }
 
 func (r *LyricsReader) Read(ctx context.Context, q core.LyricsQuery) core.LyricsAnswer {
