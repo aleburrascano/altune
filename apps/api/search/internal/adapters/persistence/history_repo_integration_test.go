@@ -4,7 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/core"
-	"altune/api/search/internal/shell"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -155,8 +155,8 @@ func storedSearchTextsOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) []s
 func clearSearchHistoryOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	t.Helper()
 	svc := memory.NewClearHistory(t, persistence.NewPostgresSearchHistoryRepository(pool))
-	if err := svc.Execute(t.Context(), owner); err != nil {
-		t.Fatalf("ClearSearchHistoryService.Execute: %v", err)
+	if err := svc.Clear(t.Context(), owner); err != nil {
+		t.Fatalf("Clearer.Clear: %v", err)
 	}
 }
 
@@ -245,16 +245,11 @@ func TestClearSearchHistory_ASearchBeginningAfterTheEraseStillRecords(t *testing
 	pool := dbtest.Pool(t)
 	owner := newClearHistoryTestUser(t, pool)
 	clearSearchHistoryOf(t, pool, owner)
-	query, err := core.NewSearchQuery("after erase", core.AllKinds(), 10)
+	recorder, err := shellhistory.NewRecorder(persistence.NewPostgresSearchHistoryRepository(pool), clock.Now, ids.Real)
 	if err != nil {
-		t.Fatalf("NewSearchQuery: %v", err)
+		t.Fatalf("NewRecorder: %v", err)
 	}
-
-	recorder, err := shell.NewRecordSearchHistoryService(persistence.NewPostgresSearchHistoryRepository(pool), clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewRecordSearchHistoryService: %v", err)
-	}
-	recorder.Record(t.Context(), owner, query, "after erase", clock.Now().UTC())
+	recorder.Record(t.Context(), owner, "after erase", "after erase", clock.Now().UTC())
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), core.InteractionEvent{
 		UserId: owner, Type: core.InteractionTypeSearchPerformed, OccurredAt: clock.Now().UTC(),
 		QueryNorm: "after erase", SearchId: core.SearchID(ids.Real().String()),

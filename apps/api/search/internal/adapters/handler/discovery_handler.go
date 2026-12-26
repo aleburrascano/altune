@@ -4,6 +4,9 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
+	shellfavorite "altune/api/search/internal/shell/favorite"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"context"
@@ -19,9 +22,10 @@ type DiscoveryHandler struct {
 	contentLimiter func(http.Handler) http.Handler
 	ownership      *ownershipStamp
 	search         *searchHandler
-	events         *eventHandler
+	history        *HistoryHandler
+	events         *EventHandler
 	authFailure    *authFailureHandler
-	favorites      *favoritesHandler
+	favorites      *FavoriteHandler
 	content        *contentHandler
 	unreleased     *unreleasedHandler
 	enrichment     *enrichmentHandler
@@ -59,16 +63,16 @@ func (NoClientEvents) Emit(context.Context, telemetry.ClientEvent) {}
 
 type DiscoveryServices struct {
 	Search        *shell.SearchService
-	History       *shell.ListSearchHistoryService
-	RecordHistory *shell.RecordSearchHistoryService
-	ClearHistory  *shell.ClearSearchHistoryService
+	History       *shellhistory.Lister
+	RecordHistory *shellhistory.Recorder
+	ClearHistory  *shellhistory.Clearer
 	Album         *shell.GetAlbumTracksService
 	Artist        *shell.GetArtistContentService
 	Related       *shell.GetRelatedTracksService
 	Enrich        Enricher
 	Suggest       *shell.SuggestService
-	Event         *shell.RecordEventService
-	Favorites     *shell.FavoritesService
+	Event         *shellevent.Recorder
+	Favorites     *shellfavorite.Service
 	Unreleased    UnreleasedReader
 	Enrichers     DetailEnrichers
 	Ownership     OwnershipStamper
@@ -128,26 +132,26 @@ func NewDiscoveryHandler(svcs DiscoveryServices, now clock.Func) (*DiscoveryHand
 		contentLimiter: newUserRateLimiter(svcs.RateLimits.Content, now),
 		ownership:      ownership,
 		search: &searchHandler{
-			searchSvc:       svcs.Search,
-			suggestSvc:      svcs.Suggest,
-			historySvc:      svcs.History,
-			recordHistory:   svcs.RecordHistory,
-			clearHistorySvc: svcs.ClearHistory,
-			unreleasedSvc:   svcs.Unreleased,
-			ownership:       ownership,
-			searchLimiter:   newUserRateLimiter(svcs.RateLimits.Search, now),
-			suggestLimiter:  newUserRateLimiter(svcs.RateLimits.Suggest, now),
-			historyLimiter:  newUserRateLimiter(svcs.RateLimits.History, now),
+			searchSvc:      svcs.Search,
+			suggestSvc:     svcs.Suggest,
+			unreleasedSvc:  svcs.Unreleased,
+			ownership:      ownership,
+			searchLimiter:  newUserRateLimiter(svcs.RateLimits.Search, now),
+			suggestLimiter: newUserRateLimiter(svcs.RateLimits.Suggest, now),
 		},
-		events: &eventHandler{
-			eventSvc:     svcs.Event,
+		history: &HistoryHandler{
+			svcs:    HistoryServices{List: svcs.History, Record: svcs.RecordHistory, Clear: svcs.ClearHistory},
+			limiter: newUserRateLimiter(svcs.RateLimits.History, now),
+		},
+		events: &EventHandler{
+			recorder:     svcs.Event,
 			clientEvents: svcs.ClientEvents,
 			limiter:      newUserRateLimiter(svcs.RateLimits.Events, now),
 		},
 		authFailure: &authFailureHandler{eventSvc: svcs.Event, now: now},
-		favorites: &favoritesHandler{
-			favoritesSvc: svcs.Favorites,
-			limiter:      newUserRateLimiter(svcs.RateLimits.Favorites, now),
+		favorites: &FavoriteHandler{
+			svc:     svcs.Favorites,
+			limiter: newUserRateLimiter(svcs.RateLimits.Favorites, now),
 		},
 		content: &contentHandler{
 			albumSvc:   svcs.Album,
@@ -172,6 +176,7 @@ func (h *DiscoveryHandler) AttachOwnership(stamper OwnershipStamper) error {
 func (h *DiscoveryHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	h.search.mount(r)
+	h.history.mount(r, "/search-history")
 	h.events.mount(r, "/events")
 	h.favorites.mount(r, "/favorites")
 	r.Group(h.contentRoutes)

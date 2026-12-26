@@ -8,25 +8,24 @@ import (
 )
 
 type Routes struct {
-	discovery  *DiscoveryHandler
-	find       *FindHandler
-	artist     *ArtistHandler
-	album      *AlbumHandler
-	unreleased *UnreleasedHandler
+	discovery *DiscoveryHandler
+	parts     Parts
 }
 
-func NewRoutes(discovery *DiscoveryHandler, find *FindHandler, artist *ArtistHandler, album *AlbumHandler, unreleased *UnreleasedHandler) Routes {
-	return Routes{discovery: discovery, find: find, artist: artist, album: album, unreleased: unreleased}
+func NewRoutes(discovery *DiscoveryHandler, parts Parts) Routes {
+	return Routes{discovery: discovery, parts: parts}
 }
 
 func (rt Routes) Bounded(r chi.Router) {
 	r.Mount("/discovery", rt.discovery.Routes())
-	rt.discovery.SearchRoutes(r)
-	rt.find.Mount(r)
-	rt.artist.Mount(r)
-	rt.album.Mount(r)
-	if rt.unreleased != nil {
-		rt.unreleased.Mount(r)
+	rt.parts.History.Mount(r)
+	rt.parts.Favorite.Mount(r)
+	rt.parts.Event.Mount(r)
+	rt.parts.Find.Mount(r)
+	rt.parts.Artist.Mount(r)
+	rt.parts.Album.Mount(r)
+	if rt.parts.Unreleased != nil {
+		rt.parts.Unreleased.Mount(r)
 	}
 }
 

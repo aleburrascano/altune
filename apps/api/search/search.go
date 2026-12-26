@@ -8,6 +8,7 @@ import (
 	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
 	"altune/api/search/internal/wiring"
 	"context"
 	"fmt"
@@ -40,7 +41,7 @@ type (
 	SearchOutput               = shell.SearchOutput
 	UnreleasedConfig           = shell.UnreleasedConfig
 	OwnershipEnrichmentService = shell.OwnershipEnrichmentService
-	NoActivityFeed             = shell.NoopActivityFeed
+	NoActivityFeed             = shellevent.NoopActivityFeed
 	RankOptions                = shell.RankOptions
 	ReleaseListing             = shell.ReleaseListing
 	ReplayTap                  = capture.Tap

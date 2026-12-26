@@ -7,6 +7,7 @@ import (
 	"altune/api/search/internal/adapters/votesmodel"
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
 	"altune/api/search/internal/wiring"
 	"altune/api/shared/background"
 	"altune/api/shared/telemetry"
@@ -274,7 +275,7 @@ func newModule(t *testing.T, rig loaderRig, replay bool) *wiring.Module {
 		Logger:          slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)),
 		Transport:       refusingTransport{},
 		Registry:        rig.registry,
-		Activity:        shell.NoopActivityFeed{},
+		Activity:        shellevent.NoopActivityFeed{},
 		ClientEvents:    handler.NoClientEvents{},
 		ProviderTimeout: 10 * time.Second,
 		ChartTimeout:    15 * time.Second,

@@ -3,7 +3,7 @@ package memory
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/shell"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
@@ -50,20 +50,20 @@ func (f *FakeHistoryEraser) EraseSearchTextForUser(ctx context.Context, userId i
 	return nil
 }
 
-func NewClearHistory(t TB, eraser ports.HistoryEraser) *shell.ClearSearchHistoryService {
+func NewClearHistory(t TB, eraser ports.HistoryEraser) *shellhistory.Clearer {
 	t.Helper()
-	svc, err := shell.NewClearSearchHistoryService(eraser, clock.Now)
+	svc, err := shellhistory.NewClearer(eraser, clock.Now)
 	if err != nil {
-		t.Fatalf("history.NewClearSearchHistoryService: %v", err)
+		t.Fatalf("history.NewClearer: %v", err)
 	}
 	return svc
 }
 
-func NewListHistory(t TB, reader ports.HistoryReader) *shell.ListSearchHistoryService {
+func NewListHistory(t TB, reader ports.HistoryReader) *shellhistory.Lister {
 	t.Helper()
-	svc, err := shell.NewListSearchHistoryService(reader)
+	svc, err := shellhistory.NewLister(reader)
 	if err != nil {
-		t.Fatalf("history.NewListSearchHistoryService: %v", err)
+		t.Fatalf("history.NewLister: %v", err)
 	}
 	return svc
 }

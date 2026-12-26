@@ -2,7 +2,6 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
-	"altune/api/search/internal/shell"
 	shellevent "altune/api/search/internal/shell/event"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
@@ -13,6 +12,7 @@ import (
 	"altune/api/shared/requestuser"
 	"altune/api/shared/telemetry"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -25,19 +25,33 @@ type EventHandler struct {
 	limiter      func(http.Handler) http.Handler
 }
 
+var (
+	ErrEventRecorderRequired = errors.New("event handler: an event recorder is required")
+	ErrEventSinkRequired     = errors.New("event handler: a client event sink is required")
+	ErrEventLimitRequired    = errors.New("event handler: a complete request limit is required")
+)
+
 func NewEventHandler(recorder *shellevent.Recorder, clientEvents ClientEventSink, limit RequestLimit, now clock.Func) (*EventHandler, error) {
+	if recorder == nil {
+		return nil, ErrEventRecorderRequired
+	}
+	if clientEvents == nil {
+		return nil, ErrEventSinkRequired
+	}
+	if !limit.complete() {
+		return nil, ErrEventLimitRequired
+	}
+	if now == nil {
+		return nil, core.ErrHandlerClockRequired
+	}
 	return &EventHandler{recorder: recorder, clientEvents: clientEvents, limiter: newUserRateLimiter(limit, now)}, nil
 }
 
-func (h *EventHandler) Mount(chi.Router) {}
-
-type eventHandler struct {
-	eventSvc     *shell.RecordEventService
-	clientEvents ClientEventSink
-	limiter      func(http.Handler) http.Handler
+func (h *EventHandler) Mount(r chi.Router) {
+	h.mount(r, "/search/events")
 }
 
-func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request) {
+func (h *EventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
 	var req DiscoveryEventRequest
@@ -52,7 +66,7 @@ func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 	}
 
 	client := telemetry.ClientOf(r)
-	input := shell.RecordEventInput{
+	input := shellevent.Input{
 		Type:             eventType,
 		SearchId:         req.SearchID,
 		EventId:          req.EventID,
@@ -62,7 +76,7 @@ func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 		AppVersion:       client.AppVersion,
 		Payload:          telemetry.CurrentPayload(req.Payload),
 	}
-	if err := h.eventSvc.Execute(r.Context(), userId, input); err != nil {
+	if err := h.recorder.Record(r.Context(), userId, input); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -82,7 +96,7 @@ func clientPayload(payload core.EventPayload) map[string]any {
 	return out
 }
 
-func (h *eventHandler) emitClientEvent(r *http.Request, eventType core.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
+func (h *EventHandler) emitClientEvent(r *http.Request, eventType core.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
 	h.clientEvents.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          eventType.String(),
 		EventID:       string(req.EventID),
@@ -102,7 +116,7 @@ func parseClientTime(raw string) time.Time {
 	return t
 }
 
-func (h *eventHandler) mount(r chi.Router, path string) {
+func (h *EventHandler) mount(r chi.Router, path string) {
 	apispec.Post(r.With(h.limiter, httpserver.MaxBodySize(maxEventBodyBytes)), path, h.handleRecordEvent,
 		asUser(), apispec.Rate(rateDiscoveryEvents), apispec.Write(apispec.WriteNatural),
 		apispec.Body[DiscoveryEventRequest](), apispec.Status(http.StatusNoContent),

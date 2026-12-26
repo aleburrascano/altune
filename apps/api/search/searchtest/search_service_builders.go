@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/shell"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -86,11 +87,11 @@ func newPendingFiller(t memory.TB, bg *background.Tracker) *shell.ArtworkFiller 
 	return pending
 }
 
-func NewHistoryRecorder(t memory.TB, repo ports.HistoryWriter) *shell.RecordSearchHistoryService {
+func NewHistoryRecorder(t memory.TB, repo ports.HistoryWriter) *shellhistory.Recorder {
 	t.Helper()
-	svc, err := shell.NewRecordSearchHistoryService(repo, clock.Now, ids.Real)
+	svc, err := shellhistory.NewRecorder(repo, clock.Now, ids.Real)
 	if err != nil {
-		t.Fatalf("history.NewRecordSearchHistoryService: %v", err)
+		t.Fatalf("history.NewRecorder: %v", err)
 	}
 	return svc
 }

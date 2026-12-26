@@ -2,7 +2,6 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
-	"altune/api/search/internal/shell"
 	shellfavorite "altune/api/search/internal/shell/favorite"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
@@ -10,36 +9,44 @@ import (
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
 
+var (
+	ErrFavoriteServiceRequired = errors.New("favourite handler: a favourite service is required")
+	ErrFavoriteLimitRequired   = errors.New("favourite handler: a complete request limit is required")
+)
+
 type FavoriteHandler struct {
-	svc     *shellfavorite.Service
-	limiter func(http.Handler) http.Handler
+	svc         *shellfavorite.Service
+	limiter     func(http.Handler) http.Handler
+	youTubeOnly bool
 }
 
 func NewFavoriteHandler(svc *shellfavorite.Service, limit RequestLimit, now clock.Func) (*FavoriteHandler, error) {
-	return &FavoriteHandler{svc: svc, limiter: newUserRateLimiter(limit, now)}, nil
+	if svc == nil {
+		return nil, ErrFavoriteServiceRequired
+	}
+	if !limit.complete() {
+		return nil, ErrFavoriteLimitRequired
+	}
+	if now == nil {
+		return nil, core.ErrHandlerClockRequired
+	}
+	return &FavoriteHandler{svc: svc, limiter: newUserRateLimiter(limit, now), youTubeOnly: true}, nil
 }
 
-func (h *FavoriteHandler) Mount(chi.Router) {}
-
-type favoritesHandler struct {
-	favoritesSvc *shell.FavoritesService
-	limiter      func(http.Handler) http.Handler
-	youTubeOnly  bool
+func (h *FavoriteHandler) Mount(r chi.Router) {
+	h.mount(r, "/search/favorites")
 }
 
-func (h *favoritesHandler) onlyYouTube() *favoritesHandler {
-	return &favoritesHandler{favoritesSvc: h.favoritesSvc, limiter: h.limiter, youTubeOnly: true}
-}
-
-func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Request) {
+func (h *FavoriteHandler) handleListFavorites(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	favorites, err := h.favoritesSvc.List(r.Context(), userId)
+	favorites, err := h.svc.List(r.Context(), userId)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -64,7 +71,7 @@ func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 	httpserver.WriteJSON(w, http.StatusOK, FavoritesResponse(httpserver.NewList(items)))
 }
 
-func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Request) {
+func (h *FavoriteHandler) handleAddFavorite(w http.ResponseWriter, r *http.Request) {
 	userId, kind, req, ok := h.decodeFavorite(w, r, h.refusal)
 	if !ok {
 		return
@@ -79,7 +86,7 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 		Provider:   req.Provider,
 		ExternalID: req.ExternalID,
 	}
-	stored, err := h.favoritesSvc.Add(r.Context(), userId, fav)
+	stored, err := h.svc.Add(r.Context(), userId, fav)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -97,13 +104,13 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.Request) {
+func (h *FavoriteHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.Request) {
 	userId, kind, req, ok := h.decodeFavorite(w, r, h.removalRefusal)
 	if !ok {
 		return
 	}
 
-	if err := h.favoritesSvc.Remove(r.Context(), userId, kind, req.Title, req.Subtitle); err != nil {
+	if err := h.svc.Remove(r.Context(), userId, kind, req.Title, req.Subtitle); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -111,12 +118,12 @@ func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *favoritesHandler) removalRefusal(req FavoriteRequest) error {
+func (h *FavoriteHandler) removalRefusal(req FavoriteRequest) error {
 	req.Provider, req.ExternalID = "", ""
 	return h.refusal(req)
 }
 
-func (h *favoritesHandler) decodeFavorite(w http.ResponseWriter, r *http.Request, refusal func(FavoriteRequest) error) (ids.UserId, core.ResultKind, FavoriteRequest, bool) {
+func (h *FavoriteHandler) decodeFavorite(w http.ResponseWriter, r *http.Request, refusal func(FavoriteRequest) error) (ids.UserId, core.ResultKind, FavoriteRequest, bool) {
 	userId := requestuser.UserID(r)
 
 	var req FavoriteRequest
@@ -135,7 +142,7 @@ func (h *favoritesHandler) decodeFavorite(w http.ResponseWriter, r *http.Request
 	return userId, kind, req, true
 }
 
-func (h *favoritesHandler) refusal(req FavoriteRequest) error {
+func (h *FavoriteHandler) refusal(req FavoriteRequest) error {
 	switch {
 	case req.Title == "" && h.youTubeOnly:
 		return apierror.NewError(apierror.CodeDiscoveryInvalidFavorite, "title is required")
@@ -147,7 +154,7 @@ func (h *favoritesHandler) refusal(req FavoriteRequest) error {
 	return nil
 }
 
-func (h *favoritesHandler) mount(r chi.Router, path string) {
+func (h *FavoriteHandler) mount(r chi.Router, path string) {
 	addCodes := []apierror.Code{apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite}
 	if h.youTubeOnly {
 		addCodes = []apierror.Code{apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidFavorite}

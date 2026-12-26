@@ -3,6 +3,7 @@ package shell
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -22,7 +23,7 @@ type SearchService struct {
 	favorites      *FavoritesLifter
 	related        RelatedFinder
 	cache          *searchResultCache
-	history        *RecordSearchHistoryService
+	history        *shellhistory.Recorder
 	telemetry      *SearchTelemetry
 	vocab          *SpellingHintsIngestor
 	now            clock.Func
@@ -154,7 +155,7 @@ func assembleService(providers []ports.SearchProvider, circuitBreaker *CircuitBr
 	if err != nil {
 		return nil, fmt.Errorf("favorites lifter: %w", err)
 	}
-	recorder, err := NewRecordSearchHistoryService(c.History, c.Now, c.IDs)
+	recorder, err := shellhistory.NewRecorder(c.History, c.Now, c.IDs)
 	if err != nil {
 		return nil, fmt.Errorf("history recorder: %w", err)
 	}
@@ -342,7 +343,7 @@ func (s *SearchService) recordFirstPageSideEffects(
 	page firstPage,
 ) {
 	if run.history == recordHistory {
-		s.history.Record(ctx, run.userId, run.query, run.queryNorm, run.startedAt)
+		s.history.Record(ctx, run.userId, run.query.Raw, run.queryNorm, run.startedAt)
 	}
 	s.telemetry.emit(ctx, run, page)
 	s.vocab.Ingest(ctx, page.organic)

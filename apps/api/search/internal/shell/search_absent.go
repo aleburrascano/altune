@@ -2,6 +2,7 @@ package shell
 
 import (
 	"altune/api/search/internal/core"
+	shellevent "altune/api/search/internal/shell/event"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
@@ -75,7 +76,7 @@ func AbsentCollaborators() Collaborators {
 		History:       NoHistoryWriter{},
 		Vocabulary:    NoSpellingHints{},
 		Events:        NoEventStore{},
-		Activity:      NoopActivityFeed{},
+		Activity:      shellevent.NoopActivityFeed{},
 		Favorites:     NoFavorites{},
 		ResultCache:   NoResultCache{},
 		ProviderCache: NoProviderResultCache{},

@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/catalog"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
@@ -344,7 +345,7 @@ type EventQuery interface {
 	NoResultSearches(ctx context.Context, since time.Time, limit int) ([]QueryCount, error)
 }
 
-const MaxFavoritesPerUser = 1000
+const MaxFavoritesPerUser = favorite.Cap
 
 type FavoritesRepository interface {
 	Add(ctx context.Context, userId ids.UserId, fav core.Favorite) (core.Favorite, error)

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -15,7 +15,7 @@ import (
 )
 
 type authFailureHandler struct {
-	eventSvc *shell.RecordEventService
+	eventSvc *shellevent.Recorder
 	now      clock.Func
 }
 

@@ -906,7 +906,7 @@ func newHarness(t *testing.T, providers search.ProviderSettings) *harness {
 		Logger:           slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{ReplaceAttr: dropTime})),
 		Transport:        transport,
 		CatalogTransport: transport,
-		Activity:         shell.NoopActivityFeed{},
+		Activity:         search.NoActivityFeed{},
 		ClientEvents:     handler.NoClientEvents{},
 		ProviderTimeout:  10 * time.Second,
 		ChartTimeout:     15 * time.Second,

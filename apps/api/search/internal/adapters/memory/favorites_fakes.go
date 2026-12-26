@@ -3,7 +3,7 @@ package memory
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/shell"
+	shellfavorite "altune/api/search/internal/shell/favorite"
 	"altune/api/shared/ids"
 	"context"
 )
@@ -48,11 +48,11 @@ func FavoriteOf(kind core.ResultKind, title, subtitle string) core.Favorite {
 	}
 }
 
-func NewFavorites(t TB, repo ports.FavoritesRepository) *shell.FavoritesService {
+func NewFavorites(t TB, repo ports.FavoritesRepository) *shellfavorite.Service {
 	t.Helper()
-	svc, err := shell.NewFavoritesService(repo)
+	svc, err := shellfavorite.New(repo)
 	if err != nil {
-		t.Fatalf("favorites.NewFavoritesService: %v", err)
+		t.Fatalf("favorite.New: %v", err)
 	}
 	return svc
 }

@@ -23,7 +23,10 @@ import (
 	"altune/api/search/internal/learning"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
+	shellfavorite "altune/api/search/internal/shell/favorite"
 	"altune/api/search/internal/shell/find"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -199,6 +202,7 @@ type Module struct {
 	models          *shell.ModelHolder
 	handler         *handler.DiscoveryHandler
 	live            liveHandlers
+	parts           searchParts
 	Tracks          *find.Tracks
 	Search          *shell.SearchService
 	FeaturedArtists *shell.FeaturedArtistResolver
@@ -267,11 +271,11 @@ func (m *Module) RefreshDueUnreleased(ctx context.Context) error {
 }
 
 func (m *Module) PruneEvents(ctx context.Context) error {
-	return shell.PruneDiscoveryEvents(m.events, clock.Now)(ctx)
+	return shellevent.Prune(m.events, clock.Now)(ctx)
 }
 
 func (m *Module) EraseDeletedUserData(ctx context.Context) error {
-	if err := shell.EraseDiscoveryRowsOfDeletedIdentities(ctx, m.erasers); err != nil {
+	if err := shellevent.EraseDeletedIdentities(ctx, m.erasers); err != nil {
 		return fmt.Errorf("erase discovery rows of deleted identities: %w", err)
 	}
 	return nil
@@ -315,6 +319,10 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	parts, err := newSearchParts(d, services)
+	if err != nil {
+		return nil, err
+	}
 	stored, err := newStoreParts(d)
 	if err != nil {
 		return nil, err
@@ -348,6 +356,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 		models:          w.models,
 		handler:         discoveryHandler,
 		live:            live,
+		parts:           parts,
 		Tracks:          live.tracks,
 		Search:          services.Search,
 		FeaturedArtists: featuredArtists,
@@ -414,7 +423,10 @@ func (m *Module) RankingOnlySearch() *shell.SearchService {
 }
 
 func (m *Module) Routes() handler.Routes {
-	return handler.NewRoutes(m.handler, m.live.find, m.live.artist, m.live.album, m.unreleasedBuild.handler)
+	return handler.NewRoutes(m.handler, handler.Parts{
+		Find: m.live.find, Artist: m.live.artist, Album: m.live.album, Unreleased: m.unreleasedBuild.handler,
+		History: m.parts.history, Favorite: m.parts.favorite, Event: m.parts.event,
+	})
 }
 
 func (m *Module) PublicRoutes(r chi.Router) {
@@ -450,7 +462,7 @@ func newHandlerServices(ctx context.Context, w wiring) (handler.DiscoveryService
 	if err != nil {
 		return handler.DiscoveryServices{}, err
 	}
-	recordHistory, err := shell.NewRecordSearchHistoryService(s.History, clock.Now, ids.Real)
+	recordHistory, err := shellhistory.NewRecorder(s.History, clock.Now, ids.Real)
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the history recorder: %w", err)
 	}
@@ -466,15 +478,15 @@ func newHandlerServices(ctx context.Context, w wiring) (handler.DiscoveryService
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the related tracks service: %w", err)
 	}
-	listHistory, err := shell.NewListSearchHistoryService(s.History)
+	listHistory, err := shellhistory.NewLister(s.History)
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the history list service: %w", err)
 	}
-	clearHistory, err := shell.NewClearSearchHistoryService(s.History, clock.Now)
+	clearHistory, err := shellhistory.NewClearer(s.History, clock.Now)
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the clear-history service: %w", err)
 	}
-	favoritesService, err := shell.NewFavoritesService(persistence.NewPostgresFavoritesRepository(s.Pool))
+	favoritesService, err := shellfavorite.New(persistence.NewPostgresFavoritesRepository(s.Pool))
 	if err != nil {
 		return handler.DiscoveryServices{}, fmt.Errorf("build the favorites service: %w", err)
 	}
@@ -501,8 +513,8 @@ func newHandlerServices(ctx context.Context, w wiring) (handler.DiscoveryService
 	}, nil
 }
 
-func newEventService(activity ports.ActivityFeed, s storeSet) (*shell.RecordEventService, error) {
-	r0, err := shell.NewRecordEventService(s.Events, activity, clock.Now)
+func newEventService(activity ports.ActivityFeed, s storeSet) (*shellevent.Recorder, error) {
+	r0, err := shellevent.NewRecorder(s.Events, activity, clock.Now)
 	if err != nil {
 		return r0, fmt.Errorf("new record event service: %w", err)
 	}

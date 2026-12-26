@@ -10,7 +10,6 @@ import (
 	"altune/api/shared/requestuser"
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -18,16 +17,12 @@ import (
 )
 
 type searchHandler struct {
-	searchSvc       *shell.SearchService
-	suggestSvc      *shell.SuggestService
-	historySvc      *shell.ListSearchHistoryService
-	recordHistory   *shell.RecordSearchHistoryService
-	clearHistorySvc *shell.ClearSearchHistoryService
-	unreleasedSvc   UnreleasedReader
-	ownership       *ownershipStamp
-	searchLimiter   func(http.Handler) http.Handler
-	suggestLimiter  func(http.Handler) http.Handler
-	historyLimiter  func(http.Handler) http.Handler
+	searchSvc      *shell.SearchService
+	suggestSvc     *shell.SuggestService
+	unreleasedSvc  UnreleasedReader
+	ownership      *ownershipStamp
+	searchLimiter  func(http.Handler) http.Handler
+	suggestLimiter func(http.Handler) http.Handler
 }
 
 func (h *searchHandler) handleSuggest(w http.ResponseWriter, r *http.Request) {
@@ -141,8 +136,6 @@ const (
 	suggestDefaultLimit = 5
 	suggestMaxLimit     = 10
 	searchDefaultLimit  = 20
-	historyDefaultLimit = 10
-	historyMaxLimit     = 100
 )
 
 func (h *searchHandler) warmUnreleased(ctx context.Context, results []core.SearchResult) {
@@ -162,59 +155,6 @@ func (h *searchHandler) warmUnreleased(ctx context.Context, results []core.Searc
 		}
 	}
 	h.unreleasedSvc.Warm(ctx, artists)
-}
-
-func (h *searchHandler) handleSearchHistory(w http.ResponseWriter, r *http.Request) {
-	userId := requestuser.UserID(r)
-
-	limit, ok := parseLimit(w, r, "limit", historyDefaultLimit, historyMaxLimit)
-	if !ok {
-		return
-	}
-
-	entries, err := h.historySvc.Execute(r.Context(), userId, limit)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
-
-	items := httpserver.MapSlice(entries, func(e *core.SearchHistoryEntry) SearchHistoryItemDTO {
-		return SearchHistoryItemDTO{
-			Query:      e.Query,
-			QueryNorm:  e.QueryNorm,
-			ExecutedAt: e.ExecutedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
-		}
-	})
-
-	httpserver.WriteJSON(w, http.StatusOK, SearchHistoryResponse(httpserver.NewList(items)))
-}
-
-func (h *searchHandler) handleRecordSearchHistory(w http.ResponseWriter, r *http.Request) {
-	userId := requestuser.UserID(r)
-
-	var req RecordSearchHistoryRequest
-	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeDiscoveryInvalidBody) {
-		return
-	}
-	if err := h.recordHistory.RecordSubmitted(r.Context(), userId, req.Query); err != nil {
-		httpserver.HandleServiceError(w, r, invalidParam(err.Error()))
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h *searchHandler) handleClearSearchHistory(w http.ResponseWriter, r *http.Request) {
-	userId := requestuser.UserID(r)
-
-	if err := h.clearHistorySvc.Execute(r.Context(), userId); err != nil {
-		slog.WarnContext(r.Context(), "clear search history failed",
-			"action", shell.ClearSearchHistoryAction)
-		httpserver.HandleServiceError(w, r, fmt.Errorf("%s: %w", shell.ClearSearchHistoryAction, err))
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func anyProviderAnswered(statuses []core.ProviderSearchResponse) bool {
@@ -284,18 +224,4 @@ func (h *searchHandler) mount(r chi.Router) {
 		asUser(), apispec.Rate(rateSuggest),
 		apispec.Returns[SuggestResponse](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam))
-	h.mountHistory(r, "/search-history")
-}
-
-func (h *searchHandler) mountHistory(r chi.Router, path string) {
-	apispec.Get(r.With(h.historyLimiter), path, h.handleSearchHistory, apispec.Query[searchHistoryQuery](),
-		asUser(), apispec.Rate(rateSearchHistory),
-		apispec.Returns[SearchHistoryResponse](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
-	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), path, h.handleRecordSearchHistory,
-		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
-		apispec.Body[RecordSearchHistoryRequest](), apispec.Status(http.StatusNoContent),
-		bodyErrors(apierror.CodeDiscoveryInvalidParam))
-	apispec.Delete(r.With(h.historyLimiter), path, h.handleClearSearchHistory,
-		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
-		apispec.Status(http.StatusNoContent), discoveryErrors())
 }
