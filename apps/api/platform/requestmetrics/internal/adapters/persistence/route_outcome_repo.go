@@ -90,7 +90,7 @@ const outcomeTable = "route_outcomes"
 
 const unansweredErrorType = "unavailable"
 
-func failureOf(err error) []attribute.KeyValue {
+func errorAttributesOf(err error) []attribute.KeyValue {
 	if err == nil {
 		return nil
 	}
@@ -150,7 +150,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		}
 		return nil
 	})
-	span.Annotate(failureOf(err)...)
+	span.Annotate(errorAttributesOf(err)...)
 	span.End(err)
 	if err != nil {
 		first, last := core.HoursOf(deltas)
@@ -218,7 +218,7 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	name, attrs := spanOf("SELECT")
 	callCtx, span := telemetry.StartStage(callCtx, s.now, name, attrs...)
 	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour().Start(), q.Until(), q.BadReason()).Scan(&total, &bad)
-	span.Annotate(failureOf(err)...)
+	span.Annotate(errorAttributesOf(err)...)
 	span.End(err)
 	if err != nil {
 		return core.OutcomeCounts{}, countError(q, storeError(ctx, err, core.ErrOutcomeUnreadable))

@@ -465,7 +465,7 @@ func TestRouteOutcomes_TheDataCheckFindsNoBrokenCountInRowsTheStoreWrote(t *test
 			t.Fatalf("Add: %v", err)
 		}
 	}
-	handEdited := map[string]string{"-hand-edited": `{"expired": -1}`, "-hand-edited-past-its-failures": `{"expired": 1, "status_401": 1}`}
+	handEdited := map[string]string{"-hand-edited": `{"expired": -1}`, "-hand-edited-past-its-errors": `{"expired": 1, "status_401": 1}`}
 	for rowSuffix, reasons := range handEdited {
 		if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, string(testRowPrefix)+rowSuffix, testHour, 1, `{}`, reasons); err != nil {
 			t.Fatalf("store the hand-edited row %s: %v", rowSuffix, err)
@@ -474,7 +474,7 @@ func TestRouteOutcomes_TheDataCheckFindsNoBrokenCountInRowsTheStoreWrote(t *test
 
 	got := brokenRows(t, pool)
 
-	want := []string{string(testRowPrefix) + "-hand-edited at 2001-03-01T10:00:00Z", string(testRowPrefix) + "-hand-edited-past-its-failures at 2001-03-01T10:00:00Z"}
+	want := []string{string(testRowPrefix) + "-hand-edited at 2001-03-01T10:00:00Z", string(testRowPrefix) + "-hand-edited-past-its-errors at 2001-03-01T10:00:00Z"}
 	if !slices.Equal(got, want) {
 		t.Errorf("rows the data check finds = %q, want only the hand-edited rows %q: every row the store wrote holds whole counts, and reasons no more than its 4xx and 5xx", got, want)
 	}
@@ -711,7 +711,7 @@ func TestPostgresOutcomeStore_ACallTheStoreFailsIsASpanMarkedAnError(t *testing.
 			spans := recordSpans(t)
 
 			if err := c.call(t); err == nil {
-				t.Fatalf("the store call answered <nil>, want the store's failure")
+				t.Fatalf("the store call answered <nil>, want the store's error")
 			}
 
 			ended := spans.Ended()
