@@ -666,19 +666,62 @@ func TestPostgresOutcomeStore_EachCallIsASpanNamedByTheDatabaseConventions(t *te
 }
 
 func TestPostgresOutcomeStore_ACallTheStoreFailsIsASpanMarkedAnError(t *testing.T) {
-	store := unreachableStore(t)
-	spans := recordSpans(t)
-
-	_ = store.Add(t.Context(), spanRows(2))
-	_ = spanCount(t, store)
-
-	ended := spans.Ended()
-	got := make([]string, 0, len(ended))
-	for _, s := range ended {
-		got = append(got, spanOf(s)+" status "+s.Status().Code.String())
+	const (
+		dbAttrs   = "db.collection.name=route_outcomes db.operation.name=%s"
+		failedAt  = "%s route_outcomes: " + dbAttrs + " db.system.name=postgresql error.type=unavailable status Error"
+		refusedAt = "%s route_outcomes: " + dbAttrs + " db.response.status_code=%s db.system.name=postgresql error.type=%s status Error"
+	)
+	cases := map[string]struct {
+		call func(*testing.T) error
+		want string
+	}{
+		"an add an unreachable store fails": {
+			call: func(t *testing.T) error { return unreachableStore(t).Add(t.Context(), spanRows(2)) },
+			want: fmt.Sprintf(failedAt, "INSERT", "INSERT"),
+		},
+		"a count an unreachable store fails": {
+			call: func(t *testing.T) error { return spanCount(t, unreachableStore(t)) },
+			want: fmt.Sprintf(failedAt, "SELECT", "SELECT"),
+		},
+		"an add of a row name Postgres refuses": {
+			call: func(t *testing.T) error {
+				store, _ := storeOnTheTestDatabase(t)
+				long := testRowPrefix + core.RowName(strings.Repeat("a", 201))
+				return store.Add(t.Context(), []core.OutcomeDelta{{Hour: testRowHour, Row: long, Count2xx: 1}})
+			},
+			want: fmt.Sprintf(refusedAt, "INSERT", "INSERT", "23514", "23514"),
+		},
+		"a count of a stored reason Postgres cannot read": {
+			call: func(t *testing.T) error {
+				store, pool := storeOnTheTestDatabase(t)
+				row := testRowPrefix + "-span-unreadable"
+				if _, err := pool.Exec(t.Context(), insertRouteOutcomeSQL, string(row), testHour, 3, `{}`, `{"expired": "two"}`); err != nil {
+					t.Fatalf("store a row with an unreadable reason count: %v", err)
+				}
+				if _, err := store.Counts(t.Context(), contracttest.QueryOrFail(t, core.OutcomeFilter{Row: row, Bad: core.BadRejectReason("expired"), Since: testHour, Until: testHour.Add(time.Hour)})); err != nil {
+					return fmt.Errorf("count: %w", err)
+				}
+				return nil
+			},
+			want: fmt.Sprintf(refusedAt, "SELECT", "SELECT", "22P02", "22P02"),
+		},
 	}
-	want := []string{insertSpan + " status Error", selectSpan + " status Error"}
-	if !slices.Equal(got, want) {
-		t.Errorf("spans of an unreachable store = %q, want %q", got, want)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			spans := recordSpans(t)
+
+			if err := c.call(t); err == nil {
+				t.Fatalf("the store call answered <nil>, want the store's failure")
+			}
+
+			ended := spans.Ended()
+			got := make([]string, 0, len(ended))
+			for _, s := range ended {
+				got = append(got, spanOf(s)+" status "+s.Status().Code.String())
+			}
+			if !slices.Equal(got, []string{c.want}) {
+				t.Errorf("spans = %q, want one span %q", got, c.want)
+			}
+		})
 	}
 }
