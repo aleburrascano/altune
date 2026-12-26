@@ -257,6 +257,28 @@ extension DetailModelTests {
         #expect(model.rows.notice == "player coming")
     }
 
+    @Test("playing an album queues every track in the library, in album order")
+    func playAlbumInOrder() async throws {
+        let album = Fixture.album("a1")
+        let tracks = [
+            Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1")),
+            Fixture.track("t2"),
+            Fixture.track("t3", owned: Fixture.owned(.ready, id: "u3")),
+        ]
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
+        await model.load()
+
+        model.playAll()
+
+        guard case .library(let queued) = try #require(rig.playback.requests.first) else {
+            Issue.record("Play all sent no library queue")
+            return
+        }
+        #expect(queued.map(\.trackID) == ["u1", "u3"])
+        #expect(rig.playback.requests.count == 1)
+    }
+
     @Test("an album with nothing saved plays nothing")
     func playEmptyAlbum() async throws {
         let album = Fixture.album("a1")

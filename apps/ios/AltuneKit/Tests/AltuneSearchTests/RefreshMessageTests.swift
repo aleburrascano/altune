@@ -53,4 +53,19 @@ struct RefreshMessageTests {
 
         #expect(model.refreshFailure == failed)
     }
+
+    @Test("an album pull whose library read fails says so")
+    func albumLibraryFailure() async throws {
+        let album = Fixture.album("a1")
+        await rig.detail.set(
+            albumPage: .success(AlbumPage(album: album, tracks: [Fixture.track("t1")])))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
+        await model.load()
+        await rig.detail.set(library: .failure(.refused(.server)))
+
+        await model.refresh()
+        model.stopPolling()
+
+        #expect(model.refreshFailure == failed)
+    }
 }
