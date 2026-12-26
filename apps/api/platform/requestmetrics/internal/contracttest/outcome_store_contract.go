@@ -278,9 +278,9 @@ func contractRowNameBounds(t *testing.T, s ReadableOutcomeStore) {
 		kept bool
 	}{
 		"an empty row name is refused":                         {row: "", kept: false},
-		"a row name of 200 characters is kept":                 {row: contractRowOf(core.MaxRowNameChars, "a"), kept: true},
-		"a row name of 200 characters in 2 bytes each is kept": {row: contractRowOf(core.MaxRowNameChars, "é"), kept: true},
-		"a row name of 201 characters is refused":              {row: contractRowOf(core.MaxRowNameChars+1, "a"), kept: false},
+		"a row name of 200 characters is kept":                 {row: contractRowOf(200, "a"), kept: true},
+		"a row name of 200 characters in 2 bytes each is kept": {row: contractRowOf(200, "é"), kept: true},
+		"a row name of 201 characters is refused":              {row: contractRowOf(201, "a"), kept: false},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
