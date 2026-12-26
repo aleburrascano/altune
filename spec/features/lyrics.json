@@ -21,6 +21,10 @@
       "absent": {"web": "the web asks /v1/playback/lyrics; this route goes with the old search in a later slice of #4481"}
     }
   ],
+  "errors": [
+    "playback.invalid_lyrics_query",
+    "playback.lyrics_rate_limited"
+  ],
   "strings": [
     "playback.lyrics"
   ],
