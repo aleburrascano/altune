@@ -241,9 +241,7 @@
     "retire": "#4481"
   },
   "DiscoverySearchResponse.total": {
-    "absent": {
-      "ios": "iOS pages search results by has_more and offset and shows no result count"
-    }
+    "retire": "#4481"
   },
   "EnrichmentResponseDTO.artwork_url": {
     "retire": "#4439"
