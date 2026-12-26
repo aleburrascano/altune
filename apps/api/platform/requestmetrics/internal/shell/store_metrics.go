@@ -59,6 +59,10 @@ func (m *StoreMetrics) StoreHealth() StoreHealth {
 	}
 }
 
+func (m *StoreMetrics) CarriedRows(n int) {
+	m.carried.Set(int64(n))
+}
+
 func callTimes(h *telemetry.Histogram) StoreCallTimes {
 	snap := h.Snapshot()
 	return StoreCallTimes{Count: snap.Count, SumMs: snap.Sum, Buckets: bucketCounts(snap.Buckets)}

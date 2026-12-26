@@ -3,7 +3,6 @@ package shell
 import (
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/ports"
-	"altune/api/shared/telemetry"
 	"context"
 	"errors"
 	"fmt"
@@ -12,7 +11,7 @@ import (
 type Flusher struct {
 	source  ports.OutcomeSource
 	store   ports.OutcomeStore
-	carried *telemetry.Gauge
+	metrics *StoreMetrics
 }
 
 func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, metrics *StoreMetrics) (*Flusher, error) {
@@ -25,7 +24,7 @@ func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, metrics *S
 	if metrics == nil {
 		return nil, fmt.Errorf("%w, a flusher: the store metrics, which hold the carried rows gauge, are missing", core.ErrMisconfigured)
 	}
-	return &Flusher{source: source, store: store, carried: metrics.carried}, nil
+	return &Flusher{source: source, store: store, metrics: metrics}, nil
 }
 
 func (f *Flusher) Flush(ctx context.Context) error {
@@ -33,20 +32,20 @@ func (f *Flusher) Flush(ctx context.Context) error {
 	dropped := droppedError(batch.Dropped())
 	deltas := batch.Deltas()
 	if len(deltas) == 0 {
-		f.carried.Set(0)
+		f.metrics.CarriedRows(0)
 		return dropped
 	}
 	err := f.store.Add(ctx, deltas)
 	if err == nil {
-		f.carried.Set(0)
+		f.metrics.CarriedRows(0)
 		return dropped
 	}
 	if errors.Is(err, core.ErrOutcomeRefused) {
-		f.carried.Set(0)
+		f.metrics.CarriedRows(0)
 		return errors.Join(unwritten(deltas, "dropped since the store refuses them", err), dropped)
 	}
 	f.source.Restore(batch)
-	f.carried.Set(int64(len(deltas)))
+	f.metrics.CarriedRows(len(deltas))
 	return errors.Join(unwritten(deltas, "kept for the next flush", err), dropped)
 }
 
