@@ -87,6 +87,22 @@ func TestRecorder_RecordSubmittedKeepsTheTrimmedTextAndItsNormalizedForm(t *test
 	}
 }
 
+func TestRecorder_RecordSubmittedStoresAQueryOfOnlyPunctuationAsItAlwaysHas(t *testing.T) {
+	var stored []*core.SearchHistoryEntry
+	repo := &memory.FakeHistoryWriter{
+		InsertFn: func(_ context.Context, e *core.SearchHistoryEntry) error {
+			stored = append(stored, e)
+			return nil
+		},
+	}
+
+	err := shellhistory.MustNewRecorder(repo, clock.Now, ids.Real).RecordSubmitted(t.Context(), memory.NewUser(), " !! ")
+
+	if err != nil || len(stored) != 1 || stored[0].Query != "!!" {
+		t.Errorf("RecordSubmitted = %v, stored %+v; want the trimmed text stored once, since the web and iOS 0.3.2 still send such queries", err, stored)
+	}
+}
+
 func TestRecorder_RecordSubmittedRefusesAQueryTheFindRefusesAndStoresNothing(t *testing.T) {
 	for name, raw := range map[string]string{
 		"empty":          "   ",

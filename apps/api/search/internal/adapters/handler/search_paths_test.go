@@ -105,6 +105,16 @@ func TestSearchHistory_RecordsListsAndClearsUnderTheSearchPath(t *testing.T) {
 	}
 }
 
+func TestSearchHistory_AQueryOfOnlyPunctuationIsStoredAsTheAppsStillSendIt(t *testing.T) {
+	p := newSearchPaths(t)
+
+	rec := discServe(t, p.router, http.MethodPost, "/search/history", strings.NewReader(`{"query":"!!"}`))
+
+	if rec.Code != http.StatusNoContent || len(p.history.entries) != 1 || p.history.entries[0].Query != "!!" {
+		t.Errorf("status %d, body %s, %d entries; want 204 and the query stored, as at 4870c8d98, since the web and iOS 0.3.2 send it", rec.Code, rec.Body, len(p.history.entries))
+	}
+}
+
 func TestSearchFavorites_AddsListsAndRemovesUnderTheSearchPath(t *testing.T) {
 	p := newSearchPaths(t)
 	const body = `{"kind":"track","title":"Bohemian Rhapsody","subtitle":"Queen","provider":"youtube","external_id":"fJ9rUzIMcZQ"}`
