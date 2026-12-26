@@ -537,6 +537,19 @@ func TestBuilder_TheDetailsStopAtTheBuildsEndAndLogItOnce(t *testing.T) {
 	}
 }
 
+func TestBuilder_ABuildItsCallerStopsReturnsTheStopAndNoBuild(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+
+	built, err := rig.builderEndingAfterOneDetail(t, stop, &bytes.Buffer{}).Build(ctx, radiohead)
+
+	if !errors.Is(err, context.Canceled) || built.Name != "" || len(built.Songs) != 0 {
+		t.Errorf("Build = %q with %d songs, %v; want no build and the caller's stop", built.Name, len(built.Songs), err)
+	}
+}
+
 func TestBuilder_AFailedDetailWhileTheBuildRunsStillAsksTheDetailsAfterIt(t *testing.T) {
 	rig := newBuildRig(t)
 	rig.linked(t, fullArtist())
