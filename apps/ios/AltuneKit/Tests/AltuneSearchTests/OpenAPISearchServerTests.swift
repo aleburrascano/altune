@@ -97,21 +97,8 @@ struct OpenAPISearchServerTests {
             $0.album = "A Night at the Opera"
             $0.ownership = Ownership(trackID: "u1", status: .ready)
         }
-        let albumHit = Hit(kind: .album, title: "DAMN.") {
-            $0.subtitle = "Daft Punk"
-            $0.imageURL = URL(string: "https://img.altune.test/MPREb_x.jpg")
-            $0.identityKey = "identity-MPREb_x"
-            $0.favoriteKey = "fav-MPREb_x"
-            $0.sources = [HitSource(provider: "youtube", externalID: "MPREb_x")]
-            $0.explicit = false
-        }
-        let artistHit = Hit(kind: .artist, title: "Queen") {
-            $0.imageURL = URL(string: "https://img.altune.test/UCq.jpg")
-            $0.identityKey = "identity-UCq"
-            $0.favoriteKey = "fav-UCq"
-            $0.sources = [HitSource(provider: "youtube", externalID: "UCq")]
-            $0.explicit = false
-        }
+        let albumHit = MappedHit.found(.album, id: "MPREb_x", title: "DAMN.")
+        let artistHit = MappedHit.found(.artist, id: "UCq", title: "Queen", subtitle: nil)
         #expect(page?.topResult == top)
         #expect(
             page?.sections == [
@@ -140,11 +127,9 @@ struct OpenAPISearchServerTests {
             transport, SearchRequest(query: "daft", limit: 20) { $0.kinds = [.album] })
 
         #expect(page?.topResult == nil)
-        #expect(
-            page?.sections
-                == [HitSection(kind: .album, hasMore: false, items: [MappedHit.found(.album, id: "2")])]
-        )
-        #expect(page?.results == [MappedHit.found(.album, id: "2")])
+        let albumHit = MappedHit.found(.album, id: "2")
+        #expect(page?.sections == [HitSection(kind: .album, hasMore: false, items: [albumHit])])
+        #expect(page?.results == [albumHit])
     }
 
 }

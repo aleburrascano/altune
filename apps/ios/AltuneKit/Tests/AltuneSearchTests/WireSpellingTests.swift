@@ -37,7 +37,8 @@ struct WireSpellingTests {
         let transport = StubTransport(
             wire: WireBody.find(
                 kinds.enumerated().map { index, kind in
-                    WireBody.foundSection(kind: kind, items: [WireBody.found(kind: kind, id: "\(index)")])
+                    let item = WireBody.found(kind: kind, id: "\(index)")
+                    return WireBody.foundSection(kind: kind, items: [item])
                 }))
 
         let page = try? await Rig.liveServers(transport).catalog.search.search(
