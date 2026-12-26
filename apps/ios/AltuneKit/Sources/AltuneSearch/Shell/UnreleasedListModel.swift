@@ -146,13 +146,13 @@ public final class UnreleasedListModel: DetailPageModel {
 
     @discardableResult
     private func fetch() async -> RequestFailure? {
-        guard let hit = resolution.hit else { return nil }
+        guard resolution.hit != nil else { return nil }
         let ticket = tickets.issue(for: query)
-        return await readCounter.read { asked in await answer(hit, ticket: ticket, asked: asked) }
+        return await readCounter.read { asked in await answer(ticket: ticket, asked: asked) }
     }
 
-    private func answer(_ hit: Hit, ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {
-        let answer = await read(hit, matching: ticket.query)
+    private func answer(ticket: ReadTicket, asked: ReadAsked) async -> RequestFailure? {
+        let answer = await read(matching: ticket.query)
         tickets.end()
         let isNewest = tickets.isNewest(ticket, query: query)
         if isNewest { show(answer, for: ticket.query, asked: asked) }
@@ -161,11 +161,9 @@ public final class UnreleasedListModel: DetailPageModel {
         return tickets.failure(of: ticket, query: query, newest: newestFailure)
     }
 
-    private func read(
-        _ hit: Hit, matching asked: String
-    ) async -> Result<UnreleasedList, RequestFailure> {
+    private func read(matching asked: String) async -> Result<UnreleasedList, RequestFailure> {
         await Result(asking: { () async throws(RequestFailure) in
-            try await detail.artistUnreleased(of: source, artistName: hit.title, matching: asked)
+            try await detail.artistUnreleased(of: source, limit: nil, matching: asked)
         })
     }
 

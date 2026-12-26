@@ -14,11 +14,6 @@ package protocol DetailServer: Sendable {
     func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage
     func artistUnreleased(
         of source: HitSource,
-        artistName: String,
-        matching query: String
-    ) async throws(RequestFailure) -> UnreleasedList
-    func artistUnreleased(
-        of source: HitSource,
         limit: Int?,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList

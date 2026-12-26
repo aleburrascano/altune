@@ -53,10 +53,10 @@ struct OpenAPISearchServer: SearchServer {
     }
 
     func unreleased(matching query: Query) async throws(RequestFailure) -> [UnreleasedHit] {
-        let input = Operations.GetV1DiscoveryUnreleasedSearch.Input(query: .init(q: query.text))
+        let input = Operations.GetV1SearchUnreleased.Input(query: .init(q: query.text))
         let wire = try await api.call {
-            try await api.client.getV1DiscoveryUnreleasedSearch(input).ok.body.json
+            try await api.client.getV1SearchUnreleased(input).ok.body.json
         }
-        return wire.items.map { WireMapping.unreleased($0) }
+        return wire.items.map(WireMapping.unreleased)
     }
 }

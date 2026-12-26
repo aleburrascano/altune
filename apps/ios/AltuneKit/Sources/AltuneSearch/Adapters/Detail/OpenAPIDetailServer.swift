@@ -30,27 +30,17 @@ struct OpenAPIDetailServer: DetailServer {
 
     func artistUnreleased(
         of source: HitSource,
-        artistName: String,
-        matching query: String
-    ) async throws(RequestFailure) -> UnreleasedList {
-        let input = Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(name: artistName, q: query.isEmpty ? nil : query)
-        )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryArtistsProviderExternalIdUnreleased(input)
-                    .ok.body.json
-            },
-            as: WireMapping.unreleasedList, unserved: .unserved)
-    }
-
-    func artistUnreleased(
-        of source: HitSource,
         limit: Int?,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
-        UnreleasedList(items: [])
+        guard source.provider == .youtube else { return .unserved }
+        let input = Operations.GetV1SearchArtistsChannelUnreleased.Input(
+            path: .init(channel: source.externalID.value),
+            query: .init(limit: limit, q: query.isEmpty ? nil : query)
+        )
+        return try await api.read(
+            { try await api.client.getV1SearchArtistsChannelUnreleased(input).ok.body.json },
+            as: WireMapping.unreleasedList, unserved: .unserved)
     }
 
     func libraryTracks(

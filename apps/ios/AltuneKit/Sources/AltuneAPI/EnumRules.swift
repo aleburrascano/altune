@@ -18,6 +18,8 @@ public enum EnumRules {
             rule("kind", artistSectionKinds, .dropObject, parentKey: "sections"),
             rule("partial", artistSectionKinds, .drop),
         ],
+        Operations.GetV1SearchArtistsChannelUnreleased.id: unreleasedFamily,
+        Operations.GetV1SearchUnreleased.id: unreleasedFamily,
         Operations.GetV1SearchFavorites.id: favoriteFamily,
         Operations.PutV1SearchFavorites.id: favoriteFamily,
         Operations.GetV1DiscoverySearch.id: resultFamily,
@@ -71,6 +73,11 @@ public enum EnumRules {
 
     private static let foundFamily: [EnumRule] = [
         rule("kind", ["album", "artist", "playlist", "track", "unknown"], .use("unknown")),
+        rule("provider", providers, .use("unknown")),
+        rule("status", acquisitionStatuses, .use("pending")),
+    ]
+
+    private static let unreleasedFamily: [EnumRule] = [
         rule("provider", providers, .use("unknown")),
         rule("status", acquisitionStatuses, .use("pending")),
     ]

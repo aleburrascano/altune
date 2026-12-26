@@ -209,21 +209,13 @@ struct CannedDetailServer: DetailServer {
 
     func artistUnreleased(
         of source: HitSource,
-        artistName: String,
+        limit: Int?,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
         let kept = ScreenFixtures.unreleased.filter {
             query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
         }
         return UnreleasedList(items: kept)
-    }
-
-    func artistUnreleased(
-        of source: HitSource,
-        limit: Int?,
-        matching query: String
-    ) async throws(RequestFailure) -> UnreleasedList {
-        try await artistUnreleased(of: source, artistName: "", matching: query)
     }
 
     func libraryTracks(

@@ -41,7 +41,7 @@ public final class ArtistDetailModel: DetailPageModel {
     }
 
     public var unreleasedTotal: Int {
-        unreleased?.value?.items.count ?? 0
+        unreleased?.value?.count ?? 0
     }
 
     public func load() async {
@@ -69,16 +69,17 @@ public final class ArtistDetailModel: DetailPageModel {
 
     private func loadExtras(of hit: Hit) async {
         if unreleased == nil {
-            unreleased = unreleasedLoader(name: hit.title)
+            unreleased = unreleasedLoader()
         }
         async let released: Void = unreleased?.loadIfNeeded() ?? ()
         async let owned: Void = library.load(hit.identityKey.map(LibraryFilter.artist))
         _ = await (released, owned)
     }
 
-    private func unreleasedLoader(name: String) -> Loader<UnreleasedList> {
+    private func unreleasedLoader() -> Loader<UnreleasedList> {
         frame.loader(.refreshArtistUnreleased) { server, source throws(RequestFailure) in
-            try await server.artistUnreleased(of: source, artistName: name, matching: "")
+            try await server.artistUnreleased(
+                of: source, limit: UnreleasedQuery.railLimit, matching: "")
         }
     }
 }

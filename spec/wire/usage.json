@@ -143,31 +143,26 @@
   },
   "CollapsedArtistDTO.extras": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
     }
   },
   "CollapsedArtistDTO.image_url": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
     }
   },
   "CollapsedArtistDTO.sources": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
     }
   },
   "CollapsedArtistDTO.subtitle": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
     }
   },
   "CollapsedArtistDTO.title": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
     }
   },
@@ -309,106 +304,48 @@
     "retire": "#4439"
   },
   "ExtrasDTO.area": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.artist_type": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.artwork_path": {
     "retire": "#4439"
   },
   "ExtrasDTO.bio": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
-    }
-  },
-  "ExtrasDTO.collapsed_artists": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.composer": {
-    "pending": {
-      "ios": "#4436"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.copyright": {
     "retire": "#4439"
   },
-  "ExtrasDTO.disambiguation": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
   "ExtrasDTO.disc_number": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web lists an album's tracks from /v1/search/albums, in one list, as YouTube Music sends them"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.genre_id": {
     "retire": "#4439"
-  },
-  "ExtrasDTO.has_lyrics": {
-    "pending": {
-      "ios": "#4436"
-    }
   },
   "ExtrasDTO.likes_count": {
     "retire": "#4439"
   },
   "ExtrasDTO.mb_tags": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web reads this album fact from /v1/search/albums, and no web row shows it"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.nb_fan": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web artist page reads the artist from /v1/search/artists, not from a search result's extras"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.playback_count": {
     "retire": "#4439"
   },
   "ExtrasDTO.rank": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
     }
   },
   "ExtrasDTO.record_label": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web reads this album fact from /v1/search/albums, and no web row shows it"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.record_type": {
-    "absent": {
-      "web": "the server sorts an artist's releases into sections, so the web no longer groups them by record type"
-    }
+    "retire": "#4481"
   },
   "ExtrasDTO.release_date": {
     "retire": "#4481"
@@ -418,16 +355,6 @@
   },
   "ExtrasDTO.resolution_tier": {
     "retire": "#4439"
-  },
-  "ExtrasDTO.secondary_types": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.source": {
-    "absent": {
-      "ios": "iOS reads ownership from owned_track_id and owned_acquisition_status, not from the source marker"
-    }
   },
   "ExtrasDTO.top_pick": {
     "retire": "#4439"
@@ -585,13 +512,7 @@
   },
   "SearchFeaturedArtistDTO.mbid": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
-    }
-  },
-  "SearchFeaturedArtistDTO.role": {
-    "pending": {
-      "ios": "#4436"
     }
   },
   "SearchHistoryItemDTO.executed_at": {
@@ -730,55 +651,25 @@
   "TracksRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
-  "UnreleasedArtistDTO.external_id": {
-    "pending": {
-      "ios": "#4455"
-    }
-  },
-  "UnreleasedArtistDTO.provider": {
-    "pending": {
-      "ios": "#4455"
-    }
-  },
-  "UnreleasedItemDTO.genius_id": {
-    "retire": "#4439"
-  },
-  "UnreleasedItemDTO.has_media": {
+  "UnreleasedSongDTO.has_media": {
     "pending": {
       "ios": "#4436"
     }
   },
-  "UnreleasedItemDTO.quality_rank": {
-    "retire": "#4439"
-  },
-  "UnreleasedItemDTO.tracker_key": {
-    "retire": "#4439"
-  },
-  "UnreleasedSearchItemDTO.genius_id": {
-    "retire": "#4439"
-  },
-  "UnreleasedSearchItemDTO.has_media": {
-    "pending": {
-      "ios": "#4436"
+  "UnreleasedSongVersion.audio_links": {
+    "absent": {
+      "ios": "the iOS versions sheet lists each version's label and quality; a song plays and opens by its own links"
     }
   },
-  "UnreleasedSearchItemDTO.quality_rank": {
-    "retire": "#4439"
+  "UnreleasedSongVersion.open_host": {
+    "absent": {
+      "ios": "the iOS versions sheet lists each version's label and quality; a song plays and opens by its own links"
+    }
   },
-  "UnreleasedSearchItemDTO.tracker_key": {
-    "retire": "#4439"
-  },
-  "UnreleasedVersionDTO.audio_links": {
-    "retire": "#4481"
-  },
-  "UnreleasedVersionDTO.extras": {
-    "retire": "#4481"
-  },
-  "UnreleasedVersionDTO.open_host": {
-    "retire": "#4481"
-  },
-  "UnreleasedVersionDTO.open_url": {
-    "retire": "#4481"
+  "UnreleasedSongVersion.open_url": {
+    "absent": {
+      "ios": "the iOS versions sheet lists each version's label and quality; a song plays and opens by its own links"
+    }
   },
   "UserBody.app_metadata": {
     "retire": "#4439"
