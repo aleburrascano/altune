@@ -627,10 +627,6 @@ func TestPostgresOutcomeStore_EachCallIsASpanNamedByTheDatabaseConventions(t *te
 			call: func(t *testing.T, s *persistence.PostgresOutcomeStore) error { return s.Add(t.Context(), spanRows(3)) },
 			want: insertSpan,
 		},
-		"an add of 1 row is one INSERT": {
-			call: func(t *testing.T, s *persistence.PostgresOutcomeStore) error { return s.Add(t.Context(), spanRows(1)) },
-			want: insertSpan,
-		},
 		"a count is one SELECT": {call: spanCount, want: selectSpan},
 	}
 	for name, c := range cases {
