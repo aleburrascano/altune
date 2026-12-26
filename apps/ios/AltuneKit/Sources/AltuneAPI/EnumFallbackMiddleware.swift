@@ -31,6 +31,12 @@ public struct EnumRule: Equatable, Sendable {
 public enum EnumFallback {
     private static let longestWord = 40
 
+    public static func rule(
+        for key: String, under parent: String?, in rules: [EnumRule]
+    ) -> EnumRule? {
+        rules.first { $0.key == key && $0.applies(under: parent) }
+    }
+
     public static func apply(
         _ rules: [EnumRule], to body: Data, warn: (String) -> Void = { _ in }
     ) -> Data {

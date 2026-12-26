@@ -36,6 +36,10 @@ struct OpenAPIDetailServer: DetailServer {
             unserved: ArtistContent(topTracks: .unserved, albums: .unserved))
     }
 
+    func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {
+        .served([])
+    }
+
     func artistUnreleased(
         of source: HitSource,
         artistName: String,

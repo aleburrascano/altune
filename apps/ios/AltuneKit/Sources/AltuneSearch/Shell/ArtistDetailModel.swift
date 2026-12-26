@@ -36,6 +36,14 @@ public final class ArtistDetailModel: DetailPageModel {
         albums.releaseSections
     }
 
+    public var sections: [ArtistSectionView] {
+        []
+    }
+
+    public var pageView: ListView {
+        .loading
+    }
+
     public var unreleasedRail: [UnreleasedRowValue] {
         UnreleasedQuery.rail(unreleased?.value?.items ?? []).map(rows.unreleasedRow)
     }

@@ -70,6 +70,29 @@ public enum ScreenFixtures {
         track("harder", title: "Harder, Better, Faster, Stronger", owned: nil),
     ]
 
+    static let artistSections = [
+        ArtistSection(kind: .topSongs, items: tracks),
+        ArtistSection(kind: .albums, items: albums, isPartial: true),
+        ArtistSection(
+            kind: .eps,
+            items: [album("alive-ep", title: "Alive 1997") { $0.year = 2001 }]),
+        ArtistSection(
+            kind: .singles,
+            items: [album("around", title: "Around the World") { $0.year = 1997 }]),
+        ArtistSection(
+            kind: .appearsOn,
+            items: [album("tron", title: "TRON: Legacy") { $0.year = 2010 }]),
+        ArtistSection(
+            kind: .fansAlsoLike,
+            items: [
+                Hit(kind: .artist, title: "Justice") {
+                    $0.identityKey = "id-justice"
+                    $0.favoriteKey = "fav-justice"
+                    $0.sources = [source("justice")]
+                }
+            ]),
+    ]
+
     public static let unreleased = [
         UnreleasedHit(identityKey: "leak-1", title: unreleasedTitle) {
             $0.artistName = artistName
@@ -184,6 +207,10 @@ struct CannedDetailServer: DetailServer {
         ArtistContent(
             topTracks: HitList(items: ScreenFixtures.tracks),
             albums: HitList(items: ScreenFixtures.albums))
+    }
+
+    func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {
+        .served(ScreenFixtures.artistSections)
     }
 
     func artistUnreleased(

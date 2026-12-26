@@ -112,6 +112,7 @@ package actor FakeDetailServer: DetailServer {
     package enum Call: Equatable, Sendable {
         case albumPage(HitSource)
         case artistContent(HitSource)
+        case artistPage(HitSource)
         case artistUnreleased(HitSource, String, matching: String)
         case unreleasedCancelled(matching: String)
         case library(LibraryFilter)
@@ -124,6 +125,7 @@ package actor FakeDetailServer: DetailServer {
     package var contentReply: Result<ArtistContent, RequestFailure> = .success(
         ArtistContent(topTracks: HitList(items: []), albums: HitList(items: []))
     )
+    package var artistPageReply: Result<ArtistPage, RequestFailure> = .success(.served([]))
     package var unreleasedReply: Result<UnreleasedList, RequestFailure> = .success(
         UnreleasedList(items: [])
     )
@@ -174,6 +176,10 @@ package actor FakeDetailServer: DetailServer {
 
     package func set(content reply: Result<ArtistContent, RequestFailure>) { contentReply = reply }
 
+    package func set(artistPage reply: Result<ArtistPage, RequestFailure>) {
+        artistPageReply = reply
+    }
+
     package func set(unreleased reply: Result<UnreleasedList, RequestFailure>) {
         unreleasedReply = reply
     }
@@ -191,6 +197,11 @@ package actor FakeDetailServer: DetailServer {
     package func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
         await log.record(.artistContent(source))
         return try contentReply.get()
+    }
+
+    package func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {
+        await log.record(.artistPage(source))
+        return try artistPageReply.get()
     }
 
     package func artistUnreleased(
