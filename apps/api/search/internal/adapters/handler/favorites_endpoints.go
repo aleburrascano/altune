@@ -33,6 +33,9 @@ func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 	}
 
 	items := httpserver.MapSlice(favorites, func(f core.Favorite) FavoriteDTO {
+		if h.youTubeOnly && f.Provider != core.ProviderYouTube {
+			f.Provider, f.ExternalID = "", ""
+		}
 		return FavoriteDTO{
 			Kind:     resultKindToWire(f.Kind),
 			Key:      f.Key,
@@ -49,7 +52,7 @@ func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 }
 
 func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Request) {
-	userId, kind, req, ok := h.decodeFavorite(w, r)
+	userId, kind, req, ok := h.decodeFavorite(w, r, h.refusal)
 	if !ok {
 		return
 	}
@@ -82,7 +85,7 @@ func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.Request) {
-	userId, kind, req, ok := h.decodeFavorite(w, r)
+	userId, kind, req, ok := h.decodeFavorite(w, r, h.removalRefusal)
 	if !ok {
 		return
 	}
@@ -95,7 +98,12 @@ func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *favoritesHandler) decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, core.ResultKind, FavoriteRequest, bool) {
+func (h *favoritesHandler) removalRefusal(req FavoriteRequest) error {
+	req.Provider, req.ExternalID = "", ""
+	return h.refusal(req)
+}
+
+func (h *favoritesHandler) decodeFavorite(w http.ResponseWriter, r *http.Request, refusal func(FavoriteRequest) error) (ids.UserId, core.ResultKind, FavoriteRequest, bool) {
 	userId := requestuser.UserID(r)
 
 	var req FavoriteRequest
@@ -107,7 +115,7 @@ func (h *favoritesHandler) decodeFavorite(w http.ResponseWriter, r *http.Request
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidKind, "invalid kind"))
 		return userId, core.ResultKindUnknown, req, false
 	}
-	if problem := h.refusal(req); problem != nil {
+	if problem := refusal(req); problem != nil {
 		httpserver.HandleServiceError(w, r, problem)
 		return userId, kind, req, false
 	}
