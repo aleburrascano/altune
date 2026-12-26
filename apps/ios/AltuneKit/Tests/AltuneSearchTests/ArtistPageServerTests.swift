@@ -84,6 +84,64 @@ struct ArtistPageServerTests {
         #expect(sections(page).map(\.isPartial) == [false, true])
     }
 
+    @Test("a partial value the app does not know marks no section partial")
+    func artistPageOnlyUnknownPartial() async throws {
+        let body = ArtistWire.page(
+            [
+                ArtistWire.section("top_songs", [ArtistWire.item("track", "l", title: "Lucky")]),
+                ArtistWire.section("albums", [ArtistWire.item("album", "d", title: "Discovery")]),
+            ], partial: ["mixtapes"])
+
+        let page = try await read(body)
+
+        #expect(sections(page).map(\.kind) == [.topSongs, .albums])
+        #expect(sections(page).map(\.isPartial) == [false, false])
+    }
+
+    @Test("every item of a section stays in order, and every section of a partial group is marked")
+    func artistPagePartialGroup() async throws {
+        let body = ArtistWire.page(
+            [
+                ArtistWire.section(
+                    "albums",
+                    [
+                        ArtistWire.item("album", "d", title: "Discovery"),
+                        ArtistWire.item("album", "h", title: "Homework"),
+                    ]),
+                ArtistWire.section("live", [ArtistWire.item("album", "a", title: "Alive 2007")]),
+                ArtistWire.section(
+                    "compilations",
+                    [
+                        ArtistWire.item("album", "m", title: "Musique Vol. 1"),
+                        ArtistWire.item("album", "t", title: "TRON: Legacy"),
+                        ArtistWire.item("album", "x", title: "Daft Club"),
+                    ]),
+                ArtistWire.section("singles", [ArtistWire.item("album", "o", title: "One")]),
+            ], partial: ["albums", "live", "compilations"])
+
+        let page = try await read(body)
+
+        let shown = sections(page)
+        let titles = shown.map { $0.items.map(\.title) }
+        #expect(shown.map(\.kind) == [.albums, .live, .compilations, .singles])
+        #expect(titles.first == ["Discovery", "Homework"])
+        #expect(titles.dropFirst(1).first == ["Alive 2007"])
+        #expect(titles.dropFirst(2).first == ["Musique Vol. 1", "TRON: Legacy", "Daft Club"])
+        #expect(titles.last == ["One"])
+        #expect(shown.map(\.isPartial) == [true, true, true, false])
+    }
+
+    @Test("an artist channel the server refuses to read is an unserved page, with nothing to retry")
+    func artistPageRejected() async throws {
+        let transport = StubTransport(refusing: 400)
+
+        let page = try? await Rig.liveServers(transport).catalog.detail.artistPage(
+            of: ArtistWire.source)
+
+        #expect(page.map(isUnserved) == true)
+        #expect(transport.requests.count == 1)
+    }
+
     @Test(
         "an artist page with a section kind, partial value, item kind or source it does not know still opens"
     )

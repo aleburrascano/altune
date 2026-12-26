@@ -101,6 +101,24 @@ struct ReadFailureReportTests {
         #expect(count(.refreshHit) == 1)
     }
 
+    @Test("an artist page that fails to read again reports the artist content's refresh once")
+    func artistRefreshFails() async throws {
+        let hit = Fixture.artist("r1")
+        await rig.search.onSearch { _ in Fixture.page([hit]) }
+        let albums = ArtistSection(kind: .albums, items: [Fixture.album("a1")])
+        await rig.detail.set(artistPage: .success(.served([albums])))
+        let model = rig.feature(signals: seen.signals).makeArtistDetail(
+            try #require(DetailTarget(hit: hit)))
+        await ended { await model.load() }
+        await rig.detail.set(artistPage: .failure(.offline))
+
+        await ended { await model.refresh() }
+
+        #expect(model.sections.map(\.kind) == [.albums])
+        #expect(count(.refreshArtistContent) == 1)
+        #expect(count(.refreshArtistUnreleased) == 0)
+    }
+
     @Test("a first results page that fails shows the failure and reports nothing")
     func firstPageFails() async throws {
         await rig.search.onSearch { _ in .failure(.offline) }
