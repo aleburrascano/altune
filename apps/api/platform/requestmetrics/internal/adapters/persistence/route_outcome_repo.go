@@ -42,6 +42,9 @@ func NewDatabase(pool *pgxpool.Pool) Database {
 }
 
 func OutcomesIn(db Database, now clock.Func) *PostgresOutcomeStore {
+	if now == nil {
+		panic("persistence.OutcomesIn: a clock is required")
+	}
 	if db.outcomes == nil {
 		return nil
 	}
@@ -84,6 +87,22 @@ const addRouteOutcomesSQL = `INSERT INTO route_outcomes (route, hour, count_2xx,
 const maxRowsPerStatement = 1000
 
 const outcomeTable = "route_outcomes"
+
+const unansweredErrorType = "unavailable"
+
+func failureOf(err error) []attribute.KeyValue {
+	if err == nil {
+		return nil
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return []attribute.KeyValue{attribute.String("error.type", unansweredErrorType)}
+	}
+	return []attribute.KeyValue{
+		attribute.String("db.response.status_code", pgErr.Code),
+		attribute.String("error.type", pgErr.Code),
+	}
+}
 
 func spanOf(operation string) (string, []attribute.KeyValue) {
 	return operation + " " + outcomeTable, []attribute.KeyValue{
@@ -131,6 +150,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 		}
 		return nil
 	})
+	span.Annotate(failureOf(err)...)
 	span.End(err)
 	if err != nil {
 		first, last := core.HoursOf(deltas)
@@ -198,6 +218,7 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	name, attrs := spanOf("SELECT")
 	callCtx, span := telemetry.StartStage(callCtx, s.now, name, attrs...)
 	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour().Start(), q.Until(), q.BadReason()).Scan(&total, &bad)
+	span.Annotate(failureOf(err)...)
 	span.End(err)
 	if err != nil {
 		return core.OutcomeCounts{}, countError(q, storeError(ctx, err, core.ErrOutcomeUnreadable))
