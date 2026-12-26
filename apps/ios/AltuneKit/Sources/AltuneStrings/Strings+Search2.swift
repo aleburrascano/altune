@@ -1,18 +1,3 @@
-extension Strings.Search.Names {
-    public enum Next {}
-}
-
-extension Strings.Search.Names.Next {
-    public static func title(names: String, next: String) -> String {
-        "\(names), \(next)"
-    }
-}
-
-extension Strings.Search.Owned {
-    public enum Count {}
-    public enum Partial {}
-}
-
 extension Strings.Search.Owned.Count {
     public static func body(count: Int) -> String {
         "\(count) in your library"
@@ -295,4 +280,18 @@ extension Strings.Search.Unreleased.List.Slow {
 
 extension Strings.Search.Unreleased.Looking {
     public static let status = "Looking for unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.NoRelease {
+    public static let status = "Release date not known"
+}
+
+extension Strings.Search.Unreleased.OffStreaming {
+    public static let status = "Not on streaming services"
+}
+
+extension Strings.Search.Unreleased.Open {
+    public static func label(title: String, host: String) -> String {
+        "Open \(title) on \(host)"
+    }
 }

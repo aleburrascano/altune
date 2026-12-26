@@ -122,6 +122,27 @@ struct ResultsRefreshTests {
             failed == "Couldn't refresh. The server had a problem. Pull down to try again.")
     }
 
+    @Test("a pull on failed results shows them loading until the find answers")
+    func pullOnFailedResultsLoads() async throws {
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+        let (screen, model) = try await results()
+        try #require(model.view != .loading && model.view != .results)
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([Fixture.track("t1")])
+        }
+
+        let pulling = Task { await screen.refresh() }
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
+        let during = model.view
+        await gate.open()
+        await ended(pulling)
+
+        #expect(during == .loading)
+        #expect(model.view == .results)
+    }
+
     @Test("a pull before any search reads the recent searches again")
     func pullWithoutResultsReadsRecent() async {
         let model = rig.searchModel()

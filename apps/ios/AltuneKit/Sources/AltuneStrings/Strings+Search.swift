@@ -17,7 +17,6 @@ extension Strings.Search {
     public enum Line {}
     public enum List {}
     public enum Load {}
-    public enum Names {}
     public enum Owned {}
     public enum Ownership {}
     public enum Query {}
@@ -259,14 +258,7 @@ extension Strings.Search.Library.Failed {
 }
 
 extension Strings.Search.Line {
-    public enum Featuring {}
     public enum Next {}
-}
-
-extension Strings.Search.Line.Featuring {
-    public static func title(artist: String, guests: String) -> String {
-        "\(artist) feat. \(guests)"
-    }
 }
 
 extension Strings.Search.Line.Next {
@@ -297,4 +289,9 @@ extension Strings.Search.Load {
     public static func failed(reason: String) -> String {
         "Couldn't load. \(reason) Try again."
     }
+}
+
+extension Strings.Search.Owned {
+    public enum Count {}
+    public enum Partial {}
 }

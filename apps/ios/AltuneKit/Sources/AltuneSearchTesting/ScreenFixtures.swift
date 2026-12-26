@@ -136,7 +136,6 @@ public enum ScreenFixtures {
             $0.year = 2013
             $0.durationSeconds = 248
             $0.album = id == "lucky" ? "Random Access Memories" : albumTitle
-            $0.featuredArtists = id == "lucky" ? ["Pharrell Williams", "Nile Rodgers"] : []
             $0.ownership = owned
             $0.resultSignature = "sig-\(id)"
         }
