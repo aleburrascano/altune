@@ -48,6 +48,21 @@ func TestNewDatabase_RefusesANilPoolWhenItIsBuilt(t *testing.T) {
 	}
 }
 
+func TestOutcomesIn_RefusesANilClockWhenItIsBuilt(t *testing.T) {
+	pool, err := pgxpool.New(t.Context(), "postgres://requestmetrics@127.0.0.1:1/requestmetrics?connect_timeout=1")
+	if err != nil {
+		t.Fatalf("configure a pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	err = background.Try("outcomes in", func() { persistence.OutcomesIn(persistence.NewDatabase(pool), nil) })
+
+	var panicked *background.PanicError
+	if !errors.As(err, &panicked) || !strings.Contains(fmt.Sprint(panicked.Value), "a clock is required") {
+		t.Errorf("OutcomesIn with no clock gave %v, want a panic at build time that says %q", err, "a clock is required")
+	}
+}
+
 func unreachableStore(t *testing.T) *persistence.PostgresOutcomeStore {
 	t.Helper()
 	pool, err := pgxpool.New(t.Context(), "postgres://requestmetrics@127.0.0.1:1/requestmetrics?connect_timeout=1")
