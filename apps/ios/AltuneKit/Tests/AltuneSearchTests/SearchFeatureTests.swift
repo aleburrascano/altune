@@ -120,7 +120,7 @@ struct SearchJourneyTests {
         clock.advance(by: 0.3)
         await search.settled()
         let results = try #require(search.results)
-        let first = try #require(results.plainResults.first)
+        let first = try #require(results.firstPage?.topResult)
         let row = search.rows.row(for: first, at: 0)
         let page = feature.makeTrackDetail(try #require(row.detail))
         await page.load()
@@ -129,7 +129,7 @@ struct SearchJourneyTests {
 
         let saves = transport.requests.filter { $0.method == "POST" && $0.path == "/v1/tracks" }
         #expect(results.view == .results)
-        #expect(results.plainResults.map(\.title) == ["Get Lucky", "Discovery"])
+        #expect(results.firstPage?.sections.map { $0.previewItems.map(\.title) } == [["Discovery"]])
         #expect(page.resolution.phase == .ready(row.hit))
         #expect(saves.count == 1)
         #expect(saves.first?.body.contains("Get Lucky") == true)

@@ -14,13 +14,13 @@ enum CannedKind: String, CaseIterable, Sendable, CustomTestStringConvertible {
 }
 
 private let cannedHits: [(kind: Schema.ResultKindName, title: String)] = [
+    (.artist, "Daft Punk"),
     (.album, "Discovery"),
     (.album, "Random Access Memories"),
     (.track, "Get Lucky"),
     (.track, "One More Time"),
     (.track, "Digital Love"),
     (.track, "Harder, Better, Faster, Stronger"),
-    (.artist, "Daft Punk"),
 ]
 
 private let cannedUnreleased = ["Lost Tape", "Studio Sketch"]
@@ -51,14 +51,14 @@ private func servers(_ kind: CannedKind, library: ScreenFixtures.LibraryScene) -
 @Suite("The canned screen servers answer as the OpenAPI adapters do", .timeLimit(.minutes(1)))
 struct CannedServerContractTests {
     @Test(
-        "a search answers only the results of its kinds, in the order the server ranked them",
+        "a search answers only the results of its kinds, top result first, in the server's order",
         arguments: CannedKind.allCases,
         [
             KindsCase(
                 kinds: [],
                 titles: [
-                    "Discovery", "Random Access Memories", "Get Lucky", "One More Time",
-                    "Digital Love", "Harder, Better, Faster, Stronger", "Daft Punk",
+                    "Daft Punk", "Discovery", "Random Access Memories", "Get Lucky",
+                    "One More Time", "Digital Love", "Harder, Better, Faster, Stronger",
                 ]),
             KindsCase(
                 kinds: [.track],
@@ -68,33 +68,29 @@ struct CannedServerContractTests {
                 ]),
             KindsCase(
                 kinds: [.album, .artist],
-                titles: ["Discovery", "Random Access Memories", "Daft Punk"]),
+                titles: ["Daft Punk", "Discovery", "Random Access Memories"]),
         ])
     func searchKinds(kind: CannedKind, kinds: KindsCase) async throws {
         let search = servers(kind, library: .short).catalog.search
 
-        let page = try await search.search(
+        let page = try? await search.search(
             SearchRequest(query: "daft punk", limit: 20) { $0.kinds = kinds.kinds })
 
-        #expect(page.results.map(\.title) == kinds.titles)
+        #expect(page?.results.map(\.title) == kinds.titles)
     }
 
     @Test(
-        "a search answers at most its limit from its offset, and says whether more are left",
+        "a search answers every result at once, whatever page it asks for, with none left",
         arguments: CannedKind.allCases
     )
-    func searchPages(kind: CannedKind) async throws {
+    func searchHasNoPages(kind: CannedKind) async throws {
         let search = servers(kind, library: .short).catalog.search
 
-        let middle = try await search.search(
+        let page = try? await search.search(
             SearchRequest(query: "daft punk", limit: 2) { $0.offset = 1 })
-        let last = try await search.search(
-            SearchRequest(query: "daft punk", limit: 2) { $0.offset = 6 })
 
-        #expect(middle.results.map(\.title) == ["Random Access Memories", "Get Lucky"])
-        #expect(middle.hasMore)
-        #expect(last.results.map(\.title) == ["Daft Punk"])
-        #expect(!last.hasMore)
+        #expect(page?.results.count == 7)
+        #expect(page?.hasMore == false)
     }
 
     @Test(
@@ -185,34 +181,25 @@ struct CannedSceneTests {
         return try #require(model.library.tracks)
     }
 
-    @Test("the first page of the canned search has the artist on top and three sections")
+    @Test("the canned search has the artist on top and its albums and songs in two sections")
     func firstPage() async throws {
         let page = try await ScreenFixtures.servers().search.search(
             SearchRequest(query: "daft punk", limit: 20))
 
         #expect(page.topResult?.title == "Daft Punk")
-        #expect(page.sections.map(\.kind) == [.album, .track, .artist])
+        #expect(page.sections.map(\.kind) == [.album, .track])
     }
 
-    @Test("a first page of chosen kinds has its first result on top and the rest in sections")
+    @Test("a canned search of chosen kinds keeps the artist on top and only the album section")
     func firstPageOfKinds() async throws {
         let page = try await ScreenFixtures.servers().search.search(
             SearchRequest(query: "daft punk", limit: 20) { $0.kinds = [.album, .artist] })
 
-        #expect(page.topResult?.title == "Discovery")
-        #expect(page.sections.map(\.kind) == [.album, .artist])
+        #expect(page.topResult?.title == "Daft Punk")
+        #expect(page.sections.map(\.kind) == [.album])
         #expect(
             page.sections.map { $0.previewItems.map(\.title) }
-                == [["Random Access Memories"], ["Daft Punk"]])
-    }
-
-    @Test("a later page of the canned search has no top result and no sections")
-    func laterPage() async throws {
-        let page = try await ScreenFixtures.servers().search.search(
-            SearchRequest(query: "daft punk", limit: 2) { $0.offset = 2 })
-
-        #expect(page.topResult == nil)
-        #expect(page.sections.isEmpty)
+                == [["Discovery", "Random Access Memories"]])
     }
 
     @Test("every canned album, track and artist opens its own page")
@@ -223,8 +210,8 @@ struct CannedSceneTests {
 
         #expect(
             hits.map(\.title) == [
-                "Discovery", "Random Access Memories", "Get Lucky", "One More Time",
-                "Digital Love", "Harder, Better, Faster, Stronger", "Daft Punk",
+                "Daft Punk", "Discovery", "Random Access Memories", "Get Lucky",
+                "One More Time", "Digital Love", "Harder, Better, Faster, Stronger",
             ])
         for hit in hits {
             let phase = try await openedPhase(of: hit)
@@ -238,7 +225,7 @@ struct CannedSceneTests {
         await search.submit(ScreenFixtures.query)
         let results = try #require(search.results)
 
-        #expect(results.firstPage?.sections.map(\.seeAllFilter) == [nil, .track, nil])
+        #expect(results.firstPage?.sections.map(\.seeAllFilter) == [nil, .track])
         guard case .preview(let songs, _) = results.unreleasedPreview else {
             Issue.record("the unreleased preview is \(results.unreleasedPreview)")
             return

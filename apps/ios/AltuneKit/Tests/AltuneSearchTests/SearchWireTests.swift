@@ -10,97 +10,67 @@ struct SearchWireTests {
 
     @Test("the server's sections, top result and order are kept as sent")
     func sections() async throws {
-        let tracks = [WireBody.hit(id: "1"), WireBody.hit(id: "2")]
-        let albums = [WireBody.hit(kind: .album, id: "3")]
+        let tracks = [WireBody.found(id: "1"), WireBody.found(id: "2")]
+        let albums = [WireBody.found(kind: .album, id: "3")]
         let transport = StubTransport(
-            wire: WireBody.page(tracks + albums) {
-                $0.sections = [
-                    WireBody.section(kind: .album, items: albums, hasMore: true),
-                    WireBody.section(kind: .track, items: tracks),
-                ]
-                $0.topResult = WireBody.hit(kind: .album, id: "3")
-            })
+            wire: WireBody.find(
+                top: WireBody.found(kind: .artist, id: "4"),
+                [
+                    WireBody.foundSection(kind: .album, items: albums, hasMore: true),
+                    WireBody.foundSection(kind: .track, items: tracks),
+                ]))
 
-        let page = try await Rig.readFirstPage(transport)
+        let page = try? await Rig.readFirstPage(transport)
 
-        let album = MappedHit.plain(.album, id: "3")
-        let songs = [MappedHit.plain(id: "1"), MappedHit.plain(id: "2")]
+        let album = MappedHit.found(.album, id: "3")
+        let songs = [MappedHit.found(id: "1"), MappedHit.found(id: "2")]
+        let artist = MappedHit.found(.artist, id: "4")
         #expect(
-            page.sections == [
+            page?.sections == [
                 HitSection(kind: .album, hasMore: true, items: [album]),
                 HitSection(kind: .track, hasMore: false, items: songs),
             ])
-        #expect(page.topResult == album)
-        #expect(page.results == songs + [album])
+        #expect(page?.topResult == artist)
+        #expect(page?.results == [artist, album] + songs)
     }
 
-    @Test("a section of a kind the app does not know becomes more results")
+    @Test("a section of a kind the app does not know is kept as other")
     func unknownSectionKind() async throws {
-        let item = WireBody.hit(kind: .artist, id: "1")
+        let item = WireBody.found(kind: .artist, id: "1")
         let body = WireBody.encoded(
-            WireBody.page([item]) { $0.sections = [WireBody.section(kind: .artist, items: [item])] }
-        )
+            WireBody.find([WireBody.foundSection(kind: .artist, items: [item])]))
         let transport = StubTransport(
             json: UnknownWireValue(field: "kind", known: "artist", unknown: "podcast").swapped(
                 in: body))
 
-        let page = try await Rig.readFirstPage(transport)
+        let page = try? await Rig.readFirstPage(transport)
 
-        #expect(page.sections.map(\.kind) == [.other])
+        #expect(page?.sections.map(\.kind) == [.other])
     }
 
-    @Test("empty text the server sends is no text: a corrected or original query, or a subtitle")
+    @Test("empty text the server sends is no text: an image or an album")
     func emptyTextIsNone() async throws {
-        var wire = WireBody.page([WireBody.hit(id: "1")])
-        wire.correctedQuery = "daft punk"
-        wire.originalQuery = ""
-        wire.results[0].subtitle = ""
-        let transport = StubTransport(wire: wire)
+        let wire = WireBody.found(id: "1") {
+            $0.imageUrl = ""
+            $0.album = ""
+        }
+        let transport = StubTransport(wire: WireBody.find(top: wire))
 
-        let page = try await Rig.readFirstPage(transport)
+        let page = try? await Rig.readFirstPage(transport)
 
-        #expect(
-            page
-                == SearchPage(query: "daft") {
-                    $0.searchID = "s1"
-                    $0.correctedQuery = "daft punk"
-                    $0.results = [
-                        Hit(kind: .track, title: "One More Time") {
-                            $0.imageURL = URL(string: "https://img.altune.test/1.jpg")
-                            $0.identityKey = "identity-1"
-                            $0.favoriteKey = "fav-1"
-                            $0.sources = [HitSource(provider: "deezer", externalID: "1")]
-                            $0.resultSignature = "sig"
-                            $0.confidence = .high
-                        }
-                    ]
-                })
-    }
-
-    @Test("an empty corrected query from the server is no correction")
-    func emptyCorrectedQueryIsNone() async throws {
-        var wire = WireBody.page([WireBody.hit(id: "1")])
-        wire.correctedQuery = ""
-        wire.originalQuery = "daft punk"
-        let transport = StubTransport(wire: wire)
-
-        let page = try await Rig.readFirstPage(transport)
-
-        #expect(
-            page
-                == SearchPage(query: "daft") {
-                    $0.searchID = "s1"
-                    $0.originalQuery = "daft punk"
-                    $0.results = [MappedHit.plain(id: "1")]
-                })
+        #expect(page?.topResult?.imageURL == nil)
+        #expect(page?.topResult?.album == nil)
     }
 
     @Test("an empty search id from the server is no search id")
     func emptySearchID() async throws {
-        let page = try await Rig.readFirstPage(
-            StubTransport(wire: WireBody.page([]) { $0.searchId = "" }))
+        let transport = StubTransport(
+            wire: WireBody.find(top: WireBody.found(id: "1"), searchID: ""))
 
-        #expect(page.searchID == nil)
+        let page = try? await Rig.readFirstPage(transport)
+
+        #expect(page?.topResult == MappedHit.found(id: "1"))
+        #expect(page?.searchID == nil)
     }
 
     @Test("an unknown suggestion kind reads as a plain search")

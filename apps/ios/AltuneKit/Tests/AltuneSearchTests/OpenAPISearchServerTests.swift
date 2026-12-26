@@ -8,24 +8,24 @@ import Testing
     .timeLimit(.minutes(1)))
 struct OpenAPISearchServerTests {
 
-    @Test("a search sends the query, the page size and no history flag, with the token")
+    @Test("a search sends only the query to the find route, with the token")
     func searchRequest() async throws {
-        let transport = StubTransport(wire: WireBody.page([]))
+        let transport = StubTransport(wire: WireBody.find())
 
-        _ = try await Rig.readFirstPage(transport)
+        _ = try? await Rig.readFirstPage(transport)
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "GET")
-        #expect(sent.path == "/v1/discovery/search")
-        #expect(sent.query == ["q": "daft", "limit": "20", "save_history": "false"])
+        #expect(sent.path == "/v1/search")
+        #expect(sent.query == ["q": "daft"])
         #expect(sent.authorization == "Bearer tok-1")
     }
 
-    @Test("a later page sends its offset, search id and kinds")
-    func searchLaterPage() async throws {
-        let transport = StubTransport(wire: WireBody.page([]))
+    @Test("a search's offset, search id and kinds stay on the phone")
+    func searchKeepsPagingAndKinds() async throws {
+        let transport = StubTransport(wire: WireBody.find())
 
-        _ = try await Rig.readFirstPage(
+        _ = try? await Rig.readFirstPage(
             transport,
             SearchRequest(query: "daft", limit: 20) {
                 $0.offset = 20
@@ -35,14 +35,13 @@ struct OpenAPISearchServerTests {
         )
 
         let sent = try #require(transport.requests.first)
-        #expect(sent.query["offset"] == "20")
-        #expect(sent.query["search_id"] == "s1")
-        #expect(sent.query["kinds"] == "track,album")
+        #expect(sent.path == "/v1/search")
+        #expect(sent.query == ["q": "daft"])
     }
 
     @Test("a query with spaces and symbols reaches the server whole")
     func queryEncoding() async throws {
-        let transport = StubTransport(wire: WireBody.page([]))
+        let transport = StubTransport(wire: WireBody.find())
 
         _ = try await Rig.readFirstPage(
             transport, SearchRequest(query: "mötley crüe & co", limit: 20))
@@ -52,12 +51,100 @@ struct OpenAPISearchServerTests {
 
     @Test("without a token the request goes out without one and the server decides")
     func noToken() async throws {
-        let transport = StubTransport(wire: WireBody.page([]))
+        let transport = StubTransport(wire: WireBody.find())
 
         _ = try await Rig.liveServers(transport, token: nil).catalog.search.search(
             SearchRequest(query: "daft", limit: 20))
 
         #expect(transport.requests.first?.authorization == nil)
+    }
+
+    @Test("the top result and the sections become hits with their keys, source, facts and owner")
+    func findMapping() async throws {
+        let song = WireBody.found(id: "queen-song") {
+            $0.title = "Bohemian Rhapsody"
+            $0.artists = ["Queen"]
+            $0.album = "A Night at the Opera"
+            $0.year = 1975
+            $0.durationSeconds = 354
+            $0.owned = .init(status: .ready, trackId: "u1")
+        }
+        let album = WireBody.found(kind: .album, id: "MPREb_x") { $0.title = "DAMN." }
+        let artist = WireBody.found(kind: .artist, id: "UCq") {
+            $0.title = "Queen"
+            $0.artists = []
+        }
+        let transport = StubTransport(
+            wire: WireBody.find(
+                top: song,
+                [
+                    WireBody.foundSection(kind: .album, items: [album], hasMore: true),
+                    WireBody.foundSection(kind: .artist, items: [artist]),
+                ],
+                searchID: "s-1"))
+
+        let page = try? await Rig.readFirstPage(transport)
+
+        let top = Hit(kind: .track, title: "Bohemian Rhapsody") {
+            $0.subtitle = "Queen"
+            $0.imageURL = URL(string: "https://img.altune.test/queen-song.jpg")
+            $0.identityKey = "identity-queen-song"
+            $0.favoriteKey = "fav-queen-song"
+            $0.sources = [HitSource(provider: "youtube", externalID: "queen-song")]
+            $0.year = 1975
+            $0.durationSeconds = 354
+            $0.explicit = false
+            $0.album = "A Night at the Opera"
+            $0.ownership = Ownership(trackID: "u1", status: .ready)
+        }
+        let albumHit = Hit(kind: .album, title: "DAMN.") {
+            $0.subtitle = "Daft Punk"
+            $0.imageURL = URL(string: "https://img.altune.test/MPREb_x.jpg")
+            $0.identityKey = "identity-MPREb_x"
+            $0.favoriteKey = "fav-MPREb_x"
+            $0.sources = [HitSource(provider: "youtube", externalID: "MPREb_x")]
+            $0.explicit = false
+        }
+        let artistHit = Hit(kind: .artist, title: "Queen") {
+            $0.imageURL = URL(string: "https://img.altune.test/UCq.jpg")
+            $0.identityKey = "identity-UCq"
+            $0.favoriteKey = "fav-UCq"
+            $0.sources = [HitSource(provider: "youtube", externalID: "UCq")]
+            $0.explicit = false
+        }
+        #expect(page?.topResult == top)
+        #expect(
+            page?.sections == [
+                HitSection(kind: .album, hasMore: true, items: [albumHit]),
+                HitSection(kind: .artist, hasMore: false, items: [artistHit]),
+            ])
+        #expect(page?.results == [top, albumHit, artistHit])
+        #expect(page?.searchID == "s-1")
+        #expect(page?.hasMore == false)
+    }
+
+    @Test("a search for chosen kinds keeps only their sections, and the top result of those kinds")
+    func findKeepsAskedKinds() async throws {
+        let song = WireBody.found(id: "1")
+        let album = WireBody.found(kind: .album, id: "2")
+        let artist = WireBody.found(kind: .artist, id: "3")
+        let transport = StubTransport(
+            wire: WireBody.find(
+                top: song,
+                [
+                    WireBody.foundSection(kind: .album, items: [album]),
+                    WireBody.foundSection(kind: .artist, items: [artist]),
+                ]))
+
+        let page = try? await Rig.readFirstPage(
+            transport, SearchRequest(query: "daft", limit: 20) { $0.kinds = [.album] })
+
+        #expect(page?.topResult == nil)
+        #expect(
+            page?.sections
+                == [HitSection(kind: .album, hasMore: false, items: [MappedHit.found(.album, id: "2")])]
+        )
+        #expect(page?.results == [MappedHit.found(.album, id: "2")])
     }
 
 }

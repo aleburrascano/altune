@@ -1376,6 +1376,103 @@ extension Components {
         @frozen public enum FeaturedRoleName: String, Codable, Hashable, Sendable, CaseIterable {
             case featured = "featured"
         }
+        public struct FindResponse: Codable, Hashable, Sendable {
+            public var query: Swift.String
+            public var searchId: Swift.String
+            public var sections: [Components.Schemas.FindSectionDTO]
+            public var topResult: Components.Schemas.FoundItemDTO?
+            public init(
+                query: Swift.String,
+                searchId: Swift.String,
+                sections: [Components.Schemas.FindSectionDTO],
+                topResult: Components.Schemas.FoundItemDTO? = nil
+            ) {
+                self.query = query
+                self.searchId = searchId
+                self.sections = sections
+                self.topResult = topResult
+            }
+            public enum CodingKeys: String, CodingKey {
+                case query
+                case searchId = "search_id"
+                case sections
+                case topResult = "top_result"
+            }
+        }
+        public struct FindSectionDTO: Codable, Hashable, Sendable {
+            public var hasMore: Swift.Bool
+            public var items: [Components.Schemas.FoundItemDTO]
+            public var kind: Components.Schemas.ResultKindName
+            public init(
+                hasMore: Swift.Bool,
+                items: [Components.Schemas.FoundItemDTO],
+                kind: Components.Schemas.ResultKindName
+            ) {
+                self.hasMore = hasMore
+                self.items = items
+                self.kind = kind
+            }
+            public enum CodingKeys: String, CodingKey {
+                case hasMore = "has_more"
+                case items
+                case kind
+            }
+        }
+        public struct FoundItemDTO: Codable, Hashable, Sendable {
+            public var album: Swift.String?
+            public var artists: [Swift.String]
+            public var durationSeconds: Swift.Int?
+            public var explicit: Swift.Bool
+            public var favoriteKey: Swift.String
+            public var identityKey: Swift.String
+            public var imageUrl: Swift.String?
+            public var kind: Components.Schemas.ResultKindName
+            public var owned: Components.Schemas.OwnedTrackDTO?
+            public var sources: [Components.Schemas.ProviderLink]
+            public var title: Swift.String
+            public var year: Swift.Int?
+            public init(
+                album: Swift.String? = nil,
+                artists: [Swift.String],
+                durationSeconds: Swift.Int? = nil,
+                explicit: Swift.Bool,
+                favoriteKey: Swift.String,
+                identityKey: Swift.String,
+                imageUrl: Swift.String? = nil,
+                kind: Components.Schemas.ResultKindName,
+                owned: Components.Schemas.OwnedTrackDTO? = nil,
+                sources: [Components.Schemas.ProviderLink],
+                title: Swift.String,
+                year: Swift.Int? = nil
+            ) {
+                self.album = album
+                self.artists = artists
+                self.durationSeconds = durationSeconds
+                self.explicit = explicit
+                self.favoriteKey = favoriteKey
+                self.identityKey = identityKey
+                self.imageUrl = imageUrl
+                self.kind = kind
+                self.owned = owned
+                self.sources = sources
+                self.title = title
+                self.year = year
+            }
+            public enum CodingKeys: String, CodingKey {
+                case album
+                case artists
+                case durationSeconds = "duration_seconds"
+                case explicit
+                case favoriteKey = "favorite_key"
+                case identityKey = "identity_key"
+                case imageUrl = "image_url"
+                case kind
+                case owned
+                case sources
+                case title
+                case year
+            }
+        }
         public struct IdentityBody: Codable, Hashable, Sendable {
             public var createdAt: Foundation.Date?
             public var email: Swift.String?
@@ -1578,6 +1675,21 @@ extension Components {
             }
             public func encode(to encoder: any Swift.Encoder) throws {
                 try encoder.encodeAdditionalProperties(additionalProperties)
+            }
+        }
+        public struct OwnedTrackDTO: Codable, Hashable, Sendable {
+            public var status: Components.Schemas.AcquisitionStatusName
+            public var trackId: Swift.String
+            public init(
+                status: Components.Schemas.AcquisitionStatusName,
+                trackId: Swift.String
+            ) {
+                self.status = status
+                self.trackId = trackId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case status
+                case trackId = "track_id"
             }
         }
         public struct PlaylistCreated: Codable, Hashable, Sendable {

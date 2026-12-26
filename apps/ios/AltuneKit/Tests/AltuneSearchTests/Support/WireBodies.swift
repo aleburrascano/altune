@@ -33,6 +33,41 @@ enum WireBody {
         return hit
     }
 
+    static func found(
+        kind: Schema.ResultKindName = .track,
+        id: String = "9",
+        _ fill: (inout Schema.FoundItemDTO) -> Void = { _ in }
+    ) -> Schema.FoundItemDTO {
+        var item = Schema.FoundItemDTO(
+            artists: ["Daft Punk"],
+            explicit: false,
+            favoriteKey: "fav-\(id)",
+            identityKey: "identity-\(id)",
+            imageUrl: "https://img.altune.test/\(id).jpg",
+            kind: kind,
+            sources: [.init(externalId: id, provider: .youtube, url: "https://x.test/\(id)")],
+            title: "One More Time"
+        )
+        fill(&item)
+        return item
+    }
+
+    static func find(
+        top: Schema.FoundItemDTO? = nil,
+        _ sections: [Schema.FindSectionDTO] = [],
+        searchID: String = "s1"
+    ) -> Schema.FindResponse {
+        Schema.FindResponse(query: "daft", searchId: searchID, sections: sections, topResult: top)
+    }
+
+    static func foundSection(
+        kind: Schema.ResultKindName,
+        items: [Schema.FoundItemDTO],
+        hasMore: Bool = false
+    ) -> Schema.FindSectionDTO {
+        Schema.FindSectionDTO(hasMore: hasMore, items: items, kind: kind)
+    }
+
     static func page(
         _ results: [Schema.SearchResultDTO],
         _ fill: (inout Schema.DiscoverySearchResponse) -> Void = { _ in }

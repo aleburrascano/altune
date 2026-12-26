@@ -51,6 +51,7 @@ public protocol APIProtocol: Sendable {
     func postV1PlaylistsPlaylistIdTracksBatch(_ input: Operations.PostV1PlaylistsPlaylistIdTracksBatch.Input) async throws -> Operations.PostV1PlaylistsPlaylistIdTracksBatch.Output
     func patchV1PlaylistsPlaylistIdTracksReorder(_ input: Operations.PatchV1PlaylistsPlaylistIdTracksReorder.Input) async throws -> Operations.PatchV1PlaylistsPlaylistIdTracksReorder.Output
     func postV1PublicAuthFailures(_ input: Operations.PostV1PublicAuthFailures.Input) async throws -> Operations.PostV1PublicAuthFailures.Output
+    func getV1Search(_ input: Operations.GetV1Search.Input) async throws -> Operations.GetV1Search.Output
     func postV1TelemetryEvents(_ input: Operations.PostV1TelemetryEvents.Input) async throws -> Operations.PostV1TelemetryEvents.Output
     func getV1Tracks(_ input: Operations.GetV1Tracks.Input) async throws -> Operations.GetV1Tracks.Output
     func postV1Tracks(_ input: Operations.PostV1Tracks.Input) async throws -> Operations.PostV1Tracks.Output
@@ -442,6 +443,15 @@ extension APIProtocol {
         try await postV1PublicAuthFailures(Operations.PostV1PublicAuthFailures.Input(
             headers: headers,
             body: body
+        ))
+    }
+    public func getV1Search(
+        query: Operations.GetV1Search.Input.Query,
+        headers: Operations.GetV1Search.Input.Headers = .init()
+    ) async throws -> Operations.GetV1Search.Output {
+        try await getV1Search(Operations.GetV1Search.Input(
+            query: query,
+            headers: headers
         ))
     }
     public func postV1TelemetryEvents(
