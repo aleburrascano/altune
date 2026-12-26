@@ -87,6 +87,52 @@ func TestRouter_MountsNoAdminRoute(t *testing.T) {
 	}
 }
 
+func TestRouter_TheOldSearchRoutesAnswerNotFound(t *testing.T) {
+	r := productionRouter(t)
+
+	var searched int
+	err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		if strings.HasPrefix(route, "/v1/discovery") {
+			t.Errorf("%s %s: the old search is gone and no route may come back under /v1/discovery", method, route)
+		}
+		if strings.HasPrefix(route, "/v1/search") {
+			searched++
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk production router: %v", err)
+	}
+	if searched == 0 {
+		t.Fatal("walked no /v1/search route, so the router under test is not the production one")
+	}
+	for _, c := range []struct{ method, path string }{
+		{http.MethodGet, "/v1/discovery/search?q=bohemian+rhapsody"},
+		{http.MethodGet, "/v1/discovery/suggest?q=bo"},
+		{http.MethodGet, "/v1/discovery/search-history"},
+		{http.MethodPost, "/v1/discovery/search-history"},
+		{http.MethodDelete, "/v1/discovery/search-history"},
+		{http.MethodGet, "/v1/discovery/favorites"},
+		{http.MethodPut, "/v1/discovery/favorites"},
+		{http.MethodDelete, "/v1/discovery/favorites"},
+		{http.MethodPost, "/v1/discovery/events"},
+		{http.MethodGet, "/v1/discovery/lyrics?title=x"},
+		{http.MethodGet, "/v1/discovery/enrichment?kind=track&title=x"},
+		{http.MethodGet, "/v1/discovery/enrichment/deezer?kind=track&title=x"},
+		{http.MethodGet, "/v1/discovery/artists/deezer/1/content"},
+		{http.MethodGet, "/v1/discovery/albums/deezer/1/tracks"},
+		{http.MethodGet, "/v1/discovery/tracks/deezer/1/related"},
+		{http.MethodGet, "/v1/discovery/artists/deezer/1/unreleased"},
+		{http.MethodGet, "/v1/discovery/unreleased/search?q=x"},
+	} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), c.method, c.path, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s %s = %d, want 404", c.method, c.path, rec.Code)
+		}
+	}
+}
+
 func TestRouter_MountsNoTestLoginInDevelopment(t *testing.T) {
 	cfg := jwksConfig(t)
 	cfg.Env = "development"
@@ -163,20 +209,20 @@ func unmountedRoutes(note string, mounted []string) []string {
 }
 
 func TestUnmountedRoutes(t *testing.T) {
-	mounted := []string{"/health", "/v1/discovery/search", "/v1/tracks/{trackId}/retry", "/observe/metrics/live"}
+	mounted := []string{"/health", "/v1/search/history", "/v1/tracks/{trackId}/retry", "/observe/metrics/live"}
 	cases := []struct {
 		name string
 		note string
 		want []string
 	}{
-		{"mounted route passes", "see `/v1/discovery/search`", nil},
+		{"mounted route passes", "see `/v1/search/history`", nil},
 		{"unmounted admin route is reported", "see `/admin/metrics/live`", []string{"/admin/metrics/live"}},
 		{"concrete id matches a param segment", "`POST /v1/tracks/abc123/retry`", nil},
 		{"query string is dropped", "`GET /observe/metrics/live?window_days=<n>&by=x`", nil},
-		{"method prefix is dropped", "`GET /v1/discovery/gone`", []string{"/v1/discovery/gone"}},
+		{"method prefix is dropped", "`GET /v1/search/gone`", []string{"/v1/search/gone"}},
 		{"overseer route is ignored", "`/overseer/api/state`", nil},
 		{"health matches exactly", "`/health` and `/healthz`", nil},
-		{"longer route than pattern is a miss", "`/v1/discovery/search/extra`", []string{"/v1/discovery/search/extra"}},
+		{"longer route than pattern is a miss", "`/v1/search/history/extra`", []string{"/v1/search/history/extra"}},
 		{"span outside backticks is ignored", "/admin/metrics/live", nil},
 	}
 	for _, c := range cases {
@@ -287,7 +333,7 @@ func TestRouter_V1ResponsesCarryNosniffAndNoStore(t *testing.T) {
 		want                     int
 	}{
 		{"authed route rejected", http.MethodGet, "/v1/library", "", http.StatusUnauthorized},
-		{"discovery per-user route rejected", http.MethodGet, "/v1/discovery/search-history", "", http.StatusUnauthorized},
+		{"search per-user route rejected", http.MethodGet, "/v1/search/history", "", http.StatusUnauthorized},
 		{"event stream rejected", http.MethodGet, "/v1/events", "", http.StatusUnauthorized},
 		{"client events rejected", http.MethodPost, "/v1/telemetry/events", `{"type":"screen_view"}`, http.StatusUnauthorized},
 		{"audio stream rejected", http.MethodGet, "/v1/tracks/abc/audio", "", http.StatusUnauthorized},

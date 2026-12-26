@@ -9,9 +9,6 @@ import { HTTP_SERVER_ERROR_STATUS } from '@shared/failure';
 import {
   albumPageResponseFactory,
   artistPageResponseFactory,
-  contentFetchFactory,
-  deezerEnrichmentFactory,
-  enrichmentFactory,
   errorBodyFactory,
   favoriteDtoFactory,
   favoritesResponseFactory,
@@ -20,7 +17,6 @@ import {
   listTracksResponseFactory,
   problemFactory,
   searchHistoryResponseFactory,
-  suggestResponseFactory,
   trackDtoFactory,
   unreleasedResponseFactory,
   unreleasedSearchResponseFactory,
@@ -30,14 +26,11 @@ import { emptyReply, jsonReply } from '@testing/scriptedFetch';
 import {
   albumPageOf,
   artistPageOf,
-  creditsOf,
   fakeSearchPorts,
-  hitListOf,
   hitOf,
   httpSearchPorts,
   libraryPageOf,
   pageOf,
-  releaseFactsOf,
 } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -71,7 +64,6 @@ const SOURCE = { provider: 'deezer', externalId: '1' };
 const CHANNEL_SOURCE = { provider: 'youtube', externalId: 'UCr_iyUANcn9OX_yy9piYoLw' };
 const ALBUM_SOURCE = { provider: 'youtube', externalId: 'MPREb_dawnAlbum01' };
 const HTTP_NOT_FOUND = 404;
-const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
 const REQUEST = { q: 'dawn', offset: 0, limit: 20, searchId: null, kinds: [] } as const;
 const ALBUM_FILTER = { by: 'album', identityKey: 'album-key' } as const;
 const FAVORITE_REF = {
@@ -145,12 +137,6 @@ const CASES: readonly ContractCase[] = [
     expected: [FOUND_HIT],
   },
   {
-    name: 'no suggestions is an empty list',
-    wire: [jsonReply(STATUS_OK, suggestResponseFactory.build())],
-    act: (ports) => ports.search.suggest('da'),
-    expected: [],
-  },
-  {
     name: 'no recent searches is an empty list',
     wire: [jsonReply(STATUS_OK, searchHistoryResponseFactory.build())],
     act: (ports) => ports.search.listHistory(),
@@ -193,26 +179,6 @@ const CASES: readonly ContractCase[] = [
     expected: null,
   },
   {
-    name: 'a list the source is still fetching is pending with no items',
-    wire: [
-      jsonReply(
-        STATUS_OK,
-        contentFetchFactory.build({ status: 'pending', provider_name: 'unknown' }),
-      ),
-    ],
-    fake: {
-      detail: { relatedTracks: () => Promise.resolve(hitListOf([], { outcome: 'pending' })) },
-    },
-    act: (ports) => ports.detail.relatedTracks(SOURCE),
-    expected: hitListOf([], { outcome: 'pending' }),
-  },
-  {
-    name: 'no related tracks is an empty list the source answered',
-    wire: [jsonReply(STATUS_OK, contentFetchFactory.build({ provider_name: 'unknown' }))],
-    act: (ports) => ports.detail.relatedTracks(SOURCE),
-    expected: hitListOf([]),
-  },
-  {
     name: 'an artist with nothing is a page with no sections',
     wire: [jsonReply(STATUS_OK, artistPageResponseFactory.build())],
     act: (ports) => ports.detail.artistPage(SOURCE),
@@ -229,18 +195,6 @@ const CASES: readonly ContractCase[] = [
     wire: [jsonReply(STATUS_OK, listTracksResponseFactory.build())],
     act: (ports) => ports.detail.libraryTracks(ALBUM_FILTER),
     expected: libraryPageOf(),
-  },
-  {
-    name: 'MusicBrainz with nothing to add is the empty enrichment',
-    wire: [jsonReply(STATUS_OK, enrichmentFactory.build({ has_content: false }))],
-    act: (ports) => ports.detail.releaseFacts(LOOKUP),
-    expected: releaseFactsOf(),
-  },
-  {
-    name: 'Deezer with nothing to add is the empty enrichment',
-    wire: [jsonReply(STATUS_OK, deezerEnrichmentFactory.build({ has_content: false }))],
-    act: (ports) => ports.detail.credits(LOOKUP),
-    expected: creditsOf(),
   },
   {
     name: 'a wrong-album report answers nothing',
@@ -313,11 +267,6 @@ const FAILURES: readonly FailureCase[] = [
     act: (ports) => ports.search.search(REQUEST),
   },
   {
-    name: 'failed suggestions',
-    fake: { search: { suggest: rejecting } },
-    act: (ports) => ports.search.suggest('da'),
-  },
-  {
     name: 'a failed album page',
     fake: { detail: { albumPage: rejecting } },
     act: (ports) => ports.detail.albumPage(ALBUM_SOURCE),
@@ -371,4 +320,44 @@ describe.each([
       await expect(answer).rejects.toBeInstanceOf(Error);
     },
   );
+});
+
+const ANY_INPUT = {
+  ...REQUEST,
+  ...SOURCE,
+  ...ALBUM_FILTER,
+  ...FAVORITE_REF,
+  kind: 'track',
+  mbid: null,
+  eventId: 'event-1',
+} as const;
+
+const INPUTS_BY_METHOD: Readonly<Record<string, readonly unknown[]>> = {
+  suggest: ['dawn'],
+  recordHistory: ['dawn'],
+  listHistory: [],
+  clearHistory: [],
+  searchUnreleased: ['dawn'],
+  artistUnreleased: [CHANNEL_SOURCE, 'dawn', 1],
+  list: [],
+  addTrack: [NEW_TRACK],
+};
+
+describe('the search ports ask the server', () => {
+  it('no method of the HTTP adapters asks an old /v1/discovery path', async () => {
+    const ports = httpSearchPorts([]);
+    const asked = [ports.search, ports.detail, ports.favorites, ports.library].flatMap((port) =>
+      Object.entries(port).map(async ([name, method]: readonly [string, unknown]) => {
+        if (typeof method !== 'function') return undefined;
+        const answer: unknown = Reflect.apply(method, port, INPUTS_BY_METHOD[name] ?? [ANY_INPUT]);
+        return answer;
+      }),
+    );
+
+    const settled = await Promise.allSettled(asked);
+
+    const urls = ports.script.requests.map((request) => request.url);
+    expect(urls).toHaveLength(settled.length);
+    expect(urls.filter((url) => url.includes('/v1/discovery'))).toEqual([]);
+  });
 });
