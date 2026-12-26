@@ -20,7 +20,10 @@ public struct SearchPage: Equatable, Sendable {
 
 extension SearchPage {
     package static func found(
-        query: String, searchID: SearchID?, top: Hit?, sections: [HitSection],
+        query: String,
+        searchID: SearchID?,
+        top: Hit?,
+        sections: [HitSection],
         kinds: [HitKind]
     ) -> SearchPage {
         let wanted = { (kind: HitKind) in kinds.isEmpty || kinds.contains(kind) }
