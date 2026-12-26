@@ -254,6 +254,37 @@ func TestBuilder_AChannelLinkedToNoMusicBrainzArtistGetsItsSheetsOnly(t *testing
 	}
 }
 
+func TestBuilder_AChannelLinkedToTwoMusicBrainzArtistsGetsItsSheetsOnly(t *testing.T) {
+	rig := newBuildRig(t)
+	two, err := store.NewLink(store.OutcomeLinked, []core.MusicBrainzID{radioheadMB, "b1a9c0e9-d987-4042-ae91-78d6a3267d69"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rig.facts.SaveLink(t.Context(), store.Key{Kind: find.KindArtist, YouTube: radiohead.ID()}, two, buildStart); err != nil {
+		t.Fatal(err)
+	}
+
+	built, err := rig.builder.Build(t.Context(), radiohead)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	if want := []string{"Lift", "Big Boots"}; !slices.Equal(songTitles(built.Songs), want) || rig.sources.Calls(memory.CallCredited) != 0 {
+		t.Errorf("built = %v, want %v and no Apple call: two artists name no one MusicBrainz artist", songTitles(built.Songs), want)
+	}
+}
+
+func TestBuilder_AFailedLinksReadReturnsItsError(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	down := errors.New("store facts down")
+	rig.facts.Err = down
+
+	if _, err := rig.builder.Build(t.Context(), radiohead); !errors.Is(err, down) {
+		t.Errorf("err = %v, want the links read's error", err)
+	}
+}
+
 func TestBuilder_AChannelTheStoreHasNotLinkedOrDetailedYetIsNotReady(t *testing.T) {
 	unlinked := newBuildRig(t)
 	if _, err := unlinked.builder.Build(t.Context(), radiohead); !errors.Is(err, unreleased.ErrNotReady) {
