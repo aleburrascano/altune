@@ -108,6 +108,19 @@ struct EnumFallbackTests {
         #expect(fixed["kind"] as? [String] == ["album", "unknown", "track"])
     }
 
+    @Test("the objects in a list under a ruled key are still read by their own rules")
+    func readsObjectsInRuledList() throws {
+        let fixed = try apply(
+            [kind, status],
+            to: "{\"kind\":[\"podcast\",{\"status\":\"gone\",\"id\":\"a\"}]}")
+
+        let list = try #require(fixed["kind"] as? [Any])
+        #expect(list.first as? String == "unknown")
+        let object = try #require(list.last as? [String: Any])
+        #expect(object["status"] == nil)
+        #expect(object["id"] as? String == "a")
+    }
+
     @Test("an object whose list of values holds one the rule cannot read is removed")
     func dropsObjectForValueInList() throws {
         let tags = EnumRule(key: "tags", known: ["live"], fallback: .dropObject)

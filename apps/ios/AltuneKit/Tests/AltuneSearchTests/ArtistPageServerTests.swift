@@ -53,6 +53,23 @@ struct ArtistPageServerTests {
         #expect(shown.last?.items.first?.kind == .album)
     }
 
+    @Test("each section kind the server sends is read as its own kind")
+    func artistPageEveryKind() async throws {
+        let wire = [
+            "live", "singles", "compilations", "fans_also_like", "eps", "appears_on", "albums",
+            "top_songs",
+        ]
+        let body = ArtistWire.page(wire.map { ArtistWire.section($0, []) })
+
+        let page = try await read(body)
+
+        #expect(
+            sections(page).map(\.kind) == [
+                .live, .singles, .compilations, .fansAlsoLike, .eps, .appearsOn, .albums,
+                .topSongs,
+            ])
+    }
+
     @Test("a section the server names in partial is marked partial, and only that one")
     func artistPagePartial() async throws {
         let body = ArtistWire.page(
