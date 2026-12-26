@@ -97,21 +97,6 @@ enum WireBody {
         Schema.ResultSectionDTO(hasMore: hasMore, items: items, kind: kind)
     }
 
-    static func content(
-        status: Schema.ProviderStatusName = .ok,
-        items: [Schema.SearchResultDTO]
-    ) -> Schema.ContentFetchResponseDTO {
-        Schema.ContentFetchResponseDTO(
-            items: items, partial: false, providerName: .deezer, status: status)
-    }
-
-    static func artistContent(
-        topTracks: Schema.ContentFetchResponseDTO,
-        albums: Schema.ContentFetchResponseDTO
-    ) -> Schema.ArtistContentResponseDTO {
-        Schema.ArtistContentResponseDTO(albums: albums, topTracks: topTracks)
-    }
-
     static func track(
         status: Schema.AcquisitionStatusName = .ready,
         id: String = "u1"

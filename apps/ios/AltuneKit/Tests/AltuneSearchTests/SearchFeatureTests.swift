@@ -30,19 +30,17 @@ struct SearchFeatureTests {
         #expect(page.rows.row(for: song, at: 0).error == nil)
     }
 
-    @Test("a person opens an artist, sees the releases, then searches the unreleased songs")
+    @Test("a person opens an artist, sees its sections, then searches its unreleased songs")
     func browseAnArtist() async throws {
         let artist = Fixture.artist("r1")
-        let single = Hit(kind: .album, title: "Single") {
-            $0.sources = [Fixture.source("s1")]
-            $0.recordType = .single
-        }
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         await rig.detail.set(
-            content: .success(
-                ArtistContent(
-                    topTracks: HitList(items: []),
-                    albums: HitList(items: [Fixture.album("a1"), single]))))
+            artistPage: .success(
+                .served([
+                    ArtistSection(kind: .albums, items: [Fixture.album("a1")]),
+                    ArtistSection(kind: .singles, items: [Fixture.album("s1")]),
+                    ArtistSection(kind: .fansAlsoLike, items: [Fixture.artist("r2")]),
+                ])))
         await rig.detail.onUnreleased { query in
             let titles = query.isEmpty ? ["Leak a", "Leak b"] : ["Leak b"]
             return .success(
@@ -60,7 +58,7 @@ struct SearchFeatureTests {
         rig.clock.advance(by: 0.25)
         await list.settled()
 
-        #expect(page.releaseSections.map(\.group) == [.albums, .singles])
+        #expect(page.sections.map(\.kind.title) == ["Albums", "Singles", "Fans also like"])
         #expect(page.unreleasedRail.map(\.id) == ["Leak a", "Leak b"])
         #expect(list.view.rows.map(\.id) == ["Leak b"])
     }

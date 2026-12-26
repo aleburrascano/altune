@@ -292,38 +292,6 @@ extension DetailModelTests {
         #expect(model.tracksView == .items(ready))
     }
 
-    @Test("an artist page loads top tracks and albums from one call")
-    func artistContent() async throws {
-        let artist = Fixture.artist("r1")
-        let top = [Fixture.track("t1")]
-        let albums = [Fixture.album("a1")]
-        await answer(with: [artist])
-        await rig.detail.set(
-            content: .success(
-                ArtistContent(topTracks: HitList(items: top), albums: HitList(items: albums))))
-        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
-
-        await model.load()
-
-        #expect(model.topTracks == .items(top))
-        #expect(model.releaseSections == [ReleaseSection(group: .albums, view: .items(albums))])
-    }
-
-    @Test("an artist page whose content fails says so in both lists")
-    func artistContentFails() async throws {
-        let artist = Fixture.artist("r1")
-        await answer(with: [artist])
-        await rig.detail.set(content: .failure(.timedOut))
-        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
-
-        await model.load()
-
-        let text = "Couldn't load. The server took too long to answer. Try again."
-        #expect(model.topTracks == .error(text))
-        #expect(model.releaseSections == [ReleaseSection(group: .albums, view: .error(text))])
-        #expect(model.resolution.phase == .ready(artist))
-    }
-
     @Test(
         "an artist page lists the library tracks by the artist's identity key and the unreleased hits"
     )
@@ -355,21 +323,5 @@ extension DetailModelTests {
 
         #expect(model.unreleasedRailState == .unavailable)
         #expect(model.resolution.phase == .ready(artist))
-    }
-
-    @Test("an artist page reads its content again after a save")
-    func artistRefreshes() async throws {
-        let artist = Fixture.artist("r1")
-        await answer(with: [artist])
-        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
-        await model.load()
-        let saved = [Fixture.track("t1", owned: Fixture.owned(.pending))]
-        await rig.detail.set(
-            content: .success(
-                ArtistContent(topTracks: HitList(items: saved), albums: HitList(items: []))))
-
-        await model.refresh()
-
-        #expect(model.topTracks == .items(saved))
     }
 }

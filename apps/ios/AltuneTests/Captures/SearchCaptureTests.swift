@@ -148,6 +148,16 @@ final class SearchCaptureTests: CaptureTestCase {
         }
     }
 
+    func testCapturesTheArtistPageWithTheServersSections() async throws {
+        try await capture("search-artist") { _ in
+            let services = CaptureFixtures.services()
+            let model = await searched(services)
+            let artist = try target(.artist, titled: ScreenFixtures.artistName, in: model)
+            return Shot(
+                discover(services, model: model, path: [SearchRoute(artist)]), settling: .moving)
+        }
+    }
+
     func testCapturesTheUnreleasedPage() async throws {
         try await capture("search-unreleased") { _ in
             let services = CaptureFixtures.services()

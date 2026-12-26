@@ -47,7 +47,7 @@ struct RefreshMessageTests {
         let model = rig.feature.makeArtistDetail(try Rig.target(artist))
         await model.load()
         await rig.search.onSearch { _ in .failure(.cancelled) }
-        await rig.detail.set(content: .failure(.refused(.server)))
+        await rig.detail.set(artistPage: .failure(.refused(.server)))
 
         await model.refresh()
 

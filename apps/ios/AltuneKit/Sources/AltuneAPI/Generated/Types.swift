@@ -54,6 +54,7 @@ public protocol APIProtocol: Sendable {
     func postV1PublicAuthFailures(_ input: Operations.PostV1PublicAuthFailures.Input) async throws -> Operations.PostV1PublicAuthFailures.Output
     func getV1Search(_ input: Operations.GetV1Search.Input) async throws -> Operations.GetV1Search.Output
     func getV1SearchAlbumsAlbum(_ input: Operations.GetV1SearchAlbumsAlbum.Input) async throws -> Operations.GetV1SearchAlbumsAlbum.Output
+    func getV1SearchArtistsChannel(_ input: Operations.GetV1SearchArtistsChannel.Input) async throws -> Operations.GetV1SearchArtistsChannel.Output
     func postV1SearchEvents(_ input: Operations.PostV1SearchEvents.Input) async throws -> Operations.PostV1SearchEvents.Output
     func getV1SearchFavorites(_ input: Operations.GetV1SearchFavorites.Input) async throws -> Operations.GetV1SearchFavorites.Output
     func putV1SearchFavorites(_ input: Operations.PutV1SearchFavorites.Input) async throws -> Operations.PutV1SearchFavorites.Output
@@ -477,6 +478,15 @@ extension APIProtocol {
         headers: Operations.GetV1SearchAlbumsAlbum.Input.Headers = .init()
     ) async throws -> Operations.GetV1SearchAlbumsAlbum.Output {
         try await getV1SearchAlbumsAlbum(Operations.GetV1SearchAlbumsAlbum.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    public func getV1SearchArtistsChannel(
+        path: Operations.GetV1SearchArtistsChannel.Input.Path,
+        headers: Operations.GetV1SearchArtistsChannel.Input.Headers = .init()
+    ) async throws -> Operations.GetV1SearchArtistsChannel.Output {
+        try await getV1SearchArtistsChannel(Operations.GetV1SearchArtistsChannel.Input(
             path: path,
             headers: headers
         ))

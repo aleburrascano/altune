@@ -52,13 +52,11 @@ struct PullFailureTests {
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         let model = rig.feature.makeArtistDetail(try Rig.target(artist))
         await model.load()
-        await rig.detail.set(content: .failure(.refused(.server)))
+        await rig.detail.set(artistPage: .failure(.refused(.server)))
 
         await model.refresh()
         let shown = model.refreshFailure
-        await rig.detail.set(
-            content: .success(
-                ArtistContent(topTracks: HitList(items: []), albums: HitList(items: []))))
+        await rig.detail.set(artistPage: .success(.served([])))
         await model.refresh()
 
         #expect(shown == failed)

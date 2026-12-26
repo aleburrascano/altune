@@ -137,25 +137,6 @@ struct OpenAPIDetailServerTests {
         #expect(tracks.last?.sources == [HitSource(provider: "youtube", externalID: "humble-1")])
     }
 
-    @Test("artist content is two lists from one call, with the sizes the web page asks for")
-    func artistContent() async throws {
-        let transport = StubTransport(
-            wire: WireBody.artistContent(
-                topTracks: WireBody.content(items: [WireBody.hit(id: "1")]),
-                albums: WireBody.content(status: .pending, items: [])))
-
-        let content = try await Rig.liveServers(transport).catalog.detail.artistContent(of: source)
-
-        #expect(
-            content
-                == ArtistContent(
-                    topTracks: HitList(items: [MappedHit.plain(id: "1")]),
-                    albums: HitList(items: [], outcome: .pending)))
-        let sent = try #require(transport.requests.first)
-        #expect(sent.path == "/v1/discovery/artists/deezer/9/content")
-        #expect(sent.query == ["albums_limit": "50", "tracks_limit": "10"])
-    }
-
     @Test("an artist's unreleased hits say whether more are still coming")
     func artistUnreleased() async throws {
         let transport = StubTransport(
@@ -245,40 +226,5 @@ extension OpenAPIDetailServerTests {
             of: source, artistName: "Daft Punk", matching: "")
 
         #expect(list == UnreleasedList(items: [], outcome: .failed))
-    }
-
-    @Test("artist albums carry their record type, and a missing or empty one reads unknown")
-    func artistAlbumRecordTypes() async throws {
-        let types: [Schema.RecordType?] = [.single, .ep, .compilation, .album, ._empty_, nil]
-        let albums = types.enumerated().map { album in
-            WireBody.hit(kind: .album, id: "\(album.offset)") {
-                $0.extras = Schema.ExtrasDTO(recordType: album.element)
-            }
-        }
-        let transport = StubTransport(
-            wire: WireBody.artistContent(
-                topTracks: WireBody.content(items: []), albums: WireBody.content(items: albums)))
-
-        let content = try await Rig.liveServers(transport).catalog.detail.artistContent(of: source)
-
-        let expected: [RecordType] = [
-            .single, .extendedPlay, .compilation, .album, .unknown, .unknown,
-        ]
-        let shown = expected.enumerated().map { album in
-            Hit(kind: .album, title: "One More Time") {
-                $0.subtitle = "Daft Punk"
-                $0.imageURL = URL(string: "https://img.altune.test/\(album.offset).jpg")
-                $0.identityKey = IdentityKey("identity-\(album.offset)")
-                $0.favoriteKey = FavoriteKey("fav-\(album.offset)")
-                $0.sources = [
-                    HitSource(provider: "deezer", externalID: ExternalID("\(album.offset)"))
-                ]
-                $0.recordType = album.element
-                $0.resultSignature = "sig"
-                $0.confidence = .high
-            }
-        }
-        #expect(
-            content == ArtistContent(topTracks: HitList(items: []), albums: HitList(items: shown)))
     }
 }

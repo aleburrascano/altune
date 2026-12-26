@@ -109,19 +109,13 @@ final class WireServer: @unchecked Sendable {
         ]
     }
 
-    private static var emptyContent: Schema.ArtistContentResponseDTO {
-        WireBody.artistContent(
-            topTracks: WireBody.content(items: []), albums: WireBody.content(items: []))
-    }
-
-    private static var emptyAnswersBySuffix: [(String, StubTransport.Reply)] {
-        [("/content", .wire(200, emptyContent))]
+    private static var emptyArtistPage: StubTransport.Reply {
+        .wire(200, Schema.ArtistPageResponse(artist: .init(genres: []), partial: [], sections: []))
     }
 
     private static func emptyAnswer(_ path: String) -> StubTransport.Reply {
-        emptyAnswers[path]
-            ?? emptyAnswersBySuffix.first { path.hasSuffix($0.0) }?.1
-            ?? .empty(204)
+        guard !path.hasPrefix("/v1/search/artists/") else { return emptyArtistPage }
+        return emptyAnswers[path] ?? .empty(204)
     }
 
     private func listed() -> Schema.FavoritesResponse {

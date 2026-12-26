@@ -82,23 +82,10 @@ struct SearchAPITests {
         let transport = StubTransport(refusing: 500)
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await Rig.liveServers(transport).catalog.detail.artistContent(of: source)
+            try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
+                of: source, artistName: "Daft Punk", matching: "")
         }
 
         #expect(result == .refused(.server))
-    }
-
-    @Test("an artist the source does not serve is a list that failed")
-    func detailNotServed() async throws {
-        let transport = StubTransport(refusing: 404)
-        let detail = Rig.liveServers(transport).catalog.detail
-
-        let artist = try await detail.artistContent(of: source)
-
-        #expect(
-            artist
-                == ArtistContent(
-                    topTracks: HitList(items: [], outcome: .failed),
-                    albums: HitList(items: [], outcome: .failed)))
     }
 }

@@ -291,6 +291,41 @@ extension Components {
                 case trackNumber = "track_number"
             }
         }
+        public struct ArtistAboutDTO: Codable, Hashable, Sendable {
+            public var area: Swift.String?
+            public var audience: Swift.String?
+            public var description: Swift.String?
+            public var genres: [Swift.String]
+            public var imageUrl: Swift.String?
+            public var rating: Components.Schemas.ArtistRatingDTO?
+            public var views: Swift.Int?
+            public init(
+                area: Swift.String? = nil,
+                audience: Swift.String? = nil,
+                description: Swift.String? = nil,
+                genres: [Swift.String],
+                imageUrl: Swift.String? = nil,
+                rating: Components.Schemas.ArtistRatingDTO? = nil,
+                views: Swift.Int? = nil
+            ) {
+                self.area = area
+                self.audience = audience
+                self.description = description
+                self.genres = genres
+                self.imageUrl = imageUrl
+                self.rating = rating
+                self.views = views
+            }
+            public enum CodingKeys: String, CodingKey {
+                case area
+                case audience
+                case description
+                case genres
+                case imageUrl = "image_url"
+                case rating
+                case views
+            }
+        }
         public struct ArtistContentResponseDTO: Codable, Hashable, Sendable {
             public var albums: Components.Schemas.ContentFetchResponseDTO
             public var topTracks: Components.Schemas.ContentFetchResponseDTO
@@ -336,6 +371,65 @@ extension Components {
                 case mostRecentAddedAt = "most_recent_added_at"
                 case trackCount = "track_count"
             }
+        }
+        public struct ArtistPageResponse: Codable, Hashable, Sendable {
+            public var artist: Components.Schemas.ArtistAboutDTO
+            public var partial: [Components.Schemas.ArtistSectionKind]
+            public var sections: [Components.Schemas.ArtistSectionDTO]
+            public init(
+                artist: Components.Schemas.ArtistAboutDTO,
+                partial: [Components.Schemas.ArtistSectionKind],
+                sections: [Components.Schemas.ArtistSectionDTO]
+            ) {
+                self.artist = artist
+                self.partial = partial
+                self.sections = sections
+            }
+            public enum CodingKeys: String, CodingKey {
+                case artist
+                case partial
+                case sections
+            }
+        }
+        public struct ArtistRatingDTO: Codable, Hashable, Sendable {
+            public var value: Swift.Double
+            public var votes: Swift.Int
+            public init(
+                value: Swift.Double,
+                votes: Swift.Int
+            ) {
+                self.value = value
+                self.votes = votes
+            }
+            public enum CodingKeys: String, CodingKey {
+                case value
+                case votes
+            }
+        }
+        public struct ArtistSectionDTO: Codable, Hashable, Sendable {
+            public var items: [Components.Schemas.FoundItemDTO]
+            public var kind: Components.Schemas.ArtistSectionKind
+            public init(
+                items: [Components.Schemas.FoundItemDTO],
+                kind: Components.Schemas.ArtistSectionKind
+            ) {
+                self.items = items
+                self.kind = kind
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+                case kind
+            }
+        }
+        @frozen public enum ArtistSectionKind: String, Codable, Hashable, Sendable, CaseIterable {
+            case topSongs = "top_songs"
+            case albums = "albums"
+            case eps = "eps"
+            case singles = "singles"
+            case live = "live"
+            case compilations = "compilations"
+            case appearsOn = "appears_on"
+            case fansAlsoLike = "fans_also_like"
         }
         @frozen public enum ArtworkPath: String, Codable, Hashable, Sendable, CaseIterable {
             case none = "none"
