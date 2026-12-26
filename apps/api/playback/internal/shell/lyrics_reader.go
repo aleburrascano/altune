@@ -30,8 +30,10 @@ func NewLyricsReader(source ports.LyricsSource, cache ports.LyricsCache, metrics
 func (r *LyricsReader) Read(ctx context.Context, q core.LyricsQuery) core.LyricsAnswer {
 	key := q.CacheKey()
 	if lyrics, known := r.cached(ctx, key); known {
+		r.metrics.LyricsCacheHit()
 		return core.LyricsAnswer{Lyrics: lyrics}
 	}
+	r.metrics.LyricsCacheMiss()
 	lyrics, err := r.fetch(ctx, q)
 	if err != nil {
 		slog.WarnContext(ctx, "playback.lyrics.degraded", logging.KeyError, err)

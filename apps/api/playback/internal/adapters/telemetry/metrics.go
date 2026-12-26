@@ -91,8 +91,8 @@ func (m RegistryPlaybackMetrics) QueueStateStaleWrite()        { m.queueStateSta
 func (m RegistryPlaybackMetrics) NowPlayingLookupTimedOut()    { m.nowPlayingLookupTimeouts.Add(1) }
 func (m RegistryPlaybackMetrics) QueueStateRateLimited()       { m.queueStateRateLimited.Add(1) }
 func (m RegistryPlaybackMetrics) LyricsRateLimited()           { m.lyricsRateLimited.Add(1) }
-func (m RegistryPlaybackMetrics) LyricsCacheHit()              {}
-func (m RegistryPlaybackMetrics) LyricsCacheMiss()             {}
+func (m RegistryPlaybackMetrics) LyricsCacheHit()              { m.lyricsCacheHits.Add(1) }
+func (m RegistryPlaybackMetrics) LyricsCacheMiss()             { m.lyricsCacheMisses.Add(1) }
 
 func (m RegistryPlaybackMetrics) SweepIdle()             { m.erasureSweepIdle.Add(1) }
 func (m RegistryPlaybackMetrics) QueueStateErased(n int) { m.queueStateErased.Add(int64(n)) }
