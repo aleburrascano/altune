@@ -52,7 +52,7 @@ spec/errors/codes.json none
 spec/events/catalog.json ./platform/monitoring/internal/core
 spec/events/catalog.json ./search/internal/core
 spec/features/* none
-spec/slo/* none
+spec/slo/* ./platform/requestmetrics
 spec/wire/* none
 scripts/check/changes.sh all
 scripts/runner/* all
