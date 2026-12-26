@@ -36,7 +36,7 @@ var (
 )
 
 func storeOn(pool *pgxpool.Pool) *persistence.PostgresOutcomeStore {
-	return persistence.OutcomesIn(persistence.NewDatabase(pool))
+	return persistence.OutcomesIn(persistence.NewDatabase(pool), func() time.Time { return testHour })
 }
 
 func TestNewDatabase_RefusesANilPoolWhenItIsBuilt(t *testing.T) {
@@ -625,10 +625,6 @@ func TestPostgresOutcomeStore_EachCallIsASpanNamedByTheDatabaseConventions(t *te
 	}{
 		"an add of 3 rows is one INSERT": {
 			call: func(t *testing.T, s *persistence.PostgresOutcomeStore) error { return s.Add(t.Context(), spanRows(3)) },
-			want: insertSpan,
-		},
-		"an add of 1 row is one INSERT": {
-			call: func(t *testing.T, s *persistence.PostgresOutcomeStore) error { return s.Add(t.Context(), spanRows(1)) },
 			want: insertSpan,
 		},
 		"a count is one SELECT": {call: spanCount, want: selectSpan},

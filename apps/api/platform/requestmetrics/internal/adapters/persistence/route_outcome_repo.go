@@ -27,6 +27,7 @@ const defaultCallTimeout = 5 * time.Second
 type PostgresOutcomeStore struct {
 	pool        *pgxpool.Pool
 	callTimeout time.Duration
+	now         clock.Func
 }
 
 type Database struct {
@@ -40,8 +41,13 @@ func NewDatabase(pool *pgxpool.Pool) Database {
 	return Database{outcomes: &PostgresOutcomeStore{pool: pool, callTimeout: defaultCallTimeout}}
 }
 
-func OutcomesIn(db Database) *PostgresOutcomeStore {
-	return db.outcomes
+func OutcomesIn(db Database, now clock.Func) *PostgresOutcomeStore {
+	if db.outcomes == nil {
+		return nil
+	}
+	store := *db.outcomes
+	store.now = now
+	return &store
 }
 
 func encodeCounts(counts map[string]uint64) ([]byte, error) {
@@ -114,7 +120,7 @@ func (s *PostgresOutcomeStore) Add(ctx context.Context, deltas []core.OutcomeDel
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
 	name, attrs := spanOf("INSERT")
-	callCtx, span := telemetry.StartStage(callCtx, clock.Now, name, attrs...)
+	callCtx, span := telemetry.StartStage(callCtx, s.now, name, attrs...)
 	err := database.InTx(callCtx, s.pool, func(tx pgx.Tx) error {
 		for from := 0; from < n; from += maxRowsPerStatement {
 			to := min(from+maxRowsPerStatement, n)
@@ -190,7 +196,7 @@ func (s *PostgresOutcomeStore) Counts(ctx context.Context, q core.OutcomeQuery) 
 	callCtx, cancel := context.WithTimeout(ctx, s.callTimeout)
 	defer cancel()
 	name, attrs := spanOf("SELECT")
-	callCtx, span := telemetry.StartStage(callCtx, clock.Now, name, attrs...)
+	callCtx, span := telemetry.StartStage(callCtx, s.now, name, attrs...)
 	err := s.pool.QueryRow(callCtx, countRouteOutcomesSQL, string(q.Row()), q.FirstHour().Start(), q.Until(), q.BadReason()).Scan(&total, &bad)
 	span.End(err)
 	if err != nil {
