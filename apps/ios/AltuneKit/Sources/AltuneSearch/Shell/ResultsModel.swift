@@ -63,6 +63,10 @@ public final class ResultsModel {
         loadedPages.first
     }
 
+    public var page: SearchPage? {
+        firstPage
+    }
+
     private var hasMorePages: Bool {
         NextPage.after(loadedPages) != nil
     }

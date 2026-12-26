@@ -7,6 +7,10 @@ public enum DiscoverPane: Equatable, Sendable {
         self.init(hasSuggestions: !suggestions.isEmpty, hasResults: hasResults)
     }
 
+    package init(hasResults: Bool) {
+        self.init(hasSuggestions: false, hasResults: hasResults)
+    }
+
     package init(hasSuggestions: Bool, hasResults: Bool) {
         if hasSuggestions {
             self = .suggestions

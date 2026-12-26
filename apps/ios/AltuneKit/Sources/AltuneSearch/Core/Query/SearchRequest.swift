@@ -10,4 +10,10 @@ package struct SearchRequest: Equatable, Sendable {
         self.limit = limit
         fill(&self)
     }
+
+    package init(query: Query, kinds: [HitKind] = []) {
+        self.query = query
+        limit = 0
+        self.kinds = kinds
+    }
 }

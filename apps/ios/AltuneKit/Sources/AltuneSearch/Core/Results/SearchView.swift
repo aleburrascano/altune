@@ -18,9 +18,17 @@ public enum SearchView: Equatable, Sendable {
             self = pages.contains { !$0.results.isEmpty } ? .results : .empty
         }
     }
+
+    package init(page: Load<SearchPage>) {
+        self.init(pages: .loading)
+    }
 }
 
 extension SearchView {
+    package func announcement(count: Int) -> String {
+        ""
+    }
+
     package func announcement(count: Int, isPartial: Bool) -> String {
         switch self {
         case .idle, .loading, .error:
