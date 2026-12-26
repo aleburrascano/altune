@@ -220,6 +220,7 @@ func TestARetiringLineWithoutItsTicketIsFlagged(t *testing.T) {
 		"no ticket":          "search_models\n",
 		"a ticket with no #": "search_models 4481\n",
 		"a third word":       "search_models #4481 later\n",
+		"a bare #":           "search_models #\n",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
