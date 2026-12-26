@@ -15,7 +15,7 @@ enum AlbumWire {
         "sources":[{"provider":"youtube","external_id":"dna-1",\
         "url":"https://music.youtube.com/watch?v=dna-1"}],\
         "owned":{"track_id":"u1","status":"ready"}},\
-        {"title":"HUMBLE.","artists":["Kendrick Lamar"],"explicit":true,\
+        {"title":"HUMBLE.","artists":["Kendrick Lamar","Guest"],"explicit":false,\
         "duration_seconds":177,"track_number":8,\
         "sources":[{"provider":"deezer","external_id":"humble-dz",\
         "url":"https://deezer.test/humble"},{"provider":"youtube","external_id":"humble-1",\

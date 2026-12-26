@@ -109,8 +109,8 @@ setup_case "$SOURCE_040"
 expect "0.4.0 is listed first, so its filter is the one checked: it passes" 0 "$(run_check "$NEW_ONLY")"
 
 setup_case "$SOURCE_032"
-expect "a remote named by its URL is read as origin is: it passes" 0 "$(run_from "$REMOTE" "$BOTH")"
-expect "a remote named by its URL still finds the missing paths" 1 "$(run_from "$REMOTE" "$NEW_ONLY")"
+expect "a remote named by its URL is read as origin is: it passes" 0 "$(run_from "file://$REMOTE" "$BOTH")"
+expect "a remote named by its URL still finds the missing paths" 1 "$(run_from "file://$REMOTE" "$NEW_ONLY")"
 
 setup_case "$(source_text '')"
 expect "the source lists no native app: it cannot tell, and stops" 3 "$(run_check "$BOTH")"

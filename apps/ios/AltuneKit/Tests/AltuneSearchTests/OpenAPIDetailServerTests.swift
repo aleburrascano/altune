@@ -67,6 +67,9 @@ struct OpenAPIDetailServerTests {
         #expect(first.ownership == Ownership(trackID: "u1", status: .ready))
         #expect(tracks.last?.ownership == nil)
         #expect(tracks.last?.trackNumber == 8)
+        #expect(tracks.last?.subtitle == "Kendrick Lamar, Guest")
+        #expect(tracks.last?.identityKey == "deezer:humble-dz")
+        #expect(tracks.last?.explicit == false)
     }
 
     @Test(
