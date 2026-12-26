@@ -212,27 +212,6 @@ struct SearchEventsTests {
         #expect(types == [.detailShown])
     }
 
-    @Test("[discover.suggestion.pick] suggestions are requested, shown, then one is picked once")
-    func suggestions() {
-        events.signals.suggestRequested()
-        events.signals.suggestionsShown()
-        events.signals.suggestionPicked(2)
-        events.signals.suggestionPicked(1)
-
-        #expect(types == [.suggestRequested, .suggestionsShown, .suggestionPicked])
-        #expect(sent.events[2].payload?["picked"] == .bool(true))
-        #expect(sent.events[2].payload?["picked_position"] == .int(2))
-        #expect(Set(sent.events.map(\.correlationID)).count == 1)
-    }
-
-    @Test("a suggestion pick without suggestions shown sends nothing")
-    func pickWithoutSuggestions() {
-        events.signals.suggestionPicked(0)
-        events.signals.suggestionsShown()
-
-        #expect(types.isEmpty)
-    }
-
     @Test("[track-detail.result.open] a picked result and a left search end the search once each")
     func searchEnds() {
         events.signals.typedSearch()
@@ -257,17 +236,6 @@ struct SearchEventsTests {
         #expect(types == [.searchSubmitted, .resultsShown, .searchEnded])
         #expect(sent.events[2].payload?["no_pick"] == .bool(true))
         #expect(sent.events[2].searchID == "s-1")
-    }
-
-    @Test("[discover.more.load] a next page ends when it is shown, once")
-    func nextPage() {
-        let finish = events.signals.pageRequested("s-4")
-        finish()
-        finish()
-
-        #expect(types == [.scrolledToEndOfPage, .nextPageShown])
-        #expect(sent.events[0].searchID == "s-4")
-        #expect(sent.events[1].correlationID == sent.events[0].correlationID)
     }
 
     @Test("[discover.recent.clear] a history read after a clear says so")

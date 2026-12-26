@@ -39,10 +39,11 @@ struct FailedReadRuleTests {
 
     @Test("a cancelled next page leaves load more idle, a failed one says why")
     func morePages() {
-        #expect(MorePages.loading.after(.cancelled) == .idle)
+        let saying = { (reason: String) in "Couldn't load more. \(reason) Try again." }
+        #expect(MorePages.loading.after(.cancelled, saying: saying) == .idle)
         #expect(
-            MorePages.loading.after(.offline)
-                == .failed("Couldn't load more results. You seem to be offline. Try again."))
+            MorePages.loading.after(.offline, saying: saying)
+                == .failed("Couldn't load more. You seem to be offline. Try again."))
     }
 
     @Test("a read again drops a failed next page once no next page is left, and nothing else")

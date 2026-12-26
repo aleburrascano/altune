@@ -18,7 +18,7 @@ struct SearchModelTests: SearchModelSuite {
         await model.submit("  daft   punk ")
 
         #expect(model.text == "daft punk")
-        #expect(await searches() == [firstPage("daft punk")])
+        #expect(await searches() == [find("daft punk")])
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(
             model.recent.list
@@ -42,7 +42,7 @@ struct SearchModelTests: SearchModelSuite {
         await model.pick(recent: entries[1])
 
         #expect(model.text == "daft punk")
-        #expect(await searches() == [firstPage("daft punk")])
+        #expect(await searches() == [find("daft punk")])
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
         #expect(model.results?.view == .results)
     }
@@ -56,15 +56,23 @@ struct SearchModelTests: SearchModelSuite {
         #expect(await rig.search.log.calls.isEmpty)
     }
 
-    @Test("searching instead for the original query does not record it")
-    func searchInstead() async {
+    @Test("typing waits one pause, then asks for results and nothing else")
+    func typingAsksNoSuggestions() async throws {
         let model = rig.searchModel()
         await answer(with: [Fixture.track("t1")])
 
-        await model.searchInstead(for: "dafft")
+        model.edit("daft punk")
+        try await rig.clock.waitForSleepers(1)
+        await Task.yield()
+        let pauses = rig.clock.pendingDeadlines.count
+        rig.clock.advance(by: 0.3)
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+        await model.settled()
 
-        #expect(await searches() == [firstPage("dafft")])
-        #expect(await !rig.search.log.calls.contains(.record("dafft")))
+        let calls = await rig.search.log.calls
+        #expect(pauses == 1)
+        #expect(calls.count == 1)
+        #expect(calls.map { $0 == find("daft punk") } == [true])
     }
 
     @Test("clearing empties the box and the results")
@@ -115,9 +123,9 @@ struct SearchModelTests: SearchModelSuite {
         }
         await rig.search.onSearch(answer)
 
-        let first = Task { await model.searchInstead(for: "first") }
+        let first = Task { await model.submit("first") }
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
-        await ended { await model.searchInstead(for: "second") }
+        await ended { await model.submit("second") }
         await gate.open()
         await ended(first)
 
@@ -133,18 +141,18 @@ struct SearchModelTests: SearchModelSuite {
                 [Fixture.track(request.query.text, owned: Fixture.owned(.pending))],
                 query: request.query.text)
         }
-        await model.searchInstead(for: "first")
+        await model.submit("first")
         let left = try #require(model.results)
         try await rig.clock.waitForSleepers(1)
 
-        await model.searchInstead(for: "second")
+        await model.submit("second")
         try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 5)
         try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
         model.disappear()
 
         #expect(
-            await searches() == [firstPage("first"), firstPage("second"), firstPage("second")])
+            await searches() == [find("first"), find("second"), find("second")])
         withExtendedLifetime(left) {}
     }
 }

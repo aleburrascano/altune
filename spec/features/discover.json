@@ -18,12 +18,12 @@
   ],
   "actions": [
     {"id": "discover.query.submit", "screen": "search", "event": "search_submitted"},
-    {"id": "discover.suggestion.pick", "screen": "search", "event": "action_performed"},
+    {"id": "discover.suggestion.pick", "screen": "search", "event": "action_performed", "absent": {"ios": "the iOS search box shows recent searches and no suggestions (#4481)"}},
     {"id": "discover.result.add", "screen": "search", "event": "add_tapped"},
     {"id": "discover.filter.select", "screen": "search", "event": "action_performed"},
     {"id": "discover.recent.pick", "screen": "search", "event": "action_performed"},
     {"id": "discover.recent.clear", "screen": "search", "event": "action_performed"},
-    {"id": "discover.more.load", "screen": "search", "event": "action_performed"},
+    {"id": "discover.more.load", "screen": "search", "event": "action_performed", "absent": {"ios": "iOS shows one find of GET /v1/search, which has no next page (#4481)"}},
     {"id": "discover.retry", "screen": "search", "event": "action_performed"},
     {"id": "discover.favorite.toggle", "screen": "search", "event": "action_performed"},
     {"id": "discover.library.retry", "screen": "search", "event": "action_performed"},
@@ -31,7 +31,7 @@
     {"id": "discover.result.play", "screen": "search", "event": "action_performed"},
     {"id": "discover.result.retry", "screen": "search", "event": "action_performed", "absent": {"web": "the web result row has one Save button that records acquisition.track.retry when the saved track failed"}},
     {"id": "discover.query.clear", "screen": "search", "event": "action_performed"},
-    {"id": "discover.original.search", "screen": "search", "event": "action_performed"},
+    {"id": "discover.original.search", "screen": "search", "event": "action_performed", "absent": {"ios": "iOS shows one find of GET /v1/search, which names no corrected query (#4481)"}},
     {"id": "discover.see-all.open", "screen": "search", "event": "action_performed", "absent": {"web": "the web See all button records discover.filter.select, since it selects that kind's filter"}},
     {"id": "discover.recent-clear.open", "screen": "search", "event": "action_performed", "absent": {"web": "the web Clear history button clears at once and records discover.recent.clear, with no confirm step to open"}}
   ],
@@ -40,7 +40,8 @@
       "id": "GET /v1/search"
     },
     {
-      "id": "GET /v1/discovery/suggest"
+      "id": "GET /v1/discovery/suggest",
+      "absent": {"ios": "the iOS search box shows recent searches and asks for no suggestions (#4481)"}
     },
     {
       "id": "GET /v1/search/history"

@@ -6,11 +6,6 @@ extension FakeSearchServer.Call {
         return false
     }
 
-    var isSuggest: Bool {
-        if case .suggest = self { return true }
-        return false
-    }
-
     var isHistory: Bool { self == .history }
 
     var isUnreleased: Bool {

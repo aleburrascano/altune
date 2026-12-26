@@ -4,7 +4,6 @@ public enum ActionName: String, CaseIterable, EventValue, Sendable {
     case acquisitionListOpen = "acquisition.list.open"
     case acquisitionTrackDismiss = "acquisition.track.dismiss"
     case acquisitionTrackRetry = "acquisition.track.retry"
-    case albumDetailListRetry = "album-detail.list.retry"
     case albumDetailLoadRetry = "album-detail.load.retry"
     case albumDetailTracksPlayAll = "album-detail.tracks.play-all"
     case albumDetailTracksSaveAll = "album-detail.tracks.save-all"

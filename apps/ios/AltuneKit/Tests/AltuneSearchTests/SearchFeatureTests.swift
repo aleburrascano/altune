@@ -114,11 +114,11 @@ struct SearchJourneyTests {
         let search = feature.makeSearchModel()
 
         search.edit("daft punk")
-        try await clock.waitForSleepers(2)
+        try await clock.waitForSleepers(1)
         clock.advance(by: 0.3)
         await search.settled()
         let results = try #require(search.results)
-        let first = try #require(results.firstPage?.topResult)
+        let first = try #require(results.page?.topResult)
         let row = search.rows.row(for: first, at: 0)
         let page = feature.makeTrackDetail(try #require(row.detail))
         await page.load()
@@ -127,7 +127,7 @@ struct SearchJourneyTests {
 
         let saves = transport.requests.filter { $0.method == "POST" && $0.path == "/v1/tracks" }
         #expect(results.view == .results)
-        #expect(results.firstPage?.sections.map { $0.previewItems.map(\.title) } == [["Discovery"]])
+        #expect(results.page?.sections.map { $0.previewItems.map(\.title) } == [["Discovery"]])
         #expect(page.resolution.phase == .ready(row.hit))
         #expect(saves.count == 1)
         #expect(saves.first?.body.contains("Get Lucky") == true)

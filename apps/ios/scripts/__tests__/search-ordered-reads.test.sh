@@ -22,15 +22,25 @@ cat >"$DIR/Clean.swift" <<'SWIFT'
 final class Clean {
     private let reads = ReadQueue()
     let list = Loader(signals: signals, about: nil) {
-        try await detail.relatedTracks(of: source)
+        try await detail.albumPage(of: source)
     }
     let content = Loader(
         signals: signals, about: nil
     ) { () async throws(RequestFailure) -> Content in
-        try await detail.artistContent(of: source)
+        try await detail.artistPage(of: source)
     }
     let related = frame.loader(.refreshRelated) { server, source in
-        try await server.relatedTracks(of: source)
+        try await server.artistPage(of: source)
+    }
+
+    static func searching(_ target: DetailTarget, in search: any SearchServer) -> Find {
+        { () async throws(RequestFailure) -> FoundPage? in try await search.page(of: target) }
+    }
+
+    static func readingAlbum(of target: DetailTarget, from detail: any DetailServer) -> Find {
+        { () async throws(RequestFailure) -> FoundPage? in
+            try await detail.albumPage(of: target)
+        }
     }
 
     func load() async {
@@ -130,13 +140,13 @@ final class Bad {
 
     func suggest(_ query: String) async {
         let ticket = tickets.issue(for: query)
-        _ = try? await search.suggest(query)
+        _ = try? await search.page(of: query)
         tickets.end()
     }
 
     func again(_ query: String) async {
         guard !tickets.isReading else { return }
-        _ = try? await search.suggest(query)
+        _ = try? await search.page(of: query)
     }
 }
 SWIFT
@@ -160,12 +170,38 @@ expect_out "Bad.swift:4"
 cat >"$DIR/Bad.swift" <<'SWIFT'
 final class Bad {
     let related = pages.loader(.refreshRelated) { server, source in
-        try await server.relatedTracks(of: source)
+        try await server.albumPage(of: source)
     }
 }
 SWIFT
 run
 expect 1 "a read handed to a loader builder other than the detail frame's fails"
+expect_out "Bad.swift:3"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    func open() async {
+        _ = try? await detail.albumPage(of: target)
+        _ = try? await server.artistPage(of: target)
+        _ = try? await search.page(of: target)
+    }
+}
+SWIFT
+run
+expect 1 "an album page, artist page or found page read outside any turn fails"
+expect_out "Bad.swift:3"
+expect_out "Bad.swift:4"
+expect_out "Bad.swift:5"
+
+cat >"$DIR/Bad.swift" <<'SWIFT'
+final class Bad {
+    static func searching(_ target: DetailTarget, in search: any SearchServer) -> Loose {
+        { () async throws(RequestFailure) -> FoundPage? in try await search.page(of: target) }
+    }
+}
+SWIFT
+run
+expect 1 "a read in a closure a function returns as anything but a page's Find fails"
 expect_out "Bad.swift:3"
 
 cat >"$DIR/Bad.swift" <<'SWIFT'
@@ -485,7 +521,7 @@ final class Bad {
     private var suggestionTickets = NewestReadTickets()
 
     private func suggest(_ query: Query) async {
-        let found = (try? await search.suggest(query.text)) ?? []
+        let found = (try? await search.page(of: query)) ?? []
         let ticket = suggestionTickets.issue(for: query.text)
         show(found, ticket)
     }

@@ -33,7 +33,6 @@ struct PlayerActionEventsTests {
         ("[rate-sleep-volume.volume.set]", .rateSleepVolumeVolumeSet),
         ("[rate-sleep-volume.sheet.close]", .rateSleepVolumeSheetClose),
         ("[album-detail.load.retry]", .albumDetailLoadRetry),
-        ("[album-detail.list.retry]", .albumDetailListRetry),
         ("[artist-detail.load.retry]", .artistDetailLoadRetry),
         ("[artist-detail.list.retry]", .artistDetailListRetry),
         ("[artist-unreleased.load.retry]", .artistUnreleasedLoadRetry),

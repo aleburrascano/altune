@@ -90,7 +90,7 @@ struct RowFailureTests {
         await rig.downloads.answerRetries(with: .refused(why: gone))
 
         await model.rows.save(Fixture.track("t1", owned: Fixture.owned(.failed)))
-        let shown = try #require(model.results?.firstPage?.results.first)
+        let shown = try #require(model.results?.page?.results.first)
         model.disappear()
 
         #expect(model.rows.row(for: shown, at: 0).error == gone)

@@ -74,23 +74,21 @@ struct CannedServerContractTests {
         let search = servers(kind, library: .short).catalog.search
 
         let page = try? await search.search(
-            SearchRequest(query: "daft punk", limit: 20) { $0.kinds = kinds.kinds })
+            SearchRequest(query: "daft punk", kinds: kinds.kinds))
 
         #expect(page?.results.map(\.title) == kinds.titles)
     }
 
     @Test(
-        "a search answers every result at once, whatever page it asks for, with none left",
+        "a search answers every result at once",
         arguments: CannedKind.allCases
     )
     func searchHasNoPages(kind: CannedKind) async throws {
         let search = servers(kind, library: .short).catalog.search
 
-        let page = try? await search.search(
-            SearchRequest(query: "daft punk", limit: 2) { $0.offset = 1 })
+        let page = try? await search.search(SearchRequest(query: "daft punk"))
 
         #expect(page?.results.count == 7)
-        #expect(page?.hasMore == false)
     }
 
     @Test(
@@ -106,7 +104,7 @@ struct CannedServerContractTests {
         let clock = ManualWallClock(start: Rig.start)
         let world = servers(kind, library: .short)
         let found = try await world.catalog.search.search(
-            SearchRequest(query: "daft punk", limit: 20) { $0.kinds = [.artist] })
+            SearchRequest(query: "daft punk", kinds: [.artist]))
         let hit = try #require(found.results.first)
         let artist = try #require(DetailTarget(hit: hit))
         let model = Rig.feature(servers: world, clock: clock).makeUnreleasedList(artist)
@@ -174,7 +172,7 @@ struct CannedSceneTests {
 
     private func albumLibrary(_ scene: ScreenFixtures.LibraryScene) async throws -> LibraryTracks {
         let page = try await ScreenFixtures.servers(library: scene).search.search(
-            SearchRequest(query: "daft punk", limit: 20))
+            SearchRequest(query: "daft punk"))
         let album = try #require(page.results.first { $0.title == ScreenFixtures.albumTitle })
         let model = feature(scene).makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
@@ -184,7 +182,7 @@ struct CannedSceneTests {
     @Test("the canned search has the artist on top and its albums and songs in two sections")
     func firstPage() async throws {
         let page = try await ScreenFixtures.servers().search.search(
-            SearchRequest(query: "daft punk", limit: 20))
+            SearchRequest(query: "daft punk"))
 
         #expect(page.topResult?.title == "Daft Punk")
         #expect(page.sections.map(\.kind) == [.album, .track])
@@ -193,7 +191,7 @@ struct CannedSceneTests {
     @Test("a canned search of chosen kinds keeps the artist on top and only the album section")
     func firstPageOfKinds() async throws {
         let page = try await ScreenFixtures.servers().search.search(
-            SearchRequest(query: "daft punk", limit: 20) { $0.kinds = [.album, .artist] })
+            SearchRequest(query: "daft punk", kinds: [.album, .artist]))
 
         #expect(page.topResult?.title == "Daft Punk")
         #expect(page.sections.map(\.kind) == [.album])
@@ -206,7 +204,7 @@ struct CannedSceneTests {
     func everyHitOpens() async throws {
         let search = feature(.short).makeSearchModel()
         await search.submit(ScreenFixtures.query)
-        let hits = try #require(search.results?.firstPage?.results)
+        let hits = try #require(search.results?.page?.results)
 
         #expect(
             hits.map(\.title) == [
@@ -225,7 +223,7 @@ struct CannedSceneTests {
         await search.submit(ScreenFixtures.query)
         let results = try #require(search.results)
 
-        #expect(results.firstPage?.sections.map(\.seeAllFilter) == [nil, .track])
+        #expect(results.page?.sections.map(\.seeAllFilter) == [nil, .track])
         guard case .preview(let songs, _) = results.unreleasedPreview else {
             Issue.record("the unreleased preview is \(results.unreleasedPreview)")
             return

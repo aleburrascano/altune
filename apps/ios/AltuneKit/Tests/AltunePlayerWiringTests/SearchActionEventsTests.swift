@@ -57,11 +57,6 @@ struct SearchActionEventsTests {
         ActionEventAssert.recorded("discover.query.clear")
     }
 
-    @Test("[discover.original.search] the control records its catalog id")
-    func discoverOriginalSearch() {
-        ActionEventAssert.recorded("discover.original.search")
-    }
-
     @Test("[discover.see-all.open] the control records its catalog id")
     func discoverSeeAllOpen() {
         ActionEventAssert.recorded("discover.see-all.open")
@@ -85,11 +80,6 @@ struct SearchActionEventsTests {
     @Test("[acquisition.list.open] the control records its catalog id")
     func acquisitionListOpen() {
         ActionEventAssert.recorded("acquisition.list.open")
-    }
-
-    @Test("[album-detail.list.retry] the control records its catalog id")
-    func albumDetailListRetry() {
-        ActionEventAssert.recorded("album-detail.list.retry")
     }
 
     @Test("[album-detail.load.retry] the control records its catalog id")
@@ -162,11 +152,6 @@ struct SearchActionEventsTests {
         ActionEventAssert.recorded("discover.library.retry")
     }
 
-    @Test("[discover.more.load] the control records its catalog id")
-    func discoverMoreLoad() {
-        ActionEventAssert.recorded("discover.more.load")
-    }
-
     @Test("[discover.recent.clear] the control records its catalog id")
     func discoverRecentClear() {
         ActionEventAssert.recorded("discover.recent.clear")
@@ -185,11 +170,6 @@ struct SearchActionEventsTests {
     @Test("[discover.retry] the control records its catalog id")
     func discoverRetry() {
         ActionEventAssert.recorded("discover.retry")
-    }
-
-    @Test("[discover.suggestion.pick] the control records its catalog id")
-    func discoverSuggestionPick() {
-        ActionEventAssert.recorded("discover.suggestion.pick")
     }
 
     @Test("[track-detail.featuring.open] the control records its catalog id")

@@ -55,7 +55,11 @@
     "platforms": ["web"],
     "why": "The iOS suggestion rows are not grouped under a label"
   },
-  "search.suggestion.query.title": "Search",
+  "search.suggestion.query.title": {
+    "text": "Search",
+    "platforms": ["web"],
+    "why": "The iOS search box shows recent searches and no suggestions"
+  },
   "search.kind.track.title": "Song",
   "search.kind.album.title": "Album",
   "search.kind.artist.title": "Artist",
@@ -89,13 +93,17 @@
     "text": "Showing results for “{query}”.",
     "args": {
       "query": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "iOS reads one find, which names no corrected query"
   },
   "search.results.original.action": {
     "text": "Search instead for “{query}”",
     "args": {
       "query": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "iOS reads one find, which names no corrected query"
   },
   "search.results.count": {
     "one": "{count} result",
@@ -109,11 +117,21 @@
     "other": "{count} results. Some results may be missing",
     "args": {
       "count": "int"
-    }
+    },
+    "platforms": ["web"],
+    "why": "iOS reads one find, which says nothing of a partial answer"
   },
   "search.results.none.status": "No matches",
-  "search.loadMore.loading.status": "Loading more…",
-  "search.loadMore.retry.action": "Try loading more again",
+  "search.loadMore.loading.status": {
+    "text": "Loading more…",
+    "platforms": ["web"],
+    "why": "iOS reads one find, so its results have no next page"
+  },
+  "search.loadMore.retry.action": {
+    "text": "Try loading more again",
+    "platforms": ["web"],
+    "why": "iOS reads one find, so its results have no next page"
+  },
   "search.unreleased.looking.status": "Looking for unreleased songs…",
   "search.unreleased.empty": "No unreleased songs found.",
   "search.unreleased.checking.status": "Checking for unreleased songs…",
@@ -462,7 +480,11 @@
     "platforms": ["web"],
     "why": "On iOS the error notice announces its own words, so a failed search adds no results announcement"
   },
-  "search.results.partial.failed": "Some results may be missing. A music source did not answer in time. Search again in a moment.",
+  "search.results.partial.failed": {
+    "text": "Some results may be missing. A music source did not answer in time. Search again in a moment.",
+    "platforms": ["web"],
+    "why": "iOS reads one find, which says nothing of a partial answer"
+  },
   "search.unreleased.list.failed": {
     "text": "Couldn't load unreleased songs. {reason} Try again.",
     "args": {
@@ -541,14 +563,6 @@
     "text": "It is no longer in the results. Go back and search for it again.",
     "platforms": ["ios"],
     "why": "The web sentence also covers a page opened without state and offers a link, search.detail.missing.failed"
-  },
-  "search.loadMore.failed": {
-    "text": "Couldn't load more results. {reason} Try again.",
-    "args": {
-      "reason": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web results list shows search.load.failed when a later page fails"
   },
   "search.list.unserved.empty": {
     "text": "This source has nothing for this one.",

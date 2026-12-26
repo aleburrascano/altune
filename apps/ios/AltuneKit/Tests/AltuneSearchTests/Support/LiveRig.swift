@@ -11,7 +11,7 @@ extension Rig {
 
     static func readFirstPage(
         _ transport: StubTransport,
-        _ request: SearchRequest = SearchRequest(query: "daft", limit: 20)
+        _ request: SearchRequest = SearchRequest(query: "daft")
     ) async throws -> SearchPage {
         try await liveServers(transport).catalog.search.search(request)
     }

@@ -212,7 +212,7 @@ struct ServerContractTests {
         await world.refuse(true)
 
         let search = await #expect(throws: RequestFailure.self) {
-            try await world.servers.catalog.search.search(SearchRequest(query: "daft", limit: 20))
+            try await world.servers.catalog.search.search(SearchRequest(query: "daft"))
         }
         let save = await #expect(throws: RequestFailure.self) {
             try await world.servers.collection.library.addTrack(
@@ -243,7 +243,6 @@ struct ServerContractTests {
         #expect(unreleased == UnreleasedList(items: []))
         #expect(library == LibraryTrackPage(items: [], total: 0))
         #expect(try await servers.catalog.search.history().isEmpty)
-        #expect(try await servers.catalog.search.suggest("da").isEmpty)
         #expect(try await servers.catalog.search.unreleased(matching: "da").isEmpty)
     }
 }

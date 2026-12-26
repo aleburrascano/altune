@@ -81,21 +81,4 @@ struct SearchResultAddedTests {
 
         #expect(seen.added.last == "\(hit.title)@id-2")
     }
-
-    @Test("[discover.result.add] a result on a page loaded later is listed before it is added")
-    func loadMoreIsListed() async throws {
-        let model = rig.feature(signals: seen.signals).makeSearchModel()
-        await rig.search.onSearch { request in
-            request.offset == 0
-                ? Fixture.page([Fixture.track("t1"), Fixture.track("t2")]) { $0.hasMore = true }
-                : Fixture.page([Fixture.track("t3")]) { $0.offset = 2 }
-        }
-        await model.submit("daft")
-        try #require(seen.listed.map(\.count) == [2])
-
-        await model.results?.loadMore()
-
-        #expect(seen.listed.map(\.count) == [2, 3])
-        #expect(seen.listed.map(\.searchID) == ["search-1", "search-1"])
-    }
 }

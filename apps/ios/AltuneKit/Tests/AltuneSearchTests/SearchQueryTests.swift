@@ -103,13 +103,6 @@ struct SearchQueryTests {
         #expect(SearchQuery.hint(for: "da") == nil)
     }
 
-    @Test("suggestions show for searchable text not yet committed")
-    func showsSuggestions() {
-        #expect(SearchQuery.showsSuggestions(typed: "daft", committed: ""))
-        #expect(!SearchQuery.showsSuggestions(typed: "daft", committed: "daft"))
-        #expect(!SearchQuery.showsSuggestions(typed: "d", committed: ""))
-    }
-
     @Test("typed text is committed when it changed and is empty or searchable")
     func commits() {
         #expect(SearchQuery.commits(typed: "daft", after: ""))

@@ -42,9 +42,7 @@ struct WireSpellingTests {
                 }))
 
         let page = try? await Rig.liveServers(transport).catalog.search.search(
-            SearchRequest(query: "daft", limit: 20) {
-                $0.kinds = [.track, .album, .artist, .playlist, .other]
-            })
+            SearchRequest(query: "daft", kinds: [.track, .album, .artist, .playlist, .other]))
 
         #expect(page?.sections.map(\.kind) == [.track, .album, .artist, .playlist, .other])
     }

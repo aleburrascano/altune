@@ -431,7 +431,6 @@ export type ActionName =
   | 'acquisition.list.open'
   | 'acquisition.track.dismiss'
   | 'acquisition.track.retry'
-  | 'album-detail.list.retry'
   | 'album-detail.load.retry'
   | 'album-detail.tracks.play-all'
   | 'album-detail.tracks.save-all'

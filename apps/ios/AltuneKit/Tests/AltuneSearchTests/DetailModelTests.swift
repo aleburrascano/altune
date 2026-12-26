@@ -17,7 +17,7 @@ struct DetailModelTests: SearchModelSuite {
 
         #expect(model.resolution.phase == .ready(wanted))
         let searches = await rig.search.log.calls.filter(\.isSearch)
-        let asked = SearchRequest(query: "Song t2 Daft Punk", limit: 20) { $0.kinds = [.track] }
+        let asked = SearchRequest(query: "Song t2 Daft Punk", kinds: [.track])
         #expect(searches == [.search(asked)])
     }
 

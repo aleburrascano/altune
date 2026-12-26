@@ -64,13 +64,6 @@ struct ScreenRulesTests {
         #expect(four.unreleasedList == .rows(leaks(4)))
     }
 
-    @Test("load more says load more while no next page is loading")
-    func loadMore() async throws {
-        let last = try #require(await results(Fixture.page([Fixture.track("t1")])))
-
-        #expect(last.loadMoreTitle == Strings.Library.LoadMore.action)
-    }
-
     @Test("a pick names its place in the list, whether it is the top result, and the search")
     func pick() async throws {
         let top = Hit(kind: .track, title: "Top") { $0.resultSignature = "sig-top" }

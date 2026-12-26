@@ -104,7 +104,6 @@ final class WireServer: @unchecked Sendable {
 
     private static var emptyAnswers: [String: StubTransport.Reply] {
         [
-            "/v1/discovery/suggest": .wire(200, Schema.SuggestResponse(suggestions: [])),
             "/v1/search/history": .wire(200, WireBody.history([])),
             "/v1/search/unreleased": .wire(200, WireBody.unreleasedSearch([])),
         ]

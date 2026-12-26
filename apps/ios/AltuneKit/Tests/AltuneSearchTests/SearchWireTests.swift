@@ -72,20 +72,4 @@ struct SearchWireTests {
         #expect(page?.topResult == MappedHit.found(id: "1"))
         #expect(page?.searchID == nil)
     }
-
-    @Test("an unknown suggestion kind reads as a plain search")
-    func suggestions() async throws {
-        let body = WireBody.encoded(
-            Schema.SuggestResponse(suggestions: [
-                .init(kind: .artist, popularity: 9, text: "daft punk"),
-                .init(kind: .album, popularity: 1, text: "daft club"),
-            ]))
-        let transport = StubTransport(
-            json: UnknownWireValue(field: "kind", known: "album", unknown: "event").swapped(
-                in: body))
-
-        let found = try await Rig.liveServers(transport).catalog.search.suggest("daf")
-
-        #expect(found.map(\.kind) == [.artist, .query])
-    }
 }

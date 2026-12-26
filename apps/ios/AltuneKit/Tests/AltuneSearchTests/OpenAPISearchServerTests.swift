@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 @Suite(
-    "Searches, suggestions, recent searches and unreleased songs reach the search API",
+    "Searches, recent searches and unreleased songs reach the search API",
     .timeLimit(.minutes(1)))
 struct OpenAPISearchServerTests {
 
@@ -21,18 +21,12 @@ struct OpenAPISearchServerTests {
         #expect(sent.authorization == "Bearer tok-1")
     }
 
-    @Test("a search's offset, search id and kinds stay on the phone")
-    func searchKeepsPagingAndKinds() async throws {
+    @Test("a search's kinds stay on the phone")
+    func searchKeepsKinds() async throws {
         let transport = StubTransport(wire: WireBody.find())
 
         _ = try? await Rig.readFirstPage(
-            transport,
-            SearchRequest(query: "daft", limit: 20) {
-                $0.offset = 20
-                $0.searchID = "s1"
-                $0.kinds = [.track, .album]
-            }
-        )
+            transport, SearchRequest(query: "daft", kinds: [.track, .album]))
 
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/search")
@@ -44,7 +38,7 @@ struct OpenAPISearchServerTests {
         let transport = StubTransport(wire: WireBody.find())
 
         _ = try await Rig.readFirstPage(
-            transport, SearchRequest(query: "mötley crüe & co", limit: 20))
+            transport, SearchRequest(query: "mötley crüe & co"))
 
         #expect(transport.requests.first?.query["q"] == "mötley crüe & co")
     }
@@ -54,7 +48,7 @@ struct OpenAPISearchServerTests {
         let transport = StubTransport(wire: WireBody.find())
 
         _ = try await Rig.liveServers(transport, token: nil).catalog.search.search(
-            SearchRequest(query: "daft", limit: 20))
+            SearchRequest(query: "daft"))
 
         #expect(transport.requests.first?.authorization == nil)
     }
@@ -124,7 +118,7 @@ struct OpenAPISearchServerTests {
                 ]))
 
         let page = try? await Rig.readFirstPage(
-            transport, SearchRequest(query: "daft", limit: 20) { $0.kinds = [.album] })
+            transport, SearchRequest(query: "daft", kinds: [.album]))
 
         #expect(page?.topResult?.kind == nil)
         let albumHit = MappedHit.found(.album, id: "2")
@@ -135,17 +129,6 @@ struct OpenAPISearchServerTests {
 }
 
 extension OpenAPISearchServerTests {
-    @Test("suggestions are asked for with the typed text, at most 8")
-    func suggestionRequest() async throws {
-        let transport = StubTransport(wire: Schema.SuggestResponse(suggestions: []))
-
-        _ = try await Rig.liveServers(transport).catalog.search.suggest("daf")
-
-        let sent = try #require(transport.requests.first)
-        #expect(sent.path == "/v1/discovery/suggest")
-        #expect(sent.query == ["q": "daf", "limit": "8"])
-    }
-
     @Test("the recent searches are read, recorded and cleared")
     func history() async throws {
         let transport = StubTransport { sent in

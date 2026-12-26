@@ -175,36 +175,6 @@ struct SavedRowReadTests {
         #expect(results.plainResults == [hit])
     }
 
-    @Test("a saved track whose page could not be read again stays saved when another page is read")
-    func otherPageReadKeepsTheGuard() async throws {
-        let first = Fixture.track("t1")
-        let second = Fixture.track("t2")
-        let savedFirst = Fixture.track("t1", owned: Fixture.owned(.pending))
-        let (model, results) = try await submitted(Fixture.page([first]) { $0.hasMore = true })
-        await rig.search.onSearch { request in
-            request.offset == 0
-                ? Fixture.page([first]) { $0.hasMore = true }
-                : Fixture.page([second]) { $0.offset = 1 }
-        }
-        await results.loadMore()
-        await rig.search.onSearch { request in
-            request.offset == 0
-                ? .success(Fixture.page([savedFirst]) { $0.hasMore = true })
-                : .failure(.refused(.server))
-        }
-
-        await model.rows.save(second)
-        await model.rows.save(first)
-        await model.rows.save(second)
-        model.disappear()
-        results.select(.track)
-
-        #expect(results.filteredHits == [savedFirst, second])
-        #expect(model.rows.row(for: second, at: 0).save?.state == .saving)
-        #expect(model.rows.row(for: second, at: 0).error == unshownSave)
-        #expect(await rig.library.log.calls.count == 2)
-    }
-
     @Test("a save while an artist's unreleased list is read waits for that read, then reads again")
     func saveWhileTheListIsRead() async throws {
         let plain = UnreleasedHit(identityKey: "leak", title: "Leak") {
