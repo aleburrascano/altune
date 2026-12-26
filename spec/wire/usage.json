@@ -459,6 +459,11 @@
       "web": "#4455"
     }
   },
+  "LiveMetricsResponse.requestmetrics": {
+    "pending": {
+      "overseer": "#4648"
+    }
+  },
   "LyricsResponseDTO.degraded": {
     "pending": {
       "ios": "#4436"
@@ -573,6 +578,26 @@
   "RelatedGroupDTO.relationship": {
     "pending": {
       "ios": "#4436"
+    }
+  },
+  "RequestMetricsLiveDTO.flush_carried_rows": {
+    "pending": {
+      "overseer": "#4648"
+    }
+  },
+  "RequestMetricsLiveDTO.store_add_ms": {
+    "pending": {
+      "overseer": "#4648"
+    }
+  },
+  "RequestMetricsLiveDTO.store_calls_total": {
+    "pending": {
+      "overseer": "#4648"
+    }
+  },
+  "RequestMetricsLiveDTO.store_counts_ms": {
+    "pending": {
+      "overseer": "#4648"
     }
   },
   "SearchFeaturedArtistDTO.deezer_id": {
