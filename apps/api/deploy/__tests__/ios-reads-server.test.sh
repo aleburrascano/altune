@@ -137,6 +137,13 @@ setup_case "$SOURCE_032" "$(printf 'filter:\n  paths:\n    - /auth/v1/token\n   
 expect "a comment inside the tag's path list stops, so no path is left out" 3 "$(run_check "$NEW_ONLY")"
 expect "the stop says the path list cannot be read whole" yes "$(said 'cannot be read whole')"
 
+setup_case "$SOURCE_032" "$(printf 'filter:\n  paths:\n    - /auth/v1/token extra\n    - /v1/search\n')"
+expect "a path item with a word after its path stops, so no path is read wrong" 3 "$(run_check "$BOTH")"
+expect "the stop names the item it cannot read" yes "$(said 'cannot be read whole')"
+
+setup_case "$SOURCE_032" "$(printf 'filter:\n  paths:\n    - /auth/v1/token\n    - \n    - /v1/search\n')"
+expect "an empty path item stops, so no path is left out" 3 "$(run_check "$BOTH")"
+
 setup_case "$SOURCE_032"
 expect "the sha has no openapi.json: it cannot tell, and stops" 3 "$(run_check "$NO_SPEC")"
 expect "the stop says the sha has no spec" yes "$(said "has no $SPEC")"
