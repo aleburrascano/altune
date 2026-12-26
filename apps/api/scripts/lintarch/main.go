@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -18,6 +19,8 @@ import (
 const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table and every table a migration creates has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
+
+const retiringList = "scripts/lintarch/retiring.txt"
 
 type violation struct {
 	file   string
@@ -50,15 +53,16 @@ type repoFile struct {
 }
 
 type linter struct {
-	root    string
-	groups  map[string]bool
-	tables  map[string]bool
-	created map[string]origin
-	consts  map[string]map[string]string
-	repos   []repoFile
-	writes  []write
-	owners  map[string]map[string]bool
-	found   []violation
+	root     string
+	groups   map[string]bool
+	tables   map[string]bool
+	created  map[string]origin
+	consts   map[string]map[string]string
+	repos    []repoFile
+	writes   []write
+	owners   map[string]map[string]bool
+	retiring map[string]string
+	found    []violation
 }
 
 func main() {
@@ -174,7 +178,18 @@ func newLinter(root string) (*linter, error) {
 	if err := l.loadTables(); err != nil {
 		return nil, err
 	}
+	if err := l.loadRetiring(); err != nil {
+		return nil, err
+	}
 	return l, nil
+}
+
+func (l *linter) loadRetiring() error {
+	l.retiring = map[string]string{}
+	if _, err := os.ReadFile(filepath.Join(l.root, retiringList)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", retiringList, err)
+	}
+	return nil
 }
 
 func discoverGroups(root string) (map[string]bool, error) {
@@ -634,7 +649,10 @@ func (l *linter) relative(file string) string {
 	return filepath.ToSlash(rel)
 }
 
+func (l *linter) checkRetiring() {}
+
 func (l *linter) check() {
+	l.checkRetiring()
 	l.checkCreatedTables()
 	l.checkTransactions()
 	reported := map[string]bool{}
