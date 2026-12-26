@@ -1930,6 +1930,8 @@ extension Components {
                 case playback_unrecognizedSourceId = "playback.unrecognized_source_id"
                 case playback_malformedTrackId = "playback.malformed_track_id"
                 case playback_naturalOrderMismatch = "playback.natural_order_mismatch"
+                case playback_invalidLyricsQuery = "playback.invalid_lyrics_query"
+                case playback_lyricsRateLimited = "playback.lyrics_rate_limited"
                 case acquisition_retryNotFailed = "acquisition.retry_not_failed"
                 case download_retryNotFailed = "download.retry_not_failed"
                 case acquisition_cooldownActive = "acquisition.cooldown_active"
