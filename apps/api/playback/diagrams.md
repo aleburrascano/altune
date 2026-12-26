@@ -61,6 +61,7 @@ flowchart LR
 | ports.EnrichmentMetrics | telemetry.RegistryPlaybackMetrics |
 | ports.ErasureSweepMetrics | telemetry.RegistryPlaybackMetrics |
 | ports.LyricsCache | cache.RedisLyricsCache, memory.LyricsCache |
+| ports.LyricsCacheMetrics | memory.LyricsCacheCounts, telemetry.RegistryPlaybackMetrics |
 | ports.LyricsMetrics | telemetry.RegistryPlaybackMetrics |
 | ports.LyricsSource | deezer.LyricsSource, memory.LyricsSource |
 | ports.NowPlayingReader | none |
