@@ -334,7 +334,7 @@ extension DetailModelTests {
         #expect(calls.contains(.unreleasedPage(Fixture.source("r1"), limit: 20, matching: "")))
     }
 
-    @Test("the artist's unreleased rail asks for the first 20 songs and counts what the server counts")
+    @Test("the unreleased rail asks for the first 20 songs and counts what the server counts")
     func unreleasedRailCount() async throws {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])

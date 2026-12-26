@@ -197,7 +197,7 @@ struct OpenAPIDetailServerTests {
         #expect(transport.requests.isEmpty)
     }
 
-    @Test("an unreleased song's unknown owned status reads as pending, and an unknown link is dropped")
+    @Test("an unknown owned status of an unreleased song is pending, and an unknown link goes")
     func artistUnreleasedUnknownValues() async throws {
         var song = WireBody.unreleased()
         song.owned = .init(status: .ready, trackId: "t-9")
