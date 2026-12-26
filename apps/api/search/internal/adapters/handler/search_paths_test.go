@@ -120,6 +120,48 @@ func TestSearchFavorites_OnlyAYouTubeSourceIsKnown(t *testing.T) {
 	}
 }
 
+func TestSearchFavorites_RemovingAStoredDeezerFavoriteIgnoresItsSource(t *testing.T) {
+	p := newSearchPaths(t)
+
+	rec := discServe(t, p.router, http.MethodDelete, "/search/favorites",
+		strings.NewReader(`{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`))
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d, body %s; want 204", rec.Code, rec.Body)
+	}
+	if len(p.favorites.Removed) != 1 || p.favorites.Removed[0] != "album|"+core.FavoriteKey(core.ResultKindAlbum, "DAMN.", "Kendrick Lamar") {
+		t.Errorf("removed %v, want the album's key", p.favorites.Removed)
+	}
+}
+
+func TestSearchFavorites_TheListLeavesOutASourceNoPageReads(t *testing.T) {
+	p := newSearchPaths(t)
+	p.favorites.Favorites = []core.Favorite{
+		{Kind: core.ResultKindAlbum, Key: core.FavoriteKey(core.ResultKindAlbum, "DAMN.", "Kendrick Lamar"), Title: "DAMN.", Subtitle: "Kendrick Lamar", Provider: core.ProviderDeezer, ExternalID: "42"},
+		{Kind: core.ResultKindArtist, Key: core.FavoriteKey(core.ResultKindArtist, "Queen", ""), Title: "Queen", Provider: core.ProviderYouTube, ExternalID: "UCiMhD4jzUqG-IgPzUmmytRQ"},
+	}
+
+	rec := discServe(t, p.router, http.MethodGet, "/search/favorites", nil)
+
+	var list struct {
+		Items []struct {
+			Title      string  `json:"title"`
+			Provider   *string `json:"provider"`
+			ExternalID *string `json:"external_id"`
+		} `json:"items"`
+	}
+	discDecodeJSON(t, rec, &list)
+	if len(list.Items) != 2 {
+		t.Fatalf("listed %+v, want both favourites", list.Items)
+	}
+	if damn := list.Items[0]; damn.Title != "DAMN." || damn.Provider != nil || damn.ExternalID != nil {
+		t.Errorf("the Deezer album = %+v, want its title with no source, so it opens as a search", damn)
+	}
+	if queen := list.Items[1]; queen.Provider == nil || *queen.Provider != "youtube" || queen.ExternalID == nil || *queen.ExternalID != "UCiMhD4jzUqG-IgPzUmmytRQ" {
+		t.Errorf("the YouTube artist = %+v, want its youtube source kept", queen)
+	}
+}
+
 func TestSearchEvents_AWrongAlbumReportIsStored(t *testing.T) {
 	p := newSearchPaths(t)
 	body := map[string]any{
