@@ -1,9 +1,9 @@
-package shell_test
+package history_test
 
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
-	"altune/api/search/internal/shell"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/ids"
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-func TestClearSearchHistoryService_Execute(t *testing.T) {
+func TestClearer_Clear(t *testing.T) {
 	userID := ids.NewUserId(ids.Real())
 
 	tests := []struct {
@@ -55,9 +55,8 @@ func TestClearSearchHistoryService_Execute(t *testing.T) {
 				called = true
 				return inner(ctx, u)
 			}
-			svc := memory.NewClearHistory(t, tt.repo)
 
-			err := svc.Execute(t.Context(), userID)
+			err := shellhistory.MustNewClearer(tt.repo, clock.Now).Clear(t.Context(), userID)
 
 			if tt.wantErr && err == nil {
 				t.Error("expected error, got nil")
@@ -72,31 +71,31 @@ func TestClearSearchHistoryService_Execute(t *testing.T) {
 	}
 }
 
-func TestNewClearSearchHistoryService_RefusesANilClock(t *testing.T) {
-	svc, err := shell.NewClearSearchHistoryService(&memory.FakeHistoryEraser{}, nil)
+func TestNewClearer_RefusesANilClock(t *testing.T) {
+	svc, err := shellhistory.NewClearer(&memory.FakeHistoryEraser{}, nil)
 
 	if !errors.Is(err, core.ErrHistoryClockRequired) || svc != nil {
-		t.Fatalf("NewClearSearchHistoryService(nil clock) = (%v, %v), want history.ErrClockRequired and no service", svc, err)
+		t.Fatalf("NewClearer(nil clock) = (%v, %v), want history.ErrClockRequired and no service", svc, err)
 	}
 }
 
-func TestNewClearSearchHistoryService_RefusesAMissingRepository(t *testing.T) {
-	svc, err := shell.NewClearSearchHistoryService(nil, clock.Now)
+func TestNewClearer_RefusesAMissingRepository(t *testing.T) {
+	svc, err := shellhistory.NewClearer(nil, clock.Now)
 
 	if svc != nil || !errors.Is(err, core.ErrHistoryCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping history.ErrCollaboratorRequired", svc, err)
 	}
 }
 
-func TestClearSearchHistory_AuditLineCarriesTheInjectedTime(t *testing.T) {
+func TestClearer_AuditLineCarriesTheInjectedTime(t *testing.T) {
 	at := time.Date(2026, 7, 8, 9, 10, 11, 0, time.UTC)
 	ring := memory.CaptureDetachedLogs(t)
-	svc := shell.MustNewClearSearchHistoryService(&memory.FakeHistoryEraser{
+	svc := shellhistory.MustNewClearer(&memory.FakeHistoryEraser{
 		EraseFn: func(context.Context, ids.UserId) error { return nil },
 	}, clocktest.NewManual(at).Func())
 
-	if err := svc.Execute(t.Context(), memory.NewUser()); err != nil {
-		t.Fatalf("Execute: %v", err)
+	if err := svc.Clear(t.Context(), memory.NewUser()); err != nil {
+		t.Fatalf("Clear: %v", err)
 	}
 
 	rec := memory.OnlyRecord(t, ring, "discovery.search_history_cleared")

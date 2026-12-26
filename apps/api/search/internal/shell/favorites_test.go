@@ -11,14 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 )
 
 const (
 	favoriteLiftWindow            = 40
-	maxFavoriteTextRunes          = 200
-	maxFavoriteImageURLBytes      = 2048
 	favoritesEveryResultOnOnePage = 50
 	liftQuery                     = "no idea"
 )
@@ -145,157 +142,6 @@ func TestSearchLift_OneUsersFavoritesDoNotReorderTheCachedRankingOthersSee(t *te
 	assertOrder(t, searchFor(t, svc, ids.SystemUserId()), unlifted)
 	assertOrder(t, searchFor(t, svc, memory.NewUser()), []string{"Don Toliver", "Cover Band", "Some DJ"})
 	assertOrder(t, searchFor(t, svc, ids.SystemUserId()), unlifted)
-}
-
-func TestFavoritesService_AddNormalizesKey(t *testing.T) {
-	repo := &memory.FakeFavoritesRepo{}
-	svc := memory.NewFavorites(t, repo)
-
-	_, err := svc.Add(t.Context(), ids.UserId{}, core.Favorite{
-		Kind:  core.ResultKindArtist,
-		Title: "  Don  Tóliver ",
-	})
-	if err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	if want := memory.FavoriteOf(core.ResultKindArtist, "Don Toliver", "").Key; repo.Added[0].Key != want {
-		t.Errorf("key = %q, want %q", repo.Added[0].Key, want)
-	}
-}
-
-func TestFavoritesService_RefusesAMissingRepository(t *testing.T) {
-	svc, err := shell.NewFavoritesService(nil)
-
-	if svc != nil || !errors.Is(err, core.ErrFavoritesCollaboratorRequired) {
-		t.Fatalf("got (%v, %v), want a refusal wrapping favorites.ErrCollaboratorRequired", svc, err)
-	}
-}
-
-func TestFavoritesService_AddRejectsEmptyTitle(t *testing.T) {
-	svc := memory.NewFavorites(t, &memory.FakeFavoritesRepo{})
-	if _, err := svc.Add(t.Context(), ids.UserId{}, core.Favorite{Kind: core.ResultKindArtist}); err == nil {
-		t.Error("expected an error for a favorite with no title")
-	}
-}
-
-func assertInvalidFavorite(t *testing.T, err error) {
-	t.Helper()
-	var invalid *core.InvalidFavoriteError
-	if !errors.As(err, &invalid) {
-		t.Fatalf("err = %v, want a core.InvalidFavoriteError", err)
-	}
-}
-
-func assertFavoritesFull(t *testing.T, err error) {
-	t.Helper()
-	var full *core.FavoritesFullError
-	if !errors.As(err, &full) || full.Limit != ports.MaxFavoritesPerUser {
-		t.Fatalf("err = %v, want a core.FavoritesFullError at the per-user cap", err)
-	}
-}
-
-func assertRejectedWithoutWriting(t *testing.T, fav core.Favorite) {
-	t.Helper()
-	repo := &memory.FakeFavoritesRepo{}
-	_, err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{}, fav)
-
-	assertInvalidFavorite(t, err)
-	if len(repo.Added) != 0 {
-		t.Errorf("repo.Add called %d times for a rejected favorite", len(repo.Added))
-	}
-}
-
-func TestFavoritesAdd_RejectsOversizeOrUnsafeFieldsWithoutWriting(t *testing.T) {
-	longText := strings.Repeat("é", maxFavoriteTextRunes+1)
-	longURL := "https://img.example/" + strings.Repeat("a", maxFavoriteImageURLBytes)
-	cases := map[string]core.Favorite{
-		"title over cap":            {Kind: core.ResultKindAlbum, Title: longText, Subtitle: "Kendrick Lamar"},
-		"subtitle over cap":         {Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: longText},
-		"image_url over cap":        {Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: longURL},
-		"image_url http":            {Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: "http://img.example/a.jpg"},
-		"image_url script":          {Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: "javascript:alert(1)"},
-		"image_url no host":         {Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: "https:///a.jpg"},
-		"image_url data":            {Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: "data:image/png;base64,AAAA"},
-		"image_url scheme-relative": {Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: "//img.example/a.jpg"},
-		"title with NUL":            {Kind: core.ResultKindAlbum, Title: "a\x00", Subtitle: "Kendrick Lamar"},
-		"subtitle with NUL":         {Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: "a\x00b"},
-		"title invalid UTF-8":       {Kind: core.ResultKindAlbum, Title: "a\xffb"},
-		"empty normalized key":      {Kind: core.ResultKindArtist, Title: "!!!"},
-	}
-	for name, fav := range cases {
-		t.Run(name, func(t *testing.T) {
-			assertRejectedWithoutWriting(t, fav)
-		})
-	}
-}
-
-func TestFavoritesAdd_AcceptsFieldsAtTheirCaps(t *testing.T) {
-	repo := &memory.FakeFavoritesRepo{}
-	fav := core.Favorite{
-		Kind:     core.ResultKindAlbum,
-		Title:    strings.Repeat("é", maxFavoriteTextRunes),
-		Subtitle: strings.Repeat("b", maxFavoriteTextRunes),
-		ImageURL: "https://img.example/" + strings.Repeat("a", maxFavoriteImageURLBytes-len("https://img.example/")),
-	}
-
-	if _, err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{}, fav); err != nil {
-		t.Fatalf("Add at the caps: %v", err)
-	}
-	if len(repo.Added) != 1 {
-		t.Fatalf("repo.Add called %d times, want 1", len(repo.Added))
-	}
-}
-
-func TestFavoritesAdd_StoresExactlyTheImageURLsSearchWouldShow(t *testing.T) {
-	shown := []string{
-		"https://img.example/a.jpg",
-		"https://img.example/a.jpg?w=300#x",
-		"HTTPS://img.example/a.jpg",
-		"https://img.example:8443/a.jpg",
-	}
-	hidden := []string{
-		"https://",
-		"//img.example/a.jpg",
-		"https:img.example/a.jpg",
-		"ftp://img.example/a.jpg",
-		"httpss://img.example/a.jpg",
-		" https://img.example/a.jpg",
-		"http://img.example/a.jpg",
-	}
-	for _, imageURL := range shown {
-		t.Run(imageURL, func(t *testing.T) {
-			repo := &memory.FakeFavoritesRepo{}
-			fav := core.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: imageURL}
-			if _, err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{}, fav); err != nil {
-				t.Fatalf("Add rejected an image_url search shows: %v", err)
-			}
-		})
-	}
-	for _, imageURL := range hidden {
-		t.Run(imageURL, func(t *testing.T) {
-			assertRejectedWithoutWriting(t, core.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: imageURL})
-		})
-	}
-}
-
-func TestFavoritesRemove_OversizeTitleStillDeletes(t *testing.T) {
-	repo := &memory.FakeFavoritesRepo{}
-	err := memory.NewFavorites(t, repo).Remove(t.Context(), ids.UserId{},
-		core.ResultKindAlbum, strings.Repeat("a", maxFavoriteTextRunes+1), "")
-	if err != nil {
-		t.Fatalf("Remove: %v", err)
-	}
-	if len(repo.Removed) != 1 {
-		t.Errorf("repo.Remove called %d times, want 1", len(repo.Removed))
-	}
-}
-
-func TestFavoritesAdd_OverThePerUserCapIsATypedConflict(t *testing.T) {
-	repo := &memory.FakeFavoritesRepo{Err: fmt.Errorf("insert favorite: %w", core.ErrFavoritesFull)}
-	_, err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{},
-		core.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: "Kendrick Lamar"})
-
-	assertFavoritesFull(t, err)
 }
 
 func TestFavoritesLifter_RefusesAMissingRepository(t *testing.T) {

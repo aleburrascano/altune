@@ -4,9 +4,12 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
-	"altune/api/search/searchtest"
+	shellevent "altune/api/search/internal/shell/event"
+	shellfavorite "altune/api/search/internal/shell/favorite"
+	shellhistory "altune/api/search/internal/shell/history"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/clock"
+	"altune/api/shared/ids"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -25,18 +28,46 @@ type searchPaths struct {
 func newSearchPaths(t *testing.T) searchPaths {
 	t.Helper()
 	p := searchPaths{history: &fakeSearchHistoryRepo{}, favorites: &memory.FakeFavoritesRepo{}, events: &memory.FakeEventStore{}}
-	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		History:       memory.NewListHistory(t, p.history),
-		RecordHistory: searchtest.NewHistoryRecorder(t, p.history),
-		ClearHistory:  memory.NewClearHistory(t, p.history),
-		Favorites:     memory.NewFavorites(t, p.favorites),
-		Event:         memory.NewRecordEvent(t, p.events),
-	}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
-	h.SearchRoutes(r)
+	for _, part := range searchParts(t, p) {
+		part.Mount(r)
+	}
 	p.router = r
 	return p
+}
+
+func searchParts(t *testing.T, p searchPaths) []interface{ Mount(chi.Router) } {
+	t.Helper()
+	lister, err := shellhistory.NewLister(p.history)
+	if err != nil {
+		t.Fatalf("NewLister: %v", err)
+	}
+	history, err := handler.NewHistoryHandler(handler.HistoryServices{
+		List:   lister,
+		Record: shellhistory.MustNewRecorder(p.history, clock.Now, ids.Real),
+		Clear:  shellhistory.MustNewClearer(p.history, clock.Now),
+	}, roomyLimit, clock.Now)
+	if err != nil {
+		t.Fatalf("NewHistoryHandler: %v", err)
+	}
+	favorites, err := shellfavorite.New(p.favorites)
+	if err != nil {
+		t.Fatalf("favorite.New: %v", err)
+	}
+	favorite, err := handler.NewFavoriteHandler(favorites, roomyLimit, clock.Now)
+	if err != nil {
+		t.Fatalf("NewFavoriteHandler: %v", err)
+	}
+	recorder, err := shellevent.NewRecorder(p.events, shellevent.NoopActivityFeed{}, clock.Now)
+	if err != nil {
+		t.Fatalf("NewRecorder: %v", err)
+	}
+	event, err := handler.NewEventHandler(recorder, handler.NoClientEvents{}, roomyLimit, clock.Now)
+	if err != nil {
+		t.Fatalf("NewEventHandler: %v", err)
+	}
+	return []interface{ Mount(chi.Router) }{history, favorite, event}
 }
 
 func problemCode(t *testing.T, body string) string {
@@ -176,6 +207,48 @@ func TestSearchEvents_AWrongAlbumReportIsStored(t *testing.T) {
 	}
 	if len(p.events.Events) != 1 || p.events.Events[0].Type != core.InteractionTypeWrongAlbum {
 		t.Errorf("stored %+v, want one wrong_album event", p.events.Events)
+	}
+}
+
+func TestSearchParts_EachHandlerRefusesAMissingPartOrLimit(t *testing.T) {
+	recorder, err := shellevent.NewRecorder(&memory.FakeEventStore{}, shellevent.NoopActivityFeed{}, clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	favorites, err := shellfavorite.New(&memory.FakeFavoritesRepo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusals := map[string]func() bool{
+		"history without its services": func() bool {
+			_, err := handler.NewHistoryHandler(handler.HistoryServices{}, roomyLimit, clock.Now)
+			return err != nil
+		},
+		"favourites without a service": func() bool {
+			_, err := handler.NewFavoriteHandler(nil, roomyLimit, clock.Now)
+			return err != nil
+		},
+		"favourites without a limit": func() bool {
+			_, err := handler.NewFavoriteHandler(favorites, handler.RequestLimit{}, clock.Now)
+			return err != nil
+		},
+		"events without a recorder": func() bool {
+			_, err := handler.NewEventHandler(nil, handler.NoClientEvents{}, roomyLimit, clock.Now)
+			return err != nil
+		},
+		"events without a client sink": func() bool {
+			_, err := handler.NewEventHandler(recorder, nil, roomyLimit, clock.Now)
+			return err != nil
+		},
+		"events without a clock": func() bool {
+			_, err := handler.NewEventHandler(recorder, handler.NoClientEvents{}, roomyLimit, nil)
+			return err != nil
+		},
+	}
+	for name, refused := range refusals {
+		if !refused() {
+			t.Errorf("%s was built, want a refusal", name)
+		}
 	}
 }
 

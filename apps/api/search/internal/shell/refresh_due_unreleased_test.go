@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+var testNow = time.Date(2026, 11, 25, 10, 30, 0, 0, time.FixedZone("UTC+2", 2*3600))
+
+func atTestNow() time.Time { return testNow }
+
 func TestRefreshDueUnreleased_AsksForWhatIsDueAtTheClocksInstantInUTC(t *testing.T) {
 	store := &dueStore{}
 	svc := refreshService(t, &memory.GeniusSongCatalog{}, store)

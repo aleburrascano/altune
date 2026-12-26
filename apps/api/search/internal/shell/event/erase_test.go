@@ -1,9 +1,9 @@
-package shell_test
+package event_test
 
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
 	"context"
 	"errors"
 	"fmt"
@@ -21,7 +21,7 @@ func (e erasedRows) EraseRowsOfDeletedIdentities(context.Context) (int64, error)
 
 var errStoreDown = errors.New("connection refused")
 
-func TestEraseDiscoveryRowsOfDeletedIdentities_TellsIdleApartFromFailed(t *testing.T) {
+func TestEraseDeletedIdentities_TellsIdleApartFromFailed(t *testing.T) {
 	cases := []struct {
 		name    string
 		erasers []ports.DeletedUserDataEraser
@@ -55,7 +55,7 @@ func TestEraseDiscoveryRowsOfDeletedIdentities_TellsIdleApartFromFailed(t *testi
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := shell.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), tc.erasers)
+			err := shellevent.EraseDeletedIdentities(t.Context(), tc.erasers)
 
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("error = %v, want one satisfying %v", err, tc.wantErr)
@@ -83,7 +83,7 @@ func TestDeletedIdentitySweep_AFailingTableDoesNotSkipTheRest(t *testing.T) {
 		countingEraser{calls: &calls, erasedRows: erasedRows{err: errDiskFull}},
 	}
 
-	err := shell.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), erasers)
+	err := shellevent.EraseDeletedIdentities(t.Context(), erasers)
 
 	if calls != 3 {
 		t.Errorf("erasers called = %d, want 3", calls)
@@ -101,7 +101,7 @@ func TestDeletedIdentitySweep_UnavailableStoreKeepsEarlierFailuresAndRunsTheRest
 		countingEraser{calls: &calls, erasedRows: erasedRows{rows: 4}},
 	}
 
-	err := shell.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), erasers)
+	err := shellevent.EraseDeletedIdentities(t.Context(), erasers)
 
 	if !errors.Is(err, errStoreDown) {
 		t.Errorf("error = %v, want the earlier failure kept", err)
@@ -117,20 +117,20 @@ func TestDeletedIdentitySweep_EveryEraserUnavailableIsAFailure(t *testing.T) {
 		erasedRows{err: core.ErrIdentityStoreUnavailable},
 	}
 
-	err := shell.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), erasers)
+	err := shellevent.EraseDeletedIdentities(t.Context(), erasers)
 
 	if !errors.Is(err, core.ErrIdentityStoreUnavailable) {
 		t.Errorf("error = %v, want a permanently idle sweep reported as a failure", err)
 	}
 }
 
-func TestEraseDiscoveryRowsOfDeletedIdentities_NoErasersIsNotAnIdleSweep(t *testing.T) {
-	if err := shell.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), nil); err != nil {
+func TestEraseDeletedIdentities_NoErasersIsNotAnIdleSweep(t *testing.T) {
+	if err := shellevent.EraseDeletedIdentities(t.Context(), nil); err != nil {
 		t.Errorf("error = %v, want nil: with no erasers nothing was unavailable", err)
 	}
 }
 
-func TestEraseDiscoveryRowsOfDeletedIdentities_LogsTheRowsOnlyWhenSomeWereErased(t *testing.T) {
+func TestEraseDeletedIdentities_LogsTheRowsOnlyWhenSomeWereErased(t *testing.T) {
 	cases := []struct {
 		name    string
 		erasers []ports.DeletedUserDataEraser
@@ -142,7 +142,7 @@ func TestEraseDiscoveryRowsOfDeletedIdentities_LogsTheRowsOnlyWhenSomeWereErased
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			logged := logsOf(t, func() {
-				if err := shell.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), tc.erasers); err != nil {
+				if err := shellevent.EraseDeletedIdentities(t.Context(), tc.erasers); err != nil {
 					t.Errorf("error = %v, want nil", err)
 				}
 			})

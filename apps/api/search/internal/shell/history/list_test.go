@@ -1,9 +1,10 @@
-package shell_test
+package history_test
 
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
-	"altune/api/search/internal/shell"
+	"altune/api/search/internal/ports"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
@@ -12,7 +13,16 @@ import (
 	"time"
 )
 
-func TestListSearchHistoryService_Execute(t *testing.T) {
+func newLister(t *testing.T, repo ports.HistoryReader) *shellhistory.Lister {
+	t.Helper()
+	svc, err := shellhistory.NewLister(repo)
+	if err != nil {
+		t.Fatalf("NewLister: %v", err)
+	}
+	return svc
+}
+
+func TestLister_List(t *testing.T) {
 	userID := ids.NewUserId(ids.Real())
 
 	fixedEntries := []*core.SearchHistoryEntry{
@@ -95,9 +105,7 @@ func TestListSearchHistoryService_Execute(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := memory.NewListHistory(t, tt.repo)
-
-			entries, err := svc.Execute(t.Context(), userID, tt.limit)
+			entries, err := newLister(t, tt.repo).List(t.Context(), userID, tt.limit)
 
 			switch {
 			case tt.wantErr && err == nil:
@@ -111,8 +119,8 @@ func TestListSearchHistoryService_Execute(t *testing.T) {
 	}
 }
 
-func TestListSearchHistoryService_RefusesAMissingRepository(t *testing.T) {
-	svc, err := shell.NewListSearchHistoryService(nil)
+func TestNewLister_RefusesAMissingRepository(t *testing.T) {
+	svc, err := shellhistory.NewLister(nil)
 
 	if svc != nil || !errors.Is(err, core.ErrHistoryCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping history.ErrCollaboratorRequired", svc, err)

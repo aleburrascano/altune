@@ -1,7 +1,7 @@
-package shell_test
+package event_test
 
 import (
-	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
 	"altune/api/shared/logging"
 	"context"
 	"errors"
@@ -41,10 +41,10 @@ func (r *timeRecordingPruner) PruneEvents(_ context.Context, now time.Time) (int
 	return 0, nil
 }
 
-func TestPruneDiscoveryEvents_BothPrunesAreGivenTheClocksInstantInUTC(t *testing.T) {
+func TestPrune_BothPrunesAreGivenTheClocksInstantInUTC(t *testing.T) {
 	pruner := &timeRecordingPruner{}
 
-	if err := shell.PruneDiscoveryEvents(pruner, atTestNow)(t.Context()); err != nil {
+	if err := shellevent.Prune(pruner, atTestNow)(t.Context()); err != nil {
 		t.Fatalf("run error = %v, want nil", err)
 	}
 
@@ -70,7 +70,7 @@ func (f failingPruner) PruneEvents(context.Context, time.Time) (int64, error) {
 	return 0, f.evtErr
 }
 
-func TestPruneDiscoveryEvents_ReturnsTheFailureNamedAndLogsNothingOnEachFailurePath(t *testing.T) {
+func TestPrune_ReturnsTheFailureNamedAndLogsNothingOnEachFailurePath(t *testing.T) {
 	boom := errors.New("boom")
 	cases := []struct {
 		name    string
@@ -83,7 +83,7 @@ func TestPruneDiscoveryEvents_ReturnsTheFailureNamedAndLogsNothingOnEachFailureP
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
-			logged := logsOf(t, func() { err = shell.PruneDiscoveryEvents(tc.pruner, atTestNow)(t.Context()) })
+			logged := logsOf(t, func() { err = shellevent.Prune(tc.pruner, atTestNow)(t.Context()) })
 
 			if !errors.Is(err, boom) || err.Error() != tc.wantErr {
 				t.Errorf("run error = %v, want %q so the job runner logs it once", err, tc.wantErr)
@@ -107,7 +107,7 @@ func (c countedPruner) PruneEvents(context.Context, time.Time) (int64, error) {
 	return c.other, nil
 }
 
-func TestPruneDiscoveryEvents_LogsBothCountsOnlyWhenRowsWereRemoved(t *testing.T) {
+func TestPrune_LogsBothCountsOnlyWhenRowsWereRemoved(t *testing.T) {
 	cases := []struct {
 		name    string
 		pruner  countedPruner
@@ -120,7 +120,7 @@ func TestPruneDiscoveryEvents_LogsBothCountsOnlyWhenRowsWereRemoved(t *testing.T
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
-			logged := logsOf(t, func() { err = shell.PruneDiscoveryEvents(tc.pruner, atTestNow)(t.Context()) })
+			logged := logsOf(t, func() { err = shellevent.Prune(tc.pruner, atTestNow)(t.Context()) })
 
 			if err != nil {
 				t.Fatalf("run error = %v, want nil", err)
