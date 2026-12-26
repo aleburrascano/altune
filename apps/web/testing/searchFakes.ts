@@ -202,7 +202,7 @@ export function albumPageOf(overrides: Partial<AlbumPage> = {}): AlbumPage {
       sources: [{ provider: 'youtube', externalId: 'MPREb_dawnAlbum01' }],
       links: [{ provider: 'youtube', url: 'https://music.youtube.com/browse/MPREb_dawnAlbum01' }],
       identityKey: 'dawn|ada artist',
-      favoriteKey: '',
+      favoriteKey: 'ada artist|dawn',
     },
     tracks: [],
     ...overrides,
