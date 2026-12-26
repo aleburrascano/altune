@@ -17,6 +17,11 @@ package protocol DetailServer: Sendable {
         artistName: String,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList
+    func artistUnreleased(
+        of source: HitSource,
+        limit: Int?,
+        matching query: String
+    ) async throws(RequestFailure) -> UnreleasedList
     func libraryTracks(
         _ filter: LibraryFilter,
         _ page: LibraryPageRequest

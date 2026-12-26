@@ -45,6 +45,14 @@ struct OpenAPIDetailServer: DetailServer {
             as: WireMapping.unreleasedList, unserved: .unserved)
     }
 
+    func artistUnreleased(
+        of source: HitSource,
+        limit: Int?,
+        matching query: String
+    ) async throws(RequestFailure) -> UnreleasedList {
+        UnreleasedList(items: [])
+    }
+
     func libraryTracks(
         _ filter: LibraryFilter,
         _ page: LibraryPageRequest

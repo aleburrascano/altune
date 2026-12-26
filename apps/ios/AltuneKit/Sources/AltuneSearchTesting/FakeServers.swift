@@ -113,6 +113,7 @@ package actor FakeDetailServer: DetailServer {
         case albumPage(HitSource)
         case artistPage(HitSource)
         case artistUnreleased(HitSource, String, matching: String)
+        case unreleasedPage(HitSource, limit: Int?, matching: String)
         case unreleasedCancelled(matching: String)
         case library(LibraryFilter)
         case wrongAlbum(WrongAlbumReport)
@@ -199,6 +200,21 @@ package actor FakeDetailServer: DetailServer {
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
         await log.record(.artistUnreleased(source, artistName, matching: query))
+        return try await answerUnreleased(matching: query)
+    }
+
+    package func artistUnreleased(
+        of source: HitSource,
+        limit: Int?,
+        matching query: String
+    ) async throws(RequestFailure) -> UnreleasedList {
+        await log.record(.unreleasedPage(source, limit: limit, matching: query))
+        return try await answerUnreleased(matching: query)
+    }
+
+    private func answerUnreleased(
+        matching query: String
+    ) async throws(RequestFailure) -> UnreleasedList {
         let asked = unreleasedWhenAsked?(query)
         if let held = unreleasedGate, held.query == query {
             if unreleasedHoldsCancelled {
