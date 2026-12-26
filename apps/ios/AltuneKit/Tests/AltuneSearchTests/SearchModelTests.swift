@@ -56,7 +56,7 @@ struct SearchModelTests: SearchModelSuite {
         #expect(await rig.search.log.calls.isEmpty)
     }
 
-    @Test("typing waits one pause, then asks for results and nothing else")
+    @Test("typing waits one pause, then asks for results and unreleased songs alone")
     func typingAsksNoSuggestions() async throws {
         let model = rig.searchModel()
         await answer(with: [Fixture.track("t1")])
@@ -70,9 +70,11 @@ struct SearchModelTests: SearchModelSuite {
         await model.settled()
 
         let calls = await rig.search.log.calls
+        let asked = calls.filter { !$0.isUnreleased }
         #expect(pauses == 1)
-        #expect(calls.count == 1)
-        #expect(calls.map { $0 == find("daft punk") } == [true])
+        #expect(calls.filter(\.isUnreleased).count == 1)
+        #expect(asked.count == 1)
+        #expect(asked.map { $0 == find("daft punk") } == [true])
     }
 
     @Test("clearing empties the box and the results")

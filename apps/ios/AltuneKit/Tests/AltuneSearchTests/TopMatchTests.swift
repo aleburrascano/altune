@@ -27,10 +27,9 @@ struct TopMatchTests {
         #expect(model.failure == nil)
         #expect(!model.isSearching)
         let searches = await rig.search.log.calls.filter(\.isSearch)
+        let asked = SearchRequest(query: "Daft Punk", kinds: [.artist, .track])
         #expect(searches.count == 1)
-        #expect(
-            searches.map { $0 == .search(SearchRequest(query: "Daft Punk", kinds: [.artist, .track])) }
-                == [true])
+        #expect(searches.map { $0 == .search(asked) } == [true])
     }
 
     @Test("no hit says so as the web does, which is not a failure, and opens nothing")

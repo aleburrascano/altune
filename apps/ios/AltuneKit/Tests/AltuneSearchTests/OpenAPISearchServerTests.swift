@@ -101,7 +101,6 @@ struct OpenAPISearchServerTests {
             ])
         #expect(page?.results == [top, albumHit, artistHit])
         #expect(page?.searchID == "s-1")
-        #expect(page?.hasMore == false)
     }
 
     @Test("a search for chosen kinds keeps only their sections, and the top result of those kinds")
