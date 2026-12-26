@@ -93,21 +93,9 @@ type buildRun struct {
 func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, b.d.Deadline, errBuildEnded)
 	defer cancel()
-	links, err := b.d.Links.ArtistFacts(ctx, channel.ID())
+	links, linked, err := b.readLinks(ctx, channel)
 	if err != nil {
-		return Built{}, fmt.Errorf("read the links of the artist: %w", err)
-	}
-	linked := links.Link.Link.Outcome() == store.OutcomeLinked && links.MusicBrainz != ""
-	if !links.Found {
-		return Built{}, unreleased.ErrNotReady
-	}
-	if linked && !links.Detailed {
-		return Built{}, unreleased.ErrNotDetailed
-	}
-	if linked && links.Genius.Valid() {
-		if err := b.withinBudget(); err != nil {
-			return Built{}, err
-		}
+		return Built{}, err
 	}
 	outside := b.d.Lane.Enter(ctx)
 	catalog, err := b.d.Released.Released(outside, channel)
@@ -115,30 +103,48 @@ func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, err
 		return Built{}, fmt.Errorf("read the released titles: %w", err)
 	}
 	run := &buildRun{links: links, name: catalog.Name, complete: true}
-	titles := slices.Clone(catalog.Titles)
-	if linked {
-		credited, err := b.creditedTitles(outside, run)
-		if err != nil {
-			return Built{}, err
-		}
-		titles = append(titles, credited...)
+	if !linked {
+		run.released = unreleased.NewReleased(slices.Clone(catalog.Titles), catalog.Albums)
+		return b.withSheets(outside, run, nil), nil
 	}
-	run.released = unreleased.NewReleased(titles, catalog.Albums)
-	var genius []unreleased.Song
-	if linked {
-		genius, err = b.geniusSongs(outside, run)
-	}
+	credited, err := b.creditedTitles(outside, run)
 	if err != nil {
 		return Built{}, err
 	}
-	sheets, complete, err := b.d.Sheets.SheetSongs(outside, run.name)
+	run.released = unreleased.NewReleased(append(slices.Clone(catalog.Titles), credited...), catalog.Albums)
+	genius, err := b.geniusSongs(outside, run)
 	if err != nil {
-		b.partial(outside, run, "sheet_songs", err)
+		return Built{}, err
+	}
+	return b.withSheets(outside, run, genius), nil
+}
+
+func (b *Builder) readLinks(ctx context.Context, channel artist.Channel) (store.ArtistFacts, bool, error) {
+	links, err := b.d.Links.ArtistFacts(ctx, channel.ID())
+	if err != nil {
+		return store.ArtistFacts{}, false, fmt.Errorf("read the links of the artist: %w", err)
+	}
+	linked := links.Link.Link.Outcome() == store.OutcomeLinked && links.MusicBrainz != ""
+	switch {
+	case !links.Found:
+		return store.ArtistFacts{}, false, unreleased.ErrNotReady
+	case linked && !links.Detailed:
+		return store.ArtistFacts{}, false, unreleased.ErrNotDetailed
+	case linked && links.Genius.Valid():
+		return links, linked, b.withinBudget()
+	}
+	return links, linked, nil
+}
+
+func (b *Builder) withSheets(ctx context.Context, run *buildRun, genius []unreleased.Song) Built {
+	sheets, complete, err := b.d.Sheets.SheetSongs(ctx, run.name)
+	if err != nil {
+		b.partial(ctx, run, "sheet_songs", err)
 	}
 	if !complete {
 		run.complete = false
 	}
-	return Built{Name: run.name, Songs: unreleased.Assemble(genius, sheets, run.released), Complete: run.complete}, nil
+	return Built{Name: run.name, Songs: unreleased.Assemble(genius, sheets, run.released), Complete: run.complete}
 }
 
 func (b *Builder) partial(ctx context.Context, run *buildRun, step string, err error) {
