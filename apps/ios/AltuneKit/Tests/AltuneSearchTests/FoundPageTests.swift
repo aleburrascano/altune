@@ -35,7 +35,7 @@ struct FoundPageTests {
             query: "bohemian rhapsody", searchID: "s-1", top: queen, sections: sections,
             kinds: [.album])
 
-        #expect(page.topResult == nil)
+        #expect(page.topResult?.kind == nil)
         #expect(page.sections == [HitSection(kind: .album, hasMore: false, items: [album])])
         #expect(page.results == [album])
     }

@@ -126,7 +126,7 @@ struct OpenAPISearchServerTests {
         let page = try? await Rig.readFirstPage(
             transport, SearchRequest(query: "daft", limit: 20) { $0.kinds = [.album] })
 
-        #expect(page?.topResult == nil)
+        #expect(page?.topResult?.kind == nil)
         let albumHit = MappedHit.found(.album, id: "2")
         #expect(page?.sections == [HitSection(kind: .album, hasMore: false, items: [albumHit])])
         #expect(page?.results == [albumHit])
