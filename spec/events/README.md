@@ -5,7 +5,7 @@
 | Key | Holds |
 | --- | --- |
 | `name` | The wire name, lower snake case. |
-| `channel` | `discovery` (sent to `/v1/discovery/events`) or `operational` (sent to `/v1/telemetry/events`). |
+| `channel` | `discovery` (sent to `/v1/search/events`; iOS still sends to `/v1/discovery/events` until its own step) or `operational` (sent to `/v1/telemetry/events`). |
 | `status` | `live`, `planned` or `legacy`, below. |
 | `session` | Optional. `required` (default): sent with the person's token. `none`: sent to the signed-out endpoint with no user. `either`: sent to whichever endpoint fits the state the app is in, as for the cold-launch events. Or `{"none_when": {"field": "area", "values": ["signin"]}}` for an event that goes signed out when an enum field holds one of the listed values. Generated into `sessionOf` on web and `EventType.session(payload:)` on iOS. |
 | `senders` | The platforms that send it, each with its transport: `{"web": "outbox", "ios": "api"}`. `outbox` queues the event and retries it, built only by its generated `build<Name>`. `api` sends it at once through the generated API client, and the request is typed with its schema (`DiscoveryEventRequest` or `ClientEventRequest`). `server` (transport `pipeline`) marks an `operational` `live` event the Go server records itself from the acquisition pipeline, at the moment it knows the fact; it is then the only sender, no client relays it, and it is stored with `platform = 'server'`. A client may not post it: the endpoint refuses it as an unknown event, and web and iOS get no builder for it. The server accepts an event, and it is in the OpenAPI enum, exactly when it lists at least one sender or is `legacy`; any other event with no sender is refused. |
