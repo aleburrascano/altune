@@ -42,6 +42,9 @@ func NewDatabase(pool *pgxpool.Pool) Database {
 }
 
 func OutcomesIn(db Database, now clock.Func) *PostgresOutcomeStore {
+	if now == nil {
+		panic("persistence.OutcomesIn: a clock is required")
+	}
 	if db.outcomes == nil {
 		return nil
 	}
