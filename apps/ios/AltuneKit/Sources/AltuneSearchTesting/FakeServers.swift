@@ -111,7 +111,6 @@ package actor FakeSearchServer: SearchServer {
 package actor FakeDetailServer: DetailServer {
     package enum Call: Equatable, Sendable {
         case albumPage(HitSource)
-        case artistContent(HitSource)
         case artistPage(HitSource)
         case artistUnreleased(HitSource, String, matching: String)
         case unreleasedCancelled(matching: String)
@@ -122,9 +121,6 @@ package actor FakeDetailServer: DetailServer {
     package let log = CallLog<Call>()
 
     package var albumPageReply: Result<AlbumPage?, RequestFailure> = .success(nil)
-    package var contentReply: Result<ArtistContent, RequestFailure> = .success(
-        ArtistContent(topTracks: HitList(items: []), albums: HitList(items: []))
-    )
     package var artistPageReply: Result<ArtistPage, RequestFailure> = .success(.served([]))
     package var unreleasedReply: Result<UnreleasedList, RequestFailure> = .success(
         UnreleasedList(items: [])
@@ -174,8 +170,6 @@ package actor FakeDetailServer: DetailServer {
         albumPageReply = reply
     }
 
-    package func set(content reply: Result<ArtistContent, RequestFailure>) { contentReply = reply }
-
     package func set(artistPage reply: Result<ArtistPage, RequestFailure>) {
         artistPageReply = reply
     }
@@ -192,11 +186,6 @@ package actor FakeDetailServer: DetailServer {
         await log.record(.albumPage(source))
         await albumPageGate?.pass()
         return try albumPageReply.get()
-    }
-
-    package func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
-        await log.record(.artistContent(source))
-        return try contentReply.get()
     }
 
     package func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {

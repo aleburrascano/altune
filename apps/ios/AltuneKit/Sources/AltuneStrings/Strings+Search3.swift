@@ -1,3 +1,31 @@
+extension Strings.Search.Track.Featuring {
+    public static func label(name: String) -> String {
+        "Songs featuring \(name)"
+    }
+}
+
+extension Strings.Search.Unreleased {
+    public enum Checking {}
+    public enum GeniusLookup {}
+    public enum List {}
+    public enum Looking {}
+    public enum NoRelease {}
+    public enum OffStreaming {}
+    public enum Open {}
+    public enum OpenWeb {}
+    public enum Retry {}
+    public enum Save {}
+    public enum Saved {}
+    public enum Screen {}
+    public enum Search {}
+    public enum SeeAll {}
+    public enum SeeAllCount {}
+    public enum StillChecking {}
+    public enum Unavailable {}
+    public static let empty = "No unreleased songs found."
+    public static let title = "Unreleased"
+}
+
 extension Strings.Search.Unreleased.Checking {
     public static let status = "Checking for unreleased songs…"
 }

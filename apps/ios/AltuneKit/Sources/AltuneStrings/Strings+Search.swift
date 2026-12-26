@@ -77,8 +77,13 @@ extension Strings.Search.Album.Tracks {
 
 extension Strings.Search.Artist {
     public enum Albums {}
+    public enum AppearsOn {}
     public enum Compilations {}
-    public enum Singles {}
+    public enum Eps {}
+    public enum Live {}
+    public enum Releases {}
+    public enum Similar {}
+    public enum SingleReleases {}
     public enum TopTracks {}
 }
 
@@ -86,12 +91,32 @@ extension Strings.Search.Artist.Albums {
     public static let empty = "No albums found."
 }
 
+extension Strings.Search.Artist.AppearsOn {
+    public static let title = "Appears on"
+}
+
 extension Strings.Search.Artist.Compilations {
     public static let title = "Compilations"
 }
 
-extension Strings.Search.Artist.Singles {
-    public static let title = "Singles and EPs"
+extension Strings.Search.Artist.Eps {
+    public static let title = "EPs"
+}
+
+extension Strings.Search.Artist.Live {
+    public static let title = "Live"
+}
+
+extension Strings.Search.Artist.Releases {
+    public static let title = "Albums"
+}
+
+extension Strings.Search.Artist.Similar {
+    public static let title = "Fans also like"
+}
+
+extension Strings.Search.Artist.SingleReleases {
+    public static let title = "Singles"
 }
 
 extension Strings.Search.Artist.TopTracks {
@@ -259,40 +284,15 @@ extension Strings.Search.Line.Next {
 }
 
 extension Strings.Search.List {
+    public enum Partial {}
     public enum Pending {}
     public enum Source {}
 }
 
+extension Strings.Search.List.Partial {
+    public static let status = "Some items may be missing."
+}
+
 extension Strings.Search.List.Pending {
     public static let status = "Still loading, check back in a moment."
-}
-
-extension Strings.Search.List.Source {
-    public static let failed = "Couldn't load this from its source right now. Try again."
-}
-
-extension Strings.Search.Load {
-    public static func failed(reason: String) -> String {
-        "Couldn't load. \(reason) Try again."
-    }
-}
-
-extension Strings.Search.LoadMore {
-    public enum Loading {}
-    public enum Retry {}
-    public static func failed(reason: String) -> String {
-        "Couldn't load more results. \(reason) Try again."
-    }
-}
-
-extension Strings.Search.LoadMore.Loading {
-    public static let status = "Loading more…"
-}
-
-extension Strings.Search.LoadMore.Retry {
-    public static let action = "Try loading more again"
-}
-
-extension Strings.Search.Names {
-    public enum Next {}
 }

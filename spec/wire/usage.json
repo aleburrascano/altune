@@ -83,8 +83,58 @@
       "ios": "#4436"
     }
   },
+  "ArtistAboutDTO.area": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.audience": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.description": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.genres": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.image_url": {
+    "absent": {
+      "ios": "the iOS artist header shows the image of the artist the person opened from the results"
+    }
+  },
+  "ArtistAboutDTO.rating": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.views": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
   "ArtistGroupDTO.most_recent_added_at": {
     "retire": "#4439"
+  },
+  "ArtistPageResponse.artist": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistRatingDTO.value": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistRatingDTO.votes": {
+    "pending": {
+      "ios": "#4436"
+    }
   },
   "BackfillFeaturedResponse.failed": {
     "absent": {
@@ -119,21 +169,6 @@
     "pending": {
       "ios": "#4455",
       "web": "#4455"
-    }
-  },
-  "ContentFetchResponseDTO.code": {
-    "absent": {
-      "ios": "iOS reads a content fetch by its items and status only"
-    }
-  },
-  "ContentFetchResponseDTO.partial": {
-    "absent": {
-      "ios": "iOS reads a content fetch by its items and status only"
-    }
-  },
-  "ContentFetchResponseDTO.provider_name": {
-    "pending": {
-      "ios": "#4436"
     }
   },
   "CoverageChannelDTO.channel": {
@@ -575,11 +610,6 @@
   },
   "SearchResultDTO.artwork_source": {
     "retire": "#4439"
-  },
-  "SourceRefDTO.url": {
-    "absent": {
-      "ios": "iOS opens a result by its provider and external id, and builds no link from the url"
-    }
   },
   "SuggestionDTO.popularity": {
     "retire": "#4439"

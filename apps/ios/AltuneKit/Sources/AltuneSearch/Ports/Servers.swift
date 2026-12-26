@@ -11,7 +11,6 @@ package protocol SearchServer: Sendable {
 
 package protocol DetailServer: Sendable {
     func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage?
-    func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent
     func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage
     func artistUnreleased(
         of source: HitSource,

@@ -3,9 +3,6 @@ import AltuneShared
 import OpenAPIRuntime
 
 struct OpenAPIDetailServer: DetailServer {
-    static let artistAlbumsLimit = 50
-    static let artistTracksLimit = 10
-
     let api: SearchAPI
 
     func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
@@ -22,22 +19,13 @@ struct OpenAPIDetailServer: DetailServer {
         }
     }
 
-    func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
-        let input = Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(albumsLimit: Self.artistAlbumsLimit, tracksLimit: Self.artistTracksLimit)
-        )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryArtistsProviderExternalIdContent(input)
-                    .ok.body.json
-            },
-            as: WireMapping.artistContent,
-            unserved: ArtistContent(topTracks: .unserved, albums: .unserved))
-    }
-
     func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {
-        .served([])
+        guard source.provider == .youtube else { return .unserved }
+        let input = Operations.GetV1SearchArtistsChannel.Input(
+            path: .init(channel: source.externalID.value))
+        return try await api.read(
+            { try await api.client.getV1SearchArtistsChannel(input).ok.body.json },
+            as: WireMapping.artistPage, unserved: .unserved)
     }
 
     func artistUnreleased(

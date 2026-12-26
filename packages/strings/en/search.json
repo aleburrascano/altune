@@ -343,8 +343,16 @@
   },
   "search.wrongAlbum.action": "Wrong album?",
   "search.wrongAlbum.thanks.status": "Thanks, noted",
-  "search.track.related.title": "Related songs",
-  "search.track.related.empty": "No related songs found.",
+  "search.track.related.title": {
+    "text": "Related songs",
+    "platforms": ["web"],
+    "why": "The iOS song page shows the found song's own facts and no Related list (#4481)"
+  },
+  "search.track.related.empty": {
+    "text": "No related songs found.",
+    "platforms": ["web"],
+    "why": "The iOS song page shows the found song's own facts and no Related list (#4481)"
+  },
   "search.album.playAll.action": {
     "text": "Play {count}",
     "args": {
@@ -375,37 +383,12 @@
   "search.artist.topTracks.title": "Top songs",
   "search.artist.topTracks.empty": "No top songs found.",
   "search.artist.albums.empty": "No albums found.",
-  "search.artist.singles.title": {
-    "text": "Singles and EPs",
-    "platforms": ["ios"],
-    "why": "The web artist page shows EPs and singles as two sections"
-  },
   "search.artist.compilations.title": "Compilations",
-  "search.artist.appearsOn.title": {
-    "text": "Appears on",
-    "platforms": ["web"],
-    "why": "The iOS artist page does not show the albums an artist appears on yet"
-  },
-  "search.artist.eps.title": {
-    "text": "EPs",
-    "platforms": ["web"],
-    "why": "The iOS artist page does not split EPs from singles yet"
-  },
-  "search.artist.singleReleases.title": {
-    "text": "Singles",
-    "platforms": ["web"],
-    "why": "The iOS artist page does not split singles from EPs yet"
-  },
-  "search.artist.live.title": {
-    "text": "Live",
-    "platforms": ["web"],
-    "why": "The iOS artist page does not show live releases apart yet"
-  },
-  "search.artist.similar.title": {
-    "text": "Fans also like",
-    "platforms": ["web"],
-    "why": "The iOS artist page does not show related artists yet"
-  },
+  "search.artist.appearsOn.title": "Appears on",
+  "search.artist.eps.title": "EPs",
+  "search.artist.singleReleases.title": "Singles",
+  "search.artist.live.title": "Live",
+  "search.artist.similar.title": "Fans also like",
   "search.library.title": "In your library",
   "search.library.empty": "Nothing from here is in your library yet.",
   "search.library.failed.status": {
@@ -587,11 +570,7 @@
     "platforms": ["web"],
     "why": "The iOS lists do not word the source's reason yet"
   },
-  "search.list.partial.status": {
-    "text": "Some items may be missing.",
-    "platforms": ["web"],
-    "why": "The iOS lists do not say a list is incomplete yet"
-  },
+  "search.list.partial.status": "Some items may be missing.",
   "search.list.provider.status": {
     "text": "From {provider}",
     "args": {
@@ -955,11 +934,7 @@
     "platforms": ["web"],
     "why": "The web rail and results offer a retry, so the sentence says why and what to do; iOS keeps search.unreleased.unavailable.failed"
   },
-  "search.artist.releases.title": {
-    "text": "Albums",
-    "platforms": ["web"],
-    "why": "The web artist page names its album group with search words, apart from the library's Albums chip"
-  },
+  "search.artist.releases.title": "Albums",
   "search.detail.loading.status": {
     "text": "Loading…",
     "platforms": ["web"],

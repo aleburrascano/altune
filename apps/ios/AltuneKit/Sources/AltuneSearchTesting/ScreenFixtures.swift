@@ -203,12 +203,6 @@ struct CannedDetailServer: DetailServer {
         }
     }
 
-    func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
-        ArtistContent(
-            topTracks: HitList(items: ScreenFixtures.tracks),
-            albums: HitList(items: ScreenFixtures.albums))
-    }
-
     func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {
         .served(ScreenFixtures.artistSections)
     }

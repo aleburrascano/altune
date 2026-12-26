@@ -1,3 +1,33 @@
+extension Strings.Search.List.Source {
+    public static let failed = "Couldn't load this from its source right now. Try again."
+}
+
+extension Strings.Search.Load {
+    public static func failed(reason: String) -> String {
+        "Couldn't load. \(reason) Try again."
+    }
+}
+
+extension Strings.Search.LoadMore {
+    public enum Loading {}
+    public enum Retry {}
+    public static func failed(reason: String) -> String {
+        "Couldn't load more results. \(reason) Try again."
+    }
+}
+
+extension Strings.Search.LoadMore.Loading {
+    public static let status = "Loading more…"
+}
+
+extension Strings.Search.LoadMore.Retry {
+    public static let action = "Try loading more again"
+}
+
+extension Strings.Search.Names {
+    public enum Next {}
+}
+
 extension Strings.Search.Names.Next {
     public static func title(names: String, next: String) -> String {
         "\(names), \(next)"
@@ -264,38 +294,4 @@ extension Strings.Search.TopMatch.NoMatch {
 
 extension Strings.Search.Track {
     public enum Featuring {}
-    public enum Related {}
-}
-
-extension Strings.Search.Track.Featuring {
-    public static func label(name: String) -> String {
-        "Songs featuring \(name)"
-    }
-}
-
-extension Strings.Search.Track.Related {
-    public static let empty = "No related songs found."
-    public static let title = "Related songs"
-}
-
-extension Strings.Search.Unreleased {
-    public enum Checking {}
-    public enum GeniusLookup {}
-    public enum List {}
-    public enum Looking {}
-    public enum NoRelease {}
-    public enum OffStreaming {}
-    public enum Open {}
-    public enum OpenWeb {}
-    public enum Retry {}
-    public enum Save {}
-    public enum Saved {}
-    public enum Screen {}
-    public enum Search {}
-    public enum SeeAll {}
-    public enum SeeAllCount {}
-    public enum StillChecking {}
-    public enum Unavailable {}
-    public static let empty = "No unreleased songs found."
-    public static let title = "Unreleased"
 }

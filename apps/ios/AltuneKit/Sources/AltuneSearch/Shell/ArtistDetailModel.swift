@@ -6,7 +6,7 @@ import Observation
 public final class ArtistDetailModel: DetailPageModel {
     public let rows: RowActions
     public let resolution: HitResolution
-    public let content: Loader<ArtistContent>
+    public let content: Loader<ArtistPage>
     public private(set) var unreleased: Loader<UnreleasedList>?
     public let library: LibrarySection
     public private(set) var refreshFailure: String?
@@ -19,29 +19,17 @@ public final class ArtistDetailModel: DetailPageModel {
         resolution = frame.resolution
         library = LibrarySection(detail: detail)
         content = frame.loader(.refreshArtistContent) { server, source throws(RequestFailure) in
-            try await server.artistContent(of: source)
+            try await server.artistPage(of: source)
         }
         frame.serve(self)
     }
 
-    public var topTracks: ListView {
-        content.state.map(\.topTracks).listView
-    }
-
-    private var albums: ListView {
-        content.state.map(\.albums).listView
-    }
-
-    public var releaseSections: [ReleaseSection] {
-        albums.releaseSections
-    }
-
     public var sections: [ArtistSectionView] {
-        []
+        content.state.sectionViews
     }
 
     public var pageView: ListView {
-        .loading
+        content.state.pageView
     }
 
     public var unreleasedRail: [UnreleasedRowValue] {

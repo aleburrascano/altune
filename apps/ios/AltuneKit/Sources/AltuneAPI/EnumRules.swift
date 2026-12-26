@@ -14,6 +14,10 @@ public enum EnumRules {
             rule("provider", providers, .use("unknown")),
             rule("status", acquisitionStatuses, .use("pending")),
         ],
+        Operations.GetV1SearchArtistsChannel.id: foundFamily + [
+            rule("kind", artistSectionKinds, .dropObject, parentKey: "sections"),
+            rule("partial", artistSectionKinds, .drop),
+        ],
         Operations.GetV1SearchFavorites.id: favoriteFamily,
         Operations.PutV1SearchFavorites.id: favoriteFamily,
         Operations.GetV1DiscoverySearch.id: resultFamily,
@@ -48,6 +52,10 @@ public enum EnumRules {
         "ytmusic",
     ]
     private static let acquisitionStatuses = ["failed", "pending", "ready"]
+    private static let artistSectionKinds = [
+        "albums", "appears_on", "compilations", "eps", "fans_also_like", "live", "singles",
+        "top_songs",
+    ]
 
     private static let authFamily: [EnumRule] = [
         rule("provider", ["email", "google"], .use("email")),
