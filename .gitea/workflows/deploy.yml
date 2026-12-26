@@ -12,6 +12,7 @@ env:
   VM_KEY: /home/ubuntu/.ssh/altune-prod.key
   STAGING_URL: https://staging.altune.app
   PROD_URL: https://altune.app
+  IOS_READS_REMOTE: https://github.com/aleburrascano/altune.git
 
 jobs:
   deploy:
@@ -23,7 +24,7 @@ jobs:
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" "set -e
             git -C ~/altune fetch --prune origin
             git -C ~/altune show ${{ github.sha }}:apps/api/deploy/ios-reads-server.sh >~/.altune-ios-reads-server
-            cd ~/altune && bash ~/.altune-ios-reads-server ${{ github.sha }}"
+            cd ~/altune && IOS_READS_REMOTE=$IOS_READS_REMOTE bash ~/.altune-ios-reads-server ${{ github.sha }}"
 
       - name: release staging
         run: |

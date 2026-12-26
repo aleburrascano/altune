@@ -14,15 +14,17 @@ stop() {
   exit 3
 }
 
-git fetch --quiet "$remote" "+refs/heads/altstore:refs/remotes/$remote/altstore" '+refs/tags/ios-beta-v*:refs/tags/ios-beta-v*' \
+source_ref=refs/ios-reads-server/altstore
+git fetch --quiet "$remote" "+refs/heads/altstore:$source_ref" '+refs/tags/ios-beta-v*:refs/tags/ios-beta-v*' \
   || stop "the altstore branch and the ios-beta-v tags could not be fetched from $remote"
-source_json=$(git show "refs/remotes/$remote/altstore:apps.json") || stop "the altstore branch has no apps.json"
+source_json=$(git show "$source_ref:apps.json") || stop "the altstore branch has no apps.json"
 version=$(jq -r --arg bundle "$bundle" '[.apps[] | select(.bundleIdentifier == $bundle) | .versions[0].version] | first // empty' <<<"$source_json") \
   || stop "apps.json on the altstore branch is not JSON"
 [ -n "$version" ] || stop "apps.json lists no $bundle version"
 tag=ios-beta-v$version
 filter=$(git show "refs/tags/$tag:$config") || stop "$tag, the tag of the newest $bundle $version, has no $config"
-paths=$(awk '/^filter:/{in_filter=1; next} in_filter && /^  paths:/{in_paths=1; next} in_paths && /^    - /{print $2; next} in_paths{exit}' <<<"$filter")
+paths=$(awk '/^filter:/{in_filter=1; next} in_filter && /^  paths:/{in_paths=1; next} in_paths && /^    - [^ #]+ *$/{print $2; next} in_paths && /^(  )?[^ #]/{exit} in_paths{exit 4}' <<<"$filter") \
+  || stop "$tag:$config has a line inside its filter paths that is not a path, so the path list cannot be read whole"
 [ -n "$paths" ] || stop "$tag:$config lists no filter paths"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
