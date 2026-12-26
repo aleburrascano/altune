@@ -31,14 +31,14 @@ struct PullFailureTests {
     @Test("an album page's failed pull says so, and the next pull that works clears it")
     func albumPage() async throws {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [])))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
-        await rig.detail.set(albumTracks: .failure(.refused(.server)))
+        await rig.detail.set(albumPage: .failure(.refused(.server)))
 
         await model.refresh()
         let shown = model.refreshFailure
-        await rig.detail.set(albumTracks: .success(HitList(items: [])))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [])))
         await model.refresh()
         model.stopPolling()
 

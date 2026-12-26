@@ -59,6 +59,8 @@ final class WireServer: @unchecked Sendable {
             return .wire(200, libraryPage(sent.query))
         case ("GET", "/v1/search"):
             return .wire(200, foundPage())
+        case ("GET", let path) where path.hasPrefix("/v1/search/albums/"):
+            return .wire(404, WireBody.problem(status: 404))
         case ("GET", let path) where path.hasSuffix("/unreleased"):
             return .wire(200, unreleased(matching: sent.query["q"] ?? ""))
         case ("POST", "/v1/tracks"):
@@ -117,7 +119,6 @@ final class WireServer: @unchecked Sendable {
                         topTracks: WireBody.content(items: []), albums: WireBody.content(items: []))
                 )
             ),
-            ("/tracks", .wire(200, WireBody.content(items: []))),
         ]
     }
 

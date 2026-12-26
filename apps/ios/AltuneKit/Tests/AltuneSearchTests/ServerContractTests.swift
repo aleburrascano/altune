@@ -35,8 +35,7 @@ struct ServerWorld {
                 let failure: RequestFailure? = refused ? .refused(.server) : nil
                 await rig.favorites.failChanges(with: failure)
                 await rig.library.fail(with: failure)
-                await rig.detail.set(
-                    albumTracks: failure.map { .failure($0) } ?? .success(HitList(items: [])))
+                await rig.detail.set(albumPage: failure.map { .failure($0) } ?? .success(nil))
                 await rig.search.onSearch { _ in .failure(failure ?? .refused(.server)) }
             },
             stockLibrary: { ids in
@@ -220,30 +219,28 @@ struct ServerContractTests {
                 NewTrack(hit: Hit(kind: .track, title: "x")))
         }
         let album = await #expect(throws: RequestFailure.self) {
-            try await world.servers.catalog.detail.albumTracks(
-                of: Self.source, hint: AlbumHint(title: "A", artist: nil))
+            try await world.servers.catalog.detail.albumPage(of: AlbumWire.source)
         }
 
         #expect([search, save, album] == Array(repeating: .refused(.server), count: 3))
     }
 
     @Test(
-        "a source with nothing to give answers empty, finished lists",
+        "a source with nothing to give answers empty, finished lists, and an album it lacks is none",
         arguments: ServerKind.allCases
     )
     func emptyAnswers(kind: ServerKind) async throws {
         let servers = ServerWorld.make(kind).servers
         let empty = HitList(items: [])
 
-        let album = try await servers.catalog.detail.albumTracks(
-            of: Self.source, hint: AlbumHint(title: "A", artist: nil))
+        let album = try await servers.catalog.detail.albumPage(of: AlbumWire.source)
         let content = try await servers.catalog.detail.artistContent(of: Self.source)
         let unreleased = try await servers.catalog.detail.artistUnreleased(
             of: Self.source, artistName: "Ada", matching: "")
         let library = try await servers.catalog.detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))
 
-        #expect(album == empty)
+        #expect(album == nil)
         #expect(content == ArtistContent(topTracks: empty, albums: empty))
         #expect(unreleased == UnreleasedList(items: []))
         #expect(library == LibraryTrackPage(items: [], total: 0))

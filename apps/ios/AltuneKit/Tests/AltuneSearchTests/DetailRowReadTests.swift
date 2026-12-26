@@ -36,21 +36,19 @@ struct DetailRowReadTests {
     func sharedReadFailureShowsOnEachRow() async throws {
         let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1"), Fixture.track("t2"), Fixture.track("t3")]
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await ended { await model.load() }
         model.stopPolling()
         let held = Gate()
-        await rig.detail.holdAlbumTracks(behind: held)
+        await rig.detail.holdAlbumPage(behind: held)
 
         let first = Task { await model.rows.save(tracks[0]) }
-        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumTracks })
-        await rig.detail.set(albumTracks: .failure(.refused(.server)))
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumPage })
+        await rig.detail.set(albumPage: .failure(.refused(.server)))
         let second = Task { await model.rows.save(tracks[1]) }
         let third = Task { await model.rows.save(tracks[2]) }
-        let tracksLoader = try #require(model.tracks)
-        await ended { await tracksLoader.waitForRefreshesWaiting(2) }
+        await ended { await model.resolution.waitForLoadsWaiting(2) }
         await held.open()
         await ended(first)
         await ended(second)
@@ -59,6 +57,6 @@ struct DetailRowReadTests {
 
         #expect(model.rows.row(for: tracks[1], at: 1).error == unshownSave)
         #expect(model.rows.row(for: tracks[2], at: 2).error == unshownSave)
-        #expect(await rig.detail.log.count(matching: { $0.isAlbumTracks }) == 3)
+        #expect(await rig.detail.log.count(matching: { $0.isAlbumPage }) == 3)
     }
 }

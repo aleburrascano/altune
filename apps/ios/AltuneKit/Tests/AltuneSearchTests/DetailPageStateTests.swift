@@ -15,7 +15,7 @@ struct DetailPageStateTests: SearchModelSuite {
         let artist = Fixture.artist("r1")
         let track = Fixture.track("t1")
         let leak = UnreleasedHit(identityKey: "leak", title: "Leak")
-        await rig.detail.set(albumTracks: .success(HitList(items: [track])))
+        await rig.detail.set(albumPage: .failure(.refused(.server)))
         await rig.detail.set(unreleased: .success(UnreleasedList(items: [leak])))
         await rig.search.onSearch { _ in .failure(.refused(.server)) }
         let albumPage = rig.feature.makeAlbumDetail(try Rig.target(album))
@@ -23,9 +23,8 @@ struct DetailPageStateTests: SearchModelSuite {
         await albumPage.load()
         await artistPage.load()
 
-        await rig.search.onSearch { request in
-            Fixture.page([request.query.text.contains("Artist") ? artist : album])
-        }
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [track])))
+        await rig.search.onSearch { _ in Fixture.page([artist]) }
         await albumPage.retryLoad()
         await artistPage.retryLoad()
         albumPage.stopPolling()
@@ -55,48 +54,24 @@ struct DetailPageStateTests: SearchModelSuite {
         #expect(model.resolution.phase == .ready(wanted))
     }
 
-    @Test("an album page shows its tracks as loading until the album is found")
+    @Test("an album page shows its header and tracks as loading until its page is read")
     func albumPageLoading() async throws {
         let album = Fixture.album("a1")
+        let track = Fixture.track("t1")
         let gate = Gate()
-        await rig.search.onSearch { _ in
-            await gate.pass()
-            return Fixture.page([album])
-        }
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [track])))
+        await rig.detail.holdAlbumPage(behind: gate)
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         let loading = Task { await model.load() }
-        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+        try await rig.detail.log.waitForCalls(1, matching: { $0.isAlbumPage })
 
         try #require(model.resolution.phase == .loading)
         try #require(model.tracksView == .loading)
         await gate.open()
         await loading.finished()
-        #expect(model.tracksView == .empty)
-    }
-
-    @Test(
-        "an album whose tracks are empty or cannot be loaded says so",
-        arguments: [
-            (Result<HitList, RequestFailure>.success(HitList(items: [])), ListView.empty),
-            (
-                .failure(.refused(.server)),
-                .error("Couldn't load. The server had a problem. Try again.")
-            ),
-        ]
-    )
-    func albumTracksEmptyOrFailed(
-        reply: Result<HitList, RequestFailure>, view: ListView
-    ) async throws {
-        let album = Fixture.album("a1")
-        await answer(with: [album])
-        await rig.detail.set(albumTracks: reply)
-        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
-
-        await model.load()
-
-        #expect(model.tracksView == view)
-        #expect(model.resolution.phase == .ready(album))
+        model.stopPolling()
+        #expect(model.tracksView == .items([track]))
     }
 
     @Test("the artist's unreleased rail shows the first 20 of 21 and counts all 21")
@@ -141,18 +116,34 @@ struct DetailPageStateTests: SearchModelSuite {
 }
 
 extension DetailPageStateTests {
-    @Test("an album whose tracks cannot be read again keeps the tracks it showed")
+    @Test("an album whose page cannot be read again keeps the header and tracks it showed")
     func failedRefreshKeepsTheTracks() async throws {
         let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1")]
-        await answer(with: [album])
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
-        await rig.detail.set(albumTracks: .failure(.timedOut))
+        await rig.detail.set(albumPage: .failure(.timedOut))
+
+        let failure = await model.refresh()
+
+        #expect(failure == .timedOut)
+        #expect(model.resolution.phase == .ready(album))
+        #expect(model.tracksView == .items(tracks))
+    }
+
+    @Test("an album that is gone on a later read keeps the header and tracks it showed")
+    func goneOnRefreshKeepsTheTracks() async throws {
+        let album = Fixture.album("a1")
+        let tracks = [Fixture.track("t1")]
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
+        await model.load()
+        await rig.detail.set(albumPage: .success(nil))
 
         await model.refresh()
 
+        #expect(model.resolution.phase == .ready(album))
         #expect(model.tracksView == .items(tracks))
     }
 }

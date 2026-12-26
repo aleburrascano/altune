@@ -195,8 +195,7 @@ struct ReaderStampTests {
     func saveAllStamp() async throws {
         let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1"), Fixture.track("t2")]
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
         let sending = Gate()
@@ -206,14 +205,14 @@ struct ReaderStampTests {
 
         let saving = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(2, matching: { $0.isAdd })
-        await rig.detail.holdAlbumTracks(behind: answering)
+        await rig.detail.holdAlbumPage(behind: answering)
         let pulling = Task { await model.refresh() }
-        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumTracks })
-        await rig.detail.holdAlbumTracks(behind: later)
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumPage })
+        await rig.detail.holdAlbumPage(behind: later)
         await sending.open()
         try await eventually { model.saver.message != nil }
         await answering.open()
-        try await rig.detail.log.waitForCalls(3, matching: { $0.isAlbumTracks })
+        try await rig.detail.log.waitForCalls(3, matching: { $0.isAlbumPage })
 
         #expect(model.rows.row(for: tracks[0], at: 0).save?.state == .saving)
         #expect(model.rows.row(for: tracks[1], at: 0).save?.state == .saving)

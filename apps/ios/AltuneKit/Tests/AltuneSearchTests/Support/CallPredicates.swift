@@ -20,8 +20,8 @@ extension FakeSearchServer.Call {
 }
 
 extension FakeDetailServer.Call {
-    var isAlbumTracks: Bool {
-        if case .albumTracks = self { return true }
+    var isAlbumPage: Bool {
+        if case .albumPage = self { return true }
         return false
     }
 

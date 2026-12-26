@@ -121,6 +121,65 @@ extension Components {
                 case skipped
             }
         }
+        public struct AlbumDTO: Codable, Hashable, Sendable {
+            public var artists: [Swift.String]
+            public var copyright: Swift.String?
+            public var explicit: Swift.Bool
+            public var favoriteKey: Swift.String
+            public var genres: [Swift.String]
+            public var identityKey: Swift.String
+            public var imageUrl: Swift.String?
+            public var label: Swift.String?
+            public var rating: Components.Schemas.AlbumRatingDTO?
+            public var releaseType: Components.Schemas.AlbumReleaseType?
+            public var sources: [Components.Schemas.ProviderLink]
+            public var title: Swift.String
+            public var year: Swift.Int?
+            public init(
+                artists: [Swift.String],
+                copyright: Swift.String? = nil,
+                explicit: Swift.Bool,
+                favoriteKey: Swift.String,
+                genres: [Swift.String],
+                identityKey: Swift.String,
+                imageUrl: Swift.String? = nil,
+                label: Swift.String? = nil,
+                rating: Components.Schemas.AlbumRatingDTO? = nil,
+                releaseType: Components.Schemas.AlbumReleaseType? = nil,
+                sources: [Components.Schemas.ProviderLink],
+                title: Swift.String,
+                year: Swift.Int? = nil
+            ) {
+                self.artists = artists
+                self.copyright = copyright
+                self.explicit = explicit
+                self.favoriteKey = favoriteKey
+                self.genres = genres
+                self.identityKey = identityKey
+                self.imageUrl = imageUrl
+                self.label = label
+                self.rating = rating
+                self.releaseType = releaseType
+                self.sources = sources
+                self.title = title
+                self.year = year
+            }
+            public enum CodingKeys: String, CodingKey {
+                case artists
+                case copyright
+                case explicit
+                case favoriteKey = "favorite_key"
+                case genres
+                case identityKey = "identity_key"
+                case imageUrl = "image_url"
+                case label
+                case rating
+                case releaseType = "release_type"
+                case sources
+                case title
+                case year
+            }
+        }
         public struct AlbumGroupDTO: Codable, Hashable, Sendable {
             public var album: Swift.String
             public var artist: Swift.String
@@ -158,6 +217,78 @@ extension Components {
                 case mostRecentAddedAt = "most_recent_added_at"
                 case trackCount = "track_count"
                 case year
+            }
+        }
+        public struct AlbumPageResponse: Codable, Hashable, Sendable {
+            public var album: Components.Schemas.AlbumDTO
+            public var tracks: [Components.Schemas.AlbumTrackDTO]
+            public init(
+                album: Components.Schemas.AlbumDTO,
+                tracks: [Components.Schemas.AlbumTrackDTO]
+            ) {
+                self.album = album
+                self.tracks = tracks
+            }
+            public enum CodingKeys: String, CodingKey {
+                case album
+                case tracks
+            }
+        }
+        public struct AlbumRatingDTO: Codable, Hashable, Sendable {
+            public var value: Swift.Double
+            public var votes: Swift.Int
+            public init(
+                value: Swift.Double,
+                votes: Swift.Int
+            ) {
+                self.value = value
+                self.votes = votes
+            }
+            public enum CodingKeys: String, CodingKey {
+                case value
+                case votes
+            }
+        }
+        @frozen public enum AlbumReleaseType: String, Codable, Hashable, Sendable, CaseIterable {
+            case album = "album"
+            case ep = "ep"
+            case single = "single"
+            case live = "live"
+            case compilation = "compilation"
+        }
+        public struct AlbumTrackDTO: Codable, Hashable, Sendable {
+            public var artists: [Swift.String]
+            public var durationSeconds: Swift.Int?
+            public var explicit: Swift.Bool
+            public var owned: Components.Schemas.OwnedTrackDTO?
+            public var sources: [Components.Schemas.ProviderLink]
+            public var title: Swift.String
+            public var trackNumber: Swift.Int?
+            public init(
+                artists: [Swift.String],
+                durationSeconds: Swift.Int? = nil,
+                explicit: Swift.Bool,
+                owned: Components.Schemas.OwnedTrackDTO? = nil,
+                sources: [Components.Schemas.ProviderLink],
+                title: Swift.String,
+                trackNumber: Swift.Int? = nil
+            ) {
+                self.artists = artists
+                self.durationSeconds = durationSeconds
+                self.explicit = explicit
+                self.owned = owned
+                self.sources = sources
+                self.title = title
+                self.trackNumber = trackNumber
+            }
+            public enum CodingKeys: String, CodingKey {
+                case artists
+                case durationSeconds = "duration_seconds"
+                case explicit
+                case owned
+                case sources
+                case title
+                case trackNumber = "track_number"
             }
         }
         public struct ArtistContentResponseDTO: Codable, Hashable, Sendable {

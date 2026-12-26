@@ -43,8 +43,7 @@ struct SearchOriginTests {
     func playOnDetailPage() async throws {
         let album = Fixture.album("a1")
         let ready = Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1"))
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: [ready])))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [ready])))
         let opened = try #require(DetailTarget(hit: album, searchID: "search-3"))
         let model = rig.feature.makeAlbumDetail(opened)
         await model.load()

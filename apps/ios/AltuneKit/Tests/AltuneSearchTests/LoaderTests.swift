@@ -145,17 +145,18 @@ struct LoaderTests {
     @Test("a page whose list is shown does not read it again when it loads again")
     func loadIfNeededKeepsTheValue() async throws {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: [Fixture.track("t2")])))
+        await rig.detail.set(
+            albumPage: .success(AlbumPage(album: album, tracks: [Fixture.track("t2")])))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await ended { await model.load() }
         model.stopPolling()
-        await rig.detail.set(albumTracks: .success(HitList(items: [Fixture.track("t3")])))
+        await rig.detail.set(
+            albumPage: .success(AlbumPage(album: album, tracks: [Fixture.track("t3")])))
 
         await ended { await model.load() }
         model.stopPolling()
 
-        let reads = await rig.detail.log.count(matching: { $0.isAlbumTracks })
+        let reads = await rig.detail.log.count(matching: { $0.isAlbumPage })
         #expect(reads == 1)
         #expect(model.tracksView == .items([Fixture.track("t2")]))
     }

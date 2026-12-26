@@ -22,7 +22,10 @@ struct DetailWireTests {
     )
     func outcomes(status: String, outcome: ProviderOutcome) async throws {
         let known = Schema.ProviderStatusName(rawValue: status)
-        let body = WireBody.encoded(WireBody.content(status: known ?? .ok, items: []))
+        let body = WireBody.encoded(
+            WireBody.artistContent(
+                topTracks: WireBody.content(status: known ?? .ok, items: []),
+                albums: WireBody.content(status: .pending, items: [])))
         let transport = StubTransport(
             json: known != nil
                 ? body
@@ -30,9 +33,12 @@ struct DetailWireTests {
                     in: body)
         )
 
-        let list = try await Rig.liveServers(transport).catalog.detail.albumTracks(
-            of: source, hint: AlbumHint(title: "A", artist: nil))
+        let content = try await Rig.liveServers(transport).catalog.detail.artistContent(of: source)
 
-        #expect(list == HitList(items: [], outcome: outcome))
+        #expect(
+            content
+                == ArtistContent(
+                    topTracks: HitList(items: [], outcome: outcome),
+                    albums: HitList(items: [], outcome: .pending)))
     }
 }

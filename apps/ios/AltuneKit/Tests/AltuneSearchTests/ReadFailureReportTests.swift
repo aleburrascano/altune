@@ -72,18 +72,33 @@ struct ReadFailureReportTests {
         #expect(count(.refreshHit) == 1)
     }
 
-    @Test("a first read of an album page's tracks that fails reports nothing")
+    @Test("a first read of an album page that fails shows why and reports nothing")
     func loaderFirstReadFails() async throws {
         let hit = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([hit]) }
-        await rig.detail.set(albumTracks: .failure(.offline))
+        await rig.detail.set(albumPage: .failure(.offline))
         let model = rig.feature(signals: seen.signals).makeAlbumDetail(
             try #require(DetailTarget(hit: hit)))
 
         await ended { await model.load() }
 
-        #expect(model.tracksView == .error("Couldn't load. You seem to be offline. Try again."))
-        #expect(count(.refreshAlbumTracks) == 0)
+        #expect(
+            model.resolution.phase == .failed("Couldn't load. You seem to be offline. Try again."))
+        #expect(count(.refreshHit) == 0)
+    }
+
+    @Test("an album page that fails to read again keeps its page and reports the refresh once")
+    func albumRefreshFails() async throws {
+        let hit = Fixture.album("a1")
+        await rig.detail.set(albumPage: .success(AlbumPage(album: hit, tracks: [])))
+        let model = rig.feature(signals: seen.signals).makeAlbumDetail(
+            try #require(DetailTarget(hit: hit)))
+        await ended { await model.load() }
+        await rig.detail.set(albumPage: .failure(.offline))
+
+        await ended { await model.refresh() }
+
+        #expect(model.resolution.phase == .ready(hit))
+        #expect(count(.refreshHit) == 1)
     }
 
     @Test("a first results page that fails shows the failure and reports nothing")

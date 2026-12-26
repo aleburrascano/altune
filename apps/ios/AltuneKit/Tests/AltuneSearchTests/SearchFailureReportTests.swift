@@ -55,10 +55,11 @@ struct SearchFailureReportTests {
     @Test("each track save all could not save is reported once as a write")
     func saveAllFailuresReported() async throws {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
         await rig.detail.set(
-            albumTracks: .success(
-                HitList(items: [Fixture.track("t1"), Fixture.track("t2"), Fixture.track("t3")])))
+            albumPage: .success(
+                AlbumPage(
+                    album: album,
+                    tracks: [Fixture.track("t1"), Fixture.track("t2"), Fixture.track("t3")])))
         await rig.library.failAdding(titles: ["Song t1", "Song t3"])
         let model = rig.feature(signals: seen.signals).makeAlbumDetail(
             try #require(DetailTarget(hit: album)))
@@ -73,17 +74,17 @@ struct SearchFailureReportTests {
     @Test("a page whose content cannot be read again keeps it and reports once")
     func pageRefreshFails() async throws {
         let hit = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([hit]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: [Fixture.track("t2")])))
+        await rig.detail.set(
+            albumPage: .success(AlbumPage(album: hit, tracks: [Fixture.track("t2")])))
         let model = rig.feature(signals: seen.signals).makeAlbumDetail(
             try #require(DetailTarget(hit: hit)))
         await model.load()
-        await rig.detail.set(albumTracks: .failure(.offline))
+        await rig.detail.set(albumPage: .failure(.offline))
 
         await model.refresh()
         model.stopPolling()
 
-        #expect(seen.reports == [.refreshAlbumTracks])
+        #expect(seen.reports == [.refreshHit])
         #expect(seen.reportedAbout == ["deezer:a1"])
         #expect(model.tracksView == .items([Fixture.track("t2")]))
     }

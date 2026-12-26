@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Testing
 
@@ -77,5 +78,33 @@ struct HitResolutionTests {
             return
         }
         #expect(searches(transport).map(\.path) == ["/v1/search"])
+    }
+
+    @Test("an album opened from results reads the album route alone, with no find")
+    func albumFromItsRoute() async throws {
+        let transport = StubTransport { sent in
+            sent.path == "/v1/search/albums/MPREb_damn"
+                ? .json(200, AlbumWire.damn) : .empty(204)
+        }
+        let album = DetailTarget(
+            kind: .album, source: AlbumWire.source, query: "DAMN. Kendrick Lamar")
+        let model = Rig.feature(servers: Rig.liveServers(transport)).makeAlbumDetail(album)
+
+        await model.load()
+        model.stopPolling()
+
+        let paths = transport.requests.map(\.path)
+        #expect(model.resolution.phase.title == "DAMN.")
+        #expect(paths.filter { $0 == "/v1/search/albums/MPREb_damn" }.count == 1)
+        #expect(!paths.contains("/v1/search"))
+        #expect(model.buttons.playTitle == Strings.Search.Album.PlayAll.action(count: 1))
+        #expect(model.buttons.saveAllTitle == Strings.Search.Album.SaveAll.action(count: 1))
+    }
+}
+
+extension ResolutionPhase {
+    fileprivate var title: String? {
+        guard case .ready(let hit) = self else { return nil }
+        return hit.title
     }
 }

@@ -9,38 +9,127 @@ import Testing
 struct OpenAPIDetailServerTests {
     private let source = HitSource(provider: "deezer", externalID: "9")
 
-    @Test("album tracks are asked for by source, with the album's title and artist, at most 250")
-    func albumTracks() async throws {
-        let transport = StubTransport(wire: WireBody.content(items: [WireBody.hit(id: "1")]))
+    @Test("an album page is read from the album route by its YouTube id alone, and nothing else")
+    func albumPageRoute() async throws {
+        let transport = StubTransport(json: AlbumWire.damn)
 
-        let list = try await Rig.liveServers(transport).catalog.detail.albumTracks(
-            of: source, hint: AlbumHint(title: "Discovery", artist: "Daft Punk"))
+        _ = try await Rig.liveServers(transport).catalog.detail.albumPage(of: AlbumWire.source)
 
-        #expect(list == HitList(items: [MappedHit.plain(id: "1")], outcome: .answered))
         let sent = try #require(transport.requests.first)
-        #expect(sent.path == "/v1/discovery/albums/deezer/9/tracks")
-        #expect(sent.query == ["title": "Discovery", "artist": "Daft Punk", "limit": "250"])
+        #expect(transport.requests.count == 1)
+        #expect(sent.method == "GET")
+        #expect(sent.path == "/v1/search/albums/MPREb_damn")
+        #expect(sent.query.isEmpty)
     }
 
-    @Test("an album with no artist sends only its title and the limit")
-    func albumTracksWithoutArtist() async throws {
-        let transport = StubTransport(wire: WireBody.content(items: []))
+    @Test("the album page's header is the album, counting its tracks and the ones in the library")
+    func albumPageHeader() async throws {
+        let transport = StubTransport(json: AlbumWire.damn)
 
-        _ = try await Rig.liveServers(transport).catalog.detail.albumTracks(
-            of: source, hint: AlbumHint(title: "Discovery", artist: nil))
+        let page = try await Rig.liveServers(transport).catalog.detail.albumPage(
+            of: AlbumWire.source)
 
-        #expect(transport.requests.first?.query == ["title": "Discovery", "limit": "250"])
+        let album = try #require(page?.album)
+        #expect(album.kind == .album)
+        #expect(album.title == "DAMN.")
+        #expect(album.subtitle == "Kendrick Lamar")
+        #expect(album.imageURL == URL(string: "https://img.altune.test/damn.jpg"))
+        #expect(album.identityKey == "album-damn")
+        #expect(album.favoriteKey == "fav-damn")
+        #expect(album.sources == [AlbumWire.source])
+        #expect(album.year == 2017)
+        #expect(album.explicit == true)
+        #expect(album.trackCount == 2)
+        #expect(album.ownedCount == 1)
+        #expect(album.libraryCountText == "1 of 2 in your library")
     }
 
-    @Test("an id with a slash or space stays one path segment")
+    @Test("an album page's tracks keep the server's order, its ownership, and the album's facts")
+    func albumPageTracks() async throws {
+        let transport = StubTransport(json: AlbumWire.damn)
+
+        let page = try await Rig.liveServers(transport).catalog.detail.albumPage(
+            of: AlbumWire.source)
+
+        let tracks = try #require(page?.tracks)
+        #expect(tracks.map(\.title) == ["DNA.", "HUMBLE."])
+        let first = try #require(tracks.first)
+        #expect(first.kind == .track)
+        #expect(first.subtitle == "Kendrick Lamar")
+        #expect(first.imageURL == URL(string: "https://img.altune.test/damn.jpg"))
+        #expect(first.identityKey == "youtube:dna-1")
+        #expect(first.sources == [HitSource(provider: "youtube", externalID: "dna-1")])
+        #expect(first.year == 2017)
+        #expect(first.durationSeconds == 185)
+        #expect(first.explicit == true)
+        #expect(first.album == "DAMN.")
+        #expect(first.trackNumber == 2)
+        #expect(first.ownership == Ownership(trackID: "u1", status: .ready))
+        #expect(tracks.last?.ownership == nil)
+        #expect(tracks.last?.trackNumber == 8)
+    }
+
+    @Test(
+        "an album the server does not know, or refuses as no album, is a missing page",
+        arguments: [404, 400])
+    func albumPageMissing(status: Int) async throws {
+        let transport = StubTransport(refusing: status)
+
+        let page = try await Rig.liveServers(transport).catalog.detail.albumPage(
+            of: AlbumWire.source)
+
+        #expect(page == nil)
+        #expect(transport.requests.count == 1)
+    }
+
+    @Test("an album page the server fails to give is the server's failure, not a missing page")
+    func albumPageFails() async {
+        let transport = StubTransport(refusing: 503)
+
+        let failure = await #expect(throws: RequestFailure.self) {
+            try await Rig.liveServers(transport).catalog.detail.albumPage(of: AlbumWire.source)
+        }
+
+        #expect(failure == .refused(.server))
+    }
+
+    @Test("an album from a source the album route cannot read is missing and asks nothing")
+    func albumPageOtherSource() async throws {
+        let transport = StubTransport(json: AlbumWire.damn)
+
+        let page = try await Rig.liveServers(transport).catalog.detail.albumPage(of: source)
+
+        #expect(page == nil)
+        #expect(transport.requests.isEmpty)
+    }
+
+    @Test("an album id with a slash or space stays one path segment")
     func pathEncoding() async throws {
-        let transport = StubTransport(wire: WireBody.content(items: []))
+        let transport = StubTransport(json: AlbumWire.damn)
 
-        _ = try await Rig.liveServers(transport).catalog.detail.albumTracks(
-            of: HitSource(provider: "deezer", externalID: "a/b c"),
-            hint: AlbumHint(title: "A", artist: nil))
+        _ = try await Rig.liveServers(transport).catalog.detail.albumPage(
+            of: HitSource(provider: "youtube", externalID: "a/b c"))
 
-        #expect(transport.requests.first?.path == "/v1/discovery/albums/deezer/a%2Fb%20c/tracks")
+        #expect(transport.requests.first?.path == "/v1/search/albums/a%2Fb%20c")
+    }
+
+    @Test(
+        "an album page with a release type, source or status the app does not know still opens"
+    )
+    func albumPageUnknownValues() async throws {
+        let body = AlbumWire.damn
+            .replacingOccurrences(of: "\"release_type\":\"album\"", with: "\"release_type\":\"mixtape\"")
+            .replacingOccurrences(of: "\"status\":\"ready\"", with: "\"status\":\"archived\"")
+            .replacingOccurrences(of: "\"provider\":\"deezer\"", with: "\"provider\":\"tidal\"")
+        let transport = StubTransport(json: body)
+
+        let page = try await Rig.liveServers(transport).catalog.detail.albumPage(
+            of: AlbumWire.source)
+
+        let tracks = try #require(page?.tracks)
+        #expect(page?.album.title == "DAMN.")
+        #expect(tracks.first?.ownership == Ownership(trackID: "u1", status: .pending))
+        #expect(tracks.last?.sources == [HitSource(provider: "youtube", externalID: "humble-1")])
     }
 
     @Test("artist content is two lists from one call, with the sizes the web page asks for")

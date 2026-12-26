@@ -72,7 +72,7 @@ struct LibraryPagingTests {
     func failedNextPageIsShownOnly() async throws {
         let seen = Seen()
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [])))
         await rig.detail.set(library: .success(Self.page(150)))
         let feature = rig.feature(signals: seen.signals)
         let model = feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
@@ -153,7 +153,7 @@ extension LibraryPagingTests {
     @Test("a row that appears while nothing is shown sends nothing, even once the first page shows")
     func rowWithNothingShown() async throws {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [])))
         await rig.detail.set(library: .success(Self.page(250)))
         let gate = Gate()
         await rig.detail.holdLibrary(behind: gate)
@@ -239,9 +239,9 @@ extension LibraryPagingTests {
         try await rig.detail.log.waitForCalls(1 + asked, matching: { $0.isLibrary })
         let second = Gate()
         await rig.detail.holdLibrary(behind: second)
-        let tracksAsked = await rig.detail.log.count(matching: { $0.isAlbumTracks })
+        let pagesAsked = await rig.detail.log.count(matching: { $0.isAlbumPage })
         let lookingAgain = started { await screen.refresh() }
-        try await rig.detail.log.waitForCalls(tracksAsked + 1, matching: { $0.isAlbumTracks })
+        try await rig.detail.log.waitForCalls(pagesAsked + 1, matching: { $0.isAlbumPage })
         let paging = Task { await library.rowAppeared("u99") }
         try await eventually { library.view.shownEnd == .loading("Loading…") }
 
@@ -263,7 +263,7 @@ extension LibraryPagingTests {
         _ page: LibraryTrackPage
     ) async throws -> (AlbumDetailModel, LibraryTracks) {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [])))
         await rig.detail.set(library: .success(page))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await ended { await model.load() }

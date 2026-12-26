@@ -41,6 +41,7 @@ filter:
     - /v1/playlists/{playlistId}/tracks/reorder
     - /v1/public/auth-failures
     - /v1/search
+    - /v1/search/albums/{album}
     - /v1/search/events
     - /v1/search/favorites
     - /v1/search/history

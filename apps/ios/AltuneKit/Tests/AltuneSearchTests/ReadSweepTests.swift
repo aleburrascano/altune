@@ -70,19 +70,21 @@ struct ReadSweepTests {
         #expect(!model.rows.isSaving(track))
     }
 
-    @Test("a cancelled refresh leaves a failed list's message on screen")
+    @Test("a cancelled refresh leaves a failed album page's message on screen")
     func cancelledKeepsAFailedList() async throws {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .failure(.refused(.server)))
+        await rig.detail.set(albumPage: .failure(.refused(.server)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         model.stopPolling()
-        await rig.detail.set(albumTracks: .failure(.cancelled))
+        await rig.detail.set(albumPage: .failure(.cancelled))
 
         await model.refresh()
         model.stopPolling()
 
-        #expect(model.tracksView == .error("Couldn't load. The server had a problem. Try again."))
+        #expect(
+            model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
+        )
+        #expect(await rig.detail.log.count(matching: { $0.isAlbumPage }) == 2)
     }
 }

@@ -142,12 +142,13 @@ struct ScreenRulesTests {
     @Test("the album's play and save-all words count the playable and unsaved tracks")
     func albumTitles() async throws {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
         await rig.detail.set(
-            albumTracks: .success(
-                HitList(items: [
-                    Fixture.track("t1", owned: Fixture.owned(.ready)), Fixture.track("t2"),
-                ])))
+            albumPage: .success(
+                AlbumPage(
+                    album: album,
+                    tracks: [
+                        Fixture.track("t1", owned: Fixture.owned(.ready)), Fixture.track("t2"),
+                    ])))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
 
         await model.load()

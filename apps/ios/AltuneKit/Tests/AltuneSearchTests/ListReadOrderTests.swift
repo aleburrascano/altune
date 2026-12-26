@@ -37,13 +37,12 @@ struct ListReadOrderTests {
     func saveAllWaitsForTheRead() async throws {
         let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1"), Fixture.track("t2")]
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         model.stopPolling()
         let gate = Gate()
-        await rig.detail.holdAlbumTracks(behind: gate)
+        await rig.detail.holdAlbumPage(behind: gate)
 
         let first = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(2)
