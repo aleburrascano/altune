@@ -1,15 +1,5 @@
 import AltuneShared
 
-package struct AlbumHint: Equatable, Sendable {
-    let title: String
-    let artist: String?
-
-    package init(title: String, artist: String?) {
-        self.title = title
-        self.artist = artist
-    }
-}
-
 package protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
     func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion]
@@ -20,10 +10,6 @@ package protocol SearchServer: Sendable {
 }
 
 package protocol DetailServer: Sendable {
-    func albumTracks(
-        of source: HitSource,
-        hint: AlbumHint
-    ) async throws(RequestFailure) -> HitList
     func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage?
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent
     func artistUnreleased(

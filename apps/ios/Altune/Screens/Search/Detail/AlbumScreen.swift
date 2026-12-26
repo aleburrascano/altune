@@ -59,7 +59,7 @@ private struct AlbumBody: View {
                 savesDisabled: model.saver.isSaving,
                 retryAction: .albumDetailListRetry,
                 settles: .albumTracks,
-                onRetry: { Task { await model.tracks?.load() } }
+                onRetry: { Task { await model.retryLoad() } }
             )
             LibraryTracksSection(library: model.library.tracks)
         }

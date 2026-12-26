@@ -23,12 +23,7 @@
   ],
   "routes": [
     {
-      "id": "GET /v1/search/albums/{album}",
-      "absent": {"ios": "iOS moves to /v1/search/albums in a later slice of #4481"}
-    },
-    {
-      "id": "GET /v1/discovery/albums/{provider}/{externalId}/tracks",
-      "absent": {"web": "the web asks /v1/search/albums; this route goes with the old search in a later slice of #4481"}
+      "id": "GET /v1/search/albums/{album}"
     }
   ],
   "strings": [

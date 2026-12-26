@@ -174,13 +174,6 @@ public struct CannedSearchServer: SearchServer {
 struct CannedDetailServer: DetailServer {
     let library: ScreenFixtures.LibraryScene
 
-    func albumTracks(
-        of source: HitSource,
-        hint: AlbumHint
-    ) async throws(RequestFailure) -> HitList {
-        HitList(items: ScreenFixtures.tracks)
-    }
-
     func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
         ScreenFixtures.albums.first { $0.sources.contains(source) }.map {
             AlbumPage(album: $0, tracks: ScreenFixtures.tracks)

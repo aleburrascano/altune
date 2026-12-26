@@ -5,28 +5,21 @@ import OpenAPIRuntime
 struct OpenAPIDetailServer: DetailServer {
     static let artistAlbumsLimit = 50
     static let artistTracksLimit = 10
-    static let albumTracksLimit = 250
 
     let api: SearchAPI
 
-    func albumTracks(
-        of source: HitSource,
-        hint: AlbumHint
-    ) async throws(RequestFailure) -> HitList {
-        let input = Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(artist: hint.artist, limit: Self.albumTracksLimit, title: hint.title)
-        )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryAlbumsProviderExternalIdTracks(input)
-                    .ok.body.json
-            },
-            as: WireMapping.hitList, unserved: .unserved)
-    }
-
     func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
-        nil
+        guard source.provider == .youtube else { return nil }
+        let input = Operations.GetV1SearchAlbumsAlbum.Input(
+            path: .init(album: source.externalID.value))
+        do throws(RequestFailure) {
+            let wire = try await api.call {
+                try await api.client.getV1SearchAlbumsAlbum(input).ok.body.json
+            }
+            return WireMapping.albumPage(wire)
+        } catch .refused(.notFound), .refused(.rejected) {
+            return nil
+        }
     }
 
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {

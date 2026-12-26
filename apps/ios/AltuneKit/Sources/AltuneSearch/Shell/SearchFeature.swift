@@ -60,10 +60,16 @@ public struct SearchFeature: Sendable {
 
     @MainActor
     private func frame(_ target: DetailTarget) -> DetailFrame {
+        frame(target, find: HitResolution.searching(target, in: servers.catalog.search))
+    }
+
+    @MainActor
+    private func frame(_ target: DetailTarget, find: @escaping HitResolution.Find) -> DetailFrame {
         DetailFrame(
             target: target, search: searchAccess,
             parts: DetailFrame.Parts(
-                rows: rowParts, detail: servers.catalog.detail, clock: device.clock))
+                rows: rowParts, detail: servers.catalog.detail, clock: device.clock),
+            find: find)
     }
 
     @MainActor
@@ -92,7 +98,9 @@ public struct SearchFeature: Sendable {
     @MainActor
     public func makeAlbumDetail(_ target: DetailTarget) -> AlbumDetailModel {
         AlbumDetailModel(
-            frame: frame(target), detail: detailAccess, library: servers.collection.library)
+            frame: frame(
+                target, find: HitResolution.albumPage(of: target, from: servers.catalog.detail)),
+            detail: detailAccess, library: servers.collection.library)
     }
 
     @MainActor

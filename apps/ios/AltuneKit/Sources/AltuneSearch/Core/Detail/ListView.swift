@@ -10,6 +10,13 @@ public enum ListView: Equatable, Sendable {
     case items([Hit])
 }
 
+extension ListView {
+    static func album(_ phase: ResolutionPhase, tracks: [Hit]) -> ListView {
+        guard phase.hit != nil else { return .loading }
+        return tracks.isEmpty ? .empty : .items(tracks)
+    }
+}
+
 extension Load where Value == HitList {
     package var listView: ListView {
         switch self {

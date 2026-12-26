@@ -45,8 +45,43 @@
       "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
     }
   },
+  "AlbumDTO.copyright": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.genres": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.label": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.rating": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.release_type": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
   "AlbumGroupDTO.most_recent_added_at": {
     "retire": "#4439"
+  },
+  "AlbumRatingDTO.value": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumRatingDTO.votes": {
+    "pending": {
+      "ios": "#4436"
+    }
   },
   "ArtistGroupDTO.most_recent_added_at": {
     "retire": "#4439"

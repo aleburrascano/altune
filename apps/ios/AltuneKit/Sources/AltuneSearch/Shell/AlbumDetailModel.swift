@@ -6,7 +6,6 @@ import Observation
 public final class AlbumDetailModel: DetailPageModel {
     public let rows: RowActions
     public let resolution: HitResolution
-    public private(set) var tracks: Loader<HitList>?
     public let library: LibrarySection
     public let saver: AlbumSaver
     public private(set) var refreshFailure: String?
@@ -23,8 +22,12 @@ public final class AlbumDetailModel: DetailPageModel {
         frame.serve(self)
     }
 
+    private var tracks: [Hit] {
+        resolution.listed
+    }
+
     private var unsavedTracks: [Hit] {
-        SaveAll.offered(tracks?.value?.items ?? [], isSaving: rows.isSaving)
+        SaveAll.offered(tracks, isSaving: rows.isSaving)
     }
 
     public func saveAll() async {
@@ -38,17 +41,19 @@ public final class AlbumDetailModel: DetailPageModel {
     }
 
     private var playable: [PlayTrack] {
-        (tracks?.value?.items ?? []).playableTracks
+        tracks.playableTracks
     }
 
     public var tracksView: ListView {
-        tracks?.view ?? .loading
+        ListView.album(resolution.phase, tracks: tracks)
     }
 
     public func load() async {
         async let favorites: Void = rows.loadFavorites()
         await resolution.loadIfNeeded()
-        if let hit = resolution.hit { await loadContent(of: hit) }
+        if let hit = resolution.hit {
+            await library.load(hit.identityKey.map(LibraryFilter.album))
+        }
         await favorites
         followAcquisitions()
     }
@@ -56,11 +61,8 @@ public final class AlbumDetailModel: DetailPageModel {
     @discardableResult
     public func refresh() async -> RequestFailure? {
         let found = await resolution.load()
-        async let list = tracks?.refresh()
-        async let owned = library.refresh()
-        let listed = await list
-        let owns = await owned
-        let failure = FailureMessage.chosen([found, listed.flatMap(\.self), owns])
+        let owns = await library.refresh()
+        let failure = FailureMessage.chosen([found, owns])
         refreshFailure = FailureMessage.refresh(after: failure, shown: refreshFailure)
         followAcquisitions()
         return failure
@@ -68,22 +70,6 @@ public final class AlbumDetailModel: DetailPageModel {
 
     public func playAll() {
         rows.play(playable)
-    }
-
-    private func loadContent(of hit: Hit) async {
-        let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
-        if tracks == nil {
-            tracks = tracksLoader(hint: hint)
-        }
-        async let list: Void = tracks?.loadIfNeeded() ?? ()
-        async let owned: Void = library.load(hit.identityKey.map(LibraryFilter.album))
-        _ = await (list, owned)
-    }
-
-    private func tracksLoader(hint: AlbumHint) -> Loader<HitList> {
-        frame.loader(.refreshAlbumTracks) { server, source throws(RequestFailure) in
-            try await server.albumTracks(of: source, hint: hint)
-        }
     }
 
     public func stopPolling() {
@@ -95,6 +81,6 @@ public final class AlbumDetailModel: DetailPageModel {
     }
 
     private func followAcquisitions() {
-        frame.start(following: { [weak self] in self?.tracks?.value?.items })
+        frame.start(following: { [weak self] in self?.tracks })
     }
 }

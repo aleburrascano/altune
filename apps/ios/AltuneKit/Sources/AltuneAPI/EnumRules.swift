@@ -9,6 +9,11 @@ public enum EnumRules {
         Operations.PutAuthV1User.id: authFamily,
 
         Operations.GetV1Search.id: foundFamily,
+        Operations.GetV1SearchAlbumsAlbum.id: [
+            rule("release_type", ["album", "compilation", "ep", "live", "single"], .drop),
+            rule("provider", providers, .use("unknown")),
+            rule("status", acquisitionStatuses, .use("pending")),
+        ],
         Operations.GetV1SearchFavorites.id: favoriteFamily,
         Operations.PutV1SearchFavorites.id: favoriteFamily,
         Operations.GetV1DiscoverySearch.id: resultFamily,

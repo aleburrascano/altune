@@ -37,6 +37,9 @@
     },
     {
       "id": "GET /v1/discovery/lyrics"
+    },
+    {
+      "id": "GET /v1/discovery/albums/{provider}/{externalId}/tracks"
     }
   ]
 }
