@@ -181,10 +181,6 @@ struct CannedDetailServer: DetailServer {
         HitList(items: ScreenFixtures.tracks)
     }
 
-    func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
-        HitList(items: Array(ScreenFixtures.tracks.dropFirst()))
-    }
-
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
         ArtistContent(
             topTracks: HitList(items: ScreenFixtures.tracks),
@@ -211,14 +207,6 @@ struct CannedDetailServer: DetailServer {
         let start = min(page.offset, items.count)
         let end = min(start + page.limit, items.count)
         return LibraryTrackPage(items: Array(items[start..<end]), total: items.count)
-    }
-
-    func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
-        lookup.title == ScreenFixtures.trackTitle ? 2013 : nil
-    }
-
-    func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {
-        []
     }
 
     func reportWrongAlbum(

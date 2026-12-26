@@ -6,7 +6,6 @@ struct OpenAPIDetailServer: DetailServer {
     static let artistAlbumsLimit = 50
     static let artistTracksLimit = 10
     static let albumTracksLimit = 250
-    static let relatedTracksLimit = 20
 
     let api: SearchAPI
 
@@ -21,19 +20,6 @@ struct OpenAPIDetailServer: DetailServer {
         return try await api.read(
             {
                 try await api.client.getV1DiscoveryAlbumsProviderExternalIdTracks(input)
-                    .ok.body.json
-            },
-            as: WireMapping.hitList, unserved: .unserved)
-    }
-
-    func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
-        let input = Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(limit: Self.relatedTracksLimit)
-        )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryTracksProviderExternalIdRelated(input)
                     .ok.body.json
             },
             as: WireMapping.hitList, unserved: .unserved)
@@ -87,33 +73,6 @@ struct OpenAPIDetailServer: DetailServer {
             items: wire.items.map(WireMapping.libraryTrack),
             total: wire.total
         )
-    }
-
-    func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
-        let input = Operations.GetV1DiscoveryEnrichment.Input(
-            query: .init(
-                kind: WireMapping.name(lookup.kind).rawValue,
-                mbid: lookup.mbid?.value,
-                subtitle: lookup.subtitle,
-                title: lookup.title
-            )
-        )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryEnrichment(input).ok.body.json
-        }
-        return wire.hasContent && wire.year > 0 ? wire.year : nil
-    }
-
-    func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {
-        let input = Operations.GetV1DiscoveryEnrichmentDeezer.Input(
-            query: .init(
-                kind: WireMapping.name(lookup.kind).rawValue, subtitle: lookup.subtitle,
-                title: lookup.title)
-        )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryEnrichmentDeezer(input).ok.body.json
-        }
-        return wire.hasContent ? (wire.featuredArtists ?? []).map(\.name) : []
     }
 
     func reportWrongAlbum(

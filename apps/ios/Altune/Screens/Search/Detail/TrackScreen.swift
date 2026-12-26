@@ -36,10 +36,6 @@ private struct TrackBody: View {
 
     @Environment(\.palette) private var palette
 
-    private var enrichment: Enrichment {
-        model.enrichment.enrichment
-    }
-
     private var row: ResultRowValue {
         model.rows.row(for: hit, at: 0)
     }
@@ -48,7 +44,7 @@ private struct TrackBody: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing._2xl) {
             DetailHeader(
                 title: hit.title,
-                line: hit.line(enrichment: enrichment),
+                line: hit.line,
                 imageURL: hit.imageURL
             ) {
                 HitControls(row: row, actions: model.rows)
@@ -64,16 +60,7 @@ private struct TrackBody: View {
                 }
                 WrongAlbumButton(hit: hit, model: model.wrongAlbum)
             }
-            FactsList(facts: hit.facts(enrichment: enrichment))
-            HitListSection(
-                title: Strings.Search.Track.Related.title,
-                view: model.related.view,
-                emptyText: Strings.Search.Track.Related.empty,
-                actions: model.rows,
-                retryAction: .trackDetailListRetry,
-                settles: .relatedTracks,
-                onRetry: { Task { await model.related.load() } }
-            )
+            FactsList(facts: hit.facts)
         }
     }
 }

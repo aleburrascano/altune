@@ -84,7 +84,7 @@ public struct SearchFeature: Sendable {
     @MainActor
     public func makeTrackDetail(_ target: DetailTarget) -> TrackDetailModel {
         TrackDetailModel(
-            frame: frame(target), detail: detailAccess,
+            frame: frame(target),
             wrongAlbum: WrongAlbumModel(
                 detail: detailAccess, clock: device.clock, eventID: reporting.makeEventID()))
     }

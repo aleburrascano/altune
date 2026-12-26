@@ -189,11 +189,6 @@
   "DeezerEnrichmentResponseDTO.bpm": {
     "retire": "#4439"
   },
-  "DeezerEnrichmentResponseDTO.degraded": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
   "DeezerEnrichmentResponseDTO.explicit": {
     "retire": "#4439"
   },
@@ -201,12 +196,7 @@
     "retire": "#4439"
   },
   "DeezerEnrichmentResponseDTO.genres": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
-    }
+    "retire": "#4481"
   },
   "DeezerEnrichmentResponseDTO.label": {
     "retire": "#4439"
@@ -220,56 +210,25 @@
   "EnrichmentResponseDTO.artwork_url": {
     "retire": "#4439"
   },
-  "EnrichmentResponseDTO.degraded": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
   "EnrichmentResponseDTO.external_ids": {
     "retire": "#4439"
   },
   "EnrichmentResponseDTO.genres": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
-    }
+    "retire": "#4481"
   },
   "EnrichmentResponseDTO.mbid": {
     "pending": {
-      "ios": "#4455",
       "web": "#4455"
     }
   },
   "EnrichmentResponseDTO.primary_type": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
-    }
-  },
-  "EnrichmentResponseDTO.rating": {
-    "pending": {
-      "ios": "#4436"
-    }
+    "retire": "#4481"
   },
   "EnrichmentResponseDTO.rating_votes": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
-    }
+    "retire": "#4481"
   },
   "EnrichmentResponseDTO.secondary_types": {
-    "pending": {
-      "ios": "#4436"
-    },
-    "absent": {
-      "web": "the web song page reads only the year, guests and degraded flag of an enrichment; the album facts now come from /v1/search/albums"
-    }
+    "retire": "#4481"
   },
   "ErrorBody.code": {
     "absent": {
@@ -417,7 +376,7 @@
   },
   "FeaturedArtistDTO.name": {
     "absent": {
-      "ios": "iOS takes guest artists from the search extras and the Deezer enrichment, never from a library track"
+      "ios": "iOS takes guest artists only from the old search extras, never from a library track"
     }
   },
   "IdentityBody.created_at": {

@@ -24,7 +24,6 @@ package protocol DetailServer: Sendable {
         of source: HitSource,
         hint: AlbumHint
     ) async throws(RequestFailure) -> HitList
-    func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent
     func artistUnreleased(
         of source: HitSource,
@@ -35,8 +34,6 @@ package protocol DetailServer: Sendable {
         _ filter: LibraryFilter,
         _ page: LibraryPageRequest
     ) async throws(RequestFailure) -> LibraryTrackPage
-    func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int?
-    func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String]
     func reportWrongAlbum(_ report: WrongAlbumReport, _ writing: Writing)
         async throws(RequestFailure)
 }

@@ -8,7 +8,6 @@ public final class AlbumDetailModel: DetailPageModel {
     public let resolution: HitResolution
     public private(set) var tracks: Loader<HitList>?
     public let library: LibrarySection
-    public let enrichment: EnrichmentModel
     public let saver: AlbumSaver
     public private(set) var refreshFailure: String?
 
@@ -19,7 +18,6 @@ public final class AlbumDetailModel: DetailPageModel {
         rows = frame.rows
         resolution = frame.resolution
         self.library = LibrarySection(detail: detail)
-        enrichment = EnrichmentModel(detail: detail)
         saver = AlbumSaver(
             send: AlbumSend(library: library, signals: detail.setup.signals), rows: frame.rows)
         frame.serve(self)
@@ -79,8 +77,7 @@ public final class AlbumDetailModel: DetailPageModel {
         }
         async let list: Void = tracks?.loadIfNeeded() ?? ()
         async let owned: Void = library.load(hit.identityKey.map(LibraryFilter.album))
-        async let extras: Void = enrichment.load(for: hit)
-        _ = await (list, owned, extras)
+        _ = await (list, owned)
     }
 
     private func tracksLoader(hint: AlbumHint) -> Loader<HitList> {

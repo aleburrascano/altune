@@ -31,10 +31,12 @@
       "absent": {"web": "the web asks /v1/search/artists; this route goes with the old search in a later slice of #4481"}
     },
     {
-      "id": "GET /v1/discovery/enrichment"
+      "id": "GET /v1/discovery/enrichment",
+      "absent": {"ios": "the iOS song page shows the found song's own album, year and length; it reads no enrichment (#4481)"}
     },
     {
-      "id": "GET /v1/discovery/enrichment/deezer"
+      "id": "GET /v1/discovery/enrichment/deezer",
+      "absent": {"ios": "the iOS song page shows no guests the found song does not carry; it reads no Deezer enrichment (#4481)"}
     }
   ],
   "events": [

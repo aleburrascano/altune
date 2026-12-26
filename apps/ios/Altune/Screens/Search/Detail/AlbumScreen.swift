@@ -40,7 +40,7 @@ private struct AlbumBody: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing._2xl) {
             DetailHeader(
                 title: hit.title,
-                line: hit.line(enrichment: model.enrichment.enrichment),
+                line: hit.line,
                 imageURL: hit.imageURL
             ) {
                 if let note = hit.libraryCountText {
