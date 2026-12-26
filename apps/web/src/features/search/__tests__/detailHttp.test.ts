@@ -240,7 +240,10 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
 
   it('answers no page for an album the server has no page for, or an id it refuses', async () => {
     const { detail } = httpSearchPorts([
-      jsonReply(HTTP_NOT_FOUND, problemFactory.build()),
+      jsonReply(
+        HTTP_NOT_FOUND,
+        problemFactory.build({ code: 'discovery.content_unserved', status: HTTP_NOT_FOUND }),
+      ),
       jsonReply(
         HTTP_CLIENT_ERROR_STATUS,
         problemFactory.build({ code: 'discovery.invalid_param', status: HTTP_CLIENT_ERROR_STATUS }),

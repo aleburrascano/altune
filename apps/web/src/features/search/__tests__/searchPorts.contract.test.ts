@@ -182,7 +182,12 @@ const CASES: readonly ContractCase[] = [
   },
   {
     name: 'an album the server has no page for is no page',
-    wire: [jsonReply(HTTP_NOT_FOUND, problemFactory.build())],
+    wire: [
+      jsonReply(
+        HTTP_NOT_FOUND,
+        problemFactory.build({ code: 'discovery.content_unserved', status: HTTP_NOT_FOUND }),
+      ),
+    ],
     fake: { detail: { albumPage: () => Promise.resolve(null) } },
     act: (ports) => ports.detail.albumPage(ALBUM_SOURCE),
     expected: null,
