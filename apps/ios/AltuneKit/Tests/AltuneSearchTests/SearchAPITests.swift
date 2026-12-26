@@ -83,7 +83,7 @@ struct SearchAPITests {
 
         let result = await #expect(throws: RequestFailure.self) {
             try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
-                of: source, artistName: "Daft Punk", matching: "")
+                of: ArtistWire.source, limit: 20, matching: "")
         }
 
         #expect(result == .refused(.server))

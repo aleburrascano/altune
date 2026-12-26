@@ -137,44 +137,86 @@ struct OpenAPIDetailServerTests {
         #expect(tracks.last?.sources == [HitSource(provider: "youtube", externalID: "humble-1")])
     }
 
-    @Test("an artist's unreleased hits say whether more are still coming")
-    func artistUnreleased() async throws {
-        let transport = StubTransport(
-            wire: WireBody.artistUnreleased([WireBody.unreleased()], pending: true))
+    @Test("an artist's unreleased songs are read by its YouTube channel, asking the rail's limit")
+    func artistUnreleasedRoute() async throws {
+        let transport = StubTransport(wire: WireBody.artistUnreleased([], pending: false))
 
-        let list = try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
-            of: source, artistName: "Daft Punk", matching: "")
+        _ = try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
+            of: ArtistWire.source, limit: 20, matching: "")
 
-        #expect(
-            list
-                == UnreleasedList(
-                    items: [
-                        UnreleasedHit(identityKey: "leak-1", title: "Leak") {
-                            $0.releaseDate = "2027-01-01"
-                            $0.quality = "Lossless"
-                            $0.versions = [
-                                UnreleasedVersion(title: "v1"),
-                                UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
-                            ]
-                            $0.openURL = URL(string: "https://open.test/leak")
-                            $0.openHost = "open.test"
-                            $0.offStreaming = true
-                            $0.bestVersionTitle = "Leak"
-                        }
-                    ], outcome: .pending))
         let sent = try #require(transport.requests.first)
-        #expect(sent.path == "/v1/discovery/artists/deezer/9/unreleased")
-        #expect(sent.query == ["name": "Daft Punk"])
+        #expect(transport.requests.count == 1)
+        #expect(sent.method == "GET")
+        #expect(sent.path == "/v1/search/artists/UC_daft/unreleased")
+        #expect(sent.query == ["limit": "20"])
     }
 
-    @Test("a search inside an artist's unreleased hits sends the server's q")
+    @Test("a search inside an artist's unreleased songs sends the box's q and no limit")
     func artistUnreleasedQuery() async throws {
         let transport = StubTransport(wire: WireBody.artistUnreleased([], pending: false))
 
         _ = try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
-            of: source, artistName: "Daft Punk", matching: "leak")
+            of: ArtistWire.source, limit: nil, matching: "leak")
 
-        #expect(transport.requests.first?.query == ["name": "Daft Punk", "q": "leak"])
+        #expect(transport.requests.first?.query == ["q": "leak"])
+    }
+
+    @Test("an artist's unreleased songs carry the server's count and say whether more are coming")
+    func artistUnreleasedCount() async throws {
+        let transport = StubTransport(
+            wire: WireBody.artistUnreleased([WireBody.unreleased()], count: 37, pending: true))
+
+        let list = try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
+            of: ArtistWire.source, limit: 20, matching: "")
+
+        let song = try #require(list.items.first)
+        #expect(list.count == 37)
+        #expect(list.isPending)
+        #expect(list.items.map(\.title) == ["Leak"])
+        #expect(song.releaseDate == "2027-01-01")
+        #expect(song.quality == "Lossless")
+        #expect(song.openURL == URL(string: "https://open.test/leak"))
+        #expect(song.openHost == "open.test")
+        #expect(song.offStreaming)
+        #expect(song.bestVersionTitle == "Leak")
+        #expect(
+            song.versions == [
+                UnreleasedVersion(title: "v1"),
+                UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
+            ])
+    }
+
+    @Test("an artist with no YouTube channel has no unreleased songs to read, and nothing is asked")
+    func artistUnreleasedOtherSource() async throws {
+        let transport = StubTransport(wire: WireBody.artistUnreleased([], pending: false))
+
+        let list = try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
+            of: source, limit: 20, matching: "")
+
+        #expect(!list.isServed)
+        #expect(transport.requests.isEmpty)
+    }
+
+    @Test("an unreleased song's unknown owned status reads as pending, and an unknown link is dropped")
+    func artistUnreleasedUnknownValues() async throws {
+        var song = WireBody.unreleased()
+        song.owned = .init(status: .ready, trackId: "t-9")
+        song.audioLinks = [
+            .init(externalId: "v1", provider: .youtube, url: "https://yt.test/v1"),
+            .init(externalId: "v2", provider: .soundcloud, url: "https://sc.test/v2"),
+        ]
+        let body = WireBody.encoded(WireBody.artistUnreleased([song], pending: false))
+            .replacingOccurrences(of: "\"status\":\"ready\"", with: "\"status\":\"archived\"")
+            .replacingOccurrences(
+                of: "\"provider\":\"soundcloud\"", with: "\"provider\":\"somenewsite\"")
+        let transport = StubTransport(json: body)
+
+        let list = try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
+            of: ArtistWire.source, limit: nil, matching: "")
+
+        let read = try #require(list.items.first)
+        #expect(read.ownership == Ownership(trackID: "t-9", status: .pending))
+        #expect(read.audioLinks == [HitSource(provider: "youtube", externalID: "v1")])
     }
 
     @Test("the library tracks of an album are filtered by its identity key")
@@ -223,8 +265,9 @@ extension OpenAPIDetailServerTests {
         let transport = StubTransport(refusing: 404)
 
         let list = try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
-            of: source, artistName: "Daft Punk", matching: "")
+            of: ArtistWire.source, limit: 20, matching: "")
 
-        #expect(list == UnreleasedList(items: [], outcome: .failed))
+        #expect(!list.isServed)
+        #expect(list.items.isEmpty)
     }
 }

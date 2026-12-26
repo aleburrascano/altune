@@ -142,8 +142,8 @@ struct ListReadOrderTests {
         #expect(
             await rig.detail.log.calls.filter(\.isArtistUnreleased)
                 == [
-                    .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: ""),
-                    .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "x"),
+                    .unreleasedPage(Fixture.source("r1"), limit: nil, matching: ""),
+                    .unreleasedPage(Fixture.source("r1"), limit: nil, matching: "x"),
                 ])
         #expect(model.view.rows.map(\.id) == ["match"])
     }

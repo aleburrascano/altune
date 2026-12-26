@@ -14,7 +14,7 @@ final class WireServer: @unchecked Sendable {
     private var refusal: Int?
     private var libraryTracks: [Schema.TrackDTO] = []
     private var searchHits: [Schema.FoundItemDTO] = []
-    private var unreleasedSongs: [Schema.UnreleasedItemDTO] = []
+    private var unreleasedSongs: [Schema.UnreleasedSongDTO] = []
 
     func fillFavorites() { lock.withLock { isFull = true } }
     func refuse(with status: Int?) { lock.withLock { refusal = status } }
@@ -61,7 +61,8 @@ final class WireServer: @unchecked Sendable {
             return .wire(200, foundPage())
         case ("GET", let path) where path.hasPrefix("/v1/search/albums/"):
             return .wire(404, WireBody.problem(status: 404))
-        case ("GET", let path) where path.hasSuffix("/unreleased"):
+        case ("GET", let path)
+        where path.hasPrefix("/v1/search/artists/") && path.hasSuffix("/unreleased"):
             return .wire(200, unreleased(matching: sent.query["q"] ?? ""))
         case ("POST", "/v1/tracks"):
             return .wire(201, WireBody.track(status: .pending, id: "saved-1"))
@@ -93,7 +94,7 @@ final class WireServer: @unchecked Sendable {
             })
     }
 
-    private func unreleased(matching query: String) -> Schema.UnreleasedResponseDTO {
+    private func unreleased(matching query: String) -> Schema.UnreleasedPageResponse {
         let needle = Self.normalized(query)
         let kept = unreleasedSongs.filter {
             needle.isEmpty || Self.normalized($0.title).contains(needle)
@@ -105,7 +106,7 @@ final class WireServer: @unchecked Sendable {
         [
             "/v1/discovery/suggest": .wire(200, Schema.SuggestResponse(suggestions: [])),
             "/v1/search/history": .wire(200, WireBody.history([])),
-            "/v1/discovery/unreleased/search": .wire(200, WireBody.unreleasedSearch([])),
+            "/v1/search/unreleased": .wire(200, WireBody.unreleasedSearch([])),
         ]
     }
 

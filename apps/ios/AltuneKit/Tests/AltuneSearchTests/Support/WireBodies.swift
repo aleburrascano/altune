@@ -117,61 +117,52 @@ enum WireBody {
             hasMore: false, items: items, limit: 100, offset: 0, total: items.count)
     }
 
-    static let versions: [Schema.UnreleasedVersionDTO] = [
-        .init(extras: .init(), title: "v1"),
-        .init(extras: .init(), label: "Snippet", quality: "Low", title: "v2"),
+    static let versions: [Schema.UnreleasedSongVersion] = [
+        .init(audioLinks: [], title: "v1"),
+        .init(audioLinks: [], label: "Snippet", quality: "Low", title: "v2"),
     ]
 
     static func unreleased(
-        identity: String = "leak-1", title: String = "Leak"
-    ) -> Schema.UnreleasedItemDTO {
-        Schema.UnreleasedItemDTO(
+        identity: String = "leak-1",
+        title: String = "Leak",
+        artistName: String? = nil,
+        openURL: String = "https://open.test/leak"
+    ) -> Schema.UnreleasedSongDTO {
+        Schema.UnreleasedSongDTO(
+            artistName: artistName,
             audioLinks: [],
             bestVersionTitle: "Leak",
-            extras: .init(),
+            hasMedia: false,
             identityKey: identity,
             offStreaming: true,
             openHost: "open.test",
-            openUrl: "https://open.test/leak",
+            openUrl: openURL,
             quality: "Lossless",
-            qualityRank: 0,
             releaseDate: "2027-01-01",
             title: title,
             versions: versions
         )
     }
 
-    static func artistUnreleased(
-        _ items: [Schema.UnreleasedItemDTO],
-        pending: Bool
-    ) -> Schema.UnreleasedResponseDTO {
-        Schema.UnreleasedResponseDTO(items: items, pending: pending)
-    }
-
     static func unreleasedFound(
         openURL: String = "https://open.test/leak"
-    ) -> Schema.UnreleasedSearchItemDTO {
-        Schema.UnreleasedSearchItemDTO(
-            artist: .init(externalId: "7", name: "Daft Punk", provider: .genius),
-            audioLinks: [],
-            bestVersionTitle: "Leak",
-            extras: .init(),
-            identityKey: "leak-1",
-            offStreaming: true,
-            openHost: "open.test",
-            openUrl: openURL,
-            quality: "Lossless",
-            qualityRank: 0,
-            releaseDate: "2027-01-01",
-            title: "Leak",
-            versions: versions
-        )
+    ) -> Schema.UnreleasedSongDTO {
+        unreleased(artistName: "Daft Punk", openURL: openURL)
+    }
+
+    static func artistUnreleased(
+        _ items: [Schema.UnreleasedSongDTO],
+        count: Int? = nil,
+        pending: Bool
+    ) -> Schema.UnreleasedPageResponse {
+        Schema.UnreleasedPageResponse(
+            count: count ?? items.count, items: items, pending: pending)
     }
 
     static func unreleasedSearch(
-        _ items: [Schema.UnreleasedSearchItemDTO]
-    ) -> Schema.UnreleasedSearchResponseDTO {
-        Schema.UnreleasedSearchResponseDTO(items: items)
+        _ items: [Schema.UnreleasedSongDTO]
+    ) -> Schema.UnreleasedHitsResponse {
+        Schema.UnreleasedHitsResponse(items: items)
     }
 
     static func favorite(

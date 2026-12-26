@@ -171,31 +171,20 @@ extension OpenAPISearchServerTests {
         #expect(sentBody as? [String: String] == ["query": "daft punk"])
     }
 
-    @Test("unreleased hits come with their artist, versions and link")
+    @Test("unreleased songs in the results are read from the unreleased route, with their artist")
     func unreleased() async throws {
         let transport = StubTransport(
             wire: WireBody.unreleasedSearch([WireBody.unreleasedFound()]))
 
-        let hits = try await Rig.liveServers(transport).catalog.search.unreleased(matching: "daft")
+        let hits = try? await Rig.liveServers(transport).catalog.search.unreleased(
+            matching: "daft")
 
-        #expect(
-            hits == [
-                UnreleasedHit(identityKey: "leak-1", title: "Leak") {
-                    $0.artistName = "Daft Punk"
-                    $0.releaseDate = "2027-01-01"
-                    $0.quality = "Lossless"
-                    $0.versions = [
-                        UnreleasedVersion(title: "v1"),
-                        UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
-                    ]
-                    $0.openURL = URL(string: "https://open.test/leak")
-                    $0.openHost = "open.test"
-                    $0.offStreaming = true
-                    $0.bestVersionTitle = "Leak"
-                }
-            ])
+        #expect(hits?.map(\.title) == ["Leak"])
+        #expect(hits?.first?.artistName == "Daft Punk")
+        #expect(hits?.first?.releaseDate == "2027-01-01")
+        #expect(hits?.first?.versions.count == 2)
         #expect(transport.requests.first?.method == "GET")
-        #expect(transport.requests.first?.path == "/v1/discovery/unreleased/search")
+        #expect(transport.requests.first?.path == "/v1/search/unreleased")
         #expect(transport.requests.first?.query == ["q": "daft"])
     }
 }

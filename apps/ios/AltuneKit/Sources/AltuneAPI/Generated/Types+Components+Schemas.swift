@@ -3872,6 +3872,15 @@ extension Components {
                 case provider
             }
         }
+        public struct UnreleasedHitsResponse: Codable, Hashable, Sendable {
+            public var items: [Components.Schemas.UnreleasedSongDTO]
+            public init(items: [Components.Schemas.UnreleasedSongDTO]) {
+                self.items = items
+            }
+            public enum CodingKeys: String, CodingKey {
+                case items
+            }
+        }
         public struct UnreleasedItemDTO: Codable, Hashable, Sendable {
             public var audioLinks: [Components.Schemas.AudioLinkDTO]
             public var bestVersionTitle: Swift.String
@@ -3945,6 +3954,25 @@ extension Components {
                 case title
                 case trackerKey = "tracker_key"
                 case versions
+            }
+        }
+        public struct UnreleasedPageResponse: Codable, Hashable, Sendable {
+            public var count: Swift.Int
+            public var items: [Components.Schemas.UnreleasedSongDTO]
+            public var pending: Swift.Bool
+            public init(
+                count: Swift.Int,
+                items: [Components.Schemas.UnreleasedSongDTO],
+                pending: Swift.Bool
+            ) {
+                self.count = count
+                self.items = items
+                self.pending = pending
+            }
+            public enum CodingKeys: String, CodingKey {
+                case count
+                case items
+                case pending
             }
         }
         public struct UnreleasedResponseDTO: Codable, Hashable, Sendable {
@@ -4048,6 +4076,104 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case items
+            }
+        }
+        public struct UnreleasedSongDTO: Codable, Hashable, Sendable {
+            public var artistName: Swift.String?
+            public var audioLinks: [Components.Schemas.AudioLinkDTO]
+            public var bestVersionTitle: Swift.String
+            public var coverUrl: Swift.String?
+            public var geniusUrl: Swift.String?
+            public var hasMedia: Swift.Bool
+            public var identityKey: Swift.String
+            public var offStreaming: Swift.Bool
+            public var openHost: Swift.String?
+            public var openUrl: Swift.String?
+            public var owned: Components.Schemas.OwnedTrackDTO?
+            public var quality: Swift.String?
+            public var releaseDate: Swift.String?
+            public var title: Swift.String
+            public var versions: [Components.Schemas.UnreleasedSongVersion]
+            public init(
+                artistName: Swift.String? = nil,
+                audioLinks: [Components.Schemas.AudioLinkDTO],
+                bestVersionTitle: Swift.String,
+                coverUrl: Swift.String? = nil,
+                geniusUrl: Swift.String? = nil,
+                hasMedia: Swift.Bool,
+                identityKey: Swift.String,
+                offStreaming: Swift.Bool,
+                openHost: Swift.String? = nil,
+                openUrl: Swift.String? = nil,
+                owned: Components.Schemas.OwnedTrackDTO? = nil,
+                quality: Swift.String? = nil,
+                releaseDate: Swift.String? = nil,
+                title: Swift.String,
+                versions: [Components.Schemas.UnreleasedSongVersion]
+            ) {
+                self.artistName = artistName
+                self.audioLinks = audioLinks
+                self.bestVersionTitle = bestVersionTitle
+                self.coverUrl = coverUrl
+                self.geniusUrl = geniusUrl
+                self.hasMedia = hasMedia
+                self.identityKey = identityKey
+                self.offStreaming = offStreaming
+                self.openHost = openHost
+                self.openUrl = openUrl
+                self.owned = owned
+                self.quality = quality
+                self.releaseDate = releaseDate
+                self.title = title
+                self.versions = versions
+            }
+            public enum CodingKeys: String, CodingKey {
+                case artistName = "artist_name"
+                case audioLinks = "audio_links"
+                case bestVersionTitle = "best_version_title"
+                case coverUrl = "cover_url"
+                case geniusUrl = "genius_url"
+                case hasMedia = "has_media"
+                case identityKey = "identity_key"
+                case offStreaming = "off_streaming"
+                case openHost = "open_host"
+                case openUrl = "open_url"
+                case owned
+                case quality
+                case releaseDate = "release_date"
+                case title
+                case versions
+            }
+        }
+        public struct UnreleasedSongVersion: Codable, Hashable, Sendable {
+            public var audioLinks: [Components.Schemas.AudioLinkDTO]
+            public var label: Swift.String?
+            public var openHost: Swift.String?
+            public var openUrl: Swift.String?
+            public var quality: Swift.String?
+            public var title: Swift.String
+            public init(
+                audioLinks: [Components.Schemas.AudioLinkDTO],
+                label: Swift.String? = nil,
+                openHost: Swift.String? = nil,
+                openUrl: Swift.String? = nil,
+                quality: Swift.String? = nil,
+                title: Swift.String
+            ) {
+                self.audioLinks = audioLinks
+                self.label = label
+                self.openHost = openHost
+                self.openUrl = openUrl
+                self.quality = quality
+                self.title = title
+            }
+            public enum CodingKeys: String, CodingKey {
+                case audioLinks = "audio_links"
+                case label
+                case openHost = "open_host"
+                case openUrl = "open_url"
+                case quality
+                case title
             }
         }
         public struct UnreleasedVersionDTO: Codable, Hashable, Sendable {

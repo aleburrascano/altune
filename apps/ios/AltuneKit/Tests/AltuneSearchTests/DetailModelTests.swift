@@ -331,7 +331,23 @@ extension DetailModelTests {
         #expect(model.unreleasedRailState == .shown)
         let calls = await rig.detail.log.calls
         #expect(calls.contains(.library(.artist(identityKey: "identity-r1"))))
-        #expect(calls.contains(.artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "")))
+        #expect(calls.contains(.unreleasedPage(Fixture.source("r1"), limit: 20, matching: "")))
+    }
+
+    @Test("the artist's unreleased rail asks for the first 20 songs and counts what the server counts")
+    func unreleasedRailCount() async throws {
+        let artist = Fixture.artist("r1")
+        await answer(with: [artist])
+        let leaks = (0..<5).map { Fixture.leak("\($0)") }
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks, count: 37)))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
+
+        await model.load()
+
+        #expect(model.unreleasedTotal == 37)
+        #expect(model.unreleasedRail.map(\.id) == ["0", "1", "2", "3", "4"])
+        let asked = await rig.detail.log.calls.filter(\.isArtistUnreleased)
+        #expect(asked == [.unreleasedPage(Fixture.source("r1"), limit: 20, matching: "")])
     }
 
     @Test("unreleased hits that cannot be loaded do not take the artist page with them")

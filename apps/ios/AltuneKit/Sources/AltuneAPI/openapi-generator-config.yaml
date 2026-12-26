@@ -43,9 +43,11 @@ filter:
     - /v1/search
     - /v1/search/albums/{album}
     - /v1/search/artists/{channel}
+    - /v1/search/artists/{channel}/unreleased
     - /v1/search/events
     - /v1/search/favorites
     - /v1/search/history
+    - /v1/search/unreleased
     - /v1/telemetry/events
     - /v1/tracks
     - /v1/tracks/featured-backfill

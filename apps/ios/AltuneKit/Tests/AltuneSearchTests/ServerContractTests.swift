@@ -234,7 +234,7 @@ struct ServerContractTests {
         let album = try await servers.catalog.detail.albumPage(of: AlbumWire.source)
         let artist = try await servers.catalog.detail.artistPage(of: ArtistWire.source)
         let unreleased = try await servers.catalog.detail.artistUnreleased(
-            of: Self.source, artistName: "Ada", matching: "")
+            of: ArtistWire.source, limit: 20, matching: "")
         let library = try await servers.catalog.detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))
 

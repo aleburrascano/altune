@@ -26,7 +26,7 @@ extension FakeDetailServer.Call {
     }
 
     var isArtistUnreleased: Bool {
-        if case .artistUnreleased = self { return true }
+        if case .unreleasedPage = self { return true }
         return false
     }
 

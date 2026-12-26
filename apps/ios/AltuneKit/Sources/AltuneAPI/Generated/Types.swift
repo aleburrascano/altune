@@ -55,6 +55,7 @@ public protocol APIProtocol: Sendable {
     func getV1Search(_ input: Operations.GetV1Search.Input) async throws -> Operations.GetV1Search.Output
     func getV1SearchAlbumsAlbum(_ input: Operations.GetV1SearchAlbumsAlbum.Input) async throws -> Operations.GetV1SearchAlbumsAlbum.Output
     func getV1SearchArtistsChannel(_ input: Operations.GetV1SearchArtistsChannel.Input) async throws -> Operations.GetV1SearchArtistsChannel.Output
+    func getV1SearchArtistsChannelUnreleased(_ input: Operations.GetV1SearchArtistsChannelUnreleased.Input) async throws -> Operations.GetV1SearchArtistsChannelUnreleased.Output
     func postV1SearchEvents(_ input: Operations.PostV1SearchEvents.Input) async throws -> Operations.PostV1SearchEvents.Output
     func getV1SearchFavorites(_ input: Operations.GetV1SearchFavorites.Input) async throws -> Operations.GetV1SearchFavorites.Output
     func putV1SearchFavorites(_ input: Operations.PutV1SearchFavorites.Input) async throws -> Operations.PutV1SearchFavorites.Output
@@ -62,6 +63,7 @@ public protocol APIProtocol: Sendable {
     func getV1SearchHistory(_ input: Operations.GetV1SearchHistory.Input) async throws -> Operations.GetV1SearchHistory.Output
     func postV1SearchHistory(_ input: Operations.PostV1SearchHistory.Input) async throws -> Operations.PostV1SearchHistory.Output
     func deleteV1SearchHistory(_ input: Operations.DeleteV1SearchHistory.Input) async throws -> Operations.DeleteV1SearchHistory.Output
+    func getV1SearchUnreleased(_ input: Operations.GetV1SearchUnreleased.Input) async throws -> Operations.GetV1SearchUnreleased.Output
     func postV1TelemetryEvents(_ input: Operations.PostV1TelemetryEvents.Input) async throws -> Operations.PostV1TelemetryEvents.Output
     func getV1Tracks(_ input: Operations.GetV1Tracks.Input) async throws -> Operations.GetV1Tracks.Output
     func postV1Tracks(_ input: Operations.PostV1Tracks.Input) async throws -> Operations.PostV1Tracks.Output
@@ -491,6 +493,17 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    public func getV1SearchArtistsChannelUnreleased(
+        path: Operations.GetV1SearchArtistsChannelUnreleased.Input.Path,
+        query: Operations.GetV1SearchArtistsChannelUnreleased.Input.Query = .init(),
+        headers: Operations.GetV1SearchArtistsChannelUnreleased.Input.Headers = .init()
+    ) async throws -> Operations.GetV1SearchArtistsChannelUnreleased.Output {
+        try await getV1SearchArtistsChannelUnreleased(Operations.GetV1SearchArtistsChannelUnreleased.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
     public func postV1SearchEvents(
         headers: Operations.PostV1SearchEvents.Input.Headers = .init(),
         body: Operations.PostV1SearchEvents.Input.Body
@@ -541,6 +554,15 @@ extension APIProtocol {
     }
     public func deleteV1SearchHistory(headers: Operations.DeleteV1SearchHistory.Input.Headers = .init()) async throws -> Operations.DeleteV1SearchHistory.Output {
         try await deleteV1SearchHistory(Operations.DeleteV1SearchHistory.Input(headers: headers))
+    }
+    public func getV1SearchUnreleased(
+        query: Operations.GetV1SearchUnreleased.Input.Query = .init(),
+        headers: Operations.GetV1SearchUnreleased.Input.Headers = .init()
+    ) async throws -> Operations.GetV1SearchUnreleased.Output {
+        try await getV1SearchUnreleased(Operations.GetV1SearchUnreleased.Input(
+            query: query,
+            headers: headers
+        ))
     }
     public func postV1TelemetryEvents(
         headers: Operations.PostV1TelemetryEvents.Input.Headers = .init(),
